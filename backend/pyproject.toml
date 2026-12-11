@@ -10,6 +10,19 @@ ignore = [
     "B008", # FastAPI 的 Depends()/Query() 就是要在默认值里调用
 ]
 
+[tool.mypy]
+# 存量错误由 scripts/mypy_ratchet.py 钉成基线：只许变少，不许变多。
+# 这里不要加 exclude / follow_imports=skip 之类的「让报错消失」开关——
+# 那等于把棘轮剪断；要减少错误只能改代码或收紧基线。
+python_version = "3.12"
+# 显式钉成 linux：mypy 默认按「运行它的机器」选平台，Windows 上 477 条、Linux 上 487 条，
+# 同一份代码在两个平台上基线对不上，CI 会一上来就红。钉死后本地与 CI 结果一致。
+platform = "linux"
+ignore_missing_imports = true
+show_error_codes = true
+no_color_output = true
+warn_unused_configs = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

@@ -42,7 +42,10 @@
 //! 以及一个含 `/agent` 的 initramfs（`scripts/build-firecracker-initramfs.sh` 生成）。
 //! 缺任何一样，`preflight` 都会给出能直接照做的错误信息。
 
-use std::path::{Component, Path, PathBuf};
+#[cfg(any(unix, test))]
+use std::path::Component;
+use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -71,12 +74,16 @@ pub const DEFAULT_BOOT_ARGS: &str = "console=ttyS0 reboot=k panic=1 pci=off rdin
 /// 输入文件通过 vsock 内联传输，总量必须封顶（否则一次请求就能把宿主内存打满）。
 pub const MAX_INPUT_BYTES: u64 = 8 * 1024 * 1024;
 /// 回传产物的线路上限（解码后字节数之和）。
+#[cfg(unix)]
 pub const MAX_ARTIFACT_WIRE_BYTES: u64 = 64 * 1024 * 1024;
 /// 等 guest 起来（vsock 可连）的上限。
+#[cfg(unix)]
 const BOOT_TIMEOUT: Duration = Duration::from_secs(20);
 /// guest 主动 poweroff 后，等进程退出的上限；超时直接杀。
+#[cfg(unix)]
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 /// 一次执行最多给几个 vCPU：vCPU 数来自请求里的 `cpus`，但 VM 只接受整数。
+#[cfg(any(unix, test))]
 const MAX_VCPUS: u32 = 8;
 
 /// Firecracker 的运行参数，全部来自宿主环境变量。
@@ -280,6 +287,7 @@ pub fn check_network(policy: &NetworkPolicy) -> Result<(), String> {
 ///
 /// 只暴露资源与引导信息；**任何与宿主路径/设备相关的东西都不来自请求**，
 /// 否则调用方就能让 VM 引导别的内核或挂别的设备。
+#[cfg(any(unix, test))]
 pub fn vm_config(
     config: &FirecrackerConfig,
     vcpus: u32,
@@ -310,12 +318,14 @@ pub fn vm_config(
 ///
 /// 容器可以接受小数 CPU（cfs quota），VM 不行；四舍五入到最近的整数，
 /// 并夹到 `1..=MAX_VCPUS`。0.4 核至少给 1 个 vCPU——给 0 个就没法执行。
+#[cfg(any(unix, test))]
 pub fn vcpu_count(cpus: f64) -> u32 {
     let rounded = if cpus.is_finite() { cpus.round() } else { 1.0 };
     (rounded as i64).clamp(1, MAX_VCPUS as i64) as u32
 }
 
 /// 相对路径转绝对路径（不要求文件存在）。
+#[cfg(any(unix, test))]
 fn absolute(path: &Path) -> String {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     absolute.to_string_lossy().to_string()
@@ -342,6 +352,7 @@ pub struct GuestRequest {
 /// guest 回传的一帧。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[cfg(any(unix, test))]
 pub enum GuestFrame {
     /// 执行期间的一行输出（文本）。
     Log { stream: String, text: String },
@@ -410,6 +421,7 @@ pub fn guest_request(job: &Job) -> Result<GuestRequest, String> {
 ///
 /// 安全要点：路径必须是 `output/` 下的相对 POSIX 路径，不允许 `..`、盘符、
 /// 反斜杠或绝对路径——guest 里跑的是用户代码，它可以构造任意 `path` 字段。
+#[cfg(unix)]
 pub fn write_artifact(
     workspace: &Path,
     file: &GuestFile,
@@ -435,6 +447,7 @@ pub fn write_artifact(
 }
 
 /// 把产物相对路径解析成宿主上的绝对路径。
+#[cfg(any(unix, test))]
 pub fn artifact_target(workspace: &Path, relative: &str) -> Result<PathBuf, String> {
     if relative.is_empty() || relative.len() > 512 {
         return Err("产物路径为空或过长".to_string());
@@ -502,14 +515,16 @@ pub async fn execute(
         Err(reason) => return Outcome::Rejected("invalid_request", reason),
     };
     let workspace = job.workspace.clone();
+    #[cfg(unix)]
     let limits = VmLimits {
         vcpus: vcpu_count(job.cpus),
         memory_mb: job.memory_mb,
         max_artifacts: job.max_artifacts,
         max_artifact_bytes: job.max_artifact_bytes,
         timeout: job.timeout,
-        max_output_bytes: job.max_output_bytes,
     };
+    #[cfg(not(unix))]
+    let limits = VmLimits;
     let job_name = name.to_string();
     let stdout_path = stdout_path.to_path_buf();
     let stderr_path = stderr_path.to_path_buf();
@@ -539,14 +554,17 @@ pub async fn execute(
 /// 单独造结构体而不是元组：字段多起来以后，
 /// `(usize, u64, Duration, usize)` 这种签名没人看得懂，也容易传错顺序。
 #[derive(Debug, Clone, Copy)]
+#[cfg(unix)]
 pub struct VmLimits {
     pub vcpus: u32,
     pub memory_mb: u32,
     pub max_artifacts: usize,
     pub max_artifact_bytes: u64,
     pub timeout: Duration,
-    pub max_output_bytes: usize,
 }
+
+#[cfg(not(unix))]
+struct VmLimits;
 
 #[cfg(not(unix))]
 fn run_vm(

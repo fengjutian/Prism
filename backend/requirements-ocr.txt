@@ -1,0 +1,7 @@
+# -*- coding: utf-8 -*-
+# 扫描件 OCR：纯 wheel，不依赖任何系统级二进制（不用 tesseract）。
+# rapidocr 自带 PP-OCRv6 的 ONNX 模型（约 30 MB），装完即可离线识别；
+# pymupdf 负责把 PDF 页渲染成位图。
+rapidocr==3.10.0
+-r requirements-onnx-runtime.txt
+pymupdf==2.2

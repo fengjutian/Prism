@@ -22,6 +22,7 @@ pub fn encode(bytes: &[u8]) -> String {
 }
 
 /// 解码十六进制。输入必须是偶数长度、只含 `0-9a-f`（小写）。
+#[cfg(any(unix, test))]
 pub fn decode(text: &str) -> Result<Vec<u8>, String> {
     let bytes = text.as_bytes();
     if bytes.len() % 2 != 0 {
@@ -38,6 +39,7 @@ pub fn decode(text: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+#[cfg(any(unix, test))]
 fn nibble(byte: u8) -> Result<u8, String> {
     match byte {
         b'0'..=b'9' => Ok(byte - b'0'),

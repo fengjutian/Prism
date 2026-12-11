@@ -1,0 +1,8 @@
+# -*- coding: utf-8 -*-
+# ---- 浏览器自动化（第三方库，不搬运源码）----
+# 只管 CDP / DOM / 动作集；profile、会话生命周期、截图产物由
+# backend/app/services/browser/ 负责。MIT，见
+# docs/features/tools/browser-automation.md。
+# 固定版本：上游把 tool_interface 的内部注册表当私有符号用，1.0.x 之间也可能挪动。
+octop-browser==1.0.1
+playwright==1.58.0

@@ -262,7 +262,7 @@ Octop 的清单见 `Octop/src/octop/infra/agents/settings/tool_catalog.py`（40 
 | 缺口 | Octop 名字 | 现状 |
 |---|---|---|
 | 工作区文件读写 | `ls` `read_file` `write_file` `edit_file` `glob` `grep` | ✅ 全部已补（`local_directory.*`，见 [tool-expansion-plan.md](tool-expansion-plan.md)） |
-| 任务待办 | `write_todos` | ✅ 已补（`services/tooling/todos.py`；v1 不落库，见方案 §5.2） |
+| 任务待办 | `write_todos` | ✅ 已实现（会话级持久化并逐轮注入，见方案 §5.2） |
 | 结构化提问 | `ask_user_question` | ✅ 已补（暂停 → 回答 → 续跑；见 [tool-expansion-plan.md](tool-expansion-plan.md) §6.3） |
 | 交付文件 | `send_file_to_user` | ✅ 已补（产物 → 下载链接；原生媒体块待前端） |
 | Agent 管理与派活 | `agent_list` `ask_agent` | `agent_list` ✅；`ask_agent` 由 `spawn_subagent` 覆盖 |

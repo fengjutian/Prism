@@ -105,7 +105,7 @@ impl Backend {
 
     /// 容器后端才有的「拼 docker 参数」能力。
     ///
-    /// 微虚拟机返回 `None`——调用方必须先看 [`Backend::is_container`]，
+    /// 微虚拟机返回 `None`，
     /// 不要用 `Option` 兜底成「随手当 docker 跑」。
     pub fn container(&self) -> Option<&dyn SandboxBackend> {
         match self {
@@ -115,6 +115,7 @@ impl Backend {
     }
 
     /// 这个后端是不是容器运行时。
+    #[cfg(test)]
     pub fn is_container(&self) -> bool {
         matches!(self, Backend::Container(_))
     }
@@ -189,7 +190,7 @@ pub fn check_backend(spec: &SandboxSpec) -> Option<(String, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::{InputMount, NetworkPolicy};
+    use crate::protocol::NetworkPolicy;
     use std::path::PathBuf;
     use std::time::Duration;
 

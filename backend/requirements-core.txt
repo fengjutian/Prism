@@ -1,0 +1,42 @@
+# -*- coding: utf-8 -*-
+# Windows 上 pip 会按系统 locale（cp936）读取本文件；显式声明编码，
+# 否则下面这些中文注释会让 pip 直接 UnicodeDecodeError。
+fastapi==0.136.3
+uvicorn[standard]==0.48.0
+sqlalchemy==2.0.45
+pydantic-settings==2.14.1
+httpx==0.28.1
+alembic==1.20.1
+jsonschema==4.26.0
+# PostgreSQL 驱动（DATABASE_URL 用 postgresql+psycopg://）
+psycopg[binary]==3.3.9
+# MySQL 驱动（DATABASE_URL 用 mysql+pymysql://；纯 Python，无需编译 mysqlclient）
+PyMySQL==1.1.2
+# Redis 限流后端（RATE_LIMIT_BACKEND=redis）
+redis==6.4.0
+# OIDC / JWT 验签（RS256 需要 cryptography）
+PyJWT[crypto]==2.13.0
+# OpenTelemetry（默认关闭；OTEL_ENABLED=true 时启用）
+opentelemetry-api==1.42.1
+opentelemetry-sdk==1.42.1
+opentelemetry-exporter-otlp-proto-http==1.42.1
+
+# 知识库文件上传的解析：multipart 表单 + PDF 抽取
+python-multipart==0.0.29
+pypdf==6.5.0
+python-docx==1.2.0
+openpyxl==3.1.5
+defusedxml==0.7.1
+PyYAML==6.0.4
+# 图片工作区中间件：把工作区产出的图片缩到模型能接受的体积再回灌。
+# rapidocr 已经会带上 pillow，但这里显式钉住版本——缩放是这条链路的硬依赖。
+pillow==13.0.0
+
+# ---- 本地独立包：IM 渠道网关 ----
+# 源码在 gateway/，契约与边界见 docs/features/integrations/im-gateway-package.md。
+# 注意：pip 的 -e 路径按**当前工作目录**解析，不是按本文件所在目录。
+# 所以要在 backend/ 下安装（CI 与 scripts/dev.py 也从这里安装默认清单）。
+# 镜像里 WORKDIR /app，gateway 复制到
+# /gateway，`../gateway` 正好命中。
+-e ../gateway
+-e ../memory

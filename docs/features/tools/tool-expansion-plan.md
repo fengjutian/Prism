@@ -27,9 +27,9 @@ octop / octop-harness 那边的工具更完整，但**不能整包搬**：它们
 | `edit_file` | ✅ 已搬（`local_directory.edit`） | 唯一命中校验 + 写前检查点 |
 | `agent_list` | ✅ 已补 | Octop 宿主工具；派活前先看清有哪些 Agent |
 | `memory_get` | ✅ 已搬 | 我们按 `id` 取整条，语义等价 |
-| `write_todos` | ⏳ P1 | 没有会话级状态表，先做「回显 + 校验」，见 §5 |
-| `send_file_to_user` | ⏳ P1 | 改成产物交付，需要前端渲染一种媒体块 |
-| `ask_user_question` | ⏳ P2 | 需要新的「暂停并携带 payload」中断类型 + 审批页改造 |
+| `write_todos` | ✅ 已实现 | 会话级持久化并逐轮注入，见 §5.2 |
+| `send_file_to_user` | ✅ 已实现 | 通过可下载的产物链接交付 |
+| `ask_user_question` | ✅ 已实现 | 暂停运行，收到用户回答后恢复 |
 | `web_fetch` / `web_search` | ✅ 已有 | 我们的版本带 SSRF 防护与出网审计 |
 | `browser_use` | ❌ 不搬 | 已有 14 个细粒度 `browser.*`，单一包装反而丢信息 |
 | `env_file` | ❌ 不搬 | 读写 `.env` 绕过 Secret 治理 |

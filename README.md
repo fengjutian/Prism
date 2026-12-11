@@ -940,7 +940,7 @@ REDIS_URL=redis://localhost:6379/0
 ## 依赖锁定
 
 - 前端：`package.json` 使用精确版本，`package-lock.json` 已提交，CI/镜像用 `npm ci`。
-- 后端：`requirements.txt`（运行时）与 `requirements-dev.txt`（测试/lint）均使用 `==` 精确版本。
+- 后端：在 `backend/` 下安装 `requirements.txt` 可获得默认运行环境（核心、OCR 和浏览器）。只部署核心服务时可安装 `requirements-core.txt`。需要扫描件 OCR、浏览器工具或 ONNX 嵌入时，分别追加 `requirements-ocr.txt`、`requirements-browser.txt` 或 `requirements-onnx.txt`。`requirements-dev.txt` 在默认运行环境上增加测试与 lint 依赖。
 - 升级依赖请显式改版本并同时更新锁文件，不要用 `latest`。
 
 ## 隔离执行器（V0.3 竖切面）

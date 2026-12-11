@@ -832,6 +832,7 @@ mod tests {
     // ------------------------------------------------------------------
 
     /// 写一个假的 docker：按参数打印几行 stdout 与 stderr。
+    #[cfg(not(windows))]
     fn write_fake_docker(name: &str, body: &str) -> PathBuf {
         let path = std::env::temp_dir().join(name);
         std::fs::write(&path, body).unwrap();
@@ -848,7 +849,8 @@ mod tests {
     #[tokio::test]
     async fn streaming_sink_receives_container_output() {
         // 假 docker：先写 stdout 两行，再写 stderr 一行。
-        let script = write_fake_docker(
+        #[cfg(not(windows))]
+        let command = write_fake_docker(
             "agent-executor-fake-docker-stream.sh",
             "#!/bin/sh\nprintf 'line one\\nline two\\n'\nprintf 'oops\\n' >&2\nexit 0\n",
         );
@@ -862,8 +864,6 @@ mod tests {
             .unwrap();
             path
         };
-        #[cfg(not(windows))]
-        let command = script.clone();
 
         unsafe {
             std::env::set_var(DOCKER_BIN_ENV, command.to_string_lossy().to_string());

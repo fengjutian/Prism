@@ -118,8 +118,8 @@ provider 的名字是 `onnx:<模型标识>:<维度>`，带上维度是为了「�
 
 ### 3.7 三件必须同时具备的东西
 
-1. **推理运行时 `onnxruntime`**：已经在 `backend/requirements.txt` 里
-   （rapidocr 的依赖），**不需要新增**；
+1. **推理运行时 `onnxruntime`**：ONNX 嵌入与 OCR 安装清单引用同一份版本清单。
+   只安装了核心依赖时，`backend/requirements-onnx.txt` 会补齐运行时；
 2. **tokenizer `tokenizers`**（HF 的 Rust 实现，纯 wheel、无需编译）：
    **可选依赖**，清单在 `backend/requirements-onnx.txt`（`tokenizers==0.23.3`）；
    没装时 ONNX 后端不可用，但默认的 local-hash 路径**完全不受影响**；

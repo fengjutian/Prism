@@ -7,9 +7,14 @@
 import {loader} from "@monaco-editor/react";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
-import JsonWorker from "monaco-editor/esm/vs/language/json/json.worker.js?worker";
 
 self.MonacoEnvironment = {
-  getWorker: (_id, label) => (label === "json" ? new JsonWorker() : new EditorWorker()),
+  getWorker: async (_id, label) => {
+    if (label === "json") {
+      const {default: JsonWorker} = await import("monaco-editor/esm/vs/language/json/json.worker.js?worker");
+      return new JsonWorker();
+    }
+    return new EditorWorker();
+  },
 };
 loader.config({monaco});
