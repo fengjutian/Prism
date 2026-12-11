@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from prism_memory import Memory, MemoryService
 from prism_memory.types import AtomCard
@@ -111,7 +111,10 @@ def open_memory(tenant_id: str, agent_id: str | None) -> Iterator[Memory]:
         yield memory
     finally:
         try:
-            memory.backend.close()
+            # 上游 MemoryBackend 协议没声明 close()，但 sqlite/postgres 后端都实现了；
+            # prism_memory 是 vendored 包（只允许机械改名），不能在这里补协议，
+            # 所以就地收窄一次。
+            cast(Any, memory.backend).close()
         except Exception:
             logger.debug("memory backend close failed", exc_info=True)
 
@@ -296,7 +299,7 @@ class LibraryStore:
                         return items
         return items
 
-    def list(
+    def list_memories(
         self,
         *,
         agent_id: str | None = None,

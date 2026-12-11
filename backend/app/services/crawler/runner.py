@@ -23,6 +23,7 @@ from sqlalchemy import update
 
 from app.core.config import settings
 from app.core.tenancy import reset_tenant, set_tenant
+from app.db.result import affected_rows
 from app.db.session import SessionLocal
 from app.models.entities import CrawlJob, now_utc
 
@@ -308,4 +309,4 @@ def recover_interrupted() -> int:
             )
         )
         db.commit()
-        return int(result.rowcount or 0)
+        return int(affected_rows(result) or 0)

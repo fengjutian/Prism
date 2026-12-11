@@ -23,6 +23,14 @@ show_error_codes = true
 no_color_output = true
 warn_unused_configs = true
 
+[[tool.mypy.overrides]]
+# 整个模块就是 Windows 的 ctypes 调用（WinDLL / msvcrt / O_BINARY / WinError），
+# 在 CI 的 linux 平台下 typeshed 里没有这些符号。运行时由调用方按 `os.name == "nt"`
+# 分流，这里只关掉**这一个模块**的 attr-defined——不要扩大到别的模块，
+# 也不要因此把 platform 改回按宿主机走（那样 Windows / Linux 的基线又对不上）。
+module = "app.services.tooling.workspace.windows_relative_create"
+disable_error_code = ["attr-defined"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

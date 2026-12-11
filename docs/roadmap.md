@@ -220,9 +220,9 @@ Chatscope，JSON 编辑继续使用 Monaco。
 
 主后端此前没有任何类型检查关卡：`gateway/` 和 `memory/` 两个独立包都跑 `mypy`，
 反而是 8 万多行、400 多个端点的主应用裸奔。直接上「必须 0 错误」不现实——
-2026-12-11 实测非严格模式（`ignore_missing_imports`）下有 **487 条存量错误、散在 127 个文件**，
-主要是 `arg-type`（360 条）与 `attr-defined`（38 条），集中在 `api/v1/` 的 router 和
-`services/memory_store/library.py`。
+2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
+主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。
+截至本文件最后一次更新已降到 **158 条 / 74 个文件**，基线同步收紧。
 
 所以用棘轮而不是一刀切：
 
@@ -235,6 +235,23 @@ Chatscope，JSON 编辑继续使用 Monaco。
   升级 `requirements-dev.txt` 里的 mypy 时必须重新生成，并在 commit message 里写清条数变化。
 
 - [x] 基线 + 棘轮 + CI 关卡（2026-12-11）
-- [ ] 把 487 条降到 0：优先 `arg-type`（多为 SQLAlchemy / FastAPI 依赖注入的可标注形态），
-      其次 `attr-defined`；再逐个文件把基线条目删掉，让棘轮自然收紧。
-- [ ] `tests/` 尚未纳入棘轮：等 `app/` 清零后再扩。
+- [x] 第一轮还债：487 → 213（`_ERRORS` 字面量统一标 `ResponsesSpec`，消灭 285 条
+      `responses=` 的 arg-type；顺带修掉 `ErrorCode.PERMISSION_DENIED` 这个不存在的错误码，
+      详见「错误码」一节）
+- [x] 第二轮还债：213 → 158（`LibraryStore.list` 改名 `list_memories`，解开方法名遮蔽
+      `builtins.list` 导致的 8 条伪错误；`rowcount` 收敛到 `app/db/result.affected_rows`，
+      消灭 14 条；Windows ctypes 的 18 条按模块/行就地收窄；`attr-defined` 清零）
+- [ ] 158 → 0：剩下主要是 `arg-type`（94 条，`SendMessageResponse` 传 ORM、`set_cookie(**kwargs)`、
+      熔断器的 `tuple[object, ...]` 下标等）与 `union-attr` / `assignment` 各 8 条
+- [ ] `tests/` 尚未纳入棘轮：等 `app/` 清零后再扩
+
+### 两处「类型检查直接换来的修复」
+
+- **`ErrorCode.PERMISSION_DENIED` 不存在**（`services/connectors/instances.py`）。运行时
+  `ErrorCode` 只有 `FORBIDDEN`，那条分支一旦执行就是 `AttributeError` → 500。测试没抓到是因为
+  路由层的权限依赖先把请求挡住了，服务函数里的分支根本走不到——回归测试因此改成直接调
+  `require_writable`。
+- **`LibraryStore.list` 遮蔽内建 `list`**。类体里定义的 `list` 方法会让**其后所有注解**里的
+  `list[...]` 解析成那个方法，mypy 只能渲染成 `list?` 并报「不可迭代」。表面上像 8 个独立
+  错误，实际是一个命名问题。
+

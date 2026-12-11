@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
+from app.db.result import affected_rows
 from app.db.session import SessionLocal
 from app.models.entities import ModelDownloadJob, now_utc
 from app.services.model_providers.ollama_manager import (
@@ -272,7 +273,7 @@ async def process_download_job(
                 )
             )
             db.commit()
-            if claimed.rowcount == 0:
+            if affected_rows(claimed) == 0:
                 return {"status": "skipped"}
 
             if kind != KIND_OLLAMA:

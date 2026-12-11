@@ -34,6 +34,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -47,7 +48,7 @@ logger = logging.getLogger(__name__)
 
 # 出厂目录：随代码发布，随代码走。
 # 工具名必须是注册表里真实存在的名字，否则播种时会 422（见 _builtin_catalogs）。
-BUILTIN_CATALOGS: tuple[dict[str, object], ...] = (
+BUILTIN_CATALOGS: tuple[dict[str, Any], ...] = (
     {
         "name": "研发",
         "description": "代码库与版本控制：读写仓库、提交改动。",
@@ -218,7 +219,7 @@ def _seed_current_tenant(db: Session) -> int:
         name = str(spec["name"])
         if name in existing:
             continue
-        tools = [str(item) for item in spec["tools"]]  # type: ignore[union-attr]
+        tools = [str(item) for item in spec["tools"]]
         # 出厂目录只收录注册表里**此刻存在**的工具：
         # 某个内建工具下线时不该让整个播种失败。
         available = set(db.scalars(select(ToolDefinition.name)).all())

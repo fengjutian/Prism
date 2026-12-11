@@ -44,6 +44,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.secret_files import resolve_bootstrap_admin_password
 from app.core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
+from app.db.result import affected_rows
 from app.models.entities import Tenant
 from app.schemas.dto import ErrorEnvelope, PasswordLoginResult
 from app.services.audit.service import AuditService
@@ -120,7 +121,7 @@ def create_initial_admin(
     # A write before checking membership serializes concurrent setup requests.
     # SQLite locks the writer; server databases lock the default tenant row.
     locked = db.execute(update(Tenant).where(Tenant.id == DEFAULT_TENANT).values(updated_at=Tenant.updated_at))
-    if locked.rowcount != 1:
+    if affected_rows(locked) != 1:
         raise AppError(ErrorCode.INTERNAL_ERROR, "服务器尚未完成启动，请稍后重试", status_code=503)
     service = PasswordAuthService(db)
     if service.is_initialized():

@@ -226,7 +226,7 @@ def list_memories(
     if agent_id:
         get_or_404(db, Agent, agent_id, "Agent")
     store = LibraryStore(db, principal.tenant_id)
-    items, total = store.list(agent_id=agent_id, query=q, limit=limit, offset=offset)
+    items, total = store.list_memories(agent_id=agent_id, query=q, limit=limit, offset=offset)
     return Page[MemoryRead](items=[_read(item) for item in items], total=total, limit=limit, offset=offset)
 
 

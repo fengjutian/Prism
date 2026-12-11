@@ -61,6 +61,7 @@ from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
+from app.db.result import affected_rows
 from app.db.session import SessionLocal
 from app.models.entities import QuotaLedger, QuotaLimit, QuotaReservation, now_utc
 from app.services.usage_reporting import tokenizer
@@ -311,7 +312,7 @@ def reserve(
         )
         .execution_options(synchronize_session=False)
     )
-    if result.rowcount == 0:
+    if affected_rows(result) == 0:
         used = _read_usage(db, ledger)
         # **不 rollback**：这是调用方的事务，回滚它会把调用方的工作一起丢掉
         # （比如刚插入的 Run 行）。UPDATE 命中 0 行不是错误，事务仍然有效。

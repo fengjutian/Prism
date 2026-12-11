@@ -197,7 +197,7 @@ def _execute_memory(db: Session, conversation: Conversation) -> tuple[str, str, 
     agent = db.get(Agent, conversation.agent_id)
     if agent is None:
         return "长期记忆", "这个 Agent 现在没有长期记忆。", {"memories": []}
-    items, _ = LibraryStore(db, agent.tenant_id).list(
+    items, _ = LibraryStore(db, agent.tenant_id).list_memories(
         agent_id=conversation.agent_id, limit=20, include_shared=True
     )
 

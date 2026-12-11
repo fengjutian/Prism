@@ -85,7 +85,7 @@ def _call_tool(name: str, arguments: dict[str, Any], *, principal: Principal, db
         if not query:
             return _text("query 不能为空", error=True)
         limit = int(arguments.get("limit") or 8)
-        items, total = store.list(query=query, limit=limit, shared_only=True)
+        items, total = store.list_memories(query=query, limit=limit, shared_only=True)
         lines = [f"共 {total} 条，返回 {len(items)} 条："]
         lines += [f"- [{item.id}] {item.content}" for item in items]
         return _text("\n".join(lines))

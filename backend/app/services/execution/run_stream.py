@@ -23,7 +23,7 @@ import asyncio
 import contextlib
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from typing import Any
 from uuid import uuid4
 
@@ -144,7 +144,7 @@ async def start_run_stream(
     run_id: str | None = None,
     mode: str | None = None,
     image_urls: tuple[str, ...] = (),
-) -> AsyncIterator[dict[str, Any]]:
+) -> AsyncGenerator[dict[str, Any], None]:
     """跑一次流式运行，把事件逐条吐出来。
 
     编排搬自 `api/routes.py` 的 SSE 端点，SSE 与 WebSocket 共用这一份：
@@ -230,7 +230,7 @@ async def replay_run_events(
     after: int = 0,
     poll_seconds: float | None = None,
     max_seconds: float | None = None,
-) -> AsyncIterator[dict[str, Any]]:
+) -> AsyncGenerator[dict[str, Any], None]:
     """回放某次运行**已落库**的事件，并跟随到终态。
 
     与 SSE 端点 `api/v1/execution/run.py` 的回放同一套口径：游标 `after` 之后的

@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
+from app.db.result import affected_rows
 from app.models.entities import ToolQuotaCharge, ToolQuotaLimit, ToolQuotaUsage
 from app.services.usage_reporting.quota import QuotaScope, window_bounds
 
@@ -212,7 +213,7 @@ def charge(
             .values(consumed_calls=ToolQuotaUsage.consumed_calls + 1)
             .execution_options(synchronize_session=False)
         )
-        if result.rowcount == 0:
+        if affected_rows(result) == 0:
             _rollback_charges()
             consumed = db.scalar(select(ToolQuotaUsage.consumed_calls).where(ToolQuotaUsage.id == usage.id))
             raise AppError(

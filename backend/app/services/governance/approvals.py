@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
+from app.db.result import affected_rows
 from app.models.entities import (
     ApprovalFlow,
     ApprovalFlowStep,
@@ -203,7 +204,7 @@ def approve_step(
         .values(**values)
         .execution_options(synchronize_session=False)
     )
-    if result.rowcount == 0:
+    if affected_rows(result) == 0:
         raise AppError(ErrorCode.CONFLICT, "该审批已被处理", status_code=409)
 
     db.add(
@@ -258,7 +259,7 @@ def reject_approval(
         )
         .execution_options(synchronize_session=False)
     )
-    if result.rowcount == 0:
+    if affected_rows(result) == 0:
         raise AppError(ErrorCode.CONFLICT, "该审批已被处理", status_code=409)
 
     db.add(
@@ -322,7 +323,7 @@ def expire_overdue(db: Session, limit: int = 50) -> int:
             )
             .execution_options(synchronize_session=False)
         )
-        if result.rowcount == 0:
+        if affected_rows(result) == 0:
             # 与人工审批并发：人工那条赢了，这里什么都不做
             continue
 

@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.db.result import affected_rows
 from app.models.entities import IndexJob, KnowledgeDocument, now_utc
 from app.services.knowledge_base import originals
 
@@ -262,7 +263,7 @@ def retry_job(db: Session, job: IndexJob) -> IndexJob:
             input_source=index_input_source(job.source_path, job.pending_text),
         )
     )
-    if result.rowcount != 1:
+    if affected_rows(result) != 1:
         raise busy_document()
     db.flush()
     return job
@@ -283,7 +284,7 @@ def begin_document_update(db: Session, document: KnowledgeDocument) -> None:
         )
         .values(update_status=JOB_PENDING, update_error="")
     )
-    if result.rowcount != 1:
+    if affected_rows(result) != 1:
         raise busy_document()
 
 

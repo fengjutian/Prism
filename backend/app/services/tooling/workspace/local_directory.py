@@ -276,11 +276,14 @@ def _windows_final_path(fd: int) -> str:
     import msvcrt
     from ctypes import wintypes
 
-    get_path = ctypes.WinDLL("kernel32", use_last_error=True).GetFinalPathNameByHandleW
+    # WinDLL / get_osfhandle 只在 Windows 存在；CI 在 linux 上跑 mypy，
+    # typeshed 里没有这两个符号，所以就地收窄一次。
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+    get_path = kernel.GetFinalPathNameByHandleW
     get_path.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
     get_path.restype = wintypes.DWORD
     buf = ctypes.create_unicode_buffer(32768)
-    size = get_path(msvcrt.get_osfhandle(fd), buf, len(buf), 0)
+    size = get_path(msvcrt.get_osfhandle(fd), buf, len(buf), 0)  # type: ignore[attr-defined]
     if not 0 < size < len(buf):
         raise OSError("Cannot resolve file handle")
     return buf.value
@@ -310,7 +313,7 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
         # Read only after the OS resolves the opened handle. Reject junctions,
         # symlinks, and aliases whose actual target differs from the expected file.
         path = root.joinpath(*parts)
-        fd = os.open(path, access | os.O_BINARY)
+        fd = os.open(path, access | os.O_BINARY)  # type: ignore[attr-defined]  # O_BINARY 仅 Windows
         try:
             expected = str(path)
             if not expected.startswith("\\\\?\\"):
@@ -465,7 +468,10 @@ def move_local_file(arguments: dict, *, grant_key: str) -> dict:
             if (
                 not stat.S_ISREG(info.st_mode)
                 or info.st_nlink != 1
-                or (info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+                or (
+                    info.st_file_attributes  # type: ignore[attr-defined]  # 仅 Windows
+                    & stat.FILE_ATTRIBUTE_REPARSE_POINT  # type: ignore[attr-defined]
+                )
             ):
                 raise ValueError("Unsupported source file")
             os.rename(source_path, destination_path)

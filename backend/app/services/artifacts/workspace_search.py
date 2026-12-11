@@ -132,7 +132,7 @@ def _search_artifacts(db: Session, query: str, principal: Principal) -> list[Sea
 
 
 def _search_memory(db: Session, query: str, tenant_id: str) -> list[SearchHit]:
-    items = LibraryStore(db, tenant_id).list(query=query, limit=_LIMIT)[0]
+    items = LibraryStore(db, tenant_id).list_memories(query=query, limit=_LIMIT)[0]
     return [
         SearchHit(
             kind="memory",

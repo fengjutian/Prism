@@ -27,6 +27,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.db.result import affected_rows
 from app.models.entities import Agent, SemanticCacheEntry, now_utc
 from app.services.knowledge_base.embeddings import (
     cosine,
@@ -215,13 +216,13 @@ def _trim(db: Session, agent_id: str) -> None:
 
 def clear(db: Session, agent_id: str) -> int:
     result = db.execute(delete(SemanticCacheEntry).where(SemanticCacheEntry.agent_id == agent_id))
-    return int(result.rowcount or 0)
+    return int(affected_rows(result) or 0)
 
 
 def sweep(db: Session) -> int:
     """删除过期条目；由后台循环调用，返回删除行数。"""
     result = db.execute(delete(SemanticCacheEntry).where(SemanticCacheEntry.expires_at <= now_utc()))
-    return int(result.rowcount or 0)
+    return int(affected_rows(result) or 0)
 
 
 def stats(db: Session, agent_id: str) -> dict[str, int]:

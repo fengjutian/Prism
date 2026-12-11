@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.db.result import affected_rows
 from app.models.entities import (
     IndexJob,
     KnowledgeBase,
@@ -99,7 +100,7 @@ def lock_knowledge_base(db: Session, base_id: str) -> None:
         .values(chunk_count=KnowledgeBase.chunk_count)
         .execution_options(synchronize_session=False)
     )
-    if result.rowcount != 1:
+    if affected_rows(result) != 1:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge base not found", status_code=404)
 
 

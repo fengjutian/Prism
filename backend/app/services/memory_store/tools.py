@@ -113,7 +113,7 @@ async def run_memory_tool(
         if not query:
             raise AppError(ErrorCode.VALIDATION_ERROR, "query 不能为空", status_code=422)
         limit = int(arguments.get("limit") or 8)
-        items, _ = store.list(agent_id=agent_id, query=query, limit=limit)
+        items, _ = store.list_memories(agent_id=agent_id, query=query, limit=limit)
         result: dict[str, Any] = {
             "count": len(items),
             "items": [{"id": item.id, "content": item.content, "tags": list(item.tags)} for item in items],

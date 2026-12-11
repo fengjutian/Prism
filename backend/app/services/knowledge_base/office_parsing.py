@@ -8,6 +8,8 @@ from collections.abc import Iterable, Iterator
 from io import BytesIO
 from zipfile import ZipFile
 
+from lxml.etree import _Element
+
 _FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 _MAX_EXPANDED_BYTES = 32 * 1024 * 1024
 _MAX_CELLS = 250_000
@@ -30,7 +32,7 @@ def extract_office(suffix: str, data: bytes) -> str:
     return _parse_docx(stream) if suffix == ".docx" else _parse_xlsx(stream)
 
 
-def _paragraph_text(element: object) -> str:
+def _paragraph_text(element: _Element) -> str:
     """一个 `w:p` 的纯文本。
 
     空段落返回空串（不是 None）——调用方靠它判断要不要保留这一行。

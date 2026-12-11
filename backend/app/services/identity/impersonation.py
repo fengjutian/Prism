@@ -14,7 +14,7 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
@@ -159,7 +159,7 @@ def revoke_grant(db: Session, grant_id: str, *, actor: str) -> ImpersonationGran
     try:
         grant.revoked_at = now_utc()
         db.execute(
-            ImpersonationSession.__table__.update()
+            update(ImpersonationSession)
             .where(
                 ImpersonationSession.grant_id == grant.id,
                 ImpersonationSession.ended_at.is_(None),

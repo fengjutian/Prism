@@ -77,7 +77,7 @@ def export_tenant(db: Session) -> dict[str, Any]:
     rules = db.scalars(select(PolicyRule)).all()
     conversations = db.scalars(select(Conversation)).all()
     messages = db.scalars(select(Message)).all()
-    memories = LibraryStore(db, current_tenant()).list(agent_id=None, limit=5000)[0]
+    memories = LibraryStore(db, current_tenant()).list_memories(agent_id=None, limit=5000)[0]
     bases = db.scalars(select(KnowledgeBase)).all()
     documents = db.scalars(select(KnowledgeDocument)).all()
     jobs = db.scalars(select(CronJob)).all()
