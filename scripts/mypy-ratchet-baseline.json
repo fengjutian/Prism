@@ -1,8 +1,8 @@
 {
   "mypy_version": "mypy 1.14.1 (compiled: yes)",
-  "total": 214,
+  "total": 213,
   "by_code": {
-    "arg-type": 95,
+    "arg-type": 94,
     "attr-defined": 49,
     "valid-type": 10,
     "assignment": 8,
@@ -48,7 +48,7 @@
     "app/api/v1/integrations/bridge_approvals.py": 2,
     "app/api/v1/integrations/channel_admin.py": 1,
     "app/api/v1/integrations/ws.py": 2,
-    "app/api/v1/knowledge/indexing.py": 5,
+    "app/api/v1/knowledge/indexing.py": 4,
     "app/api/v1/knowledge/knowledge.py": 1,
     "app/api/v1/knowledge/memory.py": 1,
     "app/api/v1/knowledge/memory_candidates.py": 1,

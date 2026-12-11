@@ -78,7 +78,11 @@ export function KnowledgeIndexHistory({baseId}: {baseId: string}) {
           <Button size="small" disabled={offset === 0} onClick={() => reload(Math.max(0, offset - pageSize))}>
             {t("上一页")}
           </Button>
-          <Button size="small" disabled={offset + pageSize >= page.total} onClick={() => reload(offset + pageSize)}>
+          <Button
+            size="small"
+            disabled={offset + pageSize >= page.total}
+            onClick={() => reload(offset + pageSize)}
+          >
             {t("下一页")}
           </Button>
         </>

@@ -88,7 +88,7 @@ it("shows when a queued reindex will use existing text instead of the original",
   vi.spyOn(api, "knowledgeBases").mockResolvedValue({items: [base], total: 1, limit: 50, offset: 0});
   vi.spyOn(api, "knowledgeDocuments").mockResolvedValue({items: [doc], total: 1, limit: 50, offset: 0});
   vi.spyOn(api, "knowledgeFolders").mockResolvedValue([]);
-  const reindex = vi.spyOn(api, "reindexKnowledgeDocument").mockResolvedValue({
+  const job = {
     id: "job",
     knowledge_base_id: base.id,
     document_id: doc.id,
@@ -97,8 +97,15 @@ it("shows when a queued reindex will use existing text instead of the original",
     error: "",
     chunk_count: 0,
     attempts: 0,
-    input_source: "existing_text",
+    input_source: "existing_text" as const,
     created_at,
+  };
+  const reindex = vi.spyOn(api, "reindexKnowledgeDocument").mockResolvedValue(job);
+  const history = vi.spyOn(api, "knowledgeIndexJobs").mockResolvedValue({
+    items: [{...job, status: "succeeded"}],
+    total: 1,
+    limit: 20,
+    offset: 0,
   });
   try {
     await act(async () =>
@@ -123,6 +130,17 @@ it("shows when a queued reindex will use existing text instead of the original",
     expect(
       [...document.querySelectorAll('[role="status"]')].map((item) => item.textContent).join(" "),
     ).toContain("将用现有文本重建索引");
+    const details = [...document.querySelectorAll("details")].find(
+      (item) => item.querySelector("summary")?.textContent === "索引任务历史",
+    );
+    expect(details).toBeDefined();
+    await act(async () => {
+      if (!details) return;
+      details.open = true;
+      details.dispatchEvent(new Event("toggle"));
+    });
+    expect(history).toHaveBeenCalledWith(base.id, 0, 20);
+    expect(details?.textContent).toContain("成功 · 现有文本");
   } finally {
     await act(async () => root.unmount());
     container.remove();

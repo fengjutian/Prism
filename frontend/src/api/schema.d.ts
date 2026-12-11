@@ -8809,48 +8809,6 @@ export interface components {
             /** Capabilities */
             capabilities: components["schemas"]["CapabilityRead"][];
         };
-        /** DocumentReindexRead */
-        DocumentReindexRead: {
-            /** Id */
-            id: string;
-            /** Knowledge Base Id */
-            knowledge_base_id: string;
-            /** Document Id */
-            document_id: string;
-            /** Filename */
-            filename: string;
-            /** Status */
-            status: string;
-            /**
-             * Error
-             * @default
-             */
-            error: string;
-            /**
-             * Chunk Count
-             * @default 0
-             */
-            chunk_count: number;
-            /**
-             * Attempts
-             * @default 0
-             */
-            attempts: number;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Started At */
-            started_at?: string | null;
-            /** Finished At */
-            finished_at?: string | null;
-            /**
-             * Input Source
-             * @enum {string}
-             */
-            input_source: "original_file" | "existing_text";
-        };
         /** DownloadJobInput */
         DownloadJobInput: {
             /** Model Name */
@@ -9611,6 +9569,8 @@ export interface components {
             started_at?: string | null;
             /** Finished At */
             finished_at?: string | null;
+            /** Input Source */
+            input_source?: ("original_file" | "existing_text" | "submitted_text") | null;
         };
         /** InstalledModelRead */
         InstalledModelRead: {
@@ -32237,7 +32197,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentReindexRead"];
+                    "application/json": components["schemas"]["IndexJobRead"];
                 };
             };
             /** @description 未认证 */
