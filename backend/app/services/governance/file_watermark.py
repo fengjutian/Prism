@@ -18,6 +18,7 @@ import json
 import struct
 import zipfile
 from pathlib import Path
+from typing import Any
 
 TEXT_SUFFIXES = {".txt", ".md", ".log"}
 OOXML_SUFFIXES = {".docx", ".xlsx", ".pptx"}
@@ -174,7 +175,7 @@ def _pdf_extract(data: bytes) -> str | None:
         return None
     try:
         reader = PdfReader(io.BytesIO(data))
-        metadata = reader.metadata or {}
+        metadata: dict[str, Any] = dict(reader.metadata or {})
         return str(metadata.get("/Keywords") or "") or None
     except Exception:  # noqa: BLE001
         return None

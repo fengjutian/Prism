@@ -393,7 +393,7 @@ def search_by_substring(
             "ORDER BY rowid DESC LIMIT ?",
             (current_tenant(), pattern, int(limit)),
         ).fetchall()
-    return _resolve(db, rows, text)
+    return _resolve(db, [tuple(row) for row in rows], text)
 
 
 def search_by_fts(
@@ -417,7 +417,7 @@ def search_by_fts(
             "ORDER BY rowid DESC LIMIT ?",
             (current_tenant(), expression, int(limit)),
         ).fetchall()
-    return _resolve(db, rows, text)
+    return _resolve(db, [tuple(row) for row in rows], text)
 
 
 def search_content(

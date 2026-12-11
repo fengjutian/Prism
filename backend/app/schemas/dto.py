@@ -79,7 +79,7 @@ class Page[T](BaseModel):
     offset: int
 
 
-def as_read[T](model: type[T], rows: Iterable[Any]) -> list[T]:
+def as_read[T: BaseModel](model: type[T], rows: Iterable[Any]) -> list[T]:
     """把一批 ORM 行转成读取模型，专供 `Page[...]` 的 `items` 用。
 
     路由里写 `Page[AgentRead](items=rows, ...)` 时，`rows` 是 ORM 对象：运行时

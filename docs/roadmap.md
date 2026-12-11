@@ -222,7 +222,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 反而是 8 万多行、400 多个端点的主应用裸奔。直接上「必须 0 错误」不现实——
 2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
 主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。
-截至本文件最后一次更新已降到 **81 条 / 44 个文件**，基线同步收紧。
+截至本文件最后一次更新已降到 **75 条 / 39 个文件**，基线同步收紧。
 
 所以用棘轮而不是一刀切：
 
@@ -259,14 +259,20 @@ Chatscope，JSON 编辑继续使用 Monaco。
       `list_instances`；`scopes`、`_previews`、`diagnostics` 三处容器补标注；
       `me_read()` 去掉 `MeRead` 根本没声明的三个字段——pydantic 默认 `extra=ignore`，
       这三个字段一直被静默丢弃）
-- [ ] 81 → 0。剩下按成因：
-      - **Optional 泄漏（约 13 条）**：要逐条判断「真缺判空」还是「上游已过滤但类型看不见」
+- [x] 第八轮还债：81 → 75（把「命中上限」存成 `hit_limit: int | None` 而不是
+      bool + 让类型检查猜不变量；`dsl` 解析后显式断言 `ast.Expression`；
+      给 `conversation_history` / `run_finalization` / `skill_import` 三处补上真的判空。
+      **顺带修掉第二个真 bug**：`impersonation.create_grant` 里 `(user_agent or None)[:300]`
+      在请求不带 User-Agent 时是 `None[:300]` → TypeError → 500，已加回归测试并用
+      「先还原成旧代码确认测试会红」的方式验证过）
+- [ ] 75 → 0。剩下按成因：
       - **ORM 直接进 DTO（约 6 条）**：`XRead(agent=<ORM>)` 这类非 `Page` 的位置，改法同第六轮
-      - **工具链 / 推断缺口（其余）**：`dict(rows.all())` 的 `Row` 元组形状、`yaml` 之外的存根、
-        `has-type`（条件表达式的分支类型推不出来）等
+      - **`Row` / 容器形状（约 10 条）**：`dict(rows.all())`、`Sequence[Row[...]]` 之类，
+        要显式解包成元组，不能指望 SQLAlchemy 的 `Row` 满足 `Iterable[tuple]`
+      - **其余推断缺口**：`assignment`（`Image` vs `ImageFile`）、`has-type`、`call-arg` 等
 - [ ] `tests/` 尚未纳入棘轮：等 `app/` 清零后再扩
 
-### 两处「类型检查直接换来的修复」
+### 三处「类型检查直接换来的修复」
 
 - **`ErrorCode.PERMISSION_DENIED` 不存在**（`services/connectors/instances.py`）。运行时
   `ErrorCode` 只有 `FORBIDDEN`，那条分支一旦执行就是 `AttributeError` → 500。测试没抓到是因为
@@ -274,5 +280,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
   `require_writable`。
 - **`LibraryStore.list` 遮蔽内建 `list`**。类体里定义的 `list` 方法会让**其后所有注解**里的
   `list[...]` 解析成那个方法，mypy 只能渲染成 `list?` 并报「不可迭代」。表面上像 8 个独立
-  错误，实际是一个命名问题。
+  错误，实际是一个命名问题。`ConnectorService.list` 是同一个坑的第二例。
+- **`(user_agent or None)[:300]`**（`services/identity/impersonation.py`）。没带 `User-Agent`
+  的请求会 `None[:300]` → TypeError。`TestClient` 默认发 `testclient` 这个 UA，
+  所以整条路径在测试里从来没被走到过。
 

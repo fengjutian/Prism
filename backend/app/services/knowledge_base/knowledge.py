@@ -221,7 +221,9 @@ def replace_document_chunks(
     换了 OCR 引擎再来一次）走的就是这条路径——不先删就会留下两份块，
     检索时同一个句子被召回两次，知识库的 chunk_count 也会越滚越大。
     """
-    sections = pages if pages is not None else [(None, text)]
+    sections: list[tuple[int | None, str]] = (
+        [(index, body) for index, body in pages] if pages is not None else [(None, text)]
+    )
     chunks = [
         (page_index + 1 if page_index is not None else None, chunk)
         for page_index, section in sections
@@ -594,7 +596,7 @@ def list_visible_bases(db: Session, *, limit: int = 50, offset: int = 0) -> tupl
         .limit(limit)
         .offset(offset)
     ).all()
-    return items, total
+    return list(items), total
 
 
 def base_stats(db: Session, knowledge_base_id: str) -> tuple[int, int]:
