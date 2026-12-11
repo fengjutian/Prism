@@ -33,13 +33,9 @@ def test_first_message_titles_a_new_conversation(client, agent):
 
 
 def test_first_message_preserves_an_explicit_conversation_title(client, agent):
-    conversation = client.post(
-        f"/api/v1/agents/{agent['id']}/conversations", json={"title": "我的行程"}
-    ).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={"title": "我的行程"}).json()
 
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "南京"}
-    )
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "南京"})
     assert response.status_code == 200
     assert client.get(f"/api/v1/conversations/{conversation['id']}").json()["title"] == "我的行程"
 

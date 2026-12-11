@@ -17,12 +17,11 @@ from app.api.contracts import CONFLICT_ERRORS, INVOKE_ERRORS
 from app.api.deps import require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.pagination import PageParams
+from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import INVOKE_TOOLS, READ, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Run, ToolArtifact, ToolDefinition
-from app.services.execution.run_analysis import tool_snapshot
-from app.core.errors import AppError, ErrorCode
 from app.schemas.dto import (
     AgentToolRead,
     Page,
@@ -30,6 +29,7 @@ from app.schemas.dto import (
     ToolInvokeRequest,
     ToolInvokeResponse,
 )
+from app.services.execution.run_analysis import tool_snapshot
 from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.tool_gateway import ToolGateway
@@ -39,8 +39,13 @@ router = APIRouter()
 
 
 @router.get("/agents/{agent_id}/replication-preflight")
-def replication_preflight(agent_id: str, mode: str = "craft", conversation_id: str | None = None,
-                          _principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)):
+def replication_preflight(
+    agent_id: str,
+    mode: str = "craft",
+    conversation_id: str | None = None,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
     agent = get_or_404(db, Agent, agent_id, "Agent")
     abac.enforce(db, _principal, action="read", resource_type="agent", resource=agent)
     engine = PolicyEngine(db)
@@ -51,13 +56,23 @@ def replication_preflight(agent_id: str, mode: str = "craft", conversation_id: s
         if conversation.agent_id != agent.id:
             raise AppError(ErrorCode.NOT_FOUND, "Conversation not found", status_code=404)
         mode = conversation.mode
-        run_id = db.scalar(select(Run.id).where(Run.agent_id == agent.id, Run.conversation_id == conversation_id)
-                           .order_by(Run.started_at.desc(), Run.id.desc()).limit(1))
+        run_id = db.scalar(
+            select(Run.id)
+            .where(Run.agent_id == agent.id, Run.conversation_id == conversation_id)
+            .order_by(Run.started_at.desc(), Run.id.desc())
+            .limit(1)
+        )
         if run_id:
             snapshot = tool_snapshot(db, run_id)
     checks = []
-    for name in ("browser.navigate", "browser.dom_tree", "local_directory.create", "local_directory.modify",
-                 "workspace.preview.start", "shell.exec"):
+    for name in (
+        "browser.navigate",
+        "browser.dom_tree",
+        "local_directory.create",
+        "local_directory.modify",
+        "workspace.preview.start",
+        "shell.exec",
+    ):
         tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
         reason, stage = "工具未注册", "registration"
         if tool:
@@ -76,7 +91,13 @@ def replication_preflight(agent_id: str, mode: str = "craft", conversation_id: s
                 reason, stage = decision.reason, "ready"
         visibility = "unknown"
         if snapshot and snapshot["known"]:
-            visibility = "direct" if name in snapshot["direct"] else "deferred" if name in snapshot["deferred"] else "absent"
+            visibility = (
+                "direct"
+                if name in snapshot["direct"]
+                else "deferred"
+                if name in snapshot["deferred"]
+                else "absent"
+            )
         checks.append({"name": name, "stage": stage, "reason": reason, "visibility": visibility})
     return {"checks": checks, "last_run_id": snapshot["run_id"] if snapshot else None}
 

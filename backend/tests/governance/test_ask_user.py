@@ -79,9 +79,7 @@ def test_cancel_while_resuming_after_answer(client, agent, conversation, monkeyp
 
     _use(monkeypatch, WaitingProvider([_ask_call(), ModelReply(text="late")]))
     conversation_id = conversation["id"]
-    paused = client.post(
-        f"/api/v1/conversations/{conversation_id}/messages", json={"content": "开始"}
-    ).json()
+    paused = client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"content": "开始"}).json()
     run_id = paused["run_id"]
     with ThreadPoolExecutor(max_workers=1) as executor:
         answer = executor.submit(

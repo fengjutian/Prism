@@ -47,48 +47,121 @@ FRESHNESS = "workspace.preview_freshness"
 REFRESH = "workspace.preview_refresh"
 A11Y = "workspace.check_accessibility"
 COMPARE_TOOLS = "run.compare_tools"
-DIRECTORY_ACTIONS = {READ, START, STATUS, STOP, RUN, BUNDLE, DIAGNOSE, SMOKE, TRACE, RESPONSIVE,
-                     LAYOUT, LINKS, INTERACTION, FRESHNESS, REFRESH, A11Y}
+DIRECTORY_ACTIONS = {
+    READ,
+    START,
+    STATUS,
+    STOP,
+    RUN,
+    BUNDLE,
+    DIAGNOSE,
+    SMOKE,
+    TRACE,
+    RESPONSIVE,
+    LAYOUT,
+    LINKS,
+    INTERACTION,
+    FRESHNESS,
+    REFRESH,
+    A11Y,
+}
 VIEW_SIZE = {"type": "integer", "minimum": 240, "maximum": 3840}
-LAYOUT_REFERENCE = schema({
-    **{key: {"type": "number"} for key in ("x", "y", "width", "height")},
-    "styles": {"type": "object", "additionalProperties": {"type": "string"}},
-    "viewport": schema({"width": VIEW_SIZE, "height": VIEW_SIZE}, ["width", "height"]),
-    "scroll": schema({"x": {"type": "number"}, "y": {"type": "number"}}, ["x", "y"]),
-}, ["x", "y", "width", "height", "viewport"])
+LAYOUT_REFERENCE = schema(
+    {
+        **{key: {"type": "number"} for key in ("x", "y", "width", "height")},
+        "styles": {"type": "object", "additionalProperties": {"type": "string"}},
+        "viewport": schema({"width": VIEW_SIZE, "height": VIEW_SIZE}, ["width", "height"]),
+        "scroll": schema({"x": {"type": "number"}, "y": {"type": "number"}}, ["x", "y"]),
+    },
+    ["x", "y", "width", "height", "viewport"],
+)
 TOOLS = {
-    COMPARE_TOOLS: ("比较同一会话两次运行最后一次模型请求的直接工具与待搜索工具。",
-                    schema({"before": STRING, "after": STRING}, ["before", "after"])),
+    COMPARE_TOOLS: (
+        "比较同一会话两次运行最后一次模型请求的直接工具与待搜索工具。",
+        schema({"before": STRING, "after": STRING}, ["before", "after"]),
+    ),
     REFRESH: ("重新收集当前预览入口的依赖并原址刷新，失败时保留旧快照。", schema({})),
-    A11Y: ("检查预览页面按钮的可访问名称与 Tab 顺序。可指定 opener 和 dialog 选择器测试弹窗焦点及 Esc。",
-           schema({"opener": STRING, "dialog": STRING})),
-    TIMELINE: ("查看本会话一次运行的工具调用耗时与重复读取。默认检查上一轮。",
-               schema({"run_id": STRING})),
-    RUN_COMPARE: ("比较本会话两次运行的耗时、调用次数、重复读取和首次不同的调用。",
-                  schema({"before": STRING, "after": STRING}, ["before", "after"])),
+    A11Y: (
+        "检查预览页面按钮的可访问名称与 Tab 顺序。可指定 opener 和 dialog 选择器测试弹窗焦点及 Esc。",
+        schema({"opener": STRING, "dialog": STRING}),
+    ),
+    TIMELINE: ("查看本会话一次运行的工具调用耗时与重复读取。默认检查上一轮。", schema({"run_id": STRING})),
+    RUN_COMPARE: (
+        "比较本会话两次运行的耗时、调用次数、重复读取和首次不同的调用。",
+        schema({"before": STRING, "after": STRING}, ["before", "after"]),
+    ),
     FRESHNESS: ("对比当前预览快照与授权项目文件，报告已变更、删除及未进入快照的依赖。", schema({})),
-    EXPLAIN_STOP: ("解释当前会话中指定运行的停止原因。省略 run_id 则检查上一次运行。",
-                   schema({"run_id": {"type": "string", "minLength": 1, "maxLength": 40}})),
-    INTERACTION: ("在本地预览重放点击或 Esc，并与原站观察到的可见性或焦点逐步比较。observe 步骤可检查初始状态。",
-                  schema({"steps": {"type": "array", "minItems": 1, "maxItems": 8, "items": schema({
-                      "action": {"enum": ["observe", "click", "escape"]}, "target": STRING,
-                      "selector": STRING, "state": {"enum": ["visible", "hidden", "focused"]}},
-                      ["action", "selector", "state"])}}, ["steps"])),
-    "desktop.backend_status": ("查看当前 Agent Core 的进程 ID、启动时间、版本、提交和本地目录配置状态。", schema({})),
-    LAYOUT: ("比较预览中的元素与 browser.capture_layout 返回的参考布局。差值为预览值减参考值。",
-             schema({"selector": STRING, "reference": LAYOUT_REFERENCE}, ["selector", "reference"])),
+    EXPLAIN_STOP: (
+        "解释当前会话中指定运行的停止原因。省略 run_id 则检查上一次运行。",
+        schema({"run_id": {"type": "string", "minLength": 1, "maxLength": 40}}),
+    ),
+    INTERACTION: (
+        "在本地预览重放点击或 Esc，并与原站观察到的可见性或焦点逐步比较。observe 步骤可检查初始状态。",
+        schema(
+            {
+                "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "items": schema(
+                        {
+                            "action": {"enum": ["observe", "click", "escape"]},
+                            "target": STRING,
+                            "selector": STRING,
+                            "state": {"enum": ["visible", "hidden", "focused"]},
+                        },
+                        ["action", "selector", "state"],
+                    ),
+                }
+            },
+            ["steps"],
+        ),
+    ),
+    "desktop.backend_status": (
+        "查看当前 Agent Core 的进程 ID、启动时间、版本、提交和本地目录配置状态。",
+        schema({}),
+    ),
+    LAYOUT: (
+        "比较预览中的元素与 browser.capture_layout 返回的参考布局。差值为预览值减参考值。",
+        schema({"selector": STRING, "reference": LAYOUT_REFERENCE}, ["selector", "reference"]),
+    ),
     LINKS: ("检查当前预览入口页面的站内链接、页内锚点和静态资源引用。", schema({})),
-    TRACE: ("追踪预览中一个 CSS 选择器对应元素的指定属性，返回计算值、直接匹配的声明和源码位置。",
-            schema({"selector": STRING, "property": STRING,
-                    "width": {"type":"integer","minimum":240,"maximum":3840},
-                    "height":{"type":"integer","minimum":240,"maximum":3840}}, ["selector","property"])),
+    TRACE: (
+        "追踪预览中一个 CSS 选择器对应元素的指定属性，返回计算值、直接匹配的声明和源码位置。",
+        schema(
+            {
+                "selector": STRING,
+                "property": STRING,
+                "width": {"type": "integer", "minimum": 240, "maximum": 3840},
+                "height": {"type": "integer", "minimum": 240, "maximum": 3840},
+            },
+            ["selector", "property"],
+        ),
+    ),
     RESPONSIVE: ("对手机、平板、桌面视口分别检查横向溢出并保存截图。", schema({})),
     BUNDLE: ("从 HTML 入口递归收集静态依赖并报告缺项。", schema({"entry": STRING}, ["entry"])),
     DIAGNOSE: ("在独立浏览器中诊断当前静态预览的 HTTP 错误、JS 异常和可见元素。", schema({})),
-    SMOKE: ("在当前预览上依序填写、点击或断言元素可见。selector 为 CSS 选择器；返回步骤结果和截图。", schema({
-        "steps": {"type": "array", "minItems": 1, "maxItems": 10, "items": schema({
-            "action": {"type": "string", "enum": ["fill", "click", "visible"]},
-            "selector": STRING, "value": {"type": "string"}}, ["action", "selector"])}}, ["steps"])),
+    SMOKE: (
+        "在当前预览上依序填写、点击或断言元素可见。selector 为 CSS 选择器；返回步骤结果和截图。",
+        schema(
+            {
+                "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": schema(
+                        {
+                            "action": {"type": "string", "enum": ["fill", "click", "visible"]},
+                            "selector": STRING,
+                            "value": {"type": "string"},
+                        },
+                        ["action", "selector"],
+                    ),
+                }
+            },
+            ["steps"],
+        ),
+    ),
     READ: (
         "批量读取文本。行号从 1 开始，end_line 包含在内；共返回最多 24000 字符。",
         schema(
@@ -126,8 +199,11 @@ def register(db, names):
     for name in sorted(names):
         existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
         if existing:
-            if (name == START and existing.execution_type == "builtin"
-                    and existing.input_schema == schema({"files": FILES, "entry": STRING}, ["files", "entry"])):
+            if (
+                name == START
+                and existing.execution_type == "builtin"
+                and existing.input_schema == schema({"files": FILES, "entry": STRING}, ["files", "entry"])
+            ):
                 existing.input_schema = TOOLS[START][1]
             continue
         description, input_schema = TOOLS[name]
@@ -138,8 +214,25 @@ def register(db, names):
                 input_schema=input_schema,
                 execution_type="builtin",
                 enabled=True,
-                read_only=name in {READ, STATUS, COMPARE, BUNDLE, DIAGNOSE, TRACE, RESPONSIVE, LAYOUT, LINKS,
-                                   "desktop.backend_status", EXPLAIN_STOP, TIMELINE, RUN_COMPARE, FRESHNESS, A11Y, COMPARE_TOOLS},
+                read_only=name
+                in {
+                    READ,
+                    STATUS,
+                    COMPARE,
+                    BUNDLE,
+                    DIAGNOSE,
+                    TRACE,
+                    RESPONSIVE,
+                    LAYOUT,
+                    LINKS,
+                    "desktop.backend_status",
+                    EXPLAIN_STOP,
+                    TIMELINE,
+                    RUN_COMPARE,
+                    FRESHNESS,
+                    A11Y,
+                    COMPARE_TOOLS,
+                },
                 timeout_seconds=60,
             )
         )
@@ -200,8 +293,8 @@ def preview_authorized(owner, grant_key):
 
 def preview(name, arguments, owner, grant_key):
     if name == FRESHNESS:
-        from app.services.tooling.preview_bundle import bundle
         from app.services.tooling.local_directory import _read_local_bytes
+        from app.services.tooling.preview_bundle import bundle
 
         with _lock:
             active = _previews.get(owner)
@@ -220,9 +313,15 @@ def preview(name, arguments, owner, grant_key):
         deps = bundle(entry, grant_key) if entry not in deleted + unreadable else {}
         added = sorted(set(deps.get("files", [])) - files.keys())
         missing = deps.get("missing_or_unreadable", [])
-        return {"running": True, "fresh": not any((changed, deleted, unreadable, added, missing)),
-                "modified": changed, "deleted": deleted, "unreadable": unreadable,
-                "dependencies_outside_snapshot": added, "missing_dependencies": missing}
+        return {
+            "running": True,
+            "fresh": not any((changed, deleted, unreadable, added, missing)),
+            "modified": changed,
+            "deleted": deleted,
+            "unreadable": unreadable,
+            "dependencies_outside_snapshot": added,
+            "missing_dependencies": missing,
+        }
     with _lock:
         old = _previews.get(owner)
         if name == REFRESH:
@@ -277,7 +376,9 @@ def preview(name, arguments, owner, grant_key):
                 path = unquote(urlsplit(self.path).path)
                 if path.startswith(prefix):
                     key = path[len(prefix) :]
-                elif self.headers.get("Referer", "").startswith(f"http://127.0.0.1:{self.server.server_port}{prefix}"):
+                elif self.headers.get("Referer", "").startswith(
+                    f"http://127.0.0.1:{self.server.server_port}{prefix}"
+                ):
                     self.send_response(302)
                     self.send_header("Location", prefix + quote(path.lstrip("/")))
                     self.end_headers()

@@ -16,10 +16,12 @@ from app.services.tooling.tool_offload import DEFAULT_ALLOWED_TOOLS
 
 def test_timeline_and_comparison(client, agent):
     from datetime import datetime, timedelta
+
     from app.models.entities import Run, ToolInvocation
     from app.services.execution.run_analysis import analyze
 
     start = datetime(2025, 1, 1)
+
     def at(seconds):
         return start + timedelta(seconds=seconds)
 
@@ -28,8 +30,16 @@ def test_timeline_and_comparison(client, agent):
         for key, conversation in [("first", "here"), ("retry", "here"), ("other", "outside")]:
             db.add(Run(id=key, conversation_id=conversation, agent_id=owner, started_at=start, finished_at=at(10)))
         for run_id, left, right in [("first", 1, 6), ("first", 4, 8), ("retry", 1, 3)]:
-            db.add(ToolInvocation(run_id=run_id, tool_name="local_directory.read", status="succeeded",
-                                  started_at=at(left), finished_at=at(right), arguments={"path": "home.css"}))
+            db.add(
+                ToolInvocation(
+                    run_id=run_id,
+                    tool_name="local_directory.read",
+                    status="succeeded",
+                    started_at=at(left),
+                    finished_at=at(right),
+                    arguments={"path": "home.css"},
+                )
+            )
         db.flush()
         report = analyze(db, "run.timeline", {"run_id": "first"}, "now", owner, "here")
         assert report["unattributed_ms"] == 3000
@@ -38,14 +48,22 @@ def test_timeline_and_comparison(client, agent):
         assert diff["first_different_call"]["step"] == 2
         assert not analyze(db, "run.timeline", {"run_id": "other"}, "now", owner, "here")["found"]
         from app.models.entities import RunEvent
+
         pair = {"before": "first", "after": "retry"}
         assert analyze(db, "run.compare_tools", pair, "now", owner, "here")["changes"] is None
         for key, deferred in [("first", ["shell.exec"]), ("retry", [])]:
-            db.add(RunEvent(run_id=key, seq=1, type="model.request",
-                            payload={"tools": ["shell.exec"], "deferred_tools": deferred}))
+            db.add(
+                RunEvent(
+                    run_id=key,
+                    seq=1,
+                    type="model.request",
+                    payload={"tools": ["shell.exec"], "deferred_tools": deferred},
+                )
+            )
         db.flush()
         assert analyze(db, "run.compare_tools", pair, "now", owner, "here")["changes"] == [
-            {"tool": "shell.exec", "before": "deferred", "after": "direct"}]
+            {"tool": "shell.exec", "before": "deferred", "after": "direct"}
+        ]
 
 
 def test_stop_report_is_scoped_to_conversation(client, agent):

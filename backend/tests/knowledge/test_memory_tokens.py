@@ -65,19 +65,24 @@ def test_dedicated_workers_share_only_tenant_memory(client, agent):
     token = _create(client, read_only=False)
     reader = _create(client, label="second-client")
     private = client.post(
-        "/api/v1/memories", json={"content": "Private agent memory", "agent_id": agent["id"]},
+        "/api/v1/memories",
+        json={"content": "Private agent memory", "agent_id": agent["id"]},
     ).json()
     with TestClient(app) as first, TestClient(app) as second:
         assert first.get("/api/v1/memories/tokens").status_code == 404
         assert _rpc(first, token["token"], "initialize").status_code == 200
         assert _rpc(second, token["token"], "initialize").status_code == 200
         saved = _rpc(
-            first, token["token"], "tools/call",
+            first,
+            token["token"],
+            "tools/call",
             {"name": "memory_save", "arguments": {"content": "Shared worker memory"}},
         )
         assert not saved.json()["result"].get("isError")
         found = _rpc(
-            second, reader["token"], "tools/call",
+            second,
+            reader["token"],
+            "tools/call",
             {"name": "memory_search", "arguments": {"query": "Shared worker memory"}},
         )
         assert "Shared worker memory" in found.json()["result"]["content"][0]["text"]

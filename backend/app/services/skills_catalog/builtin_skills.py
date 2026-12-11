@@ -31,13 +31,13 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.models.entities import Skill, ToolDefinition
-from app.services.tooling import workspace_actions
 from app.services.agents.subagents import ensure_spawn_tool
 from app.services.browser.tools import ensure_browser_tools
 from app.services.git.repositories import git_enabled
 from app.services.knowledge_base.knowledge import ensure_knowledge_tool
 from app.services.memory_store.tools import ensure_memory_tools
 from app.services.skills_catalog.skill_import import parse_skill_markdown
+from app.services.tooling import workspace_actions
 from app.services.tooling.agents_tools import ensure_access_tool, ensure_agent_list_tool
 from app.services.tooling.ask_user import ensure_ask_user_tool
 from app.services.tooling.cron_tools import ensure_cron_tools
@@ -174,21 +174,23 @@ def ensure_builtin_skills(db: Session) -> list[str]:
 def ensure_shell_exec_tool(db: Session) -> None:
     if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == "shell.exec")):
         return
-    db.add(ToolDefinition(
-        name="shell.exec",
-        description="在一次性隔离容器中使用 sh 执行命令并返回输出。需要启用执行器并授权。"
-                    "容器不挂载宿主项目目录；不要用此工具启动常驻预览服务。",
-        input_schema={
-            "type": "object",
-            "properties": {"command": {"type": "string", "minLength": 1}},
-            "required": ["command"],
-            "additionalProperties": False,
-        },
-        execution_type="executor",
-        enabled=True,
-        read_only=False,
-        config={"runtime": "shell"},
-    ))
+    db.add(
+        ToolDefinition(
+            name="shell.exec",
+            description="在一次性隔离容器中使用 sh 执行命令并返回输出。需要启用执行器并授权。"
+            "容器不挂载宿主项目目录；不要用此工具启动常驻预览服务。",
+            input_schema={
+                "type": "object",
+                "properties": {"command": {"type": "string", "minLength": 1}},
+                "required": ["command"],
+                "additionalProperties": False,
+            },
+            execution_type="executor",
+            enabled=True,
+            read_only=False,
+            config={"runtime": "shell"},
+        )
+    )
     db.flush()
 
 
@@ -202,8 +204,17 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
     token = set_tenant(tenant_id) if tenant_id else None
     try:
         ensure_shell_exec_tool(db)
-        workspace_actions.register(db, [workspace_actions.COMPARE, "desktop.backend_status", workspace_actions.EXPLAIN_STOP,
-                                        workspace_actions.TIMELINE, workspace_actions.RUN_COMPARE, workspace_actions.COMPARE_TOOLS])
+        workspace_actions.register(
+            db,
+            [
+                workspace_actions.COMPARE,
+                "desktop.backend_status",
+                workspace_actions.EXPLAIN_STOP,
+                workspace_actions.TIMELINE,
+                workspace_actions.RUN_COMPARE,
+                workspace_actions.COMPARE_TOOLS,
+            ],
+        )
         ensure_office_exec_tool(db)
         # 技能管理工具是执行能力，默认不注册（见 skill_manager_tools_enabled）。
         if settings.skill_manager_tools_enabled:

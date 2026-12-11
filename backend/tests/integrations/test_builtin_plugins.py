@@ -152,9 +152,7 @@ def _runnable(entry):
 def _run(entry, arguments, config=None):
     import asyncio
 
-    return asyncio.run(
-        plugins.run_plugin(_runnable(entry), arguments, config=config, timeout=20)
-    )
+    return asyncio.run(plugins.run_plugin(_runnable(entry), arguments, config=config, timeout=20))
 
 
 def test_tool_plugins_run_end_to_end(entries):

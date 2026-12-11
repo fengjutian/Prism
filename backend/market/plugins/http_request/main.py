@@ -82,10 +82,7 @@ def _assert_public(host: str, port: int) -> None:
         except ValueError:
             continue
         if not parsed.is_global:
-            raise Denied(
-                f"{host} 解析到非公网地址 {address}；"
-                "要访问内网请显式开启 allow_private_networks"
-            )
+            raise Denied(f"{host} 解析到非公网地址 {address}；要访问内网请显式开启 allow_private_networks")
 
 
 def _clean_headers(raw: object) -> dict[str, str]:
@@ -241,11 +238,7 @@ def _send(method: str, url: str, headers: dict[str, str], data: bytes, limit: in
         result["text"] = text
 
     if response_headers is not None:
-        picked = {
-            name: response_headers.get(name)
-            for name in RETURNED_HEADERS
-            if response_headers.get(name)
-        }
+        picked = {name: response_headers.get(name) for name in RETURNED_HEADERS if response_headers.get(name)}
         if picked:
             result["headers"] = picked
     return result

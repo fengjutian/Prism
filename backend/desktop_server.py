@@ -57,14 +57,16 @@ def main() -> None:
 
     host = os.environ.get("OAOS_DESKTOP_HOST", "127.0.0.1")
     port = int(os.environ.get("OAOS_DESKTOP_PORT", "18765"))
-    server = uvicorn.Server(uvicorn.Config(
-        app,
-        host=host,
-        port=port,
-        log_level=os.environ.get("LOG_LEVEL", "info").lower(),
-        access_log=False,
-        timeout_graceful_shutdown=5,
-    ))
+    server = uvicorn.Server(
+        uvicorn.Config(
+            app,
+            host=host,
+            port=port,
+            log_level=os.environ.get("LOG_LEVEL", "info").lower(),
+            access_log=False,
+            timeout_graceful_shutdown=5,
+        )
+    )
     if os.environ.get("OAOS_DESKTOP_MANAGED") == "1":
         # EOF also covers abrupt exit of the Tauri host. Let the frozen
         # application exit normally so the onefile loader can clean up.

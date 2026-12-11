@@ -4,7 +4,6 @@ import json
 
 from app.services.tooling.preview_checks import save_evidence
 
-
 NETWORK = """(() => {
   const rows = performance.getEntriesByType('resource');
   const groups = {};
@@ -28,8 +27,10 @@ async def observe(session, profile, name, store, invocation_id, run_id):
 
     await _after_action(session, profile, name)
     client = session._internal.client
-    expression = NETWORK if name.endswith("network_summary") else (
-        "({url:location.href,width:innerWidth,height:innerHeight})"
+    expression = (
+        NETWORK
+        if name.endswith("network_summary")
+        else ("({url:location.href,width:innerWidth,height:innerHeight})")
     )
     response = await client.send("Runtime.evaluate", {"expression": expression, "returnByValue": True})
     content = response["result"]["value"]
@@ -43,9 +44,17 @@ async def observe(session, profile, name, store, invocation_id, run_id):
         return _payload(shot)
     await _after_action(session, profile, name)
     artifacts = await _persist_screenshot(shot, artifact_store=store, invocation_id=invocation_id, run_id=run_id)
-    content.update(dom=tree["content"], screenshot_artifact_id=artifacts[0].get("artifact_id") if artifacts else None)
+    content.update(
+        dom=tree["content"], screenshot_artifact_id=artifacts[0].get("artifact_id") if artifacts else None
+    )
     if store and invocation_id and run_id:
-        key = save_evidence(json.dumps(content, ensure_ascii=False).encode(), store, invocation_id, run_id,
-                            tool=name, filename="page-state.json")
+        key = save_evidence(
+            json.dumps(content, ensure_ascii=False).encode(),
+            store,
+            invocation_id,
+            run_id,
+            tool=name,
+            filename="page-state.json",
+        )
         artifacts.append({"artifact_id": key, "path": "page-state.json"})
     return {"success": True, "content": content, "artifacts": artifacts}

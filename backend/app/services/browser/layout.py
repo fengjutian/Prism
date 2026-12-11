@@ -2,7 +2,6 @@
 
 from app.core.errors import AppError, ErrorCode
 
-
 EXPLAIN_CLICK = """function() {
     const doc = this.ownerDocument;
     const rect = this.getBoundingClientRect();
@@ -53,21 +52,30 @@ async def measure(session, name, arguments):
             await send("DOM.getDocument")
             node_id = (await send("DOM.requestNode", {"objectId": handle}))["nodeId"]
             fonts = await send("CSS.getPlatformFontsForNode", {"nodeId": node_id})
-            result = await send("Runtime.callFunctionOn", {
-                "objectId": handle, "returnByValue": True, "functionDeclaration": """function() {
+            result = await send(
+                "Runtime.callFunctionOn",
+                {
+                    "objectId": handle,
+                    "returnByValue": True,
+                    "functionDeclaration": """function() {
                     const rect = this.getBoundingClientRect();
                     const image = this.localName === 'img';
                     return {tag:this.localName, current_src:image ? this.currentSrc.slice(0,2048) : null,
-                        natural_width:image ? this.naturalWidth : null, natural_height:image ? this.naturalHeight : null,
+                        natural_width:image ? this.naturalWidth : null,
+                        natural_height:image ? this.naturalHeight : null,
                         rendered_width:rect.width, rendered_height:rect.height};
-                }"""})
+                }""",
+                },
+            )
             return {**result["result"]["value"], "fonts": fonts["fonts"]}
         result = await send(
             "Runtime.callFunctionOn",
             {
                 "objectId": handle,
                 "returnByValue": True,
-                "functionDeclaration": EXPLAIN_CLICK if name == "browser.explain_click" else """function() {
+                "functionDeclaration": EXPLAIN_CLICK
+                if name == "browser.explain_click"
+                else """function() {
               const rect = this.getBoundingClientRect(), css = getComputedStyle(this);
               const styles = {};
               for (const key of ['color','backgroundColor','fontFamily','fontSize','fontWeight',

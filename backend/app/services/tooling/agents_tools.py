@@ -104,14 +104,22 @@ ACCESS_TOOL = "agent.explain_tool_access"
 def ensure_access_tool(db: Session) -> None:
     if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == ACCESS_TOOL)):
         return
-    db.add(ToolDefinition(
-        name=ACCESS_TOOL,
-        description="检查指定工具在当前 Agent 的注册、启用、绑定、策略裁决和本轮可见状态。",
-        input_schema={"type": "object", "properties": {
-            "tool_name": {"type": "string", "minLength": 1, "maxLength": 256}},
-            "required": ["tool_name"], "additionalProperties": False},
-        execution_type="builtin", enabled=True, read_only=True, timeout_seconds=10,
-    ))
+    db.add(
+        ToolDefinition(
+            name=ACCESS_TOOL,
+            description="检查指定工具在当前 Agent 的注册、启用、绑定、策略裁决和本轮可见状态。",
+            input_schema={
+                "type": "object",
+                "properties": {"tool_name": {"type": "string", "minLength": 1, "maxLength": 256}},
+                "required": ["tool_name"],
+                "additionalProperties": False,
+            },
+            execution_type="builtin",
+            enabled=True,
+            read_only=True,
+            timeout_seconds=10,
+        )
+    )
     db.flush()
 
 
@@ -119,16 +127,24 @@ def explain_access(db: Session, name: str, agent_id: str | None, offered: list[s
     from app.services.governance.policy import PolicyEngine
 
     tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
-    result = {"tool_name": name, "registered": tool is not None,
-              "offered_this_turn": None if offered is None else name in offered}
+    result = {
+        "tool_name": name,
+        "registered": tool is not None,
+        "offered_this_turn": None if offered is None else name in offered,
+    }
     if tool is None:
         return result
     agent = db.get(Agent, agent_id) if agent_id else None
     engine = PolicyEngine(db)
     rule = engine.evaluate(agent_id=agent_id, tool_name=name)
     decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
-    return {**result, "enabled": tool.enabled,
-            "binding_allows": not agent or not agent.tool_names or name in agent.tool_names,
-            "directory_guard_enabled": engine.directory_guard_enabled(agent_id),
-            "rule_id": rule.rule_id, "rule_effect": rule.effect,
-            "policy_allowed": decision.allowed, "reason": decision.reason}
+    return {
+        **result,
+        "enabled": tool.enabled,
+        "binding_allows": not agent or not agent.tool_names or name in agent.tool_names,
+        "directory_guard_enabled": engine.directory_guard_enabled(agent_id),
+        "rule_id": rule.rule_id,
+        "rule_effect": rule.effect,
+        "policy_allowed": decision.allowed,
+        "reason": decision.reason,
+    }

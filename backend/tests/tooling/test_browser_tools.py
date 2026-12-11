@@ -759,7 +759,9 @@ def test_real_browser_smoke(client, monkeypatch, tmp_path):
 @pytest.mark.skipif(not os.environ.get("BROWSER_E2E"), reason="需要真实 Chrome")
 def test_wait_for_stable_reports_pending_selector():
     import asyncio
+
     from playwright.async_api import async_playwright
+
     from app.core.config import settings
     from app.services.browser.stability import wait_for_stable
 
@@ -781,15 +783,19 @@ def test_wait_for_stable_reports_pending_selector():
 @pytest.mark.skipif(not os.environ.get("BROWSER_E2E"), reason="需要真实 Chrome")
 def test_explain_click_hit_testing():
     from types import SimpleNamespace
+
     from playwright.async_api import async_playwright
+
     from app.services.browser.layout import measure
 
     async def run():
         async with async_playwright() as playwright:
             browser = await playwright.chromium.launch(executable_path=settings.browser_chrome_bin or None)
             page = await browser.new_page()
-            await page.set_content('<button id="b" onclick="this.remove()"><span>Allow</span></button>'
-                                   '<div id="cover" style="position:fixed;inset:0"></div>')
+            await page.set_content(
+                '<button id="b" onclick="this.remove()"><span>Allow</span></button>'
+                '<div id="cover" style="position:fixed;inset:0"></div>'
+            )
             client = await page.context.new_cdp_session(page)
             root = (await client.send("DOM.getDocument"))["root"]["nodeId"]
             node = (await client.send("DOM.querySelector", {"nodeId": root, "selector": "#b"}))["nodeId"]
@@ -807,7 +813,9 @@ def test_explain_click_hit_testing():
             assert (await inspect())["reason"] == "disabled"
             await page.locator("#b").evaluate("el => el.style.transform = 'translateY(200vh)'")
             assert (await inspect())["reason"] == "outside_viewport"
-            await page.set_content('<img id="asset" style="width:30px" src="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'10\' height=\'5\'/%3E"><p>Hello</p>')
+            await page.set_content(
+                "<img id=\"asset\" style=\"width:30px\" src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='5'/%3E\"><p>Hello</p>"
+            )
             root = (await client.send("DOM.getDocument"))["root"]["nodeId"]
             node = (await client.send("DOM.querySelector", {"nodeId": root, "selector": "img"}))["nodeId"]
             image = await measure(session, "browser.inspect_assets", {"ref": "asset"})

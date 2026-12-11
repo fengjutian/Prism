@@ -28,7 +28,7 @@ def test_runner_executes_script_and_records_counts(client, monkeypatch, tmp_path
         encoding="utf-8",
     )
     (site / "a.html").write_text(
-        '<html><head><title>A</title></head><body>Alpha</body></html>',
+        "<html><head><title>A</title></head><body>Alpha</body></html>",
         encoding="utf-8",
     )
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(site))

@@ -40,11 +40,10 @@ from app.services.integrations.mcp_client import McpError
 from app.services.integrations.mcp_pool import get_mcp_pool
 from app.services.integrations.mcp_servers import TRANSPORT_HTTP, known_server_names, resolve_mcp_server
 from app.services.integrations.plugins import find_plugin, run_plugin
-from app.services.tooling.ask_user import ASK_USER_TOOL, run_ask_user
-from app.services.tooling.isolated_plugin import run_isolated_plugin
 from app.services.tooling import workspace_actions
+from app.services.tooling.ask_user import ASK_USER_TOOL, run_ask_user
 from app.services.tooling.backend_status import backend_status
-from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREATE_TOOL
+from app.services.tooling.isolated_plugin import run_isolated_plugin
 from app.services.tooling.local_directory import (
     CHECK_LINKS_TOOL_NAME,
     DOCUMENT_TOOL_NAME,
@@ -63,6 +62,7 @@ from app.services.tooling.local_directory import (
     read_local_file,
     stat_local_file,
 )
+from app.services.tooling.local_directory import CREATE_TOOL_NAME as LOCAL_CREATE_TOOL
 from app.services.tooling.local_directory import TOOL_NAME as LOCAL_READ_TOOL
 from app.services.tooling.local_directory import WRITE_TOOL_NAME as LOCAL_WRITE_TOOL
 from app.services.tooling.local_directory_tree import (
@@ -209,30 +209,59 @@ async def _execute_builtin(
             from app.services.tooling.preview_bundle import bundle
 
             return await asyncio.to_thread(bundle, arguments["entry"], directory_grant_key)
-        if tool.name in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE, workspace_actions.TRACE,
-                         workspace_actions.RESPONSIVE, workspace_actions.LAYOUT, workspace_actions.LINKS,
-                         workspace_actions.INTERACTION, workspace_actions.A11Y}:
+        if tool.name in {
+            workspace_actions.DIAGNOSE,
+            workspace_actions.SMOKE,
+            workspace_actions.TRACE,
+            workspace_actions.RESPONSIVE,
+            workspace_actions.LAYOUT,
+            workspace_actions.LINKS,
+            workspace_actions.INTERACTION,
+            workspace_actions.A11Y,
+        }:
             from app.services.browser.tools import browser_enabled
             from app.services.tooling.preview_checks import inspect_preview, save_evidence
 
             if not browser_enabled():
                 raise AppError(ErrorCode.POLICY_DENIED, "浏览器工具未启用", status_code=403)
-            status = await asyncio.to_thread(workspace_actions.preview, workspace_actions.STATUS, {}, agent_id, directory_grant_key)
+            status = await asyncio.to_thread(
+                workspace_actions.preview, workspace_actions.STATUS, {}, agent_id, directory_grant_key
+            )
             if not status.get("ready"):
                 raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "请先启动可访问的项目预览", status_code=422)
             if tool.name not in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE}:
                 from app.services.tooling.preview_styles import check_responsive, trace_style
-                from app.services.tooling.preview_validation import check_accessibility, compare_interaction, compare_layout, verify_links
+                from app.services.tooling.preview_validation import (
+                    check_accessibility,
+                    compare_interaction,
+                    compare_layout,
+                    verify_links,
+                )
 
-                inspection = {workspace_actions.TRACE: trace_style, workspace_actions.RESPONSIVE: check_responsive,
-                              workspace_actions.LAYOUT: compare_layout, workspace_actions.LINKS: verify_links,
-                              workspace_actions.INTERACTION: compare_interaction, workspace_actions.A11Y: check_accessibility}[tool.name]
-                inspection_args = {"entry_url": status["url"]} if tool.name == workspace_actions.LINKS else arguments
-                report, images = await asyncio.to_thread(inspect_preview, status["url"], inspection=inspection, arguments=inspection_args)
+                inspection = {
+                    workspace_actions.TRACE: trace_style,
+                    workspace_actions.RESPONSIVE: check_responsive,
+                    workspace_actions.LAYOUT: compare_layout,
+                    workspace_actions.LINKS: verify_links,
+                    workspace_actions.INTERACTION: compare_interaction,
+                    workspace_actions.A11Y: check_accessibility,
+                }[tool.name]
+                inspection_args = (
+                    {"entry_url": status["url"]} if tool.name == workspace_actions.LINKS else arguments
+                )
+                report, images = await asyncio.to_thread(
+                    inspect_preview, status["url"], inspection=inspection, arguments=inspection_args
+                )
                 if artifact_store and invocation_id and run_id:
                     for view, image in zip(report.get("viewports", []), images, strict=True):
-                        view["screenshot_artifact_id"] = save_evidence(image, artifact_store, invocation_id, run_id,
-                            tool=tool.name, filename=f"viewport-{view['width']}.png")
+                        view["screenshot_artifact_id"] = save_evidence(
+                            image,
+                            artifact_store,
+                            invocation_id,
+                            run_id,
+                            tool=tool.name,
+                            filename=f"viewport-{view['width']}.png",
+                        )
                 return report
             report, image = await asyncio.to_thread(inspect_preview, status["url"], arguments.get("steps"))
             if image and artifact_store and invocation_id and run_id:
@@ -242,7 +271,9 @@ async def _execute_builtin(
             return await workspace_actions.run_script(arguments, directory_grant_key)
         if tool.name == workspace_actions.READ:
             return await asyncio.to_thread(workspace_actions.read_many, arguments, directory_grant_key)
-        return await asyncio.to_thread(workspace_actions.preview, tool.name, arguments, agent_id, directory_grant_key)
+        return await asyncio.to_thread(
+            workspace_actions.preview, tool.name, arguments, agent_id, directory_grant_key
+        )
     async_impl = BUILTIN_ASYNC_IMPLEMENTATIONS.get(tool.name)
     if async_impl is not None:
         try:

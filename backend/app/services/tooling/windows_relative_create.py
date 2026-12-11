@@ -3,8 +3,8 @@
 import ctypes
 import msvcrt
 import os
-from ctypes import wintypes
 from contextlib import contextmanager
+from ctypes import wintypes
 from pathlib import Path
 
 

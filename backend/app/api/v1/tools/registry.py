@@ -87,7 +87,10 @@ def list_tools(
         ("workspace", or_(name.startswith("workspace."), name.startswith("local_directory.", autoescape=True))),
         ("artifacts", or_(name.startswith("artifact."), name == "send_file_to_user")),
         ("git", name.startswith("git.")),
-        ("knowledge", or_(name.startswith("knowledge_", autoescape=True), name.startswith("memory_", autoescape=True))),
+        (
+            "knowledge",
+            or_(name.startswith("knowledge_", autoescape=True), name.startswith("memory_", autoescape=True)),
+        ),
         ("agents", name.in_(["agent_list", "spawn_subagent", "ask_user_question", "write_todos"])),
         ("automation", name.startswith("cronjob.")),
         ("skills", name.startswith("skill.")),
@@ -99,8 +102,9 @@ def list_tools(
     classification = case(*[(condition, key) for key, condition in groups], else_="general")
     filters = [classification == category] if category else []
     total = count_rows(db, ToolDefinition, *filters)
-    rows = db.execute(select(ToolDefinition, classification).where(*filters)
-                      .order_by(name).limit(page.limit).offset(page.offset))
+    rows = db.execute(
+        select(ToolDefinition, classification).where(*filters).order_by(name).limit(page.limit).offset(page.offset)
+    )
     return Page[ToolRead](
         items=[_tool_read(item).model_copy(update={"category": key}) for item, key in rows],
         total=total,

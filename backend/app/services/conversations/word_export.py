@@ -16,9 +16,7 @@ WORD_REQUEST = re.compile(
     r"|\b(?:write|create|generate|export|deliver|save|provide)\b[^.!?\n]{0,100}\b(?:word document|docx)\b",
     re.IGNORECASE | re.ASCII,
 )
-ATTACHMENT_PREFIX = re.compile(
-    r"\A(?:(?:\[Attachment: [^\n]*\n[\s\S]*?\n\[/Attachment\]|\[Image: [^\n]*\])\s*)+"
-)
+ATTACHMENT_PREFIX = re.compile(r"\A(?:(?:\[Attachment: [^\n]*\n[\s\S]*?\n\[/Attachment\]|\[Image: [^\n]*\])\s*)+")
 
 
 def requests_word(content: str) -> bool:

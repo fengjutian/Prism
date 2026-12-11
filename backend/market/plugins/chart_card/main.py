@@ -58,8 +58,7 @@ def _normalise(arguments: dict) -> dict:
             raise Invalid(f"series[{index}].values 必须是数组")
         if len(values) != len(clean_labels):
             raise Invalid(
-                f"series[{index}].values 有 {len(values)} 个值，"
-                f"labels 有 {len(clean_labels)} 个，两者必须一致"
+                f"series[{index}].values 有 {len(values)} 个值，labels 有 {len(clean_labels)} 个，两者必须一致"
             )
         clean_series.append({"name": name[:60], "values": [_as_number(v) for v in values]})
 

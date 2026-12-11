@@ -47,7 +47,13 @@ from app.services.integrations.plugin_config import resolve_config as resolve_pl
 from app.services.integrations.plugin_hooks import apply_after_tool, apply_before_tool
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
 from app.services.memory_store.tools import MEMORY_TOOL_NAMES
-from app.services.tooling.agents_tools import ACCESS_TOOL, AGENT_LIST_TOOL, ensure_access_tool, explain_access, run_agent_list
+from app.services.tooling.agents_tools import (
+    ACCESS_TOOL,
+    AGENT_LIST_TOOL,
+    ensure_access_tool,
+    explain_access,
+    run_agent_list,
+)
 from app.services.tooling.ask_user import ASK_USER_TOOL
 from app.services.tooling.cron_tools import CRON_TOOL_NAMES, run_cron_tool
 from app.services.tooling.current_time import CURRENT_TIME_TOOL
@@ -423,7 +429,11 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name == FILES_TOOL:
                 # 产物清单按会话归档：需要 conversation_id 才能圈定范围。
                 result = run_files_tool(self._db, arguments, conversation_id=conversation_id)
-            elif tool.execution_type == "builtin" and tool.name in {"run.timeline", "run.compare", "run.compare_tools"}:
+            elif tool.execution_type == "builtin" and tool.name in {
+                "run.timeline",
+                "run.compare",
+                "run.compare_tools",
+            }:
                 from app.services.execution.run_analysis import analyze
 
                 result = analyze(self._db, tool.name, arguments, run_id, agent_id, conversation_id)

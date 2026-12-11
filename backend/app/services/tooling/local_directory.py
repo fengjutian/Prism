@@ -44,16 +44,25 @@ EXPORT_ZIP_TOOL_NAME = "workspace.export_zip"
 MOVE_TOOL_NAME = "local_directory.move"
 LOCAL_DIRECTORY_WRITE_TOOLS = frozenset(
     {
-        WRITE_TOOL_NAME, CREATE_TOOL_NAME, EDIT_TOOL_NAME, MKDIR_TOOL_NAME,
-        DOWNLOAD_TOOL_NAME, EXPORT_ZIP_TOOL_NAME, MOVE_TOOL_NAME,
+        WRITE_TOOL_NAME,
+        CREATE_TOOL_NAME,
+        EDIT_TOOL_NAME,
+        MKDIR_TOOL_NAME,
+        DOWNLOAD_TOOL_NAME,
+        EXPORT_ZIP_TOOL_NAME,
+        MOVE_TOOL_NAME,
     }
 )
-LOCAL_DIRECTORY_TOOLS = LOCAL_DIRECTORY_WRITE_TOOLS | workspace_actions.DIRECTORY_ACTIONS | {
-    TOOL_NAME,
-    STAT_TOOL_NAME,
-    DOCUMENT_TOOL_NAME,
-    CHECK_LINKS_TOOL_NAME,
-}
+LOCAL_DIRECTORY_TOOLS = (
+    LOCAL_DIRECTORY_WRITE_TOOLS
+    | workspace_actions.DIRECTORY_ACTIONS
+    | {
+        TOOL_NAME,
+        STAT_TOOL_NAME,
+        DOCUMENT_TOOL_NAME,
+        CHECK_LINKS_TOOL_NAME,
+    }
+)
 MAX_BYTES = 128 * 1024
 # 文档抽取读的是**原始字节**，比纯文本大得多：PDF / docx 动辄几 MB。
 MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
@@ -120,7 +129,9 @@ def ensure_local_directory_tool(db: Session) -> None:
                     "properties": {
                         "path": {"type": "string", "maxLength": 1024},
                         "files": {
-                            "type": "array", "minItems": 1, "maxItems": 200,
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 200,
                             "items": {"type": "string", "maxLength": 1024},
                         },
                     },
@@ -165,7 +176,11 @@ def ensure_local_directory_tool(db: Session) -> None:
         )
     for name, description, read_only in (
         (TOOL_NAME, "Read a UTF-8 text file from the authorized local directory.", True),
-        (STAT_TOOL_NAME, "Read a regular file's size and modification time in the authorized local directory.", True),
+        (
+            STAT_TOOL_NAME,
+            "Read a regular file's size and modification time in the authorized local directory.",
+            True,
+        ),
         (CHECK_LINKS_TOOL_NAME, "Check local resource references in one HTML or CSS file.", True),
         (
             WRITE_TOOL_NAME,
@@ -384,9 +399,7 @@ class _ResourceLinks(HTMLParser):
         self.references: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.references.extend(
-            value for name, value in attrs if name in {"href", "src", "poster"} and value
-        )
+        self.references.extend(value for name, value in attrs if name in {"href", "src", "poster"} and value)
 
 
 def check_workspace_links(arguments: dict, *, grant_key: str) -> dict:
@@ -447,8 +460,10 @@ def move_local_file(arguments: dict, *, grant_key: str) -> dict:
             if _directory_snapshot() != (root, grant_key):
                 raise ValueError("Directory authorization has changed")
             info = source_path.lstat()
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or (
-                info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or (info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
             ):
                 raise ValueError("Unsupported source file")
             os.rename(source_path, destination_path)
@@ -490,7 +505,9 @@ def export_workspace_zip(arguments: dict, *, grant_key: str) -> dict:
             size = stream.write(buffer.getbuffer())
         return {"path": output, "files": len(files), "bytes_written": size}
     except (OSError, ValueError) as exc:
-        raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "无法导出 ZIP，请检查文件、大小和目标路径", status_code=422) from exc
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED, "无法导出 ZIP，请检查文件、大小和目标路径", status_code=422
+        ) from exc
 
 
 def stat_local_file(arguments: dict, *, grant_key: str) -> dict:
@@ -580,8 +597,7 @@ def read_local_document(
         "text": chunk,
         "eof": offset + len(chunk) >= len(text),
         "hint": (
-            "已抽成纯文本。eof=false 时用 offset 继续读下一段；"
-            "回答里引用原文时不要改写成大意。"
+            "已抽成纯文本。eof=false 时用 offset 继续读下一段；回答里引用原文时不要改写成大意。"
             if offset + len(chunk) < len(text)
             else "已抽成纯文本。"
         ),
@@ -774,7 +790,9 @@ async def download_local_file(arguments: dict, *, grant_key: str) -> dict:
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, str(exc), status_code=422) from exc
     except OSError as exc:
         raise AppError(
-            ErrorCode.TOOL_EXECUTION_FAILED, "无法写入新文件，请检查授权目录、父目录和目标文件名。", status_code=422
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            "无法写入新文件，请检查授权目录、父目录和目标文件名。",
+            status_code=422,
         ) from exc
 
 

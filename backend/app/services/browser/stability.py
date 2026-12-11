@@ -6,7 +6,6 @@ from time import monotonic
 
 from app.core.errors import AppError, ErrorCode
 
-
 SAMPLE = """(selector => {
     const element = selector ? document.querySelector(selector) : document.documentElement;
     const visible = el => el && el.checkVisibility() && el.getBoundingClientRect().width > 0
@@ -38,9 +37,11 @@ async def wait_for_stable(client, selector, timeout_ms):
     expression = SAMPLE + "(" + json.dumps(selector) + ")"
     while monotonic() < deadline:
         try:
-            response = await asyncio.wait_for(client.send("Runtime.evaluate", {
-                "expression": expression, "returnByValue": True}), deadline - monotonic())
-        except asyncio.TimeoutError:
+            response = await asyncio.wait_for(
+                client.send("Runtime.evaluate", {"expression": expression, "returnByValue": True}),
+                deadline - monotonic(),
+            )
+        except TimeoutError:
             pending = ["observation_timeout"]
             break
         if "exceptionDetails" in response:
@@ -54,5 +55,5 @@ async def wait_for_stable(client, selector, timeout_ms):
             pending.append("layout")
         if not pending:
             break
-        await asyncio.sleep(min(.1, max(0, deadline - now)))
+        await asyncio.sleep(min(0.1, max(0, deadline - now)))
     return {"stable": not pending, "pending": pending, "elapsed_ms": round((monotonic() - start) * 1000)}

@@ -69,16 +69,20 @@ def test_refresh_preserves_url_and_previous_good_snapshot(project, monkeypatch):
 
 
 def test_accessibility_keyboard_and_names(project, monkeypatch):
-    from app.services.tooling.preview_validation import check_accessibility
     from app.services.tooling.preview_checks import inspect_preview
+    from app.services.tooling.preview_validation import check_accessibility
 
     root, grant = project
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
-    (root / "index.html").write_text('<button id="open" onclick="drawer.showModal()">Open</button><button></button>'
-                                     '<dialog id="drawer"><input autofocus><button>OK</button></dialog>')
+    (root / "index.html").write_text(
+        '<button id="open" onclick="drawer.showModal()">Open</button><button></button>'
+        '<dialog id="drawer"><input autofocus><button>OK</button></dialog>'
+    )
     url = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)["url"]
     try:
-        report, _ = inspect_preview(url, inspection=check_accessibility, arguments={"opener": "#open", "dialog": "#drawer"})
+        report, _ = inspect_preview(
+            url, inspection=check_accessibility, arguments={"opener": "#open", "dialog": "#drawer"}
+        )
         assert report["unnamed_button_count"] == 1 and report["tab_order_sample"]
         assert report["dialog"] == dict(opened=True, tab_inside=True, escape_closed=True, focus_returned=True)
     finally:
@@ -110,14 +114,19 @@ def test_style_winners_and_responsive_overflow(project, monkeypatch):
 
     root, grant = project
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
-    (root / "index.html").write_text('<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="home.css"><input id="q">')
+    (root / "index.html").write_text(
+        '<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="home.css"><input id="q">'
+    )
     (root / "base.css").write_text("#q {width:300px}")
     (root / "home.css").write_text("#q {width:480px}\n@media(max-width:600px){\n#q {width:440px}\n}")
     started = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)
     try:
         for width, line, expected in [(1440, 1, "480px"), (390, 3, "440px")]:
-            result, _ = inspect_preview(started["url"], inspection=trace_style,
-                                        arguments={"selector": "#q", "property": "width", "width": width})
+            result, _ = inspect_preview(
+                started["url"],
+                inspection=trace_style,
+                arguments={"selector": "#q", "property": "width", "width": width},
+            )
             assert result["computed"] == expected
             winner = result["winning_declaration"]
             assert winner["source"].endswith("/home.css") and winner["line"] == line
@@ -148,17 +157,33 @@ def test_layout_difference_and_link_targets(project, monkeypatch):
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
     (root / "index.html").write_text(
         '<div id="q" style="width:80px">Q</div><a href="#q">OK</a>'
-        '<a href="#missing">missing</a><img src="absent.png"><a href="https://example.org">external</a>')
+        '<a href="#missing">missing</a><img src="absent.png"><a href="https://example.org">external</a>'
+    )
     url = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)["url"]
     try:
-        report, _ = inspect_preview(url, inspection=compare_layout, arguments={
-            "selector": "#q", "reference": {"x": 8, "y": 8, "width": 104, "height": 20,
-                "viewport": {"width": 800, "height": 600}, "styles": {"fontSize": "20px"}}})
+        report, _ = inspect_preview(
+            url,
+            inspection=compare_layout,
+            arguments={
+                "selector": "#q",
+                "reference": {
+                    "x": 8,
+                    "y": 8,
+                    "width": 104,
+                    "height": 20,
+                    "viewport": {"width": 800, "height": 600},
+                    "styles": {"fontSize": "20px"},
+                },
+            },
+        )
         assert report["delta_px"]["width"] == -24
         assert report["style_changes"]["fontSize"]["actual"] == "16px"
         report, _ = inspect_preview(url, inspection=verify_links, arguments={"entry_url": url})
         assert report["checked"] == 3
-        assert {row["target"] for row in report["failures"]} == {url + "#missing", url.replace("index.html", "absent.png")}
+        assert {row["target"] for row in report["failures"]} == {
+            url + "#missing",
+            url.replace("index.html", "absent.png"),
+        }
     finally:
         actions.preview(actions.STOP, {}, "a", grant)
 
@@ -229,13 +254,16 @@ def test_compare_interaction_drawer(project, monkeypatch):
     root, grant = project
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
     (root / "index.html").write_text(
-        '<button id="open" onclick="drawer.showModal()">Open</button><dialog id="drawer"><input autofocus></dialog>')
+        '<button id="open" onclick="drawer.showModal()">Open</button><dialog id="drawer"><input autofocus></dialog>'
+    )
     url = actions.preview(actions.START, {"entry": "index.html"}, "a", grant)["url"]
-    steps = [{"action": "observe", "selector": "dialog", "state": "hidden"},
-             {"action": "click", "target": "#open", "selector": "input", "state": "focused"},
-             {"action": "escape", "selector": "dialog", "state": "hidden"},
-             {"action": "observe", "selector": "#open", "state": "focused"},
-             {"action": "observe", "selector": "dialog", "state": "visible"}]
+    steps = [
+        {"action": "observe", "selector": "dialog", "state": "hidden"},
+        {"action": "click", "target": "#open", "selector": "input", "state": "focused"},
+        {"action": "escape", "selector": "dialog", "state": "hidden"},
+        {"action": "observe", "selector": "#open", "state": "focused"},
+        {"action": "observe", "selector": "dialog", "state": "visible"},
+    ]
     try:
         report, _ = inspect_preview(url, inspection=compare_interaction, arguments={"steps": steps})
         assert [row["matched"] for row in report["steps"]] == [True, True, True, True, False]

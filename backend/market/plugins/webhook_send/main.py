@@ -71,10 +71,7 @@ def _assert_public(host: str, port: int) -> None:
         except ValueError:
             continue
         if not parsed.is_global:
-            raise Invalid(
-                f"{host} 解析到非公网地址 {address}；"
-                "要推内网机器人请显式开启 allow_private_networks"
-            )
+            raise Invalid(f"{host} 解析到非公网地址 {address}；要推内网机器人请显式开启 allow_private_networks")
 
 
 class _NoRedirect(request.HTTPRedirectHandler):

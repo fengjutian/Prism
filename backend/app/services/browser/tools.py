@@ -141,28 +141,77 @@ class BrowserTool:
 
 
 BROWSER_TOOLS: tuple[BrowserTool, ...] = (
-    BrowserTool("browser.wait_for_stable", "等待目标可见、字体和可见图片加载完成，采样布局连续稳定至少 300 毫秒。",
-                {"type": "object", "properties": {
-                    "selector": {"type": "string", "minLength": 1, "maxLength": 512},
-                    "timeout_ms": {"type": "integer", "minimum": 500, "maximum": 15000}},
-                 "additionalProperties": False}, True),
-    BrowserTool("browser.capture_state", "同一次操作记录当前页面 URL、视口、DOM 树和截图产物。",
-                {"type": "object", "properties": {}, "additionalProperties": False}, True),
-    BrowserTool("browser.network_summary", "汇总当前文档的资源类型、状态及加载耗时。",
-                {"type": "object", "properties": {}, "additionalProperties": False}, True),
-    BrowserTool("browser.inspect_assets", "检查指定元素实际选中的图片、固有及显示尺寸，以及 Chromium 实际用于渲染文字的字体。",
-                {"type": "object", "properties": {"ref": {"type": "string", "minLength": 1}},
-                 "required": ["ref"], "additionalProperties": False}, True),
-    BrowserTool("browser.explain_click", "检查 DOM ref 在当前文档可见区域中心的点击命中、遮挡和禁用状态。只诊断，不触发点击。",
-                {"type": "object", "properties": {"ref": {"type": "string", "minLength": 1}},
-                 "required": ["ref"], "additionalProperties": False}, True),
-    BrowserTool("browser.capture_layout", "读取最近一次 DOM 树中元素 ref 的位置、尺寸和计算样式。",
-                {"type": "object", "properties": {"ref": {"type": "string", "minLength": 1}},
-                 "required": ["ref"], "additionalProperties": False}, True),
-    BrowserTool("browser.set_viewport", "按 CSS 像素设置当前标签页视口并返回实际尺寸。",
-                {"type": "object", "properties": {key: {"type": "integer", "minimum": 240, "maximum": 3840}
-                                                   for key in ("width", "height")},
-                 "required": ["width", "height"], "additionalProperties": False}, False),
+    BrowserTool(
+        "browser.wait_for_stable",
+        "等待目标可见、字体和可见图片加载完成，采样布局连续稳定至少 300 毫秒。",
+        {
+            "type": "object",
+            "properties": {
+                "selector": {"type": "string", "minLength": 1, "maxLength": 512},
+                "timeout_ms": {"type": "integer", "minimum": 500, "maximum": 15000},
+            },
+            "additionalProperties": False,
+        },
+        True,
+    ),
+    BrowserTool(
+        "browser.capture_state",
+        "同一次操作记录当前页面 URL、视口、DOM 树和截图产物。",
+        {"type": "object", "properties": {}, "additionalProperties": False},
+        True,
+    ),
+    BrowserTool(
+        "browser.network_summary",
+        "汇总当前文档的资源类型、状态及加载耗时。",
+        {"type": "object", "properties": {}, "additionalProperties": False},
+        True,
+    ),
+    BrowserTool(
+        "browser.inspect_assets",
+        "检查指定元素实际选中的图片、固有及显示尺寸，以及 Chromium 实际用于渲染文字的字体。",
+        {
+            "type": "object",
+            "properties": {"ref": {"type": "string", "minLength": 1}},
+            "required": ["ref"],
+            "additionalProperties": False,
+        },
+        True,
+    ),
+    BrowserTool(
+        "browser.explain_click",
+        "检查 DOM ref 在当前文档可见区域中心的点击命中、遮挡和禁用状态。只诊断，不触发点击。",
+        {
+            "type": "object",
+            "properties": {"ref": {"type": "string", "minLength": 1}},
+            "required": ["ref"],
+            "additionalProperties": False,
+        },
+        True,
+    ),
+    BrowserTool(
+        "browser.capture_layout",
+        "读取最近一次 DOM 树中元素 ref 的位置、尺寸和计算样式。",
+        {
+            "type": "object",
+            "properties": {"ref": {"type": "string", "minLength": 1}},
+            "required": ["ref"],
+            "additionalProperties": False,
+        },
+        True,
+    ),
+    BrowserTool(
+        "browser.set_viewport",
+        "按 CSS 像素设置当前标签页视口并返回实际尺寸。",
+        {
+            "type": "object",
+            "properties": {
+                key: {"type": "integer", "minimum": 240, "maximum": 3840} for key in ("width", "height")
+            },
+            "required": ["width", "height"],
+            "additionalProperties": False,
+        },
+        False,
+    ),
     BrowserTool(
         name=BROWSER_NAVIGATE_TOOL,
         description=(
@@ -541,7 +590,12 @@ async def run_browser_tool(
             from app.services.browser.observation import observe
 
             return await observe(session, profile, tool_name, artifact_store, invocation_id, run_id)
-        if tool_name in {"browser.capture_layout", "browser.set_viewport", "browser.explain_click", "browser.inspect_assets"}:
+        if tool_name in {
+            "browser.capture_layout",
+            "browser.set_viewport",
+            "browser.explain_click",
+            "browser.inspect_assets",
+        }:
             from app.services.browser.layout import measure
 
             data = await measure(session, tool_name, kwargs)

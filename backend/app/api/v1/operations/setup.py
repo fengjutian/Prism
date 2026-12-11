@@ -119,9 +119,7 @@ def create_initial_admin(
     """
     # A write before checking membership serializes concurrent setup requests.
     # SQLite locks the writer; server databases lock the default tenant row.
-    locked = db.execute(
-        update(Tenant).where(Tenant.id == DEFAULT_TENANT).values(updated_at=Tenant.updated_at)
-    )
+    locked = db.execute(update(Tenant).where(Tenant.id == DEFAULT_TENANT).values(updated_at=Tenant.updated_at))
     if locked.rowcount != 1:
         raise AppError(ErrorCode.INTERNAL_ERROR, "服务器尚未完成启动，请稍后重试", status_code=503)
     service = PasswordAuthService(db)

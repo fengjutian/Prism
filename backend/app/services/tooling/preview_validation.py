@@ -13,9 +13,11 @@ def check_accessibility(page, args):
     if bool(args.get("opener")) != bool(args.get("dialog")):
         raise invalid("弹窗检查需要同时指定 opener 和 dialog")
     unnamed = page.get_by_role("button", name="", exact=True)
-    report = {"unnamed_button_count": unnamed.count(),
-              "unnamed_buttons": unnamed.evaluate_all("""els => els.slice(0,30).map(el =>
-                  ({tag:el.localName,id:el.id,classes:el.getAttribute('class')}))""")}
+    report = {
+        "unnamed_button_count": unnamed.count(),
+        "unnamed_buttons": unnamed.evaluate_all("""els => els.slice(0,30).map(el =>
+                  ({tag:el.localName,id:el.id,classes:el.getAttribute('class')}))"""),
+    }
     order = []
     for _ in range(12):
         page.keyboard.press("Tab")
@@ -62,7 +64,11 @@ def compare_interaction(page, args):
                 page.keyboard.press("Escape")
             target = page.locator("css=" + step["selector"])
             check = expect(target)
-            assertion = {"visible": check.to_be_visible, "hidden": check.to_be_hidden, "focused": check.to_be_focused}
+            assertion = {
+                "visible": check.to_be_visible,
+                "hidden": check.to_be_hidden,
+                "focused": check.to_be_focused,
+            }
             assertion[state](timeout=1800)
             row["matched"] = True
         except (AssertionError, Error, ValueError) as exc:
@@ -76,16 +82,25 @@ def compare_layout(page, args):
     page.set_viewport_size(reference["viewport"])
     if "scroll" in reference:
         page.evaluate("p => window.scrollTo({left:p.x,top:p.y,behavior:'instant'})", reference["scroll"])
-    actual = page.locator("css=" + args["selector"]).first.evaluate("""(el, keys) => {
+    actual = page.locator("css=" + args["selector"]).first.evaluate(
+        """(el, keys) => {
         const {x,y,width,height} = el.getBoundingClientRect();
         const css = getComputedStyle(el);
         return {x,y,width,height,styles:Object.fromEntries(keys.map(k => [k,css[k] ?? null]))};
-    }""", list(reference.get("styles", {})))
-    changes = {key: {"expected": value, "actual": actual["styles"][key]}
-               for key, value in reference.get("styles", {}).items() if actual["styles"][key] != value}
-    return {"selector": args["selector"], "viewport": page.viewport_size,
-            "delta_px": {k: actual[k] - reference[k] for k in ("x", "y", "width", "height")},
-            "style_changes": changes}, []
+    }""",
+        list(reference.get("styles", {})),
+    )
+    changes = {
+        key: {"expected": value, "actual": actual["styles"][key]}
+        for key, value in reference.get("styles", {}).items()
+        if actual["styles"][key] != value
+    }
+    return {
+        "selector": args["selector"],
+        "viewport": page.viewport_size,
+        "delta_px": {k: actual[k] - reference[k] for k in ("x", "y", "width", "height")},
+        "style_changes": changes,
+    }, []
 
 
 class AnchorParser(HTMLParser):
@@ -103,7 +118,9 @@ def verify_links(page, args):
     source = page.url
     targets = page.evaluate("""() => {
         const urls = new Set();
-        for (const el of document.querySelectorAll('a[href],area[href],link[href],script[src],img[src],source[src],video[src],audio[src]')) {
+        for (const el of document.querySelectorAll(
+            'a[href],area[href],link[href],script[src],img[src],source[src],video[src],audio[src]'
+        )) {
             let url;
             try { url = new URL(el.getAttribute('href') ?? el.getAttribute('src'), document.baseURI); }
             catch { continue; }

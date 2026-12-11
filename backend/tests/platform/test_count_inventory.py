@@ -26,9 +26,7 @@ REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "scripts" / "count_inventory.py"
 
 MARKERS = "<!-- inventory-metrics:start -->\n旧内容\n<!-- inventory-metrics:end -->\n"
-COMPOSITION_MARKERS = (
-    "<!-- inventory-composition:start -->\n旧构成\n<!-- inventory-composition:end -->\n"
-)
+COMPOSITION_MARKERS = "<!-- inventory-composition:start -->\n旧构成\n<!-- inventory-composition:end -->\n"
 
 # §15 的三行声明。fake_doc 里没有任何清单行，所以实测合计是 0，三行都写 0。
 TOTALS = (
@@ -111,9 +109,7 @@ def test_hand_edited_composition_fails_strict(fake_doc: Path) -> None:
     assert counter.main(["--strict"]) == 1
 
 
-def test_composition_block_is_optional(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_composition_block_is_optional(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """没有 §0.1 的文档照常能跑（最小文档不强制要求构成块）。"""
     doc = tmp_path / "inventory.md"
     doc.write_text("# 标题\n\n" + MARKERS + "\n" + TOTALS, encoding="utf-8")
@@ -124,14 +120,10 @@ def test_composition_block_is_optional(
     assert "inventory-composition" not in doc.read_text(encoding="utf-8")
 
 
-def test_half_composition_marker_is_an_error(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_half_composition_marker_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """只写一半标记 = 文档坏了，直接报错，不要猜。"""
     doc = tmp_path / "inventory.md"
-    doc.write_text(
-        "# 标题\n\n" + MARKERS + "\n<!-- inventory-composition:start -->\n", encoding="utf-8"
-    )
+    doc.write_text("# 标题\n\n" + MARKERS + "\n<!-- inventory-composition:start -->\n", encoding="utf-8")
     monkeypatch.setattr(counter, "DOC", doc)
     monkeypatch.setattr(counter, "measure", lambda: dict(FAKE_METRICS))
     with pytest.raises(SystemExit):

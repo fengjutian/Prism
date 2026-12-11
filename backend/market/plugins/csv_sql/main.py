@@ -92,23 +92,15 @@ def _load(rows: list[list[str]], columns: list[str]) -> sqlite3.Connection:
         padded = list(row[: len(columns)]) + [""] * max(0, len(columns) - len(row))
         normalised.append(padded)
 
-    types = [
-        _column_type([row[index] for row in normalised])
-        for index in range(len(columns))
-    ]
+    types = [_column_type([row[index] for row in normalised]) for index in range(len(columns))]
 
     connection = sqlite3.connect(":memory:")
-    definition = ", ".join(
-        f"{_quote(name)} {kind}" for name, kind in zip(columns, types, strict=True)
-    )
+    definition = ", ".join(f"{_quote(name)} {kind}" for name, kind in zip(columns, types, strict=True))
     connection.execute(f"CREATE TABLE data ({definition})")
     placeholders = ", ".join("?" for _ in columns)
     connection.executemany(
         f"INSERT INTO data VALUES ({placeholders})",
-        [
-            [_convert(row[index], types[index]) for index in range(len(columns))]
-            for row in normalised
-        ],
+        [[_convert(row[index], types[index]) for index in range(len(columns))] for row in normalised],
     )
     connection.commit()
     return connection

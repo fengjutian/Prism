@@ -33,37 +33,61 @@ def trace_style(page, args):
         span = style.get("range")
         if not sheet or not span or "cssText" not in style:
             continue
-        relevant = [d for d in style["cssProperties"] if d.get("range") and not d.get("disabled")
-                    and d.get("parsedOk", True) and (d["name"] == prop or any(
-                        v["name"] == prop for v in d.get("longhandProperties", [])))]
+        relevant = [
+            d
+            for d in style["cssProperties"]
+            if d.get("range")
+            and not d.get("disabled")
+            and d.get("parsedOk", True)
+            and (d["name"] == prop or any(v["name"] == prop for v in d.get("longhandProperties", [])))
+        ]
         if not relevant:
             continue
         declaration = ([d for d in relevant if d.get("important")] or relevant)[-1]
         header = headers.get(sheet, {})
-        candidates.append({
-            "selector": rule["selectorList"]["text"], "property": declaration["name"], "value": declaration["value"],
-            "source": unquote(urlsplit(header.get("sourceURL", "")).path),
-            "line": declaration["range"]["startLine"] + header.get("startLine", 0) + 1,
-            "media": [m["text"] for m in rule.get("media", [])],
-        })
+        candidates.append(
+            {
+                "selector": rule["selectorList"]["text"],
+                "property": declaration["name"],
+                "value": declaration["value"],
+                "source": unquote(urlsplit(header.get("sourceURL", "")).path),
+                "line": declaration["range"]["startLine"] + header.get("startLine", 0) + 1,
+                "media": [m["text"] for m in rule.get("media", [])],
+            }
+        )
         priority = " !important" if declaration.get("important") else ""
-        edits.append({"styleSheetId": sheet, "range": span,
-                      "text": f"{style['cssText']};{marker}:r{len(candidates)}{priority};"})
+        edits.append(
+            {
+                "styleSheetId": sheet,
+                "range": span,
+                "text": f"{style['cssText']};{marker}:r{len(candidates)}{priority};",
+            }
+        )
     # Apply from the bottom so multiline edits cannot shift a later source range.
-    for edit in sorted(edits, key=lambda e: (e["styleSheetId"], e["range"]["startLine"],
-                                              e["range"]["startColumn"]), reverse=True):
+    for edit in sorted(
+        edits, key=lambda e: (e["styleSheetId"], e["range"]["startLine"], e["range"]["startColumn"]), reverse=True
+    ):
         client.send("CSS.setStyleTexts", {"edits": [edit]})
-    inline = target.evaluate("""(el, [prop,marker]) => {
+    inline = target.evaluate(
+        """(el, [prop,marker]) => {
       const value=el.style.getPropertyValue(prop);
       if(value) el.style.setProperty(marker,'inline',el.style.getPropertyPriority(prop));
       return value;
-    }""", [prop, marker])
+    }""",
+        [prop, marker],
+    )
     winning = target.evaluate("(el,p) => getComputedStyle(el).getPropertyValue(p).trim()", marker)
     winner = {"source": "style attribute", "property": prop, "value": inline} if winning == "inline" else None
     if re.fullmatch(r"r\d+", winning):
         winner = candidates[int(winning[1:]) - 1]
-    return {"property": prop, "computed": computed, "viewport": page.viewport_size, "winning_declaration": winner,
-            "scope": "direct author declarations", "candidates": candidates}, []
+    return {
+        "property": prop,
+        "computed": computed,
+        "viewport": page.viewport_size,
+        "winning_declaration": winner,
+        "scope": "direct author declarations",
+        "candidates": candidates,
+    }, []
 
 
 def check_responsive(page, _args):

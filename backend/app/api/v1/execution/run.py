@@ -242,7 +242,9 @@ def list_runs(
 
 
 @router.get("/runs/{run_id}/timeline")
-def read_timeline(run_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)):
+def read_timeline(
+    run_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)
+):
     from app.services.execution.run_analysis import timeline
 
     summary, steps, repeats, _ = timeline(db, _read_run(db, principal, run_id))
@@ -250,19 +252,37 @@ def read_timeline(run_id: str, principal: Principal = Depends(require_permission
 
 
 @router.get("/runs/{run_id}/preview-checks")
-def read_preview_checks(run_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)):
+def read_preview_checks(
+    run_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)
+):
     _read_run(db, principal, run_id)
-    names = ("workspace.compare_layout", "workspace.trace_style", "workspace.smoke_test", "workspace.compare_interaction")
-    rows = db.execute(select(ToolInvocation.tool_name, ToolInvocation.arguments, ToolInvocation.result,
-                             ToolInvocation.status).where(ToolInvocation.run_id == run_id,
-                                                         ToolInvocation.tool_name.in_(names))
-                      .order_by(ToolInvocation.started_at.desc()).limit(100))
+    names = (
+        "workspace.compare_layout",
+        "workspace.trace_style",
+        "workspace.smoke_test",
+        "workspace.compare_interaction",
+    )
+    rows = db.execute(
+        select(ToolInvocation.tool_name, ToolInvocation.arguments, ToolInvocation.result, ToolInvocation.status)
+        .where(ToolInvocation.run_id == run_id, ToolInvocation.tool_name.in_(names))
+        .order_by(ToolInvocation.started_at.desc())
+        .limit(100)
+    )
     items = []
     for name, args, result, status in rows:
         result = result or {}
-        items.append({"tool": name, "selector": (args or {}).get("selector"), "status": status,
-                      **{key: result[key] for key in ("matched", "ok", "delta_px", "style_changes", "winning_declaration", "viewport")
-                         if key in result}})
+        items.append(
+            {
+                "tool": name,
+                "selector": (args or {}).get("selector"),
+                "status": status,
+                **{
+                    key: result[key]
+                    for key in ("matched", "ok", "delta_px", "style_changes", "winning_declaration", "viewport")
+                    if key in result
+                },
+            }
+        )
     return {"items": items}
 
 

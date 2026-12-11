@@ -184,9 +184,7 @@ def test_workspace_checks_links_and_exports_files(folder):
 
     (folder / "assets").mkdir()
     (folder / "assets/style.css").write_text("", encoding="utf-8")
-    (folder / "index.html").write_text(
-        '<link href="assets/style.css"><img src="missing.png">', encoding="utf-8"
-    )
+    (folder / "index.html").write_text('<link href="assets/style.css"><img src="missing.png">', encoding="utf-8")
     key = local_directory_grant_key()
     result = check_workspace_links({"path": "index.html"}, grant_key=key)
     assert result["missing_or_unreadable"] == [{"reference": "missing.png", "target": "missing.png"}]

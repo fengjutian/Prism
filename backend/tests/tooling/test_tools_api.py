@@ -129,7 +129,12 @@ def test_replication_preflight_reports_missing_and_policy(client, agent):
     response = client.get(f"/api/v1/agents/{agent['id']}/replication-preflight?mode=ask")
     assert response.status_code == 200, response.text
     rows = {item["name"]: item for item in response.json()["checks"]}
-    assert set(rows) >= {"browser.navigate", "browser.dom_tree", "local_directory.create", "workspace.preview.start"}
+    assert set(rows) >= {
+        "browser.navigate",
+        "browser.dom_tree",
+        "local_directory.create",
+        "workspace.preview.start",
+    }
     assert all(row["reason"] and row["stage"] for row in rows.values())
 
 
@@ -141,8 +146,14 @@ def test_preflight_uses_latest_conversation_snapshot(client, agent, conversation
     assert all(row["visibility"] == "unknown" for row in client.get(url).json()["checks"])
     with SessionLocal() as db:
         db.add(Run(id="snapshot-test", agent_id=agent["id"], conversation_id=conversation["id"]))
-        db.add(RunEvent(run_id="snapshot-test", seq=1, type="model.request", payload={
-            "tools": ["shell.exec", "browser.navigate"], "deferred_tools": ["shell.exec"]}))
+        db.add(
+            RunEvent(
+                run_id="snapshot-test",
+                seq=1,
+                type="model.request",
+                payload={"tools": ["shell.exec", "browser.navigate"], "deferred_tools": ["shell.exec"]},
+            )
+        )
         db.commit()
     rows = {row["name"]: row["visibility"] for row in client.get(url).json()["checks"]}
     assert rows["shell.exec"] == "deferred"
