@@ -33,6 +33,7 @@ from app.services.agents.run_tools import (
 from app.services.conversations.context import (
     _PER_MESSAGE_OVERHEAD,
     ChatMessage,
+    ContextResult,
     build_messages,
 )
 from app.services.conversations.conversation_knowledge import KnowledgeBlock, build_knowledge_block
@@ -224,6 +225,62 @@ def _apply_knowledge_context(
     return system_prompt, knowledge_chars, knowledge
 
 
+async def _build_history_context(
+    db: Session,
+    conversation: Conversation,
+    agent: Agent,
+    system_prompt: str,
+    recorder: RunRecorder,
+    *,
+    run_id: str,
+    build_gateway: RunGatewayFactory,
+) -> tuple[ContextResult, int]:
+    """Read conversation history, refresh its summary, and apply the context budget."""
+    history_rows = db.scalars(
+        select(Message).where(Message.conversation_id == conversation.id).order_by(Message.created_at.asc())
+    ).all()
+    history = [
+        ChatMessage(role=m.role, content=m.content) for m in history_rows if m.role in {"user", "assistant"}
+    ]
+    if conversation.title == "New conversation":
+        first_prompt = next((m.content for m in history if m.role == "user" and m.content.strip()), "")
+        if title := _title_from_first_message(first_prompt):
+            db.execute(
+                update(Conversation)
+                .where(Conversation.id == conversation.id, Conversation.title == "New conversation")
+                .values(title=title)
+            )
+
+    summary = await _ensure_summary(
+        db, conversation, agent, history, system_prompt, run_id=run_id, build_gateway=build_gateway
+    )
+    context = build_messages(
+        system_prompt, history, runtime_config.get_setting("context_max_chars"), summary=summary
+    )
+    if context.dropped_messages or context.truncated_newest:
+        log_event(
+            logger,
+            "context trimmed to budget",
+            conversation_id=conversation.id,
+            history_messages=len(history),
+            kept_messages=len(context.messages) - 1,
+            dropped_messages=context.dropped_messages,
+            truncated_newest=context.truncated_newest,
+            used_chars=context.used_chars,
+            max_chars=runtime_config.get_setting("context_max_chars"),
+        )
+        recorder.event(
+            "context.trimmed",
+            stage="history_load",
+            history_messages=len(history),
+            dropped_messages=context.dropped_messages,
+            truncated_newest=context.truncated_newest,
+            used_chars=context.used_chars,
+            max_chars=runtime_config.get_setting("context_max_chars"),
+        )
+    return context, len(summary) if summary else 0
+
+
 async def prepare_run(
     db: Session,
     conversation: Conversation,
@@ -341,49 +398,10 @@ async def prepare_run(
     db.add(user_message)
     db.flush()
 
-    history_rows = db.scalars(
-        select(Message).where(Message.conversation_id == conversation.id).order_by(Message.created_at.asc())
-    ).all()
-    history = [
-        ChatMessage(role=m.role, content=m.content) for m in history_rows if m.role in {"user", "assistant"}
-    ]
-    if conversation.title == "New conversation":
-        first_prompt = next((m.content for m in history if m.role == "user" and m.content.strip()), "")
-        if title := _title_from_first_message(first_prompt):
-            db.execute(
-                update(Conversation)
-                .where(Conversation.id == conversation.id, Conversation.title == "New conversation")
-                .values(title=title)
-            )
-
-    summary = await _ensure_summary(
-        db, conversation, agent, history, system_prompt, run_id=run_id, build_gateway=build_gateway
+    context, summary_chars = await _build_history_context(
+        db, conversation, agent, system_prompt, recorder, run_id=run_id, build_gateway=build_gateway
     )
-    context_parts["summary"] = len(summary) if summary else 0
-    context = build_messages(
-        system_prompt, history, runtime_config.get_setting("context_max_chars"), summary=summary
-    )
-    if context.dropped_messages or context.truncated_newest:
-        log_event(
-            logger,
-            "context trimmed to budget",
-            conversation_id=conversation.id,
-            history_messages=len(history),
-            kept_messages=len(context.messages) - 1,
-            dropped_messages=context.dropped_messages,
-            truncated_newest=context.truncated_newest,
-            used_chars=context.used_chars,
-            max_chars=runtime_config.get_setting("context_max_chars"),
-        )
-        recorder.event(
-            "context.trimmed",
-            stage="history_load",
-            history_messages=len(history),
-            dropped_messages=context.dropped_messages,
-            truncated_newest=context.truncated_newest,
-            used_chars=context.used_chars,
-            max_chars=runtime_config.get_setting("context_max_chars"),
-        )
+    context_parts["summary"] = summary_chars
 
     # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
     # ask / plan 模式再收窄到只读工具，被裁掉的工具对模型而言不存在。
