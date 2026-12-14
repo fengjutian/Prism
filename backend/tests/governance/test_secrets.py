@@ -51,7 +51,8 @@ def _bind(client, agent_id: str, names: list[str]):
 # ---------------------------------------------------------------------------
 
 
-def test_writing_secrets_without_a_key_is_refused(client):
+def test_writing_secrets_without_a_key_is_refused(client, monkeypatch):
+    monkeypatch.setattr(settings, "secrets_key", "")
     response = _create(client, "TOKEN", "s3cret")
     assert response.status_code == 503
     assert "SECRETS_KEY" in response.json()["error"]["message"]
