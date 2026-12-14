@@ -5,9 +5,10 @@ import {ApiError, api} from "../../api";
 import {notifyPendingApproval} from "../../desktop/approvalNotifications";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button, Space} from "@ui/kit";
+import {time} from "../../shared/format";
 import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
-import type {Approval} from "../../types";
+import type {Approval, RunEvent} from "../../types";
 import {ASK_USER_TOOL, AskUserForm} from "./ApprovalPanel";
 
 const useResumingApprovals = create<Partial<Record<string, Approval>>>(() => ({}));
@@ -19,7 +20,7 @@ export function ConversationApprovals({
   conversationId: string;
   approvalId?: string;
 }) {
-  const {t} = usePreferences();
+  const {t, language} = usePreferences();
   const [items, setItems] = useState<Approval[]>([]);
   const [revision, setRevision] = useState(0);
   const resuming = useResumingApprovals((state) => state[conversationId]);
@@ -34,6 +35,35 @@ export function ConversationApprovals({
   };
   const [loadFailed, setLoadFailed] = useState(false);
   const [resumeError, setResumeError] = useState<{conversationId: string; lookup: string} | null>(null);
+  const [latestEvent, setLatestEvent] = useState<RunEvent | null>(null);
+  const resumeRunId = resuming?.run_id;
+
+  useEffect(() => {
+    setLatestEvent(null);
+    if (!resumeRunId) return;
+    let active = true;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const page = await api.runLogs({runId: resumeRunId, eventType: "", limit: 1, offset: 0});
+        if (active) setLatestEvent(page.items[0] ?? null);
+      } catch {
+        // The answer request remains the source of truth if progress lookup fails.
+      } finally {
+        if (active) timer = window.setTimeout(() => void poll(), 2500);
+      }
+    };
+    void poll();
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [resumeRunId]);
+
+  const progress = latestEvent?.run_id === resumeRunId ? latestEvent : null;
+  const progressTool = progress?.payload.tool;
+  const progressIteration = progress?.payload.iteration;
+  const progressStatus = progress?.payload.status;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: approvalId and revision trigger a fresh lookup.
   useEffect(() => {
@@ -124,6 +154,15 @@ export function ConversationApprovals({
               {t("停止任务")}
             </Button>
           </div>
+          {progress && (
+            <p>
+              {time(progress.created_at, language)} ·{" "}
+              {typeof progressIteration === "number" && <>{t("第 {0} 轮", progressIteration)} · </>}
+              {typeof progressTool === "string" ? progressTool : progress.type}
+              {typeof progressStatus === "string" && <> · {progressStatus}</>}
+            </p>
+          )}
+          <Link to={`/run-logs?id=${encodeURIComponent(resuming.run_id)}`}>{t("查看运行日志")}</Link>
         </section>
       )}
       {items.map((item) => (
