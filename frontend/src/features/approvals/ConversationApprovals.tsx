@@ -103,7 +103,14 @@ export function ConversationApprovals({
             <AskUserForm
               item={item}
               busy={busy}
-              onError={onError}
+              onError={(error) => {
+                onError(error);
+                // The server may save the answer before resuming the run fails.
+                // Reload pending items so an already answered card cannot be resubmitted.
+                if (!(error instanceof ApiError && error.code === "run_cancelled")) {
+                  refresh();
+                }
+              }}
               onAnswered={refresh}
               onStop={() => stop(item)}
               onSendingChange={(sending) => setDecidingId(sending ? item.id : null)}

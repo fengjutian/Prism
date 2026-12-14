@@ -267,9 +267,60 @@
   font-size: 14px;
 }
 
-.chat-approval-card .approval-ask-item {
+.chat-approval-card:has(.approval-ask) {
+  width: min(820px, 100%);
+  max-height: min(48vh, 440px);
+  margin: 8px 0 12px;
   padding: 0;
-  border: 0;
+  scrollbar-gutter: stable;
+}
+
+.chat-approval-card:has(.approval-ask) h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--accent-soft);
+}
+
+.chat-approval-card .approval-ask {
+  gap: 14px;
+  padding: 16px 16px 0;
+}
+
+.chat-approval-card .approval-ask-item {
+  padding: 10px 12px 12px;
+  background: var(--subtle);
+}
+
+.chat-approval-card .approval-ask-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+}
+
+.chat-approval-card .approval-ask-options button {
+  justify-content: flex-start;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+
+.chat-approval-card .approval-ask-options button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.chat-approval-card .approval-ask > button {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-bottom: 0;
+  outline: 6px solid var(--surface);
+}
+
+.chat-approval-card .approval-ask > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .chat-approval-custom {
