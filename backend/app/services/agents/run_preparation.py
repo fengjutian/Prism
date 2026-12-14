@@ -35,7 +35,7 @@ from app.services.conversations.context import (
     ChatMessage,
     build_messages,
 )
-from app.services.conversations.conversation_knowledge import build_knowledge_block
+from app.services.conversations.conversation_knowledge import KnowledgeBlock, build_knowledge_block
 from app.services.conversations.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.conversations.summarizer import (
     SummaryOutcome,
@@ -154,6 +154,51 @@ def _apply_conversation_prompt(
     return system_prompt, team_chars, len(hint) if hint else 0, team.id if team is not None else None
 
 
+def _apply_knowledge_context(
+    db: Session,
+    conversation: Conversation,
+    agent: Agent,
+    run: Run,
+    recorder: RunRecorder,
+    system_prompt: str,
+    user_content: str,
+) -> tuple[str, int, KnowledgeBlock]:
+    """Retrieve and append conversation knowledge, recording any rerank fallback."""
+    # 合并会话挂库与 Agent 默认库，注入本轮目录和可引用的检索结果。
+    knowledge_chars = 0
+    knowledge = build_knowledge_block(
+        db,
+        knowledge_base_ids=list(conversation.knowledge_base_ids or []),
+        agent_id=agent.id,
+        query=user_content,
+        default_knowledge_base_ids=agent.default_knowledge_base_ids,
+        filters=run.knowledge_filters,
+    )
+    filter_hint = "本轮知识库检索受用户设置的文档筛选条件限制。" if run.knowledge_filters else ""
+    knowledge_prompt = "\n\n".join(part for part in (knowledge.directory, filter_hint, knowledge.text) if part)
+    if knowledge_prompt:
+        system_prompt = f"{system_prompt}\n\n{knowledge_prompt}".strip()
+        knowledge_chars = len(knowledge_prompt)
+        log_event(
+            logger,
+            "knowledge injected",
+            conversation_id=conversation.id,
+            knowledge_bases=knowledge.bases_used,
+            knowledge_hits=knowledge.hits,
+        )
+    if knowledge.rerank_fallback:
+        # 检索成功、排名退回初始顺序：结果照用，但「这轮排名是降级的」必须留痕，
+        # 否则聊天路径上完全看不出检索质量掉了一档。
+        log_event(
+            logger,
+            "knowledge rerank fallback",
+            conversation_id=conversation.id,
+            knowledge_hits=knowledge.hits,
+        )
+        recorder.event("knowledge.rerank.fallback", hits=knowledge.hits)
+    return system_prompt, knowledge_chars, knowledge
+
+
 async def prepare_run(
     db: Session,
     conversation: Conversation,
@@ -250,38 +295,9 @@ async def prepare_run(
         system_prompt = f"{system_prompt}\n\n{todo_block}".strip()
         todos_chars = len(todo_block)
 
-    # 合并会话挂库与 Agent 默认库，注入本轮目录和可引用的检索结果。
-    knowledge_chars = 0
-    knowledge = build_knowledge_block(
-        db,
-        knowledge_base_ids=list(conversation.knowledge_base_ids or []),
-        agent_id=agent.id,
-        query=user_content,
-        default_knowledge_base_ids=agent.default_knowledge_base_ids,
-        filters=run.knowledge_filters,
+    system_prompt, knowledge_chars, knowledge = _apply_knowledge_context(
+        db, conversation, agent, run, recorder, system_prompt, user_content
     )
-    filter_hint = "本轮知识库检索受用户设置的文档筛选条件限制。" if run.knowledge_filters else ""
-    knowledge_prompt = "\n\n".join(part for part in (knowledge.directory, filter_hint, knowledge.text) if part)
-    if knowledge_prompt:
-        system_prompt = f"{system_prompt}\n\n{knowledge_prompt}".strip()
-        knowledge_chars = len(knowledge_prompt)
-        log_event(
-            logger,
-            "knowledge injected",
-            conversation_id=conversation.id,
-            knowledge_bases=knowledge.bases_used,
-            knowledge_hits=knowledge.hits,
-        )
-    if knowledge.rerank_fallback:
-        # 检索成功、排名退回初始顺序：结果照用，但「这轮排名是降级的」必须留痕，
-        # 否则聊天路径上完全看不出检索质量掉了一档。
-        log_event(
-            logger,
-            "knowledge rerank fallback",
-            conversation_id=conversation.id,
-            knowledge_hits=knowledge.hits,
-        )
-        recorder.event("knowledge.rerank.fallback", hits=knowledge.hits)
 
     # ---- 数据分级（V0.5）----
     # 本次运行的级别 = 会话已累积级别 与 本轮注入的知识片段级别 的较严者。
