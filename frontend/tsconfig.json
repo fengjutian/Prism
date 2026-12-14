@@ -2,11 +2,7 @@
   "compilerOptions": {
     "target": "ES2022",
     "useDefineForClassFields": true,
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "skipLibCheck": true,
     "moduleResolution": "Bundler",
@@ -20,19 +16,10 @@
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
     "paths": {
-      "@ui": [
-        "./packages/ui/src"
-      ],
-      "@ui/*": [
-        "./packages/ui/src/*"
-      ],
-      "@shared/*": [
-        "./src/shared/*"
-      ]
+      "@ui": ["./packages/ui/src"],
+      "@ui/*": ["./packages/ui/src/*"],
+      "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": [
-    "src",
-    "packages/ui/src"
-  ]
+  "include": ["src", "packages/ui/src"]
 }

@@ -28,6 +28,7 @@ export function KnowledgeIndexHistory({baseId}: {baseId: string}) {
   const [page, setPage] = useState<Page<IndexJob> | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh must refetch even when the page offset is unchanged.
   useEffect(() => {
     if (!open) return;
     let active = true;
