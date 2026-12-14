@@ -1,5 +1,7 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Empty, List, Space, Tag, Typography} from "@ui/kit";
+import {Button, Card, Empty, List, Modal, Space, Tag, Typography} from "@ui/kit";
+import {ArtifactImage} from "@shared/app/ArtifactImage";
+import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {api} from "../../api";
 import type {BrowserSession} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -26,6 +28,7 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [preview, setPreview] = useState<{id: string; path: string} | null>(null);
 
   const load = useCallback(
     (alive: () => boolean) => {
@@ -94,51 +97,75 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
             />
           ),
         }}
-        renderItem={(item) => (
-          <Card
-            size="small"
-            style={{marginBottom: 12}}
-            title={
-              <Space wrap>
-                <b>{item.profile}</b>
-                {item.agent_id ? <Tag color="blue">{item.agent_id}</Tag> : <Tag>{t("共享")}</Tag>}
-              </Space>
-            }
-            extra={
-              <Space wrap>
-                <Tag>
-                  {t("已运行")} {duration(item.uptime_seconds)}
-                </Tag>
-                <Tag color={item.idle_seconds > 600 ? "orange" : "green"}>
-                  {t("空闲")} {duration(item.idle_seconds)}
-                </Tag>
-              </Space>
-            }
-          >
-            <Space direction="vertical" size={4} style={{width: "100%"}}>
-              <Typography.Text>
-                {t("最近动作")}：{item.last_action ?? t("（还没动作）")}
-              </Typography.Text>
-              {item.last_url && (
-                <Typography.Text type="secondary" ellipsis style={{maxWidth: "100%"}}>
-                  {t("当前页面")}：{item.last_url}
+        renderItem={(item) => {
+          const screenshot = item.last_screenshot;
+          const artifactId = screenshot?.artifact_id;
+          return (
+            <Card
+              size="small"
+              style={{marginBottom: 12}}
+              title={
+                <Space wrap>
+                  <b>{item.profile}</b>
+                  {item.agent_id ? <Tag color="blue">{item.agent_id}</Tag> : <Tag>{t("共享")}</Tag>}
+                </Space>
+              }
+              extra={
+                <Space wrap>
+                  <Tag>
+                    {t("已运行")} {duration(item.uptime_seconds)}
+                  </Tag>
+                  <Tag color={item.idle_seconds > 600 ? "orange" : "green"}>
+                    {t("空闲")} {duration(item.idle_seconds)}
+                  </Tag>
+                </Space>
+              }
+            >
+              <Space direction="vertical" size={4} style={{width: "100%"}}>
+                <Typography.Text>
+                  {t("最近动作")}：{item.last_action ?? t("（还没动作）")}
                 </Typography.Text>
-              )}
-              {item.last_screenshot && (
-                <Typography.Text type="secondary">
-                  {t("最近截图")}：{item.last_screenshot.path ?? "-"}
-                  {item.last_screenshot.artifact_id ? ` · ${item.last_screenshot.artifact_id}` : ""}
-                </Typography.Text>
-              )}
-            </Space>
-            <Space wrap style={{marginTop: 12}}>
-              <Button danger disabled={busy} onClick={() => void close(item.profile)}>
-                {t("断开")}
-              </Button>
-            </Space>
-          </Card>
-        )}
+                {item.last_url && (
+                  <Typography.Text type="secondary" ellipsis style={{maxWidth: "100%"}}>
+                    {t("当前页面")}：{item.last_url}
+                  </Typography.Text>
+                )}
+                {item.last_screenshot && (
+                  <Typography.Text type="secondary">
+                    {t("最近截图")}：{item.last_screenshot.path ?? "-"}
+                  </Typography.Text>
+                )}
+              </Space>
+              <Space wrap style={{marginTop: 12}}>
+                {artifactId && (
+                  <Button
+                    onClick={() => setPreview({id: artifactId, path: screenshot?.path ?? "screenshot.png"})}
+                  >
+                    {t("查看大图")}
+                  </Button>
+                )}
+                <Button danger disabled={busy} onClick={() => void close(item.profile)}>
+                  {t("断开")}
+                </Button>
+              </Space>
+            </Card>
+          );
+        }}
       />
+      <Modal
+        open={preview !== null}
+        onCancel={() => setPreview(null)}
+        footer={null}
+        width={960}
+        title={t("最近截图")}
+      >
+        {preview && (
+          <div className="watermark-host">
+            <ArtifactImage key={preview.id} artifact={preview} />
+            <VisibleWatermark scope={preview.path} />
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -73,7 +73,7 @@ export function ArtifactThumbnail({artifact, onOpen}: {artifact: Artifact; onOpe
 }
 
 /** 大图预览的图片本体（放在 Modal 里用）。 */
-export function ArtifactImage({artifact}: {artifact: Artifact}) {
+export function ArtifactImage({artifact}: {artifact: Pick<Artifact, "id" | "path">}) {
   const {t} = usePreferences();
   const {url, failed} = useArtifactImage(artifact.id);
   const filename = artifactFilename(artifact.path);
