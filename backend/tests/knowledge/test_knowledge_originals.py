@@ -47,7 +47,9 @@ def _drain() -> None:
 
 def _document(document_id: str) -> KnowledgeDocument:
     with SessionLocal() as db:
-        return db.scalar(select(KnowledgeDocument).where(KnowledgeDocument.id == document_id))
+        document = db.scalar(select(KnowledgeDocument).where(KnowledgeDocument.id == document_id))
+        assert document is not None
+        return document
 
 
 @pytest.fixture(autouse=True)

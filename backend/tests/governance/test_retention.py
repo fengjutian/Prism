@@ -39,6 +39,7 @@ def _create_document(client, base_id: str, name: str = "文档") -> dict:
 def _backdate(document_id: str, days: int) -> None:
     with SessionLocal() as db:
         row = db.get(KnowledgeDocument, document_id)
+        assert row is not None
         row.created_at = now_utc() - timedelta(days=days)
         db.commit()
 

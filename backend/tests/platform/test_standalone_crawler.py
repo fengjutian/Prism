@@ -10,6 +10,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -30,11 +31,12 @@ crawl_site = _load_module()
 
 
 class FakeFetcher:
-    def __init__(self, pages: dict[str, crawl_site.FetchResult | Exception]) -> None:
+    # The standalone script is loaded by filename, outside the backend package.
+    def __init__(self, pages: dict[str, Any]) -> None:
         self.pages = pages
         self.calls: list[str] = []
 
-    def fetch(self, url: str, *, accept_error: bool = False) -> crawl_site.FetchResult:
+    def fetch(self, url: str, *, accept_error: bool = False) -> Any:
         self.calls.append(url)
         result = self.pages.get(url)
         if result is None:
@@ -55,7 +57,7 @@ def _page(url: str, body: str, *, status: int = 200, content_type: str = "text/h
     )
 
 
-def _config(out_dir: Path, **kwargs) -> crawl_site.CrawlConfig:
+def _config(out_dir: Path, **kwargs) -> Any:
     values = {
         "out_dir": out_dir,
         "max_depth": 2,

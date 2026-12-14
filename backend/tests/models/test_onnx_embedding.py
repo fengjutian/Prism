@@ -94,7 +94,7 @@ class _FakeTokenizer:
 
 
 class _FakeIO:
-    def __init__(self, name: str, shape: list[int] | None = None) -> None:
+    def __init__(self, name: str, shape: list[int | str] | None = None) -> None:
         self.name = name
         self.shape = shape or []
 
@@ -121,7 +121,7 @@ class _FakeSession:
         self.feeds: list[dict] = []
         self.thread_ids: list[int] = []
         self._inputs = [_FakeIO(name) for name in inputs]
-        shape = ["batch", dimension] if pooled else ["batch", "seq", dimension]
+        shape: list[int | str] = ["batch", dimension] if pooled else ["batch", "seq", dimension]
         self._outputs = [_FakeIO("last_hidden_state", shape)]
 
     def get_inputs(self):

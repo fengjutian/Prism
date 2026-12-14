@@ -274,6 +274,8 @@ def test_end_to_end_allowlisted_target_is_forwarded():
         upstream, upstream_port = await _fake_http_upstream()
         proxy = EgressProxy(_proxy_config("127.0.0.0/8", upstream_port))
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
+        assert server.sockets
         proxy_port = server.sockets[0].getsockname()[1]
         try:
             request = (
@@ -305,6 +307,8 @@ def test_end_to_end_non_allowlisted_target_is_forbidden():
         # 只放行别的网段，127.0.0.1 不在白名单里
         proxy = EgressProxy(_proxy_config("10.0.0.0/8", upstream_port))
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
+        assert server.sockets
         proxy_port = server.sockets[0].getsockname()[1]
         try:
             request = (
@@ -328,6 +332,8 @@ def test_end_to_end_port_not_in_allowed_ports_is_forbidden():
         # CIDR 放行 127.0.0.0/8，但端口不在允许列表里
         proxy = EgressProxy(_proxy_config("127.0.0.0/8", upstream_port, allowed_ports={443}))
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
+        assert server.sockets
         proxy_port = server.sockets[0].getsockname()[1]
         try:
             request = (
@@ -352,6 +358,8 @@ def test_end_to_end_connect_tunnel_is_established():
         upstream, upstream_port = await _fake_tunnel_upstream()
         proxy = EgressProxy(_proxy_config("127.0.0.0/8", upstream_port))
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
+        assert server.sockets
         proxy_port = server.sockets[0].getsockname()[1]
         try:
             reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
@@ -388,6 +396,8 @@ def test_end_to_end_connect_to_forbidden_target_is_rejected():
         upstream, upstream_port = await _fake_tunnel_upstream()
         proxy = EgressProxy(_proxy_config("10.0.0.0/8", upstream_port))
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
+        assert server.sockets
         proxy_port = server.sockets[0].getsockname()[1]
         try:
             reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
@@ -417,6 +427,8 @@ def test_end_to_end_loopback_is_rejected_without_explicit_cidr_rule():
         # 只放行主机名规则，不含 127.0.0.0/8
         proxy = EgressProxy(_proxy_config("localhost", upstream_port))
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
+        assert server.sockets
         proxy_port = server.sockets[0].getsockname()[1]
         try:
             request = (

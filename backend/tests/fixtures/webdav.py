@@ -28,6 +28,7 @@ class FakeWebDavServer(ThreadingHTTPServer):
     @property
     def base_url(self) -> str:
         host, port = self.server_address[0], self.server_address[1]
+        assert isinstance(host, str)
         return f"http://{host}:{port}/dav/"
 
     def normalize(self, raw_path: str) -> str:

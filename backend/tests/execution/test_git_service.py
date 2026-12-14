@@ -89,7 +89,9 @@ def test_status_counts_modified_and_untracked_lines(repo: Path):
     (repo / "new.txt").write_bytes(b"a\nb\nc\n")
 
     status = get_status(GitTarget(repo))
-    by_path = {item["path"]: item for item in status["files"]}
+    files = status["files"]
+    assert isinstance(files, list)
+    by_path = {item["path"]: item for item in files}
 
     assert by_path["README.md"]["status"] == "modified"
     assert by_path["README.md"]["staged"] is False
@@ -119,7 +121,9 @@ def test_status_reports_staged_and_unstaged_separately(repo: Path):
     (repo / "README.md").write_bytes(b"hello\nstaged\nunstaged\n")
 
     status = get_status(GitTarget(repo))
-    entries = [item for item in status["files"] if item["path"] == "README.md"]
+    files = status["files"]
+    assert isinstance(files, list)
+    entries = [item for item in files if item["path"] == "README.md"]
 
     assert [item["staged"] for item in entries] == [True, False]
 
@@ -135,8 +139,10 @@ def test_diff_of_modified_file(repo: Path):
     diff = get_diff(GitTarget(repo), "README.md", staged=False)
 
     assert diff["path"] == "README.md"
-    assert "+goodbye" in diff["diff"]
-    assert "-hello" in diff["diff"]
+    patch = diff["diff"]
+    assert isinstance(patch, str)
+    assert "+goodbye" in patch
+    assert "-hello" in patch
     assert diff["truncated"] is False
 
 
@@ -145,7 +151,9 @@ def test_diff_of_staged_change(repo: Path):
     _git(repo, "add", "README.md")
 
     staged = get_diff(GitTarget(repo), "README.md", staged=True)
-    assert "+staged" in staged["diff"]
+    patch = staged["diff"]
+    assert isinstance(patch, str)
+    assert "+staged" in patch
 
     unstaged = get_diff(GitTarget(repo), "README.md", staged=False)
     assert unstaged["diff"] == ""
@@ -156,7 +164,9 @@ def test_diff_of_untracked_file_still_shows_content(repo: Path):
 
     diff = get_diff(GitTarget(repo), "new.txt", staged=False)
 
-    assert "brand new" in diff["diff"]
+    patch = diff["diff"]
+    assert isinstance(patch, str)
+    assert "brand new" in patch
 
 
 def test_diff_rejects_path_traversal(repo: Path):
@@ -192,8 +202,11 @@ def test_log_lists_commits(repo: Path):
     assert len(commits) == 1
     assert commits[0]["subject"] == "init"
     assert commits[0]["author"] == "Test User"
-    assert len(commits[0]["hash"]) == 40
-    assert commits[0]["short"] == commits[0]["hash"][: len(commits[0]["short"])]
+    commit_hash, short_hash = commits[0]["hash"], commits[0]["short"]
+    assert isinstance(commit_hash, str)
+    assert isinstance(short_hash, str)
+    assert len(commit_hash) == 40
+    assert short_hash == commit_hash[: len(short_hash)]
 
 
 def test_log_limit_is_bounded(repo: Path):
@@ -212,7 +225,9 @@ def test_stage_then_commit(repo: Path, branch: str):
     assert staged == ["README.md"]
 
     status = get_status(GitTarget(repo))
-    assert any(item["staged"] for item in status["files"])
+    files = status["files"]
+    assert isinstance(files, list)
+    assert any(item["staged"] for item in files)
 
     result = commit_paths(GitTarget(repo), "更新说明")
     assert result["commit"]
@@ -229,7 +244,9 @@ def test_unstage_puts_file_back_to_worktree_only(repo: Path):
     unstage_paths(GitTarget(repo), ["README.md"])
 
     status = get_status(GitTarget(repo))
-    assert not any(item["staged"] for item in status["files"])
+    files = status["files"]
+    assert isinstance(files, list)
+    assert not any(item["staged"] for item in files)
     # 内容没丢：改动还在工作区。
     assert (repo / "README.md").read_bytes() == b"hello\nchanged\n"
 

@@ -12,10 +12,10 @@ from app.db.session import SessionLocal
 from app.models.entities import Conversation
 from app.services.agents.agent_runtime import AgentRuntime
 from app.services.conversations.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
-from app.services.model_providers.model_gateway import ModelReply, StreamDone
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
 
 
-class CapturingProvider:
+class CapturingProvider(ModelProvider):
     """记录模型实际看到的工具与系统提示。"""
 
     def __init__(self, text: str = "ok") -> None:
@@ -40,6 +40,7 @@ def run_agent(conversation_id: str, *, mode: str | None = None) -> CapturingProv
     provider = CapturingProvider()
     with SessionLocal() as db:
         conversation = db.get(Conversation, conversation_id)
+        assert conversation is not None
         asyncio.run(AgentRuntime(provider=provider).respond(db, conversation, "hi", mode=mode))
     return provider
 

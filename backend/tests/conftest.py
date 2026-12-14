@@ -8,6 +8,7 @@ import atexit
 import os
 import shutil
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 _TMP_DIR = Path(tempfile.mkdtemp(prefix="agent-platform-tests-"))
@@ -62,7 +63,7 @@ METRIC_READER = InMemoryMetricReader()
 
 
 @pytest.fixture(scope="session")
-def client() -> TestClient:
+def client() -> Iterator[TestClient]:
     # with 语句会触发 lifespan：配置日志并执行 Alembic 迁移。
     with TestClient(app) as test_client:
         yield test_client

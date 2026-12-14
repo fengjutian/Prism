@@ -71,7 +71,7 @@ def _write_hook(
     directory = root / name
     directory.mkdir(parents=True)
     (directory / "hook.py").write_text(source, encoding="utf-8")
-    manifest = {"id": name, "kind": "hook", "entry": "hook.py", "version": "1.0.0"}
+    manifest: dict[str, str | list[str]] = {"id": name, "kind": "hook", "entry": "hook.py", "version": "1.0.0"}
     if hooks is not None:
         manifest["hooks"] = hooks
     (directory / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
