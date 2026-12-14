@@ -176,8 +176,15 @@ describe("对话消息区", () => {
   });
 
   it("流式输出按 Markdown 渲染并带运行中标记", () => {
-    const html = render({busy: true, streamText: "**进行中**"});
+    const html = render({
+      busy: true,
+      streamText: "**进行中**",
+      runStartedAt: Date.now() - 65_000,
+      runProgress: {turn: 2},
+    });
     expect(html).toContain("<strong>进行中</strong>");
     expect(html).toContain("is-live");
+    expect(html).toContain("第 2 轮");
+    expect(html).toMatch(/已等待 1:0[56]/);
   });
 });

@@ -322,7 +322,7 @@ export function ChatMessages({
             streamLogs={bubble.live ? streamLogs : NO_LOGS}
           />
         ))}
-        {busy && (!streamText || runProgress?.tool) && (
+        {busy && (
           <CsMessage
             model={{direction: "incoming", position: "single"}}
             className="chat-message chat-message-assistant is-live"
