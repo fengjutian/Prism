@@ -1,0 +1,48 @@
+.organization-tenant-pane {
+  display: grid;
+  gap: 20px;
+  max-width: 840px;
+}
+
+.organization-tenant-pane > .ui-descriptions,
+.organization-tenant-provision {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.organization-tenant-pane .ui-description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.organization-tenant-provision h5 {
+  margin: 0 0 12px;
+}
+
+.organization-tenant-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: center;
+}
+
+.organization-tenant-fields small {
+  line-height: 1.5;
+}
+
+.organization-tenant-fields > button {
+  justify-self: end;
+}
+
+@media (max-width: 600px) {
+  .organization-tenant-pane .ui-description {
+    grid-column: 1 / -1;
+  }
+
+  .organization-tenant-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

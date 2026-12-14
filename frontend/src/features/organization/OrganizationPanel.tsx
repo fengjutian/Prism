@@ -25,6 +25,7 @@ import {UserGroupsPanel} from "./UserGroupsPanel";
 import {ExpertMarketPanel} from "./ExpertMarketPanel";
 import {usePreferences} from "../../preferences/Preferences";
 import {useServerStatus} from "../../desktop/useServerStatus";
+import "./organization.css";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
@@ -271,12 +272,12 @@ export function OrganizationPanel({
             icon: <Building2 className="workspace-tab-icon" aria-hidden="true" />,
             label: t("当前租户"),
             children: (
-              <div className="workspace-tabs-pane">
+              <div className="workspace-tabs-pane organization-tenant-pane">
                 {loadNotice("tenant")}
                 {tenant && (
                   <Descriptions
                     size="small"
-                    column={1}
+                    column={3}
                     items={[
                       {key: "name", label: t("名称"), children: tenant.name},
                       {
@@ -295,37 +296,39 @@ export function OrganizationPanel({
                   />
                 )}
 
-                <Typography.Title level={5} style={{marginTop: 18}}>
-                  {t("开通新租户")}
-                </Typography.Title>
-                {canManage ? (
-                  <div className="stack">
-                    <Input
-                      value={newTenantId}
-                      onChange={(event) => setNewTenantId(event.target.value)}
-                      placeholder={t("租户 ID，例如 acme")}
-                    />
-                    <Input
-                      value={newTenantName}
-                      onChange={(event) => setNewTenantName(event.target.value)}
-                      placeholder={t("显示名称（可选）")}
-                    />
-                    <small className="muted">
-                      {t("开通后还需要为该租户签发 API Key（POST /api-keys 带 tenant_id）才能使用。")}
-                    </small>
-                    <Button
-                      type="primary"
-                      disabled={busy || !newTenantId.trim()}
-                      onClick={() => void createTenant()}
-                    >
-                      {t("开通租户")}
-                    </Button>
-                  </div>
-                ) : (
-                  <Typography.Text type="secondary">
-                    {t("当前角色无权开通租户（需要 admin）。")}
-                  </Typography.Text>
-                )}
+                <section className="organization-tenant-provision" aria-label={t("开通新租户")}>
+                  <Typography.Title level={5}>{t("开通新租户")}</Typography.Title>
+                  {canManage ? (
+                    <div className="organization-tenant-fields">
+                      <Input
+                        aria-label={t("租户 ID")}
+                        value={newTenantId}
+                        onChange={(event) => setNewTenantId(event.target.value)}
+                        placeholder={t("租户 ID，例如 acme")}
+                      />
+                      <Input
+                        aria-label={t("显示名称（可选）")}
+                        value={newTenantName}
+                        onChange={(event) => setNewTenantName(event.target.value)}
+                        placeholder={t("显示名称（可选）")}
+                      />
+                      <small className="muted">
+                        {t("开通后还需要为该租户签发 API Key（POST /api-keys 带 tenant_id）才能使用。")}
+                      </small>
+                      <Button
+                        type="primary"
+                        disabled={busy || !newTenantId.trim()}
+                        onClick={() => void createTenant()}
+                      >
+                        {t("开通租户")}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Typography.Text type="secondary">
+                      {t("当前角色无权开通租户（需要 admin）。")}
+                    </Typography.Text>
+                  )}
+                </section>
               </div>
             ),
           },

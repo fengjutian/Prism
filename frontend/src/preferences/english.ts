@@ -942,7 +942,7 @@ export const english = new Map<string, string>([
     "用户资料与手工记忆是人工来源，优先级高于自动提炼；冲突时自动记忆会进入待审。",
     "Profiles and manual memories are human-authored and outrank distilled ones; conflicting automatic memories go to review.",
   ],
-  ["模型目录", "Model catalog"],
+  ["模型配置", "Model configuration"],
   ["检查中…", "Checking…"],
   ["测试连接并列出模型", "Test connection and list models"],
   ["目录连接成功 ·", "Catalog connected ·"],
