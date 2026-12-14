@@ -154,6 +154,31 @@ def _apply_conversation_prompt(
     return system_prompt, team_chars, len(hint) if hint else 0, team.id if team is not None else None
 
 
+def _apply_memory_context(
+    db: Session,
+    conversation: Conversation,
+    agent: Agent,
+    system_prompt: str,
+    user_content: str,
+) -> tuple[str, int, str | None]:
+    """Append relevant memories and preserve their sensitivity for the run."""
+    if not settings.memory_enabled:
+        return system_prompt, 0, None
+
+    memory_block = retrieve_block(
+        db,
+        user_content,
+        agent_id=agent.id,
+        limit=runtime_config.get_setting("memory_inject_limit"),
+    )
+    if not memory_block.text:
+        return system_prompt, 0, memory_block.sensitivity
+
+    memory_chars = len(memory_block.text)
+    log_event(logger, "memory injected", conversation_id=conversation.id, memory_chars=memory_chars)
+    return f"{system_prompt}\n\n{memory_block.text}".strip(), memory_chars, memory_block.sensitivity
+
+
 def _apply_knowledge_context(
     db: Session,
     conversation: Conversation,
@@ -266,26 +291,9 @@ async def prepare_run(
         db, agent, conversation, system_prompt, resolved_mode, user_content
     )
 
-    # 长期记忆：只注入与本次输入相关的条目；没有记忆时这里是空操作
-    memory_chars = 0
-    memory_level = None
-    if settings.memory_enabled:
-        memory_block = retrieve_block(
-            db,
-            user_content,
-            agent_id=agent.id,
-            limit=runtime_config.get_setting("memory_inject_limit"),
-        )
-        memory_level = memory_block.sensitivity
-        if memory_block.text:
-            system_prompt = f"{system_prompt}\n\n{memory_block.text}".strip()
-            memory_chars = len(memory_block.text)
-            log_event(
-                logger,
-                "memory injected",
-                conversation_id=conversation.id,
-                memory_chars=len(memory_block.text),
-            )
+    system_prompt, memory_chars, memory_level = _apply_memory_context(
+        db, conversation, agent, system_prompt, user_content
+    )
 
     # 会话级待办：工具结果会被裁剪，计划本身必须每轮重新注入，
     # 否则长任务做到一半就会「忘了自己做到哪」。
