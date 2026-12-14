@@ -1,4 +1,5 @@
 import {useEffect, useState} from "react";
+import {Link} from "react-router-dom";
 import {create} from "zustand";
 import {ApiError, api} from "../../api";
 import {notifyPendingApproval} from "../../desktop/approvalNotifications";
@@ -32,6 +33,7 @@ export function ConversationApprovals({
     }, true);
   };
   const [loadFailed, setLoadFailed] = useState(false);
+  const [resumeError, setResumeError] = useState<{conversationId: string; lookup: string} | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: approvalId and revision trigger a fresh lookup.
   useEffect(() => {
@@ -99,6 +101,14 @@ export function ConversationApprovals({
       {loadFailed && approvalId && (
         <Button onClick={() => setRevision((value) => value + 1)}>{t("重新加载待处理事项")}</Button>
       )}
+      {resumeError?.conversationId === conversationId && !busy && (
+        <section className="chat-approval-card">
+          <div className="chat-approval-running" role="status">
+            <span>{t("任务续跑失败")}</span>
+            <Link to={`/run-logs?id=${encodeURIComponent(resumeError.lookup)}`}>{t("查看运行日志")}</Link>
+          </div>
+        </section>
+      )}
       {resuming && (
         <section className="chat-approval-card">
           <h3>{t("任务续跑")}</h3>
@@ -124,6 +134,12 @@ export function ConversationApprovals({
               item={item}
               busy={busy}
               onError={(error) => {
+                if (error instanceof ApiError && error.status >= 500) {
+                  setResumeError({
+                    conversationId,
+                    lookup: error.message.match(/\breq_[a-zA-Z0-9_-]+\b/)?.[0] ?? item.run_id,
+                  });
+                }
                 onError(error);
                 // The server may save the answer before resuming the run fails.
                 // Reload pending items so an already answered card cannot be resubmitted.
@@ -133,7 +149,10 @@ export function ConversationApprovals({
               }}
               onAnswered={refresh}
               onStop={() => stop(item)}
-              onSendingChange={(sending) => setResuming(sending ? item : undefined)}
+              onSendingChange={(sending) => {
+                if (sending) setResumeError(null);
+                setResuming(sending ? item : undefined);
+              }}
             />
           ) : (
             <>

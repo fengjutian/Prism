@@ -1,5 +1,6 @@
 import {Button, Card, Collapse, Empty, Input, Space, Spin} from "@ui/kit";
 import {useEffect, useState} from "react";
+import {useSearchParams} from "react-router-dom";
 import {ApiError, api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";
@@ -9,11 +10,17 @@ import type {Page, RunEvent} from "../../types";
 const PAGE_SIZE = 50;
 
 export default function RunLogsPage() {
+  const [params] = useSearchParams();
+  const initialId = params.get("id") ?? "";
+  return <RunLogs key={initialId} initialId={initialId} />;
+}
+
+function RunLogs({initialId}: {initialId: string}) {
   const {t, language} = usePreferences();
   const handleError = useUi((state) => state.handle);
-  const [runId, setRunId] = useState("");
+  const [runId, setRunId] = useState(initialId);
   const [eventType, setEventType] = useState("");
-  const [query, setQuery] = useState({runId: "", eventType: "", offset: 0});
+  const [query, setQuery] = useState({runId: initialId, eventType: "", offset: 0});
   const [page, setPage] = useState<Page<RunEvent> | null>(null);
   const [loading, setLoading] = useState(true);
   const [missingEndpoint, setMissingEndpoint] = useState(false);
