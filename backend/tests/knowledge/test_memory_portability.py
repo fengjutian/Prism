@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from app.core.config import settings
 
 
@@ -35,13 +37,20 @@ def test_memory_archive_routes_enforce_permissions_and_tenant(client, agent, mak
 
 
 def test_memory_archive_rejects_invalid_and_large_payloads(client, agent, monkeypatch):
+    """整个归档被拒时一条都不该落库。
+
+    用唯一内容 + `q` 过滤来断言「没写进去」，而不是全局 `total == 0`：
+    `client` 是 session 级夹具，整个进程共用一个库，别的用例（包括本文件的
+    上一个用例）早就写过记忆——按全局 total 断言会随执行顺序红绿。
+    """
+    marker = f"reject-{uuid4().hex}"
     path = f"/api/v1/agents/{agent['id']}/memories/import"
     archive = {
         "format": "open-agent-os.agent-memories",
         "version": 1,
-        "memories": [{"content": "valid"}, {"content": " "}],
+        "memories": [{"content": marker}, {"content": " "}],
     }
     assert client.post(path, json=archive).status_code == 422
-    assert client.get("/api/v1/memories").json()["total"] == 0
+    assert client.get("/api/v1/memories", params={"q": marker}).json()["total"] == 0
     monkeypatch.setattr(settings, "backup_max_bytes", 16)
     assert client.post(path, json=archive).status_code == 413

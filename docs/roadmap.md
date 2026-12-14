@@ -315,6 +315,10 @@ Chatscope，JSON 编辑继续使用 Monaco。
       到「主路径都覆盖」）。新文件 `tests/integrations/test_bridge_manager.py` 覆盖：启停、
       `client_for` 的 503、请求/流式委派、`stop_all` 的「不写 disconnected」、restore 只挑
       connected 的出站连接、以及重连守护的「断开 → 退避 → 重连 → 标记连上」全链路
+- [x] 修掉 4 个**顺序依赖**的测试（`test_memory_portability` / `test_memory_stats`）。根因是
+      `client` 夹具是 `scope="session"`——整个进程共用一个库，而它们断言的是「全局记忆表为空」。
+      改成：用唯一内容 + `q` 过滤断言「没写进去」，以及**每个用例用全新租户**
+      （`tenant_key(f"stats-{uuid4().hex[:8]}")`）。之前它们只在「前一个文件没写过记忆」时才是绿的
 - [ ] 补 `services/browser`（59.5%）——这块要么用真 CDP，要么继续是盲区，投入产出比需要单独评估
 - [ ] `services/bridge/client.py`（63.9%）与 `service.py`（63.5%）还没覆盖：分别是 WS 的异常路径
       与连接的增删改查，后者可以直接用测试库补
