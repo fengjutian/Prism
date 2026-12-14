@@ -104,8 +104,7 @@ def test_read_only_token_reads_the_target_tenant_and_blocks_writes(client, tenan
         headers=H(other),
     ).json()
     assert any(
-        row["decision"] == "allow" and row["detail"]["path"] == "/api/v1/agents"
-        for row in read_audit["items"]
+        row["decision"] == "allow" and row["detail"]["path"] == "/api/v1/agents" for row in read_audit["items"]
     )
 
     denied = client.post("/api/v1/agents", json={"name": "不该建出来"}, headers=H(token))

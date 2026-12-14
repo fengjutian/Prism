@@ -129,9 +129,11 @@ async def agent_mcp(
         if agent is None or agent.tenant_id != principal.tenant_id or not agent.mcp_enabled:
             return {**envelope, "error": {"code": -32602, "message": "Unknown tool"}}
         try:
-            payload = MessageCreate.model_validate({
-                "content": arguments.get("prompt") if isinstance(arguments, dict) else None,
-            })
+            payload = MessageCreate.model_validate(
+                {
+                    "content": arguments.get("prompt") if isinstance(arguments, dict) else None,
+                }
+            )
             reply = await _call_agent(agent, payload, principal, db)
             if isinstance(reply, SendMessageResponse):
                 result = {"content": [{"type": "text", "text": reply.assistant_message.content}]}

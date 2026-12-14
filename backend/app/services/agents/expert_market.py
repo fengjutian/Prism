@@ -317,7 +317,9 @@ def _matches_snapshot(resource: Agent | Skill, snapshot: dict[str, Any]) -> bool
 
 
 def _upgrade_fields(
-    manifest: dict[str, Any], kind: str, fields_for: Callable[[dict[str, Any]], dict[str, Any]],
+    manifest: dict[str, Any],
+    kind: str,
+    fields_for: Callable[[dict[str, Any]], dict[str, Any]],
 ) -> dict[str, dict[str, Any]]:
     fields = [fields_for(item) for item in manifest.get(kind) or []]
     by_name = {item["name"]: item for item in fields}
