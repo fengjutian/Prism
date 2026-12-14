@@ -31,11 +31,18 @@ from .types import Reply, RunResult
 
 _REPEAT_WARNING_TURNS = 4
 _REPEAT_STOP_TURNS = 8
+_EXPLORATION_WARNING_TURNS = 12
+_EXPLORATION_STOP_TURNS = 24
 _INSPECTION_TOOLS = frozenset({
     "artifact.read", "browser.capture_layout", "browser.dom_tree",
     "local_directory.glob", "local_directory.grep", "local_directory.list",
     "local_directory.read", "local_directory.read_many", "local_directory.stat",
 })
+_EXPLORATION_TOOLS = _INSPECTION_TOOLS | {
+    "artifact.files", "artifact.list", "browser.capture_state", "browser.navigate",
+    "browser.screenshot", "browser.set_viewport", "web_fetch", "web_search",
+    "workspace.preview.status",
+}
 
 
 @dataclass
@@ -84,6 +91,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     finished = False
     seen_inspections: set[tuple[str, str]] = set()
     repeated_turns = 0
+    exploration_turns = 0
     last_text = ""
 
     async def _limit_stop(reason: str, used: float, cap: float, text: str) -> str:
@@ -141,6 +149,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
 
         if not reply.tool_calls:
             repeated_turns = 0
+            exploration_turns = 0
             seen_inspections.clear()
             decision = await hooks.finish_turn(ctx, reply)
             yield TurnFinished(turn, reply)
@@ -150,6 +159,11 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
                 break
             # "continue"：再发一轮请求（消耗一次轮次配额）。
             continue
+
+        if all(call.name in _EXPLORATION_TOOLS for call in reply.tool_calls):
+            exploration_turns += 1
+        else:
+            exploration_turns = 0
 
         if all(call.name in _INSPECTION_TOOLS for call in reply.tool_calls):
             inspections = {
@@ -164,6 +178,13 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
         if repeated_turns >= _REPEAT_STOP_TURNS:
             answer = await _limit_stop("repeated_tool_calls", repeated_turns, _REPEAT_STOP_TURNS, last_text)
             yield LimitReached(turn, "repeated_tool_calls", repeated_turns, _REPEAT_STOP_TURNS)
+            finished = True
+            break
+        if exploration_turns > _EXPLORATION_STOP_TURNS:
+            answer = await _limit_stop(
+                "exploration_turns", _EXPLORATION_STOP_TURNS, _EXPLORATION_STOP_TURNS, last_text
+            )
+            yield LimitReached(turn, "exploration_turns", _EXPLORATION_STOP_TURNS, _EXPLORATION_STOP_TURNS)
             finished = True
             break
 
@@ -198,6 +219,15 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
                 "content": (
                     "运行时检测到连续重复检查。请使用已取得的信息推进任务。"
                     "如果无法继续，请给出已完成的工作和具体阻塞，结束本次运行。"
+                ),
+            })
+        elif exploration_turns == _EXPLORATION_WARNING_TURNS:
+            ctx.append({
+                "role": "user",
+                "content": (
+                    "运行时检测到连续多轮都在浏览或读取。若任务需要交付产物，请用现有信息开始实现"
+                    "最小可交付版本；若任务仅需调研，请汇总已取得的证据。"
+                    "如果仍有缺口，请明确说明阻塞，避免继续扩大探索范围。"
                 ),
             })
         yield TurnFinished(turn, reply)

@@ -102,6 +102,34 @@ def test_write_resets_repeated_inspection_detection():
     assert result.tool_calls == 15
 
 
+def test_exploration_budget_counts_distinct_inspections():
+    replies = [
+        Reply(tool_calls=(ToolCall(id=str(index), name="local_directory.stat", arguments={"path": str(index)}),))
+        for index in range(26)
+    ]
+    model, tools = ScriptedModel(*replies), ScriptedTools()
+    events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=30)))
+    assert any(
+        "最小可交付版本" in message["content"]
+        for message in model.calls[12]
+        if message.get("role") == "user"
+    )
+    assert [event.reason for event in events if isinstance(event, LimitReached)] == ["exploration_turns"]
+    assert len(tools.calls) == 24
+
+
+def test_implementation_resets_exploration_budget():
+    replies = [
+        Reply(tool_calls=(ToolCall(id=str(index), name="browser.navigate", arguments={"url": str(index)}),))
+        for index in range(26)
+    ]
+    write = Reply(tool_calls=(ToolCall(id="write", name="local_directory.write"),))
+    model = ScriptedModel(*replies[:13], write, *replies[13:], Reply(text="done"))
+    result = asyncio.run(run_loop(ctx(), cfg(model, ScriptedTools(), max_turns=30)))
+    assert result.answer == "done"
+    assert result.tool_calls == 27
+
+
 def test_single_turn_returns_answer():
     model = ScriptedModel(Reply(text="你好"))
     events = collect(agent_loop(ctx(), cfg(model, ScriptedTools())))
