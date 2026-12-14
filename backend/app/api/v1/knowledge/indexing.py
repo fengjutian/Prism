@@ -56,7 +56,7 @@ def get_ocr_status(
     前端用它决定「扫描件能不能救」：引擎不可用时，后台任务会带着
     「怎么装」的提示失败——与其让用户白等一次，不如提前告诉他。
     """
-    return OcrStatusRead(**ocr_status())
+    return OcrStatusRead.model_validate(ocr_status())
 
 
 @router.get(
@@ -76,7 +76,7 @@ def list_index_jobs(
     abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
     items, total = list_jobs(db, base_id, limit=limit, offset=offset)
     return Page[IndexJobRead](
-        items=items,
+        items=[IndexJobRead.model_validate(item, from_attributes=True) for item in items],
         total=total,
         limit=limit,
         offset=offset,

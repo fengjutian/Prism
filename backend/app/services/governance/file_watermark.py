@@ -100,7 +100,7 @@ def _png_embed(data: bytes, token: str) -> bytes | None:
     except Exception:  # noqa: BLE001 - 可选依赖
         return None
     try:
-        image = Image.open(io.BytesIO(data))
+        image: Image.Image = Image.open(io.BytesIO(data))
         if image.format != "PNG":
             return None
         image = image.convert("RGBA")

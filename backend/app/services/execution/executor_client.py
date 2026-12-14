@@ -491,7 +491,7 @@ class ExecutorClient:
             stderr_truncated=bool(body.get("stderr_truncated")),
             stdout_binary=stdout_binary,
             stderr_binary=stderr_binary,
-            duration_ms=body.get("duration_ms") if isinstance(body.get("duration_ms"), int) else 0,
+            duration_ms=int(body["duration_ms"]) if isinstance(body.get("duration_ms"), int) else 0,
             artifacts=artifacts,
             workspace_dir=workspace,
         )

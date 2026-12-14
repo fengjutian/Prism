@@ -45,10 +45,13 @@ async def proxy(
     *,
     headers: dict[str, str] | None = None,
     body: bytes = b"",
+    query: str = "",
 ) -> tuple[int, dict[str, str], bytes]:
     manager = get_bridge_manager()
     try:
-        return await manager.request(record.connection_id, method, path, headers=headers, body=body)
+        return await manager.request(
+            record.connection_id, method, path, headers=headers, body=body, query=query
+        )
     except BridgeRateLimited as exc:
         raise AppError(ErrorCode.RATE_LIMITED, str(exc), status_code=429) from exc
     except BridgeError as exc:

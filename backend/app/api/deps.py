@@ -87,10 +87,10 @@ async def authenticate_credentials(raw: str | None, db: Session) -> Principal:
         )
     if looks_like_jwt(raw):
         return await principal_from_token(raw)
-    authenticated = ApiKeyService(db).authenticate(raw)
-    if authenticated is None:
+    api_principal = ApiKeyService(db).authenticate(raw)
+    if api_principal is None:
         raise AppError(ErrorCode.UNAUTHORIZED, "API Key 无效或已停用", status_code=401)
-    return authenticated
+    return api_principal
 
 
 async def get_principal(

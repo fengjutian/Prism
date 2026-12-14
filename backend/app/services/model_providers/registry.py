@@ -363,7 +363,7 @@ def build_registry(
         # 兼容路径：旧配置合成单上游，行为与今天逐字节一致。
         providers = {LEGACY_PROVIDER_ID: _legacy_spec()}
         validate_provider_kinds(providers)
-        routes = (ModelRoute(match="*", provider=LEGACY_PROVIDER_ID),)
+        routes: tuple[ModelRoute, ...] = (ModelRoute(match="*", provider=LEGACY_PROVIDER_ID),)
         return ProviderRegistry(providers, routes)
 
     providers = {

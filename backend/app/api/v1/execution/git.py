@@ -160,7 +160,7 @@ def read_git_status(
     _require_enabled()
     target = resolve_target(repo)
     snapshot = get_status(target)
-    return GitStatusRead(repo=str(target.root), **snapshot)
+    return GitStatusRead.model_validate({**snapshot, "repo": str(target.root)})
 
 
 @router.get("/git/diff", response_model=GitDiffRead, responses=_ERRORS)
@@ -174,7 +174,7 @@ def read_git_diff(
     _require_enabled()
     target = resolve_target(repo)
     diff = get_diff(target, path, staged=staged)
-    return GitDiffRead(repo=str(target.root), **diff)
+    return GitDiffRead.model_validate({**diff, "repo": str(target.root)})
 
 
 @router.get("/git/log", response_model=GitLogRead, responses=_ERRORS)
@@ -187,7 +187,7 @@ def read_git_log(
     _require_enabled()
     target = resolve_target(repo)
     commits = get_log(target, limit)
-    return GitLogRead(repo=str(target.root), commits=commits, total=len(commits))
+    return GitLogRead.model_validate({"repo": str(target.root), "commits": commits, "total": len(commits)})
 
 
 @router.post("/git/stage", response_model=GitStagedRead, responses=_ERRORS)
