@@ -36,9 +36,8 @@ jobs:
         run: ruff check .
       - name: Format check
         run: ruff format --check .
-      # 主后端的历史存量类型错误有 487 条，直接开「必须 0 错误」的 mypy 会一次红掉
-      # 127 个文件、没人会去修。这里用棘轮：基线按文件记录条数，只许变少不许变多，
-      # 新增代码必须类型干净。基线在 scripts/mypy-ratchet-baseline*.json，
+      # 主后端 app 的 mypy 基线已归零，继续用棘轮防止回退。
+      # app 和 tests 各有一份基线，按文件记录允许的错误条数。
       # mypy 版本与 requirements-dev.txt 绑定，升级时用 --write 重新生成。
       # 平台已在 backend/pyproject.toml 里钉成 linux，否则 Windows 与 CI 的条数对不上。
       - name: Type check (mypy ratchet, app)
