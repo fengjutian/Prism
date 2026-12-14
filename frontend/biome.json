@@ -9,6 +9,9 @@
     "includes": [
       "src/**",
       "packages/ui/src/**",
+      "packages/ui/demo/main.tsx",
+      "packages/ui/demo/playground.css",
+      "packages/ui/scripts/verify-package.mjs",
       "vite.config.ts",
       "vitest.config.ts",
       "tsconfig.json",
