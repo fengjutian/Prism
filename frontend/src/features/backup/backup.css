@@ -1,4 +1,4 @@
-.workspace-tabs > .ui-tabs-content:has(.backup-panel) {
+.workspace-tabs > .ui-tabs-content:has(> .ui-tabs-pane:not([hidden]) .backup-panel) {
   overflow: auto;
   background: var(--subtle);
 }

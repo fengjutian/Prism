@@ -55,9 +55,21 @@
 
 .model-capabilities-add {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   margin-block-end: 8px;
+}
+
+.model-capabilities-add .ctl-input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.model-capabilities-add .ctl-button {
+  flex: none;
+  min-height: 40px;
+  white-space: nowrap;
 }
 
 .model-capabilities-table {
