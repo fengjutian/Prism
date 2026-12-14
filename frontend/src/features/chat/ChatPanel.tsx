@@ -471,6 +471,40 @@ export function ChatPanel({
               streamText={streamText}
               streamLogs={streamLogs}
               renderActions={renderReplyActions}
+              latestReplyTools={
+                (streamTools.length > 0 || streamToolResults.length > 0) && (
+                  <details key={conversation.id} className="tool-results" open={busy || undefined}>
+                    <summary className="chat-tool-toggle" aria-label={t("工具调用")} title={t("工具调用")}>
+                      <Wrench size={15} aria-hidden="true" />
+                    </summary>
+                    {streamTools.length > 0 && (
+                      <ul className="chat-tool-events" aria-label={t("工具调用")}>
+                        {streamTools.map((event, index) => (
+                          <li key={index}>{event}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <Collapse
+                      items={streamToolResults.map((entry, index) => ({
+                        key: String(index),
+                        label: (
+                          <span>
+                            {entry.tool} · {entry.status}
+                          </span>
+                        ),
+                        children: (
+                          <ToolResultView
+                            tool={entry.tool}
+                            status={entry.status}
+                            result={entry.result}
+                            renderer={entry.renderer}
+                          />
+                        ),
+                      }))}
+                    />
+                  </details>
+                )
+              }
             >
               {slashResults.map((card) => (
                 <SlashResultCard key={card.id} card={card} onRemove={removeSlashResult} />
@@ -479,41 +513,6 @@ export function ChatPanel({
                 <div className="slash-running" role="status">
                   {t("正在执行")} {slashRunning}…
                 </div>
-              )}
-              {/* 工具结果**不放在 busy 分支里**：运行一结束 busy 就变 false，
-                结果区会跟着消失，用户只能盯着运行中的那一瞬间截图。
-                渲染器宿主的价值恰恰在于运行结束后还能回看结果。 */}
-              {(streamTools.length > 0 || streamToolResults.length > 0) && (
-                <details key={conversation.id} className="tool-results" open={busy || undefined}>
-                  <summary className="chat-tool-toggle" aria-label={t("工具调用")} title={t("工具调用")}>
-                    <Wrench size={15} aria-hidden="true" />
-                  </summary>
-                  {streamTools.length > 0 && (
-                    <ul className="chat-tool-events" aria-label={t("工具调用")}>
-                      {streamTools.map((event, index) => (
-                        <li key={index}>{event}</li>
-                      ))}
-                    </ul>
-                  )}
-                  <Collapse
-                    items={streamToolResults.map((entry, index) => ({
-                      key: String(index),
-                      label: (
-                        <span>
-                          {entry.tool} · {entry.status}
-                        </span>
-                      ),
-                      children: (
-                        <ToolResultView
-                          tool={entry.tool}
-                          status={entry.status}
-                          result={entry.result}
-                          renderer={entry.renderer}
-                        />
-                      ),
-                    }))}
-                  />
-                </details>
               )}
               {messagesLoading && (
                 <div className="ui-card-loading">

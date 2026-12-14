@@ -38,6 +38,7 @@ export interface ChatMessagesProps {
   streamText: string;
   streamLogs: readonly string[];
   renderActions?: (id: string, content: string) => ReactNode;
+  latestReplyTools?: ReactNode;
   /** 消息区尾部的内容：命令结果卡片、工具结果、空态等。 */
   children?: ReactNode;
 }
@@ -224,6 +225,7 @@ export function ChatMessages({
   streamText,
   streamLogs,
   renderActions,
+  latestReplyTools,
   children,
 }: ChatMessagesProps) {
   const {t} = usePreferences();
@@ -311,17 +313,27 @@ export function ChatMessages({
           setActiveQuestion(current?.id ?? questions[0]?.id);
         }}
       >
-        {bubbles.map((bubble, index) => (
-          <BubbleRow
-            key={bubble.id}
-            bubble={bubble}
-            position={positions[index] ?? "single"}
-            agent={agent}
-            anchorPrefix={anchorPrefix}
-            renderActions={renderActions}
-            streamLogs={bubble.live ? streamLogs : NO_LOGS}
-          />
-        ))}
+        {bubbles.map((bubble, index) => {
+          const row = (
+            <BubbleRow
+              key={bubble.id}
+              bubble={bubble}
+              position={positions[index] ?? "single"}
+              agent={agent}
+              anchorPrefix={anchorPrefix}
+              renderActions={renderActions}
+              streamLogs={bubble.live ? streamLogs : NO_LOGS}
+            />
+          );
+          return latestReplyTools && index === bubbles.length - 1 && bubble.role === "assistant" ? (
+            <div key={bubble.id} className="chat-reply-with-tools">
+              {row}
+              {latestReplyTools}
+            </div>
+          ) : (
+            row
+          );
+        })}
         {busy && (
           <CsMessage
             model={{direction: "incoming", position: "single"}}
@@ -340,6 +352,7 @@ export function ChatMessages({
             </CsMessage.CustomContent>
           </CsMessage>
         )}
+        {bubbles.at(-1)?.role !== "assistant" && latestReplyTools}
         {children}
         <div
           key={`${conversationId}:${questions.at(-1)?.id ?? ""}`}
