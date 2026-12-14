@@ -1,4 +1,5 @@
 import {useEffect, useState} from "react";
+import {create} from "zustand";
 import {ApiError, api} from "../../api";
 import {notifyPendingApproval} from "../../desktop/approvalNotifications";
 import {usePreferences} from "../../preferences/Preferences";
@@ -7,6 +8,8 @@ import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import type {Approval} from "../../types";
 import {ASK_USER_TOOL, AskUserForm} from "./ApprovalPanel";
+
+const useResumingApprovals = create<Partial<Record<string, Approval>>>(() => ({}));
 
 export function ConversationApprovals({
   conversationId,
@@ -18,8 +21,16 @@ export function ConversationApprovals({
   const {t} = usePreferences();
   const [items, setItems] = useState<Approval[]>([]);
   const [revision, setRevision] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [decidingId, setDecidingId] = useState<string | null>(null);
+  const resuming = useResumingApprovals((state) => state[conversationId]);
+  const busy = resuming !== undefined;
+  const setResuming = (item?: Approval) => {
+    useResumingApprovals.setState((state) => {
+      const next = {...state};
+      if (item) next[conversationId] = item;
+      else delete next[conversationId];
+      return next;
+    }, true);
+  };
   const [loadFailed, setLoadFailed] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: approvalId and revision trigger a fresh lookup.
@@ -45,7 +56,7 @@ export function ConversationApprovals({
     return () => {
       active = false;
     };
-  }, [conversationId, approvalId, revision]);
+  }, [conversationId, approvalId, revision, busy]);
 
   const onError = (error: unknown) => {
     if (error instanceof ApiError && error.code === "run_cancelled") {
@@ -62,8 +73,7 @@ export function ConversationApprovals({
   };
 
   async function decide(item: Approval, approve: boolean) {
-    setBusy(true);
-    setDecidingId(item.id);
+    setResuming(item);
     try {
       if (approve) await api.approve(item.id);
       else await api.reject(item.id, t("前端拒绝"));
@@ -72,8 +82,7 @@ export function ConversationApprovals({
       onError(error);
       setRevision((value) => value + 1);
     } finally {
-      setBusy(false);
-      setDecidingId(null);
+      setResuming();
     }
   }
 
@@ -90,15 +99,26 @@ export function ConversationApprovals({
       {loadFailed && approvalId && (
         <Button onClick={() => setRevision((value) => value + 1)}>{t("重新加载待处理事项")}</Button>
       )}
+      {resuming && (
+        <section className="chat-approval-card">
+          <h3>{t("任务续跑")}</h3>
+          <div className="chat-approval-running" role="status">
+            <span>
+              {t(
+                resuming.tool_name === ASK_USER_TOOL
+                  ? "已提交回答，Agent 正在继续任务…"
+                  : "正在处理审批并继续任务…",
+              )}
+            </span>
+            <Button size="small" onClick={() => void stop(resuming)}>
+              {t("停止任务")}
+            </Button>
+          </div>
+        </section>
+      )}
       {items.map((item) => (
-        <section key={item.id} className="chat-approval-card">
-          <h3>
-            {decidingId === item.id
-              ? t("任务续跑")
-              : item.tool_name === ASK_USER_TOOL
-                ? t("Agent 有问题想确认")
-                : t("工具需要批准")}
-          </h3>
+        <section key={item.id} className="chat-approval-card" hidden={resuming?.id === item.id}>
+          <h3>{item.tool_name === ASK_USER_TOOL ? t("Agent 有问题想确认") : t("工具需要批准")}</h3>
           {item.tool_name === ASK_USER_TOOL ? (
             <AskUserForm
               item={item}
@@ -113,15 +133,8 @@ export function ConversationApprovals({
               }}
               onAnswered={refresh}
               onStop={() => stop(item)}
-              onSendingChange={(sending) => setDecidingId(sending ? item.id : null)}
+              onSendingChange={(sending) => setResuming(sending ? item : undefined)}
             />
-          ) : decidingId === item.id ? (
-            <div className="chat-approval-running" role="status">
-              <span>{t("正在处理审批并继续任务…")}</span>
-              <Button size="small" onClick={() => void stop(item)}>
-                {t("停止任务")}
-              </Button>
-            </div>
           ) : (
             <>
               <div>
