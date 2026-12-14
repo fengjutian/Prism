@@ -130,6 +130,7 @@ def finalize_failure(
     error_message: str,
     fallback: dict[str, Any],
     discard_message_id: str | None = None,
+    diagnostics: dict[str, Any] | None = None,
 ) -> None:
     """记录失败。
 
@@ -163,7 +164,7 @@ def finalize_failure(
             run_id=run_id,
             seq=next_seq,
             type="run.cancelled" if cancelled else "run.failed",
-            payload={"error_code": error_code, "error_message": error_message},
+            payload={**(diagnostics or {}), "error_code": error_code, "error_message": error_message},
         )
     )
     db.commit()

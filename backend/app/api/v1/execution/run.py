@@ -9,7 +9,7 @@ from difflib import unified_diff
 
 from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.contracts import ResponsesSpec
@@ -258,12 +258,23 @@ def list_run_logs(
     if run_id and run_id.strip():
         visible_runs = visible_runs.where(prefix_condition(Run.id, run_id.strip()))
     if request_id and request_id.strip():
-        linked_runs = select(AuditLog.run_id).where(
+        linked_run_id = func.coalesce(AuditLog.run_id, AuditLog.detail["run_id"].as_string())
+        linked_runs = select(linked_run_id).where(
             AuditLog.tenant_id == principal.tenant_id,
             AuditLog.request_id == request_id.strip(),
-            AuditLog.run_id.is_not(None),
         )
-        visible_runs = visible_runs.where(Run.id.in_(linked_runs))
+        visible_runs = visible_runs.where(
+            or_(
+                Run.id.in_(linked_runs),
+                Run.id.in_(
+                    select(RunEvent.run_id).where(
+                        RunEvent.tenant_id == principal.tenant_id,
+                        RunEvent.type.in_(("run.failed", "run.resume_failed")),
+                        RunEvent.payload["request_id"].as_string() == request_id.strip(),
+                    )
+                ),
+            )
+        )
     conditions = [RunEvent.run_id.in_(visible_runs)]
     if event_type and event_type.strip():
         conditions.append(prefix_condition(RunEvent.type, event_type.strip()))

@@ -120,6 +120,44 @@ def test_ask_user_pauses_run(client, agent, conversation, monkeypatch):
         assert invocation.status == "pending_approval"
 
 
+def test_answer_resume_crash_keeps_answer_and_records_diagnostics(client, agent, conversation, monkeypatch):
+    with SessionLocal() as db:
+        ensure_ask_user_tool(db)
+        db.commit()
+    _allow_ask(client, agent)
+    _use(monkeypatch, ScriptedProvider([_ask_call()]))
+    paused = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "开始"}).json()
+
+    async def crash(*args, **kwargs):
+        raise RuntimeError("private exception text")
+
+    monkeypatch.setattr(agent_runtime_module.AgentRuntime, "resume", crash)
+    request_id = "req_answer_resume_crash"
+    response = client.post(
+        f"/api/v1/approvals/{paused['approval_id']}/answer",
+        headers={"X-Request-ID": request_id},
+        json={"answers": [{"question": "首页用哪种导航？", "answer": "顶部固定"}]},
+    )
+    assert response.status_code == 500
+    assert "private exception text" not in response.text
+    with SessionLocal() as db:
+        approval = db.get(ToolApproval, paused["approval_id"])
+        assert approval.status == "approved"
+        invocation = db.get(ToolInvocation, approval.invocation_id)
+        assert invocation.result["answers"][0]["answer"] == "顶部固定"
+
+    run = client.get(f"/api/v1/runs/{paused['run_id']}").json()
+    assert run["status"] == "failed"
+    logs = client.get("/api/v1/run-logs", params={"request_id": request_id, "event_type": "run.failed"}).json()
+    assert logs["total"] == 1
+    payload = logs["items"][0]["payload"]
+    assert payload["request_id"] == request_id
+    assert payload["stage"] == "answer_resume"
+    assert payload["exception_type"] == "RuntimeError"
+    assert payload["iteration"] == 1
+    assert "private exception text" not in str(payload)
+
+
 def test_answer_resumes_with_user_choice(client, agent, conversation, monkeypatch):
     with SessionLocal() as db:
         ensure_ask_user_tool(db)

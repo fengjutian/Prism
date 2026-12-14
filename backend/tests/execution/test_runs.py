@@ -79,10 +79,21 @@ def test_run_logs_list_events_across_runs_and_filter(client, conversation):
 
     with SessionLocal() as db:
         db.add(AuditLog(run_id=second, request_id="req_run_logs", actor="test", action="test", resource="run"))
+        db.add(
+            AuditLog(
+                request_id="req_legacy_run_logs",
+                actor="test",
+                action="test",
+                resource="run",
+                detail={"run_id": first},
+            )
+        )
         db.commit()
     linked = client.get("/api/v1/run-logs", params={"request_id": "req_run_logs"}).json()
     assert linked["items"]
     assert {event["run_id"] for event in linked["items"]} == {second}
+    legacy = client.get("/api/v1/run-logs", params={"request_id": "req_legacy_run_logs"}).json()
+    assert {event["run_id"] for event in legacy["items"]} == {first}
     unknown = client.get("/api/v1/run-logs", params={"request_id": "req_missing"}).json()
     assert unknown["total"] == 0
 
