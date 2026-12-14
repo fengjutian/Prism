@@ -302,7 +302,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 | `services/browser` | 59.5%（332/558） |
 | `services/crawler` | 72.1%（165/229） |
 | `services/skills_catalog` | 73.7%（640/868） |
-| **`services/bridge`** | **76.2%（713/936）** ← 本轮从 68.7% 补上来 |
+| **`services/bridge`** | **84.0%（782/936）** ← 本轮从 68.7% 补上来 |
 | `api/v1/integrations` | 79.5%（794/999） |
 | `workflows` | 79.5%（1216/1530） |
 
@@ -319,9 +319,15 @@ Chatscope，JSON 编辑继续使用 Monaco。
       `client` 夹具是 `scope="session"`——整个进程共用一个库，而它们断言的是「全局记忆表为空」。
       改成：用唯一内容 + `q` 过滤断言「没写进去」，以及**每个用例用全新租户**
       （`tenant_key(f"stats-{uuid4().hex[:8]}")`）。之前它们只在「前一个文件没写过记忆」时才是绿的
+- [x] 补 `services/bridge` 的 **client 异常路径**（`client.py` 63.9% → **94%**）。
+      新文件 `tests/integrations/test_bridge_client_errors.py` 覆盖：握手超时 / 被拒 /
+      connection_id 不一致 / 协议版本不兼容、`_send` 未连接、请求超时与发送失败后的
+      pending 清理、流式超时 / 缺 `stream_start` / 连接中途断开、`StreamHandle` 的
+      「异常项要抛出」、`json_request` 的空体与非 JSON 体、`close()` 幂等
 - [ ] 补 `services/browser`（59.5%）——这块要么用真 CDP，要么继续是盲区，投入产出比需要单独评估
-- [ ] `services/bridge/client.py`（63.9%）与 `service.py`（63.5%）还没覆盖：分别是 WS 的异常路径
-      与连接的增删改查，后者可以直接用测试库补
+- [ ] `services/bridge/service.py`（63.5%）还没覆盖：连接的增删改查、密钥轮换、状态流转，
+      可以用测试库直接补；`tunnel.py`（78%）剩下的是入站侧的错误分支
+- [ ] `dispatch.py` / `protocol.py` / `ratelimit.py` 都在 89~91%，剩下的是参数校验的边界
 
 ### 三处「类型检查直接换来的修复」
 

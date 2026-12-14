@@ -93,9 +93,7 @@ def test_connect_rejected_by_peer(monkeypatch):
         client = _client(fake)
         connecting = asyncio.create_task(client.connect())
         await _until(lambda: any(frame["type"] == protocol.HELLO for frame in fake.sent))
-        fake.inbox.put_nowait(
-            json.dumps({"type": protocol.HELLO_ERROR, "reason": "配对密钥已吊销"})
-        )
+        fake.inbox.put_nowait(json.dumps({"type": protocol.HELLO_ERROR, "reason": "配对密钥已吊销"}))
         with pytest.raises(BridgeError, match="配对密钥已吊销"):
             await connecting
         assert fake.closed is True
@@ -110,7 +108,7 @@ def test_connect_rejects_connection_id_mismatch():
         client = _client(fake)
         connecting = asyncio.create_task(client.connect())
         await _until(lambda: any(frame["type"] == protocol.HELLO for frame in fake.sent))
-        fake.inbox.put_nowait(json.dumps(protocol.hello_ack({"connection_id": "other-id"})))
+        fake.inbox.put_nowait(json.dumps(protocol.hello_ack({"connection_id": "other-id"}, instance_id="peer")))
         with pytest.raises(BridgeError, match="connection_id"):
             await connecting
 
@@ -124,9 +122,7 @@ def test_connect_rejects_protocol_version_mismatch():
         client = _client(fake)
         connecting = asyncio.create_task(client.connect())
         await _until(lambda: any(frame["type"] == protocol.HELLO for frame in fake.sent))
-        fake.inbox.put_nowait(
-            json.dumps({"type": protocol.HELLO_ACK, "connection_id": "c1", "protocol": 999})
-        )
+        fake.inbox.put_nowait(json.dumps({"type": protocol.HELLO_ACK, "connection_id": "c1", "protocol": 999}))
         with pytest.raises(BridgeError, match="协议版本"):
             await connecting
 
@@ -301,9 +297,10 @@ def test_json_request_handles_empty_and_non_json_bodies():
         client = await _connect(fake)
 
         async def respond(body: bytes, status: int = 200) -> None:
+            seen = len(fake.sent)
             task = asyncio.create_task(client.json_request("GET", "/api/v1/agents"))
-            await _until(lambda: any(frame["type"] == protocol.TUNNEL_REQUEST for frame in fake.sent))
-            request = [frame for frame in fake.sent if frame["type"] == protocol.TUNNEL_REQUEST][-1]
+            await _until(lambda: any(frame["type"] == protocol.TUNNEL_REQUEST for frame in fake.sent[seen:]))
+            request = [frame for frame in fake.sent[seen:] if frame["type"] == protocol.TUNNEL_REQUEST][-1]
             fake.inbox.put_nowait(
                 json.dumps(protocol.response_frame(request_id=request["request_id"], status=status, body=body))
             )
