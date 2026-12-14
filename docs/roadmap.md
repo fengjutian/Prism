@@ -167,9 +167,12 @@ Chatscope，JSON 编辑继续使用 Monaco。
     —— ✅ 已实现，见 [features/workflows/workflow-expressions-and-script.md](features/workflows/workflow-expressions-and-script.md)
 - **V1.2**
   - 专家市场发布（打包 / 签名 / 安装 / 升级 / 卸载，包内无可执行代码）
+    —— 发布、签名校验、安装和卸载已实现，原地升级待做，见
+    [features/agents/expert-market.md](features/agents/expert-market.md)
   - 通用流程引擎（HTTP / script / form / delay / subflow 节点，保留确定性重放）
     —— ✅ 已实现，见 [features/workflows/workflow-general-nodes.md](features/workflows/workflow-general-nodes.md)
   - 跨租户 impersonation（限时、只读/读写、全程审计、UI 横幅）
+    —— ✅ 已实现，见 [features/governance/impersonation.md](features/governance/impersonation.md)
   - 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值）
     —— ✅ 已实现，见 [features/models/semantic-cache.md](features/models/semantic-cache.md)
   - Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器）

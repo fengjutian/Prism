@@ -1,33 +1,27 @@
 {
   "mypy_version": "mypy 1.14.1 (compiled: yes)",
-  "total": 56,
+  "total": 38,
   "by_code": {
-    "arg-type": 30,
-    "assignment": 7,
+    "arg-type": 19,
     "misc": 5,
+    "assignment": 3,
     "has-type": 3,
     "list-item": 3,
-    "call-arg": 2,
     "dict-item": 2,
     "call-overload": 1,
     "no-redef": 1,
-    "return-value": 1,
     "union-attr": 1
   },
   "files": {
-    "app/api/deps.py": 2,
     "app/api/middleware.py": 1,
     "app/api/v1/agents/agent_template.py": 2,
     "app/api/v1/agents/crud.py": 1,
     "app/api/v1/agents/mcp_gateway.py": 7,
     "app/api/v1/agents/persona.py": 1,
     "app/api/v1/conversations/fork.py": 1,
-    "app/api/v1/execution/git.py": 7,
     "app/api/v1/execution/run.py": 1,
     "app/api/v1/governance/confidentiality.py": 4,
-    "app/api/v1/integrations/bridge_approvals.py": 2,
     "app/api/v1/integrations/channel_admin.py": 1,
-    "app/api/v1/knowledge/indexing.py": 3,
     "app/api/v1/operations/admin.py": 1,
     "app/api/v1/tools/artifacts.py": 1,
     "app/api/v1/tools/mcp.py": 1,
@@ -40,9 +34,6 @@
     "app/services/connectors/oauth.py": 2,
     "app/services/conversations/context.py": 1,
     "app/services/conversations/slash.py": 4,
-    "app/services/execution/executor_client.py": 1,
-    "app/services/governance/file_watermark.py": 2,
-    "app/services/model_providers/registry.py": 1,
     "app/services/tooling/workspace/local_directory.py": 1
   }
 }
