@@ -226,7 +226,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
 主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。
 主应用已清零，`app` 基线同步收紧至 **0 条**。
-`tests/` 另有一条基线，起步 **84 条 / 39 个文件**，当前 **66 条 / 32 个文件**。
+`tests/` 另有一条基线，起步 **84 条 / 39 个文件**，当前 **28 条 / 10 个文件**。
 
 所以用棘轮而不是一刀切：
 
@@ -284,7 +284,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [x] `tests/` 纳入棘轮（`--scope tests`，基线 `mypy-ratchet-baseline-tests.json`，
       起步 84 条 / 39 个文件）。单独一条基线而不是并进 app：否则「产品代码越来越干净」
       这个数字会把「测试代码一直没人管」盖住
-- [ ] `tests/` 的 66 条降到 0：主要集中在夹具与 `client` 返回值的类型（`TestClient`
+- [ ] `tests/` 的 28 条降到 0：主要集中在夹具与 `client` 返回值的类型（`TestClient`
       的 `response.json()` 是 `Any`，大量断言依赖它）
 
 ### 测试覆盖率
@@ -303,7 +303,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 | `services/browser` | 59.5%（332/558） |
 | `services/crawler` | 72.1%（165/229） |
 | `services/skills_catalog` | 73.7%（640/868） |
-| **`services/bridge`** | **88.0%（827/936）** ← 本轮从 68.7% 补上来 |
+| **`services/bridge`** | **93.3%（876/939）** ← 从 68.7% 补上来 |
 | `api/v1/integrations` | 79.5%（794/999） |
 | `workflows` | 79.5%（1216/1530） |
 
@@ -332,6 +332,15 @@ Chatscope，JSON 编辑继续使用 Monaco。
       `delete_connection` 只对出站写审计、`mark_status` 的截断与清空、`connection_read` 不泄露
       `secret_ct` 且把 `capabilities` 收成字符串、`extract_items` 对五种形状的容错、
       `agent_group` 跳过坏条目并给 id 加前缀
+- [x] 补 `services/bridge/tunnel.py`（78% → **95%**）。新文件
+      `tests/integrations/test_bridge_tunnel.py` 覆盖：`Tunnel.send` 的三条失败路径、
+      `drain` 取消派生任务、`handle_request` 的六种分支（无 request_id / 策略拒绝 /
+      body 编码非法 / body 超限 / 普通缓冲响应 / SSE 流式 / 派发失败）、`_read_hello` 的
+      两种拒绝、`serve_connection` 的握手拒绝（缺 hello / 协议不符 / connection_id 非法 /
+      身份初始化失败）与 ping→pong 往返、`upsert_inbound` 的新建与更新
+- [x] 顺手修掉 `tunnel.py` 里一个**真 bug**：响应体超过单帧上限时，注释写着「截断成 502」，
+      但代码只设了 `error_text`、没改 `status_code`，最终会按 start 事件里的 200 把**截断过的**
+      body 当完整响应发回去。已补 `status_code = 502`，并加了断言 502 的回归测试
 - [ ] 补 `services/browser`（59.5%）——这块要么用真 CDP，要么继续是盲区，投入产出比需要单独评估
 - [ ] `services/bridge/tunnel.py`（78%）剩下的是入站侧的错误分支；`dispatch.py` /
       `protocol.py` / `ratelimit.py` 在 89~91%，剩下的是参数校验的边界
