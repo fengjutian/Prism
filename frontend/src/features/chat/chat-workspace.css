@@ -136,6 +136,29 @@
   outline-offset: -2px;
 }
 
+.sessions-expand.sessions-expand-compact {
+  position: static;
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  min-height: 44px;
+  height: auto;
+  padding-inline: 12px;
+  transform: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.chat-workspace:has(> .sessions-expand-compact) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.session-drawer-list .session {
+  min-height: 44px;
+}
+
 .chat-workspace > .chat {
   min-height: 420px;
   border-radius: 0;

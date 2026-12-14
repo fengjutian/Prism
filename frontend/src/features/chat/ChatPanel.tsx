@@ -1,5 +1,17 @@
 import {Button as ShadButton} from "@ui/shadcn";
-import {Tooltip, Button, Collapse, Empty, Input, Modal, Popconfirm, Spin, Typography} from "@ui/kit";
+import {
+  Tooltip,
+  Button,
+  Collapse,
+  Drawer,
+  Empty,
+  Grid,
+  Input,
+  Modal,
+  Popconfirm,
+  Spin,
+  Typography,
+} from "@ui/kit";
 import {Bot, History, PanelLeftClose, PanelLeftOpen, Pencil, Sparkles, Trash2, Wrench} from "lucide-react";
 import {ConversationApprovals} from "../approvals/ConversationApprovals";
 import {useCallback, useEffect, useRef, useState} from "react";
@@ -109,6 +121,7 @@ export function ChatPanel({
   const renameConversation = useChat((state) => state.renameConversation);
   const messagesFailed = useChat((state) => state.messagesFailed);
   const [sessionsCollapsed, setSessionsCollapsed] = useState(true);
+  const compact = Grid.useBreakpoint().md === false;
   const [historyOpen, setHistoryOpen] = useState(false);
   const scrollPositions = useRef(new Map<string, number>());
   const [titleEdit, setTitleEdit] = useState<{id: string; value: string} | null>(null);
@@ -186,69 +199,91 @@ export function ChatPanel({
     void loadSlashCatalog();
   }, []);
   const hasHistory = conversations.length > 0;
-  return (
-    <div className={`chat-workspace${hasHistory && !sessionsCollapsed ? " has-history" : ""}`}>
-      {hasHistory && !sessionsCollapsed && (
-        <section className="sessions">
-          <div className="sessions-head">
-            <Typography.Title level={5}>{t("会话")}</Typography.Title>
-            <Button
-              type="text"
-              size="small"
-              icon={<PanelLeftClose size={17} strokeWidth={1.75} />}
-              aria-label={t("收起会话列表")}
-              title={t("收起会话列表")}
-              onClick={() => setSessionsCollapsed(true)}
-            />
-          </div>
-          <div className="session-list">
-            {conversations.map((item) => (
-              <div key={item.id} className={`session ${conversation?.id === item.id ? "active" : ""}`}>
-                <ShadButton
-                  type="button"
-                  className="session-open"
-                  aria-pressed={conversation?.id === item.id}
-                  onClick={() => openConversation(item)}
-                >
-                  <span>
-                    {item.id === conversation?.id
-                      ? currentTitle
-                      : item.title === "New conversation"
-                        ? t("新会话")
-                        : item.title}
-                  </span>
-                </ShadButton>
-                <Popconfirm
-                  title={t("删除这个会话？")}
-                  description={t("会话及其消息将被永久删除。")}
-                  danger
-                  onConfirm={() => void deleteConversation(item)}
-                >
-                  <Button
-                    type="text"
-                    size="small"
-                    danger
-                    icon={<Trash2 size={14} />}
-                    disabled={busy}
-                    className="session-delete"
-                    aria-label={t("删除会话")}
-                    title={busy ? t("运行中无法删除会话") : t("删除会话")}
-                  />
-                </Popconfirm>
-              </div>
-            ))}
-          </div>
-        </section>
+  const showSessions = hasHistory && !sessionsCollapsed;
+  const sessionList = showSessions && (
+    <section className={compact ? "session-drawer-list" : "sessions"}>
+      {!compact && (
+        <div className="sessions-head">
+          <Typography.Title level={5}>{t("会话")}</Typography.Title>
+          <Button
+            type="text"
+            size="small"
+            icon={<PanelLeftClose size={17} strokeWidth={1.75} />}
+            aria-label={t("收起会话列表")}
+            title={t("收起会话列表")}
+            onClick={() => setSessionsCollapsed(true)}
+          />
+        </div>
       )}
-      {hasHistory && sessionsCollapsed && (
+      <div className="session-list">
+        {conversations.map((item) => (
+          <div key={item.id} className={`session ${conversation?.id === item.id ? "active" : ""}`}>
+            <ShadButton
+              type="button"
+              className="session-open"
+              aria-pressed={conversation?.id === item.id}
+              onClick={() => {
+                openConversation(item);
+                if (compact) setSessionsCollapsed(true);
+              }}
+            >
+              <span>
+                {item.id === conversation?.id
+                  ? currentTitle
+                  : item.title === "New conversation"
+                    ? t("新会话")
+                    : item.title}
+              </span>
+            </ShadButton>
+            <Popconfirm
+              title={t("删除这个会话？")}
+              description={t("会话及其消息将被永久删除。")}
+              danger
+              onConfirm={() => void deleteConversation(item)}
+            >
+              <Button
+                type="text"
+                size="small"
+                danger
+                icon={<Trash2 size={14} />}
+                disabled={busy}
+                className="session-delete"
+                aria-label={t("删除会话")}
+                title={busy ? t("运行中无法删除会话") : t("删除会话")}
+              />
+            </Popconfirm>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+  return (
+    <div className={`chat-workspace${showSessions && !compact ? " has-history" : ""}`}>
+      {compact ? (
+        <Drawer
+          placement="left"
+          width="min(360px, 100vw)"
+          title={t("会话")}
+          open={showSessions}
+          onClose={() => setSessionsCollapsed(true)}
+        >
+          {sessionList}
+        </Drawer>
+      ) : (
+        sessionList
+      )}
+      {hasHistory && (compact || sessionsCollapsed) && (
         <ShadButton
           type="button"
-          className="sessions-expand"
+          className={`sessions-expand${compact ? " sessions-expand-compact" : ""}`}
           aria-label={t("展开会话列表")}
+          aria-expanded={showSessions}
+          aria-haspopup={compact ? "dialog" : undefined}
           title={t("展开会话列表")}
           onClick={() => setSessionsCollapsed(false)}
         >
-          <PanelLeftOpen size={18} strokeWidth={1.75} />
+          {compact ? <History size={18} /> : <PanelLeftOpen size={18} strokeWidth={1.75} />}
+          {compact && <span>{t("会话")}</span>}
         </ShadButton>
       )}
       <section className="chat">
