@@ -1,5 +1,6 @@
 import {useEffect, useState} from "react";
 import {Button} from "@ui/kit";
+import {Play, RotateCcw} from "lucide-react";
 import {api, request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
@@ -68,24 +69,39 @@ export function ResumeWork({
     }
   }
   return (
-    <div>
+    <div className="resume-work">
       {data && (
         <>
-          <details>
-            <summary>
+          <details className="resume-work-details">
+            <summary className="resume-work-summary">
+              <RotateCcw aria-hidden="true" size={14} />
               {t("运行检查点")} · {data.files.length}
             </summary>
-            {data.files.map((f) => (
-              <div key={f}>{f}</div>
-            ))}
-            <p>{data.check}</p>
+            <div className="resume-work-popover">
+              <div className="resume-work-files">
+                {data.files.map((f) => (
+                  <div key={f}>{f}</div>
+                ))}
+              </div>
+              <p>{data.check}</p>
+            </div>
           </details>
-          <Button disabled={disabled || busy} onClick={() => void resume()}>
+          <Button
+            type="primary"
+            icon={<Play aria-hidden="true" size={14} />}
+            loading={busy}
+            disabled={disabled || busy}
+            onClick={() => void resume()}
+          >
             {t("从检查点继续")}
           </Button>
         </>
       )}
-      {error && <small role="status">{t(error)}</small>}
+      {error && (
+        <small className="resume-work-error" role="status">
+          {t(error)}
+        </small>
+      )}
     </div>
   );
 }

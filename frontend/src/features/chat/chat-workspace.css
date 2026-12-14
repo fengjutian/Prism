@@ -235,7 +235,6 @@
 }
 .chat-approval-note {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -244,6 +243,92 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--accent-soft);
+}
+.chat-approval-note > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+.resume-work {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+.resume-work-details {
+  position: relative;
+}
+.resume-work-summary {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+  list-style: none;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background 160ms ease;
+}
+.resume-work-summary::-webkit-details-marker {
+  display: none;
+}
+.resume-work-summary:hover,
+.resume-work-details[open] .resume-work-summary {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.resume-work-popover {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: min(380px, 70vw);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(15 23 42 / 12%);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.resume-work-files {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.resume-work-popover p {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.resume-work-error {
+  color: var(--danger, #c2413b);
+}
+.conversation-history .resume-work {
+  justify-content: flex-end;
+}
+@media (max-width: 720px) {
+  .chat-approval-note {
+    flex-wrap: wrap;
+  }
+  .chat-approval-note > :first-child,
+  .chat-approval-note .resume-work {
+    flex-basis: 100%;
+  }
+  .chat-approval-note .resume-work {
+    justify-content: flex-end;
+  }
 }
 .chat-approval-note a {
   margin-inline-start: auto;
