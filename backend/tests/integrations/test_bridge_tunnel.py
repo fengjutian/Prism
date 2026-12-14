@@ -17,7 +17,8 @@ from app.core.security import Principal
 from app.core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import BridgeConnection
-from app.services.bridge import protocol, service, tunnel as tunnel_mod
+from app.services.bridge import protocol, service
+from app.services.bridge import tunnel as tunnel_mod
 from app.services.identity.ws_auth import WS_CLOSE_POLICY
 
 REQUEST_ID = "req-1"
@@ -173,7 +174,12 @@ def test_handle_request_rejects_bad_body_encoding(monkeypatch):
         tunnel = _FakeTunnel()
         await tunnel_mod.handle_request(
             tunnel,
-            {"request_id": REQUEST_ID, "method": "POST", "path": "/api/v1/agents", "body": "@@@not-base64@@@"},
+            {
+                "request_id": REQUEST_ID,
+                "method": "POST",
+                "path": "/api/v1/conversations/c1/messages",
+                "body": "@@@not-base64@@@",
+            },
         )
         assert tunnel.sent[-1]["status"] == 400
 
@@ -191,7 +197,7 @@ def test_handle_request_rejects_oversized_request_body(monkeypatch):
             {
                 "request_id": REQUEST_ID,
                 "method": "POST",
-                "path": "/api/v1/agents",
+                "path": "/api/v1/conversations/c1/messages",
                 "body": protocol.encode_body(b"x" * 64),
             },
         )
@@ -214,7 +220,9 @@ def test_handle_request_returns_buffered_body(monkeypatch):
 
     async def scenario():
         tunnel = _FakeTunnel()
-        await tunnel_mod.handle_request(tunnel, {"request_id": REQUEST_ID, "method": "GET", "path": "/api/v1/agents"})
+        await tunnel_mod.handle_request(
+            tunnel, {"request_id": REQUEST_ID, "method": "GET", "path": "/api/v1/agents"}
+        )
         frame = tunnel.sent[-1]
         assert frame["status"] == 200
         assert protocol.decode_body(frame["body"]) == b'{"ok":true}'
@@ -238,7 +246,9 @@ def test_handle_request_truncates_oversized_response_to_502(monkeypatch):
 
     async def scenario():
         tunnel = _FakeTunnel()
-        await tunnel_mod.handle_request(tunnel, {"request_id": REQUEST_ID, "method": "GET", "path": "/api/v1/agents"})
+        await tunnel_mod.handle_request(
+            tunnel, {"request_id": REQUEST_ID, "method": "GET", "path": "/api/v1/agents"}
+        )
         assert tunnel.sent[-1]["status"] == 502
         assert audits[-1][3] == 502
 
@@ -258,7 +268,9 @@ def test_handle_request_streams_sse(monkeypatch):
 
     async def scenario():
         tunnel = _FakeTunnel()
-        await tunnel_mod.handle_request(tunnel, {"request_id": REQUEST_ID, "method": "GET", "path": "/api/v1/agents"})
+        await tunnel_mod.handle_request(
+            tunnel, {"request_id": REQUEST_ID, "method": "GET", "path": "/api/v1/agents"}
+        )
         kinds = [frame["type"] for frame in tunnel.sent]
         assert kinds == [protocol.STREAM_START, protocol.STREAM_CHUNK, protocol.STREAM_END]
         assert tunnel.sent[-1]["request_id"] == REQUEST_ID
@@ -276,7 +288,9 @@ def test_handle_request_maps_dispatch_error_without_start_to_502(monkeypatch):
 
     async def scenario():
         tunnel = _FakeTunnel()
-        await tunnel_mod.handle_request(tunnel, {"request_id": REQUEST_ID, "method": "GET", "path": "/api/v1/agents"})
+        await tunnel_mod.handle_request(
+            tunnel, {"request_id": REQUEST_ID, "method": "GET", "path": "/api/v1/agents"}
+        )
         assert tunnel.sent[-1]["status"] == 502
         assert b"bridge_error" in protocol.decode_body(tunnel.sent[-1]["body"])
 

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 jobs:
   backend:
@@ -190,6 +191,51 @@ jobs:
         run: npx biome ci . --diagnostic-level=error
       - run: npm test
       - run: npm run build
+      - run: npm run ui:verify
+
+  ui-visual:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: ui-baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.58.0 pillow==13.0.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Build candidate and baseline
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run ui:verify
+          npm --prefix ui-baseline/frontend ci
+          npm --prefix ui-baseline/frontend run build:ui
+          mkdir -p ui-baseline/frontend/packages/ui/demo
+          cp frontend/packages/ui/demo/* ui-baseline/frontend/packages/ui/demo/
+      - name: Compare playground screenshots
+        env:
+          ACCEPT_UI_DIFF: ${{ contains(github.event.pull_request.labels.*.name, 'ui-visual-approved') }}
+        run: |
+          npm --prefix frontend run dev -- --host 127.0.0.1 --port 4174 --strictPort &
+          npm --prefix ui-baseline/frontend run dev -- --host 127.0.0.1 --port 4175 --strictPort &
+          candidate=http://127.0.0.1:4174/packages/ui/demo/
+          baseline=http://127.0.0.1:4175/packages/ui/demo/
+          curl --retry 20 --retry-delay 1 --retry-connrefused -fsS "$candidate" -o /dev/null
+          curl --retry 20 --retry-delay 1 --retry-connrefused -fsS "$baseline" -o /dev/null
+          args=()
+          if [[ "$ACCEPT_UI_DIFF" == true ]]; then args+=(--accept-changes); fi
+          python frontend/e2e/ui_visual.py "$baseline" "$candidate" ui-visual-artifacts "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-visual-screenshots
+          path: ui-visual-artifacts
 
   e2e:
     # Playwright 的 Chromium 还没有 ubuntu-26.04 的构建（`ubuntu-latest` 已切到

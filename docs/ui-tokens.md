@@ -1,5 +1,7 @@
 # UI tokens 与组件样式规格
 
+组件演示、视觉回归与发布流程见 [@prism/ui 开发指南](../frontend/packages/ui/README.md)。
+
 > 新建组件前先读这一页。它回答一个问题：**这个组件该长什么样，颜色/尺寸该从哪来。**
 > 规格的唯一定义处是 `frontend/packages/ui/src/tokens.css`（三套主题的全部 CSS 变量）和 `frontend/packages/ui/src/kit.css`（尺寸与组件样式），本文只做索引与约定。
 
