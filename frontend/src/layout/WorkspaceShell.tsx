@@ -105,7 +105,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       key: group.label,
       label: t(group.label),
       children: group.items
-        .filter((item) => !hiddenNavItemSet.has(item.id))
+        .filter(
+          (item) =>
+            !hiddenNavItemSet.has(item.id) && (!item.permission || me?.permissions.includes(item.permission)),
+        )
         .map((item) => ({key: item.id, icon: item.icon, label: t(item.label)})),
     }))
     .filter((group) => group.children.length > 0);

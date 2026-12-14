@@ -80,6 +80,9 @@ const TerminalPage = lazy(() =>
 const StudioPage = lazy(() =>
   import("./pages/agents/StudioPage").then((module) => ({default: module.StudioPage})),
 );
+const ModelCatalogPage = lazy(() =>
+  import("./pages/agents/ModelCatalogPage").then((module) => ({default: module.ModelCatalogPage})),
+);
 const AgentsPage = lazy(() =>
   import("./pages/agents/AgentsPage").then((module) => ({default: module.AgentsPage})),
 );
@@ -228,6 +231,7 @@ function AppRoutes() {
             <Route path="repodirs" element={<GitRootsPage />} />
             <Route path="terminal" element={<TerminalPage />} />
             <Route path="agents" element={<AgentsPage />} />
+            <Route path="models" element={<ModelCatalogPage />} />
             <Route path="studio" element={<StudioPage />} />
             <Route path="channels" element={<ChannelsPage />} />
             <Route path="bridge" element={<BridgePage />} />

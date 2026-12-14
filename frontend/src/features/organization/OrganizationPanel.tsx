@@ -1,8 +1,3 @@
-import {
-  Collapsible as ShadCollapsible,
-  CollapsibleContent as ShadCollapsibleContent,
-  CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "@ui/shadcn";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {
@@ -11,7 +6,6 @@ import {
   Descriptions,
   Empty,
   Input,
-  List,
   Select,
   Space,
   Table,
@@ -19,16 +13,7 @@ import {
   Tag,
   Typography,
 } from "@ui/kit";
-import {
-  Building2,
-  Users,
-  UsersRound,
-  Boxes,
-  HardDrive,
-  MailPlus,
-  Package,
-  SlidersHorizontal,
-} from "lucide-react";
+import {Building2, Users, UsersRound, HardDrive, MailPlus, Package, SlidersHorizontal} from "lucide-react";
 import type {TableColumnsType} from "@ui/kit";
 import {ApiError, api} from "../../api";
 import type {Me, Membership, Tenant} from "../../types";
@@ -39,72 +24,10 @@ import {InvitationsPanel} from "./InvitationsPanel";
 import {UserGroupsPanel} from "./UserGroupsPanel";
 import {ExpertMarketPanel} from "./ExpertMarketPanel";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button as UiButton} from "@ui/controls";
-import {ModelProviders} from "./ModelProviders";
 import {useServerStatus} from "../../desktop/useServerStatus";
 
 const ROLES = ["viewer", "developer", "admin"] as const;
 type Role = (typeof ROLES)[number];
-
-function ModelDiscoveryPanel({onError}: {onError: (err: unknown) => void}) {
-  const {t} = usePreferences();
-  const [models, setModels] = useState<string[] | null>(null);
-  const [checking, setChecking] = useState(false);
-
-  async function check() {
-    setChecking(true);
-    setModels(null);
-    try {
-      setModels((await api.discoverModels()).models);
-    } catch (err) {
-      onError(err);
-    } finally {
-      setChecking(false);
-    }
-  }
-
-  return (
-    <div className="ui-dialog-form" aria-busy={checking}>
-      <section aria-label={t("默认供应商")}>
-        <strong>{t("默认供应商")}</strong>
-        <ul className="model-provider-presets">
-          {["MiniMax", "DeepSeek"].map((provider) => (
-            <li key={provider}>{provider}</li>
-          ))}
-        </ul>
-        <p className="muted">{t("连接测试使用服务端当前配置，实际可用模型以测试结果为准。")}</p>
-      </section>
-      <UiButton style={{justifySelf: "start"}} onClick={() => void check()} disabled={checking}>
-        {checking ? t("检查中…") : t("测试连接并列出模型")}
-      </UiButton>
-      {models && (
-        <Alert
-          type="success"
-          showIcon
-          message={`${t("目录连接成功 ·")} ${models.length} ${t("个模型")}`}
-          description={
-            models.length > 0 && (
-              <ShadCollapsible>
-                <ShadCollapsibleTrigger>{t("查看模型 ID")}</ShadCollapsibleTrigger>
-                <ShadCollapsibleContent>
-                  <List
-                    size="small"
-                    dataSource={models}
-                    renderItem={(model) => (
-                      <List.Item>
-                        <Typography.Text code>{model}</Typography.Text>
-                      </List.Item>
-                    )}
-                  />
-                </ShadCollapsibleContent>
-              </ShadCollapsible>
-            )
-          }
-        />
-      )}
-    </div>
-  );
-}
 
 export function OrganizationPanel({
   me,
@@ -469,27 +392,6 @@ export function OrganizationPanel({
               </div>
             ),
           },
-          ...(me?.permissions.includes("write:keys")
-            ? [
-                {
-                  key: "models",
-                  icon: <Boxes className="workspace-tab-icon" aria-hidden="true" />,
-                  label: t("模型目录"),
-                  children: (
-                    <div className="workspace-tabs-pane">
-                      {me.platform_admin && me.role === "admin" ? (
-                        <ModelProviders onError={onError} />
-                      ) : (
-                        <>
-                          <p className="muted">{t("新增和编辑模型供应商需要平台超管权限。")}</p>
-                          <ModelDiscoveryPanel onError={onError} />
-                        </>
-                      )}
-                    </div>
-                  ),
-                },
-              ]
-            : []),
           ...(me?.permissions.includes("write:members")
             ? [
                 {

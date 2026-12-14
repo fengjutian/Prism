@@ -3,6 +3,7 @@ import {
   ClipboardCheck as AuditOutlined,
   ChartNoAxesColumn as BarChartOutlined,
   Bug,
+  Boxes,
   Cable as BridgeOutlined,
   GitBranch as BranchesOutlined,
   Lightbulb as BulbOutlined,
@@ -36,6 +37,7 @@ export interface NavItem {
   label: string;
   title: string;
   icon: ReactNode;
+  permission?: string;
 }
 
 export interface NavGroup {
@@ -63,6 +65,7 @@ export const navigation: NavGroup[] = [
     items: [
       {id: "studio", label: "Agent Studio", title: "Agent Studio", icon: <RocketOutlined />},
       {id: "agents", label: "Agent 管理", title: "Agent 管理", icon: <RobotOutlined />},
+      {id: "models", label: "模型目录", title: "模型目录", icon: <Boxes />, permission: "write:keys"},
       {id: "channels", label: "渠道", title: "多渠道网关（钉钉 / 微信）", icon: <CommentOutlined />},
       {id: "bridge", label: "互联", title: "实例互联（跨实例 Agent）", icon: <BridgeOutlined />},
       {id: "skills", label: "技能", title: "技能", icon: <ThunderboltOutlined />},

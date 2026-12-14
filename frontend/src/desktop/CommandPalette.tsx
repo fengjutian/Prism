@@ -24,6 +24,7 @@ export function CommandPalette() {
   const {t} = usePreferences();
   const navigate = useNavigate();
   const token = useAuth((state) => state.token);
+  const permissions = useAuth((state) => state.me?.permissions);
   const open = useDesktopUi((state) => state.commandOpen);
   const setOpen = useDesktopUi((state) => state.setCommandOpen);
   const agents = useWorkspace((state) => state.agents);
@@ -35,13 +36,15 @@ export function CommandPalette() {
 
   const entries = useMemo<PaletteEntry[]>(() => {
     const navEntries = navigation.flatMap((group) =>
-      group.items.map((item) => ({
-        id: item.id,
-        label: t(item.label),
-        group: t(group.label),
-        icon: item.icon,
-        run: () => navigate(viewPath(item.id)),
-      })),
+      group.items
+        .filter((item) => !item.permission || permissions?.includes(item.permission))
+        .map((item) => ({
+          id: item.id,
+          label: t(item.label),
+          group: t(group.label),
+          icon: item.icon,
+          run: () => navigate(viewPath(item.id)),
+        })),
     );
     const settingsEntry: PaletteEntry = {
       id: settingsItem.id,
@@ -62,7 +65,7 @@ export function CommandPalette() {
       },
     }));
     return [...navEntries, settingsEntry, ...agentEntries];
-  }, [agents, navigate, setActive, t]);
+  }, [agents, navigate, permissions, setActive, t]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
