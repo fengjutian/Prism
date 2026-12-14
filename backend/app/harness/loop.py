@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -27,6 +28,14 @@ from .events import (
 from .hooks import Hooks
 from .ports import ModelDelta, ModelDone, ModelPort, ToolPort
 from .types import Reply, RunResult
+
+_REPEAT_WARNING_TURNS = 4
+_REPEAT_STOP_TURNS = 8
+_INSPECTION_TOOLS = frozenset({
+    "artifact.read", "browser.capture_layout", "browser.dom_tree",
+    "local_directory.glob", "local_directory.grep", "local_directory.list",
+    "local_directory.read", "local_directory.read_many", "local_directory.stat",
+})
 
 
 @dataclass
@@ -73,6 +82,9 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     answer = ""
     tool_call_count = 0
     finished = False
+    seen_inspections: set[tuple[str, str]] = set()
+    repeated_turns = 0
+    last_text = ""
 
     async def _limit_stop(reason: str, used: float, cap: float, text: str) -> str:
         """硬上限截断的统一收尾：问上层要话术，把已有文本接在前面。"""
@@ -108,6 +120,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             elif isinstance(event, ModelDone):
                 reply = event.reply
         text = reply.text or "".join(deltas)
+        last_text = text or last_text
         yield ReplyReceived(turn, reply)
 
         # 时长上限：模型这一轮就可能耗尽预算，此时不应再去跑工具。
@@ -127,6 +140,8 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             break
 
         if not reply.tool_calls:
+            repeated_turns = 0
+            seen_inspections.clear()
             decision = await hooks.finish_turn(ctx, reply)
             yield TurnFinished(turn, reply)
             if decision == "end":
@@ -135,6 +150,22 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
                 break
             # "continue"：再发一轮请求（消耗一次轮次配额）。
             continue
+
+        if all(call.name in _INSPECTION_TOOLS for call in reply.tool_calls):
+            inspections = {
+                (call.name, json.dumps(call.arguments, sort_keys=True)) for call in reply.tool_calls
+            }
+            repeated_turns = repeated_turns + 1 if inspections <= seen_inspections else 0
+            seen_inspections.update(inspections)
+        else:
+            repeated_turns = 0
+            seen_inspections.clear()
+
+        if repeated_turns >= _REPEAT_STOP_TURNS:
+            answer = await _limit_stop("repeated_tool_calls", repeated_turns, _REPEAT_STOP_TURNS, last_text)
+            yield LimitReached(turn, "repeated_tool_calls", repeated_turns, _REPEAT_STOP_TURNS)
+            finished = True
+            break
 
         ctx.append(hooks.build_assistant_message(reply))
         outcomes = []
@@ -161,6 +192,14 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             yield ToolFinished(turn, call, outcome)
             ctx.append(hooks.build_tool_message(call, outcome))
         await hooks.after_tools(ctx, outcomes)
+        if repeated_turns == _REPEAT_WARNING_TURNS:
+            ctx.append({
+                "role": "user",
+                "content": (
+                    "运行时检测到连续重复检查。请使用已取得的信息推进任务。"
+                    "如果无法继续，请给出已完成的工作和具体阻塞，结束本次运行。"
+                ),
+            })
         yield TurnFinished(turn, reply)
         if hit_limit is not None:
             answer = await _limit_stop("tool_calls", tool_call_count, hit_limit, text)

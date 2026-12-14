@@ -31,6 +31,8 @@ def limit_reached_message(reason: str, limit: float) -> str:
         return f"（本次运行已达到时长上限 {limit:g} 秒，已提前结束。）"
     if reason == "tool_calls":
         return f"（本次运行已达到工具调用次数上限 {int(limit)} 次，已提前结束。）"
+    if reason == "repeated_tool_calls":
+        return f"（连续 {int(limit)} 轮只请求重复检查，本次运行已提前结束。请查看已有工具结果和产物。）"
     return "（本次运行已达到运行时上限，已提前结束。）"
 
 

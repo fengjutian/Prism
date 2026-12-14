@@ -80,6 +80,28 @@ def collect(agen):
 # ---------------------------------------------------------------------------
 
 
+def test_repeated_inspections_warn_then_stop_before_executing_again():
+    replies = [
+        Reply(tool_calls=(ToolCall(id=str(index), name="browser.capture_layout", arguments={"page": index % 2}),))
+        for index in range(12)
+    ]
+    model, tools = ScriptedModel(*replies), ScriptedTools()
+    events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=20)))
+    assert any("连续重复检查" in message.get("content", "") for message in model.calls[-1]
+               if message.get("role") == "user")
+    assert [event.reason for event in events if isinstance(event, LimitReached)] == ["repeated_tool_calls"]
+    assert len(tools.calls) == 9
+
+
+def test_write_resets_repeated_inspection_detection():
+    read = Reply(tool_calls=(ToolCall(id="read", name="local_directory.stat"),))
+    write = Reply(tool_calls=(ToolCall(id="write", name="local_directory.write"),))
+    model = ScriptedModel(*([read] * 7), write, *([read] * 7), Reply(text="done"))
+    result = asyncio.run(run_loop(ctx(), cfg(model, ScriptedTools(), max_turns=20)))
+    assert result.answer == "done"
+    assert result.tool_calls == 15
+
+
 def test_single_turn_returns_answer():
     model = ScriptedModel(Reply(text="你好"))
     events = collect(agent_loop(ctx(), cfg(model, ScriptedTools())))
