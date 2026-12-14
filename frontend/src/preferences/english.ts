@@ -605,6 +605,7 @@ export const english = new Map<string, string>([
   ["工作区", "Workspace"],
   ["Agent 配置", "Agent configuration"],
   ["运行监控", "Operations"],
+  ["运行日志", "Run logs"],
   ["组织与权限", "Organization & access"],
   ["设置", "Settings"],
   ["对话", "Chat"],

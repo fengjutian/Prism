@@ -787,6 +787,15 @@ export const api = {
     if (!params.has("limit")) params.set("limit", "20");
     return request<Page<Run>>(`/runs?${params.toString()}`);
   },
+  runLogs: (query: {runId: string; eventType: string; limit: number; offset: number}) => {
+    const params = new URLSearchParams({
+      run_id: query.runId,
+      event_type: query.eventType,
+      limit: String(query.limit),
+      offset: String(query.offset),
+    });
+    return request<Page<RunEvent>>(`/run-logs?${params}`);
+  },
   runEvents: (runId: string, query?: {limit?: number; offset?: number}) => {
     const params = new URLSearchParams();
     params.set("limit", String(query?.limit ?? 100));

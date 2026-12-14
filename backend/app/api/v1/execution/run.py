@@ -241,6 +241,35 @@ def list_runs(
     return Page[RunRead](items=as_read(RunRead, items), total=total, limit=limit, offset=offset)
 
 
+@router.get("/run-logs", response_model=Page[RunEventRead])
+def list_run_logs(
+    run_id: str | None = Query(default=None, max_length=200),
+    event_type: str | None = Query(default=None, max_length=100),
+    limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+    offset: int = Query(0, ge=0),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    visible_runs = select(Run.id)
+    conversation_filter = abac.conversation_read_filter(db, principal, Run.conversation_id)
+    if conversation_filter:
+        visible_runs = visible_runs.where(or_(Run.conversation_id.is_(None), *conversation_filter))
+    if run_id and run_id.strip():
+        visible_runs = visible_runs.where(prefix_condition(Run.id, run_id.strip()))
+    conditions = [RunEvent.run_id.in_(visible_runs)]
+    if event_type and event_type.strip():
+        conditions.append(prefix_condition(RunEvent.type, event_type.strip()))
+    total = count_rows(db, RunEvent, *conditions)
+    items = db.scalars(
+        select(RunEvent)
+        .where(*conditions)
+        .order_by(RunEvent.created_at.desc(), RunEvent.run_id, RunEvent.seq.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return Page[RunEventRead](items=as_read(RunEventRead, items), total=total, limit=limit, offset=offset)
+
+
 @router.get("/runs/{run_id}/timeline")
 def read_timeline(
     run_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)

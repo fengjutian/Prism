@@ -60,6 +60,21 @@ def test_run_events_are_ordered_and_meaningful(client, conversation):
     assert "model.response" in types
 
 
+def test_run_logs_list_events_across_runs_and_filter(client, conversation):
+    first = _send(client, conversation).json()["run_id"]
+    second = _send(client, conversation).json()["run_id"]
+    page = client.get("/api/v1/run-logs", params={"event_type": "run.completed", "limit": 1}).json()
+    assert page["total"] == 2
+    assert page["items"][0]["run_id"] == second
+    next_page = client.get(
+        "/api/v1/run-logs", params={"event_type": "run.completed", "limit": 1, "offset": 1}
+    ).json()
+    assert next_page["items"][0]["run_id"] == first
+    filtered = client.get("/api/v1/run-logs", params={"run_id": first}).json()
+    assert filtered["items"]
+    assert {event["run_id"] for event in filtered["items"]} == {first}
+
+
 def test_tool_calls_appear_in_run_and_events(client, agent, conversation, allow_echo, monkeypatch):
     from app.services.agents import agent_runtime as agent_runtime_module
     from app.services.model_providers.model_gateway import ModelReply, ToolCall
