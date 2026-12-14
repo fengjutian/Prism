@@ -9,3 +9,5 @@ mypy==1.14.1
 # mypy 的类型存根：PyYAML 本身不带 py.typed，主后端的 mypy 棘轮需要它。
 # 升级时同步收紧基线（存根变化会让部分错误消失或换位置）。
 types-PyYAML==6.0.12.20240917
+# 覆盖率门槛（CI 的 pytest 步骤带 --cov-fail-under）
+pytest-cov==6.2.1

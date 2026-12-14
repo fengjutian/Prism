@@ -286,6 +286,39 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [ ] `tests/` 的 84 条降到 0：主要集中在夹具与 `client` 返回值的类型（`TestClient`
       的 `response.json()` 是 `Any`，大量断言依赖它）
 
+### 测试覆盖率
+
+2026-12-12 实测（`pytest --cov=app`，439 个文件）：**87.7%（32,152/36,679 行）**。
+数字本身不差，问题是**没有门槛**——删测试、或者新加一大块不带测试的代码，CI 都不会说话。
+所以把门槛设成 **85%**（留出平台差异与依赖 skip 的余量），写进 CI 的 `Test` 步骤。
+
+口径说明：`[tool.coverage.report]` 排除了 `if TYPE_CHECKING:`、`...`、`raise NotImplementedError`
+这几类不可能被执行的行，所以分母比 2026-12-12 之前的读数（37,753）小。
+
+覆盖率最低的几个域（语句数 ≥ 150）：
+
+| 域 | 覆盖率 |
+|---|---|
+| `services/browser` | 59.5%（332/558） |
+| `services/crawler` | 72.1%（165/229） |
+| `services/skills_catalog` | 73.7%（640/868） |
+| **`services/bridge`** | **76.2%（713/936）** ← 本轮从 68.7% 补上来 |
+| `api/v1/integrations` | 79.5%（794/999） |
+| `workflows` | 79.5%（1216/1530） |
+
+有 3 个文件是 **0%**：`services/browser/{layout,observation,stability}.py`——它们的代码由
+`Runtime.callFunctionOn` 送到浏览器里执行，Python 侧只负责把字符串拼出来，本进程永远
+不会 import，属于**统计口径的盲区**，不是没人测。
+
+- [x] 覆盖率实测 + 85% 门槛进 CI
+- [x] 补 `services/bridge` 的 manager 层测试（`manager.py` 34.7% → 82.6%，整整一层从「基本没测」
+      到「主路径都覆盖」）。新文件 `tests/integrations/test_bridge_manager.py` 覆盖：启停、
+      `client_for` 的 503、请求/流式委派、`stop_all` 的「不写 disconnected」、restore 只挑
+      connected 的出站连接、以及重连守护的「断开 → 退避 → 重连 → 标记连上」全链路
+- [ ] 补 `services/browser`（59.5%）——这块要么用真 CDP，要么继续是盲区，投入产出比需要单独评估
+- [ ] `services/bridge/client.py`（63.9%）与 `service.py`（63.5%）还没覆盖：分别是 WS 的异常路径
+      与连接的增删改查，后者可以直接用测试库补
+
 ### 三处「类型检查直接换来的修复」
 
 - **`ErrorCode.PERMISSION_DENIED` 不存在**（`services/connectors/instances.py`）。运行时

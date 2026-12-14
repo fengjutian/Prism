@@ -38,3 +38,18 @@ addopts = "-q"
 markers = [
     "e2e: 需要真实模型文件或外部服务的端到端用例（默认跳过）",
 ]
+
+[tool.coverage.run]
+source = ["app"]
+# 覆盖率只统计 app/：脚本、迁移、SDK 各自有独立的验证方式，混进来会让数字失真。
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+# 这些行不该算进分母：类型检查分支、纯声明、以及显式标了 no cover 的防御代码。
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "\\.\\.\\.",
+]
