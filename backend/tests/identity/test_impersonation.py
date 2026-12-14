@@ -98,6 +98,16 @@ def test_read_only_token_reads_the_target_tenant_and_blocks_writes(client, tenan
     names = [item["name"] for item in agents["items"]]
     assert "B 的 Agent" in names
 
+    read_audit = client.get(
+        "/api/v1/audit-logs",
+        params={"action": "impersonation.read"},
+        headers=H(other),
+    ).json()
+    assert any(
+        row["decision"] == "allow" and row["detail"]["path"] == "/api/v1/agents"
+        for row in read_audit["items"]
+    )
+
     denied = client.post("/api/v1/agents", json={"name": "不该建出来"}, headers=H(token))
     assert denied.status_code == 403
     assert "只读" in denied.json()["error"]["message"]

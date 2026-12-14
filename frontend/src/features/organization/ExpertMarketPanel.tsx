@@ -59,13 +59,18 @@ export function ExpertMarketPanel({
     }
   }
 
-  async function install(item: ExpertPackage) {
+  async function installOrUpgrade(item: ExpertPackage) {
     setBusy(item.name);
     try {
-      const result = await api.installExpertPackage(item.name);
+      const upgradeVersion = item.installed_version ? item.latest_version : null;
+      const result = upgradeVersion
+        ? await api.upgradeExpertPackage(item.name, upgradeVersion)
+        : await api.installExpertPackage(item.name);
       setNotice(
         t(
-          "已安装 {0} v{1}：{2} 个 Agent / {3} 个技能。",
+          upgradeVersion
+            ? "已升级 {0} 至 v{1}：{2} 个 Agent / {3} 个技能。"
+            : "已安装 {0} v{1}：{2} 个 Agent / {3} 个技能。",
           result.package,
           result.version,
           result.agents,
@@ -141,22 +146,29 @@ export function ExpertMarketPanel({
       align: "right",
       render: (_, item) =>
         item.installed_version ? (
-          <Popconfirm
-            title={t("卸载 {0}？", item.name)}
-            description={t("只删除没被改过的资源。")}
-            onConfirm={() => void uninstall(item)}
-          >
-            <Button size="small" danger loading={busy === item.name}>
-              {t("卸载")}
-            </Button>
-          </Popconfirm>
+          <>
+            {canPublish && item.latest_version && item.latest_version !== item.installed_version && (
+              <Button size="small" loading={busy === item.name} onClick={() => void installOrUpgrade(item)}>
+                {t("升级")}
+              </Button>
+            )}
+            <Popconfirm
+              title={t("卸载 {0}？", item.name)}
+              description={t("只删除没被改过的资源。")}
+              onConfirm={() => void uninstall(item)}
+            >
+              <Button size="small" danger loading={busy === item.name}>
+                {t("卸载")}
+              </Button>
+            </Popconfirm>
+          </>
         ) : (
           <Button
             size="small"
             type="primary"
             icon={<PackagePlus size={14} />}
             loading={busy === item.name}
-            onClick={() => void install(item)}
+            onClick={() => void installOrUpgrade(item)}
           >
             {t("安装")}
           </Button>

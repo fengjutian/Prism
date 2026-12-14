@@ -99,6 +99,48 @@ def test_install_creates_agents_and_skills(client):
     assert installed["installed_version"] == "1.0.0"
 
 
+def test_upgrade_keeps_managed_ids_and_adds_resources(client):
+    assert _publish(client, _manifest()).status_code == 201
+    path = "/api/v1/expert-packages/ops-pack"
+    installed = client.post(f"{path}/install", json={}).json()
+    with SessionLocal() as db:
+        agent_id = db.query(Agent).filter_by(name="巡检助手").one().id
+        skill_id = db.query(Skill).filter_by(name="sop").one().id
+
+    next_version = _manifest(version="1.1.0")
+    next_version["agents"][0]["system_prompt"] = "新版提示词"
+    next_version["skills"][0]["instructions"] = "新版技能"
+    next_version["skills"].append({"name": "repair", "instructions": "修复"})
+    assert _publish(client, next_version).status_code == 201
+    response = client.post(f"{path}/upgrade", json={"version": "1.1.0"})
+    assert response.status_code == 200, response.text
+    assert response.json()["installation_id"] == installed["installation_id"]
+    assert response.json()["skills"] == 2
+    with SessionLocal() as db:
+        agent = db.get(Agent, agent_id)
+        skill = db.get(Skill, skill_id)
+        assert agent is not None and agent.system_prompt == "新版提示词"
+        assert skill is not None and skill.instructions == "新版技能"
+    assert client.post(f"{path}/upgrade", json={"version": "1.0.0"}).status_code == 409
+
+
+def test_upgrade_rolls_back_if_agent_has_local_edits(client):
+    assert _publish(client, _manifest()).status_code == 201
+    path = "/api/v1/expert-packages/ops-pack"
+    assert client.post(f"{path}/install", json={}).status_code == 200
+    with SessionLocal() as db:
+        db.query(Agent).filter_by(name="巡检助手").one().description = "本地修改"
+        db.commit()
+    next_version = _manifest(version="1.1.0")
+    next_version["skills"][0]["instructions"] = "新版技能"
+    assert _publish(client, next_version).status_code == 201
+    assert client.post(f"{path}/upgrade", json={}).status_code == 409
+    assert client.get(path).json()["package"]["installed_version"] == "1.0.0"
+    with SessionLocal() as db:
+        assert db.query(Agent).filter_by(name="巡检助手").one().description == "本地修改"
+        assert db.query(Skill).filter_by(name="sop").one().instructions == "按步骤巡检"
+
+
 def test_install_twice_is_rejected(client):
     _publish(client, _manifest())
     assert client.post("/api/v1/expert-packages/ops-pack/install", json={}).status_code == 200

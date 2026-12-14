@@ -18,7 +18,7 @@ class ToolApprovalInterrupt(HarnessError):
     循环不会把它翻译成工具结果——因为这一步工具根本没跑。
     """
 
-    def __init__(self, *, turn: int, tool_name: str, payload: object | None = None) -> None:
+    def __init__(self, *, turn: int, tool_name: str, payload: BaseException | None = None) -> None:
         self.turn = turn
         self.tool_name = tool_name
         # 平台自用：审批 id 之类的上下文，循环不解释。

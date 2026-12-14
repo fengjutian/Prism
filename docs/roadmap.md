@@ -167,7 +167,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
     —— ✅ 已实现，见 [features/workflows/workflow-expressions-and-script.md](features/workflows/workflow-expressions-and-script.md)
 - **V1.2**
   - 专家市场发布（打包 / 签名 / 安装 / 升级 / 卸载，包内无可执行代码）
-    —— 发布、签名校验、安装和卸载已实现，原地升级待做，见
+    —— ✅ 已实现，升级保留资源 ID，遇到租户修改时拒绝覆盖，见
     [features/agents/expert-market.md](features/agents/expert-market.md)
   - 通用流程引擎（HTTP / script / form / delay / subflow 节点，保留确定性重放）
     —— ✅ 已实现，见 [features/workflows/workflow-general-nodes.md](features/workflows/workflow-general-nodes.md)
@@ -225,8 +225,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
 反而是 8 万多行、400 多个端点的主应用裸奔。直接上「必须 0 错误」不现实——
 2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
 主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。
-截至本文件最后一次更新已降到 **56 条 / 29 个文件**（`app`），基线同步收紧。
-`tests/` 另有一条基线，起步 **84 条 / 39 个文件**。
+主应用已清零，`app` 基线同步收紧至 **0 条**。
+`tests/` 另有一条基线，起步 **84 条 / 39 个文件**，当前 **66 条 / 32 个文件**。
 
 所以用棘轮而不是一刀切：
 
@@ -280,13 +280,11 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [x] 第十一轮还债：57 → 56（`abac._record_deny_and_raise` 标成 `NoReturn`。它写审计后必抛 403，
       但签名写的是 `-> None`，于是 `enforce()` 的 `-> AbacDecision` 在类型上「可能走完不返回」。
       这是**授权路径**，签名说谎比数字难看更值得修）
-- [ ] 56 → 0：`arg-type` 30、`assignment` 7、`misc` 5、`has-type` 3、`list-item` 3 等零散长尾。
-      到这里每条都要读函数判断，且部分涉及接口设计（`**kwargs` 展开、`Literal` 收口），
-      建议跟功能改动一起做，不再单独为降数字而改
+- [x] 56 → 0：显式验证 API DTO、收窄可空值和异步回调类型，并修正 Bridge 代理查询参数转发。
 - [x] `tests/` 纳入棘轮（`--scope tests`，基线 `mypy-ratchet-baseline-tests.json`，
       起步 84 条 / 39 个文件）。单独一条基线而不是并进 app：否则「产品代码越来越干净」
       这个数字会把「测试代码一直没人管」盖住
-- [ ] `tests/` 的 84 条降到 0：主要集中在夹具与 `client` 返回值的类型（`TestClient`
+- [ ] `tests/` 的 66 条降到 0：主要集中在夹具与 `client` 返回值的类型（`TestClient`
       的 `response.json()` 是 `Any`，大量断言依赖它）
 
 ### 测试覆盖率
@@ -305,7 +303,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 | `services/browser` | 59.5%（332/558） |
 | `services/crawler` | 72.1%（165/229） |
 | `services/skills_catalog` | 73.7%（640/868） |
-| **`services/bridge`** | **84.0%（782/936）** ← 本轮从 68.7% 补上来 |
+| **`services/bridge`** | **88.0%（827/936）** ← 本轮从 68.7% 补上来 |
 | `api/v1/integrations` | 79.5%（794/999） |
 | `workflows` | 79.5%（1216/1530） |
 
@@ -327,10 +325,16 @@ Chatscope，JSON 编辑继续使用 Monaco。
       connection_id 不一致 / 协议版本不兼容、`_send` 未连接、请求超时与发送失败后的
       pending 清理、流式超时 / 缺 `stream_start` / 连接中途断开、`StreamHandle` 的
       「异常项要抛出」、`json_request` 的空体与非 JSON 体、`close()` 幂等
+- [x] 补 `services/bridge/service.py`（63.5% → **99%**）。新文件
+      `tests/integrations/test_bridge_service.py` 覆盖：地址归一化的四类非法入参、明文 http 的
+      开关、`websocket_url` 的 scheme 切换、`instance_id` 的显式配置与派生、AAD 是否绑定
+      租户+连接、建连的四类拒绝（未开启 / 缺 key / key 过长 / 超上限）、密钥确实加密且能解回、
+      `delete_connection` 只对出站写审计、`mark_status` 的截断与清空、`connection_read` 不泄露
+      `secret_ct` 且把 `capabilities` 收成字符串、`extract_items` 对五种形状的容错、
+      `agent_group` 跳过坏条目并给 id 加前缀
 - [ ] 补 `services/browser`（59.5%）——这块要么用真 CDP，要么继续是盲区，投入产出比需要单独评估
-- [ ] `services/bridge/service.py`（63.5%）还没覆盖：连接的增删改查、密钥轮换、状态流转，
-      可以用测试库直接补；`tunnel.py`（78%）剩下的是入站侧的错误分支
-- [ ] `dispatch.py` / `protocol.py` / `ratelimit.py` 都在 89~91%，剩下的是参数校验的边界
+- [ ] `services/bridge/tunnel.py`（78%）剩下的是入站侧的错误分支；`dispatch.py` /
+      `protocol.py` / `ratelimit.py` 在 89~91%，剩下的是参数校验的边界
 
 ### 三处「类型检查直接换来的修复」
 

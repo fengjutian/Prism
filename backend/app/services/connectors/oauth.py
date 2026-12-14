@@ -210,7 +210,7 @@ async def exchange_code(
         response = await http.post(
             client.entry.token_url,
             data=form,
-            auth=basic,
+            auth=basic if basic is not None else httpx.USE_CLIENT_DEFAULT,
             headers={"Accept": "application/json"},
         )
     if response.status_code >= 400:
@@ -244,7 +244,10 @@ async def refresh_access_token(
         form["client_secret"] = client.client_secret
     async with httpx.AsyncClient(timeout=15, transport=_transport(transport)) as http:
         response = await http.post(
-            client.entry.token_url, data=form, auth=basic, headers={"Accept": "application/json"}
+            client.entry.token_url,
+            data=form,
+            auth=basic if basic is not None else httpx.USE_CLIENT_DEFAULT,
+            headers={"Accept": "application/json"},
         )
     if response.status_code >= 400:
         raise AppError(ErrorCode.UNAUTHORIZED, "刷新令牌失败，需要重新授权", status_code=401)

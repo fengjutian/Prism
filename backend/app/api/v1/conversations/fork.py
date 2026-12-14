@@ -50,4 +50,4 @@ def fork_conversation_route(
     )
     db.commit()
     db.refresh(fork)
-    return ConversationForkResult(conversation=fork, messages=count)
+    return ConversationForkResult.model_validate({"conversation": fork, "messages": count})

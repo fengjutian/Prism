@@ -148,6 +148,9 @@ Agent 和工具」。这挡住了真实流程里的数据整形、条件聚合�
 
 ## 5. 专家市场发布
 
+> 当前实现见 [expert-market.md](../agents/expert-market.md)。本地 JSON 包支持发布、签名校验、
+> 安装、原地升级与卸载，市场按租户隔离。下文为原始设计。
+
 **现状**：[agent-templates.md](../agents/agent-templates.md) 明确「模板随代码发布，不做市场」；
 [octop-feature-inventory.md](octop-feature-inventory.md) 把「专家市场」列为不建议照搬。
 
@@ -205,6 +208,9 @@ Agent 和工具」。这挡住了真实流程里的数据整形、条件聚合�
 delay 到点续跑；子流程深度超限被拒；旧定义版本仍可重放。
 
 ## 7. 跨租户 impersonation
+
+> 当前实现见 [impersonation.md](../governance/impersonation.md)。授权作用于目标租户，
+> 认证后的读写请求均留审计记录。下文为原始设计。
 
 **现状**：[admin-console.md](../governance/admin-console.md) 明确「不给超管以某个租户身份登录」。
 

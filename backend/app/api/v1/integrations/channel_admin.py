@@ -19,6 +19,7 @@ from app.models.entities import Channel
 from app.schemas.channel_dto import (
     ChannelCreate,
     ChannelEventRead,
+    ChannelFieldRead,
     ChannelKindRead,
     ChannelProbeRequest,
     ChannelProbeResult,
@@ -77,14 +78,14 @@ def list_channel_kinds(
             label=channel_class.label,
             description=channel_class.description,
             fields=[
-                {
-                    "name": field.name,
-                    "label": field.label,
-                    "kind": field.kind,
-                    "required": field.required,
-                    "placeholder": field.placeholder,
-                    "help": field.help,
-                }
+                ChannelFieldRead(
+                    name=field.name,
+                    label=field.label,
+                    kind=field.kind,
+                    required=field.required,
+                    placeholder=field.placeholder,
+                    help=field.help,
+                )
                 for field in channel_class.config_fields
             ],
         )

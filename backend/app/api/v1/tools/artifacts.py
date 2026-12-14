@@ -13,7 +13,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import FileResponse
-from sqlalchemy import or_, select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.contracts import CONFLICT_ERRORS
@@ -104,7 +104,7 @@ def _invocation_visibility(db: Session, principal: Principal):
     if not rules and not conversation_filter:
         return ()
 
-    conditions = []
+    conditions: list[ColumnElement[bool]] = []
     if rules:
         visible_agent_ids = [
             agent.id

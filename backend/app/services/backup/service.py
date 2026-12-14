@@ -422,14 +422,14 @@ def import_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         if new_base_id is None:
             skipped["knowledge_documents"] += 1
             continue
-        base = db.get(KnowledgeBase, new_base_id)
-        if base is None:
+        target_base = db.get(KnowledgeBase, new_base_id)
+        if target_base is None:
             skipped["knowledge_documents"] += 1
             continue
         try:
             add_document(
                 db,
-                knowledge_base=base,
+                knowledge_base=target_base,
                 name=str(item.get("name") or "imported document")[:200],
                 content=str(item.get("content") or ""),
             )

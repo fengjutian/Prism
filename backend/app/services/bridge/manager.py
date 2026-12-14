@@ -149,8 +149,10 @@ class BridgeManager:
             if client is None or tenant_id is None:
                 return
             # 读循环结束 = 连接失效。
-            with contextlib.suppress(BaseException):
-                await client._reader  # noqa: SLF001 - 同一个包内的生命周期协作
+            reader = client._reader  # noqa: SLF001 - 同一个包内的生命周期协作
+            if reader is not None:
+                with contextlib.suppress(BaseException):
+                    await reader
             self._clients.pop(connection_id, None)
             self._mark(tenant_id, connection_id, status=service.STATUS_DISCONNECTED)
             if self._stopping:

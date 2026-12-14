@@ -918,7 +918,7 @@ def _payload(result: Any) -> dict[str, Any]:
         "content": content,
         "error": getattr(result, "error", None),
         "metadata": getattr(result, "metadata", None),
-        "metrics": metrics.model_dump() if hasattr(metrics, "model_dump") else metrics,
+        "metrics": metrics.model_dump() if metrics is not None and hasattr(metrics, "model_dump") else metrics,
     }
 
 

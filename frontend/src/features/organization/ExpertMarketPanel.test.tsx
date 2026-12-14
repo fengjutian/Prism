@@ -34,6 +34,13 @@ const mocks = vi.hoisted(() => ({
     installation_id: "i1",
   })),
   uninstallExpertPackage: vi.fn(async () => ({package: "installed-pack", deleted: [], skipped: []})),
+  upgradeExpertPackage: vi.fn(async () => ({
+    package: "installed-pack",
+    version: "2.0.0",
+    agents: 1,
+    skills: 1,
+    installation_id: "i2",
+  })),
 }));
 
 vi.mock("../../api", () => ({
@@ -44,6 +51,7 @@ vi.mock("../../api", () => ({
     expertPackages: mocks.expertPackages,
     installExpertPackage: mocks.installExpertPackage,
     uninstallExpertPackage: mocks.uninstallExpertPackage,
+    upgradeExpertPackage: mocks.upgradeExpertPackage,
   },
   publishExpertPackage: vi.fn(),
   readCsrfToken: () => "",
@@ -100,5 +108,17 @@ describe("专家市场面板", () => {
   it("没有发布权限时不显示发布按钮", async () => {
     const html = await render(false);
     expect(html).not.toContain("发布专家包");
+    expect(html).not.toContain("升级");
+  });
+
+  it("升级已安装的包至列表显示的目标版本", async () => {
+    await render(true);
+    const button = Array.from(document.querySelectorAll("button")).find(
+      (item) => item.textContent?.trim() === "升级",
+    );
+    expect(button).toBeDefined();
+    await act(async () => button?.click());
+    expect(mocks.upgradeExpertPackage).toHaveBeenCalledWith("installed-pack", "2.0.0");
+    expect(document.body.textContent).toContain("已升级 installed-pack 至 v2.0.0");
   });
 });

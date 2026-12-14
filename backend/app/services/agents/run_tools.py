@@ -144,7 +144,7 @@ def tool_result_message(
             serialized=offloaded,
         )
     else:
-        payload: dict[str, Any] = {"status": outcome.status}
+        payload = {"status": outcome.status}
         if outcome.result is not None:
             payload["result"] = outcome.result
         if outcome.error_code is not None:

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.core import runtime_config
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Agent, Skill
+from app.services.agents.agent_releases import EffectiveAgent
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +82,7 @@ def compose_system_prompt(db: Session, agent: Agent) -> tuple[str, list[str]]:
     return prompt, applied
 
 
-def compose_system_prompt_parts(db: Session, agent: Agent) -> tuple[str, list[str], int]:
+def compose_system_prompt_parts(db: Session, agent: Agent | EffectiveAgent) -> tuple[str, list[str], int]:
     """拼 system prompt，并额外报出**技能部分**的字符数。
 
     返回 (system_prompt, 实际生效的技能名, 技能部分的字符数)。

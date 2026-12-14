@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-import inspect
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -385,7 +385,8 @@ async def _execute_compact(db: Session, conversation: Conversation) -> tuple[str
     )
 
 
-_SERVER_HANDLERS = {
+_SlashResult = tuple[str, str, dict]
+_SERVER_HANDLERS: dict[str, Callable[[Session, Conversation], _SlashResult | Awaitable[_SlashResult]]] = {
     "memory": _execute_memory,
     "status": _execute_status,
     "compact": _execute_compact,
@@ -437,7 +438,6 @@ async def execute_server_command(
         )
 
     result = handler(db, conversation)
-    if inspect.isawaitable(result):
-        result = await result
-    title, content, data = result
-    return title, content, data
+    if isinstance(result, tuple):
+        return result
+    return await result

@@ -16,6 +16,7 @@ from app.api.deps import get_principal, principal_actor, require_permission
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.schemas.dto import (
+    AgentRead,
     AgentTemplateDefaultsRead,
     AgentTemplateDetailRead,
     AgentTemplateDivisionRead,
@@ -169,7 +170,7 @@ def instantiate_agent_template(
     db.commit()
     db.refresh(agent)
     return AgentTemplateInstantiateRead(
-        agent=agent,
+        agent=AgentRead.model_validate(agent, from_attributes=True),
         truncated=truncated,
         system_prompt_max_chars=agent_templates.system_prompt_limit(),
     )
@@ -213,7 +214,7 @@ def install_default_experts(
     for agent in created:
         db.refresh(agent)
     return AgentTemplateDefaultsRead(
-        created=created,
+        created=[AgentRead.model_validate(agent, from_attributes=True) for agent in created],
         skipped=skipped,
         truncated=truncated,
     )

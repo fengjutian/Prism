@@ -147,6 +147,31 @@ def install_package(
 
 
 @router.post(
+    "/expert-packages/{name}/upgrade",
+    response_model=ExpertInstallResult,
+    responses=_ERRORS,
+)
+def upgrade_package(
+    name: str,
+    payload: ExpertInstallRequest,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    _require_publisher(principal)
+    result = expert_market.upgrade(db, name, version=payload.version)
+    AuditService(db).record(
+        action="expert.upgrade",
+        actor=principal_actor(principal),
+        resource=f"expert:{name}",
+        decision="allow",
+        reason="升级专家包",
+        detail={"version": result["version"], "installation_id": result["installation_id"]},
+    )
+    db.commit()
+    return ExpertInstallResult(**result)
+
+
+@router.post(
     "/expert-packages/{name}/uninstall",
     response_model=ExpertUninstallResult,
     responses=_ERRORS,

@@ -24,7 +24,7 @@ class _FakeClient:
     """够 BridgeManager 用的最小客户端。
 
     读循环用「永不完成的 Future」表示「连接一直活着」；
-    想模拟断线就 `client.reader.set_result(None)`。
+    想模拟断线就 `client._reader.set_result(None)`。
     """
 
     def __init__(self, *, connection_id: str, base_url: str, token: str = "") -> None:
@@ -36,7 +36,7 @@ class _FakeClient:
         self.closed = False
         self.connected = False
         self.calls: list[tuple] = []
-        self.reader: asyncio.Future = asyncio.get_running_loop().create_future()
+        self._reader: asyncio.Future[None] = asyncio.get_running_loop().create_future()
 
     async def connect(self) -> None:
         self.connected = True
@@ -198,7 +198,7 @@ def test_supervise_marks_disconnected_then_reconnects(manager, monkeypatch):
         monkeypatch.setattr(manager, "_mark", record_mark)
         client = await manager.start_connection(_record(), "tok")
         # 读循环结束 = 对端断开
-        client.reader.set_result(None)
+        client._reader.set_result(None)
         supervisor = manager._supervisors["bcn_1"]
         for _ in range(50):
             await real_sleep(0)

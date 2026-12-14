@@ -57,7 +57,7 @@ def _read_run(db: Session, principal: Principal, run_id: str) -> Run:
 
 def _run_file_checkpoints(db: Session, principal: Principal, run_id: str):
     run = _read_run(db, principal, run_id)
-    agent = get_or_404(db, Agent, run.agent_id, "Agent")
+    agent = get_or_404(db, Agent, run.agent_id or "", "Agent")
     abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
     invocations = list(
         db.scalars(

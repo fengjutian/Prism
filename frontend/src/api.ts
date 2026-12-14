@@ -873,6 +873,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({version: version || null}),
     }),
+  upgradeExpertPackage: (name: string, version: string) =>
+    request<ExpertInstallResult>(`/expert-packages/${encodeURIComponent(name)}/upgrade`, {
+      method: "POST",
+      body: JSON.stringify({version}),
+    }),
   uninstallExpertPackage: (name: string) =>
     request<ExpertUninstallResult>(`/expert-packages/${encodeURIComponent(name)}/uninstall`, {
       method: "POST",

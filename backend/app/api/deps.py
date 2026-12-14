@@ -109,13 +109,14 @@ async def get_principal(
     # 放在认证之前——没有 CSRF 头的 cookie 写请求根本不该走到「查凭据」那一步。
     cookie_session.enforce_csrf(request, from_cookie=from_cookie)
     grant = None
+    impersonation_session = None
     memory_principal = None
     if raw and raw.startswith(memory_tokens.TOKEN_PREFIX):
         # 记忆 MCP 的窄凭据：只代表某个终端，不解析成「人」。
         memory_principal = memory_tokens.principal_for_token(db, raw)
         principal = memory_principal
     elif raw and raw.startswith(impersonation.TOKEN_PREFIX):
-        _session, grant = impersonation.resolve_token(db, raw)
+        impersonation_session, grant = impersonation.resolve_token(db, raw)
         principal = principal_for(
             key_id=f"imp:{grant.grantor}",
             name=f"{grant.grantor}（代操作）",
@@ -145,17 +146,22 @@ async def get_principal(
             )
         principal_var.set(memory_principal)
         return memory_principal
-    if grant is not None:
+    if grant is not None and impersonation_session is not None:
         # 代操作：不解析「人」也不让成员关系覆盖角色。
         method = request.method.upper()
-        if method not in {"GET", "HEAD", "OPTIONS"} and request.url.path != "/api/v1/impersonation/end":
-            allowed = grant.mode == impersonation.MODE_READ_WRITE
-            impersonation.log_write(
+        path = request.url.path
+        if path != "/api/v1/impersonation/end":
+            write = method not in {"GET", "HEAD", "OPTIONS"}
+            allowed = not write or grant.mode == impersonation.MODE_READ_WRITE
+            impersonation.log_request(
                 db,
                 grant=grant,
                 actor=grant.grantor,
-                path=request.url.path,
+                session_id=impersonation_session.id,
+                effective_principal=principal.key_id,
+                path=path,
                 method=method,
+                write=write,
                 allowed=allowed,
             )
             if not allowed:

@@ -22,9 +22,14 @@ from app.services.tooling.core.registry import ToolRegistry, assert_valid_schema
 class RemoteTool(Protocol):
     """MCP ``tools/list`` 返回的项（只需要这两个字段）。"""
 
-    name: str
-    description: str
-    input_schema: dict[str, Any]
+    @property
+    def name(self) -> str: ...
+
+    @property
+    def description(self) -> str: ...
+
+    @property
+    def input_schema(self) -> dict[str, Any]: ...
 
 
 def mcp_tool_name(server_name: str, remote_name: str) -> str:

@@ -111,7 +111,9 @@ class RequestContextMiddleware:
                 preference_locale_var.reset(preference_token)
                 locale_var.reset(locale_token)
 
-            current.set_attribute("http.status_code", int(state["status"]))
+            status = state["status"]
+            if isinstance(status, int):
+                current.set_attribute("http.status_code", status)
 
     @staticmethod
     def _header(scope: Scope, name: bytes) -> str | None:

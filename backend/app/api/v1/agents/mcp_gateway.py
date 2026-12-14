@@ -1,5 +1,7 @@
 """Stateless MCP transport for explicitly published agents."""
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
@@ -88,7 +90,7 @@ async def agent_mcp(
         return {**envelope, "error": {"code": -32602, "message": "Invalid params"}}
     if method == "initialize":
         version = params.get("protocolVersion")
-        result = {
+        result: dict[str, Any] = {
             "protocolVersion": version if isinstance(version, str) and version in PROTOCOLS else "2025-03-26",
             "capabilities": {"tools": {}},
             "serverInfo": {"name": "open-agent-os", "version": "1.0"},
@@ -127,7 +129,9 @@ async def agent_mcp(
         if agent is None or agent.tenant_id != principal.tenant_id or not agent.mcp_enabled:
             return {**envelope, "error": {"code": -32602, "message": "Unknown tool"}}
         try:
-            payload = MessageCreate(content=arguments.get("prompt") if isinstance(arguments, dict) else None)
+            payload = MessageCreate.model_validate({
+                "content": arguments.get("prompt") if isinstance(arguments, dict) else None,
+            })
             reply = await _call_agent(agent, payload, principal, db)
             if isinstance(reply, SendMessageResponse):
                 result = {"content": [{"type": "text", "text": reply.assistant_message.content}]}

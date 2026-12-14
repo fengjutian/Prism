@@ -13,7 +13,7 @@
 1. **必须填原因**（至少 5 个字符）；
 2. **限时**：默认 30 分钟、最长 8 小时，过期即失效；
 3. **有模式**：`read_only` 下所有非 GET/HEAD/OPTIONS 请求直接 403；
-4. **全审计**：授权创建/撤销、会话结束、**每一次写请求**（含被拒的）都留痕。
+4. **全审计**：授权创建/撤销、会话结束及认证后的读写请求（含只读模式拒绝的写请求）都留痕。
 
 ## 2. 数据
 
@@ -48,7 +48,7 @@
 
 `/me` 增加 `impersonator` 与 `impersonation_mode`，前端据此显示常驻横幅。
 审计动作：`impersonation.grant.created` / `.revoked`、`impersonation.session.ended`、
-`impersonation.write`。
+`impersonation.read` / `impersonation.write`。请求记录包含授权、会话和实际生效的身份。
 
 ## 5. 前端
 

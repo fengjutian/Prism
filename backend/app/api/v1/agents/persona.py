@@ -227,8 +227,8 @@ def instantiate_persona(
     )
     db.commit()
     db.refresh(agent)
-    return PersonaInstantiateRead(
-        agent=agent,
-        truncated=truncated,
-        system_prompt_max_chars=creator.system_prompt_limit(),
-    )
+    return PersonaInstantiateRead.model_validate({
+        "agent": agent,
+        "truncated": truncated,
+        "system_prompt_max_chars": creator.system_prompt_limit(),
+    })

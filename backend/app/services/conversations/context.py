@@ -46,7 +46,8 @@ def context_breakdown(messages: Sequence[dict[str, Any]], tool_specs: Sequence[d
     counts = dict.fromkeys(("system", "conversation", "tool_calls", "tool_results", "tool_definitions"), 0)
     roles = {"system": "system", "tool": "tool_results"}
     for message in messages:
-        segment = roles.get(message.get("role"), "conversation")
+        role = message.get("role")
+        segment = roles.get(role, "conversation") if isinstance(role, str) else "conversation"
         counts[segment] += len(message.get("content") or "")
         if calls := message.get("tool_calls"):
             counts["tool_calls"] += len(json.dumps(calls, ensure_ascii=False, separators=(",", ":")))

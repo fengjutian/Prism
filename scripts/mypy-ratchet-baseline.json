@@ -1,39 +1,6 @@
 {
   "mypy_version": "mypy 1.14.1 (compiled: yes)",
-  "total": 38,
-  "by_code": {
-    "arg-type": 19,
-    "misc": 5,
-    "assignment": 3,
-    "has-type": 3,
-    "list-item": 3,
-    "dict-item": 2,
-    "call-overload": 1,
-    "no-redef": 1,
-    "union-attr": 1
-  },
-  "files": {
-    "app/api/middleware.py": 1,
-    "app/api/v1/agents/agent_template.py": 2,
-    "app/api/v1/agents/crud.py": 1,
-    "app/api/v1/agents/mcp_gateway.py": 7,
-    "app/api/v1/agents/persona.py": 1,
-    "app/api/v1/conversations/fork.py": 1,
-    "app/api/v1/execution/run.py": 1,
-    "app/api/v1/governance/confidentiality.py": 4,
-    "app/api/v1/integrations/channel_admin.py": 1,
-    "app/api/v1/operations/admin.py": 1,
-    "app/api/v1/tools/artifacts.py": 1,
-    "app/api/v1/tools/mcp.py": 1,
-    "app/services/agents/agent_harness.py": 3,
-    "app/services/agents/run_preparation.py": 1,
-    "app/services/agents/run_tools.py": 1,
-    "app/services/backup/service.py": 1,
-    "app/services/bridge/manager.py": 1,
-    "app/services/browser/tools.py": 1,
-    "app/services/connectors/oauth.py": 2,
-    "app/services/conversations/context.py": 1,
-    "app/services/conversations/slash.py": 4,
-    "app/services/tooling/workspace/local_directory.py": 1
-  }
+  "total": 0,
+  "by_code": {},
+  "files": {}
 }

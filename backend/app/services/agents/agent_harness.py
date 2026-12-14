@@ -410,6 +410,8 @@ class HarnessRun:
                     self._db.commit()
         except ToolApprovalInterrupt as exc:
             self._pause(exc)
+            if exc.payload is None:
+                raise
             raise exc.payload from exc
         except Exception as exc:
             self._fail(exc, discard_unconfigured_input=True)
@@ -442,7 +444,8 @@ class HarnessRun:
                     yield frame
         except ToolApprovalInterrupt as exc:
             self._pause(exc)
-            approval: ApprovalRequired = exc.payload
+            approval = exc.payload
+            assert isinstance(approval, ApprovalRequired)
             yield {
                 "type": "run.waiting_approval",
                 "run_id": self._state.run_id,
@@ -508,7 +511,8 @@ class HarnessRun:
     # ------------------------------------------------------------------
 
     def _pause(self, exc: ToolApprovalInterrupt) -> None:
-        approval: ApprovalRequired = exc.payload
+        approval = exc.payload
+        assert isinstance(approval, ApprovalRequired)
         pause_for_approval(self._db, self._state, approval)
 
     def _fail(self, exc: Exception, *, discard_unconfigured_input: bool = False) -> None:

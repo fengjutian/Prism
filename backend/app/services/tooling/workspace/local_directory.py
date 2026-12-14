@@ -368,6 +368,7 @@ def _access_local_file(
             raise ValueError("File is too large")
         fd = _open_file(root, parts, write=write, create=create)
         if create:
+            assert data_to_write is not None
             with os.fdopen(fd, "wb") as stream:
                 if before_write is not None:
                     before_write(None, arguments["text"])

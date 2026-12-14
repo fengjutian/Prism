@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from hashlib import sha256
+from typing import cast
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -36,6 +37,7 @@ from app.core.security import READ, WRITE_POLICY, Principal
 from app.core.tenancy import current_tenant
 from app.db.session import get_db
 from app.models.entities import AuditLog, now_utc
+from app.schemas.common import SensitivityLevel
 from app.schemas.dto import (
     ConfidentialitySettingsRead,
     ConfidentialitySettingsUpdate,
@@ -72,15 +74,20 @@ def _read_settings(db: Session) -> ConfidentialitySettingsRead:
     rules = data_egress.rules_for(current_tenant())
     return ConfidentialitySettingsRead(
         enabled=bool(resolved["sensitivity_enabled"].value),
-        default_sensitivity=sensitivity.normalize_or(resolved["default_sensitivity"].value, sensitivity.LOWEST),
+        default_sensitivity=cast(
+            SensitivityLevel, sensitivity.normalize_or(resolved["default_sensitivity"].value, sensitivity.LOWEST)
+        ),
         l4_download_enabled=bool(resolved["sensitivity_l4_download"].value),
         sources={key: item.source for key, item in resolved.items()},
         levels=[
-            SensitivityLevelRead(code=level, name=sensitivity.LABELS[level], rank=rank)
+            SensitivityLevelRead(code=cast(SensitivityLevel, level), name=sensitivity.LABELS[level], rank=rank)
             for rank, level in enumerate(sensitivity.LEVELS)
         ],
         # 只暴露结构化结果，不暴露原始 JSON：矩阵里可能还有别的租户的条目。
-        egress=[EgressDestinationRead(target=rule.target, max_sensitivity=rule.max_sensitivity) for rule in rules],
+        egress=[
+            EgressDestinationRead(target=rule.target, max_sensitivity=cast(SensitivityLevel, rule.max_sensitivity))
+            for rule in rules
+        ],
     )
 
 
@@ -197,7 +204,7 @@ def read_flow_report(
         totals=totals,
         by_level=[
             FlowReportLevel(
-                level=level,
+                level=cast(SensitivityLevel, level),
                 allow=by_level.get(level, {}).get("allow", 0),
                 deny=by_level.get(level, {}).get("deny", 0),
             )

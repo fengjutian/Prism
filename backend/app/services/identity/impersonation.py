@@ -226,19 +226,35 @@ def end_session(db: Session, raw: str, *, actor: str) -> ImpersonationSession:
         reset_tenant(token)
 
 
-def log_write(
-    db: Session, *, grant: ImpersonationGrant, actor: str, path: str, method: str, allowed: bool
+def log_request(
+    db: Session,
+    *,
+    grant: ImpersonationGrant,
+    actor: str,
+    session_id: str,
+    effective_principal: str,
+    path: str,
+    method: str,
+    write: bool,
+    allowed: bool,
 ) -> None:
     token = set_tenant(grant.tenant_id)
     try:
         _audit(
             db,
-            action="impersonation.write",
+            action="impersonation.write" if write else "impersonation.read",
             actor=actor,
             tenant_id=grant.tenant_id,
-            reason="代操作下的写请求" if allowed else "只读模式拒绝了写请求",
+            reason="代操作请求" if allowed else "只读模式拒绝了写请求",
             decision="allow" if allowed else "deny",
-            detail={"grant_id": grant.id, "path": path, "method": method, "mode": grant.mode},
+            detail={
+                "grant_id": grant.id,
+                "session_id": session_id,
+                "effective_principal": effective_principal,
+                "path": path,
+                "method": method,
+                "mode": grant.mode,
+            },
         )
         db.commit()
     finally:

@@ -165,7 +165,7 @@ def update_agent(
     if "skill_names" in payload.model_fields_set:
         assert_skills_exist(db, payload.skill_names)
     if "secret_names" in payload.model_fields_set:
-        assert_secrets_exist(db, payload.secret_names)
+        assert_secrets_exist(db, payload.secret_names or [])
     if "tool_names" in payload.model_fields_set:
         assert_tools_exist(db, payload.tool_names)
     # 人设代号：写了就必须是**存在**的人设（否则 422），显式 null 表示清掉人设。

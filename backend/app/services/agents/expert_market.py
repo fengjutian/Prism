@@ -26,6 +26,7 @@ import hashlib
 import hmac
 import json
 import re
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import select
@@ -231,6 +232,35 @@ def _pick_version(db: Session, package_id: str, version: str | None) -> ExpertPa
     return row
 
 
+def _skill_fields(item: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "name": str(item.get("name") or "").strip(),
+        "description": str(item.get("description") or ""),
+        "instructions": str(item.get("instructions") or ""),
+    }
+
+
+def _agent_fields(item: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "name": str(item.get("name") or "").strip()[:120],
+        "description": str(item.get("description") or "") or None,
+        "system_prompt": str(item.get("system_prompt") or "You are a helpful assistant."),
+        "model": str(item.get("model") or settings.model_name),
+        "skill_names": [str(name) for name in (item.get("skills") or [])],
+        "welcome_message": str(item.get("welcome_message") or "") or None,
+        "quick_prompts": list(item.get("quick_prompts") or []),
+    }
+
+
+def _create_skill(db: Session, fields: dict[str, Any]) -> Skill:
+    name = fields["name"]
+    if db.scalar(select(Skill.id).where(Skill.name == name)) is not None:
+        raise AppError(ErrorCode.CONFLICT, f"技能 {name} 已存在", status_code=409)
+    skill = Skill(**fields)
+    db.add(skill)
+    return skill
+
+
 def install(
     db: Session,
     name: str,
@@ -251,43 +281,18 @@ def install(
     manifest = row.manifest or {}
     created_skills: list[dict[str, Any]] = []
     for item in manifest.get("skills") or []:
-        skill_name = str(item.get("name") or "").strip()
-        existing_skill = db.scalar(select(Skill).where(Skill.name == skill_name))
-        if existing_skill is not None:
-            raise AppError(
-                ErrorCode.CONFLICT,
-                f"技能 {skill_name} 已存在，安装会覆盖租户内容，已中止",
-                status_code=409,
-            )
-        skill = Skill(
-            name=skill_name,
-            description=str(item.get("description") or ""),
-            instructions=str(item.get("instructions") or ""),
-        )
-        db.add(skill)
+        fields = _skill_fields(item)
+        skill = _create_skill(db, fields)
         db.flush()
-        created_skills.append({"id": skill.id, "name": skill.name, "instructions": skill.instructions})
+        created_skills.append({"id": skill.id, **fields})
 
     created_agents: list[dict[str, Any]] = []
     for item in manifest.get("agents") or []:
-        agent = Agent(
-            name=str(item.get("name") or "").strip()[:120],
-            description=str(item.get("description") or "") or None,
-            system_prompt=str(item.get("system_prompt") or "You are a helpful assistant."),
-            model=str(item.get("model") or settings.model_name),
-            skill_names=[str(name) for name in (item.get("skills") or [])],
-            welcome_message=str(item.get("welcome_message") or "") or None,
-            quick_prompts=list(item.get("quick_prompts") or []),
-        )
+        fields = _agent_fields(item)
+        agent = Agent(**fields)
         db.add(agent)
         db.flush()
-        created_agents.append(
-            {
-                "id": agent.id,
-                "name": agent.name,
-                "system_prompt": agent.system_prompt,
-            }
-        )
+        created_agents.append({"id": agent.id, **fields})
 
     installation = ExpertInstallation(
         package_id=package.id,
@@ -307,6 +312,84 @@ def install(
     }
 
 
+def _matches_snapshot(resource: Agent | Skill, snapshot: dict[str, Any]) -> bool:
+    return all(getattr(resource, key) == value for key, value in snapshot.items() if key != "id")
+
+
+def _upgrade_fields(
+    manifest: dict[str, Any], kind: str, fields_for: Callable[[dict[str, Any]], dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    fields = [fields_for(item) for item in manifest.get(kind) or []]
+    by_name = {item["name"]: item for item in fields}
+    if len(by_name) != len(fields):
+        raise AppError(ErrorCode.CONFLICT, f"专家包含有重名资源：{kind}", status_code=409)
+    return by_name
+
+
+def upgrade(db: Session, name: str, *, version: str | None = None) -> dict[str, Any]:
+    package, _ = get_package(db, name)
+    installation = db.scalar(
+        select(ExpertInstallation).where(ExpertInstallation.package_id == package.id).with_for_update()
+    )
+    if installation is None:
+        raise AppError(ErrorCode.NOT_FOUND, "该租户没有安装这个专家包", status_code=404)
+    previous = _pick_version(db, package.id, installation.version)
+    target = _pick_version(db, package.id, version)
+    if target.created_at <= previous.created_at:
+        raise AppError(ErrorCode.CONFLICT, "请选择比当前安装版本更新的发布", status_code=409)
+
+    resources = installation.resources or {}
+    updated: dict[str, list[dict[str, Any]]] = {}
+    resource_types: tuple[tuple[str, type[Skill] | type[Agent], Callable[..., dict[str, Any]]], ...] = (
+        ("skills", Skill, _skill_fields),
+        ("agents", Agent, _agent_fields),
+    )
+    # An exception rolls back both resource changes and the installation record.
+    for kind, model, fields_for in resource_types:
+        before = _upgrade_fields(previous.manifest or {}, kind, fields_for)
+        after = _upgrade_fields(target.manifest or {}, kind, fields_for)
+        if removed := before.keys() - after.keys():
+            raise AppError(
+                ErrorCode.CONFLICT, f"升级会删除或重命名资源：{', '.join(sorted(removed))}", status_code=409
+            )
+        updated[kind] = []
+        for snapshot in resources.get(kind) or []:
+            resource_name = snapshot["name"]
+            resource = db.get(model, snapshot["id"], with_for_update=True)
+            # Legacy installs stored only the name and prompt/instructions.
+            expected = {**before[resource_name], **snapshot}
+            if not isinstance(resource, Agent | Skill) or not _matches_snapshot(resource, expected):
+                raise AppError(
+                    ErrorCode.CONFLICT, f"资源 {resource_name} 已修改或删除，升级已中止", status_code=409
+                )
+            fields = after[resource_name]
+            for key, value in fields.items():
+                setattr(resource, key, value)
+            updated[kind].append({"id": resource.id, **fields})
+        for resource_name, fields in after.items():
+            if resource_name in before:
+                continue
+            if model is Skill:
+                resource = _create_skill(db, fields)
+            else:
+                resource = Agent(**fields)
+                db.add(resource)
+            db.flush()
+            updated[kind].append({"id": resource.id, **fields})
+
+    installation.version_id = target.id
+    installation.version = target.version
+    installation.resources = updated
+    db.flush()
+    return {
+        "package": package.name,
+        "version": target.version,
+        "agents": len(updated["agents"]),
+        "skills": len(updated["skills"]),
+        "installation_id": installation.id,
+    }
+
+
 def uninstall(db: Session, name: str) -> dict[str, Any]:
     package, _versions = get_package(db, name)
     installation = db.scalar(select(ExpertInstallation).where(ExpertInstallation.package_id == package.id))
@@ -320,7 +403,7 @@ def uninstall(db: Session, name: str) -> dict[str, Any]:
         skill = db.get(Skill, snapshot.get("id"))
         if skill is None:
             continue
-        if skill.name == snapshot.get("name") and skill.instructions == snapshot.get("instructions"):
+        if _matches_snapshot(skill, snapshot):
             db.delete(skill)
             deleted.append(f"skill:{skill.name}")
         else:
@@ -329,7 +412,7 @@ def uninstall(db: Session, name: str) -> dict[str, Any]:
         agent = db.get(Agent, snapshot.get("id"))
         if agent is None:
             continue
-        if agent.name == snapshot.get("name") and agent.system_prompt == snapshot.get("system_prompt"):
+        if _matches_snapshot(agent, snapshot):
             db.delete(agent)
             deleted.append(f"agent:{agent.name}")
         else:
@@ -347,4 +430,5 @@ __all__ = [
     "list_packages",
     "publish",
     "uninstall",
+    "upgrade",
 ]

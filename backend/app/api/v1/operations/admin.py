@@ -266,7 +266,7 @@ def admin_audit_logs(
     """跨租户审计日志，按时间倒序。"""
     items, total = AdminService(db).audit_logs(limit=limit, offset=offset)
     return Page[AuditLogRead](
-        items=list(items),
+        items=[AuditLogRead.model_validate(item, from_attributes=True) for item in items],
         total=total,
         limit=limit,
         offset=offset,
