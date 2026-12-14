@@ -79,10 +79,7 @@
           "options": {
             "patterns": [
               {
-                "group": [
-                  "**/packages/ui/src/*",
-                  "**/packages/ui/**"
-                ],
+                "group": ["**/packages/ui/src/*", "**/packages/ui/**"],
                 "message": "设计系统请用 @ui/* 别名引用，不要用相对路径穿透到 packages/ui（见 docs/ui-tokens.md 第 10 节）。"
               }
             ]
@@ -93,9 +90,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "src/shared/**"
-      ],
+      "includes": ["src/shared/**"],
       "linter": {
         "rules": {
           "style": {
@@ -105,18 +100,13 @@
       }
     },
     {
-      "includes": [
-        "src/api/contract.ts"
-      ],
+      "includes": ["src/api/contract.ts"],
       "formatter": {
         "lineWidth": 200
       }
     },
     {
-      "includes": [
-        "src/features/workflows/workflowGraph.ts",
-        "src/features/workflows/workflowGraph.test.ts"
-      ],
+      "includes": ["src/features/workflows/workflowGraph.ts", "src/features/workflows/workflowGraph.test.ts"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -126,10 +116,7 @@
       }
     },
     {
-      "includes": [
-        "src/**/*.test.ts",
-        "src/**/*.test.tsx"
-      ],
+      "includes": ["src/**/*.test.ts", "src/**/*.test.tsx"],
       "linter": {
         "rules": {
           "correctness": {
@@ -143,9 +130,7 @@
       }
     },
     {
-      "includes": [
-        "src/features/studio/AgentStudio.tsx"
-      ],
+      "includes": ["src/features/studio/AgentStudio.tsx"],
       "linter": {
         "rules": {
           "a11y": {

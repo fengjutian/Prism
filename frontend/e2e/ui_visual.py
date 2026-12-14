@@ -45,6 +45,7 @@ def main():
     parser.add_argument("baseline_url")
     parser.add_argument("candidate_url")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--channel", help="Use an installed browser channel, e.g. chrome")
     parser.add_argument("--accept-changes", action="store_true")
     args = parser.parse_args()
     baseline, candidate, diffs = (args.output / name for name in ("baseline", "candidate", "diff"))
@@ -52,7 +53,7 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
 
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = playwright.chromium.launch(channel=args.channel)
         capture(browser, args.baseline_url, baseline)
         capture(browser, args.candidate_url, candidate)
 
