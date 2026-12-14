@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import logging
 import time
 from dataclasses import dataclass
@@ -37,8 +38,14 @@ from app.core.config import settings
 from app.services.browser.profiles import profiles_root, screenshots_root
 
 
-async def preview_frame(tenant_id: str, profile: str) -> str | None:
-    """Capture an existing viewport without starting Chrome or extending its lease."""
+def frame_revision(frame: str) -> str:
+    return hashlib.sha256(frame.encode("ascii")).hexdigest()
+
+
+async def preview_frame(
+    tenant_id: str, profile: str, *, click: tuple[str, float, float] | None = None
+) -> str | None:
+    """Capture an existing viewport and optionally click a matching frame."""
     lease = _LEASES.get(profile)
     if lease is None or lease.tenant_id != tenant_id:
         raise LookupError(profile)
@@ -57,7 +64,22 @@ async def preview_frame(tenant_id: str, profile: str) -> str | None:
             return None
         if _LEASES.get(profile) is not lease:
             raise LookupError(profile)
-        return result.get("data")
+        frame = result.get("data")
+        if click is None:
+            return frame
+        revision, x, y = click
+        if not frame or frame_revision(frame) != revision:
+            return None
+        client = lease.session._internal.client
+        async with asyncio.timeout(2):
+            metrics = await client.send("Page.getLayoutMetrics", {})
+            viewport = metrics["cssVisualViewport"]
+            if _LEASES.get(profile) is not lease:
+                raise LookupError(profile)
+            result = await lease.session.click(
+                x=int(x * viewport["clientWidth"]), y=int(y * viewport["clientHeight"])
+            )
+        return frame if result.success else None
 
 logger = logging.getLogger(__name__)
 

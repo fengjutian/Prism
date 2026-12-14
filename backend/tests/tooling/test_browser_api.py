@@ -109,19 +109,35 @@ def test_live_frame_returns_jpeg_only_for_current_tenant(client, monkeypatch):
     client.portal.call(initialize_session_loop)
     session = _seed("t-default-preview")
     _seed("t-other-preview", tenant="other")
+    clicks = []
 
     async def send(method, options):
+        if method == "Page.getLayoutMetrics":
+            return {"cssVisualViewport": {"clientWidth": 800, "clientHeight": 600}}
         assert method == "Page.captureScreenshot"
         assert options["format"] == "jpeg"
         return {"data": "/9j/2Q=="}
 
+    async def click(*, x, y):
+        clicks.append((x, y))
+        return SimpleNamespace(success=True)
+
     session._internal = SimpleNamespace(client=SimpleNamespace(send=send))
+    session.click = click
     response = client.get("/api/v1/browser/sessions/t-default-preview/frame")
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == "image/jpeg"
     assert response.headers["cache-control"] == "no-store"
     assert response.content == b"\xff\xd8\xff\xd9"
     assert client.get("/api/v1/browser/sessions/t-other-preview/frame").status_code == 404
+    payload = {"revision": response.headers["X-Browser-Frame"], "x": 0.25, "y": 0.5}
+    assert client.post("/api/v1/browser/sessions/t-other-preview/click", json=payload).status_code == 404
+    assert client.post(
+        "/api/v1/browser/sessions/t-default-preview/click", json={**payload, "revision": "0" * 64}
+    ).status_code == 409
+    assert clicks == []
+    assert client.post("/api/v1/browser/sessions/t-default-preview/click", json=payload).status_code == 200
+    assert clicks == [(200, 300)]
 
 
 def test_close_unknown_session_returns_404(client, monkeypatch):

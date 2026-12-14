@@ -42,6 +42,12 @@ class BrowserScreenshotRead(BaseModel):
     size: int | None = Field(default=None, description="字节数")
 
 
+class BrowserClick(BaseModel):
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+    x: float = Field(ge=0, lt=1)
+    y: float = Field(ge=0, lt=1)
+
+
 class BrowserSessionRead(BaseModel):
     """一个活着的浏览器会话。"""
 
@@ -85,7 +91,39 @@ async def browser_session_frame(
         raise AppError(ErrorCode.NOT_FOUND, "浏览器会话不存在", status_code=404) from exc
     if not frame:
         return Response(status_code=204, headers=headers)
+    headers["X-Browser-Frame"] = sessions.frame_revision(frame)
+    headers["Access-Control-Expose-Headers"] = "X-Browser-Frame"
     return Response(base64.b64decode(frame), media_type="image/jpeg", headers=headers)
+
+
+@router.post("/browser/sessions/{profile}/click")
+async def click_browser_session(
+    profile: str,
+    body: BrowserClick,
+    principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+    db: Session = Depends(get_db),
+) -> dict[str, bool]:
+    tenant = current_tenant()
+    try:
+        if not browser_enabled():
+            raise LookupError(profile)
+        frame = await sessions.preview_frame(tenant, profile, click=(body.revision, body.x, body.y))
+    except LookupError as exc:
+        raise AppError(ErrorCode.NOT_FOUND, "浏览器会话不存在", status_code=404) from exc
+    except TimeoutError as exc:
+        raise AppError(ErrorCode.CONFLICT, "浏览器响应超时，请查看当前页面", status_code=409) from exc
+    if frame is None:
+        raise AppError(ErrorCode.CONFLICT, "当前画面无法点击，请等待下一帧", status_code=409)
+    AuditService(db).record(
+        action="browser.session.click",
+        actor=principal_actor(principal),
+        resource=f"browser:{profile}",
+        decision="allow",
+        reason="用户点击浏览器预览",
+        detail={"profile": profile, "tenant": tenant},
+    )
+    db.commit()
+    return {"clicked": True}
 
 
 @router.delete(
