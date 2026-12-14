@@ -74,6 +74,18 @@ def test_run_logs_list_events_across_runs_and_filter(client, conversation):
     assert filtered["items"]
     assert {event["run_id"] for event in filtered["items"]} == {first}
 
+    from app.db.session import SessionLocal
+    from app.models.entities import AuditLog
+
+    with SessionLocal() as db:
+        db.add(AuditLog(run_id=second, request_id="req_run_logs", actor="test", action="test", resource="run"))
+        db.commit()
+    linked = client.get("/api/v1/run-logs", params={"request_id": "req_run_logs"}).json()
+    assert linked["items"]
+    assert {event["run_id"] for event in linked["items"]} == {second}
+    unknown = client.get("/api/v1/run-logs", params={"request_id": "req_missing"}).json()
+    assert unknown["total"] == 0
+
 
 def test_tool_calls_appear_in_run_and_events(client, agent, conversation, allow_echo, monkeypatch):
     from app.services.agents import agent_runtime as agent_runtime_module

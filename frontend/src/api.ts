@@ -789,7 +789,7 @@ export const api = {
   },
   runLogs: (query: {runId: string; eventType: string; limit: number; offset: number}) => {
     const params = new URLSearchParams({
-      run_id: query.runId,
+      [query.runId.startsWith("req_") ? "request_id" : "run_id"]: query.runId,
       event_type: query.eventType,
       limit: String(query.limit),
       offset: String(query.offset),

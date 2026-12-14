@@ -1,6 +1,6 @@
 import {Button, Card, Collapse, Empty, Input, Space, Spin} from "@ui/kit";
 import {useEffect, useState} from "react";
-import {api} from "../../api";
+import {ApiError, api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";
 import {useUi} from "../../stores/ui";
@@ -16,10 +16,12 @@ export default function RunLogsPage() {
   const [query, setQuery] = useState({runId: "", eventType: "", offset: 0});
   const [page, setPage] = useState<Page<RunEvent> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [missingEndpoint, setMissingEndpoint] = useState(false);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setMissingEndpoint(false);
     void api.runLogs({...query, limit: PAGE_SIZE}).then(
       (result) => {
         if (!active) return;
@@ -30,7 +32,8 @@ export default function RunLogsPage() {
         if (!active) return;
         setPage(null);
         setLoading(false);
-        handleError(error);
+        if (error instanceof ApiError && error.status === 404) setMissingEndpoint(true);
+        else handleError(error);
       },
     );
     return () => {
@@ -44,8 +47,8 @@ export default function RunLogsPage() {
     <Card title={t("运行日志")}>
       <Space wrap>
         <Input
-          aria-label="Run ID"
-          placeholder="Run ID"
+          aria-label={t("运行 ID 或请求 ID")}
+          placeholder={t("运行 ID 或请求 ID")}
           value={runId}
           onChange={(event) => setRunId(event.target.value)}
           onPressEnter={search}
@@ -82,7 +85,17 @@ export default function RunLogsPage() {
           }))}
         />
       ) : (
-        <Empty />
+        <Empty
+          description={t(
+            missingEndpoint
+              ? "当前后端未加载运行日志接口，请更新或重启后端后刷新。"
+              : !page
+                ? "运行日志加载失败，请重试。"
+                : query.runId.startsWith("req_")
+                  ? "未找到与此请求 ID 关联的运行事件。仅输出到后端终端的日志无法在此查询。"
+                  : "没有符合条件的运行事件。",
+          )}
+        />
       )}
       {page && (
         <Space>

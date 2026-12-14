@@ -20,7 +20,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import SessionLocal, get_db
-from app.models.entities import Agent, Conversation, Run, RunEvent, ToolInvocation
+from app.models.entities import Agent, AuditLog, Conversation, Run, RunEvent, ToolInvocation
 from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead, as_read
 from app.services.audit.service import AuditService, prefix_condition
 from app.services.governance import abac
@@ -244,6 +244,7 @@ def list_runs(
 @router.get("/run-logs", response_model=Page[RunEventRead])
 def list_run_logs(
     run_id: str | None = Query(default=None, max_length=200),
+    request_id: str | None = Query(default=None, max_length=60),
     event_type: str | None = Query(default=None, max_length=100),
     limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0),
@@ -256,6 +257,13 @@ def list_run_logs(
         visible_runs = visible_runs.where(or_(Run.conversation_id.is_(None), *conversation_filter))
     if run_id and run_id.strip():
         visible_runs = visible_runs.where(prefix_condition(Run.id, run_id.strip()))
+    if request_id and request_id.strip():
+        linked_runs = select(AuditLog.run_id).where(
+            AuditLog.tenant_id == principal.tenant_id,
+            AuditLog.request_id == request_id.strip(),
+            AuditLog.run_id.is_not(None),
+        )
+        visible_runs = visible_runs.where(Run.id.in_(linked_runs))
     conditions = [RunEvent.run_id.in_(visible_runs)]
     if event_type and event_type.strip():
         conditions.append(prefix_condition(RunEvent.type, event_type.strip()))
