@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.request_context import request_id_var, run_id_var
-from app.core.telemetry import current_trace_ids
+from app.core.trace_context import current_trace_ids
 
 
 class JsonFormatter(logging.Formatter):

@@ -23,9 +23,9 @@ from opentelemetry.sdk.metrics.export import MetricReader
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcessor, SpanExporter
-from opentelemetry.trace import format_span_id, format_trace_id
 
 from app.core.config import settings
+from app.core.trace_context import current_trace_ids as current_trace_ids
 
 logger = logging.getLogger(__name__)
 
@@ -161,14 +161,6 @@ def span(name: str, /, **attributes: Any) -> Iterator[trace.Span]:
             if value is not None:
                 current.set_attribute(key, value)
         yield current
-
-
-def current_trace_ids() -> tuple[str | None, str | None]:
-    """给日志用的 trace_id / span_id；不在有效 span 内时返回 (None, None)。"""
-    context = trace.get_current_span().get_span_context()
-    if not context.is_valid:
-        return None, None
-    return format_trace_id(context.trace_id), format_span_id(context.span_id)
 
 
 # ----------------------------------------------------------------------
