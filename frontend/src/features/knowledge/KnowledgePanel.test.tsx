@@ -6,7 +6,7 @@ import {api} from "../../api";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import type {KnowledgeBase, KnowledgeDocument, Me} from "../../types";
 import {KnowledgePanel} from "./KnowledgePanel";
-import {KnowledgeTextEditor} from "./KnowledgeTextEditor";
+import {KnowledgeTextEditor} from "./documents/KnowledgeTextEditor";
 
 it("recovers a failed text draft and queues it with the published revision", async () => {
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));

@@ -1,6 +1,6 @@
 import {useState} from "react";
-import {api} from "../../api";
-import {localKnowledgeDestination, readLocalKnowledgeFile} from "./localDirectory";
+import {api} from "../../../api";
+import {localKnowledgeDestination, readLocalKnowledgeFile} from "../local-files/localDirectory";
 
 export type ImportSource =
   | {kind: "file"; name: string; file: File}

@@ -1,5 +1,5 @@
-import type {KnowledgeFolderSyncEntry} from "../../types";
-import type {LocalKnowledgeDirectory} from "./localDirectory";
+import type {KnowledgeFolderSyncEntry} from "../../../types";
+import type {LocalKnowledgeDirectory} from "../local-files/localDirectory";
 
 export interface SyncFile {
   relativePath: string;

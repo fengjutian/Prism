@@ -1,9 +1,9 @@
 import {Button} from "@ui/kit";
 import {useEffect, useState} from "react";
-import {api} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import {time} from "../../shared/format";
-import type {IndexJob, Page} from "../../types";
+import {api} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
+import {time} from "../../../shared/format";
+import type {IndexJob, Page} from "../../../types";
 
 const pageSize = 20;
 

@@ -2,9 +2,9 @@ import {Input as UiInput} from "@ui/controls";
 import {Button, Input, Space, Upload} from "@ui/kit";
 import {ClipboardPaste, FolderOpen, Upload as UploadIcon} from "lucide-react";
 import type {Dispatch, SetStateAction} from "react";
-import {isTauri} from "../../desktop/runtime";
-import {usePreferences} from "../../preferences/Preferences";
-import type {LocalKnowledgeDirectory} from "./localDirectory";
+import {isTauri} from "../../../desktop/runtime";
+import {usePreferences} from "../../../preferences/Preferences";
+import type {LocalKnowledgeDirectory} from "../local-files/localDirectory";
 
 export const acceptedKnowledgeFiles =
   ".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";

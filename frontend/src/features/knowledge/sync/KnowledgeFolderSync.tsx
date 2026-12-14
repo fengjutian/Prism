@@ -1,14 +1,18 @@
 import {useState} from "react";
 import {FolderOpen, RefreshCw} from "lucide-react";
-import {api} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
+import {api} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
 import {Dialog} from "@ui/controls";
 import {Button} from "@ui/kit";
-import type {KnowledgeFolderSyncEntry} from "../../types";
+import type {KnowledgeFolderSyncEntry} from "../../../types";
 import {planFolderSync, sha256} from "./folderSync";
 import type {SyncFile} from "./folderSync";
-import {chooseKnowledgeDirectory, localKnowledgeDestination, readLocalKnowledgeFile} from "./localDirectory";
-import type {LocalKnowledgeDirectory} from "./localDirectory";
+import {
+  chooseKnowledgeDirectory,
+  localKnowledgeDestination,
+  readLocalKnowledgeFile,
+} from "../local-files/localDirectory";
+import type {LocalKnowledgeDirectory} from "../local-files/localDirectory";
 
 interface SyncPreview {
   directory: LocalKnowledgeDirectory;

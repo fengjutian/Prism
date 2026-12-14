@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from "react";
-import {api} from "../../api";
-import type {KnowledgeDocument, KnowledgeFolder} from "../../types";
+import {api} from "../../../api";
+import type {KnowledgeDocument, KnowledgeFolder} from "../../../types";
 
 export const documentPageSize = 50;
 

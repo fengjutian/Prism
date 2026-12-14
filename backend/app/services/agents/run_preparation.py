@@ -106,6 +106,54 @@ def resolved_provider_id(model: str) -> str | None:
     return route.provider if route is not None else None
 
 
+def _apply_conversation_prompt(
+    db: Session,
+    agent: Agent,
+    conversation: Conversation,
+    system_prompt: str,
+    resolved_mode: str,
+    user_content: str,
+) -> tuple[str, int, int, str | None]:
+    """Apply persona, mode, delivery, and team context in prompt order."""
+    # 人设叠加层（可在运行时切换）。
+    #
+    # **不改写 `Agent.system_prompt` 字段本身**——那是用户手写的提示词，
+    # 人设是叠加在它上面的一层。切换人设只改 `agents.persona_code`，
+    # 之后的消息走新人设，之前的历史不动。
+    #
+    # 人设取 **Agent 当前值**而不是发布快照：它是运行时覆盖层，
+    # 不是被发布钉住的配置（与 `secret_names` 同一口径）。
+    # 没有设人设的 Agent 走原路径，system prompt 逐字节不变。
+    persona_code = getattr(agent, "persona_code", None)
+    if persona_code:
+        persona_block = render_runtime_persona(
+            persona_code,
+            agent_name=agent.name,
+            user_display=_user_display(db),
+        )
+        if persona_block:
+            system_prompt = f"{persona_block}\n\n{system_prompt}".strip()
+    hint = mode_hint(resolved_mode)
+    if hint:
+        system_prompt = f"{system_prompt}\n\n{hint}".strip()
+    if requests_word(user_content):
+        system_prompt += (
+            "\n\n本轮由平台将最终回复转换为可下载的 Word 文档。"
+            "请直接在最终回复中用 Markdown 写出完整正文，"
+            "无需调用文件生成或发送工具，也无需提供生成脚本或自拟下载链接。"
+        )
+
+    # 团队会话：把成员清单注入系统提示词。边界（只能派给成员）不在这里，
+    # 在网关里强制——提示词只是建议。
+    team = db.get(Team, conversation.team_id) if conversation.team_id else None
+    team_chars = 0
+    if team is not None:
+        block = team_context_block(db, team)
+        system_prompt = f"{system_prompt}\n\n{block}".strip()
+        team_chars = len(block)
+    return system_prompt, team_chars, len(hint) if hint else 0, team.id if team is not None else None
+
+
 async def prepare_run(
     db: Session,
     conversation: Conversation,
@@ -169,42 +217,9 @@ async def prepare_run(
     resolved_mode = normalize_mode(mode or conversation.mode, default=settings.default_conversation_mode)
 
     system_prompt, applied_skills, skills_chars = compose_system_prompt_parts(db, effective)
-    # 人设叠加层（可在运行时切换）。
-    #
-    # **不改写 `Agent.system_prompt` 字段本身**——那是用户手写的提示词，
-    # 人设是叠加在它上面的一层。切换人设只改 `agents.persona_code`，
-    # 之后的消息走新人设，之前的历史不动。
-    #
-    # 人设取 **Agent 当前值**而不是发布快照：它是运行时覆盖层，
-    # 不是被发布钉住的配置（与 `secret_names` 同一口径）。
-    # 没有设人设的 Agent 走原路径，system prompt 逐字节不变。
-    persona_code = getattr(agent, "persona_code", None)
-    if persona_code:
-        persona_block = render_runtime_persona(
-            persona_code,
-            agent_name=agent.name,
-            user_display=_user_display(db),
-        )
-        if persona_block:
-            system_prompt = f"{persona_block}\n\n{system_prompt}".strip()
-    hint = mode_hint(resolved_mode)
-    if hint:
-        system_prompt = f"{system_prompt}\n\n{hint}".strip()
-    if requests_word(user_content):
-        system_prompt += (
-            "\n\n本轮由平台将最终回复转换为可下载的 Word 文档。"
-            "请直接在最终回复中用 Markdown 写出完整正文，"
-            "无需调用文件生成或发送工具，也无需提供生成脚本或自拟下载链接。"
-        )
-
-    # 团队会话：把成员清单注入系统提示词。边界（只能派给成员）不在这里，
-    # 在网关里强制——提示词只是建议。
-    team = db.get(Team, conversation.team_id) if conversation.team_id else None
-    team_chars = 0
-    if team is not None:
-        block = team_context_block(db, team)
-        system_prompt = f"{system_prompt}\n\n{block}".strip()
-        team_chars = len(block)
+    system_prompt, team_chars, mode_chars, team_id = _apply_conversation_prompt(
+        db, agent, conversation, system_prompt, resolved_mode, user_content
+    )
 
     # 长期记忆：只注入与本次输入相关的条目；没有记忆时这里是空操作
     memory_chars = 0
@@ -283,7 +298,7 @@ async def prepare_run(
     context_parts: dict[str, int] = {
         "agent": len(effective.system_prompt or ""),
         "skills": skills_chars,
-        "mode": len(hint) if hint else 0,
+        "mode": mode_chars,
         "memory": memory_chars,
         # 会话级待办清单（write_todos）
         "todos": todos_chars,
@@ -415,7 +430,7 @@ async def prepare_run(
         skills=applied_skills,
         mode=resolved_mode,
         release_id=effective.release_id,
-        team_id=team.id if team is not None else None,
+        team_id=team_id,
         context=run_context_breakdown(state).to_dict(),
     )
     return state

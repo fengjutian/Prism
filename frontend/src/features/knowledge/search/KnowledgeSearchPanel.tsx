@@ -1,9 +1,9 @@
 import {Button, Empty, Input, List, Space, Typography} from "@ui/kit";
 import {type RefObject, useLayoutEffect, useRef, useState} from "react";
-import {api} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import type {KnowledgePassage, KnowledgeSearchDiagnostics, KnowledgeSearchHit} from "../../types";
-import {KnowledgeOriginal} from "./KnowledgeOriginal";
+import {api} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
+import type {KnowledgePassage, KnowledgeSearchDiagnostics, KnowledgeSearchHit} from "../../../types";
+import {KnowledgeOriginal} from "../documents/KnowledgeOriginal";
 
 export function KnowledgeSearchPanel({
   baseId,

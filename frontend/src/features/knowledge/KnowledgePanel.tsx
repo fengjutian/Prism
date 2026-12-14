@@ -29,20 +29,20 @@ import type {KnowledgeBase, KnowledgeDocument, KnowledgePassage, Me, Sensitivity
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button as UiButton, Dialog, Input as UiInput} from "@ui/controls";
-import {useKnowledgeImport, type ImportSource} from "./useKnowledgeImport";
-import {documentPageSize, useKnowledgeDocuments} from "./useKnowledgeDocuments";
-import {KnowledgeAgentAccess} from "./KnowledgeAgentAccess";
-import {acceptedKnowledgeFiles, KnowledgeCreateSources} from "./KnowledgeCreateSources";
+import {useKnowledgeImport, type ImportSource} from "./sources/useKnowledgeImport";
+import {documentPageSize, useKnowledgeDocuments} from "./documents/useKnowledgeDocuments";
+import {KnowledgeAgentAccess} from "./access/KnowledgeAgentAccess";
+import {acceptedKnowledgeFiles, KnowledgeCreateSources} from "./sources/KnowledgeCreateSources";
 import "./knowledge.css";
 import {isTauri} from "../../desktop/runtime";
-import {chooseKnowledgeDirectory} from "./localDirectory";
-import type {LocalKnowledgeDirectory} from "./localDirectory";
-import {KnowledgeSearchPanel} from "./KnowledgeSearchPanel";
-import {KnowledgeOriginal} from "./KnowledgeOriginal";
-import {KnowledgeChunksDialog} from "./KnowledgeChunksDialog";
-import {KnowledgeTextEditor} from "./KnowledgeTextEditor";
-import {KnowledgeFolderSync} from "./KnowledgeFolderSync";
-import {KnowledgeIndexHistory} from "./KnowledgeIndexHistory";
+import {chooseKnowledgeDirectory} from "./local-files/localDirectory";
+import type {LocalKnowledgeDirectory} from "./local-files/localDirectory";
+import {KnowledgeSearchPanel} from "./search/KnowledgeSearchPanel";
+import {KnowledgeOriginal} from "./documents/KnowledgeOriginal";
+import {KnowledgeChunksDialog} from "./documents/KnowledgeChunksDialog";
+import {KnowledgeTextEditor} from "./documents/KnowledgeTextEditor";
+import {KnowledgeFolderSync} from "./sync/KnowledgeFolderSync";
+import {KnowledgeIndexHistory} from "./history/KnowledgeIndexHistory";
 
 export interface DocumentFocus {
   base: KnowledgeBase;

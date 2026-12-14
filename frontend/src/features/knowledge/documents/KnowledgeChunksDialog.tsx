@@ -1,10 +1,10 @@
 import {useEffect, useState} from "react";
 import {ListTree, Pencil} from "lucide-react";
-import {api} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
+import {api} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
 import {Dialog} from "@ui/controls";
 import {Button, Input} from "@ui/kit";
-import type {KnowledgeChunk, KnowledgeDocument, Page} from "../../types";
+import type {KnowledgeChunk, KnowledgeDocument, Page} from "../../../types";
 
 const pageSize = 20;
 const maxChunkLength = 16000;

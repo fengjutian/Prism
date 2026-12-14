@@ -1,6 +1,6 @@
 import {Checkbox as ShadCheckbox, RadioGroup, RadioGroupItem} from "@ui/shadcn";
 import type {Dispatch, SetStateAction} from "react";
-import {usePreferences} from "../../preferences/Preferences";
+import {usePreferences} from "../../../preferences/Preferences";
 
 export function KnowledgeAgentAccess({
   busy,

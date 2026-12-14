@@ -1,9 +1,9 @@
 import {act, createRef} from "react";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
-import {api} from "../../api";
-import {PreferencesProvider} from "../../preferences/Preferences";
-import type {KnowledgePassage, KnowledgeSearchResponse} from "../../types";
+import {api} from "../../../api";
+import {PreferencesProvider} from "../../../preferences/Preferences";
+import type {KnowledgePassage, KnowledgeSearchResponse} from "../../../types";
 import {KnowledgeSearchPanel} from "./KnowledgeSearchPanel";
 
 function deferred<T>() {

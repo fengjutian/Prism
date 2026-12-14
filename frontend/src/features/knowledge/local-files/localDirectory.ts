@@ -1,4 +1,4 @@
-import {isTauri} from "../../desktop/runtime";
+import {isTauri} from "../../../desktop/runtime";
 
 export interface LocalKnowledgeFile {
   relativePath: string;

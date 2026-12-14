@@ -1,7 +1,7 @@
 import {expect, it} from "vitest";
-import type {KnowledgeFolderSyncEntry} from "../../types";
+import type {KnowledgeFolderSyncEntry} from "../../../types";
 import {planFolderSync} from "./folderSync";
-import type {LocalKnowledgeDirectory} from "./localDirectory";
+import type {LocalKnowledgeDirectory} from "../local-files/localDirectory";
 
 const directory: LocalKnowledgeDirectory = {
   path: "sample",
