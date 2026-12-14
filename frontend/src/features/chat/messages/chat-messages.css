@@ -66,11 +66,12 @@
 }
 .chat-reply-with-tools {
   position: relative;
+  box-sizing: border-box;
   width: fit-content;
-  max-width: 100%;
-  padding-inline-end: 36px;
+  max-width: min(100%, 946px);
+  padding-inline-end: 32px;
 }
-.chat-reply-with-tools .tool-results > .chat-tool-toggle {
+.chat-reply-with-tools > .chat-tool-toggle {
   position: absolute;
   inset-block-start: 22px;
   inset-inline-end: 0;

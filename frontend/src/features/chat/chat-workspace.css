@@ -208,17 +208,13 @@
   height: 28px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  list-style: none;
+  background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
 }
 
-.chat-tool-toggle::-webkit-details-marker {
-  display: none;
-}
-
-.chat-tool-toggle:hover,
-.tool-results[open] > .chat-tool-toggle {
-  background: var(--accent);
+.chat-tool-toggle:hover {
+  background: var(--accent-soft);
 }
 
 .chat-tool-events {

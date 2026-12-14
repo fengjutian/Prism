@@ -10,6 +10,7 @@ import {
   Modal,
   Popconfirm,
   Spin,
+  Tag,
   Typography,
 } from "@ui/kit";
 import {Bot, History, PanelLeftClose, PanelLeftOpen, Pencil, Sparkles, Trash2, Wrench} from "lucide-react";
@@ -123,6 +124,7 @@ export function ChatPanel({
   const [sessionsCollapsed, setSessionsCollapsed] = useState(true);
   const compact = Grid.useBreakpoint().md === false;
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [toolDrawerConversationId, setToolDrawerConversationId] = useState<string | null>(null);
   const scrollPositions = useRef(new Map<string, number>());
   const [titleEdit, setTitleEdit] = useState<{id: string; value: string} | null>(null);
   const [savingTitle, setSavingTitle] = useState(false);
@@ -473,36 +475,59 @@ export function ChatPanel({
               renderActions={renderReplyActions}
               latestReplyTools={
                 (streamTools.length > 0 || streamToolResults.length > 0) && (
-                  <details key={conversation.id} className="tool-results" open={busy || undefined}>
-                    <summary className="chat-tool-toggle" aria-label={t("工具调用")} title={t("工具调用")}>
+                  <>
+                    <button
+                      type="button"
+                      className="chat-tool-toggle"
+                      aria-label={t("工具调用")}
+                      aria-haspopup="dialog"
+                      title={t("工具调用")}
+                      onClick={() => setToolDrawerConversationId(conversation.id)}
+                    >
                       <Wrench size={15} aria-hidden="true" />
-                    </summary>
-                    {streamTools.length > 0 && (
-                      <ul className="chat-tool-events" aria-label={t("工具调用")}>
-                        {streamTools.map((event, index) => (
-                          <li key={index}>{event}</li>
-                        ))}
-                      </ul>
-                    )}
-                    <Collapse
-                      items={streamToolResults.map((entry, index) => ({
-                        key: String(index),
-                        label: (
-                          <span>
-                            {entry.tool} · {entry.status}
-                          </span>
-                        ),
-                        children: (
-                          <ToolResultView
-                            tool={entry.tool}
-                            status={entry.status}
-                            result={entry.result}
-                            renderer={entry.renderer}
-                          />
-                        ),
-                      }))}
-                    />
-                  </details>
+                    </button>
+                    <Drawer
+                      title={t("工具调用")}
+                      placement="right"
+                      open={toolDrawerConversationId === conversation.id}
+                      onClose={() => setToolDrawerConversationId(null)}
+                    >
+                      <Collapse
+                        items={streamToolResults.map((entry, index) => ({
+                          key: String(index),
+                          label: (
+                            <span>
+                              {entry.tool}{" "}
+                              <Tag
+                                color={
+                                  entry.status === "succeeded"
+                                    ? "success"
+                                    : ["failed", "error", "denied"].includes(entry.status)
+                                      ? "error"
+                                      : "default"
+                                }
+                              >
+                                {entry.status}
+                              </Tag>
+                            </span>
+                          ),
+                          children: (
+                            <ToolResultView
+                              tool={entry.tool}
+                              status={entry.status}
+                              result={entry.result}
+                              renderer={entry.renderer}
+                            />
+                          ),
+                        }))}
+                      />
+                      {busy && runProgress?.tool && !runProgress.status && (
+                        <p>
+                          {runProgress.tool} <Tag color="processing">{t("正在运行")}</Tag>
+                        </p>
+                      )}
+                    </Drawer>
+                  </>
                 )
               }
             >
