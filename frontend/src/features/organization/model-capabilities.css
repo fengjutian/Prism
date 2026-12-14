@@ -62,10 +62,32 @@
 
 .model-capabilities-table {
   margin-block-start: 4px;
+  min-width: 0;
 }
 
 .model-capabilities-table .ctl-table {
   font-size: 12px;
+  min-width: 820px;
+}
+
+.model-capabilities-table .ctl-table-scroll {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.model-capabilities-table .ctl-table th {
+  white-space: nowrap;
+}
+
+.model-capabilities-table .ctl-table th,
+.model-capabilities-table .ctl-table td {
+  padding: 10px 8px;
+}
+
+.model-capabilities-table .ctl-select-trigger,
+.model-capabilities-table .ctl-input {
+  min-width: 112px;
 }
 
 .model-capabilities-row.is-active {

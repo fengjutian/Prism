@@ -389,13 +389,13 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
           }}
         >
           <form
-            className="ui-dialog-form"
+            className="ui-dialog-form model-provider-dialog"
             onSubmit={(event) => {
               event.preventDefault();
               void save();
             }}
           >
-            <label>
+            <label className="model-provider-field">
               {t("供应商 ID")}
               <Input
                 required
@@ -405,7 +405,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                 onChange={(event) => setDraft({...draft, id: event.target.value})}
               />
             </label>
-            <label>
+            <label className="model-provider-field">
               {t("名称")}
               <Input
                 required
@@ -414,7 +414,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                 onChange={(event) => setDraft({...draft, name: event.target.value})}
               />
             </label>
-            <label>
+            <label className="model-provider-field model-provider-field-wide">
               {t("API 地址")}
               <Input
                 required
@@ -424,7 +424,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                 onChange={(event) => setDraft({...draft, base_url: event.target.value})}
               />
             </label>
-            <label>
+            <label className="model-provider-field model-provider-field-wide">
               API Key
               <Input
                 type="password"
@@ -434,7 +434,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                 onChange={(event) => setKey(event.target.value)}
               />
             </label>
-            <label>
+            <label className="model-provider-field model-provider-models-field">
               {t("启用的模型 ID（每行一个）")}
               <ShadTextarea
                 className="ctl-input"
@@ -453,7 +453,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                 .filter(Boolean)}
               effortHints={effortHints}
             />
-            <div>
+            <div className="model-provider-enabled">
               <label style={{display: "inline-flex", alignItems: "center"}}>
                 <ShadCheckbox
                   checked={draft.enabled}
@@ -462,7 +462,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                 {t("启用供应商")}
               </label>
             </div>
-            <div className="memory-actions">
+            <div className="memory-actions model-provider-actions">
               <Button type="button" disabled={busy} onClick={closeDraft}>
                 {t("取消")}
               </Button>

@@ -41,3 +41,76 @@
 .model-provider-card small {
   color: var(--muted);
 }
+
+/* 供应商配置的信息量明显高于普通表单：给它独立的工作区，避免窄弹窗
+   把能力表格挤成逐字换行，并把滚动限制在表单内容内。 */
+.ctl-dialog-popup:has(.model-provider-dialog) {
+  width: min(960px, calc(100vw - 48px));
+  overflow: hidden;
+}
+
+.model-provider-dialog {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: calc(100dvh - 116px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin-inline: -4px;
+  padding: 0 4px 4px;
+  scrollbar-gutter: stable;
+}
+
+.model-provider-field-wide,
+.model-provider-models-field,
+.model-provider-dialog .model-capabilities-section,
+.model-provider-enabled,
+.model-provider-actions {
+  grid-column: 1 / -1;
+}
+
+.model-provider-models-field textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.model-provider-enabled {
+  padding-block: 2px;
+}
+
+.model-provider-actions {
+  position: sticky;
+  bottom: -4px;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 -4px -4px;
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+@media (max-width: 720px) {
+  .ctl-dialog-popup:has(.model-provider-dialog) {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 16px;
+  }
+
+  .model-provider-dialog {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: calc(100dvh - 92px);
+  }
+
+  .model-provider-field,
+  .model-provider-field-wide,
+  .model-provider-models-field,
+  .model-provider-dialog .model-capabilities-section,
+  .model-provider-enabled,
+  .model-provider-actions {
+    grid-column: 1;
+  }
+
+  .model-provider-actions {
+    flex-wrap: wrap;
+  }
+}
