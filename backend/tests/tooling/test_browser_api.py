@@ -101,6 +101,29 @@ def test_list_sessions_includes_last_screenshot(client, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
+def test_live_frame_returns_jpeg_only_for_current_tenant(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    async def initialize_session_loop():
+        browser_sessions._lock()
+
+    client.portal.call(initialize_session_loop)
+    session = _seed("t-default-preview")
+    _seed("t-other-preview", tenant="other")
+
+    async def send(method, options):
+        assert method == "Page.captureScreenshot"
+        assert options["format"] == "jpeg"
+        return {"data": "/9j/2Q=="}
+
+    session._internal = SimpleNamespace(client=SimpleNamespace(send=send))
+    response = client.get("/api/v1/browser/sessions/t-default-preview/frame")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.headers["cache-control"] == "no-store"
+    assert response.content == b"\xff\xd8\xff\xd9"
+    assert client.get("/api/v1/browser/sessions/t-other-preview/frame").status_code == 404
+
+
 def test_close_unknown_session_returns_404(client, monkeypatch):
     monkeypatch.setattr(settings, "browser_enabled", True)
 

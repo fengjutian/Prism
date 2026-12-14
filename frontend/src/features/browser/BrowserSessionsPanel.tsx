@@ -5,6 +5,7 @@ import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {api} from "../../api";
 import type {BrowserSession} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
+import {LiveBrowserPreview} from "./LiveBrowserPreview";
 
 /** 秒数 → 人话：90 → 1分30秒。面板上只看量级，不需要精确到毫秒。 */
 function duration(seconds: number): string {
@@ -29,6 +30,7 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [preview, setPreview] = useState<{id: string; path: string} | null>(null);
+  const [liveProfile, setLiveProfile] = useState<string | null>(null);
 
   const load = useCallback(
     (alive: () => boolean) => {
@@ -137,6 +139,7 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
                 )}
               </Space>
               <Space wrap style={{marginTop: 12}}>
+                <Button onClick={() => setLiveProfile(item.profile)}>{t("实时预览")}</Button>
                 {artifactId && (
                   <Button
                     onClick={() => setPreview({id: artifactId, path: screenshot?.path ?? "screenshot.png"})}
@@ -152,6 +155,15 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
           );
         }}
       />
+      <Modal
+        open={liveProfile !== null}
+        onCancel={() => setLiveProfile(null)}
+        footer={null}
+        width={960}
+        title={t("实时预览")}
+      >
+        {liveProfile && <LiveBrowserPreview key={liveProfile} profile={liveProfile} />}
+      </Modal>
       <Modal
         open={preview !== null}
         onCancel={() => setPreview(null)}

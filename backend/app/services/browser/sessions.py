@@ -36,6 +36,29 @@ from typing import Any
 from app.core.config import settings
 from app.services.browser.profiles import profiles_root, screenshots_root
 
+
+async def preview_frame(tenant_id: str, profile: str) -> str | None:
+    """Capture an existing viewport without starting Chrome or extending its lease."""
+    lease = _LEASES.get(profile)
+    if lease is None or lease.tenant_id != tenant_id:
+        raise LookupError(profile)
+    guard = action_guard(profile)
+    if _LEASES.get(profile) is not lease:
+        raise LookupError(profile)
+    if guard.locked():
+        return None
+    async with guard:
+        try:
+            result = await asyncio.wait_for(
+                lease.session._internal.client.send("Page.captureScreenshot", {"format": "jpeg", "quality": 65}),
+                timeout=1.5,
+            )
+        except Exception:
+            return None
+        if _LEASES.get(profile) is not lease:
+            raise LookupError(profile)
+        return result.get("data")
+
 logger = logging.getLogger(__name__)
 
 # 后台回收周期；比最短的回收阈值小就够了，具体阈值看配置。

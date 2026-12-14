@@ -15,9 +15,10 @@
 
 from __future__ import annotations
 
+import base64
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -68,6 +69,23 @@ def list_browser_sessions(
     if not browser_enabled():
         return []
     return sessions.snapshot(current_tenant())
+
+
+@router.get("/browser/sessions/{profile}/frame", response_class=Response)
+async def browser_session_frame(
+    profile: str,
+    _principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+) -> Response:
+    headers = {"Cache-Control": "no-store"}
+    try:
+        if not browser_enabled():
+            raise LookupError(profile)
+        frame = await sessions.preview_frame(current_tenant(), profile)
+    except LookupError as exc:
+        raise AppError(ErrorCode.NOT_FOUND, "浏览器会话不存在", status_code=404) from exc
+    if not frame:
+        return Response(status_code=204, headers=headers)
+    return Response(base64.b64decode(frame), media_type="image/jpeg", headers=headers)
 
 
 @router.delete(
