@@ -6,12 +6,14 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.core.request_context import request_id_var
 from app.models.entities import Message, Run, RunEvent, ToolInvocation, now_utc
 from app.services.usage_reporting.costing import record_run_cost
 
@@ -21,6 +23,7 @@ STATUS_FAILED = "failed"
 STATUS_CANCELLED = "cancelled"
 # 等待人工审批：检查点已落库，批准后从检查点续跑同一个 run
 STATUS_WAITING_APPROVAL = "waiting_approval"
+logger = logging.getLogger(__name__)
 
 
 def explain_stop(
@@ -164,10 +167,45 @@ def finalize_failure(
             run_id=run_id,
             seq=next_seq,
             type="run.cancelled" if cancelled else "run.failed",
-            payload={**(diagnostics or {}), "error_code": error_code, "error_message": error_message},
+            payload={
+                **({"request_id": request_id_var.get()} if request_id_var.get() != "-" else {}),
+                **(diagnostics or {}),
+                "error_code": error_code,
+                "error_message": error_message,
+            },
         )
     )
     db.commit()
+
+
+def record_stream_failure(db: Session, run_id: str, exc: Exception) -> None:
+    """Persist a transport-level failure when the runtime did not close the run."""
+    try:
+        db.rollback()
+        run = db.get(Run, run_id)
+        if run is None or run.status != STATUS_RUNNING:
+            return
+        last_event = db.scalar(
+            select(RunEvent)
+            .where(RunEvent.run_id == run_id, RunEvent.type == "model.request")
+            .order_by(RunEvent.seq.desc())
+            .limit(1)
+        )
+        finalize_failure(
+            db,
+            run_id=run_id,
+            error_code="internal_error",
+            error_message="服务器内部错误",
+            fallback={},
+            diagnostics={
+                "stage": "chat_stream",
+                "exception_type": type(exc).__name__,
+                "iteration": (last_event.payload or {}).get("iteration") if last_event is not None else None,
+            },
+        )
+    except Exception:
+        logger.exception("failed to persist stream failure", extra={"fields": {"run_id": run_id}})
+        db.rollback()
 
 
 def runs_in_last_24h(db: Session, *, key_id: str | None) -> int:

@@ -35,6 +35,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var, run_id_var
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, Run, RunEvent
+from app.services.execution.runs import record_stream_failure
 
 logger = logging.getLogger(__name__)
 
@@ -197,9 +198,9 @@ async def start_run_stream(
             # 业务错误（如 guardrail_blocked）保留稳定错误码；不要把 400 说成 500。
             session.rollback()
             channel.publish({"type": "error", "code": exc.code, "message": exc.message})
-        except Exception:
+        except Exception as exc:
             logger.exception("stream run failed", extra={"fields": {"run_id": run_id}})
-            session.rollback()
+            record_stream_failure(session, run_id, exc)
             channel.publish({"type": "error", "code": ErrorCode.INTERNAL_ERROR, "message": "服务器内部错误"})
         finally:
             session.close()

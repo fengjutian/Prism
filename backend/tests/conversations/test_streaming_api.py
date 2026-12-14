@@ -84,6 +84,38 @@ def test_stream_run_is_persisted(client, conversation):
     assert request["payload"]["context_breakdown"]["conversation"] > 0
 
 
+def test_stream_transport_crash_is_searchable_by_request_id(client, conversation, monkeypatch):
+    from app.models.entities import Run
+    from app.services.execution.runs import RunRecorder
+
+    async def crash(self, db, target, *_args, **_kwargs):
+        run = Run(id=run_id_var.get(), agent_id=target.agent_id, conversation_id=target.id, status="running")
+        db.add(run)
+        db.flush()
+        RunRecorder(db, run).event("run.started")
+        yield {"type": "run.started", "run_id": run.id}
+        raise RuntimeError("private exception text")
+
+    monkeypatch.setattr(agent_runtime_module.AgentRuntime, "respond_stream", crash)
+    request_id = "req_chat_stream_crash"
+    with client.stream(
+        "POST",
+        f"/api/v1/conversations/{conversation['id']}/messages/stream",
+        headers={"X-Request-ID": request_id},
+        json={"content": "你好"},
+    ) as response:
+        events = parse_sse(response.iter_lines())
+    assert events[-1]["code"] == "internal_error"
+    assert "private exception text" not in str(events)
+    run_id = events[0]["run_id"]
+    assert client.get(f"/api/v1/runs/{run_id}").json()["status"] == "failed"
+    logs = client.get("/api/v1/run-logs", params={"request_id": request_id, "event_type": "run.failed"}).json()
+    assert logs["total"] == 1
+    assert logs["items"][0]["run_id"] == run_id
+    assert logs["items"][0]["payload"]["stage"] == "chat_stream"
+    assert logs["items"][0]["payload"]["exception_type"] == "RuntimeError"
+
+
 def test_cancel_stops_model_wait_and_records_cancelled_run(client, conversation, monkeypatch):
     started = Queue()
 

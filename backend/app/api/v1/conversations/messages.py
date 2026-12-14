@@ -32,6 +32,7 @@ from app.schemas.dto import (
 from app.services.agents.agent_runtime import AgentRuntime
 from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.execution.run_stream import get_run_hub
+from app.services.execution.runs import record_stream_failure
 from app.services.governance import abac
 from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.governance.rate_limit import enforce_run_quota
@@ -198,9 +199,9 @@ async def stream_message(
             # 业务错误（如 guardrail_blocked）保留稳定错误码；不要把 400 说成 500。
             session.rollback()
             channel.publish({"type": "error", "code": exc.code, "message": exc.message})
-        except Exception:
+        except Exception as exc:
             logger.exception("stream run failed", extra={"fields": {"run_id": run_id}})
-            session.rollback()
+            record_stream_failure(session, run_id, exc)
             channel.publish({"type": "error", "code": ErrorCode.INTERNAL_ERROR, "message": "服务器内部错误"})
         finally:
             session.close()
