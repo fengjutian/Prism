@@ -225,6 +225,28 @@ describe("插件分区", () => {
     expect(html).toContain("升级");
   });
 
+  it("切换标签后保留市场筛选，且不重新请求市场", async () => {
+    await render();
+    const tab = document.getElementById("tab-market") as HTMLButtonElement;
+    const catalog = document.getElementById("tab-catalog") as HTMLButtonElement;
+    const panel = document.getElementById("panel-market")!;
+    const search = panel.querySelector("input")!;
+    const loads = mocks.marketPlugins.mock.calls.length;
+
+    act(() => tab.click());
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "no-match");
+      search.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    expect(panel.textContent).toContain("没有匹配的插件");
+
+    act(() => catalog.click());
+    act(() => tab.click());
+    expect(panel.querySelector("input")?.value).toBe("no-match");
+    expect(panel.textContent).toContain("没有匹配的插件");
+    expect(mocks.marketPlugins).toHaveBeenCalledTimes(loads);
+  });
+
   it("详情抽屉展示功能与输入参数", async () => {
     await render();
     await act(async () => {
