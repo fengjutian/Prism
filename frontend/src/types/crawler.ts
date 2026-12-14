@@ -3,7 +3,7 @@ export type CrawlJobStatus = "queued" | "running" | "succeeded" | "failed" | "ca
 /** 网页爬虫任务：抓取本身由 scripts/crawl_site.py 执行，后端只记录参数与状态。 */
 export interface CrawlJob {
   id: string;
-  status: CrawlJobStatus;
+  status: string;
   seed_urls: string[];
   max_depth: number;
   max_pages: number;

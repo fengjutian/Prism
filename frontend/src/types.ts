@@ -276,7 +276,7 @@ export interface MessageCitation {
 export interface Message {
   id: string;
   conversation_id: string;
-  role: "system" | "user" | "assistant";
+  role: string;
   content: string;
   created_at: string;
   citations?: MessageCitation[];
@@ -953,15 +953,15 @@ export interface KnowledgeSearchDiagnostics {
   ranking_ms: number;
   rerank_ms?: number;
   rerank_status?: "disabled" | "skipped" | "applied" | "fallback";
-  keyword_candidates?: number;
-  semantic_candidates?: number;
-  hits?: {keyword_rank?: number | null; semantic_rank?: number | null}[];
+  keyword_candidates?: number | null;
+  semantic_candidates?: number | null;
+  hits?: {keyword_rank?: number | null; semantic_rank?: number | null}[] | null;
 }
 
 export interface KnowledgeSearchResponse {
   hits: KnowledgeSearchHit[];
   count: number;
-  diagnostics?: KnowledgeSearchDiagnostics;
+  diagnostics?: KnowledgeSearchDiagnostics | null;
 }
 
 /** 用量报表：窗口内的总量指标。 */
@@ -1350,12 +1350,12 @@ export interface GitRepository {
 
 /** 一条允许的仓库目录：`source=env` 由运维写在 .env，`ui` 是界面上加的。 */
 export interface GitRootEntry extends GitRepository {
-  source: "env" | "ui";
+  source: string;
 }
 
 /** 允许的仓库目录清单（只有平台超管能看）。 */
 export interface GitRoots {
-  roots: GitRootEntry[];
+  roots?: GitRootEntry[];
   total: number;
   enabled: boolean;
 }
@@ -1433,7 +1433,7 @@ export interface GuardrailPolicy {
   name: string;
   direction: "input" | "output" | string;
   action: "block" | "redact" | "log" | string;
-  rules: GuardrailRule[];
+  rules: (GuardrailRule | Record<string, unknown>)[];
   enabled: boolean;
   created_at: string;
   updated_at: string;

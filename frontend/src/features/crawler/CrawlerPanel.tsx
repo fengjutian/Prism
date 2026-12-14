@@ -10,7 +10,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
 import "./crawler.css";
 
-const ACTIVE: CrawlJobStatus[] = ["queued", "running"];
+const ACTIVE: readonly string[] = ["queued", "running"];
 
 const STATUS_LABEL: Record<CrawlJobStatus, string> = {
   queued: "排队中",
@@ -27,6 +27,10 @@ const STATUS_COLOR: Record<CrawlJobStatus, "default" | "processing" | "success" 
   failed: "error",
   cancelled: "warning",
 };
+
+function isKnownStatus(status: string): status is CrawlJobStatus {
+  return Object.hasOwn(STATUS_LABEL, status);
+}
 
 function isActive(job: CrawlJob | CrawlJobDetail | null): boolean {
   return !!job && ACTIVE.includes(job.status);
@@ -168,7 +172,12 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       dataIndex: "status",
       key: "status",
       width: 96,
-      render: (_value, job) => <Tag color={STATUS_COLOR[job.status]}>{t(STATUS_LABEL[job.status])}</Tag>,
+      render: (_value, {status}) =>
+        isKnownStatus(status) ? (
+          <Tag color={STATUS_COLOR[status]}>{t(STATUS_LABEL[status])}</Tag>
+        ) : (
+          <Tag>{status}</Tag>
+        ),
     },
     {
       title: t("种子站点"),
@@ -416,7 +425,11 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
           title={t("任务详情")}
           extra={
             <Space size={8}>
-              <Tag color={STATUS_COLOR[detail.status]}>{t(STATUS_LABEL[detail.status])}</Tag>
+              {isKnownStatus(detail.status) ? (
+                <Tag color={STATUS_COLOR[detail.status]}>{t(STATUS_LABEL[detail.status])}</Tag>
+              ) : (
+                <Tag>{detail.status}</Tag>
+              )}
               {canWrite && ACTIVE.includes(detail.status) && (
                 <Button
                   size="small"

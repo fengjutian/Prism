@@ -49,7 +49,7 @@ export function KnowledgeSearchPanel({
       });
       if (request !== searchRequest.current) return;
       setHits(result.hits);
-      setDiagnostics(result.diagnostics);
+      setDiagnostics(result.diagnostics ?? undefined);
       setSearched(true);
     } catch (error) {
       if (request === searchRequest.current) onError(error);

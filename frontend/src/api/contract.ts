@@ -176,7 +176,6 @@ type _ConnectorInstance = Expect<Extends<DeepDefined<S["ConnectorInstanceRead"]>
 type _Conversation = Expect<Extends<DeepDefined<S["ConversationRead"]>, Conversation>>;
 type _ConversationVersion = Expect<Extends<DeepDefined<S["ConversationVersionRead"]>, ConversationVersion>>;
 type _CrawlFile = Expect<Extends<DeepDefined<S["CrawlFileRead"]>, CrawlFile>>;
-// @ts-expect-error baseline: CrawlJob — 后端 status 是自由字符串，前端收窄为 CrawlJobStatus 五种（与 Message.role 同一类）
 type _CrawlJob = Expect<Extends<DeepDefined<S["CrawlJobRead"]>, CrawlJob>>;
 type _CronJob = Expect<Extends<DeepDefined<S["CronJobRead"]>, CronJob>>;
 type _DegradationReport = Expect<Extends<DeepDefined<S["DegradationReportRead"]>, DegradationReport>>;
@@ -193,10 +192,8 @@ type _GitCommit = Expect<Extends<DeepDefined<S["GitCommitRead"]>, GitCommit>>;
 type _GitDiff = Expect<Extends<DeepDefined<S["GitDiffRead"]>, GitDiff>>;
 type _GitFileChange = Expect<Extends<DeepDefined<S["GitFileChangeRead"]>, GitFileChange>>;
 type _GitRepository = Expect<Extends<DeepDefined<S["GitRepositoryRead"]>, GitRepository>>;
-// @ts-expect-error baseline: GitRoots — Git 根目录是新增功能，接口仍在演进；等稳定后再对齐
 type _GitRoots = Expect<Extends<DeepDefined<S["GitRootsRead"]>, GitRoots>>;
 type _GitStatus = Expect<Extends<DeepDefined<S["GitStatusRead"]>, GitStatus>>;
-// @ts-expect-error baseline: GuardrailPolicy — rules 后端是 object[]（允许插件自定义规则形状），前端用了具体的 GuardrailRule[]
 type _GuardrailPolicy = Expect<Extends<DeepDefined<S["GuardrailPolicyRead"]>, GuardrailPolicy>>;
 type _ImpersonationGrant = Expect<Extends<DeepDefined<S["ImpersonationGrantRead"]>, ImpersonationGrant>>;
 type _IndexJob = Expect<Extends<DeepDefined<S["IndexJobRead"]>, IndexJob>>;
@@ -208,10 +205,8 @@ type _KnowledgeDocumentText = Expect<Extends<DeepDefined<S["KnowledgeDocumentTex
 type _KnowledgeFolder = Expect<Extends<DeepDefined<S["KnowledgeFolderRead"]>, KnowledgeFolder>>;
 type _KnowledgeFolderSyncEntry = Expect<Extends<DeepDefined<S["KnowledgeFolderSyncEntry"]>, KnowledgeFolderSyncEntry>>;
 type _KnowledgePassage = Expect<Extends<DeepDefined<S["KnowledgePassage"]>, KnowledgePassage>>;
-// @ts-expect-error baseline: KnowledgeSearchDiagnostics — 嵌套字段在 null 与具体结构上仍不一致，待逐字段定位
 type _KnowledgeSearchDiagnostics = Expect<Extends<DeepDefined<S["KnowledgeSearchDiagnostics"]>, KnowledgeSearchDiagnostics>>;
 type _KnowledgeSearchHit = Expect<Extends<DeepDefined<S["KnowledgeSearchHit"]>, KnowledgeSearchHit>>;
-// @ts-expect-error baseline: KnowledgeSearchResponse — 随 KnowledgeSearchDiagnostics：diagnostics 可能为 null
 type _KnowledgeSearchResponse = Expect<Extends<DeepDefined<S["KnowledgeSearchResponse"]>, KnowledgeSearchResponse>>;
 type _MarketPlugin = Expect<Extends<DeepDefined<S["MarketPluginRead"]>, MarketPlugin>>;
 type _McpMarketEntry = Expect<Extends<DeepDefined<S["McpMarketEntryRead"]>, McpMarketEntry>>;
@@ -224,7 +219,6 @@ type _MemoryCandidate = Expect<Extends<DeepDefined<S["MemoryCandidateRead"]>, Me
 type _MemoryDetail = Expect<Extends<DeepDefined<S["MemoryDetailRead"]>, MemoryDetail>>;
 type _MemoryEvidence = Expect<Extends<DeepDefined<S["MemoryEvidenceRead"]>, MemoryEvidence>>;
 type _MemoryToken = Expect<Extends<DeepDefined<S["MemoryTokenRead"]>, MemoryToken>>;
-// @ts-expect-error baseline: Message — 后端 role 是 str，前端收窄为 system/user/assistant 三种
 type _Message = Expect<Extends<DeepDefined<S["MessageRead"]>, Message>>;
 type _MessageCitation = Expect<Extends<DeepDefined<S["MessageCitation"]>, MessageCitation>>;
 type _ModelCapabilities = Expect<Extends<DeepDefined<S["ModelCapabilities"]>, ModelCapabilities>>;
@@ -253,7 +247,6 @@ type _RuntimeSettingsEffective = Expect<Extends<DeepDefined<S["RuntimeSettingsEf
 type _RuntimeSettingsRead = Expect<Extends<DeepDefined<S["RuntimeSettingsRead"]>, RuntimeSettingsRead>>;
 type _Secret = Expect<Extends<DeepDefined<S["SecretRead"]>, Secret>>;
 type _SemanticCacheStats = Expect<Extends<DeepDefined<S["SemanticCacheStatsRead"]>, SemanticCacheStats>>;
-// @ts-expect-error baseline: SendMessageResponse — 内嵌 MessageRead，随 Message 一起
 type _SendMessageResponse = Expect<Extends<DeepDefined<S["SendMessageResponse"]>, SendMessageResponse>>;
 type _Skill = Expect<Extends<DeepDefined<S["SkillRead"]>, Skill>>;
 type _SkillHubEntry = Expect<Extends<DeepDefined<S["SkillHubEntryRead"]>, SkillHubEntry>>;
@@ -271,7 +264,7 @@ type _UsageOverview = Expect<Extends<DeepDefined<S["UsageOverviewRead"]>, UsageO
 type _UserGroup = Expect<Extends<DeepDefined<S["UserGroupRead"]>, UserGroup>>;
 type _UserGroupMember = Expect<Extends<DeepDefined<S["UserGroupMemberRead"]>, UserGroupMember>>;
 type _WorkflowDefinition = Expect<Extends<DeepDefined<S["WorkflowDefinitionRead"]>, WorkflowDefinition>>;
-// @ts-expect-error baseline: WorkflowExecutionDetail — output/node_outputs 等是 DSL 透传，object 是刻意的，不建议收窄
+// @ts-expect-error baseline: WorkflowExecutionDetail — DSL 的 output/node_outputs 可透传任意对象；表单、审批、延时和子流程状态仍需分别声明响应结构。
 type _WorkflowExecutionDetail = Expect<Extends<DeepDefined<S["WorkflowExecutionDetailRead"]>, WorkflowExecutionDetail>>;
 type _WorkspaceChange = Expect<Extends<DeepDefined<S["WorkspaceChangeRead"]>, WorkspaceChange>>;
 type _WorkspaceChanges = Expect<Extends<DeepDefined<S["WorkspaceChangesRead"]>, WorkspaceChanges>>;

@@ -1,28 +1,6 @@
 {
   "mypy_version": "mypy 1.14.1 (compiled: yes)",
-  "total": 28,
-  "by_code": {
-    "attr-defined": 10,
-    "arg-type": 5,
-    "operator": 4,
-    "name-defined": 3,
-    "assignment": 1,
-    "index": 1,
-    "misc": 1,
-    "return-value": 1,
-    "str-bytes-safe": 1,
-    "union-attr": 1
-  },
-  "files": {
-    "tests/conftest.py": 1,
-    "tests/conversations/test_conversation_modes.py": 2,
-    "tests/execution/test_egress_proxy.py": 6,
-    "tests/execution/test_git_service.py": 11,
-    "tests/fixtures/webdav.py": 1,
-    "tests/governance/test_retention.py": 1,
-    "tests/integrations/test_plugin_hooks.py": 1,
-    "tests/knowledge/test_knowledge_originals.py": 1,
-    "tests/models/test_onnx_embedding.py": 1,
-    "tests/platform/test_standalone_crawler.py": 3
-  }
+  "total": 0,
+  "by_code": {},
+  "files": {}
 }
