@@ -164,7 +164,10 @@ async def handle_request(tunnel: Tunnel, frame: dict) -> None:
                     buffered.extend(event["data"])
                     if len(buffered) > int(settings.bridge_max_frame_bytes):
                         # 不分片：超限就截断成 502，让调用方看到明确的失败。
+                        # 必须同时改 status_code——否则下面会按 start 事件里的 200
+                        # 把**截断过的**响应体当成完整响应发回去，调用方无从察觉。
                         error_text = "响应体超过单帧上限"
+                        status_code = 502
                         break
             elif kind == "error":
                 error_text = str(event.get("message") or "dispatch failed")
