@@ -14,7 +14,6 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-
 _OPENAI_TOOL_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -59,9 +58,7 @@ class ModelProtocolAdapter:
         )
 
     @staticmethod
-    def _collect_tool_names(
-        messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None
-    ) -> set[str]:
+    def _collect_tool_names(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None) -> set[str]:
         names: set[str] = set()
         for tool in tools or []:
             function = tool.get("function")
@@ -111,9 +108,7 @@ class ModelProtocolAdapter:
         )
 
     @staticmethod
-    def _rewrite_message_names(
-        messages: list[dict[str, Any]], name_map: dict[str, str]
-    ) -> list[dict[str, Any]]:
+    def _rewrite_message_names(messages: list[dict[str, Any]], name_map: dict[str, str]) -> list[dict[str, Any]]:
         rewritten = copy.deepcopy(messages)
         for message in rewritten:
             for call in message.get("tool_calls") or []:
@@ -145,4 +140,3 @@ class ModelProtocolAdapter:
 
 
 OPENAI_COMPATIBLE_ADAPTER = ModelProtocolAdapter()
-

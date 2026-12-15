@@ -24,7 +24,7 @@ from app.services.model_providers.model_connection import (
     openai_connection,
     require_vision_model,
 )
-from app.services.model_providers.protocol_adapter import ModelProtocolAdapter, OPENAI_COMPATIBLE_ADAPTER
+from app.services.model_providers.protocol_adapter import OPENAI_COMPATIBLE_ADAPTER, ModelProtocolAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -425,9 +425,7 @@ class OpenAICompatibleProvider(ModelProvider):
                     )
                     return
 
-                async for event in self._consume_sse(
-                    response, upstream_to_canonical=upstream_to_canonical
-                ):
+                async for event in self._consume_sse(response, upstream_to_canonical=upstream_to_canonical):
                     yield event
         except httpx.TimeoutException as exc:
             logger.warning("model provider timeout", extra={"fields": {"model": model}})
@@ -520,9 +518,7 @@ class OpenAICompatibleProvider(ModelProvider):
         yield StreamDone(reply=ModelReply(text=text, tool_calls=tool_calls, **_usage_fields(usage)))
 
     @staticmethod
-    def _parse_whole_body(
-        body: bytes, *, upstream_to_canonical: dict[str, str] | None = None
-    ) -> ModelReply:
+    def _parse_whole_body(body: bytes, *, upstream_to_canonical: dict[str, str] | None = None) -> ModelReply:
         try:
             payload = json.loads(body)
             message = payload["choices"][0]["message"]
@@ -535,9 +531,7 @@ class OpenAICompatibleProvider(ModelProvider):
             ) from exc
 
         text = message.get("content") or ""
-        tool_calls = _tool_calls_from_raw(
-            message.get("tool_calls") or [], upstream_to_canonical
-        )
+        tool_calls = _tool_calls_from_raw(message.get("tool_calls") or [], upstream_to_canonical)
         if not text and not tool_calls:
             raise AppError(
                 ErrorCode.MODEL_PROVIDER_ERROR,

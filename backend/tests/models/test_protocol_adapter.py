@@ -55,4 +55,3 @@ def test_overlong_tool_names_receive_bounded_aliases():
 
     assert len(wire_name) <= 128
     assert adapted.restore_tool_name(wire_name) == canonical
-
