@@ -4,8 +4,10 @@
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
   flex: 1;
+  min-height: 0;
   min-width: 0;
   padding: 0;
+  overflow: hidden;
   background: var(--subtle);
 }
 
@@ -22,8 +24,12 @@
 }
 
 .chat-workspace > .sessions {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   background: var(--surface);
   padding: 20px 12px;
+  overflow: hidden;
 }
 .sessions-head {
   display: flex;
@@ -38,7 +44,14 @@
 .session-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 4px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--input-line) transparent;
 }
 .session-list .session {
   position: relative;
@@ -162,13 +175,14 @@
 .chat-workspace > .chat {
   min-height: 420px;
   border-radius: 0;
-  padding: 8px;
+  padding: 0;
 }
 .chat-workspace .chat-head {
   flex: none;
   min-height: 0;
-  padding: 4px 8px;
+  padding: 10px 16px;
   gap: 4px 12px;
+  background: var(--surface);
 }
 .chat-title {
   flex: 1 1 220px;
@@ -199,7 +213,7 @@
   margin-inline: auto;
 }
 .chat-workspace .messages {
-  padding: 0;
+  padding: 18px clamp(16px, 2.4vw, 36px) 24px;
 }
 .chat-tool-toggle {
   display: grid;
@@ -334,8 +348,12 @@
   margin-inline-start: auto;
   color: var(--accent);
 }
-.chat-workspace .chat-transcript + .composer {
-  margin-top: auto;
+.chat-workspace .composer {
+  flex: none;
+  margin: 0 12px 12px;
+  border-color: color-mix(in srgb, var(--input-line) 82%, transparent);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 7%);
 }
 .chat-workspace .chat:has(> .welcome) {
   background: var(--subtle);

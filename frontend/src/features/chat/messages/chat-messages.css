@@ -12,7 +12,7 @@
      否则外层盒子会比内容矮，内容溢出到盒子外面。 */
   flex: none;
   width: auto;
-  max-width: min(88%, 78ch);
+  max-width: min(76%, 68ch);
   gap: 0;
   align-items: flex-start;
   background: none;
@@ -98,9 +98,15 @@
 }
 .chat-message-list .cs-message--incoming .cs-message__content {
   width: 100%;
-  padding: 14px 18px 16px;
-  border-color: color-mix(in srgb, var(--line) 72%, transparent);
-  background: color-mix(in srgb, var(--subtle) 58%, var(--surface));
+  padding: 8px 0 18px;
+  border: 0;
+  background: transparent;
+}
+
+.chat-message-list .chat-message-user .cs-message__content {
+  border-color: color-mix(in srgb, var(--accent) 16%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 78%, var(--surface));
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
 }
 
 @media (max-width: 640px) {
@@ -114,7 +120,7 @@
 
 /* 发送者与时间：kit 默认只在连续消息的第一条显示，这里每条都显示 */
 .chat-message-list .cs-message__header {
-  margin: 0 0 4px;
+  margin: 0 0 5px;
   padding: 0;
   background: none;
   font-size: 11px;
