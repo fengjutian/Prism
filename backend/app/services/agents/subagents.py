@@ -34,6 +34,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.models.entities import Agent, Conversation, Message, Run, ToolDefinition
+from app.services.agents.subagent_quality import assess_subagent_delivery
 from app.services.governance.approvals import ApprovalRequired
 
 logger = logging.getLogger(__name__)
@@ -260,9 +261,11 @@ async def run_subagent(
             }
         },
     )
+    structured_result = _structured_result(answer.content)
     return {
         "answer": answer.content,
-        "result": _structured_result(answer.content),
+        "result": structured_result,
+        "quality": assess_subagent_delivery(structured_result),
         "agent_id": agent.id,
         "agent_name": agent.name,
         "conversation_id": conversation.id,

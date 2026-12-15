@@ -1,0 +1,51 @@
+from app.services.agents.subagent_quality import assess_subagent_delivery
+
+
+def test_complete_evidenced_delivery_is_accepted():
+    quality = assess_subagent_delivery(
+        {
+            "status": "completed",
+            "summary": "完成价格核验",
+            "findings": ["A 比 B 便宜"],
+            "evidence": ["官方定价页"],
+            "artifacts": [],
+            "open_questions": [],
+        }
+    )
+
+    assert quality == {"score": 100, "accepted": True, "needs_review": False, "issues": []}
+
+
+def test_plain_text_compatible_delivery_requires_review():
+    quality = assess_subagent_delivery(
+        {
+            "status": "completed",
+            "summary": "库存 7 件",
+            "findings": [],
+            "evidence": [],
+            "artifacts": [],
+            "open_questions": [],
+        }
+    )
+
+    assert quality["score"] == 60
+    assert quality["accepted"] is False
+    assert quality["needs_review"] is True
+    assert quality["issues"] == ["missing_findings_or_artifacts"]
+
+
+def test_unsupported_findings_and_open_questions_reduce_quality():
+    quality = assess_subagent_delivery(
+        {
+            "status": "completed",
+            "summary": "初步完成",
+            "findings": ["可能存在风险"],
+            "evidence": [],
+            "artifacts": [],
+            "open_questions": ["是否需要复核"],
+        }
+    )
+
+    assert quality["score"] == 55
+    assert quality["accepted"] is False
+    assert quality["issues"] == ["findings_without_evidence", "completed_with_open_questions"]

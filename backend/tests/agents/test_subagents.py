@@ -153,6 +153,12 @@ def test_subagent_result_is_fed_back_to_main_model(client, agent, conversation, 
         "artifacts": [],
         "open_questions": [],
     }
+    assert payload["result"]["quality"] == {
+        "score": 60,
+        "accepted": False,
+        "needs_review": True,
+        "issues": ["missing_findings_or_artifacts"],
+    }
 
 
 def test_subagent_receives_recent_parent_context(client, agent, conversation, monkeypatch):
@@ -207,6 +213,12 @@ def test_subagent_preserves_structured_result(client, agent, conversation, monke
     _send(client, conversation["id"], "比较 A 和 B")
     payload = json.loads(provider.calls[-1][-1]["content"])
     assert payload["result"]["result"] == structured
+    assert payload["result"]["quality"] == {
+        "score": 70,
+        "accepted": False,
+        "needs_review": True,
+        "issues": ["status_partial"],
+    }
 
 
 def test_subagent_without_parent_conversation_keeps_plain_task(agent):
