@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from cryptography.fernet import Fernet, InvalidToken
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
@@ -65,11 +66,18 @@ class ProviderRead(BaseModel):
     capabilities: dict[str, Any] = Field(default_factory=dict)
 
 
-class FailoverPolicy(BaseModel):
-    """Machine-local ordered fallback chain for one logical model."""
+class FailoverRule(BaseModel):
+    """One logical model and its ordered fallback chain."""
 
+    id: str = Field(default_factory=lambda: uuid4().hex, pattern=r"^[A-Za-z0-9_-]{1,64}$")
     primary_model: str = Field(default="", max_length=MAX_MODEL_CHARS)
     fallback_models: list[str] = Field(default_factory=list, max_length=10)
+
+
+class FailoverPolicy(BaseModel):
+    """Machine-local failover rules. Primary models must be unique."""
+
+    rules: list[FailoverRule] = Field(default_factory=list, max_length=20)
 
 
 def database_path() -> Path:
@@ -361,45 +369,50 @@ def configured_failover_policy() -> FailoverPolicy:
     if row is None:
         return FailoverPolicy()
     try:
-        return FailoverPolicy.model_validate_json(row["value"])
-    except ValueError:
+        payload = json.loads(row["value"])
+        if isinstance(payload, dict) and "rules" not in payload and "primary_model" in payload:
+            # V1 stored one flat rule. Promote it in memory; the next save writes V2.
+            payload = {"rules": [payload] if payload.get("primary_model") else []}
+        return FailoverPolicy.model_validate(payload)
+    except (ValueError, TypeError):
         return FailoverPolicy()
 
 
 def save_failover_policy(policy: FailoverPolicy) -> FailoverPolicy:
-    """Validate and persist an ordered chain of enabled local model aliases."""
+    """Validate and persist multiple ordered chains of enabled model aliases."""
 
-    primary = policy.primary_model.strip()
-    fallbacks = list(dict.fromkeys(model.strip() for model in policy.fallback_models if model.strip()))
-    values = [primary, *fallbacks] if primary else fallbacks
-    if any(
-        len(model) > MAX_MODEL_CHARS or "*" in model or any(char.isspace() for char in model) for model in values
-    ):
-        raise AppError(ErrorCode.VALIDATION_ERROR, "故障转移模型 ID 无效", status_code=422)
-    if not primary:
-        if fallbacks:
-            raise AppError(ErrorCode.VALIDATION_ERROR, "请先选择主模型", status_code=422)
-        saved = FailoverPolicy()
-    else:
+    enabled = {
+        model_alias(row["id"], model)
+        for row in records()
+        if row["enabled"]
+        for model in public_record(row).models
+    }
+    rules: list[FailoverRule] = []
+    seen_primary: set[str] = set()
+    for rule in policy.rules:
+        primary = rule.primary_model.strip()
+        fallbacks = list(dict.fromkeys(model.strip() for model in rule.fallback_models if model.strip()))
+        values = [primary, *fallbacks] if primary else fallbacks
+        if any(
+            len(model) > MAX_MODEL_CHARS or "*" in model or any(char.isspace() for char in model)
+            for model in values
+        ):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "故障转移模型 ID 无效", status_code=422)
+        if not primary:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "每条切换规则都必须选择主模型", status_code=422)
+        if primary in seen_primary:
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"主模型存在重复规则：{primary}", status_code=422)
         if primary in fallbacks:
             raise AppError(ErrorCode.VALIDATION_ERROR, "主模型不能同时作为备用模型", status_code=422)
-        enabled = {
-            model_alias(row["id"], model)
-            for row in records()
-            if row["enabled"]
-            for model in public_record(row).models
-        }
-        missing = [model for model in [primary, *fallbacks] if model not in enabled]
+        missing = [model for model in values if model not in enabled]
         if missing:
-            raise AppError(
-                ErrorCode.VALIDATION_ERROR,
-                f"故障转移模型未启用：{missing[0]}",
-                status_code=422,
-            )
-        saved = FailoverPolicy(primary_model=primary, fallback_models=fallbacks)
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"故障转移模型未启用：{missing[0]}", status_code=422)
+        seen_primary.add(primary)
+        rules.append(FailoverRule(id=rule.id, primary_model=primary, fallback_models=fallbacks))
+    saved = FailoverPolicy(rules=rules)
     with closing(_connect()) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS catalog_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-        if saved.primary_model:
+        if saved.rules:
             db.execute(
                 "INSERT INTO catalog_settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 (FAILOVER_POLICY_KEY, saved.model_dump_json()),

@@ -428,8 +428,7 @@ def get_registry() -> ProviderRegistry:
         _settings_signature(),
         settings.local_model_catalog_path,
         tuple(tuple(row) for row in local_rows),
-        failover.primary_model,
-        tuple(failover.fallback_models),
+        tuple((rule.primary_model, tuple(rule.fallback_models)) for rule in failover.rules),
     )
     if _registry is None or _registry_signature != signature:
         configured = build_registry()
@@ -449,12 +448,13 @@ def get_registry() -> ProviderRegistry:
             local_models.extend((model_alias(provider.id, model), provider_id, model) for model in provider.models)
         local_by_alias = {alias: (provider_id, model) for alias, provider_id, model in local_models}
         local_routes: list[ModelRoute] = []
+        failover_by_primary = {rule.primary_model: rule.fallback_models for rule in failover.rules}
         for alias, provider_id, model in local_models:
             fallbacks: tuple[FallbackSpec, ...] = ()
-            if alias == failover.primary_model:
+            if alias in failover_by_primary:
                 fallbacks = tuple(
                     FallbackSpec(provider=target[0], model=target[1])
-                    for fallback in failover.fallback_models
+                    for fallback in failover_by_primary[alias]
                     if (target := local_by_alias.get(fallback)) is not None
                 )
             local_routes.append(ModelRoute(match=alias, provider=provider_id, model=model, fallbacks=fallbacks))

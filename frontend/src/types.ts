@@ -343,9 +343,14 @@ export interface LocalModelProvider {
   capabilities?: CapabilityBlock;
 }
 
-export interface ModelFailoverPolicy {
+export interface ModelFailoverRule {
+  id: string;
   primary_model: string;
   fallback_models: string[];
+}
+
+export interface ModelFailoverPolicy {
+  rules: ModelFailoverRule[];
 }
 
 /** 提供商预设（只读建议清单，`GET /api/v1/models/presets`）。 */

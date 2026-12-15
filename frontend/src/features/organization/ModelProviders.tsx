@@ -1,10 +1,10 @@
 import {Checkbox as ShadCheckbox, Textarea as ShadTextarea} from "@ui/shadcn";
 import {useEffect, useMemo, useState} from "react";
-import {Plus, Plug} from "lucide-react";
+import {ArrowRight, Plus, Plug, Trash2} from "lucide-react";
 import {api} from "../../api";
 import {Button, Dialog, Input, Table} from "@ui/controls";
-import {App, Tabs} from "@ui/kit";
-import type {LocalModelProvider, ModelFailoverPolicy, ProviderPreset} from "../../types";
+import {App, Select as ModelSelect, Tabs} from "@ui/kit";
+import type {LocalModelProvider, ModelFailoverPolicy, ModelFailoverRule, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {
   buildProviderSavePayload,
@@ -97,8 +97,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
   const [defaultSource, setDefaultSource] = useState<DefaultModelSource>("unset");
   const [savingDefault, setSavingDefault] = useState(false);
   const [modelOptions, setModelOptions] = useState<string[]>([]);
-  const [failover, setFailover] = useState<ModelFailoverPolicy>({primary_model: "", fallback_models: []});
-  const [fallbackText, setFallbackText] = useState("");
+  const [failover, setFailover] = useState<ModelFailoverPolicy>({rules: []});
   const [savingFailover, setSavingFailover] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: loadAttempt 是重试信号，效果体内无需读取
@@ -178,7 +177,6 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
       .then((result) => {
         if (stale) return;
         setFailover(result);
-        setFallbackText(result.fallback_models.join("\n"));
       })
       .catch(() => {
         /* 未配置时保持空策略。 */
@@ -207,15 +205,14 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
     setSavingFailover(true);
     try {
       const saved = await api.saveModelFailover({
-        primary_model: failover.primary_model.trim(),
-        fallback_models: fallbackText
-          .split(/\r?\n/)
-          .map((model) => model.trim())
-          .filter(Boolean),
+        rules: failover.rules.map((rule) => ({
+          id: rule.id,
+          primary_model: rule.primary_model.trim(),
+          fallback_models: rule.fallback_models,
+        })),
       });
       setFailover(saved);
-      setFallbackText(saved.fallback_models.join("\n"));
-      message.success(t(saved.primary_model ? "自动模型切换策略已保存。" : "自动模型切换策略已关闭。"));
+      message.success(t(saved.rules.length ? "自动模型切换规则已保存。" : "自动模型切换已关闭。"));
     } catch (error) {
       onError(error);
     } finally {
@@ -227,6 +224,33 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
     if (defaultSource === "catalog") return t("生效中：来自模型目录设置。");
     if (defaultSource === "env") return t("当前取自环境变量 MODEL_NAME；保存后以这里为准。");
     return t("未设置默认模型，新建 Agent 时需要手动填写。");
+  }
+
+  const failoverModelOptions = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...modelOptions,
+          ...failover.rules.flatMap((rule) => [rule.primary_model, ...rule.fallback_models]),
+        ]),
+      ]
+        .filter(Boolean)
+        .map((model) => ({value: model, label: model})),
+    [failover, modelOptions],
+  );
+
+  function updateFailoverRule(index: number, next: ModelFailoverRule) {
+    setFailover({rules: failover.rules.map((rule, ruleIndex) => (ruleIndex === index ? next : rule))});
+  }
+
+  function addFailoverRule() {
+    setFailover({
+      rules: [...failover.rules, {id: crypto.randomUUID(), primary_model: "", fallback_models: []}],
+    });
+  }
+
+  function removeFailoverRule(index: number) {
+    setFailover({rules: failover.rules.filter((_, ruleIndex) => ruleIndex !== index)});
   }
 
   function open(provider: LocalModelProvider, existing = false) {
@@ -375,7 +399,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                     {defaultModelHint()}
                   </p>
                 </section>
-                <section className="knowledge-list-panel" aria-busy={loading}>
+                <section className="knowledge-list-panel model-provider-table-panel" aria-busy={loading}>
                   <Table aria-label={t("模型供应商")}>
                     <thead>
                       <tr>
@@ -429,38 +453,107 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
             label: t("自动模型切换"),
             children: (
               <section className="knowledge-list-panel model-failover-panel" aria-label={t("自动模型切换")}>
-                <div className="model-provider-heading">
+                <div className="model-failover-heading">
                   <div>
                     <h3>{t("自动模型切换")}</h3>
                     <p className="muted">
                       {t("主模型在重试后仍遇到 429、5xx 或上游不可用时，按顺序尝试备用模型。")}
                     </p>
                   </div>
-                  <Button variant="primary" disabled={savingFailover} onClick={() => void saveFailover()}>
-                    {savingFailover ? t("保存中…") : t("保存切换策略")}
-                  </Button>
+                  <div className="model-failover-actions">
+                    <Button disabled={savingFailover} onClick={addFailoverRule}>
+                      <Plus size={16} aria-hidden="true" />
+                      {t("新建切换规则")}
+                    </Button>
+                    <Button variant="primary" disabled={savingFailover} onClick={() => void saveFailover()}>
+                      {savingFailover ? t("保存中…") : t("保存全部规则")}
+                    </Button>
+                  </div>
                 </div>
-                <div className="model-failover-fields">
-                  <label>
-                    {t("主模型")}
-                    <Input
-                      list="default-model-options"
-                      value={failover.primary_model}
-                      maxLength={120}
-                      placeholder={t("留空并保存可关闭自动切换")}
-                      onChange={(event) => setFailover({...failover, primary_model: event.target.value})}
-                    />
-                  </label>
-                  <label>
-                    {t("备用模型（每行一个，按顺序尝试）")}
-                    <ShadTextarea
-                      className="ctl-input"
-                      rows={3}
-                      value={fallbackText}
-                      placeholder={"local:deepseek:deepseek-v4-pro\nlocal:deepseek:deepseek-flash"}
-                      onChange={(event) => setFallbackText(event.target.value)}
-                    />
-                  </label>
+                {!failover.rules.length && (
+                  <div className="model-failover-empty">
+                    <strong>{t("还没有切换规则")}</strong>
+                    <span className="muted">{t("新建规则后，为一个主模型设置有序备用模型。")}</span>
+                  </div>
+                )}
+                <div className="model-failover-rules">
+                  {failover.rules.map((rule, ruleIndex) => (
+                    <section className="model-failover-rule" key={rule.id}>
+                      <div className="model-failover-rule-heading">
+                        <strong>{t("切换规则 {0}", ruleIndex + 1)}</strong>
+                        <Button
+                          variant="link"
+                          aria-label={t("删除切换规则 {0}", ruleIndex + 1)}
+                          onClick={() => removeFailoverRule(ruleIndex)}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                          {t("删除")}
+                        </Button>
+                      </div>
+                      <fieldset className="model-failover-route">
+                        <legend className="model-failover-route-title">{t("当前切换顺序")}</legend>
+                        <span className="model-route-node is-primary">
+                          <small>{t("主模型")}</small>
+                          <strong>{rule.primary_model || t("未选择")}</strong>
+                        </span>
+                        {rule.fallback_models.map((model, fallbackIndex) => (
+                          <span className="model-route-step" key={model}>
+                            <ArrowRight size={18} aria-hidden="true" />
+                            <span className="model-route-node">
+                              <small>{t("备用 {0}", fallbackIndex + 1)}</small>
+                              <strong>{model}</strong>
+                            </span>
+                          </span>
+                        ))}
+                      </fieldset>
+                      <div className="model-failover-fields">
+                        <div className="model-failover-field">
+                          <span>{t("主模型")}</span>
+                          <ModelSelect
+                            aria-label={t("规则 {0} 的主模型", ruleIndex + 1)}
+                            value={rule.primary_model}
+                            allowClear
+                            placeholder={t("选择主模型")}
+                            options={failoverModelOptions.filter(
+                              (option) =>
+                                option.value === rule.primary_model ||
+                                !failover.rules.some(
+                                  (other, otherIndex) =>
+                                    otherIndex !== ruleIndex && other.primary_model === option.value,
+                                ),
+                            )}
+                            onChange={(value) => {
+                              const primary = typeof value === "string" ? value : "";
+                              updateFailoverRule(ruleIndex, {
+                                ...rule,
+                                primary_model: primary,
+                                fallback_models: rule.fallback_models.filter((model) => model !== primary),
+                              });
+                            }}
+                          />
+                        </div>
+                        <div className="model-failover-field">
+                          <span>{t("备用模型（按选择顺序尝试）")}</span>
+                          <ModelSelect
+                            aria-label={t("规则 {0} 的备用模型", ruleIndex + 1)}
+                            mode="multiple"
+                            allowClear
+                            value={rule.fallback_models}
+                            placeholder={t("选择一个或多个备用模型")}
+                            options={failoverModelOptions.filter(
+                              (option) => option.value !== rule.primary_model,
+                            )}
+                            onChange={(value) =>
+                              updateFailoverRule(ruleIndex, {
+                                ...rule,
+                                fallback_models: (value as string[] | undefined) ?? [],
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    </section>
+                  ))}
                 </div>
               </section>
             ),

@@ -9220,9 +9220,19 @@ export interface components {
         };
         /**
          * FailoverPolicy
-         * @description Machine-local ordered fallback chain for one logical model.
+         * @description Machine-local failover rules. Primary models must be unique.
          */
         FailoverPolicy: {
+            /** Rules */
+            rules?: components["schemas"]["FailoverRule"][];
+        };
+        /**
+         * FailoverRule
+         * @description One logical model and its ordered fallback chain.
+         */
+        FailoverRule: {
+            /** Id */
+            id?: string;
             /**
              * Primary Model
              * @default

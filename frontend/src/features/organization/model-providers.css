@@ -15,8 +15,18 @@
   overflow: auto;
 }
 
-.model-provider-setup {
-  margin-block-end: 16px;
+.model-config-tabs .ui-tabs-pane > .knowledge-list-panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.model-config-tabs .ui-tabs-pane > .knowledge-list-panel.model-provider-setup {
+  margin: 0;
+  padding-block-end: 24px;
+  border-bottom: 1px solid var(--line);
 }
 
 .model-provider-heading {
@@ -44,6 +54,7 @@
   min-height: 66px;
   color: var(--ink);
   text-align: start;
+  border-radius: 0;
 }
 
 .model-provider-card svg {
@@ -64,6 +75,21 @@
   gap: 8px;
 }
 
+.model-config-tabs .ui-tabs-pane > .knowledge-list-panel.default-model-panel {
+  margin: 0;
+  padding-block: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.model-config-tabs .ui-tabs-pane > .knowledge-list-panel.model-provider-table-panel {
+  margin: 0;
+  padding-block-start: 24px;
+}
+
+.model-provider-table-panel .ctl-table-scroll {
+  border-radius: 0;
+}
+
 .default-model-panel .knowledge-list-toolbar .ctl-input {
   flex-basis: 12rem;
 }
@@ -75,14 +101,117 @@
 
 .model-failover-panel {
   margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
-.model-failover-panel .model-provider-heading {
+.model-failover-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: flex-start;
+  gap: 16px;
+  padding-block-end: 20px;
+  border-bottom: 1px solid var(--line);
 }
 
-.model-failover-panel .model-provider-heading p {
+.model-failover-heading h3,
+.model-failover-heading p {
+  margin: 0;
+}
+
+.model-failover-heading p {
   margin: 4px 0 0;
+}
+
+.model-failover-actions,
+.model-failover-rule-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-failover-empty {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding-block: 32px;
+  border-bottom: 1px solid var(--line);
+}
+
+.model-failover-rules {
+  display: grid;
+}
+
+.model-failover-rule {
+  padding-block: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.model-failover-rule:last-child {
+  border-bottom: 0;
+}
+
+.model-failover-rule-heading {
+  justify-content: space-between;
+}
+
+.model-failover-route {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  margin-block: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
+  overflow-x: auto;
+}
+
+.model-failover-route-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.model-route-step {
+  display: contents;
+}
+
+.model-route-step > svg {
+  flex: none;
+  align-self: center;
+  color: var(--muted);
+}
+
+.model-route-node {
+  display: grid;
+  align-content: center;
+  min-width: min(260px, 70vw);
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--line);
+}
+
+.model-route-node.is-primary {
+  border-inline-start-color: var(--accent);
+}
+
+.model-route-node small {
+  color: var(--muted);
+}
+
+.model-route-node strong {
+  margin-block-start: 3px;
+  overflow-wrap: anywhere;
 }
 
 .model-failover-fields {
@@ -91,9 +220,17 @@
   gap: 12px;
 }
 
-.model-failover-fields label {
+.model-failover-field {
   display: grid;
   gap: 6px;
+}
+
+.model-failover-fields .ui-select {
+  width: 100%;
+}
+
+.model-failover-fields .ui-select-trigger {
+  min-height: 44px;
 }
 
 .model-failover-fields textarea {

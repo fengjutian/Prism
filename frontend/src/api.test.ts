@@ -182,8 +182,13 @@ describe("默认模型", () => {
 describe("自动模型切换", () => {
   it("读取并保存有序备用模型链", async () => {
     const policy = {
-      primary_model: "local:minimax:MiniMax-M3.1-Flash",
-      fallback_models: ["local:deepseek:deepseek-v4-pro"],
+      rules: [
+        {
+          id: "rule-minimax",
+          primary_model: "local:minimax:MiniMax-M3.1-Flash",
+          fallback_models: ["local:deepseek:deepseek-v4-pro"],
+        },
+      ],
     };
     fetchMock.mockResolvedValueOnce(jsonResponse(policy)).mockResolvedValueOnce(jsonResponse(policy));
 

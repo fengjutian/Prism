@@ -169,8 +169,18 @@ def test_platform_admin_configures_ordered_model_failover(client, catalog, platf
         assert saved.status_code == 200, saved.text
 
     policy = {
-        "primary_model": "local:minimax:MiniMax-M3.1-Flash",
-        "fallback_models": ["local:deepseek:deepseek-v4-pro"],
+        "rules": [
+            {
+                "id": "rule-minimax",
+                "primary_model": "local:minimax:MiniMax-M3.1-Flash",
+                "fallback_models": ["local:deepseek:deepseek-v4-pro"],
+            },
+            {
+                "id": "rule-deepseek",
+                "primary_model": "local:deepseek:deepseek-v4-pro",
+                "fallback_models": ["local:minimax:MiniMax-M3.1-Flash"],
+            },
+        ]
     }
     saved = client.put("/api/v1/models/failover", json=policy)
     assert saved.status_code == 200, saved.text
@@ -178,10 +188,15 @@ def test_platform_admin_configures_ordered_model_failover(client, catalog, platf
     assert configured_failover_policy() == FailoverPolicy(**policy)
 
     reset_registry()
-    candidates = get_registry().candidates(policy["primary_model"])
+    candidates = get_registry().candidates(policy["rules"][0]["primary_model"])
     assert [(item.provider_id, item.upstream_model) for item in candidates] == [
         ("local:minimax", "MiniMax-M3.1-Flash"),
         ("local:deepseek", "deepseek-v4-pro"),
+    ]
+    reverse = get_registry().candidates(policy["rules"][1]["primary_model"])
+    assert [(item.provider_id, item.upstream_model) for item in reverse] == [
+        ("local:deepseek", "deepseek-v4-pro"),
+        ("local:minimax", "MiniMax-M3.1-Flash"),
     ]
 
 
@@ -189,6 +204,6 @@ def test_tenant_admin_cannot_change_model_failover(client, catalog, make_key):
     client.headers["Authorization"] = f"Bearer {make_key('admin')}"
     response = client.put(
         "/api/v1/models/failover",
-        json={"primary_model": "local:minimax:model", "fallback_models": []},
+        json={"rules": [{"primary_model": "local:minimax:model", "fallback_models": []}]},
     )
     assert response.status_code == 403, response.text
