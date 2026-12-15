@@ -24,6 +24,7 @@ from app.services.model_providers.model_connection import (
     openai_connection,
     require_vision_model,
 )
+from app.services.model_providers.protocol_adapter import ModelProtocolAdapter, OPENAI_COMPATIBLE_ADAPTER
 
 logger = logging.getLogger(__name__)
 
@@ -149,11 +150,15 @@ def _usage_fields(usage: dict[str, Any] | None) -> UsageFields:
     }
 
 
-def _tool_calls_from_raw(raw_calls: list[dict[str, Any]]) -> tuple[ToolCall, ...]:
+def _tool_calls_from_raw(
+    raw_calls: list[dict[str, Any]], upstream_to_canonical: dict[str, str] | None = None
+) -> tuple[ToolCall, ...]:
     tool_calls: list[ToolCall] = []
     for index, raw in enumerate(raw_calls):
         function = raw.get("function") or {}
         name = function.get("name") or ""
+        if upstream_to_canonical:
+            name = upstream_to_canonical.get(name, name)
         raw_arguments = function.get("arguments") or "{}"
         try:
             arguments = json.loads(raw_arguments) if isinstance(raw_arguments, str) else raw_arguments
@@ -279,6 +284,7 @@ class OpenAICompatibleProvider(ModelProvider):
         transport: httpx.AsyncBaseTransport | None = None,
         connection: ModelConnection | None = None,
         validate_vision: bool = True,
+        protocol_adapter: ModelProtocolAdapter | None = None,
     ) -> None:
         # transport 可注入，便于测试中拦截 HTTP 而不真正联网。
         self._transport = transport
@@ -287,6 +293,7 @@ class OpenAICompatibleProvider(ModelProvider):
         # 网关已经按**该上游**判断过视觉能力时置 False：
         # 能力标记允许按 "上游/模型" 配置，provider 内部再按全局配置查一遍会误杀。
         self._validate_vision = validate_vision
+        self._protocol_adapter = protocol_adapter or OPENAI_COMPATIBLE_ADAPTER
 
     async def stream(
         self,
@@ -295,8 +302,9 @@ class OpenAICompatibleProvider(ModelProvider):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
     ) -> AsyncIterator[StreamEvent]:
+        adapted = self._protocol_adapter.adapt(messages=messages, tools=tools)
         request_messages = []
-        for message in messages:
+        for message in adapted.messages:
             urls = message.get("image_urls")
             if not urls:
                 request_messages.append(message)
@@ -326,8 +334,8 @@ class OpenAICompatibleProvider(ModelProvider):
             if reasoning and capabilities.adapter == "openai_reasoning_effort":
                 payload.pop("temperature")
             payload.update(reasoning)
-        if tools:
-            payload["tools"] = tools
+        if adapted.tools:
+            payload["tools"] = adapted.tools
             payload["tool_choice"] = "auto"
 
         # OpenAI 兼容的流式接口默认**不**返回 usage，必须显式要：
@@ -341,7 +349,11 @@ class OpenAICompatibleProvider(ModelProvider):
             if include_usage:
                 request_payload["stream_options"] = {"include_usage": True}
             try:
-                async for event in self._stream_once(model=model, payload=request_payload):
+                async for event in self._stream_once(
+                    model=model,
+                    payload=request_payload,
+                    upstream_to_canonical=adapted.upstream_to_canonical,
+                ):
                     yield event
                 return
             except _UsageFieldRejected:
@@ -355,7 +367,13 @@ class OpenAICompatibleProvider(ModelProvider):
                     continue
                 raise
 
-    async def _stream_once(self, *, model: str, payload: dict[str, Any]) -> AsyncIterator[StreamEvent]:
+    async def _stream_once(
+        self,
+        *,
+        model: str,
+        payload: dict[str, Any],
+        upstream_to_canonical: dict[str, str],
+    ) -> AsyncIterator[StreamEvent]:
         connection = self._connection or openai_connection()
         destination = connection.url("chat/completions")
         check_destination("model", destination)
@@ -402,10 +420,14 @@ class OpenAICompatibleProvider(ModelProvider):
                 if "text/event-stream" not in content_type:
                     # 有些网关会忽略 stream=true，直接返回整包 JSON：兼容处理。
                     body = await response.aread()
-                    yield StreamDone(reply=self._parse_whole_body(body))
+                    yield StreamDone(
+                        reply=self._parse_whole_body(body, upstream_to_canonical=upstream_to_canonical)
+                    )
                     return
 
-                async for event in self._consume_sse(response):
+                async for event in self._consume_sse(
+                    response, upstream_to_canonical=upstream_to_canonical
+                ):
                     yield event
         except httpx.TimeoutException as exc:
             logger.warning("model provider timeout", extra={"fields": {"model": model}})
@@ -425,7 +447,9 @@ class OpenAICompatibleProvider(ModelProvider):
                 status_code=502,
             ) from exc
 
-    async def _consume_sse(self, response: httpx.Response) -> AsyncIterator[StreamEvent]:
+    async def _consume_sse(
+        self, response: httpx.Response, *, upstream_to_canonical: dict[str, str]
+    ) -> AsyncIterator[StreamEvent]:
         text_parts: list[str] = []
         calls: dict[int, dict[str, str]] = {}
         usage: dict[str, Any] | None = None
@@ -485,7 +509,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 }
                 for index in sorted(calls)
             ]
-            tool_calls = _tool_calls_from_raw(raw_calls)
+            tool_calls = _tool_calls_from_raw(raw_calls, upstream_to_canonical)
 
         if not text and not tool_calls:
             raise AppError(
@@ -496,7 +520,9 @@ class OpenAICompatibleProvider(ModelProvider):
         yield StreamDone(reply=ModelReply(text=text, tool_calls=tool_calls, **_usage_fields(usage)))
 
     @staticmethod
-    def _parse_whole_body(body: bytes) -> ModelReply:
+    def _parse_whole_body(
+        body: bytes, *, upstream_to_canonical: dict[str, str] | None = None
+    ) -> ModelReply:
         try:
             payload = json.loads(body)
             message = payload["choices"][0]["message"]
@@ -509,7 +535,9 @@ class OpenAICompatibleProvider(ModelProvider):
             ) from exc
 
         text = message.get("content") or ""
-        tool_calls = _tool_calls_from_raw(message.get("tool_calls") or [])
+        tool_calls = _tool_calls_from_raw(
+            message.get("tool_calls") or [], upstream_to_canonical
+        )
         if not text and not tool_calls:
             raise AppError(
                 ErrorCode.MODEL_PROVIDER_ERROR,

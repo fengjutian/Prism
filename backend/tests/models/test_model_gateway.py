@@ -145,6 +145,67 @@ def test_tool_call_is_parsed(monkeypatch):
     assert call.arguments == {"text": "hi"}
 
 
+def test_incompatible_tool_names_round_trip_through_protocol_adapter(monkeypatch):
+    monkeypatch.setattr(settings, "model_api_key", "sk-test")
+    canonical_name = "browser.capture_layout"
+    tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": canonical_name,
+                "description": "capture",
+                "parameters": {"type": "object"},
+            },
+        }
+    ]
+    messages = [
+        *MESSAGES,
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "old_call",
+                    "type": "function",
+                    "function": {"name": canonical_name, "arguments": "{}"},
+                }
+            ],
+        },
+        {"role": "tool", "tool_call_id": "old_call", "content": "done"},
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        payload = json.loads(request.content)
+        wire_name = payload["tools"][0]["function"]["name"]
+        assert wire_name.startswith("oaos_")
+        assert "." not in wire_name
+        assert payload["messages"][-2]["tool_calls"][0]["function"]["name"] == wire_name
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": None,
+                            "tool_calls": [
+                                {
+                                    "id": "call_2",
+                                    "type": "function",
+                                    "function": {"name": wire_name, "arguments": '{"page": 1}'},
+                                }
+                            ],
+                        }
+                    }
+                ]
+            },
+        )
+
+    reply = run(_provider(handler).generate(model="m", messages=messages, tools=tools))
+
+    assert reply.tool_calls[0].name == canonical_name
+    assert reply.tool_calls[0].arguments == {"page": 1}
+
+
 def test_invalid_tool_arguments_json_is_provider_error(monkeypatch):
     monkeypatch.setattr(settings, "model_api_key", "sk-test")
 
