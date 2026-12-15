@@ -103,7 +103,7 @@
   background: transparent;
 }
 
-.chat-message-list .chat-message-user .cs-message__content {
+.chat-message-list .cs-message.chat-message-user .cs-message__content {
   border-color: color-mix(in srgb, var(--accent) 16%, var(--line));
   background: color-mix(in srgb, var(--accent-soft) 78%, var(--surface));
   box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
