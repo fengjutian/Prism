@@ -1,6 +1,6 @@
-"""Office 文档解析：docx / xlsx。
+"""Office 文档解析：docx / xlsx / pptx。
 
-解析实现用 python-docx / openpyxl（见 `app/services/knowledge_base/office_parsing.py`），
+解析实现用 python-docx / openpyxl / python-pptx（见 `app/services/knowledge_base/office_parsing.py`），
 所以这里的夹具必须是**能被这两个库真正打开**的 OOXML 包——
 早期版本用手写的最小 OOXML，python-docx 根本打不开（缺 content types 与关系部件），
 于是「测试通过了」和「解析器能处理真实文档」是两回事。
@@ -336,3 +336,26 @@ def test_parses_a_real_openpyxl_file():
     assert "数据" in text
     assert "名称\t数量" in text
     assert "螺丝\t42" in text
+
+
+def test_parses_a_real_python_pptx_file():
+    pptx = pytest.importorskip("pptx")
+    presentation = pptx.Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+    slide.shapes.title.text = "季度汇报"
+    textbox = slide.shapes.add_textbox(0, 0, 1_000_000, 1_000_000)
+    textbox.text = "华东区域增长 20%"
+    table = slide.shapes.add_table(2, 2, 0, 1_000_000, 2_000_000, 1_000_000).table
+    table.cell(0, 0).text = "指标"
+    table.cell(0, 1).text = "数值"
+    table.cell(1, 0).text = "营收"
+    table.cell(1, 1).text = "1234"
+    buffer = io.BytesIO()
+    presentation.save(buffer)
+
+    text = extract_text("report.pptx", buffer.getvalue())
+    assert "# Slide 1" in text
+    assert "季度汇报" in text
+    assert "华东区域增长 20%" in text
+    assert "指标\t数值" in text
+    assert "营收\t1234" in text

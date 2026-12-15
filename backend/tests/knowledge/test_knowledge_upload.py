@@ -10,6 +10,7 @@ from io import BytesIO
 import pytest
 from docx import Document
 from openpyxl import Workbook
+from pptx import Presentation
 
 from app.core.config import settings
 from app.services.knowledge_base.index_worker import drain_index_jobs
@@ -327,6 +328,23 @@ def test_upload_xlsx_extracts_multiple_sheets(client):
     base = _create_base(client)
     response = _upload(client, base["id"], "budget.xlsx", stream.getvalue())
     assert response.status_code == 201, response.text
+
+
+def test_upload_pptx_extracts_slide_text(client):
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+    slide.shapes.title.text = "年度战略"
+    slide.shapes.add_textbox(0, 0, 1_000_000, 1_000_000).text = "海外市场优先"
+    stream = BytesIO()
+    presentation.save(stream)
+    base = _create_base(client)
+
+    response = _upload(client, base["id"], "strategy.pptx", stream.getvalue())
+    assert response.status_code == 201, response.text
+    _drain()
+    hits = client.post(f"/api/v1/knowledge-bases/{base['id']}/search", json={"query": "海外 市场"}).json()
+    assert "年度战略" in hits["hits"][0]["text"]
+    assert "海外市场优先" in hits["hits"][0]["text"]
 
 
 def test_upload_corrupt_office_file(client):

@@ -7,7 +7,7 @@ import {usePreferences} from "../../../preferences/Preferences";
 import type {LocalKnowledgeDirectory} from "../local-files/localDirectory";
 
 export const acceptedKnowledgeFiles =
-  ".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";
+  ".txt,.md,.csv,.log,.html,.htm,.pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.tif,.tiff,.bmp";
 
 export function KnowledgeCreateSources({
   busy,

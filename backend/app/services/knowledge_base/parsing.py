@@ -7,7 +7,7 @@
 | `.txt` / `.md` / `.csv` / `.log` / `.json` | 解码 | 依次尝试 UTF-8、GBK、Latin-1 |
 | `.html` / `.htm` | 去标签 | 正则去标签 + 反转义实体，够读正文 |
 | `.pdf` | pypdf 抽取 | 扫描件抽不出文本会明确报错，而不是静默产出空文档 |
-| `.docx` / `.xlsx` | Office 文本抽取 | 带解压体积和工作表遍历限制 |
+| `.docx` / `.xlsx` / `.pptx` | Office 文本抽取 | 带解压体积、工作表和幻灯片遍历限制 |
 | 图片（`.png` / `.jpg` / ...） | 交给 OCR | 没有文本层，由索引 worker 走 OCR 引擎 |
 | 其它 | 拒绝 | 415，不猜测 |
 
@@ -68,7 +68,7 @@ _PDF_SUFFIXES = {".pdf"}
 # 图片永远没有可提取的文本层，只能靠 OCR
 _IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp"}
 # Office：老格式（.doc/.xls）不解析，解析器只会给出误导性的错误
-_OFFICE_SUFFIXES = {".docx", ".xlsx"}
+_OFFICE_SUFFIXES = {".docx", ".xlsx", ".pptx"}
 
 # 支持的类型只有一个来源——上传接口的快筛和解析层的判断必须一致，
 # 否则会出现「接口放行、解析层拒绝」这种自相矛盾的行为。

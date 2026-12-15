@@ -29,7 +29,13 @@ def extract_office(suffix: str, data: bytes) -> str:
         if sum(entry.file_size for entry in archive.infolist()) > _MAX_EXPANDED_BYTES:
             raise OfficeSizeLimitExceeded("Office archive exceeds the expanded size limit")
     stream.seek(0)
-    return _parse_docx(stream) if suffix == ".docx" else _parse_xlsx(stream)
+    if suffix == ".docx":
+        return _parse_docx(stream)
+    if suffix == ".xlsx":
+        return _parse_xlsx(stream)
+    if suffix == ".pptx":
+        return _parse_pptx(stream)
+    raise ValueError(f"Unsupported Office suffix: {suffix}")
 
 
 def _paragraph_text(element: _Element) -> str:
@@ -126,3 +132,25 @@ def _parse_xlsx(stream: BytesIO) -> str:
         return "\n\n".join(parts)
     finally:
         workbook.close()
+
+
+def _parse_pptx(stream: BytesIO) -> str:
+    from pptx import Presentation
+
+    presentation = Presentation(stream)
+    slides: list[str] = []
+    for number, slide in enumerate(presentation.slides, start=1):
+        lines = [f"# Slide {number}"]
+        for shape in slide.shapes:
+            if getattr(shape, "has_table", False):
+                for row in shape.table.rows:
+                    cells = [_stringify_cell(cell.text) for cell in row.cells]
+                    if any(cells):
+                        lines.append("\t".join(cells))
+            elif getattr(shape, "has_text_frame", False):
+                text = shape.text.strip()
+                if text:
+                    lines.append(text)
+        if len(lines) > 1:
+            slides.append("\n".join(lines))
+    return "\n\n".join(slides)

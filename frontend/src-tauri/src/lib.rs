@@ -68,6 +68,7 @@ fn supported_knowledge_file(path: &std::path::Path) -> bool {
             | "pdf"
             | "docx"
             | "xlsx"
+            | "pptx"
             | "png"
             | "jpg"
             | "jpeg"

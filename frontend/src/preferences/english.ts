@@ -874,8 +874,8 @@ export const english = new Map<string, string>([
   ],
   ["或上传文件", "Or upload a file"],
   [
-    "支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx，单文件上限 5 MB",
-    "Supports .txt, .md, .csv, .log, .html, .pdf, .docx and .xlsx. Limit: 5 MB per file.",
+    "支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / .pptx / 图片，单文件上限 5 MB",
+    "Supports .txt, .md, .csv, .log, .html, .pdf, .docx, .xlsx, .pptx and images. Limit: 5 MB per file.",
   ],
   ["文档", "Documents"],
   ["块数", "Chunks"],
