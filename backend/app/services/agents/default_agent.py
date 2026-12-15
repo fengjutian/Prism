@@ -89,9 +89,9 @@ def ensure_default_agent(
         template = fallback
 
     try:
-        # with_subagents=False：默认 Agent 不连带建捆绑子代理。
-        # 用户没主动创建专家，凭空多出两个子 Agent 是惊吓而不是便利。
-        agent, truncated = instantiate_agent(db, template, name=DEFAULT_AGENT_NAME, with_subagents=False)
+        # 默认模板是协调者；缺少捆绑的拆解员和风险审查员时，它只有“会派活”的提示词，
+        # 却没有真实可派的成员。这里只创建模板声明的两个子代理，不复制任何策略授权。
+        agent, truncated = instantiate_agent(db, template, name=DEFAULT_AGENT_NAME, with_subagents=True)
     except Exception:
         logger.exception("创建默认 Agent 失败")
         return None

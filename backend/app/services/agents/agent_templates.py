@@ -367,7 +367,11 @@ def _create_bundled_subagents(db, parent: Agent, bundled: tuple[BundledSubagent,
             system_prompt=spec.system_prompt,
             model=parent.model,
             skill_names=list(parent.skill_names),
+            default_knowledge_base_ids=list(parent.default_knowledge_base_ids),
             secret_names=list(parent.secret_names),
+            tool_names=list(parent.tool_names),
+            sensitivity_cap=parent.sensitivity_cap,
+            directory_guard_enabled=parent.directory_guard_enabled,
         )
         db.add(child)
         created.append(child)
@@ -397,8 +401,7 @@ def instantiate_agent(
     - 把捆绑子代理各创建成一行 Agent（`with_subagents=False` 时不建）；
     - 把欢迎语与快捷提示落到 Agent 行上（呈现层元数据，不进版本快照）。
 
-    `with_subagents=False` 给**默认 Agent**用：用户没主动创建专家，
-    却凭空多出两个子 Agent 是惊吓而不是便利。
+    `with_subagents=False` 给批量安装默认专家用，避免一次安装制造大量额外 Agent。
     """
     expert = template.expert
     skills, skipped_skills = _merge_bundled_skills(db, list(skill_names or []), expert.skills if expert else ())

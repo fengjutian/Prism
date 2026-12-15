@@ -166,6 +166,33 @@ def test_instantiate_creates_bundled_subagents(client):
         assert child.model
 
 
+def test_bundled_subagents_inherit_capability_bindings(client, echo_tool):
+    response = client.post(
+        "/api/v1/agent-templates/agents-orchestrator/instantiate",
+        json={
+            "locale": "zh",
+            "skill_names": [],
+            "secret_names": [],
+        },
+    )
+    assert response.status_code == 201, response.text
+    parent = response.json()["agent"]
+    client.patch(f"/api/v1/agents/{parent['id']}", json={"tool_names": [echo_tool["name"]]})
+
+    # 模板实例化时的父 Agent 尚未绑定工具，因此直接验证创建函数对已有父配置的复制语义。
+    with SessionLocal() as db:
+        parent_row = db.get(Agent, parent["id"])
+        assert parent_row is not None
+        parent_row.tool_names = [echo_tool["name"]]
+        parent_row.default_knowledge_base_ids = ["kb-demo"]
+        parent_row.sensitivity_cap = "L2"
+        specs = agent_templates.get_catalog().experts["agents-orchestrator"].subagents[:1]
+        child = agent_templates._create_bundled_subagents(db, parent_row, specs)[0]
+        assert child.tool_names == [echo_tool["name"]]
+        assert child.default_knowledge_base_ids == ["kb-demo"]
+        assert child.sensitivity_cap == "L2"
+
+
 def test_bundled_subagent_names_do_not_collide(client):
     """同名模板建两次，第二批子代理的名字要自动避开撞名。"""
     for _ in range(2):
@@ -233,11 +260,13 @@ def test_default_agent_created_when_tenant_has_none(client):
     response = client.get("/api/v1/agents", params={"ensure_default": "true"})
     assert response.status_code == 200, response.text
     items = response.json()["items"]
-    # 默认 Agent **不**连带建捆绑子代理：用户没主动创建专家，
-    # 凭空多出几个子 Agent 是惊吓而不是便利。
-    assert len(items) == 1, "空租户应自动建一个默认 Agent"
-    assert items[0]["name"] == default_agent.DEFAULT_AGENT_NAME
-    assert items[0]["system_prompt"]
+    assert len(items) == 3, "默认协调者应连带创建两个可派活的子代理"
+    parent = next(item for item in items if item["name"] == default_agent.DEFAULT_AGENT_NAME)
+    assert parent["system_prompt"]
+    assert {item["name"] for item in items if item["id"] != parent["id"]} == {
+        "我的助理-需求拆解员",
+        "我的助理-风险审查员",
+    }
 
 
 def test_default_agent_not_created_twice(client):
@@ -245,7 +274,7 @@ def test_default_agent_not_created_twice(client):
     client.get("/api/v1/agents", params={"ensure_default": "true"})
     with SessionLocal() as db:
         agents = db.scalars(select(Agent)).all()
-    assert len(agents) == 1, "默认 Agent 不该被重复创建"
+    assert len(agents) == 3, "默认 Agent 与捆绑子代理都不该被重复创建"
 
 
 def test_default_agent_not_created_when_tenant_has_agents(client):

@@ -211,5 +211,10 @@ def test_ensure_default_ignores_eval_agents(client):
     client.post("/api/v1/agents", json={"name": "eval:baseline:简单问答"})
 
     listed = client.get("/api/v1/agents", params={"ensure_default": "true"}).json()
-    assert listed["total"] == 1
-    assert listed["items"][0]["is_eval"] is False
+    assert listed["total"] == 3
+    assert all(item["is_eval"] is False for item in listed["items"])
+    assert {item["name"] for item in listed["items"]} == {
+        "我的助理",
+        "我的助理-需求拆解员",
+        "我的助理-风险审查员",
+    }
