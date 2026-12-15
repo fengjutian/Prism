@@ -27,6 +27,7 @@ from app.schemas.dto import (
     as_read,
 )
 from app.services.audit.service import AuditService
+from app.services.artifacts.deletion import delete_conversation_artifacts
 from app.services.conversations.conversation_modes import normalize_mode
 from app.services.conversations.conversation_settings import (
     normalize_conversation_model,
@@ -109,6 +110,7 @@ def delete_conversation(
         reason="删除会话",
         detail={"title": item.title, "agent_id": item.agent_id},
     )
+    delete_conversation_artifacts(db, [conversation_id])
     db.delete(item)
     db.commit()
 

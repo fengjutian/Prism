@@ -3,8 +3,10 @@
 import time
 
 from app.db.session import SessionLocal
-from app.models.entities import Conversation, now_utc
+from app.models.entities import Conversation, Run, ToolArtifact, now_utc
+from app.services.artifacts.service import artifact_storage_key
 from app.services.conversations.conversation_knowledge import build_knowledge_block
+from app.services.storage.registry import get_storage_backend
 
 # 时间戳精度在 Windows 上约 15ms，留出余量再比较先后。
 _STEP = 0.05
@@ -89,6 +91,32 @@ def test_delete_conversation_removes_it(client, conversation):
     response = client.delete(f"/api/v1/conversations/{conversation['id']}")
     assert response.status_code == 204
     assert client.get(f"/api/v1/conversations/{conversation['id']}").status_code == 404
+
+
+def test_delete_conversation_removes_its_artifacts(client, conversation):
+    with SessionLocal() as db:
+        run = Run(id="run-delete-artifacts", conversation_id=conversation["id"], status="succeeded")
+        artifact = ToolArtifact(
+            invocation_id="inv-delete-artifacts",
+            run_id=run.id,
+            conversation_id=conversation["id"],
+            tool_name="demo",
+            path="report.txt",
+            size_bytes=6,
+            sha256="0" * 64,
+        )
+        db.add_all([run, artifact])
+        db.commit()
+        artifact_id = artifact.id
+        key = artifact_storage_key(artifact)
+        assert key is not None
+        get_storage_backend().write_bytes(key, b"report")
+
+    assert client.delete(f"/api/v1/conversations/{conversation['id']}").status_code == 204
+
+    with SessionLocal() as db:
+        assert db.get(ToolArtifact, artifact_id) is None
+    assert not get_storage_backend().exists(key)
 
 
 def test_delete_missing_conversation_returns_404(client):

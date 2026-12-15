@@ -55,6 +55,7 @@ from app.models.entities import (
     now_utc,
 )
 from app.services.artifacts.service import artifact_storage_key
+from app.services.artifacts.deletion import delete_conversation_artifacts
 from app.services.audit.service import AuditService
 from app.services.knowledge_base.knowledge import delete_document
 from app.services.storage.registry import get_storage_backend
@@ -235,6 +236,7 @@ def purge_tenant(db: Session, *, now: datetime | None = None) -> dict[str, int]:
                     .limit(limit)
                 ).all()
             )
+            delete_conversation_artifacts(db, [row.id for row in rows])
             for conversation in rows:
                 db.delete(conversation)
             deleted = [row.id for row in rows]

@@ -18,12 +18,13 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.evals import EVAL_AGENT_PREFIX
-from app.models.entities import Agent, KnowledgeBase
+from app.models.entities import Agent, Conversation, KnowledgeBase
 from app.schemas.dto import AgentCapabilityReadinessRead, AgentCreate, AgentRead, AgentUpdate, Page, as_read
 from app.services.agents import agent_versions
 from app.services.agents.capability_readiness import inspect_capability_readiness
 from app.services.agents.default_agent import ensure_default_agent
 from app.services.audit.service import AuditService
+from app.services.artifacts.deletion import delete_conversation_artifacts
 from app.services.conversations.conversation_settings import normalize_knowledge_base_ids
 from app.services.governance import abac
 from app.services.governance.secrets import assert_secrets_exist
@@ -279,5 +280,7 @@ def delete_agent(
     )
     # 资源没了，共享记录跟着回收：留着只会让「共享给谁」的列表指向幽灵。
     user_groups.revoke_resource(db, resource_type="agent", resource_id=agent_id)
+    conversation_ids = list(db.scalars(select(Conversation.id).where(Conversation.agent_id == agent_id)))
+    delete_conversation_artifacts(db, conversation_ids)
     db.delete(item)
     db.commit()
