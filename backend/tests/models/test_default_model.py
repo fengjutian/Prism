@@ -13,11 +13,14 @@ from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.services.identity.api_keys import ApiKeyService
 from app.services.model_providers.local_catalog import (
+    FailoverPolicy,
+    configured_failover_policy,
     configured_default_model,
     default_model_source,
     effective_default_model,
     save_default_model,
 )
+from app.services.model_providers.registry import get_registry, reset_registry
 
 
 @pytest.fixture
@@ -148,3 +151,44 @@ def test_empty_put_clears_the_setting(client, catalog, platform_admin_key):
 
     assert cleared.status_code == 200, cleared.text
     assert cleared.json() == {"model": "env-model", "source": "env"}
+
+
+def test_platform_admin_configures_ordered_model_failover(client, catalog, platform_admin_key):
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
+    for provider_id, model in (("minimax", "MiniMax-M3.1-Flash"), ("deepseek", "deepseek-v4-pro")):
+        saved = client.put(
+            f"/api/v1/models/providers/{provider_id}",
+            json={
+                "name": provider_id,
+                "base_url": f"https://{provider_id}.example.com/v1",
+                "api_key": "test-key",
+                "enabled": True,
+                "models": [model],
+            },
+        )
+        assert saved.status_code == 200, saved.text
+
+    policy = {
+        "primary_model": "local:minimax:MiniMax-M3.1-Flash",
+        "fallback_models": ["local:deepseek:deepseek-v4-pro"],
+    }
+    saved = client.put("/api/v1/models/failover", json=policy)
+    assert saved.status_code == 200, saved.text
+    assert saved.json() == policy
+    assert configured_failover_policy() == FailoverPolicy(**policy)
+
+    reset_registry()
+    candidates = get_registry().candidates(policy["primary_model"])
+    assert [(item.provider_id, item.upstream_model) for item in candidates] == [
+        ("local:minimax", "MiniMax-M3.1-Flash"),
+        ("local:deepseek", "deepseek-v4-pro"),
+    ]
+
+
+def test_tenant_admin_cannot_change_model_failover(client, catalog, make_key):
+    client.headers["Authorization"] = f"Bearer {make_key('admin')}"
+    response = client.put(
+        "/api/v1/models/failover",
+        json={"primary_model": "local:minimax:model", "fallback_models": []},
+    )
+    assert response.status_code == 403, response.text

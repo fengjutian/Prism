@@ -4,7 +4,7 @@ import {Plus, Plug} from "lucide-react";
 import {api} from "../../api";
 import {Button, Dialog, Input, Table} from "@ui/controls";
 import {App} from "@ui/kit";
-import type {LocalModelProvider, ProviderPreset} from "../../types";
+import type {LocalModelProvider, ModelFailoverPolicy, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {
   buildProviderSavePayload,
@@ -97,6 +97,9 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
   const [defaultSource, setDefaultSource] = useState<DefaultModelSource>("unset");
   const [savingDefault, setSavingDefault] = useState(false);
   const [modelOptions, setModelOptions] = useState<string[]>([]);
+  const [failover, setFailover] = useState<ModelFailoverPolicy>({primary_model: "", fallback_models: []});
+  const [fallbackText, setFallbackText] = useState("");
+  const [savingFailover, setSavingFailover] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: loadAttempt 是重试信号，效果体内无需读取
   useEffect(() => {
@@ -170,6 +173,16 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
       .catch(() => {
         /* 模型目录不可用时仍可手填模型名 */
       });
+    api
+      .modelFailover()
+      .then((result) => {
+        if (stale) return;
+        setFailover(result);
+        setFallbackText(result.fallback_models.join("\n"));
+      })
+      .catch(() => {
+        /* 未配置时保持空策略。 */
+      });
     return () => {
       stale = true;
     };
@@ -186,6 +199,27 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
       onError(error);
     } finally {
       setSavingDefault(false);
+    }
+  }
+
+  async function saveFailover() {
+    if (savingFailover) return;
+    setSavingFailover(true);
+    try {
+      const saved = await api.saveModelFailover({
+        primary_model: failover.primary_model.trim(),
+        fallback_models: fallbackText
+          .split(/\r?\n/)
+          .map((model) => model.trim())
+          .filter(Boolean),
+      });
+      setFailover(saved);
+      setFallbackText(saved.fallback_models.join("\n"));
+      message.success(t(saved.primary_model ? "自动模型切换策略已保存。" : "自动模型切换策略已关闭。"));
+    } catch (error) {
+      onError(error);
+    } finally {
+      setSavingFailover(false);
     }
   }
 
@@ -332,6 +366,41 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
         <p className="muted" role="status">
           {defaultModelHint()}
         </p>
+      </section>
+      <section className="knowledge-list-panel model-failover-panel" aria-label={t("自动模型切换")}>
+        <div className="model-provider-heading">
+          <div>
+            <h3>{t("自动模型切换")}</h3>
+            <p className="muted">
+              {t("主模型在重试后仍遇到 429、5xx 或上游不可用时，按顺序尝试备用模型。")}
+            </p>
+          </div>
+          <Button variant="primary" disabled={savingFailover} onClick={() => void saveFailover()}>
+            {savingFailover ? t("保存中…") : t("保存切换策略")}
+          </Button>
+        </div>
+        <div className="model-failover-fields">
+          <label>
+            {t("主模型")}
+            <Input
+              list="default-model-options"
+              value={failover.primary_model}
+              maxLength={120}
+              placeholder={t("留空并保存可关闭自动切换")}
+              onChange={(event) => setFailover({...failover, primary_model: event.target.value})}
+            />
+          </label>
+          <label>
+            {t("备用模型（每行一个，按顺序尝试）")}
+            <ShadTextarea
+              className="ctl-input"
+              rows={3}
+              value={fallbackText}
+              placeholder={"local:deepseek:deepseek-v4-pro\nlocal:deepseek:deepseek-flash"}
+              onChange={(event) => setFallbackText(event.target.value)}
+            />
+          </label>
+        </div>
       </section>
       <section className="knowledge-list-panel" aria-busy={loading}>
         <Table aria-label={t("模型供应商")}>

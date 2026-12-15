@@ -669,6 +669,12 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({model}),
     }),
+  modelFailover: () => request<import("./types").ModelFailoverPolicy>("/models/failover"),
+  saveModelFailover: (policy: import("./types").ModelFailoverPolicy) =>
+    request<import("./types").ModelFailoverPolicy>("/models/failover", {
+      method: "PUT",
+      body: JSON.stringify(policy),
+    }),
 
   toolCatalogs: () => request<{items: ToolCatalog[]}>("/tool-catalogs").then(({items}) => items),
   createToolCatalog: (data: {name: string; tool_names: string[]}) =>

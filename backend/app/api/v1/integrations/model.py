@@ -7,8 +7,10 @@ from app.api.deps import require_permission, require_platform_admin
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, WRITE_KEYS, Principal
 from app.services.model_providers.local_catalog import (
+    FailoverPolicy,
     ProviderInput,
     ProviderRead,
+    configured_failover_policy,
     default_model_source,
     effective_default_model,
     model_alias,
@@ -16,6 +18,7 @@ from app.services.model_providers.local_catalog import (
     public_record,
     records,
     save_default_model,
+    save_failover_policy,
     save_provider,
 )
 from app.services.model_providers.model_connection import openai_connection
@@ -79,6 +82,16 @@ def update_default_model(payload: DefaultModelInput, _principal: PlatformAdmin):
     """设置默认模型。传空串等于取消设置，回落到 `MODEL_NAME`。"""
     save_default_model(payload.model)
     return DefaultModelRead(model=effective_default_model(), source=default_model_source())
+
+
+@router.get("/failover", response_model=FailoverPolicy)
+def read_failover_policy(_principal: Principal = Depends(require_permission(READ))):
+    return configured_failover_policy()
+
+
+@router.put("/failover", response_model=FailoverPolicy)
+def update_failover_policy(payload: FailoverPolicy, _principal: PlatformAdmin):
+    return save_failover_policy(payload)
 
 
 @router.get("/providers", response_model=list[ProviderRead])

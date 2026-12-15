@@ -22,6 +22,7 @@ from app.core.model_capabilities import (
 
 LOCAL_PREFIX = "local:"
 DEFAULT_MODEL_KEY = "default_model"
+FAILOVER_POLICY_KEY = "failover_policy"
 # 与 Agent.model 的列宽一致：写进来的默认模型必须能落到这一列。
 MAX_MODEL_CHARS = 120
 
@@ -62,6 +63,13 @@ class ProviderRead(BaseModel):
     has_key: bool
     # 能力块（原样回读，不含任何凭据）。
     capabilities: dict[str, Any] = Field(default_factory=dict)
+
+
+class FailoverPolicy(BaseModel):
+    """Machine-local ordered fallback chain for one logical model."""
+
+    primary_model: str = Field(default="", max_length=MAX_MODEL_CHARS)
+    fallback_models: list[str] = Field(default_factory=list, max_length=10)
 
 
 def database_path() -> Path:
@@ -336,6 +344,69 @@ def save_default_model(value: str) -> str:
         else:
             db.execute("DELETE FROM catalog_settings WHERE key = ?", (DEFAULT_MODEL_KEY,))
     return model
+
+
+def configured_failover_policy() -> FailoverPolicy:
+    """Read the configured failover chain without creating the catalog."""
+
+    try:
+        if not database_path().is_file():
+            return FailoverPolicy()
+        with closing(_connect(timeout=2.0)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'catalog_settings'").fetchone():
+                return FailoverPolicy()
+            row = db.execute("SELECT value FROM catalog_settings WHERE key = ?", (FAILOVER_POLICY_KEY,)).fetchone()
+    except (OSError, sqlite3.Error):
+        return FailoverPolicy()
+    if row is None:
+        return FailoverPolicy()
+    try:
+        return FailoverPolicy.model_validate_json(row["value"])
+    except ValueError:
+        return FailoverPolicy()
+
+
+def save_failover_policy(policy: FailoverPolicy) -> FailoverPolicy:
+    """Validate and persist an ordered chain of enabled local model aliases."""
+
+    primary = policy.primary_model.strip()
+    fallbacks = list(dict.fromkeys(model.strip() for model in policy.fallback_models if model.strip()))
+    values = [primary, *fallbacks] if primary else fallbacks
+    if any(
+        len(model) > MAX_MODEL_CHARS or "*" in model or any(char.isspace() for char in model) for model in values
+    ):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "故障转移模型 ID 无效", status_code=422)
+    if not primary:
+        if fallbacks:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "请先选择主模型", status_code=422)
+        saved = FailoverPolicy()
+    else:
+        if primary in fallbacks:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "主模型不能同时作为备用模型", status_code=422)
+        enabled = {
+            model_alias(row["id"], model)
+            for row in records()
+            if row["enabled"]
+            for model in public_record(row).models
+        }
+        missing = [model for model in [primary, *fallbacks] if model not in enabled]
+        if missing:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"故障转移模型未启用：{missing[0]}",
+                status_code=422,
+            )
+        saved = FailoverPolicy(primary_model=primary, fallback_models=fallbacks)
+    with closing(_connect()) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS catalog_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        if saved.primary_model:
+            db.execute(
+                "INSERT INTO catalog_settings VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (FAILOVER_POLICY_KEY, saved.model_dump_json()),
+            )
+        else:
+            db.execute("DELETE FROM catalog_settings WHERE key = ?", (FAILOVER_POLICY_KEY,))
+    return saved
 
 
 def effective_default_model() -> str:

@@ -37,6 +37,7 @@ from app.core.model_capabilities import ModelCapabilities
 from app.services.model_providers.local_catalog import (
     LOCAL_PREFIX,
     catalog_capabilities,
+    configured_failover_policy,
     model_alias,
     provider_key,
     public_record,
@@ -422,11 +423,19 @@ def get_registry() -> ProviderRegistry:
     """进程级注册表。配置变了会自动重建。"""
     global _registry, _registry_signature
     local_rows = [row for row in records() if row["enabled"]]
-    signature = (_settings_signature(), settings.local_model_catalog_path, tuple(tuple(row) for row in local_rows))
+    failover = configured_failover_policy()
+    signature = (
+        _settings_signature(),
+        settings.local_model_catalog_path,
+        tuple(tuple(row) for row in local_rows),
+        failover.primary_model,
+        tuple(failover.fallback_models),
+    )
     if _registry is None or _registry_signature != signature:
         configured = build_registry()
         specs = {spec.id: spec for spec in configured.provider_specs()}
         routes = list(configured.routes())
+        local_models: list[tuple[str, str, str]] = []
         for row in local_rows:
             provider = public_record(row)
             provider_id = LOCAL_PREFIX + provider.id
@@ -437,10 +446,19 @@ def get_registry() -> ProviderRegistry:
                 api_key=provider_key(row),
                 timeout_seconds=settings.model_timeout_seconds,
             )
-            routes[:0] = [
-                ModelRoute(match=model_alias(provider.id, model), provider=provider_id, model=model)
-                for model in provider.models
-            ]
+            local_models.extend((model_alias(provider.id, model), provider_id, model) for model in provider.models)
+        local_by_alias = {alias: (provider_id, model) for alias, provider_id, model in local_models}
+        local_routes: list[ModelRoute] = []
+        for alias, provider_id, model in local_models:
+            fallbacks: tuple[FallbackSpec, ...] = ()
+            if alias == failover.primary_model:
+                fallbacks = tuple(
+                    FallbackSpec(provider=target[0], model=target[1])
+                    for fallback in failover.fallback_models
+                    if (target := local_by_alias.get(fallback)) is not None
+                )
+            local_routes.append(ModelRoute(match=alias, provider=provider_id, model=model, fallbacks=fallbacks))
+        routes[:0] = local_routes
         _registry = ProviderRegistry(specs, tuple(routes))
         _registry_signature = signature
     return _registry
