@@ -6,7 +6,7 @@
 
 ## 1. 问题
 
-隔离执行器产出的文件落在 `ARTIFACT_DIR/<tenant>/<invocation>/…`，
+隔离执行器产出的新文件落在 `ARTIFACT_DIR/<tenant>/<conversation>/<invocation>/…`，
 数据库里有一条 `ToolArtifact` 索引记录。但**只有一条路能碰到它们**：
 
 ```

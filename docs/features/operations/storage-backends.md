@@ -9,7 +9,7 @@
 
 | 落点 | 位置 | 做法 |
 |---|---|---|
-| 工具产物 | `backend/app/services/artifacts/service.py` | 拼 `<artifact_dir>/<tenant>/<invocation>/<相对路径>` → `resolve()` → 包含性复检 → `mkdir` → `shutil.copyfile` |
+| 工具产物 | `backend/app/services/artifacts/service.py` | 拼 `<artifact_dir>/<tenant>/<conversation>/<invocation>/<相对路径>` → `resolve()` → 包含性复检 → `mkdir` → `shutil.copyfile` |
 | 技能资源 | `backend/app/services/skills_catalog/skill_package.py` | 拼 `<artifact_dir>/skills/<tenant>/<skill>/…` → `mkdir` → `copyfile`；删除时 `shutil.rmtree`；列举时 `rglob("*")` |
 
 于是「东西存在哪」这件事散落在好几个服务里，每个服务各自：
@@ -183,7 +183,7 @@ get_storage_backend() -> StorageBackend    # 按 settings.storage_backend 取
 
 **逐字节不变怎么保证的：**
 
-1. key 的拼法与原来落在磁盘上的相对路径**逐字相同**（`<tenant_id>/<invocation_id>/<relative_path>`）；
+1. 新 key 按会话隔离（`<tenant_id>/<conversation_id>/<invocation_id>/<relative_path>`），历史记录仍解析旧 key；
 2. 写入用 `shutil.copyfile`（只复制内容），不重新编码、不改换行；
 3. sha256 仍是对**同一份字节**求值（`artifacts.py` 的 `_CHUNK = 1024*1024` 分块不变）；
 4. 路径安全语义不变：`safe_relative_path` 的每一个分支都保留，包含性复检也从「拼路径后 `is_relative_to`」变成「后端内部同样做」。
@@ -239,7 +239,7 @@ get_storage_backend() -> StorageBackend    # 按 settings.storage_backend 取
 2. key 安全：绝对路径、`..`、Windows 盘符、空串、超长（>400 字符）全部被拒；
 3. 注册表：注册自定义后端后能取到；未注册的名字抛 `AppError`；**改 `settings.storage_backend` 后立刻生效**（惰性）；
 4. **逐字节不变**：后端写出来的文件与直接 `shutil.copyfile` 写到同一路径的产物，字节完全一致、sha256 一致、路径一致；
-5. 产物链路回归：`ArtifactStore.persist()` 之后文件落在 `<artifact_dir>/<tenant>/<invocation>/<relative>`，`stored_path()` 返回同一个真实路径。
+5. 产物链路回归：`ArtifactStore.persist()` 之后新文件落在 `<artifact_dir>/<tenant>/<conversation>/<invocation>/<relative>`，`stored_path()` 同时兼容新旧路径。
 
 `backend/tests/storage/test_storage_webdav.py`（**39 条**）用一个本地假 WebDAV 服务器（`http.server` + 线程，实现 `PUT`/`GET`/`DELETE`/`HEAD`/`PROPFIND`/`MKCOL`）覆盖：
 

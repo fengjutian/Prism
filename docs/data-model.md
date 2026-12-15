@@ -60,7 +60,7 @@
 - ToolArtifact：id、tenant_id、invocation_id、run_id、tool_name、path（相对 output 的路径）、
   size_bytes、sha256、created_at。
   唯一约束 `(tenant_id, invocation_id, path)`；`invocation_id` 与 `run_id` 带索引。
-- 文件本体落在 `ARTIFACT_DIR/<tenant>/<invocation_id>/<path>`，数据库只存索引。
+- 新文件落在 `ARTIFACT_DIR/<tenant>/<conversation_id>/<invocation_id>/<path>`；历史文件保留旧布局，数据库索引记录其会话归属。
   删除记录不会自动删文件。
 
 `path` 统一用 `/` 分隔；写入与读取都会校验它解析后仍在对应目录内，符号链接一律不读。

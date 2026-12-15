@@ -54,7 +54,7 @@ Rust Executor
 
 V0.2 起实现工具调用循环（轮次上限 `MAX_TOOL_ITERATIONS`）；V0.3 起
 `execution_type=executor` 的工具在 Docker 容器中执行，产物落在
-`ARTIFACT_DIR/<tenant>/<invocation_id>/`。
+`ARTIFACT_DIR/<tenant>/<conversation_id>/<invocation_id>/`（历史产物兼容旧布局）。
 
 ## 协议
 V0.1 浏览器到后端使用 REST JSON。V0.2 起提供 SSE 推送与断线续传；Python 到 Rust

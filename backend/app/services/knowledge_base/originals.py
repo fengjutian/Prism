@@ -39,7 +39,7 @@ from app.services.storage import StorageBackend, get_storage_backend
 
 logger = logging.getLogger(__name__)
 
-# key 的顶层命名空间：与产物的 `<tenant>/<invocation>/...` 区分开。
+# key 的顶层命名空间：与产物的 `<tenant>/<conversation>/<invocation>/...` 区分开。
 _KEY_ROOT = "knowledge"
 
 # 扩展名白名单：只留「像扩展名」的片段，其余一律不带后缀。
