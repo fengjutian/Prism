@@ -146,6 +146,40 @@ def test_subagent_result_is_fed_back_to_main_model(client, agent, conversation, 
     assert payload["result"]["answer"] == "库存 7 件"
 
 
+def test_subagent_receives_recent_parent_context(client, agent, conversation, monkeypatch):
+    child = _spawn_agent(client, "带上下文的子代理")
+    _register_spawn_tool(client)
+    _allow(client, agent["id"])
+
+    provider = ScriptedProvider(
+        [
+            _delegate_call(child["id"], "只分析退款风险"),
+            ModelReply(text="已分析"),
+            ModelReply(text="完成"),
+        ]
+    )
+    _use(monkeypatch, provider)
+
+    response = _send(client, conversation["id"], "为华东客户设计退款方案，不能超过 5 万元")
+    assert response.status_code == 200, response.text
+
+    child_messages = provider.calls[1]
+    child_request = child_messages[-1]["content"]
+    assert "<parent_context>" in child_request
+    assert "为华东客户设计退款方案，不能超过 5 万元" in child_request
+    assert "<delegated_task>\n只分析退款风险\n</delegated_task>" in child_request
+
+
+def test_subagent_without_parent_conversation_keeps_plain_task(db, agent):
+    from app.services.agents.subagents import _task_with_parent_context
+
+    parent = Run(id="run_without_conversation", status="running", agent_id=agent["id"])
+    db.add(parent)
+    db.flush()
+
+    assert _task_with_parent_context(db, parent, "独立任务") == "独立任务"
+
+
 # ---------------------------------------------------------------------------
 # 边界
 # ---------------------------------------------------------------------------

@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
-from app.models.entities import Agent, Conversation, Run, ToolDefinition
+from app.models.entities import Agent, Conversation, Message, Run, ToolDefinition
 from app.services.governance.approvals import ApprovalRequired
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,11 @@ SPAWN_TOOL_SCHEMA: dict[str, Any] = {
 }
 
 _depth_var: ContextVar[int] = ContextVar("subagent_depth", default=0)
+
+# 子任务参数本身最多 4,000 字符，但那只是主模型对任务的转述。再给子 Agent
+# 一小段父会话的最近上下文，避免它在不知道原始目标、约束和上一轮结论的情况下盲做。
+# 这里单独限额，不能把整段父会话复制过去，否则长会话会把子 Agent 的上下文窗口吃满。
+PARENT_CONTEXT_MAX_CHARS = 6000
 
 
 def current_depth() -> int:
@@ -88,6 +93,50 @@ def reset_depth(token) -> None:
     _depth_var.reset(token)
 
 
+def _task_with_parent_context(db: Session, parent: Run | None, task: str) -> str:
+    """为子 Agent 补上父会话的最近上下文，同时保持委派任务拥有最高可见度。"""
+    if parent is None or not parent.conversation_id:
+        return task
+
+    messages = list(
+        db.scalars(
+            select(Message)
+            .where(Message.conversation_id == parent.conversation_id)
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .limit(12)
+        ).all()
+    )
+    if not messages:
+        return task
+
+    kept: list[str] = []
+    used = 0
+    for message in messages:
+        content = (message.content or "").strip()
+        if not content:
+            continue
+        label = "用户" if message.role == "user" else "主专家"
+        block = f"{label}：{content}"
+        remaining = PARENT_CONTEXT_MAX_CHARS - used
+        if remaining <= 0:
+            break
+        if len(block) > remaining:
+            block = block[:remaining].rstrip() + "…"
+        kept.append(block)
+        used += len(block)
+
+    if not kept:
+        return task
+    kept.reverse()
+    context = "\n\n".join(kept)
+    return (
+        "以下是父任务的最近上下文，仅用于理解目标、事实与约束；"
+        "你只负责最后列出的委派任务。\n\n"
+        f"<parent_context>\n{context}\n</parent_context>\n\n"
+        f"<delegated_task>\n{task}\n</delegated_task>"
+    )
+
+
 async def run_subagent(
     db: Session,
     *,
@@ -113,6 +162,7 @@ async def run_subagent(
         raise AppError(ErrorCode.NOT_FOUND, "目标 Agent 不存在", status_code=404)
 
     parent = db.get(Run, parent_run_id)
+    child_task = _task_with_parent_context(db, parent, task)
     conversation = Conversation(
         agent_id=agent.id,
         title=f"子任务：{task[:40]}",
@@ -129,7 +179,7 @@ async def run_subagent(
     run_token = run_id_var.set(child_run_id)
     depth_token = _depth_var.set(depth + 1)
     try:
-        _, answer = await AgentRuntime().respond(db, conversation, task, parent_run_id=parent_run_id)
+        _, answer = await AgentRuntime().respond(db, conversation, child_task, parent_run_id=parent_run_id)
     except ApprovalRequired as exc:
         # 子运行暂停 → 父运行也暂停在**同一次 spawn 调用**上：把 run_id 换成父运行，
         # approval_id 保持子审批那条。审批端点续跑完子运行后，会把子运行的最终回答
