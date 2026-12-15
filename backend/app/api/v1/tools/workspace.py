@@ -173,7 +173,7 @@ def _workspace_agent(db: Session, principal: Principal, agent_id: str) -> Agent:
     if agent.local_directory_access == "deny" or not agent.local_directory_grant_key:
         raise AppError(
             ErrorCode.POLICY_DENIED,
-            "该 Agent 没有开启本地目录权限",
+            "目录授权已失效，请先禁止访问并重新授权",
             status_code=403,
         )
     current = local_directory_grant_key()
