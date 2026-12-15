@@ -37,6 +37,7 @@ import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import type {Agent, Artifact, Conversation, KnowledgeDocumentMetadata, Message} from "../../types";
 import {ChatComposer} from "./composer/ChatComposer";
 import {ToolPreflight} from "./ToolPreflight";
+import {AgentOverview} from "./AgentOverview";
 import {ResumeWork} from "./ResumeWork";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
@@ -401,6 +402,7 @@ export function ChatPanel({
                 </small>
               </div>
               <div className="chat-actions">
+                {activeAgent && <AgentOverview agent={activeAgent} />}
                 {activeAgent && (
                   <ToolPreflight agentId={activeAgent.id} mode={mode} conversationId={conversation.id} />
                 )}
