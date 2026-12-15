@@ -32,7 +32,7 @@ from .types import Reply, RunResult
 _REPEAT_WARNING_TURNS = 4
 _REPEAT_STOP_TURNS = 8
 _EXPLORATION_WARNING_TURNS = 12
-_EXPLORATION_STOP_TURNS = 24
+_EXPLORATION_STOP_TURNS = 1000
 _INSPECTION_TOOLS = frozenset({
     "artifact.read", "browser.capture_layout", "browser.dom_tree",
     "local_directory.glob", "local_directory.grep", "local_directory.list",

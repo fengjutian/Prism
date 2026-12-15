@@ -105,17 +105,17 @@ def test_write_resets_repeated_inspection_detection():
 def test_exploration_budget_counts_distinct_inspections():
     replies = [
         Reply(tool_calls=(ToolCall(id=str(index), name="local_directory.stat", arguments={"path": str(index)}),))
-        for index in range(26)
+        for index in range(1002)
     ]
     model, tools = ScriptedModel(*replies), ScriptedTools()
-    events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=30)))
+    events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=1002)))
     assert any(
         "最小可交付版本" in message["content"]
         for message in model.calls[12]
         if message.get("role") == "user"
     )
     assert [event.reason for event in events if isinstance(event, LimitReached)] == ["exploration_turns"]
-    assert len(tools.calls) == 24
+    assert len(tools.calls) == 1000
 
 
 def test_implementation_resets_exploration_budget():

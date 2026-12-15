@@ -104,7 +104,7 @@ class Settings(BaseSettings):
     # 「还在查资料」时就把额度烧完，连收尾回答的一轮都不剩——默认值
     # 因此按「探索 → 实现 → 验证」一个最小闭环来定，不再按单轮问答来定。
     # 成本敏感部署可以用运行时配置调回小值（上限见 runtime_config）。
-    max_tool_iterations: int = 24
+    max_tool_iterations: int = 1000
     # ---- 运行时硬上限（时长 / 工具调用次数）----
     # 与 max_tool_iterations 的区别：轮次管「模型往返几次」，这两项管
     # 「一次运行最多跑多久、最多真正执行多少次工具」。
