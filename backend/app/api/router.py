@@ -30,6 +30,7 @@ from app.api.v1.agents.agent_version import router as agent_version_router
 from app.api.v1.agents.avatar import router as avatar_router
 from app.api.v1.agents.avatar_upload import router as avatar_upload_router
 from app.api.v1.agents.avatar_upload import unavailable_router as avatar_upload_unavailable
+from app.api.v1.agents.expert_intelligence import router as expert_intelligence_router
 from app.api.v1.agents.expert_market import router as expert_market_router
 from app.api.v1.agents.mcp_gateway import router as agent_mcp_router
 from app.api.v1.agents.persona import router as persona_router
@@ -157,6 +158,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(agent_version_router)
     app.include_router(agent_release_router)
     app.include_router(agent_template_router)
+    app.include_router(expert_intelligence_router)
     app.include_router(expert_market_router)
     app.include_router(persona_router)
     app.include_router(secret_router)

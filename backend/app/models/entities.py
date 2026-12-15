@@ -739,6 +739,30 @@ class RunCost(TenantScoped):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
+class ExpertPerformanceEvent(TenantScoped):
+    """专家执行结果的不可变样本，供评分、路由和失败分析使用。"""
+
+    __tablename__ = "expert_performance_events"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "run_id", name="uq_expert_performance_tenant_run"),
+        Index("ix_expert_performance_tenant_agent_created", "tenant_id", "agent_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    agent_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    reviewer_agent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    run_id: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    task_risk: Mapped[str] = mapped_column(String(16), nullable=False, default="low")
+    quality_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    accepted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    retried: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reviewed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    expert_runs: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failure_codes: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+
+
 class ToolDefinition(TenantScoped):
     """工具注册表条目。
 

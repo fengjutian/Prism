@@ -424,6 +424,21 @@ async def run_subagent(
             quality["issues"] = [*quality["issues"], "expert_run_budget_exhausted"]
 
     failures = classify_delivery_failures(quality, review)
+    metrics = execution_metrics(started_at=started_at, run_count=run_count, quality=quality)
+    from app.services.agents.expert_intelligence import record_performance
+
+    performance_event = record_performance(
+        db,
+        agent_id=agent.id,
+        reviewer_agent_id=reviewer.id if reviewer is not None else None,
+        run_id=retry_run_id or child_run_id,
+        task_risk=str(task_risk["level"]),
+        quality=quality,
+        retry_count=1 if retry_run_id else 0,
+        reviewed=review is not None,
+        metrics=metrics,
+        failures=failures,
+    )
 
     return {
         "answer": answer.content,
@@ -441,7 +456,8 @@ async def run_subagent(
             "max_expert_runs": max_expert_runs,
         },
         "failures": failures,
-        "metrics": execution_metrics(started_at=started_at, run_count=run_count, quality=quality),
+        "metrics": metrics,
+        "performance_event_id": performance_event.id,
         "agent_id": agent.id,
         "agent_name": agent.name,
         "conversation_id": conversation.id,

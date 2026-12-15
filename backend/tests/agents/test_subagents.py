@@ -364,6 +364,7 @@ def test_subagent_uses_independent_reviewer(client, agent, conversation, monkeyp
     assert payload["metrics"]["expert_runs"] == 2
     assert payload["governance"]["quality_mode"] == "auto"
     assert payload["failures"] == []
+    assert payload["performance_event_id"]
 
 
 def test_subagent_respects_expert_run_budget(client, agent, conversation, monkeypatch):

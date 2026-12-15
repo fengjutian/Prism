@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models.agents import Agent
+from app.models.base import now_utc
+from app.models.entities import ExpertPerformanceEvent
+
+
+@dataclass(slots=True)
+class ExpertScorecard:
+    agent_id: str
+    agent_name: str
+    samples: int
+    accepted_rate: float
+    average_quality: float
+    retry_rate: float
+    review_rate: float
+    average_duration_ms: int
+    score: float
+    confidence: float
+
+
+def record_performance(
+    db: Session,
+    *,
+    agent_id: str,
+    reviewer_agent_id: str | None,
+    run_id: str,
+    task_risk: str,
+    quality: dict[str, Any],
+    retry_count: int,
+    reviewed: bool,
+    metrics: dict[str, Any],
+    failures: list[dict[str, Any]],
+) -> ExpertPerformanceEvent:
+    existing = db.scalar(select(ExpertPerformanceEvent).where(ExpertPerformanceEvent.run_id == run_id))
+    if existing is not None:
+        return existing
+    event = ExpertPerformanceEvent(
+        agent_id=agent_id,
+        reviewer_agent_id=reviewer_agent_id,
+        run_id=run_id,
+        task_risk=task_risk,
+        quality_score=max(0, min(100, int(quality.get("score") or 0))),
+        accepted=bool(quality.get("accepted")),
+        retried=retry_count > 0,
+        reviewed=reviewed,
+        expert_runs=max(1, int(metrics.get("expert_runs") or 1)),
+        duration_ms=max(0, int(metrics.get("duration_ms") or 0)),
+        failure_codes=[str(item.get("code")) for item in failures if item.get("code")][:50],
+    )
+    db.add(event)
+    db.flush()
+    return event
+
+
+def scorecards(db: Session, *, days: int = 90) -> list[ExpertScorecard]:
+    since = now_utc() - timedelta(days=max(1, min(days, 365)))
+    events = list(
+        db.scalars(
+            select(ExpertPerformanceEvent)
+            .where(ExpertPerformanceEvent.created_at >= since)
+            .order_by(ExpertPerformanceEvent.created_at.desc())
+        )
+    )
+    agents = {item.id: item.name for item in db.scalars(select(Agent))}
+    grouped: dict[str, list[ExpertPerformanceEvent]] = {}
+    for event in events:
+        grouped.setdefault(event.agent_id, []).append(event)
+    cards: list[ExpertScorecard] = []
+    for agent_id, rows in grouped.items():
+        samples = len(rows)
+        accepted_rate = sum(row.accepted for row in rows) / samples
+        average_quality = sum(row.quality_score for row in rows) / samples
+        retry_rate = sum(row.retried for row in rows) / samples
+        review_rate = sum(row.reviewed for row in rows) / samples
+        average_duration_ms = round(sum(row.duration_ms for row in rows) / samples)
+        raw_score = accepted_rate * 55 + average_quality * 0.35 + (1 - retry_rate) * 10
+        confidence = min(1.0, samples / 20)
+        score = 50 + (raw_score - 50) * confidence
+        cards.append(
+            ExpertScorecard(
+                agent_id=agent_id,
+                agent_name=agents.get(agent_id, "已删除专家"),
+                samples=samples,
+                accepted_rate=round(accepted_rate, 4),
+                average_quality=round(average_quality, 2),
+                retry_rate=round(retry_rate, 4),
+                review_rate=round(review_rate, 4),
+                average_duration_ms=average_duration_ms,
+                score=round(score, 2),
+                confidence=round(confidence, 4),
+            )
+        )
+    return sorted(cards, key=lambda item: (item.score, item.samples), reverse=True)
+
+
+def recommend(db: Session, *, days: int = 90, limit: int = 5) -> list[ExpertScorecard]:
+    return scorecards(db, days=days)[: max(1, min(limit, 20))]
