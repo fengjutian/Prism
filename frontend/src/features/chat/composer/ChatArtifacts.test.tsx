@@ -99,8 +99,9 @@ describe("产物抽屉", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    expect(listing).toHaveBeenCalledWith(expect.objectContaining({agent_id: "agent-1", offset: 0}));
-    expect(listing).toHaveBeenCalledWith(expect.objectContaining({agent_id: "agent-1", offset: 200}));
+    expect(listing).toHaveBeenCalledWith(expect.objectContaining({conversation_id: "conv-1", offset: 0}));
+    expect(listing).toHaveBeenCalledWith(expect.objectContaining({conversation_id: "conv-1", offset: 200}));
+    expect(listing.mock.calls.every(([params]) => params?.agent_id === undefined)).toBe(true);
     expect(document.querySelectorAll(".artifact-drawer-item")).toHaveLength(205);
     expect(document.body.textContent).toContain("screenshots/octop-204.txt");
     // 标签上要有总数，避免「只显示了一部分」看不出来。

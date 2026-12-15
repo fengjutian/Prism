@@ -13,7 +13,18 @@ import {
   Tag,
   Typography,
 } from "@ui/kit";
-import {Bot, History, PanelLeftClose, PanelLeftOpen, Pencil, Sparkles, Trash2, Wrench} from "lucide-react";
+import {
+  Bot,
+  GitFork,
+  History,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil,
+  Sparkles,
+  Trash2,
+  WandSparkles,
+  Wrench,
+} from "lucide-react";
 import {ConversationApprovals} from "../approvals/ConversationApprovals";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {api} from "../../api";
@@ -402,6 +413,7 @@ export function ChatPanel({
                     source={currentTitle ?? conversation.title}
                     disabled={busy || preparing || !messages.some((message) => message.role === "user")}
                     onApply={(title) => renameConversation(conversation.id, title)}
+                    icon={<WandSparkles size={14} aria-hidden="true" />}
                   />
                 )}
                 <ChatArtifacts
@@ -422,7 +434,12 @@ export function ChatPanel({
                 >
                   {t("历史")}
                 </Button>
-                <Button size="small" onClick={forkCurrent} title={t("复制整个会话到新分支")}>
+                <Button
+                  size="small"
+                  icon={<GitFork size={14} aria-hidden="true" />}
+                  onClick={forkCurrent}
+                  title={t("复制整个会话到新分支")}
+                >
                   {t("分叉")}
                 </Button>
                 <Button

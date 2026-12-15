@@ -1,6 +1,7 @@
 import {useEffect, useState} from "react";
 import {Link} from "react-router-dom";
 import {Button, Modal} from "@ui/kit";
+import {Wrench} from "lucide-react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -48,7 +49,7 @@ export function ToolPreflight({
   }, [open, agentId, mode, conversationId]);
   return (
     <>
-      <Button size="small" onClick={() => setOpen(true)}>
+      <Button size="small" icon={<Wrench size={14} aria-hidden="true" />} onClick={() => setOpen(true)}>
         {t("检查工具")}
       </Button>
       <Modal title={t("检查工具")} open={open} onCancel={() => setOpen(false)} footer={null}>

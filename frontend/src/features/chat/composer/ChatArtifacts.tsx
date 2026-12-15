@@ -1,4 +1,4 @@
-import {FileText, FolderTree, Inbox, RefreshCw} from "lucide-react";
+import {FileText, FolderTree, Inbox, PackageOpen, RefreshCw} from "lucide-react";
 import {useEffect, useState} from "react";
 import {api, downloadArtifact, downloadWorkspaceFile} from "../../../api";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
@@ -50,7 +50,7 @@ export function ChatArtifacts({
       const collected: Artifact[] = [];
       let reported = 0;
       for (let offset = 0; offset < maxItems; offset += pageSize) {
-        const result = await api.artifacts({agent_id: agentId, limit: pageSize, offset});
+        const result = await api.artifacts({conversation_id: conversationId, limit: pageSize, offset});
         if (!active) return;
         reported = result.total;
         collected.push(...result.items);
@@ -69,7 +69,7 @@ export function ChatArtifacts({
     return () => {
       active = false;
     };
-  }, [agentId, open, retry, busy]);
+  }, [conversationId, open, retry, busy]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: retry/busy 是重新拉取的信号
   useEffect(() => {
@@ -119,7 +119,7 @@ export function ChatArtifacts({
 
   return (
     <>
-      <Button size="small" onClick={() => setOpen(true)}>
+      <Button size="small" icon={<PackageOpen size={14} aria-hidden="true" />} onClick={() => setOpen(true)}>
         {t("产物")}
       </Button>
       <Drawer
