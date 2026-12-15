@@ -105,13 +105,10 @@ describe("帧 → 回调的映射", () => {
       handlers,
     );
 
-    expect(handlers.onToolResult).toHaveBeenCalledWith(
-      "spawn_subagent",
-      "failed",
-      undefined,
-      undefined,
-      {code: "model_provider_error", message: "专家模型暂时不可用"},
-    );
+    expect(handlers.onToolResult).toHaveBeenCalledWith("spawn_subagent", "failed", undefined, undefined, {
+      code: "model_provider_error",
+      message: "专家模型暂时不可用",
+    });
   });
 
   it("认不出的事件静默忽略，不打断这一帧", () => {

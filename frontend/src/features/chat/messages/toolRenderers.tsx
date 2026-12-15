@@ -290,7 +290,7 @@ export function ToolResultView({
     <div>
       <Typography.Text type="danger">{t("工具 {0} 执行未成功（{1}）", tool, status)}</Typography.Text>
       {(errorCode || errorMessage) && (
-        <Typography.Text type="danger" copyable={{text: errorMessage || errorCode}}>
+        <Typography.Text type="danger">
           {[errorCode, errorMessage].filter(Boolean).join("：")}
         </Typography.Text>
       )}
