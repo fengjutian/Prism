@@ -59,7 +59,7 @@ describe("UiLocaleProvider", () => {
     expect(buttonTexts()).toContain("OK");
     expect(buttonTexts()).toContain("Cancel");
 
-    const select = document.querySelector("select.ui-pagination-size");
+    const select = document.querySelector(".ui-pagination-size .ui-select-trigger");
     expect(select?.getAttribute("aria-label")).toBe("Rows per page");
     expect(select?.textContent).toContain("20 / page");
   });

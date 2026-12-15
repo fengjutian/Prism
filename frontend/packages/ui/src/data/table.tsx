@@ -7,6 +7,7 @@ import {useUiLocale} from "../internal/locale";
 import {Empty} from "./empty";
 import {Skeleton} from "./skeleton";
 import {Spin} from "./spin";
+import {Select} from "../form/select";
 
 export type ColumnType<T> = {
   title?: ReactNode;
@@ -338,18 +339,14 @@ export function Pagination({
   return (
     <div className={cx("ui-pagination", className)}>
       {showTotal && <span className="ui-pagination-total">{showTotal(total)}</span>}
-      <select
+      <Select
         className="ui-pagination-size"
         value={pageSize}
-        aria-label={locale.pageSize}
-        onChange={(event) => onChange(1, Number(event.target.value))}
-      >
-        {pageSizeOptions.map((size) => (
-          <option key={size} value={size}>
-            {locale.pageSizeOption(size)}
-          </option>
-        ))}
-      </select>
+        label={locale.pageSize}
+        size="small"
+        onChange={(value) => onChange(1, Number(value))}
+        options={pageSizeOptions.map((size) => ({value: size, label: locale.pageSizeOption(size)}))}
+      />
       <button
         type="button"
         className="ui-pagination-step"
