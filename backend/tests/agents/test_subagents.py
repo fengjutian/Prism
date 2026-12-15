@@ -17,6 +17,9 @@ SPAWN_SCHEMA = {
         "agent_id": {"type": "string"},
         "task": {"type": "string"},
         "require_quality": {"type": "boolean"},
+        "reviewer_agent_id": {"type": "string"},
+        "quality_mode": {"type": "string", "enum": ["auto", "required", "off"]},
+        "max_expert_runs": {"type": "integer"},
     },
     "required": ["task"],
     "additionalProperties": False,
@@ -74,7 +77,13 @@ def _allow(client, agent_id: str, tool_name: str = "spawn_subagent") -> None:
 
 
 def _delegate_call(
-    agent_id: str, task: str, call_id: str = "call_1", *, require_quality: bool = False
+    agent_id: str,
+    task: str,
+    call_id: str = "call_1",
+    *,
+    require_quality: bool = False,
+    reviewer_agent_id: str | None = None,
+    max_expert_runs: int | None = None,
 ) -> ModelReply:
     return ModelReply(
         text="",
@@ -82,7 +91,13 @@ def _delegate_call(
             ToolCall(
                 id=call_id,
                 name="spawn_subagent",
-                arguments={"agent_id": agent_id, "task": task, "require_quality": require_quality},
+                arguments={
+                    "agent_id": agent_id,
+                    "task": task,
+                    "require_quality": require_quality,
+                    **({"reviewer_agent_id": reviewer_agent_id} if reviewer_agent_id else {}),
+                    **({"max_expert_runs": max_expert_runs} if max_expert_runs else {}),
+                },
             ),
         ),
     )
@@ -296,6 +311,81 @@ def test_subagent_retries_low_quality_delivery_once(client, agent, conversation,
     assert payload["retry_run_id"] == payload["run_id"]
     assert payload["initial_run_id"] != payload["retry_run_id"]
     assert "missing_findings_or_artifacts" in provider.calls[2][-1]["content"]
+
+
+def test_subagent_uses_independent_reviewer(client, agent, conversation, monkeypatch):
+    child = _spawn_agent(client, "执行专家")
+    reviewer = _spawn_agent(client, "审查专家")
+    _register_spawn_tool(client)
+    _allow(client, agent["id"])
+    delivery = {
+        "status": "completed",
+        "summary": "已完成核验",
+        "findings": ["库存为 7 件"],
+        "evidence": ["库存系统 #42"],
+        "risks": [],
+        "artifacts": [],
+        "open_questions": [],
+        "claims": [{"claim": "库存为 7 件", "evidence": ["库存系统 #42"], "confidence": 0.99}],
+        "criteria": [
+            {"criterion": "核验库存", "passed": True, "evidence": ["库存系统 #42"], "reason": "已查询"}
+        ],
+    }
+    review = {
+        "verdict": "approved",
+        "summary": "证据与结论一致",
+        "issues": [],
+        "evidence_checks": [{"claim": "库存为 7 件", "supported": True, "reason": "记录一致"}],
+    }
+    provider = ScriptedProvider(
+        [
+            _delegate_call(
+                child["id"],
+                "核验库存",
+                require_quality=True,
+                reviewer_agent_id=reviewer["id"],
+            ),
+            ModelReply(text=json.dumps(delivery, ensure_ascii=False)),
+            ModelReply(text=json.dumps(review, ensure_ascii=False)),
+            ModelReply(text="审查通过"),
+        ]
+    )
+    _use(monkeypatch, provider)
+
+    _send(client, conversation["id"])
+
+    payload = json.loads(provider.calls[-1][-1]["content"])["result"]
+    assert payload["quality"]["accepted"] is True
+    assert payload["review"] == review
+    assert payload["reviewer_agent_id"] == reviewer["id"]
+    assert payload["review_run_id"]
+    assert payload["review_conversation_id"]
+    assert "不要默认信任执行者" in provider.calls[2][-1]["content"]
+    assert payload["metrics"]["expert_runs"] == 2
+    assert payload["governance"]["quality_mode"] == "auto"
+    assert payload["failures"] == []
+
+
+def test_subagent_respects_expert_run_budget(client, agent, conversation, monkeypatch):
+    child = _spawn_agent(client, "预算受限专家")
+    _register_spawn_tool(client)
+    _allow(client, agent["id"])
+    provider = ScriptedProvider(
+        [
+            _delegate_call(child["id"], "核验合同金额", require_quality=True, max_expert_runs=1),
+            ModelReply(text="大概没问题"),
+            ModelReply(text="已标记需要复核"),
+        ]
+    )
+    _use(monkeypatch, provider)
+
+    _send(client, conversation["id"])
+
+    payload = json.loads(provider.calls[-1][-1]["content"])["result"]
+    assert payload["retry_count"] == 0
+    assert payload["metrics"]["expert_runs"] == 1
+    assert payload["quality"]["accepted"] is False
+    assert "expert_run_budget_exhausted" in payload["quality"]["issues"]
 
 
 def test_subagent_without_parent_conversation_keeps_plain_task(agent):

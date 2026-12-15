@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import logging
 from contextvars import ContextVar
+from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
@@ -34,7 +35,15 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.models.entities import Agent, Conversation, Message, Run, ToolDefinition
-from app.services.agents.subagent_quality import assess_subagent_delivery, build_subagent_quality_retry_task
+from app.services.agents.subagent_quality import (
+    assess_subagent_delivery,
+    build_independent_review_task,
+    build_subagent_quality_retry_task,
+    classify_delivery_failures,
+    classify_subagent_task_risk,
+    execution_metrics,
+    normalize_independent_review,
+)
 from app.services.governance.approvals import ApprovalRequired
 
 logger = logging.getLogger(__name__)
@@ -56,6 +65,25 @@ SPAWN_TOOL_SCHEMA: dict[str, Any] = {
             "type": "boolean",
             "description": "为 true 时，首次交付未通过质量门会定向重试一次",
             "default": False,
+        },
+        "reviewer_agent_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 36,
+            "description": "可选的独立审查 Agent；必须与执行 Agent 不同",
+        },
+        "quality_mode": {
+            "type": "string",
+            "enum": ["auto", "required", "off"],
+            "default": "auto",
+            "description": "自动按任务风险启用质量门，或显式强制/关闭",
+        },
+        "max_expert_runs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "default": 3,
+            "description": "执行、重试和审查合计最多运行次数",
         },
     },
     "required": ["agent_id", "task"],
@@ -250,6 +278,7 @@ async def run_subagent(
     parent_run_id: str,
 ) -> dict[str, Any]:
     """执行一次子运行，返回可回灌给主模型的工具结果。"""
+    started_at = perf_counter()
     depth = current_depth()
     if depth >= max(1, settings.subagent_max_depth):
         raise AppError(
@@ -261,11 +290,21 @@ async def run_subagent(
     task = str(arguments.get("task") or "").strip()
     if not task:
         raise AppError(ErrorCode.VALIDATION_ERROR, "子代理任务不能为空", status_code=422)
+    task_risk = classify_subagent_task_risk(task)
+    quality_mode = str(arguments.get("quality_mode") or "auto")
+    max_expert_runs = max(1, min(3, int(arguments.get("max_expert_runs") or 3)))
 
     agent_id = arguments.get("agent_id")
     agent = db.get(Agent, str(agent_id)) if agent_id else None
     if agent is None:
         raise AppError(ErrorCode.NOT_FOUND, "目标 Agent 不存在", status_code=404)
+
+    reviewer_id = str(arguments.get("reviewer_agent_id") or "").strip()
+    reviewer = db.get(Agent, reviewer_id) if reviewer_id else None
+    if reviewer_id and reviewer is None:
+        raise AppError(ErrorCode.NOT_FOUND, "审查 Agent 不存在", status_code=404)
+    if reviewer is not None and reviewer.id == agent.id:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "审查 Agent 必须与执行 Agent 不同", status_code=422)
 
     parent = db.get(Run, parent_run_id)
     child_task = _task_with_parent_context(db, parent, task)
@@ -312,10 +351,15 @@ async def run_subagent(
         },
     )
     structured_result = _structured_result(answer.content)
-    require_quality = bool(arguments.get("require_quality"))
+    require_quality = bool(arguments.get("require_quality")) or quality_mode == "required"
+    if quality_mode == "auto":
+        require_quality = require_quality or task_risk["requires_quality"]
+    elif quality_mode == "off":
+        require_quality = False
     quality = assess_subagent_delivery(structured_result, require_criteria=require_quality)
+    run_count = 1
     retry_run_id: str | None = None
-    if require_quality and quality["needs_review"]:
+    if require_quality and quality["needs_review"] and run_count < max_expert_runs:
         retry_run_id = f"run_{uuid4().hex}"
         retry_run_token = run_id_var.set(retry_run_id)
         retry_depth_token = _depth_var.set(depth + 1)
@@ -334,6 +378,52 @@ async def run_subagent(
             run_id_var.reset(retry_run_token)
         structured_result = _structured_result(answer.content)
         quality = assess_subagent_delivery(structured_result, require_criteria=True)
+        run_count += 1
+
+    review: dict[str, Any] | None = None
+    review_run_id: str | None = None
+    review_conversation_id: str | None = None
+    if reviewer is not None and run_count < max_expert_runs:
+        review_conversation = Conversation(
+            agent_id=reviewer.id,
+            title=f"独立审查：{task[:36]}",
+            knowledge_filters=dict(parent.knowledge_filters or {}) if parent is not None else {},
+        )
+        db.add(review_conversation)
+        db.flush()
+        review_conversation_id = review_conversation.id
+        review_run_id = f"run_{uuid4().hex}"
+        review_run_token = run_id_var.set(review_run_id)
+        review_depth_token = _depth_var.set(depth + 1)
+        try:
+            review_task = build_independent_review_task(task, structured_result)
+            _, review_answer = await AgentRuntime().respond(
+                db, review_conversation, review_task, parent_run_id=parent_run_id
+            )
+        except ApprovalRequired as exc:
+            raise ApprovalRequired(
+                run_id=parent_run_id,
+                approval_id=exc.approval_id,
+                tool_name=SPAWN_TOOL_NAME,
+                iteration=exc.iteration,
+            ) from exc
+        finally:
+            reset_depth(review_depth_token)
+            run_id_var.reset(review_run_token)
+        review = normalize_independent_review(review_answer.content)
+        run_count += 1
+        if review["verdict"] != "approved":
+            quality = dict(quality)
+            quality["accepted"] = False
+            quality["needs_review"] = True
+            quality["issues"] = [*quality["issues"], f'independent_review_{review["verdict"]}']
+
+    if require_quality and quality["needs_review"] and run_count >= max_expert_runs:
+        quality = dict(quality)
+        if "expert_run_budget_exhausted" not in quality["issues"]:
+            quality["issues"] = [*quality["issues"], "expert_run_budget_exhausted"]
+
+    failures = classify_delivery_failures(quality, review)
 
     return {
         "answer": answer.content,
@@ -341,6 +431,17 @@ async def run_subagent(
         "quality": quality,
         "retry_count": 1 if retry_run_id else 0,
         "retry_run_id": retry_run_id,
+        "review": review,
+        "review_run_id": review_run_id,
+        "review_conversation_id": review_conversation_id,
+        "reviewer_agent_id": reviewer.id if reviewer is not None else None,
+        "governance": {
+            "task_risk": task_risk,
+            "quality_mode": quality_mode,
+            "max_expert_runs": max_expert_runs,
+        },
+        "failures": failures,
+        "metrics": execution_metrics(started_at=started_at, run_count=run_count, quality=quality),
         "agent_id": agent.id,
         "agent_name": agent.name,
         "conversation_id": conversation.id,

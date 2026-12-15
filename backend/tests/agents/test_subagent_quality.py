@@ -1,4 +1,8 @@
-from app.services.agents.subagent_quality import assess_subagent_delivery
+from app.services.agents.subagent_quality import (
+    assess_subagent_delivery,
+    classify_delivery_failures,
+    classify_subagent_task_risk,
+)
 
 
 def test_complete_evidenced_delivery_is_accepted():
@@ -69,3 +73,26 @@ def test_required_criteria_and_claim_evidence_are_enforced():
     assert quality["accepted"] is False
     assert quality["score"] == 45
     assert quality["issues"] == ["claims_without_evidence", "failed_acceptance_criteria"]
+
+
+def test_high_risk_task_automatically_requires_quality():
+    risk = classify_subagent_task_risk("审核合同金额并发送给客户")
+    assert risk["level"] == "high"
+    assert risk["requires_quality"] is True
+    assert risk["reasons"] == ["金额", "合同", "发送"]
+
+
+def test_quality_issues_have_stable_failure_categories():
+    failures = classify_delivery_failures(
+        {"issues": ["claims_without_evidence", "missing_criteria_evaluation"]},
+        {"verdict": "revise"},
+    )
+    assert failures == [
+        {"code": "claims_without_evidence", "category": "unsupported_claim", "recoverable": True},
+        {
+            "code": "missing_criteria_evaluation",
+            "category": "incomplete_criteria",
+            "recoverable": True,
+        },
+        {"code": "independent_review_revise", "category": "independent_review", "recoverable": True},
+    ]
