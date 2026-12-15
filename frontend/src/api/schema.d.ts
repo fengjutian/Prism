@@ -3222,6 +3222,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/expert-intelligence/scorecards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Scorecards */
+        get: operations["list_scorecards_api_v1_expert_intelligence_scorecards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expert-intelligence/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recommendations */
+        get: operations["recommendations_api_v1_expert_intelligence_recommendations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expert-intelligence/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Events */
+        get: operations["list_events_api_v1_expert_intelligence_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/expert-packages/publish": {
         parameters: {
             query?: never;
@@ -5641,6 +5692,24 @@ export interface paths {
          * @description 设置默认模型。传空串等于取消设置，回落到 `MODEL_NAME`。
          */
         put: operations["update_default_model_api_v1_models_default_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/failover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Failover Policy */
+        get: operations["read_failover_policy_api_v1_models_failover_get"];
+        /** Update Failover Policy */
+        put: operations["update_failover_policy_api_v1_models_failover_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8998,6 +9067,45 @@ export interface components {
         ErrorEnvelope: {
             error: components["schemas"]["ErrorDetail"];
         };
+        /** ExpertEventPage */
+        ExpertEventPage: {
+            /** Items */
+            items: components["schemas"]["ExpertEventRead"][];
+            /** Total */
+            total: number;
+        };
+        /** ExpertEventRead */
+        ExpertEventRead: {
+            /** Id */
+            id: string;
+            /** Agent Id */
+            agent_id: string;
+            /** Reviewer Agent Id */
+            reviewer_agent_id: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Task Risk */
+            task_risk: string;
+            /** Quality Score */
+            quality_score: number;
+            /** Accepted */
+            accepted: boolean;
+            /** Retried */
+            retried: boolean;
+            /** Reviewed */
+            reviewed: boolean;
+            /** Expert Runs */
+            expert_runs: number;
+            /** Duration Ms */
+            duration_ms: number;
+            /** Failure Codes */
+            failure_codes: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ExpertInstallRequest */
         ExpertInstallRequest: {
             /** Version */
@@ -9062,6 +9170,29 @@ export interface components {
             /** Version Id */
             version_id: string;
         };
+        /** ExpertScorecardRead */
+        ExpertScorecardRead: {
+            /** Agent Id */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Samples */
+            samples: number;
+            /** Accepted Rate */
+            accepted_rate: number;
+            /** Average Quality */
+            average_quality: number;
+            /** Retry Rate */
+            retry_rate: number;
+            /** Review Rate */
+            review_rate: number;
+            /** Average Duration Ms */
+            average_duration_ms: number;
+            /** Score */
+            score: number;
+            /** Confidence */
+            confidence: number;
+        };
         /** ExpertUninstallResult */
         ExpertUninstallResult: {
             /** Package */
@@ -9086,6 +9217,19 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * FailoverPolicy
+         * @description Machine-local ordered fallback chain for one logical model.
+         */
+        FailoverPolicy: {
+            /**
+             * Primary Model
+             * @default
+             */
+            primary_model: string;
+            /** Fallback Models */
+            fallback_models?: string[];
         };
         /**
          * FlowReportAction
@@ -25985,6 +26129,112 @@ export interface operations {
             };
         };
     };
+    list_scorecards_api_v1_expert_intelligence_scorecards_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpertScorecardRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recommendations_api_v1_expert_intelligence_recommendations_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpertScorecardRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_events_api_v1_expert_intelligence_events_get: {
+        parameters: {
+            query?: {
+                agent_id?: string | null;
+                accepted?: boolean | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpertEventPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     publish_package_api_v1_expert_packages_publish_post: {
         parameters: {
             query?: never;
@@ -35604,6 +35854,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DefaultModelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_failover_policy_api_v1_models_failover_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailoverPolicy"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_failover_policy_api_v1_models_failover_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailoverPolicy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailoverPolicy"];
                 };
             };
             /** @description Validation Error */

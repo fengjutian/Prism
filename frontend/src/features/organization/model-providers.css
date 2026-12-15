@@ -9,6 +9,12 @@
   border: 0;
 }
 
+.model-config-tabs > .ui-tabs-content > .ui-tabs-pane {
+  min-width: 0;
+  padding: var(--workspace-padding);
+  overflow: auto;
+}
+
 .model-provider-setup {
   margin-block-end: 16px;
 }
@@ -68,7 +74,7 @@
 }
 
 .model-failover-panel {
-  margin-block: 16px;
+  margin: 0;
 }
 
 .model-failover-panel .model-provider-heading {

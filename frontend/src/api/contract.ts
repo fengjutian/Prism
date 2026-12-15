@@ -9,6 +9,7 @@ import type {
   AdminOverview,
   Agent,
   AgentAccess,
+  AgentCapabilityReadiness,
   AgentRelease,
   AgentRestoreResult,
   AgentTemplate,
@@ -145,6 +146,7 @@ type DeepDefined<T> = T extends (infer U)[] ? DeepDefined<U>[] : T extends objec
 type _AdminOverview = Expect<Extends<DeepDefined<S["AdminOverview"]>, AdminOverview>>;
 type _Agent = Expect<Extends<DeepDefined<S["AgentRead"]>, Agent>>;
 type _AgentAccess = Expect<Extends<DeepDefined<S["AgentAccessRead"]>, AgentAccess>>;
+type _AgentCapabilityReadiness = Expect<Extends<DeepDefined<S["AgentCapabilityReadinessRead"]>, AgentCapabilityReadiness>>;
 type _AgentRelease = Expect<Extends<DeepDefined<S["AgentReleaseRead"]>, AgentRelease>>;
 type _AgentRestoreResult = Expect<Extends<DeepDefined<S["AgentRestoreResult"]>, AgentRestoreResult>>;
 type _AgentTemplate = Expect<Extends<DeepDefined<S["AgentTemplateRead"]>, AgentTemplate>>;

@@ -3,7 +3,7 @@ import {useEffect, useMemo, useState} from "react";
 import {Plus, Plug} from "lucide-react";
 import {api} from "../../api";
 import {Button, Dialog, Input, Table} from "@ui/controls";
-import {App} from "@ui/kit";
+import {App, Tabs} from "@ui/kit";
 import type {LocalModelProvider, ModelFailoverPolicy, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {
@@ -314,136 +314,159 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
 
   return (
     <>
-      <section className="knowledge-list-panel model-provider-setup" aria-label={t("供应商预设")}>
-        <div className="model-provider-heading">
-          <h3>{t("模型供应商")}</h3>
-          <Button disabled={loading || !!loadError} onClick={() => open(blank)}>
-            <Plus size={16} aria-hidden="true" />
-            {t("自定义供应商")}
-          </Button>
-        </div>
-        <div className="model-provider-grid">
-          {presets.map((preset) => {
-            const existing = providers.find((item) => item.id === preset.id);
-            return (
-              <Button
-                key={preset.id}
-                className="model-provider-card"
-                disabled={loading || !!loadError}
-                aria-label={`${preset.name} · ${t(existing ? "编辑" : "配置")}`}
-                onClick={() => openPreset(preset)}
-              >
-                <Plug size={18} aria-hidden="true" />
-                <span>
-                  <strong>{preset.name}</strong>
-                  <small>{t(existing ? "编辑" : "配置")}</small>
-                </span>
-              </Button>
-            );
-          })}
-        </div>
-      </section>
-      <section className="knowledge-list-panel default-model-panel">
-        <div className="knowledge-list-toolbar">
-          <Input
-            list="default-model-options"
-            value={defaultModel}
-            maxLength={120}
-            aria-label={t("默认模型")}
-            placeholder={t("例如 local:deepseek:deepseek-v4-pro")}
-            onChange={(event) => setDefaultModel(event.target.value)}
-          />
-          <datalist id="default-model-options">
-            {modelOptions.map((model) => (
-              <option key={model} value={model} />
-            ))}
-          </datalist>
-          <Button variant="primary" disabled={savingDefault} onClick={() => void saveDefault()}>
-            {savingDefault ? t("保存中…") : t("保存默认模型")}
-          </Button>
-        </div>
-        <p className="muted">{t("新建 Agent 时未指定模型就用它；清空后保存等于取消设置。")}</p>
-        <p className="muted" role="status">
-          {defaultModelHint()}
-        </p>
-      </section>
-      <section className="knowledge-list-panel model-failover-panel" aria-label={t("自动模型切换")}>
-        <div className="model-provider-heading">
-          <div>
-            <h3>{t("自动模型切换")}</h3>
-            <p className="muted">{t("主模型在重试后仍遇到 429、5xx 或上游不可用时，按顺序尝试备用模型。")}</p>
-          </div>
-          <Button variant="primary" disabled={savingFailover} onClick={() => void saveFailover()}>
-            {savingFailover ? t("保存中…") : t("保存切换策略")}
-          </Button>
-        </div>
-        <div className="model-failover-fields">
-          <label>
-            {t("主模型")}
-            <Input
-              list="default-model-options"
-              value={failover.primary_model}
-              maxLength={120}
-              placeholder={t("留空并保存可关闭自动切换")}
-              onChange={(event) => setFailover({...failover, primary_model: event.target.value})}
-            />
-          </label>
-          <label>
-            {t("备用模型（每行一个，按顺序尝试）")}
-            <ShadTextarea
-              className="ctl-input"
-              rows={3}
-              value={fallbackText}
-              placeholder={"local:deepseek:deepseek-v4-pro\nlocal:deepseek:deepseek-flash"}
-              onChange={(event) => setFallbackText(event.target.value)}
-            />
-          </label>
-        </div>
-      </section>
-      <section className="knowledge-list-panel" aria-busy={loading}>
-        <Table aria-label={t("模型供应商")}>
-          <thead>
-            <tr>
-              {["名称", "API 地址", "密钥", "状态", "模型", "操作"].map((label) => (
-                <th key={label} scope="col">
-                  {t(label)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {providers.map((item) => (
-              <tr key={item.id}>
-                <td>{item.name}</td>
-                <td>{item.base_url}</td>
-                <td>{t(item.has_key ? "已配置" : "未配置")}</td>
-                <td>{t(item.enabled ? "启用" : "停用")}</td>
-                <td>{item.models.length}</td>
-                <td>
-                  <Button variant="link" onClick={() => open(item, true)}>
-                    {t("编辑")}
+      <Tabs
+        className="workspace-tabs model-config-tabs"
+        items={[
+          {
+            key: "providers",
+            label: t("模型供应商"),
+            children: (
+              <>
+                <section className="knowledge-list-panel model-provider-setup" aria-label={t("供应商预设")}>
+                  <div className="model-provider-heading">
+                    <h3>{t("模型供应商")}</h3>
+                    <Button disabled={loading || !!loadError} onClick={() => open(blank)}>
+                      <Plus size={16} aria-hidden="true" />
+                      {t("自定义供应商")}
+                    </Button>
+                  </div>
+                  <div className="model-provider-grid">
+                    {presets.map((preset) => {
+                      const existing = providers.find((item) => item.id === preset.id);
+                      return (
+                        <Button
+                          key={preset.id}
+                          className="model-provider-card"
+                          disabled={loading || !!loadError}
+                          aria-label={`${preset.name} · ${t(existing ? "编辑" : "配置")}`}
+                          onClick={() => openPreset(preset)}
+                        >
+                          <Plug size={18} aria-hidden="true" />
+                          <span>
+                            <strong>{preset.name}</strong>
+                            <small>{t(existing ? "编辑" : "配置")}</small>
+                          </span>
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </section>
+                <section className="knowledge-list-panel default-model-panel">
+                  <div className="knowledge-list-toolbar">
+                    <Input
+                      list="default-model-options"
+                      value={defaultModel}
+                      maxLength={120}
+                      aria-label={t("默认模型")}
+                      placeholder={t("例如 local:deepseek:deepseek-v4-pro")}
+                      onChange={(event) => setDefaultModel(event.target.value)}
+                    />
+                    <datalist id="default-model-options">
+                      {modelOptions.map((model) => (
+                        <option key={model} value={model} />
+                      ))}
+                    </datalist>
+                    <Button variant="primary" disabled={savingDefault} onClick={() => void saveDefault()}>
+                      {savingDefault ? t("保存中…") : t("保存默认模型")}
+                    </Button>
+                  </div>
+                  <p className="muted">{t("新建 Agent 时未指定模型就用它；清空后保存等于取消设置。")}</p>
+                  <p className="muted" role="status">
+                    {defaultModelHint()}
+                  </p>
+                </section>
+                <section className="knowledge-list-panel" aria-busy={loading}>
+                  <Table aria-label={t("模型供应商")}>
+                    <thead>
+                      <tr>
+                        {["名称", "API 地址", "密钥", "状态", "模型", "操作"].map((label) => (
+                          <th key={label} scope="col">
+                            {t(label)}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {providers.map((item) => (
+                        <tr key={item.id}>
+                          <td>{item.name}</td>
+                          <td>{item.base_url}</td>
+                          <td>{t(item.has_key ? "已配置" : "未配置")}</td>
+                          <td>{t(item.enabled ? "启用" : "停用")}</td>
+                          <td>{item.models.length}</td>
+                          <td>
+                            <Button variant="link" onClick={() => open(item, true)}>
+                              {t("编辑")}
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                      {loadError && (
+                        <tr>
+                          <td colSpan={6}>
+                            <span role="alert">
+                              {t("模型供应商")} · {t("数据未加载")} · {loadError}
+                            </span>{" "}
+                            <Button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+                              {t("重试")}
+                            </Button>
+                          </td>
+                        </tr>
+                      )}
+                      {!providers.length && !loadError && (
+                        <tr>
+                          <td colSpan={6}>{t(loading ? "加载中…" : "还没有模型供应商。")}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </Table>
+                </section>
+              </>
+            ),
+          },
+          {
+            key: "failover",
+            label: t("自动模型切换"),
+            children: (
+              <section className="knowledge-list-panel model-failover-panel" aria-label={t("自动模型切换")}>
+                <div className="model-provider-heading">
+                  <div>
+                    <h3>{t("自动模型切换")}</h3>
+                    <p className="muted">
+                      {t("主模型在重试后仍遇到 429、5xx 或上游不可用时，按顺序尝试备用模型。")}
+                    </p>
+                  </div>
+                  <Button variant="primary" disabled={savingFailover} onClick={() => void saveFailover()}>
+                    {savingFailover ? t("保存中…") : t("保存切换策略")}
                   </Button>
-                </td>
-              </tr>
-            ))}
-            {loadError && (
-              <tr>
-                <td colSpan={6}>
-                  <span role="alert">
-                    {t("模型供应商")} · {t("数据未加载")} · {loadError}
-                  </span>{" "}
-                  <Button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>{t("重试")}</Button>
-                </td>
-              </tr>
-            )}
-            {!providers.length && !loadError && (
-              <tr>
-                <td colSpan={6}>{t(loading ? "加载中…" : "还没有模型供应商。")}</td>
-              </tr>
-            )}
-          </tbody>
-        </Table>
-      </section>
+                </div>
+                <div className="model-failover-fields">
+                  <label>
+                    {t("主模型")}
+                    <Input
+                      list="default-model-options"
+                      value={failover.primary_model}
+                      maxLength={120}
+                      placeholder={t("留空并保存可关闭自动切换")}
+                      onChange={(event) => setFailover({...failover, primary_model: event.target.value})}
+                    />
+                  </label>
+                  <label>
+                    {t("备用模型（每行一个，按顺序尝试）")}
+                    <ShadTextarea
+                      className="ctl-input"
+                      rows={3}
+                      value={fallbackText}
+                      placeholder={"local:deepseek:deepseek-v4-pro\nlocal:deepseek:deepseek-flash"}
+                      onChange={(event) => setFallbackText(event.target.value)}
+                    />
+                  </label>
+                </div>
+              </section>
+            ),
+          },
+        ]}
+      />
       {draft && (
         <Dialog
           open
