@@ -119,6 +119,12 @@ def test_subagent_requires_name_and_prompt():
     assert meta.subagents[0].name == "好"
 
 
+def test_expert_tool_contract_is_parsed_and_deduplicated():
+    meta = expert_meta.parse_expert_meta("x", {"tools": ["web_fetch", "web_fetch", "web_search"]})
+    assert meta is not None
+    assert meta.tools == ("web_fetch", "web_search")
+
+
 # ---------------------------------------------------------------------------
 # 创建 Agent 时落地
 # ---------------------------------------------------------------------------
@@ -226,6 +232,15 @@ def test_bundled_skill_is_bound_when_it_exists(client):
     )
     assert response.status_code == 201, response.text
     assert expected == response.json()["agent"]["skill_names"]
+
+
+def test_expert_tool_contract_is_bound_to_agent(client):
+    response = client.post(
+        "/api/v1/agent-templates/agents-orchestrator/instantiate",
+        json={"locale": "zh"},
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["agent"]["tool_names"] == ["agent_list", "spawn_subagent"]
 
 
 def test_missing_bundled_skill_does_not_block_creation(client, monkeypatch):

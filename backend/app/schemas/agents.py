@@ -183,6 +183,7 @@ class AgentCapabilityReadinessRead(BaseModel):
     disabled_skills: list[str] = Field(default_factory=list)
     available_tools: list[str] = Field(default_factory=list)
     denied_tools: list[str] = Field(default_factory=list)
+    unavailable_tools: list[str] = Field(default_factory=list)
     missing_secrets: list[str] = Field(default_factory=list)
     tool_scope: Literal["bound", "all_enabled"]
 
@@ -202,6 +203,7 @@ class AgentTemplateRead(BaseModel):
     welcome_message: str = ""
     quick_prompts: list[QuickPromptRead] = Field(default_factory=list)
     bundled_skills: list[str] = Field(default_factory=list)
+    bundled_tools: list[str] = Field(default_factory=list)
     bundled_subagents: list[str] = Field(default_factory=list)
     # 默认专家：会被「添加默认专家」一键装进工作区。
     default_expert: bool = False

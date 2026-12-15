@@ -5,6 +5,8 @@ import pytest
 from app.core.config import settings
 from app.core.model_capabilities import ModelCapabilities
 from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
+from app.db.session import SessionLocal
+from app.models.entities import Agent
 
 
 def test_create_agent_fills_default_model_and_prompt(client):
@@ -77,6 +79,7 @@ def test_agent_capability_readiness_reports_policy_state(client, agent, echo_too
         "disabled_skills": [],
         "available_tools": ["echo"],
         "denied_tools": [],
+        "unavailable_tools": [],
         "missing_secrets": [],
         "tool_scope": "bound",
     }
@@ -89,6 +92,18 @@ def test_agent_capability_readiness_reports_denied_bound_tool(client, agent, ech
     assert report["status"] == "degraded"
     assert report["available_tools"] == []
     assert report["denied_tools"] == ["echo"]
+
+
+def test_agent_capability_readiness_reports_unavailable_bound_tool(client, agent):
+    with SessionLocal() as db:
+        row = db.get(Agent, agent["id"])
+        assert row is not None
+        row.tool_names = ["not-installed"]
+        db.commit()
+
+    report = client.get(f"/api/v1/agents/{agent['id']}/capability-readiness").json()
+    assert report["status"] == "degraded"
+    assert report["unavailable_tools"] == ["not-installed"]
 
 
 def test_agent_reports_current_vision_capability(client, monkeypatch):

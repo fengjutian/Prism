@@ -20,6 +20,7 @@ class CapabilityReadiness:
     disabled_skills: tuple[str, ...]
     available_tools: tuple[str, ...]
     denied_tools: tuple[str, ...]
+    unavailable_tools: tuple[str, ...]
     missing_secrets: tuple[str, ...]
     tool_scope: str
 
@@ -36,6 +37,8 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
 
     enabled_tools = ToolRegistry(db).list_enabled()
     bound_tools = set(agent.tool_names or [])
+    enabled_tool_names = {tool.name for tool in enabled_tools}
+    unavailable_tools = tuple(sorted(bound_tools - enabled_tool_names))
     candidates = [tool for tool in enabled_tools if not bound_tools or tool.name in bound_tools]
     engine = PolicyEngine(db)
     available_tools: list[str] = []
@@ -50,7 +53,7 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
     ) if secret_names else set()
     missing_secrets = tuple(name for name in secret_names if name not in existing_secrets)
 
-    degraded = bool(missing_skills or disabled_skills or denied_tools or missing_secrets)
+    degraded = bool(missing_skills or disabled_skills or denied_tools or unavailable_tools or missing_secrets)
     return CapabilityReadiness(
         status="degraded" if degraded else "ready",
         active_skills=active_skills,
@@ -58,6 +61,7 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
         disabled_skills=disabled_skills,
         available_tools=tuple(available_tools),
         denied_tools=tuple(denied_tools),
+        unavailable_tools=unavailable_tools,
         missing_secrets=missing_secrets,
         tool_scope="bound" if bound_tools else "all_enabled",
     )
@@ -72,6 +76,8 @@ def capability_warning(report: CapabilityReadiness) -> str:
         issues.append(f"已停用技能：{', '.join(report.disabled_skills)}")
     if report.tool_scope == "bound" and report.denied_tools:
         issues.append(f"未授权工具：{', '.join(report.denied_tools)}")
+    if report.unavailable_tools:
+        issues.append(f"未安装或已停用工具：{', '.join(report.unavailable_tools)}")
     if report.missing_secrets:
         issues.append(f"缺失凭据：{', '.join(report.missing_secrets)}")
     if not issues:

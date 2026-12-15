@@ -173,6 +173,7 @@ experts/library/ops-engineer/
       "quick_prompts": [{"title": "拆解一个需求", "prompt": "帮我把这个需求拆成……"}],
       "task_examples": ["每天 09:00 汇总昨日提交……"],
       "skills": ["git"],
+      "tools": ["git.status", "git.diff"],
       "subagents": [{"name": "需求拆解员", "description": "……", "system_prompt": "……"}]
     }
   }

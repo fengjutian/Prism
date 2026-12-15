@@ -34,6 +34,10 @@
         "每 4 小时检查 CI 运行状态，失败的构建立即重跑一次并报告结果",
         "每周五 16:00 汇总本周完成项与遗留技术债，列成清单发给我"
       ],
+      "tools": [
+        "agent_list",
+        "spawn_subagent"
+      ],
       "subagents": [
         {
           "name": "需求拆解员",
@@ -1048,6 +1052,10 @@
       "skills": [
         "document-authoring",
         "office-documents"
+      ],
+      "tools": [
+        "office.exec",
+        "send_file_to_user"
       ]
     },
     "deck-builder": {
@@ -1075,6 +1083,10 @@
       "skills": [
         "deck-authoring",
         "office-documents"
+      ],
+      "tools": [
+        "office.exec",
+        "send_file_to_user"
       ]
     },
     "market-analyst": {
@@ -1103,6 +1115,15 @@
         "market-research",
         "document-authoring",
         "office-documents"
+      ],
+      "tools": [
+        "web_search",
+        "web_fetch",
+        "knowledge_search",
+        "office.exec",
+        "send_file_to_user",
+        "agent_list",
+        "spawn_subagent"
       ],
       "subagents": [
         {
@@ -1142,6 +1163,10 @@
       "skills": [
         "chart-authoring",
         "office-documents"
+      ],
+      "tools": [
+        "office.exec",
+        "send_file_to_user"
       ]
     }
   }

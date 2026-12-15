@@ -422,6 +422,7 @@ def instantiate_agent(
         model=model or effective_default_model(),
         skill_names=skills,
         secret_names=secrets,
+        tool_names=list(expert.tools if expert else ()),
         welcome_message=expert.welcome_message if expert else None,
         quick_prompts=[
             {

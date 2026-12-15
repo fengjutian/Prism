@@ -53,6 +53,7 @@ export interface AgentCapabilityReadiness {
   disabled_skills: string[];
   available_tools: string[];
   denied_tools: string[];
+  unavailable_tools: string[];
   missing_secrets: string[];
   tool_scope: "bound" | "all_enabled";
 }
@@ -73,6 +74,7 @@ export interface AgentTemplate {
   welcome_message?: string;
   quick_prompts?: QuickPrompt[];
   bundled_skills?: string[];
+  bundled_tools?: string[];
   bundled_subagents?: string[];
   /** 默认专家：会出现在「添加默认专家」的一键安装里。 */
   default_expert?: boolean;

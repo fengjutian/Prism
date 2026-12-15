@@ -163,6 +163,7 @@ def get_agent_capability_readiness(
         disabled_skills=list(report.disabled_skills),
         available_tools=list(report.available_tools),
         denied_tools=list(report.denied_tools),
+        unavailable_tools=list(report.unavailable_tools),
         missing_secrets=list(report.missing_secrets),
         tool_scope=report.tool_scope,
     )

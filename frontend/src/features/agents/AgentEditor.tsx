@@ -465,6 +465,9 @@ export function AgentEditor({
                 ? t("未授权工具：{0}", readiness.denied_tools.slice(0, 8).join("、")) +
                   (readiness.denied_tools.length > 8 ? ` +${readiness.denied_tools.length - 8}` : "")
                 : "",
+              readiness.unavailable_tools.length
+                ? t("未安装或已停用工具：{0}", readiness.unavailable_tools.join("、"))
+                : "",
               readiness.missing_secrets.length
                 ? t("缺失凭据：{0}", readiness.missing_secrets.join("、"))
                 : "",

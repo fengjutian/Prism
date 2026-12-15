@@ -69,6 +69,7 @@ MAX_WELCOME_MESSAGE = 500
 MAX_TASK_EXAMPLES = 10
 MAX_TASK_EXAMPLE_TEXT = 300
 MAX_BUNDLED_SKILLS = 10
+MAX_BUNDLED_TOOLS = 20
 MAX_BUNDLED_SUBAGENTS = 5
 MAX_SUBAGENT_NAME = 120
 MAX_SUBAGENT_DESCRIPTION = 500
@@ -102,6 +103,7 @@ class ExpertMeta:
     quick_prompts: tuple[QuickPrompt, ...] = ()
     task_examples: tuple[str, ...] = ()
     skills: tuple[str, ...] = ()
+    tools: tuple[str, ...] = ()
     subagents: tuple[BundledSubagent, ...] = ()
     # 默认专家：会被「添加默认专家」一键装进工作区（见 agent_templates.install_defaults）。
     # 不是所有带元数据的模板都是默认专家——大多数只是「挑出来创建」的模板。
@@ -174,6 +176,18 @@ def _parse_skills(raw: object) -> tuple[str, ...]:
     return tuple(names)
 
 
+def _parse_tools(raw: object) -> tuple[str, ...]:
+    """解析专家声明的工具能力契约；工具可暂未注册，运行时诊断会明确报告。"""
+    if not isinstance(raw, list):
+        return ()
+    names: list[str] = []
+    for item in raw[:MAX_BUNDLED_TOOLS]:
+        name = _as_text(item, 120)
+        if name and name not in names:
+            names.append(name)
+    return tuple(names)
+
+
 def _parse_subagents(raw: object) -> tuple[BundledSubagent, ...]:
     """解析捆绑子代理列表。"""
     if not isinstance(raw, list):
@@ -207,11 +221,19 @@ def parse_expert_meta(slug: str, raw: object) -> ExpertMeta | None:
         quick_prompts=_parse_quick_prompts(raw.get("quick_prompts")),
         task_examples=_parse_task_examples(raw.get("task_examples")),
         skills=_parse_skills(raw.get("skills")),
+        tools=_parse_tools(raw.get("tools")),
         subagents=_parse_subagents(raw.get("subagents")),
         default_expert=raw.get("default_expert") is True,
     )
     # 全空的专家没有意义，直接跳过——省得在目录里留一堆空壳。
-    if not (meta.welcome_message or meta.quick_prompts or meta.task_examples or meta.skills or meta.subagents):
+    if not (
+        meta.welcome_message
+        or meta.quick_prompts
+        or meta.task_examples
+        or meta.skills
+        or meta.tools
+        or meta.subagents
+    ):
         return None
     return meta
 

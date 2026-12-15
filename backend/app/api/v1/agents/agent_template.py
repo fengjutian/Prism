@@ -77,6 +77,7 @@ def list_agent_templates(
                     for prompt in (item.expert.quick_prompts if item.expert else ())
                 ],
                 bundled_skills=list(item.expert.skills if item.expert else ()),
+                bundled_tools=list(item.expert.tools if item.expert else ()),
                 bundled_subagents=[spec.name for spec in (item.expert.subagents if item.expert else ())],
                 default_expert=bool(item.expert and item.expert.default_expert),
             )
@@ -119,6 +120,7 @@ def get_agent_template(
             for prompt in (expert.quick_prompts if expert else ())
         ],
         bundled_skills=list(expert.skills if expert else ()),
+        bundled_tools=list(expert.tools if expert else ()),
         bundled_subagents=[spec.name for spec in (expert.subagents if expert else ())],
         default_expert=bool(expert and expert.default_expert),
         content=template.content,
