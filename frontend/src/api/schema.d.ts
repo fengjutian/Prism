@@ -6901,6 +6901,8 @@ export interface components {
             available_tools?: string[];
             /** Denied Tools */
             denied_tools?: string[];
+            /** Unavailable Tools */
+            unavailable_tools?: string[];
             /** Missing Secrets */
             missing_secrets?: string[];
             /**
@@ -7188,6 +7190,8 @@ export interface components {
             quick_prompts?: components["schemas"]["QuickPromptRead"][];
             /** Bundled Skills */
             bundled_skills?: string[];
+            /** Bundled Tools */
+            bundled_tools?: string[];
             /** Bundled Subagents */
             bundled_subagents?: string[];
             /**
@@ -7311,6 +7315,8 @@ export interface components {
             quick_prompts?: components["schemas"]["QuickPromptRead"][];
             /** Bundled Skills */
             bundled_skills?: string[];
+            /** Bundled Tools */
+            bundled_tools?: string[];
             /** Bundled Subagents */
             bundled_subagents?: string[];
             /**

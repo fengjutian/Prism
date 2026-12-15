@@ -270,6 +270,18 @@ export function AgentTemplatePicker({
                     </Space>
                   </div>
                 )}
+                {(selected.bundled_tools?.length ?? 0) > 0 && (
+                  <div>
+                    <Typography.Text type="secondary">{t("需要以下工具并会自动绑定：")}</Typography.Text>
+                    <Space size={4} wrap>
+                      {selected.bundled_tools?.map((item) => (
+                        <Tag key={item} bordered={false}>
+                          {item}
+                        </Tag>
+                      ))}
+                    </Space>
+                  </div>
+                )}
                 {(selected.quick_prompts?.length ?? 0) > 0 && (
                   <div>
                     <Typography.Text type="secondary">{t("聊天页会显示 {0} 条快捷提示")}</Typography.Text>
