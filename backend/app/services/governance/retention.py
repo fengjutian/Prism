@@ -55,6 +55,7 @@ from app.models.entities import (
     now_utc,
 )
 from app.services.audit.service import AuditService
+from app.services.artifacts.service import artifact_storage_key
 from app.services.knowledge_base.knowledge import delete_document
 from app.services.storage.registry import get_storage_backend
 
@@ -181,7 +182,9 @@ def _delete_artifacts(db: Session, cutoff: datetime, limit: int) -> list[str]:
         ).all():
             delete_document(db, document)
         try:
-            backend.delete(f"{tenant}/{artifact.invocation_id}/{artifact.path}")
+            key = artifact_storage_key(artifact)
+            if key is not None:
+                backend.delete(key)
         except Exception:
             logger.warning(
                 "retention artifact blob delete failed",

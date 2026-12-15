@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {Link} from "react-router-dom";
-import {Button, Modal} from "@ui/kit";
+import {Button, Drawer} from "@ui/kit";
 import {Wrench} from "lucide-react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -52,7 +52,7 @@ export function ToolPreflight({
       <Button size="small" icon={<Wrench size={14} aria-hidden="true" />} onClick={() => setOpen(true)}>
         {t("检查工具")}
       </Button>
-      <Modal title={t("检查工具")} open={open} onCancel={() => setOpen(false)} footer={null}>
+      <Drawer title={t("检查工具")} open={open} width="min(560px, 100vw)" onClose={() => setOpen(false)}>
         {status && <p role="status">{t(status)}</p>}
         {checks.map((row) => (
           <p key={row.name}>
@@ -76,7 +76,7 @@ export function ToolPreflight({
             )}
           </p>
         ))}
-      </Modal>
+      </Drawer>
     </>
   );
 }

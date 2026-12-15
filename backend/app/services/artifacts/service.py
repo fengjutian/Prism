@@ -203,6 +203,8 @@ class ArtifactStore:
 
         tenant = current_tenant()
         backend = get_storage_backend()
+        run = self._db.get(Run, run_id)
+        conversation_id = run.conversation_id if run is not None else None
         total = 0
         rows: list[ToolArtifact] = []
         # 产物正文索引的原料：落盘那一刻文件还在本机（远端存储/WebDAV 上
@@ -221,9 +223,9 @@ class ArtifactStore:
                     },
                 )
                 break
-            # key 的拼法与抽象化之前完全一致：<租户>/<调用 id>/<相对路径>，
-            # 所以落出来的目录布局逐字节不变。
-            key = f"{tenant}/{invocation_id}/{item.relative_path}"
+            # 新产物按会话分目录；没有会话来源的系统调用保留旧布局。
+            prefix = f"{tenant}/{conversation_id}" if conversation_id else tenant
+            key = f"{prefix}/{invocation_id}/{item.relative_path}"
             try:
                 backend.write_from(key, item.source)
             except StorageError:
@@ -236,6 +238,7 @@ class ArtifactStore:
             row = ToolArtifact(
                 invocation_id=invocation_id,
                 run_id=run_id,
+                conversation_id=conversation_id,
                 tool_name=tool_name,
                 path=item.relative_path,
                 size_bytes=item.size,
@@ -261,16 +264,24 @@ class ArtifactStore:
         return rows
 
 
+def artifact_storage_key(artifact: ToolArtifact) -> str | None:
+    """返回产物存储 key；兼容没有会话字段的历史产物。"""
+    relative = safe_relative_path(artifact.path)
+    if relative is None:
+        return None
+    prefix = f"{artifact.tenant_id}/{artifact.conversation_id}" if artifact.conversation_id else artifact.tenant_id
+    return f"{prefix}/{artifact.invocation_id}/{relative}"
+
+
 def stored_path(artifact: ToolArtifact) -> Path | None:
     """把数据库记录还原成宿主机上的真实路径。
 
     包含性校验交给存储后端（本地实现就是 `resolve()` + 落在根目录之内），
     这里只负责把库里的相对路径还原成 key。
     """
-    relative = safe_relative_path(artifact.path)
-    if relative is None:
+    key = artifact_storage_key(artifact)
+    if key is None:
         return None
-    key = f"{artifact.tenant_id}/{artifact.invocation_id}/{relative}"
     try:
         candidate = get_storage_backend().materialize(key)
     except StorageError:

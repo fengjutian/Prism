@@ -15,7 +15,7 @@ import pytest
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal
-from app.models.entities import Skill, ToolArtifact
+from app.models.entities import Run, Skill, ToolArtifact
 from app.services.artifacts.service import (
     ArtifactStore,
     CollectedArtifact,
@@ -271,7 +271,7 @@ def test_write_from_keeps_copyfile_semantics(tmp_path: Path):
 # ---------------------------------------------------------------------------
 
 
-def test_persist_keeps_the_old_path_layout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+def test_persist_uses_conversation_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     artifact_dir = tmp_path / "artifacts"
     monkeypatch.setattr(settings, "storage_backend", "local")
     monkeypatch.setattr(settings, "artifact_dir", str(artifact_dir))
@@ -290,6 +290,8 @@ def test_persist_keeps_the_old_path_layout(monkeypatch: pytest.MonkeyPatch, tmp_
     )
 
     with SessionLocal() as db:
+        db.add(Run(id="run-1", conversation_id="conv-1", status="running"))
+        db.flush()
         rows = ArtifactStore(db).persist(
             invocation_id="inv-1",
             run_id="run-1",
@@ -300,8 +302,7 @@ def test_persist_keeps_the_old_path_layout(monkeypatch: pytest.MonkeyPatch, tmp_
         assert len(rows) == 1
         artifact_id = rows[0].id
 
-    # 路径布局与改造前完全一样：<artifact_dir>/<租户>/<调用 id>/<相对路径>
-    expected = artifact_root() / "default" / "inv-1" / "sub" / "report.txt"
+    expected = artifact_root() / "default" / "conv-1" / "inv-1" / "sub" / "report.txt"
     assert expected.is_file()
     assert expected.read_bytes() == payload
     assert hashlib.sha256(expected.read_bytes()).hexdigest() == sha
@@ -309,8 +310,28 @@ def test_persist_keeps_the_old_path_layout(monkeypatch: pytest.MonkeyPatch, tmp_
     with SessionLocal() as db:
         row = db.get(ToolArtifact, artifact_id)
         assert row is not None
-        # stored_path 返回的还是原来那个真实路径。
+        assert row.conversation_id == "conv-1"
         assert stored_path(row) == expected.resolve()
+
+
+def test_stored_path_keeps_legacy_layout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    artifact_dir = tmp_path / "artifacts"
+    monkeypatch.setattr(settings, "storage_backend", "local")
+    monkeypatch.setattr(settings, "artifact_dir", str(artifact_dir))
+    expected = artifact_root() / "default" / "inv-old" / "report.txt"
+    expected.parent.mkdir(parents=True, exist_ok=True)
+    expected.write_text("legacy", encoding="utf-8")
+
+    artifact = ToolArtifact(
+        invocation_id="inv-old",
+        run_id="run-old",
+        conversation_id=None,
+        tool_name="demo",
+        path="report.txt",
+        size_bytes=6,
+        sha256="0" * 64,
+    )
+    assert stored_path(artifact) == expected.resolve()
 
 
 def test_skill_resources_go_through_the_backend(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
