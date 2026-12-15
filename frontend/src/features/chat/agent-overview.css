@@ -49,6 +49,19 @@
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+.agent-overview-prompt {
+  max-height: 240px;
+  padding: 12px;
+  overflow: auto;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--subtle) 35%, var(--surface));
+}
 .agent-overview-group {
   display: grid;
   grid-template-columns: 72px 1fr;

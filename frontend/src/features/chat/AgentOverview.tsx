@@ -82,6 +82,10 @@ export function AgentOverview({agent}: {agent: Agent}) {
               <dd>{agent.model}</dd>
             </div>
             <div>
+              <dt>{t("Agent ID")}</dt>
+              <dd>{agent.id}</dd>
+            </div>
+            <div>
               <dt>{t("数据级别上限")}</dt>
               <dd>{agent.sensitivity_cap ?? "L4"}</dd>
             </div>
@@ -94,6 +98,14 @@ export function AgentOverview({agent}: {agent: Agent}) {
               <dd>{t(agent.directory_guard_enabled ? "已开启" : "未开启")}</dd>
             </div>
           </dl>
+        </section>
+
+        <section className="agent-overview-section">
+          <h3>
+            <Bot size={16} />
+            {t("模型与提示词")}
+          </h3>
+          <pre className="agent-overview-prompt">{agent.system_prompt || t("未配置系统提示词")}</pre>
         </section>
 
         <section className="agent-overview-section">
@@ -120,6 +132,16 @@ export function AgentOverview({agent}: {agent: Agent}) {
             <div className="agent-overview-tags">
               {agent.secret_names?.length ? (
                 agent.secret_names.map((name) => <Tag key={name}>{name}</Tag>)
+              ) : (
+                <span className="muted">{t("未绑定")}</span>
+              )}
+            </div>
+          </div>
+          <div className="agent-overview-group">
+            <span>{t("知识库")}</span>
+            <div className="agent-overview-tags">
+              {agent.default_knowledge_base_ids?.length ? (
+                agent.default_knowledge_base_ids.map((id) => <Tag key={id}>{id}</Tag>)
               ) : (
                 <span className="muted">{t("未绑定")}</span>
               )}
