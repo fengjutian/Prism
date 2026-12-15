@@ -41,6 +41,23 @@ export interface paths {
         patch: operations["update_agent_api_v1_agents__agent_id__patch"];
         trace?: never;
     };
+    "/api/v1/agents/{agent_id}/capability-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agent Capability Readiness */
+        get: operations["get_agent_capability_readiness_api_v1_agents__agent_id__capability_readiness_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{agent_id}/conversations": {
         parameters: {
             query?: never;
@@ -994,6 +1011,40 @@ export interface paths {
         get: operations["list_browser_sessions_api_v1_browser_sessions_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/browser/sessions/{profile}/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Browser Session Frame */
+        get: operations["browser_session_frame_api_v1_browser_sessions__profile__frame_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/browser/sessions/{profile}/click": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Click Browser Session */
+        post: operations["click_browser_session_api_v1_browser_sessions__profile__click_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2133,6 +2184,23 @@ export interface paths {
          *     `prefix_condition` 转义，搜 `%` 不会变成「匹配全部」。
          */
         get: operations["list_runs_api_v1_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/run-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Run Logs */
+        get: operations["list_run_logs_api_v1_run_logs_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6816,6 +6884,31 @@ export interface components {
             /** My Permission */
             my_permission?: string | null;
         };
+        /** AgentCapabilityReadinessRead */
+        AgentCapabilityReadinessRead: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "degraded";
+            /** Active Skills */
+            active_skills?: string[];
+            /** Missing Skills */
+            missing_skills?: string[];
+            /** Disabled Skills */
+            disabled_skills?: string[];
+            /** Available Tools */
+            available_tools?: string[];
+            /** Denied Tools */
+            denied_tools?: string[];
+            /** Missing Secrets */
+            missing_secrets?: string[];
+            /**
+             * Tool Scope
+             * @enum {string}
+             */
+            tool_scope: "bound" | "all_enabled";
+        };
         /** AgentCreate */
         AgentCreate: {
             /** Name */
@@ -7917,6 +8010,15 @@ export interface components {
              * @default
              */
             detail: string;
+        };
+        /** BrowserClick */
+        BrowserClick: {
+            /** Revision */
+            revision: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /**
          * BrowserScreenshotRead
@@ -14113,6 +14215,58 @@ export interface operations {
             };
         };
     };
+    get_agent_capability_readiness_api_v1_agents__agent_id__capability_readiness_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentCapabilityReadinessRead"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_conversations_api_v1_agents__agent_id__conversations_get: {
         parameters: {
             query?: {
@@ -16873,6 +17027,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrowserSessionRead"][];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    browser_session_frame_api_v1_browser_sessions__profile__frame_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                profile: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    click_browser_session_api_v1_browser_sessions__profile__click_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                profile: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserClick"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
                 };
             };
             /** @description 请求参数校验失败 */
@@ -21211,6 +21455,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_RunRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_run_logs_api_v1_run_logs_get: {
+        parameters: {
+            query?: {
+                run_id?: string | null;
+                request_id?: string | null;
+                event_type?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RunEventRead_"];
                 };
             };
             /** @description Validation Error */

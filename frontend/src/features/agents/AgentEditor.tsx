@@ -460,9 +460,7 @@ export function AgentEditor({
               readiness.disabled_skills.length
                 ? t("已停用技能：{0}", readiness.disabled_skills.join("、"))
                 : "",
-              readiness.missing_skills.length
-                ? t("缺失技能：{0}", readiness.missing_skills.join("、"))
-                : "",
+              readiness.missing_skills.length ? t("缺失技能：{0}", readiness.missing_skills.join("、")) : "",
               readiness.denied_tools.length
                 ? t("未授权工具：{0}", readiness.denied_tools.slice(0, 8).join("、")) +
                   (readiness.denied_tools.length > 8 ? ` +${readiness.denied_tools.length - 8}` : "")

@@ -9,8 +9,8 @@ from pydantic import (
 )
 
 from app.core.config import settings
-from app.schemas.agents import AgentCreate as AgentCreate
 from app.schemas.agents import AgentCapabilityReadinessRead as AgentCapabilityReadinessRead
+from app.schemas.agents import AgentCreate as AgentCreate
 from app.schemas.agents import AgentRead as AgentRead
 from app.schemas.agents import AgentReleaseCreate as AgentReleaseCreate
 from app.schemas.agents import AgentReleaseRead as AgentReleaseRead
