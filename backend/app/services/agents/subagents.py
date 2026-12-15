@@ -21,6 +21,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from contextvars import ContextVar
 from typing import Any
@@ -42,7 +43,7 @@ SPAWN_TOOL_NAME = "spawn_subagent"
 SPAWN_TOOL_DESCRIPTION = (
     "把一部分工作派给另一个 Agent，让它独立完成并只把最终回答给你。"
     "agent_id 必须先通过 agent_list 查（不要把 id 猜出来），task 要写成自包含的任务描述——"
-    "子代理看不到你这一轮的上下文。"
+    "平台会附带父任务目标、最近上下文、计划与知识范围。"
 )
 
 SPAWN_TOOL_SCHEMA: dict[str, Any] = {
@@ -94,7 +95,7 @@ def reset_depth(token) -> None:
 
 
 def _task_with_parent_context(db: Session, parent: Run | None, task: str) -> str:
-    """为子 Agent 补上父会话的最近上下文，同时保持委派任务拥有最高可见度。"""
+    """构造有边界、有验收口径的子任务包，而不是把聊天记录整段倾倒过去。"""
     if parent is None or not parent.conversation_id:
         return task
 
@@ -106,35 +107,89 @@ def _task_with_parent_context(db: Session, parent: Run | None, task: str) -> str
             .limit(12)
         ).all()
     )
-    if not messages:
-        return task
-
-    kept: list[str] = []
+    parent_conversation = db.get(Conversation, parent.conversation_id)
+    kept: list[dict[str, str]] = []
     used = 0
     for message in messages:
         content = (message.content or "").strip()
         if not content:
             continue
-        label = "用户" if message.role == "user" else "主专家"
-        block = f"{label}：{content}"
+        role = "user" if message.role == "user" else "supervisor"
+        block = f"{role}: {content}"
         remaining = PARENT_CONTEXT_MAX_CHARS - used
         if remaining <= 0:
             break
         if len(block) > remaining:
             block = block[:remaining].rstrip() + "…"
-        kept.append(block)
+        kept.append({"role": role, "content": block.removeprefix(f"{role}: ")})
         used += len(block)
 
-    if not kept:
-        return task
     kept.reverse()
-    context = "\n\n".join(kept)
-    return (
-        "以下是父任务的最近上下文，仅用于理解目标、事实与约束；"
-        "你只负责最后列出的委派任务。\n\n"
-        f"<parent_context>\n{context}\n</parent_context>\n\n"
-        f"<delegated_task>\n{task}\n</delegated_task>"
+    original_goal = next(
+        (item["content"] for item in reversed(kept) if item["role"] == "user"),
+        task,
     )
+    package = {
+        "version": 1,
+        "original_goal": original_goal,
+        "delegated_task": task,
+        "recent_context": kept,
+        "current_plan": list(parent_conversation.todos or []) if parent_conversation is not None else [],
+        "knowledge_scope": dict(parent.knowledge_filters or {}),
+        "acceptance_criteria": [
+            "只完成 delegated_task，不擅自扩大范围",
+            "结论必须区分已验证事实、推断与未知项",
+            "明确列出风险、证据缺口和仍需主专家处理的问题",
+        ],
+        "result_contract": {
+            "status": "completed | blocked | partial",
+            "summary": "string",
+            "findings": ["string"],
+            "evidence": ["string"],
+            "risks": ["string"],
+            "artifacts": ["string"],
+            "open_questions": ["string"],
+        },
+    }
+    return (
+        "以下 JSON 是结构化子任务包。只执行 delegated_task；"
+        "最终优先按 result_contract 返回 JSON。无法严格返回 JSON 时，也要覆盖同样的信息。\n\n"
+        f"```json\n{json.dumps(package, ensure_ascii=False, indent=2)}\n```"
+    )
+
+
+def _structured_result(text: str) -> dict[str, Any]:
+    """把子专家结果归一成稳定信封；纯文本模型自动退化为 summary。"""
+    raw = text.strip()
+    candidate = raw
+    if candidate.startswith("```") and candidate.endswith("```"):
+        lines = candidate.splitlines()
+        candidate = "\n".join(lines[1:-1]).strip()
+    try:
+        parsed = json.loads(candidate)
+    except (json.JSONDecodeError, TypeError):
+        parsed = None
+    if not isinstance(parsed, dict):
+        parsed = {"status": "completed", "summary": raw}
+
+    status = parsed.get("status") if parsed.get("status") in {"completed", "blocked", "partial"} else "completed"
+    summary = str(parsed.get("summary") or raw).strip()
+
+    def strings(name: str) -> list[str]:
+        value = parsed.get(name)
+        if not isinstance(value, list):
+            return []
+        return [str(item).strip() for item in value if str(item).strip()][:50]
+
+    return {
+        "status": status,
+        "summary": summary,
+        "findings": strings("findings"),
+        "evidence": strings("evidence"),
+        "risks": strings("risks"),
+        "artifacts": strings("artifacts"),
+        "open_questions": strings("open_questions"),
+    }
 
 
 async def run_subagent(
@@ -207,6 +262,7 @@ async def run_subagent(
     )
     return {
         "answer": answer.content,
+        "result": _structured_result(answer.content),
         "agent_id": agent.id,
         "agent_name": agent.name,
         "conversation_id": conversation.id,

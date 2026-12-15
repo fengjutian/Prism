@@ -144,6 +144,15 @@ def test_subagent_result_is_fed_back_to_main_model(client, agent, conversation, 
     payload = json.loads(tool_message["content"])
     assert payload["status"] == "succeeded"
     assert payload["result"]["answer"] == "库存 7 件"
+    assert payload["result"]["result"] == {
+        "status": "completed",
+        "summary": "库存 7 件",
+        "findings": [],
+        "evidence": [],
+        "risks": [],
+        "artifacts": [],
+        "open_questions": [],
+    }
 
 
 def test_subagent_receives_recent_parent_context(client, agent, conversation, monkeypatch):
@@ -165,9 +174,39 @@ def test_subagent_receives_recent_parent_context(client, agent, conversation, mo
 
     child_messages = provider.calls[1]
     child_request = child_messages[-1]["content"]
-    assert "<parent_context>" in child_request
+    assert '"version": 1' in child_request
+    assert '"original_goal": "为华东客户设计退款方案，不能超过 5 万元"' in child_request
     assert "为华东客户设计退款方案，不能超过 5 万元" in child_request
-    assert "<delegated_task>\n只分析退款风险\n</delegated_task>" in child_request
+    assert '"delegated_task": "只分析退款风险"' in child_request
+    assert '"acceptance_criteria"' in child_request
+    assert '"result_contract"' in child_request
+
+
+def test_subagent_preserves_structured_result(client, agent, conversation, monkeypatch):
+    child = _spawn_agent(client, "结构化子代理")
+    _register_spawn_tool(client)
+    _allow(client, agent["id"])
+    structured = {
+        "status": "partial",
+        "summary": "完成价格核验",
+        "findings": ["A 比 B 便宜"],
+        "evidence": ["官方定价页"],
+        "risks": ["B 的价格未含税"],
+        "artifacts": [],
+        "open_questions": ["是否比较企业版"],
+    }
+    provider = ScriptedProvider(
+        [
+            _delegate_call(child["id"], "核验价格"),
+            ModelReply(text=json.dumps(structured, ensure_ascii=False)),
+            ModelReply(text="已汇总"),
+        ]
+    )
+    _use(monkeypatch, provider)
+
+    _send(client, conversation["id"], "比较 A 和 B")
+    payload = json.loads(provider.calls[-1][-1]["content"])
+    assert payload["result"]["result"] == structured
 
 
 def test_subagent_without_parent_conversation_keeps_plain_task(agent):
