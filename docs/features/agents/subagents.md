@@ -70,6 +70,7 @@
 
 子代理仍可输出普通文本，平台会把它兼容包装成结构化结果。若子代理输出 JSON，则会校验并归一化为
 `status`、`summary`、`findings`、`evidence`、`risks`、`artifacts` 和 `open_questions`。
+新协议还支持 `claims`（每条结论绑定证据和置信度）与 `criteria`（逐项记录验收标准是否通过）。
 工具结果同时保留原始 `answer` 与结构化 `result`，方便主代理汇总、判断阻塞并引用证据。
 
 平台还会生成 `quality` 质量评估：`score` 表示交付完整度，`accepted` 表示能否直接采用，

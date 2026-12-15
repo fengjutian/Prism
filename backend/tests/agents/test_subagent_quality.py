@@ -49,3 +49,23 @@ def test_unsupported_findings_and_open_questions_reduce_quality():
     assert quality["score"] == 55
     assert quality["accepted"] is False
     assert quality["issues"] == ["findings_without_evidence", "completed_with_open_questions"]
+
+
+def test_required_criteria_and_claim_evidence_are_enforced():
+    quality = assess_subagent_delivery(
+        {
+            "status": "completed",
+            "summary": "已完成",
+            "findings": ["价格更低"],
+            "evidence": ["价格页"],
+            "artifacts": [],
+            "open_questions": [],
+            "claims": [{"claim": "价格更低", "evidence": [], "confidence": 0.8}],
+            "criteria": [{"criterion": "核验含税价", "passed": False, "evidence": [], "reason": "未查到"}],
+        },
+        require_criteria=True,
+    )
+
+    assert quality["accepted"] is False
+    assert quality["score"] == 45
+    assert quality["issues"] == ["claims_without_evidence", "failed_acceptance_criteria"]

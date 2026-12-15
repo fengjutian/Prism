@@ -180,6 +180,8 @@ def test_subagent_result_is_fed_back_to_main_model(client, agent, conversation, 
         "risks": [],
         "artifacts": [],
         "open_questions": [],
+        "claims": [],
+        "criteria": [],
     }
     assert payload["result"]["quality"] == {
         "score": 60,
@@ -228,6 +230,8 @@ def test_subagent_preserves_structured_result(client, agent, conversation, monke
         "risks": ["B 的价格未含税"],
         "artifacts": [],
         "open_questions": ["是否比较企业版"],
+        "claims": [{"claim": "A 比 B 便宜", "evidence": ["官方定价页"], "confidence": 0.9}],
+        "criteria": [],
     }
     provider = ScriptedProvider(
         [
@@ -261,6 +265,17 @@ def test_subagent_retries_low_quality_delivery_once(client, agent, conversation,
         "risks": [],
         "artifacts": [],
         "open_questions": [],
+        "claims": [
+            {"claim": "库存为 7 件", "evidence": ["库存系统查询结果 #42"], "confidence": 0.99}
+        ],
+        "criteria": [
+            {
+                "criterion": "结论有可核验证据",
+                "passed": True,
+                "evidence": ["库存系统查询结果 #42"],
+                "reason": "已完成查询",
+            }
+        ],
     }
     provider = ScriptedProvider(
         [

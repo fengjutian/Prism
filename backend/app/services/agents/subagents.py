@@ -161,6 +161,10 @@ def _task_with_parent_context(db: Session, parent: Run | None, task: str) -> str
             "risks": ["string"],
             "artifacts": ["string"],
             "open_questions": ["string"],
+            "claims": [{"claim": "string", "evidence": ["string"], "confidence": "0..1"}],
+            "criteria": [
+                {"criterion": "string", "passed": "boolean", "evidence": ["string"], "reason": "string"}
+            ],
         },
     }
     return (
@@ -193,6 +197,39 @@ def _structured_result(text: str) -> dict[str, Any]:
             return []
         return [str(item).strip() for item in value if str(item).strip()][:50]
 
+    claims: list[dict[str, Any]] = []
+    if isinstance(parsed.get("claims"), list):
+        for item in parsed["claims"][:50]:
+            if not isinstance(item, dict) or not str(item.get("claim") or "").strip():
+                continue
+            claim_evidence = item.get("evidence") if isinstance(item.get("evidence"), list) else []
+            try:
+                confidence = max(0.0, min(1.0, float(item.get("confidence", 0.0))))
+            except (TypeError, ValueError):
+                confidence = 0.0
+            claims.append(
+                {
+                    "claim": str(item["claim"]).strip(),
+                    "evidence": [str(value).strip() for value in claim_evidence if str(value).strip()][:20],
+                    "confidence": confidence,
+                }
+            )
+
+    criteria: list[dict[str, Any]] = []
+    if isinstance(parsed.get("criteria"), list):
+        for item in parsed["criteria"][:50]:
+            if not isinstance(item, dict) or not str(item.get("criterion") or "").strip():
+                continue
+            criterion_evidence = item.get("evidence") if isinstance(item.get("evidence"), list) else []
+            criteria.append(
+                {
+                    "criterion": str(item["criterion"]).strip(),
+                    "passed": item.get("passed") is True,
+                    "evidence": [str(value).strip() for value in criterion_evidence if str(value).strip()][:20],
+                    "reason": str(item.get("reason") or "").strip(),
+                }
+            )
+
     return {
         "status": status,
         "summary": summary,
@@ -201,6 +238,8 @@ def _structured_result(text: str) -> dict[str, Any]:
         "risks": _normalize_subagent_result_list("risks"),
         "artifacts": _normalize_subagent_result_list("artifacts"),
         "open_questions": _normalize_subagent_result_list("open_questions"),
+        "claims": claims,
+        "criteria": criteria,
     }
 
 
@@ -273,9 +312,10 @@ async def run_subagent(
         },
     )
     structured_result = _structured_result(answer.content)
-    quality = assess_subagent_delivery(structured_result)
+    require_quality = bool(arguments.get("require_quality"))
+    quality = assess_subagent_delivery(structured_result, require_criteria=require_quality)
     retry_run_id: str | None = None
-    if bool(arguments.get("require_quality")) and quality["needs_review"]:
+    if require_quality and quality["needs_review"]:
         retry_run_id = f"run_{uuid4().hex}"
         retry_run_token = run_id_var.set(retry_run_id)
         retry_depth_token = _depth_var.set(depth + 1)
@@ -293,7 +333,7 @@ async def run_subagent(
             reset_depth(retry_depth_token)
             run_id_var.reset(retry_run_token)
         structured_result = _structured_result(answer.content)
-        quality = assess_subagent_delivery(structured_result)
+        quality = assess_subagent_delivery(structured_result, require_criteria=True)
 
     return {
         "answer": answer.content,
