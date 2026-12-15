@@ -175,7 +175,7 @@ def _structured_result(text: str) -> dict[str, Any]:
     status = parsed.get("status") if parsed.get("status") in {"completed", "blocked", "partial"} else "completed"
     summary = str(parsed.get("summary") or raw).strip()
 
-    def strings(name: str) -> list[str]:
+    def _normalize_subagent_result_list(name: str) -> list[str]:
         value = parsed.get(name)
         if not isinstance(value, list):
             return []
@@ -184,11 +184,11 @@ def _structured_result(text: str) -> dict[str, Any]:
     return {
         "status": status,
         "summary": summary,
-        "findings": strings("findings"),
-        "evidence": strings("evidence"),
-        "risks": strings("risks"),
-        "artifacts": strings("artifacts"),
-        "open_questions": strings("open_questions"),
+        "findings": _normalize_subagent_result_list("findings"),
+        "evidence": _normalize_subagent_result_list("evidence"),
+        "risks": _normalize_subagent_result_list("risks"),
+        "artifacts": _normalize_subagent_result_list("artifacts"),
+        "open_questions": _normalize_subagent_result_list("open_questions"),
     }
 
 
