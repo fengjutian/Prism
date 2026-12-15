@@ -40,7 +40,7 @@ export function AgentOverview({agent}: {agent: Agent}) {
     return () => {
       stale = true;
     };
-  }, [open, agent.id, agent.updated_at]);
+  }, [open, agent.id]);
 
   const access = agent.local_directory_access ?? "deny";
   return (
@@ -61,7 +61,9 @@ export function AgentOverview({agent}: {agent: Agent}) {
         onClose={() => setOpen(false)}
       >
         <div className="agent-overview-heading">
-          <span className="agent-overview-icon" aria-hidden="true"><Bot size={20} /></span>
+          <span className="agent-overview-icon" aria-hidden="true">
+            <Bot size={20} />
+          </span>
           <div>
             <strong>{agent.name}</strong>
             <p>{agent.description || t("暂无描述")}</p>
@@ -70,29 +72,55 @@ export function AgentOverview({agent}: {agent: Agent}) {
         </div>
 
         <section className="agent-overview-section">
-          <h3><ShieldCheck size={16} />{t("身份与权限")}</h3>
+          <h3>
+            <ShieldCheck size={16} />
+            {t("身份与权限")}
+          </h3>
           <dl className="agent-overview-facts">
-            <div><dt>{t("模型")}</dt><dd>{agent.model}</dd></div>
-            <div><dt>{t("数据级别上限")}</dt><dd>{agent.sensitivity_cap ?? "L4"}</dd></div>
-            <div><dt>{t("本地目录权限")}</dt><dd>{t(directoryAccessLabels[access])}</dd></div>
-            <div><dt>{t("目录隔离")}</dt><dd>{t(agent.directory_guard_enabled ? "已开启" : "未开启")}</dd></div>
+            <div>
+              <dt>{t("模型")}</dt>
+              <dd>{agent.model}</dd>
+            </div>
+            <div>
+              <dt>{t("数据级别上限")}</dt>
+              <dd>{agent.sensitivity_cap ?? "L4"}</dd>
+            </div>
+            <div>
+              <dt>{t("本地目录权限")}</dt>
+              <dd>{t(directoryAccessLabels[access])}</dd>
+            </div>
+            <div>
+              <dt>{t("目录隔离")}</dt>
+              <dd>{t(agent.directory_guard_enabled ? "已开启" : "未开启")}</dd>
+            </div>
           </dl>
         </section>
 
         <section className="agent-overview-section">
-          <h3><KeyRound size={16} />{t("技能与凭据")}</h3>
+          <h3>
+            <KeyRound size={16} />
+            {t("技能与凭据")}
+          </h3>
           <div className="agent-overview-group">
             <span>{t("技能")}</span>
             <div className="agent-overview-tags">
-              {agent.skill_names.length ? agent.skill_names.map((name) => (
-                <Tag key={name} color={readiness?.active_skills.includes(name) ? "success" : "default"}>{name}</Tag>
-              )) : <span className="muted">{t("未绑定")}</span>}
+              {agent.skill_names.length ? (
+                agent.skill_names.map((name) => (
+                  <Tag key={name} color={readiness?.active_skills.includes(name) ? "success" : "default"}>
+                    {name}
+                  </Tag>
+                ))
+              ) : (
+                <span className="muted">{t("未绑定")}</span>
+              )}
             </div>
           </div>
           <div className="agent-overview-group">
             <span>{t("凭据")}</span>
             <div className="agent-overview-tags">
-              {agent.secret_names?.length ? agent.secret_names.map((name) => <Tag key={name}>{name}</Tag>) : (
+              {agent.secret_names?.length ? (
+                agent.secret_names.map((name) => <Tag key={name}>{name}</Tag>)
+              ) : (
                 <span className="muted">{t("未绑定")}</span>
               )}
             </div>
@@ -100,9 +128,18 @@ export function AgentOverview({agent}: {agent: Agent}) {
         </section>
 
         <section className="agent-overview-section">
-          <h3><Wrench size={16} />{t("工具与策略")}</h3>
-          {loading ? <div className="agent-overview-loading"><Spin /></div> : error ? (
-            <p className="agent-overview-error" role="alert">{t("工具清单加载失败：{0}", error)}</p>
+          <h3>
+            <Wrench size={16} />
+            {t("工具与策略")}
+          </h3>
+          {loading ? (
+            <div className="agent-overview-loading">
+              <Spin />
+            </div>
+          ) : error ? (
+            <p className="agent-overview-error" role="alert">
+              {t("工具清单加载失败：{0}", error)}
+            </p>
           ) : tools.length ? (
             <ul className="agent-overview-tools">
               {tools.map((tool) => (
@@ -110,7 +147,10 @@ export function AgentOverview({agent}: {agent: Agent}) {
                   <span className="agent-overview-tool-state" aria-hidden="true">
                     {tool.allowed && tool.enabled ? <CheckCircle2 size={17} /> : <ShieldCheck size={17} />}
                   </span>
-                  <div><strong>{tool.name}</strong><small>{tool.description || tool.reason}</small></div>
+                  <div>
+                    <strong>{tool.name}</strong>
+                    <small>{tool.description || tool.reason}</small>
+                  </div>
                   <div className="agent-overview-tags">
                     <Tag>{tool.execution_type}</Tag>
                     <Tag color={tool.allowed && tool.enabled ? "success" : "warning"}>
@@ -120,7 +160,9 @@ export function AgentOverview({agent}: {agent: Agent}) {
                 </li>
               ))}
             </ul>
-          ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("这个 Agent 还没有可用的工具。")}/>} 
+          ) : (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("这个 Agent 还没有可用的工具。")} />
+          )}
         </section>
       </Drawer>
     </>
