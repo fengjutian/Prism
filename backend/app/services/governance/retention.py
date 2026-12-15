@@ -45,7 +45,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core.tenancy import current_tenant, set_tenant, tenant_id_var
+from app.core.tenancy import set_tenant, tenant_id_var
 from app.models.entities import (
     Conversation,
     KnowledgeDocument,
@@ -54,8 +54,8 @@ from app.models.entities import (
     ToolArtifact,
     now_utc,
 )
-from app.services.audit.service import AuditService
 from app.services.artifacts.service import artifact_storage_key
+from app.services.audit.service import AuditService
 from app.services.knowledge_base.knowledge import delete_document
 from app.services.storage.registry import get_storage_backend
 
@@ -172,7 +172,6 @@ def _delete_artifacts(db: Session, cutoff: datetime, limit: int) -> list[str]:
     )
     if not rows:
         return []
-    tenant = current_tenant()
     backend = get_storage_backend()
     deleted: list[str] = []
     for artifact in rows:

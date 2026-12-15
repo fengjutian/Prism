@@ -323,6 +323,7 @@ def test_stored_path_keeps_legacy_layout(monkeypatch: pytest.MonkeyPatch, tmp_pa
     expected.write_text("legacy", encoding="utf-8")
 
     artifact = ToolArtifact(
+        tenant_id="default",
         invocation_id="inv-old",
         run_id="run-old",
         conversation_id=None,
