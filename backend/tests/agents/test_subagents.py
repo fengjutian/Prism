@@ -170,14 +170,15 @@ def test_subagent_receives_recent_parent_context(client, agent, conversation, mo
     assert "<delegated_task>\n只分析退款风险\n</delegated_task>" in child_request
 
 
-def test_subagent_without_parent_conversation_keeps_plain_task(db, agent):
+def test_subagent_without_parent_conversation_keeps_plain_task(agent):
     from app.services.agents.subagents import _task_with_parent_context
 
-    parent = Run(id="run_without_conversation", status="running", agent_id=agent["id"])
-    db.add(parent)
-    db.flush()
+    with SessionLocal() as db:
+        parent = Run(id="run_without_conversation", status="running", agent_id=agent["id"])
+        db.add(parent)
+        db.flush()
 
-    assert _task_with_parent_context(db, parent, "独立任务") == "独立任务"
+        assert _task_with_parent_context(db, parent, "独立任务") == "独立任务"
 
 
 # ---------------------------------------------------------------------------
