@@ -23,8 +23,8 @@ from app.schemas.dto import AgentCapabilityReadinessRead, AgentCreate, AgentRead
 from app.services.agents import agent_versions
 from app.services.agents.capability_readiness import inspect_capability_readiness
 from app.services.agents.default_agent import ensure_default_agent
-from app.services.audit.service import AuditService
 from app.services.artifacts.deletion import delete_conversation_artifacts
+from app.services.audit.service import AuditService
 from app.services.conversations.conversation_settings import normalize_knowledge_base_ids
 from app.services.governance import abac
 from app.services.governance.secrets import assert_secrets_exist

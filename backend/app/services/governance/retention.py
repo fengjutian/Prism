@@ -54,8 +54,8 @@ from app.models.entities import (
     ToolArtifact,
     now_utc,
 )
-from app.services.artifacts.service import artifact_storage_key
 from app.services.artifacts.deletion import delete_conversation_artifacts
+from app.services.artifacts.service import artifact_storage_key
 from app.services.audit.service import AuditService
 from app.services.knowledge_base.knowledge import delete_document
 from app.services.storage.registry import get_storage_backend

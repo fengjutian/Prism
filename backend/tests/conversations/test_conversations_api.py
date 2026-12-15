@@ -105,18 +105,33 @@ def test_delete_conversation_removes_its_artifacts(client, conversation):
             size_bytes=6,
             sha256="0" * 64,
         )
-        db.add_all([run, artifact])
+        legacy = ToolArtifact(
+            invocation_id="inv-delete-legacy",
+            run_id=run.id,
+            conversation_id=None,
+            tool_name="demo",
+            path="legacy.txt",
+            size_bytes=6,
+            sha256="0" * 64,
+        )
+        db.add_all([run, artifact, legacy])
         db.commit()
         artifact_id = artifact.id
+        legacy_id = legacy.id
         key = artifact_storage_key(artifact)
+        legacy_key = artifact_storage_key(legacy)
         assert key is not None
+        assert legacy_key is not None
         get_storage_backend().write_bytes(key, b"report")
+        get_storage_backend().write_bytes(legacy_key, b"legacy")
 
     assert client.delete(f"/api/v1/conversations/{conversation['id']}").status_code == 204
 
     with SessionLocal() as db:
         assert db.get(ToolArtifact, artifact_id) is None
+        assert db.get(ToolArtifact, legacy_id) is None
     assert not get_storage_backend().exists(key)
+    assert not get_storage_backend().exists(legacy_key)
 
 
 def test_delete_missing_conversation_returns_404(client):
