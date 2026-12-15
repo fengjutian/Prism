@@ -40,3 +40,4 @@ pillow==13.0.0
 # /gateway，`../gateway` 正好命中。
 -e ../gateway
 -e ../memory
+-e ../packages/sqlite-write-queue

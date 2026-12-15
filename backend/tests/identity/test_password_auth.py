@@ -51,6 +51,49 @@ def test_password_login_and_me(client):
     assert body["platform_admin"] is True
 
 
+def test_password_auth_uses_sqlite_writer_for_stale_heartbeat(client, monkeypatch):
+    _create_local_admin()
+    login = client.post(
+        "/api/v1/auth/password/login",
+        json={"username": "alice", "password": "correct-horse-1"},
+    )
+    token = login.json()["access_token"]
+
+    from app.services.identity import password_auth
+
+    touched: list[str] = []
+    monkeypatch.setattr(
+        password_auth,
+        "touch_password_session_last_used",
+        lambda session_id, _used_at: touched.append(session_id) or True,
+    )
+
+    response = client.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+    assert len(touched) == 1
+
+
+def test_password_auth_does_not_fail_when_heartbeat_fails(client, monkeypatch):
+    _create_local_admin()
+    login = client.post(
+        "/api/v1/auth/password/login",
+        json={"username": "alice", "password": "correct-horse-1"},
+    )
+    token = login.json()["access_token"]
+
+    from app.services.identity import password_auth
+
+    def fail_heartbeat(_session_id, _used_at):
+        raise RuntimeError("queue unavailable")
+
+    monkeypatch.setattr(password_auth, "touch_password_session_last_used", fail_heartbeat)
+
+    response = client.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 200
+
+
 def test_password_login_rejects_wrong_password(client):
     _create_local_admin()
 

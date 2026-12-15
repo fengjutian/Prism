@@ -27,3 +27,6 @@ select = ["E", "F", "I", "UP", "B", "C4", "SIM"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+sqlite_write_queue = ["py.typed"]
+

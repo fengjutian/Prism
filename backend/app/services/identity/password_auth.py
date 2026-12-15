@@ -27,6 +27,7 @@ from app.core.security import (
     verify_password,
 )
 from app.core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
+from app.db.sqlite_writer import touch_password_session_last_used
 from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.entities import Membership, PasswordSession, User
 
@@ -128,9 +129,16 @@ class PasswordAuthService:
         # 请求的认证退回纯读。
         last_used = _as_utc(session.last_used_at) if session.last_used_at else None
         if last_used is None or now - last_used >= LAST_USED_WRITE_INTERVAL:
-            session.last_used_at = now
-            # 写一次就立刻提交，别把写锁留到请求结束（细节见下面这段历史注释）。
-            self._db.commit()
+            if settings.is_sqlite:
+                try:
+                    touch_password_session_last_used(session.id, now)
+                except Exception:
+                    # This timestamp is telemetry. Authentication must stay available even if the optional writer
+                    # itself is misconfigured or shutting down.
+                    logger.warning("Failed to update password session heartbeat", exc_info=True)
+            else:
+                session.last_used_at = now
+                self._db.commit()
         return user, session
 
     def revoke(self, raw: str) -> bool:

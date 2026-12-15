@@ -12,6 +12,7 @@ from app.core.logging import configure_logging
 from app.core.telemetry import init_telemetry, shutdown_telemetry
 from app.db.migrate import run_migrations
 from app.db.session import SessionLocal
+from app.db.sqlite_writer import start_sqlite_writer, stop_sqlite_writer
 from app.models import entities  # noqa: F401  注册 SQLAlchemy 模型
 from app.models.entities import Tenant
 from app.services.agents.semantic_cache import sweep_loop as semantic_cache_sweep_loop
@@ -80,6 +81,7 @@ async def lifespan(app: FastAPI):
     init_telemetry()
     # 原先是 Base.metadata.create_all；现在 schema 由 Alembic 迁移唯一负责。
     run_migrations()
+    start_sqlite_writer()
     if settings.crawler_enabled:
         try:
             recovered = crawler_runner.recover_interrupted()
@@ -146,6 +148,7 @@ async def shutdown_runtime() -> None:
         await get_bridge_manager().stop_all()
     # 浏览器会话：Chrome 是我们拉起的子进程，停机不关就变成孤儿进程。
     await close_browser_sessions()
+    await stop_sqlite_writer()
     shutdown_telemetry()
 
 
