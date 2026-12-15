@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 import {Link} from "react-router-dom";
 import {
   App,
+  Alert,
   AutoComplete,
   Button,
   Card,
@@ -22,6 +23,7 @@ import {api} from "../../api";
 import {AgentMcpSettings} from "./AgentMcpSettings";
 import type {
   Agent,
+  AgentCapabilityReadiness,
   AgentRelease,
   AgentVersion,
   KnowledgeBase,
@@ -129,6 +131,7 @@ export function AgentEditor({
   const [releases, setReleases] = useState<AgentRelease[]>([]);
   const [loadingReleases, setLoadingReleases] = useState(false);
   const [busyRelease, setBusyRelease] = useState<string | null>(null);
+  const [readiness, setReadiness] = useState<AgentCapabilityReadiness | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -156,6 +159,25 @@ export function AgentEditor({
       .catch(() => {
         /* 默认模型是可选能力，失败不阻塞创建 */
       });
+    return () => {
+      stale = true;
+    };
+  }, [agent, open]);
+
+  useEffect(() => {
+    if (!open || !agent) {
+      setReadiness(null);
+      return;
+    }
+    let stale = false;
+    void api.agentCapabilityReadiness(agent.id).then(
+      (report) => {
+        if (!stale) setReadiness(report);
+      },
+      () => {
+        if (!stale) setReadiness(null);
+      },
+    );
     return () => {
       stale = true;
     };
@@ -429,6 +451,30 @@ export function AgentEditor({
       }
     >
       <div className="ui-dialog-form">
+        {readiness?.status === "degraded" && (
+          <Alert
+            type="warning"
+            showIcon
+            message={t("该 Agent 的部分能力当前不可用")}
+            description={[
+              readiness.disabled_skills.length
+                ? t("已停用技能：{0}", readiness.disabled_skills.join("、"))
+                : "",
+              readiness.missing_skills.length
+                ? t("缺失技能：{0}", readiness.missing_skills.join("、"))
+                : "",
+              readiness.denied_tools.length
+                ? t("未授权工具：{0}", readiness.denied_tools.slice(0, 8).join("、")) +
+                  (readiness.denied_tools.length > 8 ? ` +${readiness.denied_tools.length - 8}` : "")
+                : "",
+              readiness.missing_secrets.length
+                ? t("缺失凭据：{0}", readiness.missing_secrets.join("、"))
+                : "",
+            ]
+              .filter(Boolean)
+              .join("；")}
+          />
+        )}
         {agent && (
           <Typography.Paragraph type="secondary">
             {t("头像、欢迎语与快捷提示在")}{" "}

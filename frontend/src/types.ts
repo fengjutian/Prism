@@ -46,6 +46,17 @@ export interface Agent {
   labels?: Record<string, unknown>;
 }
 
+export interface AgentCapabilityReadiness {
+  status: "ready" | "degraded";
+  active_skills: string[];
+  missing_skills: string[];
+  disabled_skills: string[];
+  available_tools: string[];
+  denied_tools: string[];
+  missing_secrets: string[];
+  tool_scope: "bound" | "all_enabled";
+}
+
 /**
  * Agent 模板：随代码发布的角色定义（内容库，非租户数据）。
  * 列表项不含正文——两百多个模板的正文加起来一百多万字。

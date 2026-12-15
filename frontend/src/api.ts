@@ -24,6 +24,7 @@ import type {
   AdminTenantRow,
   AdminUserRow,
   Agent,
+  AgentCapabilityReadiness,
   AgentTemplateDetail,
   AgentTemplateDefaultsResult,
   AgentTemplateInstantiateResult,
@@ -329,6 +330,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({locale}),
     }),
+  agentCapabilityReadiness: (id: string) =>
+    request<AgentCapabilityReadiness>(`/agents/${encodeURIComponent(id)}/capability-readiness`),
   createAgent: (
     data: Pick<Agent, "name" | "description" | "system_prompt" | "default_knowledge_base_ids"> & {
       model?: string;

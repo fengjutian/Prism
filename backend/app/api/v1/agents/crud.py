@@ -19,8 +19,9 @@ from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.evals import EVAL_AGENT_PREFIX
 from app.models.entities import Agent, KnowledgeBase
-from app.schemas.dto import AgentCreate, AgentRead, AgentUpdate, Page, as_read
+from app.schemas.dto import AgentCapabilityReadinessRead, AgentCreate, AgentRead, AgentUpdate, Page, as_read
 from app.services.agents import agent_versions
+from app.services.agents.capability_readiness import inspect_capability_readiness
 from app.services.agents.default_agent import ensure_default_agent
 from app.services.audit.service import AuditService
 from app.services.conversations.conversation_settings import normalize_knowledge_base_ids
@@ -140,6 +141,31 @@ def get_agent(
     item = get_or_404(db, Agent, agent_id, "Agent")
     abac.enforce(db, principal, action="read", resource_type="agent", resource=item)
     return item
+
+
+@router.get(
+    "/agents/{agent_id}/capability-readiness",
+    response_model=AgentCapabilityReadinessRead,
+    responses=NOT_FOUND_ERRORS,
+)
+def get_agent_capability_readiness(
+    agent_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=item)
+    report = inspect_capability_readiness(db, item)
+    return AgentCapabilityReadinessRead(
+        status=report.status,
+        active_skills=list(report.active_skills),
+        missing_skills=list(report.missing_skills),
+        disabled_skills=list(report.disabled_skills),
+        available_tools=list(report.available_tools),
+        denied_tools=list(report.denied_tools),
+        missing_secrets=list(report.missing_secrets),
+        tool_scope=report.tool_scope,
+    )
 
 
 @router.patch("/agents/{agent_id}", response_model=AgentRead, responses=NOT_FOUND_ERRORS)

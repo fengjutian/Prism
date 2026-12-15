@@ -61,6 +61,36 @@ def test_get_agent(client, agent):
     assert response.json()["id"] == agent["id"]
 
 
+def test_agent_capability_readiness_reports_policy_state(client, agent, echo_tool, allow_echo):
+    updated = client.patch(
+        f"/api/v1/agents/{agent['id']}",
+        json={"tool_names": [echo_tool["name"]]},
+    )
+    assert updated.status_code == 200, updated.text
+
+    report = client.get(f"/api/v1/agents/{agent['id']}/capability-readiness")
+    assert report.status_code == 200, report.text
+    assert report.json() == {
+        "status": "ready",
+        "active_skills": [],
+        "missing_skills": [],
+        "disabled_skills": [],
+        "available_tools": ["echo"],
+        "denied_tools": [],
+        "missing_secrets": [],
+        "tool_scope": "bound",
+    }
+
+
+def test_agent_capability_readiness_reports_denied_bound_tool(client, agent, echo_tool):
+    client.patch(f"/api/v1/agents/{agent['id']}", json={"tool_names": [echo_tool["name"]]})
+
+    report = client.get(f"/api/v1/agents/{agent['id']}/capability-readiness").json()
+    assert report["status"] == "degraded"
+    assert report["available_tools"] == []
+    assert report["denied_tools"] == ["echo"]
+
+
 def test_agent_reports_current_vision_capability(client, monkeypatch):
     monkeypatch.setattr(settings, "model_provider", "openai_compatible")
     monkeypatch.setattr(

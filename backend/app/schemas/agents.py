@@ -176,6 +176,17 @@ class AgentRead(BaseModel):
         return is_eval_agent_name(self.name)
 
 
+class AgentCapabilityReadinessRead(BaseModel):
+    status: Literal["ready", "degraded"]
+    active_skills: list[str] = Field(default_factory=list)
+    missing_skills: list[str] = Field(default_factory=list)
+    disabled_skills: list[str] = Field(default_factory=list)
+    available_tools: list[str] = Field(default_factory=list)
+    denied_tools: list[str] = Field(default_factory=list)
+    missing_secrets: list[str] = Field(default_factory=list)
+    tool_scope: Literal["bound", "all_enabled"]
+
+
 class AgentTemplateRead(BaseModel):
     """模板列表项。不含正文——489 个模板的正文加起来一百多万字。"""
 
