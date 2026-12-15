@@ -596,7 +596,14 @@ export interface MarketPlugin {
   upgrade_available: boolean;
 }
 
-export type ToolResultEntry = {tool: string; status: string; result: unknown; renderer: string};
+export type ToolResultEntry = {
+  tool: string;
+  status: string;
+  result: unknown;
+  renderer: string;
+  errorCode: string;
+  errorMessage: string;
+};
 
 export interface PolicyRule {
   id: string;

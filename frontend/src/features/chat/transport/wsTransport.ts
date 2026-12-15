@@ -52,7 +52,15 @@ export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void 
   else if (type === "tool.result") {
     // 载荷是解析出来的 JSON，字段类型都不确定，先收窄再往外传。
     const renderer = typeof event.renderer === "string" ? event.renderer : undefined;
-    handlers.onToolResult?.(String(event.tool ?? ""), String(event.status ?? ""), event.result, renderer);
+    const errorCode = typeof event.error_code === "string" ? event.error_code : "";
+    const errorMessage = typeof event.error_message === "string" ? event.error_message : "";
+    handlers.onToolResult?.(
+      String(event.tool ?? ""),
+      String(event.status ?? ""),
+      event.result,
+      renderer,
+      errorCode || errorMessage ? {code: errorCode, message: errorMessage} : undefined,
+    );
   } else if (type === "run.limit_reached")
     handlers.onLimitReached?.(String(event.reason ?? ""), Number(event.used ?? 0), Number(event.limit ?? 0));
   else if (type === "tool.log")

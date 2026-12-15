@@ -517,6 +517,8 @@ export function ChatPanel({
                               status={entry.status}
                               result={entry.result}
                               renderer={entry.renderer}
+                              errorCode={entry.errorCode}
+                              errorMessage={entry.errorMessage}
                             />
                           ),
                         }))}

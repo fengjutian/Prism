@@ -9,7 +9,13 @@ export interface StreamHandlers {
   onDelta?(text: string): void;
   onToolCall?(tool: string): void;
   /** result 是工具的原始返回值；renderer 是插件声明的渲染器名（空串＝默认渲染器）。 */
-  onToolResult?(tool: string, status: string, result?: unknown, renderer?: string): void;
+  onToolResult?(
+    tool: string,
+    status: string,
+    result?: unknown,
+    renderer?: string,
+    error?: {code: string; message: string},
+  ): void;
   onToolLog?(tool: string, stream: string, text: string): void;
   onLimitReached?(reason: string, used: number, limit: number): void;
   onCompleted?(payload: {run_id: string; user_message: Message; assistant_message: Message}): void;
@@ -45,11 +51,14 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
   else if (event === "tool.result") {
     // payload 是解析出来的 JSON，字段类型都不确定，先收窄再往外传。
     const renderer = typeof payload.renderer === "string" ? payload.renderer : undefined;
+    const errorCode = typeof payload.error_code === "string" ? payload.error_code : "";
+    const errorMessage = typeof payload.error_message === "string" ? payload.error_message : "";
     handlers.onToolResult?.(
       String(payload.tool ?? ""),
       String(payload.status ?? ""),
       payload.result,
       renderer,
+      errorCode || errorMessage ? {code: errorCode, message: errorMessage} : undefined,
     );
   } else if (event === "run.limit_reached")
     handlers.onLimitReached?.(

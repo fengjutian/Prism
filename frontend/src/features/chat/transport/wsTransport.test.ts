@@ -77,7 +77,7 @@ describe("帧 → 回调的映射", () => {
     expect(handlers.onStarted).toHaveBeenCalledWith("r1", "m1");
     expect(handlers.onDelta).toHaveBeenCalledWith("你好");
     expect(handlers.onToolCall).toHaveBeenCalledWith("echo");
-    expect(handlers.onToolResult).toHaveBeenCalledWith("echo", "ok", {v: 1}, "custom");
+    expect(handlers.onToolResult).toHaveBeenCalledWith("echo", "ok", {v: 1}, "custom", undefined);
     expect(handlers.onToolLog).toHaveBeenCalledWith("echo", "stdout", "log");
     expect(handlers.onLimitReached).toHaveBeenCalledWith("iterations", 2000, 2000);
     expect(handlers.onCompleted).toHaveBeenCalledWith({
@@ -88,6 +88,30 @@ describe("帧 → 回调的映射", () => {
     expect(handlers.onEnd).toHaveBeenCalledWith("succeeded", undefined);
     expect(handlers.onApprovalRequired).toHaveBeenCalledWith("ap1", "echo");
     expect(handlers.onError).toHaveBeenCalledWith("validation_error", "坏了");
+  });
+
+  it("forwards a safe tool failure reason", () => {
+    const handlers = newHandlers();
+
+    dispatchWsEvent(
+      {
+        type: "tool.result",
+        tool: "spawn_subagent",
+        status: "failed",
+        error_code: "model_provider_error",
+        error_message: "专家模型暂时不可用",
+        seq: 1,
+      },
+      handlers,
+    );
+
+    expect(handlers.onToolResult).toHaveBeenCalledWith(
+      "spawn_subagent",
+      "failed",
+      undefined,
+      undefined,
+      {code: "model_provider_error", message: "专家模型暂时不可用"},
+    );
   });
 
   it("认不出的事件静默忽略，不打断这一帧", () => {

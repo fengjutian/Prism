@@ -137,6 +137,8 @@ export interface ToolResultViewProps {
   status: string;
   result: unknown;
   renderer?: string;
+  errorCode?: string;
+  errorMessage?: string;
 }
 
 const TODO_STATUS_LABEL: Record<string, string> = {
@@ -267,7 +269,14 @@ const CORE_RENDERERS: Record<string, (result: unknown) => JSX.Element | null> = 
  * 3. **退回 JSON**：名字认不出、载荷形状对不上，都以 JSON 收场——
  *    任何情况下都不解析 HTML，工具返回值只能当纯文本显示。
  */
-export function ToolResultView({tool, status, result, renderer}: ToolResultViewProps): JSX.Element {
+export function ToolResultView({
+  tool,
+  status,
+  result,
+  renderer,
+  errorCode,
+  errorMessage,
+}: ToolResultViewProps): JSX.Element {
   const {t} = usePreferences();
   const meta = usePluginUiMeta(tool);
   // 自带前端的插件注册时只存 ui_entry、不存 renderer，结果里的 renderer 是空串。
@@ -277,13 +286,21 @@ export function ToolResultView({tool, status, result, renderer}: ToolResultViewP
   const name = resolveToolRenderer(renderer);
   const failed = status === "failed" || status === "denied";
   const core = CORE_RENDERERS[tool];
+  const failure = failed ? (
+    <div>
+      <Typography.Text type="danger">{t("工具 {0} 执行未成功（{1}）", tool, status)}</Typography.Text>
+      {(errorCode || errorMessage) && (
+        <Typography.Text type="danger" copyable={{text: errorMessage || errorCode}}>
+          {[errorCode, errorMessage].filter(Boolean).join("：")}
+        </Typography.Text>
+      )}
+    </div>
+  ) : null;
 
   if (core) {
     return (
       <div className="tool-result">
-        {failed && (
-          <Typography.Text type="danger">{t("工具 {0} 执行未成功（{1}）", tool, status)}</Typography.Text>
-        )}
+        {failure}
         {core(result)}
       </div>
     );
@@ -292,9 +309,7 @@ export function ToolResultView({tool, status, result, renderer}: ToolResultViewP
   if (PluginView) {
     return (
       <div className="tool-result">
-        {failed && (
-          <Typography.Text type="danger">{t("工具 {0} 执行未成功（{1}）", tool, status)}</Typography.Text>
-        )}
+        {failure}
         <PluginUiBoundary fallback={<JsonView result={result} />}>
           <PluginView result={result} tool={tool} status={status} />
         </PluginUiBoundary>
@@ -304,9 +319,7 @@ export function ToolResultView({tool, status, result, renderer}: ToolResultViewP
 
   return (
     <div className="tool-result">
-      {failed && (
-        <Typography.Text type="danger">{t("工具 {0} 执行未成功（{1}）", tool, status)}</Typography.Text>
-      )}
+      {failure}
       {name === "json" && <JsonView result={result} />}
       {name === "text" && <TextView result={result} />}
       {name === "table" && <TableView result={result} />}

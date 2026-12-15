@@ -24,6 +24,8 @@ interface ViewProps {
   status: string;
   result: unknown;
   renderer?: string;
+  errorCode?: string;
+  errorMessage?: string;
 }
 
 /** 渲染出来的容器，测试里直接查 DOM。 */
@@ -87,6 +89,18 @@ describe("resolveToolRenderer", () => {
 });
 
 describe("ToolResultView", () => {
+  it("shows the safe error code and message for a failed expert tool", async () => {
+    const container = await renderView({
+      tool: "spawn_subagent",
+      status: "failed",
+      result: null,
+      errorCode: "model_provider_error",
+      errorMessage: "专家模型暂时不可用",
+    });
+
+    expect(container.textContent).toContain("model_provider_error");
+    expect(container.textContent).toContain("专家模型暂时不可用");
+  });
   it("renders a readable JSON payload", async () => {
     const container = await renderView({tool: "echo", status: "succeeded", result: {text: "hi", count: 2}});
 

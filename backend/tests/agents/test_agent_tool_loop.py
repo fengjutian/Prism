@@ -161,6 +161,8 @@ def test_unknown_tool_request_is_denied(client, conversation, monkeypatch):
 
 
 def test_loop_stops_at_max_iterations(client, conversation, allow_echo, monkeypatch):
+    # Keep this behavioral test fast even when the production default supports long-running tasks.
+    monkeypatch.setattr(settings, "max_tool_iterations", 3)
     limit = settings.max_tool_iterations
     provider = ScriptedProvider([_echo_call("again") for _ in range(limit + 2)])
     _use(monkeypatch, provider)

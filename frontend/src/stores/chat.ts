@@ -516,11 +516,21 @@ export const useChat = create<ChatState>((set, get) => ({
           runProgress: {turn: run.runProgress?.turn ?? 0, tool},
           streamTools: [...run.streamTools, tool],
         }),
-      onToolResult: (tool, status, result, renderer) => {
+      onToolResult: (tool, status, result, renderer, error) => {
         updateRun({
           streamTools: [...run.streamTools, `${tool}:${status}`],
           runProgress: {turn: run.runProgress?.turn ?? 0, tool, status},
-          streamToolResults: [...run.streamToolResults, {tool, status, result, renderer: renderer ?? ""}],
+          streamToolResults: [
+            ...run.streamToolResults,
+            {
+              tool,
+              status,
+              result,
+              renderer: renderer ?? "",
+              errorCode: error?.code ?? "",
+              errorMessage: error?.message ?? "",
+            },
+          ],
         });
       },
       onToolLog: (tool, stream, text) =>
