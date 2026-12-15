@@ -14,8 +14,8 @@ from app.db.session import SessionLocal
 from app.services.identity.api_keys import ApiKeyService
 from app.services.model_providers.local_catalog import (
     FailoverPolicy,
-    configured_failover_policy,
     configured_default_model,
+    configured_failover_policy,
     default_model_source,
     effective_default_model,
     save_default_model,

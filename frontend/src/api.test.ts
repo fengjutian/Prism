@@ -179,6 +179,25 @@ describe("默认模型", () => {
   });
 });
 
+describe("自动模型切换", () => {
+  it("读取并保存有序备用模型链", async () => {
+    const policy = {
+      primary_model: "local:minimax:MiniMax-M3.1-Flash",
+      fallback_models: ["local:deepseek:deepseek-v4-pro"],
+    };
+    fetchMock.mockResolvedValueOnce(jsonResponse(policy)).mockResolvedValueOnce(jsonResponse(policy));
+
+    expect(await api.modelFailover()).toEqual(policy);
+    expect(lastCall()[0]).toContain("/api/v1/models/failover");
+
+    await api.saveModelFailover(policy);
+    const [url, init] = lastCall();
+    expect(url).toContain("/api/v1/models/failover");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(String(init.body))).toEqual(policy);
+  });
+});
+
 describe("请求头只在有请求体时才带 Content-Type", () => {
   it("GET 不发 Content-Type：无体的简单请求不该被升成 OPTIONS 预检", async () => {
     await api.me();

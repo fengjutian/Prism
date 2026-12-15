@@ -371,9 +371,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
         <div className="model-provider-heading">
           <div>
             <h3>{t("自动模型切换")}</h3>
-            <p className="muted">
-              {t("主模型在重试后仍遇到 429、5xx 或上游不可用时，按顺序尝试备用模型。")}
-            </p>
+            <p className="muted">{t("主模型在重试后仍遇到 429、5xx 或上游不可用时，按顺序尝试备用模型。")}</p>
           </div>
           <Button variant="primary" disabled={savingFailover} onClick={() => void saveFailover()}>
             {savingFailover ? t("保存中…") : t("保存切换策略")}
