@@ -94,6 +94,7 @@ async def run_tool(
         tool=call.name,
         status=outcome.status,
         error_code=outcome.error_code,
+        error_message=outcome.error_message,
     )
     if state.log_chars:
         # 增量日志不落库，只记一条汇总：重连方知道「有过这些输出」，

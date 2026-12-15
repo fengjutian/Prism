@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.request_context import run_id_var
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, TextDelta, ToolCall
+from app.services.tooling.core.gateway import STATUS_FAILED, ToolCallOutcome, ToolGateway
 
 
 def parse_sse(lines) -> list[dict]:
@@ -219,6 +220,33 @@ def test_stream_emits_tool_events(client, conversation, allow_echo, monkeypatch)
 
     # 文本增量先于工具事件出现
     assert types.index("delta") < types.index("tool.call")
+
+
+def test_stream_and_run_event_keep_safe_tool_error_message(client, conversation, allow_echo, monkeypatch):
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", StreamingToolProvider)
+
+    async def fail_tool(self, **kwargs):
+        return ToolCallOutcome(
+            invocation_id="inv_failed",
+            tool_name="echo",
+            status=STATUS_FAILED,
+            allowed=True,
+            reason="",
+            error_code="tool_execution_failed",
+            error_message="专家执行环境不可用",
+        )
+
+    monkeypatch.setattr(ToolGateway, "invoke", fail_tool)
+
+    events = stream_events(client, conversation["id"])
+    result = next(event for event in events if event["type"] == "tool.result")
+    assert result["error_code"] == "tool_execution_failed"
+    assert result["error_message"] == "专家执行环境不可用"
+
+    run_id = next(event["run_id"] for event in events if event["type"] == "completed")
+    recorded = client.get(f"/api/v1/runs/{run_id}/events").json()["items"]
+    persisted = next(event for event in recorded if event["type"] == "tool.result")
+    assert persisted["payload"]["error_message"] == "专家执行环境不可用"
 
 
 def test_stream_delta_text_matches_final_message(client, conversation):

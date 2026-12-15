@@ -335,6 +335,20 @@ async def run_subagent(
             tool_name=SPAWN_TOOL_NAME,
             iteration=exc.iteration,
         ) from exc
+    except Exception:
+        logger.exception(
+            "subagent run failed",
+            extra={
+                "fields": {
+                    "phase": "initial",
+                    "parent_run_id": parent_run_id,
+                    "child_run_id": child_run_id,
+                    "agent_id": agent.id,
+                    "depth": depth + 1,
+                }
+            },
+        )
+        raise
     finally:
         reset_depth(depth_token)
         run_id_var.reset(run_token)
@@ -373,6 +387,20 @@ async def run_subagent(
                 tool_name=SPAWN_TOOL_NAME,
                 iteration=exc.iteration,
             ) from exc
+        except Exception:
+            logger.exception(
+                "subagent run failed",
+                extra={
+                    "fields": {
+                        "phase": "quality_retry",
+                        "parent_run_id": parent_run_id,
+                        "child_run_id": retry_run_id,
+                        "agent_id": agent.id,
+                        "depth": depth + 1,
+                    }
+                },
+            )
+            raise
         finally:
             reset_depth(retry_depth_token)
             run_id_var.reset(retry_run_token)
@@ -407,6 +435,20 @@ async def run_subagent(
                 tool_name=SPAWN_TOOL_NAME,
                 iteration=exc.iteration,
             ) from exc
+        except Exception:
+            logger.exception(
+                "subagent run failed",
+                extra={
+                    "fields": {
+                        "phase": "independent_review",
+                        "parent_run_id": parent_run_id,
+                        "child_run_id": review_run_id,
+                        "agent_id": reviewer.id,
+                        "depth": depth + 1,
+                    }
+                },
+            )
+            raise
         finally:
             reset_depth(review_depth_token)
             run_id_var.reset(review_run_token)

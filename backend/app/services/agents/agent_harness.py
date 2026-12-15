@@ -490,6 +490,7 @@ class HarnessRun:
                 "tool": event.call.name,
                 "status": outcome.status,
                 "error_code": outcome.error_code,
+                "error_message": outcome.error_message,
                 # SSE 保持全量：帧不占上下文预算，调试时也能看到原始结果。
                 # 旁路只影响「给模型看什么」。
                 "result": outcome.result,
@@ -520,6 +521,19 @@ class HarnessRun:
 
         state = self._state
         if isinstance(exc, AppError):
+            logger.warning(
+                "agent run failed",
+                extra={
+                    "fields": {
+                        "run_id": state.run_id,
+                        "agent_id": state.agent.id,
+                        "error_code": exc.code,
+                        "error_message": exc.message,
+                        "exception_type": type(exc).__name__,
+                    }
+                },
+                exc_info=True,
+            )
             # The first turn commits before model I/O to release database locks.
             # Undo the submitted input when the synchronous request cannot start a model.
             discard = (

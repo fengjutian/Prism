@@ -634,6 +634,21 @@ class ToolGateway:
                     mcp_server=mcp_server,
                 )
         except AppError as exc:
+            if tool_name == SPAWN_TOOL_NAME:
+                logger.warning(
+                    "subagent tool execution failed",
+                    extra={
+                        "fields": {
+                            "parent_run_id": run_id,
+                            "agent_id": agent_id,
+                            "invocation_id": invocation.id,
+                            "error_code": exc.code,
+                            "error_message": exc.message,
+                            "exception_type": type(exc).__name__,
+                        }
+                    },
+                    exc_info=True,
+                )
             invocation.status = STATUS_FAILED
             invocation.error_code = exc.code
             invocation.error_message = exc.message
