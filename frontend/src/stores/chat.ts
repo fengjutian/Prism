@@ -167,6 +167,7 @@ interface ChatState {
     prompt: string;
     partial: string;
     message: string;
+    logLookup?: string;
     actionLabel?: string;
     retry?: () => void;
   } | null;
@@ -544,6 +545,7 @@ export const useChat = create<ChatState>((set, get) => ({
             conversationId,
             prompt: run.pendingText,
             partial: run.streamText,
+            logLookup: message.match(/\breq_[a-zA-Z0-9_-]+\b/)?.[0] ?? (runId || undefined),
             message: timedOut
               ? tr("模型响应超时。请在输入框发送消息，继续任务。")
               : code === "run_cancelled"

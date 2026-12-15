@@ -557,6 +557,11 @@ export function ChatPanel({
                       <div style={{whiteSpace: "pre-wrap"}}>{interruptedReply.partial}</div>
                     )}
                     <div>{interruptedReply.message}</div>
+                    {interruptedReply.logLookup && (
+                      <Link to={`/run-logs?id=${encodeURIComponent(interruptedReply.logLookup)}`}>
+                        {t("查看运行日志")}
+                      </Link>
+                    )}
                   </div>
                   {interruptedReply.retry && (
                     <Button disabled={busy || preparing} onClick={interruptedReply.retry}>
