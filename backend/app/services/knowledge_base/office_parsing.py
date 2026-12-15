@@ -4,6 +4,8 @@ Copyright (c) 2026 Octop. See docs/features/knowledge/office-knowledge-import.md
 for the MIT license.
 """
 
+import re
+import struct
 from collections.abc import Iterable, Iterator
 from io import BytesIO
 from zipfile import ZipFile
@@ -24,6 +26,8 @@ class OfficeSizeLimitExceeded(ValueError):
 
 
 def extract_office(suffix: str, data: bytes) -> str:
+    if suffix == ".ppt":
+        return _parse_ppt(data)
     stream = BytesIO(data)
     with ZipFile(stream) as archive:
         if sum(entry.file_size for entry in archive.infolist()) > _MAX_EXPANDED_BYTES:
@@ -154,3 +158,73 @@ def _parse_pptx(stream: BytesIO) -> str:
         if len(lines) > 1:
             slides.append("\n".join(lines))
     return "\n\n".join(slides)
+
+
+_PPT_TEXT_CHARS_ATOM = 4000
+_PPT_TEXT_BYTES_ATOM = 4008
+_PPT_MAX_RECORD_DEPTH = 64
+_PPT_CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _clean_ppt_text(text: str) -> str:
+    text = _PPT_CONTROLS.sub("", text).replace("\r", "\n")
+    return "\n".join(line.strip() for line in text.splitlines() if line.strip())
+
+
+def _decode_ppt_bytes(payload: bytes) -> str:
+    for encoding in ("utf-8", "gb18030", "cp1252"):
+        try:
+            return payload.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return payload.decode("cp1252", errors="replace")
+
+
+def _ppt_record_text(data: bytes, *, depth: int = 0) -> list[str]:
+    """Walk PowerPoint binary records and return their text atoms.
+
+    The 97-2003 format stores text inside nested records in the ``PowerPoint
+    Document`` OLE stream. Containers have record version ``0xF``; their
+    payload is another record sequence rather than text itself.
+    """
+    if depth > _PPT_MAX_RECORD_DEPTH:
+        raise ValueError("PowerPoint record nesting exceeds the limit")
+    parts: list[str] = []
+    offset = 0
+    while offset + 8 <= len(data):
+        version_and_instance, record_type, length = struct.unpack_from("<HHI", data, offset)
+        offset += 8
+        end = offset + length
+        if end > len(data):
+            raise ValueError("PowerPoint record exceeds its stream")
+        payload = data[offset:end]
+        record_version = version_and_instance & 0xF
+        if record_type == _PPT_TEXT_CHARS_ATOM:
+            if length % 2:
+                raise ValueError("PowerPoint Unicode text record has an odd length")
+            text = _clean_ppt_text(payload.decode("utf-16-le"))
+            if text:
+                parts.append(text)
+        elif record_type == _PPT_TEXT_BYTES_ATOM:
+            text = _clean_ppt_text(_decode_ppt_bytes(payload))
+            if text:
+                parts.append(text)
+        elif record_version == 0xF:
+            parts.extend(_ppt_record_text(payload, depth=depth + 1))
+        offset = end
+    if offset != len(data) and any(data[offset:]):
+        raise ValueError("PowerPoint stream ends with an incomplete record")
+    return parts
+
+
+def _parse_ppt(data: bytes) -> str:
+    import olefile
+
+    with olefile.OleFileIO(BytesIO(data)) as document:
+        stream_name = "PowerPoint Document"
+        if not document.exists(stream_name):
+            raise ValueError("PowerPoint Document stream is missing")
+        stream = document.openstream(stream_name).read(_MAX_EXPANDED_BYTES + 1)
+    if len(stream) > _MAX_EXPANDED_BYTES:
+        raise OfficeSizeLimitExceeded("PowerPoint stream exceeds the size limit")
+    return "\n\n".join(_ppt_record_text(stream))

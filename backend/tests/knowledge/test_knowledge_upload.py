@@ -303,6 +303,12 @@ def test_upload_unsupported_type(client):
     assert response.status_code == 415
 
 
+def test_upload_accepts_legacy_ppt_extension(client):
+    base = _create_base(client)
+    response = _upload(client, base["id"], "旧版汇报.ppt", b"not-a-real-ppt")
+    assert response.status_code == 201, response.text
+
+
 def test_upload_docx_includes_body_and_table(client):
     document = Document()
     document.add_paragraph("采购审批")

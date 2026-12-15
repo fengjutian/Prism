@@ -1113,7 +1113,9 @@ export function KnowledgePanel({
               )}
               {canWrite && (
                 <small className="muted">
-                  {t("支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / .pptx / 图片，单文件上限 5 MB")}
+                  {t(
+                    "支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / .ppt / .pptx / 图片，单文件上限 5 MB",
+                  )}
                 </small>
               )}
             </section>

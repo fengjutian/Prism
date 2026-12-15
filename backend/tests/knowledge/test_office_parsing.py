@@ -11,11 +11,16 @@
 from __future__ import annotations
 
 import io
+import shutil
+import struct
+import subprocess
 import zipfile
+from pathlib import Path
 
 import pytest
 
 from app.core.errors import AppError
+from app.services.knowledge_base.office_parsing import _ppt_record_text
 from app.services.knowledge_base.parsing import extract_text
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -359,3 +364,48 @@ def test_parses_a_real_python_pptx_file():
     assert "华东区域增长 20%" in text
     assert "指标\t数值" in text
     assert "营收\t1234" in text
+
+
+def test_legacy_ppt_text_records_are_extracted():
+    unicode_text = "旧版季度汇报".encode("utf-16-le")
+    byte_text = "Legacy slide body".encode("cp1252")
+    unicode_record = struct.pack("<HHI", 0, 4000, len(unicode_text)) + unicode_text
+    byte_record = struct.pack("<HHI", 0, 4008, len(byte_text)) + byte_text
+    container_payload = unicode_record + byte_record
+    container = struct.pack("<HHI", 0xF, 1000, len(container_payload)) + container_payload
+
+    assert _ppt_record_text(container) == ["旧版季度汇报", "Legacy slide body"]
+
+
+def test_parses_a_real_legacy_ppt_file(tmp_path: Path):
+    """LibreOffice 可用时，用真实 97-2003 文件守住 OLE 解析链路。"""
+    office = shutil.which("soffice") or shutil.which("libreoffice")
+    if office is None:
+        pytest.skip("LibreOffice is required to generate the legacy .ppt fixture")
+    pptx = pytest.importorskip("pptx")
+    presentation = pptx.Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[5])
+    slide.shapes.title.text = "旧版项目汇报"
+    slide.shapes.add_textbox(0, 0, 2_000_000, 1_000_000).text = "里程碑已经完成"
+    source = tmp_path / "legacy-source.pptx"
+    presentation.save(source)
+    subprocess.run(
+        [
+            office,
+            f"-env:UserInstallation={(tmp_path / 'profile').as_uri()}",
+            "--headless",
+            "--convert-to",
+            "ppt",
+            "--outdir",
+            str(tmp_path),
+            str(source),
+        ],
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+    converted = tmp_path / "legacy-source.ppt"
+
+    text = extract_text(converted.name, converted.read_bytes())
+    assert "旧版项目汇报" in text
+    assert "里程碑已经完成" in text
