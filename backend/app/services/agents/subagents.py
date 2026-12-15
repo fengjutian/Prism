@@ -34,7 +34,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.models.entities import Agent, Conversation, Message, Run, ToolDefinition
-from app.services.agents.subagent_quality import assess_subagent_delivery
+from app.services.agents.subagent_quality import assess_subagent_delivery, build_subagent_quality_retry_task
 from app.services.governance.approvals import ApprovalRequired
 
 logger = logging.getLogger(__name__)
@@ -52,6 +52,11 @@ SPAWN_TOOL_SCHEMA: dict[str, Any] = {
     "properties": {
         "agent_id": {"type": "string", "minLength": 1, "maxLength": 36},
         "task": {"type": "string", "minLength": 1, "maxLength": 4000},
+        "require_quality": {
+            "type": "boolean",
+            "description": "为 true 时，首次交付未通过质量门会定向重试一次",
+            "default": False,
+        },
     },
     "required": ["agent_id", "task"],
     "additionalProperties": False,
@@ -73,9 +78,15 @@ def ensure_spawn_tool(db: Session) -> None:
     """注册 `spawn_subagent`（只是让它在工具页可见、可被授权）。
 
     **不改变授权姿态**：策略仍然 deny-by-default——派活等于以另一个 Agent 的
-    身份花模型额度，必须由人显式放行。已存在就不动。
+    身份花模型额度，必须由人显式放行。内置定义已存在时只同步描述和输入契约，
+    不改变启用状态或授权策略。
     """
-    if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == SPAWN_TOOL_NAME)):
+    existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == SPAWN_TOOL_NAME))
+    if existing:
+        if existing.execution_type == "builtin":
+            existing.description = SPAWN_TOOL_DESCRIPTION
+            existing.input_schema = SPAWN_TOOL_SCHEMA
+            db.flush()
         return
     db.add(
         ToolDefinition(
@@ -262,13 +273,38 @@ async def run_subagent(
         },
     )
     structured_result = _structured_result(answer.content)
+    quality = assess_subagent_delivery(structured_result)
+    retry_run_id: str | None = None
+    if bool(arguments.get("require_quality")) and quality["needs_review"]:
+        retry_run_id = f"run_{uuid4().hex}"
+        retry_run_token = run_id_var.set(retry_run_id)
+        retry_depth_token = _depth_var.set(depth + 1)
+        try:
+            retry_task = build_subagent_quality_retry_task(task, quality)
+            _, answer = await AgentRuntime().respond(db, conversation, retry_task, parent_run_id=parent_run_id)
+        except ApprovalRequired as exc:
+            raise ApprovalRequired(
+                run_id=parent_run_id,
+                approval_id=exc.approval_id,
+                tool_name=SPAWN_TOOL_NAME,
+                iteration=exc.iteration,
+            ) from exc
+        finally:
+            reset_depth(retry_depth_token)
+            run_id_var.reset(retry_run_token)
+        structured_result = _structured_result(answer.content)
+        quality = assess_subagent_delivery(structured_result)
+
     return {
         "answer": answer.content,
         "result": structured_result,
-        "quality": assess_subagent_delivery(structured_result),
+        "quality": quality,
+        "retry_count": 1 if retry_run_id else 0,
+        "retry_run_id": retry_run_id,
         "agent_id": agent.id,
         "agent_name": agent.name,
         "conversation_id": conversation.id,
-        "run_id": child_run_id,
+        "run_id": retry_run_id or child_run_id,
+        "initial_run_id": child_run_id,
         "depth": depth + 1,
     }

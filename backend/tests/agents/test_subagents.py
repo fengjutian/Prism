@@ -3,10 +3,12 @@
 import json
 
 import pytest
+from sqlalchemy import select
 
 from app.db.session import SessionLocal
-from app.models.entities import Conversation, Run
+from app.models.entities import Conversation, Run, ToolDefinition
 from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.subagents import SPAWN_TOOL_SCHEMA, ensure_spawn_tool
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
 SPAWN_SCHEMA = {
@@ -14,6 +16,7 @@ SPAWN_SCHEMA = {
     "properties": {
         "agent_id": {"type": "string"},
         "task": {"type": "string"},
+        "require_quality": {"type": "boolean"},
     },
     "required": ["task"],
     "additionalProperties": False,
@@ -70,14 +73,16 @@ def _allow(client, agent_id: str, tool_name: str = "spawn_subagent") -> None:
     assert response.status_code == 201, response.text
 
 
-def _delegate_call(agent_id: str, task: str, call_id: str = "call_1") -> ModelReply:
+def _delegate_call(
+    agent_id: str, task: str, call_id: str = "call_1", *, require_quality: bool = False
+) -> ModelReply:
     return ModelReply(
         text="",
         tool_calls=(
             ToolCall(
                 id=call_id,
                 name="spawn_subagent",
-                arguments={"agent_id": agent_id, "task": task},
+                arguments={"agent_id": agent_id, "task": task, "require_quality": require_quality},
             ),
         ),
     )
@@ -85,6 +90,29 @@ def _delegate_call(agent_id: str, task: str, call_id: str = "call_1") -> ModelRe
 
 def _send(client, conversation_id: str, text: str = "安排一下"):
     return client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"content": text})
+
+
+def test_existing_builtin_spawn_tool_schema_is_refreshed():
+    with SessionLocal() as db:
+        tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == "spawn_subagent"))
+        if tool is None:
+            tool = ToolDefinition(
+                name="spawn_subagent",
+                description="旧定义",
+                input_schema={"type": "object", "properties": {"task": {"type": "string"}}},
+                execution_type="builtin",
+                enabled=True,
+                read_only=False,
+            )
+            db.add(tool)
+        else:
+            tool.input_schema = {"type": "object", "properties": {"task": {"type": "string"}}}
+        db.flush()
+
+        ensure_spawn_tool(db)
+
+        assert tool.input_schema == SPAWN_TOOL_SCHEMA
+        assert "require_quality" in tool.input_schema["properties"]
 
 
 # ---------------------------------------------------------------------------
@@ -219,6 +247,40 @@ def test_subagent_preserves_structured_result(client, agent, conversation, monke
         "needs_review": True,
         "issues": ["status_partial"],
     }
+
+
+def test_subagent_retries_low_quality_delivery_once(client, agent, conversation, monkeypatch):
+    child = _spawn_agent(client, "质量重试子代理")
+    _register_spawn_tool(client)
+    _allow(client, agent["id"])
+    improved = {
+        "status": "completed",
+        "summary": "库存已核验",
+        "findings": ["库存为 7 件"],
+        "evidence": ["库存系统查询结果 #42"],
+        "risks": [],
+        "artifacts": [],
+        "open_questions": [],
+    }
+    provider = ScriptedProvider(
+        [
+            _delegate_call(child["id"], "核验库存", require_quality=True),
+            ModelReply(text="库存大概够"),
+            ModelReply(text=json.dumps(improved, ensure_ascii=False)),
+            ModelReply(text="已采用复核结果"),
+        ]
+    )
+    _use(monkeypatch, provider)
+
+    _send(client, conversation["id"])
+
+    payload = json.loads(provider.calls[-1][-1]["content"])["result"]
+    assert payload["result"] == improved
+    assert payload["quality"]["accepted"] is True
+    assert payload["retry_count"] == 1
+    assert payload["retry_run_id"] == payload["run_id"]
+    assert payload["initial_run_id"] != payload["retry_run_id"]
+    assert "missing_findings_or_artifacts" in provider.calls[2][-1]["content"]
 
 
 def test_subagent_without_parent_conversation_keeps_plain_task(agent):
