@@ -51,79 +51,81 @@ function RunLogs({initialId}: {initialId: string}) {
   const search = () => setQuery({runId: runId.trim(), eventType: eventType.trim(), offset: 0});
 
   return (
-    <Card title={t("运行日志")}>
-      <Space wrap>
-        <Input
-          aria-label={t("运行 ID 或请求 ID")}
-          placeholder={t("运行 ID 或请求 ID")}
-          value={runId}
-          onChange={(event) => setRunId(event.target.value)}
-          onPressEnter={search}
-        />
-        <Input
-          aria-label={t("事件类型")}
-          placeholder={t("事件类型")}
-          value={eventType}
-          onChange={(event) => setEventType(event.target.value)}
-          onPressEnter={search}
-        />
-        <Button type="primary" onClick={search}>
-          {t("搜索")}
-        </Button>
-        <Button onClick={() => setQuery({...query})}>{t("刷新")}</Button>
-      </Space>
-      {loading ? (
-        <Spin />
-      ) : page?.items.length ? (
-        <Collapse
-          items={page.items.map((event) => ({
-            key: event.id,
-            label: (
-              <Space wrap>
-                {time(event.created_at, language)} <strong>{event.type}</strong>
-                <code>{event.run_id}</code> <span>#{event.seq}</span>
-              </Space>
-            ),
-            children: (
-              <pre style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
-                {JSON.stringify(event.payload, null, 2)}
-              </pre>
-            ),
-          }))}
-        />
-      ) : (
-        <Empty
-          description={t(
-            missingEndpoint
-              ? "当前后端未加载运行日志接口，请更新或重启后端后刷新。"
-              : !page
-                ? "运行日志加载失败，请重试。"
-                : query.runId.startsWith("req_")
-                  ? "未找到与此请求 ID 关联的运行事件。仅输出到后端终端的日志无法在此查询。"
-                  : "没有符合条件的运行事件。",
-          )}
-        />
-      )}
-      {page && (
-        <Space>
-          <Button
-            disabled={loading || query.offset === 0}
-            onClick={() => setQuery({...query, offset: Math.max(0, query.offset - PAGE_SIZE)})}
-          >
-            {t("上一页")}
+    <div className="workspace-page run-logs-page">
+      <Card title={t("运行日志")}>
+        <Space wrap>
+          <Input
+            aria-label={t("运行 ID 或请求 ID")}
+            placeholder={t("运行 ID 或请求 ID")}
+            value={runId}
+            onChange={(event) => setRunId(event.target.value)}
+            onPressEnter={search}
+          />
+          <Input
+            aria-label={t("事件类型")}
+            placeholder={t("事件类型")}
+            value={eventType}
+            onChange={(event) => setEventType(event.target.value)}
+            onPressEnter={search}
+          />
+          <Button type="primary" onClick={search}>
+            {t("搜索")}
           </Button>
-          <span>
-            {page.total ? query.offset + 1 : 0}–{Math.min(query.offset + PAGE_SIZE, page.total)} /{" "}
-            {page.total}
-          </span>
-          <Button
-            disabled={loading || query.offset + PAGE_SIZE >= page.total}
-            onClick={() => setQuery({...query, offset: query.offset + PAGE_SIZE})}
-          >
-            {t("下一页")}
-          </Button>
+          <Button onClick={() => setQuery({...query})}>{t("刷新")}</Button>
         </Space>
-      )}
-    </Card>
+        {loading ? (
+          <Spin />
+        ) : page?.items.length ? (
+          <Collapse
+            items={page.items.map((event) => ({
+              key: event.id,
+              label: (
+                <Space wrap>
+                  {time(event.created_at, language)} <strong>{event.type}</strong>
+                  <code>{event.run_id}</code> <span>#{event.seq}</span>
+                </Space>
+              ),
+              children: (
+                <pre style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
+                  {JSON.stringify(event.payload, null, 2)}
+                </pre>
+              ),
+            }))}
+          />
+        ) : (
+          <Empty
+            description={t(
+              missingEndpoint
+                ? "当前后端未加载运行日志接口，请更新或重启后端后刷新。"
+                : !page
+                  ? "运行日志加载失败，请重试。"
+                  : query.runId.startsWith("req_")
+                    ? "未找到与此请求 ID 关联的运行事件。仅输出到后端终端的日志无法在此查询。"
+                    : "没有符合条件的运行事件。",
+            )}
+          />
+        )}
+        {page && (
+          <Space>
+            <Button
+              disabled={loading || query.offset === 0}
+              onClick={() => setQuery({...query, offset: Math.max(0, query.offset - PAGE_SIZE)})}
+            >
+              {t("上一页")}
+            </Button>
+            <span>
+              {page.total ? query.offset + 1 : 0}–{Math.min(query.offset + PAGE_SIZE, page.total)} /{" "}
+              {page.total}
+            </span>
+            <Button
+              disabled={loading || query.offset + PAGE_SIZE >= page.total}
+              onClick={() => setQuery({...query, offset: query.offset + PAGE_SIZE})}
+            >
+              {t("下一页")}
+            </Button>
+          </Space>
+        )}
+      </Card>
+    </div>
   );
 }
