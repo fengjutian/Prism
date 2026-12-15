@@ -4,7 +4,7 @@ import {api} from "../../../api";
 import {useWordDownload} from "../useWordDownload";
 import {usePreferences} from "../../../preferences/Preferences";
 import {CopyButton, Button, Popconfirm} from "@ui/kit";
-import {Dialog} from "@ui/controls";
+import {Dialog, Select} from "@ui/controls";
 import {useChat} from "../../../stores/chat";
 import {useUi} from "../../../stores/ui";
 import type {KnowledgeBase} from "../../../types";
@@ -121,14 +121,16 @@ export function ReplyActions({
         {bases?.length ? (
           <label>
             {t("目标知识库")}
-            <select disabled={working} value={baseId} onChange={(event) => setBaseId(event.target.value)}>
-              <option value="">{t("选择知识库")}</option>
-              {bases.map((base) => (
-                <option key={base.id} value={base.id}>
-                  {base.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              disabled={working}
+              value={baseId}
+              label={t("目标知识库")}
+              onChange={setBaseId}
+              options={[
+                {value: "", label: t("选择知识库")},
+                ...bases.map((base) => ({value: base.id, label: base.name})),
+              ]}
+            />
           </label>
         ) : (
           <p>{t("暂无可选知识库")}</p>

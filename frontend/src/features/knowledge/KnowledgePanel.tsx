@@ -28,7 +28,7 @@ import {api} from "../../api";
 import type {KnowledgeBase, KnowledgeDocument, KnowledgePassage, Me, SensitivityLevel} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button as UiButton, Dialog, Input as UiInput} from "@ui/controls";
+import {Button as UiButton, Dialog, Input as UiInput, Select as UiSelect} from "@ui/controls";
 import {useKnowledgeImport, type ImportSource} from "./sources/useKnowledgeImport";
 import {documentPageSize, useKnowledgeDocuments} from "./documents/useKnowledgeDocuments";
 import {KnowledgeAgentAccess} from "./access/KnowledgeAgentAccess";
@@ -977,13 +977,12 @@ export function KnowledgePanel({
                 <Space wrap>
                   <label>
                     {t("Agent")}{" "}
-                    <select value={chatAgent.id} onChange={(event) => setChatAgentId(event.target.value)}>
-                      {chatAgents.map((agent) => (
-                        <option key={agent.id} value={agent.id}>
-                          {agent.name}
-                        </option>
-                      ))}
-                    </select>
+                    <UiSelect
+                      value={chatAgent.id}
+                      label={t("Agent")}
+                      onChange={setChatAgentId}
+                      options={chatAgents.map((agent) => ({value: agent.id, label: agent.name}))}
+                    />
                   </label>
                   <Button
                     size="small"
@@ -1288,29 +1287,27 @@ export function KnowledgePanel({
             </label>
             <label>
               {t("数据级别")}
-              <select
+              <UiSelect
                 value={metadataDraft.sensitivity}
                 disabled={busy}
-                onChange={(event) =>
-                  setMetadataDraft({...metadataDraft, sensitivity: event.target.value as SensitivityLevel})
+                label={t("数据级别")}
+                onChange={(value) =>
+                  setMetadataDraft({...metadataDraft, sensitivity: value as SensitivityLevel})
                 }
-              >
-                {(["L1", "L2", "L3", "L4"] as SensitivityLevel[]).map((level) => (
-                  <option key={level} value={level}>
-                    {level} ·{" "}
-                    {t(
-                      (
-                        {
-                          L1: "公开",
-                          L2: "内部",
-                          L3: "机密",
-                          L4: "绝密",
-                        } as Record<SensitivityLevel, string>
-                      )[level],
-                    )}
-                  </option>
-                ))}
-              </select>
+                options={(["L1", "L2", "L3", "L4"] as SensitivityLevel[]).map((level) => ({
+                  value: level,
+                  label: `${level} · ${t(
+                    (
+                      {
+                        L1: "公开",
+                        L2: "内部",
+                        L3: "机密",
+                        L4: "绝密",
+                      } as Record<SensitivityLevel, string>
+                    )[level],
+                  )}`,
+                }))}
+              />
               <small className="muted">{t("下调级别会写一条 sensitivity.downgrade 审计。")}</small>
             </label>
             <UiButton type="submit" variant="primary" disabled={busy}>
@@ -1359,27 +1356,25 @@ export function KnowledgePanel({
             </label>
             <label>
               {t("数据级别")}
-              <select
+              <UiSelect
                 value={baseSensitivity}
                 disabled={busy}
-                onChange={(event) => setBaseSensitivity(event.target.value as SensitivityLevel)}
-              >
-                {(["L1", "L2", "L3", "L4"] as SensitivityLevel[]).map((level) => (
-                  <option key={level} value={level}>
-                    {level} ·{" "}
-                    {t(
-                      (
-                        {
-                          L1: "公开",
-                          L2: "内部",
-                          L3: "机密",
-                          L4: "绝密",
-                        } as Record<SensitivityLevel, string>
-                      )[level],
-                    )}
-                  </option>
-                ))}
-              </select>
+                label={t("数据级别")}
+                onChange={(value) => setBaseSensitivity(value as SensitivityLevel)}
+                options={(["L1", "L2", "L3", "L4"] as SensitivityLevel[]).map((level) => ({
+                  value: level,
+                  label: `${level} · ${t(
+                    (
+                      {
+                        L1: "公开",
+                        L2: "内部",
+                        L3: "机密",
+                        L4: "绝密",
+                      } as Record<SensitivityLevel, string>
+                    )[level],
+                  )}`,
+                }))}
+              />
               <small className="muted">{t("其下文档默认继承这个级别；级别参与外发与授权判定。")}</small>
             </label>{" "}
             {!editingBase && (

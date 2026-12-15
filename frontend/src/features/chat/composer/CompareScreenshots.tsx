@@ -4,6 +4,7 @@ import {ArtifactImage} from "@shared/app/ArtifactImage";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {Artifact} from "../../../types";
+import {Select} from "@ui/controls";
 
 type Evidence = {
   selector?: string;
@@ -96,14 +97,18 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
             <section key={label} style={{minWidth: 0}}>
               <label>
                 {t(label)}{" "}
-                <select value={value} onChange={(e) => set(e.target.value)}>
-                  <option value="">{t("选择截图")}</option>
-                  {images.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {artifactFilename(i.path)} · {i.id.slice(0, 8)}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  value={value}
+                  label={t(label)}
+                  onChange={set}
+                  options={[
+                    {value: "", label: t("选择截图")},
+                    ...images.map((image) => ({
+                      value: image.id,
+                      label: `${artifactFilename(image.path)} · ${image.id.slice(0, 8)}`,
+                    })),
+                  ]}
+                />
               </label>
               {img && (
                 <div
@@ -133,12 +138,17 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
           {!checks.length ? (
             <p>{t("暂无已记录的元素对比")}</p>
           ) : (
-            <select aria-label={t("选择元素")} value={selector} onChange={(e) => setSelector(e.target.value)}>
-              <option value="">{t("选择元素")}</option>
-              {[...new Set(checks.map((c) => c.selector))].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
+            <Select
+              value={selector}
+              label={t("选择元素")}
+              onChange={setSelector}
+              options={[
+                {value: "", label: t("选择元素")},
+                ...[...new Set(checks.map((check) => check.selector))].flatMap((value) =>
+                  value ? [{value, label: value}] : [],
+                ),
+              ]}
+            />
           )}
           {evidence.map((row, i) => (
             <div key={i}>
