@@ -61,3 +61,23 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
         missing_secrets=missing_secrets,
         tool_scope="bound" if bound_tools else "all_enabled",
     )
+
+
+def capability_warning(report: CapabilityReadiness) -> str:
+    """生成给模型看的短提示；只写显式配置的缺口，避免全局工具目录污染上下文。"""
+    issues: list[str] = []
+    if report.missing_skills:
+        issues.append(f"缺失技能：{', '.join(report.missing_skills)}")
+    if report.disabled_skills:
+        issues.append(f"已停用技能：{', '.join(report.disabled_skills)}")
+    if report.tool_scope == "bound" and report.denied_tools:
+        issues.append(f"未授权工具：{', '.join(report.denied_tools)}")
+    if report.missing_secrets:
+        issues.append(f"缺失凭据：{', '.join(report.missing_secrets)}")
+    if not issues:
+        return ""
+    return (
+        "[运行能力限制]\n"
+        + "；".join(issues)
+        + "。不要声称已经使用这些能力完成任务；说明限制，并在仍可完成时采用可用能力继续。"
+    )

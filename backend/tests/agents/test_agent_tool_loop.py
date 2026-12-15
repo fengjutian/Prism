@@ -65,6 +65,21 @@ def test_no_tool_is_advertised_when_policy_denies_all(client, conversation, echo
     assert provider.calls[0]["tools"] is None
 
 
+def test_bound_but_denied_tool_is_disclosed_in_system_prompt(
+    client, agent, conversation, echo_tool, monkeypatch
+):
+    client.patch(f"/api/v1/agents/{agent['id']}", json={"tool_names": [echo_tool["name"]]})
+    provider = ScriptedProvider([ModelReply(text="我会说明限制")])
+    _use(monkeypatch, provider)
+
+    response = _send(client, conversation)
+    assert response.status_code == 200, response.text
+    system_prompt = provider.calls[0]["messages"][0]["content"]
+    assert "[运行能力限制]" in system_prompt
+    assert "未授权工具：echo" in system_prompt
+    assert "不要声称已经使用这些能力完成任务" in system_prompt
+
+
 def test_tool_call_is_executed_then_final_answer(client, conversation, allow_echo, monkeypatch):
     provider = ScriptedProvider([_echo_call("hi"), ModelReply(text="最终答案")])
     _use(monkeypatch, provider)

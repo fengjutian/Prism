@@ -22,6 +22,7 @@ from app.models.entities import (
     now_utc,
 )
 from app.services.agents import agent_releases, semantic_cache
+from app.services.agents.capability_readiness import capability_warning, inspect_capability_readiness
 from app.services.agents.run_context import run_context_breakdown
 from app.services.agents.run_state import RunState
 from app.services.agents.run_tools import (
@@ -344,6 +345,9 @@ async def prepare_run(
     resolved_mode = normalize_mode(mode or conversation.mode, default=settings.default_conversation_mode)
 
     system_prompt, applied_skills, skills_chars = compose_system_prompt_parts(db, effective)
+    readiness_warning = capability_warning(inspect_capability_readiness(db, agent))
+    if readiness_warning:
+        system_prompt = f"{system_prompt}\n\n{readiness_warning}".strip()
     system_prompt, team_chars, mode_chars, team_id = _apply_conversation_prompt(
         db, agent, conversation, system_prompt, resolved_mode, user_content
     )
