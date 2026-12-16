@@ -1,4 +1,4 @@
-import {Button, Descriptions, Space, Table, Tag, Typography} from "@prism/ui";
+import {Button, Descriptions, Inline, Table, Tag, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import type {JSX} from "react";
 import {downloadArtifact} from "../../../api";
@@ -189,10 +189,8 @@ function TodosView({result}: {result: unknown}) {
   return (
     <div className="tool-todos">
       <div className="tool-todos-head">
-        <Typography.Text strong>{t("待办清单")}</Typography.Text>
-        <Typography.Text type="secondary">
-          {t("{0}/{1} 已完成", String(done), String(todos.length))}
-        </Typography.Text>
+        <Text strong>{t("待办清单")}</Text>
+        <Text type="secondary">{t("{0}/{1} 已完成", String(done), String(todos.length))}</Text>
       </div>
       <ul className="tool-todos-list">
         {rows.map((item) => (
@@ -232,12 +230,16 @@ function DeliveryView({result}: {result: unknown}) {
   const size = formatSize(result.size);
   return (
     <div className="tool-delivery">
-      <Space size={8} wrap>
+      <Inline size={8} wrap>
         <Tag>{String(result.type ?? "file")}</Tag>
-        <Typography.Text strong>{result.filename}</Typography.Text>
-        {size && <Typography.Text type="secondary">{size}</Typography.Text>}
-      </Space>
-      {note && <Typography.Paragraph type="secondary">{note}</Typography.Paragraph>}
+        <Text strong>{result.filename}</Text>
+        {size && <Text type="secondary">{size}</Text>}
+      </Inline>
+      {note && (
+        <Text as="p" type="secondary">
+          {note}
+        </Text>
+      )}
       {artifactId && (
         <Button size="small" onClick={() => void downloadArtifact(artifactId, result.filename as string)}>
           {t("下载文件")}
@@ -288,11 +290,9 @@ export function ToolResultView({
   const core = CORE_RENDERERS[tool];
   const failure = failed ? (
     <div>
-      <Typography.Text type="danger">{t("工具 {0} 执行未成功（{1}）", tool, status)}</Typography.Text>
+      <Text type="danger">{t("工具 {0} 执行未成功（{1}）", tool, status)}</Text>
       {(errorCode || errorMessage) && (
-        <Typography.Text type="danger">
-          {[errorCode, errorMessage].filter(Boolean).join("：")}
-        </Typography.Text>
+        <Text type="danger">{[errorCode, errorMessage].filter(Boolean).join("：")}</Text>
       )}
     </div>
   ) : null;

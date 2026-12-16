@@ -1,6 +1,6 @@
 import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
-import {CopyButton, Alert, Button, Field, Input, Select, Space, Table, Tag, Typography} from "@prism/ui";
+import {CopyButton, Alert, Button, FormItem, Input, Select, Inline, Table, Tag, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {MailPlus} from "lucide-react";
 import {api} from "../../api";
@@ -120,36 +120,36 @@ export function InvitationsPanel({onError}: {onError: (error: unknown) => void})
 
   return (
     <div className="invitations-panel">
-      <Typography.Paragraph type="secondary">
+      <Text as="p" type="secondary">
         {t("邀请一个成员：先生成一次性令牌发给他，对方登录后用令牌接受，角色以邀请为准。")}
-      </Typography.Paragraph>
+      </Text>
 
       <div className="invitations-create">
-        <Field label={t("邮箱")} htmlFor="invite-email">
+        <FormItem label={t("邮箱")} htmlFor="invite-email">
           <Input
             id="invite-email"
             value={email}
             placeholder="teammate@example.com"
             onChange={(event) => setEmail(event.target.value)}
           />
-        </Field>
-        <Field label={t("角色")}>
+        </FormItem>
+        <FormItem label={t("角色")}>
           <Select
             value={role}
             onChange={(value) => setRole(value as typeof role)}
             options={ROLES.map((item) => ({value: item, label: item}))}
           />
-        </Field>
-        <Field label={t("身份来源")}>
+        </FormItem>
+        <FormItem label={t("身份来源")}>
           <Select
             value={provider}
             onChange={(value) => setProvider(value as typeof provider)}
             options={PROVIDERS.map((item) => ({value: item, label: item}))}
           />
-        </Field>
-        <Field label={t("有效期（小时）")}>
+        </FormItem>
+        <FormItem label={t("有效期（小时）")}>
           <Input value={ttl} inputMode="numeric" onChange={(event) => setTtl(event.target.value)} />
-        </Field>
+        </FormItem>
         <Button
           type="primary"
           icon={<MailPlus size={15} />}
@@ -167,13 +167,13 @@ export function InvitationsPanel({onError}: {onError: (error: unknown) => void})
           showIcon
           message={t("邀请已创建：令牌只显示这一次")}
           description={
-            <Space direction="vertical" size={6}>
-              <Typography.Text code>{created.token}</Typography.Text>
-              <Space size="small">
+            <Inline direction="vertical" size={6}>
+              <Text code>{created.token}</Text>
+              <Inline size="small">
                 <CopyButton value={created.token} label={t("复制令牌")} size="small" />
                 <span className="muted">{t("收件人：{0}", created.email)}</span>
-              </Space>
-            </Space>
+              </Inline>
+            </Inline>
           }
         />
       )}

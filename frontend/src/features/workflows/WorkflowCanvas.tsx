@@ -13,9 +13,8 @@ import {
   type Connection,
   type NodeTypes,
   type NodeMouseHandler,
-} from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
-import {Alert, Button, Card, Field, Input, Select, Space, Tag} from "@prism/ui";
+} from "@prism/ui";
+import {Alert, Button, Card, FormItem, Input, Select, Inline, Tag} from "@prism/ui";
 import {Plus, Save, Trash2 as DeleteOutlined, Wand2} from "lucide-react";
 import {usePreferences} from "../../preferences/Preferences";
 import WorkflowNodeCard from "./WorkflowNodeCard";
@@ -307,7 +306,7 @@ function CanvasInner({
         <Panel position="top-left">
           <Card size="small" className="wf-canvas-panel">
             <div className="wf-canvas-panel-inner">
-              <Field label={name ? "工作流名称" : ""}>
+              <FormItem label={name ? "工作流名称" : ""}>
                 <Input
                   value={name}
                   onChange={(event) => {
@@ -317,7 +316,7 @@ function CanvasInner({
                   aria-label="工作流名称"
                   placeholder="工作流名称"
                 />
-              </Field>
+              </FormItem>
               <div className="wf-kind-list">
                 {NODE_KINDS.map((kind) => (
                   <Button key={kind} size="small" icon={<Plus size={14} />} onClick={() => addNode(kind)}>
@@ -329,7 +328,7 @@ function CanvasInner({
           </Card>
         </Panel>
         <Panel position="top-right">
-          <Space className="wf-canvas-actions">
+          <Inline className="wf-canvas-actions">
             <Button
               size="small"
               icon={<Wand2 size={15} />}
@@ -346,7 +345,7 @@ function CanvasInner({
             >
               {"保存定义"}
             </Button>
-          </Space>
+          </Inline>
         </Panel>
       </ReactFlow>
 
@@ -446,17 +445,17 @@ function NodeInspector({
       }
     >
       <div className="stack">
-        <Field label="类型" extra={KIND_HINT[kind]}>
+        <FormItem label="类型" extra={KIND_HINT[kind]}>
           <Select
             value={kind}
             onChange={(next) => onKindChange(next as NodeKind)}
             options={NODE_KINDS.map((item) => ({value: item, label: KIND_LABEL[item]}))}
           />
-        </Field>
+        </FormItem>
 
         {kind === "agent" && (
           <>
-            <Field
+            <FormItem
               label="Agent"
               extra={agentOptions.length ? undefined : "当前租户还没有 Agent，先去创建一个。"}
             >
@@ -475,8 +474,8 @@ function NodeInspector({
                   placeholder="Agent 名称或 id"
                 />
               )}
-            </Field>
-            <Field label="Prompt">
+            </FormItem>
+            <FormItem label="Prompt">
               <Input.TextArea
                 rows={4}
                 value={str("prompt")}
@@ -484,8 +483,8 @@ function NodeInspector({
                 aria-label="Prompt"
                 placeholder="{{input.topic}}"
               />
-            </Field>
-            <Field label="会话">
+            </FormItem>
+            <FormItem label="会话">
               <Select
                 value={str("session") || "own"}
                 onChange={(next) => onSpecChange({session: next})}
@@ -494,23 +493,23 @@ function NodeInspector({
                   {value: "shared", label: "shared（同一次执行内共用）"},
                 ]}
               />
-            </Field>
+            </FormItem>
           </>
         )}
 
         {kind === "tool" && (
-          <Field label="工具名">
+          <FormItem label="工具名">
             <Input
               value={str("tool")}
               onChange={(event) => onSpecChange({tool: event.target.value})}
               aria-label="工具名"
               placeholder="current_time"
             />
-          </Field>
+          </FormItem>
         )}
 
         {kind === "branch" && (
-          <Field label="条件（when）">
+          <FormItem label="条件（when）">
             <Input.TextArea
               rows={3}
               value={str("when")}
@@ -518,20 +517,20 @@ function NodeInspector({
               aria-label="条件"
               placeholder="{{draft.count}} > 0"
             />
-          </Field>
+          </FormItem>
         )}
 
         {kind === "loop" && (
           <>
-            <Field label="迭代对象（over）">
+            <FormItem label="迭代对象（over）">
               <Input
                 value={str("over")}
                 onChange={(event) => onSpecChange({over: event.target.value})}
                 aria-label="迭代对象"
                 placeholder="{{input.items}}"
               />
-            </Field>
-            <Field label="次数（times）">
+            </FormItem>
+            <FormItem label="次数（times）">
               <Input
                 value={typeof spec.times === "number" ? String(spec.times) : ""}
                 onChange={(event) =>
@@ -539,8 +538,8 @@ function NodeInspector({
                 }
                 aria-label="次数"
               />
-            </Field>
-            <Field label="循环体（step）" extra="只支持 agent / tool / noop，不能嵌套循环。">
+            </FormItem>
+            <FormItem label="循环体（step）" extra="只支持 agent / tool / noop，不能嵌套循环。">
               <Input.TextArea
                 rows={3}
                 value={typeof spec.step === "object" && spec.step ? JSON.stringify(spec.step, null, 2) : ""}
@@ -554,24 +553,24 @@ function NodeInspector({
                 aria-label="循环体"
                 placeholder='{"kind":"agent","agent":"writer","prompt":"处理 {{item}}"}'
               />
-            </Field>
+            </FormItem>
           </>
         )}
 
         {kind === "approval" && (
-          <Field label="审批提示（ask）">
+          <FormItem label="审批提示（ask）">
             <Input.TextArea
               rows={2}
               value={str("ask")}
               onChange={(event) => onSpecChange({ask: event.target.value})}
               aria-label="审批提示"
             />
-          </Field>
+          </FormItem>
         )}
 
         {kind === "script" && (
           <>
-            <Field label="代码（Python）">
+            <FormItem label="代码（Python）">
               <Input.TextArea
                 rows={6}
                 value={str("code")}
@@ -579,20 +578,20 @@ function NodeInspector({
                 aria-label="代码"
                 placeholder="print(1)"
               />
-            </Field>
-            <Field label="超时（秒）">
+            </FormItem>
+            <FormItem label="超时（秒）">
               <Input
                 value={typeof spec.timeout_seconds === "number" ? String(spec.timeout_seconds) : "10"}
                 onChange={(event) => onSpecChange({timeout_seconds: Number(event.target.value) || 10})}
                 aria-label="超时"
               />
-            </Field>
+            </FormItem>
           </>
         )}
 
         {kind === "http" && (
           <>
-            <Field label="方法">
+            <FormItem label="方法">
               <Select
                 value={str("method") || "GET"}
                 onChange={(next) => onSpecChange({method: String(next)})}
@@ -601,22 +600,22 @@ function NodeInspector({
                   label: method,
                 }))}
               />
-            </Field>
-            <Field label="URL">
+            </FormItem>
+            <FormItem label="URL">
               <Input
                 value={str("url")}
                 onChange={(event) => onSpecChange({url: event.target.value})}
                 aria-label="URL"
                 placeholder="https://example.com/api"
               />
-            </Field>
-            <Field label="超时（秒）">
+            </FormItem>
+            <FormItem label="超时（秒）">
               <Input
                 value={typeof spec.timeout_seconds === "number" ? String(spec.timeout_seconds) : "10"}
                 onChange={(event) => onSpecChange({timeout_seconds: Number(event.target.value) || 10})}
                 aria-label="HTTP 超时"
               />
-            </Field>
+            </FormItem>
             <Alert
               type="info"
               showIcon
@@ -627,14 +626,14 @@ function NodeInspector({
 
         {kind === "form" && (
           <>
-            <Field label="表单说明（ask）">
+            <FormItem label="表单说明（ask）">
               <Input.TextArea
                 rows={2}
                 value={str("ask")}
                 onChange={(event) => onSpecChange({ask: event.target.value})}
                 aria-label="表单说明"
               />
-            </Field>
+            </FormItem>
             <Alert
               type="info"
               showIcon
@@ -644,26 +643,26 @@ function NodeInspector({
         )}
 
         {kind === "delay" && (
-          <Field label="等待秒数">
+          <FormItem label="等待秒数">
             <Input
               value={typeof spec.seconds === "number" ? String(spec.seconds) : "60"}
               onChange={(event) => onSpecChange({seconds: Number(event.target.value) || 0})}
               aria-label="等待秒数"
               placeholder="60"
             />
-          </Field>
+          </FormItem>
         )}
 
         {kind === "subflow" && (
           <>
-            <Field label="子工作流">
+            <FormItem label="子工作流">
               <Input
                 value={str("workflow")}
                 onChange={(event) => onSpecChange({workflow: event.target.value})}
                 aria-label="子工作流"
                 placeholder="工作流名称或 id"
               />
-            </Field>
+            </FormItem>
             <Alert type="info" showIcon message="input 用 JSON 编辑器写；嵌套深度与环路由服务端限制。" />
           </>
         )}

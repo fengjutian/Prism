@@ -2,7 +2,7 @@ import {UnstyledButton} from "@prism/ui";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Drawer, Empty, Pagination, Space, Table, Tag, Typography, Upload} from "@prism/ui";
+import {Drawer, Empty, Pagination, Inline, Table, Tag, Text, Upload} from "@prism/ui";
 import type {TableColumnsType, UploadProps} from "@prism/ui";
 import {Upload as UploadIcon} from "lucide-react";
 import {
@@ -24,7 +24,7 @@ import {api} from "../../api";
 import type {KnowledgeBase, KnowledgeDocument, KnowledgePassage, Me, SensitivityLevel} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Dialog, Input, Select} from "@prism/ui";
+import {Button, Modal, Input, Select} from "@prism/ui";
 import {useKnowledgeImport, type ImportSource} from "./sources/useKnowledgeImport";
 import {documentPageSize, useKnowledgeDocuments} from "./documents/useKnowledgeDocuments";
 import {KnowledgeAgentAccess} from "./access/KnowledgeAgentAccess";
@@ -35,10 +35,10 @@ import {chooseKnowledgeDirectory} from "./local-files/localDirectory";
 import type {LocalKnowledgeDirectory} from "./local-files/localDirectory";
 import {KnowledgeSearchPanel} from "./search/KnowledgeSearchPanel";
 import {KnowledgeOriginal} from "./documents/KnowledgeOriginal";
-import {KnowledgeChunksDialog} from "./documents/KnowledgeChunksDialog";
 import {KnowledgeTextEditor} from "./documents/KnowledgeTextEditor";
 import {KnowledgeFolderSync} from "./sync/KnowledgeFolderSync";
 import {KnowledgeIndexHistory} from "./history/KnowledgeIndexHistory";
+import {KnowledgeChunksDialog} from "./documents/KnowledgeChunksDialog";
 
 export interface DocumentFocus {
   base: KnowledgeBase;
@@ -512,37 +512,35 @@ export function KnowledgePanel({
       key: "name",
       render: (value: string, item) => (
         <div className="skill-cell">
-          <Typography.Text>{value}</Typography.Text>
-          {folder === null && item.folder_path && (
-            <Typography.Text type="secondary">{item.folder_path}</Typography.Text>
-          )}
+          <Text>{value}</Text>
+          {folder === null && item.folder_path && <Text type="secondary">{item.folder_path}</Text>}
           {item.category && (
-            <Typography.Text type="secondary">
+            <Text type="secondary">
               {t("分类")} · {item.category}
-            </Typography.Text>
+            </Text>
           )}
           {item.source && (
-            <Typography.Text type="secondary">
+            <Text type="secondary">
               {t("来源")} · {item.source}
-            </Typography.Text>
+            </Text>
           )}
           {item.sensitivity && item.sensitivity !== "L1" && (
             <Tag color={item.sensitivity === "L4" ? "error" : "warning"}>{item.sensitivity}</Tag>
           )}
           {focusedHere?.document.id === item.id && (
-            <Typography.Text type="secondary">
+            <Text type="secondary">
               {t("搜索命中")} · {focusedHere.excerpt}
-            </Typography.Text>
+            </Text>
           )}
           {item.index_status === "failed" && item.index_error && (
-            <Typography.Text type="danger" style={{fontSize: 12}}>
+            <Text type="danger" style={{fontSize: 12}}>
               {item.index_error}
-            </Typography.Text>
+            </Text>
           )}
           {item.update_status === "failed" && item.update_error && (
-            <Typography.Text type="danger" style={{fontSize: 12}}>
+            <Text type="danger" style={{fontSize: 12}}>
               {item.update_error}
-            </Typography.Text>
+            </Text>
           )}
         </div>
       ),
@@ -566,7 +564,7 @@ export function KnowledgePanel({
       dataIndex: "created_at",
       key: "created_at",
       width: 170,
-      render: (value: string) => <Typography.Text type="secondary">{time(value, language)}</Typography.Text>,
+      render: (value: string) => <Text type="secondary">{time(value, language)}</Text>,
     },
     {
       title: "",
@@ -574,7 +572,7 @@ export function KnowledgePanel({
       width: 210,
       align: "right",
       render: (_, item) => (
-        <Space size={0} wrap>
+        <Inline size={0} wrap>
           {canWrite && item.editable_text && item.index_status === "ready" && (
             <Button
               type="text"
@@ -675,7 +673,7 @@ export function KnowledgePanel({
           >
             {t("删除")}
           </Button>
-        </Space>
+        </Inline>
       ),
     },
   ];
@@ -822,11 +820,11 @@ export function KnowledgePanel({
                 )}
                 {focusedHere.source?.items.map((item) => (
                   <div key={item.seq}>
-                    <Typography.Text strong>
+                    <Text strong>
                       {t("片段 {0}", item.seq)}
                       {item.page_number && ` · ${t("第 {0} 页", item.page_number)}`}
                       {item.seq === focusedHere.source?.seq && t("· 引用")}
-                    </Typography.Text>
+                    </Text>
                     <pre className="payload">{item.text}</pre>
                   </div>
                 ))}
@@ -845,7 +843,7 @@ export function KnowledgePanel({
             <section className="knowledge-drawer-section">
               <div className="knowledge-drawer-toolbar">
                 <h2>{t("文档")}</h2>
-                <Space wrap>
+                <Inline wrap>
                   {canWrite && selected.chunk_count > 0 && (
                     <Button size="small" disabled={busy} onClick={() => void reindexBase(selected.id)}>
                       {t("重建整库向量")}
@@ -903,7 +901,7 @@ export function KnowledgePanel({
                       </Button>
                     </Upload>
                   )}
-                </Space>
+                </Inline>
               </div>
               <small className="muted">
                 {t("块数")} {selected.chunk_count} · {t("嵌入模型")} {selected.embedding_model}
@@ -966,7 +964,7 @@ export function KnowledgePanel({
                 </div>
               )}
               {canWrite && !!selected.document_counts?.ready && chatAgent && (
-                <Space wrap>
+                <Inline wrap>
                   <label>
                     {t("Agent")}{" "}
                     <Select
@@ -983,7 +981,7 @@ export function KnowledgePanel({
                   >
                     {t("用此库对话")}
                   </Button>
-                </Space>
+                </Inline>
               )}
               {failedOnly && (
                 <Button size="small" onClick={() => setFailedOnly(false)}>
@@ -1137,7 +1135,8 @@ export function KnowledgePanel({
           }}
         />
       )}
-      <Dialog
+      <Modal
+        footer={null}
         open={folderDraft !== null}
         title={t(folderDraft?.kind === "move" ? "移动到目录" : "新建文件夹")}
         closeLabel={t("关闭")}
@@ -1188,8 +1187,9 @@ export function KnowledgePanel({
             </Button>
           </form>
         )}
-      </Dialog>
-      <Dialog
+      </Modal>
+      <Modal
+        footer={null}
         open={renameDraft !== null}
         title={t("重命名文档")}
         closeLabel={t("关闭")}
@@ -1227,7 +1227,7 @@ export function KnowledgePanel({
             </Button>
           </form>
         )}
-      </Dialog>
+      </Modal>
       {chunkDocument && (
         <KnowledgeChunksDialog
           key={chunkDocument.id}
@@ -1238,7 +1238,8 @@ export function KnowledgePanel({
           onClose={() => setChunkDocument(null)}
         />
       )}
-      <Dialog
+      <Modal
+        footer={null}
         open={metadataDraft !== null}
         title={t("编辑元数据")}
         closeLabel={t("关闭")}
@@ -1303,9 +1304,10 @@ export function KnowledgePanel({
             </Button>
           </form>
         )}
-      </Dialog>
+      </Modal>
       {canWrite && (
-        <Dialog
+        <Modal
+          footer={null}
           open={createOpen}
           wide
           title={t(editingBase ? "编辑知识库" : "新建知识库")}
@@ -1409,10 +1411,11 @@ export function KnowledgePanel({
               </Button>
             </div>
           </form>
-        </Dialog>
+        </Modal>
       )}
       {canWrite && (
-        <Dialog
+        <Modal
+          footer={null}
           open={deletingBase !== null}
           title={t("删除知识库")}
           closeLabel={t("关闭")}
@@ -1436,7 +1439,7 @@ export function KnowledgePanel({
               {t("删除")}
             </Button>
           </div>
-        </Dialog>
+        </Modal>
       )}
     </div>
   );

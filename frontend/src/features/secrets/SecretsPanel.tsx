@@ -5,14 +5,14 @@ import {
   Button,
   Card,
   Empty,
-  Field,
+  FormItem,
   Input,
   Modal,
   Popconfirm,
-  Space,
+  Inline,
   Table,
   Tag,
-  Typography,
+  Text,
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
@@ -96,9 +96,9 @@ export function SecretsPanel({canManage, onError}: {canManage: boolean; onError:
       dataIndex: "name",
       key: "name",
       render: (value: string) => (
-        <Space>
+        <Inline>
           <Tag color="blue">{value}</Tag>
-        </Space>
+        </Inline>
       ),
     },
     {
@@ -106,23 +106,21 @@ export function SecretsPanel({canManage, onError}: {canManage: boolean; onError:
       dataIndex: "key_version",
       key: "key_version",
       width: 90,
-      render: (value: number) => <Typography.Text type="secondary">v{value}</Typography.Text>,
+      render: (value: number) => <Text type="secondary">v{value}</Text>,
     },
     {
       title: t("更新时间"),
       dataIndex: "updated_at",
       key: "updated_at",
       width: 180,
-      render: (value: string) => (
-        <Typography.Text type="secondary">{new Date(value).toLocaleString()}</Typography.Text>
-      ),
+      render: (value: string) => <Text type="secondary">{new Date(value).toLocaleString()}</Text>,
     },
     {
       title: t("创建者"),
       dataIndex: "created_by",
       key: "created_by",
       width: 160,
-      render: (value: string | null) => <Typography.Text type="secondary">{value ?? "—"}</Typography.Text>,
+      render: (value: string | null) => <Text type="secondary">{value ?? "—"}</Text>,
     },
     {
       title: t("操作"),
@@ -142,7 +140,7 @@ export function SecretsPanel({canManage, onError}: {canManage: boolean; onError:
             </Button>
           </Popconfirm>
         ) : (
-          <Typography.Text type="secondary">{t("只读")}</Typography.Text>
+          <Text type="secondary">{t("只读")}</Text>
         ),
     },
   ];
@@ -162,7 +160,7 @@ export function SecretsPanel({canManage, onError}: {canManage: boolean; onError:
           )
         }
       >
-        <Space direction="vertical" size="middle" align="stretch">
+        <Inline direction="vertical" size="middle" align="stretch">
           <Alert
             type="info"
             showIcon
@@ -190,12 +188,12 @@ export function SecretsPanel({canManage, onError}: {canManage: boolean; onError:
             }}
           />
 
-          <Typography.Text type="secondary">
+          <Text type="secondary">
             {t(
               "用法：在 Agent 上绑定名称，然后在工具参数里写 {{secret:名称}}。未绑定的名称会被拒绝（secret_forbidden）。",
             )}
-          </Typography.Text>
-        </Space>
+          </Text>
+        </Inline>
       </Card>
 
       <Modal
@@ -208,7 +206,7 @@ export function SecretsPanel({canManage, onError}: {canManage: boolean; onError:
         cancelText={t("取消")}
       >
         <div className="ui-dialog-form">
-          <Field label={t("名称")} error={formError || undefined}>
+          <FormItem label={t("名称")} error={formError || undefined}>
             <Input
               maxLength={120}
               placeholder="GITHUB_TOKEN"
@@ -216,15 +214,15 @@ export function SecretsPanel({canManage, onError}: {canManage: boolean; onError:
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
-          </Field>
-          <Field label={t("值")} extra={t("保存后不可回读；轮换时直接用同名覆盖。")}>
+          </FormItem>
+          <FormItem label={t("值")} extra={t("保存后不可回读；轮换时直接用同名覆盖。")}>
             <Input.Password
               autoComplete="new-password"
               placeholder="ghp_…"
               value={value}
               onChange={(event) => setValue(event.target.value)}
             />
-          </Field>
+          </FormItem>
         </div>
       </Modal>
     </div>

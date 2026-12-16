@@ -1,7 +1,7 @@
 import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {MessageCircleQuestion} from "lucide-react";
-import {Button, Card, Empty, Input, List, Space, Tabs, Tag, Typography} from "@prism/ui";
+import {Button, Card, Empty, Input, List, Inline, Tabs, Tag, Text} from "@prism/ui";
 import {api} from "../../api";
 import type {Approval, BridgeApprovalGroup} from "../../types";
 import {time} from "../../shared/format";
@@ -186,17 +186,15 @@ function RemoteApprovals({
 
   return (
     <Card size="small" title={t("远程待审批")} style={{marginBottom: 12}}>
-      <Space direction="vertical" style={{width: "100%"}} size="small">
+      <Inline direction="vertical" style={{width: "100%"}} size="small">
         {groups.map((group) =>
           group.approvals.map((approval) => {
             const id = String(approval.id ?? "");
             return (
-              <Space key={`${group.connection_id}-${id}`} wrap>
+              <Inline key={`${group.connection_id}-${id}`} wrap>
                 <Tag color="blue">{group.connection_name}</Tag>
-                <Typography.Text strong>
-                  {String(approval.tool_name ?? approval.tool ?? "tool")}
-                </Typography.Text>
-                <Typography.Text type="secondary">{id}</Typography.Text>
+                <Text strong>{String(approval.tool_name ?? approval.tool ?? "tool")}</Text>
+                <Text type="secondary">{id}</Text>
                 <Button
                   size="small"
                   type="primary"
@@ -208,11 +206,11 @@ function RemoteApprovals({
                 <Button size="small" loading={busy === id} onClick={() => void decide(group, id, "reject")}>
                   {t("代为拒绝")}
                 </Button>
-              </Space>
+              </Inline>
             );
           }),
         )}
-      </Space>
+      </Inline>
     </Card>
   );
 }
@@ -293,17 +291,17 @@ export function ApprovalPanel({
           children:
             key === activeTab ? (
               <div className="workspace-tabs-pane">
-                <Space wrap style={{marginBottom: 12}}>
+                <Inline wrap style={{marginBottom: 12}}>
                   <Button onClick={reload} disabled={busy || loading}>
                     {t("刷新")}
                   </Button>
-                </Space>
+                </Inline>
                 {activeTab === "pending" && (
-                  <Typography.Paragraph type="secondary">
+                  <Text as="p" type="secondary">
                     {t(
                       "标记了「需要审批」的工具，在真正执行前会停下来等人确认。 批准后工具执行，并从检查点续跑同一次运行；拒绝则把结果告诉模型，让它自行收尾。",
                     )}
-                  </Typography.Paragraph>
+                  </Text>
                 )}
 
                 {activeTab === "pending" && (
@@ -342,11 +340,9 @@ export function ApprovalPanel({
                           <b>{item.tool_name}</b>
                         )
                       }
-                      extra={
-                        <Typography.Text type="secondary">{time(item.created_at, language)}</Typography.Text>
-                      }
+                      extra={<Text type="secondary">{time(item.created_at, language)}</Text>}
                     >
-                      <Space wrap style={{marginBottom: 8}}>
+                      <Inline wrap style={{marginBottom: 8}}>
                         {item.tool_name !== ASK_USER_TOOL && (
                           <Tag color="blue">
                             {t("第")} {item.current_step != null ? item.current_step + 1 : 1}/
@@ -359,7 +355,7 @@ export function ApprovalPanel({
                             {t("截止")} {time(item.expires_at, language)}
                           </Tag>
                         )}
-                      </Space>
+                      </Inline>
                       {activeTab === "pending" && item.tool_name === ASK_USER_TOOL ? (
                         <AskUserForm
                           item={item}
@@ -374,7 +370,7 @@ export function ApprovalPanel({
                         <pre className="approval-args">{JSON.stringify(item.arguments, null, 2)}</pre>
                       )}
                       {activeTab === "pending" && item.tool_name !== ASK_USER_TOOL ? (
-                        <Space wrap>
+                        <Inline wrap>
                           <Button
                             type="primary"
                             disabled={busy || loading}
@@ -387,18 +383,14 @@ export function ApprovalPanel({
                           <Button disabled={busy || loading} onClick={() => void decide(item, "reject")}>
                             {t("拒绝")}
                           </Button>
-                        </Space>
+                        </Inline>
                       ) : null}
                       {activeTab !== "pending" ? (
-                        <Space wrap>
-                          {item.decided_at && (
-                            <Typography.Text type="secondary">
-                              {time(item.decided_at, language)}
-                            </Typography.Text>
-                          )}
-                          {item.decided_by && <Typography.Text>{item.decided_by}</Typography.Text>}
-                          {item.reason && <Typography.Text>{item.reason}</Typography.Text>}
-                        </Space>
+                        <Inline wrap>
+                          {item.decided_at && <Text type="secondary">{time(item.decided_at, language)}</Text>}
+                          {item.decided_by && <Text>{item.decided_by}</Text>}
+                          {item.reason && <Text>{item.reason}</Text>}
+                        </Inline>
                       ) : null}
                     </Card>
                   )}

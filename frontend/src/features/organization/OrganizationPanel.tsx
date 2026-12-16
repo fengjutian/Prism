@@ -7,11 +7,12 @@ import {
   Empty,
   Input,
   Select,
-  Space,
+  Inline,
   Table,
   Tabs,
   Tag,
-  Typography,
+  Heading,
+  Text,
 } from "@prism/ui";
 import {Building2, Users, UsersRound, HardDrive, MailPlus, Package, SlidersHorizontal} from "lucide-react";
 import type {TableColumnsType} from "@prism/ui";
@@ -172,7 +173,7 @@ export function OrganizationPanel({
       title: t("成员"),
       dataIndex: "subject",
       key: "subject",
-      render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
+      render: (value: string) => <Text code>{value}</Text>,
     },
     {
       title: t("角色"),
@@ -198,7 +199,7 @@ export function OrganizationPanel({
       dataIndex: "created_at",
       key: "created_at",
       width: 170,
-      render: (value: string) => <Typography.Text type="secondary">{time(value, language)}</Typography.Text>,
+      render: (value: string) => <Text type="secondary">{time(value, language)}</Text>,
     },
     {
       title: "",
@@ -236,7 +237,7 @@ export function OrganizationPanel({
         message={`${label} · ${t("数据未加载")}`}
         description={error}
         action={
-          <Space size="small">
+          <Inline size="small">
             <Button size="small" onClick={() => void load(section)}>
               {t("重试")}
             </Button>
@@ -245,7 +246,7 @@ export function OrganizationPanel({
                 {t("服务器设置")}
               </Button>
             )}
-          </Space>
+          </Inline>
         }
       />
     );
@@ -283,7 +284,7 @@ export function OrganizationPanel({
                       {
                         key: "id",
                         label: t("租户 ID"),
-                        children: <Typography.Text code>{tenant.id}</Typography.Text>,
+                        children: <Text code>{tenant.id}</Text>,
                       },
                       {
                         key: "status",
@@ -297,7 +298,7 @@ export function OrganizationPanel({
                 )}
 
                 <section className="organization-tenant-provision" aria-label={t("开通新租户")}>
-                  <Typography.Title level={5}>{t("开通新租户")}</Typography.Title>
+                  <Heading level={5}>{t("开通新租户")}</Heading>
                   {canManage ? (
                     <div className="organization-tenant-fields">
                       <Input
@@ -324,9 +325,7 @@ export function OrganizationPanel({
                       </Button>
                     </div>
                   ) : (
-                    <Typography.Text type="secondary">
-                      {t("当前角色无权开通租户（需要 admin）。")}
-                    </Typography.Text>
+                    <Text type="secondary">{t("当前角色无权开通租户（需要 admin）。")}</Text>
                   )}
                 </section>
               </div>
@@ -340,7 +339,7 @@ export function OrganizationPanel({
             children: (
               <div className="workspace-tabs-pane">
                 {canManage ? (
-                  <Space.Compact style={{width: "100%", marginBottom: 14}}>
+                  <Inline.Compact style={{width: "100%", marginBottom: 14}}>
                     <Input
                       value={subject}
                       onChange={(event) => setSubject(event.target.value)}
@@ -359,11 +358,9 @@ export function OrganizationPanel({
                     >
                       {t("加入")}
                     </Button>
-                  </Space.Compact>
+                  </Inline.Compact>
                 ) : (
-                  <Typography.Text type="secondary">
-                    {t("当前角色无权管理成员（需要 admin）。")}
-                  </Typography.Text>
+                  <Text type="secondary">{t("当前角色无权管理成员（需要 admin）。")}</Text>
                 )}
 
                 {loadNotice("members")}

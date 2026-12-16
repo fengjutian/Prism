@@ -1,8 +1,8 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {Alert, Button, Card, Checkbox, Empty, Input, Select, Space, Table, Tag, Tooltip} from "@prism/ui";
+import {Alert, Button, Card, Checkbox, Empty, Input, Select, Inline, Table, Tag, Tooltip} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {Download, Play, Plus, RefreshCw, Square} from "lucide-react";
-import {Dialog} from "@prism/ui";
+import {Modal} from "@prism/ui";
 import {api, downloadCrawlFile} from "../../api";
 import type {CrawlFile, CrawlJob, CrawlJobDetail, CrawlJobStatus} from "../../types";
 import {time} from "../../shared/format";
@@ -220,7 +220,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       key: "actions",
       width: 140,
       render: (_value, job) => (
-        <Space size={4}>
+        <Inline size={4}>
           <Button size="small" type="text" onClick={() => setSelectedId(job.id)}>
             {t("查看")}
           </Button>
@@ -229,7 +229,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
               {t("取消")}
             </Button>
           )}
-        </Space>
+        </Inline>
       ),
     },
   ];
@@ -281,7 +281,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
             {t("把公开网页抓成本地目录：原始 HTML、正文 .txt 和 manifest.jsonl。不执行 JS、不登录。")}
           </p>
         </div>
-        <Space wrap size={8}>
+        <Inline wrap size={8}>
           <Button icon={<RefreshCw size={14} />} loading={loading} onClick={() => void loadJobs()}>
             {t("刷新")}
           </Button>
@@ -293,7 +293,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
           >
             {t("新建抓取任务")}
           </Button>
-        </Space>
+        </Inline>
       </header>
 
       {unavailable && (
@@ -305,7 +305,8 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
         />
       )}
 
-      <Dialog
+      <Modal
+        footer={null}
         open={createOpen}
         onOpenChange={(open) => {
           if (!busy) setCreateOpen(open);
@@ -369,7 +370,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
             </label>
           </div>
           <div className="crawler-checkboxes">
-            <Space wrap size={16}>
+            <Inline wrap size={16}>
               <Checkbox
                 checked={sameOrigin}
                 onChange={(event) => setSameOrigin(event.target.checked)}
@@ -387,7 +388,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
               <Tooltip title={t("任务产物只写入服务端受控目录，不会写到任意路径。")}>
                 <span className="muted">{t("产物目录由服务端管理")}</span>
               </Tooltip>
-            </Space>
+            </Inline>
           </div>
           <div className="crawler-submit">
             <Button disabled={busy} onClick={() => setCreateOpen(false)}>
@@ -405,7 +406,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
             {!canWrite && <span className="muted">{t("当前角色没有写权限，只能查看任务。")}</span>}
           </div>
         </div>
-      </Dialog>
+      </Modal>
 
       <Card title={t("任务记录")} extra={<span className="muted">{t("共 {0} 个", jobs.length)}</span>}>
         <Table
@@ -424,7 +425,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
         <Card
           title={t("任务详情")}
           extra={
-            <Space size={8}>
+            <Inline size={8}>
               {isKnownStatus(detail.status) ? (
                 <Tag color={STATUS_COLOR[detail.status]}>{t(STATUS_LABEL[detail.status])}</Tag>
               ) : (
@@ -441,7 +442,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
                   {t("取消任务")}
                 </Button>
               )}
-            </Space>
+            </Inline>
           }
         >
           <div className="crawler-stats">

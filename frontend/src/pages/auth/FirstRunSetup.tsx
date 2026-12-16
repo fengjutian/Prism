@@ -1,7 +1,7 @@
 import {useState, type FormEvent} from "react";
 import {api, ApiError} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Alert, Button, Field, Input} from "@prism/ui";
+import {Alert, Button, FormItem, Input} from "@prism/ui";
 
 export function FirstRunSetup({
   address,
@@ -57,7 +57,7 @@ export function FirstRunSetup({
         />
       )}
       {error && <Alert type="error" message={error} />}
-      <Field label={t("管理员用户名")}>
+      <FormItem label={t("管理员用户名")}>
         <Input
           value={username}
           maxLength={200}
@@ -65,8 +65,8 @@ export function FirstRunSetup({
           disabled={busy}
           onChange={(event) => setUsername(event.target.value)}
         />
-      </Field>
-      <Field label={t("管理员密码（至少 8 个字符）")}>
+      </FormItem>
+      <FormItem label={t("管理员密码（至少 8 个字符）")}>
         <Input.Password
           value={password}
           maxLength={200}
@@ -74,8 +74,8 @@ export function FirstRunSetup({
           disabled={busy}
           onChange={(event) => setPassword(event.target.value)}
         />
-      </Field>
-      <Field label={t("确认管理员密码")}>
+      </FormItem>
+      <FormItem label={t("确认管理员密码")}>
         <Input.Password
           value={confirmation}
           maxLength={200}
@@ -83,7 +83,7 @@ export function FirstRunSetup({
           disabled={busy}
           onChange={(event) => setConfirmation(event.target.value)}
         />
-      </Field>
+      </FormItem>
       <Button type="primary" htmlType="submit" block loading={busy} style={{marginTop: 18}}>
         {t("创建管理员并进入工作区")}
       </Button>

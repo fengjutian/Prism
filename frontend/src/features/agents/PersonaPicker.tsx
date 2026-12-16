@@ -1,7 +1,7 @@
 import {UnstyledButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {Check, Compass} from "lucide-react";
-import {Tooltip, App, Button, Empty, Input, Modal, Space, Tag, Typography} from "@prism/ui";
+import {Tooltip, App, Button, Empty, Input, Modal, Inline, Tag, Text} from "@prism/ui";
 import {api} from "../../api";
 import type {Agent, Persona} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -91,7 +91,7 @@ export function PersonaPicker({
 
   return (
     <Modal open={open} onCancel={onClose} width={820} footer={null} title={t("按人设创建")}>
-      <Space direction="vertical" size={12} align="stretch">
+      <Inline direction="vertical" size={12} align="stretch">
         <div className="persona-picker-grid">
           <div className="persona-picker-list">
             {personas.map((item) => (
@@ -129,19 +129,19 @@ export function PersonaPicker({
 
           <div className="persona-picker-preview">
             {selected ? (
-              <Space direction="vertical" size={10} align="stretch">
-                <Typography.Text strong>
+              <Inline direction="vertical" size={10} align="stretch">
+                <Text strong>
                   {selected.code} · {selected.name_zh}（{selected.name_en}）
-                </Typography.Text>
-                <Typography.Paragraph type="secondary" style={{marginBottom: 0}}>
+                </Text>
+                <Text as="p" type="secondary" style={{marginBottom: 0}}>
                   {selected.summary_zh}
-                </Typography.Paragraph>
-                <Typography.Text type="secondary">{selected.descriptors_zh}</Typography.Text>
-                <Typography.Text strong>{t("行为风格")}</Typography.Text>
+                </Text>
+                <Text type="secondary">{selected.descriptors_zh}</Text>
+                <Text strong>{t("行为风格")}</Text>
                 <pre style={{whiteSpace: "pre-wrap", wordBreak: "break-word", margin: 0, fontSize: 12}}>
                   {preview}
                 </pre>
-              </Space>
+              </Inline>
             ) : (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("选一个人设类型")} />
             )}
@@ -159,7 +159,7 @@ export function PersonaPicker({
             {t("创建")}
           </Button>
         </div>
-      </Space>
+      </Inline>
     </Modal>
   );
 }

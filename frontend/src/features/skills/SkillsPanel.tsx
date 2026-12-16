@@ -8,12 +8,13 @@ import {
   List,
   Pagination,
   Select,
-  Space,
+  Inline,
   Switch,
   Table,
   Tabs,
   Tag,
-  Typography,
+  Heading,
+  Text,
   Upload,
 } from "@prism/ui";
 import {Upload as UploadIcon, List as ListIcon, Store, Link} from "lucide-react";
@@ -210,8 +211,8 @@ export function SkillsPanel({
       key: "name",
       render: (_, skill) => (
         <div className="skill-cell">
-          <Typography.Text strong>{skill.name}</Typography.Text>
-          {skill.description && <Typography.Text type="secondary">{skill.description}</Typography.Text>}
+          <Text strong>{skill.name}</Text>
+          {skill.description && <Text type="secondary">{skill.description}</Text>}
         </div>
       ),
     },
@@ -256,9 +257,9 @@ export function SkillsPanel({
               <Card size="small" extra={!canManage && <Tag>{t("只读")}</Tag>}>
                 {canManage ? (
                   <>
-                    <Typography.Paragraph type="secondary">
+                    <Text as="p" type="secondary">
                       {t("上传 SKILL.md。YAML 文件头提供名称和描述，Markdown 正文成为技能指令。")}
-                    </Typography.Paragraph>
+                    </Text>
                     <Upload {...uploadProps}>
                       <Button
                         icon={<UploadIcon size={16} />}
@@ -343,12 +344,10 @@ export function SkillsPanel({
               <Card
                 size="small"
                 extra={
-                  <Typography.Text type="secondary">
-                    {t("技能包 = SKILL.md + 资源文件；包内不含可执行代码。")}
-                  </Typography.Text>
+                  <Text type="secondary">{t("技能包 = SKILL.md + 资源文件；包内不含可执行代码。")}</Text>
                 }
               >
-                <Space style={{marginBottom: 10}} wrap>
+                <Inline style={{marginBottom: 10}} wrap>
                   <Input
                     size="small"
                     style={{width: 240}}
@@ -365,7 +364,7 @@ export function SkillsPanel({
                   >
                     {t("搜索")}
                   </Button>
-                </Space>
+                </Inline>
                 <List
                   size="small"
                   loading={hubLoading}
@@ -402,7 +401,7 @@ export function SkillsPanel({
                 />
                 {packages.length > 0 && (
                   <>
-                    <Typography.Title level={5}>{t("已安装的技能包")}</Typography.Title>
+                    <Heading level={5}>{t("已安装的技能包")}</Heading>
                     <Table<SkillPackage>
                       rowKey="id"
                       size="small"
@@ -415,10 +414,8 @@ export function SkillsPanel({
                           key: "name",
                           render: (_, item) => (
                             <div className="skill-cell">
-                              <Typography.Text strong>{item.name}</Typography.Text>
-                              {item.description && (
-                                <Typography.Text type="secondary">{item.description}</Typography.Text>
-                              )}
+                              <Text strong>{item.name}</Text>
+                              {item.description && <Text type="secondary">{item.description}</Text>}
                             </div>
                           ),
                         },
@@ -428,11 +425,11 @@ export function SkillsPanel({
                           width: 160,
                           render: (_, item) =>
                             item.resources.length ? (
-                              <Typography.Text type="secondary">
+                              <Text type="secondary">
                                 {item.resources.length} {t("个文件")}
-                              </Typography.Text>
+                              </Text>
                             ) : (
-                              <Typography.Text type="secondary">{t("无")}</Typography.Text>
+                              <Text type="secondary">{t("无")}</Text>
                             ),
                         },
                         {
@@ -467,9 +464,7 @@ export function SkillsPanel({
               <Card
                 size="small"
                 extra={
-                  <Typography.Text type="secondary">
-                    {t("停用技能后，已有绑定会保留，Agent 运行时会跳过该技能。")}
-                  </Typography.Text>
+                  <Text type="secondary">{t("停用技能后，已有绑定会保留，Agent 运行时会跳过该技能。")}</Text>
                 }
               >
                 <Select

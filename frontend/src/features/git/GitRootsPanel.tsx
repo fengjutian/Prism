@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Alert, Button, Empty, Input, Space, Table, Tabs, Tag, Typography} from "@prism/ui";
+import {Alert, Button, Empty, Input, Inline, Table, Tabs, Tag, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {ArrowRight, FolderGit2, Plus, Trash2} from "lucide-react";
 import {api} from "../../api";
@@ -156,7 +156,7 @@ export function GitRootsPanel({onError}: {onError: (err: unknown) => void}) {
             label: t("允许的仓库目录"),
             children: (
               <div className="workspace-tabs-pane stack">
-                <Space.Compact style={{width: "100%"}}>
+                <Inline.Compact style={{width: "100%"}}>
                   <Input
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
@@ -172,7 +172,7 @@ export function GitRootsPanel({onError}: {onError: (err: unknown) => void}) {
                   >
                     {t("添加")}
                   </Button>
-                </Space.Compact>
+                </Inline.Compact>
                 <small className="muted">
                   {t("平台只接受已存在的目录。不是 git 仓库也可以先加，建好仓库后会自动识别。")}
                 </small>
@@ -207,19 +207,19 @@ export function GitRootsPanel({onError}: {onError: (err: unknown) => void}) {
             label: t("为什么只能由超管配置"),
             children: (
               <div className="workspace-tabs-pane">
-                <Space direction="vertical" size={6}>
-                  <Typography.Text type="secondary">
+                <Inline direction="vertical" size={6}>
+                  <Text type="secondary">
                     {t(
                       "平台是多租户的：一条路径写进来，所有能调用 git 工具的人都会按它操作，而暂存与提交会真的改动磁盘上的代码。",
                     )}
-                  </Typography.Text>
-                  <Typography.Text type="secondary">
+                  </Text>
+                  <Text type="secondary">
                     {t("运维也可以直接写 .env 的 GIT_REPOSITORY_ROOTS，那条基线在这里删不掉。")}
-                  </Typography.Text>
-                  <Typography.Text type="secondary">
+                  </Text>
+                  <Text type="secondary">
                     <FolderGit2 size={14} /> {t("配置保存在本机的 artifacts/config 下，重启后仍然有效。")}
-                  </Typography.Text>
-                </Space>
+                  </Text>
+                </Inline>
               </div>
             ),
           },

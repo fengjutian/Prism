@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Alert, Button, Empty, Modal, Select, Space, Table, Tag, Typography} from "@prism/ui";
+import {Alert, Button, Empty, Modal, Select, Inline, Table, Tag, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import type {Agent, UserGroup} from "../../types";
@@ -145,10 +145,10 @@ export function AgentShareModal({
       footer={canManage ? undefined : null}
       width={640}
     >
-      <Space direction="vertical" size={12} style={{width: "100%"}}>
-        <Typography.Text type="secondary">
+      <Inline direction="vertical" size={12} style={{width: "100%"}}>
+        <Text type="secondary">
           {t("被共享的组员能看到这个 Agent，并可以按上面的权限使用它；改配置仍然只属于有写权限的人。")}
-        </Typography.Text>
+        </Text>
         {myPermission && (
           <Alert
             type="info"
@@ -166,19 +166,17 @@ export function AgentShareModal({
           locale={{emptyText: <Empty description={t("还没有共享给任何组。")} />}}
         />
         {canManage && (
-          <Space>
+          <Inline>
             <Button onClick={addRow} disabled={available.length === 0 || loading}>
               {t("添加用户组")}
             </Button>
             {available.length === 0 && groups.length === 0 && (
-              <Typography.Text type="secondary">
-                {t("先去「组织 → 用户组」建一个组，再把成员加进去。")}
-              </Typography.Text>
+              <Text type="secondary">{t("先去「组织 → 用户组」建一个组，再把成员加进去。")}</Text>
             )}
             {!loading && rows.length > 0 && <Tag>{t("共 {0} 个组", rows.length)}</Tag>}
-          </Space>
+          </Inline>
         )}
-      </Space>
+      </Inline>
     </Modal>
   );
 }

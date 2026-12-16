@@ -6,15 +6,15 @@ import {
   Button,
   Card,
   Empty,
-  Field,
+  FormItem,
   Input,
   Select,
-  Space,
+  Inline,
   Switch,
   Table,
   Tabs,
   Tag,
-  Typography,
+  Text,
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
@@ -154,7 +154,7 @@ export function ConfidentialityPanel({
       title: t("目的地"),
       dataIndex: "target",
       key: "target",
-      render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
+      render: (value: string) => <Text code>{value}</Text>,
     },
     {
       title: t("允许的最严级别"),
@@ -207,7 +207,7 @@ export function ConfidentialityPanel({
                   }
                 >
                   <div className="ui-dialog-form">
-                    <Field
+                    <FormItem
                       label={t("启用数据分级")}
                       extra={
                         <small className="muted">
@@ -215,7 +215,7 @@ export function ConfidentialityPanel({
                         </small>
                       }
                     >
-                      <Space>
+                      <Inline>
                         <Switch
                           checked={enabled}
                           disabled={!canManage}
@@ -229,13 +229,13 @@ export function ConfidentialityPanel({
                             SOURCE_LABEL[settings?.sources.sensitivity_enabled ?? "default"],
                           )}
                         </span>
-                      </Space>
-                    </Field>
-                    <Field
+                      </Inline>
+                    </FormItem>
+                    <FormItem
                       label={t("默认级别")}
                       extra={<small className="muted">{t("没有显式打标的资源按这个级别处理。")}</small>}
                     >
-                      <Space>
+                      <Inline>
                         <Select
                           style={{width: 180}}
                           value={defaultLevel}
@@ -252,9 +252,9 @@ export function ConfidentialityPanel({
                             SOURCE_LABEL[settings?.sources.default_sensitivity ?? "default"],
                           )}
                         </span>
-                      </Space>
-                    </Field>
-                    <Field
+                      </Inline>
+                    </FormItem>
+                    <FormItem
                       label={t("允许下载绝密（L4）产物")}
                       extra={
                         <small className="muted">
@@ -264,7 +264,7 @@ export function ConfidentialityPanel({
                         </small>
                       }
                     >
-                      <Space>
+                      <Inline>
                         <Switch
                           checked={l4Download}
                           disabled={!canManage}
@@ -278,8 +278,8 @@ export function ConfidentialityPanel({
                             SOURCE_LABEL[settings?.sources.sensitivity_l4_download ?? "default"],
                           )}
                         </span>
-                      </Space>
-                    </Field>{" "}
+                      </Inline>
+                    </FormItem>{" "}
                     {!canManage && (
                       <Alert
                         type="info"
@@ -291,11 +291,11 @@ export function ConfidentialityPanel({
                 </Card>
 
                 <Card size="small" title={t("级别定义")} style={{marginTop: 12}}>
-                  <Typography.Paragraph type="secondary">
+                  <Text as="p" type="secondary">
                     {t(
                       "固定四级有序枚举。级别必须能比较、能排序，因此不允许租户增删；租户可配的是默认级别与目的地矩阵。",
                     )}
-                  </Typography.Paragraph>
+                  </Text>
                   <Table<SensitivityLevelInfo>
                     rowKey="code"
                     size="small"
@@ -314,11 +314,11 @@ export function ConfidentialityPanel({
             children: (
               <div className="workspace-tabs-pane">
                 <Card size="small" title={t("外发目的地矩阵")} style={{marginTop: 12}}>
-                  <Typography.Paragraph type="secondary">
+                  <Text as="p" type="secondary">
                     {t(
                       "来自进程级配置 DATA_EGRESS_ALLOWLIST，按「目的地 × 级别」判定；这里只读。字符串条目等价于不限级别（兼容旧配置）。",
                     )}
-                  </Typography.Paragraph>
+                  </Text>
                   <Table<EgressDestination>
                     rowKey="target"
                     size="small"
@@ -353,7 +353,7 @@ export function ConfidentialityPanel({
                         "请使用脱敏样本。启用 LLM 分类时，文件名和正文片段会发给配置的模型服务。建议仅供人工确认。",
                       )}
                     </p>
-                    <Field label={t("样本文件名")}>
+                    <FormItem label={t("样本文件名")}>
                       <Input
                         value={sampleName}
                         disabled={suggesting}
@@ -362,8 +362,8 @@ export function ConfidentialityPanel({
                           setSuggestion(null);
                         }}
                       />
-                    </Field>
-                    <Field label={t("样本正文")}>
+                    </FormItem>
+                    <FormItem label={t("样本正文")}>
                       <Input.TextArea
                         rows={4}
                         maxLength={4000}
@@ -374,7 +374,7 @@ export function ConfidentialityPanel({
                           setSuggestion(null);
                         }}
                       />
-                    </Field>
+                    </FormItem>
                     <Button
                       loading={suggesting}
                       disabled={!sampleName.trim() && !sampleText.trim()}
@@ -424,17 +424,17 @@ export function ConfidentialityPanel({
                     />
                   }
                 >
-                  <Typography.Paragraph type="secondary">
+                  <Text as="p" type="secondary">
                     {t("按级别聚合外发与下载。拒绝 = 在请求发出前被拦下；只统计已分级事件。报表不含内容。")}
-                  </Typography.Paragraph>
-                  <Space size={24} wrap style={{marginBottom: 12}}>
+                  </Text>
+                  <Inline size={24} wrap style={{marginBottom: 12}}>
                     <span>
-                      {t("放行")}：<Typography.Text strong>{report?.totals.allow ?? 0}</Typography.Text>
+                      {t("放行")}：<Text strong>{report?.totals.allow ?? 0}</Text>
                     </span>
                     <span>
-                      {t("拒绝")}：<Typography.Text strong>{report?.totals.deny ?? 0}</Typography.Text>
+                      {t("拒绝")}：<Text strong>{report?.totals.deny ?? 0}</Text>
                     </span>
-                  </Space>
+                  </Inline>
                   <Table<FlowReportLevel>
                     rowKey="level"
                     size="small"
@@ -454,9 +454,9 @@ export function ConfidentialityPanel({
                       {title: t("拒绝"), dataIndex: "deny", key: "deny", width: 100},
                     ]}
                   />
-                  <Typography.Paragraph type="secondary" style={{marginTop: 12}}>
+                  <Text as="p" type="secondary" style={{marginTop: 12}}>
                     {t("按目的地（只统计外发；映射不到当前白名单的显示为「已移除」）。")}
-                  </Typography.Paragraph>
+                  </Text>
                   <Table<FlowReportDestination>
                     rowKey="target"
                     size="small"
@@ -468,11 +468,7 @@ export function ConfidentialityPanel({
                         dataIndex: "target",
                         key: "target",
                         render: (value: string | null) =>
-                          value ? (
-                            <Typography.Text code>{value}</Typography.Text>
-                          ) : (
-                            <Typography.Text type="secondary">{t("已移除")}</Typography.Text>
-                          ),
+                          value ? <Text code>{value}</Text> : <Text type="secondary">{t("已移除")}</Text>,
                       },
                       {title: t("放行"), dataIndex: "allow", key: "allow", width: 100},
                       {title: t("拒绝"), dataIndex: "deny", key: "deny", width: 100},

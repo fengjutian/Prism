@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Field, Input} from "@prism/ui";
+import {Button, FormItem, Input} from "@prism/ui";
 import type {Memory} from "../../types";
 
 type Policy = {profile: string; instructions: string; suppressed_ids: string[]; reviewed_ids: string[]};
@@ -95,7 +95,7 @@ function Editor({agentId}: {agentId: string}) {
       {error && <p role="alert">{error}</p>}
       {review && (
         <>
-          <Field label={t("用户资料")}>
+          <FormItem label={t("用户资料")}>
             <Input.TextArea
               value={review.policy.profile}
               maxLength={4000}
@@ -104,8 +104,8 @@ function Editor({agentId}: {agentId: string}) {
                 setReview({...review, policy: {...review.policy, profile: event.target.value}})
               }
             />
-          </Field>
-          <Field label={t("手工记忆")}>
+          </FormItem>
+          <FormItem label={t("手工记忆")}>
             <Input.TextArea
               value={review.policy.instructions}
               maxLength={4000}
@@ -114,7 +114,7 @@ function Editor({agentId}: {agentId: string}) {
                 setReview({...review, policy: {...review.policy, instructions: event.target.value}})
               }
             />
-          </Field>
+          </FormItem>
           <Button disabled={busy} onClick={() => void save(review.policy)}>
             {t("保存资料")}
           </Button>

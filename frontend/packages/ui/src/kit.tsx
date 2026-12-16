@@ -8,6 +8,8 @@ import type {CSSProperties, ReactNode} from "react";
 import "./tokens.css";
 import "./kit.css";
 import "./watermark.css";
+import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
+import "@xyflow/react/dist/style.css";
 
 /* ---------------- form ---------------- */
 export {AutoComplete} from "./form/autocomplete";
@@ -16,7 +18,6 @@ export type {ButtonProps} from "./form/button";
 export {Checkbox} from "./form/checkbox";
 export {CopyButton} from "./form/copyButton";
 export type {CopyButtonProps} from "./form/copyButton";
-export {Field} from "./form/field";
 export {Input} from "./form/input";
 export type {InputProps} from "./form/input";
 export {Select} from "./form/select";
@@ -67,7 +68,7 @@ export {
 export type {DataTableRequest, DataTableViewState} from "./data/dataTableTools";
 export {Tree} from "./data/tree";
 export type {TreeNode, TreeProps} from "./data/tree";
-export {BasicTable, SimpleTable} from "./data/simpleTable";
+export {BasicTable} from "./data/simpleTable";
 export {CodeBlock, DiffViewer, JsonViewer} from "./data/code";
 export type {DiffLine} from "./data/code";
 export {ImagePreview} from "./data/media";
@@ -77,7 +78,6 @@ export type {ColumnType, PaginationProps, TableColumnsType, TableProps} from "./
 export {confirmDialog} from "./overlay/confirm";
 export type {ConfirmOptions} from "./overlay/confirm";
 export {Drawer} from "./overlay/drawer";
-export {Dialog} from "./overlay/dialog";
 export {Dropdown} from "./overlay/dropdown";
 export {Modal} from "./overlay/modal";
 export {Popconfirm} from "./overlay/popconfirm";
@@ -97,8 +97,6 @@ export {Disclosure, DisclosureSummary} from "./nav/disclosure";
 /* ---------------- layout ---------------- */
 export {Card} from "./layout/card";
 export {Grid} from "./layout/grid";
-export {Space} from "./layout/space";
-export {Typography} from "./layout/typography";
 export {ActionBar, FilterBar, PageHeader} from "./layout/page";
 export {Heading, Inline, Stack, Text} from "./layout/primitives";
 
@@ -133,6 +131,8 @@ export {
   VirtualMessageList,
   useAutoScroll,
 } from "./ai/advanced";
+export {Markdown as RichMarkdown, parseMarkdown, safeUrl} from "./ai/markdown";
+export type {MarkdownAlign, MarkdownBlock, MarkdownListItem} from "./ai/markdown";
 
 /* ---------------- 文案 ---------------- */
 export {enUS, UiLocaleProvider, zhCN} from "./internal/locale";
@@ -141,3 +141,4 @@ export type {UiLocale} from "./internal/locale";
 /* ---------------- 公共类型 ---------------- */
 export type {Option, Size} from "./internal/types";
 export type {CSSProperties, ReactNode};
+export * from "./adapters";

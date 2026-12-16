@@ -2,7 +2,7 @@ import {Disclosure, DisclosureSummary} from "@prism/ui";
 import type {TagColor} from "@prism/ui";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
-import {Alert, Button, Card, Descriptions, Empty, Space, Table, Tag, Typography, Upload} from "@prism/ui";
+import {Alert, Button, Card, Descriptions, Empty, Inline, Table, Tag, Text, Upload} from "@prism/ui";
 import type {TableColumnsType, UploadProps} from "@prism/ui";
 import {Download, HardDriveDownload, RefreshCw, Upload as UploadIcon} from "lucide-react";
 import {backupApi, type BackupImportResult} from "../../api";
@@ -208,11 +208,11 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
       key: "detail",
       render: (_, run) =>
         run.status === "failed" ? (
-          <Typography.Text type="danger">{run.error ?? "—"}</Typography.Text>
+          <Text type="danger">{run.error ?? "—"}</Text>
         ) : (
-          <Typography.Text code type="secondary">
+          <Text code type="secondary">
             {run.storage_key ?? "—"}
-          </Typography.Text>
+          </Text>
         ),
     },
   ];
@@ -239,9 +239,9 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
         </Button>
       }
     >
-      <Typography.Paragraph type="secondary">
+      <Text as="p" type="secondary">
         {t("把备份写到服务端的存储后端（本地目录或远端 WebDAV），用于机器留存。")}
-      </Typography.Paragraph>
+      </Text>
       {schedule && (
         <Descriptions
           size="small"
@@ -260,10 +260,10 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
               key: "cron",
               label: t("排期（UTC）"),
               children: (
-                <Space size={4}>
-                  <Typography.Text code>{schedule.cron || "—"}</Typography.Text>
+                <Inline size={4}>
+                  <Text code>{schedule.cron || "—"}</Text>
                   {!schedule.cron_valid && <Tag color="error">{t("表达式非法")}</Tag>}
-                </Space>
+                </Inline>
               ),
             },
             {
@@ -281,10 +281,10 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
               key: "backend",
               label: t("存储后端"),
               children: (
-                <Space size={4}>
-                  <Typography.Text code>{schedule.storage_backend || "—"}</Typography.Text>
+                <Inline size={4}>
+                  <Text code>{schedule.storage_backend || "—"}</Text>
                   {schedule.remote && <Tag color="processing">{t("远端")}</Tag>}
-                </Space>
+                </Inline>
               ),
             },
           ]}
@@ -339,7 +339,7 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
             <ul>
               {files.map((key) => (
                 <li key={key}>
-                  <Typography.Text code>{key}</Typography.Text>
+                  <Text code>{key}</Text>
                 </li>
               ))}
             </ul>
@@ -353,9 +353,9 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
     <section className="backup-panel" aria-label={t("备份与恢复")} aria-busy={operation !== null}>
       <div className="backup-transfer-grid">
         <Card size="small" title={t("下载 JSON 备份")}>
-          <Typography.Paragraph type="secondary">
+          <Text as="p" type="secondary">
             {t("备份当前租户的配置与内容。API Key、运行记录和审计日志不包含在备份中。")}
-          </Typography.Paragraph>
+          </Text>
           <Button
             icon={<Download size={16} />}
             onClick={() => void download()}
@@ -366,18 +366,20 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
           </Button>
         </Card>
         <Card size="small" title={t("恢复备份")}>
-          <Typography.Paragraph type="secondary">{t("选择 JSON 备份文件")}</Typography.Paragraph>
-          <Space wrap>
+          <Text as="p" type="secondary">
+            {t("选择 JSON 备份文件")}
+          </Text>
+          <Inline wrap>
             <Upload {...uploadProps}>
               <Button icon={<UploadIcon size={16} />} disabled={operation !== null}>
                 {t("选择文件")}
               </Button>
             </Upload>
-            {file && <Typography.Text type="secondary">{file.name}</Typography.Text>}
+            {file && <Text type="secondary">{file.name}</Text>}
             <Button disabled={!file || operation !== null || confirming} onClick={() => setConfirming(true)}>
               {t(operation === "restore" ? "正在导入…" : "恢复备份")}
             </Button>
-          </Space>
+          </Inline>
           {confirming && file && (
             <Alert
               className="backup-confirmation"
@@ -390,14 +392,14 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
                 tenantId,
               )}
               action={
-                <Space direction="vertical">
+                <Inline direction="vertical">
                   <Button type="primary" size="small" onClick={() => void restore()}>
                     {t("确认导入")}
                   </Button>
                   <Button size="small" onClick={() => setConfirming(false)}>
                     {t("取消")}
                   </Button>
-                </Space>
+                </Inline>
               }
             />
           )}

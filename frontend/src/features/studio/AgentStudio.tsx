@@ -10,16 +10,16 @@ import {
   Card,
   Checkbox,
   Empty,
-  Field,
+  FormItem,
   Input,
   Select,
   Slider,
-  Space,
+  Inline,
   Spin,
   Switch,
   Tag,
   Tooltip,
-  Typography,
+  Text,
 } from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {BUILTIN_AVATAR_CATEGORIES, BUILTIN_AVATARS, BuiltinAvatar, builtinAvatarFile} from "@prism/ui";
@@ -33,6 +33,7 @@ import {time} from "../../shared/format";
 import {draftDiff, draftFromAgent, type StudioDraft} from "./studioDraft";
 import {useAgentPublishing} from "./useAgentPublishing";
 import {useStudioPreview} from "./useStudioPreview";
+import {NewAgentDialog} from "./NewAgentDialog";
 // 只取类型：组件本体是懒加载的，类型导入编译后不留痕迹，不影响分包。
 import type {CompositionToolsState} from "./AgentCompositionGraph";
 import {
@@ -53,7 +54,6 @@ import {
   Workflow,
   Wrench,
 } from "lucide-react";
-import {NewAgentDialog} from "./NewAgentDialog";
 import {StudioRunHistory} from "./StudioRunHistory";
 import "./studio.css";
 
@@ -560,14 +560,14 @@ export function AgentStudio() {
       <div className="workspace-page">
         <Card title={t("Agent Studio")}>
           <Empty description={t("还没有 Agent。先创建一个，再进 Studio 调配置。")} />
-          <Space style={{marginTop: 16}}>
+          <Inline style={{marginTop: 16}}>
             <Button type="primary" disabled={!canWrite} onClick={() => setNewName("")}>
               {t("新建 Agent")}
             </Button>
             <Link to="/agents">
               <Button>{t("从模板创建")}</Button>
             </Link>
-          </Space>
+          </Inline>
         </Card>
         <NewAgentDialog
           name={newName}
@@ -637,7 +637,7 @@ export function AgentStudio() {
               </Button>
             ))}
           </nav>
-          <Space className="studio-save-actions" wrap>
+          <Inline className="studio-save-actions" wrap>
             {dirty ? (
               <Tag color="warning">{t("未保存：{0}", dirtyFields.join("、"))}</Tag>
             ) : (
@@ -664,7 +664,7 @@ export function AgentStudio() {
             >
               {t("保存")}
             </Button>
-          </Space>
+          </Inline>
         </header>
 
         {!canWrite && (
@@ -753,7 +753,7 @@ export function AgentStudio() {
 
             {section === "identity" && (
               <>
-                <Field
+                <FormItem
                   label={t("头像")}
                   extra={
                     <small className="muted">
@@ -803,7 +803,7 @@ export function AgentStudio() {
                   {selected && avatarPickerAgentId === selected.id && (
                     <div className="studio-avatar-presets" role="group" aria-label={t("选择内置头像")}>
                       <small className="muted">{t("点击头像立即应用。")}</small>
-                      <Space wrap>
+                      <Inline wrap>
                         {BUILTIN_AVATAR_CATEGORIES.map((category) => (
                           <Button
                             key={category}
@@ -815,7 +815,7 @@ export function AgentStudio() {
                             {t(category)}
                           </Button>
                         ))}
-                      </Space>
+                      </Inline>
                       <div key={avatarCategory} className="studio-avatar-options">
                         {avatarPresets.map((preset, index) => (
                           <Button
@@ -832,16 +832,16 @@ export function AgentStudio() {
                       </div>
                     </div>
                   )}
-                </Field>
-                <Field label={t("名称")}>
+                </FormItem>
+                <FormItem label={t("名称")}>
                   <Input
                     maxLength={120}
                     value={draft.name}
                     disabled={!canWrite}
                     onChange={(event) => updateDraft({name: event.target.value})}
                   />
-                </Field>
-                <Field label={t("描述")}>
+                </FormItem>
+                <FormItem label={t("描述")}>
                   <Input.TextArea
                     rows={3}
                     maxLength={2000}
@@ -849,8 +849,8 @@ export function AgentStudio() {
                     disabled={!canWrite}
                     onChange={(event) => updateDraft({description: event.target.value})}
                   />
-                </Field>
-                <Field
+                </FormItem>
+                <FormItem
                   label={t("欢迎语")}
                   extra={
                     <small className="muted">
@@ -866,8 +866,8 @@ export function AgentStudio() {
                     placeholder={t("例如：把需求丢给我，我帮你拆成可执行的任务。")}
                     onChange={(event) => updateDraft({welcome_message: event.target.value})}
                   />
-                </Field>
-                <Field
+                </FormItem>
+                <FormItem
                   label={t("快捷提示")}
                   extra={
                     <small className="muted">
@@ -916,15 +916,15 @@ export function AgentStudio() {
                       {t("添加快捷提示")}
                     </Button>
                   </div>
-                </Field>
-                <Field
+                </FormItem>
+                <FormItem
                   label={t("Agent ID")}
                   extra={
                     <small className="muted">{t("ID 用于 API、SDK 与渠道绑定，创建后不可修改。")}</small>
                   }
                 >
                   <Input value={selected?.id ?? ""} readOnly />
-                </Field>
+                </FormItem>
                 <div className="studio-meta-grid">
                   <div>
                     <span>{t("创建时间")}</span>
@@ -939,17 +939,17 @@ export function AgentStudio() {
                     <b>{selected?.avatar_sha256 ? t("自定义") : t("DiceBear 回退")}</b>
                   </div>
                 </div>
-                <Typography.Paragraph type="secondary">
+                <Text as="p" type="secondary">
                   {t(
                     "头像、欢迎语与快捷提示属于呈现层：改完保存即生效，但不进版本快照，回滚配置不会把它们带回旧状态。",
                   )}
-                </Typography.Paragraph>
+                </Text>
               </>
             )}
 
             {section === "prompt" && (
               <>
-                <Field
+                <FormItem
                   label={t("模型")}
                   extra={
                     <small className="muted">{t("列表来自组织模型目录；也可以直接输入模型 id。")}</small>
@@ -962,8 +962,8 @@ export function AgentStudio() {
                     disabled={!canWrite}
                     placeholder={t("选择模型或直接输入")}
                   />
-                </Field>
-                <Field
+                </FormItem>
+                <FormItem
                   label={t("系统提示词")}
                   extra={
                     <small className="muted">
@@ -984,8 +984,8 @@ export function AgentStudio() {
                     {draft.system_prompt.length}
                     {promptLimit ? ` / ${promptLimit}` : ""}
                   </small>
-                </Field>
-                <Field
+                </FormItem>
+                <FormItem
                   label={t("语义缓存")}
                   extra={
                     <small className="muted">
@@ -1020,13 +1020,13 @@ export function AgentStudio() {
                       </Button>
                     )}
                   </div>
-                </Field>
+                </FormItem>
               </>
             )}
 
             {section === "capabilities" && (
               <>
-                <Field
+                <FormItem
                   label={t("技能绑定")}
                   extra={
                     <small className="muted">
@@ -1044,9 +1044,7 @@ export function AgentStudio() {
                             onChange={(event) => toggleSkill(skill.name, event.target.checked)}
                           >
                             {skill.name}
-                            {!skill.enabled && (
-                              <Typography.Text type="secondary"> · {t("已停用")}</Typography.Text>
-                            )}
+                            {!skill.enabled && <Text type="secondary"> · {t("已停用")}</Text>}
                           </Checkbox>
                           <Tooltip title={skill.description.trim() || t("此技能暂无说明")}>
                             <UnstyledButton
@@ -1061,12 +1059,10 @@ export function AgentStudio() {
                       ))}
                     </div>
                   ) : (
-                    <Typography.Text type="secondary">
-                      {t("还没有技能，可先到「技能」页导入。")}
-                    </Typography.Text>
+                    <Text type="secondary">{t("还没有技能，可先到「技能」页导入。")}</Text>
                   )}
-                </Field>
-                <Field
+                </FormItem>
+                <FormItem
                   label={t("凭据绑定")}
                   extra={
                     <small className="muted">
@@ -1086,7 +1082,7 @@ export function AgentStudio() {
                       label: `${secret.name} · v${secret.key_version}`,
                     }))}
                   />
-                </Field>
+                </FormItem>
                 <Alert
                   type="info"
                   showIcon
@@ -1097,7 +1093,7 @@ export function AgentStudio() {
 
             {section === "tools" && (
               <>
-                <Field
+                <FormItem
                   label={t("本地目录权限")}
                   extra={
                     <small className="muted">
@@ -1120,8 +1116,8 @@ export function AgentStudio() {
                         updateDraft({local_directory_access: value});
                     }}
                   />
-                </Field>
-                <Field
+                </FormItem>
+                <FormItem
                   label={t("目录隔离")}
                   extra={
                     <small className="muted">
@@ -1135,7 +1131,7 @@ export function AgentStudio() {
                     aria-label={t("目录隔离")}
                     onChange={(checked) => updateDraft({directory_guard_enabled: checked})}
                   />
-                </Field>
+                </FormItem>
                 <div className="studio-tools-head">
                   <div>
                     <h3>{t("当前可用的工具")}</h3>
@@ -1170,7 +1166,7 @@ export function AgentStudio() {
                           <b>{tool.name}</b>
                           <small>{tool.description}</small>
                         </div>
-                        <Space size={4} className="studio-tool-tags">
+                        <Inline size={4} className="studio-tool-tags">
                           <Tag>{tool.execution_type}</Tag>
                           {tool.allowed ? (
                             <Tag color="success">{t("已放行")}</Tag>
@@ -1178,16 +1174,16 @@ export function AgentStudio() {
                             <Tag color="warning">{t("未放行")}</Tag>
                           )}
                           {!tool.enabled && <Tag>{t("已停用")}</Tag>}
-                        </Space>
+                        </Inline>
                       </div>
                     ))}
                   </div>
                 ) : (
                   <Empty description={t("这个 Agent 还没有可用的工具。")} />
                 )}
-                <Typography.Paragraph type="secondary">
+                <Text as="p" type="secondary">
                   {t("模型只能提出调用请求：只有已放行的工具才会出现在它的工具清单里。")}
-                </Typography.Paragraph>
+                </Text>
               </>
             )}
 
@@ -1198,7 +1194,7 @@ export function AgentStudio() {
                   title={t("存一版")}
                   extra={<small className="muted">{t("保存后会自动存版；这里是主动存里程碑。")}</small>}
                 >
-                  <Space.Compact style={{width: "100%"}}>
+                  <Inline.Compact style={{width: "100%"}}>
                     <Input
                       value={versionLabel}
                       maxLength={120}
@@ -1214,7 +1210,7 @@ export function AgentStudio() {
                     >
                       {t("存一版")}
                     </Button>
-                  </Space.Compact>
+                  </Inline.Compact>
                 </Card>
 
                 <Card size="small" title={t("生效中的发布")} loading={publishLoading}>
@@ -1223,14 +1219,14 @@ export function AgentStudio() {
                       {releases.map((release) => (
                         <div key={release.id} className="studio-release">
                           <div className="studio-release-main">
-                            <Space>
+                            <Inline>
                               <Tag color={release.channel === "stable" ? "success" : "warning"}>
                                 {release.channel === "stable" ? t("稳定版") : t("灰度")}
                               </Tag>
                               <b>v{release.version}</b>
                               {release.label && <span className="muted">{release.label}</span>}
                               {release.status !== "active" && <Tag>{t("已归档")}</Tag>}
-                            </Space>
+                            </Inline>
                             {release.channel === "canary" && release.status === "active" ? (
                               <div className="studio-traffic">
                                 <Slider
@@ -1253,7 +1249,7 @@ export function AgentStudio() {
                             )}
                           </div>
                           {release.channel === "canary" && release.status === "active" && (
-                            <Space>
+                            <Inline>
                               <Button
                                 size="small"
                                 type="primary"
@@ -1272,15 +1268,13 @@ export function AgentStudio() {
                               >
                                 {t("撤回")}
                               </Button>
-                            </Space>
+                            </Inline>
                           )}
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <Typography.Text type="secondary">
-                      {t("还没有发布。先存一版，再把某一版发布为稳定版。")}
-                    </Typography.Text>
+                    <Text type="secondary">{t("还没有发布。先存一版，再把某一版发布为稳定版。")}</Text>
                   )}
                 </Card>
 
@@ -1290,21 +1284,21 @@ export function AgentStudio() {
                       {versions.map((version) => (
                         <div key={version.id} className="studio-version">
                           <div>
-                            <Space>
+                            <Inline>
                               <b>v{version.version}</b>
                               <Tag color={version.source === "manual" ? "blue" : "default"}>
                                 {version.source === "manual" ? t("手动存档") : t("自动存档")}
                               </Tag>
                               {version.is_current && <Tag color="success">{t("生效中")}</Tag>}
                               {version.label && <span>{version.label}</span>}
-                            </Space>
+                            </Inline>
                             <small className="muted">
                               {time(version.created_at, language)}
                               {version.changed.length > 0 &&
                                 ` · ${t("改动：{0}", version.changed.join(", "))}`}
                             </small>
                           </div>
-                          <Space>
+                          <Inline>
                             <Button
                               size="small"
                               disabled={!canWrite}
@@ -1321,19 +1315,19 @@ export function AgentStudio() {
                             >
                               {t("灰度")}
                             </Button>
-                          </Space>
+                          </Inline>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <Typography.Text type="secondary">{t("还没有版本记录。")}</Typography.Text>
+                    <Text type="secondary">{t("还没有版本记录。")}</Text>
                   )}
                 </Card>
-                <Typography.Paragraph type="secondary">
+                <Text as="p" type="secondary">
                   {t(
                     "发布之后线上以发布快照为准，而不是 agents 表的当前值；回滚只恢复名称、描述、系统提示词、模型与技能。",
                   )}
-                </Typography.Paragraph>
+                </Text>
               </>
             )}
           </div>

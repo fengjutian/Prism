@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {Button, Dialog} from "@prism/ui";
+import {Button, Modal} from "@prism/ui";
 import {Input} from "@prism/ui";
 import type {KnowledgeDocument, KnowledgeDocumentText} from "../../../types";
 
@@ -51,7 +51,8 @@ export function KnowledgeTextEditor({
   }
 
   return (
-    <Dialog
+    <Modal
+      footer={null}
       open
       wide
       title={t("编辑正文")}
@@ -108,6 +109,6 @@ export function KnowledgeTextEditor({
           </>
         )}
       </form>
-    </Dialog>
+    </Modal>
   );
 }

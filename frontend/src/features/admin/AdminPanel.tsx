@@ -4,15 +4,16 @@ import {
   Button,
   Card,
   Empty,
-  Field,
+  FormItem,
   Input,
   Select,
-  Space,
+  Inline,
   Statistic,
   Table,
   Tabs,
   Tag,
-  Typography,
+  Heading,
+  Text,
 } from "@prism/ui";
 import {
   Activity,
@@ -204,7 +205,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
       title: t("租户 ID"),
       dataIndex: "id",
       key: "id",
-      render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
+      render: (value: string) => <Text code>{value}</Text>,
     },
     {
       title: t("状态"),
@@ -220,7 +221,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
       dataIndex: "created_at",
       key: "created_at",
       width: 170,
-      render: (value: string) => <Typography.Text type="secondary">{time(value, language)}</Typography.Text>,
+      render: (value: string) => <Text type="secondary">{time(value, language)}</Text>,
     },
     {
       title: "",
@@ -245,7 +246,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
       title: t("成员"),
       dataIndex: "subject",
       key: "subject",
-      render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
+      render: (value: string) => <Text code>{value}</Text>,
     },
     {
       title: t("角色"),
@@ -259,7 +260,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
       dataIndex: "created_at",
       key: "created_at",
       width: 170,
-      render: (value: string) => <Typography.Text type="secondary">{time(value, language)}</Typography.Text>,
+      render: (value: string) => <Text type="secondary">{time(value, language)}</Text>,
     },
   ];
 
@@ -270,7 +271,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
       dataIndex: "key_prefix",
       key: "key_prefix",
       width: 140,
-      render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
+      render: (value: string) => <Text code>{value}</Text>,
     },
     {
       title: t("角色"),
@@ -278,10 +279,10 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
       key: "role",
       width: 110,
       render: (value: string, item) => (
-        <Space size={4}>
+        <Inline size={4}>
           <Tag>{value}</Tag>
           {item.is_platform_admin && <Tag color="purple">{t("平台超管")}</Tag>}
-        </Space>
+        </Inline>
       ),
     },
     {
@@ -298,9 +299,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
       dataIndex: "last_used_at",
       key: "last_used_at",
       width: 170,
-      render: (value: string | null) => (
-        <Typography.Text type="secondary">{value ? time(value, language) : "—"}</Typography.Text>
-      ),
+      render: (value: string | null) => <Text type="secondary">{value ? time(value, language) : "—"}</Text>,
     },
     {
       title: t("绑定到"),
@@ -331,7 +330,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
       title: t("标识"),
       dataIndex: "subject",
       key: "subject",
-      render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
+      render: (value: string) => <Text code>{value}</Text>,
     },
     {
       title: t("来源"),
@@ -344,7 +343,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
       title: t("密钥"),
       key: "keys",
       width: 90,
-      render: (_, item) => <Typography.Text type="secondary">{item.api_keys.length}</Typography.Text>,
+      render: (_, item) => <Text type="secondary">{item.api_keys.length}</Text>,
     },
   ];
 
@@ -363,9 +362,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
         activeKey={activeTab}
         onChange={setActiveTab}
         tabBarExtraContent={
-          activeTab === "detail" && selected ? (
-            <Typography.Text type="secondary">{selected}</Typography.Text>
-          ) : undefined
+          activeTab === "detail" && selected ? <Text type="secondary">{selected}</Text> : undefined
         }
         items={[
           {
@@ -426,7 +423,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
                     </div>
                   </div>
                 ) : (
-                  <Typography.Text type="secondary">{t("加载中…")}</Typography.Text>
+                  <Text type="secondary">{t("加载中…")}</Text>
                 )}
               </Card>
             ),
@@ -463,21 +460,21 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
             label: t("代操作"),
             children: (
               <Card size="small">
-                <Typography.Paragraph type="secondary">
+                <Text as="p" type="secondary">
                   {t("以目标租户身份排查问题：必须填原因、限时、只读写与否可调；写操作全部留审计。")}
-                </Typography.Paragraph>
+                </Text>
                 <div className="stack">
-                  <Field label={t("目标租户")}>
+                  <FormItem label={t("目标租户")}>
                     <Input
                       value={impTenant}
                       onChange={(event) => setImpTenant(event.target.value)}
                       placeholder="acme"
                     />
-                  </Field>
-                  <Field label={t("原因（至少 5 字）")}>
+                  </FormItem>
+                  <FormItem label={t("原因（至少 5 字）")}>
                     <Input value={impReason} onChange={(event) => setImpReason(event.target.value)} />
-                  </Field>
-                  <Space wrap>
+                  </FormItem>
+                  <Inline wrap>
                     <Select
                       value={impMode}
                       onChange={(value) => setImpMode(value)}
@@ -500,13 +497,13 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
                     >
                       {t("创建代操作令牌")}
                     </Button>
-                  </Space>
+                  </Inline>
                   {impToken && (
                     <Alert
                       type="warning"
                       showIcon
                       message={t("令牌只显示一次")}
-                      description={<Typography.Text code>{impToken}</Typography.Text>}
+                      description={<Text code>{impToken}</Text>}
                     />
                   )}
                   <Table<ImpersonationGrant>
@@ -556,7 +553,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
               <Card size="small">
                 {selected ? (
                   <>
-                    <Typography.Title level={5}>{t("成员")}</Typography.Title>
+                    <Heading level={5}>{t("成员")}</Heading>
                     <Table<AdminMemberRow>
                       rowKey="id"
                       size="small"
@@ -573,9 +570,9 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
                         ),
                       }}
                     />
-                    <Typography.Title level={5} style={{marginTop: 18}}>
+                    <Heading level={5} style={{marginTop: 18}}>
                       {t("人")}
-                    </Typography.Title>
+                    </Heading>
                     <Table<AdminUserRow>
                       rowKey="id"
                       size="small"
@@ -589,9 +586,9 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
                         ),
                       }}
                     />
-                    <Typography.Title level={5} style={{marginTop: 18}}>
+                    <Heading level={5} style={{marginTop: 18}}>
                       {t("密钥")}
-                    </Typography.Title>
+                    </Heading>
                     <Table<AdminApiKeyRow>
                       rowKey="id"
                       size="small"
@@ -610,7 +607,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
                     />
                   </>
                 ) : (
-                  <Typography.Text type="secondary">{t("先在上面选一个租户")}</Typography.Text>
+                  <Text type="secondary">{t("先在上面选一个租户")}</Text>
                 )}
               </Card>
             ),

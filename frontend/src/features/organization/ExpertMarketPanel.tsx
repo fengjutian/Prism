@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from "react";
-import {Alert, Button, Empty, Popconfirm, Space, Table, Tag, Typography} from "@prism/ui";
+import {Alert, Button, Empty, Popconfirm, Inline, Table, Tag, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {PackagePlus, Upload} from "lucide-react";
 import {api, publishExpertPackage} from "../../api";
@@ -178,11 +178,11 @@ export function ExpertMarketPanel({
 
   return (
     <div className="expert-market">
-      <Typography.Paragraph type="secondary">
+      <Text as="p" type="secondary">
         {t("专家包是单个 JSON 文件：只含提示词、技能文本与欢迎语，不含可执行代码。")}
-      </Typography.Paragraph>
+      </Text>
       {canPublish && (
-        <Space style={{marginBottom: 12}}>
+        <Inline style={{marginBottom: 12}}>
           <input
             ref={fileInput}
             type="file"
@@ -200,7 +200,7 @@ export function ExpertMarketPanel({
           >
             {t("发布专家包")}
           </Button>
-        </Space>
+        </Inline>
       )}
       {notice && <Alert type="success" showIcon style={{marginBottom: 12}} message={notice} />}
       <Table<ExpertPackage>

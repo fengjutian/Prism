@@ -1,6 +1,6 @@
 import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
-import {Alert, Button, Space, Table, Tag, Typography} from "@prism/ui";
+import {Alert, Button, Inline, Table, Tag, Heading, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import type {CapabilityStatus} from "../../types";
@@ -79,7 +79,7 @@ export function CapabilityDegradations() {
       dataIndex: "fix",
       key: "fix",
       width: 320,
-      render: (value: string) => <Typography.Text code>{value}</Typography.Text>,
+      render: (value: string) => <Text code>{value}</Text>,
     },
     {
       title: t("代码位置"),
@@ -87,21 +87,21 @@ export function CapabilityDegradations() {
       key: "location",
       width: 300,
       render: (value: string) => (
-        <Typography.Text code type="secondary">
+        <Text code type="secondary">
           {value}
-        </Typography.Text>
+        </Text>
       ),
     },
   ];
 
   return (
     <section className="capability-degradations">
-      <Typography.Title level={5} style={{marginTop: 24}}>
+      <Heading level={5} style={{marginTop: 24}}>
         {t("能力与降级")}
-      </Typography.Title>
-      <Typography.Paragraph type="secondary">
+      </Heading>
+      <Text as="p" type="secondary">
         {t("部署级能力（依赖、配置）的实时状态。「已关闭」是刻意关闭，不是故障；只有「降级」需要动作。")}
-      </Typography.Paragraph>
+      </Text>
       {failed ? (
         <Alert
           type="warning"
@@ -116,7 +116,7 @@ export function CapabilityDegradations() {
         />
       ) : (
         <>
-          <Space wrap style={{marginBottom: 10}}>
+          <Inline wrap style={{marginBottom: 10}}>
             <Tag color="success">{t("正常 {0}", summary.available ?? 0)}</Tag>
             <Tag color="warning">{t("降级 {0}", summary.degraded ?? 0)}</Tag>
             {summary.disabled ? <Tag>{t("已关闭 {0}", summary.disabled)}</Tag> : null}
@@ -124,7 +124,7 @@ export function CapabilityDegradations() {
             <Button size="small" onClick={() => void reload()} loading={loading}>
               {t("刷新")}
             </Button>
-          </Space>
+          </Inline>
           <Table<CapabilityStatus>
             rowKey="id"
             size="small"

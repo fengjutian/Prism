@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Alert, App, Button, Card, Field, Input, Modal, Space, Switch, Table, Tag, Typography} from "@prism/ui";
+import {Alert, App, Button, Card, FormItem, Input, Modal, Inline, Switch, Table, Tag, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import type {RetentionPolicy} from "../../types";
@@ -70,10 +70,10 @@ export function RetentionCard({canManage, onError}: {canManage: boolean; onError
       dataIndex: "label",
       key: "label",
       render: (value: string, record) => (
-        <Space>
-          <Typography.Text strong>{value}</Typography.Text>
-          <Typography.Text code>{record.data_class}</Typography.Text>
-        </Space>
+        <Inline>
+          <Text strong>{value}</Text>
+          <Text code>{record.data_class}</Text>
+        </Inline>
       ),
     },
     {
@@ -104,7 +104,7 @@ export function RetentionCard({canManage, onError}: {canManage: boolean; onError
             {t("编辑")}
           </Button>
         ) : (
-          <Typography.Text type="secondary">{t("只读")}</Typography.Text>
+          <Text type="secondary">{t("只读")}</Text>
         ),
     },
   ];
@@ -112,11 +112,11 @@ export function RetentionCard({canManage, onError}: {canManage: boolean; onError
   return (
     <>
       <Card size="small" title={t("数据留存")} style={{marginTop: 12}}>
-        <Typography.Paragraph type="secondary">
+        <Text as="p" type="secondary">
           {t(
             "到期数据由后台循环清理（需要 RETENTION_SWEEP_ENABLED=true）。默认全部关闭；填 0 或关闭开关都表示不清理。审计日志不受这里管辖。",
           )}
-        </Typography.Paragraph>
+        </Text>
         <Table<RetentionPolicy>
           rowKey="data_class"
           size="small"
@@ -139,12 +139,12 @@ export function RetentionCard({canManage, onError}: {canManage: boolean; onError
       >
         <div className="ui-dialog-form">
           {formError && <Alert type="error" showIcon message={formError} />}
-          <Field label={t("数据类别")}>
-            <Typography.Text strong>
+          <FormItem label={t("数据类别")}>
+            <Text strong>
               {editing?.label}（{editing?.data_class}）
-            </Typography.Text>
-          </Field>
-          <Field
+            </Text>
+          </FormItem>
+          <FormItem
             label={t("保留天数")}
             extra={
               <small className="muted">
@@ -157,15 +157,15 @@ export function RetentionCard({canManage, onError}: {canManage: boolean; onError
               inputMode="numeric"
               onChange={(event) => setDaysText(event.target.value)}
             />
-          </Field>
-          <Field label={t("启用")}>
+          </FormItem>
+          <FormItem label={t("启用")}>
             <Switch
               checked={enabled}
               onChange={setEnabled}
               checkedChildren={t("开")}
               unCheckedChildren={t("关")}
             />
-          </Field>
+          </FormItem>
         </div>
       </Modal>
     </>

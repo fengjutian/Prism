@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {api, ApiError, type ToolCatalog} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {confirmDialog, Alert, Button, Card, Field, Input, Select, Space} from "@prism/ui";
+import {confirmDialog, Alert, Button, Card, FormItem, Input, Select, Inline} from "@prism/ui";
 import type {Agent} from "../../types";
 
 export function ToolCatalogPanel({
@@ -58,15 +58,15 @@ export function ToolCatalogPanel({
   if (!items) return error ? <Alert type="error" message={error} /> : null;
   return (
     <Card size="small" title={t("工具目录")}>
-      <Space direction="vertical">
-        <Field label={t("目录")}>
+      <Inline direction="vertical">
+        <FormItem label={t("目录")}>
           <Select
             value={catalogId}
             disabled={busy}
             options={items.map(({id, name}) => ({value: id, label: name}))}
             onChange={(value) => setCatalogId(String(value))}
           />
-        </Field>
+        </FormItem>
         {selected && (
           <p>
             {selected.description}{" "}
@@ -76,14 +76,14 @@ export function ToolCatalogPanel({
         )}
         {selected && canApply && (
           <>
-            <Field label={t("目标 Agent")}>
+            <FormItem label={t("目标 Agent")}>
               <Select
                 value={agentId}
                 disabled={busy}
                 options={agents.map(({id, name}) => ({value: id, label: name}))}
                 onChange={(value) => setAgentId(String(value))}
               />
-            </Field>
+            </FormItem>
             <Button
               disabled={!agent || busy}
               onClick={async () => {
@@ -147,12 +147,12 @@ export function ToolCatalogPanel({
               });
             }}
           >
-            <Field label={t("新目录名称")}>
+            <FormItem label={t("新目录名称")}>
               <Input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
-            </Field>
-            <Field label={t("已注册的工具名称（每行一个）")}>
+            </FormItem>
+            <FormItem label={t("已注册的工具名称（每行一个）")}>
               <Input.TextArea value={tools} rows={3} onChange={(event) => setTools(event.target.value)} />
-            </Field>
+            </FormItem>
             <Button htmlType="submit" disabled={!name.trim() || busy}>
               {t("新建目录")}
             </Button>
@@ -160,7 +160,7 @@ export function ToolCatalogPanel({
         )}
         {notice && <p role="status">{notice}</p>}
         {error && <Alert type="error" message={error} />}
-      </Space>
+      </Inline>
     </Card>
   );
 }

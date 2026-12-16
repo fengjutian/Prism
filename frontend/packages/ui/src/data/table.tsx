@@ -397,7 +397,7 @@ export function Table<T extends object>(props: TableProps<T>) {
   const virtualItems = virtual ? virtualizer.getVirtualItems() : [];
   const renderedRows = virtualItems.length ? virtualItems.map((item) => rows[item.index]) : rows;
   const topSpace = virtualItems.length ? virtualItems[0].start : 0;
-  const bottomSpace = virtualItems.length ? virtualizer.getTotalSize() - virtualItems.at(-1)!.end : 0;
+  const bottomSpace = virtualItems.length ? virtualizer.getTotalSize() - (virtualItems.at(-1)?.end ?? 0) : 0;
   const visibleColumns = table.getVisibleLeafColumns();
   const selectionEnabled = Boolean(rowSelection);
   const colSpan = Math.max(1, visibleColumns.length + (selectionEnabled ? 1 : 0));

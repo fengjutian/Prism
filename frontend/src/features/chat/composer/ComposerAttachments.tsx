@@ -1,6 +1,5 @@
-import {Button, Input} from "@prism/ui";
-import {useEffect, useId, useRef, useState} from "react";
-import {Paperclip} from "lucide-react";
+import {Button, FilePicker, ImagePreview} from "@prism/ui";
+import {useEffect, useId, useState} from "react";
 import {usePreferences} from "../../../preferences/Preferences";
 
 const IMAGE_SUFFIXES = new Set([".png", ".jpg", ".jpeg", ".webp"]);
@@ -17,7 +16,7 @@ function ImageThumbnail({file}: {file: File}) {
     setUrl(preview);
     return () => URL.revokeObjectURL(preview);
   }, [file]);
-  return url ? <img className="attachment-thumbnail" src={url} alt="" /> : null;
+  return url ? <ImagePreview className="attachment-thumbnail" src={url} alt="" /> : null;
 }
 
 function suffix(name: string) {
@@ -41,7 +40,6 @@ export function ComposerAttachments({
   const {t, language} = usePreferences();
   const hintId = useId();
   const size = new Intl.NumberFormat(language, {maximumFractionDigits: 1});
-  const picker = useRef<HTMLInputElement>(null);
   // Upload 一次选择多个文件会逐个回调，先攒一拍再统一校验
 
   function addFiles(next: File[]) {
@@ -90,28 +88,14 @@ export function ComposerAttachments({
           ))}
         </ul>
       )}
-      <Input
-        ref={picker}
-        type="file"
-        hidden
+      <FilePicker
         multiple
         disabled={disabled || files.length >= MAX_FILES}
         accept={supportsImages ? ALL_SUFFIXES : DOCUMENT_SUFFIXES}
-        onChange={(event) => {
-          addFiles(Array.from(event.currentTarget.files ?? []));
-          event.currentTarget.value = "";
-        }}
-      />
-      <Button
-        type="button"
-        className="composer-attachment-button"
-        disabled={disabled || files.length >= MAX_FILES}
-        onClick={() => picker.current?.click()}
-        aria-describedby={hintId}
+        onFiles={addFiles}
       >
-        <Paperclip size={16} aria-hidden="true" />
         {t("添加附件")}
-      </Button>
+      </FilePicker>
       <span className="attachment-hint muted" id={hintId}>
         {t(supportsImages ? "支持文档和图片" : "仅支持文档")}
       </span>

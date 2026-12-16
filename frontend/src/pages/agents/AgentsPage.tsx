@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {Alert, App, Button, Card, Empty, Pagination, Space, Table, Tag, Typography} from "@prism/ui";
+import {Alert, App, Button, Card, Empty, Pagination, Inline, Table, Tag, Text} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {TableColumnsType} from "@prism/ui";
 import {Plus} from "lucide-react";
@@ -129,13 +129,13 @@ export function AgentsPage() {
           {/* seed 用 agent.id 而不是名字：改名后头像不变，用户才认得出是同一个 Agent */}
           <AgentAvatar agent={agent} size={38} shape="square" className="agent-identity-avatar" />
           <div className="agent-identity-text">
-            <Typography.Text strong ellipsis={{tooltip: value}}>
+            <Text strong ellipsis={{tooltip: value}}>
               {value}
-            </Typography.Text>
+            </Text>
             {agent.description && (
-              <Typography.Text type="secondary" ellipsis={{tooltip: agent.description}}>
+              <Text type="secondary" ellipsis={{tooltip: agent.description}}>
                 {agent.description}
-              </Typography.Text>
+              </Text>
             )}
           </div>
         </div>
@@ -147,9 +147,9 @@ export function AgentsPage() {
       key: "model",
       width: 180,
       render: (value: string) => (
-        <Typography.Text code ellipsis={{tooltip: value}}>
+        <Text code ellipsis={{tooltip: value}}>
           {value}
-        </Typography.Text>
+        </Text>
       ),
     },
     {
@@ -159,13 +159,13 @@ export function AgentsPage() {
       width: 200,
       render: (names: string[]) =>
         names.length ? (
-          <Space size={4} wrap>
+          <Inline size={4} wrap>
             {names.map((name) => (
               <Tag key={name}>{name}</Tag>
             ))}
-          </Space>
+          </Inline>
         ) : (
-          <Typography.Text type="secondary">—</Typography.Text>
+          <Text type="secondary">—</Text>
         ),
     },
     {
@@ -176,7 +176,7 @@ export function AgentsPage() {
         agent.supports_image_input ? (
           <Tag color="processing">{t("图片输入")}</Tag>
         ) : (
-          <Typography.Text type="secondary">—</Typography.Text>
+          <Text type="secondary">—</Text>
         ),
     },
     {
@@ -184,9 +184,7 @@ export function AgentsPage() {
       dataIndex: "updated_at",
       key: "updated_at",
       width: 180,
-      render: (value: string) => (
-        <Typography.Text type="secondary">{new Date(value).toLocaleString()}</Typography.Text>
-      ),
+      render: (value: string) => <Text type="secondary">{new Date(value).toLocaleString()}</Text>,
     },
     {
       title: t("操作"),
@@ -194,7 +192,7 @@ export function AgentsPage() {
       width: 100,
       align: "right",
       render: (_, agent) => (
-        <Space size={0}>
+        <Inline size={0}>
           <Button
             type="link"
             disabled={!canWrite}
@@ -214,7 +212,7 @@ export function AgentsPage() {
           >
             {t("共享")}
           </Button>
-        </Space>
+        </Inline>
       ),
     },
   ];
@@ -229,25 +227,25 @@ export function AgentsPage() {
           extra={<Tag color="blue">{t("只读")}</Tag>}
         >
           {/* 远程 Agent 单列一组：不与本地混排，避免「点了编辑发现改的是别人机器」。 */}
-          <Space direction="vertical" style={{width: "100%"}} size="small">
+          <Inline direction="vertical" style={{width: "100%"}} size="small">
             {remoteGroups
               .filter((group) => group.agents.length > 0)
               .map((group) => (
                 <div key={group.connection_id}>
-                  <Space size={6} wrap>
+                  <Inline size={6} wrap>
                     <Tag>{group.connection_name}</Tag>
                     {group.agents.map((remote) => (
                       <Tag key={remote.id} color="processing">
                         {remote.name || remote.remote_id}
                       </Tag>
                     ))}
-                  </Space>
-                  <Typography.Paragraph type="secondary" style={{margin: "4px 0 0"}}>
+                  </Inline>
+                  <Text as="p" type="secondary" style={{margin: "4px 0 0"}}>
                     {t("来自另一台实例，只能使用，不能编辑或删除。")}
-                  </Typography.Paragraph>
+                  </Text>
                 </div>
               ))}
-          </Space>
+          </Inline>
         </Card>
       )}
       <Card
@@ -255,7 +253,7 @@ export function AgentsPage() {
         className="agents-page-card"
         title={t("Agent 管理")}
         extra={
-          <Space>
+          <Inline>
             <Button
               disabled={!canWrite || installingDefaults}
               loading={installingDefaults}
@@ -290,7 +288,7 @@ export function AgentsPage() {
             >
               {t("新建 Agent")}
             </Button>
-          </Space>
+          </Inline>
         }
       >
         {!canWrite && (

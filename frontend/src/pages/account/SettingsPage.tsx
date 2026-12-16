@@ -14,12 +14,12 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import {Alert, Button, Switch, Typography} from "@prism/ui";
+import {Alert, Button, Switch, Text} from "@prism/ui";
 import {AppearancePreferences} from "../../preferences/AppearancePreferences";
 import {usePreferences} from "../../preferences/Preferences";
 import {useServerStatus} from "../../desktop/useServerStatus";
-import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 import {LocalDirectorySettings} from "../../features/client/LocalDirectorySettings";
+import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 import {ConnectorsPanel} from "../../features/connectors/ConnectorsPanel";
 import {loadClientInfo} from "../../desktop/runtime";
 import type {NativeClientInfo} from "../../desktop/runtime";
@@ -289,9 +289,9 @@ export function SettingsPage() {
         </div>
         <div>
           <h2>Prism Desktop</h2>
-          <Typography.Paragraph type="secondary" style={{margin: "4px 0 0"}}>
+          <Text as="p" type="secondary" style={{margin: "4px 0 0"}}>
             {t("原生桌面客户端：Tauri 2 + React + TypeScript。界面基于开源组件与 Lucide 图标构建。")}
-          </Typography.Paragraph>
+          </Text>
         </div>
         <span className="settings-about-badge">
           <ShieldCheck size={13} />

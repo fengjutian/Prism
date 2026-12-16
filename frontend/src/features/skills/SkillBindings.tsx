@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Alert, Button, Checkbox, Space, Typography} from "@prism/ui";
+import {Alert, Button, Checkbox, Inline, Text} from "@prism/ui";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent, Skill} from "../../types";
@@ -49,9 +49,9 @@ export function SkillBindings({
       <fieldset disabled={!canBind || busy} className="skill-bindings-fieldset">
         <legend>{t("选择要绑定的技能")}</legend>
         {names.length === 0 ? (
-          <Typography.Text type="secondary">{t("还没有技能。")}</Typography.Text>
+          <Text type="secondary">{t("还没有技能。")}</Text>
         ) : (
-          <Space direction="vertical" size={2} style={{width: "100%"}}>
+          <Inline direction="vertical" size={2} style={{width: "100%"}}>
             {names.map((name) => {
               const checked = selected.includes(name);
               const skill = available.get(name);
@@ -70,20 +70,16 @@ export function SkillBindings({
                   }}
                 >
                   <span className="skill-option-name">{name}</span>
-                  {!skill && <Typography.Text type="secondary"> · {t("技能不可用")}</Typography.Text>}
-                  {skill && !skill.enabled && (
-                    <Typography.Text type="secondary"> · {t("已停用")}</Typography.Text>
-                  )}
+                  {!skill && <Text type="secondary"> · {t("技能不可用")}</Text>}
+                  {skill && !skill.enabled && <Text type="secondary"> · {t("已停用")}</Text>}
                 </Checkbox>
               );
             })}
-          </Space>
+          </Inline>
         )}
       </fieldset>
       <div className="skill-bindings-actions">
-        <Typography.Text type="secondary">
-          {t("已选择 {0}/{1} 个技能", selected.length, MAX_BINDINGS)}
-        </Typography.Text>
+        <Text type="secondary">{t("已选择 {0}/{1} 个技能", selected.length, MAX_BINDINGS)}</Text>
         {canBind ? (
           <Button
             type="primary"
@@ -94,7 +90,7 @@ export function SkillBindings({
             {t("保存技能绑定")}
           </Button>
         ) : (
-          <Typography.Text type="secondary">{t("当前角色只能查看技能绑定。")}</Typography.Text>
+          <Text type="secondary">{t("当前角色只能查看技能绑定。")}</Text>
         )}
       </div>
       {saved && <Alert type="success" showIcon message={t("技能绑定已保存。")} />}

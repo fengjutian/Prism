@@ -4,7 +4,7 @@
  * 这是**编辑器基础设施**，不属于 UI 设计系统；放在 `shared/editor/` 下，
  * 由使用编辑器的页面以 `import "@shared/editor/monaco"` 触发副作用。
  */
-import {loader} from "@monaco-editor/react";
+import {MonacoLoader as loader} from "@prism/ui";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api.js";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker.js?worker";
 

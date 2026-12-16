@@ -6,16 +6,16 @@ import {
   Button,
   Card,
   Empty,
-  Field,
+  FormItem,
   Input,
   Modal,
   Popconfirm,
   Select,
-  Space,
+  Inline,
   Switch,
   Table,
   Tag,
-  Typography,
+  Text,
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
@@ -248,7 +248,7 @@ export function ChannelsPanel({
       title: t("名称"),
       dataIndex: "name",
       key: "name",
-      render: (value: string) => <Typography.Text strong>{value}</Typography.Text>,
+      render: (value: string) => <Text strong>{value}</Text>,
     },
     {
       title: t("类型"),
@@ -271,8 +271,8 @@ export function ChannelsPanel({
       dataIndex: "webhook_path",
       key: "webhook_path",
       render: (value: string, record: Channel) => (
-        <Space>
-          <Typography.Text code>{value}</Typography.Text>
+        <Inline>
+          <Text code>{value}</Text>
           <CopyButton
             value={`${serverOrigin()}${record.webhook_path}`}
             label={t("复制")}
@@ -280,7 +280,7 @@ export function ChannelsPanel({
             onCopied={() => message.success(t("回调地址已复制。"))}
             onError={() => message.info(`${serverOrigin()}${record.webhook_path}`)}
           />
-        </Space>
+        </Inline>
       ),
     },
     {
@@ -289,7 +289,7 @@ export function ChannelsPanel({
       width: 280,
       render: (_value: unknown, record: Channel) =>
         canManage ? (
-          <Space>
+          <Inline>
             <Button size="small" loading={probingId === record.id} onClick={() => void checkSaved(record)}>
               {t("检查")}
             </Button>
@@ -310,9 +310,9 @@ export function ChannelsPanel({
                 {t("删除")}
               </Button>
             </Popconfirm>
-          </Space>
+          </Inline>
         ) : (
-          <Typography.Text type="secondary">{t("只读")}</Typography.Text>
+          <Text type="secondary">{t("只读")}</Text>
         ),
     },
   ];
@@ -323,7 +323,7 @@ export function ChannelsPanel({
         size="small"
         title={t("渠道（钉钉 / 企业微信 / 微信公众号）")}
         extra={
-          <Space>
+          <Inline>
             <Select
               value={agentId}
               onChange={(value) => setAgentId(String(value))}
@@ -338,10 +338,10 @@ export function ChannelsPanel({
             ) : (
               <Tag>{t("只读")}</Tag>
             )}
-          </Space>
+          </Inline>
         }
       >
-        <Space direction="vertical" size="middle" align="stretch" style={{width: "100%"}}>
+        <Inline direction="vertical" size="middle" align="stretch" style={{width: "100%"}}>
           <Alert
             type="info"
             showIcon
@@ -368,12 +368,12 @@ export function ChannelsPanel({
             }}
           />
 
-          <Typography.Text type="secondary">
+          <Text type="secondary">
             {t(
               "配置完把「回调地址」填到平台后台。钉钉填机器人回调；企业微信/公众号填接收消息服务器 URL，并保证 Token 与 EncodingAESKey 一致。",
             )}
-          </Typography.Text>
-        </Space>
+          </Text>
+        </Inline>
       </Card>
 
       <Modal
@@ -386,29 +386,27 @@ export function ChannelsPanel({
         cancelText={t("取消")}
       >
         <div className="ui-dialog-form">
-          <Field label={t("渠道名称")}>
+          <FormItem label={t("渠道名称")}>
             <Input
               maxLength={120}
               value={name}
               placeholder={t("例如：客服钉钉机器人")}
               onChange={(event) => setName(event.target.value)}
             />
-          </Field>
-          <Field label={t("渠道类型")}>
+          </FormItem>
+          <FormItem label={t("渠道类型")}>
             <Select
               value={kind}
               disabled={!!editing}
               options={kindOptions}
               onChange={(value) => resetForm(String(value))}
             />
-          </Field>
-          {activeKind?.description && (
-            <Typography.Text type="secondary">{activeKind.description}</Typography.Text>
-          )}
+          </FormItem>
+          {activeKind?.description && <Text type="secondary">{activeKind.description}</Text>}
           {activeKind?.fields.map((field) => {
             const configured = !!editing?.secrets_set.includes(field.name);
             return (
-              <Field
+              <FormItem
                 key={field.name}
                 label={field.label}
                 extra={
@@ -432,7 +430,7 @@ export function ChannelsPanel({
                     onChange={(event) => setValues((prev) => ({...prev, [field.name]: event.target.value}))}
                   />
                 )}
-              </Field>
+              </FormItem>
             );
           })}
           {formError && !activeKind?.fields.some((field) => formError.includes(field.label)) && (
@@ -440,12 +438,12 @@ export function ChannelsPanel({
               {formError}
             </div>
           )}
-          <Space>
+          <Inline>
             <Button onClick={() => void probeDraft()} loading={probing}>
               {t("检查连接")}
             </Button>
             {probeResult && <Tag color={probeResult.ok ? "green" : "red"}>{probeResult.detail}</Tag>}
-          </Space>
+          </Inline>
         </div>
       </Modal>
 
@@ -459,14 +457,17 @@ export function ChannelsPanel({
         cancelText={t("取消")}
       >
         <div className="ui-dialog-form">
-          <Field label={t("外部用户 ID")} extra={t("钉钉填 staffId，企业微信填 UserID，公众号填 OpenID。")}>
+          <FormItem
+            label={t("外部用户 ID")}
+            extra={t("钉钉填 staffId，企业微信填 UserID，公众号填 OpenID。")}
+          >
             <Input
               value={pushUserId}
               placeholder="staff-001"
               onChange={(event) => setPushUserId(event.target.value)}
             />
-          </Field>
-          <Field
+          </FormItem>
+          <FormItem
             label={t("消息内容")}
             extra={t("直接发给平台，不创建会话、不运行模型；公众号受 48 小时交互窗口限制。")}
           >
@@ -476,7 +477,7 @@ export function ChannelsPanel({
               value={pushText}
               onChange={(event) => setPushText(event.target.value)}
             />
-          </Field>
+          </FormItem>
         </div>
       </Modal>
     </div>

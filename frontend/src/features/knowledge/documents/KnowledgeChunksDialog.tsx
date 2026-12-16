@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {ListTree, Pencil} from "lucide-react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {Dialog} from "@prism/ui";
+import {Modal} from "@prism/ui";
 import {Button, Input, Pagination} from "@prism/ui";
 import type {KnowledgeChunk, KnowledgeDocument, Page} from "../../../types";
 
@@ -66,7 +66,8 @@ export function KnowledgeChunksDialog({
   }
 
   return (
-    <Dialog
+    <Modal
+      footer={null}
       open
       wide
       title={t("文档分块")}
@@ -169,6 +170,6 @@ export function KnowledgeChunksDialog({
           />
         )}
       </section>
-    </Dialog>
+    </Modal>
   );
 }

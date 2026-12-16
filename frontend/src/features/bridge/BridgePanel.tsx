@@ -1,5 +1,19 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {App, Alert, Button, Card, Empty, Field, Input, Modal, Space, Table, Tabs, Tag, Typography} from "@prism/ui";
+import {
+  App,
+  Alert,
+  Button,
+  Card,
+  Empty,
+  FormItem,
+  Input,
+  Modal,
+  Inline,
+  Table,
+  Tabs,
+  Tag,
+  Text,
+} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api, ApiError} from "../../api";
 import {readQuestions} from "../approvals/questions";
@@ -189,14 +203,14 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
       key: "actions",
       width: 130,
       render: (_value, record) => (
-        <Space>
+        <Inline>
           <Button size="small" loading={busyId === record.id} onClick={() => void test(record)}>
             测试
           </Button>
           <Button size="small" danger disabled={!canManage} onClick={() => void disconnect(record)}>
             断开
           </Button>
-        </Space>
+        </Inline>
       ),
     },
   ];
@@ -282,9 +296,9 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
               children: (
                 <section className="bridge-tab-panel" aria-label="远程 Agent">
                   <div className="bridge-tab-toolbar bridge-agent-tools">
-                    <Typography.Text type="secondary" className="bridge-agent-count">
+                    <Text type="secondary" className="bridge-agent-count">
                       共 {remoteAgents.length} 个 / {groups.filter((group) => group.connected).length} 条连接
-                    </Typography.Text>
+                    </Text>
                     <Input
                       allowClear
                       placeholder="搜索 Agent 或连接"
@@ -337,22 +351,22 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
           onCancel={() => setOpen(false)}
           onOk={() => void create()}
         >
-          <Space direction="vertical" style={{width: "100%"}} size="middle">
-            <Field label="名称">
+          <Inline direction="vertical" style={{width: "100%"}} size="middle">
+            <FormItem label="名称">
               <Input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="例如：总部实例"
               />
-            </Field>
-            <Field label="对端地址" extra="必须是 https://；内网测试可显式设置 BRIDGE_ALLOW_INSECURE=true">
+            </FormItem>
+            <FormItem label="对端地址" extra="必须是 https://；内网测试可显式设置 BRIDGE_ALLOW_INSECURE=true">
               <Input
                 value={baseUrl}
                 onChange={(event) => setBaseUrl(event.target.value)}
                 placeholder="https://peer.example.com"
               />
-            </Field>
-            <Field
+            </FormItem>
+            <FormItem
               label="配对密钥"
               extra="对端管理员签发的一把 API Key（需要 admin 角色）。只在建连时提交一次。"
             >
@@ -362,8 +376,8 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
                 onChange={(event) => setApiKey(event.target.value)}
                 placeholder="oak_..."
               />
-            </Field>
-          </Space>
+            </FormItem>
+          </Inline>
         </Modal>
       </div>
     </div>
@@ -396,7 +410,7 @@ function RemoteApprovalList({
       {pendingApprovals.length === 0 ? (
         <Empty description="对端没有等你批的审批" />
       ) : (
-        <Space direction="vertical" style={{width: "100%"}} size="small">
+        <Inline direction="vertical" style={{width: "100%"}} size="small">
           {pendingApprovals.map(({group, approval}) => (
             <RemoteApprovalItem
               key={`${group.connection_id}-${String(approval.id ?? "")}`}
@@ -407,7 +421,7 @@ function RemoteApprovalList({
               onDecide={onDecide}
             />
           ))}
-        </Space>
+        </Inline>
       )}
     </section>
   );
@@ -449,21 +463,21 @@ function RemoteApprovalItem({
     <Card
       size="small"
       title={
-        <Space size={6}>
+        <Inline size={6}>
           <Tag color="blue">{group.connection_name}</Tag>
           {tool}
-        </Space>
+        </Inline>
       }
     >
       {questions ? (
-        <Space direction="vertical" style={{width: "100%"}} size="small">
+        <Inline direction="vertical" style={{width: "100%"}} size="small">
           {questions.map((question, index) => (
             <div key={question.question}>
-              <Typography.Text strong>
+              <Text strong>
                 {question.header ? `${question.header} · ` : ""}
                 {question.question}
-              </Typography.Text>
-              <Space wrap>
+              </Text>
+              <Inline wrap>
                 {question.options.map((option) => (
                   <Button
                     key={option.label}
@@ -483,7 +497,7 @@ function RemoteApprovalItem({
                     {option.label}
                   </Button>
                 ))}
-              </Space>
+              </Inline>
               <Input
                 value={values[index] ?? ""}
                 placeholder={question.options.length > 0 ? "也可以补充说明" : "输入回答"}
@@ -506,10 +520,10 @@ function RemoteApprovalItem({
           >
             提交回答
           </Button>
-        </Space>
+        </Inline>
       ) : (
-        <Space>
-          <Typography.Text type="secondary">{id}</Typography.Text>
+        <Inline>
+          <Text type="secondary">{id}</Text>
           <Button
             size="small"
             type="primary"
@@ -528,7 +542,7 @@ function RemoteApprovalItem({
           >
             拒绝
           </Button>
-        </Space>
+        </Inline>
       )}
     </Card>
   );

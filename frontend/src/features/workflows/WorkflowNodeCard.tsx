@@ -1,5 +1,5 @@
 import {Tooltip} from "@prism/ui";
-import {Handle, Position, type NodeProps} from "@xyflow/react";
+import {Handle, Position, type NodeProps} from "@prism/ui";
 import {nodeTitle, PORT_FALSE, PORT_TRUE} from "./workflowGraph";
 
 /**

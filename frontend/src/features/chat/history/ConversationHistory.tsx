@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Alert, Button, Drawer, Empty, Input, Popconfirm, Space, Tag, Typography} from "@prism/ui";
+import {Alert, Button, Drawer, Empty, Input, Popconfirm, Inline, Tag, Text} from "@prism/ui";
 import {History, RotateCcw, Save} from "lucide-react";
 import {api} from "../../../api";
 import type {Conversation, ConversationVersion} from "../../../types";
@@ -86,10 +86,10 @@ export function ConversationHistory({
       onClose={() => onOpenChange(false)}
       width={460}
       title={
-        <Space size={8}>
+        <Inline size={8}>
           <History size={16} />
           {t("会话历史")}
-        </Space>
+        </Inline>
       }
     >
       <div className="conversation-history">
@@ -149,9 +149,9 @@ export function ConversationHistory({
             ))}
           </ul>
         )}
-        <Typography.Paragraph type="secondary" style={{marginTop: 12}}>
+        <Text as="p" type="secondary" style={{marginTop: 12}}>
           {t("只保留最近若干版，更早的会自动清理。")}
-        </Typography.Paragraph>
+        </Text>
       </div>
     </Drawer>
   );

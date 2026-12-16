@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {CopyButton, Button, Checkbox, Input, Typography} from "@prism/ui";
+import {CopyButton, Button, Checkbox, Input, Text} from "@prism/ui";
 import {api} from "../../api";
 import type {MemoryToken} from "../../types";
 import {time} from "../../shared/format";
@@ -67,7 +67,7 @@ export function MemoryMcpAccess() {
     <div className="memory-mcp">
       <p className="muted">{t("支持 Streamable HTTP 的 MCP 客户端可以读写同一份租户级记忆。")}</p>
       <p>
-        <Typography.Text code>{endpoint}</Typography.Text>
+        <Text code>{endpoint}</Text>
       </p>
       <pre className="memory-mcp-config">{config}</pre>
       <CopyButton value={config} label={t("复制配置")} size="small" />
@@ -91,7 +91,7 @@ export function MemoryMcpAccess() {
       {created && (
         <div className="memory-token-created">
           <p className="muted">{t("明文只显示这一次，请立即复制。")}</p>
-          <Typography.Text code>{created}</Typography.Text>
+          <Text code>{created}</Text>
           <CopyButton value={created} label={t("复制令牌")} size="small" />
         </div>
       )}

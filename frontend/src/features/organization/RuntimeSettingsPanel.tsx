@@ -1,6 +1,6 @@
 import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
-import {Alert, App, Button, Input, Modal, Popconfirm, Space, Switch, Table, Tag, Typography} from "@prism/ui";
+import {Alert, App, Button, Input, Modal, Popconfirm, Inline, Switch, Table, Tag, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {ApiError, api} from "../../api";
 import type {RuntimeSettingItem} from "../../types";
@@ -150,9 +150,9 @@ export function RuntimeSettingsPanel({
         <div className="runtime-setting-label">
           <strong>{t(item.label)}</strong>
           <small className="muted">{t(item.description)}</small>
-          <Typography.Text code type="secondary">
+          <Text code type="secondary">
             {item.key}
-          </Typography.Text>
+          </Text>
         </div>
       ),
     },
@@ -160,7 +160,7 @@ export function RuntimeSettingsPanel({
       title: t("生效值"),
       key: "value",
       width: 140,
-      render: (_, item) => <Typography.Text>{formatValue(item, values[item.key])}</Typography.Text>,
+      render: (_, item) => <Text>{formatValue(item, values[item.key])}</Text>,
     },
     {
       title: t("来源"),
@@ -184,7 +184,7 @@ export function RuntimeSettingsPanel({
       width: 170,
       align: "right",
       render: (_, item) => (
-        <Space size="small">
+        <Inline size="small">
           <Button size="small" onClick={() => startEdit(item)} disabled={!canManage || item.source === "env"}>
             {t("编辑")}
           </Button>
@@ -198,7 +198,7 @@ export function RuntimeSettingsPanel({
               {t("清除")}
             </Button>
           </Popconfirm>
-        </Space>
+        </Inline>
       ),
     },
   ];
@@ -218,11 +218,11 @@ export function RuntimeSettingsPanel({
           showIcon
           message={t("运行时配置管理未启用")}
           description={
-            <Space direction="vertical" size={4}>
+            <Inline direction="vertical" size={4}>
               <span>{t("在服务端 .env 里设置 RUNTIME_SETTINGS_ENABLED=true 并重启后可用。")}</span>
               <span>{t("写入还需要 SECRETS_KEY（值会加密落库）；只读查看则不需要。")}</span>
-              <Typography.Text code>RUNTIME_SETTINGS_ENABLED=true</Typography.Text>
-            </Space>
+              <Text code>RUNTIME_SETTINGS_ENABLED=true</Text>
+            </Inline>
           }
         />
         {/* 配置开关关着，不代表部署能力缺失——照常显示降级快照 */}
@@ -232,9 +232,9 @@ export function RuntimeSettingsPanel({
 
   return (
     <div className="runtime-settings-panel">
-      <Typography.Paragraph type="secondary">
+      <Text as="p" type="secondary">
         {t("这里的值按租户保存、加密落库、改完立即生效。显式环境变量优先级最高，界面盖不过它。")}
-      </Typography.Paragraph>
+      </Text>
       {!canManage && (
         <Alert
           type="info"
@@ -266,15 +266,15 @@ export function RuntimeSettingsPanel({
       >
         {editing && (
           <div className="stack">
-            <Typography.Paragraph type="secondary" style={{margin: 0}}>
+            <Text as="p" type="secondary" style={{margin: 0}}>
               {t(editing.description)}
-            </Typography.Paragraph>
-            <Typography.Text code>{editing.key}</Typography.Text>
+            </Text>
+            <Text code>{editing.key}</Text>
             {editing.value_type === "bool" ? (
-              <Space>
+              <Inline>
                 <Switch checked={draftBool} onChange={setDraftBool} />
                 <span>{draftBool ? t("开启") : t("关闭")}</span>
-              </Space>
+              </Inline>
             ) : (
               <Input
                 type={editing.value_type === "int" || editing.value_type === "float" ? "number" : "text"}

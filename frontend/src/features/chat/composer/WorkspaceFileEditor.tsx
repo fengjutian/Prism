@@ -1,4 +1,4 @@
-import Editor from "@monaco-editor/react";
+import {MonacoEditor as Editor} from "@prism/ui";
 import "@shared/editor/monaco";
 import "monaco-editor/esm/vs/editor/contrib/find/browser/findController.js";
 import {useEffect, useState} from "react";

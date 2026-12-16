@@ -6,6 +6,3 @@ export function BasicTable(props: ComponentProps<"table">) {
     </div>
   );
 }
-
-/** @deprecated Use BasicTable for native table markup or Table/DataTable for column-driven data. */
-export const SimpleTable = BasicTable;

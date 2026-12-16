@@ -2,7 +2,7 @@ import {Checkbox, Textarea} from "@prism/ui";
 import {useEffect, useMemo, useState} from "react";
 import {ArrowRight, Plus, Plug, Trash2} from "lucide-react";
 import {api} from "../../api";
-import {Button, Dialog, Input, BasicTable} from "@prism/ui";
+import {Button, Modal, Input, BasicTable} from "@prism/ui";
 import {App, Select as ModelSelect, Tabs} from "@prism/ui";
 import type {LocalModelProvider, ModelFailoverPolicy, ModelFailoverRule, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -561,7 +561,8 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
         ]}
       />
       {draft && (
-        <Dialog
+        <Modal
+          footer={null}
           open
           wide
           title={draft.name || t("自定义供应商")}
@@ -662,7 +663,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
               </Button>
             </div>
           </form>
-        </Dialog>
+        </Modal>
       )}
     </>
   );

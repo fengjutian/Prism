@@ -1,6 +1,6 @@
-import {Input} from "@prism/ui";
-import {useRef, useState} from "react";
-import {Download, FileUp, Upload} from "lucide-react";
+import {FilePicker} from "@prism/ui";
+import {useState} from "react";
+import {Download, Upload} from "lucide-react";
 import {Button, Select} from "@prism/ui";
 import {memoryTransferApi} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -16,11 +16,9 @@ export function MemoryTransfer({
   onImported: () => void;
 }) {
   const {t} = usePreferences();
-  const filePicker = useRef<HTMLInputElement>(null);
   const [agentId, setAgentId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [packageFile, setPackageFile] = useState<File | null>(null);
-  const packagePicker = useRef<HTMLInputElement>(null);
   const [operation, setOperation] = useState<"export" | "import" | null>(null);
   const [summary, setSummary] = useState<{created: number; skipped: number} | null>(null);
   const agent = agents.find((item) => item.id === agentId);
@@ -99,22 +97,16 @@ export function MemoryTransfer({
         />
       </div>
       <div className="memory-file-picker">
-        <Input
-          ref={filePicker}
-          hidden
-          type="file"
+        <FilePicker
           accept=".json,application/json"
           disabled={!agent || busy}
-          onChange={(event) => {
-            setFile(event.currentTarget.files?.[0] ?? null);
+          onFiles={(files) => {
+            setFile(files[0] ?? null);
             setSummary(null);
-            event.currentTarget.value = "";
           }}
-        />
-        <Button disabled={!agent || busy} onClick={() => filePicker.current?.click()}>
-          <FileUp size={16} aria-hidden="true" />
-          {t("选择记忆 JSON 文件")}
-        </Button>
+        >
+          选择记忆 JSON 文件
+        </FilePicker>
         {file && <small className="muted">{file.name}</small>}
       </div>
       <div className="memory-actions">
@@ -129,21 +121,13 @@ export function MemoryTransfer({
       </div>
       {summary && <p role="status">{t("已新增 {0} 条，跳过 {1} 条。", summary.created, summary.skipped)}</p>}
       <div className="memory-file-picker">
-        <Input
-          ref={packagePicker}
-          hidden
-          type="file"
+        <FilePicker
           accept=".hmpkg,application/octet-stream"
           disabled={!agent || busy}
-          onChange={(event) => {
-            setPackageFile(event.currentTarget.files?.[0] ?? null);
-            event.currentTarget.value = "";
-          }}
-        />
-        <Button disabled={!agent || busy} onClick={() => packagePicker.current?.click()}>
-          <FileUp size={16} aria-hidden="true" />
-          {t("选择记忆整包 .hmpkg")}
-        </Button>
+          onFiles={(files) => setPackageFile(files[0] ?? null)}
+        >
+          选择记忆整包 .hmpkg
+        </FilePicker>
         {packageFile && <small className="muted">{packageFile.name}</small>}
       </div>
       <div className="memory-actions">

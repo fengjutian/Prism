@@ -1,7 +1,7 @@
 import {Textarea} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {Save} from "lucide-react";
-import {Button, Dialog, Select} from "@prism/ui";
+import {Button, Modal, Select} from "@prism/ui";
 import {Card, Tabs} from "@prism/ui";
 import type {TabItem} from "@prism/ui";
 import {api} from "../../api";
@@ -172,7 +172,8 @@ export function MemoryPanel({
         }
         items={tabs}
       />
-      <Dialog
+      <Modal
+        footer={null}
         open={dialog === "create"}
         title={t("记一条")}
         closeLabel={t("关闭")}
@@ -224,9 +225,10 @@ export function MemoryPanel({
             </Button>
           </div>
         </form>
-      </Dialog>
+      </Modal>
       {canWrite && (
-        <Dialog
+        <Modal
+          footer={null}
           open={dialog === "transfer"}
           title={t("Agent 记忆迁移")}
           closeLabel={t("关闭")}
@@ -245,7 +247,7 @@ export function MemoryPanel({
           <div className="ui-dialog-actions">
             <Button onClick={() => setDialog(null)}>{t("关闭")}</Button>
           </div>
-        </Dialog>
+        </Modal>
       )}
     </div>
   );

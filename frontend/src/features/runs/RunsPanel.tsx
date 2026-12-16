@@ -1,6 +1,18 @@
 import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Descriptions, Empty, Input, Pagination, Select, Table, Tag, Typography} from "@prism/ui";
+import {
+  Button,
+  Card,
+  Descriptions,
+  Empty,
+  Input,
+  Pagination,
+  Select,
+  Table,
+  Tag,
+  Heading,
+  Text,
+} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import {FileCheckpoints} from "./FileCheckpoints";
@@ -187,7 +199,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
       title: t("运行"),
       dataIndex: "id",
       width: 170,
-      render: (value) => <Typography.Text code>{shortId(String(value))}</Typography.Text>,
+      render: (value) => <Text code>{shortId(String(value))}</Text>,
     },
     {
       title: t("Agent"),
@@ -219,7 +231,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
       title: t("事件"),
       dataIndex: "type",
       width: 180,
-      render: (value) => <Typography.Text code>{String(value)}</Typography.Text>,
+      render: (value) => <Text code>{String(value)}</Text>,
     },
     {title: t("时间"), dataIndex: "created_at", width: 190, render: (value) => time(String(value), language)},
     {
@@ -322,27 +334,26 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
         {selected ? (
           <>
             <FileCheckpoints key={selected.id} runId={selected.id} status={selected.status} />
-            <Typography.Paragraph type="secondary">
+            <Text as="p" type="secondary">
               {t("会话")} {selected.conversation_id ? shortId(selected.conversation_id) : "—"}
               {" · "}
               {t("模型")} {selected.model ?? "—"}
               {" · "}
               {t("耗时")} {duration(selected)}
-            </Typography.Paragraph>
+            </Text>
             {selected.error_code && (
-              <Typography.Paragraph>
+              <Text as="p">
                 {t("错误：")}
-                <Typography.Text type="danger">{selected.error_code}</Typography.Text>{" "}
-                {selected.error_message}
-              </Typography.Paragraph>
+                <Text type="danger">{selected.error_code}</Text> {selected.error_message}
+              </Text>
             )}
             {context && (
               <>
-                <Typography.Title level={5}>
+                <Heading level={5}>
                   {t("最近一轮上下文 ·")} {orDash(context.request_chars)} {t("字符")}
                   {" · "}
                   {orDash(context.request_tokens)} {t("token（估算）")}
-                </Typography.Title>
+                </Heading>
                 <Descriptions
                   size="small"
                   column={2}
@@ -355,7 +366,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
                 />
                 {hasTokens && (
                   <>
-                    <Typography.Title level={5}>{t("token 占用（估算）")}</Typography.Title>
+                    <Heading level={5}>{t("token 占用（估算）")}</Heading>
                     <Descriptions
                       size="small"
                       column={2}
@@ -370,7 +381,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
                 )}
               </>
             )}
-            <Typography.Title level={5}>{t("事件流")}</Typography.Title>
+            <Heading level={5}>{t("事件流")}</Heading>
             <Table<RunEvent>
               rowKey="id"
               size="small"

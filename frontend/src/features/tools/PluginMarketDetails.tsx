@@ -1,4 +1,4 @@
-import {Descriptions, Drawer, Space, Tag, Typography} from "@prism/ui";
+import {Descriptions, Drawer, Inline, Tag, Heading, Text} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import type {MarketPlugin} from "../../types";
 
@@ -40,7 +40,7 @@ export function PluginMarketDetails({detail, onClose}: {detail: MarketPlugin | n
     >
       {detail ? (
         <div className="plugin-detail">
-          <Space size={6} wrap>
+          <Inline size={6} wrap>
             <Tag>v{detail.version}</Tag>
             <Tag color="blue">
               {detail.kind === "skill" ? t("技能") : detail.kind === "hook" ? t("钩子") : t("工具")}
@@ -48,27 +48,27 @@ export function PluginMarketDetails({detail, onClose}: {detail: MarketPlugin | n
             {detail.category ? <Tag>{detail.category}</Tag> : null}
             {detail.installed ? <Tag color="success">{t("已装 v{0}", detail.installed_version)}</Tag> : null}
             {detail.installed && detail.upgrade_available ? <Tag color="orange">{t("有新版本")}</Tag> : null}
-          </Space>
+          </Inline>
 
           {detail.summary ? <p className="plugin-detail-summary">{detail.summary}</p> : null}
-          <Typography.Paragraph type="secondary">
+          <Text as="p" type="secondary">
             {detail.description || t("（无描述）")}
-          </Typography.Paragraph>
+          </Text>
           {detail.tags.length > 0 ? (
-            <Space size={4} wrap>
+            <Inline size={4} wrap>
               {detail.tags.map((tag) => (
                 <Tag key={tag}>{tag}</Tag>
               ))}
-            </Space>
+            </Inline>
           ) : null}
 
           {detail.kind === "tool" && detail.input_schema ? (
             <>
-              <Typography.Title level={5} style={{marginTop: 16}}>
+              <Heading level={5} style={{marginTop: 16}}>
                 {t("输入参数")}
-              </Typography.Title>
+              </Heading>
               {detailParams.length === 0 ? (
-                <Typography.Text type="secondary">{t("这个工具没有输入参数。")}</Typography.Text>
+                <Text type="secondary">{t("这个工具没有输入参数。")}</Text>
               ) : (
                 <ul className="plugin-detail-params">
                   {detailParams.map((param) => (
@@ -88,9 +88,9 @@ export function PluginMarketDetails({detail, onClose}: {detail: MarketPlugin | n
 
           {detail.config_fields.length > 0 ? (
             <>
-              <Typography.Title level={5} style={{marginTop: 16}}>
+              <Heading level={5} style={{marginTop: 16}}>
                 {t("可配置项（每个 Agent 各自填）")}
-              </Typography.Title>
+              </Heading>
               <ul className="plugin-detail-params">
                 {detail.config_fields.map((field) => (
                   <li key={field.name}>
@@ -110,33 +110,33 @@ export function PluginMarketDetails({detail, onClose}: {detail: MarketPlugin | n
 
           {detail.skills?.length ? (
             <>
-              <Typography.Title level={5} style={{marginTop: 16}}>
+              <Heading level={5} style={{marginTop: 16}}>
                 {t("带来的技能")}
-              </Typography.Title>
-              <Space size={4} wrap>
+              </Heading>
+              <Inline size={4} wrap>
                 {(detail.skills ?? []).map((skill) => (
                   <Tag key={skill}>{skill}</Tag>
                 ))}
-              </Space>
+              </Inline>
             </>
           ) : null}
 
           {detail.hooks?.length ? (
             <>
-              <Typography.Title level={5} style={{marginTop: 16}}>
+              <Heading level={5} style={{marginTop: 16}}>
                 {t("订阅的事件")}
-              </Typography.Title>
-              <Space size={4} wrap>
+              </Heading>
+              <Inline size={4} wrap>
                 {(detail.hooks ?? []).map((event) => (
                   <Tag key={event}>{event}</Tag>
                 ))}
-              </Space>
+              </Inline>
             </>
           ) : null}
 
-          <Typography.Title level={5} style={{marginTop: 16}}>
+          <Heading level={5} style={{marginTop: 16}}>
             {t("属性")}
-          </Typography.Title>
+          </Heading>
           <Descriptions
             items={[
               {key: "author", label: t("作者"), children: detail.author || "-"},

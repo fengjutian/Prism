@@ -1,5 +1,5 @@
 import {Disclosure, DisclosureSummary} from "@prism/ui";
-import {Button, Input, Space, Upload} from "@prism/ui";
+import {Button, Input, Inline, Upload} from "@prism/ui";
 import {ClipboardPaste, FolderOpen, Upload as UploadIcon} from "lucide-react";
 import type {Dispatch, SetStateAction} from "react";
 import {isTauri} from "../../../desktop/runtime";
@@ -44,7 +44,7 @@ export function KnowledgeCreateSources({
   return (
     <fieldset className="knowledge-access knowledge-create-sources" disabled={busy}>
       <legend>{t("添加资料（可选）")}</legend>
-      <Space wrap className="knowledge-source-actions">
+      <Inline wrap className="knowledge-source-actions">
         <Upload
           accept={acceptedKnowledgeFiles}
           multiple
@@ -75,7 +75,7 @@ export function KnowledgeCreateSources({
         >
           {t("粘贴文本")}
         </Button>
-      </Space>
+      </Inline>
       {!!importTotal && <small className="muted">{t("待导入 {0} 项", importTotal)}</small>}
       {(createFiles.length > 0 || !!localDirectory?.files.length) && (
         <ul className="knowledge-source-preview" aria-label={t("待导入文件")}>

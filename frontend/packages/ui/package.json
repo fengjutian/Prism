@@ -22,6 +22,10 @@
     "react-dom": ">=19"
   },
   "dependencies": {
+    "@chatscope/chat-ui-kit-react": "2.1.1",
+    "@chatscope/chat-ui-kit-styles": "1.4.0",
+    "@monaco-editor/react": "4.7.0",
+    "@xyflow/react": "13.0.3",
     "@base-ui/react": "1.9.0",
     "@dicebear/core": "^11.1.0",
     "@dicebear/styles": "^11.1.0",

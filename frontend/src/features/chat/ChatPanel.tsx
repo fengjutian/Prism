@@ -11,7 +11,7 @@ import {
   Popconfirm,
   Spin,
   Tag,
-  Typography,
+  Heading,
 } from "@prism/ui";
 import {
   Bot,
@@ -218,7 +218,7 @@ export function ChatPanel({
     <section className={compact ? "session-drawer-list" : "sessions"}>
       {!compact && (
         <div className="sessions-head">
-          <Typography.Title level={5}>{t("会话")}</Typography.Title>
+          <Heading level={5}>{t("会话")}</Heading>
           <Button
             type="text"
             size="small"

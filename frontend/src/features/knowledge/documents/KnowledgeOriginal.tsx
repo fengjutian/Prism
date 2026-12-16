@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {Button, Dialog} from "@prism/ui";
+import {Button, Modal} from "@prism/ui";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 
 export function KnowledgeOriginal({
@@ -52,7 +52,14 @@ export function KnowledgeOriginal({
       <Button size="small" onClick={() => setOpen(true)}>
         {t("查看原件")}
       </Button>
-      <Dialog open={open} wide title={t("查看原件")} closeLabel={t("关闭")} onOpenChange={setOpen}>
+      <Modal
+        footer={null}
+        open={open}
+        wide
+        title={t("查看原件")}
+        closeLabel={t("关闭")}
+        onOpenChange={setOpen}
+      >
         {failed && <p role="status">{t("原件加载失败")}</p>}
         {!failed && file === undefined && <p role="status">{t("正在加载原件")}</p>}
         {file === null && <p role="status">{t("原件不可用，可重新上传文件。")}</p>}
@@ -81,7 +88,7 @@ export function KnowledgeOriginal({
             </div>
           </>
         )}
-      </Dialog>
+      </Modal>
     </>
   );
 }

@@ -10,7 +10,7 @@ import {UnstyledButton} from "@prism/ui";
 import {useEffect, useRef, useState} from "react";
 import {ImageOff, Mail, Trash2, Upload, UserRound} from "lucide-react";
 import {api} from "../../api";
-import {Alert, App, Button, Field, Input, Typography} from "@prism/ui";
+import {Alert, App, Button, FormItem, Input, Text} from "@prism/ui";
 import {BUILTIN_AVATAR_CATEGORIES, BUILTIN_AVATARS, BuiltinAvatar, builtinAvatarFile} from "@prism/ui";
 import {UserAvatar} from "@shared/app/UserAvatar";
 import {useAuth} from "../../stores/auth";
@@ -184,11 +184,11 @@ export function ProfilePage() {
             <span className="profile-tag">{methodLabel}</span>
             {profile.platform_admin && <span className="profile-tag is-role">{t("平台超管")}</span>}
           </div>
-          <Typography.Paragraph type="secondary" style={{margin: "6px 0 0"}}>
+          <Text as="p" type="secondary" style={{margin: "6px 0 0"}}>
             {t(
               "这里改的是你自己的资料：显示名与头像对所有页面生效，角色和登录方式由账号体系决定，不能在这里修改。",
             )}
-          </Typography.Paragraph>
+          </Text>
         </div>
         <div className="profile-hero-actions">
           <Button disabled={avatarBusy} onClick={() => avatarInput.current?.click()}>
@@ -215,10 +215,10 @@ export function ProfilePage() {
               <p>{t("显示名会出现在标题栏、成员列表与审计记录里。")}</p>
             </div>
           </div>
-          <Field label={t("显示名称")} extra={<small className="muted">{t("最多 120 个字符。")}</small>}>
+          <FormItem label={t("显示名称")} extra={<small className="muted">{t("最多 120 个字符。")}</small>}>
             <Input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} />
-          </Field>
-          <Field
+          </FormItem>
+          <FormItem
             label={t("邮箱")}
             extra={<small className="muted">{t("用于接收邀请与通知；留空表示不设置。")}</small>}
           >
@@ -229,7 +229,7 @@ export function ProfilePage() {
               prefix={<Mail size={14} aria-hidden="true" />}
               onChange={(event) => setEmail(event.target.value)}
             />
-          </Field>
+          </FormItem>
           <div className="profile-form-actions">
             <Button
               variant="primary"

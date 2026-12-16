@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState} from "react";
-import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip} from "@prism/ui";
+import {Button, Card, Empty, Input, Modal, Select, Inline, Table, Tag, Tooltip} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {PauseCircle, PlayCircle, Trash2} from "lucide-react";
 import {api} from "../../api";
@@ -129,7 +129,7 @@ export function CronPanel({agents, onError}: {agents: Agent[]; onError: (err: un
       width: 112,
       align: "right",
       render: (_, job) => (
-        <Space size={0}>
+        <Inline size={0}>
           <Tooltip title={t("立即执行")}>
             <Button
               size="small"
@@ -161,7 +161,7 @@ export function CronPanel({agents, onError}: {agents: Agent[]; onError: (err: un
               onClick={() => void remove(job)}
             />
           </Tooltip>
-        </Space>
+        </Inline>
       ),
     },
   ];
@@ -177,7 +177,7 @@ export function CronPanel({agents, onError}: {agents: Agent[]; onError: (err: un
           </Button>
         }
       >
-        <Space wrap style={{marginBottom: 12}}>
+        <Inline wrap style={{marginBottom: 12}}>
           <Select
             value={agentId}
             disabled={busy}
@@ -193,7 +193,7 @@ export function CronPanel({agents, onError}: {agents: Agent[]; onError: (err: un
             options={agents.map((item) => ({value: item.id, label: item.name}))}
           />
           <span className="muted">{t("由服务端调度循环触发，进程停止则不会执行")}</span>
-        </Space>
+        </Inline>
         <Table<CronJob>
           rowKey="id"
           size="small"

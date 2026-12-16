@@ -5,15 +5,15 @@ import {
   Button,
   Card,
   Empty,
-  Field,
+  FormItem,
   Input,
   Modal,
   Popconfirm,
   Select,
-  Space,
+  Inline,
   Table,
   Tag,
-  Typography,
+  Text,
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
@@ -194,14 +194,14 @@ export function TeamsPanel({
       dataIndex: "name",
       key: "name",
       render: (value: string, team) => (
-        <Space direction="vertical" size={0}>
+        <Inline direction="vertical" size={0}>
           <b>{value}</b>
           {team.description && (
-            <Typography.Text type="secondary" style={{fontSize: 12}}>
+            <Text type="secondary" style={{fontSize: 12}}>
               {team.description}
-            </Typography.Text>
+            </Text>
           )}
-        </Space>
+        </Inline>
       ),
     },
     {title: t("协调者"), dataIndex: "supervisor_name", key: "supervisor_name", width: 140},
@@ -209,14 +209,14 @@ export function TeamsPanel({
       title: t("成员"),
       key: "members",
       render: (_value: unknown, team) => (
-        <Space wrap size={4}>
+        <Inline wrap size={4}>
           {team.members.map((member) => (
             <Tag key={member.agent_id}>
               {member.name}
               {member.role ? ` · ${member.role}` : ""}
             </Tag>
           ))}
-        </Space>
+        </Inline>
       ),
     },
     {
@@ -224,7 +224,7 @@ export function TeamsPanel({
       key: "actions",
       width: 220,
       render: (_value: unknown, team) => (
-        <Space>
+        <Inline>
           <Button
             size="small"
             type="primary"
@@ -255,7 +255,7 @@ export function TeamsPanel({
               </Button>
             </Popconfirm>
           )}
-        </Space>
+        </Inline>
       ),
     },
   ];
@@ -275,7 +275,7 @@ export function TeamsPanel({
           )
         }
       >
-        <Space direction="vertical" size="middle" align="stretch">
+        <Inline direction="vertical" size="middle" align="stretch">
           <Alert
             type="info"
             showIcon
@@ -302,7 +302,7 @@ export function TeamsPanel({
               ),
             }}
           />
-        </Space>
+        </Inline>
       </Card>
 
       <Modal
@@ -317,15 +317,15 @@ export function TeamsPanel({
         destroyOnHidden
       >
         <div className="ui-dialog-form">
-          <Field label={t("名称")} error={formError || undefined}>
+          <FormItem label={t("名称")} error={formError || undefined}>
             <Input
               maxLength={120}
               placeholder="交付团队"
               value={draft.name}
               onChange={(event) => updateDraft({name: event.target.value})}
             />
-          </Field>
-          <Field label={t("描述")}>
+          </FormItem>
+          <FormItem label={t("描述")}>
             <Input.TextArea
               rows={2}
               maxLength={2000}
@@ -333,8 +333,8 @@ export function TeamsPanel({
               value={draft.description ?? ""}
               onChange={(event) => updateDraft({description: event.target.value})}
             />
-          </Field>
-          <Field
+          </FormItem>
+          <FormItem
             label={t("协调者")}
             extra={t("团队会话就是和它对话；它负责拆任务并通过 spawn_subagent 派活。")}
           >
@@ -344,10 +344,10 @@ export function TeamsPanel({
               options={agentOptions}
               placeholder={t("选择 Agent")}
             />
-          </Field>
+          </FormItem>
           <div className="muted">{t("成员")}</div>
           {draft.members.map((member, index) => (
-            <Space key={index} align="baseline" style={{display: "flex", marginTop: 6, flexWrap: "wrap"}}>
+            <Inline key={index} align="baseline" style={{display: "flex", marginTop: 6, flexWrap: "wrap"}}>
               <Select
                 value={member.agent_id}
                 onChange={(value) => updateMember(index, {agent_id: String(value)})}
@@ -372,7 +372,7 @@ export function TeamsPanel({
               <Button type="text" danger onClick={() => removeMember(index)}>
                 {t("移除")}
               </Button>
-            </Space>
+            </Inline>
           ))}
           <Button type="dashed" block style={{marginTop: 8}} onClick={addMember}>
             {t("添加成员")}
@@ -391,12 +391,12 @@ export function TeamsPanel({
         width={680}
         destroyOnHidden
       >
-        <Typography.Paragraph type="secondary">
+        <Text as="p" type="secondary">
           {t(
             "消息发给协调者 {0}；它会把子任务派给团队成员，再把结果整合回来。",
             runTarget?.supervisor_name ?? "",
           )}
-        </Typography.Paragraph>
+        </Text>
         <Input.TextArea
           rows={4}
           value={runText}
@@ -404,16 +404,16 @@ export function TeamsPanel({
           maxLength={20000}
           placeholder={t("描述你要完成的任务")}
         />
-        <Space style={{marginTop: 12}}>
+        <Inline style={{marginTop: 12}}>
           <Button type="primary" loading={running} disabled={!runText.trim()} onClick={() => void runTeam()}>
             {t("发送")}
           </Button>
-        </Space>
+        </Inline>
         {answer && (
           <Card size="small" title={t("协调者回复")} style={{marginTop: 12}}>
-            <Typography.Paragraph style={{whiteSpace: "pre-wrap", marginBottom: 0}}>
+            <Text as="p" style={{whiteSpace: "pre-wrap", marginBottom: 0}}>
               {answer}
-            </Typography.Paragraph>
+            </Text>
           </Card>
         )}
       </Modal>

@@ -6,17 +6,17 @@ import {
   Button,
   Card,
   Empty,
-  Field,
+  FormItem,
   Input,
   Modal,
   Popconfirm,
   Select,
-  Space,
+  Inline,
   Switch,
   Table,
   Tabs,
   Tag,
-  Typography,
+  Text,
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
@@ -199,7 +199,7 @@ export function GuardrailsPanel({
       title: t("名称"),
       dataIndex: "name",
       key: "name",
-      render: (value: string) => <Typography.Text strong>{value}</Typography.Text>,
+      render: (value: string) => <Text strong>{value}</Text>,
     },
     {
       title: t("方向"),
@@ -238,7 +238,7 @@ export function GuardrailsPanel({
       align: "right",
       render: (_, record) =>
         canManage ? (
-          <Space size={4}>
+          <Inline size={4}>
             <Button size="small" onClick={() => startEdit(record)}>
               {t("编辑")}
             </Button>
@@ -253,9 +253,9 @@ export function GuardrailsPanel({
                 {t("删除")}
               </Button>
             </Popconfirm>
-          </Space>
+          </Inline>
         ) : (
-          <Typography.Text type="secondary">{t("只读")}</Typography.Text>
+          <Text type="secondary">{t("只读")}</Text>
         ),
     },
   ];
@@ -295,7 +295,7 @@ export function GuardrailsPanel({
       dataIndex: "content_sha256",
       key: "content_sha256",
       width: 150,
-      render: (value: string) => <Typography.Text code>{value.slice(0, 12)}…</Typography.Text>,
+      render: (value: string) => <Text code>{value.slice(0, 12)}…</Text>,
     },
     {
       title: "Run",
@@ -379,9 +379,9 @@ export function GuardrailsPanel({
                     </Button>
                   }
                 >
-                  <Typography.Paragraph type="secondary">
+                  <Text as="p" type="secondary">
                     {t("只记录规则名、方向、动作、内容哈希与长度；不存原文，事件表不是第二份内容库。")}
-                  </Typography.Paragraph>
+                  </Text>
                   <Table<GuardrailEvent>
                     rowKey="id"
                     size="small"
@@ -415,15 +415,15 @@ export function GuardrailsPanel({
       >
         <div className="ui-dialog-form">
           {formError && <Alert type="error" showIcon message={formError} />}
-          <Field label={t("名称")}>
+          <FormItem label={t("名称")}>
             <Input
               maxLength={80}
               value={name}
               placeholder={t("例如：输入 PII 拦截")}
               onChange={(event) => setName(event.target.value)}
             />
-          </Field>
-          <Field
+          </FormItem>
+          <FormItem
             label={t("方向")}
             extra={<small className="muted">{t("输入在调用模型前检查；输出在回复返回前检查。")}</small>}
           >
@@ -438,8 +438,8 @@ export function GuardrailsPanel({
                 {value: "attachment", label: t("附件")},
               ]}
             />
-          </Field>
-          <Field
+          </FormItem>
+          <FormItem
             label={t("动作")}
             extra={
               <small className="muted">
@@ -458,11 +458,11 @@ export function GuardrailsPanel({
                 {value: "log", label: t("只记录")},
               ]}
             />
-          </Field>
-          <Field
+          </FormItem>
+          <FormItem
             label={t("规则（JSON 数组）")}
             extra={
-              <Space wrap>
+              <Inline wrap>
                 <Button size="small" onClick={() => void fillPreset("pii")}>
                   {t("填入 PII 预设")}
                 </Button>
@@ -470,7 +470,7 @@ export function GuardrailsPanel({
                   {t("填入密钥预设")}
                 </Button>
                 <small className="muted">{t("每条：{name, pattern, flags?}；正则在服务端编译校验。")}</small>
-              </Space>
+              </Inline>
             }
           >
             <Input.TextArea
@@ -480,15 +480,15 @@ export function GuardrailsPanel({
               style={{fontFamily: "ui-monospace, monospace", fontSize: 12}}
               onChange={(event) => setRulesText(event.target.value)}
             />
-          </Field>
-          <Field label={t("启用")}>
+          </FormItem>
+          <FormItem label={t("启用")}>
             <Switch
               checked={enabled}
               onChange={setEnabled}
               checkedChildren={t("开")}
               unCheckedChildren={t("关")}
             />
-          </Field>
+          </FormItem>
         </div>
       </Modal>
     </div>

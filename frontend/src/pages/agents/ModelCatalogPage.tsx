@@ -1,5 +1,5 @@
 import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
-import {Alert, List, Typography} from "@prism/ui";
+import {Alert, List, Text} from "@prism/ui";
 import {useState} from "react";
 import {Navigate} from "react-router-dom";
 import {api} from "../../api";
@@ -54,7 +54,7 @@ function ModelDiscoveryPanel({onError}: {onError: (err: unknown) => void}) {
                     dataSource={models}
                     renderItem={(model) => (
                       <List.Item>
-                        <Typography.Text code>{model}</Typography.Text>
+                        <Text code>{model}</Text>
                       </List.Item>
                     )}
                   />

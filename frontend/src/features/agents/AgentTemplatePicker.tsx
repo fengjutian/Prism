@@ -24,7 +24,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import {App, Button, Empty, Input, List, Modal, Select, Space, Tag, Typography} from "@prism/ui";
+import {App, Button, Empty, Input, List, Modal, Select, Inline, Tag, Text} from "@prism/ui";
 import {api} from "../../api";
 import type {Agent, AgentTemplate, AgentTemplateDivision} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -174,7 +174,12 @@ export function AgentTemplatePicker({
       className="agent-template-picker"
       title={t("从模板创建 Agent")}
     >
-      <Space direction="vertical" size={12} style={{width: "100%"}} className="agent-template-picker-content">
+      <Inline
+        direction="vertical"
+        size={12}
+        style={{width: "100%"}}
+        className="agent-template-picker-content"
+      >
         <div className="agent-template-picker-filters">
           <Select
             allowClear
@@ -198,7 +203,7 @@ export function AgentTemplatePicker({
               dataSource={filtered}
               locale={{
                 emptyText: loading ? (
-                  <Typography.Text type="secondary">{t("加载中…")}</Typography.Text>
+                  <Text type="secondary">{t("加载中…")}</Text>
                 ) : (
                   <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有匹配的模板。")} />
                 ),
@@ -217,15 +222,15 @@ export function AgentTemplatePicker({
                   <List.Item.Meta
                     avatar={<TemplateIcon template={item} />}
                     title={
-                      <Space size={6} className="agent-template-picker-item-title">
-                        <Typography.Text strong>{item.name}</Typography.Text>
+                      <Inline size={6} className="agent-template-picker-item-title">
+                        <Text strong>{item.name}</Text>
                         <Tag bordered={false}>{divisionLabel(item.division)}</Tag>
-                      </Space>
+                      </Inline>
                     }
                     description={
-                      <Typography.Text type="secondary" ellipsis={{tooltip: item.description}}>
+                      <Text type="secondary" ellipsis={{tooltip: item.description}}>
                         {item.description}
-                      </Typography.Text>
+                      </Text>
                     }
                   />
                 </List.Item>
@@ -235,59 +240,59 @@ export function AgentTemplatePicker({
 
           <div className="agent-template-picker-preview">
             {selected ? (
-              <Space direction="vertical" size={10} style={{width: "100%"}}>
-                <Space size={8} className="agent-template-picker-preview-title">
+              <Inline direction="vertical" size={10} style={{width: "100%"}}>
+                <Inline size={8} className="agent-template-picker-preview-title">
                   <TemplateIcon template={selected} />
-                  <Typography.Text strong>{selected.name}</Typography.Text>
-                </Space>
-                <Typography.Paragraph type="secondary" style={{marginBottom: 0}}>
+                  <Text strong>{selected.name}</Text>
+                </Inline>
+                <Text as="p" type="secondary" style={{marginBottom: 0}}>
                   {selected.description}
-                </Typography.Paragraph>
-                {selected.vibe && <Typography.Text type="secondary">{selected.vibe}</Typography.Text>}
+                </Text>
+                {selected.vibe && <Text type="secondary">{selected.vibe}</Text>}
                 {/* 专家元数据：创建前就说清楚这个角色会带什么，
                     别让用户建完才发现多出两个子 Agent。 */}
                 {(selected.bundled_subagents?.length ?? 0) > 0 && (
                   <div>
-                    <Typography.Text type="secondary">{t("会连带创建 {0} 个子代理：")}</Typography.Text>
-                    <Space size={4} wrap>
+                    <Text type="secondary">{t("会连带创建 {0} 个子代理：")}</Text>
+                    <Inline size={4} wrap>
                       {selected.bundled_subagents?.map((item) => (
                         <Tag key={item} bordered={false}>
                           {item}
                         </Tag>
                       ))}
-                    </Space>
+                    </Inline>
                   </div>
                 )}
                 {(selected.bundled_skills?.length ?? 0) > 0 && (
                   <div>
-                    <Typography.Text type="secondary">{t("会自动绑定技能：")}</Typography.Text>
-                    <Space size={4} wrap>
+                    <Text type="secondary">{t("会自动绑定技能：")}</Text>
+                    <Inline size={4} wrap>
                       {selected.bundled_skills?.map((item) => (
                         <Tag key={item} bordered={false}>
                           {item}
                         </Tag>
                       ))}
-                    </Space>
+                    </Inline>
                   </div>
                 )}
                 {(selected.bundled_tools?.length ?? 0) > 0 && (
                   <div>
-                    <Typography.Text type="secondary">{t("需要以下工具并会自动绑定：")}</Typography.Text>
-                    <Space size={4} wrap>
+                    <Text type="secondary">{t("需要以下工具并会自动绑定：")}</Text>
+                    <Inline size={4} wrap>
                       {selected.bundled_tools?.map((item) => (
                         <Tag key={item} bordered={false}>
                           {item}
                         </Tag>
                       ))}
-                    </Space>
+                    </Inline>
                   </div>
                 )}
                 {(selected.quick_prompts?.length ?? 0) > 0 && (
                   <div>
-                    <Typography.Text type="secondary">{t("聊天页会显示 {0} 条快捷提示")}</Typography.Text>
+                    <Text type="secondary">{t("聊天页会显示 {0} 条快捷提示")}</Text>
                   </div>
                 )}
-              </Space>
+              </Inline>
             ) : (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("先从左边挑一个角色模板。")} />
             )}
@@ -305,7 +310,7 @@ export function AgentTemplatePicker({
             {t("创建")}
           </Button>
         </div>
-      </Space>
+      </Inline>
     </Modal>
   );
 }

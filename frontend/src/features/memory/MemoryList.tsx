@@ -1,7 +1,7 @@
 import {UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {ArrowLeftRight, Plus, Search, Trash2} from "lucide-react";
-import {Button, Dialog, Input, BasicTable} from "@prism/ui";
+import {Button, Modal, Input, BasicTable} from "@prism/ui";
 import {Tooltip, Descriptions, Drawer, Pagination} from "@prism/ui";
 import {api} from "../../api";
 import type {Agent, Memory as MemoryRow, MemoryDetail} from "../../types";
@@ -248,7 +248,8 @@ export function MemoryList({
           if (!loading) void reload(applied, (page - 1) * PAGE_SIZE);
         }}
       />
-      <Dialog
+      <Modal
+        footer={null}
         open={Boolean(confirming)}
         title={t("删除这条记忆？")}
         closeLabel={t("关闭")}
@@ -267,7 +268,7 @@ export function MemoryList({
             {t("删除")}
           </Button>
         </div>
-      </Dialog>
+      </Modal>
       <Drawer open={Boolean(detail)} title={t("记忆详情")} onClose={() => setDetail(null)} width={520}>
         {detail && (
           <>

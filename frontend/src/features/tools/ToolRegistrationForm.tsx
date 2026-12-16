@@ -1,4 +1,4 @@
-import {Button, Checkbox, Input, Select, Typography} from "@prism/ui";
+import {Button, Checkbox, Input, Select, Text} from "@prism/ui";
 import {useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -151,7 +151,7 @@ export function ToolRegistrationForm({
           </Button>
         </div>
       ) : (
-        <Typography.Text type="secondary">{t("当前角色只读，注册工具需要 admin。")}</Typography.Text>
+        <Text type="secondary">{t("当前角色只读，注册工具需要 admin。")}</Text>
       )}
     </div>
   );

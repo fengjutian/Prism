@@ -3,7 +3,7 @@ import {useEffect, useState} from "react";
 import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
 import {LogIn} from "lucide-react";
-import {Alert, Button, Card, Field, Input, Typography} from "@prism/ui";
+import {Alert, Button, Card, FormItem, Input, Heading, Text} from "@prism/ui";
 import {PreferenceControls} from "../../preferences/PreferenceControls";
 import {usePreferences} from "../../preferences/Preferences";
 import {getOidcConfig, startOidcLogin} from "../../auth/oidc";
@@ -117,12 +117,12 @@ export function LoginPage() {
         <section className="chat">
           <div className="welcome">
             <Card style={{width: "min(440px,calc(100vw - 40px))", textAlign: "left"}}>
-              <Typography.Title level={3} style={{marginTop: 0}}>
+              <Heading level={3} style={{marginTop: 0}}>
                 {t("登录 Prism")}
-              </Typography.Title>
-              <Typography.Paragraph type="secondary">
+              </Heading>
+              <Text as="p" type="secondary">
                 {t("使用账号密码登录，或使用企业统一身份（OIDC）。")}
-              </Typography.Paragraph>
+              </Text>
               {rejected && (
                 <Alert
                   type="error"
@@ -134,22 +134,22 @@ export function LoginPage() {
               {error && <Alert type="error" showIcon style={{marginBottom: 16}} message={error} />}
 
               <form onSubmit={(event) => void loginWithPassword(event)}>
-                <Field label={t("用户名")}>
+                <FormItem label={t("用户名")}>
                   <Input
                     value={username}
                     autoComplete="username"
                     autoFocus
                     onChange={(event) => setUsername(event.target.value)}
                   />
-                </Field>
+                </FormItem>
                 <div style={{marginTop: 12}}>
-                  <Field label={t("密码")}>
+                  <FormItem label={t("密码")}>
                     <Input.Password
                       value={password}
                       autoComplete="current-password"
                       onChange={(event) => setPassword(event.target.value)}
                     />
-                  </Field>
+                  </FormItem>
                 </div>
                 <Button type="primary" htmlType="submit" block loading={busy} style={{marginTop: 16}}>
                   {t("登录")}
@@ -191,13 +191,13 @@ export function LoginPage() {
                 </Button>
               )}
               {!oidcConfigured && (
-                <Typography.Paragraph type="secondary" style={{margin: "10px 0 0", fontSize: 12}}>
+                <Text as="p" type="secondary" style={{margin: "10px 0 0", fontSize: 12}}>
                   {t("尚未配置 OIDC 单点登录；管理员可继续使用账号密码登录。")}
-                </Typography.Paragraph>
+                </Text>
               )}
-              <Typography.Paragraph type="secondary" style={{margin: "14px 0 0", fontSize: 12}}>
+              <Text as="p" type="secondary" style={{margin: "14px 0 0", fontSize: 12}}>
                 {t("API Key 仍保留给脚本与运维自动化使用，不再用于网页登录。")}
-              </Typography.Paragraph>
+              </Text>
             </Card>
           </div>
         </section>

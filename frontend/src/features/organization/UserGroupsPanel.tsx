@@ -3,15 +3,15 @@ import {
   Alert,
   Button,
   Empty,
-  Field,
+  FormItem,
   Input,
   Modal,
   Popconfirm,
   Select,
-  Space,
+  Inline,
   Table,
   Tag,
-  Typography,
+  Text,
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {Users} from "lucide-react";
@@ -113,14 +113,14 @@ export function UserGroupsPanel({
       title: t("用户组"),
       key: "name",
       render: (_, group) => (
-        <Space direction="vertical" size={0}>
-          <Typography.Text strong>{group.name}</Typography.Text>
+        <Inline direction="vertical" size={0}>
+          <Text strong>{group.name}</Text>
           {group.description && (
-            <Typography.Text type="secondary" style={{fontSize: 12}}>
+            <Text type="secondary" style={{fontSize: 12}}>
               {group.description}
-            </Typography.Text>
+            </Text>
           )}
-        </Space>
+        </Inline>
       ),
     },
     {
@@ -136,7 +136,7 @@ export function UserGroupsPanel({
       width: 150,
       align: "right",
       render: (_, group) => (
-        <Space size={4}>
+        <Inline size={4}>
           <Button type="link" size="small" onClick={() => void openMembers(group)}>
             {canManage ? t("管理成员") : t("查看成员")}
           </Button>
@@ -151,27 +151,27 @@ export function UserGroupsPanel({
               </Button>
             </Popconfirm>
           )}
-        </Space>
+        </Inline>
       ),
     },
   ];
 
   return (
     <div>
-      <Typography.Paragraph type="secondary">
+      <Text as="p" type="secondary">
         {t("把一批人放进同一个组，再把 Agent 共享给这个组：成员进出组时，授权自动跟着生效或失效。")}
-      </Typography.Paragraph>
+      </Text>
 
       {canManage ? (
         <div className="user-groups-create">
-          <Field label={t("新建用户组")} htmlFor="user-group-name">
+          <FormItem label={t("新建用户组")} htmlFor="user-group-name">
             <Input
               id="user-group-name"
               value={name}
               placeholder={t("例如：客服一组")}
               onChange={(event) => setName(event.target.value)}
             />
-          </Field>
+          </FormItem>
           <Button type="primary" loading={creating} disabled={!name.trim()} onClick={() => void create()}>
             {t("创建")}
           </Button>
@@ -204,9 +204,7 @@ export function UserGroupsPanel({
         width={640}
       >
         <div className="user-groups-members">
-          <Typography.Text type="secondary">
-            {t("按人（而不是按密钥）加入：同一个人换一把密钥登录仍然在组里。")}
-          </Typography.Text>
+          <Text type="secondary">{t("按人（而不是按密钥）加入：同一个人换一把密钥登录仍然在组里。")}</Text>
           <Select
             mode="multiple"
             value={memberIds}
@@ -219,16 +217,16 @@ export function UserGroupsPanel({
             }))}
           />
           {editing && editing.members.length > 0 && (
-            <Space size={4} wrap>
+            <Inline size={4} wrap>
               {editing.members.map((member) => (
                 <Tag key={member.user_id}>{member.display_name || member.user_id}</Tag>
               ))}
-            </Space>
+            </Inline>
           )}
           {editing && editing.members.length === 0 && (
-            <Typography.Text type="secondary">
+            <Text type="secondary">
               <Users size={13} aria-hidden="true" /> {t("这个组还没有成员，共享不会生效。")}
-            </Typography.Text>
+            </Text>
           )}
         </div>
       </Modal>

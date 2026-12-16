@@ -2,7 +2,7 @@ import {useState} from "react";
 import {FolderOpen, RefreshCw} from "lucide-react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {Dialog} from "@prism/ui";
+import {Modal} from "@prism/ui";
 import {Button} from "@prism/ui";
 import type {KnowledgeFolderSyncEntry} from "../../../types";
 import {planFolderSync, sha256} from "./folderSync";
@@ -126,7 +126,8 @@ export function KnowledgeFolderSync({
   }
 
   return (
-    <Dialog
+    <Modal
+      footer={null}
       open
       wide
       title={t("同步本地文件夹")}
@@ -211,6 +212,6 @@ export function KnowledgeFolderSync({
           </>
         )}
       </div>
-    </Dialog>
+    </Modal>
   );
 }

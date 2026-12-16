@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Alert, Button, Card, Spin, Typography} from "@prism/ui";
+import {Alert, Button, Card, Spin, Heading} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import {finishOidcLogin, startOidcLogin} from "../../auth/oidc";
 import type {OidcLoginResult} from "../../auth/oidc";
@@ -59,9 +59,9 @@ export function OidcCallbackPage() {
         <section className="chat">
           <div className="welcome">
             <Card style={{width: "min(480px,calc(100vw - 40px))", textAlign: "left"}}>
-              <Typography.Title level={3} style={{marginTop: 0}}>
+              <Heading level={3} style={{marginTop: 0}}>
                 {t("登录未完成")}
-              </Typography.Title>
+              </Heading>
               <Alert
                 type="error"
                 showIcon

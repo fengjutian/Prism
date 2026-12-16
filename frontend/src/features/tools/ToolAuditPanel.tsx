@@ -1,4 +1,4 @@
-import {Button, Empty, Input, List, Select, Space, Tag, Typography} from "@prism/ui";
+import {Button, Empty, Input, List, Select, Inline, Tag, Heading, Text} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -59,10 +59,10 @@ export function ToolAuditPanel({active, onError}: {active: boolean; onError: (er
 
   return (
     <>
-      <Typography.Title level={5} style={{marginTop: 20}}>
+      <Heading level={5} style={{marginTop: 20}}>
         {t("最近审计")}
-      </Typography.Title>
-      <Space wrap style={{marginBottom: 10}}>
+      </Heading>
+      <Inline wrap style={{marginBottom: 10}}>
         <Select
           value={auditAction}
           onChange={(value) => setAuditAction(value as string | undefined)}
@@ -87,7 +87,7 @@ export function ToolAuditPanel({active, onError}: {active: boolean; onError: (er
           ) : (
             <Tag color="error">{t("链在第 {0} 条断裂：{1}", chain.broken_at ?? "?", chain.reason ?? "")}</Tag>
           ))}
-      </Space>
+      </Inline>
       <List
         size="small"
         loading={loading}
@@ -100,7 +100,7 @@ export function ToolAuditPanel({active, onError}: {active: boolean; onError: (er
             <List.Item.Meta
               title={
                 <span>
-                  <Typography.Text code>{entry.action}</Typography.Text>{" "}
+                  <Text code>{entry.action}</Text>{" "}
                   {entry.decision ? (
                     <Tag color={entry.decision === "deny" ? "error" : "success"}>{entry.decision}</Tag>
                   ) : (

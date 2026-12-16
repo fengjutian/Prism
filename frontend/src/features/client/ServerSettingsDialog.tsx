@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {CheckCircle2, LoaderCircle, RotateCcw, Server, WifiOff} from "lucide-react";
-import {Button, Field, Input, Modal, Typography} from "@prism/ui";
+import {Button, FormItem, Input, Modal, Text} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import {normalizeApiBase, serverAddress, setApiBase} from "../../client/config";
 import {request, tokenStore} from "../../api";
@@ -163,12 +163,14 @@ export function ServerSettingsDialog({open, onOpenChange}: Props) {
           </div>
         )}
         {detailsError && (
-          <Typography.Paragraph type="secondary">{t("当前后端未返回进程详情")}</Typography.Paragraph>
+          <Text as="p" type="secondary">
+            {t("当前后端未返回进程详情")}
+          </Text>
         )}
-        <Typography.Paragraph type="secondary" style={{marginTop: 0}}>
+        <Text as="p" type="secondary" style={{marginTop: 0}}>
           {t("桌面客户端连接到一个 Prism 服务端。支持本地开发地址或企业内网、HTTPS 网关。")}
-        </Typography.Paragraph>
-        <Field
+        </Text>
+        <FormItem
           label={t("服务端地址")}
           error={error || undefined}
           extra={t("可以填写服务根地址，保存时会自动补全 /api/v1。")}
@@ -185,7 +187,7 @@ export function ServerSettingsDialog({open, onOpenChange}: Props) {
             }}
             onPressEnter={() => void testConnection()}
           />
-        </Field>
+        </FormItem>
         <div className="server-dialog-preview">
           <span>{t("API 基地址")}</span>
           <code>{preview()}</code>
@@ -202,9 +204,9 @@ export function ServerSettingsDialog({open, onOpenChange}: Props) {
             <span>{probe.message}</span>
           </div>
         )}
-        <Typography.Paragraph type="secondary" style={{margin: "12px 0 0", fontSize: 12}}>
+        <Text as="p" type="secondary" style={{margin: "12px 0 0", fontSize: 12}}>
           {t("保存后当前登录会话会退出，客户端将使用新地址重新连接。")}
-        </Typography.Paragraph>
+        </Text>
       </div>
     </Modal>
   );

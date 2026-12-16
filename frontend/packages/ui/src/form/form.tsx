@@ -77,7 +77,7 @@ export function Form<T extends FormValues = FormValues>({
 }
 
 export type FormItemProps = {
-  name: string;
+  name?: string;
   label?: ReactNode;
   extra?: ReactNode;
   required?: boolean;
@@ -85,6 +85,8 @@ export type FormItemProps = {
   className?: string;
   dependencies?: string[];
   shouldUpdate?: (values: FormValues) => boolean;
+  error?: ReactNode;
+  htmlFor?: string;
 };
 export function FormItem({
   name,
@@ -95,11 +97,33 @@ export function FormItem({
   className,
   dependencies,
   shouldUpdate,
+  error,
+  htmlFor,
 }: FormItemProps) {
   const form = useContext(FormContext);
   if (!form)
     return (
-      <Field label={label} extra={extra} required={required} className={className}>
+      <Field
+        label={label}
+        extra={extra}
+        error={error}
+        required={required}
+        htmlFor={htmlFor}
+        className={className}
+      >
+        {children}
+      </Field>
+    );
+  if (!name)
+    return (
+      <Field
+        label={label}
+        extra={extra}
+        error={error}
+        required={required}
+        htmlFor={htmlFor}
+        className={className}
+      >
         {children}
       </Field>
     );

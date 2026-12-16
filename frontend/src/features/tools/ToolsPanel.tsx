@@ -11,13 +11,14 @@ import {
   Modal,
   Pagination,
   Select,
-  Space,
+  Inline,
   Spin,
   Switch,
   Table,
   Tabs,
   Tag,
-  Typography,
+  Heading,
+  Text,
   Upload,
 } from "@prism/ui";
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
@@ -373,7 +374,7 @@ export function ToolsPanel({
       title: t("裁决原因"),
       dataIndex: "reason",
       key: "reason",
-      render: (reason: string) => <Typography.Text type="secondary">{reason}</Typography.Text>,
+      render: (reason: string) => <Text type="secondary">{reason}</Text>,
     },
     {
       title: t("授权"),
@@ -381,7 +382,7 @@ export function ToolsPanel({
       width: 140,
       align: "right",
       render: (_, item) => (
-        <Space size={4}>
+        <Inline size={4}>
           <Button
             size="small"
             disabled={!canWritePolicy || busy}
@@ -397,7 +398,7 @@ export function ToolsPanel({
           >
             {t("拒绝")}
           </Button>
-        </Space>
+        </Inline>
       ),
     },
   ];
@@ -475,14 +476,14 @@ export function ToolsPanel({
                       >
                         <List.Item.Meta
                           title={
-                            <Space size={6} wrap>
+                            <Inline size={6} wrap>
                               <span>{tool.name}</span>
                               {tool.category && <Tag>{t(toolCategories[tool.category] ?? "通用")}</Tag>}
                               {tool.default_allowed && <Tag color="success">{t("平台内建 · 默认放行")}</Tag>}
                               {tool.read_only && <Tag>{t("只读")}</Tag>}
                               {tool.requires_approval && <Tag color="orange">{t("需人工审批")}</Tag>}
                               {!tool.enabled && <Tag>{t("已停用")}</Tag>}
-                            </Space>
+                            </Inline>
                           }
                           description={
                             // 工具名之外最该看见的是「它是干什么的」：描述来自注册时
@@ -535,9 +536,9 @@ export function ToolsPanel({
                       label: t("插件目录"),
                       children: (
                         <>
-                          <Typography.Paragraph type="secondary">
+                          <Text as="p" type="secondary">
                             {t("插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。")}
-                          </Typography.Paragraph>
+                          </Text>
                           {failed.plugins && (
                             <Alert
                               type="warning"
@@ -633,7 +634,7 @@ export function ToolsPanel({
                                 >
                                   <List.Item.Meta
                                     title={
-                                      <Space size={6} wrap>
+                                      <Inline size={6} wrap>
                                         <span>
                                           {plugin.icon ? `${plugin.icon} ` : ""}
                                           {plugin.name}
@@ -644,7 +645,7 @@ export function ToolsPanel({
                                         {imported && (
                                           <Tag color="success">{t("已导入 {0} 个技能", imported.length)}</Tag>
                                         )}
-                                      </Space>
+                                      </Inline>
                                     }
                                     description={
                                       <>
@@ -700,9 +701,9 @@ export function ToolsPanel({
             label: "MCP",
             children: (
               <Card size="small" title={t("MCP 服务器")}>
-                <Typography.Paragraph type="secondary">
+                <Text as="p" type="secondary">
                   {t("MCP 服务器的启动命令属于宿主级配置：安装与卸载只有平台超管能做。")}
-                </Typography.Paragraph>
+                </Text>
                 {failed.mcp && (
                   <Alert
                     type="warning"
@@ -755,11 +756,9 @@ export function ToolsPanel({
                             {server.transport === "http" ? (
                               <>
                                 {server.url ? (
-                                  <Typography.Text code>{server.url}</Typography.Text>
+                                  <Text code>{server.url}</Text>
                                 ) : (
-                                  <Typography.Text type="secondary">
-                                    {t("远端地址仅平台超管可见")}
-                                  </Typography.Text>
+                                  <Text type="secondary">{t("远端地址仅平台超管可见")}</Text>
                                 )}
                                 {server.header_keys.length
                                   ? ` · headers: ${server.header_keys.join(", ")}`
@@ -767,11 +766,11 @@ export function ToolsPanel({
                               </>
                             ) : server.command ? (
                               <>
-                                <Typography.Text code>{server.command}</Typography.Text>
+                                <Text code>{server.command}</Text>
                                 {server.args.length ? ` ${server.args.join(" ")}` : ""}
                               </>
                             ) : (
-                              <Typography.Text type="secondary">{t("命令行仅平台超管可见")}</Typography.Text>
+                              <Text type="secondary">{t("命令行仅平台超管可见")}</Text>
                             )}
                             {` · ${server.source === "installed" ? t("已安装") : t("环境变量声明")}`}
                             {server.env_keys.length ? ` · env: ${server.env_keys.join(", ")}` : ""}
@@ -782,13 +781,13 @@ export function ToolsPanel({
                   )}
                 />
 
-                <Typography.Title level={5} style={{marginTop: 20}}>
+                <Heading level={5} style={{marginTop: 20}}>
                   {t("MCP 市场")}
-                </Typography.Title>
-                <Typography.Paragraph type="secondary">
+                </Heading>
+                <Text as="p" type="secondary">
                   {t("MCP 服务器由运维投放；装上等于让宿主能启动一个进程。")}
-                </Typography.Paragraph>
-                <Space wrap style={{marginBottom: 10}}>
+                </Text>
+                <Inline wrap style={{marginBottom: 10}}>
                   {canManageMarket && (
                     <Upload
                       accept=".zip"
@@ -801,7 +800,7 @@ export function ToolsPanel({
                       <Button size="small">{t("上传 MCP 服务器包")}</Button>
                     </Upload>
                   )}
-                </Space>
+                </Inline>
                 <List
                   size="small"
                   dataSource={mcpMarket}
@@ -941,7 +940,7 @@ export function ToolsPanel({
         cancelText={t("取消")}
         confirmLoading={busy}
       >
-        <Space direction="vertical" size={10} style={{width: "100%"}}>
+        <Inline direction="vertical" size={10} style={{width: "100%"}}>
           <div>
             <label className="muted" htmlFor="plugin-config-agent">
               Agent
@@ -961,7 +960,7 @@ export function ToolsPanel({
           {configLoading ? (
             <Spin />
           ) : configFields.length === 0 ? (
-            <Typography.Text type="secondary">{t("这个插件没有可配置项。")}</Typography.Text>
+            <Text type="secondary">{t("这个插件没有可配置项。")}</Text>
           ) : (
             configFields.map((field) => (
               <div key={field.name}>
@@ -976,7 +975,7 @@ export function ToolsPanel({
           <Button size="small" disabled={busy || !agentId} onClick={() => void resetPluginConfigForm()}>
             {t("恢复默认")}
           </Button>
-        </Space>
+        </Inline>
       </Modal>
 
       {/* 市场条目详情：先把「它要什么参数、有什么配置」讲清楚，再决定装不装。 */}

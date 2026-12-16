@@ -1,6 +1,6 @@
 import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Empty, Progress, Select, Table, Tabs, Typography} from "@prism/ui";
+import {Button, Card, Empty, Progress, Select, Table, Tabs, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api, downloadUsage} from "../../api";
 import type {QuotaStatus, UsageBreakdown, UsageBucket, UsageOverview} from "../../types";
@@ -91,9 +91,7 @@ export function UsagePanel({onError}: {onError: (err: unknown) => void}) {
       render: (value: string, item) => (
         <span className="usage-breakdown-name">
           <strong>{value}</strong>
-          {dimension === "agent" && (
-            <Typography.Text type="secondary">{item.key.slice(0, 8)}</Typography.Text>
-          )}
+          {dimension === "agent" && <Text type="secondary">{item.key.slice(0, 8)}</Text>}
         </span>
       ),
     },
@@ -106,11 +104,7 @@ export function UsagePanel({onError}: {onError: (err: unknown) => void}) {
       width: 150,
       align: "right",
       render: (value: number, item: UsageBreakdown) =>
-        value > 0 ? (
-          <span>{money(value, item.currency)}</span>
-        ) : (
-          <Typography.Text type="secondary">{t("未定价")}</Typography.Text>
-        ),
+        value > 0 ? <span>{money(value, item.currency)}</span> : <Text type="secondary">{t("未定价")}</Text>,
     },
     {
       title: t("错误"),
@@ -119,11 +113,7 @@ export function UsagePanel({onError}: {onError: (err: unknown) => void}) {
       width: 100,
       align: "right",
       render: (value: number) =>
-        value ? (
-          <Typography.Text type="danger">{value}</Typography.Text>
-        ) : (
-          <Typography.Text type="secondary">0</Typography.Text>
-        ),
+        value ? <Text type="danger">{value}</Text> : <Text type="secondary">0</Text>,
     },
     {
       title: t("平均耗时"),
@@ -131,9 +121,7 @@ export function UsagePanel({onError}: {onError: (err: unknown) => void}) {
       key: "avg_duration_ms",
       width: 120,
       align: "right",
-      render: (value: number) => (
-        <Typography.Text type="secondary">{(value / 1000).toFixed(1)}s</Typography.Text>
-      ),
+      render: (value: number) => <Text type="secondary">{(value / 1000).toFixed(1)}s</Text>,
     },
   ];
 
@@ -232,23 +220,23 @@ export function UsagePanel({onError}: {onError: (err: unknown) => void}) {
                     </div>
                   </div>
                   <div className="usage-tokens">
-                    <Typography.Text type="secondary">
+                    <Text type="secondary">
                       {t("输入 token")} {overview.prompt_tokens} · {t("输出 token")}{" "}
                       {overview.completion_tokens} · {t("token 覆盖")}{" "}
                       {Math.round(overview.usage_coverage * 100)}% · {t("日配额")}{" "}
                       {overview.daily_run_quota || t("不限")} {t("次")}
-                    </Typography.Text>
+                    </Text>
                   </div>
 
                   {quota ? (
                     <div style={{marginTop: 10}}>
-                      <Typography.Text type="secondary">
+                      <Text type="secondary">
                         {t("token 配额")}（{quota.window_kind}）· {t("已用")} {quota.used_tokens} /{" "}
                         {quota.limit_tokens}
                         {quota.reserved_tokens > 0 ? ` · ${t("预留中")} ${quota.reserved_tokens}` : ""}
                         {" · "}
                         {t("重置时间")} {new Date(quota.resets_at).toLocaleString()}
-                      </Typography.Text>
+                      </Text>
                       <Progress
                         percent={Math.min(
                           100,

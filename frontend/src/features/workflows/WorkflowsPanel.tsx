@@ -6,18 +6,18 @@ import {
   Card,
   Descriptions,
   Empty,
-  Field,
+  FormItem,
   Input,
   Modal,
   Popconfirm,
   Select,
-  Space,
+  Inline,
   Switch,
   Table,
   Tabs,
   Tag,
   Tooltip,
-  Typography,
+  Text,
 } from "@prism/ui";
 import {Workflow, FilePlus, CirclePlay, Workflow as WorkflowIcon} from "lucide-react";
 import type {TableColumnsType} from "@prism/ui";
@@ -389,7 +389,7 @@ export function WorkflowsPanel({
       width: 96,
       align: "right",
       render: (_, item) => (
-        <Space size={0}>
+        <Inline size={0}>
           <Tooltip title={t("运行")}>
             <Button
               size="small"
@@ -413,7 +413,7 @@ export function WorkflowsPanel({
               disabled={busy}
             />
           </Popconfirm>
-        </Space>
+        </Inline>
       ),
     },
   ];
@@ -529,7 +529,7 @@ export function WorkflowsPanel({
                 {canvasOpened && (
                   <Card size="small">
                     <div className="stack">
-                      <Space wrap>
+                      <Inline wrap>
                         <Select
                           aria-label={t("工作流定义")}
                           placeholder={t("选一个已有定义来编辑")}
@@ -550,7 +550,7 @@ export function WorkflowsPanel({
                         <Button size="small" onClick={openJsonFromCanvas}>
                           {t("导出成 JSON")}
                         </Button>
-                      </Space>
+                      </Inline>
                       <Suspense fallback={<div className="muted small">{t("加载画布…")}</div>}>
                         <WorkflowCanvas
                           spec={canvasSpec}
@@ -576,14 +576,14 @@ export function WorkflowsPanel({
             children: (
               <Card size="small">
                 <div className="stack">
-                  <Field label={t("名称")}>
+                  <FormItem label={t("名称")}>
                     <Input
                       value={name}
                       onChange={(event) => setName(event.target.value)}
                       placeholder={t("例如：周报生成")}
                     />
-                  </Field>
-                  <Field
+                  </FormItem>
+                  <FormItem
                     label={t("定义（JSON）")}
                     extra={t(
                       "节点：agent / tool / branch / loop / approval / noop / script（沙箱，默认需审批）。并行=一个节点出两条边，汇聚=两条边进一个节点。",
@@ -602,9 +602,9 @@ export function WorkflowsPanel({
                     >
                       <WorkflowJsonEditor value={specText} onChange={setSpecText} />
                     </Suspense>
-                  </Field>
+                  </FormItem>
                 </div>
-                <Space>
+                <Inline>
                   <Button icon={<Check size={18} strokeWidth={1.75} />} onClick={() => void validate()}>
                     {t("只校验")}
                   </Button>
@@ -619,7 +619,7 @@ export function WorkflowsPanel({
                   <Button icon={<WorkflowIcon size={18} strokeWidth={1.75} />} onClick={openCanvasFromJson}>
                     {t("在画布里编辑")}
                   </Button>
-                </Space>
+                </Inline>
                 {notice && <Alert style={{marginTop: 12}} type="success" showIcon message={notice} />}
               </Card>
             ),
@@ -646,7 +646,7 @@ export function WorkflowsPanel({
                     placeholder='{"topic": "本周进展"}'
                     style={{fontFamily: "ui-monospace, monospace", fontSize: 12}}
                   />
-                  <Space wrap>
+                  <Inline wrap>
                     <Button
                       type="primary"
                       icon={<PlayCircleOutlined />}
@@ -656,7 +656,7 @@ export function WorkflowsPanel({
                       {t("运行一次")}
                     </Button>
                     <span className="muted small">{t("输入就是 DSL 里的 {{input.*}}")}</span>
-                  </Space>
+                  </Inline>
                   {mermaid ? <pre className="workflow-diagram">{mermaid}</pre> : null}
                   <Table<WorkflowExecutionDetail>
                     rowKey="id"
@@ -714,23 +714,23 @@ export function WorkflowsPanel({
                 message={t("等待人工审批")}
                 description={detail.approval.ask}
                 action={
-                  <Space>
+                  <Inline>
                     <Button size="small" type="primary" disabled={busy} onClick={() => void decide(true)}>
                       {t("批准")}
                     </Button>
                     <Button size="small" danger disabled={busy} onClick={() => void decide(false)}>
                       {t("拒绝")}
                     </Button>
-                  </Space>
+                  </Inline>
                 }
               />
             )}
             {detail.form && (
               <Card size="small" title={t("等待填写表单")}>
                 <div className="ui-dialog-form">
-                  <Typography.Paragraph>{detail.form.ask}</Typography.Paragraph>
+                  <Text as="p">{detail.form.ask}</Text>
                   {detail.form.fields.map((field) => (
-                    <Field
+                    <FormItem
                       key={field.name}
                       label={
                         <>
@@ -771,7 +771,7 @@ export function WorkflowsPanel({
                           }
                         />
                       )}
-                    </Field>
+                    </FormItem>
                   ))}
                   <Button type="primary" loading={busy} onClick={() => void submitForm()}>
                     {t("提交并继续")}
@@ -799,7 +799,7 @@ export function WorkflowsPanel({
                 )}
               />
             )}
-            <Space>
+            <Inline>
               <Button
                 size="small"
                 disabled={busy || detail.status !== "running"}
@@ -810,7 +810,7 @@ export function WorkflowsPanel({
               <Button size="small" onClick={() => void refreshDetail(detail.id)}>
                 {t("刷新")}
               </Button>
-            </Space>
+            </Inline>
             <pre className="workflow-diagram">
               {JSON.stringify({nodes: detail.node_outputs, output: detail.output}, null, 2)}
             </pre>

@@ -19,6 +19,9 @@ export function Modal({
   children,
   className,
   maskClosable = true,
+  onOpenChange,
+  wide,
+  closeDisabled,
 }: {
   open: boolean;
   title?: ReactNode;
@@ -34,6 +37,10 @@ export function Modal({
   className?: string;
   destroyOnHidden?: boolean;
   maskClosable?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  wide?: boolean;
+  closeLabel?: string;
+  closeDisabled?: boolean;
 }) {
   const locale = useUiLocale();
   return (
@@ -41,17 +48,24 @@ export function Modal({
       open={open}
       disablePointerDismissal={!maskClosable}
       onOpenChange={(next) => {
+        onOpenChange?.(next);
         if (!next) onCancel?.();
       }}
     >
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className="ui-modal-backdrop" />
-        <BaseDialog.Popup className={cx("ui-modal", className)} style={{width}}>
+        <BaseDialog.Popup className={cx("ui-modal", className)} style={{width: wide ? 880 : width}}>
           {(title || closable) && (
             <header className="ui-modal-head">
               <BaseDialog.Title className="ui-modal-title">{title}</BaseDialog.Title>
               {closable && (
-                <button type="button" className="ui-modal-close" aria-label={locale.close} onClick={onCancel}>
+                <button
+                  type="button"
+                  disabled={closeDisabled}
+                  className="ui-modal-close"
+                  aria-label={locale.close}
+                  onClick={onCancel ?? (() => onOpenChange?.(false))}
+                >
                   <X size={18} />
                 </button>
               )}

@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Empty, List, Modal, Space, Tag, Typography} from "@prism/ui";
+import {Button, Card, Empty, List, Modal, Inline, Tag, Text} from "@prism/ui";
 import {ArtifactImage} from "@shared/app/ArtifactImage";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {api} from "../../api";
@@ -80,14 +80,14 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
 
   return (
     <div className="workspace-page browser-sessions-page">
-      <Space wrap style={{marginBottom: 12}}>
+      <Inline wrap style={{marginBottom: 12}}>
         <Button onClick={reload} disabled={busy || loading}>
           {t("刷新")}
         </Button>
-        <Typography.Text type="secondary">
+        <Text type="secondary">
           {t("每 5 秒自动刷新。会话跑在后端进程里，断开等于关掉那个 Chrome；登录态保留在 profile 目录。")}
-        </Typography.Text>
-      </Space>
+        </Text>
+      </Inline>
 
       <List
         loading={loading}
@@ -108,38 +108,38 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
               size="small"
               style={{marginBottom: 12}}
               title={
-                <Space wrap>
+                <Inline wrap>
                   <b>{item.profile}</b>
                   {item.agent_id ? <Tag color="blue">{item.agent_id}</Tag> : <Tag>{t("共享")}</Tag>}
-                </Space>
+                </Inline>
               }
               extra={
-                <Space wrap>
+                <Inline wrap>
                   <Tag>
                     {t("已运行")} {duration(item.uptime_seconds)}
                   </Tag>
                   <Tag color={item.idle_seconds > 600 ? "orange" : "green"}>
                     {t("空闲")} {duration(item.idle_seconds)}
                   </Tag>
-                </Space>
+                </Inline>
               }
             >
-              <Space direction="vertical" size={4} style={{width: "100%"}}>
-                <Typography.Text>
+              <Inline direction="vertical" size={4} style={{width: "100%"}}>
+                <Text>
                   {t("最近动作")}：{item.last_action ?? t("（还没动作）")}
-                </Typography.Text>
+                </Text>
                 {item.last_url && (
-                  <Typography.Text type="secondary" ellipsis style={{maxWidth: "100%"}}>
+                  <Text type="secondary" ellipsis style={{maxWidth: "100%"}}>
                     {t("当前页面")}：{item.last_url}
-                  </Typography.Text>
+                  </Text>
                 )}
                 {item.last_screenshot && (
-                  <Typography.Text type="secondary">
+                  <Text type="secondary">
                     {t("最近截图")}：{item.last_screenshot.path ?? "-"}
-                  </Typography.Text>
+                  </Text>
                 )}
-              </Space>
-              <Space wrap style={{marginTop: 12}}>
+              </Inline>
+              <Inline wrap style={{marginTop: 12}}>
                 <Button onClick={() => setLiveProfile(item.profile)}>{t("实时预览")}</Button>
                 {artifactId && (
                   <Button
@@ -151,7 +151,7 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
                 <Button danger disabled={busy} onClick={() => void close(item.profile)}>
                   {t("断开")}
                 </Button>
-              </Space>
+              </Inline>
             </Card>
           );
         }}

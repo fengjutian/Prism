@@ -1,5 +1,5 @@
 import {Disclosure, DisclosureSummary} from "@prism/ui";
-import {Button, Empty, Input, List, Space, Typography} from "@prism/ui";
+import {Button, Empty, Input, List, Inline, Text} from "@prism/ui";
 import {type RefObject, useLayoutEffect, useRef, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -83,7 +83,7 @@ export function KnowledgeSearchPanel({
       <h2>{t("检索测试")}</h2>
       <Disclosure>
         <DisclosureSummary>{t("按文档元数据筛选")}</DisclosureSummary>
-        <Space wrap>
+        <Inline wrap>
           <Input
             aria-label={t("分类")}
             placeholder={t("分类")}
@@ -98,7 +98,7 @@ export function KnowledgeSearchPanel({
             maxLength={500}
             onChange={(event) => setSourceFilter(event.target.value)}
           />
-        </Space>
+        </Inline>
       </Disclosure>
       <Input.Search
         value={query}
@@ -149,26 +149,22 @@ export function KnowledgeSearchPanel({
           size="small"
           className="knowledge-hits"
           dataSource={hits}
-          header={<Typography.Text strong>{t("命中")}</Typography.Text>}
+          header={<Text strong>{t("命中")}</Text>}
           renderItem={(hit, index) => (
             <List.Item key={`${hit.document_id}-${hit.seq}`}>
               <div>
-                <Space size={8}>
-                  <Typography.Text strong>
+                <Inline size={8}>
+                  <Text strong>
                     #{index + 1} · {hit.document}
-                  </Typography.Text>
-                  <Typography.Text type="secondary">
+                  </Text>
+                  <Text type="secondary">
                     {t("相关度")} {hit.score}
-                  </Typography.Text>
+                  </Text>
                   {diagnostics?.hits?.[index]?.keyword_rank && (
-                    <Typography.Text type="secondary">
-                      {t("关键词排名 {0}", diagnostics.hits[index].keyword_rank)}
-                    </Typography.Text>
+                    <Text type="secondary">{t("关键词排名 {0}", diagnostics.hits[index].keyword_rank)}</Text>
                   )}
                   {diagnostics?.hits?.[index]?.semantic_rank && (
-                    <Typography.Text type="secondary">
-                      {t("向量排名 {0}", diagnostics.hits[index].semantic_rank)}
-                    </Typography.Text>
+                    <Text type="secondary">{t("向量排名 {0}", diagnostics.hits[index].semantic_rank)}</Text>
                   )}
                   <Button
                     size="small"
@@ -177,17 +173,17 @@ export function KnowledgeSearchPanel({
                   >
                     {t("查看上下文")}
                   </Button>
-                </Space>
+                </Inline>
                 <pre className="payload">{hit.text}</pre>
                 {passage?.hit === hit && (
                   <section aria-label={t("文档上下文")}>
                     {passage.items.map((item) => (
                       <div key={item.seq}>
-                        <Typography.Text strong>
+                        <Text strong>
                           {t("片段 {0}", item.seq)}
                           {item.page_number && ` · ${t("第 {0} 页", item.page_number)}`}
                           {item.seq === hit.seq && t(" · 命中")}
-                        </Typography.Text>
+                        </Text>
                         <pre className="payload">{item.text}</pre>
                       </div>
                     ))}

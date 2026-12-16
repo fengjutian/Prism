@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
 import {ArrowRight, Database, LogIn, Server, ShieldCheck, Sparkles, Workflow} from "lucide-react";
-import {Alert, Button, Field, Input} from "@prism/ui";
+import {Alert, Button, FormItem, Input} from "@prism/ui";
 import {PreferenceControls} from "../../preferences/PreferenceControls";
 import {usePreferences} from "../../preferences/Preferences";
 import {getOidcConfig, startOidcLogin} from "../../auth/oidc";
@@ -10,9 +10,9 @@ import {api} from "../../api";
 import {useAuth} from "../../stores/auth";
 import {BrandMark} from "../../desktop/BrandMark";
 import {useServerStatus} from "../../desktop/useServerStatus";
-import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 import {FirstRunSetup} from "./FirstRunSetup";
 import {serverAddress} from "../../client/config";
+import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 
 /**
  * Client-first sign-in screen. Kept separate from the legacy LoginPage so the
@@ -201,7 +201,7 @@ export function DesktopLoginPage() {
               <>
                 {setupNotice && <Alert type="info" message={setupNotice} />}
                 <form onSubmit={(event) => void loginWithPassword(event)}>
-                  <Field label={t("用户名")}>
+                  <FormItem label={t("用户名")}>
                     <Input
                       value={username}
                       autoComplete="username"
@@ -210,9 +210,9 @@ export function DesktopLoginPage() {
                       placeholder={t("请输入用户名")}
                       onChange={(event) => setUsername(event.target.value)}
                     />
-                  </Field>
+                  </FormItem>
                   <div style={{marginTop: 14}}>
-                    <Field label={t("密码")}>
+                    <FormItem label={t("密码")}>
                       <Input.Password
                         value={password}
                         autoComplete="current-password"
@@ -220,7 +220,7 @@ export function DesktopLoginPage() {
                         placeholder={t("请输入密码")}
                         onChange={(event) => setPassword(event.target.value)}
                       />
-                    </Field>
+                    </FormItem>
                   </div>
                   <Button
                     type="primary"

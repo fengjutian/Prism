@@ -7,11 +7,11 @@ import {
   Input,
   Modal,
   Select,
-  Space,
+  Inline,
   Table,
   Tag,
   Tooltip,
-  Typography,
+  Text,
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {Archive, CircleHelp, Download, Eye, RefreshCw} from "lucide-react";
@@ -131,14 +131,14 @@ export function ArtifactPanel({
       dataIndex: "size_bytes",
       key: "size_bytes",
       width: 90,
-      render: (value: number) => <Typography.Text type="secondary">{fileSize(value)}</Typography.Text>,
+      render: (value: number) => <Text type="secondary">{fileSize(value)}</Text>,
     },
     {
       title: t("生成时间"),
       dataIndex: "created_at",
       key: "created_at",
       width: 170,
-      render: (value: string) => <Typography.Text type="secondary">{time(value, language)}</Typography.Text>,
+      render: (value: string) => <Text type="secondary">{time(value, language)}</Text>,
     },
     {
       title: t("产物 ID"),
@@ -147,7 +147,7 @@ export function ArtifactPanel({
       width: 120,
       render: (value: string) => (
         <Tooltip title={value}>
-          <Typography.Text code>{value.slice(0, 8)}</Typography.Text>
+          <Text code>{value.slice(0, 8)}</Text>
         </Tooltip>
       ),
     },
@@ -157,7 +157,7 @@ export function ArtifactPanel({
       width: 170,
       align: "right",
       render: (_, item) => (
-        <Space size={4}>
+        <Inline size={4}>
           <Button
             size="small"
             icon={<Download size={14} aria-hidden="true" />}
@@ -185,7 +185,7 @@ export function ArtifactPanel({
             </Button>
           )}
           <CopyButton value={item.id} label={t("复制 ID")} size="small" onError={onError} />
-        </Space>
+        </Inline>
       ),
     },
   ];
@@ -284,9 +284,9 @@ export function ArtifactPanel({
         title={preview?.filename}
       >
         <div className="watermark-host">
-          <Typography.Paragraph type="secondary">
+          <Text as="p" type="secondary">
             {t("Word 文档已转成 Markdown（不保留图片与版面）。")}
-          </Typography.Paragraph>
+          </Text>
           <pre
             style={{
               maxHeight: "60vh",

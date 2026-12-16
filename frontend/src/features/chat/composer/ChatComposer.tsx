@@ -3,7 +3,7 @@ import {Button} from "@prism/ui";
 import {useEffect, useId, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent, ReactNode} from "react";
-import {MessageInput} from "@chatscope/chat-ui-kit-react";
+import {ChatMessageInput as MessageInput} from "@prism/ui";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
 import {ArrowUp, Database, Filter, Square, SquareTerminal, Terminal} from "lucide-react";
 import {Input, PopoverPrimitive as Popover, Select} from "@prism/ui";

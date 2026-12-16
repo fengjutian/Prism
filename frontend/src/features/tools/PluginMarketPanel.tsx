@@ -1,5 +1,5 @@
 import {useMemo, useState} from "react";
-import {Button, Empty, Input, List, Pagination, Select, Space, Tag, Typography, Upload} from "@prism/ui";
+import {Button, Empty, Input, List, Pagination, Select, Inline, Tag, Text, Upload} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import type {MarketPlugin} from "../../types";
 
@@ -79,10 +79,10 @@ export function PluginMarketPanel({
 
   return (
     <>
-      <Typography.Paragraph type="secondary">
+      <Text as="p" type="secondary">
         {t("市场里的插件包由运维投放；安装等于把可执行代码放到服务端，只有平台超管能做。")}
-      </Typography.Paragraph>
-      <Space style={{marginBottom: 10}} wrap>
+      </Text>
+      <Inline style={{marginBottom: 10}} wrap>
         <Input
           size="small"
           style={{width: 220}}
@@ -126,9 +126,7 @@ export function PluginMarketPanel({
           {t("刷新")}
         </Button>
         {visibleMarket.length !== market.length && (
-          <Typography.Text type="secondary">
-            {t("显示 {0} / {1} 个", visibleMarket.length, market.length)}
-          </Typography.Text>
+          <Text type="secondary">{t("显示 {0} / {1} 个", visibleMarket.length, market.length)}</Text>
         )}
         {canManageMarket && (
           <Upload
@@ -142,7 +140,7 @@ export function PluginMarketPanel({
             <Button size="small">{t("上传插件包")}</Button>
           </Upload>
         )}
-      </Space>
+      </Inline>
       <List
         size="small"
         loading={marketLoading}
@@ -201,7 +199,7 @@ export function PluginMarketPanel({
           >
             <List.Item.Meta
               title={
-                <Space size={6} wrap>
+                <Inline size={6} wrap>
                   <span>
                     {item.icon} {item.title}
                   </span>
@@ -211,7 +209,7 @@ export function PluginMarketPanel({
                   {item.kind !== "tool" && (
                     <Tag color="blue">{item.kind === "skill" ? t("技能") : t("钩子")}</Tag>
                   )}
-                </Space>
+                </Inline>
               }
               description={
                 <>

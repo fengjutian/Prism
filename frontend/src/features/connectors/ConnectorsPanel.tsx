@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {confirmDialog, Alert, App, Button, Card, Empty, Input, Modal, Select, Tag, Typography} from "@prism/ui";
+import {confirmDialog, Alert, App, Button, Card, Empty, Input, Modal, Select, Tag, Text} from "@prism/ui";
 import {Plug} from "lucide-react";
 import {api} from "../../api";
 import type {Connector, ConnectorInstance} from "../../types";
@@ -180,7 +180,7 @@ export function ConnectorsPanel({onError}: {onError?: (error: unknown) => void} 
     }
   };
 
-  if (loading) return <Typography.Text type="secondary">{t("加载中…")}</Typography.Text>;
+  if (loading) return <Text type="secondary">{t("加载中…")}</Text>;
   if (!catalog.length) return <Empty description={t("没有可用的连接器")} />;
 
   return (
@@ -361,9 +361,7 @@ export function ConnectorsPanel({onError}: {onError?: (error: unknown) => void} 
             </label>
           ))}
           {entry?.auth_kind === "oauth2" && (
-            <Typography.Text type="secondary">
-              {t("点击「连接」后会跳转到厂商页面完成授权。")}
-            </Typography.Text>
+            <Text type="secondary">{t("点击「连接」后会跳转到厂商页面完成授权。")}</Text>
           )}
           {formError && <Alert type="error" showIcon message={formError} />}
         </div>

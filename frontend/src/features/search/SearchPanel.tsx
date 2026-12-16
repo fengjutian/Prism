@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Button, Card, Empty, Input, List, Tag, Typography} from "@prism/ui";
+import {Button, Card, Empty, Input, List, Tag, Heading, Text} from "@prism/ui";
 import {api, type SearchHit} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -54,9 +54,9 @@ export function SearchPanel({
   return (
     <section className="workspace-page" aria-label={t("工作区搜索")}>
       <Card size="small">
-        <Typography.Paragraph type="secondary">
+        <Text as="p" type="secondary">
           {t("搜索 Agent、会话、消息、记忆、文档和产物")}
-        </Typography.Paragraph>
+        </Text>
         <Input.Search
           id="workspace-search"
           size="large"
@@ -85,7 +85,7 @@ export function SearchPanel({
               if (!hits.length) return null;
               return (
                 <div key={group.kind} className="search-group">
-                  <Typography.Title level={5}>{t(group.label)}</Typography.Title>
+                  <Heading level={5}>{t(group.label)}</Heading>
                   <List
                     size="small"
                     loading={opening}
@@ -98,8 +98,8 @@ export function SearchPanel({
                           disabled={opening}
                           onClick={() => void open(hit)}
                         >
-                          {hit.title && <Typography.Text strong>{hit.title}</Typography.Text>}
-                          {hit.excerpt && <Typography.Text type="secondary">{hit.excerpt}</Typography.Text>}
+                          {hit.title && <Text strong>{hit.title}</Text>}
+                          {hit.excerpt && <Text type="secondary">{hit.excerpt}</Text>}
                         </Button>
                       </List.Item>
                     )}

@@ -5,7 +5,7 @@ import {
   Button,
   Card,
   Empty,
-  Field,
+  FormItem,
   Input,
   Modal,
   Popconfirm,
@@ -13,7 +13,7 @@ import {
   Switch,
   Table,
   Tag,
-  Typography,
+  Text,
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {Plus} from "lucide-react";
@@ -105,10 +105,10 @@ export function ApiKeysPage() {
       key: "name",
       render: (value: string, row) => (
         <div className="skill-cell">
-          <Typography.Text strong>{value}</Typography.Text>
-          <Typography.Text type="secondary">
-            <Typography.Text code>{row.key_prefix}…</Typography.Text>
-          </Typography.Text>
+          <Text strong>{value}</Text>
+          <Text type="secondary">
+            <Text code>{row.key_prefix}…</Text>
+          </Text>
         </div>
       ),
     },
@@ -150,7 +150,7 @@ export function ApiKeysPage() {
       dataIndex: "created_at",
       key: "created_at",
       width: 180,
-      render: (value: string) => <Typography.Text type="secondary">{time(value, language)}</Typography.Text>,
+      render: (value: string) => <Text type="secondary">{time(value, language)}</Text>,
     },
     {
       title: t("最近使用"),
@@ -158,11 +158,7 @@ export function ApiKeysPage() {
       key: "last_used_at",
       width: 180,
       render: (value: string | null) =>
-        value ? (
-          <Typography.Text type="secondary">{time(value, language)}</Typography.Text>
-        ) : (
-          <Typography.Text type="secondary">—</Typography.Text>
-        ),
+        value ? <Text type="secondary">{time(value, language)}</Text> : <Text type="secondary">—</Text>,
     },
   ];
 
@@ -213,21 +209,21 @@ export function ApiKeysPage() {
         onCancel={() => setCreatingOpen(false)}
       >
         <div className="ui-dialog-form">
-          <Field label={t("名称")} error={formError || undefined}>
+          <FormItem label={t("名称")} error={formError || undefined}>
             <Input
               maxLength={120}
               placeholder="ci-viewer"
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
-          </Field>
-          <Field label={t("角色")}>
+          </FormItem>
+          <FormItem label={t("角色")}>
             <Select
               value={role}
               onChange={setRole}
               options={ROLES.map((item) => ({value: item, label: item}))}
             />
-          </Field>
+          </FormItem>
         </div>
       </Modal>
 
@@ -249,9 +245,9 @@ export function ApiKeysPage() {
           message={t("这个明文只显示一次，关掉后无法再次查看。")}
         />
         <div className="created-key">
-          <Typography.Text code style={{wordBreak: "break-all"}}>
+          <Text code style={{wordBreak: "break-all"}}>
             {createdKey}
-          </Typography.Text>
+          </Text>
           <Button
             size="small"
             onClick={() => {

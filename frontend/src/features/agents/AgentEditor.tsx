@@ -9,15 +9,15 @@ import {
   Checkbox,
   Drawer,
   Empty,
-  Field,
+  FormItem,
   Input,
   List,
   Modal,
   Select,
   Slider,
-  Space,
+  Inline,
   Tag,
-  Typography,
+  Text,
 } from "@prism/ui";
 import {api} from "../../api";
 import {AgentMcpSettings} from "./AgentMcpSettings";
@@ -440,13 +440,13 @@ export function AgentEditor({
       onClose={onClose}
       destroyOnHidden
       extra={
-        <Space>
+        <Inline>
           {agent && <Button onClick={() => void openVersions()}>{t("版本历史")}</Button>}
           <Button onClick={onClose}>{t("取消")}</Button>
           <Button type="primary" loading={saving} onClick={() => void save()}>
             {t("保存")}
           </Button>
-        </Space>
+        </Inline>
       }
     >
       <div className="ui-dialog-form">
@@ -476,23 +476,23 @@ export function AgentEditor({
           />
         )}
         {agent && (
-          <Typography.Paragraph type="secondary">
+          <Text as="p" type="secondary">
             {t("头像、欢迎语与快捷提示在")}{" "}
             <Link to={`/studio?agent=${agent.id}`} onClick={onClose}>
               {t("Agent Studio")}
             </Link>{" "}
             {t("里编辑。")}
-          </Typography.Paragraph>
+          </Text>
         )}
-        <Field label={t("名称")} error={formError || undefined}>
+        <FormItem label={t("名称")} error={formError || undefined}>
           <Input
             maxLength={120}
             placeholder="my-agent"
             value={draft.name}
             onChange={(event) => updateDraft({name: event.target.value})}
           />
-        </Field>
-        <Field label={t("描述")}>
+        </FormItem>
+        <FormItem label={t("描述")}>
           <Input.TextArea
             rows={2}
             maxLength={2000}
@@ -500,8 +500,8 @@ export function AgentEditor({
             value={draft.description ?? ""}
             onChange={(event) => updateDraft({description: event.target.value})}
           />
-        </Field>
-        <Field
+        </FormItem>
+        <FormItem
           label={t("模型")}
           extra={
             <div style={{display: "grid", gap: 8, marginTop: 10}}>
@@ -527,13 +527,13 @@ export function AgentEditor({
             onChange={(value) => updateDraft({model: value})}
             placeholder={t("选择模型或直接输入")}
           />
-        </Field>
-        <Field
+        </FormItem>
+        <FormItem
           label={t("数据级别上限")}
           extra={
-            <Typography.Text type="secondary">
+            <Text type="secondary">
               {t("超过上限的数据不会进入这个 Agent 的上下文；默认 L4（不限制）。")}
-            </Typography.Text>
+            </Text>
           }
         >
           <Select
@@ -547,13 +547,11 @@ export function AgentEditor({
               {value: "L4", label: `L4 · ${t("绝密（不限制）")}`},
             ]}
           />
-        </Field>
-        <Field
+        </FormItem>
+        <FormItem
           label={t("技能绑定")}
           extra={
-            <Typography.Text type="secondary">
-              {t("每个 Agent 最多绑定 20 个技能，运行时会追加到系统提示词后面。")}
-            </Typography.Text>
+            <Text type="secondary">{t("每个 Agent 最多绑定 20 个技能，运行时会追加到系统提示词后面。")}</Text>
           }
         >
           {skills.length ? (
@@ -570,10 +568,10 @@ export function AgentEditor({
               ))}
             </div>
           ) : (
-            <Typography.Text type="secondary">{t("还没有技能，可先到「技能」页导入。")}</Typography.Text>
+            <Text type="secondary">{t("还没有技能，可先到「技能」页导入。")}</Text>
           )}
-        </Field>
-        <Field label={t("默认知识库")} extra={t("会话手选的知识库优先，每轮最多检索 5 个可读库。")}>
+        </FormItem>
+        <FormItem label={t("默认知识库")} extra={t("会话手选的知识库优先，每轮最多检索 5 个可读库。")}>
           <Select
             mode="multiple"
             allowClear
@@ -593,13 +591,13 @@ export function AgentEditor({
                 .map((id) => ({value: id, label: id})),
             ]}
           />
-        </Field>
-        <Field
+        </FormItem>
+        <FormItem
           label={t("凭据绑定")}
           extra={
-            <Typography.Text type="secondary">
+            <Text type="secondary">
               {t("只有绑定过的凭据才能在工具参数里用 {{secret:名称}} 引用；凭据本身在「凭据」页维护。")}
-            </Typography.Text>
+            </Text>
           }
         >
           <Select
@@ -613,9 +611,9 @@ export function AgentEditor({
               label: `${secret.name} · v${secret.key_version}`,
             }))}
           />
-        </Field>
+        </FormItem>
         {agent && (
-          <Field label={t("运行时人设")} extra={personaError ? t("无法加载人设目录") : undefined}>
+          <FormItem label={t("运行时人设")} extra={personaError ? t("无法加载人设目录") : undefined}>
             <Select
               disabled={personaOptions.length === 0}
               value={draft.persona_code ?? "none"}
@@ -628,15 +626,15 @@ export function AgentEditor({
               ]}
               onChange={(value) => updateDraft({persona_code: value === "none" ? null : String(value)})}
             />
-          </Field>
+          </FormItem>
         )}
-        <Field
+        <FormItem
           label={t("系统提示词")}
           extra={
-            <Typography.Text type="secondary">
+            <Text type="secondary">
               {t("技能指令会在运行时追加到系统提示词后面，这里只写基础人设与规则。")}
               {promptLimit ? ` ${t("上限 {0} 字符。", String(promptLimit))}` : ""}
-            </Typography.Text>
+            </Text>
           }
         >
           <Input.TextArea
@@ -646,7 +644,7 @@ export function AgentEditor({
             value={draft.system_prompt}
             onChange={(event) => updateDraft({system_prompt: event.target.value})}
           />
-        </Field>
+        </FormItem>
         {open && agent && <AgentMcpSettings key={agent.id} agentId={agent.id} />}
       </div>
 
@@ -696,13 +694,13 @@ export function AgentEditor({
                 >
                   <List.Item.Meta
                     title={
-                      <Space>
+                      <Inline>
                         <Tag color={release.channel === "stable" ? "success" : "warning"}>
                           {release.channel === "stable" ? t("稳定版") : t("灰度")}
                         </Tag>
                         <span>v{release.version}</span>
-                        {release.label && <Typography.Text type="secondary">{release.label}</Typography.Text>}
-                      </Space>
+                        {release.label && <Text type="secondary">{release.label}</Text>}
+                      </Inline>
                     }
                     description={
                       release.channel === "canary" ? (
@@ -716,12 +714,12 @@ export function AgentEditor({
                             onAfterChange={(value) => void setTraffic(release, value)}
                             tooltip={{formatter: (value) => `${value}%`}}
                           />
-                          <Typography.Text type="secondary">
+                          <Text type="secondary">
                             {t("灰度 {0}% · 其余走稳定版", release.traffic_percent)}
-                          </Typography.Text>
+                          </Text>
                         </div>
                       ) : (
-                        <Typography.Text type="secondary">{t("全量流量")}</Typography.Text>
+                        <Text type="secondary">{t("全量流量")}</Text>
                       )
                     }
                   />
@@ -729,15 +727,15 @@ export function AgentEditor({
               )}
             />
           ) : (
-            <Typography.Text type="secondary">
+            <Text type="secondary">
               {activeStable
                 ? t("还没有生效的发布。")
                 : t("还没有发布：先存一版，再点「发布」把某一版定为稳定版。")}
-            </Typography.Text>
+            </Text>
           )}
         </Card>
 
-        <Space.Compact style={{width: "100%", marginBottom: 12}}>
+        <Inline.Compact style={{width: "100%", marginBottom: 12}}>
           <Input
             value={label}
             onChange={(event) => setLabel(event.target.value)}
@@ -747,12 +745,12 @@ export function AgentEditor({
           <Button type="primary" loading={busyVersion === "__new__"} onClick={() => void snapshot()}>
             {t("存一版")}
           </Button>
-        </Space.Compact>
-        <Typography.Paragraph type="secondary">
+        </Inline.Compact>
+        <Text as="p" type="secondary">
           {t(
             "每次保存后自动存版；回滚只恢复名称、描述、系统提示词、模型与技能绑定，不改工具授权。发布之后线上以发布快照为准。",
           )}
-        </Typography.Paragraph>
+        </Text>
         <List
           loading={loadingVersions}
           dataSource={versions}
@@ -790,20 +788,20 @@ export function AgentEditor({
             >
               <List.Item.Meta
                 title={
-                  <Space>
+                  <Inline>
                     <span>v{item.version}</span>
                     <Tag color={item.source === "manual" ? "blue" : "default"}>
                       {item.source === "manual" ? t("手动存档") : t("自动存档")}
                     </Tag>
                     {item.is_current && <Tag color="success">{t("生效中")}</Tag>}
-                    {item.label && <Typography.Text>{item.label}</Typography.Text>}
-                  </Space>
+                    {item.label && <Text>{item.label}</Text>}
+                  </Inline>
                 }
                 description={
-                  <Typography.Text type="secondary">
+                  <Text type="secondary">
                     {new Date(item.created_at).toLocaleString()}
                     {item.changed.length > 0 && ` · ${t("改动：{0}", item.changed.join(", "))}`}
-                  </Typography.Text>
+                  </Text>
                 }
               />
             </List.Item>

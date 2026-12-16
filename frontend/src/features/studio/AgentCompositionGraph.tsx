@@ -11,8 +11,7 @@ import {
   type Node,
   type NodeProps,
   type NodeTypes,
-} from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
+} from "@prism/ui";
 import {Bot, Cpu, KeyRound, ListChecks, MessageSquareText, Sparkles, Wrench} from "lucide-react";
 import type {Agent, AgentTool} from "../../types";
 import "./compositionGraph.css";

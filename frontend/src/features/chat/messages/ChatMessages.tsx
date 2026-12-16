@@ -1,5 +1,9 @@
 import {UnstyledButton} from "@prism/ui";
-import {Avatar, Message as CsMessage, TypingIndicator} from "@chatscope/chat-ui-kit-react";
+import {
+  ChatAvatar as Avatar,
+  ChatMessage as CsMessage,
+  ChatTypingIndicator as TypingIndicator,
+} from "@prism/ui";
 import {memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react";
 import type {ReactNode} from "react";
 import {Link} from "react-router-dom";

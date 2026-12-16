@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {getApiBase} from "../../client/config";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Card, Checkbox, Field, Input} from "@prism/ui";
+import {Button, Card, Checkbox, FormItem, Input} from "@prism/ui";
 
 type Publication = {enabled: boolean};
 type TestReply = {assistant_message?: {content: string}; approval_id?: string};
@@ -60,12 +60,12 @@ export function AgentMcpSettings({agentId}: {agentId: string}) {
       </Checkbox>
       {publication?.enabled && (
         <>
-          <Field label={t("连接地址")}>
+          <FormItem label={t("连接地址")}>
             <Input readOnly value={url} />
-          </Field>
-          <Field label={t("工具名称")}>
+          </FormItem>
+          <FormItem label={t("工具名称")}>
             <Input readOnly value={`agent_${agentId}`} />
-          </Field>
+          </FormItem>
           <p>Streamable HTTP · Authorization: Bearer &lt;API Key&gt;</p>
           <Button
             onClick={() =>
@@ -86,9 +86,9 @@ export function AgentMcpSettings({agentId}: {agentId: string}) {
           >
             {t("复制连接配置")}
           </Button>
-          <Field label={t("测试提示词")}>
+          <FormItem label={t("测试提示词")}>
             <Input value={prompt} onChange={(event) => setPrompt(event.target.value)} />
-          </Field>
+          </FormItem>
           <Button disabled={busy || !prompt.trim()} onClick={() => void submit()}>
             {t("测试调用（Ask 模式）")}
           </Button>

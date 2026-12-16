@@ -5,7 +5,7 @@ import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
 import {ArtifactImage, ArtifactThumbnail} from "@shared/app/ArtifactImage";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
-import {Button, Drawer, Modal, Space, Spin, Tabs} from "@prism/ui";
+import {Button, Drawer, Modal, Inline, Spin, Tabs} from "@prism/ui";
 import {useUi} from "../../../stores/ui";
 import type {Artifact, ArtifactPreview, WorkspaceChanges} from "../../../types";
 import {WorkspaceBrowser} from "./WorkspaceBrowser";
@@ -170,7 +170,7 @@ export function ChatArtifacts({
                               <small className="muted">
                                 {fileSize(entry.size)} · {time(entry.modified_at, language)}
                               </small>
-                              <Space size={4}>
+                              <Inline size={4}>
                                 {isImageArtifact(entry.path) && (
                                   <Button size="small" onClick={() => void previewLocal(entry.path, name)}>
                                     {t("预览")}
@@ -187,7 +187,7 @@ export function ChatArtifacts({
                                 >
                                   {t("下载")}
                                 </Button>
-                              </Space>
+                              </Inline>
                             </li>
                           );
                         })}
@@ -245,7 +245,7 @@ export function ChatArtifacts({
                                   {item.tool_name} · {fileSize(item.size_bytes)} ·{" "}
                                   {time(item.created_at, language)}
                                 </small>
-                                <Space wrap>
+                                <Inline wrap>
                                   {image && (
                                     <Button variant="text" size="small" onClick={() => setImagePreview(item)}>
                                       {t("预览")}
@@ -281,7 +281,7 @@ export function ChatArtifacts({
                                   >
                                     {t("添加为输入")}
                                   </Button>
-                                </Space>
+                                </Inline>
                               </div>
                             </li>
                           );
