@@ -371,7 +371,12 @@ export function ChatPanel({
                 <Bot size={24} strokeWidth={1.75} />
               </span>
               <h2>{activeAgent?.name ?? t("还没有 Agent")}</h2>
-              {activeAgent && <ToolPreflight agentId={activeAgent.id} mode={mode} />}
+              {activeAgent && (
+                <div className="chat-welcome-actions">
+                  <AgentOverview agent={activeAgent} />
+                  <ToolPreflight agentId={activeAgent.id} mode={mode} />
+                </div>
+              )}
               {/* 专家的欢迎语与快捷提示：新工作区的默认 Agent 就是专家，
                 这两块内容随模板落库（见 expert_meta），这里只负责呈现。 */}
               {activeAgent?.welcome_message && (

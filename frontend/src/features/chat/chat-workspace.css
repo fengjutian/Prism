@@ -469,6 +469,12 @@
 .chat-welcome-hero {
   flex: none;
 }
+.chat-welcome-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 .chat-workspace .welcome h2 {
   margin-block: 14px 24px;
   font-size: 26px;
