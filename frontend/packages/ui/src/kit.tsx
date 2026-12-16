@@ -22,6 +22,7 @@ export {Select} from "./form/select";
 export type {SelectProps} from "./form/select";
 export {Slider} from "./form/slider";
 export {Switch} from "./form/switch";
+export {RadioGroup, RadioGroupItem, Textarea} from "./form/radio";
 export {Upload} from "./form/upload";
 export type {UploadProps} from "./form/upload";
 
@@ -37,12 +38,14 @@ export {Spin} from "./data/spin";
 export {Tag} from "./data/tag";
 export type {TagColor} from "./data/tag";
 export {Pagination, Table} from "./data/table";
+export {SimpleTable} from "./data/simpleTable";
 export type {ColumnType, PaginationProps, TableColumnsType, TableProps} from "./data/table";
 
 /* ---------------- overlay ---------------- */
 export {confirmDialog} from "./overlay/confirm";
 export type {ConfirmOptions} from "./overlay/confirm";
 export {Drawer} from "./overlay/drawer";
+export {Dialog} from "./overlay/dialog";
 export {Dropdown} from "./overlay/dropdown";
 export {Modal} from "./overlay/modal";
 export {Popconfirm} from "./overlay/popconfirm";
