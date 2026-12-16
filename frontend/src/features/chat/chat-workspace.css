@@ -62,11 +62,14 @@
   padding: 0;
   font: inherit;
   font-size: 13px;
+  font-weight: 450;
+  color: color-mix(in srgb, var(--ink) 72%, var(--muted));
   border-radius: 8px;
 }
 .session-list .session.active {
   background: var(--accent-soft);
   font-weight: 600;
+  color: var(--accent);
 }
 .session-list .session-open {
   /* 原生 button 默认 text-align:center，只写 justify-content 不会生效（它本身不是
@@ -197,6 +200,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.chat-title b {
+  color: color-mix(in srgb, var(--ink) 82%, var(--muted));
+  font-weight: 600;
 }
 .chat-head .chat-title small {
   margin-top: 0;

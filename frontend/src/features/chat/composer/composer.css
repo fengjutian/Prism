@@ -3,6 +3,7 @@
    用户还在看自己打的字，却找不到输入框了。 */
 .composer {
   position: relative;
+  container-type: inline-size;
 }
 .slash-menu {
   position: absolute;
@@ -447,6 +448,47 @@
 }
 .composer-assist.ui-button svg {
   color: currentColor;
+}
+
+/* 会话侧栏展开后输入卡会明显变窄：保留所有动作，但把次要说明收成图标，
+   让模型、模式、斜杠命令和发送按钮仍完整留在同一行。 */
+@container (max-width: 850px) {
+  .composer .attachment-hint {
+    display: none;
+  }
+
+  .composer-assist.ui-button,
+  .composer-tools .composer-attachment-button {
+    width: 34px;
+    padding-inline: 0;
+    font-size: 0;
+  }
+
+  .composer-assist.ui-button > span,
+  .composer-tools .composer-attachment-button > span {
+    justify-content: center;
+  }
+
+  .composer-assist.ui-button svg,
+  .composer-tools .composer-attachment-button svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .composer-model {
+    flex-basis: 180px;
+    width: 180px;
+    max-width: 180px;
+  }
+
+  .composer-model .ui-select-trigger {
+    max-width: 180px;
+  }
+
+  .composer-tools > .ui-select {
+    flex-basis: 80px;
+    width: 80px;
+  }
 }
 /* 建议弹窗底部：重新生成 / 取消 / 应用建议 三个动作靠右排一行。 */
 .text-assist-actions {
