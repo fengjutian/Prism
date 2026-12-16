@@ -62,7 +62,20 @@
   color: var(--accent);
 }
 
-.model-provider-card span,
+.model-provider-card > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.model-provider-card > span > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.model-provider-card strong,
 .model-provider-card small {
   display: block;
 }

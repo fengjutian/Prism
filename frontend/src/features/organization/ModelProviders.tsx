@@ -2,7 +2,7 @@ import {Checkbox, Textarea} from "@prism/ui";
 import {useEffect, useMemo, useState} from "react";
 import {ArrowRight, Plus, Plug, Trash2} from "lucide-react";
 import {api} from "../../api";
-import {Button, Modal, Input, BasicTable, UnstyledButton} from "@prism/ui";
+import {Button, Modal, Input, BasicTable} from "@prism/ui";
 import {App, Select as ModelSelect, Tabs} from "@prism/ui";
 import type {LocalModelProvider, ModelFailoverPolicy, ModelFailoverRule, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -361,7 +361,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                     {presets.map((preset) => {
                       const existing = providers.find((item) => item.id === preset.id);
                       return (
-                        <UnstyledButton
+                        <Button
                           key={preset.id}
                           className="model-provider-card"
                           disabled={loading || !!loadError}
@@ -373,7 +373,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                             <strong>{preset.name}</strong>
                             <small>{t(existing ? "编辑" : "配置")}</small>
                           </span>
-                        </UnstyledButton>
+                        </Button>
                       );
                     })}
                   </div>
