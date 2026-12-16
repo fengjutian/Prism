@@ -452,7 +452,7 @@
   box-shadow: 0 6px 20px rgb(15 23 42 / 6%);
 }
 .chat-workspace .chat:has(> .welcome) {
-  background: var(--subtle);
+  background: var(--surface);
   border-color: transparent;
   overflow-y: auto;
 }
