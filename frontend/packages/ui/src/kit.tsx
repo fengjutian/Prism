@@ -26,6 +26,9 @@ export {Switch} from "./form/switch";
 export {RadioGroup, RadioGroupItem, Textarea} from "./form/radio";
 export {Upload} from "./form/upload";
 export type {UploadProps} from "./form/upload";
+export {DatePicker, DateRangePicker, DateTimePicker, TimePicker} from "./form/date";
+export {Form, FormItem, useFormContext} from "./form/form";
+export type {FormItemProps, FormProps} from "./form/form";
 
 /* ---------------- data ---------------- */
 export {Avatar, Empty} from "./data/empty";
@@ -39,6 +42,10 @@ export {Spin} from "./data/spin";
 export {Tag} from "./data/tag";
 export type {TagColor} from "./data/tag";
 export {Pagination, Table} from "./data/table";
+export {DataTable} from "./data/dataTable";
+export type {DataTableProps} from "./data/dataTable";
+export {Tree} from "./data/tree";
+export type {TreeNode, TreeProps} from "./data/tree";
 export {SimpleTable} from "./data/simpleTable";
 export type {ColumnType, PaginationProps, TableColumnsType, TableProps} from "./data/table";
 
@@ -51,6 +58,8 @@ export {Dropdown} from "./overlay/dropdown";
 export {Modal} from "./overlay/modal";
 export {Popconfirm} from "./overlay/popconfirm";
 export {Tooltip} from "./overlay/tooltip";
+export {CommandMenu, ContextMenu, Popover} from "./overlay/popover";
+export type {CommandMenuProps, MenuCommand, PopoverProps} from "./overlay/popover";
 
 /* ---------------- nav ---------------- */
 export {Collapse} from "./nav/collapse";
@@ -65,10 +74,27 @@ export {Card} from "./layout/card";
 export {Grid} from "./layout/grid";
 export {Space} from "./layout/space";
 export {Typography} from "./layout/typography";
+export {ActionBar, FilterBar, PageHeader} from "./layout/page";
 
 /* ---------------- feedback ---------------- */
 export {Alert} from "./feedback/alert";
 export {App, UIApp} from "./feedback/app";
+export {notification, toast} from "./feedback/toast";
+export type {NotificationOptions, ToastKind, ToastOptions} from "./feedback/toast";
+
+/* ---------------- AI ---------------- */
+export {
+  ContextChip,
+  ExecutionTimeline,
+  MessageBubble,
+  MessageList,
+  PromptInput,
+  RunStatus,
+  StreamingText,
+  ThinkingIndicator,
+  ToolCallCard,
+  useStreamingText,
+} from "./ai/components";
 
 /* ---------------- 文案 ---------------- */
 export {enUS, UiLocaleProvider, zhCN} from "./internal/locale";
