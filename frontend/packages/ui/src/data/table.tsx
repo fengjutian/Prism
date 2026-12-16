@@ -107,7 +107,11 @@ export type TableProps<T> = {
   sorting?: {value?: TableSort[]; onChange?: (value: TableSort[]) => void; multiple?: boolean};
   filters?: {value?: TableFilters; onChange?: (value: TableFilters) => void; manual?: boolean};
   globalFilter?: {value?: string; onChange?: (value: string) => void; manual?: boolean; placeholder?: string};
-  columnVisibility?: {value?: ColumnVisibilityState; onChange?: (value: ColumnVisibilityState) => void; chooser?: boolean};
+  columnVisibility?: {
+    value?: ColumnVisibilityState;
+    onChange?: (value: ColumnVisibilityState) => void;
+    chooser?: boolean;
+  };
   columnOrder?: {value?: string[]; onChange?: (value: string[]) => void};
   resizableColumns?: boolean;
   expandable?: {
@@ -189,6 +193,7 @@ export function Table<T extends object>(props: TableProps<T>) {
   } = props;
   const uiLocale = useUiLocale();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const draggedColumn = useRef<string | null>(null);
   const pageBar = pagination || null;
   const keyOf = (record: T, index: number) =>
     typeof rowKey === "function" ? rowKey(record) : String((record as any)[rowKey] ?? index);
@@ -232,7 +237,9 @@ export function Table<T extends object>(props: TableProps<T>) {
   );
   const columnPinning = useMemo<ColumnPinningState>(
     () => ({
-      start: columns.flatMap((column, index) => (column.fixed === "left" ? [columnKeyOf(column, index)] : [])),
+      start: columns.flatMap((column, index) =>
+        column.fixed === "left" ? [columnKeyOf(column, index)] : [],
+      ),
       end: columns.flatMap((column, index) => (column.fixed === "right" ? [columnKeyOf(column, index)] : [])),
     }),
     [columns],
@@ -255,7 +262,10 @@ export function Table<T extends object>(props: TableProps<T>) {
         accessorFn: (record) => (field == null ? undefined : (record as any)[field]),
         enableSorting: Boolean(column.sorter),
         sortFn: column.sorter
-          ? (a, b) => (typeof column.sorter === "function" ? column.sorter(a.original, b.original) : defaultCompare(a.original, b.original))
+          ? (a, b) =>
+              typeof column.sorter === "function"
+                ? column.sorter(a.original, b.original)
+                : defaultCompare(a.original, b.original)
           : undefined,
         enableColumnFilter: Boolean(column.filterable),
         enableGlobalFilter: column.searchable !== false && field != null,
@@ -303,7 +313,9 @@ export function Table<T extends object>(props: TableProps<T>) {
     manualFiltering: Boolean(filters?.manual || globalFilter?.manual),
     manualGrouping: Boolean(grouping?.manual),
     manualPagination: !pageBar?.client,
-    pageCount: pageBar ? Math.max(1, Math.ceil((pageBar.total ?? dataSource.length) / pageState.pageSize)) : undefined,
+    pageCount: pageBar
+      ? Math.max(1, Math.ceil((pageBar.total ?? dataSource.length) / pageState.pageSize))
+      : undefined,
     state: {
       sorting: sortingState,
       columnFilters: filterState,
@@ -366,7 +378,10 @@ export function Table<T extends object>(props: TableProps<T>) {
       if (!rowSelection) return;
       const next = resolveUpdater(updater, selectedState);
       const keys = Object.keys(next).filter((key) => next[key]);
-      rowSelection.onChange(keys, dataSource.filter((record, index) => next[keyOf(record, index)]));
+      rowSelection.onChange(
+        keys,
+        dataSource.filter((record, index) => next[keyOf(record, index)]),
+      );
     },
   });
 
@@ -427,7 +442,12 @@ export function Table<T extends object>(props: TableProps<T>) {
             if (meta?.expand) {
               return (
                 <td key={cell.id} className="ui-table-expand-cell">
-                  <button type="button" className="ui-table-expand" aria-expanded={row.getIsExpanded()} onClick={row.getToggleExpandedHandler()}>
+                  <button
+                    type="button"
+                    className="ui-table-expand"
+                    aria-expanded={row.getIsExpanded()}
+                    onClick={row.getToggleExpandedHandler()}
+                  >
                     {row.getIsExpanded() ? "−" : "+"}
                   </button>
                 </td>
@@ -439,28 +459,53 @@ export function Table<T extends object>(props: TableProps<T>) {
             if (cell.getIsPlaceholder()) content = null;
             else if (cell.getIsGrouped()) {
               content = (
-                <button type="button" className="ui-table-group-toggle" onClick={row.getToggleExpandedHandler()}>
+                <button
+                  type="button"
+                  className="ui-table-group-toggle"
+                  onClick={row.getToggleExpandedHandler()}
+                >
                   {row.getIsExpanded() ? "−" : "+"} {String(raw ?? "")} ({row.subRows.length})
                 </button>
               );
             } else if (cell.getIsAggregated() && source?.aggregatedRender) {
               content = source.aggregatedRender(raw, leafRecords);
             } else if (source?.editable && onCellChange) {
-              content = <Input size="small" defaultValue={raw == null ? "" : String(raw)} onBlur={(event) => onCellChange(record, cell.column.id, event.target.value)} />;
+              content = (
+                <input
+                  className="ui-table-cell-input"
+                  defaultValue={raw == null ? "" : String(raw)}
+                  onBlur={(event) => onCellChange(record, cell.column.id, event.target.value)}
+                />
+              );
             } else content = source?.render ? source.render(raw, record, displayIndex) : (raw as ReactNode);
             return (
               <td
                 key={cell.id}
                 className={cx(cell.column.getIsPinned() && "ui-table-cell-pinned")}
-                style={{textAlign: source?.align, width: cell.column.getSize(), minWidth: cell.column.getSize(), ...pinnedStyle(cell.column)}}
+                style={{
+                  textAlign: source?.align,
+                  width:
+                    source?.width ??
+                    (source?.resizable || resizableColumns ? cell.column.getSize() : undefined),
+                  minWidth: source?.resizable || resizableColumns ? cell.column.getSize() : undefined,
+                  ...pinnedStyle(cell.column),
+                }}
               >
-                {source?.ellipsis ? <span className="ui-cell-ellipsis" title={typeof raw === "string" ? raw : undefined}>{content}</span> : content}
+                {source?.ellipsis ? (
+                  <span className="ui-cell-ellipsis" title={typeof raw === "string" ? raw : undefined}>
+                    {content}
+                  </span>
+                ) : (
+                  content
+                )}
               </td>
             );
           })}
         </tr>
         {expandable && row.getIsExpanded() && !row.getIsGrouped() && (
-          <tr className="ui-table-expanded-row"><td colSpan={colSpan}>{expandable.expandedRowRender(record)}</td></tr>
+          <tr className="ui-table-expanded-row">
+            <td colSpan={colSpan}>{expandable.expandedRowRender(record)}</td>
+          </tr>
         )}
       </tbody>
     );
@@ -470,17 +515,30 @@ export function Table<T extends object>(props: TableProps<T>) {
     <div className={cx("ui-table-wrap", size && `ui-table-${size}`, className)} style={style}>
       {(globalFilter || columnVisibility?.chooser) && (
         <div className="ui-table-toolbar">
-          {globalFilter && <Input value={globalState} placeholder={globalFilter.placeholder ?? "Search"} onChange={(event) => table.setGlobalFilter(event.target.value)} />}
+          {globalFilter && (
+            <Input
+              value={globalState}
+              placeholder={globalFilter.placeholder ?? "Search"}
+              onChange={(event) => table.setGlobalFilter(event.target.value)}
+            />
+          )}
           {columnVisibility?.chooser && (
             <details className="ui-table-column-chooser">
               <summary>Columns</summary>
               <div className="ui-table-column-menu">
-                {table.getAllLeafColumns().filter((column) => column.id !== "__expand").map((column) => (
-                  <label key={column.id}>
-                    <input type="checkbox" checked={column.getIsVisible()} onChange={column.getToggleVisibilityHandler()} />
-                    {(column.columnDef.meta as PrismMeta<T> | undefined)?.source?.title ?? column.id}
-                  </label>
-                ))}
+                {table
+                  .getAllLeafColumns()
+                  .filter((column) => column.id !== "__expand")
+                  .map((column) => (
+                    <label key={column.id}>
+                      <input
+                        type="checkbox"
+                        checked={column.getIsVisible()}
+                        onChange={column.getToggleVisibilityHandler()}
+                      />
+                      {(column.columnDef.meta as PrismMeta<T> | undefined)?.source?.title ?? column.id}
+                    </label>
+                  ))}
               </div>
             </details>
           )}
@@ -489,9 +547,17 @@ export function Table<T extends object>(props: TableProps<T>) {
       <div
         ref={scrollRef}
         className="ui-table-scroll"
-        style={{overflowX: scroll?.x ? "auto" : undefined, overflowY: scroll?.y || virtual ? "auto" : undefined, maxHeight: virtual ? virtual.height : scroll?.y}}
+        style={{
+          overflowX: scroll?.x ? "auto" : undefined,
+          overflowY: scroll?.y || virtual ? "auto" : undefined,
+          maxHeight: virtual ? virtual.height : scroll?.y,
+        }}
       >
-        <table className="ui-table" aria-label={ariaLabel} style={scroll?.x ? {minWidth: scroll.x} : undefined}>
+        <table
+          className="ui-table"
+          aria-label={ariaLabel}
+          style={scroll?.x ? {minWidth: scroll.x} : undefined}
+        >
           <thead>
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
@@ -502,8 +568,15 @@ export function Table<T extends object>(props: TableProps<T>) {
                       className="ui-table-checkbox"
                       checked={table.getIsAllRowsSelected()}
                       aria-label={uiLocale.selectAll}
-                      ref={(node) => {if (node) node.indeterminate = table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected();}}
-                      onChange={() => table.toggleAllRowsSelected(!table.getIsAllRowsSelected(), {deselectAll: table.getIsAllRowsSelected()})}
+                      ref={(node) => {
+                        if (node)
+                          node.indeterminate = table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected();
+                      }}
+                      onChange={() =>
+                        table.toggleAllRowsSelected(!table.getIsAllRowsSelected(), {
+                          deselectAll: table.getIsAllRowsSelected(),
+                        })
+                      }
                     />
                   </th>
                 )}
@@ -515,16 +588,63 @@ export function Table<T extends object>(props: TableProps<T>) {
                     <th
                       key={header.id}
                       className={cx(header.column.getIsPinned() && "ui-table-cell-pinned")}
-                      style={{width: header.getSize(), minWidth: header.getSize(), textAlign: source?.align, ...pinnedStyle(header.column)}}
+                      draggable={Boolean(columnOrder) && !meta?.expand}
+                      onDragStart={() => {
+                        draggedColumn.current = header.column.id;
+                      }}
+                      onDragOver={(event) => {
+                        if (draggedColumn.current) event.preventDefault();
+                      }}
+                      onDrop={() => {
+                        const from = draggedColumn.current;
+                        const to = header.column.id;
+                        draggedColumn.current = null;
+                        if (!from || from === to) return;
+                        const current = table.getAllLeafColumns().map((column) => column.id);
+                        const targetIndex = current.indexOf(to);
+                        const next = current.filter((id) => id !== from);
+                        next.splice(targetIndex, 0, from);
+                        table.setColumnOrder(next);
+                      }}
+                      style={{
+                        width:
+                          source?.width ??
+                          (meta?.expand
+                            ? 42
+                            : source?.resizable || resizableColumns
+                              ? header.getSize()
+                              : undefined),
+                        minWidth: meta?.expand
+                          ? 42
+                          : source?.resizable || resizableColumns
+                            ? header.getSize()
+                            : undefined,
+                        textAlign: source?.align,
+                        ...pinnedStyle(header.column),
+                      }}
                       aria-sort={order ? (order === "asc" ? "ascending" : "descending") : undefined}
                     >
                       {meta?.expand ? null : header.column.getCanSort() ? (
-                        <button type="button" className={cx("ui-table-sort", order && "is-active")} onClick={header.column.getToggleSortingHandler()}>
-                          {source?.title}{order === "desc" ? <ArrowDown size={12} /> : <ArrowUp size={12} />}
+                        <button
+                          type="button"
+                          className={cx("ui-table-sort", order && "is-active")}
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {source?.title}
+                          {order === "desc" ? <ArrowDown size={12} /> : <ArrowUp size={12} />}
                         </button>
-                      ) : source?.title}
+                      ) : (
+                        source?.title
+                      )}
                       {header.column.getCanResize() && (
-                        <div role="separator" aria-orientation="vertical" className={cx("ui-table-resizer", header.column.getIsResizing() && "is-resizing")} onMouseDown={header.getResizeHandler()} onTouchStart={header.getResizeHandler()} onDoubleClick={() => header.column.resetSize()} />
+                        <div
+                          role="separator"
+                          aria-orientation="vertical"
+                          className={cx("ui-table-resizer", header.column.getIsResizing() && "is-resizing")}
+                          onMouseDown={header.getResizeHandler()}
+                          onTouchStart={header.getResizeHandler()}
+                          onDoubleClick={() => header.column.resetSize()}
+                        />
                       )}
                     </th>
                   );
@@ -536,32 +656,79 @@ export function Table<T extends object>(props: TableProps<T>) {
                 {selectionEnabled && <th />}
                 {visibleColumns.map((column) => {
                   const source = (column.columnDef.meta as PrismMeta<T> | undefined)?.source;
-                  return <th key={column.id} style={pinnedStyle(column)}>{source?.filterable && <Input size="small" value={String(column.getFilterValue() ?? "")} onChange={(event) => column.setFilterValue(event.target.value)} />}</th>;
+                  return (
+                    <th key={column.id} style={pinnedStyle(column)}>
+                      {source?.filterable && (
+                        <Input
+                          size="small"
+                          value={String(column.getFilterValue() ?? "")}
+                          onChange={(event) => column.setFilterValue(event.target.value)}
+                        />
+                      )}
+                    </th>
+                  );
                 })}
               </tr>
             )}
           </thead>
           {dataSource.length === 0 ? (
-            <tbody><tr className="ui-table-empty-row"><td colSpan={colSpan}>
-              {loading === "skeleton" ? (
-                <div className="ui-table-skeleton">{Array.from({length: 5}, (_, rowIndex) => <div key={rowIndex} className="ui-table-skeleton-row">{columns.map((column, index) => <Skeleton key={columnKeyOf(column, index)} width={index === 0 ? "40%" : "85%"} />)}</div>)}</div>
-              ) : loading ? <div className="ui-card-loading"><Spin /></div> : (locale?.emptyText ?? <Empty description={uiLocale.noData} />)}
-            </td></tr></tbody>
+            <tbody>
+              <tr className="ui-table-empty-row">
+                <td colSpan={colSpan}>
+                  {loading === "skeleton" ? (
+                    <div className="ui-table-skeleton">
+                      {Array.from({length: 5}, (_, rowIndex) => (
+                        <div key={rowIndex} className="ui-table-skeleton-row">
+                          {columns.map((column, index) => (
+                            <Skeleton key={columnKeyOf(column, index)} width={index === 0 ? "40%" : "85%"} />
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  ) : loading ? (
+                    <div className="ui-card-loading">
+                      <Spin />
+                    </div>
+                  ) : (
+                    (locale?.emptyText ?? <Empty description={uiLocale.noData} />)
+                  )}
+                </td>
+              </tr>
+            </tbody>
           ) : (
             <>
-              {topSpace > 0 && <tbody aria-hidden="true"><tr><td colSpan={colSpan} style={{height: topSpace, padding: 0}} /></tr></tbody>}
+              {topSpace > 0 && (
+                <tbody aria-hidden="true">
+                  <tr>
+                    <td colSpan={colSpan} style={{height: topSpace, padding: 0}} />
+                  </tr>
+                </tbody>
+              )}
               {renderedRows.map((row, index) => renderRow(row, virtualItems[index]?.index ?? index))}
-              {bottomSpace > 0 && <tbody aria-hidden="true"><tr><td colSpan={colSpan} style={{height: bottomSpace, padding: 0}} /></tr></tbody>}
+              {bottomSpace > 0 && (
+                <tbody aria-hidden="true">
+                  <tr>
+                    <td colSpan={colSpan} style={{height: bottomSpace, padding: 0}} />
+                  </tr>
+                </tbody>
+              )}
             </>
           )}
         </table>
       </div>
-      {loading === true && dataSource.length > 0 && <div className="ui-table-loading"><Spin /></div>}
+      {loading === true && dataSource.length > 0 && (
+        <div className="ui-table-loading">
+          <Spin />
+        </div>
+      )}
       {pageBar && (
         <Pagination
           current={pageState.pageIndex + 1}
           pageSize={pageState.pageSize}
-          total={pageBar.total ?? (pageBar.client ? table.getPrePaginatedRowModel().rows.length : dataSource.length)}
+          total={
+            pageBar.total ??
+            (pageBar.client ? table.getPrePaginatedRowModel().rows.length : dataSource.length)
+          }
           onChange={(page, pageSize) => table.setPagination({pageIndex: page - 1, pageSize})}
           pageSizeOptions={pageBar.pageSizeOptions}
           showTotal={pageBar.showTotal}
@@ -593,7 +760,15 @@ function pageWindow(current: number, pages: number): (number | "gap")[] {
   return out;
 }
 
-export function Pagination({current, pageSize, total, onChange, pageSizeOptions = [10, 20, 50], showTotal, className}: PaginationProps) {
+export function Pagination({
+  current,
+  pageSize,
+  total,
+  onChange,
+  pageSizeOptions = [10, 20, 50],
+  showTotal,
+  className,
+}: PaginationProps) {
   const locale = useUiLocale();
   const pages = Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
   const safeCurrent = Math.min(Math.max(1, current), pages);
@@ -601,10 +776,49 @@ export function Pagination({current, pageSize, total, onChange, pageSizeOptions 
   return (
     <div className={cx("ui-pagination", className)}>
       {showTotal && <span className="ui-pagination-total">{showTotal(total)}</span>}
-      <Select className="ui-pagination-size" value={pageSize} label={locale.pageSize} size="small" onChange={(value) => onChange(1, Number(value))} options={pageSizeOptions.map((option) => ({value: option, label: locale.pageSizeOption(option)}))} />
-      <button type="button" className="ui-pagination-step" onClick={() => go(safeCurrent - 1)} disabled={safeCurrent <= 1} aria-label={locale.prevPage}><ChevronLeft size={16} /></button>
-      {pageWindow(safeCurrent, pages).map((item, index) => item === "gap" ? <span key={`gap-${index}`} className="ui-pagination-gap">…</span> : <button key={item} type="button" className={cx("ui-pagination-page", item === safeCurrent && "is-active")} aria-current={item === safeCurrent ? "page" : undefined} onClick={() => go(item)}>{item}</button>)}
-      <button type="button" className="ui-pagination-step" onClick={() => go(safeCurrent + 1)} disabled={safeCurrent >= pages} aria-label={locale.nextPage}><ChevronRight size={16} /></button>
+      <Select
+        className="ui-pagination-size"
+        value={pageSize}
+        label={locale.pageSize}
+        size="small"
+        onChange={(value) => onChange(1, Number(value))}
+        options={pageSizeOptions.map((option) => ({value: option, label: locale.pageSizeOption(option)}))}
+      />
+      <button
+        type="button"
+        className="ui-pagination-step"
+        onClick={() => go(safeCurrent - 1)}
+        disabled={safeCurrent <= 1}
+        aria-label={locale.prevPage}
+      >
+        <ChevronLeft size={16} />
+      </button>
+      {pageWindow(safeCurrent, pages).map((item, index) =>
+        item === "gap" ? (
+          <span key={`gap-${index}`} className="ui-pagination-gap">
+            …
+          </span>
+        ) : (
+          <button
+            key={item}
+            type="button"
+            className={cx("ui-pagination-page", item === safeCurrent && "is-active")}
+            aria-current={item === safeCurrent ? "page" : undefined}
+            onClick={() => go(item)}
+          >
+            {item}
+          </button>
+        ),
+      )}
+      <button
+        type="button"
+        className="ui-pagination-step"
+        onClick={() => go(safeCurrent + 1)}
+        disabled={safeCurrent >= pages}
+        aria-label={locale.nextPage}
+      >
+        <ChevronRight size={16} />
+      </button>
     </div>
   );
 }

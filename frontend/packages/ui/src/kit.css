@@ -991,7 +991,7 @@
   color: var(--ink);
   vertical-align: middle;
 }
-.ui-table tbody tr:last-child td {
+.ui-table > tbody:last-of-type > tr:last-child td {
   border-bottom: 0;
 }
 .ui-table tbody tr:hover td {
@@ -1828,6 +1828,12 @@
 .ui-table thead th {
   position: relative;
 }
+.ui-table thead th[draggable="true"] {
+  cursor: grab;
+}
+.ui-table thead th[draggable="true"]:active {
+  cursor: grabbing;
+}
 .ui-table-resizer {
   position: absolute;
   z-index: 3;
@@ -1845,7 +1851,9 @@
 }
 .ui-table-cell-pinned {
   background: var(--surface);
-  box-shadow: 1px 0 0 var(--line), -1px 0 0 var(--line);
+  box-shadow:
+    1px 0 0 var(--line),
+    -1px 0 0 var(--line);
 }
 .ui-table thead .ui-table-cell-pinned {
   background: var(--subtle);
@@ -1878,6 +1886,21 @@
 }
 .ui-table-expanded-row td {
   background: color-mix(in srgb, var(--subtle) 55%, var(--surface));
+}
+.ui-table-cell-input {
+  width: 100%;
+  min-width: 80px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.ui-table-cell-input:focus {
+  border-color: var(--accent);
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 .ui-table-pinned-top td {
   position: sticky;
