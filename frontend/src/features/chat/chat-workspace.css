@@ -422,6 +422,11 @@
     border-color 0.15s ease,
     transform 0.15s ease;
 }
+.chat-quick-prompt > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
 .chat-quick-prompt:hover {
   border-color: var(--accent);
   transform: translateY(-1px);
