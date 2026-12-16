@@ -243,6 +243,55 @@
   background: var(--accent-soft);
 }
 
+.tool-call-drawer .ui-drawer-head {
+  padding-block: 14px;
+}
+.tool-call-drawer .ui-drawer-body {
+  padding: 8px 16px 12px;
+}
+.tool-call-collapse .ui-collapse-item > h3 {
+  margin: 0;
+}
+.tool-call-collapse .ui-collapse-header {
+  min-height: 44px;
+  padding: 6px 0;
+}
+.tool-call-summary {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-inline-end: 8px;
+}
+.tool-call-main {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+.tool-call-main strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-call-summary time {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.tool-call-collapse .ui-tag {
+  padding: 1px 6px;
+  font-size: 10px;
+}
+.tool-call-collapse .ui-collapse-body {
+  padding: 4px 0 8px;
+}
+
 .chat-tool-events {
   display: flex;
   flex-wrap: wrap;

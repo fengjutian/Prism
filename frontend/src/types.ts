@@ -609,6 +609,7 @@ export interface MarketPlugin {
 export type ToolResultEntry = {
   tool: string;
   status: string;
+  completedAt: number;
   result: unknown;
   renderer: string;
   errorCode: string;

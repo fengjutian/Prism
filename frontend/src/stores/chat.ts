@@ -525,6 +525,7 @@ export const useChat = create<ChatState>((set, get) => ({
             {
               tool,
               status,
+              completedAt: Date.now(),
               result,
               renderer: renderer ?? "",
               errorCode: error?.code ?? "",

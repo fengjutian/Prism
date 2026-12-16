@@ -550,26 +550,37 @@ export function ChatPanel({
                     <Drawer
                       title={t("工具调用")}
                       placement="right"
+                      className="tool-call-drawer"
                       open={toolDrawerConversationId === conversation.id}
                       onClose={() => setToolDrawerConversationId(null)}
                     >
                       <Collapse
-                        items={streamToolResults.map((entry, index) => ({
-                          key: String(index),
+                        className="tool-call-collapse"
+                        items={[...streamToolResults].reverse().map((entry, index) => ({
+                          key: `${entry.completedAt}-${index}`,
                           label: (
-                            <span>
-                              {entry.tool}{" "}
-                              <Tag
-                                color={
-                                  entry.status === "succeeded"
-                                    ? "success"
-                                    : ["failed", "error", "denied"].includes(entry.status)
-                                      ? "error"
-                                      : "default"
-                                }
-                              >
-                                {entry.status}
-                              </Tag>
+                            <span className="tool-call-summary">
+                              <span className="tool-call-main">
+                                <strong>{entry.tool}</strong>
+                                <Tag
+                                  color={
+                                    entry.status === "succeeded"
+                                      ? "success"
+                                      : ["failed", "error", "denied"].includes(entry.status)
+                                        ? "error"
+                                        : "default"
+                                  }
+                                >
+                                  {entry.status}
+                                </Tag>
+                              </span>
+                              <time dateTime={new Date(entry.completedAt).toISOString()}>
+                                {new Date(entry.completedAt).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                  second: "2-digit",
+                                })}
+                              </time>
                             </span>
                           ),
                           children: (
