@@ -44,7 +44,8 @@ export function Upload({
     onFiles?.(accepted);
   };
   return (
-    <span
+    <div
+      role="group"
       className={cx("ui-upload", drag && "ui-upload-drag", dragging && "is-dragging", className)}
       onDragOver={(event) => {
         if (!drag || disabled) return;
@@ -72,14 +73,17 @@ export function Upload({
           event.target.value = "";
         }}
       />
-      <span
+      <button
+        type="button"
+        className="ui-upload-trigger"
+        disabled={disabled}
         onClick={() => {
           if (!disabled) inputRef.current?.click();
         }}
       >
         {children}
-      </span>
-    </span>
+      </button>
+    </div>
   );
 }
 

@@ -6,12 +6,10 @@ import type {ReactNode} from "react";
 import {Button} from "../form/button";
 import {ToastContext} from "../internal/toast";
 import type {MessageApi} from "../internal/toast";
-import {setToastHandler} from "./toast";
+import {toastManager} from "./toast";
 import {useUiLocale} from "../internal/locale";
 import {setConfirmHandler} from "../overlay/confirm";
 import type {ConfirmRequest} from "../overlay/confirm";
-
-const toastManager = BaseToast.createToastManager();
 
 function ToastViewport() {
   const {toasts} = BaseToast.useToastManager();
@@ -34,10 +32,7 @@ function ToastViewport() {
               ) : (
                 <Info size={16} />
               )}
-              <span className="ui-toast-copy">
-                {toast.title && <BaseToast.Title>{toast.title}</BaseToast.Title>}
-                <BaseToast.Description>{toast.description}</BaseToast.Description>
-              </span>
+              <BaseToast.Description>{toast.description}</BaseToast.Description>
             </BaseToast.Content>
           </BaseToast.Root>
         ))}
@@ -51,19 +46,7 @@ export function UIApp({children}: {children: ReactNode}) {
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   useEffect(() => {
     setConfirmHandler(setConfirmRequest);
-    setToastHandler((options) =>
-      toastManager.add({
-        type: options.type ?? "info",
-        title: options.title,
-        description: options.description,
-        timeout: options.timeout,
-        priority: options.type === "error" ? "high" : undefined,
-      }),
-    );
-    return () => {
-      setConfirmHandler(null);
-      setToastHandler(null);
-    };
+    return () => setConfirmHandler(null);
   }, []);
   const settleConfirm = (ok: boolean) => {
     confirmRequest?.resolve(ok);

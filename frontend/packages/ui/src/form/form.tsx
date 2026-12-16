@@ -1,4 +1,14 @@
-import {createContext, useContext, useMemo, useState, type FormEvent, type ReactNode} from "react";
+import {
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import {Field} from "./field";
 
 type FormValues = Record<string, unknown>;
@@ -69,9 +79,19 @@ export function FormItem({name, label, extra, required, children, className}: Fo
         {children}
       </Field>
     );
+  const control = isValidElement(children)
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, {
+        value: form.values[name] ?? (children.props as Record<string, unknown>).value ?? "",
+        onChange: (event: unknown) => {
+          (children.props as {onChange?: (event: unknown) => void}).onChange?.(event);
+          const target = (event as {target?: {type?: string; value?: unknown; checked?: boolean}})?.target;
+          form.setValue(name, target?.type === "checkbox" ? target.checked : (target?.value ?? event));
+        },
+      })
+    : children;
   return (
     <Field label={label} extra={extra} error={form.errors[name]} required={required} className={className}>
-      {children}
+      {control}
     </Field>
   );
 }

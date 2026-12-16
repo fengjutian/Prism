@@ -47,12 +47,13 @@ export function Tree({
       const checked = checkedKeys.includes(node.key);
       const toggle = () => setOpen(expanded ? open.filter((key) => key !== node.key) : [...open, node.key]);
       return (
-        <li
+        <div
           key={node.key}
           role="treeitem"
           aria-expanded={node.children ? expanded : undefined}
           aria-selected={selected}
           className={cx("ui-tree-node", selected && "is-selected")}
+          tabIndex={node.disabled ? -1 : 0}
         >
           <div className="ui-tree-row" style={{paddingInlineStart: level * 18}}>
             {node.children ? (
@@ -86,13 +87,13 @@ export function Tree({
               {node.title}
             </button>
           </div>
-          {node.children && expanded && <ul role="group">{render(node.children, level + 1)}</ul>}
-        </li>
+          {node.children && expanded && <div role="group">{render(node.children, level + 1)}</div>}
+        </div>
       );
     });
   return (
-    <ul role="tree" className={cx("ui-tree", className)}>
+    <div role="tree" className={cx("ui-tree", className)}>
       {render(treeData, 0)}
-    </ul>
+    </div>
   );
 }

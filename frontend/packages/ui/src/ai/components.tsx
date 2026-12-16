@@ -226,9 +226,16 @@ export function ExecutionTimeline({
   );
 }
 export function useStreamingText(source: string, interval = 16) {
-  const [visible, setVisible] = useState(source);
+  const [visible, setVisible] = useState("");
   useEffect(() => {
-    setVisible(source);
+    setVisible("");
+    let index = 0;
+    const timer = setInterval(() => {
+      index += 1;
+      setVisible(source.slice(0, index));
+      if (index >= source.length) clearInterval(timer);
+    }, interval);
+    return () => clearInterval(timer);
   }, [source, interval]);
   return visible;
 }
