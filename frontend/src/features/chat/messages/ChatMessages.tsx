@@ -6,7 +6,7 @@ import {
   Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "@ui/shadcn";
+} from "@prism/ui";
 import {usePreferences} from "../../../preferences/Preferences";
 import {decodeStreamLog} from "../../../stores/chat";
 import {AgentAvatar} from "@shared/app/AgentAvatar";

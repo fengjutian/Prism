@@ -7,6 +7,8 @@
 import type {CSSProperties, ReactNode} from "react";
 import "./tokens.css";
 import "./kit.css";
+import "./controls.css";
+import "./shadcn.css";
 
 /* ---------------- form ---------------- */
 export {AutoComplete} from "./form/autocomplete";
@@ -53,6 +55,7 @@ export {Tooltip} from "./overlay/tooltip";
 
 /* ---------------- nav ---------------- */
 export {Collapse} from "./nav/collapse";
+export {Collapsible, CollapsibleContent, CollapsibleTrigger} from "./nav/collapsible";
 export {Menu} from "./nav/menu";
 export type {MenuItem} from "./nav/menu";
 export {Tabs} from "./nav/tabs";

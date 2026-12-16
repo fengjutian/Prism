@@ -14,6 +14,10 @@ export default defineConfig(({mode}) => {
     // 不再用 ../../ 数层级，将来把 shared/ui 抽成独立包时只改这里。
     resolve: {
       alias: [
+        {
+          find: "@prism/ui",
+          replacement: fileURLToPath(new URL("./packages/ui/src/index.ts", import.meta.url)),
+        },
         {find: "@ui", replacement: uiDir},
         {find: "@shared", replacement: sharedDir},
       ],

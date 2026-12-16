@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {Button, Dialog} from "@ui/controls";
+import {Button, Dialog} from "@prism/ui";
 import {Input} from "@ui/kit";
 import type {KnowledgeDocument, KnowledgeDocumentText} from "../../../types";
 

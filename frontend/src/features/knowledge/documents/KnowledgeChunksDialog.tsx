@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {ListTree, Pencil} from "lucide-react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {Dialog} from "@ui/controls";
+import {Dialog} from "@prism/ui";
 import {Button, Input, Pagination} from "@ui/kit";
 import type {KnowledgeChunk, KnowledgeDocument, Page} from "../../../types";
 

@@ -2,9 +2,9 @@ import {
   Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "@ui/shadcn";
+} from "@prism/ui";
 import {Alert, List, Typography} from "@ui/kit";
-import {Button as UiButton} from "@ui/controls";
+import {Button as UiButton} from "@prism/ui";
 import {useState} from "react";
 import {Navigate} from "react-router-dom";
 import {api} from "../../api";

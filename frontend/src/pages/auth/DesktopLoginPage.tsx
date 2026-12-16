@@ -1,4 +1,4 @@
-import {Button as ShadButton} from "@ui/shadcn";
+import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";

@@ -1,5 +1,5 @@
 import {Tooltip} from "@ui/kit";
-import {Button as ShadButton} from "@ui/shadcn";
+import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useId, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent, ReactNode} from "react";
@@ -7,7 +7,7 @@ import {MessageInput} from "@chatscope/chat-ui-kit-react";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
 import {ArrowUp, Database, Filter, Square, SquareTerminal, Terminal} from "lucide-react";
 import {Popover} from "@base-ui/react/popover";
-import {Input, Select} from "@ui/controls";
+import {Input, Select} from "@prism/ui";
 import {usePreferences} from "../../../preferences/Preferences";
 import {useUi} from "../../../stores/ui";
 import {api} from "../../../api";

@@ -3,7 +3,7 @@ import {
   Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "@ui/shadcn";
+} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {Alert, Button, Card, Descriptions, Empty, Space, Table, Tag, Typography, Upload} from "@ui/kit";
 import type {TableColumnsType, UploadProps} from "@ui/kit";

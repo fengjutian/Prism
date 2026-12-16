@@ -3,7 +3,7 @@ import {
   Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "@ui/shadcn";
+} from "@prism/ui";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {Button, Drawer, Empty, Input, Pagination, Space, Table, Tag, Typography, Upload} from "@ui/kit";
@@ -28,7 +28,7 @@ import {api} from "../../api";
 import type {KnowledgeBase, KnowledgeDocument, KnowledgePassage, Me, SensitivityLevel} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button as UiButton, Dialog, Input as UiInput, Select as UiSelect} from "@ui/controls";
+import {Button as UiButton, Dialog, Input as UiInput, Select as UiSelect} from "@prism/ui";
 import {useKnowledgeImport, type ImportSource} from "./sources/useKnowledgeImport";
 import {documentPageSize, useKnowledgeDocuments} from "./documents/useKnowledgeDocuments";
 import {KnowledgeAgentAccess} from "./access/KnowledgeAgentAccess";

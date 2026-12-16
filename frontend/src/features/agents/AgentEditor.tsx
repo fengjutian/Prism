@@ -32,7 +32,7 @@ import type {
   Skill,
 } from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button as UiButton} from "@ui/controls";
+import {Button as UiButton} from "@prism/ui";
 import {RefreshCw} from "lucide-react";
 import {useAuth} from "../../stores/auth";
 import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";

@@ -4,7 +4,7 @@ import {api} from "../../../api";
 import {useWordDownload} from "../useWordDownload";
 import {usePreferences} from "../../../preferences/Preferences";
 import {CopyButton, Button, Popconfirm} from "@ui/kit";
-import {Dialog, Select} from "@ui/controls";
+import {Dialog, Select} from "@prism/ui";
 import {useChat} from "../../../stores/chat";
 import {useUi} from "../../../stores/ui";
 import type {KnowledgeBase} from "../../../types";

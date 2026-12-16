@@ -1,4 +1,4 @@
-import {Checkbox as ShadCheckbox, RadioGroup, RadioGroupItem} from "@ui/shadcn";
+import {Checkbox as ShadCheckbox, RadioGroup, RadioGroupItem} from "@prism/ui";
 import type {Dispatch, SetStateAction} from "react";
 import {usePreferences} from "../../../preferences/Preferences";
 

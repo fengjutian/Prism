@@ -1,4 +1,4 @@
-import {Button as ShadButton} from "@ui/shadcn";
+import {Button as ShadButton} from "@prism/ui";
 import {lazy, Suspense, useEffect, useRef} from "react";
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate} from "react-router-dom";
 import {enUS, Spin, UiLocaleProvider, zhCN} from "@ui/kit";

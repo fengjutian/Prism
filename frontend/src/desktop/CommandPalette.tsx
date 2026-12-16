@@ -1,4 +1,4 @@
-import {Input as ShadInput, Button as ShadButton} from "@ui/shadcn";
+import {Input as ShadInput, Button as ShadButton} from "@prism/ui";
 import {useEffect, useMemo, useRef, useState} from "react";
 import type {ReactNode} from "react";
 import {useNavigate} from "react-router-dom";

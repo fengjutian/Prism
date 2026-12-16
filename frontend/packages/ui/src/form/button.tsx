@@ -4,7 +4,7 @@ import {cx} from "../internal/cx";
 import type {Size} from "../internal/types";
 
 /** 按钮视觉变体；`type` 与 `variant` 都接受这套值（antd 兼容）。 */
-type VisualType = "default" | "primary" | "text" | "link" | "dashed";
+type VisualType = "default" | "primary" | "text" | "link" | "dashed" | "danger";
 
 export type ButtonProps = Omit<ComponentProps<"button">, "type"> & {
   type?: VisualType | "button" | "submit" | "reset";
@@ -32,7 +32,8 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const visual: VisualType =
-    variant ?? (["primary", "text", "link", "dashed"].includes(type) ? (type as VisualType) : "default");
+    variant ??
+    (["primary", "text", "link", "dashed", "danger"].includes(type) ? (type as VisualType) : "default");
   const nativeType = htmlType ?? (type === "submit" || type === "reset" ? type : "button");
   return (
     <button
@@ -43,7 +44,7 @@ export function Button({
         "ui-button",
         `ui-button-${visual}`,
         `ui-button-${size}`,
-        danger && "ui-button-danger",
+        (danger || visual === "danger") && "ui-button-danger",
         block && "ui-button-block",
         loading && "is-loading",
         className,

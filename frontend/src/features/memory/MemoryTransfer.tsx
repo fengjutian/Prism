@@ -1,7 +1,7 @@
-import {Input as ShadInput} from "@ui/shadcn";
+import {Input as ShadInput} from "@prism/ui";
 import {useRef, useState} from "react";
 import {Download, FileUp, Upload} from "lucide-react";
-import {Button, Select} from "@ui/controls";
+import {Button, Select} from "@prism/ui";
 import {memoryTransferApi} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent} from "../../types";

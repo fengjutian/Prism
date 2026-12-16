@@ -25,28 +25,32 @@ export function Menu({
         if (item.children) {
           const open = openKeys.includes(item.key);
           return (
-            <BaseCollapsible.Root key={item.key} open={open} onOpenChange={(next) => onOpenChange?.(next ? [...openKeys, item.key] : openKeys.filter((key) => key !== item.key))} render={<li className={cx("ui-menu-group", open && "is-open")} />}>
-              <BaseCollapsible.Trigger
-                type="button"
-                className="ui-menu-group-title"
-              >
+            <BaseCollapsible.Root
+              key={item.key}
+              open={open}
+              onOpenChange={(next) =>
+                onOpenChange?.(next ? [...openKeys, item.key] : openKeys.filter((key) => key !== item.key))
+              }
+              render={<li className={cx("ui-menu-group", open && "is-open")} />}
+            >
+              <BaseCollapsible.Trigger type="button" className="ui-menu-group-title">
                 <span>{item.label}</span>
                 <ChevronDown size={15} className="ui-menu-chevron" />
               </BaseCollapsible.Trigger>
               <BaseCollapsible.Panel render={<ul className="ui-menu-sub" />}>
-                  {item.children.map((child) => (
-                    <li key={child.key}>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={cx("ui-menu-item", selectedKeys.includes(child.key) && "is-selected")}
-                        onClick={() => onClick?.({key: child.key})}
-                      >
-                        {child.icon}
-                        <span>{child.label}</span>
-                      </button>
-                    </li>
-                  ))}
+                {item.children.map((child) => (
+                  <li key={child.key}>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={cx("ui-menu-item", selectedKeys.includes(child.key) && "is-selected")}
+                      onClick={() => onClick?.({key: child.key})}
+                    >
+                      {child.icon}
+                      <span>{child.label}</span>
+                    </button>
+                  </li>
+                ))}
               </BaseCollapsible.Panel>
             </BaseCollapsible.Root>
           );

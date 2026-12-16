@@ -1,7 +1,7 @@
-import {Textarea as ShadTextarea} from "@ui/shadcn";
+import {Textarea as ShadTextarea} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {Save} from "lucide-react";
-import {Button, Dialog, Select} from "@ui/controls";
+import {Button, Dialog, Select} from "@prism/ui";
 import {Card, Tabs} from "@ui/kit";
 import type {TabItem} from "@ui/kit";
 import {api} from "../../api";

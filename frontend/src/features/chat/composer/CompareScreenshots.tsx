@@ -4,7 +4,7 @@ import {ArtifactImage} from "@shared/app/ArtifactImage";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {Artifact} from "../../../types";
-import {Select} from "@ui/controls";
+import {Select} from "@prism/ui";
 
 type Evidence = {
   selector?: string;

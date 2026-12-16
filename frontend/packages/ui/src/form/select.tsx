@@ -9,6 +9,7 @@ export type SelectProps = {
   value?: string | number | (string | number)[];
   onChange?: (value: any) => void;
   options?: Option[];
+  items?: Option[];
   placeholder?: string;
   disabled?: boolean;
   allowClear?: boolean;
@@ -20,6 +21,7 @@ export type SelectProps = {
   loading?: boolean;
   id?: string;
   label?: string;
+  onValueChange?: (value: any) => void;
   "aria-label"?: string;
   optionFilterProp?: string;
 };
@@ -27,7 +29,8 @@ export type SelectProps = {
 export function Select({
   value,
   onChange,
-  options = [],
+  options: optionsProp,
+  items: itemsProp,
   placeholder,
   disabled,
   allowClear,
@@ -39,8 +42,10 @@ export function Select({
   loading,
   id,
   label,
+  onValueChange,
   "aria-label": ariaLabel,
 }: SelectProps) {
+  const options = optionsProp ?? itemsProp ?? [];
   const locale = useUiLocale();
   const multiple = mode === "multiple";
   const items = options.map((option) => ({...option, value: String(option.value)}));
@@ -49,7 +54,11 @@ export function Select({
     : value == null
       ? null
       : String(value);
-  const clear = () => onChange?.(multiple ? [] : undefined);
+  const emitChange = (next: any) => {
+    onChange?.(next);
+    onValueChange?.(next);
+  };
+  const clear = () => emitChange(multiple ? [] : undefined);
   return (
     <BaseSelect.Root
       items={items}
@@ -57,8 +66,13 @@ export function Select({
       multiple={multiple}
       disabled={disabled || loading}
       onValueChange={(next) => {
-        if (multiple) onChange?.((next as string[]).map((item) => options.find((option) => String(option.value) === item)?.value ?? item));
-        else onChange?.(options.find((option) => String(option.value) === next)?.value ?? next);
+        if (multiple)
+          emitChange(
+            (next as string[]).map(
+              (item) => options.find((option) => String(option.value) === item)?.value ?? item,
+            ),
+          );
+        else emitChange(options.find((option) => String(option.value) === next)?.value ?? next);
       }}
     >
       <BaseSelect.Trigger
@@ -77,19 +91,34 @@ export function Select({
             return text || placeholder;
           }}
         </BaseSelect.Value>
-        {loading ? <LoaderCircle className="ui-spin-icon" size={14} /> : <BaseSelect.Icon><ChevronDown size={14} /></BaseSelect.Icon>}
+        {loading ? (
+          <LoaderCircle className="ui-spin-icon" size={14} />
+        ) : (
+          <BaseSelect.Icon>
+            <ChevronDown size={14} />
+          </BaseSelect.Icon>
+        )}
       </BaseSelect.Trigger>
       {allowClear && (Array.isArray(selected) ? selected.length > 0 : selected != null) && (
-        <button type="button" className="ui-select-clear" aria-label={locale.clear} onClick={clear}><X size={13} /></button>
+        <button type="button" className="ui-select-clear" aria-label={locale.clear} onClick={clear}>
+          <X size={13} />
+        </button>
       )}
       <BaseSelect.Portal>
         <BaseSelect.Positioner className="ui-select-positioner" sideOffset={4} alignItemWithTrigger={false}>
           <BaseSelect.Popup className={cx("ui-select-popup", popupClassName)}>
             <BaseSelect.List>
               {items.map((item) => (
-                <BaseSelect.Item className="ui-select-option" key={item.value} value={item.value} disabled={item.disabled}>
+                <BaseSelect.Item
+                  className="ui-select-option"
+                  key={item.value}
+                  value={item.value}
+                  disabled={item.disabled}
+                >
                   <BaseSelect.ItemText>{item.label}</BaseSelect.ItemText>
-                  <BaseSelect.ItemIndicator><Check size={14} /></BaseSelect.ItemIndicator>
+                  <BaseSelect.ItemIndicator>
+                    <Check size={14} />
+                  </BaseSelect.ItemIndicator>
                 </BaseSelect.Item>
               ))}
             </BaseSelect.List>

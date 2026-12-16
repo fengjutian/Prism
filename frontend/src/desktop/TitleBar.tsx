@@ -1,4 +1,4 @@
-import {Button as ShadButton} from "@ui/shadcn";
+import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {ChevronDown, Copy, Maximize2, Minus, Search, Server, X} from "lucide-react";

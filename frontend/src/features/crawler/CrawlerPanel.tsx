@@ -2,7 +2,7 @@ import {useCallback, useEffect, useMemo, useState} from "react";
 import {Alert, Button, Card, Checkbox, Empty, Input, Select, Space, Table, Tag, Tooltip} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
 import {Download, Play, Plus, RefreshCw, Square} from "lucide-react";
-import {Dialog} from "@ui/controls";
+import {Dialog} from "@prism/ui";
 import {api, downloadCrawlFile} from "../../api";
 import type {CrawlFile, CrawlJob, CrawlJobDetail, CrawlJobStatus} from "../../types";
 import {time} from "../../shared/format";

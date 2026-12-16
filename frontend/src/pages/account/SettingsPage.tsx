@@ -1,4 +1,4 @@
-import {Button as ShadButton} from "@ui/shadcn";
+import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import type {ReactNode} from "react";

@@ -1,4 +1,4 @@
-import {Button as ShadButton} from "@ui/shadcn";
+import {Button as ShadButton} from "@prism/ui";
 import {
   Tooltip,
   Button,

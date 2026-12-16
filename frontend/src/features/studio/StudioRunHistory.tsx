@@ -1,5 +1,5 @@
 import {Empty, Spin, Tag} from "@ui/kit";
-import {Button} from "@ui/shadcn";
+import {Button} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";
 import type {Run, RunEvent} from "../../types";

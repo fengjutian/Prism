@@ -1,4 +1,4 @@
-import {Input as UiInput} from "@ui/controls";
+import {Input as UiInput} from "@prism/ui";
 import {Button, Input, Space, Upload} from "@ui/kit";
 import {ClipboardPaste, FolderOpen, Upload as UploadIcon} from "lucide-react";
 import type {Dispatch, SetStateAction} from "react";

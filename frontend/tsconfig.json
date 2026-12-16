@@ -16,6 +16,7 @@
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
     "paths": {
+      "@prism/ui": ["./packages/ui/src/index.ts"],
       "@ui": ["./packages/ui/src"],
       "@ui/*": ["./packages/ui/src/*"],
       "@shared/*": ["./src/shared/*"]

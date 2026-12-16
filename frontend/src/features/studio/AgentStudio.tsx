@@ -1,4 +1,4 @@
-import {Input as ShadInput, Button as ShadButton, Textarea as ShadTextarea} from "@ui/shadcn";
+import {Input as ShadInput, Button as ShadButton, Textarea as ShadTextarea} from "@prism/ui";
 import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {Link, useSearchParams} from "react-router-dom";
 import {

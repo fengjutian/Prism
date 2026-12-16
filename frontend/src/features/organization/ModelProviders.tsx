@@ -1,8 +1,8 @@
-import {Checkbox as ShadCheckbox, Textarea as ShadTextarea} from "@ui/shadcn";
+import {Checkbox as ShadCheckbox, Textarea as ShadTextarea} from "@prism/ui";
 import {useEffect, useMemo, useState} from "react";
 import {ArrowRight, Plus, Plug, Trash2} from "lucide-react";
 import {api} from "../../api";
-import {Button, Dialog, Input, Table} from "@ui/controls";
+import {Button, Dialog, Input, SimpleTable as Table} from "@prism/ui";
 import {App, Select as ModelSelect, Tabs} from "@ui/kit";
 import type {LocalModelProvider, ModelFailoverPolicy, ModelFailoverRule, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

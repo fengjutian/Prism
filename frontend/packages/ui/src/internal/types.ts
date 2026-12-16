@@ -4,4 +4,4 @@ import type {ReactNode} from "react";
 export type Size = "small" | "middle" | "large";
 
 /** Select / AutoComplete / Slider 等控件共用的选项结构。 */
-export type Option = {value: string | number; label: ReactNode; disabled?: boolean};
+export type Option = {value: string | number; label: ReactNode; disabled?: boolean; lang?: string};

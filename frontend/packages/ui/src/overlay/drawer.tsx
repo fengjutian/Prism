@@ -40,18 +40,18 @@ export function Drawer({
       <BaseDrawer.Portal keepMounted={destroyOnHidden === false}>
         <BaseDrawer.Backdrop className={cx("ui-drawer-backdrop", backdropClassName)} />
         <BaseDrawer.Viewport>
-        <BaseDrawer.Popup className={cx("ui-drawer", `ui-drawer-${placement}`, className)} style={{width}}>
-          <header className="ui-drawer-head">
-            <BaseDrawer.Title className="ui-drawer-title">{title}</BaseDrawer.Title>
-            {extra && <div className="ui-drawer-extra">{extra}</div>}
-            <button type="button" className="ui-drawer-close" aria-label={locale.close} onClick={onClose}>
-              <X size={18} />
-            </button>
-          </header>
-          <div className="ui-drawer-body" style={styles?.body}>
-            {children}
-          </div>
-        </BaseDrawer.Popup>
+          <BaseDrawer.Popup className={cx("ui-drawer", `ui-drawer-${placement}`, className)} style={{width}}>
+            <header className="ui-drawer-head">
+              <BaseDrawer.Title className="ui-drawer-title">{title}</BaseDrawer.Title>
+              {extra && <div className="ui-drawer-extra">{extra}</div>}
+              <button type="button" className="ui-drawer-close" aria-label={locale.close} onClick={onClose}>
+                <X size={18} />
+              </button>
+            </header>
+            <div className="ui-drawer-body" style={styles?.body}>
+              {children}
+            </div>
+          </BaseDrawer.Popup>
         </BaseDrawer.Viewport>
       </BaseDrawer.Portal>
     </BaseDrawer.Root>
