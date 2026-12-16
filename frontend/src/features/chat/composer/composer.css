@@ -110,11 +110,7 @@
   color: var(--muted);
   cursor: pointer;
 }
-.composer-workdir-remove:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-.composer-workdir-remove:hover:not(:disabled) {
+.composer-workdir-remove:hover {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--ink);
 }

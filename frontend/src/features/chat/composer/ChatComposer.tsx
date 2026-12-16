@@ -282,7 +282,6 @@ export function ChatComposer({
               className="composer-workdir-remove"
               aria-label={t("移除工作目录")}
               title={t("移除工作目录")}
-              disabled={disabled}
               onClick={onRemoveWorkDirectory}
             >
               <X size={13} aria-hidden="true" />
