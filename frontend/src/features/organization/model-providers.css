@@ -12,7 +12,8 @@
 .model-config-tabs > .ui-tabs-content > .ui-tabs-pane {
   min-width: 0;
   padding: var(--workspace-padding);
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .model-config-tabs .ui-tabs-pane > .knowledge-list-panel {
@@ -100,6 +101,7 @@
 }
 
 .model-failover-panel {
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -144,6 +146,7 @@
 
 .model-failover-rules {
   display: grid;
+  min-width: 0;
 }
 
 .model-failover-rule {
@@ -161,6 +164,7 @@
 
 .model-failover-route {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 10px;
   margin-block: 16px;
@@ -168,7 +172,7 @@
   border: 1px solid var(--line);
   border-radius: 0;
   background: color-mix(in srgb, var(--surface) 96%, var(--accent-soft));
-  overflow-x: auto;
+  overflow: hidden;
 }
 
 .model-failover-route-title {
@@ -184,7 +188,10 @@
 }
 
 .model-route-step {
-  display: contents;
+  display: flex;
+  flex: 1 1 260px;
+  min-width: 0;
+  gap: 10px;
 }
 
 .model-route-step > svg {
@@ -195,8 +202,9 @@
 
 .model-route-node {
   display: grid;
+  flex: 1 1 220px;
   align-content: center;
-  min-width: min(260px, 70vw);
+  min-width: 0;
   padding: 10px 12px;
   border-inline-start: 3px solid var(--line);
 }
@@ -222,6 +230,7 @@
 
 .model-failover-field {
   display: grid;
+  min-width: 0;
   gap: 6px;
 }
 
