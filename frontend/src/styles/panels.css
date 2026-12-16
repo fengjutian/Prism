@@ -1200,7 +1200,8 @@ button.artifact-thumb:hover {
   grid-template-rows: auto minmax(min-content, 1fr);
   gap: 12px;
 }
-.workspace-page.confidentiality-page {
+.workspace-page.confidentiality-page,
+.workspace-page.git-roots-page {
   background: var(--surface);
 }
 .confidentiality-page > .workspace-tabs {

@@ -3,7 +3,7 @@ import {ListTree, Pencil} from "lucide-react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {Dialog} from "@ui/controls";
-import {Button, Input} from "@ui/kit";
+import {Button, Input, Pagination} from "@ui/kit";
 import type {KnowledgeChunk, KnowledgeDocument, Page} from "../../../types";
 
 const pageSize = 20;
@@ -156,27 +156,17 @@ export function KnowledgeChunksDialog({
           </article>
         ))}
         {!!page?.total && (
-          <div className="knowledge-chunk-pagination">
-            <small className="muted">
-              {t("第 {0}–{1} 条，共 {2} 条", page.offset + 1, page.offset + page.items.length, page.total)}
-            </small>
-            <div className="knowledge-chunk-buttons">
-              <Button
-                size="small"
-                disabled={!offset || !!draft || saving}
-                onClick={() => setOffset(Math.max(0, offset - pageSize))}
-              >
-                {t("上一页")}
-              </Button>
-              <Button
-                size="small"
-                disabled={offset + pageSize >= page.total || !!draft || saving}
-                onClick={() => setOffset(offset + pageSize)}
-              >
-                {t("下一页")}
-              </Button>
-            </div>
-          </div>
+          <Pagination
+            className="knowledge-chunk-pagination"
+            current={Math.floor(offset / pageSize) + 1}
+            pageSize={pageSize}
+            pageSizeOptions={[pageSize]}
+            total={page.total}
+            showTotal={(total) => t("共 {0} 条", total)}
+            onChange={(current) => {
+              if (!draft && !saving) setOffset((current - 1) * pageSize);
+            }}
+          />
         )}
       </section>
     </Dialog>

@@ -1,4 +1,4 @@
-import {Button, Card, Collapse, Empty, Input, Space, Spin, Tag} from "@ui/kit";
+import {Button, Card, Collapse, Empty, Input, Pagination, Spin, Tag} from "@ui/kit";
 import {Activity, RefreshCw, Search, TerminalSquare} from "lucide-react";
 import {useEffect, useState} from "react";
 import {useSearchParams} from "react-router-dom";
@@ -162,26 +162,17 @@ function RunLogs({initialId}: {initialId: string}) {
           />
         )}
         {page && (
-          <Space className="run-log-pagination">
-            <Button
-              size="small"
-              disabled={loading || query.offset === 0}
-              onClick={() => setQuery({...query, offset: Math.max(0, query.offset - PAGE_SIZE)})}
-            >
-              {t("上一页")}
-            </Button>
-            <span>
-              {page.total ? query.offset + 1 : 0}–{Math.min(query.offset + PAGE_SIZE, page.total)} /{" "}
-              {page.total}
-            </span>
-            <Button
-              size="small"
-              disabled={loading || query.offset + PAGE_SIZE >= page.total}
-              onClick={() => setQuery({...query, offset: query.offset + PAGE_SIZE})}
-            >
-              {t("下一页")}
-            </Button>
-          </Space>
+          <Pagination
+            className="run-log-pagination"
+            current={Math.floor(query.offset / PAGE_SIZE) + 1}
+            pageSize={PAGE_SIZE}
+            pageSizeOptions={[PAGE_SIZE]}
+            total={page.total}
+            showTotal={(total) => t("共 {0} 条", total)}
+            onChange={(current) => {
+              if (!loading) setQuery({...query, offset: (current - 1) * PAGE_SIZE});
+            }}
+          />
         )}
       </Card>
     </div>

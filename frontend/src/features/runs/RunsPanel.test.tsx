@@ -136,8 +136,8 @@ async function openRun(context: ContextBreakdown): Promise<HTMLElement> {
   return container;
 }
 
-function buttonByText(container: HTMLElement, text: string): HTMLButtonElement | undefined {
-  return [...container.querySelectorAll("button")].find((item) => item.textContent === text);
+function buttonByLabel(container: HTMLElement, label: string): HTMLButtonElement | null {
+  return container.querySelector(`button[aria-label="${label}"]`);
 }
 
 beforeEach(() => {
@@ -214,7 +214,7 @@ describe("运行记录表格的分页与筛选", () => {
     expect(table?.querySelectorAll("th").length).toBe(7);
     expect(container.querySelectorAll(".run-row").length).toBe(1);
     expect(container.textContent ?? "").toContain("共 45 条");
-    expect(container.textContent ?? "").toContain("第 1 / 3 页");
+    expect(container.querySelector('button[aria-current="page"]')?.textContent).toBe("1");
   });
 
   it("翻页时按新 offset 重新查服务端，而不是在本地切片", async () => {
@@ -225,7 +225,7 @@ describe("运行记录表格的分页与筛选", () => {
     expect(runsSpy).toHaveBeenLastCalledWith(expect.objectContaining({offset: 0, limit: 20}));
 
     await act(async () => {
-      buttonByText(container, "下一页")?.click();
+      buttonByLabel(container, "下一页")?.click();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
@@ -238,7 +238,7 @@ describe("运行记录表格的分页与筛选", () => {
 
     const container = await renderPanel();
     await act(async () => {
-      buttonByText(container, "下一页")?.click();
+      buttonByLabel(container, "下一页")?.click();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(runsSpy).toHaveBeenLastCalledWith(expect.objectContaining({offset: 20}));

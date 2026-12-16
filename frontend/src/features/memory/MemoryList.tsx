@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useState} from "react";
 import {ArrowLeftRight, Plus, Search, Trash2} from "lucide-react";
 import {Button, Dialog, Input, Table} from "@ui/controls";
-import {Tooltip, Descriptions, Drawer} from "@ui/kit";
+import {Tooltip, Descriptions, Drawer, Pagination} from "@ui/kit";
 import {api} from "../../api";
 import type {Agent, Memory as MemoryRow, MemoryDetail} from "../../types";
 import {time} from "../../shared/format";
@@ -236,27 +236,17 @@ export function MemoryList({
           </tbody>
         </Table>
       </div>
-      <div className="memory-pager">
-        <span className="memory-count">
-          {t(
-            "第 {0} / {1} 页",
-            Math.floor(offset / PAGE_SIZE) + 1,
-            Math.max(1, Math.ceil(total / PAGE_SIZE)),
-          )}
-        </span>
-        <Button
-          disabled={offset <= 0 || loading}
-          onClick={() => void reload(applied, Math.max(0, offset - PAGE_SIZE))}
-        >
-          {t("上一页")}
-        </Button>
-        <Button
-          disabled={offset + PAGE_SIZE >= total || loading}
-          onClick={() => void reload(applied, offset + PAGE_SIZE)}
-        >
-          {t("下一页")}
-        </Button>
-      </div>
+      <Pagination
+        className="memory-pager"
+        current={Math.floor(offset / PAGE_SIZE) + 1}
+        pageSize={PAGE_SIZE}
+        pageSizeOptions={[PAGE_SIZE]}
+        total={total}
+        showTotal={(count) => t("共 {0} 条", count)}
+        onChange={(page) => {
+          if (!loading) void reload(applied, (page - 1) * PAGE_SIZE);
+        }}
+      />
       <Dialog
         open={Boolean(confirming)}
         title={t("删除这条记忆？")}

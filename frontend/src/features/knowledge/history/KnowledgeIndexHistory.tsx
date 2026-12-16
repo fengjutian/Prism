@@ -1,4 +1,4 @@
-import {Button} from "@ui/kit";
+import {Button, Pagination} from "@ui/kit";
 import {useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -76,16 +76,13 @@ export function KnowledgeIndexHistory({baseId}: {baseId: string}) {
           ) : (
             <p>{t("没有索引任务。")}</p>
           )}
-          <Button size="small" disabled={offset === 0} onClick={() => reload(Math.max(0, offset - pageSize))}>
-            {t("上一页")}
-          </Button>
-          <Button
-            size="small"
-            disabled={offset + pageSize >= page.total}
-            onClick={() => reload(offset + pageSize)}
-          >
-            {t("下一页")}
-          </Button>
+          <Pagination
+            current={Math.floor(offset / pageSize) + 1}
+            pageSize={pageSize}
+            pageSizeOptions={[pageSize]}
+            total={page.total}
+            onChange={(current) => reload((current - 1) * pageSize)}
+          />
         </>
       )}
     </details>
