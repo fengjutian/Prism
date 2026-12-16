@@ -1200,6 +1200,27 @@ button.artifact-thumb:hover {
   grid-template-rows: auto minmax(min-content, 1fr);
   gap: 12px;
 }
+.workspace-page.confidentiality-page {
+  background: var(--surface);
+}
+.confidentiality-page > .workspace-tabs {
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+  overflow: visible;
+}
+.confidentiality-page > .workspace-tabs > .ui-tabs-nav,
+.confidentiality-page > .workspace-tabs > .ui-tabs-content,
+.confidentiality-page .ui-card,
+.confidentiality-page .ui-alert,
+.confidentiality-page .ui-table,
+.confidentiality-page .ui-table-container,
+.confidentiality-page .ui-table-header {
+  border-radius: 0;
+  background-color: var(--surface);
+  box-shadow: none;
+}
 .confidentiality-notices {
   display: grid;
   gap: 8px;

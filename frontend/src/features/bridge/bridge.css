@@ -1,8 +1,26 @@
 /* 实例互联页使用扁平 Tabs 区分连接、远程 Agent 与待审批。 */
+.bridge-page {
+  background: var(--surface);
+}
+
 .bridge-sections {
   display: grid;
   gap: 14px;
   min-width: 0;
+}
+
+.bridge-tabs {
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+  overflow: visible;
+}
+
+.bridge-tabs > .ui-tabs-nav,
+.bridge-tabs > .ui-tabs-content {
+  border-radius: 0;
+  background: var(--surface);
 }
 
 .bridge-tabs > .ui-tabs-content > .ui-tabs-pane {
