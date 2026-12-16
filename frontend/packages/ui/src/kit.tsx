@@ -26,9 +26,11 @@ export {Switch} from "./form/switch";
 export {RadioGroup, RadioGroupItem, Textarea} from "./form/radio";
 export {Upload} from "./form/upload";
 export type {UploadProps} from "./form/upload";
-export {DatePicker, DateRangePicker, DateTimePicker, TimePicker} from "./form/date";
-export {Form, FormItem, useFormContext} from "./form/form";
-export type {FormItemProps, FormProps} from "./form/form";
+export {Calendar, DatePicker, DateRangePicker, DateTimePicker, TimePicker} from "./form/date";
+export {Form, FormItem, FormList, getPath, jsonSchemaAdapter, setPath, useFormContext, zodAdapter} from "./form/form";
+export type {FormItemProps, FormProps, SchemaAdapter} from "./form/form";
+export {UploadQueue, createChunkedUploadRequest} from "./form/uploadQueue";
+export type {UploadRequest, UploadTask} from "./form/uploadQueue";
 
 /* ---------------- data ---------------- */
 export {Avatar, Empty} from "./data/empty";
@@ -44,6 +46,8 @@ export type {TagColor} from "./data/tag";
 export {Pagination, Table} from "./data/table";
 export {DataTable} from "./data/dataTable";
 export type {DataTableProps} from "./data/dataTable";
+export {dataToCsv, dataToExcelHtml, downloadTable, useDataTableRequest, useDataTableState} from "./data/dataTableTools";
+export type {DataTableRequest, DataTableViewState} from "./data/dataTableTools";
 export {Tree} from "./data/tree";
 export type {TreeNode, TreeProps} from "./data/tree";
 export {SimpleTable} from "./data/simpleTable";
@@ -80,7 +84,7 @@ export {ActionBar, FilterBar, PageHeader} from "./layout/page";
 export {Alert} from "./feedback/alert";
 export {App, UIApp} from "./feedback/app";
 export {notification, toast} from "./feedback/toast";
-export type {NotificationOptions, ToastKind, ToastOptions} from "./feedback/toast";
+export type {NotificationOptions, ToastKind, ToastOptions, ToastPlacement} from "./feedback/toast";
 
 /* ---------------- AI ---------------- */
 export {
@@ -95,6 +99,17 @@ export {
   ToolCallCard,
   useStreamingText,
 } from "./ai/components";
+export {
+  AgentSelector,
+  ApprovalCard,
+  ArtifactPreview,
+  Citation,
+  Markdown,
+  ModelSelector,
+  TokenUsage,
+  VirtualMessageList,
+  useAutoScroll,
+} from "./ai/advanced";
 
 /* ---------------- 文案 ---------------- */
 export {enUS, UiLocaleProvider, zhCN} from "./internal/locale";

@@ -20,7 +20,7 @@ function ToastViewport() {
           <BaseToast.Root
             key={toast.id}
             toast={toast}
-            className={`ui-toast ui-toast-${toast.type ?? "info"}`}
+            className={`ui-toast ui-toast-${toast.type ?? "info"} ui-toast-${(toast.data as {placement?: string} | undefined)?.placement ?? "top-right"}`}
           >
             <BaseToast.Content>
               {toast.type === "success" ? (
