@@ -8,6 +8,7 @@
   grid-template-rows: auto minmax(0, 1fr);
   align-content: stretch;
   gap: 0;
+  padding: 0;
   background: #fff;
 }
 

@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {App, Alert, Button, Card, Empty, Field, Input, Modal, Space, Table, Tag, Typography} from "@ui/kit";
+import {App, Alert, Button, Card, Empty, Field, Input, Modal, Space, Table, Tabs, Tag, Typography} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
 import {api, ApiError} from "../../api";
 import {readQuestions} from "../approvals/questions";
@@ -242,75 +242,92 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
           <Alert type="info" showIcon message="实例互联暂不可用" description={disabledReason} />
         ) : null}
 
-        <Card
-          title="连接"
-          extra={
-            <Button
-              type="primary"
-              disabled={!canManage || Boolean(disabledReason)}
-              onClick={() => setOpen(true)}
-            >
-              新建连接
-            </Button>
-          }
-        >
-          <Table
-            rowKey="id"
-            size="small"
-            loading={loading}
-            columns={columns}
-            dataSource={connections}
-            pagination={false}
-            scroll={{x: 760}}
-            locale={{
-              emptyText: (
-                <Empty description="还没有连接。新建一条，填入对端地址与对端管理员签发的 API Key。" />
+        <Tabs
+          className="workspace-tabs bridge-tabs"
+          items={[
+            {
+              key: "connections",
+              label: "连接",
+              children: (
+                <section className="bridge-tab-panel" aria-label="连接">
+                  <div className="bridge-tab-toolbar">
+                    <Button
+                      type="primary"
+                      disabled={!canManage || Boolean(disabledReason)}
+                      onClick={() => setOpen(true)}
+                    >
+                      新建连接
+                    </Button>
+                  </div>
+                  <Table
+                    rowKey="id"
+                    size="small"
+                    loading={loading}
+                    columns={columns}
+                    dataSource={connections}
+                    pagination={false}
+                    scroll={{x: 760}}
+                    locale={{
+                      emptyText: (
+                        <Empty description="还没有连接。新建一条，填入对端地址与对端管理员签发的 API Key。" />
+                      ),
+                    }}
+                  />
+                </section>
               ),
-            }}
-          />
-        </Card>
-
-        <Card
-          title="远程 Agent"
-          extra={
-            <div className="bridge-agent-tools">
-              <Typography.Text type="secondary" className="bridge-agent-count">
-                共 {remoteAgents.length} 个 / {groups.filter((group) => group.connected).length} 条连接
-              </Typography.Text>
-              <Input
-                allowClear
-                placeholder="搜索 Agent 或连接"
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                className="bridge-agent-search"
-              />
-            </div>
-          }
-        >
-          <Table
-            rowKey="id"
-            size="small"
-            loading={loading}
-            columns={remoteColumns}
-            dataSource={filteredAgents}
-            pagination={false}
-            scroll={{x: 760}}
-            locale={{
-              emptyText: (
-                <Empty description="连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）" />
+            },
+            {
+              key: "agents",
+              label: `远程 Agent (${remoteAgents.length})`,
+              children: (
+                <section className="bridge-tab-panel" aria-label="远程 Agent">
+                  <div className="bridge-tab-toolbar bridge-agent-tools">
+                    <Typography.Text type="secondary" className="bridge-agent-count">
+                      共 {remoteAgents.length} 个 / {groups.filter((group) => group.connected).length} 条连接
+                    </Typography.Text>
+                    <Input
+                      allowClear
+                      placeholder="搜索 Agent 或连接"
+                      value={keyword}
+                      onChange={(event) => setKeyword(event.target.value)}
+                      className="bridge-agent-search"
+                    />
+                  </div>
+                  <Table
+                    rowKey="id"
+                    size="small"
+                    loading={loading}
+                    columns={remoteColumns}
+                    dataSource={filteredAgents}
+                    pagination={false}
+                    scroll={{x: 760}}
+                    locale={{
+                      emptyText: (
+                        <Empty description="连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）" />
+                      ),
+                    }}
+                  />
+                </section>
               ),
-            }}
-          />
-        </Card>
-
-        {disabledReason ? null : (
-          <RemoteApprovalList
-            pendingApprovals={pendingApprovals}
-            canManage={canManage}
-            busyId={busyId}
-            onDecide={decide}
-          />
-        )}
+            },
+            ...(!disabledReason
+              ? [
+                  {
+                    key: "approvals",
+                    label: `远程待审批 (${pendingApprovals.length})`,
+                    children: (
+                      <RemoteApprovalList
+                        pendingApprovals={pendingApprovals}
+                        canManage={canManage}
+                        busyId={busyId}
+                        onDecide={decide}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
 
         <Modal
           open={open}
@@ -375,12 +392,7 @@ function RemoteApprovalList({
   ) => Promise<void>;
 }) {
   return (
-    <Card
-      title="远程待审批"
-      extra={
-        pendingApprovals.length > 0 ? <Tag color="orange">{pendingApprovals.length} 条待处理</Tag> : null
-      }
-    >
+    <section className="bridge-tab-panel bridge-approval-panel" aria-label="远程待审批">
       {pendingApprovals.length === 0 ? (
         <Empty description="对端没有等你批的审批" />
       ) : (
@@ -397,7 +409,7 @@ function RemoteApprovalList({
           ))}
         </Space>
       )}
-    </Card>
+    </section>
   );
 }
 

@@ -14,7 +14,7 @@ import {
   Typography,
 } from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
-import {Archive, CircleHelp, RefreshCw} from "lucide-react";
+import {Archive, CircleHelp, Download, Eye, RefreshCw} from "lucide-react";
 import {api, downloadArtifact} from "../../api";
 import type {Artifact, SensitivityLevel} from "../../types";
 import {fileSize, time} from "../../shared/format";
@@ -158,16 +158,29 @@ export function ArtifactPanel({
       align: "right",
       render: (_, item) => (
         <Space size={4}>
-          <Button size="small" onClick={() => void download(item)}>
+          <Button
+            size="small"
+            icon={<Download size={14} aria-hidden="true" />}
+            onClick={() => void download(item)}
+          >
             {t("下载")}
           </Button>
           {isImageArtifact(item.path) && (
-            <Button size="small" onClick={() => setImagePreview(item)}>
+            <Button
+              size="small"
+              icon={<Eye size={14} aria-hidden="true" />}
+              onClick={() => setImagePreview(item)}
+            >
               {t("预览")}
             </Button>
           )}
           {previewable(item) && (
-            <Button size="small" loading={previewing} onClick={() => void openPreview(item)}>
+            <Button
+              size="small"
+              icon={<Eye size={14} aria-hidden="true" />}
+              loading={previewing}
+              onClick={() => void openPreview(item)}
+            >
               {t("预览")}
             </Button>
           )}
