@@ -57,7 +57,17 @@ export function Tree({
       const expanded = open.includes(node.key);
       const selected = selectedKeys.includes(node.key);
       const checked = checkedKeys.includes(node.key);
-      const toggle = async () => { if (!expanded && loadData && node.children == null) { setLoadingKeys((keys) => [...keys, node.key]); try { await loadData(node); } finally { setLoadingKeys((keys) => keys.filter((key) => key !== node.key)); } } setOpen(expanded ? open.filter((key) => key !== node.key) : [...open, node.key]); };
+      const toggle = async () => {
+        if (!expanded && loadData && node.children == null) {
+          setLoadingKeys((keys) => [...keys, node.key]);
+          try {
+            await loadData(node);
+          } finally {
+            setLoadingKeys((keys) => keys.filter((key) => key !== node.key));
+          }
+        }
+        setOpen(expanded ? open.filter((key) => key !== node.key) : [...open, node.key]);
+      };
       return (
         <div
           key={node.key}
@@ -68,9 +78,18 @@ export function Tree({
           tabIndex={node.disabled ? -1 : 0}
           draggable={draggable && !node.disabled}
           onDragStart={() => setDragKey(node.key)}
-          onDragOver={(event) => { if (draggable) event.preventDefault(); }}
-          onDrop={() => { if (dragKey && dragKey !== node.key) onDrop?.({dragKey, dropKey: node.key}); setDragKey(null); }}
-          onKeyDown={(event) => { if (event.key === "ArrowRight" && !expanded) void toggle(); if (event.key === "ArrowLeft" && expanded) void toggle(); if (event.key === "Enter" || event.key === " ") onSelect?.([node.key], node); }}
+          onDragOver={(event) => {
+            if (draggable) event.preventDefault();
+          }}
+          onDrop={() => {
+            if (dragKey && dragKey !== node.key) onDrop?.({dragKey, dropKey: node.key});
+            setDragKey(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight" && !expanded) void toggle();
+            if (event.key === "ArrowLeft" && expanded) void toggle();
+            if (event.key === "Enter" || event.key === " ") onSelect?.([node.key], node);
+          }}
         >
           <div className="ui-tree-row" style={{paddingInlineStart: level * 18}}>
             {node.children ? (
@@ -80,7 +99,11 @@ export function Tree({
                 aria-label={expanded ? "Collapse" : "Expand"}
                 onClick={toggle}
               >
-                {loadingKeys.includes(node.key) ? <LoaderCircle size={14} className="ui-spin-icon" /> : <ChevronRight size={14} className={expanded ? "is-open" : undefined} />}
+                {loadingKeys.includes(node.key) ? (
+                  <LoaderCircle size={14} className="ui-spin-icon" />
+                ) : (
+                  <ChevronRight size={14} className={expanded ? "is-open" : undefined} />
+                )}
               </button>
             ) : (
               <span className="ui-tree-spacer" />
@@ -110,7 +133,11 @@ export function Tree({
       );
     });
   return (
-    <div role="tree" className={cx("ui-tree", className)} style={virtual ? {maxHeight: virtual.height, overflow: "auto"} : undefined}>
+    <div
+      role="tree"
+      className={cx("ui-tree", className)}
+      style={virtual ? {maxHeight: virtual.height, overflow: "auto"} : undefined}
+    >
       {render(treeData, 0)}
     </div>
   );

@@ -1,11 +1,13 @@
 import {act} from "react";
 import {createRoot, type Root} from "react-dom/client";
 import {afterEach, describe, expect, it, vi} from "vitest";
+import axe from "axe-core";
 import {DataTable} from "./data/dataTable";
 import {Tree} from "./data/tree";
 import {Form, FormItem} from "./form/form";
 import {Input} from "./form/input";
 import {MessageBubble, PromptInput, ToolCallCard} from "./ai/components";
+import {CommandMenu} from "./overlay/popover";
 
 let root: Root | null = null;
 async function mount(node: React.ReactNode) {
@@ -82,5 +84,33 @@ describe("extended Prism UI components", () => {
     expect(container.textContent).toContain("Answer");
     expect(container.textContent).toContain("search");
     expect(container.textContent).toContain("Done");
+  });
+
+  it("CommandMenu supports arrow-key focus movement", async () => {
+    const container = await mount(
+      <CommandMenu commands={[{key: "one", label: "One"}, {key: "two", label: "Two"}]} />,
+    );
+    const first = container.querySelector<HTMLButtonElement>(".ui-command-item");
+    first?.focus();
+    await act(async () =>
+      first?.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true})),
+    );
+    expect(document.activeElement?.textContent).toContain("Two");
+  });
+
+  it("passes an axe-core scan for the composite surface", async () => {
+    const container = await mount(
+      <main>
+        <DataTable
+          title="Agents"
+          rowKey="id"
+          dataSource={[{id: "1", name: "Ada"}]}
+          columns={[{title: "Name", dataIndex: "name"}]}
+        />
+        <Tree treeData={[{key: "root", title: "Root"}]} />
+      </main>,
+    );
+    const result = await axe.run(container, {rules: {region: {enabled: false}}});
+    expect(result.violations).toEqual([]);
   });
 });

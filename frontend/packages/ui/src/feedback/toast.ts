@@ -5,7 +5,14 @@ export const toastManager = BaseToast.createToastManager();
 
 export type ToastKind = "success" | "info" | "warning" | "error";
 export type ToastPlacement = "top-right" | "top-left" | "bottom-right" | "bottom-left";
-export type ToastOptions = {id?: string; description: ReactNode; title?: ReactNode; type?: ToastKind; timeout?: number; placement?: ToastPlacement};
+export type ToastOptions = {
+  id?: string;
+  description: ReactNode;
+  title?: ReactNode;
+  type?: ToastKind;
+  timeout?: number;
+  placement?: ToastPlacement;
+};
 const renderDescription = ({title, description}: ToastOptions) =>
   title == null
     ? description
@@ -36,8 +43,32 @@ export const toast = {
   warning: (content: ReactNode) => show("warning", content),
   error: (content: ReactNode) => show("error", content),
   close: (id?: string) => toastManager.close(id),
-  update: (id: string, options: Partial<ToastOptions>) => toastManager.update(id, {type: options.type, description: options.description == null ? undefined : renderDescription(options as ToastOptions), timeout: options.timeout, data: options.placement ? {placement: options.placement} : undefined}),
-  promise: <T,>(promise: Promise<T>, options: {loading: ReactNode; success: ReactNode | ((value: T) => ReactNode); error: ReactNode | ((error: unknown) => ReactNode)}) => toastManager.promise(promise, {loading: {description: options.loading}, success: (value) => ({type: "success", description: typeof options.success === "function" ? options.success(value) : options.success}), error: (error) => ({type: "error", description: typeof options.error === "function" ? options.error(error) : options.error})}),
+  update: (id: string, options: Partial<ToastOptions>) =>
+    toastManager.update(id, {
+      type: options.type,
+      description: options.description == null ? undefined : renderDescription(options as ToastOptions),
+      timeout: options.timeout,
+      data: options.placement ? {placement: options.placement} : undefined,
+    }),
+  promise: <T>(
+    promise: Promise<T>,
+    options: {
+      loading: ReactNode;
+      success: ReactNode | ((value: T) => ReactNode);
+      error: ReactNode | ((error: unknown) => ReactNode);
+    },
+  ) =>
+    toastManager.promise(promise, {
+      loading: {description: options.loading},
+      success: (value) => ({
+        type: "success",
+        description: typeof options.success === "function" ? options.success(value) : options.success,
+      }),
+      error: (error) => ({
+        type: "error",
+        description: typeof options.error === "function" ? options.error(error) : options.error,
+      }),
+    }),
 };
 
 export type NotificationOptions = ToastOptions;

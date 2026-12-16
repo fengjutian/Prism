@@ -112,9 +112,53 @@ export function CommandMenu({
         )
       : commands;
   }, [commands, query]);
-  useEffect(() => { setActive(0); }, [query]);
-  useEffect(() => { if (!shortcut) return; const listener = (event: globalThis.KeyboardEvent) => { const keys = shortcut.toLowerCase().split("+"); const matches = keys.every((key) => key === "mod" ? event.ctrlKey || event.metaKey : key === "shift" ? event.shiftKey : key === "alt" ? event.altKey : event.key.toLowerCase() === key); if (matches) {event.preventDefault(); onOpenChange?.(!open);} }; addEventListener("keydown", listener); return () => removeEventListener("keydown", listener); }, [shortcut, onOpenChange, open]);
-  const keydown = (event: KeyboardEvent) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); const direction = event.key === "ArrowDown" ? 1 : -1; let next = active; do next = (next + direction + visible.length) % visible.length; while (visible[next]?.disabled && next !== active); setActive(next); itemRefs.current[next]?.focus(); } if (event.key === "Home") {event.preventDefault(); setActive(0); itemRefs.current[0]?.focus();} if (event.key === "End") {event.preventDefault(); const next = visible.length - 1; setActive(next); itemRefs.current[next]?.focus();} if (event.key === "Escape") onOpenChange?.(false); };
+  useEffect(() => {
+    setActive(0);
+  }, [query]);
+  useEffect(() => {
+    if (!shortcut) return;
+    const listener = (event: globalThis.KeyboardEvent) => {
+      const keys = shortcut.toLowerCase().split("+");
+      const matches = keys.every((key) =>
+        key === "mod"
+          ? event.ctrlKey || event.metaKey
+          : key === "shift"
+            ? event.shiftKey
+            : key === "alt"
+              ? event.altKey
+              : event.key.toLowerCase() === key,
+      );
+      if (matches) {
+        event.preventDefault();
+        onOpenChange?.(!open);
+      }
+    };
+    addEventListener("keydown", listener);
+    return () => removeEventListener("keydown", listener);
+  }, [shortcut, onOpenChange, open]);
+  const keydown = (event: KeyboardEvent) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      let next = active;
+      do next = (next + direction + visible.length) % visible.length;
+      while (visible[next]?.disabled && next !== active);
+      setActive(next);
+      itemRefs.current[next]?.focus();
+    }
+    if (event.key === "Home") {
+      event.preventDefault();
+      setActive(0);
+      itemRefs.current[0]?.focus();
+    }
+    if (event.key === "End") {
+      event.preventDefault();
+      const next = visible.length - 1;
+      setActive(next);
+      itemRefs.current[next]?.focus();
+    }
+    if (event.key === "Escape") onOpenChange?.(false);
+  };
   const content = (
     <div
       className="ui-command-menu"
@@ -140,7 +184,9 @@ export function CommandMenu({
               role="option"
               aria-selected="false"
               tabIndex={index === active ? 0 : -1}
-              ref={(node) => { itemRefs.current[index] = node; }}
+              ref={(node) => {
+                itemRefs.current[index] = node;
+              }}
               key={item.key}
               disabled={item.disabled}
               className="ui-command-item"

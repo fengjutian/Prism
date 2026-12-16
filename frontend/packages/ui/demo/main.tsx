@@ -4,15 +4,26 @@ import {
   Alert,
   Button,
   Card,
+  CommandMenu,
+  DataTable,
+  DatePicker,
   enUS,
   Field,
+  Form,
+  FormItem,
   Input,
+  MessageBubble,
   Modal,
+  PageHeader,
+  PromptInput,
   Select,
   SkeletonText,
   Switch,
   Table,
   Tag,
+  TokenUsage,
+  Tree,
+  UIApp,
   UiLocaleProvider,
   zhCN,
 } from "@prism/ui";
@@ -32,9 +43,11 @@ function Playground() {
   const [enabled, setEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [prompt, setPrompt] = useState("Summarize this workspace");
+  const [date, setDate] = useState("");
   return (
     <UiLocaleProvider locale={language === "en" ? enUS : zhCN}>
-      <main>
+      <UIApp><main>
         <header>
           <h1>Prism UI playground</h1>
           <label>
@@ -62,6 +75,20 @@ function Playground() {
           </label>
         </header>
         <div className="examples">
+          <Card title="Composite components">
+            <PageHeader title="Agent workspace" description="Production-ready Prism UI building blocks" />
+            <Form initialValues={{query: ""}} onSubmit={() => undefined}>
+              <FormItem name="query" label="Nested form field" required><Input /></FormItem>
+            </Form>
+            <DatePicker value={date} onChange={setDate} presets={[{label: "Today", value: new Date().toISOString().slice(0, 10)}]} />
+            <CommandMenu trigger={<Button>Commands</Button>} commands={[{key: "refresh", label: "Refresh workspace"}, {key: "create", label: "Create agent"}]} />
+            <Tree defaultExpandedKeys={["root"]} treeData={[{key: "root", title: "Workspace", children: [{key: "agents", title: "Agents"}, {key: "tools", title: "Tools"}]}]} />
+          </Card>
+          <Card title="AI experience">
+            <MessageBubble role="assistant" name="Prism">How can I help?</MessageBubble>
+            <PromptInput value={prompt} onChange={setPrompt} onSubmit={() => setPrompt("")} />
+            <TokenUsage used={3200} limit={8192} />
+          </Card>
           <Card title="Form">
             <Field label="Workspace name" required error={!name ? "Enter a name" : undefined}>
               <Input value={name} onChange={(event) => setName(event.target.value)} />
@@ -92,7 +119,9 @@ function Playground() {
             {loading ? (
               <SkeletonText lines={3} />
             ) : (
-              <Table
+              <DataTable
+                title="Workspace jobs"
+                exportOptions={{format: "csv", filename: "jobs"}}
                 rowKey="id"
                 dataSource={rows}
                 pagination={false}
@@ -118,7 +147,7 @@ function Playground() {
         >
           Workspace: {name || "Untitled"} · Role: {role}
         </Modal>
-      </main>
+      </main></UIApp>
     </UiLocaleProvider>
   );
 }

@@ -56,8 +56,13 @@ export function Form<T extends FormValues = FormValues>({
       values,
       errors,
       setValue: updateValue,
-      addListItem: (name, value) => updateValue(name, [...((getPath(values, name) as unknown[]) ?? []), value]),
-      removeListItem: (name, index) => updateValue(name, ((getPath(values, name) as unknown[]) ?? []).filter((_, itemIndex) => itemIndex !== index)),
+      addListItem: (name, value) =>
+        updateValue(name, [...((getPath(values, name) as unknown[]) ?? []), value]),
+      removeListItem: (name, index) =>
+        updateValue(
+          name,
+          ((getPath(values, name) as unknown[]) ?? []).filter((_, itemIndex) => itemIndex !== index),
+        ),
     }),
     [values, errors, controlled, onValuesChange],
   );
@@ -86,7 +91,16 @@ export type FormItemProps = {
   dependencies?: string[];
   shouldUpdate?: (values: FormValues) => boolean;
 };
-export function FormItem({name, label, extra, required, children, className, dependencies, shouldUpdate}: FormItemProps) {
+export function FormItem({
+  name,
+  label,
+  extra,
+  required,
+  children,
+  className,
+  dependencies,
+  shouldUpdate,
+}: FormItemProps) {
   const form = useContext(FormContext);
   if (!form)
     return (
@@ -113,14 +127,94 @@ export function FormItem({name, label, extra, required, children, className, dep
   );
 }
 
-export function FormList({name, children, initialItem = {}}: {name: string; initialItem?: unknown; children: (fields: {key: string; name: string; index: number}[], actions: {add: (value?: unknown) => void; remove: (index: number) => void}) => ReactNode}) { const form = useContext(FormContext); if (!form) throw new Error("FormList must be used inside Form"); const items = (getPath(form.values, name) as unknown[]) ?? []; const fields = items.map((_, index) => ({key: `${name}-${index}`, name: `${name}.${index}`, index})); return children(fields, {add: (value = initialItem) => form.addListItem(name, value), remove: (index) => form.removeListItem(name, index)}); }
+export function FormList({
+  name,
+  children,
+  initialItem = {},
+}: {
+  name: string;
+  initialItem?: unknown;
+  children: (
+    fields: {key: string; name: string; index: number}[],
+    actions: {add: (value?: unknown) => void; remove: (index: number) => void},
+  ) => ReactNode;
+}) {
+  const form = useContext(FormContext);
+  if (!form) throw new Error("FormList must be used inside Form");
+  const items = (getPath(form.values, name) as unknown[]) ?? [];
+  const fields = items.map((_, index) => ({key: `${name}-${index}`, name: `${name}.${index}`, index}));
+  return children(fields, {
+    add: (value = initialItem) => form.addListItem(name, value),
+    remove: (index) => form.removeListItem(name, index),
+  });
+}
 
 export type SchemaAdapter<T> = {validate: (values: T) => FormErrors | Promise<FormErrors>};
-export function zodAdapter<T>(schema: {safeParse: (values: T) => {success: boolean; error?: {issues?: {path: PropertyKey[]; message: string}[]}}}): SchemaAdapter<T> { return {validate: (values) => { const result = schema.safeParse(values); if (result.success) return {}; return Object.fromEntries((result.error?.issues ?? []).map((issue) => [issue.path.join("."), issue.message])); }}; }
-export function jsonSchemaAdapter<T extends FormValues>(schema: {required?: string[]; properties?: Record<string, {type?: string; minLength?: number; maxLength?: number}>}): SchemaAdapter<T> { return {validate: (values) => { const errors: FormErrors = {}; for (const key of schema.required ?? []) if (getPath(values, key) == null || getPath(values, key) === "") errors[key] = "Required"; for (const [key, rule] of Object.entries(schema.properties ?? {})) { const value = getPath(values, key); if (rule.type && value != null && typeof value !== rule.type) errors[key] = `Expected ${rule.type}`; if (typeof value === "string" && rule.minLength != null && value.length < rule.minLength) errors[key] = `Minimum length is ${rule.minLength}`; if (typeof value === "string" && rule.maxLength != null && value.length > rule.maxLength) errors[key] = `Maximum length is ${rule.maxLength}`; } return errors; }}; }
+export function zodAdapter<T>(schema: {
+  safeParse: (values: T) => {success: boolean; error?: {issues?: {path: PropertyKey[]; message: string}[]}};
+}): SchemaAdapter<T> {
+  return {
+    validate: (values) => {
+      const result = schema.safeParse(values);
+      if (result.success) return {};
+      return Object.fromEntries(
+        (result.error?.issues ?? []).map((issue) => [issue.path.join("."), issue.message]),
+      );
+    },
+  };
+}
+export function jsonSchemaAdapter<T extends FormValues>(schema: {
+  required?: string[];
+  properties?: Record<string, {type?: string; minLength?: number; maxLength?: number}>;
+}): SchemaAdapter<T> {
+  return {
+    validate: (values) => {
+      const errors: FormErrors = {};
+      for (const key of schema.required ?? [])
+        if (getPath(values, key) == null || getPath(values, key) === "") errors[key] = "Required";
+      for (const [key, rule] of Object.entries(schema.properties ?? {})) {
+        const value = getPath(values, key);
+        if (rule.type && value != null && typeof value !== rule.type) errors[key] = `Expected ${rule.type}`;
+        if (typeof value === "string" && rule.minLength != null && value.length < rule.minLength)
+          errors[key] = `Minimum length is ${rule.minLength}`;
+        if (typeof value === "string" && rule.maxLength != null && value.length > rule.maxLength)
+          errors[key] = `Maximum length is ${rule.maxLength}`;
+      }
+      return errors;
+    },
+  };
+}
 
-export function getPath(value: unknown, path: string): unknown { return path.split(".").reduce<unknown>((current, part) => current != null && typeof current === "object" ? (current as Record<string, unknown>)[part] : undefined, value); }
-export function setPath<T>(value: T, path: string, nextValue: unknown): T { const root = (Array.isArray(value) ? [...value] : {...(value as Record<string, unknown>)}) as Record<string, unknown>; const parts = path.split("."); let cursor = root; parts.forEach((part, index) => { if (index === parts.length - 1) cursor[part] = nextValue; else { const previous = cursor[part]; cursor[part] = Array.isArray(previous) ? [...previous] : {...((previous as Record<string, unknown>) ?? {})}; cursor = cursor[part] as Record<string, unknown>; }}); return root as T; }
+export function getPath(value: unknown, path: string): unknown {
+  return path
+    .split(".")
+    .reduce<unknown>(
+      (current, part) =>
+        current != null && typeof current === "object"
+          ? (current as Record<string, unknown>)[part]
+          : undefined,
+      value,
+    );
+}
+export function setPath<T>(value: T, path: string, nextValue: unknown): T {
+  const root = (Array.isArray(value) ? [...value] : {...(value as Record<string, unknown>)}) as Record<
+    string,
+    unknown
+  >;
+  const parts = path.split(".");
+  let cursor = root;
+  parts.forEach((part, index) => {
+    if (index === parts.length - 1) cursor[part] = nextValue;
+    else {
+      const previous = cursor[part];
+      cursor[part] = Array.isArray(previous)
+        ? [...previous]
+        : {...((previous as Record<string, unknown>) ?? {})};
+      cursor = cursor[part] as Record<string, unknown>;
+    }
+  });
+  return root as T;
+}
 
 export function useFormContext<T extends FormValues = FormValues>() {
   const form = useContext(FormContext);

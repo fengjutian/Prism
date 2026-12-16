@@ -29,6 +29,14 @@ export type UiLocale = {
   copied: string;
   selectAll: string;
   selectRow: string;
+  refresh?: string;
+  export?: string;
+  selectedCount?: (count: number) => string;
+  clearSearch?: string;
+  send?: string;
+  approve?: string;
+  reject?: string;
+  chooseFiles?: string;
 };
 
 export const zhCN: UiLocale = {
@@ -53,6 +61,14 @@ export const zhCN: UiLocale = {
   copied: "已复制",
   selectAll: "全选",
   selectRow: "选择此行",
+  refresh: "刷新",
+  export: "导出",
+  selectedCount: (count) => `已选择 ${count} 项`,
+  clearSearch: "清除搜索",
+  send: "发送",
+  approve: "批准",
+  reject: "拒绝",
+  chooseFiles: "选择文件",
 };
 
 export const enUS: UiLocale = {
@@ -77,6 +93,14 @@ export const enUS: UiLocale = {
   copied: "Copied",
   selectAll: "Select all",
   selectRow: "Select row",
+  refresh: "Refresh",
+  export: "Export",
+  selectedCount: (count) => `${count} selected`,
+  clearSearch: "Clear search",
+  send: "Send",
+  approve: "Approve",
+  reject: "Reject",
+  chooseFiles: "Choose files",
 };
 
 const LocaleContext = createContext<UiLocale>(zhCN);
