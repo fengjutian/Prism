@@ -7,8 +7,7 @@
 import type {CSSProperties, ReactNode} from "react";
 import "./tokens.css";
 import "./kit.css";
-import "./controls.css";
-import "./shadcn.css";
+import "./watermark.css";
 
 /* ---------------- form ---------------- */
 export {AutoComplete} from "./form/autocomplete";

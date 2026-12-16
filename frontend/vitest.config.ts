@@ -1,7 +1,6 @@
 import {defineConfig} from "vitest/config";
 import {fileURLToPath} from "node:url";
 
-const uiDir = fileURLToPath(new URL("./packages/ui/src", import.meta.url));
 const sharedDir = fileURLToPath(new URL("./src/shared", import.meta.url));
 const prismUiEntry = fileURLToPath(new URL("./packages/ui/src/index.ts", import.meta.url));
 
@@ -10,7 +9,6 @@ export default defineConfig({
   resolve: {
     alias: [
       {find: "@prism/ui", replacement: prismUiEntry},
-      {find: "@ui", replacement: uiDir},
       {find: "@shared", replacement: sharedDir},
     ],
   },

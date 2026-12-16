@@ -15,7 +15,7 @@ import {
   BUILTIN_AVATARS,
   BuiltinAvatar,
   builtinAvatarFile,
-} from "@ui/BuiltinAvatar";
+} from "@prism/ui";
 import {UserAvatar} from "@shared/app/UserAvatar";
 import {useAuth} from "../../stores/auth";
 import {useProfile} from "../../stores/profile";

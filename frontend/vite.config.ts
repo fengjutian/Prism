@@ -2,7 +2,6 @@ import {defineConfig, loadEnv} from "vite";
 import react from "@vitejs/plugin-react";
 import {fileURLToPath} from "node:url";
 
-const uiDir = fileURLToPath(new URL("./packages/ui/src", import.meta.url));
 const sharedDir = fileURLToPath(new URL("./src/shared", import.meta.url));
 
 export default defineConfig(({mode}) => {
@@ -18,7 +17,6 @@ export default defineConfig(({mode}) => {
           find: "@prism/ui",
           replacement: fileURLToPath(new URL("./packages/ui/src/index.ts", import.meta.url)),
         },
-        {find: "@ui", replacement: uiDir},
         {find: "@shared", replacement: sharedDir},
       ],
     },

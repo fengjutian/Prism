@@ -26,7 +26,7 @@ import {
   BUILTIN_AVATARS,
   BuiltinAvatar,
   builtinAvatarFile,
-} from "@ui/BuiltinAvatar";
+} from "@prism/ui";
 import {api} from "../../api";
 import type {Agent, AgentTool, QuickPrompt, Run, RunEvent, Secret, Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
