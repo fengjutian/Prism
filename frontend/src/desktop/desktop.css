@@ -313,7 +313,28 @@ body {
   font-size: 12px;
 }
 
+.sidebar-command > span,
+.titlebar-command > span,
+.workspace-command > span {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.sidebar-command > span,
+.workspace-command > span {
+  gap: 8px;
+}
+
+.titlebar-command > span {
+  gap: 7px;
+}
+
 .sidebar-command > span {
+  flex: 1;
+}
+
+.sidebar-command > span > span {
   flex: 1;
   text-align: left;
 }
@@ -1116,9 +1137,9 @@ body {
 /* ------------------------------------------------------------------ */
 
 @media (max-width: 1180px) {
-  .titlebar-command span,
+  .titlebar-command > span > span,
   .titlebar-command kbd,
-  .workspace-command span,
+  .workspace-command > span > span,
   .workspace-command kbd {
     display: none;
   }

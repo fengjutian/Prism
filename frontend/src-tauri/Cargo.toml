@@ -1,6 +1,6 @@
 [package]
 name = "agent-platform-desktop"
-version = "0.1.0"
+version = "0.10.0"
 description = "Native desktop client for the Prism"
 authors = ["Open Agent OS"]
 edition = "2021"

@@ -34,9 +34,10 @@ export function DesktopLoginPage() {
   const [serverOpen, setServerOpen] = useState(false);
   const [setupAddress, setSetupAddress] = useState("");
   const [setupNotice, setSetupNotice] = useState("");
-  const [clientVersion, setClientVersion] = useState("0.1.0");
+  const [clientVersion, setClientVersion] = useState("");
   const oidcConfigured = getOidcConfig() !== null;
   const needsSetup = Boolean(setupAddress) && setupAddress === server.address;
+  const version = clientVersion || server.version;
 
   useEffect(() => {
     let alive = true;
@@ -161,9 +162,11 @@ export function DesktopLoginPage() {
             </li>
           </ul>
         </div>
-        <footer className="login-visual-footer">
-          <span>v{clientVersion}</span>
-        </footer>
+        {version && (
+          <footer className="login-visual-footer">
+            <span>v{version}</span>
+          </footer>
+        )}
       </section>
 
       <section className="login-panel">

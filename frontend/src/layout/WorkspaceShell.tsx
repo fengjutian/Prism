@@ -324,7 +324,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
             {server.address}
           </Button>
           <span className="status-spacer" />
-          <span className="status-meta">v{server.version || "0.1.0"}</span>
+          <span className="status-meta">{server.version ? `v${server.version}` : ""}</span>
           <span className="status-meta status-desktop">Desktop</span>
         </footer>
       </main>

@@ -142,7 +142,7 @@ export function SettingsPage() {
         </div>
         <div>
           <span>{t("客户端版本")}</span>
-          <b>{native?.version ?? "0.1.0"}</b>
+          <b>{native?.version || server.version || "—"}</b>
         </div>
         <div>
           <span>{t("系统")}</span>

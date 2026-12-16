@@ -152,22 +152,28 @@ export function ChatPanel({
   const [choosingWorkDirectory, setChoosingWorkDirectory] = useState(false);
   const [selection, setSelection] = useState<{conversationId: string; items: Artifact[]} | null>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 切换 Agent / 授权状态变化时重新读取桌面端目录
   useEffect(() => {
     if (!isTauri()) return;
     let active = true;
     const agentId = workDirectoryAgentId.current;
+    const access = activeAgent?.local_directory_access ?? "deny";
     void import("@tauri-apps/api/core")
       .then(({invoke}) => invoke<string | null>("get_local_directory"))
       .then((path) => {
         if (!active || workDirectoryAgentId.current !== agentId) return;
-        if (agentId && path) workDirectoriesByAgent.current.set(agentId, path);
-        setWorkDirectory(path ?? "");
+        if (!agentId || !path || access === "deny") {
+          if (workDirectoryAgentId.current === agentId) setWorkDirectory("");
+          return;
+        }
+        workDirectoriesByAgent.current.set(agentId, path);
+        setWorkDirectory(path);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
+  }, [activeAgent?.id, activeAgent?.local_directory_access]);
 
   useEffect(() => {
     const nextAgentId = activeAgent?.id ?? null;
@@ -197,9 +203,21 @@ export function ChatPanel({
       setChoosingWorkDirectory(false);
     }
   }
-  function removeWorkDirectory() {
-    if (activeAgent) workDirectoriesByAgent.current.delete(activeAgent.id);
-    setWorkDirectory("");
+  async function removeWorkDirectory() {
+    if (!activeAgent) {
+      setWorkDirectory("");
+      return;
+    }
+    const agentId = activeAgent.id;
+    workDirectoriesByAgent.current.delete(agentId);
+    if (workDirectoryAgentId.current === agentId) setWorkDirectory("");
+    try {
+      const saved = await api.updateAgent(agentId, {local_directory_access: "deny"});
+      upsertAgent(saved);
+      setNotice(t("已移除当前 Agent 的工作目录授权"));
+    } catch (error) {
+      handleUiError(error);
+    }
   }
   const selected = selection?.conversationId === conversation?.id ? (selection?.items ?? []) : [];
   // 必须是稳定引用：它会被传给 `ChatMessages` 里按 `memo` 记忆化的气泡行，
