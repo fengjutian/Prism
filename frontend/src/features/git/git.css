@@ -7,7 +7,8 @@
 .workspace-page.git-page {
   grid-template-rows: auto minmax(0, 1fr);
   align-content: stretch;
-  gap: 12px;
+  gap: 0;
+  background: #fff;
 }
 
 .workspace-main > .workspace-page.git-page {
@@ -29,7 +30,7 @@
   min-height: 48px;
   padding: 7px 12px;
   border: 1px solid var(--card-line);
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--surface);
 }
 
@@ -104,7 +105,7 @@
 .git-workbench {
   display: grid;
   grid-template-columns: minmax(270px, 336px) minmax(0, 1fr);
-  gap: 12px;
+  gap: 0;
   min-height: 0;
 }
 
@@ -114,7 +115,7 @@
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--card-line);
-  border-radius: 16px;
+  border-radius: 0;
   background: var(--surface);
   overflow: hidden;
 }
