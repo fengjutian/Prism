@@ -108,6 +108,7 @@ body {
 .titlebar .titlebar-server {
   display: flex;
   align-items: center;
+  justify-content: center;
   align-self: center;
   box-sizing: border-box;
   gap: 7px;
@@ -117,8 +118,11 @@ body {
   border-radius: 8px;
   background: color-mix(in srgb, var(--surface) 78%, transparent);
   color: var(--muted);
+  font-family: inherit;
   font-size: 12px;
   line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
   transition:
     border-color 0.15s,
     color 0.15s,
@@ -147,7 +151,15 @@ body {
   max-width: 190px;
 }
 
-.titlebar-server > span:last-child {
+.titlebar-server > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.titlebar-server > span > span:last-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -894,36 +906,32 @@ body {
 }
 
 .login-visual-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
   flex: none;
   color: rgba(205, 255, 241, 0.42);
-  font-size: 9px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.06em;
 }
 
 .login-panel {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   min-height: 0;
-  padding: 48px;
+  padding: 16px 24px 32px;
   overflow: auto;
   background: radial-gradient(circle at 100% 0%, var(--accent-soft), transparent 38%), var(--subtle);
 }
 
 .login-panel-tools {
-  position: absolute;
-  top: 16px;
-  right: 20px;
+  display: flex;
+  justify-content: flex-end;
+  flex: none;
+  margin-bottom: 12px;
 }
 
 .login-card-wrap {
   width: min(420px, 100%);
-  margin-inline: auto;
+  margin: auto;
 }
 
 .login-card {
@@ -989,6 +997,7 @@ body {
 .login-server {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   width: 100%;
   margin-top: 14px;
@@ -997,8 +1006,10 @@ body {
   border-radius: 9px;
   background: var(--surface);
   color: var(--muted);
+  font-family: inherit;
   font-size: 10px;
-  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .login-server:hover {
@@ -1006,8 +1017,16 @@ body {
   color: var(--ink);
 }
 
-.login-server > span:nth-child(3) {
-  flex: 1;
+.login-server > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.login-server > span > span:not(.status-dot) {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1122,7 +1141,7 @@ body {
   }
 
   .login-panel {
-    padding: 56px 24px 32px;
+    padding: 16px 20px 28px;
   }
 
   .status-server {
@@ -1144,7 +1163,7 @@ body {
     padding-inline: 7px;
   }
 
-  .titlebar-server > span:last-child {
+  .titlebar-server > span > span:last-child {
     display: none;
   }
 
@@ -1180,7 +1199,7 @@ body {
   }
 
   .login-panel {
-    padding: 52px 16px 24px;
+    padding: 12px 12px 20px;
   }
 
   .login-card {

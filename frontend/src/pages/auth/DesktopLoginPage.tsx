@@ -10,6 +10,7 @@ import {api} from "../../api";
 import {useAuth} from "../../stores/auth";
 import {BrandMark} from "../../desktop/BrandMark";
 import {useServerStatus} from "../../desktop/useServerStatus";
+import {loadClientInfo} from "../../desktop/runtime";
 import {FirstRunSetup} from "./FirstRunSetup";
 import {serverAddress} from "../../client/config";
 import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
@@ -33,8 +34,21 @@ export function DesktopLoginPage() {
   const [serverOpen, setServerOpen] = useState(false);
   const [setupAddress, setSetupAddress] = useState("");
   const [setupNotice, setSetupNotice] = useState("");
+  const [clientVersion, setClientVersion] = useState("0.1.0");
   const oidcConfigured = getOidcConfig() !== null;
   const needsSetup = Boolean(setupAddress) && setupAddress === server.address;
+
+  useEffect(() => {
+    let alive = true;
+    void loadClientInfo()
+      .then((info) => {
+        if (alive && info?.version) setClientVersion(info.version);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (server.status !== "online") return;
@@ -148,8 +162,7 @@ export function DesktopLoginPage() {
           </ul>
         </div>
         <footer className="login-visual-footer">
-          <span>{t("Tauri · React · TypeScript")}</span>
-          <span>{t("开源 UI · Lucide 图标")}</span>
+          <span>v{clientVersion}</span>
         </footer>
       </section>
 

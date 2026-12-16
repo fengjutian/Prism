@@ -3,13 +3,18 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.preference-controls [data-slot="select-trigger"] {
+.preference-controls > .ui-select {
+  width: auto;
   min-width: 0;
+}
+.preference-controls .ui-select-trigger {
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 7px;
-  padding: 5px 7px;
   font-size: 12px;
 }
 .sidebar .preference-controls {
