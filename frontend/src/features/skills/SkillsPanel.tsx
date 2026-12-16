@@ -15,9 +15,9 @@ import {
   Tag,
   Typography,
   Upload,
-} from "@ui/kit";
+} from "@prism/ui";
 import {Upload as UploadIcon, List as ListIcon, Store, Link} from "lucide-react";
-import type {TableColumnsType, UploadProps} from "@ui/kit";
+import type {TableColumnsType, UploadProps} from "@prism/ui";
 
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";

@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Alert, Button, Drawer, Empty, Input, Popconfirm, Space, Tag, Typography} from "@ui/kit";
+import {Alert, Button, Drawer, Empty, Input, Popconfirm, Space, Tag, Typography} from "@prism/ui";
 import {History, RotateCcw, Save} from "lucide-react";
 import {api} from "../../../api";
 import type {Conversation, ConversationVersion} from "../../../types";

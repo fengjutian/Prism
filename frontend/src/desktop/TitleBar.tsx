@@ -2,7 +2,7 @@ import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {ChevronDown, Copy, Maximize2, Minus, Search, Server, X} from "lucide-react";
-import {Button, Dropdown} from "@ui/kit";
+import {Button, Dropdown} from "@prism/ui";
 import {UserAvatar} from "@shared/app/UserAvatar";
 import {BrandMark} from "./BrandMark";
 import {useDesktopUi} from "./ui";

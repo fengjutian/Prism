@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {Button, Dialog} from "@prism/ui";
-import {Button as KitButton} from "@ui/kit";
+import {Button as KitButton} from "@prism/ui";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 
 export function KnowledgeOriginal({

@@ -4,7 +4,7 @@ import {create} from "zustand";
 import {ApiError, api} from "../../api";
 import {notifyPendingApproval} from "../../desktop/approvalNotifications";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Space} from "@ui/kit";
+import {Button, Space} from "@prism/ui";
 import {time} from "../../shared/format";
 import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";

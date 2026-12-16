@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {Link} from "react-router-dom";
-import {Button, Drawer} from "@ui/kit";
+import {Button, Drawer} from "@prism/ui";
 import {CheckCircle2, ChevronRight, ShieldAlert, Wrench} from "lucide-react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";

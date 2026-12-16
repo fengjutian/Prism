@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {Button} from "@ui/kit";
+import {Button} from "@prism/ui";
 import {Play, RotateCcw} from "lucide-react";
 import {api, request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";

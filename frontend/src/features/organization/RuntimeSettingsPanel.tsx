@@ -1,7 +1,7 @@
-import type {TagColor} from "@ui/kit";
+import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
-import {Alert, App, Button, Input, Modal, Popconfirm, Space, Switch, Table, Tag, Typography} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+import {Alert, App, Button, Input, Modal, Popconfirm, Space, Switch, Table, Tag, Typography} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {ApiError, api} from "../../api";
 import type {RuntimeSettingItem} from "../../types";
 import {CapabilityDegradations} from "./CapabilityDegradations";

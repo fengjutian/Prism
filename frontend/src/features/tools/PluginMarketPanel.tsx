@@ -1,5 +1,5 @@
 import {useMemo, useState} from "react";
-import {Button, Empty, Input, List, Pagination, Select, Space, Tag, Typography, Upload} from "@ui/kit";
+import {Button, Empty, Input, List, Pagination, Select, Space, Tag, Typography, Upload} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import type {MarketPlugin} from "../../types";
 

@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {Button, Drawer, Empty, Spin, Tag} from "@ui/kit";
+import {Button, Drawer, Empty, Spin, Tag} from "@prism/ui";
 import {Bot, CheckCircle2, KeyRound, ShieldCheck, Wrench} from "lucide-react";
 import {api} from "../../api";
 import type {Agent, AgentCapabilityReadiness, AgentTool} from "../../types";

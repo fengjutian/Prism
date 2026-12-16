@@ -1,4 +1,4 @@
-import type {TagColor} from "@ui/kit";
+import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {
   Alert,
@@ -17,8 +17,8 @@ import {
   Tabs,
   Tag,
   Typography,
-} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import type {GuardrailEvent, GuardrailPolicy} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

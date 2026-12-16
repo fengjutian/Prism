@@ -1,4 +1,4 @@
-import {Button, Empty, Input, List, Select, Space, Tag, Typography} from "@ui/kit";
+import {Button, Empty, Input, List, Select, Space, Tag, Typography} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";

@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {App, Alert, Button, Card, Empty, Field, Input, Modal, Space, Table, Tabs, Tag, Typography} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+import {App, Alert, Button, Card, Empty, Field, Input, Modal, Space, Table, Tabs, Tag, Typography} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {api, ApiError} from "../../api";
 import {readQuestions} from "../approvals/questions";
 import type {BridgeAgent, BridgeAgentGroup, BridgeApprovalGroup, BridgeConnection} from "../../types";

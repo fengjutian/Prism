@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
-import {Alert, App, Button, Card, Empty, Pagination, Space, Table, Tag, Typography} from "@ui/kit";
+import {Alert, App, Button, Card, Empty, Pagination, Space, Table, Tag, Typography} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
-import type {TableColumnsType} from "@ui/kit";
+import type {TableColumnsType} from "@prism/ui";
 import {Plus} from "lucide-react";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";

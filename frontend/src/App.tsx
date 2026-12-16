@@ -1,7 +1,7 @@
 import {Button as ShadButton} from "@prism/ui";
 import {lazy, Suspense, useEffect, useRef} from "react";
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate} from "react-router-dom";
-import {enUS, Spin, UiLocaleProvider, zhCN} from "@ui/kit";
+import {enUS, Spin, UiLocaleProvider, zhCN} from "@prism/ui";
 import {usePreferences} from "./preferences/Preferences";
 import {useAuth} from "./stores/auth";
 import {useUi} from "./stores/ui";

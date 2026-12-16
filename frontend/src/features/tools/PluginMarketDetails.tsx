@@ -1,4 +1,4 @@
-import {Descriptions, Drawer, Space, Tag, Typography} from "@ui/kit";
+import {Descriptions, Drawer, Space, Tag, Typography} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import type {MarketPlugin} from "../../types";
 

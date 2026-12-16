@@ -16,8 +16,8 @@ import {
   Table,
   Tag,
   Typography,
-} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import {serverOrigin} from "../../client/config";
 import type {Agent, Channel, ChannelKind} from "../../types";

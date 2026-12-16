@@ -1,4 +1,4 @@
-import {Button, Checkbox, Input, Select, Typography} from "@ui/kit";
+import {Button, Checkbox, Input, Select, Typography} from "@prism/ui";
 import {useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";

@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Button, Card, Empty, Input, List, Tag, Typography} from "@ui/kit";
+import {Button, Card, Empty, Input, List, Tag, Typography} from "@prism/ui";
 import {api, type SearchHit} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 

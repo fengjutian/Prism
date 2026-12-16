@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {CopyButton, Button, Checkbox, Input, Typography} from "@ui/kit";
+import {CopyButton, Button, Checkbox, Input, Typography} from "@prism/ui";
 import {api} from "../../api";
 import type {MemoryToken} from "../../types";
 import {time} from "../../shared/format";

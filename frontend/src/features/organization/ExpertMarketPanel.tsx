@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from "react";
-import {Alert, Button, Empty, Popconfirm, Space, Table, Tag, Typography} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+import {Alert, Button, Empty, Popconfirm, Space, Table, Tag, Typography} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {PackagePlus, Upload} from "lucide-react";
 import {api, publishExpertPackage} from "../../api";
 import type {ExpertPackage} from "../../types";

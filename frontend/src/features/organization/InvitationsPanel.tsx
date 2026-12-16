@@ -1,7 +1,7 @@
-import type {TagColor} from "@ui/kit";
+import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
-import {CopyButton, Alert, Button, Field, Input, Select, Space, Table, Tag, Typography} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+import {CopyButton, Alert, Button, Field, Input, Select, Space, Table, Tag, Typography} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {MailPlus} from "lucide-react";
 import {api} from "../../api";
 import type {Invitation, InvitationCreated} from "../../types";

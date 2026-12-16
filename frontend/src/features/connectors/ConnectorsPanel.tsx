@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {confirmDialog, Alert, App, Button, Card, Empty, Input, Modal, Select, Tag, Typography} from "@ui/kit";
+import {confirmDialog, Alert, App, Button, Card, Empty, Input, Modal, Select, Tag, Typography} from "@prism/ui";
 import {Plug} from "lucide-react";
 import {api} from "../../api";
 import type {Connector, ConnectorInstance} from "../../types";

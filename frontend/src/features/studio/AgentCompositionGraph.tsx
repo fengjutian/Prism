@@ -1,4 +1,4 @@
-import {Tooltip} from "@ui/kit";
+import {Tooltip} from "@prism/ui";
 import {useMemo} from "react";
 import {
   Background,

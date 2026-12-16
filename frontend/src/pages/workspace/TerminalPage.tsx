@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Tooltip, Button, Select, Tag} from "@ui/kit";
+import {Tooltip, Button, Select, Tag} from "@prism/ui";
 import {
   CornerDownLeft,
   Eraser,

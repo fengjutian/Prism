@@ -1,5 +1,5 @@
 import {useMemo} from "react";
-import {Empty, Spin} from "@ui/kit";
+import {Empty, Spin} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import {flattenDiff, parseUnifiedDiff} from "./diff";
 import type {DiffRow} from "./diff";

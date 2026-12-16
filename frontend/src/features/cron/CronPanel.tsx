@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from "react";
-import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+import {Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Tooltip} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {PauseCircle, PlayCircle, Trash2} from "lucide-react";
 import {api} from "../../api";
 import type {Agent, CronJob} from "../../types";

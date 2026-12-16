@@ -1,4 +1,4 @@
-import {Empty, Spin, Tag} from "@ui/kit";
+import {Empty, Spin, Tag} from "@prism/ui";
 import {Button} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";

@@ -11,7 +11,7 @@ import {usePreferences} from "../../../preferences/Preferences";
 import {decodeStreamLog} from "../../../stores/chat";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {UserAvatar} from "@shared/app/UserAvatar";
-import {Tooltip} from "@ui/kit";
+import {Tooltip} from "@prism/ui";
 import type {Agent, Message, MessageCitation} from "../../../types";
 import {Markdown} from "./markdown";
 import {ReplySources} from "./ReplySources";

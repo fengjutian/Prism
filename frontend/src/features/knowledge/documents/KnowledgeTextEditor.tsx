@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {Button, Dialog} from "@prism/ui";
-import {Input} from "@ui/kit";
+import {Input} from "@prism/ui";
 import type {KnowledgeDocument, KnowledgeDocumentText} from "../../../types";
 
 export function KnowledgeTextEditor({

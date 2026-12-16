@@ -3,7 +3,7 @@ import {FolderOpen, RefreshCw} from "lucide-react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {Dialog} from "@prism/ui";
-import {Button} from "@ui/kit";
+import {Button} from "@prism/ui";
 import type {KnowledgeFolderSyncEntry} from "../../../types";
 import {planFolderSync, sha256} from "./folderSync";
 import type {SyncFile} from "./folderSync";

@@ -1,4 +1,4 @@
-import {Button, Card, Collapse, Empty, Input, Pagination, Spin, Tag} from "@ui/kit";
+import {Button, Card, Collapse, Empty, Input, Pagination, Spin, Tag} from "@prism/ui";
 import {Activity, RefreshCw, Search, TerminalSquare} from "lucide-react";
 import {useEffect, useState} from "react";
 import {useSearchParams} from "react-router-dom";

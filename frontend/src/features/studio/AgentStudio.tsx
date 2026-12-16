@@ -19,7 +19,7 @@ import {
   Tag,
   Tooltip,
   Typography,
-} from "@ui/kit";
+} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {
   BUILTIN_AVATAR_CATEGORIES,

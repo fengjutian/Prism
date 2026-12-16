@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {Alert, Button, Card, Checkbox, Empty, Input, Select, Space, Table, Tag, Tooltip} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+import {Alert, Button, Card, Checkbox, Empty, Input, Select, Space, Table, Tag, Tooltip} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {Download, Play, Plus, RefreshCw, Square} from "lucide-react";
 import {Dialog} from "@prism/ui";
 import {api, downloadCrawlFile} from "../../api";

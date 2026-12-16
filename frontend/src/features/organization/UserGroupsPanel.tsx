@@ -12,8 +12,8 @@ import {
   Table,
   Tag,
   Typography,
-} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {Users} from "lucide-react";
 import {api} from "../../api";
 import type {UserGroup, UserGroupDetail, UserRow} from "../../types";

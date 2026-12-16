@@ -1,4 +1,4 @@
-import {Button, Pagination} from "@ui/kit";
+import {Button, Pagination} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";

@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Empty, List, Modal, Space, Tag, Typography} from "@ui/kit";
+import {Button, Card, Empty, List, Modal, Space, Tag, Typography} from "@prism/ui";
 import {ArtifactImage} from "@shared/app/ArtifactImage";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {api} from "../../api";

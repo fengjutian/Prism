@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from "react";
 import {Download, Search} from "lucide-react";
 import {api} from "../../api";
 import {Button, Input, SimpleTable as Table} from "@prism/ui";
-import {Pagination} from "@ui/kit";
+import {Pagination} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import type {SkillPackage} from "../../types";
 

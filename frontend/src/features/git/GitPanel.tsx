@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Button, Empty, Input, Select, Spin, Table, Tooltip} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+import {Button, Empty, Input, Select, Spin, Table, Tooltip} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {Check, Copy, GitBranch, RefreshCw, Undo2, Upload} from "lucide-react";
 import {api} from "../../api";
 import type {GitCommit, GitRepository, GitStatus} from "../../types";

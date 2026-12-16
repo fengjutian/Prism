@@ -1,9 +1,9 @@
 import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useRef, useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Tooltip, Button, Drawer, Grid, Menu, Spin} from "@ui/kit";
+import {Tooltip, Button, Drawer, Grid, Menu, Spin} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
-import type {MenuItem} from "@ui/kit";
+import type {MenuItem} from "@prism/ui";
 import {
   FlaskConical,
   Menu as MenuIcon,

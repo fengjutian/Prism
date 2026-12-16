@@ -6,8 +6,8 @@ import {
 } from "@prism/ui";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Button, Drawer, Empty, Input, Pagination, Space, Table, Tag, Typography, Upload} from "@ui/kit";
-import type {TableColumnsType, UploadProps} from "@ui/kit";
+import {Button, Drawer, Empty, Input, Pagination, Space, Table, Tag, Typography, Upload} from "@prism/ui";
+import type {TableColumnsType, UploadProps} from "@prism/ui";
 import {Upload as UploadIcon} from "lucide-react";
 import {
   Database,

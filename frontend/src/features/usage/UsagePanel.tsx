@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Empty, Progress, Select, Table, Tabs, Typography} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+import {Button, Card, Empty, Progress, Select, Table, Tabs, Typography} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {api, downloadUsage} from "../../api";
 import type {QuotaStatus, UsageBreakdown, UsageBucket, UsageOverview} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

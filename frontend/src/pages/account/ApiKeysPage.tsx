@@ -14,8 +14,8 @@ import {
   Table,
   Tag,
   Typography,
-} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {Plus} from "lucide-react";
 import {api} from "../../api";
 import type {ApiKeyRow} from "../../types";

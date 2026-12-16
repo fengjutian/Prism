@@ -1,4 +1,4 @@
-import {Tooltip} from "@ui/kit";
+import {Tooltip} from "@prism/ui";
 import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useId, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";

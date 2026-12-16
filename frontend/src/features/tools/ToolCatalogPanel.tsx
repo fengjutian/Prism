@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {api, ApiError, type ToolCatalog} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {confirmDialog, Alert, Button, Card, Field, Input, Select, Space} from "@ui/kit";
+import {confirmDialog, Alert, Button, Card, Field, Input, Select, Space} from "@prism/ui";
 import type {Agent} from "../../types";
 
 export function ToolCatalogPanel({

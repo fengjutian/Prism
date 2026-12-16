@@ -3,7 +3,7 @@ import {useEffect, useState} from "react";
 import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
 import {ArrowRight, Database, LogIn, Server, ShieldCheck, Sparkles, Workflow} from "lucide-react";
-import {Alert, Button, Field, Input} from "@ui/kit";
+import {Alert, Button, Field, Input} from "@prism/ui";
 import {PreferenceControls} from "../../preferences/PreferenceControls";
 import {usePreferences} from "../../preferences/Preferences";
 import {getOidcConfig, startOidcLogin} from "../../auth/oidc";

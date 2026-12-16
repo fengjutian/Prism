@@ -18,7 +18,7 @@ import {
   Space,
   Tag,
   Typography,
-} from "@ui/kit";
+} from "@prism/ui";
 import {api} from "../../api";
 import {AgentMcpSettings} from "./AgentMcpSettings";
 import type {

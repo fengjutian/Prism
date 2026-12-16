@@ -3,7 +3,7 @@ import {
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
 } from "@prism/ui";
-import {Alert, List, Typography} from "@ui/kit";
+import {Alert, List, Typography} from "@prism/ui";
 import {Button as UiButton} from "@prism/ui";
 import {useState} from "react";
 import {Navigate} from "react-router-dom";

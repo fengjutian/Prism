@@ -1,7 +1,7 @@
-import type {TagColor} from "@ui/kit";
+import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
-import {Alert, Button, Space, Table, Tag, Typography} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+import {Alert, Button, Space, Table, Tag, Typography} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import type {CapabilityStatus} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

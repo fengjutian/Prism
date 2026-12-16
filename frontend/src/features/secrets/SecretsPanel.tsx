@@ -13,8 +13,8 @@ import {
   Table,
   Tag,
   Typography,
-} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import type {Secret} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

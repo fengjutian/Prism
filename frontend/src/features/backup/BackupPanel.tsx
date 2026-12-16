@@ -1,12 +1,12 @@
-import type {TagColor} from "@ui/kit";
+import type {TagColor} from "@prism/ui";
 import {
   Collapsible as ShadCollapsible,
   CollapsibleContent as ShadCollapsibleContent,
   CollapsibleTrigger as ShadCollapsibleTrigger,
 } from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
-import {Alert, Button, Card, Descriptions, Empty, Space, Table, Tag, Typography, Upload} from "@ui/kit";
-import type {TableColumnsType, UploadProps} from "@ui/kit";
+import {Alert, Button, Card, Descriptions, Empty, Space, Table, Tag, Typography, Upload} from "@prism/ui";
+import type {TableColumnsType, UploadProps} from "@prism/ui";
 import {Download, HardDriveDownload, RefreshCw, Upload as UploadIcon} from "lucide-react";
 import {backupApi, type BackupImportResult} from "../../api";
 import type {BackupRun, BackupSchedule} from "../../types";

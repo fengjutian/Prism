@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Alert, Button, Checkbox, Space, Typography} from "@ui/kit";
+import {Alert, Button, Checkbox, Space, Typography} from "@prism/ui";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent, Skill} from "../../types";

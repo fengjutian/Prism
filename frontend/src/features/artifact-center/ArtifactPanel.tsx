@@ -12,8 +12,8 @@ import {
   Tag,
   Tooltip,
   Typography,
-} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {Archive, CircleHelp, Download, Eye, RefreshCw} from "lucide-react";
 import {api, downloadArtifact} from "../../api";
 import type {Artifact, SensitivityLevel} from "../../types";

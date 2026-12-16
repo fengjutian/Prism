@@ -13,7 +13,7 @@ import {
   Tabs,
   Tag,
   Typography,
-} from "@ui/kit";
+} from "@prism/ui";
 import {
   Activity,
   Building2,
@@ -26,7 +26,7 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
-import type {TableColumnsType} from "@ui/kit";
+import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import type {
   AdminApiKeyRow,

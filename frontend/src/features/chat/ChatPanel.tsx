@@ -12,7 +12,7 @@ import {
   Spin,
   Tag,
   Typography,
-} from "@ui/kit";
+} from "@prism/ui";
 import {
   Bot,
   GitFork,

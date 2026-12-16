@@ -3,7 +3,7 @@ import {ListTree, Pencil} from "lucide-react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {Dialog} from "@prism/ui";
-import {Button, Input, Pagination} from "@ui/kit";
+import {Button, Input, Pagination} from "@prism/ui";
 import type {KnowledgeChunk, KnowledgeDocument, Page} from "../../../types";
 
 const pageSize = 20;

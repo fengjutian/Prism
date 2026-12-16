@@ -1,4 +1,4 @@
-import {Button, Input, Modal} from "@ui/kit";
+import {Button, Input, Modal} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 
 export function NewAgentDialog({

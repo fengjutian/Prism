@@ -12,9 +12,9 @@ import {
   Tabs,
   Tag,
   Typography,
-} from "@ui/kit";
+} from "@prism/ui";
 import {Building2, Users, UsersRound, HardDrive, MailPlus, Package, SlidersHorizontal} from "lucide-react";
-import type {TableColumnsType} from "@ui/kit";
+import type {TableColumnsType} from "@prism/ui";
 import {ApiError, api} from "../../api";
 import type {Me, Membership, Tenant} from "../../types";
 import {time} from "../../shared/format";

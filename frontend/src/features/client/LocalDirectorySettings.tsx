@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {FolderOpen} from "lucide-react";
-import {Alert, Button} from "@ui/kit";
+import {Alert, Button} from "@prism/ui";
 import {isTauri} from "../../desktop/runtime";
 import {usePreferences} from "../../preferences/Preferences";
 

@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {confirmDialog, Button} from "@ui/kit";
+import {confirmDialog, Button} from "@prism/ui";
 
 type Preview = {
   can_rewind: boolean;

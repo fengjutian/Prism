@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import {MessageCircleQuestion} from "lucide-react";
-import {Button, Card, Empty, Input, List, Space, Tabs, Tag, Typography} from "@ui/kit";
+import {Button, Card, Empty, Input, List, Space, Tabs, Tag, Typography} from "@prism/ui";
 import {api} from "../../api";
 import type {Approval, BridgeApprovalGroup} from "../../types";
 import {time} from "../../shared/format";

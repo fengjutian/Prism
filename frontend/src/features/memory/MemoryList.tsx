@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useState} from "react";
 import {ArrowLeftRight, Plus, Search, Trash2} from "lucide-react";
 import {Button, Dialog, Input, SimpleTable as Table} from "@prism/ui";
-import {Tooltip, Descriptions, Drawer, Pagination} from "@ui/kit";
+import {Tooltip, Descriptions, Drawer, Pagination} from "@prism/ui";
 import {api} from "../../api";
 import type {Agent, Memory as MemoryRow, MemoryDetail} from "../../types";
 import {time} from "../../shared/format";

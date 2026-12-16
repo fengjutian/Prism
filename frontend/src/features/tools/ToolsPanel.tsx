@@ -19,9 +19,9 @@ import {
   Tag,
   Typography,
   Upload,
-} from "@ui/kit";
+} from "@prism/ui";
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
-import type {TableColumnsType} from "@ui/kit";
+import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import {PluginMarketPanel} from "./PluginMarketPanel";
 import {PluginMarketDetails} from "./PluginMarketDetails";

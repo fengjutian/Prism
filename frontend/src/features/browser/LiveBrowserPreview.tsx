@@ -1,5 +1,5 @@
 import {type MouseEvent, useEffect, useState} from "react";
-import {Button} from "@ui/kit";
+import {Button} from "@prism/ui";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {getApiBase} from "../../client/config";
 import {authedInit, request, tokenStore} from "../../client/transport";

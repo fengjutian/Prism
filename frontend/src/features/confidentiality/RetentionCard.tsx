@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from "react";
-import {Alert, App, Button, Card, Field, Input, Modal, Space, Switch, Table, Tag, Typography} from "@ui/kit";
-import type {TableColumnsType} from "@ui/kit";
+import {Alert, App, Button, Card, Field, Input, Modal, Space, Switch, Table, Tag, Typography} from "@prism/ui";
+import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import type {RetentionPolicy} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";

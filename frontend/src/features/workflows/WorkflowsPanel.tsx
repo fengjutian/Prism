@@ -1,4 +1,4 @@
-import type {TagColor} from "@ui/kit";
+import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {
   Alert,
@@ -18,9 +18,9 @@ import {
   Tag,
   Tooltip,
   Typography,
-} from "@ui/kit";
+} from "@prism/ui";
 import {Workflow, FilePlus, CirclePlay, Workflow as WorkflowIcon} from "lucide-react";
-import type {TableColumnsType} from "@ui/kit";
+import type {TableColumnsType} from "@prism/ui";
 import {
   Trash2 as DeleteOutlined,
   CirclePlay as PlayCircleOutlined,
