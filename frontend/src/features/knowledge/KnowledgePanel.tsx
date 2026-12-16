@@ -6,7 +6,7 @@ import {
 } from "@ui/shadcn";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Button, Drawer, Empty, Input, Space, Table, Tag, Typography, Upload} from "@ui/kit";
+import {Button, Drawer, Empty, Input, Pagination, Space, Table, Tag, Typography, Upload} from "@ui/kit";
 import type {TableColumnsType, UploadProps} from "@ui/kit";
 import {Upload as UploadIcon} from "lucide-react";
 import {
@@ -1094,22 +1094,16 @@ export function KnowledgePanel({
                 }}
               />
               {(documentOffset > 0 || documentTotal > documentPageSize) && (
-                <div className="knowledge-document-pagination">
-                  <Button
-                    size="small"
-                    disabled={!documentOffset || busy}
-                    onClick={() => setDocumentOffset(Math.max(0, documentOffset - documentPageSize))}
-                  >
-                    {t("上一页")}
-                  </Button>
-                  <Button
-                    size="small"
-                    disabled={documentOffset + documentPageSize >= documentTotal || busy}
-                    onClick={() => setDocumentOffset(documentOffset + documentPageSize)}
-                  >
-                    {t("下一页")}
-                  </Button>
-                </div>
+                <Pagination
+                  className="knowledge-document-pagination"
+                  current={Math.floor(documentOffset / documentPageSize) + 1}
+                  pageSize={documentPageSize}
+                  pageSizeOptions={[documentPageSize]}
+                  total={documentTotal}
+                  onChange={(page) => {
+                    if (!busy) setDocumentOffset((page - 1) * documentPageSize);
+                  }}
+                />
               )}
               {canWrite && (
                 <small className="muted">

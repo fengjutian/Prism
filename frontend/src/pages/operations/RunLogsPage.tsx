@@ -1,4 +1,5 @@
-import {Button, Card, Collapse, Empty, Input, Space, Spin} from "@ui/kit";
+import {Button, Card, Collapse, Empty, Input, Space, Spin, Tag} from "@ui/kit";
+import {Activity, RefreshCw, Search, TerminalSquare} from "lucide-react";
 import {useEffect, useState} from "react";
 import {useSearchParams} from "react-router-dom";
 import {ApiError, api} from "../../api";
@@ -8,6 +9,18 @@ import {useUi} from "../../stores/ui";
 import type {Page, RunEvent} from "../../types";
 
 const PAGE_SIZE = 50;
+
+function eventTone(type: string): "success" | "error" | "processing" | "warning" | "default" {
+  if (type.includes("failed") || type.includes("error")) return "error";
+  if (type.includes("completed") || type.includes("succeeded")) return "success";
+  if (type.includes("started") || type.includes("created")) return "processing";
+  if (type.includes("approval") || type.includes("waiting")) return "warning";
+  return "default";
+}
+
+function shortRunId(value: string) {
+  return value.length > 24 ? `${value.slice(0, 12)}…${value.slice(-7)}` : value;
+}
 
 export default function RunLogsPage() {
   const [params] = useSearchParams();
@@ -52,43 +65,86 @@ function RunLogs({initialId}: {initialId: string}) {
 
   return (
     <div className="workspace-page run-logs-page">
-      <Card title={t("运行日志")}>
-        <Space wrap>
-          <Input
-            aria-label={t("运行 ID 或请求 ID")}
-            placeholder={t("运行 ID 或请求 ID")}
-            value={runId}
-            onChange={(event) => setRunId(event.target.value)}
-            onPressEnter={search}
-          />
-          <Input
-            aria-label={t("事件类型")}
-            placeholder={t("事件类型")}
-            value={eventType}
-            onChange={(event) => setEventType(event.target.value)}
-            onPressEnter={search}
-          />
-          <Button type="primary" onClick={search}>
-            {t("搜索")}
-          </Button>
-          <Button onClick={() => setQuery({...query})}>{t("刷新")}</Button>
-        </Space>
+      <Card className="run-logs-card">
+        <header className="run-logs-heading">
+          <div className="run-logs-heading-icon" aria-hidden="true">
+            <TerminalSquare size={21} />
+          </div>
+          <div>
+            <h2>{t("运行日志")}</h2>
+            <p>{t("检索并查看每次运行产生的事件与原始载荷")}</p>
+          </div>
+          {page && !loading && (
+            <div className="run-logs-total">
+              <Activity size={15} />
+              <span>{t("共 {0} 条事件", page.total)}</span>
+            </div>
+          )}
+        </header>
+
+        <div className="run-log-filters">
+          <label className="run-log-filter run-log-filter-id">
+            <span>{t("运行或请求 ID")}</span>
+            <Input
+              aria-label={t("运行 ID 或请求 ID")}
+              placeholder="run_… / req_…"
+              value={runId}
+              onChange={(event) => setRunId(event.target.value)}
+              onPressEnter={search}
+            />
+          </label>
+          <label className="run-log-filter">
+            <span>{t("事件类型")}</span>
+            <Input
+              aria-label={t("事件类型")}
+              placeholder="run.started"
+              value={eventType}
+              onChange={(event) => setEventType(event.target.value)}
+              onPressEnter={search}
+            />
+          </label>
+          <div className="run-log-filter-actions">
+            <Button type="primary" onClick={search}>
+              <Search size={15} />
+              {t("搜索")}
+            </Button>
+            <Button aria-label={t("刷新")} onClick={() => setQuery({...query})}>
+              <RefreshCw size={15} />
+              {t("刷新")}
+            </Button>
+          </div>
+        </div>
+
+        <div className="run-log-list-header" aria-hidden="true">
+          <span>{t("时间")}</span>
+          <span>{t("事件")}</span>
+          <span>{t("运行 ID")}</span>
+          <span>{t("序号")}</span>
+        </div>
         {loading ? (
-          <Spin />
+          <div className="run-log-loading">
+            <Spin />
+          </div>
         ) : page?.items.length ? (
           <Collapse
+            className="run-log-list"
             items={page.items.map((event) => ({
               key: event.id,
               label: (
-                <Space wrap>
-                  {time(event.created_at, language)} <strong>{event.type}</strong>
-                  <code>{event.run_id}</code> <span>#{event.seq}</span>
-                </Space>
+                <div className="run-log-row">
+                  <time>{time(event.created_at, language)}</time>
+                  <Tag color={eventTone(event.type)} bordered={false}>
+                    {event.type}
+                  </Tag>
+                  <code title={event.run_id}>{shortRunId(event.run_id)}</code>
+                  <span className="run-log-seq">#{event.seq}</span>
+                </div>
               ),
               children: (
-                <pre style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
-                  {JSON.stringify(event.payload, null, 2)}
-                </pre>
+                <div className="run-log-payload">
+                  <div>{t("事件载荷")}</div>
+                  <pre>{JSON.stringify(event.payload, null, 2)}</pre>
+                </div>
               ),
             }))}
           />
@@ -106,8 +162,9 @@ function RunLogs({initialId}: {initialId: string}) {
           />
         )}
         {page && (
-          <Space>
+          <Space className="run-log-pagination">
             <Button
+              size="small"
               disabled={loading || query.offset === 0}
               onClick={() => setQuery({...query, offset: Math.max(0, query.offset - PAGE_SIZE)})}
             >
@@ -118,6 +175,7 @@ function RunLogs({initialId}: {initialId: string}) {
               {page.total}
             </span>
             <Button
+              size="small"
               disabled={loading || query.offset + PAGE_SIZE >= page.total}
               onClick={() => setQuery({...query, offset: query.offset + PAGE_SIZE})}
             >

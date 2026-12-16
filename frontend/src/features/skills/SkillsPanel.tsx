@@ -6,6 +6,7 @@ import {
   Empty,
   Input,
   List,
+  Pagination,
   Select,
   Space,
   Switch,
@@ -307,23 +308,15 @@ export function SkillsPanel({
                   />
                 </div>
                 {skills.length > 0 && (
-                  <nav className="skill-pagination" aria-label={t("技能列表分页")}>
-                    <Button
-                      disabled={currentSkillPage === 1}
-                      onClick={() => setSkillPage(currentSkillPage - 1)}
-                    >
-                      {t("上一页")}
-                    </Button>
-                    <Typography.Text type="secondary" aria-live="polite">
-                      {t("第 {0} / {1} 页，共 {2} 项", currentSkillPage, skillPageCount, skills.length)}
-                    </Typography.Text>
-                    <Button
-                      disabled={currentSkillPage === skillPageCount}
-                      onClick={() => setSkillPage(currentSkillPage + 1)}
-                    >
-                      {t("下一页")}
-                    </Button>
-                  </nav>
+                  <Pagination
+                    className="skill-pagination"
+                    current={currentSkillPage}
+                    pageSize={SKILL_ROWS_PER_PAGE}
+                    pageSizeOptions={[SKILL_ROWS_PER_PAGE]}
+                    total={skills.length}
+                    showTotal={(total) => t("共 {0} 项", total)}
+                    onChange={(page) => setSkillPage(page)}
+                  />
                 )}
               </Card>
             ),

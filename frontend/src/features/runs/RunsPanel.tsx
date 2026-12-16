@@ -1,6 +1,6 @@
 import type {TagColor} from "@ui/kit";
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Descriptions, Empty, Input, Select, Table, Tag, Typography} from "@ui/kit";
+import {Button, Card, Descriptions, Empty, Input, Pagination, Select, Table, Tag, Typography} from "@ui/kit";
 import type {TableColumnsType} from "@ui/kit";
 import {api} from "../../api";
 import {FileCheckpoints} from "./FileCheckpoints";
@@ -72,53 +72,6 @@ function duration(run: Run): string {
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
   const minutes = Math.floor(ms / 60_000);
   return `${minutes}m ${Math.round((ms % 60_000) / 1000)}s`;
-}
-
-/**
- * 分页条：只做「上一页 / 下一页 + 页码 + 每页条数」。
- *
- * 页码由 offset/limit 推导，不单独存一份 state——两份状态迟早会对不上。
- * 越界（比如筛选后总数变少）由调用方回到最后一页。
- */
-function Pager({
-  total,
-  limit,
-  offset,
-  onChange,
-  onLimitChange,
-}: {
-  total: number;
-  limit: number;
-  offset: number;
-  onChange: (offset: number) => void;
-  onLimitChange?: (limit: number) => void;
-}) {
-  const {t} = usePreferences();
-  const pages = Math.max(1, Math.ceil(total / limit));
-  const current = Math.min(pages, Math.floor(offset / limit) + 1);
-  return (
-    <div className="ui-pager">
-      <Typography.Text type="secondary">{t("共 {0} 条", total)}</Typography.Text>
-      {onLimitChange && (
-        <Select
-          size="small"
-          value={limit}
-          aria-label={t("每页条数")}
-          onChange={(value) => onLimitChange(Number(value))}
-          options={RUN_PAGE_SIZES.map((size) => ({value: size, label: t("{0} 条/页", size)}))}
-        />
-      )}
-      <div className="ui-pager-pages">
-        <Button size="small" disabled={current <= 1} onClick={() => onChange((current - 2) * limit)}>
-          {t("上一页")}
-        </Button>
-        <Typography.Text>{t("第 {0} / {1} 页", current, pages)}</Typography.Text>
-        <Button size="small" disabled={current >= pages} onClick={() => onChange(current * limit)}>
-          {t("下一页")}
-        </Button>
-      </div>
-    </div>
-  );
 }
 
 export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: unknown) => void}) {
@@ -342,14 +295,15 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
             ),
           }}
         />
-        <Pager
+        <Pagination
           total={total}
-          limit={limit}
-          offset={offset}
-          onChange={setOffset}
-          onLimitChange={(next) => {
-            setLimit(next);
-            setOffset(0);
+          pageSize={limit}
+          current={Math.floor(offset / limit) + 1}
+          pageSizeOptions={RUN_PAGE_SIZES}
+          showTotal={(count) => t("共 {0} 条", count)}
+          onChange={(page, nextPageSize) => {
+            setLimit(nextPageSize);
+            setOffset((page - 1) * nextPageSize);
           }}
         />
       </Card>
@@ -428,11 +382,13 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
               }}
             />
             {eventTotal > EVENT_PAGE_SIZE && (
-              <Pager
+              <Pagination
                 total={eventTotal}
-                limit={EVENT_PAGE_SIZE}
-                offset={eventOffset}
-                onChange={setEventOffset}
+                pageSize={EVENT_PAGE_SIZE}
+                current={Math.floor(eventOffset / EVENT_PAGE_SIZE) + 1}
+                pageSizeOptions={[EVENT_PAGE_SIZE]}
+                showTotal={(count) => t("共 {0} 条", count)}
+                onChange={(page) => setEventOffset((page - 1) * EVENT_PAGE_SIZE)}
               />
             )}
           </>
