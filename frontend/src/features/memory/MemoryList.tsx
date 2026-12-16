@@ -133,10 +133,10 @@ export function MemoryList({
             setApplied(query.trim());
           }}
         >
-          <Search aria-hidden="true" />
           <Input
             type="search"
             value={query}
+            prefix={<Search size={16} aria-hidden="true" />}
             aria-label={t("按内容过滤")}
             placeholder={t("按内容过滤")}
             onChange={(event) => setQuery(event.target.value)}

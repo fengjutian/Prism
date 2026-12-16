@@ -54,6 +54,7 @@ export function Select({
     : value == null
       ? null
       : String(value);
+  const hasSelection = Array.isArray(selected) ? selected.length > 0 : selected !== null && selected !== "";
   const emitChange = (next: any) => {
     onChange?.(next);
     onValueChange?.(next);
@@ -99,7 +100,7 @@ export function Select({
             </BaseSelect.Icon>
           )}
         </BaseSelect.Trigger>
-        {allowClear && (Array.isArray(selected) ? selected.length > 0 : selected != null) && (
+        {allowClear && hasSelection && (
           <button type="button" className="ui-select-clear" aria-label={locale.clear} onClick={clear}>
             <X size={13} />
           </button>

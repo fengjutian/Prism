@@ -246,6 +246,11 @@
   color: var(--muted);
   cursor: pointer;
 }
+.workspace-agent-strip .agent > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
 .workspace-agent-strip .agent strong {
   font-weight: 600;
 }
