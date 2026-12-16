@@ -88,7 +88,12 @@ describe("extended Prism UI components", () => {
 
   it("CommandMenu supports arrow-key focus movement", async () => {
     const container = await mount(
-      <CommandMenu commands={[{key: "one", label: "One"}, {key: "two", label: "Two"}]} />,
+      <CommandMenu
+        commands={[
+          {key: "one", label: "One"},
+          {key: "two", label: "Two"},
+        ]}
+      />,
     );
     const first = container.querySelector<HTMLButtonElement>(".ui-command-item");
     first?.focus();

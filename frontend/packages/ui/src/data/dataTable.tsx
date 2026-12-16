@@ -52,7 +52,25 @@ export function DataTable<T extends object>({
   const [localSearch, setLocalSearch] = useState("");
   const [requested, setRequested] = useState<{rows: T[]; total: number; loading: boolean} | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
-  useEffect(() => { if (!request) return; const controller = new AbortController(); setRequested((current) => ({rows: current?.rows ?? [], total: current?.total ?? 0, loading: true})); request({...viewState, search: searchValue ?? localSearch}, controller.signal).then((result) => setRequested({...result, loading: false}), (error) => {if (!controller.signal.aborted) {setRequested((current) => ({rows: current?.rows ?? [], total: current?.total ?? 0, loading: false})); onRequestError?.(error);}}); return () => controller.abort(); }, [request, viewState, searchValue, localSearch, onRequestError]);
+  useEffect(() => {
+    if (!request) return;
+    const controller = new AbortController();
+    setRequested((current) => ({rows: current?.rows ?? [], total: current?.total ?? 0, loading: true}));
+    request({...viewState, search: searchValue ?? localSearch}, controller.signal).then(
+      (result) => setRequested({...result, loading: false}),
+      (error) => {
+        if (!controller.signal.aborted) {
+          setRequested((current) => ({
+            rows: current?.rows ?? [],
+            total: current?.total ?? 0,
+            loading: false,
+          }));
+          onRequestError?.(error);
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [request, viewState, searchValue, localSearch, onRequestError]);
   const rows = requested?.rows ?? dataSource;
   const query = searchValue ?? localSearch;
   const setQuery = (value: string) => {
@@ -102,13 +120,50 @@ export function DataTable<T extends object>({
                 {exportLabel ?? locale.export ?? "Export"}
               </Button>
             )}
-            {exportOptions && <Button icon={<Download size={15} />} onClick={() => downloadTable(rows, exportOptions.format, exportOptions.filename)}>{exportLabel ?? locale.export ?? "Export"}</Button>}
+            {exportOptions && (
+              <Button
+                icon={<Download size={15} />}
+                onClick={() => downloadTable(rows, exportOptions.format, exportOptions.filename)}
+              >
+                {exportLabel ?? locale.export ?? "Export"}
+              </Button>
+            )}
             {actions}
           </div>
         </header>
       )}
-      {batchActions && selectedKeys.length > 0 && <div className="ui-data-table-batch"><span>{locale.selectedCount?.(selectedKeys.length) ?? `${selectedKeys.length} selected`}</span>{batchActions(rows.filter((row) => selectedKeys.includes(String(typeof tableProps.rowKey === "function" ? tableProps.rowKey(row) : row[tableProps.rowKey]))), selectedKeys)}</div>}
-      <Table {...tableProps} loading={requested?.loading ?? tableProps.loading} dataSource={rows} rowSelection={batchActions ? {selectedRowKeys: selectedKeys, onChange: setSelectedKeys} : tableProps.rowSelection} globalFilter={{...globalFilter, value: query}} pagination={request ? {...(typeof tableProps.pagination === "object" ? tableProps.pagination : {}), total: requested?.total} : tableProps.pagination} />
+      {batchActions && selectedKeys.length > 0 && (
+        <div className="ui-data-table-batch">
+          <span>{locale.selectedCount?.(selectedKeys.length) ?? `${selectedKeys.length} selected`}</span>
+          {batchActions(
+            rows.filter((row) =>
+              selectedKeys.includes(
+                String(
+                  typeof tableProps.rowKey === "function" ? tableProps.rowKey(row) : row[tableProps.rowKey],
+                ),
+              ),
+            ),
+            selectedKeys,
+          )}
+        </div>
+      )}
+      <Table
+        {...tableProps}
+        loading={requested?.loading ?? tableProps.loading}
+        dataSource={rows}
+        rowSelection={
+          batchActions ? {selectedRowKeys: selectedKeys, onChange: setSelectedKeys} : tableProps.rowSelection
+        }
+        globalFilter={{...globalFilter, value: query}}
+        pagination={
+          request
+            ? {
+                ...(typeof tableProps.pagination === "object" ? tableProps.pagination : {}),
+                total: requested?.total,
+              }
+            : tableProps.pagination
+        }
+      />
     </section>
   );
 }

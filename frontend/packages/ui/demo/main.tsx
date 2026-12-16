@@ -47,107 +47,140 @@ function Playground() {
   const [date, setDate] = useState("");
   return (
     <UiLocaleProvider locale={language === "en" ? enUS : zhCN}>
-      <UIApp><main>
-        <header>
-          <h1>Prism UI playground</h1>
-          <label>
-            Theme{" "}
-            <select
-              value={theme}
-              onChange={(event) => {
-                const next = event.target.value;
-                document.documentElement.dataset.theme = next;
-                document.documentElement.dataset.scheme = next === "light" ? "light" : "dark";
-                setTheme(next);
-              }}
-            >
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="midnight">Midnight</option>
-            </select>
-          </label>
-          <label>
-            Component language{" "}
-            <select value={language} onChange={(event) => setLanguage(event.target.value)}>
-              <option value="en">English</option>
-              <option value="zh">简体中文</option>
-            </select>
-          </label>
-        </header>
-        <div className="examples">
-          <Card title="Composite components">
-            <PageHeader title="Agent workspace" description="Production-ready Prism UI building blocks" />
-            <Form initialValues={{query: ""}} onSubmit={() => undefined}>
-              <FormItem name="query" label="Nested form field" required><Input /></FormItem>
-            </Form>
-            <DatePicker value={date} onChange={setDate} presets={[{label: "Today", value: new Date().toISOString().slice(0, 10)}]} />
-            <CommandMenu trigger={<Button>Commands</Button>} commands={[{key: "refresh", label: "Refresh workspace"}, {key: "create", label: "Create agent"}]} />
-            <Tree defaultExpandedKeys={["root"]} treeData={[{key: "root", title: "Workspace", children: [{key: "agents", title: "Agents"}, {key: "tools", title: "Tools"}]}]} />
-          </Card>
-          <Card title="AI experience">
-            <MessageBubble role="assistant" name="Prism">How can I help?</MessageBubble>
-            <PromptInput value={prompt} onChange={setPrompt} onSubmit={() => setPrompt("")} />
-            <TokenUsage used={3200} limit={8192} />
-          </Card>
-          <Card title="Form">
-            <Field label="Workspace name" required error={!name ? "Enter a name" : undefined}>
-              <Input value={name} onChange={(event) => setName(event.target.value)} />
-            </Field>
-            <Select
-              aria-label="Role"
-              value={role}
-              onChange={setRole}
-              options={[
-                {value: "reader", label: "Reader"},
-                {value: "editor", label: "Editor"},
-              ]}
-            />
-            <div className="actions">
-              <span>Notifications</span>
-              <Switch checked={enabled} onChange={setEnabled} checkedChildren="On" unCheckedChildren="Off" />
-              <Button type="primary" onClick={() => setOpen(true)}>
-                Review settings
-              </Button>
-              <Button disabled>Unavailable</Button>
-            </div>
-          </Card>
-          <Card title="Data and feedback">
-            <Alert type="info" message="Sort the table by name or preview its loading state." />
-            <div className="actions">
-              <Button onClick={() => setLoading(!loading)}>Toggle loading</Button>
-            </div>
-            {loading ? (
-              <SkeletonText lines={3} />
-            ) : (
-              <DataTable
-                title="Workspace jobs"
-                exportOptions={{format: "csv", filename: "jobs"}}
-                rowKey="id"
-                dataSource={rows}
-                pagination={false}
-                columns={[
-                  {title: "Name", dataIndex: "name", sorter: true},
+      <UIApp>
+        <main>
+          <header>
+            <h1>Prism UI playground</h1>
+            <label>
+              Theme{" "}
+              <select
+                value={theme}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  document.documentElement.dataset.theme = next;
+                  document.documentElement.dataset.scheme = next === "light" ? "light" : "dark";
+                  setTheme(next);
+                }}
+              >
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+                <option value="midnight">Midnight</option>
+              </select>
+            </label>
+            <label>
+              Component language{" "}
+              <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+                <option value="en">English</option>
+                <option value="zh">简体中文</option>
+              </select>
+            </label>
+          </header>
+          <div className="examples">
+            <Card title="Composite components">
+              <PageHeader title="Agent workspace" description="Production-ready Prism UI building blocks" />
+              <Form initialValues={{query: ""}} onSubmit={() => undefined}>
+                <FormItem name="query" label="Nested form field" required>
+                  <Input />
+                </FormItem>
+              </Form>
+              <DatePicker
+                value={date}
+                onChange={setDate}
+                presets={[{label: "Today", value: new Date().toISOString().slice(0, 10)}]}
+              />
+              <CommandMenu
+                trigger={<Button>Commands</Button>}
+                commands={[
+                  {key: "refresh", label: "Refresh workspace"},
+                  {key: "create", label: "Create agent"},
+                ]}
+              />
+              <Tree
+                defaultExpandedKeys={["root"]}
+                treeData={[
                   {
-                    title: "Status",
-                    dataIndex: "status",
-                    render: (_, row) => (
-                      <Tag color={row.status === "Ready" ? "success" : "warning"}>{row.status}</Tag>
-                    ),
+                    key: "root",
+                    title: "Workspace",
+                    children: [
+                      {key: "agents", title: "Agents"},
+                      {key: "tools", title: "Tools"},
+                    ],
                   },
                 ]}
               />
-            )}
-          </Card>
-        </div>
-        <Modal
-          open={open}
-          title="Review settings"
-          onCancel={() => setOpen(false)}
-          onOk={() => setOpen(false)}
-        >
-          Workspace: {name || "Untitled"} · Role: {role}
-        </Modal>
-      </main></UIApp>
+            </Card>
+            <Card title="AI experience">
+              <MessageBubble role="assistant" name="Prism">
+                How can I help?
+              </MessageBubble>
+              <PromptInput value={prompt} onChange={setPrompt} onSubmit={() => setPrompt("")} />
+              <TokenUsage used={3200} limit={8192} />
+            </Card>
+            <Card title="Form">
+              <Field label="Workspace name" required error={!name ? "Enter a name" : undefined}>
+                <Input value={name} onChange={(event) => setName(event.target.value)} />
+              </Field>
+              <Select
+                aria-label="Role"
+                value={role}
+                onChange={setRole}
+                options={[
+                  {value: "reader", label: "Reader"},
+                  {value: "editor", label: "Editor"},
+                ]}
+              />
+              <div className="actions">
+                <span>Notifications</span>
+                <Switch
+                  checked={enabled}
+                  onChange={setEnabled}
+                  checkedChildren="On"
+                  unCheckedChildren="Off"
+                />
+                <Button type="primary" onClick={() => setOpen(true)}>
+                  Review settings
+                </Button>
+                <Button disabled>Unavailable</Button>
+              </div>
+            </Card>
+            <Card title="Data and feedback">
+              <Alert type="info" message="Sort the table by name or preview its loading state." />
+              <div className="actions">
+                <Button onClick={() => setLoading(!loading)}>Toggle loading</Button>
+              </div>
+              {loading ? (
+                <SkeletonText lines={3} />
+              ) : (
+                <DataTable
+                  title="Workspace jobs"
+                  exportOptions={{format: "csv", filename: "jobs"}}
+                  rowKey="id"
+                  dataSource={rows}
+                  pagination={false}
+                  columns={[
+                    {title: "Name", dataIndex: "name", sorter: true},
+                    {
+                      title: "Status",
+                      dataIndex: "status",
+                      render: (_, row) => (
+                        <Tag color={row.status === "Ready" ? "success" : "warning"}>{row.status}</Tag>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+            </Card>
+          </div>
+          <Modal
+            open={open}
+            title="Review settings"
+            onCancel={() => setOpen(false)}
+            onOk={() => setOpen(false)}
+          >
+            Workspace: {name || "Untitled"} · Role: {role}
+          </Modal>
+        </main>
+      </UIApp>
     </UiLocaleProvider>
   );
 }
