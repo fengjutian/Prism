@@ -5,7 +5,7 @@ import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent, ReactNode} from "react";
 import {ChatMessageInput as MessageInput} from "@prism/ui";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
-import {ArrowUp, Database, Filter, Square, SquareTerminal, Terminal} from "lucide-react";
+import {ArrowUp, Database, Filter, FolderOpen, Square, SquareTerminal, Terminal} from "lucide-react";
 import {Input, PopoverPrimitive as Popover, Select} from "@prism/ui";
 import {usePreferences} from "../../../preferences/Preferences";
 import {useUi} from "../../../stores/ui";
@@ -38,6 +38,9 @@ interface Props {
   changeKnowledgeFilters?: (filters: KnowledgeDocumentMetadata) => void | Promise<void>;
   /** 输入框工具带里的额外入口（当前是「润色草稿」）；是否出现由调用方决定。 */
   assist?: ReactNode;
+  workDirectory?: string;
+  choosingWorkDirectory?: boolean;
+  onChooseWorkDirectory?: () => void;
 }
 
 /** 一个会话最多挂几个知识库——与服务端的校验保持一致。 */
@@ -64,6 +67,9 @@ export function ChatComposer({
   knowledgeFilters,
   changeKnowledgeFilters,
   assist,
+  workDirectory,
+  choosingWorkDirectory,
+  onChooseWorkDirectory,
 }: Props) {
   const {t} = usePreferences();
   const navigate = useNavigate();
@@ -306,6 +312,19 @@ export function ChatComposer({
       )}
       <div className="composer-footer">
         <div className="composer-left">
+          {onChooseWorkDirectory && (
+            <Button
+              type="button"
+              className="composer-workdir-button"
+              icon={<FolderOpen size={16} aria-hidden="true" />}
+              disabled={disabled || choosingWorkDirectory}
+              aria-label={t("选择工作目录")}
+              title={workDirectory ? t("工作目录：{0}", workDirectory) : t("选择工作目录")}
+              onClick={onChooseWorkDirectory}
+            >
+              {t("工作目录")}
+            </Button>
+          )}
           <ComposerAttachments
             files={files}
             disabled={disabled}

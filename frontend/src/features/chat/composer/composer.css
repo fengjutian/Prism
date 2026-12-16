@@ -156,6 +156,19 @@
 .composer-kb-trigger {
   flex: none;
 }
+.composer-workdir-button.ui-button {
+  flex: none;
+  height: 34px;
+  padding-inline: 10px;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 550;
+}
+.composer-workdir-button.ui-button:hover:not(:disabled) {
+  border-color: var(--input-line);
+  color: var(--accent);
+}
 .composer-kb-count {
   display: inline-grid;
   place-items: center;
@@ -472,6 +485,7 @@
   }
 
   .composer-assist.ui-button,
+  .composer-workdir-button.ui-button,
   .composer-tools .composer-attachment-button {
     width: 34px;
     padding-inline: 0;
@@ -479,6 +493,7 @@
   }
 
   .composer-assist.ui-button > span,
+  .composer-workdir-button.ui-button > span,
   .composer-tools .composer-attachment-button > span {
     justify-content: center;
   }

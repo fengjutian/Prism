@@ -34,6 +34,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
+import {isTauri} from "../../desktop/runtime";
 import type {Agent, Artifact, Conversation, KnowledgeDocumentMetadata, Message} from "../../types";
 import {ChatComposer} from "./composer/ChatComposer";
 import {ToolPreflight} from "./ToolPreflight";
@@ -124,6 +125,9 @@ export function ChatPanel({
   const agentsLoading = useAgentsLoading();
   const agentsFailed = useWorkspace((state) => state.loadFailed);
   const loadAgents = useWorkspace((state) => state.load);
+  const upsertAgent = useWorkspace((state) => state.upsert);
+  const handleUiError = useUi((state) => state.handle);
+  const setNotice = useUi((state) => state.setNotice);
   const messagesLoading = useChat((state) => state.messagesLoading);
   const activeRun = useChat((state) => state.activeRun);
   const runStartedAt = useChat((state) => state.runStartedAt);
@@ -142,7 +146,42 @@ export function ChatPanel({
   const [savingTitle, setSavingTitle] = useState(false);
   const [distilling, setDistilling] = useState(false);
   const [distillNote, setDistillNote] = useState("");
+  const [workDirectory, setWorkDirectory] = useState("");
+  const [choosingWorkDirectory, setChoosingWorkDirectory] = useState(false);
   const [selection, setSelection] = useState<{conversationId: string; items: Artifact[]} | null>(null);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let active = true;
+    void import("@tauri-apps/api/core")
+      .then(({invoke}) => invoke<string | null>("get_local_directory"))
+      .then((path) => {
+        if (active) setWorkDirectory(path ?? "");
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function chooseWorkDirectory() {
+    if (!activeAgent || !isTauri() || choosingWorkDirectory) return;
+    setChoosingWorkDirectory(true);
+    try {
+      const {invoke} = await import("@tauri-apps/api/core");
+      const path = await invoke<string | null>("choose_local_directory");
+      if (path === null) return;
+      const access = activeAgent.local_directory_access === "edit" ? "edit" : "read";
+      const saved = await api.updateAgent(activeAgent.id, {local_directory_access: access});
+      upsertAgent(saved);
+      setWorkDirectory(path);
+      setNotice(t("已为当前 Agent 授权工作目录：{0}", path));
+    } catch (error) {
+      handleUiError(error);
+    } finally {
+      setChoosingWorkDirectory(false);
+    }
+  }
   const selected = selection?.conversationId === conversation?.id ? (selection?.items ?? []) : [];
   // 必须是稳定引用：它会被传给 `ChatMessages` 里按 `memo` 记忆化的气泡行，
   // 每次渲染新建一个箭头函数会让那层记忆化整体失效（流式时每个 token 都重建）。
@@ -346,6 +385,9 @@ export function ChatPanel({
                 key={activeAgent.id}
                 input={input}
                 busy={busy || preparing}
+                workDirectory={workDirectory}
+                choosingWorkDirectory={choosingWorkDirectory}
+                onChooseWorkDirectory={isTauri() ? () => void chooseWorkDirectory() : undefined}
                 setInput={setInput}
                 mode={mode}
                 changeMode={changeMode}
@@ -625,6 +667,9 @@ export function ChatPanel({
               key={conversation.id}
               onStop={activeRun?.conversationId === conversation.id ? stop : undefined}
               stopping={stopping}
+              workDirectory={workDirectory}
+              choosingWorkDirectory={choosingWorkDirectory}
+              onChooseWorkDirectory={isTauri() ? () => void chooseWorkDirectory() : undefined}
               input={input}
               busy={busy || preparing}
               setInput={setInput}

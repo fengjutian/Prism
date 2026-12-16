@@ -297,6 +297,9 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
 
     Path(settings.local_directory_config_file).write_text(str(other), encoding="utf-8")
     assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"
+    refreshed = client.patch(agent_url, json={"local_directory_access": "edit"})
+    assert refreshed.status_code == 200, refreshed.text
+    assert client.post(endpoint, json=payload).json()["result"]["text"] == "not authorized"
     revoked = client.patch(agent_url, json={"local_directory_access": "deny"})
     assert revoked.status_code == 200
     assert revoked.json()["directory_guard_enabled"] is True

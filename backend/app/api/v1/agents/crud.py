@@ -183,10 +183,22 @@ def update_agent(
         payload.local_directory_access is not None
         and payload.local_directory_access != item.local_directory_access
     )
-    if access_changed and not principal.can(WRITE_POLICY):
+    requested_grant_key = (
+        local_directory_grant_key()
+        if payload.local_directory_access in {"read", "edit"}
+        else None
+    )
+    grant_refresh = (
+        requested_grant_key is not None
+        and
+        payload.local_directory_access in {"read", "edit"}
+        and payload.local_directory_access == item.local_directory_access
+        and requested_grant_key != item.local_directory_grant_key
+    )
+    if (access_changed or grant_refresh) and not principal.can(WRITE_POLICY):
         raise AppError(ErrorCode.POLICY_DENIED, "修改本地目录权限需要 write:policy 权限", status_code=403)
-    if access_changed:
-        grant_key = None if payload.local_directory_access == "deny" else local_directory_grant_key()
+    if access_changed or grant_refresh:
+        grant_key = None if payload.local_directory_access == "deny" else requested_grant_key
         if payload.local_directory_access != "deny" and grant_key is None:
             raise AppError(ErrorCode.VALIDATION_ERROR, "请先在桌面偏好设置中选择可用的本地目录", status_code=422)
         item.local_directory_grant_key = grant_key
@@ -219,6 +231,8 @@ def update_agent(
     after = agent_versions.snapshot_of(item)
     changed = agent_versions.changed_fields(before, after)
     audit_changed = [*changed, "local_directory_access"] if access_changed else changed
+    if grant_refresh:
+        audit_changed = [*audit_changed, "local_directory_grant"]
     if knowledge_changed:
         audit_changed = [*audit_changed, "default_knowledge_base_ids"]
     if changed:
