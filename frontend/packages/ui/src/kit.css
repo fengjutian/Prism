@@ -1781,6 +1781,116 @@
 .ui-table-sort.is-active {
   color: var(--accent);
 }
+.ui-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.ui-table-toolbar > .ui-input-wrap {
+  width: min(320px, 100%);
+}
+.ui-table-column-chooser {
+  position: relative;
+  font-size: 13px;
+}
+.ui-table-column-chooser summary {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+  list-style: none;
+}
+.ui-table-column-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 180px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+.ui-table-column-menu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  cursor: pointer;
+}
+.ui-table thead th {
+  position: relative;
+}
+.ui-table-resizer {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: -3px;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.ui-table-resizer:hover,
+.ui-table-resizer.is-resizing {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.ui-table-cell-pinned {
+  background: var(--surface);
+  box-shadow: 1px 0 0 var(--line), -1px 0 0 var(--line);
+}
+.ui-table thead .ui-table-cell-pinned {
+  background: var(--subtle);
+  z-index: 4 !important;
+}
+.ui-table-filter-row th {
+  padding: 6px 8px;
+}
+.ui-table-filter-row .ui-input-wrap {
+  min-width: 96px;
+}
+.ui-table-expand-cell {
+  width: 42px;
+  text-align: center;
+}
+.ui-table-expand,
+.ui-table-group-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ui-table-expand:hover,
+.ui-table-group-toggle:hover {
+  color: var(--accent);
+}
+.ui-table-group-row td {
+  background: var(--subtle);
+  font-weight: 600;
+}
+.ui-table-expanded-row td {
+  background: color-mix(in srgb, var(--subtle) 55%, var(--surface));
+}
+.ui-table-pinned-top td {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+}
+.ui-table-pinned-bottom td {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--surface);
+}
 
 /* ---------------- Pagination ---------------- */
 .ui-pagination {
