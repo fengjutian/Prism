@@ -28,14 +28,22 @@
 .slash-menu button {
   width: 100%;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 12px;
+  justify-content: flex-start;
   padding: 8px;
   border: none;
   border-radius: 6px;
   color: var(--ink);
   background: transparent;
+  text-align: left;
+}
+.slash-menu button > span {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 6px 12px;
+  min-width: 0;
   text-align: left;
 }
 .slash-menu button:hover,
@@ -130,8 +138,13 @@
 }
 .composer-model .ui-select-trigger {
   max-width: 220px;
+  overflow: hidden;
+  white-space: nowrap;
 }
-.composer-model .ui-select-value {
+.composer-model .ui-select-value,
+.composer-model .ui-select-trigger > * {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
