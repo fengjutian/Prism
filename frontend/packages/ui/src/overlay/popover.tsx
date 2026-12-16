@@ -5,6 +5,9 @@ import {useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, t
 import {Input} from "../form/input";
 import {cx} from "../internal/cx";
 
+/** Low-level composition API for advanced surfaces that cannot use the convenience Popover wrapper. */
+export const PopoverPrimitive = BasePopover;
+
 export type PopoverProps = {
   trigger: ReactNode;
   children: ReactNode;

@@ -82,7 +82,7 @@ export {Dropdown} from "./overlay/dropdown";
 export {Modal} from "./overlay/modal";
 export {Popconfirm} from "./overlay/popconfirm";
 export {Tooltip} from "./overlay/tooltip";
-export {CommandMenu, ContextMenu, Popover} from "./overlay/popover";
+export {CommandMenu, ContextMenu, Popover, PopoverPrimitive} from "./overlay/popover";
 export type {CommandMenuProps, MenuCommand, PopoverProps} from "./overlay/popover";
 
 /* ---------------- nav ---------------- */
