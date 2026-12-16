@@ -105,3 +105,29 @@ def test_rule_for_other_agent_does_not_apply(client, agent):
         decision = PolicyEngine(db).evaluate(agent_id=agent["id"], tool_name="echo")
 
     assert decision.allowed is False
+
+
+def test_directory_isolation_denials_are_distinct_and_actionable(client, agent):
+    from types import SimpleNamespace
+
+    from app.models.entities import Agent
+
+    with SessionLocal() as db:
+        current = db.get(Agent, agent["id"])
+        current.directory_guard_enabled = True
+        db.commit()
+        engine = PolicyEngine(db)
+
+        local = SimpleNamespace(name="local_directory.read", execution_type="builtin", read_only=True)
+        no_grant = engine.evaluate_tool(agent_id=agent["id"], tool=local)
+        assert not no_grant.allowed
+        assert "未授权本地目录" in no_grant.reason
+        assert "授予" in no_grant.reason
+
+        shell = SimpleNamespace(
+            name="shell.exec", execution_type="executor", config={"runtime": "shell"}
+        )
+        not_isolated = engine.evaluate_tool(agent_id=agent["id"], tool=shell)
+        assert not not_isolated.allowed
+        assert "未接入目录隔离" in not_isolated.reason
+        assert "执行器" in not_isolated.reason

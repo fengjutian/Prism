@@ -132,6 +132,62 @@ def test_implementation_resets_exploration_budget():
     assert result.tool_calls == 27
 
 
+def test_explain_tool_access_counts_toward_inspection_repeats():
+    replies = [
+        Reply(
+            tool_calls=(
+                ToolCall(
+                    id=str(index),
+                    name="agent.explain_tool_access",
+                    arguments={"tool_name": "shell.exec"},
+                ),
+            )
+        )
+        for index in range(12)
+    ]
+    model, tools = ScriptedModel(*replies), ScriptedTools()
+    events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=20)))
+    assert any(
+        "连续重复检查" in message.get("content", "")
+        for message in model.calls[-1]
+        if message.get("role") == "user"
+    )
+    assert [event.reason for event in events if isinstance(event, LimitReached)] == ["repeated_tool_calls"]
+    assert len(tools.calls) == 8
+
+
+def test_repeated_denied_tool_stops_after_two_identical_turns():
+    denied = ToolOutcome(status="denied", error_code="policy_denied", error_message="no")
+    tools = ScriptedTools({"shell.exec": denied})
+    reply = Reply(tool_calls=(ToolCall(id="c", name="shell.exec", arguments={"command": "ls"}),))
+    model = ScriptedModel(reply, reply, reply, Reply(text="done"))
+    events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=10)))
+    assert [event.reason for event in events if isinstance(event, LimitReached)] == ["repeated_denied_tools"]
+    assert len(tools.calls) == 2
+
+
+def test_repeated_denied_access_diagnosis_stops_run():
+    diagnosis = ToolOutcome(
+        status="succeeded",
+        result={
+            "tool_name": "shell.exec",
+            "registered": True,
+            "offered_this_turn": False,
+            "policy_allowed": False,
+        },
+    )
+    tools = ScriptedTools({"agent.explain_tool_access": diagnosis})
+    reply = Reply(
+        tool_calls=(
+            ToolCall(id="c", name="agent.explain_tool_access", arguments={"tool_name": "shell.exec"}),
+        )
+    )
+    model = ScriptedModel(reply, reply, reply, Reply(text="done"))
+    events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=10)))
+    assert [event.reason for event in events if isinstance(event, LimitReached)] == ["repeated_denied_tools"]
+    assert len(tools.calls) == 2
+
+
 def test_single_turn_returns_answer():
     model = ScriptedModel(Reply(text="你好"))
     events = collect(agent_loop(ctx(), cfg(model, ScriptedTools())))

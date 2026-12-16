@@ -82,6 +82,7 @@ from app.services.tooling.workspace.local_directory import (
     LOCAL_DIRECTORY_WRITE_TOOLS,
     MKDIR_TOOL_NAME,
     MOVE_TOOL_NAME,
+    authorized_local_directory,
     create_local_file,
     download_local_file,
     edit_local_file,
@@ -253,6 +254,15 @@ class ToolGateway:
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
         try:
             tool = registry.get_enabled(tool_name)
+            if offered_tools is not None and tool_name not in offered_tools:
+                # 只给模型看过部分工具时，模型只能调用其中的工具；未经提供的工具
+                # 即使已注册、策略放行，也不接受模型侧发起的调用。
+                raise AppError(
+                    ErrorCode.POLICY_DENIED,
+                    "该工具未在本轮提供给模型，已拒绝执行",
+                    status_code=403,
+                    details={"tool_name": tool_name},
+                )
             registry.validate_arguments(tool, arguments)
             decision = PolicyEngine(self._db).evaluate_tool(agent_id=agent_id, tool=tool)
             if not decision.allowed:
@@ -549,7 +559,19 @@ class ToolGateway:
                 )
             elif tool.execution_type == "builtin" and tool.name in GIT_TOOL_NAMES:
                 # git 工具：在本机跑 git 子进程，同样丢线程池。
-                result = await asyncio.to_thread(run_git_tool, tool_name, arguments)
+                # 目录隔离开启时，把 Agent 的授权目录传下去，让 git 目标也收紧到该目录内。
+                directory_root = None
+                if PolicyEngine(self._db).directory_guard_enabled(agent_id):
+                    directory_root = authorized_local_directory(
+                        agent.local_directory_grant_key if agent is not None else None
+                    )
+                result = await asyncio.to_thread(
+                    run_git_tool,
+                    tool_name,
+                    arguments,
+                    directory_root=directory_root,
+                    directory_access=agent.local_directory_access if agent is not None else None,
+                )
             elif tool.execution_type == "builtin" and tool.name == DOWNLOAD_TOOL_NAME:
                 if agent is None or not agent.local_directory_grant_key:
                     raise AppError(ErrorCode.POLICY_DENIED, "本地目录授权无效", status_code=403)

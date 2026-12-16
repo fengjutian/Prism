@@ -219,3 +219,57 @@ def test_duration_cap_stops_the_run(client, conversation, allow_echo, monkeypatc
 
     assert "时长上限" in body["assistant_message"]["content"]
     assert len(provider.calls) == 1
+
+
+def test_unoffered_tool_call_is_denied(client, agent, conversation, allow_echo, monkeypatch):
+    """模型只能调用本轮提供给它的工具：策略放行但未提供的工具也要拒绝。"""
+    created = client.post(
+        "/api/v1/tools",
+        json={
+            "name": "other_tool",
+            "execution_type": "builtin",
+            "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert (
+        client.patch(f"/api/v1/agents/{agent['id']}", json={"tool_names": ["other_tool"]}).status_code
+        == 200
+    )
+    provider = ScriptedProvider([_echo_call("hi"), ModelReply(text="无法调用")])
+    _use(monkeypatch, provider)
+
+    body = _send(client, conversation).json()
+
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
+    assert invocations["items"][0]["status"] == "denied"
+    assert invocations["items"][0]["error_code"] == "policy_denied"
+    tool_message = [m for m in provider.calls[1]["messages"] if m["role"] == "tool"][0]
+    assert "未在本轮提供" in tool_message["content"]
+
+
+def test_shell_exec_is_not_offered_when_isolation_is_unavailable(client, agent, monkeypatch):
+    """目录隔离开启、执行器未启用时，shell.exec 连 offered 列表都不能进。"""
+    from app.core.config import settings
+    from app.db.session import SessionLocal
+    from app.models.entities import Agent, PolicyRule
+    from app.services.agents.run_tools import available_tool_specs
+    from app.services.skills_catalog.builtin_skills import ensure_shell_exec_tool
+
+    monkeypatch.setattr(settings, "executor_enabled", False)
+    with SessionLocal() as db:
+        ensure_shell_exec_tool(db)
+        current = db.get(Agent, agent["id"])
+        current.directory_guard_enabled = True
+        db.add(PolicyRule(agent_id=agent["id"], tool_name="shell.exec", effect="allow", priority=100))
+        db.commit()
+        names = [spec["function"]["name"] for spec in available_tool_specs(db, agent=current)]
+    assert "shell.exec" not in names
+
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
+    monkeypatch.setattr(settings, "executor_network_mode", "none")
+    with SessionLocal() as db:
+        current = db.get(Agent, agent["id"])
+        names = [spec["function"]["name"] for spec in available_tool_specs(db, agent=current)]
+    assert "shell.exec" in names

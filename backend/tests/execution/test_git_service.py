@@ -345,3 +345,24 @@ def test_target_rejects_unknown_repository_name(monkeypatch, repo: Path):
         resolve_target("no-such-repo")
 
     assert excinfo.value.code == ErrorCode.NOT_FOUND
+
+
+def test_target_must_stay_inside_the_given_directory(monkeypatch, repo: Path, tmp_path: Path):
+    monkeypatch.setattr(settings, "git_repository_roots", str(repo))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+
+    assert resolve_target(repo.name, within=repo.parent).root == repo
+    with pytest.raises(AppError) as excinfo:
+        resolve_target(repo.name, within=elsewhere)
+    assert excinfo.value.code == ErrorCode.POLICY_DENIED
+
+
+def test_target_rejects_repo_root_above_the_given_directory(monkeypatch, repo: Path):
+    (repo / "pkg").mkdir()
+    monkeypatch.setattr(settings, "git_repository_roots", str(repo))
+
+    # 授权目录只是仓库里的子目录：仓库根在授权目录之外，不能操作。
+    with pytest.raises(AppError) as excinfo:
+        resolve_target("pkg", within=repo / "pkg")
+    assert excinfo.value.code == ErrorCode.POLICY_DENIED

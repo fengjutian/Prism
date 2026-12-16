@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, PolicyRule, ToolDefinition
 from app.services.integrations.plugins import find_plugin
+from app.services.tooling.builtin.git import GIT_TOOL_NAMES
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
@@ -93,26 +94,84 @@ class PolicyEngine:
                 return PolicyDecision(allowed=True, reason="Agent 本地目录权限已授权", effect=ALLOW)
             return PolicyDecision(
                 allowed=False,
-                reason="该操作未获得 Agent 本地目录权限",
+                reason=(
+                    "未授权本地目录：该操作需要 Agent 获得本地目录权限。"
+                    "请 Agent 所有者在该 Agent 的权限设置中授予本地目录 read/edit 权限后重试。"
+                ),
                 effect=DENY,
             )
-        verified_builtin = tool.execution_type == "builtin" and tool.name in DIRECTORY_RESTRICTED_BUILTINS
-        isolated_executor = (
-            tool.execution_type == "executor"
-            and offline_executor_available()
-            and not (tool.config or {}).get("inputs")
-        )
-        if not (verified_builtin or isolated_executor) and self.directory_guard_enabled(agent_id):
-            if tool.execution_type == "plugin":
-                plugin = find_plugin(str((tool.config or {}).get("plugin") or "").strip())
-                if plugin is not None and isolated_plugin_entry(plugin) is not None:
-                    return self.evaluate(agent_id=agent_id, tool_name=tool.name)
+        if tool.name in GIT_TOOL_NAMES and tool.execution_type == "builtin":
+            # git 工具的仓库范围由全局 git_repository_roots 划定；对开启了目录隔离的
+            # Agent 再收紧一层：只能操作其授权目录内的仓库（执行层用同一个根做包含性校验）。
+            access = self._local_directory_access(agent_id)
+            if access is not None:
+                if not getattr(tool, "read_only", False) and access != "edit":
+                    return PolicyDecision(
+                        allowed=False,
+                        reason=(
+                            "未授权本地目录写入：该 Agent 的本地目录权限为只读，不能执行 git 写操作。"
+                            "请 Agent 所有者将其本地目录权限提升为 edit 后重试。"
+                        ),
+                        effect=DENY,
+                    )
+                # 目录隔离只负责「能不能碰这个目录」；git 是否放行仍按策略规则（默认拒绝）。
+                return self.evaluate(agent_id=agent_id, tool_name=tool.name)
+            if self.directory_guard_enabled(agent_id):
+                return PolicyDecision(
+                    allowed=False,
+                    reason=(
+                        "未授权本地目录：git 工具仅可操作该 Agent 的授权目录内的仓库。"
+                        "请为 Agent 授予本地目录权限，并确认目标仓库位于授权目录内。"
+                    ),
+                    effect=DENY,
+                )
+        if not self.tool_has_directory_isolation(tool) and self.directory_guard_enabled(agent_id):
             return PolicyDecision(
                 allowed=False,
-                reason="工具尚未接入该 Agent 的目录隔离，已拒绝执行",
+                reason=(
+                    "未接入目录隔离：该工具的执行范围无法被目录隔离约束，已拒绝执行。"
+                    "请 Agent 所有者改用已接入隔离的工具，或由管理员启用离线执行器"
+                    "（executor 沙箱）后重试。"
+                ),
                 effect=DENY,
             )
         return self.evaluate(agent_id=agent_id, tool_name=tool.name)
+
+    def tool_has_directory_isolation(self, tool: ToolDefinition) -> bool:
+        """该工具的执行路径是否已接入目录隔离。
+
+        目录隔离开启后，只有三类执行路径可信：白名单内置工具、接入离线沙箱的
+        executor 工具、以及隔离插件。其余工具（例如未启用执行器时的 ``shell.exec``）
+        不应提供给模型，也不应被放行。
+        """
+        if tool.execution_type == "builtin" and tool.name in DIRECTORY_RESTRICTED_BUILTINS:
+            return True
+        config = getattr(tool, "config", None) or {}
+        if (
+            tool.execution_type == "executor"
+            and offline_executor_available()
+            and not config.get("inputs")
+        ):
+            return True
+        if tool.execution_type == "plugin":
+            plugin = find_plugin(str(config.get("plugin") or "").strip())
+            if plugin is not None and isolated_plugin_entry(plugin) is not None:
+                return True
+        return False
+
+    def _local_directory_access(self, agent_id: str | None) -> str | None:
+        """Agent 当前有效的本地目录权限（read/edit）；授权无效或已变更返回 None。"""
+        if not agent_id or not settings.local_directory_config_file or current_tenant() != DEFAULT_TENANT:
+            return None
+        agent = self._db.get(Agent, agent_id)
+        if (
+            agent is not None
+            and agent.local_directory_access in {"read", "edit"}
+            and agent.local_directory_grant_key
+            and agent.local_directory_grant_key == local_directory_grant_key()
+        ):
+            return agent.local_directory_access
+        return None
 
     def directory_guard_enabled(self, agent_id: str | None) -> bool:
         if agent_id is None:

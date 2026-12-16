@@ -174,15 +174,25 @@ def _resolve_candidate(spec: str) -> Path:
     )
 
 
-def resolve_target(spec: str) -> GitTarget:
+def resolve_target(spec: str, *, within: Path | None = None) -> GitTarget:
     """把仓库标识解析成 git 操作目标。
 
     标识可以是：配置的根目录名、根目录下的相对路径、或范围内的绝对路径。
     指向的是仓库内的**子目录**时，会向上找到真正的仓库根——
     否则 git 报出来的路径口径和统计口径就跟着子目录走了。
+
+    `within` 非空时额外要求候选路径和最终仓库根都落在该目录内（解析软链接后），
+    供开启了目录隔离的 Agent 使用：全局仓库范围之外，再收紧到它的授权目录。
     """
     roots = allowed_roots()
     candidate = _resolve_candidate(spec)
+    if within is not None and not _inside(candidate, within):
+        raise AppError(
+            ErrorCode.POLICY_DENIED,
+            "该仓库不在 Agent 的授权目录内",
+            status_code=403,
+            details={"repo": spec},
+        )
     for root in roots:
         if not _inside(candidate, root):
             continue
@@ -190,6 +200,14 @@ def resolve_target(spec: str) -> GitTarget:
         current = candidate
         while True:
             if GitTarget(current).is_repo():
+                if within is not None and not _inside(current, within):
+                    # 授权目录只是仓库里的子目录：操作仓库会触达授权目录之外的文件。
+                    raise AppError(
+                        ErrorCode.POLICY_DENIED,
+                        "该仓库不在 Agent 的授权目录内",
+                        status_code=403,
+                        details={"repo": spec},
+                    )
                 return GitTarget(current)
             if current == root or current.parent == current:
                 break

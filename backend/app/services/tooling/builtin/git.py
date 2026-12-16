@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
@@ -269,15 +270,32 @@ def _paths_of(arguments: dict[str, Any]) -> list[str]:
     return [str(item) for item in raw]
 
 
-def _target_of(arguments: dict[str, Any]):
-    return resolve_target(str(arguments.get("repo") or ""))
+_READ_ONLY_GIT_TOOLS = frozenset({GIT_SHOW_TOOL, GIT_STATUS_TOOL, GIT_DIFF_TOOL, GIT_LOG_TOOL})
 
 
-def run_git_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+def run_git_tool(
+    tool_name: str,
+    arguments: dict[str, Any],
+    *,
+    directory_root: Path | None = None,
+    directory_access: str | None = None,
+) -> dict[str, Any]:
     """执行一个 git 工具。
 
     路径越界、参数非法一律由服务层抛 `AppError`（422），这里不吞。
+    `directory_root` 是 Agent 目录隔离开启时的授权目录：所有目标仓库必须
+    解析到该目录之内；写操作还要求该 Agent 拥有 edit 权限。
     """
+    if directory_root is not None and tool_name not in _READ_ONLY_GIT_TOOLS and directory_access != "edit":
+        raise AppError(
+            ErrorCode.POLICY_DENIED,
+            "该 Agent 的本地目录权限为只读，不能执行 git 写操作",
+            status_code=403,
+        )
+
+    def _target_of(arguments: dict[str, Any]):
+        return resolve_target(str(arguments.get("repo") or ""), within=directory_root)
+
     if tool_name == GIT_SHOW_TOOL:
         from app.services.git.repo import show_commit
 

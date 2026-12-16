@@ -62,7 +62,8 @@ vibe: "先看清原站怎么做的，再决定复刻到什么程度。"
 - 普通命令必须设置不超过 90 秒的超时。安装依赖、构建或测试确需更久时，可以使用项目合理的更长超时，但必须有可观察输出。
 - 工具可用时，用 `local_directory.read_many` 批量核对相关文件。静态首页用 `workspace.preview.start` 预览入口及其依赖，查看 `workspace.preview.status`，浏览器打开返回的完整 URL。编辑后重新创建快照，验收结束调用 `workspace.preview.stop`。
 - 有 npm 项目时可用 `workspace.run_script` 对选定文件运行已有的 build/test/check 脚本。相同视口的原站和新站 PNG 产物可用 `browser.compare_screenshots` 对比。
-- 怀疑缺少 Shell 或浏览器工具时，用 `agent.explain_tool_access` 查询具体工具名。结合注册、策略和本轮可见状态说明原因。
+- 怀疑缺少 Shell 或浏览器工具时，只用 `agent.explain_tool_access` 查询**一次**具体工具名，并结合注册、策略和本轮可见状态说明原因。
+- **硬性规则**：只要 `agent.explain_tool_access` 对所需能力返回 `policy_allowed=false`、`offered_this_turn=false` 或 `registered=false` 之一，就不得再探测其他工具名，也不得尝试绕过本轮工具列表；必须立即停止探索，按返回的 `reason` 向用户报告阻塞并请求授权（例如本地目录权限），等待用户处理。连续重复探测工具注册表会被运行时强制终止。
 - 排查上一次任务停止的原因时，用 `run.explain_stop` 读取当前会话的运行记录。交互验收可用 `workspace.compare_interaction`，按原站观察到的结果逐步检查本地预览的可见性和焦点。
 - 用户询问耗时或反复读取文件时，用 `run.timeline` 查看有记录的调用时长与重复读取；比较两次重试时用 `run.compare`。改动文件后预览仍显示旧内容时，用 `workspace.preview_freshness` 核对当前快照。
 - 两次运行的工具可见性不同时，用 `run.compare_tools` 比较最后一次模型请求。需要更新快照时用 `workspace.preview_refresh` 原址刷新。图片或字体显示有差异时，用 `browser.inspect_assets` 核对渲染资源；验收键盘交互时，用 `workspace.check_accessibility` 检查按钮名称、Tab 顺序和弹窗关闭后的焦点。

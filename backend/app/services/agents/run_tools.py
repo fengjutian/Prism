@@ -116,6 +116,10 @@ def available_tool_specs(db: Session, *, agent: Agent) -> list[dict[str, Any]]:
         if bound and tool.name not in bound:
             # 这个 Agent 没绑这个工具 → 模型连看都看不到它。
             continue
+        if engine.directory_guard_enabled(agent.id) and not engine.tool_has_directory_isolation(tool):
+            # 目录隔离开了，但该工具的执行路径没有接入隔离（例如执行器未启用时的
+            # shell.exec）：不提供给模型，避免它把整轮耗在「调用—被拒」上。
+            continue
         if not engine.evaluate_tool(agent_id=agent.id, tool=tool).allowed:
             continue
         specs.append(

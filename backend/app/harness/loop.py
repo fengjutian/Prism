@@ -28,13 +28,16 @@ from .events import (
 )
 from .hooks import Hooks
 from .ports import ModelDelta, ModelDone, ModelPort, ModelReasoningDelta, ToolPort
-from .types import Reply, RunResult
+from .types import Reply, RunResult, ToolCall, ToolOutcome
 
 _REPEAT_WARNING_TURNS = 4
 _REPEAT_STOP_TURNS = 8
 _EXPLORATION_WARNING_TURNS = 12
 _EXPLORATION_STOP_TURNS = 1000
+# `agent.explain_tool_access` 是只读的能力诊断，和列目录/读文件同一性质，
+# 必须计入重复检查与探索预算，否则模型可以无限探测工具注册表。
 _INSPECTION_TOOLS = frozenset({
+    "agent.explain_tool_access",
     "artifact.read", "browser.capture_layout", "browser.dom_tree",
     "local_directory.glob", "local_directory.grep", "local_directory.list",
     "local_directory.read", "local_directory.read_many", "local_directory.stat",
@@ -44,6 +47,27 @@ _EXPLORATION_TOOLS = _INSPECTION_TOOLS | {
     "browser.screenshot", "browser.set_viewport", "web_fetch", "web_search",
     "workspace.preview.status",
 }
+
+_ACCESS_TOOL = "agent.explain_tool_access"
+
+
+def _denial_keys(call: ToolCall, outcome: ToolOutcome) -> set[str]:
+    """一次工具调用带来的「被拒绝」标识。
+
+    网关直接拒绝（status=denied / policy_denied）算一组；`agent.explain_tool_access`
+    的诊断结论同样算——它报告相关工具未注册或策略不放行时，模型继续探测其他工具
+    名也不会有新结果，应当直接收尾。
+    """
+    if outcome.status in {"denied", "rejected"} or outcome.error_code == "policy_denied":
+        return {call.name}
+    if call.name == _ACCESS_TOOL and isinstance(outcome.result, dict):
+        target = str(outcome.result.get("tool_name") or call.arguments.get("tool_name") or "")
+        if target and (
+            outcome.result.get("policy_allowed") is False
+            or outcome.result.get("registered") is False
+        ):
+            return {f"{call.name}:{target}"}
+    return set()
 
 
 @dataclass
@@ -93,6 +117,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     seen_inspections: set[tuple[str, str]] = set()
     repeated_turns = 0
     exploration_turns = 0
+    last_denied: frozenset[str] = frozenset()
     last_text = ""
 
     async def _limit_stop(reason: str, used: float, cap: float, text: str) -> str:
@@ -155,6 +180,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             repeated_turns = 0
             exploration_turns = 0
             seen_inspections.clear()
+            last_denied = frozenset()
             decision = await hooks.finish_turn(ctx, reply)
             yield TurnFinished(turn, reply)
             if decision == "end":
@@ -195,6 +221,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
         ctx.append(hooks.build_assistant_message(reply))
         outcomes = []
         hit_limit: int | None = None
+        denied_now: set[str] = set()
         for call in reply.tool_calls:
             if tool_limit is not None and tool_call_count >= tool_limit:
                 # 超出上限：不执行，但要回一条 error 结果，保证 tool_calls 成对。
@@ -213,10 +240,20 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             else:
                 outcome = await cfg.tools.invoke(call, turn=turn)
             outcome = await hooks.after_tool_call(ctx, call, outcome)
+            denied_now |= _denial_keys(call, outcome)
             outcomes.append(outcome)
             yield ToolFinished(turn, call, outcome)
             ctx.append(hooks.build_tool_message(call, outcome))
         await hooks.after_tools(ctx, outcomes)
+        # 连续两轮拿到同一套「被拒绝」结论：模型已经知道这些工具不可用，
+        # 再继续探测其他工具名也没有意义，直接收尾并让它按 reason 说明阻塞。
+        denied_signature = frozenset(denied_now)
+        if denied_signature and denied_signature == last_denied:
+            answer = await _limit_stop("repeated_denied_tools", 2, 2, last_text)
+            yield LimitReached(turn, "repeated_denied_tools", 2, 2)
+            finished = True
+            break
+        last_denied = denied_signature
         if repeated_turns == _REPEAT_WARNING_TURNS:
             ctx.append({
                 "role": "user",

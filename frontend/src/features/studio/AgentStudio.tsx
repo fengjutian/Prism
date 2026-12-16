@@ -631,8 +631,10 @@ export function AgentStudio() {
                 className={section === key ? "is-active" : ""}
                 aria-current={section === key ? "page" : undefined}
                 onClick={() => setSection(key)}
+                // 图标必须走 icon 槽：Button 把 children 统一包进一个 span，图标若和文字
+                // 一起当 children，两者在 span 里是按基线排的，图标会明显高于中文。
+                icon={<Icon size={14} aria-hidden="true" className="studio-tab-icon" />}
               >
-                <Icon size={14} aria-hidden="true" className="studio-tab-icon" />
                 {t(label)}
               </Button>
             ))}

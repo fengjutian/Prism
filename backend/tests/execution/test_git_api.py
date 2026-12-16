@@ -14,9 +14,11 @@ import pytest
 
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.models.entities import Agent
 from app.services.git import git_available
 from app.services.tooling.builtin import git as git_tools
 from app.services.tooling.builtin import skills as skill_tools
+from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -228,3 +230,99 @@ def test_git_tools_are_not_registered_when_git_is_disabled(client, agent, monkey
         db.commit()
 
     assert created == []
+
+
+# ---------------------------------------------------------------------------
+# 目录隔离下的 git：只允许操作 Agent 授权目录内的仓库
+# ---------------------------------------------------------------------------
+
+
+def _authorize_directory(monkeypatch, root: Path) -> None:
+    config = root.parent / "local-directory.txt"
+    config.write_text(str(root), encoding="utf-8")
+    monkeypatch.setattr(settings, "local_directory_config_file", str(config))
+
+
+def _grant_agent(agent_id: str, access: str) -> None:
+    with SessionLocal() as db:
+        db.query(Agent).filter(Agent.id == agent_id).update(
+            {
+                Agent.local_directory_access: access,
+                Agent.local_directory_grant_key: local_directory_grant_key(),
+            }
+        )
+        db.commit()
+
+
+def test_git_tool_allowed_inside_the_agent_directory(client, agent, allowed_repo: Path, monkeypatch):
+    _authorize_directory(monkeypatch, allowed_repo.parent)
+    _grant_agent(agent["id"], "edit")
+    with SessionLocal() as db:
+        git_tools.ensure_git_tools(db)
+        db.commit()
+    _allow(client, agent["id"], git_tools.GIT_STATUS_TOOL)
+
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/{git_tools.GIT_STATUS_TOOL}/invoke",
+        json={"arguments": {"repo": allowed_repo.name}},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "succeeded", body
+    assert body["result"]["is_repo"] is True
+
+
+def test_git_tool_rejects_repository_outside_the_agent_directory(
+    client, agent, allowed_repo: Path, tmp_path: Path, monkeypatch
+):
+    authorized = tmp_path / "authorized"
+    authorized.mkdir()
+    _authorize_directory(monkeypatch, authorized)
+    _grant_agent(agent["id"], "edit")
+    with SessionLocal() as db:
+        git_tools.ensure_git_tools(db)
+        db.commit()
+    _allow(client, agent["id"], git_tools.GIT_STATUS_TOOL)
+
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/{git_tools.GIT_STATUS_TOOL}/invoke",
+        json={"arguments": {"repo": allowed_repo.name}},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "failed", body
+    assert body["error_code"] == "policy_denied"
+    assert "授权目录" in body["error_message"]
+
+
+def test_read_only_agent_cannot_run_git_writes(client, agent, allowed_repo: Path, monkeypatch):
+    _authorize_directory(monkeypatch, allowed_repo.parent)
+    _grant_agent(agent["id"], "read")
+    with SessionLocal() as db:
+        git_tools.ensure_git_tools(db)
+        db.commit()
+    _allow(client, agent["id"], git_tools.GIT_COMMIT_TOOL)
+
+    response = client.post(
+        f"/api/v1/agents/{agent['id']}/tools/{git_tools.GIT_COMMIT_TOOL}/invoke",
+        json={"arguments": {"repo": allowed_repo.name, "message": "should not commit"}},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "denied", body
+    assert body["error_code"] == "policy_denied"
+
+    # 网关对外只回统一的拒绝文案，具体原因在策略裁决里。
+    from sqlalchemy import select
+
+    from app.models.entities import ToolDefinition
+    from app.services.governance.policy import PolicyEngine
+
+    with SessionLocal() as db:
+        tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == git_tools.GIT_COMMIT_TOOL))
+        decision = PolicyEngine(db).evaluate_tool(agent_id=agent["id"], tool=tool)
+    assert decision.allowed is False
+    assert "只读" in decision.reason

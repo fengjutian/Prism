@@ -37,6 +37,7 @@ import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import {isTauri} from "../../desktop/runtime";
 import type {Agent, Artifact, Conversation, KnowledgeDocumentMetadata, Message} from "../../types";
 import {ChatComposer} from "./composer/ChatComposer";
+import {directoryToolAccess, NO_DIRECTORY_TOOL_ACCESS, type DirectoryToolAccess} from "./directoryTools";
 import {ToolPreflight} from "./ToolPreflight";
 import {AgentOverview} from "./AgentOverview";
 import {ResumeWork} from "./ResumeWork";
@@ -152,6 +153,16 @@ export function ChatPanel({
   const workDirectoryAgentId = useRef(activeAgent?.id ?? null);
   const workDirectoriesByAgent = useRef(new Map<string, string>());
   const [choosingWorkDirectory, setChoosingWorkDirectory] = useState(false);
+  const [directoryAccess, setDirectoryAccess] = useState<{
+    agentId: string;
+    access: DirectoryToolAccess;
+  } | null>(null);
+  const [directoryAccessTick, setDirectoryAccessTick] = useState(0);
+  const activeAgentToolSignature = activeAgent?.tool_names?.join("\u0000") ?? "";
+  const agentDirectoryAccess =
+    activeAgent && directoryAccess && directoryAccess.agentId === activeAgent.id
+      ? directoryAccess.access
+      : NO_DIRECTORY_TOOL_ACCESS;
   const [selection, setSelection] = useState<{conversationId: string; items: Artifact[]} | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 切换 Agent / 授权状态变化时重新读取桌面端目录
@@ -183,8 +194,29 @@ export function ChatPanel({
     setWorkDirectory(nextAgentId ? (workDirectoriesByAgent.current.get(nextAgentId) ?? "") : "");
   }, [activeAgent?.id]);
 
+  // 输入框里的工作目录只对「当前授权仍然有效、且确实有目录类工具」的 Agent 展示。
+  // 能力诊断里的 available_tools 已经过策略判定；桌面端换了文件夹后 grant key
+  // 会失效，目录工具落到 denied_tools，这时不能再把旧路径当成可用工作目录显示。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 工具/授权变化后要重新核对目录工具是否仍可用
+  useEffect(() => {
+    const agentId = activeAgent?.id;
+    if (!agentId) return;
+    let active = true;
+    api
+      .agentCapabilityReadiness(agentId)
+      .then((report) => {
+        if (active) setDirectoryAccess({agentId, access: directoryToolAccess(report)});
+      })
+      .catch(() => {
+        if (active) setDirectoryAccess({agentId, access: NO_DIRECTORY_TOOL_ACCESS});
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeAgent?.id, activeAgentToolSignature, activeAgent?.local_directory_access, directoryAccessTick]);
+
   async function chooseWorkDirectory() {
-    if (!activeAgent || !isTauri() || choosingWorkDirectory) return;
+    if (!activeAgent || !isTauri() || choosingWorkDirectory || !agentDirectoryAccess.canAuthorize) return;
     const agentId = activeAgent.id;
     setChoosingWorkDirectory(true);
     try {
@@ -197,6 +229,7 @@ export function ChatPanel({
       workDirectoriesByAgent.current.clear();
       workDirectoriesByAgent.current.set(agentId, path);
       setWorkDirectory(workDirectoryAgentId.current === agentId ? path : "");
+      setDirectoryAccessTick((tick) => tick + 1);
       if (workDirectoryAgentId.current !== agentId) return;
       setNotice(t("已为当前 Agent 授权工作目录：{0}", path));
     } catch (error) {
@@ -216,6 +249,7 @@ export function ChatPanel({
     try {
       const saved = await api.updateAgent(agentId, {local_directory_access: "deny"});
       upsertAgent(saved);
+      setDirectoryAccessTick((tick) => tick + 1);
       setNotice(t("已移除当前 Agent 的工作目录授权"));
     } catch (error) {
       handleUiError(error);
@@ -429,9 +463,13 @@ export function ChatPanel({
                 key={activeAgent.id}
                 input={input}
                 busy={busy || preparing}
-                workDirectory={workDirectory}
+                workDirectory={agentDirectoryAccess.authorized ? workDirectory : ""}
                 choosingWorkDirectory={choosingWorkDirectory}
-                onChooseWorkDirectory={isTauri() ? () => void chooseWorkDirectory() : undefined}
+                onChooseWorkDirectory={
+                  isTauri() && agentDirectoryAccess.canAuthorize
+                    ? () => void chooseWorkDirectory()
+                    : undefined
+                }
                 onRemoveWorkDirectory={removeWorkDirectory}
                 setInput={setInput}
                 mode={mode}
@@ -726,9 +764,11 @@ export function ChatPanel({
               key={conversation.id}
               onStop={activeRun?.conversationId === conversation.id ? stop : undefined}
               stopping={stopping}
-              workDirectory={workDirectory}
+              workDirectory={agentDirectoryAccess.authorized ? workDirectory : ""}
               choosingWorkDirectory={choosingWorkDirectory}
-              onChooseWorkDirectory={isTauri() ? () => void chooseWorkDirectory() : undefined}
+              onChooseWorkDirectory={
+                isTauri() && agentDirectoryAccess.canAuthorize ? () => void chooseWorkDirectory() : undefined
+              }
               onRemoveWorkDirectory={removeWorkDirectory}
               input={input}
               busy={busy || preparing}

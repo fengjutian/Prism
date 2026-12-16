@@ -95,6 +95,21 @@ def local_directory_grant_key() -> str | None:
         return None
 
 
+def authorized_local_directory(grant_key: str | None) -> Path:
+    """返回当前生效的授权目录，并校验 Agent 持有的授权快照仍然一致。
+
+    给「需要自己的路径解析、但同样受目录隔离约束」的工具用（目前是 git.*）：
+    它们不走 `_open_file`，所以由调用方拿这个根做包含性校验。
+    """
+    try:
+        root, current_key = _directory_snapshot()
+    except (OSError, ValueError) as exc:
+        raise AppError(ErrorCode.POLICY_DENIED, "本地目录授权无效", status_code=403) from exc
+    if not grant_key or grant_key != current_key:
+        raise AppError(ErrorCode.POLICY_DENIED, "本地目录授权无效或已变更", status_code=403)
+    return root
+
+
 def ensure_local_directory_tool(db: Session) -> None:
     if not settings.local_directory_config_file or current_tenant() != DEFAULT_TENANT:
         return
