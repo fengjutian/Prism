@@ -1,5 +1,13 @@
-import {useMemo, useState} from "react";
+import {useMemo} from "react";
 import type {CSSProperties, ReactNode} from "react";
+import {
+  createSortedRowModel,
+  rowSelectionFeature,
+  rowSortingFeature,
+  tableFeatures,
+  useTable,
+} from "@tanstack/react-table";
+import type {ColumnDef, RowSelectionState, Updater} from "@tanstack/react-table";
 import {ArrowDown, ArrowUp, ChevronLeft, ChevronRight} from "lucide-react";
 import {cx} from "../internal/cx";
 import type {Size} from "../internal/types";
@@ -61,6 +69,12 @@ function columnKeyOf<T>(column: ColumnType<T>, index: number) {
   return String(column.key ?? column.dataIndex ?? index);
 }
 
+const prismTableFeatures = tableFeatures({
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+});
+
 export function Table<T extends object>({
   columns,
   dataSource = [],
@@ -82,65 +96,62 @@ export function Table<T extends object>({
   const pageBar = pagination ? pagination : null;
   const keyOf = (record: T, index: number) =>
     typeof rowKey === "function" ? rowKey(record) : String((record as any)[rowKey] ?? index);
-  const [sort, setSort] = useState<{key: string; order: "asc" | "desc"} | null>(null);
-  const rows = useMemo(() => {
-    if (!sort) return dataSource;
-    const index = columns.findIndex((column, i) => columnKeyOf(column, i) === sort.key);
-    const column = index >= 0 ? columns[index] : undefined;
-    if (!column?.sorter) return dataSource;
-    const compare =
-      typeof column.sorter === "function"
-        ? column.sorter
-        : (a: T, b: T) => {
-            const field = column.dataIndex;
-            const left = field == null ? undefined : (a as any)[field];
-            const right = field == null ? undefined : (b as any)[field];
-            if (left === right) return 0;
-            if (left == null) return -1;
-            if (right == null) return 1;
-            return left > right ? 1 : -1;
-          };
-    const sorted = [...dataSource].sort(compare);
-    return sort.order === "asc" ? sorted : sorted.reverse();
-  }, [columns, dataSource, sort]);
-
-  const toggleSort = (column: ColumnType<T>, index: number) => {
-    if (!column.sorter) return;
-    const key = columnKeyOf(column, index);
-    setSort((current) => {
-      if (current?.key !== key) return {key, order: "asc"};
-      if (current.order === "asc") return {key, order: "desc"};
-      return null;
-    });
-  };
-
   const selectionEnabled = Boolean(rowSelection);
   const selectedKeys = rowSelection?.selectedRowKeys ?? [];
-  const selectedSet = new Set(selectedKeys);
-  const selectableRows = rowSelection
-    ? dataSource.filter((record) => !rowSelection.getCheckboxProps?.(record).disabled)
-    : [];
-  const selectableKeys = selectableRows.map((record) => keyOf(record, 0));
-  const allSelected = selectableKeys.length > 0 && selectableKeys.every((key) => selectedSet.has(key));
-  const someSelected = selectableKeys.some((key) => selectedSet.has(key));
-
-  const toggleRow = (record: T) => {
+  const selectedState = useMemo<RowSelectionState>(
+    () => Object.fromEntries(selectedKeys.map((key) => [key, true])),
+    [selectedKeys],
+  );
+  const tanstackColumns = useMemo(
+    () =>
+      columns.map((column, index) => {
+        const field = column.dataIndex;
+        const compare =
+          typeof column.sorter === "function"
+            ? column.sorter
+            : (a: T, b: T) => {
+                const left = field == null ? undefined : (a as any)[field];
+                const right = field == null ? undefined : (b as any)[field];
+                if (left === right) return 0;
+                if (left == null) return -1;
+                if (right == null) return 1;
+                return left > right ? 1 : -1;
+              };
+        return {
+          id: columnKeyOf(column, index),
+          accessorFn: (record: T) => (field == null ? undefined : (record as any)[field]),
+          enableSorting: Boolean(column.sorter),
+          sortFn: column.sorter ? (rowA, rowB) => compare(rowA.original, rowB.original) : undefined,
+        };
+      }) as ColumnDef<typeof prismTableFeatures, T>[],
+    [columns],
+  );
+  const onRowSelectionChange = (updater: Updater<RowSelectionState>) => {
     if (!rowSelection) return;
-    const key = keyOf(record, 0);
-    const next = selectedSet.has(key) ? selectedKeys.filter((item) => item !== key) : [...selectedKeys, key];
+    const nextState = typeof updater === "function" ? updater(selectedState) : updater;
+    const nextKeys = Object.keys(nextState).filter((key) => nextState[key]);
     rowSelection.onChange(
-      next,
-      dataSource.filter((item) => next.includes(keyOf(item, 0))),
+      nextKeys,
+      dataSource.filter((record, index) => nextState[keyOf(record, index)]),
     );
   };
+  const table = useTable({
+    features: prismTableFeatures,
+    columns: tanstackColumns,
+    data: dataSource,
+    getRowId: keyOf,
+    enableMultiSort: false,
+    enableRowSelection: (row) => !rowSelection?.getCheckboxProps?.(row.original).disabled,
+    state: rowSelection ? {rowSelection: selectedState} : undefined,
+    onRowSelectionChange,
+  });
+  const rows = table.getRowModel().rows;
+  const allSelected = table.getIsAllRowsSelected();
+  const someSelected = table.getIsSomeRowsSelected();
 
   const toggleAll = () => {
     if (!rowSelection) return;
-    if (allSelected) {
-      rowSelection.onChange([], []);
-      return;
-    }
-    rowSelection.onChange(selectableKeys, selectableRows);
+    table.toggleAllRowsSelected(!allSelected, {deselectAll: allSelected});
   };
   return (
     <div className={cx("ui-table-wrap", size && `ui-table-${size}`, className)} style={style}>
@@ -168,21 +179,23 @@ export function Table<T extends object>({
               )}
               {columns.map((column, index) => {
                 const sortable = Boolean(column.sorter);
-                const active = sort?.key === columnKeyOf(column, index);
+                const tanstackColumn = table.getColumn(columnKeyOf(column, index));
+                const sortOrder = tanstackColumn?.getIsSorted();
+                const active = Boolean(sortOrder);
                 return (
                   <th
                     key={columnKeyOf(column, index)}
                     style={{width: column.width, textAlign: column.align}}
-                    aria-sort={active ? (sort?.order === "asc" ? "ascending" : "descending") : undefined}
+                    aria-sort={active ? (sortOrder === "asc" ? "ascending" : "descending") : undefined}
                   >
                     {sortable ? (
                       <button
                         type="button"
                         className={cx("ui-table-sort", active && "is-active")}
-                        onClick={() => toggleSort(column, index)}
+                        onClick={tanstackColumn?.getToggleSortingHandler()}
                       >
                         {column.title}
-                        {active && sort?.order === "desc" ? (
+                        {active && sortOrder === "desc" ? (
                           <ArrowDown size={12} aria-hidden="true" />
                         ) : (
                           <ArrowUp size={12} aria-hidden="true" />
@@ -223,11 +236,12 @@ export function Table<T extends object>({
                 </td>
               </tr>
             ) : (
-              rows.map((record, index) => {
+              rows.map((tanstackRow, index) => {
+                const record = tanstackRow.original;
                 const row = onRow?.(record, index) ?? {};
                 return (
                   <tr
-                    key={keyOf(record, index)}
+                    key={tanstackRow.id}
                     className={rowClassName?.(record, index)}
                     onClick={row.onClick}
                     style={row.onClick ? {cursor: "pointer"} : undefined}
@@ -237,10 +251,10 @@ export function Table<T extends object>({
                         <input
                           type="checkbox"
                           className="ui-table-checkbox"
-                          checked={selectedSet.has(keyOf(record, index))}
-                          disabled={rowSelection?.getCheckboxProps?.(record).disabled}
+                          checked={tanstackRow.getIsSelected()}
+                          disabled={!tanstackRow.getCanSelect()}
                           aria-label={uiLocale.selectRow}
-                          onChange={() => toggleRow(record)}
+                          onChange={(event) => tanstackRow.toggleSelected(event.target.checked)}
                           onClick={(event) => event.stopPropagation()}
                         />
                       </td>
