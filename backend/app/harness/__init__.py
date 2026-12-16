@@ -20,6 +20,7 @@ from .events import (
     BudgetExhausted,
     Event,
     LimitReached,
+    ReasoningDelta,
     ReplyReceived,
     RunFinished,
     RunStarted,
@@ -31,7 +32,7 @@ from .events import (
 )
 from .hooks import BudgetInfo, Hooks, limit_reached_message
 from .loop import LoopConfig, agent_loop, run_loop
-from .ports import ModelDelta, ModelDone, ModelEvent, ModelPort, ToolPort
+from .ports import ModelDelta, ModelDone, ModelEvent, ModelPort, ModelReasoningDelta, ToolPort
 from .types import Message, Reply, RunResult, ToolCall, ToolOutcome
 
 __all__ = [
@@ -47,6 +48,8 @@ __all__ = [
     "ModelDone",
     "ModelEvent",
     "ModelPort",
+    "ModelReasoningDelta",
+    "ReasoningDelta",
     "Reply",
     "ReplyReceived",
     "RunContext",

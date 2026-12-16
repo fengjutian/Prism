@@ -16,6 +16,7 @@ from .events import (
     BudgetExhausted,
     Event,
     LimitReached,
+    ReasoningDelta,
     ReplyReceived,
     RunFinished,
     RunStarted,
@@ -26,7 +27,7 @@ from .events import (
     TurnStarted,
 )
 from .hooks import Hooks
-from .ports import ModelDelta, ModelDone, ModelPort, ToolPort
+from .ports import ModelDelta, ModelDone, ModelPort, ModelReasoningDelta, ToolPort
 from .types import Reply, RunResult
 
 _REPEAT_WARNING_TURNS = 4
@@ -125,6 +126,9 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             if isinstance(event, ModelDelta):
                 deltas.append(event.text)
                 yield TextDelta(event.text)
+            elif isinstance(event, ModelReasoningDelta):
+                # 思考过程不进入 deltas / 最终回答，只作为独立事件透传。
+                yield ReasoningDelta(event.text)
             elif isinstance(event, ModelDone):
                 reply = event.reply
         text = reply.text or "".join(deltas)

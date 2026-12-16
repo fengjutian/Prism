@@ -143,6 +143,8 @@ interface ChatState {
   runStartedAt: number | null;
   runProgress: {turn: number; tool?: string; status?: string} | null;
   streamText: string;
+  /** 运行中模型的思考增量：只用于实时展示，运行结束即清空。 */
+  streamReasoning: string;
   streamTools: string[];
   /** 工具结果的完整载荷：渲染宿主要拿到原始返回值才能画表格/键值表。 */
   streamToolResults: ToolResultEntry[];
@@ -199,6 +201,7 @@ function idleRun() {
     runStartedAt: null,
     runProgress: null,
     streamText: "",
+    streamReasoning: "",
     streamTools: [],
     streamToolResults: [],
     streamLogs: [],
@@ -270,6 +273,7 @@ export const useChat = create<ChatState>((set, get) => ({
   runStartedAt: null,
   runProgress: null,
   streamText: "",
+  streamReasoning: "",
   streamTools: [],
   streamToolResults: [],
   streamLogs: [],
@@ -510,6 +514,7 @@ export const useChat = create<ChatState>((set, get) => ({
         updateRun({activeRun: {conversationId, id, userMessageId}});
       },
       onDelta: (chunk) => updateRun({streamText: run.streamText + chunk}),
+      onReasoningDelta: (chunk) => updateRun({streamReasoning: run.streamReasoning + chunk}),
       onModelTurn: (turn) => updateRun({runProgress: {turn}}),
       onToolCall: (tool) =>
         updateRun({

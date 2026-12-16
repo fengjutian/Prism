@@ -9,7 +9,13 @@ import pytest
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.model_capabilities import ModelCapabilities
-from app.services.model_providers.model_gateway import MockProvider, OpenAICompatibleProvider
+from app.services.model_providers.model_gateway import (
+    MockProvider,
+    OpenAICompatibleProvider,
+    ReasoningDelta,
+    StreamDone,
+    TextDelta,
+)
 
 
 def run(coro):
@@ -39,6 +45,33 @@ def test_mock_provider_echoes_last_user_message():
     assert "问题" in reply.text
     assert "m" in reply.text
     assert reply.tool_calls == ()
+
+
+def test_openai_compatible_streams_reasoning_separately_from_text(monkeypatch):
+    monkeypatch.setattr(settings, "model_api_key", "sk-test")
+    chunks = [
+        {"choices": [{"delta": {"reasoning_content": "先"}}]},
+        {"choices": [{"delta": {"reasoning": "想一想"}}]},
+        {"choices": [{"delta": {"thinking": "。"}}]},
+        {"choices": [{"delta": {"reasoning_details": [{"text": "细节"}]}}]},
+        {"choices": [{"delta": {"content": "答案"}}]},
+    ]
+    body = "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in chunks) + "data: [DONE]\n\n"
+
+    provider = _provider(
+        lambda request: httpx.Response(
+            200, content=body, headers={"content-type": "text/event-stream"}
+        )
+    )
+
+    async def collect_events():
+        return [event async for event in provider.stream(model="m", messages=MESSAGES)]
+
+    events = run(collect_events())
+    assert "".join(event.text for event in events if isinstance(event, ReasoningDelta)) == "先想一想。细节"
+    assert "".join(event.text for event in events if isinstance(event, TextDelta)) == "答案"
+    done = next(event for event in events if isinstance(event, StreamDone))
+    assert done.reply.text == "答案"
 
 
 def test_openai_compatible_success(monkeypatch):

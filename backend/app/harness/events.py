@@ -30,6 +30,13 @@ class TextDelta:
 
 
 @dataclass(frozen=True)
+class ReasoningDelta:
+    """模型的内部思考增量；只供实时展示，不属于最终回答。"""
+
+    text: str
+
+
+@dataclass(frozen=True)
 class ReplyReceived:
     turn: int
     reply: Reply
@@ -88,6 +95,7 @@ Event = (
     RunStarted
     | TurnStarted
     | TextDelta
+    | ReasoningDelta
     | ReplyReceived
     | BudgetExhausted
     | LimitReached

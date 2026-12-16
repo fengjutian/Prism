@@ -25,6 +25,7 @@ from app.services.model_providers import ollama_manager
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
+    ReasoningDelta,
     StreamDone,
     TextDelta,
     ToolCall,
@@ -50,7 +51,7 @@ class OllamaProvider(ModelProvider):
         model: str,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
-    ) -> AsyncIterator[TextDelta | StreamDone]:
+    ) -> AsyncIterator[TextDelta | ReasoningDelta | StreamDone]:
         base_url = (self._base_url or settings.ollama_base_url).rstrip("/")
         if not base_url:
             raise AppError(
@@ -103,6 +104,9 @@ class OllamaProvider(ModelProvider):
                             continue
 
                         message = chunk.get("message") or {}
+                        thinking = message.get("thinking")
+                        if isinstance(thinking, str) and thinking:
+                            yield ReasoningDelta(text=thinking)
                         content = message.get("content") or ""
                         if content:
                             text_parts.append(content)

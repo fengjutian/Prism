@@ -18,6 +18,8 @@ from app.harness import (
     LoopConfig,
     ModelDelta,
     ModelDone,
+    ModelReasoningDelta,
+    ReasoningDelta,
     Reply,
     RunContext,
     RunFinished,
@@ -154,6 +156,22 @@ def test_answer_falls_back_to_streamed_deltas():
 
     events = collect(agent_loop(ctx(), cfg(DeltaOnly(), ScriptedTools())))
     assert events[-1].result.answer == "分段"
+
+
+def test_reasoning_delta_is_forwarded_but_not_part_of_answer():
+    class ReasoningModel:
+        def stream(self, *, messages, tools):
+            return self._events()
+
+        async def _events(self):
+            yield ModelReasoningDelta("先想一想")
+            yield ModelDelta("答案")
+            yield ModelDone(Reply(text="答案"))
+
+    events = collect(agent_loop(ctx(), cfg(ReasoningModel(), ScriptedTools())))
+
+    assert [event.text for event in events if isinstance(event, ReasoningDelta)] == ["先想一想"]
+    assert events[-1].result.answer == "答案"
 
 
 def test_tool_loop_appends_messages_in_order():

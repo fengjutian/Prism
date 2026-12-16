@@ -188,8 +188,8 @@ async def stream_message(
                 if event.get("type") == "completed":
                     _persist_completed_event(session, run_id, event)
                 channel.publish(event)
-                # 增量文本不落库；其余事件逐条提交，重连方才能看到进展
-                if event.get("type") != "delta":
+                # 增量文本与思考增量不落库；其余事件逐条提交，重连方才能看到进展
+                if event.get("type") not in ("delta", "reasoning.delta"):
                     session.commit()
         except asyncio.CancelledError:
             session.rollback()

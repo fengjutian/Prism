@@ -8,7 +8,14 @@ from queue import Queue
 from app.core.config import settings
 from app.core.request_context import run_id_var
 from app.services.agents import agent_runtime as agent_runtime_module
-from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, TextDelta, ToolCall
+from app.services.model_providers.model_gateway import (
+    ModelProvider,
+    ModelReply,
+    ReasoningDelta,
+    StreamDone,
+    TextDelta,
+    ToolCall,
+)
 from app.services.tooling.core.gateway import STATUS_FAILED, ToolCallOutcome, ToolGateway
 
 
@@ -200,6 +207,25 @@ class StreamingToolProvider(ModelProvider):
             return
         yield TextDelta(text="完成")
         yield StreamDone(reply=ModelReply(text="完成"))
+
+
+class ReasoningProvider(ModelProvider):
+    async def stream(self, *, model, messages, tools=None):
+        yield ReasoningDelta(text="先想一想")
+        yield TextDelta(text="答案")
+        yield StreamDone(reply=ModelReply(text="答案"))
+
+
+def test_stream_emits_reasoning_before_text(client, conversation, monkeypatch):
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", ReasoningProvider)
+
+    events = stream_events(client, conversation["id"])
+    types = [e["type"] for e in events]
+
+    assert types.index("reasoning.delta") < types.index("delta")
+    assert [e["text"] for e in events if e["type"] == "reasoning.delta"] == ["先想一想"]
+    assert events[-1]["type"] == "completed"
+    assert events[-1]["assistant_message"]["content"] == "答案"
 
 
 def test_stream_emits_tool_events(client, conversation, allow_echo, monkeypatch):

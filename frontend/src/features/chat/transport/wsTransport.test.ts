@@ -42,6 +42,7 @@ function newHandlers() {
   return {
     onStarted: vi.fn(),
     onDelta: vi.fn(),
+    onReasoningDelta: vi.fn(),
     onToolCall: vi.fn(),
     onToolResult: vi.fn(),
     onToolLog: vi.fn(),
@@ -59,6 +60,7 @@ describe("帧 → 回调的映射", () => {
 
     dispatchWsEvent({type: "run.started", run_id: "r1", user_message_id: "m1", seq: 1}, handlers);
     dispatchWsEvent({type: "delta", text: "你好", seq: 2}, handlers);
+    dispatchWsEvent({type: "reasoning.delta", text: "先想一想", seq: 10}, handlers);
     dispatchWsEvent({type: "tool.call", tool: "echo", seq: 3}, handlers);
     dispatchWsEvent(
       {type: "tool.result", tool: "echo", status: "ok", result: {v: 1}, renderer: "custom", seq: 4},
@@ -76,6 +78,7 @@ describe("帧 → 回调的映射", () => {
 
     expect(handlers.onStarted).toHaveBeenCalledWith("r1", "m1");
     expect(handlers.onDelta).toHaveBeenCalledWith("你好");
+    expect(handlers.onReasoningDelta).toHaveBeenCalledWith("先想一想");
     expect(handlers.onToolCall).toHaveBeenCalledWith("echo");
     expect(handlers.onToolResult).toHaveBeenCalledWith("echo", "ok", {v: 1}, "custom", undefined);
     expect(handlers.onToolLog).toHaveBeenCalledWith("echo", "stdout", "log");

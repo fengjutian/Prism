@@ -9,11 +9,14 @@ import {
   FolderOpen,
   LoaderCircle,
   RefreshCw,
+  ShieldAlert,
+  TriangleAlert,
   WrapText,
   X,
 } from "lucide-react";
 import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import {api, downloadWorkspaceFile} from "../../../api";
+import {ApiError} from "../../../client/transport";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
 import {Tooltip, Button} from "@prism/ui";
@@ -63,6 +66,7 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
   const [expanded, setExpanded] = useState<string[]>([""]);
   const [selected, setSelected] = useState<WorkspaceEntry | null>(null);
   const [root, setRoot] = useState("");
+  const [rootError, setRootError] = useState<number | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [file, setFile] = useState<OpenFile | null>(null);
   const [fileLoading, setFileLoading] = useState(false);
@@ -85,6 +89,7 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
     setExpanded([""]);
     setSelected(null);
     setRoot("");
+    setRootError(null);
     void api
       .workspaceListing(agentId, "")
       .then((listing) => {
@@ -95,6 +100,7 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
       .catch((error) => {
         if (generation.current !== current) return;
         setDirs({"": emptyDir("error")});
+        setRootError(error instanceof ApiError ? error.status : null);
         useUi.getState().handle(error);
       });
   }, [agentId, reloadKey]);
@@ -423,6 +429,33 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
     );
   }
 
+  function renderRootError() {
+    const denied = rootError === 403;
+    const unavailable = rootError === 409;
+    const title = denied ? t("尚未授权工作目录") : unavailable ? t("工作目录不可用") : t("读取工作目录失败");
+    const description = denied
+      ? t("当前 Agent 尚未获得本地目录授权。可在输入框重新选择工作目录，或在 Agent 配置中开启本地目录权限。")
+      : unavailable
+        ? t("尚未选择工作目录，或所选目录已变更。请在输入框中重新选择工作目录。")
+        : t("请检查服务端连接后重试。");
+    return (
+      <div className="ws-tree-empty">
+        <span className="ws-tree-empty-icon" aria-hidden="true">
+          {denied ? <ShieldAlert size={22} /> : <TriangleAlert size={22} />}
+        </span>
+        <h3>{title}</h3>
+        <p>{description}</p>
+        <Button
+          size="small"
+          icon={<RefreshCw size={13} aria-hidden="true" />}
+          onClick={() => setReloadKey((value) => value + 1)}
+        >
+          {t("重试")}
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="ws-explorer">
       <aside className="ws-sidebar">
@@ -441,9 +474,15 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
             </UnstyledButton>
           </Tooltip>
         </header>
-        <div className="ws-tree-scroll" role="tree" aria-label={t("工作目录文件")}>
+        <div className="ws-tree-scroll">
           {rootState ? (
-            <ul className="ws-tree">{renderDir("", 0)}</ul>
+            rootState.status === "error" ? (
+              renderRootError()
+            ) : (
+              <ul className="ws-tree" role="tree" aria-label={t("工作目录文件")}>
+                {renderDir("", 0)}
+              </ul>
+            )
           ) : (
             <div className="ws-tree-note">
               <LoaderCircle className="ws-spin" size={13} aria-hidden="true" /> {t("加载中…")}

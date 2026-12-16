@@ -7,6 +7,8 @@ export interface StreamHandlers {
   onStarted?(runId: string, userMessageId?: string): void;
   onModelTurn?(turn: number): void;
   onDelta?(text: string): void;
+  /** 模型的增量思考文本；与正文分开显示，不进入最终回答。 */
+  onReasoningDelta?(text: string): void;
   onToolCall?(tool: string): void;
   /** result 是工具的原始返回值；renderer 是插件声明的渲染器名（空串＝默认渲染器）。 */
   onToolResult?(
@@ -47,6 +49,7 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
   } else if (event === "model.turn_started" && typeof payload.turn === "number")
     handlers.onModelTurn?.(payload.turn);
   else if (event === "delta") handlers.onDelta?.(String(payload.text ?? ""));
+  else if (event === "reasoning.delta") handlers.onReasoningDelta?.(String(payload.text ?? ""));
   else if (event === "tool.call") handlers.onToolCall?.(String(payload.tool ?? ""));
   else if (event === "tool.result") {
     // payload 是解析出来的 JSON，字段类型都不确定，先收窄再往外传。

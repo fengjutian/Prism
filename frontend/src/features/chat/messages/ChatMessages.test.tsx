@@ -175,6 +175,18 @@ describe("对话消息区", () => {
     expect(html).toContain("已等待 1:05");
   });
 
+  it("流式思考过程单独显示在正文之前", () => {
+    const html = render({
+      busy: true,
+      pendingText: "南极",
+      streamReasoning: "先确认用户的问题，再组织回答。",
+    });
+    expect(html).toContain("思考过程");
+    expect(html).toContain("先确认用户的问题，再组织回答。");
+    // 思考内容不算正文：没有正文气泡时仍显示实时思考块。
+    expect(html).toContain("is-live");
+  });
+
   it("流式输出按 Markdown 渲染并带运行中标记", () => {
     const html = render({
       busy: true,

@@ -724,6 +724,18 @@ export const english = new Map<string, string>([
   ["工作目录文件", "Workspace files"],
   ["读取失败", "Failed to read"],
   ["读取失败，重试", "Failed to read. Retry"],
+  ["尚未授权工作目录", "Working folder not authorized"],
+  [
+    "当前 Agent 尚未获得本地目录授权。可在输入框重新选择工作目录，或在 Agent 配置中开启本地目录权限。",
+    "This agent has no access to the working folder. Choose a folder from the composer, or enable local directory access in the agent settings.",
+  ],
+  ["工作目录不可用", "Working folder unavailable"],
+  [
+    "尚未选择工作目录，或所选目录已变更。请在输入框中重新选择工作目录。",
+    "No working folder is selected, or the folder has changed. Choose a working folder again from the composer.",
+  ],
+  ["读取工作目录失败", "Failed to read the working folder"],
+  ["请检查服务端连接后重试。", "Check the server connection and try again."],
   ["文件内容（只读）", "File contents (read-only)"],
   ["选择左侧文件查看内容", "Select a file to view"],
   [
@@ -778,6 +790,7 @@ export const english = new Map<string, string>([
   ["工具：", "Tools:"],
   ["工具结果", "Tool results"],
   ["执行日志", "Execution log"],
+  ["思考过程", "Thinking process"],
   ["消息", "Message"],
   ["描述你希望 Agent 完成的任务…", "Describe what you want the Agent to do…"],
   ["润色草稿", "Polish draft"],

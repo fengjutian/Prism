@@ -37,6 +37,8 @@ export interface ChatMessagesProps {
   runStartedAt?: number | null;
   runProgress?: {turn: number; tool?: string; status?: string} | null;
   streamText: string;
+  /** 运行中模型的思考增量；有内容时在实时气泡里单独显示。 */
+  streamReasoning?: string;
   streamLogs: readonly string[];
   renderActions?: (id: string, content: string) => ReactNode;
   latestReplyTools?: ReactNode;
@@ -79,6 +81,8 @@ interface Bubble {
   citations?: MessageCitation[];
   /** 运行中的临时气泡：还没落库。 */
   live?: boolean;
+  /** 运行中模型的思考增量（仅实时气泡有）。 */
+  reasoning?: string;
 }
 
 /**
@@ -96,6 +100,19 @@ export function bubblePositions(bubbles: readonly Bubble[]): BubblePosition[] {
     if (!sameAfter) return "last";
     return "normal";
   });
+}
+
+/** 思考过程：模型实时推理内容，与正文分开展示。 */
+export function ReasoningBlock({text}: {text: string}) {
+  const {t} = usePreferences();
+  return (
+    <Collapsible className="reasoning-block" defaultOpen>
+      <CollapsibleTrigger>{t("思考过程")}</CollapsibleTrigger>
+      <CollapsibleContent className="reasoning-body">
+        <Markdown content={text} />
+      </CollapsibleContent>
+    </Collapsible>
+  );
 }
 
 /** 执行日志：折叠块里按 stdout / stderr 分色显示容器实时输出。 */
@@ -171,6 +188,7 @@ export const BubbleRow = memo(function BubbleRow({
         sentTime={bubble.createdAt ? clockTime(bubble.createdAt, language) : ""}
       />
       <CsMessage.CustomContent>
+        {!outgoing && bubble.reasoning && <ReasoningBlock text={bubble.reasoning} />}
         {outgoing ? (
           <p className="chat-message-plain">{bubble.content}</p>
         ) : (
@@ -224,6 +242,7 @@ export function ChatMessages({
   runStartedAt,
   runProgress,
   streamText,
+  streamReasoning = "",
   streamLogs,
   renderActions,
   latestReplyTools,
@@ -259,10 +278,17 @@ export function ChatMessages({
     if (!busy) return NO_BUBBLES;
     const list: Bubble[] = [];
     if (pendingText) list.push({id: "pending-user", role: "user", content: pendingText, live: true});
-    // 模型还没吐第一个字时用「正在思考」占位，不塞一个空气泡。
-    if (streamText) list.push({id: "streaming", role: "assistant", content: streamText, live: true});
+    // 思考增量先于正文到达；两者都没有时用「正在思考」占位，不塞一个空气泡。
+    if (streamText || streamReasoning)
+      list.push({
+        id: "streaming",
+        role: "assistant",
+        content: streamText,
+        reasoning: streamReasoning,
+        live: true,
+      });
     return list;
-  }, [busy, pendingText, streamText]);
+  }, [busy, pendingText, streamText, streamReasoning]);
 
   // 没有临时气泡时直接复用历史数组，`positions` / `questions` 的 memo 也就不会失效。
   const bubbles = useMemo(

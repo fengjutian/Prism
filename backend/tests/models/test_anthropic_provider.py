@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.services.model_providers.anthropic_provider import AnthropicProvider
-from app.services.model_providers.model_gateway import StreamDone, TextDelta
+from app.services.model_providers.model_gateway import ReasoningDelta, StreamDone, TextDelta
 
 MODEL = "claude-sonnet-4-5"
 
@@ -111,6 +111,45 @@ def _text_stream(text: str = "你好") -> bytes:
 # ---------------------------------------------------------------------------
 # 请求形状
 # ---------------------------------------------------------------------------
+
+
+def test_thinking_delta_is_streamed_separately(monkeypatch):
+    body = _sse(
+        {"type": "message_start", "message": {"id": "msg_1", "usage": {"input_tokens": 5}}},
+        {
+            "type": "content_block_start",
+            "index": 0,
+            "content_block": {"type": "thinking", "thinking": ""},
+        },
+        {
+            "type": "content_block_delta",
+            "index": 0,
+            "delta": {"type": "thinking_delta", "thinking": "先想一想"},
+        },
+        {"type": "content_block_stop", "index": 0},
+        {
+            "type": "content_block_start",
+            "index": 1,
+            "content_block": {"type": "text", "text": ""},
+        },
+        {"type": "content_block_delta", "index": 1, "delta": {"type": "text_delta", "text": "答案"}},
+        {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 3}},
+        {"type": "message_stop"},
+    )
+    provider = _provider(
+        lambda request: httpx.Response(
+            200, content=body, headers={"content-type": "text/event-stream"}
+        )
+    )
+
+    async def collect_events():
+        messages = [{"role": "user", "content": "hi"}]
+        return [event async for event in provider.stream(model=MODEL, messages=messages)]
+
+    events = asyncio.run(collect_events())
+    assert [event.text for event in events if isinstance(event, ReasoningDelta)] == ["先想一想"]
+    assert [event.text for event in events if isinstance(event, TextDelta)] == ["答案"]
+    assert next(event for event in events if isinstance(event, StreamDone)).reply.text == "答案"
 
 
 def test_request_shape_is_anthropic():

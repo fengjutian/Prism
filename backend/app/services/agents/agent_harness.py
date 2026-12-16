@@ -29,6 +29,8 @@ from app.harness import (
     LoopConfig,
     ModelDelta,
     ModelDone,
+    ModelReasoningDelta,
+    ReasoningDelta,
     Reply,
     RunContext,
     RunFinished,
@@ -72,6 +74,9 @@ from app.services.model_providers.model_gateway import (
     StreamDone,
     TextDelta,
     ToolCall,
+)
+from app.services.model_providers.model_gateway import (
+    ReasoningDelta as GatewayReasoningDelta,
 )
 from app.services.tooling.core.gateway import ToolCallOutcome
 from app.services.usage_reporting.quota import estimate_tokens
@@ -140,6 +145,7 @@ class _ModelPort:
         )
         reply = ModelReply()
         buffered: list[str] = []
+        buffered_reasoning: list[str] = []
         with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
             async for event in self._gateway.stream(model=state.agent.model, messages=messages, tools=tools):
                 if isinstance(event, TextDelta):
@@ -149,6 +155,13 @@ class _ModelPort:
                         buffered.append(event.text)
                     else:
                         yield ModelDelta(event.text)
+                elif isinstance(event, GatewayReasoningDelta):
+                    # 思考过程同样受输出审核约束：存在 output 策略时先缓冲，
+                    # 审核通过后再与正文一起按顺序放行。
+                    if self._check_output:
+                        buffered_reasoning.append(event.text)
+                    else:
+                        yield ModelReasoningDelta(event.text)
                 elif isinstance(event, StreamDone):
                     reply = event.reply
                     if self._check_output and not reply.tool_calls:
@@ -169,6 +182,8 @@ class _ModelPort:
                                 status_code=400,
                                 details={"rules": sorted({hit.rule for hit in result.hits})},
                             )
+                        for chunk in buffered_reasoning:
+                            yield ModelReasoningDelta(chunk)
                         if result.text != reply.text:
                             reply.text = result.text
                             yield ModelDelta(reply.text)
@@ -176,6 +191,8 @@ class _ModelPort:
                             for chunk in buffered:
                                 yield ModelDelta(chunk)
                     else:
+                        for chunk in buffered_reasoning:
+                            yield ModelReasoningDelta(chunk)
                         for chunk in buffered:
                             yield ModelDelta(chunk)
                     model_span.set_attribute("reply.text_chars", len(reply.text))
@@ -473,6 +490,8 @@ class HarnessRun:
             return {"type": "model.turn_started", "turn": event.turn}
         if isinstance(event, HarnessDelta):
             return {"type": "delta", "text": event.text}
+        if isinstance(event, ReasoningDelta):
+            return {"type": "reasoning.delta", "text": event.text}
         if isinstance(event, LimitReached):
             # 运行被硬上限截断：前端据此给一行提示（最终回答里也带了话术）。
             return {

@@ -163,6 +163,36 @@ describe("chat store", () => {
     expect(useChat.getState().pendingText).toBe("");
   });
 
+  it("keeps streaming reasoning separate and clears it when the run ends", async () => {
+    useChat.setState({conversation, input: "hi"});
+    let finish: (() => void) | undefined;
+    mocks.sendMessageStream.mockImplementation(
+      async (_id: string, _text: string, handlers: StreamHandlers) =>
+        new Promise<void>((resolve) => {
+          handlers.onReasoningDelta?.("先");
+          handlers.onReasoningDelta?.("想一想");
+          handlers.onDelta?.("答案");
+          finish = () => {
+            handlers.onCompleted?.({
+              run_id: "run-1",
+              user_message: userMessage,
+              assistant_message: assistantMessage,
+            });
+            resolve();
+          };
+        }),
+    );
+
+    const pending = useChat.getState().send();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect(useChat.getState().streamReasoning).toBe("先想一想");
+    expect(useChat.getState().streamText).toBe("答案");
+    finish?.();
+
+    expect(await pending).toBe(true);
+    expect(useChat.getState().streamReasoning).toBe("");
+  });
+
   it("keeps concurrent agent runs and their messages isolated when switching conversations", async () => {
     const other = {...conversation, id: "c2", agent_id: "a2"};
     const streams = new Map<string, {handlers: StreamHandlers; finish: () => void}>();

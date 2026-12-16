@@ -7,7 +7,12 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.services.model_providers.model_gateway import StreamDone, TextDelta, get_model_provider
+from app.services.model_providers.model_gateway import (
+    ReasoningDelta,
+    StreamDone,
+    TextDelta,
+    get_model_provider,
+)
 from app.services.model_providers.ollama_provider import OllamaProvider
 
 
@@ -49,6 +54,31 @@ def test_streams_ndjson_text(monkeypatch):
     text, calls = asyncio.run(_collect(_provider(handler)))
     assert text == "你好，世界"
     assert calls == []
+
+
+def test_streams_reasoning_separately_from_text(monkeypatch):
+    monkeypatch.setattr(settings, "ollama_base_url", "http://ollama.test")
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        lines = [
+            {"message": {"role": "assistant", "thinking": "先想一想"}, "done": False},
+            {"message": {"role": "assistant", "content": "答案"}, "done": True},
+        ]
+        return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines).encode())
+
+    import asyncio
+
+    async def collect_events():
+        return [
+            event
+            async for event in _provider(handler).stream(
+                model="qwen2.5:7b", messages=[{"role": "user", "content": "hi"}]
+            )
+        ]
+
+    events = asyncio.run(collect_events())
+    assert [event.text for event in events if isinstance(event, ReasoningDelta)] == ["先想一想"]
+    assert "".join(event.text for event in events if isinstance(event, TextDelta)) == "答案"
 
 
 def test_parses_tool_calls_with_object_arguments(monkeypatch):

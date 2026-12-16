@@ -64,13 +64,47 @@ class TextDelta:
 
 
 @dataclass(frozen=True)
+class ReasoningDelta:
+    """增量思考文本（模型的内部推理，不属于最终正文）。
+
+    思考内容只用于实时展示，不进入最终回复，也不落库。各上游的字段名不同
+    （`reasoning_content` / `reasoning` / `thinking`），由 provider 统一成这个事件。
+    """
+
+    text: str
+
+
+@dataclass(frozen=True)
 class StreamDone:
     """流结束，携带完整回复。"""
 
     reply: ModelReply
 
 
-StreamEvent = TextDelta | StreamDone
+StreamEvent = TextDelta | ReasoningDelta | StreamDone
+
+
+def _delta_reasoning_text(delta: dict[str, Any]) -> str:
+    """从 OpenAI 兼容的 delta 里取思考文本。
+
+    DeepSeek / Qwen 用 `reasoning_content`，OpenRouter 用 `reasoning`，
+    也有上游用 `thinking`。只认字符串，避免把结构化的 `reasoning_details` 当正文。
+    """
+    for key in ("reasoning_content", "reasoning", "thinking"):
+        value = delta.get(key)
+        if isinstance(value, str) and value:
+            return value
+    details = delta.get("reasoning_details")
+    if isinstance(details, list):
+        parts: list[str] = []
+        for item in details:
+            if not isinstance(item, dict):
+                continue
+            text = item.get("text") or item.get("summary")
+            if isinstance(text, str):
+                parts.append(text)
+        return "".join(parts)
+    return ""
 
 
 class _UsageFieldRejected(Exception):
@@ -476,6 +510,10 @@ class OpenAICompatibleProvider(ModelProvider):
             if not choices:
                 continue
             delta = choices[0].get("delta") or {}
+
+            reasoning = _delta_reasoning_text(delta)
+            if reasoning:
+                yield ReasoningDelta(text=reasoning)
 
             content = delta.get("content")
             if content:

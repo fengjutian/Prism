@@ -236,6 +236,32 @@
   margin-top: 8px;
 }
 
+/* 思考过程：折叠块里显示模型的实时推理，和正文分开 */
+.chat-message-list .reasoning-block {
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.chat-message-list .reasoning-block > [data-slot="collapsible-trigger"] {
+  cursor: pointer;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  user-select: none;
+}
+.chat-message-list .reasoning-block > [data-slot="collapsible-trigger"]:hover {
+  color: var(--ink);
+}
+.chat-message-list .reasoning-body {
+  max-height: 240px;
+  overflow: auto;
+  padding: 0 10px 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 /* 空态：还没有消息时居中显示 */
 .chat-message-list .chat-message-empty {
   margin: auto;

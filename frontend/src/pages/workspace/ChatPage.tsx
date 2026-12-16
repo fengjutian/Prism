@@ -21,6 +21,7 @@ export function ChatPage() {
   const busy = useChat((state) => state.busy);
   const pendingText = useChat((state) => state.pendingText);
   const streamText = useChat((state) => state.streamText);
+  const streamReasoning = useChat((state) => state.streamReasoning);
   const streamTools = useChat((state) => state.streamTools);
   const streamLogs = useChat((state) => state.streamLogs);
   const loadedAgentId = useChat((state) => state.loadedAgentId);
@@ -59,6 +60,7 @@ export function ChatPage() {
       approvalId={conversation ? approvals[conversation.id] : undefined}
       pendingText={pendingText}
       streamText={streamText}
+      streamReasoning={streamReasoning}
       streamTools={streamTools}
       streamLogs={streamLogs}
       addConversation={() =>

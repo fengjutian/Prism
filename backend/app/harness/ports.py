@@ -19,6 +19,15 @@ class ModelDelta:
         self.text = text
 
 
+class ModelReasoningDelta:
+    """模型的增量思考文本，与正文分开，不参与最终回复。"""
+
+    __slots__ = ("text",)
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+
 class ModelDone:
     __slots__ = ("reply",)
 
@@ -26,7 +35,7 @@ class ModelDone:
         self.reply = reply
 
 
-ModelEvent = ModelDelta | ModelDone
+ModelEvent = ModelDelta | ModelReasoningDelta | ModelDone
 
 
 class ModelPort(Protocol):

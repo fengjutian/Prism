@@ -65,6 +65,7 @@ interface ChatPanelProps {
   mode: "ask" | "plan" | "craft";
   approvalId?: string;
   streamText: string;
+  streamReasoning: string;
   streamTools: string[];
   streamLogs: string[];
   addConversation: () => Promise<void>;
@@ -98,6 +99,7 @@ export function ChatPanel({
   busy,
   pendingText,
   streamText,
+  streamReasoning,
   streamTools,
   streamLogs,
   addConversation,
@@ -575,6 +577,7 @@ export function ChatPanel({
               runStartedAt={runStartedAt}
               runProgress={runProgress}
               streamText={streamText}
+              streamReasoning={streamReasoning}
               streamLogs={streamLogs}
               renderActions={renderReplyActions}
               latestReplyTools={

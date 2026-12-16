@@ -35,8 +35,8 @@ function payloadOf(event: WsEvent): Record<string, unknown> {
 /**
  * 把一帧 WS 事件派发成对应的回调。
  *
- * 事件名与 SSE 完全一致（`run.started` / `delta` / `tool.call` / `tool.result` /
- * `tool.log` / `completed` / `stream.end` / `run.waiting_approval` / `error`）。
+ * 事件名与 SSE 完全一致（`run.started` / `delta` / `reasoning.delta` / `tool.call` /
+ * `tool.result` / `tool.log` / `completed` / `stream.end` / `run.waiting_approval` / `error`）。
  * 认不出的事件**静默忽略**——服务端加新事件时不该把前端打挂。
  */
 export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void {
@@ -48,6 +48,7 @@ export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void 
   } else if (type === "model.turn_started" && typeof event.turn === "number")
     handlers.onModelTurn?.(event.turn);
   else if (type === "delta") handlers.onDelta?.(String(event.text ?? ""));
+  else if (type === "reasoning.delta") handlers.onReasoningDelta?.(String(event.text ?? ""));
   else if (type === "tool.call") handlers.onToolCall?.(String(event.tool ?? ""));
   else if (type === "tool.result") {
     // 载荷是解析出来的 JSON，字段类型都不确定，先收窄再往外传。

@@ -42,6 +42,7 @@ from app.services.model_providers.model_connection import (
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
+    ReasoningDelta,
     StreamDone,
     TextDelta,
     ToolCall,
@@ -276,7 +277,7 @@ class AnthropicProvider(ModelProvider):
         model: str,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
-    ) -> AsyncIterator[TextDelta | StreamDone]:
+    ) -> AsyncIterator[TextDelta | ReasoningDelta | StreamDone]:
         payload = self._build_payload(model=model, messages=messages, tools=tools)
 
         capabilities = settings.model_capabilities.get(model)
@@ -367,7 +368,9 @@ class AnthropicProvider(ModelProvider):
             details=details,
         )
 
-    async def _consume_sse(self, response: httpx.Response) -> AsyncIterator[TextDelta | StreamDone]:
+    async def _consume_sse(
+        self, response: httpx.Response
+    ) -> AsyncIterator[TextDelta | ReasoningDelta | StreamDone]:
         """解析 Anthropic 的 SSE 事件流。
 
         事件类型：message_start / content_block_start / content_block_delta /
@@ -441,6 +444,10 @@ class AnthropicProvider(ModelProvider):
                     if isinstance(text, str) and text:
                         text_parts.append(text)
                         yield TextDelta(text=text)
+                elif delta_type == "thinking_delta":
+                    thinking = delta.get("thinking")
+                    if isinstance(thinking, str) and thinking:
+                        yield ReasoningDelta(text=thinking)
                 elif delta_type == "input_json_delta":
                     partial = delta.get("partial_json")
                     slot = blocks.setdefault(
