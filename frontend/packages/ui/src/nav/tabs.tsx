@@ -35,7 +35,13 @@ export function Tabs({
       <div className="ui-tabs-nav">
         <BaseTabs.List className="ui-tabs-list">
           {items.map((item) => (
-            <BaseTabs.Tab key={item.key} value={item.key} disabled={item.disabled} className="ui-tabs-tab">
+            <BaseTabs.Tab
+              key={item.key}
+              value={item.key}
+              disabled={item.disabled}
+              render={<button type="button" id={`tab-${item.key}`} disabled={item.disabled} />}
+              className="ui-tabs-tab"
+            >
               {item.icon}
               {item.label}
             </BaseTabs.Tab>
@@ -45,7 +51,13 @@ export function Tabs({
       </div>
       <div className="ui-tabs-content">
         {items.map((item) => (
-          <BaseTabs.Panel key={item.key} value={item.key} className="ui-tabs-pane">
+          <BaseTabs.Panel
+            key={item.key}
+            id={`panel-${item.key}`}
+            value={item.key}
+            className="ui-tabs-pane"
+            keepMounted
+          >
             {item.children}
           </BaseTabs.Panel>
         ))}

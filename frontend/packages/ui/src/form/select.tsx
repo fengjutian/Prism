@@ -60,71 +60,72 @@ export function Select({
   };
   const clear = () => emitChange(multiple ? [] : undefined);
   return (
-    <BaseSelect.Root
-      items={items}
-      value={selected as any}
-      multiple={multiple}
-      disabled={disabled || loading}
-      onValueChange={(next) => {
-        if (multiple)
-          emitChange(
-            (next as string[]).map(
-              (item) => options.find((option) => String(option.value) === item)?.value ?? item,
-            ),
-          );
-        else emitChange(options.find((option) => String(option.value) === next)?.value ?? next);
-      }}
-    >
-      <BaseSelect.Trigger
-        id={id}
-        style={style}
-        className={cx("ui-select-trigger", `ui-select-${size}`, className)}
-        aria-label={ariaLabel ?? label}
+    <span className={cx("ui-select", className)} style={style} role="group" aria-label={ariaLabel ?? label}>
+      <BaseSelect.Root
+        items={items}
+        value={selected as any}
+        multiple={multiple}
+        disabled={disabled || loading}
+        onValueChange={(next) => {
+          if (multiple)
+            emitChange(
+              (next as string[]).map(
+                (item) => options.find((option) => String(option.value) === item)?.value ?? item,
+              ),
+            );
+          else emitChange(options.find((option) => String(option.value) === next)?.value ?? next);
+        }}
       >
-        <BaseSelect.Value placeholder={placeholder}>
-          {(selectedValue) => {
-            const values = Array.isArray(selectedValue) ? selectedValue : [selectedValue];
-            const text = values
-              .filter((item) => item != null)
-              .map((item) => items.find((option) => option.value === item)?.label ?? String(item))
-              .join(", ");
-            return text || placeholder;
-          }}
-        </BaseSelect.Value>
-        {loading ? (
-          <LoaderCircle className="ui-spin-icon" size={14} />
-        ) : (
-          <BaseSelect.Icon>
-            <ChevronDown size={14} />
-          </BaseSelect.Icon>
+        <BaseSelect.Trigger
+          id={id}
+          className={cx("ui-select-trigger", `ui-select-${size}`)}
+          aria-label={ariaLabel ?? label}
+        >
+          <BaseSelect.Value placeholder={placeholder}>
+            {(selectedValue) => {
+              const values = Array.isArray(selectedValue) ? selectedValue : [selectedValue];
+              const text = values
+                .filter((item) => item != null)
+                .map((item) => items.find((option) => option.value === item)?.label ?? String(item))
+                .join(", ");
+              return text || placeholder;
+            }}
+          </BaseSelect.Value>
+          {loading ? (
+            <LoaderCircle className="ui-spin-icon" size={14} />
+          ) : (
+            <BaseSelect.Icon>
+              <ChevronDown size={14} />
+            </BaseSelect.Icon>
+          )}
+        </BaseSelect.Trigger>
+        {allowClear && (Array.isArray(selected) ? selected.length > 0 : selected != null) && (
+          <button type="button" className="ui-select-clear" aria-label={locale.clear} onClick={clear}>
+            <X size={13} />
+          </button>
         )}
-      </BaseSelect.Trigger>
-      {allowClear && (Array.isArray(selected) ? selected.length > 0 : selected != null) && (
-        <button type="button" className="ui-select-clear" aria-label={locale.clear} onClick={clear}>
-          <X size={13} />
-        </button>
-      )}
-      <BaseSelect.Portal>
-        <BaseSelect.Positioner className="ui-select-positioner" sideOffset={4} alignItemWithTrigger={false}>
-          <BaseSelect.Popup className={cx("ui-select-popup", popupClassName)}>
-            <BaseSelect.List>
-              {items.map((item) => (
-                <BaseSelect.Item
-                  className="ui-select-option"
-                  key={item.value}
-                  value={item.value}
-                  disabled={item.disabled}
-                >
-                  <BaseSelect.ItemText>{item.label}</BaseSelect.ItemText>
-                  <BaseSelect.ItemIndicator>
-                    <Check size={14} />
-                  </BaseSelect.ItemIndicator>
-                </BaseSelect.Item>
-              ))}
-            </BaseSelect.List>
-          </BaseSelect.Popup>
-        </BaseSelect.Positioner>
-      </BaseSelect.Portal>
-    </BaseSelect.Root>
+        <BaseSelect.Portal>
+          <BaseSelect.Positioner className="ui-select-positioner" sideOffset={4} alignItemWithTrigger={false}>
+            <BaseSelect.Popup className={cx("ui-select-popup", popupClassName)}>
+              <BaseSelect.List>
+                {items.map((item) => (
+                  <BaseSelect.Item
+                    className="ui-select-option"
+                    key={item.value}
+                    value={item.value}
+                    disabled={item.disabled}
+                  >
+                    <BaseSelect.ItemText>{item.label}</BaseSelect.ItemText>
+                    <BaseSelect.ItemIndicator>
+                      <Check size={14} />
+                    </BaseSelect.ItemIndicator>
+                  </BaseSelect.Item>
+                ))}
+              </BaseSelect.List>
+            </BaseSelect.Popup>
+          </BaseSelect.Positioner>
+        </BaseSelect.Portal>
+      </BaseSelect.Root>
+    </span>
   );
 }

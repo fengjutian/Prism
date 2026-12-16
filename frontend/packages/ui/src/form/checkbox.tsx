@@ -19,6 +19,8 @@ export function Checkbox({
   className?: string;
 }) {
   return (
+    // Base UI renders the associated hidden checkbox input inside Root at runtime.
+    // biome-ignore lint/a11y/noLabelWithoutControl: association is supplied by Base UI.
     <label className={cx("ui-checkbox", disabled && "is-disabled", className)}>
       <BaseCheckbox.Root
         checked={checked}
