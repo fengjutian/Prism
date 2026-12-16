@@ -9,7 +9,7 @@ export default defineConfig(({mode}) => {
   const proxyTarget = env.VITE_PROXY_TARGET || "http://127.0.0.1:8000";
   return {
     plugins: [react()],
-    // 设计系统（@ui）与共享层（@shared）走别名：外部只从这两个入口引用，
+    // 设计系统（@prism/ui）与共享层（@shared）走别名：外部只从这两个入口引用，
     // 不再用 ../../ 数层级，将来把 shared/ui 抽成独立包时只改这里。
     resolve: {
       alias: [

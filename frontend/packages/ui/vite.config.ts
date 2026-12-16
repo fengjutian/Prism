@@ -5,7 +5,7 @@ import {resolve} from "node:path";
 const here = fileURLToPath(new URL(".", import.meta.url));
 
 /**
- * 只在「发布构建」时使用；应用内开发仍走 `@ui` alias 指向 src，不经过这里。
+ * 只在 UI 包构建时使用；应用内开发由 `@prism/ui` 指向源码入口。
  * 产物：dist/index.js（ESM）+ dist/style.css + dist/types/*.d.ts
  */
 export default defineConfig({

@@ -19,7 +19,7 @@ PR 的 `ui-visual` 检查用同一个演示页和 Chromium 对比目标分支提
 
 ## 版本与分发
 
-- 对外消费入口以 `package.json` 的 `exports` 为准。消费者显式引入 `@prism/ui/style.css`。仓库内的 `@ui/*` 是源码别名。
+- 对外消费入口以 `package.json` 的 `exports` 为准。组件统一从 `@prism/ui` 导入，消费者显式引入 `@prism/ui/style.css`。
 - 记录公共 API、主题变量、默认交互和可见样式的变更到 [CHANGELOG.md](./CHANGELOG.md) 的 Unreleased。兼容修复使用补丁版本，兼容新增使用次版本。0.x 的不兼容变更使用次版本并记录迁移步骤，1.x 起使用主版本。公共 API 的替换应先记录弃用与替代写法。
 - 分发前更新版本和变更日志，运行 `npm run ui:verify` 和 UI 测试，确认 CI 与视觉审查结果，再从 `frontend/packages/ui` 执行 `npm pack`。版本号与变更日志标题应一致。
 - 包目前保持 `private: true`，供仓库内部使用和按需分发 tarball。启用注册表发布需要单独评审包名、访问权限和发布流程。

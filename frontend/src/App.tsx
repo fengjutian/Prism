@@ -296,7 +296,7 @@ export default function App() {
   // Router is hoisted: the title bar lives outside .app-content, so the account
   // menu can navigate to /profile instead of doing a full page reload.
   const {language} = usePreferences();
-  // 设计系统文案跟随后端语言设置（@ui 不依赖业务 i18n，由这里注入）。
+  // 设计系统文案跟随后端语言设置（@prism/ui 不依赖业务 i18n，由这里注入）。
   return (
     <UiLocaleProvider locale={language === "en" ? enUS : zhCN}>
       <BrowserRouter>

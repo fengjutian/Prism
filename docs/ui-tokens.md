@@ -176,17 +176,17 @@
 
 | 别名 | 指向 | 能放什么 |
 |---|---|---|
-| `@ui`、`@ui/*` | `packages/ui/src` | **设计系统**：`kit`（基础控件）、`controls`、`shadcn`、`BuiltinAvatar`、`DiceAvatar`。不允许 import `api` / `stores` / `preferences` / 业务 `types` |
+| `@prism/ui` | `packages/ui/src/index.ts` | **设计系统公共入口**：基础控件、`BuiltinAvatar`、`DiceAvatar`。不允许 import `api` / `stores` / `preferences` / 业务 `types` |
 | `@shared/*` | `src/shared/*` | **应用层共享件**：`app/AgentAvatar`、`app/UserAvatar`、`app/VisibleWatermark`、`app/ArtifactImage`、`editor/monaco` |
 
 判定规则：**一个组件只要 import 了 `api` / `stores` / `preferences` / 业务类型，它就不是设计系统的一部分**，放 `@shared/app`。
 
-`packages/ui/src` 已按组拆分（对外仍只有 `@ui` / `@ui/kit` 两个入口，`kit.tsx` 只剩 61 行再导出）：
+`packages/ui/src` 已按组拆分，对外只有 `@prism/ui` 一个组件入口：
 
 ```text
 packages/ui/src/
-  index.ts          @ui 入口：kit + BuiltinAvatar + DiceAvatar
-  tokens.css        三套主题的全部 CSS 变量（128 行，随 @ui 分发）
+  index.ts          @prism/ui 入口：kit + BuiltinAvatar + DiceAvatar
+  tokens.css        三套主题的全部 CSS 变量（随 @prism/ui 分发）
   kit.tsx           汇总层（61 行，纯再导出；先 import tokens.css 再 import kit.css）
   internal/         cx · types(Size/Option) · Floating(浮层定位) · toast(Toast 上下文)
   form/             button · input · field · select · checkbox · switch · slider · autocomplete · upload
@@ -199,16 +199,16 @@ packages/ui/src/
 
 拆分后 `kit.tsx` 从 2088 行降到 61 行，最大单文件是 `data/table.tsx` 263 行。
 
-`frontend/packages/ui/package.json` 是**源码包**清单（`name: @prism/ui`，`private: true`，`main` 直接指向 `src/index.ts`）：不产出构建物，靠 vite/vitest/tsconfig 的 `@ui` alias 解析。这样做的收益是边界物理化（`packages/ui/src` 里不可能 import 到 app 代码），并且将来真要发布时，只差一个 `tsup`/`vite build` 和把 alias 换成包名。
+`frontend/packages/ui/package.json` 定义 `@prism/ui` 包及其构建产物；应用开发、测试与类型检查都通过包名映射到 `src/index.ts`，生产包则使用 `dist` 导出。
 
 
 内部实现放在 `packages/ui/src/internal/`：`cx`（className 拼接）、`types`（`Size` / `Option`）、`Floating`（浮层定位与关闭）、`toast`（Toast 队列上下文）。这些不对外，`kit.tsx` 通过相对路径引用它们，组件对外 API 不变。
 
-`packages/ui/src/index.ts` 是 `@ui` 的入口，只汇总 `kit` + `BuiltinAvatar` + `DiceAvatar`；`controls` 与 `shadcn` 因与 `kit` 有同名导出（`Button`/`Dialog`/`Input`）不并入，需要时用 `@ui/controls`、`@ui/shadcn`。
+`packages/ui/src/index.ts` 是唯一公共入口，汇总 `kit`、`BuiltinAvatar` 与 `DiceAvatar`；旧 `controls`、`shadcn` 入口已经删除。
 
 迁移状态（2026-12 已完成）：
 
-- 全库 `../packages/ui/src/*` 相对引用 **0 处**：`kit` / `shadcn` / `controls` 共 85 个文件、147 条 import 已改为 `@ui/*`。
+- 全库业务组件统一从 `@prism/ui` 导入，不再保留 `@ui` 源码别名或深层入口。
 - `packages/ui/src` 下的 5 个兼容 shim（AgentAvatar / UserAvatar / VisibleWatermark / ArtifactImage / monaco）已删除；实现分别落在 `shared/app/*` 与 `shared/editor/monaco.ts`。
 - 两个依赖应用层的测试已随组件迁到 `shared/app/`：`ArtifactImage.test.tsx`、`VisibleWatermark.test.tsx`。现在 `packages/ui/src` 里不再有任何 `api` / `stores` / `preferences` 依赖。
 
@@ -219,7 +219,7 @@ packages/ui/src/
 不要再用 `window.confirm`（原生框不跟主题、不能 i18n、在桌面端与窗口风格割裂）。用 `confirmDialog`：
 
 ```ts
-import {confirmDialog} from @ui/kit;
+import {confirmDialog} from "@prism/ui";
 
 if (!(await confirmDialog({title: t(确定删除？), danger: true}))) return;
 ```
@@ -231,7 +231,7 @@ if (!(await confirmDialog({title: t(确定删除？), danger: true}))) return;
 
 ## 12. 文案与语言（设计系统内建，不依赖业务 i18n）
 
-`@ui` 里没有任何 `usePreferences` / `t()` 依赖。组件内部的可本地化文案来自 `internal/locale.tsx`：
+`@prism/ui` 里没有任何 `usePreferences` / `t()` 依赖。组件内部的可本地化文案来自 `internal/locale.tsx`：
 
 ```ts
 const {language} = usePreferences();
@@ -243,13 +243,13 @@ const {language} = usePreferences();
 - 默认值：`zhCN`（不包 Provider 就是中文）。
 - 内置第二语言：`enUS`。
 - 自定义：实现 `UiLocale` 类型传进去即可（`close / confirm / cancel / clear / loading / noData / pageSize / prevPage / nextPage / selectPlaceholder / emptyOptions / search / showPassword / hidePassword / expandOptions` 等 17 项）。
-- 已覆盖的组件：`Modal`、`Popconfirm`、`Drawer`、`Pagination`、`Table` 空态、`Spin`、`Input`（清除/搜索/密码显隐）、`Select`（占位符/空态/移除）、`AutoComplete`、`controls.tsx` 的 `Dialog`。
+- 已覆盖的组件：`Modal`、`Popconfirm`、`Drawer`、`Pagination`、`Table` 空态、`Spin`、`Input`（清除/搜索/密码显隐）、`Select`（占位符/空态/移除）、`AutoComplete`、`Dialog`。
 - 应用入口 `App.tsx` 已按语言设置注入，英文界面不再出现中文按钮。
 - 测试：`packages/ui/src/locale.test.tsx`（默认中文 / 切英文后确认框与分页跟随）。
 
 ## 13. Tag 色板
 
-`<Tag color>` 只接受 `TagColor` 联合类型（导出在 `@ui/kit`），传错会在编译期报错：
+`<Tag color>` 只接受 `TagColor` 联合类型（导出在 `@prism/ui`），传错会在编译期报错：
 
 | 值 | 映射到 |
 |---|---|
@@ -375,7 +375,7 @@ const [selected, setSelected] = useState<string[]>([]);
 
 ## 21. 发布构建（dist）
 
-应用内开发仍然走 `@ui` alias 指向 `packages/ui/src`；只有在**要发给第二个消费者**时才需要产出 dist：
+应用内开发由 `@prism/ui` 映射到 `packages/ui/src/index.ts`；外部消费者使用构建后的 dist：
 
 ```bash
 cd frontend && npm run build:ui
