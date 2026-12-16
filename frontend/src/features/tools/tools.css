@@ -57,7 +57,7 @@
   padding: 8px 0;
   font-size: 13px;
 }
-.plugin-subtabs > .ui-tabs-nav .ui-tabs-tab.is-active::after {
+.plugin-subtabs > .ui-tabs-nav .ui-tabs-tab[data-active]::after {
   bottom: 0;
   height: 2px;
 }

@@ -2,7 +2,7 @@ import {Checkbox, Textarea} from "@prism/ui";
 import {useEffect, useMemo, useState} from "react";
 import {ArrowRight, Plus, Plug, Trash2} from "lucide-react";
 import {api} from "../../api";
-import {Button, Modal, Input, BasicTable} from "@prism/ui";
+import {Button, Modal, Input, BasicTable, UnstyledButton} from "@prism/ui";
 import {App, Select as ModelSelect, Tabs} from "@prism/ui";
 import type {LocalModelProvider, ModelFailoverPolicy, ModelFailoverRule, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -349,8 +349,11 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                 <section className="knowledge-list-panel model-provider-setup" aria-label={t("供应商预设")}>
                   <div className="model-provider-heading">
                     <h3>{t("模型供应商")}</h3>
-                    <Button disabled={loading || !!loadError} onClick={() => open(blank)}>
-                      <Plus size={16} aria-hidden="true" />
+                    <Button
+                      icon={<Plus size={16} aria-hidden="true" />}
+                      disabled={loading || !!loadError}
+                      onClick={() => open(blank)}
+                    >
                       {t("自定义供应商")}
                     </Button>
                   </div>
@@ -358,7 +361,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                     {presets.map((preset) => {
                       const existing = providers.find((item) => item.id === preset.id);
                       return (
-                        <Button
+                        <UnstyledButton
                           key={preset.id}
                           className="model-provider-card"
                           disabled={loading || !!loadError}
@@ -370,7 +373,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                             <strong>{preset.name}</strong>
                             <small>{t(existing ? "编辑" : "配置")}</small>
                           </span>
-                        </Button>
+                        </UnstyledButton>
                       );
                     })}
                   </div>

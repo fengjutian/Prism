@@ -586,7 +586,7 @@ export function AgentStudio() {
       <aside className="studio-rail" aria-label={t("Agent 列表")}>
         <div className="studio-agent-list" ref={agentListRef}>
           {agents.map((agent) => (
-            <Button
+            <UnstyledButton
               type="button"
               key={agent.id}
               className={`studio-agent${selected?.id === agent.id ? " is-active" : ""}`}
@@ -598,7 +598,7 @@ export function AgentStudio() {
                 <strong>{agent.name}</strong>
                 <small>{agent.model}</small>
               </span>
-            </Button>
+            </UnstyledButton>
           ))}
         </div>
         <UnstyledButton

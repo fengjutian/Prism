@@ -1688,7 +1688,7 @@ button.artifact-thumb:hover {
 .workspace-tabs > .ui-tabs-nav .ui-tabs-tab:hover {
   color: var(--ink);
 }
-.workspace-tabs > .ui-tabs-nav .ui-tabs-tab.is-active {
+.workspace-tabs > .ui-tabs-nav .ui-tabs-tab[data-active] {
   color: var(--accent);
   font-weight: 650;
 }

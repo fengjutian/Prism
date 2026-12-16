@@ -432,7 +432,7 @@
   font-size: 13px;
 }
 
-.git-detail .ui-tabs-tab.is-active::after {
+.git-detail .ui-tabs-tab[data-active]::after {
   bottom: 0;
 }
 
