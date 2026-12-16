@@ -444,8 +444,8 @@
 .chat-workspace .composer {
   flex: none;
   box-sizing: border-box;
-  width: min(1120px, calc(100% - 32px));
-  margin: 0 auto 14px;
+  width: auto;
+  margin: 0 clamp(20px, 3vw, 48px) 14px;
   padding: 10px 12px;
   border-color: color-mix(in srgb, var(--input-line) 82%, transparent);
   border-radius: 12px;
