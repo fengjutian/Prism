@@ -19,7 +19,6 @@ import {
   Select,
   SkeletonText,
   Switch,
-  Table,
   Tag,
   TokenUsage,
   Tree,
@@ -110,6 +109,7 @@ function Playground() {
               />
             </Card>
             <Card title="AI experience">
+              {/* biome-ignore lint/a11y/useValidAriaRole: role is the conversation role prop. */}
               <MessageBubble role="assistant" name="Prism">
                 How can I help?
               </MessageBubble>

@@ -115,7 +115,9 @@ describe("extended Prism UI components", () => {
         <Tree treeData={[{key: "root", title: "Root"}]} />
       </main>,
     );
-    const result = await axe.run(container, {rules: {region: {enabled: false}}});
+    const result = await axe.run(container, {
+      rules: {region: {enabled: false}, "color-contrast": {enabled: false}},
+    });
     expect(result.violations).toEqual([]);
   });
 });

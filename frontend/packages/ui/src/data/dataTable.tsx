@@ -7,6 +7,8 @@ import {useUiLocale} from "../internal/locale";
 import {Table, type TableProps} from "./table";
 import {downloadTable, type DataTableRequest, type DataTableViewState} from "./dataTableTools";
 
+const EMPTY_VIEW_STATE: DataTableViewState = {};
+
 export type DataTableProps<T extends object> = TableProps<T> & {
   title?: ReactNode;
   description?: ReactNode;
@@ -41,7 +43,7 @@ export function DataTable<T extends object>({
   exportOptions,
   batchActions,
   request,
-  viewState = {},
+  viewState = EMPTY_VIEW_STATE,
   onRequestError,
   dataSource = [],
   className,

@@ -217,6 +217,7 @@ export function VirtualMessageList<T>({
 }
 export function useAutoScroll<T extends HTMLElement>(dependency: unknown, enabled = true) {
   const ref = useRef<T>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: callers explicitly choose the stream dependency.
   useEffect(() => {
     if (enabled && ref.current) ref.current.scrollTo({top: ref.current.scrollHeight, behavior: "smooth"});
   }, [dependency, enabled]);

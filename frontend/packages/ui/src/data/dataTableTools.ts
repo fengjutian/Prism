@@ -50,6 +50,13 @@ export function useDataTableState(
   const storage = options?.storage ?? (typeof localStorage === "undefined" ? undefined : localStorage);
   const [state, setState] = useState<DataTableViewState>(() => {
     try {
+      if (options?.url && typeof location !== "undefined") {
+        const encoded = new URL(location.href).searchParams.get(key);
+        if (encoded) {
+          const decoded = decodeURIComponent(escape(atob(encoded)));
+          return {...initial, ...JSON.parse(decoded)};
+        }
+      }
       const saved = storage?.getItem(key);
       return saved ? {...initial, ...JSON.parse(saved)} : initial;
     } catch {

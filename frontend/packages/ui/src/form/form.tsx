@@ -3,7 +3,6 @@ import {
   createContext,
   isValidElement,
   useContext,
-  useMemo,
   useState,
   type FormEvent,
   type ReactElement,
@@ -51,21 +50,17 @@ export function Form<T extends FormValues = FormValues>({
     if (controlled === undefined) setLocalValues(next);
     onValuesChange?.({[name]: value}, next);
   };
-  const context = useMemo<FormContextValue>(
-    () => ({
-      values,
-      errors,
-      setValue: updateValue,
-      addListItem: (name, value) =>
-        updateValue(name, [...((getPath(values, name) as unknown[]) ?? []), value]),
-      removeListItem: (name, index) =>
-        updateValue(
-          name,
-          ((getPath(values, name) as unknown[]) ?? []).filter((_, itemIndex) => itemIndex !== index),
-        ),
-    }),
-    [values, errors, controlled, onValuesChange],
-  );
+  const context: FormContextValue = {
+    values,
+    errors,
+    setValue: updateValue,
+    addListItem: (name, value) => updateValue(name, [...((getPath(values, name) as unknown[]) ?? []), value]),
+    removeListItem: (name, index) =>
+      updateValue(
+        name,
+        ((getPath(values, name) as unknown[]) ?? []).filter((_, itemIndex) => itemIndex !== index),
+      ),
+  };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextErrors = {...((await schema?.validate(values)) ?? {}), ...((await validate?.(values)) ?? {})};

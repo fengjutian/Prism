@@ -1,7 +1,7 @@
 import {Popover as BasePopover} from "@base-ui/react/popover";
 import {ContextMenu as BaseContextMenu} from "@base-ui/react/context-menu";
 import {Search} from "lucide-react";
-import {useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode} from "react";
+import {useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode} from "react";
 import {Input} from "../form/input";
 import {cx} from "../internal/cx";
 
@@ -98,6 +98,15 @@ export function CommandMenu({
   title,
   shortcut,
 }: CommandMenuProps) {
+  const [internalOpen, setInternalOpen] = useState(defaultOpen ?? !trigger);
+  const actualOpen = open ?? internalOpen;
+  const changeOpen = useCallback(
+    (next: boolean) => {
+      if (open === undefined) setInternalOpen(next);
+      onOpenChange?.(next);
+    },
+    [open, onOpenChange],
+  );
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -113,9 +122,6 @@ export function CommandMenu({
       : commands;
   }, [commands, query]);
   useEffect(() => {
-    setActive(0);
-  }, [query]);
-  useEffect(() => {
     if (!shortcut) return;
     const listener = (event: globalThis.KeyboardEvent) => {
       const keys = shortcut.toLowerCase().split("+");
@@ -130,12 +136,12 @@ export function CommandMenu({
       );
       if (matches) {
         event.preventDefault();
-        onOpenChange?.(!open);
+        changeOpen(!actualOpen);
       }
     };
     addEventListener("keydown", listener);
     return () => removeEventListener("keydown", listener);
-  }, [shortcut, onOpenChange, open]);
+  }, [shortcut, actualOpen, changeOpen]);
   const keydown = (event: KeyboardEvent) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -157,7 +163,7 @@ export function CommandMenu({
       setActive(next);
       itemRefs.current[next]?.focus();
     }
-    if (event.key === "Escape") onOpenChange?.(false);
+    if (event.key === "Escape") changeOpen(false);
   };
   const content = (
     <div
@@ -172,7 +178,10 @@ export function CommandMenu({
         value={query}
         prefix={<Search size={15} />}
         placeholder={placeholder}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActive(0);
+        }}
       />
       <div className="ui-command-list" role="listbox">
         {visible.length === 0 ? (
@@ -192,7 +201,7 @@ export function CommandMenu({
               className="ui-command-item"
               onClick={() => {
                 item.onSelect?.();
-                onOpenChange?.(false);
+                changeOpen(false);
               }}
             >
               {item.icon}
@@ -207,15 +216,9 @@ export function CommandMenu({
       </div>
     </div>
   );
-  if (!trigger) return open === false ? null : content;
+  if (!trigger) return actualOpen ? content : null;
   return (
-    <Popover
-      trigger={trigger}
-      open={open}
-      defaultOpen={defaultOpen}
-      onOpenChange={onOpenChange}
-      className="ui-command-popover"
-    >
+    <Popover trigger={trigger} open={actualOpen} onOpenChange={changeOpen} className="ui-command-popover">
       {content}
     </Popover>
   );

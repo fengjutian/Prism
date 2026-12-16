@@ -1,5 +1,5 @@
 import {File, Image as ImageIcon, Pause, Play, RotateCcw, Trash2} from "lucide-react";
-import {useMemo, useRef, useState, type ReactNode} from "react";
+import {useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {Button} from "./button";
 import {Upload, type UploadProps} from "./upload";
 
@@ -75,13 +75,15 @@ export function UploadQueue({
       else update(task.id, {status: "error", error});
     }
   };
-  const startQueued = (next: UploadTask[]) => {
-    const active = next.filter((task) => task.status === "uploading").length;
-    next
+  // `run` intentionally stays out: task state is the queue scheduler's clock.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see scheduler comment above
+  useEffect(() => {
+    const active = tasks.filter((task) => task.status === "uploading").length;
+    tasks
       .filter((task) => task.status === "queued")
       .slice(0, Math.max(0, concurrency - active))
       .forEach((task) => void run(task));
-  };
+  }, [tasks, concurrency]);
   const addFiles = (files: File[]) => {
     const added = files.map((file) => ({
       id: `${file.name}-${file.lastModified}-${crypto.randomUUID()}`,
@@ -93,7 +95,6 @@ export function UploadQueue({
     const next = [...tasks, ...added];
     setTasks(next);
     onChange?.(next);
-    startQueued(next);
   };
   const totalProgress = useMemo(
     () => (tasks.length ? Math.round(tasks.reduce((sum, task) => sum + task.progress, 0) / tasks.length) : 0),
