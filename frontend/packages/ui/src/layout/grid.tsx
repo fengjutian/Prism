@@ -1,4 +1,4 @@
-/** 从 kit.tsx 拆出的分组模块：对外仍由 `@ui/kit` 统一导出。 */
+/** 从 kit.tsx 拆出的分组模块：对外由 `@prism/ui` 统一导出。 */
 import {useEffect, useState} from "react";
 
 function useBreakpoint() {

@@ -1,4 +1,4 @@
-/** 从 kit.tsx 拆出的表单分组：对外仍由 `@ui/kit` 统一导出。 */
+/** 从 kit.tsx 拆出的表单分组：对外由 `@prism/ui` 统一导出。 */
 import {useRef} from "react";
 import type {ReactNode} from "react";
 import {cx} from "../internal/cx";

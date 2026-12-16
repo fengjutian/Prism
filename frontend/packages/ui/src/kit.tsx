@@ -1,8 +1,8 @@
 /**
- * 设计系统汇总入口：`@ui/kit`。
+ * 设计系统内部汇总入口，对外统一由 `@prism/ui` 导出。
  *
  * 组件实现按组拆分在 form / data / overlay / nav / layout / feedback，
- * 本文件只做再导出并引入样式，保证调用方的 `@ui/kit` 导入路径不变。
+ * 本文件只负责再导出与样式装配，业务代码不应直接引用该内部路径。
  */
 import type {CSSProperties, ReactNode} from "react";
 import "./tokens.css";

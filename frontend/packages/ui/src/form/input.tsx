@@ -1,4 +1,4 @@
-/** 从 kit.tsx 拆出的表单分组：对外仍由 `@ui/kit` 统一导出。 */
+/** 从 kit.tsx 拆出的表单分组：对外由 `@prism/ui` 统一导出。 */
 import {useState} from "react";
 import type {ChangeEvent, ComponentProps, ReactNode} from "react";
 import {Eye, EyeOff, LoaderCircle, Search, X} from "lucide-react";
