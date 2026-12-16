@@ -56,6 +56,29 @@ export function Citation({
     </span>
   );
 }
+export function CitationList({
+  items,
+  title = "Sources",
+  className,
+}: {
+  items: {key?: string; title?: ReactNode; href?: string; excerpt?: ReactNode}[];
+  title?: ReactNode;
+  className?: string;
+}) {
+  if (!items.length) return null;
+  return (
+    <section className={cx("ui-citation-list", className)}>
+      <strong>{title}</strong>
+      <ol>
+        {items.map(({key, ...item}, index) => (
+          <li key={key ?? item.href ?? index}>
+            <Citation index={index + 1} {...item} />
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 export function ApprovalCard({
   title,
   description,

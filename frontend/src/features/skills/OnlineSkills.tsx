@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import {Download, Search} from "lucide-react";
 import {api} from "../../api";
-import {Button, Input, SimpleTable as Table} from "@prism/ui";
+import {Button, Input, SimpleTable} from "@prism/ui";
 import {Pagination} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import type {SkillPackage} from "../../types";
@@ -101,7 +101,7 @@ export function OnlineSkills({
       )}
       <div className="online-skills-results" key={request.page}>
         {!failed && (
-          <Table aria-label="SkillHub.cn">
+          <SimpleTable aria-label="SkillHub.cn">
             <thead>
               <tr>
                 {["技能", "描述", "版本", "操作"].map((label) => (
@@ -153,7 +153,7 @@ export function OnlineSkills({
                 </tr>
               )}
             </tbody>
-          </Table>
+          </SimpleTable>
         )}
       </div>
       {catalog && catalog.total > 0 && (

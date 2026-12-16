@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from "react";
 import {ArrowLeftRight, Plus, Search, Trash2} from "lucide-react";
-import {Button, Dialog, Input, SimpleTable as Table} from "@prism/ui";
+import {Button, Dialog, Input, SimpleTable} from "@prism/ui";
 import {Tooltip, Descriptions, Drawer, Pagination} from "@prism/ui";
 import {api} from "../../api";
 import type {Agent, Memory as MemoryRow, MemoryDetail} from "../../types";
@@ -156,7 +156,7 @@ export function MemoryList({
         </div>
       </div>
       <div className="memory-table-wrap">
-        <Table aria-label={t("长期记忆")} aria-busy={loading}>
+        <SimpleTable aria-label={t("长期记忆")} aria-busy={loading}>
           <colgroup>
             <col />
             <col className="memory-col-scope" />
@@ -234,7 +234,7 @@ export function MemoryList({
               </tr>
             )}
           </tbody>
-        </Table>
+        </SimpleTable>
       </div>
       <Pagination
         className="memory-pager"

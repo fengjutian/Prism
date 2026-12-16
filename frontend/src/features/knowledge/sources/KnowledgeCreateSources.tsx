@@ -1,4 +1,3 @@
-import {Input as UiInput} from "@prism/ui";
 import {Button, Input, Space, Upload} from "@prism/ui";
 import {ClipboardPaste, FolderOpen, Upload as UploadIcon} from "lucide-react";
 import type {Dispatch, SetStateAction} from "react";
@@ -140,7 +139,7 @@ export function KnowledgeCreateSources({
         <div className="stack">
           <label>
             {t("文档名称")}
-            <UiInput
+            <Input
               value={createTextName}
               maxLength={200}
               onChange={(event) => setCreateTextName(event.target.value)}

@@ -1,4 +1,4 @@
-import {ExternalLink} from "lucide-react";
+import {CitationList, Collapse} from "@prism/ui";
 import {usePreferences} from "../../../preferences/Preferences";
 import {parseMarkdown, type MarkdownBlock} from "./markdown";
 
@@ -28,31 +28,32 @@ export function ReplySources({content}: {content: string}) {
     .map(sourceText)
     .join("\n")
     .replace(/(`+)[^\n]*?\1/g, "");
-  for (const match of prose.matchAll(
-    /https?:\/\/(?:\([^\s()]*\)|[^\s()<>"`[\]，。；、！？（）【】《》“”])+/gi,
-  )) {
+  for (const match of prose.matchAll(/https?:\/\/[^\s()<>"`[\]，。；、！？（）【】《》“”]+/gi)) {
     try {
       const url = new URL(match[0].replace(/[.,;!?]+$/, ""));
       if (!url.username && !url.password) urls.set(url.href, url);
     } catch {
-      // Ignore malformed URLs in model output.
+      /* malformed model URL */
     }
   }
   if (!urls.size) return null;
+  const items = [...urls.values()].map((url) => ({key: url.href, title: url.href, href: url.href}));
   return (
-    <details className="reply-sources">
-      <summary>
-        {t("原文链接")} ({urls.size})
-      </summary>
-      <ul>
-        {[...urls.values()].map((url) => (
-          <li key={url.href}>
-            <a href={url.href} target="_blank" rel="noopener noreferrer nofollow" className="markdown-link">
-              <ExternalLink size={13} aria-hidden="true" /> {url.href}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <div className="reply-sources">
+      <Collapse
+        defaultActiveKey="sources"
+        items={[
+          {
+            key: "sources",
+            label: (
+              <>
+                {t("原文链接")} ({items.length})
+              </>
+            ),
+            children: <CitationList title={null} items={items} />,
+          },
+        ]}
+      />
+    </div>
   );
 }

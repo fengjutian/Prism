@@ -32,7 +32,6 @@ import type {
   Skill,
 } from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button as UiButton} from "@prism/ui";
 import {RefreshCw} from "lucide-react";
 import {useAuth} from "../../stores/auth";
 import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
@@ -506,14 +505,14 @@ export function AgentEditor({
           label={t("模型")}
           extra={
             <div style={{display: "grid", gap: 8, marginTop: 10}}>
-              <UiButton
+              <Button
                 style={{justifySelf: "start"}}
                 onClick={() => void loadModels()}
                 disabled={loadingModels}
               >
                 <RefreshCw size={16} aria-hidden="true" />
                 {loadingModels ? t("加载中…") : t("从服务加载模型列表")}
-              </UiButton>
+              </Button>
               {modelDirectoryFailed && (
                 <small role="status" className="muted">
                   {t("模型目录不可用，可直接输入模型名。")}

@@ -40,6 +40,8 @@ export {
 export type {FormItemProps, FormProps, SchemaAdapter} from "./form/form";
 export {UploadQueue, createChunkedUploadRequest} from "./form/uploadQueue";
 export type {UploadRequest, UploadTask} from "./form/uploadQueue";
+export {DirectoryPicker, FilePicker, PathInput} from "./form/filePicker";
+export type {FilePickerProps} from "./form/filePicker";
 
 /* ---------------- data ---------------- */
 export {Avatar, Empty} from "./data/empty";
@@ -66,6 +68,9 @@ export type {DataTableRequest, DataTableViewState} from "./data/dataTableTools";
 export {Tree} from "./data/tree";
 export type {TreeNode, TreeProps} from "./data/tree";
 export {SimpleTable} from "./data/simpleTable";
+export {CodeBlock, DiffViewer, JsonViewer} from "./data/code";
+export type {DiffLine} from "./data/code";
+export {ImagePreview} from "./data/media";
 export type {ColumnType, PaginationProps, TableColumnsType, TableProps} from "./data/table";
 
 /* ---------------- overlay ---------------- */
@@ -94,6 +99,7 @@ export {Grid} from "./layout/grid";
 export {Space} from "./layout/space";
 export {Typography} from "./layout/typography";
 export {ActionBar, FilterBar, PageHeader} from "./layout/page";
+export {Heading, Inline, Stack, Text} from "./layout/primitives";
 
 /* ---------------- feedback ---------------- */
 export {Alert} from "./feedback/alert";
@@ -119,6 +125,7 @@ export {
   ApprovalCard,
   ArtifactPreview,
   Citation,
+  CitationList,
   Markdown,
   ModelSelector,
   TokenUsage,

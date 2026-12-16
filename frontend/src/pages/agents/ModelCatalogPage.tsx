@@ -1,10 +1,5 @@
-import {
-  Collapsible as ShadCollapsible,
-  CollapsibleContent as ShadCollapsibleContent,
-  CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "@prism/ui";
+import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {Alert, List, Typography} from "@prism/ui";
-import {Button as UiButton} from "@prism/ui";
 import {useState} from "react";
 import {Navigate} from "react-router-dom";
 import {api} from "../../api";
@@ -41,9 +36,9 @@ function ModelDiscoveryPanel({onError}: {onError: (err: unknown) => void}) {
         </ul>
         <p className="muted">{t("连接测试使用服务端当前配置，实际可用模型以测试结果为准。")}</p>
       </section>
-      <UiButton style={{justifySelf: "start"}} onClick={() => void check()} disabled={checking}>
+      <Button style={{justifySelf: "start"}} onClick={() => void check()} disabled={checking}>
         {checking ? t("检查中…") : t("测试连接并列出模型")}
-      </UiButton>
+      </Button>
       {models && (
         <Alert
           type="success"
@@ -51,9 +46,9 @@ function ModelDiscoveryPanel({onError}: {onError: (err: unknown) => void}) {
           message={`${t("目录连接成功 ·")} ${models.length} ${t("个模型")}`}
           description={
             models.length > 0 && (
-              <ShadCollapsible>
-                <ShadCollapsibleTrigger>{t("查看模型 ID")}</ShadCollapsibleTrigger>
-                <ShadCollapsibleContent>
+              <Collapsible>
+                <CollapsibleTrigger>{t("查看模型 ID")}</CollapsibleTrigger>
+                <CollapsibleContent>
                   <List
                     size="small"
                     dataSource={models}
@@ -63,8 +58,8 @@ function ModelDiscoveryPanel({onError}: {onError: (err: unknown) => void}) {
                       </List.Item>
                     )}
                   />
-                </ShadCollapsibleContent>
-              </ShadCollapsible>
+                </CollapsibleContent>
+              </Collapsible>
             )
           }
         />

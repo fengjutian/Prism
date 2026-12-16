@@ -1,7 +1,7 @@
 import {useId, useState} from "react";
 import {Eraser, Plus} from "lucide-react";
 import {Checkbox as ShadCheckbox} from "@prism/ui";
-import {Button, Input, Select, SimpleTable as Table} from "@prism/ui";
+import {Button, Input, Select, SimpleTable} from "@prism/ui";
 import type {CapabilityBlock, ModelCapabilities, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import "./model-capabilities.css";
@@ -341,7 +341,7 @@ export function ModelCapabilitiesEditor({
       </div>
       <div className="model-capabilities-table">
         {!!rows.length && (
-          <Table aria-label={t("按模型覆盖")}>
+          <SimpleTable aria-label={t("按模型覆盖")}>
             <thead>
               <tr>
                 {[
@@ -439,7 +439,7 @@ export function ModelCapabilitiesEditor({
                 );
               })}
             </tbody>
-          </Table>
+          </SimpleTable>
         )}
       </div>
     </section>

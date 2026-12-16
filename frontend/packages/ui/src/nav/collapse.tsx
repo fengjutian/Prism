@@ -6,16 +6,23 @@ import {cx} from "../internal/cx";
 export function Collapse({
   items = [],
   defaultActiveKey,
+  keepMounted = true,
   className,
 }: {
   items: {key: string; label: ReactNode; children: ReactNode}[];
   defaultActiveKey?: string | string[];
+  keepMounted?: boolean;
   className?: string;
 }) {
   const initial =
     defaultActiveKey == null ? [] : Array.isArray(defaultActiveKey) ? defaultActiveKey : [defaultActiveKey];
   return (
-    <BaseAccordion.Root multiple defaultValue={initial} className={cx("ui-collapse", className)}>
+    <BaseAccordion.Root
+      multiple
+      defaultValue={initial}
+      keepMounted={keepMounted}
+      className={cx("ui-collapse", className)}
+    >
       {items.map((item) => (
         <BaseAccordion.Item key={item.key} value={item.key} className="ui-collapse-item">
           <BaseAccordion.Header>

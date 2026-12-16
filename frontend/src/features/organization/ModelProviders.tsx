@@ -2,7 +2,7 @@ import {Checkbox as ShadCheckbox, Textarea as ShadTextarea} from "@prism/ui";
 import {useEffect, useMemo, useState} from "react";
 import {ArrowRight, Plus, Plug, Trash2} from "lucide-react";
 import {api} from "../../api";
-import {Button, Dialog, Input, SimpleTable as Table} from "@prism/ui";
+import {Button, Dialog, Input, SimpleTable} from "@prism/ui";
 import {App, Select as ModelSelect, Tabs} from "@prism/ui";
 import type {LocalModelProvider, ModelFailoverPolicy, ModelFailoverRule, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -400,7 +400,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                   </p>
                 </section>
                 <section className="knowledge-list-panel model-provider-table-panel" aria-busy={loading}>
-                  <Table aria-label={t("模型供应商")}>
+                  <SimpleTable aria-label={t("模型供应商")}>
                     <thead>
                       <tr>
                         {["名称", "API 地址", "密钥", "状态", "模型", "操作"].map((label) => (
@@ -443,7 +443,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                         </tr>
                       )}
                     </tbody>
-                  </Table>
+                  </SimpleTable>
                 </section>
               </>
             ),
