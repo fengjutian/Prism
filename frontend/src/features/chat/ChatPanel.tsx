@@ -224,7 +224,10 @@ export function ChatPanel({
       const path = await invoke<string | null>("choose_local_directory");
       if (path === null) return;
       const access = activeAgent.local_directory_access === "edit" ? "edit" : "read";
-      const saved = await api.updateAgent(activeAgent.id, {local_directory_access: access});
+      const saved = await api.updateAgent(activeAgent.id, {
+        local_directory_access: access,
+        refresh_local_directory_grant: true,
+      });
       upsertAgent(saved);
       workDirectoriesByAgent.current.clear();
       workDirectoriesByAgent.current.set(agentId, path);

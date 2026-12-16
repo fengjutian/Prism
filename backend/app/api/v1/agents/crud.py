@@ -183,16 +183,15 @@ def update_agent(
         payload.local_directory_access is not None
         and payload.local_directory_access != item.local_directory_access
     )
-    requested_grant_key = (
-        local_directory_grant_key()
-        if payload.local_directory_access in {"read", "edit"}
-        else None
+    wants_grant = payload.local_directory_access in {"read", "edit"} or (
+        payload.refresh_local_directory_grant and item.local_directory_access in {"read", "edit"}
     )
+    requested_grant_key = local_directory_grant_key() if wants_grant else None
     grant_refresh = (
-        requested_grant_key is not None
-        and
-        payload.local_directory_access in {"read", "edit"}
-        and payload.local_directory_access == item.local_directory_access
+        payload.refresh_local_directory_grant
+        and not access_changed
+        and requested_grant_key is not None
+        and item.local_directory_access in {"read", "edit"}
         and requested_grant_key != item.local_directory_grant_key
     )
     if (access_changed or grant_refresh) and not principal.can(WRITE_POLICY):
@@ -221,7 +220,7 @@ def update_agent(
         payload.default_knowledge_base_ids = _default_knowledge_ids(
             db, principal, payload.default_knowledge_base_ids or []
         )
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    for key, value in payload.model_dump(exclude_unset=True, exclude={"refresh_local_directory_grant"}).items():
         setattr(item, key, value)
     if item.local_directory_access in {"read", "edit"}:
         item.directory_guard_enabled = True

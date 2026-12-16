@@ -356,6 +356,7 @@ export const api = {
       semantic_cache_enabled?: boolean;
       directory_guard_enabled?: boolean;
       local_directory_access?: Agent["local_directory_access"];
+      refresh_local_directory_grant?: boolean;
       sensitivity_cap?: SensitivityLevel;
     },
   ) => request<Agent>(`/agents/${encodeURIComponent(id)}`, {method: "PATCH", body: JSON.stringify(data)}),

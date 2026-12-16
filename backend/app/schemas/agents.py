@@ -87,6 +87,9 @@ class AgentUpdate(BaseModel):
     semantic_cache_enabled: bool | None = None
     directory_guard_enabled: bool | None = None
     local_directory_access: Literal["deny", "read", "edit"] | None = None
+    # 只有用户明确重新选择「工作目录」时才刷新授权快照；普通保存不能把旧的
+    # read/edit 悄悄续绑到桌面端当前目录上。
+    refresh_local_directory_grant: bool = False
     # 人设代号（可运行时切换）。为空 = 无人设；
     # 显式传 null 表示**清掉**人设（这一列在库里可空）。
     # 代号是否存在由服务层校验（不存在 → 422）。

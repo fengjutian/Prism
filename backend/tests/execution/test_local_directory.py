@@ -297,7 +297,18 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
 
     Path(settings.local_directory_config_file).write_text(str(other), encoding="utf-8")
     assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"
-    refreshed = client.patch(agent_url, json={"local_directory_access": "edit"})
+    # 普通保存（哪怕回传了同一个 access）不能把旧授权自动续到新目录上。
+    saved = client.patch(
+        agent_url,
+        json={"description": "saved elsewhere", "local_directory_access": "edit"},
+    )
+    assert saved.status_code == 200, saved.text
+    assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"
+    # 只有显式重新授权才刷新 grant key。
+    refreshed = client.patch(
+        agent_url,
+        json={"local_directory_access": "edit", "refresh_local_directory_grant": True},
+    )
     assert refreshed.status_code == 200, refreshed.text
     assert client.post(endpoint, json=payload).json()["result"]["text"] == "not authorized"
     revoked = client.patch(agent_url, json={"local_directory_access": "deny"})
