@@ -481,9 +481,10 @@ export function ChatComposer({
             />
             <Button
               type="button"
-              className="composer-attachment-button"
+              className="composer-attachment-button composer-slash-button"
               disabled={disabled || files.length > 0}
               aria-label={t("斜杠命令")}
+              title={t("斜杠命令")}
               aria-expanded={help || suggestions.length > 0}
               aria-controls={help || suggestions.length > 0 ? menuId : undefined}
               onClick={() => {
@@ -493,7 +494,6 @@ export function ChatComposer({
               }}
             >
               <Terminal size={16} aria-hidden="true" />
-              {t("斜杠命令")}
             </Button>
           </div>
           <div className="composer-send-group">

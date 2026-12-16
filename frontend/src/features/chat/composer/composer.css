@@ -430,6 +430,20 @@
 .composer-attachment-button:disabled {
   opacity: 0.5;
 }
+.composer-slash-button.ui-button {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-weight: 450;
+}
+.composer-slash-button.ui-button:hover:not(:disabled) {
+  border-color: var(--line);
+  color: var(--accent);
+}
 /* 「润色草稿」：和「添加附件 / 知识库」同一条工具带，用无边框幽灵按钮，
    高度对齐左侧入口，不再单独占一条横贯整行的动作条。 */
 .composer-assist.ui-button {

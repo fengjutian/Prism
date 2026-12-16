@@ -83,8 +83,13 @@
   padding: 8px 40px 8px 10px;
   border: 0;
   background: transparent;
-  color: inherit;
+  color: color-mix(in srgb, var(--ink) 68%, var(--muted));
+  font-weight: 450;
   cursor: pointer;
+}
+.session-list .session.active .session-open {
+  color: var(--accent);
+  font-weight: 600;
 }
 .session-list .session-open > span {
   flex: 1 1 auto;
