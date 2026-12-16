@@ -1,3 +1,4 @@
+import {ImagePreview, UnstyledButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Artifact} from "../../types";
@@ -60,14 +61,14 @@ export function ArtifactThumbnail({artifact, onOpen}: {artifact: Artifact; onOpe
   }
   return (
     <Tooltip title={filename}>
-      <button
+      <UnstyledButton
         type="button"
         className="artifact-thumb"
         aria-label={`${t("查看大图")}：${filename}`}
         onClick={onOpen}
       >
-        <img src={url} alt={filename} loading="lazy" />
-      </button>
+        <ImagePreview src={url} alt={filename} loading="lazy" preview={false} />
+      </UnstyledButton>
     </Tooltip>
   );
 }
@@ -86,5 +87,5 @@ export function ArtifactImage({artifact}: {artifact: Pick<Artifact, "id" | "path
       </p>
     );
   }
-  return <img className="artifact-image-large" src={url} alt={filename} />;
+  return <ImagePreview className="artifact-image-large" src={url} alt={filename} />;
 }

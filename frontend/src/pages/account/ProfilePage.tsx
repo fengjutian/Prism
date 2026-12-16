@@ -1,3 +1,4 @@
+import {UnstyledButton} from "@prism/ui";
 /**
  * 个人资料页：改头像、改显示名与邮箱。
  *
@@ -10,12 +11,7 @@ import {useEffect, useRef, useState} from "react";
 import {ImageOff, Mail, Trash2, Upload, UserRound} from "lucide-react";
 import {api} from "../../api";
 import {Alert, App, Button, Field, Input, Typography} from "@prism/ui";
-import {
-  BUILTIN_AVATAR_CATEGORIES,
-  BUILTIN_AVATARS,
-  BuiltinAvatar,
-  builtinAvatarFile,
-} from "@prism/ui";
+import {BUILTIN_AVATAR_CATEGORIES, BUILTIN_AVATARS, BuiltinAvatar, builtinAvatarFile} from "@prism/ui";
 import {UserAvatar} from "@shared/app/UserAvatar";
 import {useAuth} from "../../stores/auth";
 import {useProfile} from "../../stores/profile";
@@ -163,7 +159,7 @@ export function ProfilePage() {
       <header className="profile-hero">
         <div className="profile-hero-avatar">
           <UserAvatar size={88} title={profile.name} />
-          <button
+          <UnstyledButton
             type="button"
             className="profile-avatar-edit"
             disabled={avatarBusy}
@@ -171,7 +167,7 @@ export function ProfilePage() {
             onClick={() => avatarInput.current?.click()}
           >
             <Upload size={14} aria-hidden="true" />
-          </button>
+          </UnstyledButton>
           <input
             ref={avatarInput}
             hidden
@@ -297,7 +293,7 @@ export function ProfilePage() {
             </div>
             <div key={avatarCategory} className="profile-builtin-options">
               {BUILTIN_AVATARS[avatarCategory].map((preset, index) => (
-                <button
+                <UnstyledButton
                   key={preset}
                   type="button"
                   className="profile-builtin-option"
@@ -306,7 +302,7 @@ export function ProfilePage() {
                   onClick={() => void applyBuiltin(preset)}
                 >
                   <BuiltinAvatar preset={preset} size={40} shape="square" />
-                </button>
+                </UnstyledButton>
               ))}
             </div>
           </div>

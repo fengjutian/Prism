@@ -1,3 +1,4 @@
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {Button, Card, Empty, Progress, Select, Table, Tabs, Typography} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
@@ -259,12 +260,12 @@ export function UsagePanel({onError}: {onError: (err: unknown) => void}) {
                     </div>
                   ) : null}
 
-                  <details className="usage-billing-note">
-                    <summary>{t("计费说明")}</summary>
+                  <Disclosure className="usage-billing-note">
+                    <DisclosureSummary>{t("计费说明")}</DisclosureSummary>
                     {t(
                       "金额只统计 token 已上报、且价格表里有这个模型的运行；覆盖率低于 100% 时，金额是下限而不是全部花费。价格表由 MODEL_PRICES 配置。",
                     )}
-                  </details>
+                  </Disclosure>
                 </Card>
               ),
             },

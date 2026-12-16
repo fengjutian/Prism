@@ -3223,3 +3223,27 @@
   max-height: 100%;
   object-fit: contain;
 }
+.ui-disclosure {
+  border-radius: 8px;
+}
+.ui-disclosure-summary {
+  cursor: pointer;
+  list-style-position: inside;
+  font-weight: 600;
+}
+.ui-disclosure[open] > .ui-disclosure-summary {
+  margin-bottom: 8px;
+}
+.ui-unstyled-button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+.ui-unstyled-button:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}

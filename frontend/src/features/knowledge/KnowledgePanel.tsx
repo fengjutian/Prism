@@ -1,12 +1,8 @@
-import {
-  Button as ShadButton,
-  Collapsible as ShadCollapsible,
-  CollapsibleContent as ShadCollapsibleContent,
-  CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "@prism/ui";
+import {UnstyledButton} from "@prism/ui";
+import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Button, Drawer, Empty, Input, Pagination, Space, Table, Tag, Typography, Upload} from "@prism/ui";
+import {Drawer, Empty, Pagination, Space, Table, Tag, Typography, Upload} from "@prism/ui";
 import type {TableColumnsType, UploadProps} from "@prism/ui";
 import {Upload as UploadIcon} from "lucide-react";
 import {
@@ -28,7 +24,7 @@ import {api} from "../../api";
 import type {KnowledgeBase, KnowledgeDocument, KnowledgePassage, Me, SensitivityLevel} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button as UiButton, Dialog, Input as UiInput, Select as UiSelect} from "@prism/ui";
+import {Button, Dialog, Input, Select} from "@prism/ui";
 import {useKnowledgeImport, type ImportSource} from "./sources/useKnowledgeImport";
 import {documentPageSize, useKnowledgeDocuments} from "./documents/useKnowledgeDocuments";
 import {KnowledgeAgentAccess} from "./access/KnowledgeAgentAccess";
@@ -689,10 +685,10 @@ export function KnowledgePanel({
       <section className="knowledge-list-panel">
         {canWrite && (
           <div className="knowledge-list-toolbar">
-            <UiButton variant="primary" disabled={busy} onClick={() => openBaseForm(null)}>
+            <Button variant="primary" disabled={busy} onClick={() => openBaseForm(null)}>
               <Plus className="workspace-tab-icon" aria-hidden="true" />
               {t("新建知识库")}
-            </UiButton>
+            </Button>
           </div>
         )}
         <div className="knowledge-grid" aria-busy={loading}>
@@ -702,16 +698,12 @@ export function KnowledgePanel({
             const failures = (counts?.failed ?? 0) + (counts?.update_failed ?? 0);
             return (
               <article className="knowledge-card" key={base.id}>
-                <ShadButton
-                  type="button"
-                  className="knowledge-card-title"
-                  onClick={() => openDocuments(base)}
-                >
+                <Button type="button" className="knowledge-card-title" onClick={() => openDocuments(base)}>
                   <span className="knowledge-card-icon">
                     <Database size={18} aria-hidden="true" />
                   </span>
                   <strong>{base.name}</strong>
-                </ShadButton>
+                </Button>
                 {base.sensitivity && base.sensitivity !== "L1" && (
                   <Tag color={base.sensitivity === "L4" ? "error" : "warning"}>{base.sensitivity}</Tag>
                 )}
@@ -745,13 +737,13 @@ export function KnowledgePanel({
                         <div>
                           <dt>{t("索引失败")}</dt>
                           <dd>
-                            <button
+                            <UnstyledButton
                               type="button"
                               className="knowledge-count-link"
                               onClick={() => openDocuments(base, true)}
                             >
                               {failures}
-                            </button>
+                            </UnstyledButton>
                           </dd>
                         </div>
                       )}
@@ -977,7 +969,7 @@ export function KnowledgePanel({
                 <Space wrap>
                   <label>
                     {t("Agent")}{" "}
-                    <UiSelect
+                    <Select
                       value={chatAgent.id}
                       label={t("Agent")}
                       onChange={setChatAgentId}
@@ -999,9 +991,9 @@ export function KnowledgePanel({
                 </Button>
               )}
               {canWrite && (
-                <ShadCollapsible className="knowledge-import">
-                  <ShadCollapsibleTrigger>{t("粘贴文本导入")}</ShadCollapsibleTrigger>
-                  <ShadCollapsibleContent className="stack">
+                <Collapsible className="knowledge-import">
+                  <CollapsibleTrigger>{t("粘贴文本导入")}</CollapsibleTrigger>
+                  <CollapsibleContent className="stack">
                     <Input
                       value={documentName}
                       onChange={(event) => setDocumentName(event.target.value)}
@@ -1021,8 +1013,8 @@ export function KnowledgePanel({
                     >
                       {t("导入文档")}
                     </Button>
-                  </ShadCollapsibleContent>
-                </ShadCollapsible>
+                  </CollapsibleContent>
+                </Collapsible>
               )}
               {!failedOnly && (folders.length > 0 || folder !== null) && (
                 <div className="knowledge-folder-browser">
@@ -1171,7 +1163,7 @@ export function KnowledgePanel({
             )}
             <label>
               {t(folderDraft.kind === "create" ? "文件夹名称" : "目标目录")}
-              <UiInput
+              <Input
                 value={folderDraft.path}
                 maxLength={1024}
                 disabled={busy}
@@ -1182,7 +1174,7 @@ export function KnowledgePanel({
             {folderDraft.kind === "move" && (
               <small className="muted">{t("使用 / 分隔层级，目标目录不存在时会创建。")}</small>
             )}
-            <UiButton
+            <Button
               type="submit"
               variant="primary"
               disabled={
@@ -1193,7 +1185,7 @@ export function KnowledgePanel({
               }
             >
               {t("保存")}
-            </UiButton>
+            </Button>
           </form>
         )}
       </Dialog>
@@ -1216,7 +1208,7 @@ export function KnowledgePanel({
           >
             <label>
               {t("文档名称")}
-              <UiInput
+              <Input
                 required
                 value={renameDraft.name}
                 maxLength={200}
@@ -1224,7 +1216,7 @@ export function KnowledgePanel({
                 onChange={(event) => setRenameDraft({...renameDraft, name: event.target.value})}
               />
             </label>
-            <UiButton
+            <Button
               type="submit"
               variant="primary"
               disabled={
@@ -1232,7 +1224,7 @@ export function KnowledgePanel({
               }
             >
               {t("保存")}
-            </UiButton>
+            </Button>
           </form>
         )}
       </Dialog>
@@ -1265,7 +1257,7 @@ export function KnowledgePanel({
           >
             <label>
               {t("分类")}
-              <UiInput
+              <Input
                 value={metadataDraft.category}
                 maxLength={120}
                 disabled={busy}
@@ -1274,7 +1266,7 @@ export function KnowledgePanel({
             </label>
             <label>
               {t("来源")}
-              <UiInput
+              <Input
                 value={metadataDraft.source}
                 maxLength={500}
                 disabled={busy}
@@ -1283,7 +1275,7 @@ export function KnowledgePanel({
             </label>
             <label>
               {t("数据级别")}
-              <UiSelect
+              <Select
                 value={metadataDraft.sensitivity}
                 disabled={busy}
                 label={t("数据级别")}
@@ -1306,9 +1298,9 @@ export function KnowledgePanel({
               />
               <small className="muted">{t("下调级别会写一条 sensitivity.downgrade 审计。")}</small>
             </label>
-            <UiButton type="submit" variant="primary" disabled={busy}>
+            <Button type="submit" variant="primary" disabled={busy}>
               {t("保存")}
-            </UiButton>
+            </Button>
           </form>
         )}
       </Dialog>
@@ -1332,7 +1324,7 @@ export function KnowledgePanel({
           >
             <label>
               {t("知识库名称")}
-              <UiInput
+              <Input
                 value={baseName}
                 disabled={busy}
                 onChange={(event) => setBaseName(event.target.value)}
@@ -1343,7 +1335,7 @@ export function KnowledgePanel({
             </label>
             <label>
               {t("描述（可选）")}
-              <UiInput
+              <Input
                 value={baseDescription}
                 disabled={busy}
                 maxLength={1000}
@@ -1352,7 +1344,7 @@ export function KnowledgePanel({
             </label>
             <label>
               {t("数据级别")}
-              <UiSelect
+              <Select
                 value={baseSensitivity}
                 disabled={busy}
                 label={t("数据级别")}
@@ -1400,10 +1392,10 @@ export function KnowledgePanel({
               setAllowedAgentIds={setAllowedAgentIds}
             />
             <div className="ui-dialog-actions">
-              <UiButton disabled={busy} onClick={() => setCreateOpen(false)}>
+              <Button disabled={busy} onClick={() => setCreateOpen(false)}>
                 {t("取消")}
-              </UiButton>
-              <UiButton
+              </Button>
+              <Button
                 type="submit"
                 variant="primary"
                 disabled={
@@ -1414,7 +1406,7 @@ export function KnowledgePanel({
                 }
               >
                 {t(editingBase ? "保存" : importTotal ? "创建并导入" : "创建知识库")}
-              </UiButton>
+              </Button>
             </div>
           </form>
         </Dialog>
@@ -1431,10 +1423,10 @@ export function KnowledgePanel({
         >
           <p>{t("删除「{0}」将同时删除其中的文档，且无法撤销。", deletingBase?.name ?? "")}</p>
           <div className="ui-dialog-actions">
-            <UiButton disabled={busy} onClick={() => setDeletingBase(null)}>
+            <Button disabled={busy} onClick={() => setDeletingBase(null)}>
               {t("取消")}
-            </UiButton>
-            <UiButton
+            </Button>
+            <Button
               variant="danger"
               disabled={busy || !deletingBase}
               onClick={() => {
@@ -1442,7 +1434,7 @@ export function KnowledgePanel({
               }}
             >
               {t("删除")}
-            </UiButton>
+            </Button>
           </div>
         </Dialog>
       )}

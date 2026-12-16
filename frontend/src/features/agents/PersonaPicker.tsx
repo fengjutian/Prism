@@ -1,3 +1,4 @@
+import {UnstyledButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {Check, Compass} from "lucide-react";
 import {Tooltip, App, Button, Empty, Input, Modal, Space, Tag, Typography} from "@prism/ui";
@@ -94,7 +95,7 @@ export function PersonaPicker({
         <div className="persona-picker-grid">
           <div className="persona-picker-list">
             {personas.map((item) => (
-              <button
+              <UnstyledButton
                 key={item.code}
                 type="button"
                 className="persona-picker-option"
@@ -119,7 +120,7 @@ export function PersonaPicker({
                   </Tooltip>
                 </span>
                 <Check className="persona-picker-check" size={16} aria-hidden="true" />
-              </button>
+              </UnstyledButton>
             ))}
             {!loading && !personas.length && (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有匹配的模板。")} />

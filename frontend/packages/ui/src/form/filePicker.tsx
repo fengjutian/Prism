@@ -21,6 +21,7 @@ export function FilePicker({children = "Choose files", directory, onFiles, ...pr
         onChange={(event) => onFiles(Array.from(event.target.files ?? []))}
       />
       <Button
+        disabled={props.disabled}
         icon={directory ? <FolderOpen size={15} /> : <UploadCloud size={15} />}
         onClick={() => ref.current?.click()}
       >

@@ -1,3 +1,4 @@
+import {UnstyledButton} from "@prism/ui";
 import {type MouseEvent, useEffect, useState} from "react";
 import {Button} from "@prism/ui";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
@@ -76,7 +77,7 @@ export function LiveBrowserPreview({profile}: {profile: string}) {
       {clickError && <p role="status">{clickError}</p>}
       <div className="watermark-host">
         {interactive ? (
-          <button
+          <UnstyledButton
             type="button"
             disabled={pending}
             onClick={(event) => void click(event)}
@@ -84,7 +85,7 @@ export function LiveBrowserPreview({profile}: {profile: string}) {
             style={{display: "block", maxWidth: "100%", padding: 0, border: 0, cursor: "crosshair"}}
           >
             <img className="artifact-image-large" src={frame.url} alt={t("实时预览")} />
-          </button>
+          </UnstyledButton>
         ) : (
           <img className="artifact-image-large" src={frame.url} alt={t("实时预览")} />
         )}

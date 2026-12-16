@@ -1,9 +1,6 @@
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import type {TagColor} from "@prism/ui";
-import {
-  Collapsible as ShadCollapsible,
-  CollapsibleContent as ShadCollapsibleContent,
-  CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "@prism/ui";
+import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {Alert, Button, Card, Descriptions, Empty, Space, Table, Tag, Typography, Upload} from "@prism/ui";
 import type {TableColumnsType, UploadProps} from "@prism/ui";
@@ -294,14 +291,14 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
         />
       )}
       {schedule && !schedule.enabled && (
-        <details className="backup-schedule-help">
-          <summary>{t("自动备份未启用。")}</summary>
+        <Disclosure className="backup-schedule-help">
+          <DisclosureSummary>{t("自动备份未启用。")}</DisclosureSummary>
           <p>
             {t(
               "在服务端 .env 里设置 BACKUP_SCHEDULE_ENABLED=true 后重启即可，排期由 BACKUP_SCHEDULE_CRON 控制。",
             )}
           </p>
-        </details>
+        </Disclosure>
       )}
     </Card>
   );
@@ -334,11 +331,11 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
       />
 
       {files.length > 0 && (
-        <ShadCollapsible className="backup-files">
-          <ShadCollapsibleTrigger>
+        <Collapsible className="backup-files">
+          <CollapsibleTrigger>
             {t("存储中的备份文件")} · {number.format(files.length)}
-          </ShadCollapsibleTrigger>
-          <ShadCollapsibleContent>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
             <ul>
               {files.map((key) => (
                 <li key={key}>
@@ -346,8 +343,8 @@ export function BackupPanel({tenantId, onError, onRestored}: Props) {
                 </li>
               ))}
             </ul>
-          </ShadCollapsibleContent>
-        </ShadCollapsible>
+          </CollapsibleContent>
+        </Collapsible>
       )}
     </Card>
   );

@@ -1,3 +1,5 @@
+import {UnstyledButton} from "@prism/ui";
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {usePreferences} from "../../../preferences/Preferences";
 import {Card, Table} from "@prism/ui";
 import {Terminal} from "lucide-react";
@@ -75,7 +77,7 @@ export function SlashResultCard({card, onRemove}: {card: SlashResult; onRemove?:
       }
       extra={
         onRemove && (
-          <button
+          <UnstyledButton
             type="button"
             className="slash-card-close"
             aria-label={t("关闭卡片")}
@@ -83,7 +85,7 @@ export function SlashResultCard({card, onRemove}: {card: SlashResult; onRemove?:
             onClick={() => onRemove(card.id)}
           >
             ×
-          </button>
+          </UnstyledButton>
         )
       }
     >
@@ -144,10 +146,10 @@ export function SlashResultCard({card, onRemove}: {card: SlashResult; onRemove?:
       )}
 
       {data && !compact && !status && !memories && (
-        <details className="slash-card-raw">
-          <summary>{t("结构化数据")}</summary>
+        <Disclosure className="slash-card-raw">
+          <DisclosureSummary>{t("结构化数据")}</DisclosureSummary>
           <pre>{JSON.stringify(data, null, 2)}</pre>
-        </details>
+        </Disclosure>
       )}
     </Card>
   );

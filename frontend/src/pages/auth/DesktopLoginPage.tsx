@@ -1,4 +1,3 @@
-import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
@@ -181,10 +180,10 @@ export function DesktopLoginPage() {
             {error && (
               <>
                 <Alert type="error" showIcon style={{marginBottom: 8}} message={error} />
-                <ShadButton type="button" className="login-inline-link" onClick={() => setServerOpen(true)}>
+                <Button type="button" className="login-inline-link" onClick={() => setServerOpen(true)}>
                   {t("连接失败？检查服务器地址")}
                   <ArrowRight size={13} />
-                </ShadButton>
+                </Button>
               </>
             )}
 
@@ -256,7 +255,7 @@ export function DesktopLoginPage() {
             )}
           </div>
 
-          <ShadButton type="button" className="login-server" onClick={() => setServerOpen(true)}>
+          <Button type="button" className="login-server" onClick={() => setServerOpen(true)}>
             <span className={`status-dot is-${server.status}`} aria-hidden="true" />
             <Server size={13} aria-hidden="true" />
             <span>{server.address}</span>
@@ -267,7 +266,7 @@ export function DesktopLoginPage() {
                   ? t("连接中")
                   : t("未连接")}
             </em>
-          </ShadButton>
+          </Button>
           <p className="login-footnote">{t("API Key 仍保留给脚本与运维自动化使用，不再用于客户端登录。")}</p>
         </div>
       </section>

@@ -1,4 +1,4 @@
-import {Textarea as ShadTextarea} from "@prism/ui";
+import {Textarea} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {Save} from "lucide-react";
 import {Button, Dialog, Select} from "@prism/ui";
@@ -190,7 +190,7 @@ export function MemoryPanel({
         >
           <label>
             {t("内容")}
-            <ShadTextarea
+            <Textarea
               rows={4}
               value={content}
               className="ctl-input memory-content"

@@ -1,4 +1,5 @@
-import {Input as ShadInput, Button as ShadButton, Textarea as ShadTextarea} from "@prism/ui";
+import {UnstyledButton} from "@prism/ui";
+import {Textarea} from "@prism/ui";
 import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {Link, useSearchParams} from "react-router-dom";
 import {
@@ -21,14 +22,9 @@ import {
   Typography,
 } from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
-import {
-  BUILTIN_AVATAR_CATEGORIES,
-  BUILTIN_AVATARS,
-  BuiltinAvatar,
-  builtinAvatarFile,
-} from "@prism/ui";
+import {BUILTIN_AVATAR_CATEGORIES, BUILTIN_AVATARS, BuiltinAvatar, builtinAvatarFile} from "@prism/ui";
 import {api} from "../../api";
-import type {Agent, AgentTool, QuickPrompt, Run, RunEvent, Secret, Skill} from "../../types";
+import type {AgentTool, QuickPrompt, Run, RunEvent, Secret, Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
@@ -590,7 +586,7 @@ export function AgentStudio() {
       <aside className="studio-rail" aria-label={t("Agent 列表")}>
         <div className="studio-agent-list" ref={agentListRef}>
           {agents.map((agent) => (
-            <ShadButton
+            <Button
               type="button"
               key={agent.id}
               className={`studio-agent${selected?.id === agent.id ? " is-active" : ""}`}
@@ -602,10 +598,10 @@ export function AgentStudio() {
                 <strong>{agent.name}</strong>
                 <small>{agent.model}</small>
               </span>
-            </ShadButton>
+            </Button>
           ))}
         </div>
-        <button
+        <UnstyledButton
           type="button"
           className="studio-agent-next"
           disabled={!canPageRight}
@@ -614,7 +610,7 @@ export function AgentStudio() {
           onClick={pageAgentsRight}
         >
           <ChevronRight size={18} aria-hidden="true" />
-        </button>
+        </UnstyledButton>
         <div className="studio-rail-foot">
           <Link to="/agents" className="studio-link">
             {t("Agent 管理")}
@@ -629,7 +625,7 @@ export function AgentStudio() {
         <header className="studio-editor-head">
           <nav className="studio-sections" aria-label={t("配置分区")}>
             {SECTIONS.map(({key, label, icon: Icon}) => (
-              <ShadButton
+              <Button
                 type="button"
                 key={key}
                 className={section === key ? "is-active" : ""}
@@ -638,7 +634,7 @@ export function AgentStudio() {
               >
                 <Icon size={14} aria-hidden="true" className="studio-tab-icon" />
                 {t(label)}
-              </ShadButton>
+              </Button>
             ))}
           </nav>
           <Space className="studio-save-actions" wrap>
@@ -697,9 +693,13 @@ export function AgentStudio() {
                     </>
                   }
                 >
-                  <button type="button" className="studio-graph-help" aria-label={t("Agent 由什么组成")}>
+                  <UnstyledButton
+                    type="button"
+                    className="studio-graph-help"
+                    aria-label={t("Agent 由什么组成")}
+                  >
                     <CircleHelp size={16} aria-hidden="true" />
-                  </button>
+                  </UnstyledButton>
                 </Tooltip>
               </div>
               <Button
@@ -763,7 +763,7 @@ export function AgentStudio() {
                 >
                   <div className="studio-avatar-row">
                     {selected && <AgentAvatar agent={selected} size={64} shape="square" />}
-                    <ShadInput
+                    <Input
                       ref={avatarInput}
                       hidden
                       type="file"
@@ -1049,13 +1049,13 @@ export function AgentStudio() {
                             )}
                           </Checkbox>
                           <Tooltip title={skill.description.trim() || t("此技能暂无说明")}>
-                            <button
+                            <UnstyledButton
                               type="button"
                               className="studio-skill-help"
                               aria-label={t("查看技能说明：{0}", skill.name)}
                             >
                               <CircleHelp size={13} aria-hidden="true" />
-                            </button>
+                            </UnstyledButton>
                           </Tooltip>
                         </div>
                       ))}
@@ -1346,7 +1346,7 @@ export function AgentStudio() {
       >
         <header className="studio-preview-head">
           <div className="studio-preview-tabs" role="tablist">
-            <ShadButton
+            <Button
               type="button"
               role="tab"
               aria-selected={previewTab === "preview"}
@@ -1355,8 +1355,8 @@ export function AgentStudio() {
             >
               <MessageSquareText size={15} aria-hidden="true" />
               {t("预览")}
-            </ShadButton>
-            <ShadButton
+            </Button>
+            <Button
               type="button"
               role="tab"
               aria-selected={previewTab === "runs"}
@@ -1365,7 +1365,7 @@ export function AgentStudio() {
             >
               <History size={15} aria-hidden="true" />
               {t("最近运行")}
-            </ShadButton>
+            </Button>
           </div>
           {previewTab === "preview" ? (
             <Button size="small" type="text" onClick={resetPreview} disabled={previewBusy}>
@@ -1399,15 +1399,15 @@ export function AgentStudio() {
                     <small className="studio-preview-welcome">{selected.welcome_message}</small>
                   )}
                   <small>{t("发送一条消息，这次运行会和线上一样走模型、技能、工具与策略。")}</small>
-                  {selected?.quick_prompts?.slice(0, 3).map((item, index) => (
-                    <ShadButton
+                  {selected?.quick_prompts?.slice(0, 3).map((item, _index) => (
+                    <Button
                       type="button"
                       key={`$item.title-$index`}
                       className="studio-quick-prompt"
                       onClick={() => setPreviewInput(item.prompt)}
                     >
                       {item.title}
-                    </ShadButton>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -1419,7 +1419,7 @@ export function AgentStudio() {
                   <p>{item.content}</p>
                   {item.tools?.length ? (
                     <ul className="studio-message-tools">
-                      {item.tools.map((tool, index) => (
+                      {item.tools.map((tool, _index) => (
                         <li key={`$tool-$index`}>
                           <Wrench size={12} aria-hidden="true" />
                           {tool}
@@ -1435,7 +1435,7 @@ export function AgentStudio() {
                   <p>{previewText || "…"}</p>
                   {previewTools.length > 0 && (
                     <ul className="studio-message-tools">
-                      {previewTools.map((tool, index) => (
+                      {previewTools.map((tool, _index) => (
                         <li key={`$tool-$index`}>
                           <Wrench size={12} aria-hidden="true" />
                           {tool}
@@ -1455,7 +1455,7 @@ export function AgentStudio() {
               }}
             >
               <div className="studio-composer-card">
-                <ShadTextarea
+                <Textarea
                   value={previewInput}
                   rows={2}
                   disabled={previewBusy || !canWrite}

@@ -1,4 +1,4 @@
-import {Button as ShadButton} from "@prism/ui";
+import {Button} from "@prism/ui";
 import {lazy, Suspense, useEffect, useRef} from "react";
 import {BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate} from "react-router-dom";
 import {enUS, Spin, UiLocaleProvider, zhCN} from "@prism/ui";
@@ -261,9 +261,9 @@ function AppRoutes() {
         <div className="notice" role="status">
           <b>{t("提示")}</b>
           <span>{notice}</span>
-          <ShadButton className="link" onClick={clearNotice} aria-label={t("关闭")}>
+          <Button className="link" onClick={clearNotice} aria-label={t("关闭")}>
             ×
-          </ShadButton>
+          </Button>
         </div>
       )}
       {error && (
@@ -272,7 +272,7 @@ function AppRoutes() {
           <span>{error}</span>
           {/* 连不上服务端时，光报错没有用——给一条能走到「服务器设置」的路。 */}
           {errorKind === "network" && (
-            <ShadButton
+            <Button
               type="button"
               className="link error-action"
               onClick={() => {
@@ -281,11 +281,11 @@ function AppRoutes() {
               }}
             >
               {t("服务器设置")}
-            </ShadButton>
+            </Button>
           )}
-          <ShadButton type="button" className="link" onClick={clearError} aria-label={t("关闭")}>
+          <Button type="button" className="link" onClick={clearError} aria-label={t("关闭")}>
             ×
-          </ShadButton>
+          </Button>
         </div>
       )}
     </>

@@ -1,3 +1,4 @@
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {Button, Pagination} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../../api";
@@ -53,8 +54,8 @@ export function KnowledgeIndexHistory({baseId}: {baseId: string}) {
   }
 
   return (
-    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>{t("索引任务历史")}</summary>
+    <Disclosure onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <DisclosureSummary>{t("索引任务历史")}</DisclosureSummary>
       <Button size="small" onClick={() => reload(0)}>
         {t("刷新")}
       </Button>
@@ -85,6 +86,6 @@ export function KnowledgeIndexHistory({baseId}: {baseId: string}) {
           />
         </>
       )}
-    </details>
+    </Disclosure>
   );
 }

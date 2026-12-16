@@ -1,3 +1,4 @@
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {Button, Input, Space, Upload} from "@prism/ui";
 import {ClipboardPaste, FolderOpen, Upload as UploadIcon} from "lucide-react";
 import type {Dispatch, SetStateAction} from "react";
@@ -113,8 +114,8 @@ export function KnowledgeCreateSources({
         </ul>
       )}
       {(localDirectory?.skippedFiles ?? 0) > 0 && (
-        <details>
-          <summary>{t("已跳过 {0} 项", localDirectory?.skippedFiles ?? 0)}</summary>
+        <Disclosure>
+          <DisclosureSummary>{t("已跳过 {0} 项", localDirectory?.skippedFiles ?? 0)}</DisclosureSummary>
           <ul className="knowledge-source-preview">
             {localDirectory?.skippedEntries?.map((item) => (
               <li key={item.relativePath}>
@@ -133,7 +134,7 @@ export function KnowledgeCreateSources({
           {(localDirectory?.skippedEntries?.length ?? 0) < (localDirectory?.skippedFiles ?? 0) && (
             <small className="muted">{t("部分跳过项未列出。")}</small>
           )}
-        </details>
+        </Disclosure>
       )}
       {createTextOpen && (
         <div className="stack">

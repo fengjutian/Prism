@@ -1,3 +1,4 @@
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {Button, Empty, Input, List, Space, Typography} from "@prism/ui";
 import {type RefObject, useLayoutEffect, useRef, useState} from "react";
 import {api} from "../../../api";
@@ -80,8 +81,8 @@ export function KnowledgeSearchPanel({
   return (
     <section className="knowledge-drawer-section" ref={sectionRef}>
       <h2>{t("检索测试")}</h2>
-      <details>
-        <summary>{t("按文档元数据筛选")}</summary>
+      <Disclosure>
+        <DisclosureSummary>{t("按文档元数据筛选")}</DisclosureSummary>
         <Space wrap>
           <Input
             aria-label={t("分类")}
@@ -98,7 +99,7 @@ export function KnowledgeSearchPanel({
             onChange={(event) => setSourceFilter(event.target.value)}
           />
         </Space>
-      </details>
+      </Disclosure>
       <Input.Search
         value={query}
         allowClear
@@ -110,8 +111,8 @@ export function KnowledgeSearchPanel({
       />
 
       {diagnostics && (
-        <details>
-          <summary>{t("检索诊断")}</summary>
+        <Disclosure>
+          <DisclosureSummary>{t("检索诊断")}</DisclosureSummary>
           <p>{t("扫描 {0} 个片段，召回 {1} 个候选", diagnostics.scanned_chunks, diagnostics.candidates)}</p>
           {!!diagnostics.indexed_candidates && (
             <p>{t("关键词索引额外召回 {0} 个片段", diagnostics.indexed_candidates)}</p>
@@ -141,7 +142,7 @@ export function KnowledgeSearchPanel({
           </p>
           {diagnostics.rerank_status === "applied" && <p>{t("重排 {0} ms", diagnostics.rerank_ms ?? 0)}</p>}
           {diagnostics.rerank_status === "fallback" && <p>{t("重排不可用，已使用初始排名。")}</p>}
-        </details>
+        </Disclosure>
       )}
       {hits.length > 0 && (
         <List

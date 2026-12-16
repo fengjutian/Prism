@@ -1,4 +1,4 @@
-import {Button as ShadButton, Input as ShadInput} from "@prism/ui";
+import {Button, Input} from "@prism/ui";
 import {useEffect, useId, useRef, useState} from "react";
 import {Paperclip} from "lucide-react";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -41,8 +41,8 @@ export function ComposerAttachments({
   const {t, language} = usePreferences();
   const hintId = useId();
   const size = new Intl.NumberFormat(language, {maximumFractionDigits: 1});
-  // Upload 一次选择多个文件会逐个回调，先攒一拍再统一校验
   const picker = useRef<HTMLInputElement>(null);
+  // Upload 一次选择多个文件会逐个回调，先攒一拍再统一校验
 
   function addFiles(next: File[]) {
     if (!next.length || disabled) return;
@@ -77,7 +77,7 @@ export function ComposerAttachments({
               <span>
                 {file.name} · {size.format(file.size / 1024)} KiB
               </span>
-              <ShadButton
+              <Button
                 type="button"
                 className="composer-attachment-button"
                 disabled={disabled}
@@ -85,12 +85,12 @@ export function ComposerAttachments({
                 onClick={() => onChange(files.filter((_, i) => i !== index))}
               >
                 ×
-              </ShadButton>
+              </Button>
             </li>
           ))}
         </ul>
       )}
-      <ShadInput
+      <Input
         ref={picker}
         type="file"
         hidden
@@ -102,7 +102,7 @@ export function ComposerAttachments({
           event.currentTarget.value = "";
         }}
       />
-      <ShadButton
+      <Button
         type="button"
         className="composer-attachment-button"
         disabled={disabled || files.length >= MAX_FILES}
@@ -111,7 +111,7 @@ export function ComposerAttachments({
       >
         <Paperclip size={16} aria-hidden="true" />
         {t("添加附件")}
-      </ShadButton>
+      </Button>
       <span className="attachment-hint muted" id={hintId}>
         {t(supportsImages ? "支持文档和图片" : "仅支持文档")}
       </span>

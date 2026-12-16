@@ -1,12 +1,9 @@
+import {UnstyledButton} from "@prism/ui";
 import {Avatar, Message as CsMessage, TypingIndicator} from "@chatscope/chat-ui-kit-react";
 import {memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react";
 import type {ReactNode} from "react";
 import {Link} from "react-router-dom";
-import {
-  Collapsible as ShadCollapsible,
-  CollapsibleContent as ShadCollapsibleContent,
-  CollapsibleTrigger as ShadCollapsibleTrigger,
-} from "@prism/ui";
+import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {usePreferences} from "../../../preferences/Preferences";
 import {decodeStreamLog} from "../../../stores/chat";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
@@ -101,9 +98,9 @@ export function bubblePositions(bubbles: readonly Bubble[]): BubblePosition[] {
 export function StreamLogBlock({logs}: {logs: readonly string[]}) {
   const {t} = usePreferences();
   return (
-    <ShadCollapsible className="stream-log" defaultOpen>
-      <ShadCollapsibleTrigger>{t("执行日志")}</ShadCollapsibleTrigger>
-      <ShadCollapsibleContent className="stream-log-body">
+    <Collapsible className="stream-log" defaultOpen>
+      <CollapsibleTrigger>{t("执行日志")}</CollapsibleTrigger>
+      <CollapsibleContent className="stream-log-body">
         {logs.map((entry, index) => {
           const {stream, tool, text} = decodeStreamLog(entry);
           return (
@@ -113,8 +110,8 @@ export function StreamLogBlock({logs}: {logs: readonly string[]}) {
             </div>
           );
         })}
-      </ShadCollapsibleContent>
-    </ShadCollapsible>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -369,7 +366,7 @@ export function ChatMessages({
             const label = [t("第 {0} 轮提问", index + 1), preview].filter(Boolean).join(" · ");
             return (
               <Tooltip key={question.id} title={preview || label}>
-                <button
+                <UnstyledButton
                   type="button"
                   aria-label={label}
                   aria-controls={anchor}

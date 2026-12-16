@@ -1,3 +1,4 @@
+import {UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {Check, ShieldOff, X} from "lucide-react";
 import {Button} from "@prism/ui";
@@ -83,14 +84,14 @@ export function MemoryReview({
         {!agents.length && <p className="muted">{t("还没有 Agent。")}</p>}
         <div className="memory-agent-chips">
           {agents.map((agent) => (
-            <button
+            <UnstyledButton
               key={agent.id}
               type="button"
               className="memory-agent-chip"
               onClick={() => onPickAgent(agent.id)}
             >
               {agent.name}
-            </button>
+            </UnstyledButton>
           ))}
         </div>
       </div>

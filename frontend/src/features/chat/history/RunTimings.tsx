@@ -1,3 +1,4 @@
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -35,8 +36,8 @@ export function RunTimings({id}: {id: string}) {
     return () => controller.abort();
   }, [open, id]);
   return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{t("最近两次运行耗时")}</summary>
+    <Disclosure onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <DisclosureSummary>{t("最近两次运行耗时")}</DisclosureSummary>
       {status && <p>{t(status)}</p>}
       <div style={{display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(185px,1fr))", gap: 12}}>
         {reports.map((r, i) => (
@@ -65,6 +66,6 @@ export function RunTimings({id}: {id: string}) {
           </section>
         ))}
       </div>
-    </details>
+    </Disclosure>
   );
 }

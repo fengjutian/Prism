@@ -1,3 +1,4 @@
+import {UnstyledButton} from "@prism/ui";
 import {
   ChevronRight,
   Code2,
@@ -235,9 +236,9 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
     if (state.status === "error") {
       return (
         <div className="ws-tree-note">
-          <button type="button" className="ws-link" onClick={() => void loadDir(path)}>
+          <UnstyledButton type="button" className="ws-link" onClick={() => void loadDir(path)}>
             {t("读取失败，重试")}
-          </button>
+          </UnstyledButton>
         </div>
       );
     }
@@ -262,7 +263,7 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
     };
     return (
       <li key={entry.path} role="none">
-        <button
+        <UnstyledButton
           type="button"
           role="treeitem"
           aria-expanded={isDir ? open : undefined}
@@ -294,7 +295,7 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
             <FileText className={`ws-file-icon ${fileAccent(entry.path)}`} size={15} aria-hidden="true" />
           )}
           <span className="ws-row-label">{entry.name}</span>
-        </button>
+        </UnstyledButton>
         {open && (
           <ul role="group" className="ws-tree-group">
             {renderDir(entry.path, depth + 1)}
@@ -430,14 +431,14 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
             <span className="ws-root-name">{root || t("工作目录")}</span>
           </Tooltip>
           <Tooltip title={t("刷新")}>
-            <button
+            <UnstyledButton
               type="button"
               className="ws-icon-button"
               aria-label={t("刷新")}
               onClick={() => setReloadKey((value) => value + 1)}
             >
               <RefreshCw size={14} />
-            </button>
+            </UnstyledButton>
           </Tooltip>
         </header>
         <div className="ws-tree-scroll" role="tree" aria-label={t("工作目录文件")}>
@@ -473,39 +474,39 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
               <div className="ws-editor-actions">
                 {htmlFile && file?.kind === "text" && (
                   <div className="ws-view-toggle" role="group" aria-label={t("查看方式")}>
-                    <button
+                    <UnstyledButton
                       type="button"
                       className={viewMode === "code" ? "is-active" : ""}
                       aria-pressed={viewMode === "code"}
                       onClick={() => setViewMode("code")}
                     >
                       <Code2 size={13} aria-hidden="true" /> {t("代码")}
-                    </button>
-                    <button
+                    </UnstyledButton>
+                    <UnstyledButton
                       type="button"
                       className={viewMode === "preview" ? "is-active" : ""}
                       aria-pressed={viewMode === "preview"}
                       onClick={() => setViewMode("preview")}
                     >
                       <Eye size={13} aria-hidden="true" /> {t("预览")}
-                    </button>
+                    </UnstyledButton>
                   </div>
                 )}
                 {htmlFile && viewMode === "preview" && (
                   <Tooltip title={t("刷新预览")}>
-                    <button
+                    <UnstyledButton
                       type="button"
                       className="ws-icon-button"
                       aria-label={t("刷新预览")}
                       onClick={() => setPreviewNonce((value) => value + 1)}
                     >
                       <RefreshCw size={14} />
-                    </button>
+                    </UnstyledButton>
                   </Tooltip>
                 )}
                 {canPreviewText && viewMode === "code" && (
                   <Tooltip title={t("自动换行")}>
-                    <button
+                    <UnstyledButton
                       type="button"
                       className={`ws-icon-button${wordWrap ? " is-on" : ""}`}
                       aria-label={t("自动换行")}
@@ -513,28 +514,28 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
                       onClick={() => setWordWrap((value) => !value)}
                     >
                       <WrapText size={14} />
-                    </button>
+                    </UnstyledButton>
                   </Tooltip>
                 )}
                 <Tooltip title={t("下载")}>
-                  <button
+                  <UnstyledButton
                     type="button"
                     className="ws-icon-button"
                     aria-label={t("下载")}
                     onClick={() => void download(selected)}
                   >
                     <Download size={14} />
-                  </button>
+                  </UnstyledButton>
                 </Tooltip>
                 <Tooltip title={t("关闭")}>
-                  <button
+                  <UnstyledButton
                     type="button"
                     className="ws-icon-button"
                     aria-label={t("关闭")}
                     onClick={() => setSelected(null)}
                   >
                     <X size={14} />
-                  </button>
+                  </UnstyledButton>
                 </Tooltip>
               </div>
             </>

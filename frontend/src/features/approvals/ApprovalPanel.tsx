@@ -1,3 +1,4 @@
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {MessageCircleQuestion} from "lucide-react";
 import {Button, Card, Empty, Input, List, Space, Tabs, Tag, Typography} from "@prism/ui";
@@ -108,14 +109,14 @@ export function AskUserForm({
             </div>
           )}
           {onStop && question.options.length > 0 ? (
-            <details className="chat-approval-custom">
-              <summary>{t("自定义回答")}</summary>
+            <Disclosure className="chat-approval-custom">
+              <DisclosureSummary>{t("自定义回答")}</DisclosureSummary>
               <Input
                 aria-label={question.question}
                 placeholder={t("输入回答")}
                 onChange={(event) => setValues((current) => ({...current, [index]: event.target.value}))}
               />
-            </details>
+            </Disclosure>
           ) : (
             <Input
               value={values[index] ?? ""}

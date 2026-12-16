@@ -1,3 +1,4 @@
+import {UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {Button, Empty, Input, Select, Spin, Table, Tooltip} from "@prism/ui";
@@ -289,7 +290,7 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
       key: "short",
       width: 118,
       render: (_value: string, item: GitCommit) => (
-        <button
+        <UnstyledButton
           type="button"
           className="git-hash"
           title={t("复制提交哈希")}
@@ -302,7 +303,7 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
           ) : (
             <Copy size={12} aria-hidden="true" />
           )}
-        </button>
+        </UnstyledButton>
       ),
     },
     {
@@ -338,7 +339,7 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
           <span>{label}</span>
           <span className="git-count">{items.length}</span>
           {allAction && canWrite && (
-            <button
+            <UnstyledButton
               type="button"
               className="git-link"
               disabled={busy}
@@ -349,12 +350,12 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
               }
             >
               {allAction === "stage" ? t("全部暂存") : t("全部移出暂存")}
-            </button>
+            </UnstyledButton>
           )}
         </div>
         {items.map((entry) => (
           <div key={entry.key} className="git-change" data-active={entry.key === selected}>
-            <button
+            <UnstyledButton
               type="button"
               className="git-change-main"
               title={entry.path}
@@ -367,9 +368,9 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
                 {entry.removed ? <span className="git-del">−{entry.removed}</span> : null}
               </span>
               {dirOf(entry.path) && <span className="git-change-dir">{dirOf(entry.path)}</span>}
-            </button>
+            </UnstyledButton>
             {canWrite && (
-              <button
+              <UnstyledButton
                 type="button"
                 className="git-change-action"
                 disabled={busy}
@@ -382,7 +383,7 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
                 ) : (
                   <Upload size={13} aria-hidden="true" />
                 )}
-              </button>
+              </UnstyledButton>
             )}
           </div>
         ))}
@@ -557,7 +558,7 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
             <div className="ui-tabs">
               <div className="ui-tabs-nav" role="tablist" aria-label={t("改动")}>
                 <div className="ui-tabs-list">
-                  <button
+                  <UnstyledButton
                     type="button"
                     role="tab"
                     id="git-tab-changes"
@@ -570,8 +571,8 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
                       {t("变更")}
                       {entries.length ? ` ${entries.length}` : ""}
                     </span>
-                  </button>
-                  <button
+                  </UnstyledButton>
+                  <UnstyledButton
                     type="button"
                     role="tab"
                     id="git-tab-history"
@@ -581,7 +582,7 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
                     onClick={() => setTab("history")}
                   >
                     <span>{t("提交记录")}</span>
-                  </button>
+                  </UnstyledButton>
                 </div>
               </div>
             </div>

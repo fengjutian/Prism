@@ -1,3 +1,4 @@
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../../api";
 import {ArtifactImage} from "@shared/app/ArtifactImage";
@@ -170,10 +171,10 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
             </div>
           ))}
           {code && (
-            <details>
-              <summary>{t("查看 CSS 声明")}</summary>
+            <Disclosure>
+              <DisclosureSummary>{t("查看 CSS 声明")}</DisclosureSummary>
               <pre>{code}</pre>
-            </details>
+            </Disclosure>
           )}
         </>
       )}

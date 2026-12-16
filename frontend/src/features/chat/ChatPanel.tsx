@@ -1,4 +1,4 @@
-import {Button as ShadButton} from "@prism/ui";
+import {UnstyledButton} from "@prism/ui";
 import {
   Tooltip,
   Button,
@@ -232,7 +232,7 @@ export function ChatPanel({
       <div className="session-list">
         {conversations.map((item) => (
           <div key={item.id} className={`session ${conversation?.id === item.id ? "active" : ""}`}>
-            <ShadButton
+            <Button
               type="button"
               className="session-open"
               aria-pressed={conversation?.id === item.id}
@@ -248,7 +248,7 @@ export function ChatPanel({
                     ? t("新会话")
                     : item.title}
               </span>
-            </ShadButton>
+            </Button>
             <Popconfirm
               title={t("删除这个会话？")}
               description={t("会话及其消息将被永久删除。")}
@@ -287,7 +287,7 @@ export function ChatPanel({
         sessionList
       )}
       {hasHistory && (compact || sessionsCollapsed) && (
-        <ShadButton
+        <Button
           type="button"
           className={`sessions-expand${compact ? " sessions-expand-compact" : ""}`}
           aria-label={t("展开会话列表")}
@@ -298,7 +298,7 @@ export function ChatPanel({
         >
           {compact ? <History size={18} /> : <PanelLeftOpen size={18} strokeWidth={1.75} />}
           {compact && <span>{t("会话")}</span>}
-        </ShadButton>
+        </Button>
       )}
       <section className="chat">
         {!activeAgent && agentsLoading ? (
@@ -326,7 +326,7 @@ export function ChatPanel({
               {(activeAgent?.quick_prompts?.length ?? 0) > 0 && (
                 <div className="chat-quick-prompts" role="group" aria-label={t("快捷提示")}>
                   {activeAgent?.quick_prompts?.map((item) => (
-                    <ShadButton
+                    <Button
                       key={`${item.title}-${item.prompt}`}
                       type="button"
                       className="chat-quick-prompt"
@@ -336,7 +336,7 @@ export function ChatPanel({
                     >
                       <Sparkles size={13} aria-hidden="true" />
                       <span>{item.title}</span>
-                    </ShadButton>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -495,7 +495,7 @@ export function ChatPanel({
               latestReplyTools={
                 (streamTools.length > 0 || streamToolResults.length > 0) && (
                   <>
-                    <button
+                    <UnstyledButton
                       type="button"
                       className="chat-tool-toggle"
                       aria-label={t("工具调用")}
@@ -504,7 +504,7 @@ export function ChatPanel({
                       onClick={() => setToolDrawerConversationId(conversation.id)}
                     >
                       <Wrench size={15} aria-hidden="true" />
-                    </button>
+                    </UnstyledButton>
                     <Drawer
                       title={t("工具调用")}
                       placement="right"

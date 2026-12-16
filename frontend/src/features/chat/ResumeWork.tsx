@@ -1,3 +1,4 @@
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {Button} from "@prism/ui";
 import {Play, RotateCcw} from "lucide-react";
@@ -72,11 +73,11 @@ export function ResumeWork({
     <div className="resume-work">
       {data && (
         <>
-          <details className="resume-work-details">
-            <summary className="resume-work-summary">
+          <Disclosure className="resume-work-details">
+            <DisclosureSummary className="resume-work-summary">
               <RotateCcw aria-hidden="true" size={14} />
               {t("运行检查点")} · {data.files.length}
-            </summary>
+            </DisclosureSummary>
             <div className="resume-work-popover">
               <div className="resume-work-files">
                 {data.files.map((f) => (
@@ -85,7 +86,7 @@ export function ResumeWork({
               </div>
               <p>{data.check}</p>
             </div>
-          </details>
+          </Disclosure>
           <Button
             type="primary"
             icon={<Play aria-hidden="true" size={14} />}

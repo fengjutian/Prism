@@ -1,4 +1,4 @@
-import {Checkbox as ShadCheckbox, RadioGroup, RadioGroupItem} from "@prism/ui";
+import {Checkbox, RadioGroup, RadioGroupItem} from "@prism/ui";
 import type {Dispatch, SetStateAction} from "react";
 import {usePreferences} from "../../../preferences/Preferences";
 
@@ -45,7 +45,7 @@ export function KnowledgeAgentAccess({
             const checked = allowedAgentIds.includes(id);
             return (
               <label key={id}>
-                <ShadCheckbox
+                <Checkbox
                   checked={checked}
                   disabled={busy || (!checked && allowedAgentIds.length >= 50)}
                   onCheckedChange={(next) =>

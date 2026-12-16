@@ -1,3 +1,4 @@
+import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -52,13 +53,13 @@ export function FileCheckpoints({runId, status}: {runId: string; status: string}
       <h3>{t("文件检查点")}</h3>
       {error && <p role="alert">{error}</p>}
       {preview?.files.map((file) => (
-        <details key={file.path}>
-          <summary>
+        <Disclosure key={file.path}>
+          <DisclosureSummary>
             {file.path} {file.rewound ? t("已回退") : file.conflict ? t("有冲突") : ""}
-          </summary>
+          </DisclosureSummary>
           {file.conflict && !file.rewound && <p>{file.reason || t("文件内容已变化")}</p>}
           <pre style={{overflow: "auto", maxHeight: 320}}>{file.diff}</pre>
-        </details>
+        </Disclosure>
       ))}
       {preview?.reason && <p>{preview.reason}</p>}
       {preview && (

@@ -1,5 +1,5 @@
 import {Tooltip} from "@prism/ui";
-import {Button as ShadButton} from "@prism/ui";
+import {Button} from "@prism/ui";
 import {useEffect, useId, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent, ReactNode} from "react";
@@ -224,7 +224,7 @@ export function ChatComposer({
           <ul>
             {(suggestions.length ? suggestions : suggestSlashCommands("/")).map((command, index) => (
               <li key={command.name}>
-                <ShadButton
+                <Button
                   type="button"
                   className={suggestions.length && selection === index ? "selected" : undefined}
                   ref={suggestions.length && selection === index ? selectedCommand : undefined}
@@ -233,7 +233,7 @@ export function ChatComposer({
                 >
                   <code>{command.name}</code>
                   <span>{t(command.description)}</span>
-                </ShadButton>
+                </Button>
               </li>
             ))}
           </ul>
@@ -275,14 +275,14 @@ export function ChatComposer({
           {artifacts.map((item) => (
             <li key={item.id}>
               {item.path}{" "}
-              <ShadButton
+              <Button
                 type="button"
                 disabled={disabled}
                 aria-label={t("移除附件 {0}", item.path)}
                 onClick={() => removeArtifact?.(item.id)}
               >
                 {t("移除")}
-              </ShadButton>
+              </Button>
             </li>
           ))}
         </ul>
@@ -293,14 +293,14 @@ export function ChatComposer({
             <li key={id}>
               <Database size={12} aria-hidden="true" />
               <span>{baseName(id)}</span>
-              <ShadButton
+              <Button
                 type="button"
                 disabled={disabled}
                 aria-label={t("移除知识库 {0}", baseName(id))}
                 onClick={() => toggleBase(id, false)}
               >
                 ×
-              </ShadButton>
+              </Button>
             </li>
           ))}
         </ul>
@@ -380,14 +380,14 @@ export function ChatComposer({
                       </ul>
                     )}
                     {selectedBases.length > 0 && (
-                      <ShadButton
+                      <Button
                         type="button"
                         className="composer-kb-clear"
                         disabled={disabled}
                         onClick={() => changeKnowledgeBases([])}
                       >
                         {t("清空")}
-                      </ShadButton>
+                      </Button>
                     )}
                     {changeKnowledgeFilters && (
                       <fieldset className="composer-kb-filters" disabled={disabled}>
@@ -414,7 +414,7 @@ export function ChatComposer({
                           />
                         </label>
                         <div className="composer-kb-filter-actions">
-                          <ShadButton
+                          <Button
                             type="button"
                             disabled={disabled || !activeFilters}
                             onClick={() => {
@@ -423,8 +423,8 @@ export function ChatComposer({
                             }}
                           >
                             {t("清除筛选")}
-                          </ShadButton>
-                          <ShadButton
+                          </Button>
+                          <Button
                             type="button"
                             disabled={disabled || !filterChanged}
                             onClick={() =>
@@ -435,7 +435,7 @@ export function ChatComposer({
                             }
                           >
                             {t("应用筛选")}
-                          </ShadButton>
+                          </Button>
                         </div>
                       </fieldset>
                     )}
@@ -480,7 +480,7 @@ export function ChatComposer({
                 if (value === "ask" || value === "plan" || value === "craft") changeMode(value);
               }}
             />
-            <ShadButton
+            <Button
               type="button"
               className="composer-attachment-button"
               disabled={disabled || files.length > 0}
@@ -495,12 +495,12 @@ export function ChatComposer({
             >
               <Terminal size={16} aria-hidden="true" />
               {t("斜杠命令")}
-            </ShadButton>
+            </Button>
           </div>
           <div className="composer-send-group">
             {/* 终端入口：和「发送」挨在一起，因为它是同一类动作——把当前工作区交出去执行。
                 走 /terminal 路由而不是在当前页开浮层，终端有自己的会话状态与倒计时。 */}
-            <ShadButton
+            <Button
               type="button"
               className="composer-terminal"
               title={t("打开终端")}
@@ -508,8 +508,8 @@ export function ChatComposer({
               onClick={() => navigate("/terminal")}
             >
               <SquareTerminal size={17} strokeWidth={2} aria-hidden="true" />
-            </ShadButton>
-            <ShadButton
+            </Button>
+            <Button
               type="button"
               className="primary composer-send"
               title={onStop ? t("停止任务") : t("Enter 发送 · Shift + Enter 换行")}
@@ -530,7 +530,7 @@ export function ChatComposer({
               ) : (
                 <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
               )}
-            </ShadButton>
+            </Button>
           </div>
         </div>
       </div>

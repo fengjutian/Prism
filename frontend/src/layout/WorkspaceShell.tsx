@@ -1,4 +1,3 @@
-import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useRef, useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
 import {Tooltip, Button, Drawer, Grid, Menu, Spin} from "@prism/ui";
@@ -131,7 +130,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         </Button>
       )}
       {stripAgents.map((agent) => (
-        <ShadButton
+        <Button
           type="button"
           key={agent.id}
           className={`agent ${agent.is_eval ? "is-eval" : ""} ${activeAgent?.id === agent.id ? "active" : ""}`}
@@ -152,10 +151,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
               <span className="agent-running-dot" aria-hidden="true" />
             </Tooltip>
           )}
-        </ShadButton>
+        </Button>
       ))}
       {evalAgents.length > 0 && (
-        <ShadButton
+        <Button
           type="button"
           className={`agent agent-eval-toggle ${showEvalAgents ? "active" : ""}`}
           aria-pressed={showEvalAgents}
@@ -166,7 +165,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           <span>
             <strong>{showEvalAgents ? t("收起评测 Agent") : t("评测 Agent ({0})", evalAgents.length)}</strong>
           </span>
-        </ShadButton>
+        </Button>
       )}
     </section>
   );
@@ -190,7 +189,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           />
         )}
       </div>
-      <ShadButton
+      <Button
         type="button"
         className="sidebar-command"
         onClick={() => {
@@ -201,7 +200,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         <Search size={16} aria-hidden="true" />
         <span>{t("搜索或跳转")}</span>
         <kbd>Ctrl K</kbd>
-      </ShadButton>
+      </Button>
       <div className="sidebar-scroll">
         <nav className="workspace-nav" aria-label={t("工作区导航")}>
           <Menu
@@ -267,11 +266,11 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
             </h1>
           </div>
           <div className="workspace-actions">
-            <ShadButton type="button" className="workspace-command" onClick={openCommand}>
+            <Button type="button" className="workspace-command" onClick={openCommand}>
               <Search size={15} aria-hidden="true" />
               <span>{t("搜索")}</span>
               <kbd>Ctrl K</kbd>
-            </ShadButton>
+            </Button>
             {view === "chat" && activeAgent && (
               <Button
                 type="primary"
@@ -320,10 +319,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           <span className="status-divider" aria-hidden="true">
             ·
           </span>
-          <ShadButton type="button" className="status-server" onClick={() => setServerOpen(true)}>
+          <Button type="button" className="status-server" onClick={() => setServerOpen(true)}>
             <Server size={12} aria-hidden="true" />
             {server.address}
-          </ShadButton>
+          </Button>
           <span className="status-spacer" />
           <span className="status-meta">v{server.version || "0.1.0"}</span>
           <span className="status-meta status-desktop">Desktop</span>

@@ -1,3 +1,4 @@
+import {UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {Tooltip, Button, Select, Tag} from "@prism/ui";
 import {
@@ -284,16 +285,16 @@ export function TerminalPage() {
           </div>
         </div>
         <fieldset className="terminal-mode" aria-label={t("执行模式")}>
-          <button
+          <UnstyledButton
             type="button"
             className={`terminal-mode-button${mode === "once" ? " is-active" : ""}`}
             aria-pressed={mode === "once"}
             onClick={() => setMode("once")}
           >
             {t("单次执行")}
-          </button>
+          </UnstyledButton>
           <Tooltip title={sessionsEnabled ? undefined : t("服务端未开启终端会话")}>
-            <button
+            <UnstyledButton
               type="button"
               className={`terminal-mode-button${mode === "session" ? " is-active" : ""}`}
               aria-pressed={mode === "session"}
@@ -301,7 +302,7 @@ export function TerminalPage() {
               onClick={() => setMode("session")}
             >
               {t("终端会话")}
-            </button>
+            </UnstyledButton>
           </Tooltip>
         </fieldset>
       </header>
@@ -403,14 +404,14 @@ export function TerminalPage() {
               {examples.length > 0 && (
                 <div className="terminal-empty-examples">
                   {examples.map((sample) => (
-                    <button
+                    <UnstyledButton
                       key={sample}
                       type="button"
                       className="terminal-sample"
                       onClick={() => fill(sample)}
                     >
                       {sample}
-                    </button>
+                    </UnstyledButton>
                   ))}
                 </div>
               )}
@@ -485,9 +486,9 @@ export function TerminalPage() {
         <div className="terminal-chips">
           {catalog.map((item) => (
             <Tooltip key={item.name} title={item.description || item.name}>
-              <button type="button" className="terminal-chip" onClick={() => fill(`${item.name} `)}>
+              <UnstyledButton type="button" className="terminal-chip" onClick={() => fill(`${item.name} `)}>
                 {item.name}
-              </button>
+              </UnstyledButton>
             </Tooltip>
           ))}
         </div>

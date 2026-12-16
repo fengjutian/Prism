@@ -1,4 +1,3 @@
-import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {ChevronDown, Copy, Maximize2, Minus, Search, Server, X} from "lucide-react";
@@ -77,7 +76,7 @@ export function TitleBar() {
         <div className="titlebar-drag" data-tauri-drag-region />
         <div className="titlebar-actions">
           {token && (
-            <ShadButton
+            <Button
               type="button"
               className="titlebar-command"
               onClick={openCommand}
@@ -86,9 +85,9 @@ export function TitleBar() {
               <Search size={14} aria-hidden="true" />
               <span>{t("搜索或跳转")}</span>
               <kbd>{isMacOS() ? "⌘" : "Ctrl"} K</kbd>
-            </ShadButton>
+            </Button>
           )}
-          <ShadButton
+          <Button
             type="button"
             className="titlebar-server"
             onClick={() => setSettingsOpen(true)}
@@ -97,7 +96,7 @@ export function TitleBar() {
             <span className={`status-dot is-${status}`} aria-hidden="true" />
             <Server size={13} aria-hidden="true" />
             <span>{serverHost()}</span>
-          </ShadButton>
+          </Button>
           {token && (
             <Dropdown
               menu={{
@@ -125,30 +124,30 @@ export function TitleBar() {
           )}
           {desktop && (
             <div className="window-controls">
-              <ShadButton
+              <Button
                 type="button"
                 className="window-control"
                 aria-label={t("最小化")}
                 onClick={() => void minimizeWindow()}
               >
                 <Minus size={15} />
-              </ShadButton>
-              <ShadButton
+              </Button>
+              <Button
                 type="button"
                 className="window-control"
                 aria-label={maximized ? t("还原") : t("最大化")}
                 onClick={() => void toggleMaximizeWindow()}
               >
                 {maximized ? <Copy size={13} /> : <Maximize2 size={13} />}
-              </ShadButton>
-              <ShadButton
+              </Button>
+              <Button
                 type="button"
                 className="window-control is-close"
                 aria-label={t("关闭")}
                 onClick={() => void closeWindow()}
               >
                 <X size={16} />
-              </ShadButton>
+              </Button>
             </div>
           )}
         </div>

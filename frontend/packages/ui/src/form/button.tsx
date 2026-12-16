@@ -17,6 +17,10 @@ export type ButtonProps = Omit<ComponentProps<"button">, "type"> & {
   icon?: ReactNode;
 };
 
+export function UnstyledButton({className, type = "button", ...props}: ComponentProps<"button">) {
+  return <button {...props} type={type} className={cx("ui-unstyled-button", className)} />;
+}
+
 export function Button({
   type = "button",
   variant,

@@ -1,6 +1,7 @@
+import {UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {ArrowLeftRight, Plus, Search, Trash2} from "lucide-react";
-import {Button, Dialog, Input, SimpleTable} from "@prism/ui";
+import {Button, Dialog, Input, BasicTable} from "@prism/ui";
 import {Tooltip, Descriptions, Drawer, Pagination} from "@prism/ui";
 import {api} from "../../api";
 import type {Agent, Memory as MemoryRow, MemoryDetail} from "../../types";
@@ -156,7 +157,7 @@ export function MemoryList({
         </div>
       </div>
       <div className="memory-table-wrap">
-        <SimpleTable aria-label={t("长期记忆")} aria-busy={loading}>
+        <BasicTable aria-label={t("长期记忆")} aria-busy={loading}>
           <colgroup>
             <col />
             <col className="memory-col-scope" />
@@ -184,13 +185,13 @@ export function MemoryList({
                 <td>
                   {item.agent_id ? (
                     <Tooltip title={t("只看这个 Agent 的记忆")}>
-                      <button
+                      <UnstyledButton
                         type="button"
                         className="memory-scope-chip"
                         onClick={() => onScope(item.agent_id as string)}
                       >
                         {agentNames.get(item.agent_id) ?? t("Agent")}
-                      </button>
+                      </UnstyledButton>
                     </Tooltip>
                   ) : (
                     <span className="memory-scope-chip">{t("租户")}</span>
@@ -234,7 +235,7 @@ export function MemoryList({
               </tr>
             )}
           </tbody>
-        </SimpleTable>
+        </BasicTable>
       </div>
       <Pagination
         className="memory-pager"

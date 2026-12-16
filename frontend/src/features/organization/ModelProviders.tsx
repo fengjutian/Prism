@@ -1,8 +1,8 @@
-import {Checkbox as ShadCheckbox, Textarea as ShadTextarea} from "@prism/ui";
+import {Checkbox, Textarea} from "@prism/ui";
 import {useEffect, useMemo, useState} from "react";
 import {ArrowRight, Plus, Plug, Trash2} from "lucide-react";
 import {api} from "../../api";
-import {Button, Dialog, Input, SimpleTable} from "@prism/ui";
+import {Button, Dialog, Input, BasicTable} from "@prism/ui";
 import {App, Select as ModelSelect, Tabs} from "@prism/ui";
 import type {LocalModelProvider, ModelFailoverPolicy, ModelFailoverRule, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -400,7 +400,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                   </p>
                 </section>
                 <section className="knowledge-list-panel model-provider-table-panel" aria-busy={loading}>
-                  <SimpleTable aria-label={t("模型供应商")}>
+                  <BasicTable aria-label={t("模型供应商")}>
                     <thead>
                       <tr>
                         {["名称", "API 地址", "密钥", "状态", "模型", "操作"].map((label) => (
@@ -443,7 +443,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                         </tr>
                       )}
                     </tbody>
-                  </SimpleTable>
+                  </BasicTable>
                 </section>
               </>
             ),
@@ -619,7 +619,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
             </label>
             <label className="model-provider-field model-provider-models-field">
               {t("启用的模型 ID（每行一个）")}
-              <ShadTextarea
+              <Textarea
                 className="ctl-input"
                 rows={4}
                 value={modelText}
@@ -638,7 +638,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
             />
             <div className="model-provider-enabled">
               <label style={{display: "inline-flex", alignItems: "center"}}>
-                <ShadCheckbox
+                <Checkbox
                   checked={draft.enabled}
                   onCheckedChange={(enabled) => setDraft({...draft, enabled})}
                 />

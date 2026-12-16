@@ -1,8 +1,7 @@
 import {useMemo} from "react";
-import {Empty, Spin} from "@prism/ui";
+import {DiffViewer, Empty, Spin, type DiffLine} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import {flattenDiff, parseUnifiedDiff} from "./diff";
-import type {DiffRow} from "./diff";
 
 /** 单次最多画多少行。超过这个量级浏览器会卡，剩下的让用户去终端看。 */
 const MAX_ROWS = 3000;
@@ -44,34 +43,20 @@ export function DiffView({
     );
   }
 
+  const lines: DiffLine[] = shown.map((row) => ({
+    kind: row.kind === "add" ? "add" : row.kind === "del" ? "remove" : "context",
+    oldLine: "old" in row ? (row.old ?? undefined) : undefined,
+    newLine: "new" in row ? (row.new ?? undefined) : undefined,
+    content: row.text || "\u00a0",
+  }));
   return (
     <div className="git-diff-scroll">
       <div className="git-diff-body">
-        {shown.map((row, index) => (
-          <DiffRowView key={`${row.kind}-${index}`} row={row} />
-        ))}
+        <DiffViewer lines={lines} />
         {rows.length > MAX_ROWS && (
           <div className="git-diff-more">{t("差异过大，只显示前 {0} 行", MAX_ROWS)}</div>
         )}
       </div>
-    </div>
-  );
-}
-
-function DiffRowView({row}: {row: DiffRow}) {
-  if (row.kind === "hunk") return <div className="git-diff-hunk">{row.text}</div>;
-  if (row.kind === "note") return <div className="git-diff-note">{row.text}</div>;
-  const sign = row.kind === "add" ? "+" : row.kind === "del" ? "-" : " ";
-  return (
-    <div className={`git-diff-line is-${row.kind}`}>
-      <span className="git-diff-no">{row.old ?? ""}</span>
-      <span className="git-diff-no">{row.new ?? ""}</span>
-      <span className="git-diff-text">
-        <span className="git-diff-sign" aria-hidden="true">
-          {sign}
-        </span>
-        {row.text || "\u00a0"}
-      </span>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import {useId, useState} from "react";
 import {Eraser, Plus} from "lucide-react";
-import {Checkbox as ShadCheckbox} from "@prism/ui";
-import {Button, Input, Select, SimpleTable} from "@prism/ui";
+import {Checkbox} from "@prism/ui";
+import {Button, Input, Select, BasicTable} from "@prism/ui";
 import type {CapabilityBlock, ModelCapabilities, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import "./model-capabilities.css";
@@ -259,7 +259,7 @@ export function ModelCapabilitiesEditor({
       <div className="model-capabilities-grid">
         <div className="model-capabilities-flags">
           <span className="model-capabilities-flag">
-            <ShadCheckbox
+            <Checkbox
               checked={defaultCaps.vision}
               aria-label={t("视觉输入")}
               onCheckedChange={(value) => patchDefault({vision: value === true})}
@@ -267,7 +267,7 @@ export function ModelCapabilitiesEditor({
             {t("视觉输入")}
           </span>
           <span className="model-capabilities-flag">
-            <ShadCheckbox
+            <Checkbox
               checked={defaultCaps.embedding}
               aria-label={t("向量")}
               onCheckedChange={(value) => patchDefault({embedding: value === true})}
@@ -275,7 +275,7 @@ export function ModelCapabilitiesEditor({
             {t("向量")}
           </span>
           <span className="model-capabilities-flag">
-            <ShadCheckbox
+            <Checkbox
               checked={defaultCaps.rerank}
               aria-label={t("重排")}
               onCheckedChange={(value) => patchDefault({rerank: value === true})}
@@ -341,7 +341,7 @@ export function ModelCapabilitiesEditor({
       </div>
       <div className="model-capabilities-table">
         {!!rows.length && (
-          <SimpleTable aria-label={t("按模型覆盖")}>
+          <BasicTable aria-label={t("按模型覆盖")}>
             <thead>
               <tr>
                 {[
@@ -372,14 +372,14 @@ export function ModelCapabilitiesEditor({
                   >
                     <td className="model-capabilities-model">{model}</td>
                     <td>
-                      <ShadCheckbox
+                      <Checkbox
                         checked={active}
                         aria-label={`${model} ${t("覆盖")}`}
                         onCheckedChange={(checked) => toggleModel(model, checked === true)}
                       />
                     </td>
                     <td>
-                      <ShadCheckbox
+                      <Checkbox
                         checked={value.vision}
                         disabled={!active}
                         aria-label={`${model} ${t("视觉输入")}`}
@@ -387,7 +387,7 @@ export function ModelCapabilitiesEditor({
                       />
                     </td>
                     <td>
-                      <ShadCheckbox
+                      <Checkbox
                         checked={value.embedding}
                         disabled={!active}
                         aria-label={`${model} ${t("向量")}`}
@@ -395,7 +395,7 @@ export function ModelCapabilitiesEditor({
                       />
                     </td>
                     <td>
-                      <ShadCheckbox
+                      <Checkbox
                         checked={value.rerank}
                         disabled={!active}
                         aria-label={`${model} ${t("重排")}`}
@@ -439,7 +439,7 @@ export function ModelCapabilitiesEditor({
                 );
               })}
             </tbody>
-          </SimpleTable>
+          </BasicTable>
         )}
       </div>
     </section>

@@ -1,4 +1,3 @@
-import {Button as ShadButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import type {ReactNode} from "react";
@@ -329,7 +328,7 @@ export function SettingsPage() {
       <div className="settings-layout">
         <nav className="settings-menu" aria-label={t("设置分区")}>
           {sections.map((item) => (
-            <ShadButton
+            <Button
               key={item.key}
               type="button"
               className={`settings-menu-item${item.key === section ? " is-active" : ""}`}
@@ -338,7 +337,7 @@ export function SettingsPage() {
             >
               {item.icon}
               <span>{item.label}</span>
-            </ShadButton>
+            </Button>
           ))}
           <div className="settings-menu-status">
             <span className={`status-dot is-${server.status}`} aria-hidden="true" />

@@ -1,4 +1,4 @@
-import {Input as ShadInput} from "@prism/ui";
+import {Input} from "@prism/ui";
 import {useRef, useState} from "react";
 import {Download, FileUp, Upload} from "lucide-react";
 import {Button, Select} from "@prism/ui";
@@ -99,7 +99,7 @@ export function MemoryTransfer({
         />
       </div>
       <div className="memory-file-picker">
-        <ShadInput
+        <Input
           ref={filePicker}
           hidden
           type="file"
@@ -129,7 +129,7 @@ export function MemoryTransfer({
       </div>
       {summary && <p role="status">{t("已新增 {0} 条，跳过 {1} 条。", summary.created, summary.skipped)}</p>}
       <div className="memory-file-picker">
-        <ShadInput
+        <Input
           ref={packagePicker}
           hidden
           type="file"

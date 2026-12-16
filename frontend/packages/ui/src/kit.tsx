@@ -11,7 +11,7 @@ import "./watermark.css";
 
 /* ---------------- form ---------------- */
 export {AutoComplete} from "./form/autocomplete";
-export {Button} from "./form/button";
+export {Button, UnstyledButton} from "./form/button";
 export type {ButtonProps} from "./form/button";
 export {Checkbox} from "./form/checkbox";
 export {CopyButton} from "./form/copyButton";
@@ -67,7 +67,7 @@ export {
 export type {DataTableRequest, DataTableViewState} from "./data/dataTableTools";
 export {Tree} from "./data/tree";
 export type {TreeNode, TreeProps} from "./data/tree";
-export {SimpleTable} from "./data/simpleTable";
+export {BasicTable, SimpleTable} from "./data/simpleTable";
 export {CodeBlock, DiffViewer, JsonViewer} from "./data/code";
 export type {DiffLine} from "./data/code";
 export {ImagePreview} from "./data/media";
@@ -92,6 +92,7 @@ export {Menu} from "./nav/menu";
 export type {MenuItem} from "./nav/menu";
 export {Tabs} from "./nav/tabs";
 export type {TabItem} from "./nav/tabs";
+export {Disclosure, DisclosureSummary} from "./nav/disclosure";
 
 /* ---------------- layout ---------------- */
 export {Card} from "./layout/card";
