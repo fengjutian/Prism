@@ -309,19 +309,53 @@
   overflow-wrap: anywhere;
 }
 .chat-approval-note {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin: 0 auto 12px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--accent-soft);
+  display: grid;
+  gap: 12px;
+  width: min(720px, calc(100% - 32px));
+  margin: 0 0 16px clamp(20px, 3vw, 48px);
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+  box-shadow: 0 4px 14px rgb(15 23 42 / 5%);
 }
-.chat-approval-note > :first-child {
+.chat-interruption-copy {
+  display: grid;
+  gap: 3px;
   min-width: 0;
-  flex: 1;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.chat-interruption-prompt,
+.chat-interruption-partial {
+  white-space: pre-wrap;
+}
+.chat-interruption-prompt {
+  font-weight: 600;
+  color: var(--ink);
+}
+.chat-interruption-partial {
+  color: var(--ink);
+}
+.chat-interruption-message {
+  color: var(--muted);
+}
+.chat-interruption-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.chat-interruption-actions > .ui-button,
+.chat-interruption-actions .resume-work-summary,
+.chat-interruption-actions .resume-work > .ui-button {
+  box-sizing: border-box;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  line-height: 1;
 }
 .resume-work {
   position: relative;
@@ -335,7 +369,6 @@
 }
 .resume-work-summary {
   display: inline-flex;
-  min-height: 32px;
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
@@ -395,19 +428,18 @@
 }
 @media (max-width: 720px) {
   .chat-approval-note {
+    width: calc(100% - 24px);
+    margin-inline: 12px;
+  }
+  .chat-approval-note .resume-work {
     flex-wrap: wrap;
-  }
-  .chat-approval-note > :first-child,
-  .chat-approval-note .resume-work {
-    flex-basis: 100%;
-  }
-  .chat-approval-note .resume-work {
-    justify-content: flex-end;
   }
 }
 .chat-approval-note a {
-  margin-inline-start: auto;
+  width: fit-content;
+  margin-top: 2px;
   color: var(--accent);
+  font-size: 12px;
 }
 .chat-workspace .composer {
   flex: none;

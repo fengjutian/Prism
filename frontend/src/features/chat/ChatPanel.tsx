@@ -625,29 +625,31 @@ export function ChatPanel({
               )}
               {interruptedReply && interruptedReply.conversationId === conversation.id && (
                 <div className="chat-approval-note" role="status">
-                  <div>
-                    <div style={{whiteSpace: "pre-wrap"}}>{interruptedReply.prompt}</div>
+                  <div className="chat-interruption-copy">
+                    <div className="chat-interruption-prompt">{interruptedReply.prompt}</div>
                     {interruptedReply.partial && (
-                      <div style={{whiteSpace: "pre-wrap"}}>{interruptedReply.partial}</div>
+                      <div className="chat-interruption-partial">{interruptedReply.partial}</div>
                     )}
-                    <div>{interruptedReply.message}</div>
+                    <div className="chat-interruption-message">{interruptedReply.message}</div>
                     {interruptedReply.logLookup && (
                       <Link to={`/run-logs?id=${encodeURIComponent(interruptedReply.logLookup)}`}>
                         {t("查看运行日志")}
                       </Link>
                     )}
                   </div>
-                  {interruptedReply.retry && (
-                    <Button disabled={busy || preparing} onClick={interruptedReply.retry}>
-                      {interruptedReply.actionLabel ?? t("重试")}
-                    </Button>
-                  )}
-                  <ResumeWork
-                    key={conversation.id}
-                    id={conversation.id}
-                    disabled={busy || preparing}
-                    send={(text) => send(undefined, undefined, text)}
-                  />
+                  <div className="chat-interruption-actions">
+                    {interruptedReply.retry && (
+                      <Button disabled={busy || preparing} onClick={interruptedReply.retry}>
+                        {interruptedReply.actionLabel ?? t("重试")}
+                      </Button>
+                    )}
+                    <ResumeWork
+                      key={conversation.id}
+                      id={conversation.id}
+                      disabled={busy || preparing}
+                      send={(text) => send(undefined, undefined, text)}
+                    />
+                  </div>
                 </div>
               )}
               {!messages.length &&
