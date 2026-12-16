@@ -147,16 +147,21 @@ export function ChatPanel({
   const [distilling, setDistilling] = useState(false);
   const [distillNote, setDistillNote] = useState("");
   const [workDirectory, setWorkDirectory] = useState("");
+  const workDirectoryAgentId = useRef(activeAgent?.id ?? null);
+  const workDirectoriesByAgent = useRef(new Map<string, string>());
   const [choosingWorkDirectory, setChoosingWorkDirectory] = useState(false);
   const [selection, setSelection] = useState<{conversationId: string; items: Artifact[]} | null>(null);
 
   useEffect(() => {
     if (!isTauri()) return;
     let active = true;
+    const agentId = workDirectoryAgentId.current;
     void import("@tauri-apps/api/core")
       .then(({invoke}) => invoke<string | null>("get_local_directory"))
       .then((path) => {
-        if (active) setWorkDirectory(path ?? "");
+        if (!active || workDirectoryAgentId.current !== agentId) return;
+        if (agentId && path) workDirectoriesByAgent.current.set(agentId, path);
+        setWorkDirectory(path ?? "");
       })
       .catch(() => undefined);
     return () => {
@@ -164,8 +169,15 @@ export function ChatPanel({
     };
   }, []);
 
+  useEffect(() => {
+    const nextAgentId = activeAgent?.id ?? null;
+    workDirectoryAgentId.current = nextAgentId;
+    setWorkDirectory(nextAgentId ? (workDirectoriesByAgent.current.get(nextAgentId) ?? "") : "");
+  }, [activeAgent?.id]);
+
   async function chooseWorkDirectory() {
     if (!activeAgent || !isTauri() || choosingWorkDirectory) return;
+    const agentId = activeAgent.id;
     setChoosingWorkDirectory(true);
     try {
       const {invoke} = await import("@tauri-apps/api/core");
@@ -174,7 +186,10 @@ export function ChatPanel({
       const access = activeAgent.local_directory_access === "edit" ? "edit" : "read";
       const saved = await api.updateAgent(activeAgent.id, {local_directory_access: access});
       upsertAgent(saved);
-      setWorkDirectory(path);
+      workDirectoriesByAgent.current.clear();
+      workDirectoriesByAgent.current.set(agentId, path);
+      setWorkDirectory(workDirectoryAgentId.current === agentId ? path : "");
+      if (workDirectoryAgentId.current !== agentId) return;
       setNotice(t("已为当前 Agent 授权工作目录：{0}", path));
     } catch (error) {
       handleUiError(error);
