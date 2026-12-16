@@ -68,17 +68,18 @@
 }
 .composer .composer-footer {
   align-items: center;
-  margin-top: 8px;
+  margin-top: 6px;
   flex-wrap: nowrap;
 }
 .composer-workdir-path {
   display: flex;
   align-items: center;
+  width: fit-content;
   gap: 6px;
   min-width: 0;
-  max-width: 100%;
-  margin-top: 6px;
-  padding: 4px 8px;
+  max-width: min(360px, 100%);
+  margin-top: 4px;
+  padding: 3px 7px;
   border-radius: 6px;
   background: var(--subtle);
   color: var(--muted);
@@ -405,8 +406,8 @@
   padding: 0;
   border: 0;
   background: transparent;
-  font-size: 1rem;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.55;
 }
 .composer .cs-message-input__content-editor-wrapper,
 .composer .cs-message-input__content-editor-container,
@@ -417,11 +418,11 @@
   font-family: inherit;
 }
 .composer .cs-message-input__content-editor-wrapper {
-  padding: 8px 6px;
+  padding: 5px 4px;
 }
 .composer .cs-message-input__content-editor {
-  min-height: 40px;
-  max-height: 12rem;
+  min-height: 32px;
+  max-height: 10rem;
   overflow: auto;
   font-size: inherit;
   line-height: inherit;

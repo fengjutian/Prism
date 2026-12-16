@@ -23,12 +23,13 @@
 }
 .chat-message-list .cs-message--incoming {
   /* 助手回复经常是长篇 Markdown，使用完整内容列，避免文档被挤成窄气泡。 */
-  width: 100%;
+  width: min(920px, 100%);
   max-width: 100%;
 }
 .chat-message-list .cs-message--outgoing {
   align-self: flex-end;
   margin-left: auto;
+  max-width: min(68%, 620px);
   justify-content: flex-end;
 }
 
@@ -62,7 +63,7 @@
 }
 .chat-message-list .cs-message--incoming .cs-message__content-wrapper {
   width: fit-content;
-  max-width: min(880px, calc(100% - 34px));
+  max-width: calc(100% - 34px);
 }
 .chat-reply-with-tools {
   position: relative;
@@ -78,15 +79,15 @@
 }
 .chat-message-list .cs-message__content {
   margin-top: 0;
-  padding: 11px 14px;
+  padding: 9px 12px;
   border: 1px solid var(--line);
   border-radius: 12px 12px 12px 3px;
   background: var(--subtle);
   color: var(--ink);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 1.7;
+  line-height: 1.65;
   /* Markdown 自己处理换行，不能再让容器保留原始空白 */
   white-space: normal;
   overflow-wrap: anywhere;
@@ -98,7 +99,7 @@
 }
 .chat-message-list .cs-message--incoming .cs-message__content {
   width: 100%;
-  padding: 8px 0 18px;
+  padding: 6px 0 14px;
   border: 0;
   background: transparent;
 }
@@ -120,7 +121,7 @@
 
 /* 发送者与时间：kit 默认只在连续消息的第一条显示，这里每条都显示 */
 .chat-message-list .cs-message__header {
-  margin: 0 0 5px;
+  margin: 0 0 4px;
   padding: 0;
   background: none;
   font-size: 11px;
@@ -199,6 +200,7 @@
 /* 运行中的气泡：左侧加一条细线表示还在生成 */
 .chat-message-list .cs-message.is-live .cs-message__content {
   position: relative;
+  padding-inline-start: 10px;
 }
 .chat-message-list .cs-message.is-live .cs-message__content::before {
   content: "";

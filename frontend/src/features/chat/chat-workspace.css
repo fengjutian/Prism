@@ -219,13 +219,13 @@
   height: 26px;
   padding: 0;
 }
-.chat-workspace .chat-transcript,
-.chat-workspace .composer {
+.chat-workspace .chat-transcript {
   width: 100%;
   margin-inline: auto;
 }
 .chat-workspace .messages {
-  padding: 18px clamp(16px, 2.4vw, 36px) 24px;
+  gap: 14px;
+  padding: 22px clamp(20px, 3vw, 48px) 28px;
 }
 .chat-tool-toggle {
   display: grid;
@@ -362,10 +362,13 @@
 }
 .chat-workspace .composer {
   flex: none;
-  margin: 0 12px 12px;
+  box-sizing: border-box;
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto 14px;
+  padding: 10px 12px;
   border-color: color-mix(in srgb, var(--input-line) 82%, transparent);
-  border-radius: 14px;
-  box-shadow: 0 8px 24px rgb(15 23 42 / 7%);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgb(15 23 42 / 6%);
 }
 .chat-workspace .chat:has(> .welcome) {
   background: var(--subtle);

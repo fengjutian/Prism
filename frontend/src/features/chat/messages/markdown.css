@@ -2,8 +2,8 @@
 
 .markdown {
   min-width: 0;
-  font-size: 15px;
-  line-height: 1.78;
+  font-size: 14px;
+  line-height: 1.7;
   color: var(--ink);
   overflow-wrap: anywhere;
   text-wrap: pretty;
@@ -16,7 +16,7 @@
 }
 
 .markdown p {
-  margin: 0 0 0.85em;
+  margin: 0 0 0.72em;
 }
 .markdown p:last-child {
   margin-bottom: 0;
