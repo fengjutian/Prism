@@ -23,7 +23,7 @@ def test_invalid_tool_names_are_mapped_without_mutating_canonical_input():
     adapted = ModelProtocolAdapter().adapt(messages=messages, tools=tools)
     wire_name = adapted.tools[0]["function"]["name"]
 
-    assert wire_name.startswith("oaos_")
+    assert wire_name.startswith("prism_")
     assert wire_name.replace("_", "").isalnum()
     assert adapted.messages[0]["tool_calls"][0]["function"]["name"] == wire_name
     assert adapted.restore_tool_name(wire_name) == "browser.click"

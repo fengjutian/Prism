@@ -162,7 +162,7 @@ def _fetch_latest_version(url: str) -> str:
         timeout=settings.update_check_timeout_seconds,
         headers={
             "Accept": "application/vnd.github+json",
-            "User-Agent": "open-agent-os",
+            "User-Agent": "prism",
         },
     )
     response.raise_for_status()

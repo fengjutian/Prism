@@ -93,7 +93,7 @@ async def agent_mcp(
         result: dict[str, Any] = {
             "protocolVersion": version if isinstance(version, str) and version in PROTOCOLS else "2025-03-26",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "open-agent-os", "version": "1.0"},
+            "serverInfo": {"name": "prism", "version": "1.0"},
         }
     elif method == "ping":
         result = {}

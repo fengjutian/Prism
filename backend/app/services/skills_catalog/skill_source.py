@@ -196,7 +196,7 @@ def _opener() -> urllib.request.OpenerDirector:
 def _download(url: str, target: Path) -> None:
     """下载一个文件到 target，带体积上限。"""
     _assert_public_url(url)
-    request = urllib.request.Request(url, headers={"User-Agent": "open-agent-os-skill-source/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "prism-skill-source/1.0"})
     total = 0
     try:
         with _opener().open(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response, target.open("wb") as output:

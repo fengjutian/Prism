@@ -18,6 +18,7 @@ def test_memory_archive_round_trip_is_scoped_and_skips_duplicates(client, agent)
     assert response.status_code == 200
     assert "attachment" in response.headers["content-disposition"]
     archive = response.json()
+    assert archive["format"] == "prism.agent-memories"
     assert archive["memories"] == [{"content": "private", "tags": ["tag"], "sensitivity": "L1"}]
 
     path = f"/api/v1/agents/{target['id']}/memories/import"
@@ -26,6 +27,19 @@ def test_memory_archive_round_trip_is_scoped_and_skips_duplicates(client, agent)
     items = client.get("/api/v1/memories", params={"q": "private"}).json()["items"]
     assert {item["agent_id"] for item in items} == {agent["id"], target["id"]}
     assert all(item["source_conversation_id"] is None for item in items)
+
+
+def test_memory_archive_accepts_legacy_product_format(client, agent):
+    archive = {
+        "format": "open-agent-os.agent-memories",
+        "version": 1,
+        "memories": [{"content": f"legacy-{uuid4().hex}"}],
+    }
+
+    response = client.post(f"/api/v1/agents/{agent['id']}/memories/import", json=archive)
+
+    assert response.status_code == 200
+    assert response.json() == {"created": 1, "skipped": 0}
 
 
 def test_memory_archive_routes_enforce_permissions_and_tenant(client, agent, make_key, tenant_key):
@@ -46,7 +60,7 @@ def test_memory_archive_rejects_invalid_and_large_payloads(client, agent, monkey
     marker = f"reject-{uuid4().hex}"
     path = f"/api/v1/agents/{agent['id']}/memories/import"
     archive = {
-        "format": "open-agent-os.agent-memories",
+        "format": "prism.agent-memories",
         "version": 1,
         "memories": [{"content": marker}, {"content": " "}],
     }

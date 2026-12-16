@@ -38,7 +38,7 @@ class AdaptedRequest:
 class ModelProtocolAdapter:
     """Translate canonical requests to a provider-safe wire representation."""
 
-    _ALIAS_PREFIX = "oaos_"
+    _ALIAS_PREFIX = "prism_"
 
     def __init__(self, capabilities: ProtocolCapabilities | None = None) -> None:
         self.capabilities = capabilities or ProtocolCapabilities()

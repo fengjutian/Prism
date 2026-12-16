@@ -136,7 +136,7 @@ def memory_mcp(
         result: dict[str, Any] = {
             "protocolVersion": version if isinstance(version, str) and version in PROTOCOLS else "2025-03-26",
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "open-agent-os-memory", "version": "1.0"},
+            "serverInfo": {"name": "prism-memory", "version": "1.0"},
         }
     elif method == "ping":
         result = {}

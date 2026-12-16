@@ -33,7 +33,7 @@ from app.services.governance import sensitivity
 
 logger = logging.getLogger(__name__)
 
-ARCHIVE_FORMAT = "open-agent-os.agent-memories"
+ARCHIVE_FORMAT = "prism.agent-memories"
 ARCHIVE_VERSION = 1
 
 

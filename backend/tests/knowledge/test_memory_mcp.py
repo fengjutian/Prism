@@ -14,7 +14,7 @@ def test_initialize_negotiates_protocol(client):
     assert response.status_code == 200
     body = response.json()
     assert body["result"]["protocolVersion"] == "2025-06-18"
-    assert body["result"]["serverInfo"]["name"] == "open-agent-os-memory"
+    assert body["result"]["serverInfo"]["name"] == "prism-memory"
 
 
 def test_tools_list_exposes_memory_tools(client):

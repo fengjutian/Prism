@@ -30,7 +30,7 @@ class PortableMemory(BaseModel):
 
 class MemoryArchive(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    format: Literal["open-agent-os.agent-memories"]
+    format: Literal["prism.agent-memories", "open-agent-os.agent-memories"]
     version: Literal[1]
     memories: list[PortableMemory]
 
