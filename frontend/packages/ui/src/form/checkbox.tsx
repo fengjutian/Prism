@@ -1,5 +1,5 @@
 import {Checkbox as BaseCheckbox} from "@base-ui/react/checkbox";
-import {Check} from "lucide-react";
+import {Check, Minus} from "lucide-react";
 import type {ReactNode} from "react";
 import {cx} from "../internal/cx";
 
@@ -7,6 +7,7 @@ export function Checkbox({
   checked,
   onChange,
   onCheckedChange,
+  indeterminate,
   disabled,
   children,
   className,
@@ -14,6 +15,7 @@ export function Checkbox({
   checked?: boolean;
   onChange?: (event: {target: {checked: boolean}}) => void;
   onCheckedChange?: (checked: boolean) => void;
+  indeterminate?: boolean;
   disabled?: boolean;
   children?: ReactNode;
   className?: string;
@@ -24,6 +26,7 @@ export function Checkbox({
     <label className={cx("ui-checkbox", disabled && "is-disabled", className)}>
       <BaseCheckbox.Root
         checked={checked}
+        indeterminate={indeterminate}
         disabled={disabled}
         onCheckedChange={(next) => {
           onChange?.({target: {checked: next}});
@@ -31,7 +34,7 @@ export function Checkbox({
         }}
       >
         <BaseCheckbox.Indicator>
-          <Check size={12} />
+          {indeterminate ? <Minus size={12} /> : <Check size={12} />}
         </BaseCheckbox.Indicator>
       </BaseCheckbox.Root>
       {children != null ? <span>{children}</span> : null}

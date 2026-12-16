@@ -1,7 +1,7 @@
 import {Popover as BasePopover} from "@base-ui/react/popover";
 import {ContextMenu as BaseContextMenu} from "@base-ui/react/context-menu";
 import {Search} from "lucide-react";
-import {useMemo, useState, type ReactNode} from "react";
+import {useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode} from "react";
 import {Input} from "../form/input";
 import {cx} from "../internal/cx";
 
@@ -85,6 +85,7 @@ export type CommandMenuProps = {
   emptyText?: ReactNode;
   trigger?: ReactNode;
   title?: ReactNode;
+  shortcut?: string;
 };
 export function CommandMenu({
   open,
@@ -95,8 +96,11 @@ export function CommandMenu({
   emptyText = "No commands found",
   trigger,
   title,
+  shortcut,
 }: CommandMenuProps) {
   const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return needle
@@ -108,11 +112,15 @@ export function CommandMenu({
         )
       : commands;
   }, [commands, query]);
+  useEffect(() => { setActive(0); }, [query]);
+  useEffect(() => { if (!shortcut) return; const listener = (event: globalThis.KeyboardEvent) => { const keys = shortcut.toLowerCase().split("+"); const matches = keys.every((key) => key === "mod" ? event.ctrlKey || event.metaKey : key === "shift" ? event.shiftKey : key === "alt" ? event.altKey : event.key.toLowerCase() === key); if (matches) {event.preventDefault(); onOpenChange?.(!open);} }; addEventListener("keydown", listener); return () => removeEventListener("keydown", listener); }, [shortcut, onOpenChange, open]);
+  const keydown = (event: KeyboardEvent) => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); const direction = event.key === "ArrowDown" ? 1 : -1; let next = active; do next = (next + direction + visible.length) % visible.length; while (visible[next]?.disabled && next !== active); setActive(next); itemRefs.current[next]?.focus(); } if (event.key === "Home") {event.preventDefault(); setActive(0); itemRefs.current[0]?.focus();} if (event.key === "End") {event.preventDefault(); const next = visible.length - 1; setActive(next); itemRefs.current[next]?.focus();} if (event.key === "Escape") onOpenChange?.(false); };
   const content = (
     <div
       className="ui-command-menu"
       role="dialog"
       aria-label={typeof title === "string" ? title : "Command menu"}
+      onKeyDown={keydown}
     >
       {title && <div className="ui-command-title">{title}</div>}
       <Input
@@ -126,11 +134,13 @@ export function CommandMenu({
         {visible.length === 0 ? (
           <div className="ui-command-empty">{emptyText}</div>
         ) : (
-          visible.map((item) => (
+          visible.map((item, index) => (
             <button
               type="button"
               role="option"
               aria-selected="false"
+              tabIndex={index === active ? 0 : -1}
+              ref={(node) => { itemRefs.current[index] = node; }}
               key={item.key}
               disabled={item.disabled}
               className="ui-command-item"
