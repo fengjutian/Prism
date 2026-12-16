@@ -6,6 +6,7 @@ import {api} from "../../api";
 import type {BrowserSession} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {LiveBrowserPreview} from "./LiveBrowserPreview";
+import "./browser-sessions.css";
 
 /** 秒数 → 人话：90 → 1分30秒。面板上只看量级，不需要精确到毫秒。 */
 function duration(seconds: number): string {
@@ -78,7 +79,7 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   }
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-page browser-sessions-page">
       <Space wrap style={{marginBottom: 12}}>
         <Button onClick={reload} disabled={busy || loading}>
           {t("刷新")}
