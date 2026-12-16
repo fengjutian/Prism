@@ -270,6 +270,12 @@ export function ChatComposer({
           }}
         />
       </div>
+      {workDirectory && (
+        <div className="composer-workdir-path" title={workDirectory}>
+          <FolderOpen size={14} aria-hidden="true" />
+          <span className="composer-workdir-path-text">{workDirectory}</span>
+        </div>
+      )}
       {attachmentError && (
         <p className="no" role="alert">
           {attachmentError}

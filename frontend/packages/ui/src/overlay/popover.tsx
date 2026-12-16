@@ -1,5 +1,6 @@
 import {Popover as BasePopover} from "@base-ui/react/popover";
 import {ContextMenu as BaseContextMenu} from "@base-ui/react/context-menu";
+import {Dialog as BaseDialog} from "@base-ui/react/dialog";
 import {Search} from "lucide-react";
 import {useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode} from "react";
 import {Input} from "../form/input";
@@ -168,14 +169,19 @@ export function CommandMenu({
     }
     if (event.key === "Escape") changeOpen(false);
   };
-  const content = (
+  const content = (dialog = false) => (
     <div
       className="ui-command-menu"
-      role="dialog"
+      role={dialog ? "group" : "dialog"}
       aria-label={typeof title === "string" ? title : "Command menu"}
       onKeyDown={keydown}
     >
-      {title && <div className="ui-command-title">{title}</div>}
+      {title &&
+        (dialog ? (
+          <BaseDialog.Title className="ui-command-title">{title}</BaseDialog.Title>
+        ) : (
+          <div className="ui-command-title">{title}</div>
+        ))}
       <Input
         autoFocus
         value={query}
@@ -219,10 +225,20 @@ export function CommandMenu({
       </div>
     </div>
   );
-  if (!trigger) return actualOpen ? content : null;
+  if (!trigger)
+    return (
+      <BaseDialog.Root open={actualOpen} onOpenChange={changeOpen}>
+        <BaseDialog.Portal>
+          <BaseDialog.Backdrop className="ui-command-backdrop" />
+          <BaseDialog.Popup className="ui-command-dialog" aria-label={!title ? "Command menu" : undefined}>
+            {content(true)}
+          </BaseDialog.Popup>
+        </BaseDialog.Portal>
+      </BaseDialog.Root>
+    );
   return (
     <Popover trigger={trigger} open={actualOpen} onOpenChange={changeOpen} className="ui-command-popover">
-      {content}
+      {content()}
     </Popover>
   );
 }

@@ -132,7 +132,9 @@ describe("ChatComposer 的会话工具栏", () => {
       onChooseWorkDirectory: choose,
     });
     const trigger = container.querySelector('button[aria-label="选择工作目录"]') as HTMLButtonElement;
+    const path = container.querySelector(".composer-workdir-path");
     expect(trigger.title).toContain("D:/github/example");
+    expect(path?.textContent).toBe("D:/github/example");
     await act(async () => trigger.click());
     expect(choose).toHaveBeenCalledOnce();
   });

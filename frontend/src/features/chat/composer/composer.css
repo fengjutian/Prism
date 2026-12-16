@@ -71,6 +71,30 @@
   margin-top: 8px;
   flex-wrap: nowrap;
 }
+.composer-workdir-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.composer-workdir-path svg {
+  flex: none;
+  color: var(--accent);
+}
+.composer-workdir-path-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .composer-actions {
   display: flex;
   align-items: center;

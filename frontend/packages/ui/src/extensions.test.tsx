@@ -95,7 +95,10 @@ describe("extended Prism UI components", () => {
         ]}
       />,
     );
-    const first = container.querySelector<HTMLButtonElement>(".ui-command-item");
+    const dialog = document.querySelector<HTMLElement>(".ui-command-dialog");
+    expect(dialog).not.toBeNull();
+    expect(container.querySelector(".ui-command-menu")).toBeNull();
+    const first = dialog?.querySelector<HTMLButtonElement>(".ui-command-item");
     first?.focus();
     await act(async () =>
       first?.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true})),
