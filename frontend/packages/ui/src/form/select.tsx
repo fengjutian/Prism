@@ -82,7 +82,7 @@ export function Select({
           className={cx("ui-select-trigger", `ui-select-${size}`)}
           aria-label={ariaLabel ?? label}
         >
-          <BaseSelect.Value placeholder={placeholder}>
+          <BaseSelect.Value className="ui-select-value" placeholder={placeholder}>
             {(selectedValue) => {
               const values = Array.isArray(selectedValue) ? selectedValue : [selectedValue];
               const text = values

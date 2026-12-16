@@ -58,12 +58,13 @@
   flex-basis: 100%;
 }
 .composer .composer-footer {
-  align-items: end;
+  align-items: center;
   margin-top: 8px;
+  flex-wrap: nowrap;
 }
 .composer-actions {
   display: flex;
-  align-items: end;
+  align-items: center;
   gap: 10px;
   flex: 1 1 auto;
   min-width: 0;
@@ -76,29 +77,31 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   min-width: 0;
 }
-.composer-tools .ctl-select-trigger {
+.composer-tools > .ui-select {
+  flex: 0 0 96px;
+  width: 96px;
+}
+.composer-tools .ui-select-trigger {
   width: auto;
   min-height: 34px;
+  height: 34px;
 }
-.composer-mode-popup.ctl-select-popup {
+.composer-mode-popup.ui-select-popup {
   width: 140px;
   max-width: var(--available-width);
 }
-.composer-mode-popup .ctl-select-item {
+.composer-mode-popup .ui-select-option {
   white-space: nowrap;
   min-height: 34px;
 }
-.composer-mode-popup .ctl-select-item[data-selected] {
+.composer-mode-popup .ui-select-option.is-selected {
   background: var(--accent-soft);
 }
-.composer-mode-popup .ctl-select-item > :last-child {
+.composer-mode-popup .ui-select-option > :last-child {
   flex-shrink: 0;
-}
-.composer .composer-footer {
-  flex-wrap: wrap;
 }
 /* 发送区（终端入口 + 发送）作为一组贴右边，两组动作之间留出可伸缩的空隙。 */
 .composer-send-group {
@@ -113,19 +116,22 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex: none;
+  flex-wrap: nowrap;
   min-width: 0;
 }
 /* 模型下拉：模型名（如 local:minimax:MiniMax-M3.1-Flash）比模式名长得多，单独限宽 */
 .composer-model {
   display: inline-flex;
+  flex: 0 0 220px;
   min-width: 0;
-  max-width: 260px;
+  width: 220px;
+  max-width: 220px;
 }
-.composer-model .ctl-select-trigger {
-  max-width: 260px;
+.composer-model .ui-select-trigger {
+  max-width: 220px;
 }
-.composer-model .ctl-select-trigger > * {
+.composer-model .ui-select-value {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
