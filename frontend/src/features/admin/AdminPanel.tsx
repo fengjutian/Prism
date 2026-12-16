@@ -14,7 +14,18 @@ import {
   Tag,
   Typography,
 } from "@ui/kit";
-import {LayoutDashboard, Building2, FileText, UserCog} from "lucide-react";
+import {
+  Activity,
+  Building2,
+  FileKey2,
+  FileText,
+  LayoutDashboard,
+  PackageOpen,
+  ScrollText,
+  UserCog,
+  Users,
+  Wrench,
+} from "lucide-react";
 import type {TableColumnsType} from "@ui/kit";
 import {api} from "../../api";
 import type {
@@ -346,7 +357,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
   }
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-page admin-page">
       <Tabs
         className="workspace-tabs"
         activeKey={activeTab}
@@ -362,19 +373,57 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
             icon: <LayoutDashboard className="workspace-tab-icon" aria-hidden="true" />,
             label: t("平台概览"),
             children: (
-              <Card size="small">
+              <Card size="small" className="admin-overview-card">
                 {overview ? (
-                  <div className="stack">
-                    <Space size={[24, 16]} wrap>
+                  <div className="admin-overview-grid">
+                    <div className="admin-stat admin-stat-primary">
+                      <span className="admin-stat-icon">
+                        <Building2 aria-hidden="true" />
+                      </span>
                       <Statistic title={t("租户")} value={overview.tenants} />
+                    </div>
+                    <div className="admin-stat admin-stat-success">
+                      <span className="admin-stat-icon">
+                        <Activity aria-hidden="true" />
+                      </span>
                       <Statistic title={t("启用租户")} value={overview.active_tenants} />
+                    </div>
+                    <div className="admin-stat">
+                      <span className="admin-stat-icon">
+                        <FileKey2 aria-hidden="true" />
+                      </span>
                       <Statistic title={t("密钥")} value={overview.api_keys} />
+                    </div>
+                    <div className="admin-stat">
+                      <span className="admin-stat-icon">
+                        <Users aria-hidden="true" />
+                      </span>
                       <Statistic title={t("成员")} value={overview.memberships} />
+                    </div>
+                    <div className="admin-stat">
+                      <span className="admin-stat-icon">
+                        <Wrench aria-hidden="true" />
+                      </span>
                       <Statistic title={t("工具定义")} value={overview.tool_definitions} />
+                    </div>
+                    <div className="admin-stat">
+                      <span className="admin-stat-icon">
+                        <LayoutDashboard aria-hidden="true" />
+                      </span>
                       <Statistic title={t("运行")} value={overview.runs} />
+                    </div>
+                    <div className="admin-stat">
+                      <span className="admin-stat-icon">
+                        <PackageOpen aria-hidden="true" />
+                      </span>
                       <Statistic title={t("产物")} value={overview.artifacts} />
+                    </div>
+                    <div className="admin-stat">
+                      <span className="admin-stat-icon">
+                        <ScrollText aria-hidden="true" />
+                      </span>
                       <Statistic title={t("审计记录")} value={overview.audit_logs} />
-                    </Space>
+                    </div>
                   </div>
                 ) : (
                   <Typography.Text type="secondary">{t("加载中…")}</Typography.Text>

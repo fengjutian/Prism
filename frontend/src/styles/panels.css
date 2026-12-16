@@ -1267,8 +1267,108 @@ button.artifact-thumb:hover {
   box-shadow: 0 5px 14px rgba(8, 127, 91, 0.16);
 }
 
+/* 平台概览：指标使用独立卡片建立清晰层级，避免数字挤在页面左上角。 */
+.admin-page .admin-overview-card,
+.admin-page .admin-overview-card > .ui-card-body {
+  min-height: 100%;
+}
+.admin-page .admin-overview-card > .ui-card-body {
+  padding: clamp(20px, 3vw, 36px);
+  background:
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--accent-soft) 55%, transparent) 0, transparent 34%),
+    var(--surface);
+}
+.admin-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  gap: 14px;
+  max-width: 1120px;
+}
+.admin-stat {
+  position: relative;
+  min-height: 132px;
+  padding: 20px;
+  border: 1px solid var(--card-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 96%, var(--subtle));
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.admin-stat:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--card-line));
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
+  transform: translateY(-2px);
+}
+.admin-stat-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  color: var(--muted);
+  background: var(--subtle);
+}
+.admin-stat-icon svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+.admin-stat-primary .admin-stat-icon {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.admin-stat-success .admin-stat-icon {
+  color: #15803d;
+  background: color-mix(in srgb, #22c55e 13%, var(--surface));
+}
+.admin-stat .ui-statistic-title {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.admin-stat .ui-statistic-content {
+  color: var(--ink);
+  font-size: clamp(24px, 2.2vw, 32px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+@media (max-width: 1000px) {
+  .admin-overview-grid {
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .admin-page .admin-overview-card > .ui-card-body {
+    padding: 16px;
+  }
+  .admin-overview-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-stat {
+    min-height: 112px;
+  }
+}
+
 /* 运行日志：密集数据使用清晰的列布局，展开后再显示原始载荷。 */
+.workspace-main > .workspace-page.run-logs-page {
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  align-content: stretch;
+  overflow: hidden;
+}
+.run-logs-card {
+  height: 100%;
+  min-height: 0;
+}
 .run-logs-card > .ui-card-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
   padding: 0;
 }
 .run-logs-heading {
@@ -1357,7 +1457,30 @@ button.artifact-thumb:hover {
   text-transform: uppercase;
 }
 .run-log-list {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 0 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--input-line) transparent;
+}
+.run-log-list::-webkit-scrollbar {
+  width: 8px;
+}
+.run-log-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.run-log-list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--input-line);
+  background-clip: padding-box;
+}
+.run-log-list::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+  background-clip: padding-box;
 }
 .run-log-list .ui-collapse-header {
   min-height: 52px;
@@ -1425,11 +1548,13 @@ button.artifact-thumb:hover {
 }
 .run-log-loading {
   display: grid;
-  min-height: 240px;
+  flex: 1 1 auto;
+  min-height: 0;
   place-items: center;
 }
 .run-log-pagination {
   display: flex;
+  flex: 0 0 auto;
   justify-content: flex-end;
   padding: 14px 24px;
   border-top: 1px solid var(--line);
