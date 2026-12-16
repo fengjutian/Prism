@@ -1,67 +1,9 @@
-/** 从 kit.tsx 拆出的浮层分组：对外仍由 `@ui/kit` 统一导出。 */
-import {useRef, useState} from "react";
+import {Popover as BasePopover} from "@base-ui/react/popover";
 import type {ReactNode} from "react";
 import {Button} from "../form/button";
-import {Floating} from "../internal/Floating";
 import {useUiLocale} from "../internal/locale";
 
-export function Popconfirm({
-  title,
-  description,
-  onConfirm,
-  okText,
-  cancelText,
-  danger = false,
-  children,
-  disabled,
-}: {
-  title?: ReactNode;
-  description?: ReactNode;
-  onConfirm?: () => void;
-  okText?: ReactNode;
-  cancelText?: ReactNode;
-  danger?: boolean;
-  children: ReactNode;
-  disabled?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const anchorRef = useRef<HTMLSpanElement | null>(null);
+export function Popconfirm({title, description, onConfirm, okText, cancelText, danger = false, children, disabled}: {title?: ReactNode; description?: ReactNode; onConfirm?: () => void; okText?: ReactNode; cancelText?: ReactNode; danger?: boolean; children: ReactNode; disabled?: boolean}) {
   const locale = useUiLocale();
-  return (
-    <span
-      ref={anchorRef}
-      className="ui-popconfirm-anchor"
-      onClick={() => {
-        if (!disabled) setOpen(true);
-      }}
-    >
-      {children}
-      <Floating
-        anchor={anchorRef.current}
-        open={open}
-        onClose={() => setOpen(false)}
-        className="ui-popconfirm"
-        width={240}
-      >
-        <div className="ui-popconfirm-title">{title}</div>
-        {description && <div className="ui-popconfirm-description">{description}</div>}
-        <div className="ui-popconfirm-actions">
-          <Button size="small" onClick={() => setOpen(false)}>
-            {cancelText ?? locale.cancel}
-          </Button>
-          <Button
-            size="small"
-            type="primary"
-            danger={danger}
-            onClick={() => {
-              setOpen(false);
-              onConfirm?.();
-            }}
-          >
-            {okText ?? locale.confirm}
-          </Button>
-        </div>
-      </Floating>
-    </span>
-  );
+  return <BasePopover.Root><BasePopover.Trigger disabled={disabled} render={<span className="ui-popconfirm-anchor" />}>{children}</BasePopover.Trigger><BasePopover.Portal><BasePopover.Positioner sideOffset={6}><BasePopover.Popup className="ui-popconfirm">{title && <div className="ui-popconfirm-title">{title}</div>}{description && <div className="ui-popconfirm-description">{description}</div>}<div className="ui-popconfirm-actions"><BasePopover.Close render={<Button size="small" />}>{cancelText ?? locale.cancel}</BasePopover.Close><BasePopover.Close render={<Button size="small" type="primary" danger={danger} onClick={onConfirm} />}>{okText ?? locale.ok}</BasePopover.Close></div></BasePopover.Popup></BasePopover.Positioner></BasePopover.Portal></BasePopover.Root>;
 }

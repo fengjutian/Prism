@@ -1,23 +1,8 @@
-import type {ChangeEvent, ReactNode} from "react";
+import {Checkbox as BaseCheckbox} from "@base-ui/react/checkbox";
+import {Check} from "lucide-react";
+import type {ReactNode} from "react";
 import {cx} from "../internal/cx";
 
-export function Checkbox({
-  checked,
-  onChange,
-  disabled,
-  children,
-  className,
-}: {
-  checked?: boolean;
-  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
-  disabled?: boolean;
-  children?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <label className={cx("ui-checkbox", disabled && "is-disabled", className)}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />
-      <span>{children}</span>
-    </label>
-  );
+export function Checkbox({checked, onChange, disabled, children, className}: {checked?: boolean; onChange?: (event: {target: {checked: boolean}}) => void; disabled?: boolean; children?: ReactNode; className?: string}) {
+  return <label className={cx("ui-checkbox", disabled && "is-disabled", className)}><BaseCheckbox.Root checked={checked} disabled={disabled} onCheckedChange={(next) => onChange?.({target: {checked: next}})}><BaseCheckbox.Indicator><Check size={12} /></BaseCheckbox.Indicator></BaseCheckbox.Root><span>{children}</span></label>;
 }

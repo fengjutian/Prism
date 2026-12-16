@@ -1,45 +1,9 @@
-/** 从 kit.tsx 拆出的分组模块：对外仍由 `@ui/kit` 统一导出。 */
-import {useState} from "react";
+import {Accordion as BaseAccordion} from "@base-ui/react/accordion";
+import {ChevronDown} from "lucide-react";
 import type {ReactNode} from "react";
 import {cx} from "../internal/cx";
-import {ChevronDown} from "lucide-react";
 
-export function Collapse({
-  items = [],
-  defaultActiveKey,
-  className,
-}: {
-  items: {key: string; label: ReactNode; children: ReactNode}[];
-  defaultActiveKey?: string | string[];
-  className?: string;
-}) {
-  const initial =
-    defaultActiveKey == null ? [] : Array.isArray(defaultActiveKey) ? defaultActiveKey : [defaultActiveKey];
-  const [open, setOpen] = useState<string[]>(initial);
-  return (
-    <div className={cx("ui-collapse", className)}>
-      {items.map((item) => (
-        <section key={item.key} className="ui-collapse-item">
-          <button
-            type="button"
-            className="ui-collapse-header"
-            aria-expanded={open.includes(item.key)}
-            onClick={() =>
-              setOpen((keys) =>
-                keys.includes(item.key) ? keys.filter((key) => key !== item.key) : [...keys, item.key],
-              )
-            }
-          >
-            {item.label}
-            <ChevronDown size={16} className="ui-collapse-arrow" />
-          </button>
-          {open.includes(item.key) && <div className="ui-collapse-body">{item.children}</div>}
-        </section>
-      ))}
-    </div>
-  );
+export function Collapse({items = [], defaultActiveKey, className}: {items: {key: string; label: ReactNode; children: ReactNode}[]; defaultActiveKey?: string | string[]; className?: string}) {
+  const initial = defaultActiveKey == null ? [] : Array.isArray(defaultActiveKey) ? defaultActiveKey : [defaultActiveKey];
+  return <BaseAccordion.Root multiple defaultValue={initial} className={cx("ui-collapse", className)}>{items.map((item) => <BaseAccordion.Item key={item.key} value={item.key} className="ui-collapse-item"><BaseAccordion.Header><BaseAccordion.Trigger className="ui-collapse-header">{item.label}<ChevronDown size={16} className="ui-collapse-arrow" /></BaseAccordion.Trigger></BaseAccordion.Header><BaseAccordion.Panel className="ui-collapse-body">{item.children}</BaseAccordion.Panel></BaseAccordion.Item>)}</BaseAccordion.Root>;
 }
-
-/* ------------------------------------------------------------------ */
-/* Overlays                                                            */
-/* ------------------------------------------------------------------ */

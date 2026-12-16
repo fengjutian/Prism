@@ -1,5 +1,5 @@
 import type {CSSProperties, ReactNode} from "react";
-import {Dialog as BaseDialog} from "@base-ui/react/dialog";
+import {Drawer as BaseDrawer} from "@base-ui/react/drawer";
 import {X} from "lucide-react";
 import {cx} from "../internal/cx";
 import {useUiLocale} from "../internal/locale";
@@ -31,17 +31,18 @@ export function Drawer({
 }) {
   const locale = useUiLocale();
   return (
-    <BaseDialog.Root
+    <BaseDrawer.Root
       open={open}
       onOpenChange={(next) => {
         if (!next) onClose?.();
       }}
     >
-      <BaseDialog.Portal keepMounted={destroyOnHidden === false}>
-        <BaseDialog.Backdrop className={cx("ui-drawer-backdrop", backdropClassName)} />
-        <BaseDialog.Popup className={cx("ui-drawer", `ui-drawer-${placement}`, className)} style={{width}}>
+      <BaseDrawer.Portal keepMounted={destroyOnHidden === false}>
+        <BaseDrawer.Backdrop className={cx("ui-drawer-backdrop", backdropClassName)} />
+        <BaseDrawer.Viewport>
+        <BaseDrawer.Popup className={cx("ui-drawer", `ui-drawer-${placement}`, className)} style={{width}} swipeDirection={placement === "left" ? "left" : "right"}>
           <header className="ui-drawer-head">
-            <BaseDialog.Title className="ui-drawer-title">{title}</BaseDialog.Title>
+            <BaseDrawer.Title className="ui-drawer-title">{title}</BaseDrawer.Title>
             {extra && <div className="ui-drawer-extra">{extra}</div>}
             <button type="button" className="ui-drawer-close" aria-label={locale.close} onClick={onClose}>
               <X size={18} />
@@ -50,8 +51,9 @@ export function Drawer({
           <div className="ui-drawer-body" style={styles?.body}>
             {children}
           </div>
-        </BaseDialog.Popup>
-      </BaseDialog.Portal>
-    </BaseDialog.Root>
+        </BaseDrawer.Popup>
+        </BaseDrawer.Viewport>
+      </BaseDrawer.Portal>
+    </BaseDrawer.Root>
   );
 }

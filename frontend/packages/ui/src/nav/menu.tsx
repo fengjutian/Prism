@@ -1,4 +1,5 @@
 import type {ReactNode} from "react";
+import {Collapsible as BaseCollapsible} from "@base-ui/react/collapsible";
 import {cx} from "../internal/cx";
 import {ChevronDown} from "lucide-react";
 
@@ -24,20 +25,15 @@ export function Menu({
         if (item.children) {
           const open = openKeys.includes(item.key);
           return (
-            <li key={item.key} className={cx("ui-menu-group", open && "is-open")}>
-              <button
+            <BaseCollapsible.Root key={item.key} open={open} onOpenChange={(next) => onOpenChange?.(next ? [...openKeys, item.key] : openKeys.filter((key) => key !== item.key))} render={<li className={cx("ui-menu-group", open && "is-open")} />}>
+              <BaseCollapsible.Trigger
                 type="button"
                 className="ui-menu-group-title"
-                aria-expanded={open}
-                onClick={() =>
-                  onOpenChange?.(open ? openKeys.filter((key) => key !== item.key) : [...openKeys, item.key])
-                }
               >
                 <span>{item.label}</span>
                 <ChevronDown size={15} className="ui-menu-chevron" />
-              </button>
-              {open && (
-                <ul className="ui-menu-sub">
+              </BaseCollapsible.Trigger>
+              <BaseCollapsible.Panel render={<ul className="ui-menu-sub" />}>
                   {item.children.map((child) => (
                     <li key={child.key}>
                       <button
@@ -51,9 +47,8 @@ export function Menu({
                       </button>
                     </li>
                   ))}
-                </ul>
-              )}
-            </li>
+              </BaseCollapsible.Panel>
+            </BaseCollapsible.Root>
           );
         }
         return (

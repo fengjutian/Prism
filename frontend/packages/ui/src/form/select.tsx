@@ -1,8 +1,6 @@
-/** 从 kit.tsx 拆出的表单分组：对外仍由 `@ui/kit` 统一导出。 */
-import {useCallback, useEffect, useRef, useState} from "react";
-import type {CSSProperties} from "react";
+import {Select as BaseSelect} from "@base-ui/react/select";
 import {Check, ChevronDown, LoaderCircle, X} from "lucide-react";
-import {createPortal} from "react-dom";
+import type {CSSProperties} from "react";
 import {cx} from "../internal/cx";
 import {useUiLocale} from "../internal/locale";
 import type {Option, Size} from "../internal/types";
@@ -17,6 +15,7 @@ export type SelectProps = {
   mode?: "multiple";
   style?: CSSProperties;
   className?: string;
+  popupClassName?: string;
   size?: Size;
   loading?: boolean;
   id?: string;
@@ -35,165 +34,68 @@ export function Select({
   mode,
   style,
   className,
+  popupClassName,
   size = "middle",
+  loading,
   id,
   label,
   "aria-label": ariaLabel,
-  loading,
 }: SelectProps) {
   const locale = useUiLocale();
-  const [open, setOpen] = useState(false);
-  const [rect, setRect] = useState<DOMRect | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const popupRef = useRef<HTMLDivElement | null>(null);
   const multiple = mode === "multiple";
-  const values: (string | number)[] = multiple
-    ? Array.isArray(value)
-      ? value
-      : []
-    : value === undefined || Array.isArray(value) || value === ""
-      ? []
-      : [value];
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const updateRect = useCallback(() => {
-    if (triggerRef.current) setRect(triggerRef.current.getBoundingClientRect());
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    updateRect();
-    const onScroll = () => updateRect();
-    window.addEventListener("resize", onScroll);
-    window.addEventListener("scroll", onScroll, true);
-    return () => {
-      window.removeEventListener("resize", onScroll);
-      window.removeEventListener("scroll", onScroll, true);
-    };
-  }, [open, updateRect]);
-
-  useEffect(() => {
-    if (!open) return;
-    const closeOnOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (rootRef.current?.contains(target) || popupRef.current?.contains(target)) return;
-      setOpen(false);
-    };
-    document.addEventListener("mousedown", closeOnOutside);
-    return () => document.removeEventListener("mousedown", closeOnOutside);
-  }, [open]);
-
-  function choose(next: string | number) {
-    if (multiple) {
-      const set = new Set<string | number>(values);
-      if (set.has(next)) set.delete(next);
-      else set.add(next);
-      onChange?.([...set]);
-    } else {
-      onChange?.(next);
-      setOpen(false);
-    }
-  }
-
-  const selectedLabels = options.filter((item) => values.includes(item.value));
-  const display =
-    selectedLabels.length === 0 ? (
-      <span className="ui-select-placeholder">{placeholder ?? locale.selectPlaceholder}</span>
-    ) : multiple ? (
-      <span className="ui-select-tags">
-        {selectedLabels.map((item) => (
-          <span className="ui-select-tag" key={item.value}>
-            {item.label}
-            <span
-              className="ui-select-tag-x"
-              role="button"
-              aria-label={locale.removeOption(String(item.label))}
-              onClick={(event) => {
-                event.stopPropagation();
-                choose(item.value);
-              }}
-            >
-              ×
-            </span>
-          </span>
-        ))}
-      </span>
-    ) : (
-      selectedLabels[0].label
-    );
-
+  const items = options.map((option) => ({...option, value: String(option.value)}));
+  const selected = multiple
+    ? (Array.isArray(value) ? value : []).map(String)
+    : value == null
+      ? null
+      : String(value);
+  const clear = () => onChange?.(multiple ? [] : undefined);
   return (
-    <div
-      ref={rootRef}
-      className={cx("ui-select", `ui-select-${size}`, disabled && "is-disabled", className)}
-      style={style}
-      id={id}
+    <BaseSelect.Root
+      items={items}
+      value={selected as any}
+      multiple={multiple}
+      disabled={disabled || loading}
+      onValueChange={(next) => {
+        if (multiple) onChange?.((next as string[]).map((item) => options.find((option) => String(option.value) === item)?.value ?? item));
+        else onChange?.(options.find((option) => String(option.value) === next)?.value ?? next);
+      }}
     >
-      <button
-        ref={triggerRef}
-        type="button"
-        className="ui-select-trigger"
-        disabled={disabled}
-        aria-haspopup="listbox"
-        aria-expanded={open}
+      <BaseSelect.Trigger
+        id={id}
+        style={style}
+        className={cx("ui-select-trigger", `ui-select-${size}`, className)}
         aria-label={ariaLabel ?? label}
-        onClick={() => setOpen((next) => !next)}
       >
-        <span className="ui-select-value">{display}</span>
-        <span className="ui-select-actions">
-          {loading ? <LoaderCircle className="ui-spin-icon" size={14} /> : null}
-          {allowClear && values.length > 0 && (
-            <span
-              className="ui-select-clear"
-              role="button"
-              aria-label={locale.clear}
-              onClick={(event) => {
-                event.stopPropagation();
-                onChange?.(multiple ? [] : undefined);
-              }}
-            >
-              <X size={14} />
-            </span>
-          )}
-          <ChevronDown size={16} aria-hidden="true" />
-        </span>
-      </button>
-      {open &&
-        rect &&
-        createPortal(
-          <div
-            ref={popupRef}
-            className="ui-select-popup"
-            role="listbox"
-            style={{
-              position: "fixed",
-              left: rect.left,
-              top: rect.bottom + 4,
-              minWidth: rect.width,
-              zIndex: 2200,
-            }}
-          >
-            {options.length === 0 && <div className="ui-select-empty">{locale.emptyOptions}</div>}
-            {options.map((item) => (
-              <button
-                type="button"
-                key={item.value}
-                role="option"
-                aria-selected={values.includes(item.value)}
-                disabled={item.disabled}
-                className={cx("ui-select-option", values.includes(item.value) && "is-selected")}
-                onClick={() => choose(item.value)}
-              >
-                <span>{item.label}</span>
-                {values.includes(item.value) && <Check size={15} aria-hidden="true" />}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
-    </div>
+        <BaseSelect.Value placeholder={placeholder}>
+          {(selectedValue) => {
+            const values = Array.isArray(selectedValue) ? selectedValue : [selectedValue];
+            const text = values
+              .filter((item) => item != null)
+              .map((item) => items.find((option) => option.value === item)?.label ?? String(item))
+              .join(", ");
+            return text || placeholder;
+          }}
+        </BaseSelect.Value>
+        {loading ? <LoaderCircle className="ui-spin-icon" size={14} /> : <BaseSelect.Icon><ChevronDown size={14} /></BaseSelect.Icon>}
+      </BaseSelect.Trigger>
+      {allowClear && (Array.isArray(selected) ? selected.length > 0 : selected != null) && (
+        <button type="button" className="ui-select-clear" aria-label={locale.clear} onClick={clear}><X size={13} /></button>
+      )}
+      <BaseSelect.Portal>
+        <BaseSelect.Positioner className="ui-select-positioner" sideOffset={4} alignItemWithTrigger={false}>
+          <BaseSelect.Popup className={cx("ui-select-popup", popupClassName)}>
+            <BaseSelect.List>
+              {items.map((item) => (
+                <BaseSelect.Item className="ui-select-option" key={item.value} value={item.value} disabled={item.disabled}>
+                  <BaseSelect.ItemText>{item.label}</BaseSelect.ItemText>
+                  <BaseSelect.ItemIndicator><Check size={14} /></BaseSelect.ItemIndicator>
+                </BaseSelect.Item>
+              ))}
+            </BaseSelect.List>
+          </BaseSelect.Popup>
+        </BaseSelect.Positioner>
+      </BaseSelect.Portal>
+    </BaseSelect.Root>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Checkbox / Switch / Slider / AutoComplete                           */
-/* ------------------------------------------------------------------ */
