@@ -18,16 +18,47 @@ export type UploadProps = {
   onReject?: (file: File, reason: "size") => void;
 };
 
-export function Upload({accept, multiple, disabled, beforeUpload, children, className, drag, onFiles, maxSize, onReject}: UploadProps) {
+export function Upload({
+  accept,
+  multiple,
+  disabled,
+  beforeUpload,
+  children,
+  className,
+  drag,
+  onFiles,
+  maxSize,
+  onReject,
+}: UploadProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const receive = (files: File[]) => {
-    const accepted = files.filter((file) => {if (maxSize != null && file.size > maxSize) {onReject?.(file, "size"); return false;} return true;});
+    const accepted = files.filter((file) => {
+      if (maxSize != null && file.size > maxSize) {
+        onReject?.(file, "size");
+        return false;
+      }
+      return true;
+    });
     for (const file of accepted) beforeUpload?.(file);
     onFiles?.(accepted);
   };
   return (
-    <span className={cx("ui-upload", drag && "ui-upload-drag", dragging && "is-dragging", className)} onDragOver={(event) => {if (!drag || disabled) return; event.preventDefault(); setDragging(true);}} onDragLeave={() => setDragging(false)} onDrop={(event) => {if (!drag || disabled) return; event.preventDefault(); setDragging(false); receive([...event.dataTransfer.files]);}}>
+    <span
+      className={cx("ui-upload", drag && "ui-upload-drag", dragging && "is-dragging", className)}
+      onDragOver={(event) => {
+        if (!drag || disabled) return;
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(event) => {
+        if (!drag || disabled) return;
+        event.preventDefault();
+        setDragging(false);
+        receive([...event.dataTransfer.files]);
+      }}
+    >
       <input
         ref={inputRef}
         type="file"

@@ -48,11 +48,43 @@ export function DataTable<T extends object>({
     <section className={cx("ui-data-table", className)}>
       {(header || searchable || actions || onRefresh || onExport) && (
         <header className="ui-data-table-toolbar">
-          {header && <div className="ui-data-table-heading">{title && <h2>{title}</h2>}{description && <p>{description}</p>}</div>}
+          {header && (
+            <div className="ui-data-table-heading">
+              {title && <h2>{title}</h2>}
+              {description && <p>{description}</p>}
+            </div>
+          )}
           <div className="ui-data-table-actions">
-            {searchable && <Input value={query} placeholder={searchPlaceholder} prefix={<Search size={15} />} suffix={query ? <button type="button" className="ui-input-action" aria-label="Clear search" onClick={() => setQuery("")}><X size={14} /></button> : undefined} onChange={(event) => setQuery(event.target.value)} />}
-            {onRefresh && <Button icon={<RefreshCw size={15} />} loading={refreshing} onClick={onRefresh}>Refresh</Button>}
-            {onExport && <Button icon={<Download size={15} />} onClick={() => onExport(dataSource)}>{exportLabel}</Button>}
+            {searchable && (
+              <Input
+                value={query}
+                placeholder={searchPlaceholder}
+                prefix={<Search size={15} />}
+                suffix={
+                  query ? (
+                    <button
+                      type="button"
+                      className="ui-input-action"
+                      aria-label="Clear search"
+                      onClick={() => setQuery("")}
+                    >
+                      <X size={14} />
+                    </button>
+                  ) : undefined
+                }
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            )}
+            {onRefresh && (
+              <Button icon={<RefreshCw size={15} />} loading={refreshing} onClick={onRefresh}>
+                Refresh
+              </Button>
+            )}
+            {onExport && (
+              <Button icon={<Download size={15} />} onClick={() => onExport(dataSource)}>
+                {exportLabel}
+              </Button>
+            )}
             {actions}
           </div>
         </header>
