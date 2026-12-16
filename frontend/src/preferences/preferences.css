@@ -3,6 +3,9 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.preference-controls > .ui-select {
+  width: auto;
+}
 .preference-controls [data-slot="select-trigger"] {
   min-width: 0;
   background: var(--surface);

@@ -1,3 +1,4 @@
+import "@xyflow/react/dist/style.css";
 import {Tooltip} from "@prism/ui";
 import {useMemo} from "react";
 import {

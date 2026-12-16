@@ -22,7 +22,7 @@ export default defineConfig({
     rollupOptions: {
       // 宿主提供 react；其余运行时依赖由本包 package.json 声明，不打进 bundle。
       external: (id) =>
-        /^(react|react-dom|react\/jsx-runtime|@base-ui\/react|@tanstack\/react-(table|virtual)|lucide-react|@dicebear\/)/.test(
+        /^(react|react-dom|react\/jsx-runtime|@base-ui\/react|@tanstack\/react-(table|virtual)|lucide-react|@dicebear\/|@chatscope\/|@xyflow\/react|@monaco-editor\/react)/.test(
           id,
         ),
     },

@@ -26,7 +26,7 @@ for (const target of [
 }
 assert([...files].every((path) => !path.startsWith("src/") && !path.startsWith("demo/")));
 const ui = await import("@prism/ui");
-for (const name of ["Button", "Field", "Select", "Table", "Modal", "UiLocaleProvider"]) {
+for (const name of ["Button", "FormItem", "Select", "Table", "Modal", "Text", "Inline", "UiLocaleProvider"]) {
   assert.equal(typeof ui[name], "function", `Missing runtime export: ${name}`);
 }
 const css = readFileSync(new URL(import.meta.resolve("@prism/ui/style.css")), "utf8");

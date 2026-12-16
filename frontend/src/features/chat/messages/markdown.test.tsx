@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest";
 import {renderToStaticMarkup} from "react-dom/server";
-import {Markdown, parseMarkdown, safeUrl} from "./markdown";
+import {RichMarkdown as Markdown, parseMarkdown, safeUrl} from "@prism/ui";
 
 function render(content: string): string {
   return renderToStaticMarkup(<Markdown content={content} />);

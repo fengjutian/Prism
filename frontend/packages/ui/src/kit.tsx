@@ -8,8 +8,6 @@ import type {CSSProperties, ReactNode} from "react";
 import "./tokens.css";
 import "./kit.css";
 import "./watermark.css";
-import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
-import "@xyflow/react/dist/style.css";
 
 /* ---------------- form ---------------- */
 export {AutoComplete} from "./form/autocomplete";
