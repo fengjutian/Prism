@@ -331,12 +331,12 @@ export function SettingsPage() {
             <Button
               key={item.key}
               type="button"
+              icon={item.icon}
               className={`settings-menu-item${item.key === section ? " is-active" : ""}`}
               aria-current={item.key === section ? "page" : undefined}
               onClick={() => changeSection(item.key)}
             >
-              {item.icon}
-              <span>{item.label}</span>
+              {item.label}
             </Button>
           ))}
           <div className="settings-menu-status">

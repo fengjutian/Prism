@@ -156,17 +156,22 @@
 .composer-kb-trigger {
   flex: none;
 }
-.composer-workdir-button.ui-button {
+.composer-workdir-button.ui-button,
+.composer .composer-attachments > .ui-button {
   flex: none;
   height: 34px;
   padding-inline: 10px;
-  border-color: var(--line);
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: 550;
+  border-color: transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 450;
 }
-.composer-workdir-button.ui-button:hover:not(:disabled) {
-  border-color: var(--input-line);
+.composer-workdir-button.ui-button:hover:not(:disabled),
+.composer .composer-attachments > .ui-button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--subtle);
   color: var(--accent);
 }
 .composer-kb-count {
@@ -490,16 +495,20 @@
     width: 34px;
     padding-inline: 0;
     font-size: 0;
+    justify-content: center;
+    gap: 0;
   }
 
   .composer-assist.ui-button > span,
-  .composer-workdir-button.ui-button > span,
-  .composer-tools .composer-attachment-button > span {
-    justify-content: center;
+  .composer-workdir-button.ui-button > span {
+    display: none;
   }
 
   .composer-assist.ui-button svg,
+  .composer-workdir-button.ui-button svg,
   .composer-tools .composer-attachment-button svg {
+    display: block;
+    flex: none;
     width: 16px;
     height: 16px;
   }
