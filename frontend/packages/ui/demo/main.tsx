@@ -8,7 +8,6 @@ import {
   DataTable,
   DatePicker,
   enUS,
-  Field,
   Form,
   FormItem,
   Input,
@@ -117,9 +116,9 @@ function Playground() {
               <TokenUsage used={3200} limit={8192} />
             </Card>
             <Card title="Form">
-              <Field label="Workspace name" required error={!name ? "Enter a name" : undefined}>
+              <FormItem label="Workspace name" required error={!name ? "Enter a name" : undefined}>
                 <Input value={name} onChange={(event) => setName(event.target.value)} />
-              </Field>
+              </FormItem>
               <Select
                 aria-label="Role"
                 value={role}
