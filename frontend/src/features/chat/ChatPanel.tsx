@@ -197,6 +197,10 @@ export function ChatPanel({
       setChoosingWorkDirectory(false);
     }
   }
+  function removeWorkDirectory() {
+    if (activeAgent) workDirectoriesByAgent.current.delete(activeAgent.id);
+    setWorkDirectory("");
+  }
   const selected = selection?.conversationId === conversation?.id ? (selection?.items ?? []) : [];
   // 必须是稳定引用：它会被传给 `ChatMessages` 里按 `memo` 记忆化的气泡行，
   // 每次渲染新建一个箭头函数会让那层记忆化整体失效（流式时每个 token 都重建）。
@@ -408,6 +412,7 @@ export function ChatPanel({
                 workDirectory={workDirectory}
                 choosingWorkDirectory={choosingWorkDirectory}
                 onChooseWorkDirectory={isTauri() ? () => void chooseWorkDirectory() : undefined}
+                onRemoveWorkDirectory={removeWorkDirectory}
                 setInput={setInput}
                 mode={mode}
                 changeMode={changeMode}
@@ -703,6 +708,7 @@ export function ChatPanel({
               workDirectory={workDirectory}
               choosingWorkDirectory={choosingWorkDirectory}
               onChooseWorkDirectory={isTauri() ? () => void chooseWorkDirectory() : undefined}
+              onRemoveWorkDirectory={removeWorkDirectory}
               input={input}
               busy={busy || preparing}
               setInput={setInput}

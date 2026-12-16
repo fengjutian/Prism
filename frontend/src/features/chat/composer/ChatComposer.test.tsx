@@ -127,9 +127,11 @@ describe("ChatComposer 的会话工具栏", () => {
 
   it("工作目录入口展示当前路径并触发选择", async () => {
     const choose = vi.fn();
+    const remove = vi.fn();
     const {container} = await renderComposer({
       workDirectory: "D:/github/example",
       onChooseWorkDirectory: choose,
+      onRemoveWorkDirectory: remove,
     });
     const trigger = container.querySelector('button[aria-label="选择工作目录"]') as HTMLButtonElement;
     const path = container.querySelector(".composer-workdir-path");
@@ -137,6 +139,10 @@ describe("ChatComposer 的会话工具栏", () => {
     expect(path?.textContent).toBe("D:/github/example");
     await act(async () => trigger.click());
     expect(choose).toHaveBeenCalledOnce();
+    await act(async () =>
+      (container.querySelector('button[aria-label="移除工作目录"]') as HTMLButtonElement).click(),
+    );
+    expect(remove).toHaveBeenCalledOnce();
   });
 
   it("打开知识库浮层能看到库列表和片段数", async () => {

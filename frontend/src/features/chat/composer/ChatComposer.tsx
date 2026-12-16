@@ -5,7 +5,7 @@ import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent, ReactNode} from "react";
 import {ChatMessageInput as MessageInput} from "@prism/ui";
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
-import {ArrowUp, Database, Filter, FolderOpen, Square, SquareTerminal, Terminal} from "lucide-react";
+import {ArrowUp, Database, Filter, FolderOpen, Square, SquareTerminal, Terminal, X} from "lucide-react";
 import {Input, PopoverPrimitive as Popover, Select} from "@prism/ui";
 import {usePreferences} from "../../../preferences/Preferences";
 import {useUi} from "../../../stores/ui";
@@ -41,6 +41,7 @@ interface Props {
   workDirectory?: string;
   choosingWorkDirectory?: boolean;
   onChooseWorkDirectory?: () => void;
+  onRemoveWorkDirectory?: () => void;
 }
 
 /** 一个会话最多挂几个知识库——与服务端的校验保持一致。 */
@@ -70,6 +71,7 @@ export function ChatComposer({
   workDirectory,
   choosingWorkDirectory,
   onChooseWorkDirectory,
+  onRemoveWorkDirectory,
 }: Props) {
   const {t} = usePreferences();
   const navigate = useNavigate();
@@ -274,6 +276,18 @@ export function ChatComposer({
         <div className="composer-workdir-path" title={workDirectory}>
           <FolderOpen size={14} aria-hidden="true" />
           <span className="composer-workdir-path-text">{workDirectory}</span>
+          {onRemoveWorkDirectory && (
+            <button
+              type="button"
+              className="composer-workdir-remove"
+              aria-label={t("移除工作目录")}
+              title={t("移除工作目录")}
+              disabled={disabled}
+              onClick={onRemoveWorkDirectory}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
       {attachmentError && (
