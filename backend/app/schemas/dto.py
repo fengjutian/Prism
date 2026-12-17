@@ -275,20 +275,6 @@ class MessageCreate(BaseModel):
         return self
 
 
-class SearchHitRead(BaseModel):
-    """一条搜索命中。`kind` 决定前端跳到哪个视图。"""
-
-    kind: str
-    id: str
-    title: str
-    snippet: str
-    conversation_id: str | None = None
-    agent_id: str | None = None
-    knowledge_base_id: str | None = None
-    created_at: UtcDatetime | None = None
-    score: int = 0
-
-
 class MessageCitation(BaseModel):
     label: str
     base_id: str
