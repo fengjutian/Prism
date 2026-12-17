@@ -346,6 +346,51 @@ describe("补齐能力", () => {
     expect(container.textContent).toContain("只读");
   });
 
+  it("Tab 会补全命令名", async () => {
+    const container = await render();
+    const input = container.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async () => {
+      typeInto(input, "l");
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "Tab", bubbles: true, cancelable: true}));
+    });
+    expect(input.value).toBe("ls ");
+  });
+
+  it("历史命令可以一键重跑", async () => {
+    const container = await render();
+    const input = container.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async () => {
+      typeInto(input, "ls");
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true}));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const rerun = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(
+      (button) => button.textContent?.trim() === "重跑",
+    );
+    await act(async () => {
+      rerun?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(mocks.terminalExec).toHaveBeenCalledTimes(2);
+  });
+
+  it("会话模式会展示 cd 命令", async () => {
+    const container = await render();
+    const modes = container.querySelectorAll<HTMLButtonElement>(".terminal-mode button");
+    await act(async () => {
+      modes[1].click();
+    });
+    expect(
+      Array.from(container.querySelectorAll(".terminal-chip")).some(
+        (chip) => chip.textContent?.trim() === "cd",
+      ),
+    ).toBe(true);
+  });
+
   it("命令历史会写入本地存储", async () => {
     const first = await render();
     const input = first.querySelector(".terminal-input input") as HTMLInputElement;

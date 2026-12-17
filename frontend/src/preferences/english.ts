@@ -1643,6 +1643,9 @@ export const english = new Map<string, string>([
   ["输出已截断", "Output truncated"],
   ["输入白名单命令，Enter 执行", "Enter a whitelisted command and press Enter"],
   ["执行", "Run"],
+  ["重跑", "Rerun"],
+  ["切换会话工作目录", "Change the session working directory"],
+  ["按 Tab 补全命令名", "Press Tab to complete the command name"],
   [
     "当前角色只读，终端命令只能查看不能执行。",
     "Read-only role: terminal commands can be viewed but not run.",

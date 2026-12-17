@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Info,
   Plus,
+  RotateCcw,
   ShieldCheck,
   TerminalSquare,
   TriangleAlert,
@@ -50,6 +51,31 @@ type Mode = "once" | "session";
 
 const HISTORY_KEY = "prism.terminal.history";
 const DEFAULT_TIMEOUT_SECONDS = 5;
+const COMMAND_EXAMPLES: Record<string, string> = {
+  pwd: "pwd",
+  ls: "ls -la",
+  cat: "cat README.md",
+  head: "head -n 20 README.md",
+  tail: "tail -n 50 output/log.txt",
+  wc: "wc -l README.md",
+  grep: "grep -r todo .",
+  find: "find . -name '*.md'",
+  du: "du -sh .",
+  df: "df -h",
+  file: "file README.md",
+  stat: "stat README.md",
+  sort: "sort names.txt",
+  uniq: "uniq names.txt",
+  cut: "cut -d, -f1 data.csv",
+  tr: "tr a-z A-Z",
+  echo: "echo hello",
+  env: "env",
+  uname: "uname -a",
+  whoami: "whoami",
+  id: "id",
+  date: "date",
+  cd: "cd output",
+};
 
 function readStoredHistory(): string[] {
   try {
@@ -254,8 +280,7 @@ export function TerminalPage() {
     setHistoryIndex(-1);
   }, []);
 
-  async function run() {
-    const text = command.trim();
+  async function executeCommand(text: string) {
     if (!text || busy || historyLoading || !canWrite) return;
     setBusy(true);
     try {
@@ -283,6 +308,10 @@ export function TerminalPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function run() {
+    return executeCommand(command.trim());
   }
 
   /** ↑ / ↓ 翻命令历史：第一次按 ↑ 记住当前草稿，翻到底再按 ↓ 还原。 */
@@ -336,10 +365,29 @@ export function TerminalPage() {
         ? t("每条命令都在宿主的一个临时目录里执行，跑完即删。")
         : t("每条命令都在一个干净容器里执行，互不影响。");
 
+  const availableCommands = useMemo(() => {
+    if (mode !== "session" || catalog.some((item) => item.name === "cd")) return catalog;
+    return [...catalog, {name: "cd", description: t("切换会话工作目录")}];
+  }, [catalog, mode, t]);
+
   const examples = useMemo(() => {
-    const names = new Set(catalog.map((item) => item.name));
+    const names = new Set(availableCommands.map((item) => item.name));
     return ["pwd", "ls -la", "cat README.md"].filter((sample) => names.has(sample.split(" ")[0]));
-  }, [catalog]);
+  }, [availableCommands]);
+
+  function completeCommand(): boolean {
+    const prefix = command.trim();
+    if (!prefix || /\s/.test(prefix)) return false;
+    const matches = availableCommands
+      .map((item) => item.name)
+      .filter((name) => name.startsWith(prefix))
+      .sort();
+    if (matches.length === 0) return false;
+    const next = matches.find((name) => name !== prefix) ?? matches[0];
+    setCommand(`${next} `);
+    setHistoryIndex(-1);
+    return true;
+  }
 
   const timeoutOptions = useMemo(() => {
     const values = [1, 2, 5, 10].filter((value) => value <= maxTimeout);
@@ -608,6 +656,15 @@ export function TerminalPage() {
                     {entry.exitCode === null ? entry.status : `exit ${entry.exitCode}`}
                   </Tag>
                   <span className="muted">{entry.durationMs} ms</span>
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<RotateCcw size={13} />}
+                    disabled={busy || historyLoading || !canWrite}
+                    onClick={() => void executeCommand(entry.command)}
+                  >
+                    {t("重跑")}
+                  </Button>
                 </span>
               </div>
               {entry.stdout && <pre className="terminal-out">{entry.stdout}</pre>}
@@ -632,6 +689,7 @@ export function TerminalPage() {
             autoComplete="off"
             aria-label={t("输入白名单命令")}
             placeholder={t("输入白名单命令，Enter 执行")}
+            title={t("按 Tab 补全命令名")}
             onChange={(event) => {
               setCommand(event.target.value);
               setHistoryIndex(-1);
@@ -641,6 +699,10 @@ export function TerminalPage() {
                 if (history.length === 0) return;
                 event.preventDefault();
                 recall(event.key === "ArrowUp" ? "up" : "down");
+                return;
+              }
+              if (event.key === "Tab" && !event.shiftKey) {
+                if (completeCommand()) event.preventDefault();
                 return;
               }
               if (event.key === "Enter" && !event.nativeEvent.isComposing) void run();
@@ -662,12 +724,25 @@ export function TerminalPage() {
       <section className="terminal-catalog" aria-label={t("可用命令")}>
         <div className="terminal-catalog-head">
           <span>{t("可用命令")}</span>
-          <span className="terminal-catalog-count">{catalog.length}</span>
+          <span className="terminal-catalog-count">{availableCommands.length}</span>
           <span className="terminal-catalog-hint">{t("点击填入，可继续加参数")}</span>
         </div>
         <div className="terminal-chips">
-          {catalog.map((item) => (
-            <Tooltip key={item.name} title={item.description || item.name}>
+          {availableCommands.map((item) => (
+            <Tooltip
+              key={item.name}
+              title={
+                <>
+                  <span>{item.description || item.name}</span>
+                  {COMMAND_EXAMPLES[item.name] && (
+                    <>
+                      <br />
+                      <code>{COMMAND_EXAMPLES[item.name]}</code>
+                    </>
+                  )}
+                </>
+              }
+            >
               <UnstyledButton
                 type="button"
                 className="terminal-chip"

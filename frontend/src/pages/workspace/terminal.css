@@ -332,6 +332,11 @@
   font-size: 12px;
   white-space: nowrap;
 }
+.terminal-entry-meta .ui-button {
+  height: 24px;
+  padding-inline: 6px;
+  font-size: 12px;
+}
 .terminal-out,
 .terminal-err {
   margin: 7px 0 0;
