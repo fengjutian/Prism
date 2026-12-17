@@ -13,7 +13,7 @@ import {
   Server,
   ShieldAlert,
 } from "lucide-react";
-import type {DragEvent, ReactNode} from "react";
+import type {PointerEvent, ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
 import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
 import {useActiveAgent, useAgentsLoading, useWorkspace} from "../stores/workspace";
@@ -69,7 +69,14 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
 
   const view = location.pathname.split("/")[1] || "chat";
   const agentStripRef = useRef<HTMLElement>(null);
-  const draggingAgentIdRef = useRef<string | null>(null);
+  // 用指针事件自己实现排序：HTML5 拖放在 WebView 里拖 button 不稳定，
+  // 而且指针事件同时能覆盖顶部横向标签和窄屏侧栏两套布局。
+  const pointerDragRef = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    active: boolean;
+  } | null>(null);
   // 拖拽结束后浏览器偶尔还会补一次 click，用它避免误切换当前 Agent。
   const dragEndedAtRef = useRef(0);
   const [draggingAgentId, setDraggingAgentId] = useState<string | null>(null);
@@ -123,47 +130,79 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   // 会让工作区看着像被污染了。它们在评测侧仍然可查，这里给一个展开开关。
   const stripAgents = showEvalAgents ? [...agents, ...evalAgents] : agents;
 
-  function agentDropSide(event: DragEvent<HTMLButtonElement>): "before" | "after" {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return event.clientX < rect.left + rect.width / 2 ? "before" : "after";
-  }
-
-  function beginAgentDrag(event: DragEvent<HTMLButtonElement>, agentId: string) {
-    draggingAgentIdRef.current = agentId;
-    setDraggingAgentId(agentId);
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", agentId);
-  }
-
-  function overAgentDrag(event: DragEvent<HTMLButtonElement>, agentId: string) {
-    const draggedId = draggingAgentIdRef.current;
-    if (!draggedId || draggedId === agentId) return;
+  /** 根据指针位置算出要插到哪个 Agent 的前面/后面；横向标签条用 X，侧栏用 Y。 */
+  function agentDropAtPoint(x: number, y: number): {id: string; side: "before" | "after"} | null {
+    const element = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-agent-id]");
+    const targetId = element?.dataset.agentId;
+    const draggedId = pointerDragRef.current?.id;
+    if (!element || !targetId || !draggedId) return null;
     const dragged = stripAgents.find((item) => item.id === draggedId);
-    const target = stripAgents.find((item) => item.id === agentId);
+    const target = stripAgents.find((item) => item.id === targetId);
     // 真实 Agent 与评测 Agent 分属两组，跨组拖拽没有意义。
-    if (!dragged || !target || Boolean(dragged.is_eval) !== Boolean(target.is_eval)) return;
+    if (!dragged || !target || Boolean(dragged.is_eval) !== Boolean(target.is_eval)) return null;
+    const rect = element.getBoundingClientRect();
+    const horizontal = Boolean(element.closest(".workspace-agent-strip"));
+    const side = horizontal
+      ? x < rect.left + rect.width / 2
+        ? "before"
+        : "after"
+      : y < rect.top + rect.height / 2
+        ? "before"
+        : "after";
+    return {id: targetId, side};
+  }
+
+  function beginAgentPointerDrag(event: PointerEvent<HTMLButtonElement>, agentId: string) {
+    // 触摸留给页面的横向滚动；桌面端鼠标/触控笔走拖拽。
+    if (event.button !== 0 || event.pointerType === "touch") return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointerDragRef.current = {
+      id: agentId,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+    };
+  }
+
+  function moveAgentPointerDrag(event: PointerEvent<HTMLButtonElement>) {
+    const drag = pointerDragRef.current;
+    if (!drag) return;
+    if (!drag.active) {
+      if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return;
+      drag.active = true;
+      setDraggingAgentId(drag.id);
+    }
     event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
-    const side = agentDropSide(event);
+    const target = agentDropAtPoint(event.clientX, event.clientY);
     setDropTarget((current) =>
-      current?.id === agentId && current.side === side ? current : {id: agentId, side},
+      current && current.id === target?.id && current.side === target?.side ? current : target,
     );
   }
 
-  function dropOnAgent(event: DragEvent<HTMLButtonElement>, agentId: string) {
-    event.preventDefault();
-    const draggedId = draggingAgentIdRef.current;
-    if (draggedId && draggedId !== agentId) {
-      moveAgent(draggedId, agentId, agentDropSide(event));
+  function endAgentPointerDrag(event: PointerEvent<HTMLButtonElement>) {
+    const drag = pointerDragRef.current;
+    if (!drag) return;
+    if (drag.active) {
+      const target = agentDropAtPoint(event.clientX, event.clientY);
+      if (target && target.id !== drag.id) moveAgent(drag.id, target.id, target.side);
+      dragEndedAtRef.current = Date.now();
     }
-    finishAgentDrag();
-  }
-
-  function finishAgentDrag() {
-    if (draggingAgentIdRef.current) dragEndedAtRef.current = Date.now();
-    draggingAgentIdRef.current = null;
+    pointerDragRef.current = null;
     setDraggingAgentId(null);
     setDropTarget(null);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function cancelAgentPointerDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (!pointerDragRef.current) return;
+    pointerDragRef.current = null;
+    setDraggingAgentId(null);
+    setDropTarget(null);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   }
 
   const agentList = (
@@ -183,15 +222,17 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         <Button
           type="button"
           key={agent.id}
-          draggable
+          data-agent-id={agent.id}
+          draggable={false}
           title={t("拖拽排序")}
           className={`agent ${agent.is_eval ? "is-eval" : ""} ${activeAgent?.id === agent.id ? "active" : ""} ${draggingAgentId === agent.id ? "is-dragging" : ""} ${dropTarget?.id === agent.id ? `is-drop-${dropTarget.side}` : ""}`}
           aria-pressed={activeAgent?.id === agent.id}
           aria-label={runningAgentIds.includes(agent.id) ? `${agent.name} · ${t("正在运行")}` : undefined}
-          onDragStart={(event) => beginAgentDrag(event, agent.id)}
-          onDragOver={(event) => overAgentDrag(event, agent.id)}
-          onDrop={(event) => dropOnAgent(event, agent.id)}
-          onDragEnd={finishAgentDrag}
+          onDragStart={(event) => event.preventDefault()}
+          onPointerDown={(event) => beginAgentPointerDrag(event, agent.id)}
+          onPointerMove={moveAgentPointerDrag}
+          onPointerUp={endAgentPointerDrag}
+          onPointerCancel={cancelAgentPointerDrag}
           onClick={() => {
             // 拖拽落点由 drop 处理；浏览器若补发 click，不要顺带切换当前 Agent。
             if (Date.now() - dragEndedAtRef.current < 200) return;
