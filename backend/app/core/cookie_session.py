@@ -50,11 +50,9 @@ import secrets
 from typing import Any
 
 from fastapi import Request, Response
-from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.identity.password_auth import PasswordAuthService
 
 # 会话 cookie 的名字
 SESSION_COOKIE_NAME = "session"
@@ -146,8 +144,3 @@ def enforce_csrf(request: Request, *, from_cookie: bool) -> None:
             "CSRF 校验失败：X-CSRF-Token 与 csrf_token cookie 不一致",
             status_code=403,
         )
-
-
-def revoke_session(db: Session, raw: str) -> bool:
-    """按明文令牌撤销会话（登出）。"""
-    return PasswordAuthService(db).revoke(raw)

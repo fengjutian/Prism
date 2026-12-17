@@ -1,8 +1,28 @@
 use super::*;
+use crate::docker::emit_log_line;
 use crate::protocol::{decode_output, BINARY_OUTPUT_NOTICE};
 use std::io::{BufRead, Read, Write};
 use std::process::{Child, Command, Stdio};
 use std::time::Instant;
+
+fn write_bytes_capped(file: &mut std::fs::File, bytes: &[u8], written: &mut usize, cap: usize) {
+    if *written >= cap {
+        return;
+    }
+    let take = bytes.len().min(cap - *written);
+    let _ = file.write_all(&bytes[..take]);
+    let _ = file.flush();
+    *written += take;
+}
+
+fn write_line_capped(file: &mut std::fs::File, text: &str, written: &mut usize, cap: usize) {
+    write_bytes_capped(file, text.as_bytes(), written, cap);
+    if *written < cap {
+        let _ = file.write_all(b"\n");
+        let _ = file.flush();
+        *written += 1;
+    }
+}
 
 /// VM 进程守卫：任何提前返回都要把 firecracker 杀掉，否则会留下跑飞的 microVM。
 struct VmProcess {
@@ -96,6 +116,7 @@ pub fn run(
         deadline,
         limits.max_artifacts,
         limits.max_artifact_bytes,
+        limits.max_output_bytes,
         stdout_path,
         stderr_path,
         sink,
@@ -211,6 +232,7 @@ fn converse(
     deadline: Instant,
     max_artifacts: usize,
     max_artifact_bytes: u64,
+    max_output_bytes: usize,
     stdout_path: &Path,
     stderr_path: &Path,
     sink: Option<LogSinkRef>,
@@ -234,6 +256,12 @@ fn converse(
         .map_err(|err| format!("创建 stderr 快照失败: {err}"))?;
     let mut artifact_entries: Vec<GuestFile> = Vec::new();
     let mut artifact_bytes: u64 = 0;
+    let file_cap = max_output_bytes.saturating_add(1);
+    let max_log_bytes = max_output_bytes.saturating_mul(2);
+    let mut stdout_written = 0usize;
+    let mut stderr_written = 0usize;
+    let mut logged = 0usize;
+    let mut announced = false;
 
     loop {
         let remaining = deadline.checked_duration_since(Instant::now());
@@ -266,47 +294,37 @@ fn converse(
             .map_err(|err| format!("guest 帧不是合法 JSON: {err}"))?;
         match frame {
             GuestFrame::Log { stream: which, text } => {
-                let file = if which == "stderr" {
-                    &mut stderr_file
+                let stream = if which == "stderr" { "stderr" } else { "stdout" };
+                let (file, written) = if stream == "stderr" {
+                    (&mut stderr_file, &mut stderr_written)
                 } else {
-                    &mut stdout_file
+                    (&mut stdout_file, &mut stdout_written)
                 };
-                let _ = writeln!(file, "{text}");
-                let _ = file.flush();
-                if let Some(sink) = &sink {
-                    if let Ok(mut sink) = sink.lock() {
-                        sink.push(if which == "stderr" { "stderr" } else { "stdout" }, &text);
-                    }
-                }
+                write_line_capped(file, &text, written, file_cap);
+                emit_log_line(&sink, stream, &text, &mut logged, &mut announced, max_log_bytes);
             }
             GuestFrame::LogBytes { stream: which, data_hex } => {
-                let file = if which == "stderr" {
-                    &mut stderr_file
+                let stream = if which == "stderr" { "stderr" } else { "stdout" };
+                let (file, written) = if stream == "stderr" {
+                    (&mut stderr_file, &mut stderr_written)
                 } else {
-                    &mut stdout_file
+                    (&mut stdout_file, &mut stdout_written)
                 };
                 // 原始字节原样落盘：是不是二进制由宿主侧的严格解码统一判定。
                 // 十六进制坏了就当二进制处理——内容一样不能进协议。
                 match hex::decode(&data_hex) {
-                    Ok(bytes) => {
-                        let _ = file.write_all(&bytes);
-                        let _ = file.flush();
-                    }
-                    Err(_) => {
-                        let _ = file.write_all(BINARY_OUTPUT_NOTICE.as_bytes());
-                        let _ = file.write_all(b"\n");
-                        let _ = file.flush();
-                    }
+                    Ok(bytes) => write_bytes_capped(file, &bytes, written, file_cap),
+                    Err(_) => write_line_capped(file, BINARY_OUTPUT_NOTICE, written, file_cap),
                 }
                 // 流式日志里只放占位说明，绝不把字节带出去。
-                if let Some(sink) = &sink {
-                    if let Ok(mut sink) = sink.lock() {
-                        sink.push(
-                            if which == "stderr" { "stderr" } else { "stdout" },
-                            BINARY_OUTPUT_NOTICE,
-                        );
-                    }
-                }
+                emit_log_line(
+                    &sink,
+                    stream,
+                    BINARY_OUTPUT_NOTICE,
+                    &mut logged,
+                    &mut announced,
+                    max_log_bytes,
+                );
             }
             GuestFrame::Result {
                 exit_code,

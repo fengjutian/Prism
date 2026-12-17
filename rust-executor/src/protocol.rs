@@ -570,6 +570,12 @@ pub struct ExecError {
 /// U+FFFD 乱码）出现在日志、错误消息或模型上下文里。
 pub const BINARY_OUTPUT_NOTICE: &str = "[输出包含二进制内容，已省略]";
 
+/// 流式日志超过输出上限后的占位说明。
+///
+/// 最终结果仍按 `max_output_bytes` 截断，但流式日志不能绕过这个上限：
+/// 达到预算后只再发一次这条说明，后续内容不再推给前端。
+pub const LOG_TRUNCATED_NOTICE: &str = "[输出超过流式日志上限，已省略后续内容]";
+
 /// 严格解码一段执行器输出。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecodedOutput {

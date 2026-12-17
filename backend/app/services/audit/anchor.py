@@ -367,12 +367,6 @@ def verify_with_anchors(db: Session) -> AnchorVerifyReport:
     )
 
 
-def func_max_seq():
-    from sqlalchemy import func
-
-    return func.max(AuditLog.seq)
-
-
 async def anchor_loop() -> None:
     """后台循环：定期锚定 + 补发失败锚点。"""
     import asyncio

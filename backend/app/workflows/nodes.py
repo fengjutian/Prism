@@ -25,7 +25,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.request_context import run_id_var
-from app.core.tenancy import set_tenant
 from app.models.base import now_utc
 from app.models.entities import Agent, Conversation, Run
 from app.models.workflow import WorkflowExecution
@@ -426,6 +425,4 @@ def _node_run_id(execution_id: str, node_id: str) -> str:
     return f"wfx_{execution_id[:20]}_{node_id}"[:36]
 
 
-def activate(execution: WorkflowExecution) -> None:
-    """把执行记录切回当前租户上下文（续跑时由 graph 调用）。"""
-    set_tenant(execution.tenant_id)
+

@@ -203,6 +203,7 @@ async def execute(
     *,
     timeout_seconds: float | None = None,
     on_log: Callable[[ExecutorLogLine], None] | None = None,
+    before_execute: Callable[[str], None] | None = None,
 ) -> tuple[str, CommandRun]:
     argv = split_argv(command)
     name = validate_argv(argv)
@@ -210,6 +211,8 @@ async def execute(
 
     if terminal_local.enabled():
         terminal_local.validate(argv)
+        if before_execute is not None:
+            before_execute(name)
         # 与容器模式同款语义：每条命令一个干净目录，跑完即删。
         workspace = Path(tempfile.mkdtemp(prefix="agent-terminal-", dir=settings.executor_workdir or None))
         try:
@@ -218,6 +221,8 @@ async def execute(
             shutil.rmtree(workspace, ignore_errors=True)
         return name, run
 
+    if before_execute is not None:
+        before_execute(name)
     run = await ExecutorClient().run(
         tool_name="terminal.exec",
         runtime="shell",

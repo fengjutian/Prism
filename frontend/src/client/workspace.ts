@@ -1,4 +1,4 @@
-import type {Agent, Artifact, ArtifactPreview, Page, WorkspaceListing, WorkspaceChanges} from "../types";
+import type {Artifact, ArtifactPreview, Page, WorkspaceListing, WorkspaceChanges} from "../types";
 import {getApiBase} from "./config";
 import {ApiError, authedInit, describeError, request, tokenStore} from "./transport";
 

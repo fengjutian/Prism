@@ -477,6 +477,42 @@ describe("补齐能力", () => {
     expect(container.textContent).toContain("已取消");
   });
 
+  it("流式日志按行补换行展示", async () => {
+    let finish: (() => void) | undefined;
+    mocks.terminalExecStream.mockImplementationOnce((_command, _timeoutSeconds, handlers) => {
+      handlers?.onLog?.("stdout", "line1");
+      handlers?.onLog?.("stdout", "line2");
+      return new Promise((resolve) => {
+        finish = () =>
+          resolve({
+            command: "ls",
+            status: "succeeded",
+            exit_code: 0,
+            stdout: "line1\nline2\n",
+            stderr: "",
+            stdout_truncated: false,
+            stderr_truncated: false,
+            duration_ms: 3,
+            image: "img",
+          });
+      });
+    });
+    const container = await render();
+    const input = container.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async () => {
+      typeInto(input, "ls");
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true}));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.querySelector(".terminal-out")?.textContent).toBe("line1\nline2\n");
+    await act(async () => {
+      finish?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  });
+
   it("命令历史会写入本地存储", async () => {
     const first = await render();
     const input = first.querySelector(".terminal-input input") as HTMLInputElement;

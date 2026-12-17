@@ -290,13 +290,6 @@ def get_catalog() -> AgentCatalog:
     return _catalog
 
 
-def refresh_catalog() -> AgentCatalog:
-    """重新扫描目录（模板文件改动后调用）。"""
-    global _catalog
-    _catalog = load_catalog()
-    return _catalog
-
-
 def truncate_prompt(content: str) -> tuple[str, bool]:
     """把模板正文截到 system prompt 上限，返回 (正文, 是否被截断)。"""
     limit = system_prompt_limit()

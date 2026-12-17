@@ -117,6 +117,23 @@ def test_client_receives_log_lines(monkeypatch):
     assert "line 0" in result.stdout
 
 
+def test_client_reads_result_line_larger_than_default_stream_limit(monkeypatch):
+    """结果帧是单行 JSON，合法大输出不能被 asyncio 默认的 64 KiB 行上限打断。"""
+    _configure(monkeypatch, "large")
+
+    async def run():
+        return await ExecutorClient().run(
+            tool_name="run_shell",
+            runtime="shell",
+            command="echo hi",
+            image="python:3.12-slim",
+            timeout_seconds=10,
+        )
+
+    result = asyncio.run(run())
+    assert len(result.stdout) == 70_000
+
+
 def test_client_without_log_callback_still_works(monkeypatch):
     """老执行器没有日志时，一切照旧。"""
     _configure(monkeypatch, "success")

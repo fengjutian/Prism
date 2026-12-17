@@ -218,9 +218,3 @@ def get_bridge_manager() -> BridgeManager:
     if _manager is None:
         _manager = BridgeManager()
     return _manager
-
-
-def reset_bridge_manager() -> None:
-    """测试用：丢掉进程单例（避免用例之间互相看到对方的连接）。"""
-    global _manager
-    _manager = None

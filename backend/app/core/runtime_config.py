@@ -460,12 +460,6 @@ def invalidate_tenant(tenant_id: str) -> None:
             _CACHE.pop(cache_key, None)
 
 
-def invalidate(key: str, tenant_id: str) -> None:
-    """只清一个键的缓存。"""
-    with _CACHE_LOCK:
-        _CACHE.pop((tenant_id, key), None)
-
-
 def clear_cache() -> None:
     """清空全部缓存（开关切换、配置重载等场景）。"""
     with _CACHE_LOCK:

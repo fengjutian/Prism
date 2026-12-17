@@ -52,10 +52,6 @@ def mode_hint(mode: str) -> str:
     return MODE_HINTS.get(normalize_mode(mode), "")
 
 
-def is_read_only(mode: str) -> bool:
-    return normalize_mode(mode) in {"ask", "plan"}
-
-
 def filter_tool_specs(
     specs: list[dict[str, Any]],
     *,

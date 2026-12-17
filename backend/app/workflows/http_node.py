@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
-import json
 import socket
 import urllib.request
 from typing import Any
@@ -243,8 +242,3 @@ async def fetch_http(
         "truncated": truncated,
         "url": str(response.url),
     }
-
-
-def dumps_body(value: Any) -> str:
-    """给测试/日志用的稳定序列化，不参与请求构造。"""
-    return json.dumps(value, ensure_ascii=False, default=str)

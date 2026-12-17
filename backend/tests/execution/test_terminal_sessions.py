@@ -45,6 +45,7 @@ class _FakeClient:
 @pytest.fixture(autouse=True)
 def sessions_enabled(monkeypatch):
     monkeypatch.setattr(settings, "terminal_sessions_enabled", True)
+    monkeypatch.setattr(settings, "terminal_local_enabled", False)
     _FakeClient.calls = []
     terminal_sessions.get_registry().close_all()
     yield

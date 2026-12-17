@@ -37,6 +37,10 @@ logger = logging.getLogger(__name__)
 PROTOCOL_VERSION = "2"
 # 与 Rust 侧 MAX_REQUEST_BYTES 保持一致。
 MAX_REQUEST_BYTES = 1024 * 1024
+# asyncio 的 StreamReader 默认单行上限是 64 KiB；执行器的结果帧还要经过 JSON
+# 转义（换行、引号等），实际行长度可能是输出上限的数倍。这里按输出上限给出
+# 足够余量，避免合法的大输出被 readline() 当成超长行而直接失败。
+_MIN_STREAM_LINE_LIMIT = 1024 * 1024
 _VALID_STATUSES = {"succeeded", "failed", "timeout"}
 
 # 二进制输出的固定说明。**不含任何字节内容**：二进制内容不会以任何形式
@@ -141,6 +145,11 @@ def _semaphore() -> asyncio.Semaphore:
         semaphore = asyncio.Semaphore(max(1, settings.executor_max_concurrency))
         _semaphores[id(loop)] = semaphore
     return semaphore
+
+
+def _stream_line_limit() -> int:
+    """单行 NDJSON 的读取上限：输出上限的 8 倍，保证 JSON 转义后仍留有余量。"""
+    return max(_MIN_STREAM_LINE_LIMIT, int(settings.executor_max_output_bytes) * 8 + 65536)
 
 
 def _executor_command() -> list[str]:
@@ -339,6 +348,7 @@ class ExecutorClient:
                     stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
+                    limit=_stream_line_limit(),
                 )
             except FileNotFoundError as exc:
                 raise AppError(

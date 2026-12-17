@@ -120,39 +120,40 @@ async def _execute_once(
     on_log: Callable[[ExecutorLogLine], None] | None = None,
 ) -> TerminalExecResult:
     backend = terminal.active_backend()
+    state = {"allowed": False}
+
+    def _audit_allow(name: str) -> None:
+        state["allowed"] = True
+        AuditService(db).record(
+            action="terminal.exec",
+            actor=principal_actor(principal),
+            resource="terminal",
+            decision="allow",
+            reason=f"执行白名单命令 {name}",
+            detail={"command": payload.command[:200], "backend": backend},
+        )
+        db.commit()
+
     try:
         name, run = await terminal.execute(
             payload.command,
             timeout_seconds=payload.timeout_seconds,
             on_log=on_log,
+            before_execute=_audit_allow,
         )
     except AppError as exc:
-        AuditService(db).record(
-            action="terminal.exec",
-            actor=principal_actor(principal),
-            resource="terminal",
-            decision="deny",
-            reason=exc.message[:200],
-            detail={"command": payload.command[:200], "backend": backend},
-        )
-        db.commit()
+        if not state["allowed"]:
+            AuditService(db).record(
+                action="terminal.exec",
+                actor=principal_actor(principal),
+                resource="terminal",
+                decision="deny",
+                reason=exc.message[:200],
+                detail={"command": payload.command[:200], "backend": backend},
+            )
+            db.commit()
         raise
 
-    AuditService(db).record(
-        action="terminal.exec",
-        actor=principal_actor(principal),
-        resource="terminal",
-        decision="allow",
-        reason=f"执行白名单命令 {name}",
-        detail={
-            "command": payload.command[:200],
-            "backend": backend,
-            "status": run.status,
-            "exit_code": run.exit_code,
-            "duration_ms": run.duration_ms,
-        },
-    )
-    db.commit()
     return TerminalExecResult(
         command=name,
         status=run.status,

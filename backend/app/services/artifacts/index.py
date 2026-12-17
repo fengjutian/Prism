@@ -214,21 +214,6 @@ def index_artifact(db: Session, *, artifact: ToolArtifact, source: Path) -> bool
     return True
 
 
-def remove_artifact(artifact_id: str) -> None:
-    """删掉一个产物的索引行（产物被清理时调用）。"""
-    try:
-        with _fts_engine_instance().begin() as connection:
-            connection.exec_driver_sql(
-                "DELETE FROM artifact_fts WHERE artifact_id = ?", (artifact_id,)
-            )
-    except Exception:  # noqa: BLE001 - 清理失败不该影响主流程
-        logger.warning(
-            "artifact index cleanup failed",
-            exc_info=True,
-            extra={"fields": {"artifact_id": artifact_id}},
-        )
-
-
 def ensure_system_base(db: Session) -> KnowledgeBase:
     """取本租户的产物索引库，没有就建一个。
 

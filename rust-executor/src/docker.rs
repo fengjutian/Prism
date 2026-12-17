@@ -26,7 +26,8 @@ use tokio::time::timeout;
 use crate::artifacts;
 use crate::protocol::{
     decode_output, Artifact, ExecError, ExecutionResult, Job, BINARY_OUTPUT_NOTICE,
-    SCHEMA_VERSION, STATUS_FAILED, STATUS_REJECTED, STATUS_SUCCEEDED, STATUS_TIMEOUT,
+    LOG_TRUNCATED_NOTICE, SCHEMA_VERSION, STATUS_FAILED, STATUS_REJECTED, STATUS_SUCCEEDED,
+    STATUS_TIMEOUT,
 };
 
 const DOCKER_BIN_ENV: &str = "AGENT_EXECUTOR_DOCKER_BIN";
@@ -352,8 +353,14 @@ async fn execute(
     let stdout_file = File::create(stdout_path).ok();
     let stderr_file = File::create(stderr_path).ok();
 
-    let stdout_task = spawn_reader(stdout_pipe, stdout_file, "stdout", sink.clone());
-    let stderr_task = spawn_reader(stderr_pipe, stderr_file, "stderr", sink);
+    let stdout_task = spawn_reader(
+        stdout_pipe,
+        stdout_file,
+        "stdout",
+        sink.clone(),
+        job.max_output_bytes,
+    );
+    let stderr_task = spawn_reader(stderr_pipe, stderr_file, "stderr", sink, job.max_output_bytes);
 
     match timeout(job.timeout, child.wait()).await {
         Ok(Ok(status)) => {
@@ -380,11 +387,55 @@ async fn execute(
 ///
 /// 返回的 JoinHandle 在管道读完后结束。内容按**行**切分送去日志——
 /// 半行的输出留给最终结果，不进流式帧，避免前端看到乱码片段。
+fn truncate_at_char_boundary(text: &str, max_bytes: usize) -> &str {
+    if text.len() <= max_bytes {
+        return text;
+    }
+    let mut end = max_bytes;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
+pub(crate) fn emit_log_line(
+    sink: &Option<LogSinkRef>,
+    stream: &str,
+    line: &str,
+    logged: &mut usize,
+    announced: &mut bool,
+    max_bytes: usize,
+) {
+    let Some(sink) = sink else { return; };
+    if *logged >= max_bytes {
+        if !*announced {
+            if let Ok(mut sink) = sink.lock() {
+                sink.push(stream, LOG_TRUNCATED_NOTICE);
+            }
+            *announced = true;
+        }
+        return;
+    }
+    let remaining = max_bytes - *logged;
+    let text = truncate_at_char_boundary(line, remaining);
+    if let Ok(mut sink) = sink.lock() {
+        sink.push(stream, text);
+    }
+    *logged += text.len();
+    if text.len() < line.len() && !*announced {
+        if let Ok(mut sink) = sink.lock() {
+            sink.push(stream, LOG_TRUNCATED_NOTICE);
+        }
+        *announced = true;
+    }
+}
+
 fn spawn_reader<R>(
     pipe: Option<R>,
     file: Option<File>,
     stream: &'static str,
     sink: Option<LogSinkRef>,
+    max_bytes: usize,
 ) -> tokio::task::JoinHandle<()>
 where
     R: tokio::io::AsyncRead + Unpin + Send + 'static,
@@ -400,7 +451,11 @@ where
     tokio::spawn(async move {
         use tokio::io::AsyncReadExt;
         let mut buffer = vec![0u8; 8192];
-        let mut decoder = StreamDecoder::new();
+        let mut decoder = StreamDecoder::with_limit(max_bytes);
+        let file_cap = max_bytes.saturating_add(1);
+        let mut written = 0usize;
+        let mut logged = 0usize;
+        let mut announced = false;
         loop {
             let read = match pipe.read(&mut buffer).await {
                 Ok(0) => break,
@@ -410,25 +465,23 @@ where
             let chunk = &buffer[..read];
             if let Some(file) = file.as_mut() {
                 use std::io::Write;
-                let _ = file.write_all(chunk);
-                let _ = file.flush();
+                if written < file_cap {
+                    let slice = &chunk[..chunk.len().min(file_cap - written)];
+                    let _ = file.write_all(slice);
+                    let _ = file.flush();
+                    written += slice.len();
+                }
             }
             if sink.is_none() {
                 continue;
             }
             for line in decoder.push(chunk) {
-                if let Some(sink) = &sink {
-                    if let Ok(mut sink) = sink.lock() {
-                        sink.push(stream, &line);
-                    }
-                }
+                emit_log_line(&sink, stream, &line, &mut logged, &mut announced, max_bytes);
             }
         }
         for line in decoder.finish() {
-            if let Some(sink) = &sink {
-                if let Ok(mut sink) = sink.lock() {
-                    sink.push(stream, &line);
-                }
+            if sink.is_some() {
+                emit_log_line(&sink, stream, &line, &mut logged, &mut announced, max_bytes);
             }
         }
     })
@@ -450,22 +503,32 @@ struct StreamDecoder {
     pending: String,
     /// 已经确认是二进制：之后的字节全部丢弃。
     binary: bool,
+    /// 单行/日志预算已经用尽：之后不再吐日志。
+    truncated: bool,
+    /// 未换行文本允许积累到的最大字节数，防止超长单行拖垮内存。
+    max_line_bytes: usize,
 }
 
 impl StreamDecoder {
     fn new() -> Self {
+        Self::with_limit(usize::MAX)
+    }
+
+    fn with_limit(max_line_bytes: usize) -> Self {
         Self {
             carry: Vec::new(),
             pending: String::new(),
             binary: false,
+            truncated: false,
+            max_line_bytes,
         }
     }
 
     /// 喂一段原始字节，返回可以送进日志的完整行（不含换行）。
     fn push(&mut self, chunk: &[u8]) -> Vec<String> {
         let mut lines = Vec::new();
-        if self.binary {
-            // 已经是二进制：后续内容一律丢弃，绝不把字节带进日志。
+        if self.binary || self.truncated {
+            // 已经是二进制或已超日志上限：后续内容一律丢弃，绝不把字节带进日志。
             return lines;
         }
         self.carry.extend_from_slice(chunk);
@@ -493,13 +556,18 @@ impl StreamDecoder {
             }
         }
         lines.extend(self.take_lines());
+        if self.pending.len() > self.max_line_bytes {
+            self.truncated = true;
+            self.pending.clear();
+            lines.push(LOG_TRUNCATED_NOTICE.to_string());
+        }
         lines
     }
 
     /// 流结束：冲掉剩下的内容（可能还有半行、半个字符）。
     fn finish(&mut self) -> Vec<String> {
         let mut lines = Vec::new();
-        if self.binary {
+        if self.binary || self.truncated {
             return lines;
         }
         if !self.carry.is_empty() {
@@ -989,6 +1057,35 @@ mod tests {
         // 判定为二进制之后，后续字节一律丢弃
         assert!(decoder.push(b"more text\n").is_empty());
         assert!(decoder.finish().is_empty());
+    }
+
+    #[test]
+    fn stream_decoder_caps_unterminated_line() {
+        let mut decoder = StreamDecoder::with_limit(4);
+        assert_eq!(decoder.push(b"123456789"), vec![LOG_TRUNCATED_NOTICE.to_string()]);
+        assert!(decoder.push(b"more\n").is_empty());
+        assert!(decoder.finish().is_empty());
+    }
+
+    #[test]
+    fn emit_log_line_stops_at_budget() {
+        let sink = std::sync::Arc::new(CollectSink::default());
+        let shared = shared_sink(Box::new(CollectSinkHandle(sink.clone())));
+        let option = Some(shared);
+        let mut logged = 0usize;
+        let mut announced = false;
+
+        emit_log_line(&option, "stdout", "1234", &mut logged, &mut announced, 4);
+        emit_log_line(&option, "stdout", "more", &mut logged, &mut announced, 4);
+
+        let lines = sink.lines.lock().unwrap().clone();
+        assert_eq!(
+            lines,
+            vec![
+                ("stdout".to_string(), "1234".to_string()),
+                ("stdout".to_string(), LOG_TRUNCATED_NOTICE.to_string())
+            ]
+        );
     }
 
     #[test]

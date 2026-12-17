@@ -230,7 +230,8 @@ def _structured_result(text: str) -> dict[str, Any]:
         for item in parsed["claims"][:50]:
             if not isinstance(item, dict) or not str(item.get("claim") or "").strip():
                 continue
-            claim_evidence = item.get("evidence") if isinstance(item.get("evidence"), list) else []
+            raw_evidence = item.get("evidence")
+            claim_evidence = raw_evidence if isinstance(raw_evidence, list) else []
             try:
                 confidence = max(0.0, min(1.0, float(item.get("confidence", 0.0))))
             except (TypeError, ValueError):
@@ -248,7 +249,8 @@ def _structured_result(text: str) -> dict[str, Any]:
         for item in parsed["criteria"][:50]:
             if not isinstance(item, dict) or not str(item.get("criterion") or "").strip():
                 continue
-            criterion_evidence = item.get("evidence") if isinstance(item.get("evidence"), list) else []
+            raw_evidence = item.get("evidence")
+            criterion_evidence = raw_evidence if isinstance(raw_evidence, list) else []
             criteria.append(
                 {
                     "criterion": str(item["criterion"]).strip(),

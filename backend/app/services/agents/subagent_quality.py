@@ -21,6 +21,11 @@ _HIGH_RISK_TERMS = (
 _MEDIUM_RISK_TERMS = ("分析", "比较", "核验", "报告", "文件", "数据", "价格", "方案")
 
 
+def _list_field(value: Any) -> list[Any]:
+    """把外部 JSON 字段收窄成列表，避免宽松类型在调用点反复推断。"""
+    return value if isinstance(value, list) else []
+
+
 def classify_subagent_task_risk(task: str) -> dict[str, Any]:
     """用稳定、可解释的规则判断是否应自动启用质量门。"""
     high_hits = [term for term in _HIGH_RISK_TERMS if term in task]
@@ -37,12 +42,12 @@ def assess_subagent_delivery(result: dict[str, Any], *, require_criteria: bool =
     """评估子专家交付是否足以让主专家直接采用。"""
     status = str(result.get("status") or "completed")
     summary = str(result.get("summary") or "").strip()
-    findings = result.get("findings") if isinstance(result.get("findings"), list) else []
-    evidence = result.get("evidence") if isinstance(result.get("evidence"), list) else []
-    artifacts = result.get("artifacts") if isinstance(result.get("artifacts"), list) else []
-    open_questions = result.get("open_questions") if isinstance(result.get("open_questions"), list) else []
-    claims = result.get("claims") if isinstance(result.get("claims"), list) else []
-    criteria = result.get("criteria") if isinstance(result.get("criteria"), list) else []
+    findings = _list_field(result.get("findings"))
+    evidence = _list_field(result.get("evidence"))
+    artifacts = _list_field(result.get("artifacts"))
+    open_questions = _list_field(result.get("open_questions"))
+    claims = _list_field(result.get("claims"))
+    criteria = _list_field(result.get("criteria"))
 
     score = 100
     issues: list[str] = []
@@ -83,7 +88,7 @@ def assess_subagent_delivery(result: dict[str, Any], *, require_criteria: bool =
 
 def build_subagent_quality_retry_task(task: str, quality: dict[str, Any]) -> str:
     """根据首次交付缺口生成一次定向修正任务。"""
-    issues = quality.get("issues") if isinstance(quality.get("issues"), list) else []
+    issues = _list_field(quality.get("issues"))
     issue_text = "、".join(str(item) for item in issues) or "交付未达到质量门"
     return (
         f"请重新完成同一子任务：{task}\n\n"

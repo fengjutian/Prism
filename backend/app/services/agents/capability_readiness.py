@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,7 +15,7 @@ from app.services.tooling.core.registry import ToolRegistry
 
 @dataclass(frozen=True)
 class CapabilityReadiness:
-    status: str
+    status: Literal["ready", "degraded"]
     active_skills: tuple[str, ...]
     missing_skills: tuple[str, ...]
     disabled_skills: tuple[str, ...]
@@ -22,7 +23,7 @@ class CapabilityReadiness:
     denied_tools: tuple[str, ...]
     unavailable_tools: tuple[str, ...]
     missing_secrets: tuple[str, ...]
-    tool_scope: str
+    tool_scope: Literal["bound", "all_enabled"]
 
 
 def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadiness:

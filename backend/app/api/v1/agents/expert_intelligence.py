@@ -90,13 +90,14 @@ def list_events(
     if accepted is not None:
         conditions.append(ExpertPerformanceEvent.accepted == accepted)
     total = db.scalar(select(func.count()).select_from(ExpertPerformanceEvent).where(*conditions)) or 0
-    items = list(
-        db.scalars(
+    items = [
+        ExpertEventRead.model_validate(item)
+        for item in db.scalars(
             select(ExpertPerformanceEvent)
             .where(*conditions)
             .order_by(ExpertPerformanceEvent.created_at.desc())
             .offset(offset)
             .limit(limit)
         )
-    )
+    ]
     return ExpertEventPage(items=items, total=total)

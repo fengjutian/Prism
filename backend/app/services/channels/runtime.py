@@ -14,7 +14,6 @@ from __future__ import annotations
 from prism_gateway import (
     BaseChannel,
     ChannelManager,
-    DeliveryError,
     GatewayError,
     build,
     get_channel_class,
@@ -81,7 +80,3 @@ def to_app_error(exc: GatewayError) -> AppError:
         details=exc.details,
         headers=exc.headers,
     )
-
-
-def delivery_error(exc: DeliveryError) -> AppError:
-    return AppError(ErrorCode.CHANNEL_DELIVERY_FAILED, str(exc)[:300], status_code=502)

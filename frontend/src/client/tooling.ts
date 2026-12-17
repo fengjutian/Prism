@@ -1,5 +1,4 @@
 import type {
-  Agent,
   AgentTool,
   MarketPlugin,
   McpMarketEntry,

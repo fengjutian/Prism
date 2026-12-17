@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from app.api.v1.execution.terminal import _stream_execution
+from app.core.config import settings
 from app.services.execution import terminal
 from app.services.execution.executor_client import ExecutorLogLine, ExecutorRun
 
@@ -36,6 +37,12 @@ class _FakeClient:
             artifacts=[],
             workspace_dir=Path("."),
         )
+
+
+@pytest.fixture(autouse=True)
+def terminal_uses_executor(monkeypatch):
+    """这些用例按执行器模式断言，不能被开发机 .env 的宿主直跑开关影响。"""
+    monkeypatch.setattr(settings, "terminal_local_enabled", False)
 
 
 @pytest.fixture
@@ -208,6 +215,28 @@ def test_exec_is_audited(client, fake_executor):
     logs = client.get("/api/v1/audit-logs", params={"action": "terminal.exec"}).json()
     assert logs["total"] >= 1
     assert logs["items"][0]["decision"] == "allow"
+
+
+def test_exec_audit_is_written_before_the_command_runs(client, monkeypatch):
+    """先审计后执行：执行器启动之前，allow 审计已经在库里了。"""
+    seen: dict = {}
+
+    class _CheckingClient(_FakeClient):
+        async def run(self, **kwargs):
+            from sqlalchemy import select
+
+            from app.db.session import SessionLocal
+            from app.models.entities import AuditLog
+
+            with SessionLocal() as db:
+                rows = db.scalars(select(AuditLog).where(AuditLog.action == "terminal.exec")).all()
+            seen["decisions"] = [row.decision for row in rows]
+            return await _FakeClient.run(self, **kwargs)
+
+    monkeypatch.setattr(terminal, "ExecutorClient", _CheckingClient)
+    response = client.post("/api/v1/terminal/exec", json={"command": "ls"})
+    assert response.status_code == 200, response.text
+    assert seen["decisions"] == ["allow"]
 
 
 def test_denied_commands_leave_a_trace(client, fake_executor):

@@ -323,11 +323,14 @@ export function TerminalPage() {
     );
     const handlers = {
       onLog: (stream: string, chunk: string) => {
+        // 执行器的日志帧按行发送，帧里不带换行符；终端是 <pre> 拼接展示，
+        // 这里补回换行，否则实时输出会连成一行。
+        const line = chunk.endsWith("\n") ? chunk : `${chunk}\n`;
         setEntries((current) =>
           current.map((entry) => {
             if (entry.id !== pendingId) return entry;
-            if (stream === "stderr") return {...entry, stderr: entry.stderr + chunk};
-            return {...entry, stdout: entry.stdout + chunk};
+            if (stream === "stderr") return {...entry, stderr: entry.stderr + line};
+            return {...entry, stdout: entry.stdout + line};
           }),
         );
       },

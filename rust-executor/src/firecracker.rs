@@ -521,6 +521,7 @@ pub async fn execute(
         memory_mb: job.memory_mb,
         max_artifacts: job.max_artifacts,
         max_artifact_bytes: job.max_artifact_bytes,
+        max_output_bytes: job.max_output_bytes,
         timeout: job.timeout,
     };
     #[cfg(not(unix))]
@@ -560,6 +561,7 @@ pub struct VmLimits {
     pub memory_mb: u32,
     pub max_artifacts: usize,
     pub max_artifact_bytes: u64,
+    pub max_output_bytes: usize,
     pub timeout: Duration,
 }
 

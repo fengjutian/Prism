@@ -106,6 +106,9 @@ def main() -> None:
             time.sleep(0.05)
         emit_log("stderr", "warning: something")
         emit(result(stdout="line 0\nline 1\nline 2\n", stderr="warning: something\n"))
+    elif mode == "large":
+        # 结果帧单行 JSON 超过 asyncio StreamReader 默认的 64 KiB 上限。
+        emit(result(stdout="x" * 70_000))
     elif mode == "timeout":
         time.sleep(10)
         emit(result(stdout="too late\n"))
