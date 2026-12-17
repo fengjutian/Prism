@@ -1,9 +1,14 @@
-.terminal-page {
+.workspace-main[data-view="terminal"] {
+  background: var(--surface);
+}
+
+.workspace-page.terminal-page {
   --terminal-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
   display: flex;
   flex-direction: column;
   gap: 14px;
   max-width: 1280px;
+  background: var(--surface);
 }
 .terminal-head {
   display: flex;
@@ -154,7 +159,7 @@
   min-height: 38px;
   padding: 4px 8px 4px 13px;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--subtle) 62%, var(--surface));
+  background: var(--surface);
 }
 .terminal-dots {
   display: inline-flex;
@@ -210,7 +215,7 @@
   min-height: 220px;
   overflow: auto;
   padding: 14px 16px;
-  background: color-mix(in srgb, var(--subtle) 55%, var(--surface));
+  background: var(--surface);
   font-family: var(--terminal-mono);
   font-size: 13px;
   line-height: 1.55;

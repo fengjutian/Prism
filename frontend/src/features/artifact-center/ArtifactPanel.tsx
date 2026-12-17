@@ -6,6 +6,7 @@ import {
   Empty,
   Input,
   Modal,
+  Pagination,
   Select,
   Inline,
   Table,
@@ -13,7 +14,7 @@ import {
   Tooltip,
   Text,
 } from "@prism/ui";
-import type {TableColumnsType} from "@prism/ui";
+import type {TableColumnsType, TagColor} from "@prism/ui";
 import {Archive, CircleHelp, Download, Eye, RefreshCw} from "lucide-react";
 import {api, downloadArtifact} from "../../api";
 import type {Artifact, SensitivityLevel} from "../../types";
@@ -22,6 +23,15 @@ import {usePreferences} from "../../preferences/Preferences";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {ArtifactImage} from "@shared/app/ArtifactImage";
 import {artifactFilename, isImageArtifact} from "../../shared/artifactMedia";
+
+const SENSITIVITY_COLOR: Record<SensitivityLevel, TagColor> = {
+  L1: "success",
+  L2: "blue",
+  L3: "warning",
+  L4: "error",
+};
+
+const DEFAULT_PAGE_SIZE = 20;
 
 export function ArtifactPanel({
   onError,
@@ -33,6 +43,8 @@ export function ArtifactPanel({
   const {t, language} = usePreferences();
   const [items, setItems] = useState<Artifact[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [toolName, setToolName] = useState("");
   const [runId, setRunId] = useState("");
   const [levelFilter, setLevelFilter] = useState<"" | SensitivityLevel>("");
@@ -47,26 +59,30 @@ export function ArtifactPanel({
   const [previewing, setPreviewing] = useState(false);
   const [imagePreview, setImagePreview] = useState<Artifact | null>(null);
   const shown = focused ? [focused, ...items.filter((item) => item.id !== focused.id)] : items;
-  // 级别筛选在客户端做：一页最多 100 条，没必要为它加一个接口参数。
+  // 级别筛选在客户端做：当前页内过滤，没必要为它加一个接口参数。
   const filtered = levelFilter ? shown.filter((item) => item.sensitivity === levelFilter) : shown;
 
   const reload = useCallback(async () => {
     setBusy(true);
     try {
-      const page = await api.artifacts({
+      const result = await api.artifacts({
         tool_name: toolName.trim() || undefined,
         run_id: runId.trim() || undefined,
-        limit: 100,
+        limit: pageSize,
+        offset: (page - 1) * pageSize,
       });
-      setItems(page.items);
-      setTotal(page.total);
+      setItems(result.items);
+      setTotal(result.total);
+      // 当前页被删空或筛选后越界时，退回最后一个有效页。
+      const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
+      if (page > lastPage) setPage(lastPage);
     } catch (err) {
       onError(err);
     } finally {
       setLoading(false);
       setBusy(false);
     }
-  }, [toolName, runId, onError]);
+  }, [toolName, runId, page, pageSize, onError]);
 
   useEffect(() => {
     void reload();
@@ -120,11 +136,7 @@ export function ArtifactPanel({
       key: "sensitivity",
       width: 80,
       render: (value: SensitivityLevel | undefined) =>
-        value ? (
-          <Tag color={value === "L4" ? "error" : value === "L3" ? "warning" : "default"}>{value}</Tag>
-        ) : (
-          <span className="muted">—</span>
-        ),
+        value ? <Tag color={SENSITIVITY_COLOR[value]}>{value}</Tag> : <span className="muted">—</span>,
     },
     {
       title: t("大小"),
@@ -201,6 +213,7 @@ export function ArtifactPanel({
             allowClear
             onChange={(event) => {
               setFocused(null);
+              setPage(1);
               setToolName(event.target.value);
             }}
           />
@@ -211,6 +224,7 @@ export function ArtifactPanel({
             allowClear
             onChange={(event) => {
               setFocused(null);
+              setPage(1);
               setRunId(event.target.value);
             }}
           />
@@ -272,6 +286,22 @@ export function ArtifactPanel({
                 ? "没有符合筛选条件的产物。"
                 : "隔离执行器生成的文件会显示在这里。",
             )}
+          />
+        )}
+        {total > 0 && (
+          <Pagination
+            current={page}
+            pageSize={pageSize}
+            total={total}
+            showTotal={(count) => `${t("共")} ${count} ${t("个")}`}
+            onChange={(nextPage, nextSize) => {
+              if (nextSize !== pageSize) {
+                setPageSize(nextSize);
+                setPage(1);
+                return;
+              }
+              setPage(nextPage);
+            }}
           />
         )}
       </Card>
