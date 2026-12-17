@@ -78,6 +78,33 @@
 .drawer-sidebar .agent.is-drop-after::after {
   bottom: -3px;
 }
+.agent-more-list {
+  display: grid;
+  gap: 4px;
+}
+.agent-more-list .agent {
+  padding: 9px 10px;
+}
+.ui-drawer .agent.is-dragging {
+  opacity: 0.45;
+}
+.ui-drawer .agent.is-drop-before::before,
+.ui-drawer .agent.is-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.ui-drawer .agent.is-drop-before::before {
+  top: -3px;
+}
+.ui-drawer .agent.is-drop-after::after {
+  bottom: -3px;
+}
 .workspace .sidebar .brand {
   flex: none;
 }
@@ -206,6 +233,11 @@
 .agent span {
   min-width: 0;
 }
+.agent > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
 .agent strong,
 .agent small {
   display: block;
@@ -329,6 +361,26 @@
   border-color: var(--input-line);
 }
 .workspace-agent-strip .agent-eval-toggle.active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+/* 右侧「更多」：轨道只保留前几个 Agent，其余收进右侧抽屉。 */
+.workspace-agent-strip .agent-more {
+  margin-inline-start: auto;
+  gap: 6px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+}
+.workspace-agent-strip .agent-eval-toggle + .agent-more {
+  margin-inline-start: 0;
+}
+.workspace-agent-strip .agent-more:hover {
+  color: var(--ink);
+  border-color: var(--input-line);
+}
+.workspace-agent-strip .agent-more.active {
   color: var(--accent);
   border-color: var(--accent);
 }
