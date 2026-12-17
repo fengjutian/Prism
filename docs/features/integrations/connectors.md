@@ -198,7 +198,7 @@ connector_instances ┘（新增）
 
 连接器工具走的是 `tool_definitions` 这同一条执行路径，所以**不需要新代码**：
 
-- `services/governance/tool_quota.py:1` 的配额按 `key → agent → tenant → global` 回退，
+- `services/governance/tool_quota.py:1` 的配额按 `key → user → agent → tenant → global` 回退，
   再按 `tool_name`（或 `*`）分窗口计数；
 - 连接器工具名固定为 `conn:{instance_id}:{tool}`，天然成为一个独立的 `tool_name` 维度，
   可以直接写「某连接器每天最多 200 次」这种规则；

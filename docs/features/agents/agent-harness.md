@@ -88,14 +88,15 @@ async for frame in HarnessRun(self, db, state).stream():
 
 ## 6. 运行时硬上限（时长 / 工具调用次数）
 
-`LoopConfig` 上除了 `max_turns`（模型往返轮次），还有两个**显式参数**：
+`LoopConfig` 上除了 `max_turns`（模型往返轮次），还有三个**显式参数**：
 
 | 参数 | 语义 | 0 / None |
 |---|---|---|
 | `max_duration_seconds` | 整次运行的墙钟上限 | 不限 |
 | `max_tool_calls` | 整次运行**真正执行**的工具调用次数 | 不限 |
+| `repeated_tool_call_limit` | 同一工具 + 同一组参数连续出现的次数上限 | 关闭 |
 
-三条实现上的决定，都是踩过才定下来的：
+这些实现上的决定，都是踩过才定下来的：
 
 1. **时长要在两个位置检查**：进轮次之前（上一轮的工具很慢）与模型回复之后
    （这一轮的模型很慢）。只查一处，总有一类慢法漏网。
@@ -106,9 +107,14 @@ async for frame in HarnessRun(self, db, state).stream():
    `status="error"`、`error_code="tool_call_budget_exhausted"` 的结果；这条结果的
    具体形状由 `tool_budget_outcome` 钩子决定（平台侧要带 `data["raw"]`，
    否则 `build_tool_message` 会在收尾时 KeyError）。
+4. **重复调用按签名识别**。同一工具 + 同一组参数连续出现超过
+   `repeated_tool_call_limit`（默认 40）时，不再执行后续调用；与「总次数上限」
+   不同，这条只抓模型原地打转。该检查在工具循环之外按签名链计算，跟工具
+   执行结果无关。
 
-默认值都是 0（关闭），所以对现有部署行为零影响；运维可在「运行时配置」里按
-租户打开，见 [runtime-settings.md](../operations/runtime-settings.md) §3.2。
+`max_duration_seconds` / `max_tool_calls` 默认 0（关闭），对现有部署行为零影响；
+`repeated_tool_call_limit` 默认 40。运维可在「运行时配置」里按租户调整，
+见 [runtime-settings.md](../operations/runtime-settings.md) §3.2。
 
 ## 7. 怎么整体搬走
 

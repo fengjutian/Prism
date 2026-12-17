@@ -83,10 +83,16 @@ export function normalizeCapabilities(
   value: Partial<ModelCapabilities> | null | undefined,
 ): ModelCapabilities {
   const effort = typeof value?.effort === "string" ? value.effort.trim() : "";
+  const rawMaxInput = value?.max_input_tokens;
+  const maxInput =
+    typeof rawMaxInput === "number" && Number.isFinite(rawMaxInput) && rawMaxInput > 0
+      ? Math.floor(rawMaxInput)
+      : null;
   return {
     vision: value?.vision === true,
     embedding: value?.embedding === true,
     rerank: value?.rerank === true,
+    max_input_tokens: maxInput,
     adapter: isCapabilityAdapter(value?.adapter) ? value.adapter : null,
     mode: isCapabilityMode(value?.mode) ? value.mode : "auto",
     effort: effort || null,
@@ -94,6 +100,13 @@ export function normalizeCapabilities(
 }
 
 /** 这份能力值是不是「非默认」的（预设带没带值得保存的能力）。 */
+/** 输入框里的「最大输入 token」：空串/非正数统一落成 null。 */
+function parseOptionalPositiveInt(value: string): number | null {
+  const parsed = Number(value);
+  if (!value.trim() || !Number.isFinite(parsed) || parsed <= 0) return null;
+  return Math.floor(parsed);
+}
+
 export function hasMeaningfulCapabilities(value: ModelCapabilities | null | undefined): boolean {
   if (!value) return false;
   const caps = normalizeCapabilities(value);
@@ -101,6 +114,7 @@ export function hasMeaningfulCapabilities(value: ModelCapabilities | null | unde
     caps.vision ||
     caps.embedding ||
     caps.rerank ||
+    caps.max_input_tokens !== null ||
     caps.adapter !== null ||
     caps.mode !== "auto" ||
     caps.effort !== null
@@ -284,6 +298,20 @@ export function ModelCapabilitiesEditor({
           </span>
         </div>
         <label className="model-capabilities-field">
+          {t("最大输入 token")}
+          <Input
+            type="number"
+            min={1}
+            step={1}
+            value={defaultCaps.max_input_tokens ?? ""}
+            aria-label={t("最大输入 token")}
+            placeholder={t("未知")}
+            onChange={(event) =>
+              patchDefault({max_input_tokens: parseOptionalPositiveInt(event.target.value)})
+            }
+          />
+        </label>
+        <label className="model-capabilities-field">
           {t("推理适配器")}
           <Select
             label={t("推理适配器")}
@@ -350,6 +378,7 @@ export function ModelCapabilitiesEditor({
                   t("视觉输入"),
                   t("向量"),
                   t("重排"),
+                  t("最大输入 token"),
                   t("推理适配器"),
                   t("推理模式"),
                   t("推理档位"),
@@ -400,6 +429,21 @@ export function ModelCapabilitiesEditor({
                         disabled={!active}
                         aria-label={`${model} ${t("重排")}`}
                         onCheckedChange={(checked) => patchModel(model, {rerank: checked === true})}
+                      />
+                    </td>
+                    <td>
+                      <Input
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={value.max_input_tokens ?? ""}
+                        disabled={!active}
+                        aria-label={`${model} ${t("最大输入 token")}`}
+                        onChange={(event) =>
+                          patchModel(model, {
+                            max_input_tokens: parseOptionalPositiveInt(event.target.value),
+                          })
+                        }
                       />
                     </td>
                     <td>

@@ -150,6 +150,7 @@ gateway.stream():
 
 - **可重试**：`ConnectError`、`ReadTimeout`、429、500/502/503/504。429 尊重 `Retry-After`（上限 5s）。
 - **不可重试**：400/401/403/404/422——这是配置错（key 错、模型名错、能力不允许），重试只会把问题拖成超时。
+- **候选资格**：进熔断和尝试之前先看能力。带图请求要求候选的模型能力 `vision=true` 且上游协议支持图片；配置了 `max_input_tokens` 时，估算输入超过其 90% 的候选也跳过。跳过一个候选不等于整次失败，链上还有符合条件的就继续试；全都不符合时分别返回 422（图片）或 413（上下文）并说明原因。
 - **尝试预算**：`MODEL_RETRY_MAX_ATTEMPTS`（默认 2，即最多 1 次重试），退避 `200ms * 2^n + jitter`，上限 2s。
 - **总截止时间**：`MODEL_REQUEST_DEADLINE_SECONDS`（默认沿用 `MODEL_TIMEOUT_SECONDS`）。每次尝试的超时 = `min(binding.timeout, 剩余预算)`；剩余不足 5s 时不再发起新尝试，直接报 504。
 - **熔断**：按 `(provider_id, upstream_model)` 维度，进程内滑动窗口 30s，样本 ≥ 20 且错误率 > 50% 打开，冷却 15s 后半开放 1 个探测请求。打开期间跳过该候选、走 `fallbacks`；全部打开 → 503 `model_unavailable`（新增 `ErrorCode`，语义比 502 明确）。
@@ -191,16 +192,17 @@ UPDATE quota_ledger
 
 受影响行数为 0 就是超限。SQLite 下用 `BEGIN IMMEDIATE` 串行化写入（写锁即事实上的互斥），PG 下靠行锁；两种方言行为一致，沿用现有"聚合放 Python"的思路不成立在这里——原子性必须由数据库给。
 
-**作用域回退**：`key` → `agent` → `tenant` → `global`，**先命中先用**
+**作用域回退**：`key` → `user` → `agent` → `tenant` → `global`，**先命中先用**
 （不做「多个层级都要满足」的交集——更具体的层级通常是更紧的那个，
 交集会让「给某个密钥单独放宽」这种常见操作反而无效）。
+`user` 这一层解决「同一个人有多把 API Key，换密钥绕过 key 级配额」的问题；
 这条直接堵住 §2.3 的漏洞 3：`key_id is None` 时落到租户配额，而不是放行。
 
 **配额表**（新）：
 
 ```python
 class QuotaLimit(TenantScoped):     # 上限配置
-    scope_type: str                 # key | tenant | agent
+    scope_type: str                 # key | user | agent | tenant | global
     scope_id: str
     window_kind: str                # hour | day | month
     limit_tokens: int
@@ -346,7 +348,7 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 | 项 | 初稿 | 实现 | 为什么 |
 |---|---|---|---|
 | 规则匹配顺序 | 按声明顺序首个命中 | **精确 > 前缀 > 通配**，同优先级按声明顺序 | 初稿自己的验收清单写的是「精确 > 前缀 > `*`」，两处冲突时按验收清单走。按声明顺序的话，`{"match": "*"}` 写在前面就会吃掉一切 |
-| 作用域回退 | key → tenant → global | **key → agent → tenant → global** | 多一层 agent 粒度（限额表本来就有 `agent` 作用域），更具体的先用；没有 key 的内部调用仍然落到租户配额，§2.3 的漏洞照样堵住 |
+| 作用域回退 | key → tenant → global | **key → user → agent → tenant → global** | 多出 user、agent 两层粒度（限额表本来就有 agent 作用域），更具体的先用；没有 key 的内部调用仍然落到用户 / 租户配额，§2.3 的漏洞照样堵住 |
 | 配额的事务边界 | 预留单独提交 | **与调用方共用事务** | 独立连接会跟运行时抢 SQLite 写锁，变成「运行时等模型、模型等配额」。共用事务后没有第二个连接，也就没有这个死锁；代价是失败的运行会随 rollback 一起不计（见 §9） |
 
 另外补了两件初稿没写、但没有它们功能就不完整的事：

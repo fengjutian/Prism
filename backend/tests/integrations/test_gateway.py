@@ -32,6 +32,7 @@ from app.db.session import SessionLocal
 from app.models.entities import QuotaLedger, QuotaLimit, QuotaReservation, now_utc
 from app.services.model_providers.circuit import InProcessCircuitBreaker
 from app.services.model_providers.gateway import Gateway, _backoff_seconds
+from app.services.model_providers.model_connection import require_vision_route
 from app.services.model_providers.model_gateway import StreamDone, TextDelta
 from app.services.model_providers.registry import build_registry, get_registry, reset_registry
 from app.services.usage_reporting.quota import (
@@ -391,6 +392,26 @@ def _image_messages() -> list[dict]:
             "image_urls": ["data:image/png;base64,AAA"],
         }
     ]
+
+
+def test_vision_precheck_accepts_a_fallback_that_supports_vision(monkeypatch):
+    _configure(
+        monkeypatch,
+        {
+            "a": ProviderConfig(kind="ollama", base_url="http://a.example:11434"),
+            "b": _provider("https://b.example/v1"),
+        },
+        [
+            RouteConfig(
+                match="*",
+                provider="a",
+                model="a-model",
+                fallbacks=[FallbackConfig(provider="b", model="b-model")],
+            )
+        ],
+    )
+    monkeypatch.setattr(settings, "model_capabilities", {"b-model": ModelCapabilities(vision=True)})
+    require_vision_route("m-1")
 
 
 def test_vision_request_skips_a_primary_that_cannot_take_images(monkeypatch):

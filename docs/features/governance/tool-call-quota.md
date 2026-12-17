@@ -27,7 +27,7 @@ Agent Loop 内部，不经过 HTTP 入口，所以必须**在工具网关里、�
 | `tool_quota_usages` | 每个窗口的实时用量（`consumed_calls`） |
 | `tool_quota_charges` | 每次调用的扣费凭证，`(invocation_id, usage_id)` 唯一 |
 
-作用域回退顺序与 token 配额一致：`key → agent → tenant → global`，先命中先用。
+作用域回退顺序与 token 配额一致：`key → user → agent → tenant → global`，先命中先用。
 同一作用域内先看通配规则 `tool_name="*"`，再用具体工具名覆盖同窗口的规则。
 
 窗口支持 `hour` / `day` / `month`，**多个窗口各自独立生效**：
@@ -94,7 +94,7 @@ POST 是 upsert：唯一键 `(scope_type, scope_id, tool_name, window_kind)`，
 ## 4. 边界（明确不做）
 
 - **不与金额挂钩**。工具配额只数次数，不估算每次调用的成本。
-- **不做按团队/按会话的配额**。作用域只有 key / agent / tenant / global。
+- **不做按团队/按会话的配额**。作用域只有 key / user / agent / tenant / global。
 - **不做配额预警/通知**。只有超限拒绝，没有「用到 80% 提醒」。
 - **不做跨副本共享的实时账**。用量在数据库里，天然多副本可见；但没有内存缓存，
   每次调用多一次 UPDATE，量级与工具调用本身相比可忽略。

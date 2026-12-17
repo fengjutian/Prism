@@ -147,15 +147,16 @@ auth_method，于是每接一种协议就要改 provider 层的假设（这次�
   后端不可达时预设区不能变空。
 - **能力编辑区**（新建 `ModelCapabilitiesEditor.tsx`）：供应商级默认能力
   （`CapabilityBlock.default`）+ 按模型覆盖（`CapabilityBlock.models`）；
-  vision / embedding / rerank 三个开关，adapter 下拉（7 个合法值），
-  mode 下拉（auto / enabled / disabled），effort 输入（用预设的 `reasoning.efforts` 提示档位）。
+  vision / embedding / rerank 三个开关，`max_input_tokens` 输入（上下文候选过滤），
+  adapter 下拉（7 个合法值），mode 下拉（auto / enabled / disabled），
+  effort 输入（用预设的 `reasoning.efforts` 提示档位）。
 - **「没改就不发」**：能力草稿带 `dirty` 标记，用户没碰过能力控件时
   **payload 里不出现 `capabilities` 键**（后端 `None` = 不改能力）。
   否则「打开对话框又保存」会把用户没碰过的能力清掉。
 - 点预设卡片时把该预设的 `capabilities` 与 `reasoning.adapter` 带进草稿作为初值。
 - 序列化逻辑抽成纯函数（`buildCapabilityPayload` / `buildProviderSavePayload` /
   `capabilityDraftFromProvider` / `presetCapabilityDraft`），
-  `frontend/src/features/organization/ModelCapabilities.test.ts` 有 9 条断言钉住
+  `frontend/src/features/organization/ModelCapabilities.test.ts` 有断言钉住
   「没改就不发」与「字段名与后端一一对应」。
 
 ### 3.10 未知 kind 必须失败

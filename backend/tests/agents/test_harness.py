@@ -89,8 +89,11 @@ def test_repeated_inspections_warn_then_stop_before_executing_again():
     ]
     model, tools = ScriptedModel(*replies), ScriptedTools()
     events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=20)))
-    assert any("连续重复检查" in message.get("content", "") for message in model.calls[-1]
-               if message.get("role") == "user")
+    assert any(
+        "连续重复检查" in message.get("content", "")
+        for message in model.calls[-1]
+        if message.get("role") == "user"
+    )
     assert [event.reason for event in events if isinstance(event, LimitReached)] == ["repeated_tool_calls"]
     assert len(tools.calls) == 9
 
@@ -122,9 +125,7 @@ def test_repeated_tool_call_guard_can_be_disabled():
         for index in range(45)
     ]
     model, tools = ScriptedModel(*replies), ScriptedTools()
-    result = asyncio.run(
-        run_loop(ctx(), cfg(model, tools, max_turns=50, repeated_tool_call_limit=0))
-    )
+    result = asyncio.run(run_loop(ctx(), cfg(model, tools, max_turns=50, repeated_tool_call_limit=0)))
     assert result.tool_calls == 45
 
 
@@ -145,9 +146,7 @@ def test_exploration_budget_counts_distinct_inspections():
     model, tools = ScriptedModel(*replies), ScriptedTools()
     events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=1002)))
     assert any(
-        "最小可交付版本" in message["content"]
-        for message in model.calls[12]
-        if message.get("role") == "user"
+        "最小可交付版本" in message["content"] for message in model.calls[12] if message.get("role") == "user"
     )
     assert [event.reason for event in events if isinstance(event, LimitReached)] == ["exploration_turns"]
     assert len(tools.calls) == 1000
@@ -211,9 +210,7 @@ def test_repeated_denied_access_diagnosis_stops_run():
     )
     tools = ScriptedTools({"agent.explain_tool_access": diagnosis})
     reply = Reply(
-        tool_calls=(
-            ToolCall(id="c", name="agent.explain_tool_access", arguments={"tool_name": "shell.exec"}),
-        )
+        tool_calls=(ToolCall(id="c", name="agent.explain_tool_access", arguments={"tool_name": "shell.exec"}),)
     )
     model = ScriptedModel(reply, reply, reply, Reply(text="done"))
     events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=10)))

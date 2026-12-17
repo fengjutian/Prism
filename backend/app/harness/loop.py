@@ -36,15 +36,29 @@ _EXPLORATION_WARNING_TURNS = 12
 _EXPLORATION_STOP_TURNS = 1000
 # `agent.explain_tool_access` 是只读的能力诊断，和列目录/读文件同一性质，
 # 必须计入重复检查与探索预算，否则模型可以无限探测工具注册表。
-_INSPECTION_TOOLS = frozenset({
-    "agent.explain_tool_access",
-    "artifact.read", "browser.capture_layout", "browser.dom_tree",
-    "local_directory.glob", "local_directory.grep", "local_directory.list",
-    "local_directory.read", "local_directory.read_many", "local_directory.stat",
-})
+_INSPECTION_TOOLS = frozenset(
+    {
+        "agent.explain_tool_access",
+        "artifact.read",
+        "browser.capture_layout",
+        "browser.dom_tree",
+        "local_directory.glob",
+        "local_directory.grep",
+        "local_directory.list",
+        "local_directory.read",
+        "local_directory.read_many",
+        "local_directory.stat",
+    }
+)
 _EXPLORATION_TOOLS = _INSPECTION_TOOLS | {
-    "artifact.files", "artifact.list", "browser.capture_state", "browser.navigate",
-    "browser.screenshot", "browser.set_viewport", "web_fetch", "web_search",
+    "artifact.files",
+    "artifact.list",
+    "browser.capture_state",
+    "browser.navigate",
+    "browser.screenshot",
+    "browser.set_viewport",
+    "web_fetch",
+    "web_search",
     "workspace.preview.status",
 }
 
@@ -62,10 +76,7 @@ def _denial_keys(call: ToolCall, outcome: ToolOutcome) -> set[str]:
         return {call.name}
     if call.name == _ACCESS_TOOL and isinstance(outcome.result, dict):
         target = str(outcome.result.get("tool_name") or call.arguments.get("tool_name") or "")
-        if target and (
-            outcome.result.get("policy_allowed") is False
-            or outcome.result.get("registered") is False
-        ):
+        if target and (outcome.result.get("policy_allowed") is False or outcome.result.get("registered") is False):
             return {f"{call.name}:{target}"}
     return set()
 
@@ -219,9 +230,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
                     exceeded_count = projected_count
                     break
             if exceeded_count:
-                answer = await _limit_stop(
-                    "repeated_tool_call", exceeded_count, repeated_limit, last_text
-                )
+                answer = await _limit_stop("repeated_tool_call", exceeded_count, repeated_limit, last_text)
                 yield LimitReached(turn, "repeated_tool_call", exceeded_count, repeated_limit)
                 finished = True
                 break
@@ -234,9 +243,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             exploration_turns = 0
 
         if all(call.name in _INSPECTION_TOOLS for call in reply.tool_calls):
-            inspections = {
-                (call.name, json.dumps(call.arguments, sort_keys=True)) for call in reply.tool_calls
-            }
+            inspections = {(call.name, json.dumps(call.arguments, sort_keys=True)) for call in reply.tool_calls}
             repeated_turns = repeated_turns + 1 if inspections <= seen_inspections else 0
             seen_inspections.update(inspections)
         else:
@@ -293,22 +300,26 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             break
         last_denied = denied_signature
         if repeated_turns == _REPEAT_WARNING_TURNS:
-            ctx.append({
-                "role": "user",
-                "content": (
-                    "运行时检测到连续重复检查。请使用已取得的信息推进任务。"
-                    "如果无法继续，请给出已完成的工作和具体阻塞，结束本次运行。"
-                ),
-            })
+            ctx.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "运行时检测到连续重复检查。请使用已取得的信息推进任务。"
+                        "如果无法继续，请给出已完成的工作和具体阻塞，结束本次运行。"
+                    ),
+                }
+            )
         elif exploration_turns == _EXPLORATION_WARNING_TURNS:
-            ctx.append({
-                "role": "user",
-                "content": (
-                    "运行时检测到连续多轮都在浏览或读取。若任务需要交付产物，请用现有信息开始实现"
-                    "最小可交付版本；若任务仅需调研，请汇总已取得的证据。"
-                    "如果仍有缺口，请明确说明阻塞，避免继续扩大探索范围。"
-                ),
-            })
+            ctx.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "运行时检测到连续多轮都在浏览或读取。若任务需要交付产物，请用现有信息开始实现"
+                        "最小可交付版本；若任务仅需调研，请汇总已取得的证据。"
+                        "如果仍有缺口，请明确说明阻塞，避免继续扩大探索范围。"
+                    ),
+                }
+            )
         yield TurnFinished(turn, reply)
         if hit_limit is not None:
             answer = await _limit_stop("tool_calls", tool_call_count, hit_limit, text)

@@ -114,7 +114,7 @@
 | 本地模型下载与目录管理（Ollama） | ✅ 后端已实现（默认关；不做前端） | [ollama-model-management.md](models/ollama-model-management.md) | 本次改动 |
 | AI 网关（多上游路由 / 韧性 / token 配额） | ✅ P0–P3 已实现；P4 入站 OpenAI 兼容层、Redis 熔断、可选 tiktoken 已接（默认关；Redis token 配额未做） | [ai-gateway.md](models/ai-gateway.md) | 见文档 §7/§11 |
 | 资源级授权 ABAC（规则 + owner/labels + check） | ✅ 已实现（仅 Agent / 知识库） | [abac.md](governance/abac.md) | 本次改动 |
-| 按工具调用次数配额（key/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 | [tool-call-quota.md](governance/tool-call-quota.md) | 本次改动 |
+| 按工具调用次数配额（key/user/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 | [tool-call-quota.md](governance/tool-call-quota.md) | 本次改动 |
 | 审计哈希链外部锚定（db / file / http 后端） | ✅ 已实现 | [audit-anchoring.md](governance/audit-anchoring.md) | 本次改动 |
 | 企业信息保密（数据分级 / 外发矩阵 / 导出与留存管控） | 🚧 P0 + P1 大部分已实现；P2 已做本地 KMS 信封加密、备份加密、下载/预览水印、文本/OOXML/PNG/PDF 文件级不可见水印、规则/LLM 分级建议（真实云 KMS/取证级水印待做） | [information-confidentiality.md](governance/information-confidentiality.md) | 本次改动 |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge/knowledge-index-queue.md) | `6c61a3b` |
@@ -200,7 +200,7 @@
 | 限流 | 每分钟限流、日配额（内存 / Redis） | `services/governance/rate_limit.py` |
 | 审计 | 只追加 + 哈希链 + **外部锚定**（db / file / http，能检出尾部删除） | `services/audit/chain.py`、`services/audit/anchor.py`、`api/tool_routes.py` |
 | 资源级授权 | ABAC 规则（主体/资源属性等值匹配、deny 优先、按资源类型显式开启）、`owner_id` + `labels`、`/abac/check` | `services/governance/abac.py`、`api/v1/governance/abac.py`、`models/entities.py` `AbacRule` |
-| 工具调用配额 | 按 key/agent/tenant/global × 工具 × 窗口计数，原子扣减 + invocation 幂等 | `services/governance/tool_quota.py`、`services/tooling/core/gateway.py`、`api/v1/integrations/gateway.py` |
+| 工具调用配额 | 按 key/user/agent/tenant/global × 工具 × 窗口计数，原子扣减 + invocation 幂等 | `services/governance/tool_quota.py`、`services/tooling/core/gateway.py`、`api/v1/integrations/gateway.py` |
 | 审计视图 | 前缀筛选（通配符转义）、动作清单、哈希链校验 | `services/audit/service.py`、`api/tool_routes.py`、`frontend/src/features/tools/ToolsPanel.tsx` |
 | 斜杠命令 | 服务端命令目录 + 只读命令执行 | `services/conversations/slash.py`、`api/v1/conversations/slash.py` |
 | 可观测 | OpenTelemetry trace/metrics/log 关联 | `core/telemetry.py` |

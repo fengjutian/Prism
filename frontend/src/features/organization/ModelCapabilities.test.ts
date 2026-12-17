@@ -31,7 +31,7 @@ vi.mock("../../api", () => ({
 
 import {PreferencesProvider} from "../../preferences/Preferences";
 
-const CAPABILITY_FIELDS = ["vision", "embedding", "rerank", "adapter", "mode", "effort"];
+const CAPABILITY_FIELDS = ["vision", "embedding", "rerank", "max_input_tokens", "adapter", "mode", "effort"];
 const BLOCK_FIELDS = ["version", "default", "models"];
 
 const input = {name: "demo", base_url: "https://api.example.com", enabled: false, models: ["m1"]};
@@ -81,7 +81,7 @@ describe("能力草稿 → 保存请求", () => {
     expect("capabilities" in payload).toBe(false);
   });
 
-  it("改过能力时，capabilities 只含 version/default/models 与 6 个合法字段", () => {
+  it("改过能力时，capabilities 只含 version/default/models 与合法字段", () => {
     const draft = emptyCapabilityDraft();
     const changed = {
       ...draft,
@@ -142,6 +142,20 @@ describe("能力草稿 → 保存请求", () => {
       models: {},
     });
     expect(block?.default?.effort).toBeNull();
+  });
+
+  it("max_input_tokens 只保留正整数，空值/非法值落成 null", () => {
+    const block = buildCapabilityPayload({
+      dirty: true,
+      default: normalizeCapabilities({max_input_tokens: 128000}),
+      models: {
+        good: normalizeCapabilities({max_input_tokens: 4096.8}),
+        bad: normalizeCapabilities({max_input_tokens: -1}),
+      },
+    });
+    expect(block?.default?.max_input_tokens).toBe(128000);
+    expect(block?.models?.good?.max_input_tokens).toBe(4096);
+    expect(block?.models?.bad?.max_input_tokens).toBeNull();
   });
 
   it("预设的能力与推理适配器合成草稿初值", () => {

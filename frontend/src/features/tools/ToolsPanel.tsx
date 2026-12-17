@@ -17,7 +17,6 @@ import {
   Table,
   Tabs,
   Tag,
-  Heading,
   Text,
   Upload,
 } from "@prism/ui";
@@ -92,6 +91,12 @@ export function ToolsPanel({
   const [detail, setDetail] = useState<MarketPlugin | null>(null);
   /** 插件页里的子标签：目录 / 市场。装完后自动切到目录，下一步就是注册。 */
   const [pluginTab, setPluginTab] = useState("catalog");
+  /** MCP 页里的子标签：服务器 / 市场。两块内容各自独立，不叠在一屏。 */
+  const [mcpTab, setMcpTab] = useState("servers");
+  /** 「策略与审计」里的二级标签：工具授权 / 审计日志。两块内容各自独立，不叠在一屏。 */
+  const [policySubTab, setPolicySubTab] = useState("permissions");
+  /** 勾选中的工具：批量允许/拒绝只针对这些行。 */
+  const [selectedAgentTools, setSelectedAgentTools] = useState<string[]>([]);
   const [target] = useState(
     () => new URLSearchParams(window.location.hash.split("?")[1] ?? window.location.search),
   );
@@ -360,6 +365,30 @@ export function ToolsPanel({
     }
   }
 
+  /** 批量授权：对勾选的工具逐条写入同样的规则，最后统一刷新一次列表。 */
+  async function decideBatch(effect: "allow" | "deny") {
+    if (!agentId || selectedAgentTools.length === 0) return;
+    setBusy(true);
+    const names = selectedAgentTools;
+    try {
+      const results = await Promise.allSettled(
+        names.map((toolName) =>
+          api.createPolicyRule({agent_id: agentId, tool_name: toolName, effect, priority: 100}),
+        ),
+      );
+      const saved = results.filter((result) => result.status === "fulfilled").length;
+      if (saved > 0) await reloadAgentTools(agentId);
+      setSelectedAgentTools([]);
+      if (saved === names.length) {
+        message.success(t("已批量授权 {0} 个工具", saved));
+      } else {
+        message.warning(t("已授权 {0}/{1} 个工具，其余保存失败", saved, names.length));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const agentToolColumns: TableColumnsType<AgentTool> = [
     {title: t("工具"), dataIndex: "name", key: "name"},
     {
@@ -381,15 +410,9 @@ export function ToolsPanel({
       key: "actions",
       width: 140,
       align: "right",
-      render: (_, item) => (
-        <Inline size={4}>
-          <Button
-            size="small"
-            disabled={!canWritePolicy || busy}
-            onClick={() => void decide(item.name, "allow")}
-          >
-            {t("允许")}
-          </Button>
+      // 一行只给一个能改变当前状态的操作：已允许的可「拒绝」，已拒绝的可「允许」。
+      render: (_, item) =>
+        item.allowed ? (
           <Button
             size="small"
             danger
@@ -398,8 +421,15 @@ export function ToolsPanel({
           >
             {t("拒绝")}
           </Button>
-        </Inline>
-      ),
+        ) : (
+          <Button
+            size="small"
+            disabled={!canWritePolicy || busy}
+            onClick={() => void decide(item.name, "allow")}
+          >
+            {t("允许")}
+          </Button>
+        ),
     },
   ];
 
@@ -700,166 +730,185 @@ export function ToolsPanel({
             icon: <Server className="workspace-tab-icon" aria-hidden="true" />,
             label: "MCP",
             children: (
-              <Card size="small" title={t("MCP 服务器")}>
-                <Text as="p" type="secondary">
-                  {t("MCP 服务器的启动命令属于宿主级配置：安装与卸载只有平台超管能做。")}
-                </Text>
-                {failed.mcp && (
-                  <Alert
-                    type="warning"
-                    showIcon
-                    message={t("MCP 服务器加载失败")}
-                    description={t("下面的空列表不代表没有服务器——MCP 接口当前不可用。")}
-                    action={
-                      <Button size="small" onClick={() => void reloadMcp()}>
-                        {t("重试")}
-                      </Button>
-                    }
-                  />
-                )}
-                <List
-                  size="small"
-                  dataSource={mcpServers}
-                  locale={{
-                    emptyText: (
-                      <Empty
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description={
-                          failed.mcp
-                            ? t("加载失败：无法判断有没有 MCP 服务器。")
-                            : t("还没有声明或安装任何 MCP 服务器。")
-                        }
-                      />
-                    ),
-                  }}
-                  renderItem={(server) => (
-                    <List.Item
-                      actions={
-                        server.source === "installed"
-                          ? [
-                              <Button
-                                key="uninstall"
-                                size="small"
-                                disabled={!canManageMarket || busy}
-                                onClick={() => void uninstallMcp(server.name)}
+              <Card size="small" className="mcp-card">
+                <Tabs
+                  className="mcp-subtabs"
+                  activeKey={mcpTab}
+                  onChange={setMcpTab}
+                  items={[
+                    {
+                      key: "servers",
+                      label: t("MCP 服务器"),
+                      children: (
+                        <>
+                          <Text as="p" type="secondary">
+                            {t("MCP 服务器的启动命令属于宿主级配置：安装与卸载只有平台超管能做。")}
+                          </Text>
+                          {failed.mcp && (
+                            <Alert
+                              type="warning"
+                              showIcon
+                              message={t("MCP 服务器加载失败")}
+                              description={t("下面的空列表不代表没有服务器——MCP 接口当前不可用。")}
+                              action={
+                                <Button size="small" onClick={() => void reloadMcp()}>
+                                  {t("重试")}
+                                </Button>
+                              }
+                            />
+                          )}
+                          <List
+                            size="small"
+                            dataSource={mcpServers}
+                            locale={{
+                              emptyText: (
+                                <Empty
+                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                  description={
+                                    failed.mcp
+                                      ? t("加载失败：无法判断有没有 MCP 服务器。")
+                                      : t("还没有声明或安装任何 MCP 服务器。")
+                                  }
+                                />
+                              ),
+                            }}
+                            renderItem={(server) => (
+                              <List.Item
+                                actions={
+                                  server.source === "installed"
+                                    ? [
+                                        <Button
+                                          key="uninstall"
+                                          size="small"
+                                          disabled={!canManageMarket || busy}
+                                          onClick={() => void uninstallMcp(server.name)}
+                                        >
+                                          {t("卸载")}
+                                        </Button>,
+                                      ]
+                                    : []
+                                }
                               >
-                                {t("卸载")}
-                              </Button>,
-                            ]
-                          : []
-                      }
-                    >
-                      <List.Item.Meta
-                        title={server.name}
-                        description={
-                          <>
-                            {server.transport === "http" ? (
-                              <>
-                                {server.url ? (
-                                  <Text code>{server.url}</Text>
-                                ) : (
-                                  <Text type="secondary">{t("远端地址仅平台超管可见")}</Text>
-                                )}
-                                {server.header_keys.length
-                                  ? ` · headers: ${server.header_keys.join(", ")}`
-                                  : ""}
-                              </>
-                            ) : server.command ? (
-                              <>
-                                <Text code>{server.command}</Text>
-                                {server.args.length ? ` ${server.args.join(" ")}` : ""}
-                              </>
-                            ) : (
-                              <Text type="secondary">{t("命令行仅平台超管可见")}</Text>
+                                <List.Item.Meta
+                                  title={server.name}
+                                  description={
+                                    <>
+                                      {server.transport === "http" ? (
+                                        <>
+                                          {server.url ? (
+                                            <Text code>{server.url}</Text>
+                                          ) : (
+                                            <Text type="secondary">{t("远端地址仅平台超管可见")}</Text>
+                                          )}
+                                          {server.header_keys.length
+                                            ? ` · headers: ${server.header_keys.join(", ")}`
+                                            : ""}
+                                        </>
+                                      ) : server.command ? (
+                                        <>
+                                          <Text code>{server.command}</Text>
+                                          {server.args.length ? ` ${server.args.join(" ")}` : ""}
+                                        </>
+                                      ) : (
+                                        <Text type="secondary">{t("命令行仅平台超管可见")}</Text>
+                                      )}
+                                      {` · ${server.source === "installed" ? t("已安装") : t("环境变量声明")}`}
+                                      {server.env_keys.length ? ` · env: ${server.env_keys.join(", ")}` : ""}
+                                    </>
+                                  }
+                                />
+                              </List.Item>
                             )}
-                            {` · ${server.source === "installed" ? t("已安装") : t("环境变量声明")}`}
-                            {server.env_keys.length ? ` · env: ${server.env_keys.join(", ")}` : ""}
-                          </>
-                        }
-                      />
-                    </List.Item>
-                  )}
-                />
-
-                <Heading level={5} style={{marginTop: 20}}>
-                  {t("MCP 市场")}
-                </Heading>
-                <Text as="p" type="secondary">
-                  {t("MCP 服务器由运维投放；装上等于让宿主能启动一个进程。")}
-                </Text>
-                <Inline wrap style={{marginBottom: 10}}>
-                  {canManageMarket && (
-                    <Upload
-                      accept=".zip"
-                      showUploadList={false}
-                      beforeUpload={(file) => {
-                        void uploadMcpPackage(file);
-                        return false;
-                      }}
-                    >
-                      <Button size="small">{t("上传 MCP 服务器包")}</Button>
-                    </Upload>
-                  )}
-                </Inline>
-                <List
-                  size="small"
-                  dataSource={mcpMarket}
-                  locale={{
-                    emptyText: (
-                      <Empty
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description={t("MCP 市场里没有可用条目。")}
-                      />
-                    ),
-                  }}
-                  renderItem={(item) => (
-                    <List.Item
-                      actions={[
-                        item.installed ? (
-                          <Button
-                            key="uninstall"
-                            size="small"
-                            disabled={!canManageMarket || busy}
-                            onClick={() => void uninstallMcp(item.name)}
-                          >
-                            {t("卸载")}
-                          </Button>
-                        ) : (
-                          <Button
-                            key="install"
-                            size="small"
-                            disabled={!canManageMarket || busy}
-                            onClick={() => void installMcp(item.name)}
-                          >
-                            {t("装上")}
-                          </Button>
-                        ),
-                      ]}
-                    >
-                      <List.Item.Meta
-                        title={item.name}
-                        description={
-                          <>
-                            {item.description || t("（无描述）")}
-                            {item.transport === "http" ? (
-                              item.url ? (
-                                ` · ${item.url}`
-                              ) : (
-                                ` · ${t("远端地址仅平台超管可见")}`
-                              )
-                            ) : item.command ? (
-                              <>
-                                {` · ${item.command}`}
-                                {item.args.length ? ` ${item.args.join(" ")}` : ""}
-                              </>
-                            ) : (
-                              ` · ${t("命令行仅平台超管可见")}`
+                          />
+                        </>
+                      ),
+                    },
+                    {
+                      key: "market",
+                      label: t("MCP 市场"),
+                      children: (
+                        <>
+                          <Text as="p" type="secondary">
+                            {t("MCP 服务器由运维投放；装上等于让宿主能启动一个进程。")}
+                          </Text>
+                          <Inline wrap style={{marginBottom: 10}}>
+                            {canManageMarket && (
+                              <Upload
+                                accept=".zip"
+                                showUploadList={false}
+                                beforeUpload={(file) => {
+                                  void uploadMcpPackage(file);
+                                  return false;
+                                }}
+                              >
+                                <Button size="small">{t("上传 MCP 服务器包")}</Button>
+                              </Upload>
                             )}
-                          </>
-                        }
-                      />
-                    </List.Item>
-                  )}
+                          </Inline>
+                          <List
+                            size="small"
+                            dataSource={mcpMarket}
+                            locale={{
+                              emptyText: (
+                                <Empty
+                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                  description={t("MCP 市场里没有可用条目。")}
+                                />
+                              ),
+                            }}
+                            renderItem={(item) => (
+                              <List.Item
+                                actions={[
+                                  item.installed ? (
+                                    <Button
+                                      key="uninstall"
+                                      size="small"
+                                      disabled={!canManageMarket || busy}
+                                      onClick={() => void uninstallMcp(item.name)}
+                                    >
+                                      {t("卸载")}
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      key="install"
+                                      size="small"
+                                      disabled={!canManageMarket || busy}
+                                      onClick={() => void installMcp(item.name)}
+                                    >
+                                      {t("装上")}
+                                    </Button>
+                                  ),
+                                ]}
+                              >
+                                <List.Item.Meta
+                                  title={item.name}
+                                  description={
+                                    <>
+                                      {item.description || t("（无描述）")}
+                                      {item.transport === "http" ? (
+                                        item.url ? (
+                                          ` · ${item.url}`
+                                        ) : (
+                                          ` · ${t("远端地址仅平台超管可见")}`
+                                        )
+                                      ) : item.command ? (
+                                        <>
+                                          {` · ${item.command}`}
+                                          {item.args.length ? ` ${item.args.join(" ")}` : ""}
+                                        </>
+                                      ) : (
+                                        ` · ${t("命令行仅平台超管可见")}`
+                                      )}
+                                    </>
+                                  }
+                                />
+                              </List.Item>
+                            )}
+                          />
+                        </>
+                      ),
+                    },
+                  ]}
                 />
               </Card>
             ),
@@ -871,59 +920,109 @@ export function ToolsPanel({
             label: t("策略与审计"),
             children: (
               <div className="workspace-tabs-pane">
-                <p className="muted" style={{marginTop: 0}}>
-                  {t("按 Agent 维护工具授权（默认拒绝）")}
-                </p>
-                <Select
-                  id="agent-select"
-                  value={agentId}
-                  onChange={(id) => {
-                    setAgentToolsPage(1);
-                    setAgentId(id);
-                    setFocusedTool(null);
-                  }}
-                  disabled={busy}
-                  style={{width: "100%", marginBottom: 14}}
-                  aria-label="Agent"
-                  options={agents.map((item) => ({value: item.id, label: item.name}))}
-                />
-                <Table<AgentTool>
-                  rowClassName={(row) => (row.name === focusedTool ? "ant-table-row-selected" : "")}
-                  rowKey="name"
-                  size="small"
-                  columns={agentToolColumns}
-                  dataSource={agentTools.slice(
-                    (agentToolsPage - 1) * agentToolsPageSize,
-                    agentToolsPage * agentToolsPageSize,
-                  )}
-                  pagination={false}
-                  scroll={{x: 520}}
-                  locale={{
-                    emptyText: (
-                      <Empty
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description={t("该 Agent 名下还没有可展示的工具。")}
-                      />
-                    ),
-                  }}
-                />
+                <Tabs
+                  className="policy-subtabs"
+                  activeKey={policySubTab}
+                  onChange={setPolicySubTab}
+                  items={[
+                    {
+                      key: "permissions",
+                      label: t("工具授权"),
+                      children: (
+                        <>
+                          <p className="muted" style={{marginTop: 0}}>
+                            {t("按 Agent 维护工具授权（默认拒绝）")}
+                          </p>
+                          <div className="policy-toolbar">
+                            <Select
+                              id="agent-select"
+                              value={agentId}
+                              onChange={(id) => {
+                                setAgentToolsPage(1);
+                                setAgentId(id);
+                                setFocusedTool(null);
+                                setSelectedAgentTools([]);
+                              }}
+                              disabled={busy}
+                              style={{width: 320, maxWidth: "100%"}}
+                              aria-label="Agent"
+                              options={agents.map((item) => ({value: item.id, label: item.name}))}
+                            />
+                            {selectedAgentTools.length > 0 && (
+                              <Inline size={6}>
+                                <Text type="secondary">{t("已选 {0} 项", selectedAgentTools.length)}</Text>
+                                <Button
+                                  size="small"
+                                  disabled={!canWritePolicy || busy}
+                                  onClick={() => void decideBatch("allow")}
+                                >
+                                  {t("批量允许")}
+                                </Button>
+                                <Button
+                                  size="small"
+                                  danger
+                                  disabled={!canWritePolicy || busy}
+                                  onClick={() => void decideBatch("deny")}
+                                >
+                                  {t("批量拒绝")}
+                                </Button>
+                              </Inline>
+                            )}
+                          </div>
+                          <Table<AgentTool>
+                            rowClassName={(row) => (row.name === focusedTool ? "ant-table-row-selected" : "")}
+                            rowKey="name"
+                            size="small"
+                            rowSelection={{
+                              selectedRowKeys: selectedAgentTools,
+                              onChange: (keys) => setSelectedAgentTools(keys),
+                            }}
+                            columns={agentToolColumns}
+                            dataSource={agentTools.slice(
+                              (agentToolsPage - 1) * agentToolsPageSize,
+                              agentToolsPage * agentToolsPageSize,
+                            )}
+                            pagination={false}
+                            scroll={{x: 520}}
+                            locale={{
+                              emptyText: (
+                                <Empty
+                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                                  description={t("该 Agent 名下还没有可展示的工具。")}
+                                />
+                              ),
+                            }}
+                          />
 
-                {agentTools.length > 8 && (
-                  <Pagination
-                    current={agentToolsPage}
-                    pageSize={agentToolsPageSize}
-                    pageSizeOptions={[8, 16, 32]}
-                    total={agentTools.length}
-                    showTotal={(count) => t("共 {0} 个工具", count)}
-                    onChange={(page, pageSize) => {
-                      setAgentToolsPage(pageSize === agentToolsPageSize ? page : 1);
-                      setFocusedTool(null);
-                      setAgentToolsPageSize(pageSize);
-                    }}
-                  />
-                )}
-
-                <ToolAuditPanel active={activeTab === "policy"} onError={onError} />
+                          {agentTools.length > 8 && (
+                            <Pagination
+                              current={agentToolsPage}
+                              pageSize={agentToolsPageSize}
+                              pageSizeOptions={[8, 16, 32]}
+                              total={agentTools.length}
+                              showTotal={(count) => t("共 {0} 个工具", count)}
+                              onChange={(page, pageSize) => {
+                                setAgentToolsPage(pageSize === agentToolsPageSize ? page : 1);
+                                setFocusedTool(null);
+                                setAgentToolsPageSize(pageSize);
+                              }}
+                            />
+                          )}
+                        </>
+                      ),
+                    },
+                    {
+                      key: "audit",
+                      label: t("审计日志"),
+                      children: (
+                        <ToolAuditPanel
+                          active={activeTab === "policy" && policySubTab === "audit"}
+                          onError={onError}
+                        />
+                      ),
+                    },
+                  ]}
+                />
               </div>
             ),
           },

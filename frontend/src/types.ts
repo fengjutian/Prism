@@ -313,6 +313,8 @@ export interface ModelCapabilities {
   vision?: boolean;
   embedding?: boolean;
   rerank?: boolean;
+  /** 模型输入上下文上限（token）；null = 未知，不做候选过滤。 */
+  max_input_tokens?: number | null;
   /** 推理适配器名，见后端 `Adapter` 字面量。 */
   adapter?: string | null;
   /** 推理开关：auto=由后端决定 / enabled=强制开 / disabled=强制关。 */

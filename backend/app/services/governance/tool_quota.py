@@ -4,7 +4,7 @@
 
 token 配额回答「这次运行花了多少模型预算」，它看不见「一个 Agent 一轮里调了
 多少次工具」——一个只需要 `read` 的 Agent 也可能被提示词诱导去暴力调用某个工具。
-工具配额把「调用次数」单独计数，按 key → agent → tenant → global 回退，
+工具配额把「调用次数」单独计数，按 key → user → agent → tenant → global 回退，
 并且可以只针对某个工具（`tool_name`）或该作用域下全部工具（`*`）。
 
 ## 并发与幂等
@@ -68,7 +68,7 @@ def _env_default(scope_type: str) -> int:
 def resolve_limits(db: Session, scope: QuotaScope, tool_name: str) -> list[EffectiveToolQuota]:
     """找出这次调用适用的全部窗口限额。
 
-    逐级回退 key → agent → tenant → global，**先命中先用**（与 token 配额一致）。
+    逐级回退 key → user → agent → tenant → global，**先命中先用**（与 token 配额一致）。
     同一作用域内，具体工具的规则覆盖 `*`；不同窗口（小时/天/月）各自独立生效。
     """
     for scope_type, scope_id in scope.chain():

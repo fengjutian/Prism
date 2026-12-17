@@ -959,9 +959,9 @@ class QuotaLimit(TenantScoped):
     **只有非敏感的东西才进库**：这里存的是「一把密钥每天最多 20 万 token」
     这种数字，不是凭据。上游连接信息仍然只在环境变量里。
 
-    作用域回退顺序是 key → agent → tenant → global：
+    作用域回退顺序是 key → user → agent → tenant → global：
     越具体的越优先。没给 key 的内部调用（定时任务、记忆提炼）会落到
-    agent / tenant / global 上，而不是「无配额放行」。
+    user / agent / tenant / global 上，而不是「无配额放行」。
     """
 
     __tablename__ = "quota_limits"
@@ -976,7 +976,7 @@ class QuotaLimit(TenantScoped):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    # key | agent | tenant | global
+    # key | user | agent | tenant | global
     scope_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     # 具体作用域的对象 id；global 用空串
     scope_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
@@ -1096,7 +1096,7 @@ class ToolQuotaLimit(TenantScoped):
     """工具调用次数上限。
 
     与 token 配额是两条独立的账：token 配额管「模型花了多少」，
-    这里管「工具被调了多少次」。两者都按 key → agent → tenant → global 回退，
+    这里管「工具被调了多少次」。两者都按 key → user → agent → tenant → global 回退，
     但工具配额多一个 `tool_name` 维度，`*` 表示该作用域下所有工具。
     """
 

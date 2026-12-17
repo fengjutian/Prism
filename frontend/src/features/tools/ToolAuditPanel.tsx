@@ -1,4 +1,4 @@
-import {Button, Empty, Input, List, Select, Inline, Tag, Heading, Text} from "@prism/ui";
+import {Button, Empty, Input, List, Select, Inline, Tag, Text} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -59,9 +59,6 @@ export function ToolAuditPanel({active, onError}: {active: boolean; onError: (er
 
   return (
     <>
-      <Heading level={5} style={{marginTop: 20}}>
-        {t("最近审计")}
-      </Heading>
       <Inline wrap style={{marginBottom: 10}}>
         <Select
           value={auditAction}

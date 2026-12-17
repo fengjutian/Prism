@@ -45,25 +45,32 @@
 /* 插件页的二级 Tab：.ui-tabs-nav 是 52px 高的主导航规格，直接嵌进卡片会多出
    一条很高的空白横条。这里压到 36px，但保留「选中项有下划线」的主导航语言——
    只去掉高度，不把 Tab 改成裸文字。 */
-.plugin-subtabs > .ui-tabs-nav {
+.plugin-subtabs > .ui-tabs-nav,
+.policy-subtabs > .ui-tabs-nav,
+.mcp-subtabs > .ui-tabs-nav {
   min-height: 36px;
   padding: 0;
   margin-bottom: 8px;
   background: transparent;
   border-bottom: 1px solid var(--line);
 }
-.plugin-subtabs > .ui-tabs-nav .ui-tabs-tab {
+.plugin-subtabs > .ui-tabs-nav .ui-tabs-tab,
+.policy-subtabs > .ui-tabs-nav .ui-tabs-tab,
+.mcp-subtabs > .ui-tabs-nav .ui-tabs-tab {
   margin-right: 20px;
   padding: 8px 0;
   font-size: 13px;
 }
-.plugin-subtabs > .ui-tabs-nav .ui-tabs-tab[data-active]::after {
+.plugin-subtabs > .ui-tabs-nav .ui-tabs-tab[data-active]::after,
+.policy-subtabs > .ui-tabs-nav .ui-tabs-tab[data-active]::after,
+.mcp-subtabs > .ui-tabs-nav .ui-tabs-tab[data-active]::after {
   bottom: 0;
   height: 2px;
 }
 
 /* 二级 Tab 已经自带上下留白，卡片顶部不必再撑 20px。 */
-.ui-card.plugin-card > .ui-card-body {
+.ui-card.plugin-card > .ui-card-body,
+.ui-card.mcp-card > .ui-card-body {
   padding-top: 10px;
 }
 
@@ -71,11 +78,13 @@
    外层 Tab 内容 → 卡片 → 二级 Tab → 二级 pane 逐级传高度，最后由二级 pane 滚。
    .workspace-tabs 是 overflow:hidden 的定高容器，少了这条链，超出的部分会被裁掉
    ——表现就是「页面完全不能滚」。 */
-.workspace-tabs > .ui-tabs-content:has(> .ui-tabs-pane:not([hidden]) > .plugin-card) {
+.workspace-tabs > .ui-tabs-content:has(> .ui-tabs-pane:not([hidden]) > .plugin-card),
+.workspace-tabs > .ui-tabs-content:has(> .ui-tabs-pane:not([hidden]) > .mcp-card) {
   display: flex;
   flex-direction: column;
 }
-.workspace-tabs > .ui-tabs-content > .ui-tabs-pane:has(> .plugin-card):not([hidden]) {
+.workspace-tabs > .ui-tabs-content > .ui-tabs-pane:has(> .plugin-card):not([hidden]),
+.workspace-tabs > .ui-tabs-content > .ui-tabs-pane:has(> .mcp-card):not([hidden]) {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -84,13 +93,18 @@
 .plugin-card,
 .plugin-card > .ui-card-body,
 .plugin-subtabs,
-.plugin-subtabs > .ui-tabs-content {
+.plugin-subtabs > .ui-tabs-content,
+.mcp-card,
+.mcp-card > .ui-card-body,
+.mcp-subtabs,
+.mcp-subtabs > .ui-tabs-content {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
 }
-.plugin-subtabs > .ui-tabs-content > .ui-tabs-pane {
+.plugin-subtabs > .ui-tabs-content > .ui-tabs-pane,
+.mcp-subtabs > .ui-tabs-content > .ui-tabs-pane {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -152,4 +166,13 @@
   flex-basis: 100%;
   color: var(--muted);
   line-height: 1.5;
+}
+/* 工具授权页的工具栏：Agent 选择 + 批量授权按钮。选择框不定宽撑满卡片，
+   工具栏紧贴下方授权表，不留多余空白。 */
+.policy-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 0;
 }

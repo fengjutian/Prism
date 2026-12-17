@@ -80,16 +80,17 @@ pydantic 也会把字段名记进去，而赋值往往会被还原、**字段名
 - 每个键都声明了类型与取值范围，越界或类型不对一律 422。
 - 每个键都必须在 `Settings` 里有同名字段，否则就没有「环境变量 / 默认值」这一层。
 
-其中 `max_run_seconds` / `max_tool_calls_per_run` 是**运行时硬上限**，与
-`max_tool_iterations`（模型往返轮次）不是一回事：
+其中 `max_run_seconds` / `max_tool_calls_per_run` / `max_repeated_tool_calls` 是
+**运行时硬上限**，与 `max_tool_iterations`（模型往返轮次）不是一回事：
 
 | 键 | 管什么 | 触发时 |
 |---|---|---|
 | `max_tool_iterations` | 模型 ⇄ 工具往返几轮 | 用 `max_iterations_message` 收尾 |
 | `max_run_seconds` | 一次运行的**墙钟**（秒），0 = 关闭 | 用已有回答收尾 + `run.limit_reached` |
 | `max_tool_calls_per_run` | 一次运行**真正执行**的工具次数，0 = 关闭 | 超出的调用不执行、回一条 error 结果，然后收尾 |
+| `max_repeated_tool_calls` | 同一工具 + 同一组参数连续出现次数，0 = 关闭 | 超限的调用不再执行，本次运行提前结束 |
 
-三者在 `app/harness/loop.py` 的 `LoopConfig` 上都是显式参数：harness 不认识
+这四者在 `app/harness/loop.py` 的 `LoopConfig` 上都是显式参数：harness 不认识
 `settings`，适配器（`agent_harness._config()`）负责把运行时配置换算成它们。
 
 **轮次与 token 预算要成对调。** 预算按「每次模型请求的上下文 token」**累加**：

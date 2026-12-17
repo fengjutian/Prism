@@ -221,7 +221,7 @@ def quota_status(
     _principal: Principal = Depends(require_permission(WRITE_TOOLS)),
     db: Session = Depends(get_db),
 ):
-    """当前调用方实际适用的配额（key → tenant → global 回退后的结果）。"""
+    """当前调用方实际适用的配额（key → user → agent → tenant → global 回退后的结果）。"""
     scope = QuotaScope(
         key_id=_principal.key_id,
         user_id=_principal.user_id,

@@ -178,7 +178,7 @@ Authorization: Bearer oak_xxxxxxxx
 - `GET /gateway/quota`：当前调用方实际适用的配额（同 `/usage/quota` 的口径）。
 - `GET /gateway/quota/limits`：本租户的配额上限清单。
 - `POST /gateway/quota/limits`：创建或覆盖一条配额上限，
-  body `{scope_type: key|agent|tenant|global, scope_id, window_kind: hour|day|month,
+  body `{scope_type: key|user|agent|tenant|global, scope_id, window_kind: hour|day|month,
   limit_tokens, limit_runs?}`。同一个 `(scope_type, scope_id, window_kind)` 只有一条，
   重复提交是覆盖。201。
 - `DELETE /gateway/quota/limits/{id}`：删掉一条上限（回到「不限」）。204。
