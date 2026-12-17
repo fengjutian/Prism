@@ -329,7 +329,7 @@ export function ChannelsPanel({
               onChange={(value) => setAgentId(String(value))}
               options={agentOptions}
               placeholder={t("选择 Agent")}
-              style={{minWidth: 180}}
+              style={{width: 200}}
             />
             {canManage ? (
               <Button type="primary" onClick={openCreate}>
