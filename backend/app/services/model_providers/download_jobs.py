@@ -57,7 +57,6 @@ JOB_FAILED = "failed"
 # 下载类型。表是通用的（两种下载协议不同，状态机一样），
 # 但本轮只实现了 ollama 一条。
 KIND_OLLAMA = "ollama"
-KIND_ONNX = "onnx"
 
 MAX_ERROR_LENGTH = 500
 # 一轮最多消费几个任务（照索引 worker 的做法，别让一个租户把队列占满）。

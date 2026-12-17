@@ -370,11 +370,6 @@ export interface ProviderPreset {
   reasoning: {adapter: string | null; modes: string[]; efforts: string[]};
 }
 
-/** 错误响应信封：code 稳定可分支，request_id 用于对照后端日志。 */
-export interface ApiErrorBody {
-  error: {code: string; message: string; request_id?: string; details?: unknown};
-}
-
 export interface SendMessageResponse {
   run_id: string;
   user_message: Message;

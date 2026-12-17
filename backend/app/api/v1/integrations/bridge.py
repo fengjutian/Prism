@@ -47,8 +47,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1", tags=["bridge"])
 
-_MAX_BODY_BYTES = 1024 * 1024
-
 
 # ---------------------------------------------------------------------------
 # 公共

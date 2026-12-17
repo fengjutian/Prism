@@ -67,7 +67,6 @@ DEFAULT_VERSION = "0.0.0"
 # 前端渲染宿主支持的内置渲染器。**白名单式**：插件可以声明这几种之一，
 # 或者用 `ui.entry` 自带前端（走 iframe 之外的宿主内 ESM，见 plugin-ui.md）。
 PLUGIN_RENDERERS = ("json", "table", "keyvalue", "text")
-DEFAULT_RENDERER = "json"
 
 # 每 Agent 配置字段。字段值随调用一起发给插件，不属于模型可见的工具参数。
 CONFIG_FIELD_TYPES = ("text", "number", "boolean", "select")

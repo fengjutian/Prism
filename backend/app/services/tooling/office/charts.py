@@ -16,9 +16,3 @@
 from __future__ import annotations
 
 CHART_RENDER_SCRIPT = "/opt/oaos/charts/render_chart.py"
-
-# 规格文件在容器里的落点：office.exec 先把 spec 写进 /workspace，再调渲染脚本。
-CHART_SPEC_PATH = "/workspace/chart-spec.json"
-
-# 图表产物在容器里的默认落点（写进 output 才会被收集成产物）。
-CHART_OUTPUT_PATH = "/workspace/output/chart.png"

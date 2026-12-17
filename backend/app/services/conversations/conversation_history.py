@@ -26,7 +26,6 @@ MAX_VERSION_MESSAGES = 5000
 
 SOURCE_AUTO = "auto"
 SOURCE_MANUAL = "manual"
-SOURCE_FORK = "fork"
 
 
 def _as_utc(value: datetime | None) -> datetime | None:

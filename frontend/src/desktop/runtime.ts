@@ -44,10 +44,6 @@ export async function onWindowResized(handler: () => void): Promise<() => void> 
   return win.onResized(() => handler());
 }
 
-export async function setWindowTitle(title: string): Promise<void> {
-  await (await currentWindow())?.setTitle(title);
-}
-
 export async function loadClientInfo(): Promise<NativeClientInfo | null> {
   if (!isTauri()) return null;
   const {invoke} = await import("@tauri-apps/api/core");

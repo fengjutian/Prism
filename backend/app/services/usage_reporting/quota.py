@@ -68,8 +68,6 @@ from app.services.usage_reporting import tokenizer
 
 logger = logging.getLogger(__name__)
 
-WINDOW_KINDS = ("hour", "day", "month")
-
 # 状态
 STATE_HELD = "held"
 STATE_SETTLED = "settled"

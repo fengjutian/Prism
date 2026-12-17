@@ -90,11 +90,6 @@ export function suggestSlashCommands(input: string): SlashCommandSpec[] {
   });
 }
 
-/** 仅测试与目录刷新用：读当前目录（含兜底）。 */
-export function currentSlashCatalog(): SlashCommandSpec[] {
-  return catalog;
-}
-
 /* ------------------------------------------------------------------------- */
 /* 客户端命令的落地计划                                                      */
 /* ------------------------------------------------------------------------- */

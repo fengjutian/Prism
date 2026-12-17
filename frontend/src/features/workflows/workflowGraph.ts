@@ -84,12 +84,6 @@ export interface CanvasGraph {
   edges: CanvasEdge[];
 }
 
-const BRANCH_KINDS: NodeKind[] = ["branch"];
-
-export function isBranchKind(kind: string): boolean {
-  return BRANCH_KINDS.includes(kind as NodeKind);
-}
-
 /** 节点在画布上的一行说明，用于节点卡片标题。 */
 export function nodeTitle(kind: string, spec: Record<string, unknown>): string {
   const target =

@@ -26,8 +26,6 @@ from app.services.integrations.plugins import ConfigField, PluginSpec, find_plug
 
 logger = logging.getLogger(__name__)
 
-MAX_CONFIG_VALUE_CHARS = 2000
-
 
 def _validate_value(item: ConfigField, value: Any) -> Any:
     """把一个字段值收敛成声明过的类型；不合规抛 422。"""

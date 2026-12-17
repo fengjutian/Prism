@@ -49,10 +49,6 @@ export function getOidcConfig(): OidcConfig | null {
   };
 }
 
-export function isOidcConfigured(): boolean {
-  return getOidcConfig() !== null;
-}
-
 const discoveryCache = new Map<string, {at: number; value: Discovery}>();
 const discoveryInflight = new Map<string, Promise<Discovery>>();
 
@@ -203,8 +199,4 @@ export async function finishOidcLogin(params: URLSearchParams): Promise<OidcLogi
 
   sessionStorage.removeItem(PENDING_KEY);
   return {accessToken, returnTo: pending.returnTo};
-}
-
-export function clearOidcPending(): void {
-  sessionStorage.removeItem(PENDING_KEY);
 }

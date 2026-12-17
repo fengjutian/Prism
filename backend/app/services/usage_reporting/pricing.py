@@ -74,8 +74,6 @@ class PriceTable:
         return price.cost_micros(prompt_tokens, completion_tokens)
 
 
-EMPTY_TABLE = PriceTable(prices={}, default=None, currency="USD")
-
 _MISSING = object()
 
 

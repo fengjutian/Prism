@@ -50,8 +50,6 @@ class SlashCommand:
         return f"/{self.name}"
 
 
-CATEGORY_ORDER = ("core", "session", "system")
-
 CATALOG: tuple[SlashCommand, ...] = (
     SlashCommand(
         name="help",

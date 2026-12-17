@@ -289,25 +289,6 @@ class SearchHitRead(BaseModel):
     score: int = 0
 
 
-class SearchResponse(BaseModel):
-    """搜索结果。
-
-    `truncated=True` 表示"还有更多结果没显示"——不是"这就是全部"。
-    """
-
-    query: str
-    hits: list[SearchHitRead]
-    total: int
-    truncated: bool
-    limit: int
-
-    @model_validator(mode="after")
-    def require_message_content(self):
-        if not self.content and not self.attachments:
-            raise ValueError("Content or attachments are required")
-        return self
-
-
 class MessageCitation(BaseModel):
     label: str
     base_id: str
@@ -1629,16 +1610,6 @@ class McpMarketEntryRead(BaseModel):
 
 class McpMarketRead(BaseModel):
     entries: list[McpMarketEntryRead] = Field(default_factory=list)
-
-
-# ------------------------------------------------------------ 存储后端
-
-
-class StorageBackendRead(BaseModel):
-    name: str
-    kind: str
-    root: str = ""
-    supports_materialize: bool = False
 
 
 # ------------------------------------------------------------ 语义缓存 / Prompt 防火墙
