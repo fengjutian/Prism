@@ -6,6 +6,18 @@
   align-items: stretch;
   overflow: auto;
   gap: 16px;
+  background: var(--surface);
+}
+
+/* 爬虫页内容直接铺在白底上，不再套圆角卡片。 */
+.crawler-page .ui-card {
+  border: 0;
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+.crawler-page .ui-card-head {
+  background: var(--surface);
 }
 
 .crawler-page > * {

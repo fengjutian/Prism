@@ -973,7 +973,6 @@
 }
 .ui-table-scroll {
   overflow-x: auto;
-  border-radius: 12px;
 }
 .ui-table {
   width: 100%;
@@ -991,12 +990,6 @@
   background: var(--subtle);
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
-}
-.ui-table thead th:first-child {
-  border-start-start-radius: 10px;
-}
-.ui-table thead th:last-child {
-  border-start-end-radius: 10px;
 }
 .ui-table tbody td {
   padding: 13px 14px;
@@ -1363,7 +1356,9 @@
 }
 
 /* ---------------- Popup / Dropdown / Popconfirm / Tooltip ---------------- */
-.ui-popup {
+.ui-popup,
+.ui-dropdown {
+  z-index: 2100;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
@@ -1371,6 +1366,7 @@
   padding: 6px;
   color: var(--ink);
   font-size: 14px;
+  outline: 0;
 }
 .ui-dropdown-anchor,
 .ui-popconfirm-anchor,

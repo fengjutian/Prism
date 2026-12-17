@@ -558,6 +558,10 @@
   padding-block: 20px;
   color: var(--accent);
 }
+.artifact-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
 .artifact-empty .ui-empty-image {
   height: 36px;
 }

@@ -154,10 +154,10 @@ export function ArtifactPanel({
     {
       title: t("操作"),
       key: "actions",
-      width: 170,
+      width: 320,
       align: "right",
       render: (_, item) => (
-        <Inline size={4}>
+        <Inline size={8} className="artifact-actions">
           <Button
             size="small"
             icon={<Download size={14} aria-hidden="true" />}
