@@ -1759,6 +1759,24 @@ export interface ExpertUninstallResult {
   skipped: string[];
 }
 
+export interface TerminalCommandResult {
+  command: string;
+  status: string;
+  exit_code: number | null;
+  stdout: string;
+  stderr: string;
+  stdout_truncated: boolean;
+  stderr_truncated: boolean;
+  duration_ms: number;
+  image: string;
+  backend?: "executor" | "host";
+}
+
+export interface TerminalSessionCommandResult extends TerminalCommandResult {
+  session_id: string;
+  cwd: string;
+}
+
 /** 终端会话：命令之间共享同一个工作区目录。 */
 export interface TerminalSession {
   id: string;

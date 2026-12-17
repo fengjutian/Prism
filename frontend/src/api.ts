@@ -89,7 +89,9 @@ import type {
   AgentAccess,
   Team,
   Tenant,
+  TerminalCommandResult,
   TerminalSession,
+  TerminalSessionCommandResult,
   TerminalSessionDetail,
   TerminalSessionFile,
   UserGroup,
@@ -106,6 +108,8 @@ export {ApiError, readCsrfToken, request, tokenStore} from "./client/transport";
 export type {ApiFailure} from "./client/transport";
 export {encodeAttachment, resumeRunStream, sendMessageStream} from "./client/chatStream";
 export type {StreamHandlers} from "./client/chatStream";
+export {terminalExecStream, terminalSessionExecStream} from "./client/terminalStream";
+export type {TerminalStreamHandlers} from "./client/terminalStream";
 
 export interface BackupImportResult {
   created: Record<string, number>;
@@ -836,17 +840,7 @@ export const api = {
       backend: "executor" | "host";
     }>("/terminal/commands"),
   terminalExec: (command: string, timeoutSeconds?: number) =>
-    request<{
-      command: string;
-      status: string;
-      exit_code: number | null;
-      stdout: string;
-      stderr: string;
-      stdout_truncated: boolean;
-      stderr_truncated: boolean;
-      duration_ms: number;
-      image: string;
-    }>("/terminal/exec", {
+    request<TerminalCommandResult>("/terminal/exec", {
       method: "POST",
       body: JSON.stringify({
         command,
@@ -858,19 +852,7 @@ export const api = {
   terminalSession: (id: string) =>
     request<TerminalSessionDetail>(`/terminal/sessions/${encodeURIComponent(id)}`),
   terminalSessionExec: (id: string, command: string, timeoutSeconds?: number) =>
-    request<{
-      session_id: string;
-      command: string;
-      cwd: string;
-      status: string;
-      exit_code: number | null;
-      stdout: string;
-      stderr: string;
-      stdout_truncated: boolean;
-      stderr_truncated: boolean;
-      duration_ms: number;
-      image: string;
-    }>(`/terminal/sessions/${encodeURIComponent(id)}/exec`, {
+    request<TerminalSessionCommandResult>(`/terminal/sessions/${encodeURIComponent(id)}/exec`, {
       method: "POST",
       body: JSON.stringify({
         command,

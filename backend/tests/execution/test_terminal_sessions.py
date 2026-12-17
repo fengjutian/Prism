@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 
 from app.core.config import settings
 from app.services.execution import terminal_sessions
-from app.services.execution.executor_client import ExecutorRun
+from app.services.execution.executor_client import ExecutorLogLine, ExecutorRun
 
 H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731
 
@@ -20,6 +21,9 @@ class _FakeClient:
 
     async def run(self, **kwargs) -> ExecutorRun:
         _FakeClient.calls.append(kwargs)
+        on_log = kwargs.get("on_log")
+        if on_log is not None:
+            on_log(ExecutorLogLine(stream="stdout", text="streamed\n"))
         workspace = kwargs.get("workspace_dir")
         if workspace is not None:
             Path(workspace, "note.txt").write_text("hello", encoding="utf-8")
@@ -103,6 +107,22 @@ def test_exec_runs_in_the_session_workspace(client, fake_executor):
     # 会话当前目录被拼在命令前面（我们自己加的，不是用户原文）。
     assert call["command"].startswith("cd /workspace && ")
     assert call["command"].endswith("ls -la")
+
+
+def test_stream_exec_session_emits_logs_and_result(client, fake_executor):
+    session = _create(client)
+    response = client.post(
+        f"/api/v1/terminal/sessions/{session['id']}/exec/stream",
+        json={"command": "ls"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = [chunk for chunk in response.text.split("\n\n") if chunk.strip()]
+    assert any("event: log" in event for event in events)
+    completed = next(event for event in events if "event: completed" in event)
+    data = json.loads(completed.split("data: ", 1)[1])
+    assert data["result"]["session_id"] == session["id"]
+    assert data["result"]["stdout"] == "file1\nfile2\n"
 
 
 def test_commands_share_one_workspace(client, fake_executor):

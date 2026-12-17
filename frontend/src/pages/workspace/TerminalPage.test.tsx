@@ -43,6 +43,27 @@ const mocks = vi.hoisted(() => ({
     duration_ms: 3,
     image: "img",
   })),
+  terminalExecStream: vi.fn(
+    async (
+      _command: string,
+      _timeoutSeconds: number | null,
+      handlers?: {onLog?: (stream: string, text: string) => void},
+      _signal?: AbortSignal,
+    ) => {
+      handlers?.onLog?.("stdout", "file1\n");
+      return {
+        command: "ls",
+        status: "succeeded",
+        exit_code: 0,
+        stdout: "file1\n",
+        stderr: "",
+        stdout_truncated: false,
+        stderr_truncated: false,
+        duration_ms: 3,
+        image: "img",
+      };
+    },
+  ),
   terminalCreateSession: vi.fn(async () => ({
     id: "term_1",
     created_at: 1000,
@@ -91,6 +112,30 @@ const mocks = vi.hoisted(() => ({
     duration_ms: 4,
     image: "img",
   })),
+  terminalSessionExecStream: vi.fn(
+    async (
+      _sessionId: string,
+      _command: string,
+      _timeoutSeconds: number | null,
+      handlers?: {onLog?: (stream: string, text: string) => void},
+      _signal?: AbortSignal,
+    ) => {
+      handlers?.onLog?.("stdout", "file1\n");
+      return {
+        session_id: "term_1",
+        command: "ls",
+        cwd: "",
+        status: "succeeded",
+        exit_code: 0,
+        stdout: "file1\n",
+        stderr: "",
+        stdout_truncated: false,
+        stderr_truncated: false,
+        duration_ms: 4,
+        image: "img",
+      };
+    },
+  ),
   terminalCloseSession: vi.fn(async () => undefined),
   terminalSessionFiles: vi.fn(async () => ({
     session_id: "term_1",
@@ -113,6 +158,8 @@ vi.mock("../../api", () => ({
     terminalCloseSession: mocks.terminalCloseSession,
     terminalSessionFiles: mocks.terminalSessionFiles,
   },
+  terminalExecStream: mocks.terminalExecStream,
+  terminalSessionExecStream: mocks.terminalSessionExecStream,
   readCsrfToken: () => "",
   tokenStore: {get: () => "", set: () => undefined},
 }));
@@ -218,8 +265,14 @@ describe("终端会话", () => {
     });
 
     expect(mocks.terminalCreateSession).toHaveBeenCalled();
-    expect(mocks.terminalSessionExec).toHaveBeenCalledWith("term_1", "ls", 5);
-    expect(mocks.terminalExec).not.toHaveBeenCalled();
+    expect(mocks.terminalSessionExecStream).toHaveBeenCalledWith(
+      "term_1",
+      "ls",
+      5,
+      expect.any(Object),
+      expect.any(AbortSignal),
+    );
+    expect(mocks.terminalExecStream).not.toHaveBeenCalled();
   });
 
   it("单次模式仍然走单次接口", async () => {
@@ -232,8 +285,13 @@ describe("终端会话", () => {
       input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true}));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(mocks.terminalExec).toHaveBeenCalledWith("ls", 5);
-    expect(mocks.terminalSessionExec).not.toHaveBeenCalled();
+    expect(mocks.terminalExecStream).toHaveBeenCalledWith(
+      "ls",
+      5,
+      expect.any(Object),
+      expect.any(AbortSignal),
+    );
+    expect(mocks.terminalSessionExecStream).not.toHaveBeenCalled();
   });
 
   it("点击命令胶囊会填入命令并聚焦输入框", async () => {
@@ -375,7 +433,7 @@ describe("补齐能力", () => {
       rerun?.click();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(mocks.terminalExec).toHaveBeenCalledTimes(2);
+    expect(mocks.terminalExecStream).toHaveBeenCalledTimes(2);
   });
 
   it("会话模式会展示 cd 命令", async () => {
@@ -389,6 +447,34 @@ describe("补齐能力", () => {
         (chip) => chip.textContent?.trim() === "cd",
       ),
     ).toBe(true);
+  });
+
+  it("运行中的命令可以停止并显示已取消", async () => {
+    mocks.terminalExecStream.mockImplementationOnce(
+      (_command, _timeoutSeconds, _handlers, signal) =>
+        new Promise<never>((_resolve, reject) => {
+          signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    );
+    const container = await render();
+    const input = container.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async () => {
+      typeInto(input, "ls");
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true}));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.textContent).toContain("执行中");
+
+    const stop = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(
+      (button) => button.textContent?.trim() === "停止",
+    );
+    await act(async () => {
+      stop?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.textContent).toContain("已取消");
   });
 
   it("命令历史会写入本地存储", async () => {

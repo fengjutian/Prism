@@ -1644,6 +1644,9 @@ export const english = new Map<string, string>([
   ["输入白名单命令，Enter 执行", "Enter a whitelisted command and press Enter"],
   ["执行", "Run"],
   ["重跑", "Rerun"],
+  ["执行中", "Running"],
+  ["已取消", "Cancelled"],
+  ["停止", "Stop"],
   ["切换会话工作目录", "Change the session working directory"],
   ["按 Tab 补全命令名", "Press Tab to complete the command name"],
   [

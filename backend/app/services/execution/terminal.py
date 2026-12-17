@@ -24,12 +24,13 @@ import re
 import shlex
 import shutil
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.execution import terminal_local
-from app.services.execution.executor_client import ExecutorClient, ExecutorRun
+from app.services.execution.executor_client import ExecutorClient, ExecutorLogLine, ExecutorRun
 
 # 终端一次执行的结果：容器执行器或宿主直跑，调用方只读那六个字段。
 CommandRun = ExecutorRun | terminal_local.HostRun
@@ -197,7 +198,12 @@ def active_backend() -> str:
     return "host" if terminal_local.enabled() else "executor"
 
 
-async def execute(command: str, *, timeout_seconds: float | None = None) -> tuple[str, CommandRun]:
+async def execute(
+    command: str,
+    *,
+    timeout_seconds: float | None = None,
+    on_log: Callable[[ExecutorLogLine], None] | None = None,
+) -> tuple[str, CommandRun]:
     argv = split_argv(command)
     name = validate_argv(argv)
     timeout = clamp_timeout(timeout_seconds)
@@ -218,6 +224,7 @@ async def execute(command: str, *, timeout_seconds: float | None = None) -> tupl
         command=quote(argv),
         image=settings.executor_image,
         timeout_seconds=timeout,
+        on_log=on_log,
     )
     return name, run
 

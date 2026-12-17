@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 from pathlib import Path
 
 import pytest
 
+from app.api.v1.execution.terminal import _stream_execution
 from app.services.execution import terminal
-from app.services.execution.executor_client import ExecutorRun
+from app.services.execution.executor_client import ExecutorLogLine, ExecutorRun
 
 H = lambda raw: {"Authorization": f"Bearer {raw}"}  # noqa: E731
 
@@ -17,6 +20,9 @@ class _FakeClient:
 
     async def run(self, **kwargs) -> ExecutorRun:
         _FakeClient.last = kwargs
+        on_log = kwargs.get("on_log")
+        if on_log is not None:
+            on_log(ExecutorLogLine(stream="stdout", text="streamed\n"))
         return ExecutorRun(
             status="succeeded",
             exit_code=0,
@@ -63,6 +69,53 @@ def test_exec_quotes_arguments(client, fake_executor):
     response = client.post("/api/v1/terminal/exec", json={"command": 'cat "a b.txt"'})
     assert response.status_code == 200
     assert fake_executor.last["command"] == "cat 'a b.txt'"
+
+
+def test_stream_exec_emits_logs_and_result(client, fake_executor):
+    response = client.post("/api/v1/terminal/exec/stream", json={"command": "ls"})
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("text/event-stream")
+    events = [chunk for chunk in response.text.split("\n\n") if chunk.strip()]
+    assert any("event: log" in event for event in events)
+    completed = next(event for event in events if "event: completed" in event)
+    data = json.loads(completed.split("data: ", 1)[1])
+    assert data["result"]["stdout"] == "file1\nfile2\n"
+
+    logs = client.get("/api/v1/audit-logs", params={"action": "terminal.exec"}).json()
+    assert logs["total"] >= 1
+    assert logs["items"][0]["decision"] == "allow"
+
+
+def test_stream_exec_reports_validation_errors(client, fake_executor):
+    response = client.post("/api/v1/terminal/exec/stream", json={"command": "rm -rf /"})
+    assert response.status_code == 200
+    assert "event: error" in response.text
+    assert fake_executor.last is None
+
+
+def test_stream_cancels_worker_when_client_aborts():
+    async def scenario():
+        started = asyncio.Event()
+        cancelled = asyncio.Event()
+
+        async def worker(_on_log) -> None:
+            started.set()
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+
+        stream = _stream_execution(worker)
+        next_task = asyncio.create_task(stream.__anext__())
+        await started.wait()
+        next_task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await next_task
+        await asyncio.sleep(0)
+        assert cancelled.is_set()
+
+    asyncio.run(scenario())
 
 
 @pytest.mark.parametrize(

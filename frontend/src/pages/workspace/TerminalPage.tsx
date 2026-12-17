@@ -13,12 +13,18 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import {api, ApiError} from "../../api";
+import {api, ApiError, terminalExecStream, terminalSessionExecStream} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {fileSize} from "../../shared/format";
-import type {TerminalSession, TerminalSessionCommand, TerminalSessionFile} from "../../types";
+import type {
+  TerminalCommandResult,
+  TerminalSession,
+  TerminalSessionCommand,
+  TerminalSessionCommandResult,
+  TerminalSessionFile,
+} from "../../types";
 import "./terminal.css";
 
 interface Entry {
@@ -140,6 +146,7 @@ export function TerminalPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const draft = useRef("");
   const historyRequest = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     try {
@@ -148,6 +155,13 @@ export function TerminalPage() {
       /* 存储不可用时静默降级，不影响执行。 */
     }
   }, [history]);
+
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+    },
+    [],
+  );
 
   useEffect(() => {
     void api
@@ -258,22 +272,28 @@ export function TerminalPage() {
     void refreshSessions();
   }, [refreshSessions]);
 
-  const record = useCallback((text: string, result: ExecResult) => {
-    setEntries((current) =>
-      [
-        ...current,
-        {
-          id: Date.now(),
-          command: text,
-          stdout: result.stdout,
-          stderr: result.stderr,
-          status: result.status,
-          exitCode: result.exit_code,
-          durationMs: result.duration_ms,
-          truncated: result.stdout_truncated || result.stderr_truncated,
-        },
-      ].slice(-50),
-    );
+  const record = useCallback((text: string, result: ExecResult, pendingId?: number) => {
+    const entry: Entry = {
+      id: pendingId ?? Date.now(),
+      command: text,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      status: result.status,
+      exitCode: result.exit_code,
+      durationMs: result.duration_ms,
+      truncated: result.stdout_truncated || result.stderr_truncated,
+    };
+    setEntries((current) => {
+      if (pendingId != null) {
+        const index = current.findIndex((item) => item.id === pendingId);
+        if (index >= 0) {
+          const next = [...current];
+          next[index] = entry;
+          return next;
+        }
+      }
+      return [...current, entry].slice(-50);
+    });
     setHistory((current) =>
       current[current.length - 1] === text ? current : [...current, text].slice(-100),
     );
@@ -283,29 +303,93 @@ export function TerminalPage() {
   async function executeCommand(text: string) {
     if (!text || busy || historyLoading || !canWrite) return;
     setBusy(true);
+    const pendingId = Date.now();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setEntries((current) =>
+      [
+        ...current,
+        {
+          id: pendingId,
+          command: text,
+          stdout: "",
+          stderr: "",
+          status: "running",
+          exitCode: null,
+          durationMs: 0,
+          truncated: false,
+        },
+      ].slice(-50),
+    );
+    const handlers = {
+      onLog: (stream: string, chunk: string) => {
+        setEntries((current) =>
+          current.map((entry) => {
+            if (entry.id !== pendingId) return entry;
+            if (stream === "stderr") return {...entry, stderr: entry.stderr + chunk};
+            return {...entry, stdout: entry.stdout + chunk};
+          }),
+        );
+      },
+    };
     try {
       if (mode === "session") {
         // 没有会话就先建一个——会话模式不该悄悄退回单次执行。
         const active = session ?? (await createSession());
-        if (!active) return;
-        const result = await api.terminalSessionExec(active.id, text, timeoutSeconds);
-        record(text, result);
+        if (!active) {
+          setEntries((current) => current.filter((entry) => entry.id !== pendingId));
+          return;
+        }
+        let result: TerminalSessionCommandResult;
+        try {
+          result = await terminalSessionExecStream(
+            active.id,
+            text,
+            timeoutSeconds,
+            handlers,
+            controller.signal,
+          );
+        } catch (error) {
+          if (!(error instanceof ApiError) || (error.status !== 404 && error.status !== 405)) {
+            throw error;
+          }
+          result = await api.terminalSessionExec(active.id, text, timeoutSeconds);
+        }
+        record(text, result, pendingId);
         setSession((current) =>
           current && current.id === active.id
             ? {...current, commands: current.commands + 1, cwd: result.cwd}
             : current,
         );
       } else {
-        const result = await api.terminalExec(text, timeoutSeconds);
-        record(text, result);
+        let result: TerminalCommandResult;
+        try {
+          result = await terminalExecStream(text, timeoutSeconds, handlers, controller.signal);
+        } catch (error) {
+          if (!(error instanceof ApiError) || (error.status !== 404 && error.status !== 405)) {
+            throw error;
+          }
+          result = await api.terminalExec(text, timeoutSeconds);
+        }
+        record(text, result, pendingId);
       }
       setCommand("");
       draft.current = "";
     } catch (error) {
+      if (controller.signal.aborted) {
+        setEntries((current) =>
+          current.map((entry) => (entry.id === pendingId ? {...entry, status: "cancelled"} : entry)),
+        );
+        return;
+      }
+      setEntries((current) =>
+        current.map((entry) => (entry.id === pendingId ? {...entry, status: "failed"} : entry)),
+      );
       handle(error);
       // 只有 404 才说明会话被服务端回收了；422（命令被拒）不该把会话丢掉。
       if (mode === "session" && error instanceof ApiError && error.status === 404) dropSession();
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setBusy(false);
     }
   }
@@ -470,6 +554,7 @@ export function TerminalPage() {
             type="button"
             className={`terminal-mode-button${mode === "once" ? " is-active" : ""}`}
             aria-pressed={mode === "once"}
+            disabled={busy}
             onClick={() => selectMode("once")}
           >
             {t("单次执行")}
@@ -479,7 +564,7 @@ export function TerminalPage() {
               type="button"
               className={`terminal-mode-button${mode === "session" ? " is-active" : ""}`}
               aria-pressed={mode === "session"}
-              disabled={!sessionsEnabled}
+              disabled={!sessionsEnabled || busy}
               onClick={() => selectMode("session")}
             >
               {t("终端会话")}
@@ -508,7 +593,7 @@ export function TerminalPage() {
             size="small"
             icon={<Plus size={14} />}
             loading={creating}
-            disabled={creating || !canWrite}
+            disabled={creating || busy || !canWrite}
             onClick={() => void createSession()}
           >
             {t("新建终端会话")}
@@ -517,6 +602,7 @@ export function TerminalPage() {
             size="small"
             className="terminal-session-select"
             allowClear
+            disabled={busy}
             placeholder={t("选择终端会话")}
             aria-label={t("选择终端会话")}
             value={session?.id}
@@ -652,10 +738,30 @@ export function TerminalPage() {
                 <span className="terminal-prompt">{prompt}</span>
                 <code className="terminal-command-text">{entry.command}</code>
                 <span className="terminal-entry-meta">
-                  <Tag color={entry.exitCode === 0 ? "success" : "error"}>
-                    {entry.exitCode === null ? entry.status : `exit ${entry.exitCode}`}
+                  <Tag
+                    color={
+                      entry.status === "running"
+                        ? "processing"
+                        : entry.status === "failed"
+                          ? "error"
+                          : entry.status === "cancelled"
+                            ? "default"
+                            : entry.exitCode === 0
+                              ? "success"
+                              : "error"
+                    }
+                  >
+                    {entry.status === "running"
+                      ? t("执行中")
+                      : entry.status === "cancelled"
+                        ? t("已取消")
+                        : entry.status === "failed" && entry.exitCode === null
+                          ? t("失败")
+                          : entry.exitCode === null
+                            ? entry.status
+                            : `exit ${entry.exitCode}`}
                   </Tag>
-                  <span className="muted">{entry.durationMs} ms</span>
+                  {entry.status !== "running" && <span className="muted">{entry.durationMs} ms</span>}
                   <Button
                     size="small"
                     type="text"
@@ -709,6 +815,11 @@ export function TerminalPage() {
             }}
           />
           <kbd className="terminal-kbd">Enter</kbd>
+          {busy && (
+            <Button type="text" danger icon={<X size={15} />} onClick={() => abortRef.current?.abort()}>
+              {t("停止")}
+            </Button>
+          )}
           <Button
             type="primary"
             loading={busy}

@@ -40,7 +40,7 @@ from uuid import uuid4
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.execution import terminal, terminal_local
-from app.services.execution.executor_client import ExecutorClient
+from app.services.execution.executor_client import ExecutorClient, ExecutorLogLine
 
 logger = logging.getLogger(__name__)
 
@@ -291,6 +291,7 @@ async def execute_in_session(
     *,
     timeout_seconds: float | None = None,
     before_execute: Callable[[], None] | None = None,
+    on_log: Callable[[ExecutorLogLine], None] | None = None,
 ) -> SessionCommandResult:
     """在会话里执行一条命令。
 
@@ -375,6 +376,7 @@ async def execute_in_session(
             image=settings.executor_image,
             timeout_seconds=terminal.clamp_timeout(timeout_seconds),
             workspace_dir=session.workspace_dir,
+            on_log=on_log,
         )
 
     result = SessionCommandResult(
