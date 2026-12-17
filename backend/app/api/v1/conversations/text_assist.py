@@ -70,7 +70,12 @@ async def suggest_text(
         raise AppError(ErrorCode.VALIDATION_ERROR, "Text is required", status_code=422)
     enforce_run_quota(db, principal.key_id)
     gateway = Gateway(
-        scope=QuotaScope(key_id=principal.key_id, agent_id=agent.id, tenant_id=principal.tenant_id),
+        scope=QuotaScope(
+            key_id=principal.key_id,
+            user_id=principal.user_id,
+            agent_id=agent.id,
+            tenant_id=principal.tenant_id,
+        ),
         run_id=f"assist_{uuid4().hex}",
         default_provider_factory=get_model_provider,
         db=db,

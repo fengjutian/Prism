@@ -308,6 +308,7 @@ async def distill(
     gateway = Gateway(
         scope=QuotaScope(
             key_id=principal.key_id,
+            user_id=principal.user_id,
             agent_id=agent.id,
             tenant_id=principal.tenant_id,
         ),

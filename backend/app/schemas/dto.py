@@ -1328,7 +1328,7 @@ class QuotaLimitCreate(BaseModel):
     不是叠加两条限额。
     """
 
-    scope_type: Literal["key", "agent", "tenant", "global"]
+    scope_type: Literal["key", "user", "agent", "tenant", "global"]
     scope_id: str = ""
     window_kind: Literal["hour", "day", "month"] = "day"
     limit_tokens: int = Field(ge=0)
@@ -1409,7 +1409,7 @@ class ToolQuotaLimitRead(BaseModel):
 
 
 class ToolQuotaLimitCreate(BaseModel):
-    scope_type: Literal["key", "agent", "tenant", "global"]
+    scope_type: Literal["key", "user", "agent", "tenant", "global"]
     scope_id: str = ""
     # "*" 表示该作用域下所有工具；也可以指定一个具体工具名
     tool_name: str = Field(default="*", min_length=1, max_length=120)

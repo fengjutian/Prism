@@ -36,7 +36,7 @@ from app.services.execution.runs import record_stream_failure
 from app.services.governance import abac
 from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.governance.rate_limit import enforce_run_quota
-from app.services.model_providers.model_connection import require_vision_model
+from app.services.model_providers.model_connection import require_vision_route
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,7 @@ async def send_message(
     enforce_run_quota(db, principal.key_id)
     prepared = await prepare_message_content(payload, db=db, conversation_id=conversation.id)
     if prepared.image_urls:
-        require_vision_model(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
+        require_vision_route(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
 
     run_id = f"run_{uuid4().hex}"
     token = run_id_var.set(run_id)
@@ -161,7 +161,7 @@ async def stream_message(
     enforce_run_quota(db, principal.key_id)
     prepared = await prepare_message_content(payload, db=db, conversation_id=conversation.id)
     if prepared.image_urls:
-        require_vision_model(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
+        require_vision_route(get_or_404(db, Agent, conversation.agent_id, "Agent").model)
 
     run_id = f"run_{uuid4().hex}"
     request_id = request_id_var.get()

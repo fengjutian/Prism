@@ -95,6 +95,39 @@ def test_repeated_inspections_warn_then_stop_before_executing_again():
     assert len(tools.calls) == 9
 
 
+def test_repeated_identical_tool_calls_stop_before_executing_again():
+    replies = [
+        Reply(tool_calls=(ToolCall(id=str(index), name="shell.exec", arguments={"command": "ls"}),))
+        for index in range(42)
+    ]
+    model, tools = ScriptedModel(*replies), ScriptedTools()
+    events = collect(agent_loop(ctx(), cfg(model, tools, max_turns=50)))
+    assert [event.reason for event in events if isinstance(event, LimitReached)] == ["repeated_tool_call"]
+    assert len(tools.calls) == 40
+
+
+def test_changed_tool_arguments_reset_the_repeated_call_streak():
+    replies = [
+        Reply(tool_calls=(ToolCall(id=str(index), name="shell.exec", arguments={"command": str(index)}),))
+        for index in range(45)
+    ]
+    model, tools = ScriptedModel(*replies), ScriptedTools()
+    result = asyncio.run(run_loop(ctx(), cfg(model, tools, max_turns=50)))
+    assert result.tool_calls == 45
+
+
+def test_repeated_tool_call_guard_can_be_disabled():
+    replies = [
+        Reply(tool_calls=(ToolCall(id=str(index), name="shell.exec", arguments={"command": "ls"}),))
+        for index in range(45)
+    ]
+    model, tools = ScriptedModel(*replies), ScriptedTools()
+    result = asyncio.run(
+        run_loop(ctx(), cfg(model, tools, max_turns=50, repeated_tool_call_limit=0))
+    )
+    assert result.tool_calls == 45
+
+
 def test_write_resets_repeated_inspection_detection():
     read = Reply(tool_calls=(ToolCall(id="read", name="local_directory.stat"),))
     write = Reply(tool_calls=(ToolCall(id="write", name="local_directory.write"),))

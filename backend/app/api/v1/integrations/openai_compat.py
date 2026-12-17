@@ -51,7 +51,7 @@ class ChatCompletionRequest(BaseModel):
 def build_chat_gateway(db: Session, principal: Principal) -> Gateway:
     """测试注入点：替换这一层就能用假上游跑完整 HTTP 契约。"""
     return Gateway(
-        scope=QuotaScope(key_id=principal.key_id, tenant_id=principal.tenant_id),
+        scope=QuotaScope(key_id=principal.key_id, user_id=principal.user_id, tenant_id=principal.tenant_id),
         db=db,
     )
 

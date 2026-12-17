@@ -33,6 +33,11 @@ def limit_reached_message(reason: str, limit: float) -> str:
         return f"（本次运行已达到工具调用次数上限 {int(limit)} 次，已提前结束。）"
     if reason == "repeated_tool_calls":
         return f"（连续 {int(limit)} 轮只请求重复检查，本次运行已提前结束。请查看已有工具结果和产物。）"
+    if reason == "repeated_tool_call":
+        return (
+            f"（同一工具调用连续重复超过 {int(limit)} 次，本次运行已提前结束。"
+            "请检查已有工具结果，必要时缩小任务范围或换一种调用方式。）"
+        )
     if reason == "exploration_turns":
         return f"（已达到连续 {int(limit)} 轮浏览与读取的上限，本次运行已停止。请查看已有工具结果和产物。）"
     if reason == "repeated_denied_tools":

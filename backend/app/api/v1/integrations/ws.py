@@ -66,7 +66,7 @@ from app.services.identity.ws_auth import (
     origin_allowed,
     require_ws_permission,
 )
-from app.services.model_providers.model_connection import require_vision_model
+from app.services.model_providers.model_connection import require_vision_route
 
 logger = logging.getLogger(__name__)
 
@@ -261,7 +261,7 @@ async def ws_stream(
                         agent = db.get(Agent, conversation.agent_id)
                         if agent is not None:
                             # 会话级模型覆盖优先：校验的必须是这一轮真正要用的模型
-                            require_vision_model(conversation.model or agent.model)
+                            require_vision_route(conversation.model or agent.model)
                 except AppError as exc:
                     # 附件不合法、模型不支持图片……都是这一条消息的问题，
                     # 不该把整条连接打死。

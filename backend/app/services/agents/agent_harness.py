@@ -384,6 +384,7 @@ class HarnessRun:
             # 0 / 负数 = 关闭（循环里再兜一次），所以老部署行为零变化。
             max_duration_seconds=float(runtime_config.get_setting("max_run_seconds")),
             max_tool_calls=int(runtime_config.get_setting("max_tool_calls_per_run")),
+            repeated_tool_call_limit=int(runtime_config.get_setting("max_repeated_tool_calls")),
         )
 
     def _cache_hit(self):

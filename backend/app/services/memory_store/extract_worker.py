@@ -21,7 +21,7 @@ from app.services.memory_store.llm import GatewayLLMClient
 
 logger = logging.getLogger(__name__)
 
-_QUEUE: queue.Queue[tuple[str, str | None, str, str, str] | None] = queue.Queue(maxsize=200)
+_QUEUE: queue.Queue[tuple[str, str | None, str, str, str, str] | None] = queue.Queue(maxsize=200)
 _WORKER: threading.Thread | None = None
 _LOCK = threading.Lock()
 
@@ -33,10 +33,18 @@ def run_extraction(
     session_id: str,
     model: str,
     key_id: str = "",
+    user_id: str = "",
 ) -> dict[str, Any]:
     """同步提炼一次会话；调用方负责线程（worker 或测试）。"""
     with SessionLocal() as db:
-        client = GatewayLLMClient(db, tenant_id=tenant_id, agent_id=agent_id, model=model, key_id=key_id)
+        client = GatewayLLMClient(
+            db,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            model=model,
+            key_id=key_id,
+            user_id=user_id,
+        )
         with open_memory(tenant_id, agent_id) as memory:
             return MemoryService(memory, llm=client).extract(session_id)
 
@@ -47,7 +55,7 @@ def _loop() -> None:
         if job is None:  # 退出哨兵
             _QUEUE.task_done()
             return
-        tenant_id, agent_id, session_id, model, key_id = job
+        tenant_id, agent_id, session_id, model, key_id, user_id = job
         try:
             result = run_extraction(
                 tenant_id=tenant_id,
@@ -55,6 +63,7 @@ def _loop() -> None:
                 session_id=session_id,
                 model=model,
                 key_id=key_id,
+                user_id=user_id,
             )
             logger.info(
                 "memory extract done",
@@ -81,11 +90,12 @@ def enqueue(
     session_id: str,
     model: str,
     key_id: str = "",
+    user_id: str = "",
 ) -> bool:
     """入队一次提炼；队列满就丢（并记一条日志），绝不阻塞回复。"""
     _ensure_worker()
     try:
-        _QUEUE.put_nowait((tenant_id, agent_id, session_id, model, key_id))
+        _QUEUE.put_nowait((tenant_id, agent_id, session_id, model, key_id, user_id))
     except queue.Full:
         logger.warning("memory extract queue full; dropping session %s", session_id)
         return False

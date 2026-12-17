@@ -54,8 +54,7 @@ from app.services.governance import guardrails, sensitivity
 from app.services.identity.teams import context_block as team_context_block
 from app.services.memory_store.memory import retrieve_block
 from app.services.model_providers.gateway import Gateway
-from app.services.model_providers.model_connection import require_vision_model
-from app.services.model_providers.registry import get_registry
+from app.services.model_providers.model_connection import require_vision_route
 from app.services.persona.loader import render_runtime_persona
 from app.services.skills_catalog.skills import compose_system_prompt_parts
 from app.services.tooling.core.offload import (
@@ -93,19 +92,6 @@ def _user_display(db: Session) -> str:
     if user is None:
         return "用户"
     return (user.display_name or "").strip() or "用户"
-
-
-def resolved_provider_id(model: str) -> str | None:
-    """这个逻辑模型会打到哪个上游（按路由规则）。
-
-    视觉能力要按**实际上游**判断：能力标记允许按 "上游/模型" 配置，
-    同一个逻辑 id 在两个上游上能力不同时，只有知道打到谁才判得准。
-    """
-    try:
-        route = get_registry().route_for(model)
-    except Exception:
-        return None
-    return route.provider if route is not None else None
 
 
 def _apply_conversation_prompt(
@@ -317,7 +303,7 @@ async def prepare_run(
     if conversation.model:
         effective = replace(effective, model=conversation.model)
     if image_urls:
-        require_vision_model(effective.model, resolved_provider_id(effective.model))
+        require_vision_route(effective.model)
 
     run_id = run_id_var.get() or f"run_{uuid4().hex}"
     key_id = principal_key_id_var.get()

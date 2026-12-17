@@ -57,7 +57,7 @@ async def _llm_suggest(
 ) -> sensitivity.Suggestion:
     model = settings.sensitivity_classifier_model or settings.model_name
     gateway = Gateway(
-        scope=QuotaScope(key_id=principal.key_id, tenant_id=principal.tenant_id),
+        scope=QuotaScope(key_id=principal.key_id, user_id=principal.user_id, tenant_id=principal.tenant_id),
         db=db,
     )
     messages = [

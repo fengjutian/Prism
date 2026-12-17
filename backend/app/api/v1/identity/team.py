@@ -36,7 +36,7 @@ from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.governance.rate_limit import enforce_run_quota
 from app.services.identity import teams
-from app.services.model_providers.model_connection import require_vision_model
+from app.services.model_providers.model_connection import require_vision_route
 
 _ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -218,7 +218,7 @@ async def run_team(
     enforce_run_quota(db, principal.key_id)
     prepared = await prepare_message_content(MessageCreate(content=payload.message))
     if prepared.image_urls:
-        require_vision_model(supervisor.model)
+        require_vision_route(supervisor.model)
 
     run_id = f"run_{uuid4().hex}"
     token = run_id_var.set(run_id)

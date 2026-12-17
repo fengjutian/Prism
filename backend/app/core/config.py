@@ -112,6 +112,9 @@ class Settings(BaseSettings):
     # 触发时不算失败：用已有回答收尾，并写一条 run.limit_reached 审计事件。
     max_run_seconds: float = 0.0
     max_tool_calls_per_run: int = 0
+    # 同一工具 + 同一参数连续出现超过这个次数就停止运行；0 = 关闭。
+    # 只防「模型原地打转」，不替代 max_tool_calls_per_run 的全局次数上限。
+    max_repeated_tool_calls: int = 40
     # ---- 计费（V0.4）----
     # 模型价格表，JSON：{"gpt-4o": {"input": 2.5, "output": 10.0}, "default": {...}}
     # 单位是「每 100 万 token 的价格」，币种由 model_price_currency 决定。

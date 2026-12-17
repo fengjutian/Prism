@@ -147,10 +147,10 @@ def quota(
 ):
     """当前调用方实际适用的配额。
 
-    作用域回退是 key → tenant → global：没有 key 的内部调用
-    （定时任务、记忆提炼）会落到租户配额上，而不是「无配额放行」。
+    作用域回退是 key → user → agent → tenant → global：没有 key 的内部调用
+    （定时任务、记忆提炼）会落到 user / agent / 租户配额上，而不是「无配额放行」。
     """
-    scope = QuotaScope(key_id=principal.key_id, tenant_id=principal.tenant_id)
+    scope = QuotaScope(key_id=principal.key_id, user_id=principal.user_id, tenant_id=principal.tenant_id)
     return current_status(db, scope)
 
 

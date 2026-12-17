@@ -369,12 +369,14 @@ class ToolGateway:
         # ---- 第 4.5 步：按工具调用次数配额 ----
         # 放在审批之后：挂起的调用还没真正发生，不该扣次数；
         # 审批通过后的重放复用同一个 invocation id，charge 会识别为「已扣过」。
-        # 内部调用（定时任务、记忆提炼）没有 key，会落到 agent / tenant / global。
+        # 内部调用（定时任务、记忆提炼）没有 key，会落到 user / agent / tenant / global。
+        principal = principal_var.get()
         try:
             charge_tool_quota(
                 self._db,
                 QuotaScope(
                     key_id=principal_key_id_var.get(),
+                    user_id=principal.user_id if principal is not None else None,
                     agent_id=agent_id,
                     tenant_id=current_tenant(),
                 ),

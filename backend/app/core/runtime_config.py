@@ -133,6 +133,17 @@ WHITELIST: dict[str, SettingSpec] = {
             maximum=10_000,
         ),
         SettingSpec(
+            key="max_repeated_tool_calls",
+            value_type="int",
+            label="连续重复工具调用上限",
+            description=(
+                "同一个工具、同一组参数连续出现的次数上限。0 表示关闭。"
+                "超限时不再执行工具，本次运行提前结束，避免模型原地打转持续消耗配额。"
+            ),
+            minimum=0,
+            maximum=10_000,
+        ),
+        SettingSpec(
             key="model_max_output_tokens",
             value_type="int",
             label="单次输出 token 上界",

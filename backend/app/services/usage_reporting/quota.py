@@ -83,18 +83,23 @@ class QuotaScope:
     """一次配额检查的作用域。"""
 
     key_id: str | None = None
+    user_id: str | None = None
     agent_id: str | None = None
     tenant_id: str = ""
 
     def chain(self) -> list[tuple[str, str]]:
-        """作用域回退链：key → agent → tenant → global。
+        """作用域回退链：key → user → agent → tenant → global。
 
-        越具体的越优先。没给 key 的内部调用（定时任务、记忆提炼）会落到
-        agent / tenant / global，**不会**变成「无配额放行」。
+        越具体的越优先。`user` 在 key 之后：一个人可以有多把 API Key，
+        没有 key 级限额时应当归并到「人」的额度，而不是换一把密钥就绕过。
+        没给 key 的内部调用（定时任务、记忆提炼）会落到 user / agent / tenant /
+        global，**不会**变成「无配额放行」。
         """
         items: list[tuple[str, str]] = []
         if self.key_id:
             items.append(("key", self.key_id))
+        if self.user_id:
+            items.append(("user", self.user_id))
         if self.agent_id:
             items.append(("agent", self.agent_id))
         tenant = self.tenant_id or current_tenant()
@@ -178,7 +183,7 @@ def _env_default(scope_type: str, window_kind: str) -> int:
 def resolve_quota(db: Session, scope: QuotaScope, window_kind: str = "day") -> EffectiveQuota | None:
     """找出这次请求实际适用的配额。
 
-    逐级回退：key → agent → tenant → global。**先命中先用**——
+    逐级回退：key → user → agent → tenant → global。**先命中先用**——
     不做「多个层级都要满足」的交集，理由是更具体的层级通常是更紧的那个，
     交集会让「给某个密钥单独放宽」这种常见操作反而无效。
     """

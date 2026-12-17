@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core import runtime_config
 from app.core.logging import log_event
+from app.core.request_context import principal_var
 from app.models.entities import (
     Conversation,
     Message,
@@ -99,11 +100,13 @@ def finish_run(
                 getattr(state.agent, "model", "") or ""
             )
             if captured and runtime_config.get_setting("memory_extract_enabled") and model:
+                principal = principal_var.get()
                 extract_worker.enqueue(
                     tenant_id=conversation.tenant_id,
                     agent_id=conversation.agent_id,
                     session_id=conversation.id,
                     model=model,
+                    user_id=principal.user_id if principal is not None else "",
                 )
         except Exception:
             logger.warning("memory capture hook failed", exc_info=True)

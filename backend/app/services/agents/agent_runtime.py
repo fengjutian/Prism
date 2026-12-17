@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core import runtime_config
+from app.core.request_context import principal_var
 from app.core.telemetry import record_run, span
 from app.core.tenancy import current_tenant
 from app.models.entities import (
@@ -64,8 +65,10 @@ def build_run_gateway(
     `db` 传给网关是为了让配额读写**共用调用方的事务**：另开连接会跟调用方
     抢 SQLite 的写锁（见 services/usage_reporting/quota.py 的「事务边界」）。
     """
+    principal = principal_var.get()
     scope = QuotaScope(
         key_id=key_id,
+        user_id=principal.user_id if principal is not None else None,
         agent_id=agent_id,
         tenant_id=current_tenant(),
     )

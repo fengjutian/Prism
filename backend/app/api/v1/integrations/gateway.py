@@ -224,6 +224,7 @@ def quota_status(
     """当前调用方实际适用的配额（key → tenant → global 回退后的结果）。"""
     scope = QuotaScope(
         key_id=_principal.key_id,
+        user_id=_principal.user_id,
         tenant_id=_principal.tenant_id,
     )
     return current_status(db, scope)
@@ -345,5 +346,5 @@ def tool_quota_status_route(
     db: Session = Depends(get_db),
 ):
     """当前调用方在某个工具上的用量（各窗口分别返回）。"""
-    scope = QuotaScope(key_id=_principal.key_id, tenant_id=_principal.tenant_id)
+    scope = QuotaScope(key_id=_principal.key_id, user_id=_principal.user_id, tenant_id=_principal.tenant_id)
     return tool_quota_status(db, scope, tool_name)

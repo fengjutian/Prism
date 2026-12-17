@@ -55,7 +55,14 @@ from app.services.model_providers.registry import (
     ProviderSpec,
     get_registry,
 )
-from app.services.usage_reporting.quota import QuotaScope, estimate_tokens, release, reserve, settle
+from app.services.usage_reporting.quota import (
+    QuotaScope,
+    estimate_input_tokens,
+    estimate_tokens,
+    release,
+    reserve,
+    settle,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +78,10 @@ MAX_BACKOFF_SECONDS = 2.0
 
 # 429 的 Retry-After 最长听多少秒（再长就把请求挂死了）
 MAX_RETRY_AFTER_SECONDS = 5.0
+
+# 上下文窗口要留一点余量：估算不是上游真实 tokenizer，贴着上限发必然有
+# 一部分请求会被上游以 context_length 拒掉；换下一个候选比失败更划算。
+CONTEXT_SAFETY_RATIO = 0.9
 
 
 def is_retryable(exc: AppError) -> bool:
@@ -203,6 +214,7 @@ class Gateway(ModelProvider):
         self._deadline_at = time.monotonic() + max(1.0, deadline)
 
         est = estimate_tokens(messages)
+        input_tokens = estimate_input_tokens(messages)
         reservation_id = self._reserve(est)
 
         first_error: AppError | None = None
@@ -212,6 +224,13 @@ class Gateway(ModelProvider):
 
         try:
             for candidate in candidates:
+                # 能力不满足的候选不是错误：换下一个。若整条链都不满足，
+                # 最后用这次的不满足原因报错，至少告诉调用方为什么没得选。
+                ineligible = self._ineligible(candidate, messages, input_tokens)
+                if ineligible is not None:
+                    last_error = ineligible
+                    continue
+
                 key = candidate.breaker_key
                 if not self._breaker.allow(key):
                     last_error = AppError(
@@ -224,7 +243,6 @@ class Gateway(ModelProvider):
                 skipped_all = False
 
                 provider = self._provider_for(candidate)
-                self._check_vision(candidate, messages)
 
                 attempts = max(1, settings.model_retry_max_attempts)
                 for attempt in range(attempts):
@@ -350,23 +368,42 @@ class Gateway(ModelProvider):
         self._providers[spec.id] = provider
         return provider
 
-    def _check_vision(self, candidate: Candidate, messages: list[dict[str, Any]]) -> None:
-        """带图片的请求必须落到支持图片的上游。"""
+    def _ineligible(
+        self,
+        candidate: Candidate,
+        messages: list[dict[str, Any]],
+        input_tokens: int,
+    ) -> AppError | None:
+        """候选是否不满足这次请求；满足返回 None，不满足返回可跳过该候选的原因。"""
         if self._provider_override is not None:
-            # 注入的 provider 自己知道怎么处理图片（测试替身），不在这里拦。
-            return
-        if not any(message.get("image_urls") for message in messages):
-            return
-        if candidate.spec.supports_vision:
-            return
+            # 注入的 provider 自己知道怎么处理图片/上下文（测试替身），不在这里拦。
+            return None
+
+        if any(message.get("image_urls") for message in messages) and not self._registry.candidate_supports_vision(
+            candidate
+        ):
+            return AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "当前模型未启用图片输入",
+                status_code=422,
+                details={"provider_id": candidate.provider_id, "model": candidate.upstream_model},
+            )
+
         capability = self._registry.capabilities_for(candidate.upstream_model, candidate.provider_id)
-        if capability is not None and capability.vision and capability.chat_eligible:
-            return
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR,
-            "当前模型未启用图片输入",
-            status_code=422,
-        )
+        limit = capability.max_input_tokens if capability is not None else None
+        if limit and input_tokens > int(limit * CONTEXT_SAFETY_RATIO):
+            return AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "当前输入超出候选模型的上下文上限，没有可用上游",
+                status_code=413,
+                details={
+                    "provider_id": candidate.provider_id,
+                    "model": candidate.upstream_model,
+                    "input_tokens": input_tokens,
+                    "max_input_tokens": limit,
+                },
+            )
+        return None
 
     async def _attempt(
         self,

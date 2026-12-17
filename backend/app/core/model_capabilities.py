@@ -40,6 +40,9 @@ class ModelCapabilities(BaseModel):
     vision: bool = False
     embedding: bool = False
     rerank: bool = False
+    # 该模型的输入上下文上限（token）。None = 未知，不做候选过滤；
+    # 它只决定「能不能把这次输入交给这个候选」，不参与计费。
+    max_input_tokens: int | None = Field(default=None, ge=1)
     adapter: Adapter | None = None
     mode: Literal["auto", "enabled", "disabled"] = "auto"
     effort: str | None = Field(default=None, min_length=1)

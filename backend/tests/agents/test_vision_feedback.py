@@ -45,7 +45,7 @@ def runtime() -> AgentRuntime:
 
 def test_attached_images_tell_the_model_how_many_it_got(monkeypatch, runtime):
     monkeypatch.setattr(runtime_module, "_artifact_ids_of", lambda outcomes: ["a1", "a2"])
-    monkeypatch.setattr(runtime_module, "require_vision_model", lambda *args, **kwargs: None)
+    monkeypatch.setattr(runtime_module, "require_vision_route", lambda *args, **kwargs: None)
     monkeypatch.setattr(runtime_module.settings, "workspace_image_enabled", True)
     monkeypatch.setattr(runtime_module.settings, "workspace_image_max_count", 4)
     monkeypatch.setattr(
@@ -75,7 +75,7 @@ def test_vision_unavailable_still_tells_the_model_there_were_images(monkeypatch,
     def _no_vision(*args, **kwargs):
         raise AppError(ErrorCode.VALIDATION_ERROR, "当前模型不支持图像输入", status_code=422)
 
-    monkeypatch.setattr(runtime_module, "require_vision_model", _no_vision)
+    monkeypatch.setattr(runtime_module, "require_vision_route", _no_vision)
 
     state = _state()
     _run(runtime, state)

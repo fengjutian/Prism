@@ -12,13 +12,12 @@ from app.models.entities import (
     ToolApproval,
     ToolInvocation,
 )
-from app.services.agents.run_preparation import resolved_provider_id
 from app.services.agents.run_state import RunState
 from app.services.artifacts.workspace_image import collect_workspace_images, to_image_url
 from app.services.execution.executor_client import ExecutorLogLine
 from app.services.execution.run_stream import get_run_hub
 from app.services.governance.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
-from app.services.model_providers.model_connection import require_vision_model
+from app.services.model_providers.model_connection import require_vision_route
 from app.services.model_providers.model_gateway import (
     ModelReply,
     ToolCall,
@@ -141,7 +140,7 @@ async def attach_workspace_images(
     if not artifact_ids:
         return
     try:
-        require_vision_model(state.agent.model, resolved_provider_id(state.agent.model))
+        require_vision_route(state.agent.model)
     except AppError as exc:
         # 模型吃不了图片 → 这一轮就不带图，工具结果的回灌不受影响。
         # 但这不该是**无声的**：用户会以为模型「看过图」，其实是整段被丢了。

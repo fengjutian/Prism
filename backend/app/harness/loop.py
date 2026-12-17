@@ -84,6 +84,9 @@ class LoopConfig:
     # 超出的调用**不执行**，但仍要回一条 error 结果——工具调用的 id 必须成对出现，
     # 否则下一轮请求会因为「assistant 发了 tool_calls 但缺 tool 消息」被上游拒绝。
     max_tool_calls: int | None = None
+    # 同一个工具 + 同一组参数连续出现的次数上限。None / <=0 = 关闭。
+    # 与 `max_tool_calls` 的区别：后者管总量，这里只抓「原地打转」。
+    repeated_tool_call_limit: int | None = 40
 
 
 def _positive_float(value: float | int | None) -> float | None:
@@ -100,6 +103,12 @@ def _positive_int(value: int | None) -> int | None:
     return parsed if parsed > 0 else None
 
 
+def _tool_call_signature(call: ToolCall) -> str:
+    """一次工具调用的稳定身份：工具名 + 规范化的参数。"""
+    payload = json.dumps(call.arguments, sort_keys=True, ensure_ascii=False, default=str)
+    return f"{call.name}\n{payload}"
+
+
 async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     """模型 ⇄ 工具循环。
 
@@ -110,6 +119,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     limit = max(1, cfg.max_turns)
     duration_limit = _positive_float(cfg.max_duration_seconds)
     tool_limit = _positive_int(cfg.max_tool_calls)
+    repeated_limit = _positive_int(cfg.repeated_tool_call_limit)
     started = time.monotonic()
     answer = ""
     tool_call_count = 0
@@ -119,6 +129,8 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     exploration_turns = 0
     last_denied: frozenset[str] = frozenset()
     last_text = ""
+    last_tool_signature = ""
+    same_tool_calls = 0
 
     async def _limit_stop(reason: str, used: float, cap: float, text: str) -> str:
         """硬上限截断的统一收尾：问上层要话术，把已有文本接在前面。"""
@@ -181,6 +193,8 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             exploration_turns = 0
             seen_inspections.clear()
             last_denied = frozenset()
+            last_tool_signature = ""
+            same_tool_calls = 0
             decision = await hooks.finish_turn(ctx, reply)
             yield TurnFinished(turn, reply)
             if decision == "end":
@@ -189,6 +203,30 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
                 break
             # "continue"：再发一轮请求（消耗一次轮次配额）。
             continue
+
+        if repeated_limit is not None:
+            projected_signature = last_tool_signature
+            projected_count = same_tool_calls
+            exceeded_count = 0
+            for call in reply.tool_calls:
+                signature = _tool_call_signature(call)
+                if signature == projected_signature:
+                    projected_count += 1
+                else:
+                    projected_signature = signature
+                    projected_count = 1
+                if projected_count > repeated_limit:
+                    exceeded_count = projected_count
+                    break
+            if exceeded_count:
+                answer = await _limit_stop(
+                    "repeated_tool_call", exceeded_count, repeated_limit, last_text
+                )
+                yield LimitReached(turn, "repeated_tool_call", exceeded_count, repeated_limit)
+                finished = True
+                break
+            last_tool_signature = projected_signature
+            same_tool_calls = projected_count
 
         if all(call.name in _EXPLORATION_TOOLS for call in reply.tool_calls):
             exploration_turns += 1

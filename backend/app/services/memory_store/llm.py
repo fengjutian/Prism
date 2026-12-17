@@ -35,12 +35,14 @@ class GatewayLLMClient:
         agent_id: str | None,
         model: str,
         key_id: str = "",
+        user_id: str = "",
     ) -> None:
         self._db = db
         self._tenant_id = tenant_id
         self._agent_id = agent_id
         self._model = model
         self._key_id = key_id
+        self._user_id = user_id
 
     def call_llm(
         self,
@@ -59,6 +61,7 @@ class GatewayLLMClient:
         gateway = Gateway(
             scope=QuotaScope(
                 key_id=self._key_id or "memory-extract",
+                user_id=self._user_id or None,
                 agent_id=self._agent_id,
                 tenant_id=self._tenant_id,
             ),

@@ -238,6 +238,19 @@ class ProviderRegistry:
         # 没给上游时只能沿用全局判断（今天的行为）。
         return settings.model_provider == "openai_compatible"
 
+    def candidate_supports_vision(self, candidate: Candidate) -> bool:
+        """这个候选既能传图，也被模型能力标记为视觉可用。
+
+        供应商类型只说明「协议层能不能带图」；模型能力才是「这个模型看不看得见」。
+        两者都满足才允许候选接带图请求——比如一个支持图片的 OpenAI 兼容上游，
+        但模型能力里 `vision=false`，它仍应被跳过，而不是把图发过去。
+        未配置能力时不猜，按不支持处理（与 `supports_vision` 的既有口径一致）。
+        """
+        if not candidate.spec.supports_vision:
+            return False
+        capability = self.capabilities_for(candidate.upstream_model, candidate.provider_id)
+        return bool(capability and capability.vision and capability.chat_eligible)
+
 
 # ----------------------------------------------------------------------
 # 构造与校验

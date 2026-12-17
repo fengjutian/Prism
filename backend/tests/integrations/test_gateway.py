@@ -27,6 +27,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.core.config import FallbackConfig, ProviderConfig, RouteConfig, settings
 from app.core.errors import AppError, ErrorCode
+from app.core.model_capabilities import ModelCapabilities
 from app.db.session import SessionLocal
 from app.models.entities import QuotaLedger, QuotaLimit, QuotaReservation, now_utc
 from app.services.model_providers.circuit import InProcessCircuitBreaker
@@ -123,9 +124,12 @@ def _configure(monkeypatch, providers, routes) -> None:
     reset_registry()
 
 
-async def _collect(gateway: Gateway, model: str = "m-1"):
+async def _collect(gateway: Gateway, model: str = "m-1", messages: list[dict] | None = None):
     events = []
-    async for event in gateway.stream(model=model, messages=[{"role": "user", "content": "hi"}]):
+    async for event in gateway.stream(
+        model=model,
+        messages=messages or [{"role": "user", "content": "hi"}],
+    ):
         events.append(event)
     return events
 
@@ -379,6 +383,110 @@ def test_falls_back_to_the_next_candidate(monkeypatch):
     assert recorder.urls[-1].startswith("https://b.example/v1/")
 
 
+def _image_messages() -> list[dict]:
+    return [
+        {
+            "role": "user",
+            "content": "描述这张图",
+            "image_urls": ["data:image/png;base64,AAA"],
+        }
+    ]
+
+
+def test_vision_request_skips_a_primary_that_cannot_take_images(monkeypatch):
+    _configure(
+        monkeypatch,
+        {
+            "a": ProviderConfig(kind="ollama", base_url="http://a.example:11434"),
+            "b": _provider("https://b.example/v1"),
+        },
+        [
+            RouteConfig(
+                match="*",
+                provider="a",
+                model="a-model",
+                fallbacks=[FallbackConfig(provider="b", model="b-model")],
+            )
+        ],
+    )
+    monkeypatch.setattr(settings, "model_capabilities", {"b-model": ModelCapabilities(vision=True)})
+    recorder = Recorder(lambda request, index: _ok("from b"))
+    gateway = Gateway(transport=recorder.transport())
+    events = asyncio.run(_collect(gateway, messages=_image_messages()))
+
+    assert _text_of(events) == "from b"
+    assert [url for url in recorder.urls if "a.example" in url] == []
+    assert all("b.example" in url for url in recorder.urls)
+
+
+def test_context_request_skips_a_primary_whose_window_is_too_small(monkeypatch):
+    _configure(
+        monkeypatch,
+        {
+            "a": _provider("https://a.example/v1"),
+            "b": _provider("https://b.example/v1"),
+        },
+        [
+            RouteConfig(
+                match="*",
+                provider="a",
+                model="small-model",
+                fallbacks=[FallbackConfig(provider="b", model="big-model")],
+            )
+        ],
+    )
+    monkeypatch.setattr(
+        settings,
+        "model_capabilities",
+        {"small-model": ModelCapabilities(max_input_tokens=1)},
+    )
+    recorder = Recorder(lambda request, index: _ok("from b"))
+    gateway = Gateway(transport=recorder.transport())
+    events = asyncio.run(_collect(gateway))
+
+    assert _text_of(events) == "from b"
+    assert [url for url in recorder.urls if "a.example" in url] == []
+    assert all("b.example" in url for url in recorder.urls)
+
+
+def test_no_candidate_matches_the_input_window_reports_a_clear_error(monkeypatch):
+    _configure(
+        monkeypatch,
+        {"a": _provider("https://a.example/v1")},
+        [RouteConfig(match="*", provider="a", model="small-model")],
+    )
+    monkeypatch.setattr(
+        settings,
+        "model_capabilities",
+        {"small-model": ModelCapabilities(max_input_tokens=1)},
+    )
+    recorder = Recorder(lambda request, index: _ok("should not run"))
+    gateway = Gateway(transport=recorder.transport())
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(_collect(gateway))
+
+    assert excinfo.value.status_code == 413
+    assert "上下文" in excinfo.value.message
+    assert recorder.requests == []
+
+
+def test_vision_request_without_any_vision_candidate_reports_a_clear_error(monkeypatch):
+    _configure(
+        monkeypatch,
+        {"a": ProviderConfig(kind="ollama", base_url="http://a.example:11434")},
+        [RouteConfig(match="*", provider="a", model="a-model")],
+    )
+    monkeypatch.setattr(settings, "model_capabilities", {})
+    recorder = Recorder(lambda request, index: _ok("should not run"))
+    gateway = Gateway(transport=recorder.transport())
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(_collect(gateway, messages=_image_messages()))
+
+    assert excinfo.value.status_code == 422
+    assert "图片" in excinfo.value.message
+    assert recorder.requests == []
+
+
 def test_circuit_opens_and_then_skips_the_candidate(monkeypatch):
     _configure(
         monkeypatch,
@@ -513,6 +621,39 @@ def test_scope_falls_back_to_the_tenant_when_there_is_no_key():
     ledger = _ledger()
     assert ledger is not None
     assert ledger.scope_type == "tenant"
+
+
+def test_quota_scope_chain_places_user_between_key_and_agent():
+    scope = QuotaScope(key_id="key-1", user_id="user-1", agent_id="agent-1", tenant_id="default")
+    assert [scope_type for scope_type, _ in scope.chain()] == [
+        "key",
+        "user",
+        "agent",
+        "tenant",
+        "global",
+    ]
+
+
+def test_user_quota_is_shared_by_multiple_keys():
+    """同一个人换一把 API Key，不能绕开「人」这一层额度。"""
+    _set_limit(scope_type="user", scope_id="user-1", limit_tokens=10)
+    first = QuotaScope(key_id="key-1", user_id="user-1", tenant_id="default")
+    second = QuotaScope(key_id="key-2", user_id="user-1", tenant_id="default")
+    with SessionLocal() as db:
+        assert reserve(db, first, est_tokens=5, run_id="run-user-key-1") is not None
+        db.commit()
+    with SessionLocal() as db:
+        assert reserve(db, second, est_tokens=5, run_id="run-user-key-2") is not None
+        db.commit()
+    with SessionLocal() as db:
+        with pytest.raises(AppError) as excinfo:
+            reserve(db, second, est_tokens=1, run_id="run-user-key-3")
+        assert excinfo.value.code == ErrorCode.QUOTA_EXCEEDED
+    ledger = _ledger()
+    assert ledger is not None
+    assert ledger.scope_type == "user"
+    assert ledger.scope_id == "user-1"
+    assert ledger.reserved_tokens == 10
 
 
 def test_concurrent_reserve_respects_the_limit():
@@ -702,6 +843,21 @@ def test_quota_limits_can_be_managed_through_the_api(client):
     deleted = client.delete(f"/api/v1/gateway/quota/limits/{limit_id}")
     assert deleted.status_code == 204
     assert not any(item["id"] == limit_id for item in client.get("/api/v1/gateway/quota/limits").json())
+
+
+def test_quota_limit_api_accepts_user_scope(client):
+    created = client.post(
+        "/api/v1/gateway/quota/limits",
+        json={
+            "scope_type": "user",
+            "scope_id": "user-1",
+            "window_kind": "day",
+            "limit_tokens": 4242,
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["scope_type"] == "user"
+    assert created.json()["scope_id"] == "user-1"
 
 
 def test_usage_breakdown_can_split_by_provider(client, conversation):

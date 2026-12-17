@@ -107,3 +107,26 @@ def require_vision_model(model: str, provider_id: str | None = None) -> None:
         supported = settings.supports_image_input(model)
     if not supported:
         raise AppError(ErrorCode.VALIDATION_ERROR, "当前模型未启用图片输入", status_code=422)
+
+
+def require_vision_route(model: str) -> None:
+    """这条路由的候选链里是否至少有一个能接图片的上游。
+
+    与 `require_vision_model` 的区别：这里问的是**整条路由**而不是当前主上游。
+    主模型看不了图、但 fallback 能看时，请求应当放行到网关，由网关挑出
+    符合条件的候选；否则网关的候选过滤永远没有机会生效。
+    """
+    from app.services.model_providers.registry import get_registry
+
+    try:
+        registry = get_registry()
+        candidates = registry.candidates(model)
+    except Exception:
+        candidates = ()
+    supported = (
+        any(registry.candidate_supports_vision(candidate) for candidate in candidates)
+        if candidates
+        else settings.supports_image_input(model)
+    )
+    if not supported:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "当前模型未启用图片输入", status_code=422)
