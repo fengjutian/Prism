@@ -131,10 +131,3 @@ def current_price_table() -> PriceTable:
     一张几十项的 JSON 解析成本可以忽略。
     """
     return parse_price_table(settings.model_prices, currency=settings.model_price_currency)
-
-
-def format_cost(micros: int | None, currency: str) -> str | None:
-    """把微单位金额格式化成两位小数的字符串；`None` 表示「算不出来」。"""
-    if micros is None:
-        return None
-    return f"{(Decimal(micros) / Decimal(1_000_000)).quantize(Decimal('0.01'))} {currency}"

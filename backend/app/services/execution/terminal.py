@@ -216,7 +216,7 @@ async def execute(
         # 与容器模式同款语义：每条命令一个干净目录，跑完即删。
         workspace = Path(tempfile.mkdtemp(prefix="agent-terminal-", dir=settings.executor_workdir or None))
         try:
-            run: CommandRun = await terminal_local.run(argv, cwd=workspace, timeout_seconds=timeout)
+            run: CommandRun = await terminal_local.run(argv, cwd=workspace, timeout_seconds=timeout, on_log=on_log)
         finally:
             shutil.rmtree(workspace, ignore_errors=True)
         return name, run

@@ -1,9 +1,4 @@
-import type {
-  BridgeAgentGroup,
-  BridgeApprovalGroup,
-  BridgeConnection,
-  BridgeTestResult,
-} from "../types";
+import type {BridgeAgentGroup, BridgeApprovalGroup, BridgeConnection, BridgeTestResult} from "../types";
 import {request} from "./transport";
 
 export const bridgeApi = {

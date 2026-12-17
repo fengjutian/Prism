@@ -183,11 +183,3 @@ def get_embedding_provider() -> EmbeddingProvider:
         f"未知的嵌入后端：{backend}（可用：local-hash / onnx / remote）",
         status_code=500,
     )
-
-
-def embedding_name() -> str:
-    return get_embedding_provider().name
-
-
-def max_chunks_per_query() -> int:
-    return settings.knowledge_max_scan_chunks

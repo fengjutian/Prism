@@ -26,17 +26,23 @@
 from __future__ import annotations
 
 import asyncio
+import codecs
 import contextlib
 import os
 import re
 import shutil
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.execution.executor_client import BINARY_OUTPUT_NOTICE
+from app.services.execution.executor_client import (
+    BINARY_OUTPUT_NOTICE,
+    LOG_TRUNCATED_NOTICE,
+    ExecutorLogLine,
+)
 
 # 宿主上禁用的命令：`find` 能遍历整个文件系统，白名单挡不住「读所有文件」。
 LOCAL_DENIED_COMMANDS = frozenset({"find"})
@@ -222,22 +228,72 @@ async def _pump(
     truncated: dict[str, bool],
     key: str,
     cap: int,
+    on_log: Callable[[ExecutorLogLine], None] | None = None,
 ) -> None:
     """读干一条流，但**最多保留 cap 字节**。
 
     超限后仍然继续读（不读会让子进程把管道写满而卡住），只是不再追加。
+    `on_log` 给了就按完整行实时吐出，行为与执行器的日志帧对齐。
     """
     if stream is None:
         return
+    decoder = codecs.getincrementaldecoder("utf-8")("strict") if on_log is not None else None
+    pending = ""
+    binary = False
+    logged = 0
+    notified = False
+
+    def emit(text: str) -> None:
+        nonlocal logged, notified
+        if on_log is None:
+            return
+        if logged >= cap:
+            if not notified:
+                on_log(ExecutorLogLine(stream=key, text=LOG_TRUNCATED_NOTICE))
+                notified = True
+            return
+        raw = text.encode("utf-8")
+        if logged + len(raw) > cap:
+            remaining = cap - logged
+            on_log(ExecutorLogLine(stream=key, text=raw[:remaining].decode("utf-8", "ignore")))
+            logged = cap
+            if not notified:
+                on_log(ExecutorLogLine(stream=key, text=LOG_TRUNCATED_NOTICE))
+                notified = True
+            return
+        on_log(ExecutorLogLine(stream=key, text=text))
+        logged += len(raw)
+
     while True:
         chunk = await stream.read(_READ_CHUNK)
         if not chunk:
-            return
+            break
         room = cap - len(buffer)
         if room > 0:
             buffer.extend(chunk[:room])
         if len(chunk) > room:
             truncated[key] = True
+        if on_log is not None and decoder is not None and not binary:
+            try:
+                text = decoder.decode(chunk)
+            except UnicodeDecodeError:
+                binary = True
+                pending = ""
+                emit(BINARY_OUTPUT_NOTICE)
+            else:
+                pending += text
+                while "\n" in pending:
+                    line, _, pending = pending.partition("\n")
+                    emit(line.rstrip("\r"))
+    if on_log is not None and decoder is not None and not binary:
+        try:
+            tail = decoder.decode(b"", final=True)
+        except UnicodeDecodeError:
+            emit(BINARY_OUTPUT_NOTICE)
+        else:
+            pending += tail
+            if pending:
+                emit(pending.rstrip("\r"))
 
 
 def _decode(raw: bytes) -> str:
@@ -248,7 +304,13 @@ def _decode(raw: bytes) -> str:
     return text
 
 
-async def run(argv: list[str], *, cwd: Path, timeout_seconds: float) -> HostRun:
+async def run(
+    argv: list[str],
+    *,
+    cwd: Path,
+    timeout_seconds: float,
+    on_log: Callable[[ExecutorLogLine], None] | None = None,
+) -> HostRun:
     """在宿主上执行一次 argv（**不经 shell**），cwd 固定在工作区。
 
     `cwd` 先 `resolve()`：Windows 上临时目录常是 8.3 短名
@@ -283,8 +345,8 @@ async def run(argv: list[str], *, cwd: Path, timeout_seconds: float) -> HostRun:
         buffers: dict[str, bytearray] = {"stdout": bytearray(), "stderr": bytearray()}
         truncated: dict[str, bool] = {"stdout": False, "stderr": False}
         pumps = [
-            asyncio.create_task(_pump(process.stdout, buffers["stdout"], truncated, "stdout", cap)),
-            asyncio.create_task(_pump(process.stderr, buffers["stderr"], truncated, "stderr", cap)),
+            asyncio.create_task(_pump(process.stdout, buffers["stdout"], truncated, "stdout", cap, on_log)),
+            asyncio.create_task(_pump(process.stderr, buffers["stderr"], truncated, "stderr", cap, on_log)),
         ]
         timed_out = False
         exit_code: int | None = None

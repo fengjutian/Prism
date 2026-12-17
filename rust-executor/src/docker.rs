@@ -360,7 +360,13 @@ async fn execute(
         sink.clone(),
         job.max_output_bytes,
     );
-    let stderr_task = spawn_reader(stderr_pipe, stderr_file, "stderr", sink, job.max_output_bytes);
+    let stderr_task = spawn_reader(
+        stderr_pipe,
+        stderr_file,
+        "stderr",
+        sink,
+        job.max_output_bytes,
+    );
 
     match timeout(job.timeout, child.wait()).await {
         Ok(Ok(status)) => {
@@ -406,7 +412,9 @@ pub(crate) fn emit_log_line(
     announced: &mut bool,
     max_bytes: usize,
 ) {
-    let Some(sink) = sink else { return; };
+    let Some(sink) = sink else {
+        return;
+    };
     if *logged >= max_bytes {
         if !*announced {
             if let Ok(mut sink) = sink.lock() {

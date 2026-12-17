@@ -46,13 +46,6 @@ def normalize_todos(raw: Any) -> list[dict[str, str]]:
     return todos
 
 
-def read_todos(db: Session, conversation_id: str) -> list[dict[str, str]]:
-    conversation = db.get(Conversation, conversation_id)
-    if conversation is None:
-        return []
-    return normalize_todos(conversation.todos)
-
-
 def write_todos(db: Session, conversation_id: str, todos: list[dict[str, str]]) -> None:
     conversation = db.get(Conversation, conversation_id)
     if conversation is None:

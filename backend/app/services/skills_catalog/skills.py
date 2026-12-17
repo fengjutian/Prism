@@ -73,15 +73,6 @@ def find_referencing_agents(db: Session, name: str) -> list[Agent]:
     return [agent for agent in agents if name in (agent.skill_names or [])]
 
 
-def compose_system_prompt(db: Session, agent: Agent) -> tuple[str, list[str]]:
-    """把 Agent 的基础 prompt 与技能指令拼成最终 system prompt。
-
-    返回 (system_prompt, 实际生效的技能名)。
-    """
-    prompt, applied, _ = compose_system_prompt_parts(db, agent)
-    return prompt, applied
-
-
 def compose_system_prompt_parts(db: Session, agent: Agent | EffectiveAgent) -> tuple[str, list[str], int]:
     """拼 system prompt，并额外报出**技能部分**的字符数。
 

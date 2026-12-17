@@ -359,6 +359,7 @@ async def execute_in_session(
             argv,
             cwd=session.workspace_dir / session.cwd if session.cwd else session.workspace_dir,
             timeout_seconds=terminal.clamp_timeout(timeout_seconds),
+            on_log=on_log,
         )
     else:
         quoted = terminal.quote(argv)

@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 from app.api.contracts import ResponsesSpec
 from app.api.deps import get_db
 from app.core.config import settings
-from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import reset_tenant, set_tenant
 from app.schemas.auth_ext_dto import (
     AuthMethodsRead,
@@ -131,7 +130,3 @@ def ldap_login(payload: LdapLoginRequest, db: Session = Depends(get_db)):
 
 
 __all__ = ["router", "status"]
-
-
-def _unused() -> AppError:  # pragma: no cover
-    return AppError(ErrorCode.INTERNAL_ERROR, "unreachable", status_code=500)

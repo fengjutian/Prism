@@ -161,21 +161,6 @@ SKILL_TOOLS: tuple[SkillTool, ...] = (
 )
 
 
-def skill_tool_specs() -> list[dict[str, Any]]:
-    """给模型看的工具规格。"""
-    return [
-        {
-            "type": "function",
-            "function": {
-                "name": tool.name,
-                "description": tool.description,
-                "parameters": tool.schema,
-            },
-        }
-        for tool in SKILL_TOOLS
-    ]
-
-
 def ensure_skill_tools(db: Session) -> list[str]:
     """把技能管理工具注册到**当前租户**的工具表，返回新建的工具名。
 

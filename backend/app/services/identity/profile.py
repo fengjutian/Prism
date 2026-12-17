@@ -12,11 +12,9 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
 from app.models.entities import User
-from app.schemas.dto import MeRead
 from app.services.identity.users import UserService
 
 MAX_DISPLAY_NAME = 120
@@ -37,21 +35,6 @@ def current_user(db: Session, principal: Principal) -> User:
             status_code=404,
         )
     return user
-
-
-def me_read(principal: Principal, user: User | None) -> MeRead:
-    """把身份 + 人档案拼成前端用的 `/me` 结构。"""
-    return MeRead(
-        key_id=principal.key_id,
-        name=(user.display_name if user and user.display_name else principal.name),
-        role=principal.role,
-        permissions=sorted(principal.permissions),
-        auth_method=principal.auth_method,
-        platform_admin=principal.platform_admin,
-        impersonator=principal.impersonator,
-        impersonation_mode=principal.impersonation_mode,
-        system_prompt_max_chars=settings.system_prompt_limit,
-    )
 
 
 def normalize_display_name(value: str) -> str:

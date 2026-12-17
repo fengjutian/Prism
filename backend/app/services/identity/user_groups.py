@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
-from app.models.entities import Agent, ResourceGrant, User, UserGroup, UserGroupMember
+from app.models.entities import ResourceGrant, User, UserGroup, UserGroupMember
 
 PERMISSION_READ = "read"
 PERMISSION_USE = "use"
@@ -131,12 +131,6 @@ def member_counts(db: Session) -> dict[str, int]:
     return {str(row[0]): int(row[1]) for row in rows.all()}
 
 
-def group_ids_for_user(db: Session, user_id: str) -> set[str]:
-    if not user_id:
-        return set()
-    return set(db.scalars(select(UserGroupMember.group_id).where(UserGroupMember.user_id == user_id)).all())
-
-
 def set_members(db: Session, group: UserGroup, user_ids: list[str]) -> list[str]:
     """全量替换组成员，返回变更后的成员列表。
 
@@ -168,13 +162,6 @@ def set_members(db: Session, group: UserGroup, user_ids: list[str]) -> list[str]
         db.add(UserGroupMember(group_id=group.id, user_id=user_id))
     db.flush()
     return unique
-
-
-def groups_for_user(db: Session, user_id: str) -> list[UserGroup]:
-    ids = group_ids_for_user(db, user_id)
-    if not ids:
-        return []
-    return list(db.scalars(select(UserGroup).where(UserGroup.id.in_(ids)).order_by(UserGroup.name)).all())
 
 
 # ---------------------------------------------------------------------------
@@ -313,24 +300,3 @@ def permission_for(
     if PERMISSION_READ in values:
         return PERMISSION_READ
     return None
-
-
-def shared_agent_ids_for_user(db: Session, user_id: str) -> set[str]:
-    """「共享给我的 Agent」：列表页用来区分自有与共享。"""
-    return set(
-        db.scalars(
-            select(ResourceGrant.resource_id)
-            .join(UserGroupMember, UserGroupMember.group_id == ResourceGrant.group_id)
-            .where(
-                UserGroupMember.user_id == user_id,
-                ResourceGrant.resource_type == "agent",
-            )
-        ).all()
-    )
-
-
-def assert_agent_exists(db: Session, agent_id: str) -> Agent:
-    agent = db.get(Agent, agent_id)
-    if agent is None:
-        raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)
-    return agent

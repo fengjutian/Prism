@@ -170,11 +170,6 @@ def parse(text: str) -> tuple[SlashCommand | None, str]:
     return spec, rest.strip()
 
 
-def is_command(text: str) -> bool:
-    spec, _ = parse(text)
-    return spec is not None
-
-
 # ---------------------------------------------------------------------------
 # 服务端命令的执行
 # ---------------------------------------------------------------------------

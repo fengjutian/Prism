@@ -46,6 +46,8 @@ _VALID_STATUSES = {"succeeded", "failed", "timeout"}
 # 二进制输出的固定说明。**不含任何字节内容**：二进制内容不会以任何形式
 # （哪怕是被有损解码过的 U+FFFD 乱码）进入工具结果与模型上下文。
 BINARY_OUTPUT_NOTICE = "输出包含二进制内容，已丢弃；如需查看请把输出重定向到文件"
+# 流式日志超过输出上限后的固定说明，与 Rust 侧同义。
+LOG_TRUNCATED_NOTICE = "[输出超过流式日志上限，已省略后续内容]"
 
 
 @dataclass(frozen=True)

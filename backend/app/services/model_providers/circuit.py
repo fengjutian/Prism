@@ -291,15 +291,6 @@ class _CircuitSignature(NamedTuple):
 
 _breaker: CircuitBreaker | None = None
 _breaker_signature: _CircuitSignature | None = None
-_forced = False
-
-
-def set_circuit_breaker(breaker: CircuitBreaker | None) -> None:
-    """测试或自定义部署时替换实现；传 None 恢复按配置构造。"""
-    global _breaker, _breaker_signature, _forced
-    _breaker = breaker
-    _breaker_signature = None
-    _forced = breaker is not None
 
 
 def _build_redis_breaker(signature: _CircuitSignature) -> CircuitBreaker | None:
@@ -331,8 +322,6 @@ def _build_redis_breaker(signature: _CircuitSignature) -> CircuitBreaker | None:
 def get_circuit_breaker() -> CircuitBreaker:
     global _breaker, _breaker_signature
 
-    if _forced and _breaker is not None:
-        return _breaker
     signature = _CircuitSignature(
         settings.gateway_circuit_backend,
         settings.redis_url,
@@ -359,10 +348,3 @@ def get_circuit_breaker() -> CircuitBreaker:
     )
     _breaker_signature = signature
     return _breaker
-
-
-def reset_circuit_breaker() -> None:
-    """测试用：清空熔断状态。"""
-    breaker = _breaker
-    if isinstance(breaker, InProcessCircuitBreaker):
-        breaker.reset()

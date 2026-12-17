@@ -17,8 +17,15 @@ import pytest
 from app.core.config import settings
 from app.core.errors import AppError
 from app.services.execution import terminal, terminal_local
+from app.services.execution.executor_client import LOG_TRUNCATED_NOTICE
 
 HAS_PWD = shutil.which("pwd", path=terminal_local.search_path()) is not None
+
+
+@pytest.fixture(autouse=True)
+def _executor_default(monkeypatch):
+    """默认断言执行器后端，不能被开发机 .env 的宿主直跑开关影响。"""
+    monkeypatch.setattr(settings, "terminal_local_enabled", False)
 
 
 @pytest.fixture
@@ -130,6 +137,36 @@ def test_output_is_capped(monkeypatch, tmp_path):
     assert run.status == "succeeded"
     assert run.stdout_truncated is True
     assert len(run.stdout) <= 1024
+
+
+def test_host_run_streams_complete_lines(tmp_path):
+    lines: list[tuple[str, str]] = []
+    run = asyncio.run(
+        terminal_local.run(
+            [sys.executable, "-c", "print('a'); print('b')"],
+            cwd=tmp_path,
+            timeout_seconds=30,
+            on_log=lambda line: lines.append((line.stream, line.text)),
+        )
+    )
+    assert run.status == "succeeded"
+    assert lines == [("stdout", "a"), ("stdout", "b")]
+
+
+def test_host_streaming_is_capped(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "executor_max_output_bytes", 64)
+    lines: list[tuple[str, str]] = []
+    asyncio.run(
+        terminal_local.run(
+            [sys.executable, "-c", "print('x' * 5000)"],
+            cwd=tmp_path,
+            timeout_seconds=30,
+            on_log=lambda line: lines.append((line.stream, line.text)),
+        )
+    )
+    assert any(text == LOG_TRUNCATED_NOTICE for _, text in lines)
+    logged = sum(len(text.encode("utf-8")) for _, text in lines if text != LOG_TRUNCATED_NOTICE)
+    assert logged <= 1024
 
 
 def test_timeout_kills_the_process(tmp_path):

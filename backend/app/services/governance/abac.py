@@ -419,18 +419,6 @@ def granted_resource_ids(db: Session, principal: Principal, *, resource_type: st
     )
 
 
-def can_use_agent(db: Session, principal: Principal, agent: Any) -> bool:
-    """「能用这个 Agent 开新会话」：写权限，或组共享里的 `use` 授权。
-
-    为什么不能直接用 `write`：共享的语义是「可以在它上面开会话」，
-    不是「可以改它的提示词」。改配置仍然只看 `decide(write)`。
-    """
-    if decide(db, principal, action="write", resource_type="agent", resource=agent).allowed:
-        return True
-    grants = granted_resource_ids(db, principal, resource_type="agent", action="use")
-    return str(getattr(agent, "id", "") or "") in grants
-
-
 def enforce_agent_use(db: Session, principal: Principal, *, agent: Any) -> None:
     """会话创建 / 发消息 / 团队运行前的准入：写权限或 `use` 共享。"""
     decision = decide(db, principal, action="write", resource_type="agent", resource=agent)

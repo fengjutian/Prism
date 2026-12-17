@@ -31,7 +31,6 @@ from app.services.knowledge_base.chunking import chunk_text
 from app.services.knowledge_base.embeddings import (
     EmbeddingProvider,
     cosine,
-    embedding_name,
     get_embedding_provider,
     lexical_features,
 )
@@ -597,31 +596,6 @@ def list_visible_bases(db: Session, *, limit: int = 50, offset: int = 0) -> tupl
         .offset(offset)
     ).all()
     return list(items), total
-
-
-def base_stats(db: Session, knowledge_base_id: str) -> tuple[int, int]:
-    """返回 (文档数, 块数)。用于列表展示。"""
-    documents = (
-        db.scalar(
-            select(func.count())
-            .select_from(KnowledgeDocument)
-            .where(KnowledgeDocument.knowledge_base_id == knowledge_base_id)
-        )
-        or 0
-    )
-    chunks = (
-        db.scalar(
-            select(func.count())
-            .select_from(KnowledgeChunk)
-            .where(KnowledgeChunk.knowledge_base_id == knowledge_base_id)
-        )
-        or 0
-    )
-    return documents, chunks
-
-
-def embedding_label() -> str:
-    return embedding_name()
 
 
 def agent_allowed(base: KnowledgeBase, agent_id: str | None) -> bool:
