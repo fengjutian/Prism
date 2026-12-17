@@ -1424,6 +1424,43 @@
   background: #e6efec;
   color: #17221f;
 }
+.ui-tooltip {
+  position: relative;
+}
+.ui-tooltip::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #1d2b27;
+  transform: rotate(45deg);
+}
+.ui-tooltip[data-side="top"]::after {
+  bottom: -5px;
+  left: 50%;
+  margin-left: -5px;
+}
+.ui-tooltip[data-side="bottom"]::after {
+  top: -5px;
+  left: 50%;
+  margin-left: -5px;
+}
+.ui-tooltip[data-side="left"]::after,
+.ui-tooltip[data-side="inline-start"]::after {
+  top: 50%;
+  right: -5px;
+  margin-top: -5px;
+}
+.ui-tooltip[data-side="right"]::after,
+.ui-tooltip[data-side="inline-end"]::after {
+  top: 50%;
+  left: -5px;
+  margin-top: -5px;
+}
+[data-scheme="dark"] .ui-tooltip::after {
+  background: #e6efec;
+}
 
 /* ---------------- Menu ---------------- */
 .ui-menu {

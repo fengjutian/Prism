@@ -95,10 +95,13 @@
   margin-block: 12px;
 }
 .online-skill-link {
+  display: block;
+  overflow: hidden;
   color: var(--accent);
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
 }
 
 .online-skill-link:hover,
@@ -107,9 +110,28 @@
   text-underline-offset: 3px;
 }
 
-.online-skills-panel .ctl-table th:last-child,
-.online-skills-panel .ctl-table td:last-child:not([colspan]) {
-  width: 1%;
+/* 技能名与描述都固定单行：超出列宽用省略号，完整内容放在悬停提示里。 */
+.online-skill-desc {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.online-skills-panel .ctl-table {
+  table-layout: fixed;
+}
+.online-skills-panel .ctl-table th:nth-child(1),
+.online-skills-panel .ctl-table td:nth-child(1) {
+  width: 240px;
+}
+.online-skills-panel .ctl-table th:nth-child(3),
+.online-skills-panel .ctl-table td:nth-child(3) {
+  width: 96px;
+}
+.online-skills-panel .ctl-table th:nth-child(4),
+.online-skills-panel .ctl-table td:nth-child(4) {
+  width: 110px;
   white-space: nowrap;
 }
 

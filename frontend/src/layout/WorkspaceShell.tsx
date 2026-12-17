@@ -13,7 +13,7 @@ import {
   Server,
   ShieldAlert,
 } from "lucide-react";
-import type {ReactNode} from "react";
+import type {DragEvent, ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
 import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
 import {useActiveAgent, useAgentsLoading, useWorkspace} from "../stores/workspace";
@@ -63,11 +63,17 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   const loadAgents = useWorkspace((state) => state.load);
   const activeAgent = useActiveAgent();
   const setActive = useWorkspace((state) => state.setActive);
+  const moveAgent = useWorkspace((state) => state.moveAgent);
   const createConversation = useChat((state) => state.create);
   const runningAgentIds = useChat((state) => state.runningAgentIds);
 
   const view = location.pathname.split("/")[1] || "chat";
   const agentStripRef = useRef<HTMLElement>(null);
+  const draggingAgentIdRef = useRef<string | null>(null);
+  // 拖拽结束后浏览器偶尔还会补一次 click，用它避免误切换当前 Agent。
+  const dragEndedAtRef = useRef(0);
+  const [draggingAgentId, setDraggingAgentId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{id: string; side: "before" | "after"} | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: 布局/视图变化后需重新绑定滚动处理
   useEffect(() => {
     const strip = agentStripRef.current;
@@ -116,6 +122,50 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   // 评测 Agent 默认不出现：每跑一次评测就多出好几条，混在真实 Agent 里
   // 会让工作区看着像被污染了。它们在评测侧仍然可查，这里给一个展开开关。
   const stripAgents = showEvalAgents ? [...agents, ...evalAgents] : agents;
+
+  function agentDropSide(event: DragEvent<HTMLButtonElement>): "before" | "after" {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return event.clientX < rect.left + rect.width / 2 ? "before" : "after";
+  }
+
+  function beginAgentDrag(event: DragEvent<HTMLButtonElement>, agentId: string) {
+    draggingAgentIdRef.current = agentId;
+    setDraggingAgentId(agentId);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", agentId);
+  }
+
+  function overAgentDrag(event: DragEvent<HTMLButtonElement>, agentId: string) {
+    const draggedId = draggingAgentIdRef.current;
+    if (!draggedId || draggedId === agentId) return;
+    const dragged = stripAgents.find((item) => item.id === draggedId);
+    const target = stripAgents.find((item) => item.id === agentId);
+    // 真实 Agent 与评测 Agent 分属两组，跨组拖拽没有意义。
+    if (!dragged || !target || Boolean(dragged.is_eval) !== Boolean(target.is_eval)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const side = agentDropSide(event);
+    setDropTarget((current) =>
+      current?.id === agentId && current.side === side ? current : {id: agentId, side},
+    );
+  }
+
+  function dropOnAgent(event: DragEvent<HTMLButtonElement>, agentId: string) {
+    event.preventDefault();
+    const draggedId = draggingAgentIdRef.current;
+    if (draggedId && draggedId !== agentId) {
+      moveAgent(draggedId, agentId, agentDropSide(event));
+    }
+    finishAgentDrag();
+  }
+
+  function finishAgentDrag() {
+    if (draggingAgentIdRef.current) dragEndedAtRef.current = Date.now();
+    draggingAgentIdRef.current = null;
+    setDraggingAgentId(null);
+    setDropTarget(null);
+  }
+
   const agentList = (
     <section className="agent-list" aria-label="Agent" ref={compact ? undefined : agentStripRef}>
       {compact && <div className="label">Agent</div>}
@@ -133,10 +183,18 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         <Button
           type="button"
           key={agent.id}
-          className={`agent ${agent.is_eval ? "is-eval" : ""} ${activeAgent?.id === agent.id ? "active" : ""}`}
+          draggable
+          title={t("拖拽排序")}
+          className={`agent ${agent.is_eval ? "is-eval" : ""} ${activeAgent?.id === agent.id ? "active" : ""} ${draggingAgentId === agent.id ? "is-dragging" : ""} ${dropTarget?.id === agent.id ? `is-drop-${dropTarget.side}` : ""}`}
           aria-pressed={activeAgent?.id === agent.id}
           aria-label={runningAgentIds.includes(agent.id) ? `${agent.name} · ${t("正在运行")}` : undefined}
+          onDragStart={(event) => beginAgentDrag(event, agent.id)}
+          onDragOver={(event) => overAgentDrag(event, agent.id)}
+          onDrop={(event) => dropOnAgent(event, agent.id)}
+          onDragEnd={finishAgentDrag}
           onClick={() => {
+            // 拖拽落点由 drop 处理；浏览器若补发 click，不要顺带切换当前 Agent。
+            if (Date.now() - dragEndedAtRef.current < 200) return;
             setActive(agent.id);
             closeMobile();
           }}

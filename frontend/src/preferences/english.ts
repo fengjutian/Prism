@@ -12,6 +12,7 @@ export const english = new Map<string, string>([
     "“{0}” is queued to rebuild the index from existing text, without reprocessing the original file or running OCR.",
   ],
   ["检查工具", "Check tools"],
+  ["拖拽排序", "Drag to reorder"],
   ["最近运行的模型请求", "Latest run’s model request"],
   ["直接可用", "Directly available"],
   ["需搜索加载", "Available via tool search"],

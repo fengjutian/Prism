@@ -1299,6 +1299,10 @@ button.artifact-thumb:hover {
   overflow: auto;
   scrollbar-width: thin;
 }
+/* 列宽由 columns.width 明确给出；固定布局才不会被单行技能标签撑宽。 */
+.agents-page-table .ui-table {
+  table-layout: fixed;
+}
 .agents-page-card .ui-pagination {
   border-top: 1px solid var(--line);
   margin-top: 8px;
@@ -1940,4 +1944,15 @@ button.artifact-thumb:hover {
   gap: 3px;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* 技能列固定单行：标签超出列宽时裁掉并显示省略号，避免整行被标签撑高。 */
+.agent-skills-cell {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.agent-skills-cell > * {
+  margin-right: 4px;
+  vertical-align: middle;
 }

@@ -53,6 +53,31 @@
   overflow: visible;
   margin-top: 12px;
 }
+.sidebar .agent.is-dragging,
+.drawer-sidebar .agent.is-dragging {
+  opacity: 0.45;
+}
+.sidebar .agent.is-drop-before::before,
+.sidebar .agent.is-drop-after::after,
+.drawer-sidebar .agent.is-drop-before::before,
+.drawer-sidebar .agent.is-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.sidebar .agent.is-drop-before::before,
+.drawer-sidebar .agent.is-drop-before::before {
+  top: -3px;
+}
+.sidebar .agent.is-drop-after::after,
+.drawer-sidebar .agent.is-drop-after::after {
+  bottom: -3px;
+}
 .workspace .sidebar .brand {
   flex: none;
 }
@@ -156,6 +181,7 @@
   padding-top: 8px;
 }
 .agent {
+  position: relative;
   display: flex;
   align-items: center;
   width: 100%;
@@ -244,7 +270,31 @@
   gap: 7px;
   font-size: 13px;
   color: var(--muted);
-  cursor: pointer;
+  cursor: grab;
+}
+.workspace-agent-strip .agent:active {
+  cursor: grabbing;
+}
+.workspace-agent-strip .agent.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+.workspace-agent-strip .agent.is-drop-before::before,
+.workspace-agent-strip .agent.is-drop-after::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.workspace-agent-strip .agent.is-drop-before::before {
+  left: -4px;
+}
+.workspace-agent-strip .agent.is-drop-after::after {
+  right: -4px;
 }
 .workspace-agent-strip .agent > span {
   display: flex;

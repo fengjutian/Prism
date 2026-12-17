@@ -19,8 +19,55 @@ interface WorkspaceState {
   setActive: (id: string) => void;
   toggleEvalAgents: () => void;
   upsert: (agent: Agent) => void;
+  /** 把 Agent 拖到同组另一个 Agent 的前面或后面，顺序会写到本地偏好里。 */
+  moveAgent: (agentId: string, targetId: string, side: "before" | "after") => void;
   create: (name: string) => Promise<Agent | null>;
   reset: () => void;
+}
+
+/** Agent 拖拽排序的本地持久化键，按当前浏览器/桌面端保存。 */
+export const AGENT_ORDER_STORAGE_KEY = "agent-platform.agent-order";
+
+function readAgentOrder(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(AGENT_ORDER_STORAGE_KEY) ?? "[]") as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return [...new Set(parsed.filter((id): id is string => typeof id === "string"))];
+  } catch {
+    return [];
+  }
+}
+
+function saveAgentOrder(agents: Agent[], evalAgents: Agent[]) {
+  try {
+    localStorage.setItem(
+      AGENT_ORDER_STORAGE_KEY,
+      JSON.stringify([...agents, ...evalAgents].map((agent) => agent.id)),
+    );
+  } catch {
+    /* 本地存储不可用时，当前会话里的顺序仍然生效。 */
+  }
+}
+
+/** 已保存的顺序优先；没记录过的新 Agent 保持 newest-first，排在已知 Agent 前面。 */
+function applyAgentOrder(items: Agent[], order: string[]): Agent[] {
+  if (!order.length) return items;
+  const rank = new Map(order.map((id, index) => [id, index]));
+  const known = items
+    .filter((item) => rank.has(item.id))
+    .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  const fresh = items.filter((item) => !rank.has(item.id));
+  return [...fresh, ...known];
+}
+
+function moveWithin(items: Agent[], agentId: string, targetId: string, side: "before" | "after"): Agent[] {
+  const from = items.findIndex((item) => item.id === agentId);
+  if (from < 0 || !items.some((item) => item.id === targetId)) return items;
+  const next = [...items];
+  const [moved] = next.splice(from, 1);
+  const targetAt = next.findIndex((item) => item.id === targetId);
+  next.splice(side === "before" ? targetAt : targetAt + 1, 0, moved);
+  return next;
 }
 
 /**
@@ -69,8 +116,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       // 它们默认收起（跑一次评测就会多出好几条），但「显示评测」是个开关，
       // 不该为了它再打一次列表接口。
       const page = await api.agents(0, 200, true, true);
-      const agents = newestFirst(page.items.filter((item) => !item.is_eval));
-      const evalAgents = newestFirst(page.items.filter((item) => item.is_eval));
+      const order = readAgentOrder();
+      const agents = applyAgentOrder(newestFirst(page.items.filter((item) => !item.is_eval)), order);
+      const evalAgents = applyAgentOrder(newestFirst(page.items.filter((item) => item.is_eval)), order);
       const current = get().activeAgentId;
       // 当前选中的仍可用就保留；评测 Agent 在收起状态下不算「可用」，
       // 否则会留下一个列表里看不见、却在聊天页生效的选中项。
@@ -102,12 +150,36 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         activeAgentId: hiddenCurrent ? (state.agents[0]?.id ?? null) : state.activeAgentId,
       };
     }),
+  moveAgent: (agentId, targetId, side) =>
+    set((state) => {
+      const inAgents = state.agents.some((item) => item.id === agentId);
+      const inEvalAgents = state.evalAgents.some((item) => item.id === agentId);
+      if (!inAgents && !inEvalAgents) return {};
+      // 真实 Agent 和评测 Agent 是两组，不允许跨组拖拽。
+      if (inAgents) {
+        const agents = moveWithin(state.agents, agentId, targetId, side);
+        if (agents === state.agents) return {};
+        saveAgentOrder(agents, state.evalAgents);
+        return {agents};
+      }
+      const evalAgents = moveWithin(state.evalAgents, agentId, targetId, side);
+      if (evalAgents === state.evalAgents) return {};
+      saveAgentOrder(state.agents, evalAgents);
+      return {evalAgents};
+    }),
   upsert: (agent) =>
-    set((state) =>
-      agent.is_eval
-        ? {evalAgents: upsertInto(state.evalAgents, agent)}
-        : {agents: upsertInto(state.agents, agent)},
-    ),
+    set((state) => {
+      if (agent.is_eval) {
+        const existed = state.evalAgents.some((item) => item.id === agent.id);
+        const evalAgents = upsertInto(state.evalAgents, agent);
+        if (!existed) saveAgentOrder(state.agents, evalAgents);
+        return {evalAgents};
+      }
+      const existed = state.agents.some((item) => item.id === agent.id);
+      const agents = upsertInto(state.agents, agent);
+      if (!existed) saveAgentOrder(agents, state.evalAgents);
+      return {agents};
+    }),
   create: async (name) => {
     try {
       const created = await api.createAgent({
@@ -115,7 +187,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         description: "AI assistant",
         system_prompt: DEFAULT_SYSTEM_PROMPT,
       });
-      set((state) => ({agents: insertNewest(state.agents, created), activeAgentId: created.id}));
+      set((state) => {
+        const agents = insertNewest(state.agents, created);
+        saveAgentOrder(agents, state.evalAgents);
+        return {agents, activeAgentId: created.id};
+      });
       return created;
     } catch (error) {
       useUi.getState().handle(error);

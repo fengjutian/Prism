@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from "react";
 import {Download, Search} from "lucide-react";
 import {api} from "../../api";
-import {Button, Input, BasicTable} from "@prism/ui";
+import {Button, Input, BasicTable, Tooltip} from "@prism/ui";
 import {Pagination} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import type {SkillPackage} from "../../types";
@@ -116,16 +116,26 @@ export function OnlineSkills({
                 catalog?.skills.map((item) => (
                   <tr key={`${item.slug}:${item.version}`}>
                     <td>
-                      <a
-                        className="online-skill-link"
-                        href={`https://www.skillhub.cn/skills/${encodeURIComponent(item.slug)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {item.name}
-                      </a>
+                      <Tooltip title={item.name}>
+                        <a
+                          className="online-skill-link"
+                          href={`https://www.skillhub.cn/skills/${encodeURIComponent(item.slug)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {item.name}
+                        </a>
+                      </Tooltip>
                     </td>
-                    <td>{item.description || "—"}</td>
+                    <td>
+                      {item.description ? (
+                        <Tooltip title={item.description}>
+                          <div className="online-skill-desc">{item.description}</div>
+                        </Tooltip>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td>{item.version || "—"}</td>
                     <td>
                       {packages.some(

@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {Alert, App, Button, Card, Empty, Pagination, Inline, Table, Tag, Text} from "@prism/ui";
+import {Alert, App, Button, Card, Empty, Pagination, Inline, Table, Tag, Text, Tooltip} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {TableColumnsType} from "@prism/ui";
 import {Plus} from "lucide-react";
@@ -159,11 +159,15 @@ export function AgentsPage() {
       width: 200,
       render: (names: string[]) =>
         names.length ? (
-          <Inline size={4} wrap>
+          <div className="agent-skills-cell">
             {names.map((name) => (
-              <Tag key={name}>{name}</Tag>
+              <Tooltip key={name} title={name}>
+                <span className="ui-tooltip-anchor">
+                  <Tag>{name}</Tag>
+                </span>
+              </Tooltip>
             ))}
-          </Inline>
+          </div>
         ) : (
           <Text type="secondary">—</Text>
         ),
@@ -255,6 +259,7 @@ export function AgentsPage() {
         extra={
           <Inline>
             <Button
+              size="small"
               disabled={!canWrite || installingDefaults}
               loading={installingDefaults}
               onClick={() => void installDefaults()}
@@ -262,6 +267,7 @@ export function AgentsPage() {
               {t("添加默认专家")}
             </Button>
             <Button
+              size="small"
               disabled={!canWrite}
               onClick={() => {
                 setTemplateOpen(true);
@@ -270,6 +276,7 @@ export function AgentsPage() {
               {t("从模板创建")}
             </Button>
             <Button
+              size="small"
               disabled={!canWrite}
               onClick={() => {
                 setPersonaOpen(true);
@@ -279,7 +286,8 @@ export function AgentsPage() {
             </Button>
             <Button
               type="primary"
-              icon={<Plus size={16} />}
+              size="small"
+              icon={<Plus size={14} />}
               disabled={!canWrite}
               onClick={() => {
                 setEditing(null);

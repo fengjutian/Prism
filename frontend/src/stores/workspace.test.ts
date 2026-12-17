@@ -17,7 +17,7 @@ vi.mock("../api", () => ({
 }));
 
 import type {Agent} from "../types";
-import {useWorkspace} from "./workspace";
+import {AGENT_ORDER_STORAGE_KEY, useWorkspace} from "./workspace";
 
 function agent(id: string, name = id, createdAt = "2026-12-01T00:00:00Z"): Agent {
   return {
@@ -44,6 +44,7 @@ function page(items: Agent[]) {
 
 describe("workspace store", () => {
   beforeEach(() => {
+    localStorage.clear();
     useWorkspace.setState({
       agents: [],
       evalAgents: [],
@@ -147,5 +148,44 @@ describe("workspace store", () => {
     expect(useWorkspace.getState().activeAgentId).toBe("a9");
     // 新建的排在最前面，横向轨道才不用翻到最后才看得到。
     expect(useWorkspace.getState().agents.map((item) => item.id)).toEqual(["a9", "a1"]);
+  });
+
+  it("reorders agents around the drop target and persists the new order", () => {
+    useWorkspace.setState({
+      agents: [agent("a1"), agent("a2"), agent("a3")],
+    });
+
+    useWorkspace.getState().moveAgent("a3", "a1", "before");
+    expect(useWorkspace.getState().agents.map((item) => item.id)).toEqual(["a3", "a1", "a2"]);
+
+    useWorkspace.getState().moveAgent("a3", "a2", "after");
+    expect(useWorkspace.getState().agents.map((item) => item.id)).toEqual(["a1", "a2", "a3"]);
+
+    expect(JSON.parse(localStorage.getItem(AGENT_ORDER_STORAGE_KEY) ?? "[]")).toEqual(["a1", "a2", "a3"]);
+  });
+
+  it("restores a saved order and puts agents added later in front", async () => {
+    localStorage.setItem(AGENT_ORDER_STORAGE_KEY, JSON.stringify(["a2", "a1"]));
+    mocks.agents.mockResolvedValue(
+      page([
+        agent("a3", "a3", "2026-12-03T00:00:00Z"),
+        agent("a2", "a2", "2026-12-02T00:00:00Z"),
+        agent("a1", "a1", "2026-12-01T00:00:00Z"),
+      ]),
+    );
+
+    await useWorkspace.getState().load();
+
+    expect(useWorkspace.getState().agents.map((item) => item.id)).toEqual(["a3", "a2", "a1"]);
+  });
+
+  it("ignores drags across the real and eval agent groups", () => {
+    useWorkspace.setState({agents: [agent("a1")], evalAgents: [evalAgent("e1")]});
+
+    useWorkspace.getState().moveAgent("a1", "e1", "before");
+
+    expect(useWorkspace.getState().agents.map((item) => item.id)).toEqual(["a1"]);
+    expect(useWorkspace.getState().evalAgents.map((item) => item.id)).toEqual(["e1"]);
+    expect(localStorage.getItem(AGENT_ORDER_STORAGE_KEY)).toBeNull();
   });
 });
