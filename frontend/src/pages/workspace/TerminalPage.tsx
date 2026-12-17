@@ -1,9 +1,10 @@
-import {UnstyledButton} from "@prism/ui";
+import {Alert, Button, CopyButton, Modal, Select, Spin, Tag, Tooltip, UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {Tooltip, Button, Select, Tag} from "@prism/ui";
 import {
   CornerDownLeft,
+  Download,
   Eraser,
+  FolderOpen,
   Info,
   Plus,
   ShieldCheck,
@@ -13,8 +14,10 @@ import {
 } from "lucide-react";
 import {api, ApiError} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
+import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
-import type {TerminalSession} from "../../types";
+import {fileSize} from "../../shared/format";
+import type {TerminalSession, TerminalSessionCommand, TerminalSessionFile} from "../../types";
 import "./terminal.css";
 
 interface Entry {
@@ -45,6 +48,32 @@ interface ExecResult {
 
 type Mode = "once" | "session";
 
+const HISTORY_KEY = "prism.terminal.history";
+const DEFAULT_TIMEOUT_SECONDS = 5;
+
+function readStoredHistory(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]") as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is string => typeof item === "string").slice(-100);
+  } catch {
+    return [];
+  }
+}
+
+function historyEntry(item: TerminalSessionCommand, index: number): Entry {
+  return {
+    id: -(index + 1),
+    command: item.command,
+    stdout: item.stdout,
+    stderr: item.stderr,
+    status: item.status,
+    exitCode: item.exit_code,
+    durationMs: item.duration_ms,
+    truncated: false,
+  };
+}
+
 /**
  * 受控命令控制台。
  *
@@ -58,8 +87,12 @@ type Mode = "once" | "session";
 export function TerminalPage() {
   const {t} = usePreferences();
   const handle = useUi((state) => state.handle);
+  const me = useAuth((state) => state.me);
+  const canWrite = me?.permissions.includes("write:agents") ?? false;
   const [catalog, setCatalog] = useState<Command[]>([]);
   const [maxChars, setMaxChars] = useState(500);
+  const [maxTimeout, setMaxTimeout] = useState(10);
+  const [timeoutSeconds, setTimeoutSeconds] = useState(DEFAULT_TIMEOUT_SECONDS);
   const [sessionsEnabled, setSessionsEnabled] = useState(false);
   // 执行后端是**部署属性**：host 表示宿主直跑（非隔离），由服务端决定。
   const [backend, setBackend] = useState<"executor" | "host">("executor");
@@ -68,14 +101,27 @@ export function TerminalPage() {
   const [session, setSession] = useState<TerminalSession | null>(null);
   const [command, setCommand] = useState("");
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [history, setHistory] = useState<string[]>([]);
+  const [history, setHistory] = useState<string[]>(readStoredHistory);
   const [historyIndex, setHistoryIndex] = useState(-1);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [filesLoading, setFilesLoading] = useState(false);
+  const [files, setFiles] = useState<TerminalSessionFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const draft = useRef("");
+  const historyRequest = useRef(0);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch {
+      /* 存储不可用时静默降级，不影响执行。 */
+    }
+  }, [history]);
 
   useEffect(() => {
     void api
@@ -87,6 +133,8 @@ export function TerminalPage() {
             : value.allowed_commands.map((name) => ({name, description: ""})),
         );
         setMaxChars(value.max_command_chars);
+        setMaxTimeout(value.max_timeout_seconds);
+        setTimeoutSeconds((current) => Math.min(current, value.max_timeout_seconds));
         setSessionsEnabled(value.sessions_enabled);
         setBackend(value.backend === "host" ? "host" : "executor");
       })
@@ -105,6 +153,24 @@ export function TerminalPage() {
     return () => clearInterval(timer);
   }, [mode, session]);
 
+  const loadSessionHistory = useCallback(
+    async (id: string) => {
+      const request = ++historyRequest.current;
+      setHistoryLoading(true);
+      setEntries([]);
+      try {
+        const detail = await api.terminalSession(id);
+        if (request !== historyRequest.current) return;
+        setEntries(detail.history.map(historyEntry));
+      } catch (error) {
+        if (request === historyRequest.current) handle(error);
+      } finally {
+        if (request === historyRequest.current) setHistoryLoading(false);
+      }
+    },
+    [handle],
+  );
+
   const refreshSessions = useCallback(async () => {
     try {
       const body = await api.terminalSessions();
@@ -115,10 +181,12 @@ export function TerminalPage() {
   }, [handle]);
 
   const createSession = useCallback(async () => {
+    if (!canWrite) return null;
     setCreating(true);
     try {
       const created = await api.terminalCreateSession();
       setSession(created);
+      setEntries([]);
       setSessions((current) => [created, ...current.filter((item) => item.id !== created.id)]);
       return created;
     } catch (error) {
@@ -127,14 +195,18 @@ export function TerminalPage() {
     } finally {
       setCreating(false);
     }
-  }, [handle]);
+  }, [canWrite, handle]);
 
   const closeSession = useCallback(
     async (id: string) => {
+      if (!canWrite) return;
       setBusy(true);
       try {
         await api.terminalCloseSession(id);
         setSession((current) => (current?.id === id ? null : current));
+        historyRequest.current += 1;
+        setEntries([]);
+        setHistoryLoading(false);
         await refreshSessions();
       } catch (error) {
         handle(error);
@@ -142,7 +214,7 @@ export function TerminalPage() {
         setBusy(false);
       }
     },
-    [handle, refreshSessions],
+    [canWrite, handle, refreshSessions],
   );
 
   // 切到会话模式时先拉一次会话列表（没有会话就建一个）。
@@ -154,6 +226,9 @@ export function TerminalPage() {
   // 会话被服务端回收后，本地持有的句柄就失效了：执行报 404 时清掉。
   const dropSession = useCallback(() => {
     setSession(null);
+    historyRequest.current += 1;
+    setEntries([]);
+    setHistoryLoading(false);
     void refreshSessions();
   }, [refreshSessions]);
 
@@ -181,14 +256,14 @@ export function TerminalPage() {
 
   async function run() {
     const text = command.trim();
-    if (!text || busy) return;
+    if (!text || busy || historyLoading || !canWrite) return;
     setBusy(true);
     try {
       if (mode === "session") {
         // 没有会话就先建一个——会话模式不该悄悄退回单次执行。
         const active = session ?? (await createSession());
         if (!active) return;
-        const result = await api.terminalSessionExec(active.id, text);
+        const result = await api.terminalSessionExec(active.id, text, timeoutSeconds);
         record(text, result);
         setSession((current) =>
           current && current.id === active.id
@@ -196,7 +271,7 @@ export function TerminalPage() {
             : current,
         );
       } else {
-        const result = await api.terminalExec(text);
+        const result = await api.terminalExec(text, timeoutSeconds);
         record(text, result);
       }
       setCommand("");
@@ -266,6 +341,64 @@ export function TerminalPage() {
     return ["pwd", "ls -la", "cat README.md"].filter((sample) => names.has(sample.split(" ")[0]));
   }, [catalog]);
 
+  const timeoutOptions = useMemo(() => {
+    const values = [1, 2, 5, 10].filter((value) => value <= maxTimeout);
+    if (maxTimeout >= 0.5 && !values.includes(maxTimeout)) values.push(maxTimeout);
+    return [...new Set(values)]
+      .sort((left, right) => left - right)
+      .map((value) => ({value, label: `${value}s`}));
+  }, [maxTimeout]);
+
+  const logText = useMemo(
+    () =>
+      entries
+        .map((entry) => {
+          const parts = [`$ ${entry.command}`];
+          if (entry.stdout) parts.push(entry.stdout);
+          if (entry.stderr) parts.push(`[stderr]\n${entry.stderr}`);
+          return parts.join("\n");
+        })
+        .join("\n\n"),
+    [entries],
+  );
+
+  async function openSessionFiles() {
+    if (!session) return;
+    setFilesOpen(true);
+    setFilesLoading(true);
+    setFiles([]);
+    try {
+      const body = await api.terminalSessionFiles(session.id);
+      setFiles(body.files);
+    } catch (error) {
+      handle(error);
+    } finally {
+      setFilesLoading(false);
+    }
+  }
+
+  function exportLog() {
+    const blob = new Blob([logText || "\n"], {type: "text/plain;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `terminal-${new Date().toISOString().replace(/[:.]/g, "-")}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function selectMode(next: Mode) {
+    if (next === mode) return;
+    historyRequest.current += 1;
+    setHistoryLoading(false);
+    setMode(next);
+    if (next === "session" && session) {
+      void loadSessionHistory(session.id);
+    } else {
+      setEntries([]);
+    }
+  }
+
   return (
     <div className="workspace-page terminal-page">
       <header className="terminal-head">
@@ -289,7 +422,7 @@ export function TerminalPage() {
             type="button"
             className={`terminal-mode-button${mode === "once" ? " is-active" : ""}`}
             aria-pressed={mode === "once"}
-            onClick={() => setMode("once")}
+            onClick={() => selectMode("once")}
           >
             {t("单次执行")}
           </UnstyledButton>
@@ -299,13 +432,15 @@ export function TerminalPage() {
               className={`terminal-mode-button${mode === "session" ? " is-active" : ""}`}
               aria-pressed={mode === "session"}
               disabled={!sessionsEnabled}
-              onClick={() => setMode("session")}
+              onClick={() => selectMode("session")}
             >
               {t("终端会话")}
             </UnstyledButton>
           </Tooltip>
         </fieldset>
       </header>
+
+      {!canWrite && <Alert type="info" showIcon message={t("当前角色只读，终端命令只能查看不能执行。")} />}
 
       {backend === "host" && (
         <div className="terminal-host-mode" role="status">
@@ -325,7 +460,7 @@ export function TerminalPage() {
             size="small"
             icon={<Plus size={14} />}
             loading={creating}
-            disabled={creating}
+            disabled={creating || !canWrite}
             onClick={() => void createSession()}
           >
             {t("新建终端会话")}
@@ -339,10 +474,18 @@ export function TerminalPage() {
             value={session?.id}
             options={sessions.map((item) => ({
               value: item.id,
-              label: `${item.id} · ${item.cwd || "/"} · ${item.commands}`,
+              label: `${item.id} · ${item.cwd || "/"} · ${item.commands} · ${fileSize(item.workspace_bytes)}`,
             }))}
             onChange={(value) => {
-              setSession(sessions.find((item) => item.id === value) ?? null);
+              const next = sessions.find((item) => item.id === value) ?? null;
+              setSession(next);
+              if (next) {
+                void loadSessionHistory(next.id);
+              } else {
+                historyRequest.current += 1;
+                setEntries([]);
+                setHistoryLoading(false);
+              }
             }}
           />
           {session && (
@@ -351,6 +494,7 @@ export function TerminalPage() {
               type="text"
               danger
               icon={<X size={14} />}
+              disabled={!canWrite || busy}
               onClick={() => void closeSession(session.id)}
             >
               {t("关闭终端会话")}
@@ -380,6 +524,42 @@ export function TerminalPage() {
             <span className="terminal-bar-path">{cwd}</span>
           </Tooltip>
           <span className="terminal-bar-actions">
+            <span className="terminal-timeout-label">{t("超时")}</span>
+            <Select
+              size="small"
+              className="terminal-timeout"
+              aria-label={t("单条命令超时时间")}
+              value={timeoutSeconds}
+              options={timeoutOptions}
+              disabled={!canWrite || busy}
+              onChange={(value) => setTimeoutSeconds(Number(value))}
+            />
+            {session && (
+              <Button
+                type="text"
+                size="small"
+                icon={<FolderOpen size={14} />}
+                onClick={() => void openSessionFiles()}
+              >
+                {t("文件")}
+              </Button>
+            )}
+            <CopyButton
+              value={logText}
+              label={t("复制输出")}
+              size="small"
+              disabled={entries.length === 0}
+              onError={handle}
+            />
+            <Button
+              type="text"
+              size="small"
+              icon={<Download size={14} />}
+              disabled={entries.length === 0}
+              onClick={exportLog}
+            >
+              {t("导出")}
+            </Button>
             <span className="terminal-readonly">{t("只读工作区")}</span>
             <Button
               type="text"
@@ -408,6 +588,7 @@ export function TerminalPage() {
                       key={sample}
                       type="button"
                       className="terminal-sample"
+                      disabled={!canWrite}
                       onClick={() => fill(sample)}
                     >
                       {sample}
@@ -445,7 +626,7 @@ export function TerminalPage() {
             ref={inputRef}
             className="terminal-command"
             value={command}
-            disabled={busy}
+            disabled={busy || historyLoading || !canWrite}
             maxLength={maxChars}
             spellCheck={false}
             autoComplete="off"
@@ -469,6 +650,7 @@ export function TerminalPage() {
           <Button
             type="primary"
             loading={busy}
+            disabled={!canWrite || historyLoading}
             icon={<CornerDownLeft size={15} />}
             onClick={() => void run()}
           >
@@ -486,7 +668,12 @@ export function TerminalPage() {
         <div className="terminal-chips">
           {catalog.map((item) => (
             <Tooltip key={item.name} title={item.description || item.name}>
-              <UnstyledButton type="button" className="terminal-chip" onClick={() => fill(`${item.name} `)}>
+              <UnstyledButton
+                type="button"
+                className="terminal-chip"
+                disabled={!canWrite}
+                onClick={() => fill(`${item.name} `)}
+              >
                 {item.name}
               </UnstyledButton>
             </Tooltip>
@@ -506,6 +693,32 @@ export function TerminalPage() {
               : t("工作区为只读；需要写文件请用产物/执行器工具，而不是终端。")}
         </span>
       </p>
+
+      <Modal
+        open={filesOpen}
+        title={t("会话文件")}
+        width={720}
+        footer={null}
+        onCancel={() => setFilesOpen(false)}
+      >
+        {filesLoading ? (
+          <div className="terminal-files-loading">
+            <Spin />
+          </div>
+        ) : files.length === 0 ? (
+          <p className="terminal-files-empty">{t("会话工作区暂无文件")}</p>
+        ) : (
+          <div className="terminal-files">
+            {files.map((item) => (
+              <div key={item.path} className="terminal-file-row">
+                <Tag>{item.is_dir ? t("目录") : t("文件")}</Tag>
+                <code className="terminal-file-path">{item.path}</code>
+                <span className="terminal-file-size">{item.is_dir ? "—" : fileSize(item.size)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

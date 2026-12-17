@@ -193,8 +193,22 @@
   display: flex;
   align-items: center;
   flex: none;
-  gap: 4px;
+  gap: 6px;
   margin-inline-start: auto;
+}
+.terminal-timeout-label {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.terminal-bar-actions .terminal-timeout {
+  width: 78px;
+}
+.terminal-bar-actions .terminal-timeout .ui-select-trigger {
+  height: 26px;
+  min-height: 26px;
+  padding-inline: 8px;
+  font-size: 12px;
 }
 .terminal-readonly {
   padding: 1px 8px;
@@ -453,8 +467,43 @@
   margin-top: 2px;
 }
 
+.terminal-files {
+  display: grid;
+  max-height: min(60vh, 520px);
+  overflow: auto;
+}
+.terminal-file-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.terminal-file-row:last-child {
+  border-bottom: 0;
+}
+.terminal-file-path {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-family: var(--terminal-mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+.terminal-file-size {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.terminal-files-empty,
+.terminal-files-loading {
+  padding: 28px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
 @media (max-width: 720px) {
-  .terminal-page {
+  .workspace-page.terminal-page {
     gap: 12px;
   }
   .terminal-head {
@@ -477,6 +526,7 @@
   }
   .terminal-bar-path,
   .terminal-readonly,
+  .terminal-timeout-label,
   .terminal-kbd {
     display: none;
   }

@@ -1644,6 +1644,16 @@ export const english = new Map<string, string>([
   ["输入白名单命令，Enter 执行", "Enter a whitelisted command and press Enter"],
   ["执行", "Run"],
   [
+    "当前角色只读，终端命令只能查看不能执行。",
+    "Read-only role: terminal commands can be viewed but not run.",
+  ],
+  ["超时", "Timeout"],
+  ["单条命令超时时间", "Timeout per command"],
+  ["复制输出", "Copy output"],
+  ["导出", "Export"],
+  ["会话文件", "Session files"],
+  ["会话工作区暂无文件", "No files in the session workspace yet"],
+  [
     "工作区为只读；需要写文件请用产物/执行器工具，而不是终端。",
     "The workspace is read-only; use artifact or executor tools to write files instead of the terminal.",
   ],

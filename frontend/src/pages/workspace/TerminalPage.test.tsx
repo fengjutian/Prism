@@ -55,6 +55,29 @@ const mocks = vi.hoisted(() => ({
     status: "active",
   })),
   terminalSessions: vi.fn(async () => ({sessions: []})),
+  terminalSession: vi.fn(async () => ({
+    id: "term_1",
+    created_at: 1000,
+    last_active_at: 1000,
+    expires_at: 2000,
+    idle_expires_at: 2000,
+    cwd: "",
+    commands: 1,
+    workspace_bytes: 0,
+    status: "active",
+    history: [
+      {
+        command: "ls",
+        cwd: "",
+        status: "succeeded",
+        exit_code: 0,
+        stdout: "file1\n",
+        stderr: "",
+        duration_ms: 4,
+        at: 1000,
+      },
+    ],
+  })),
   terminalSessionExec: vi.fn(async () => ({
     session_id: "term_1",
     command: "ls",
@@ -69,7 +92,10 @@ const mocks = vi.hoisted(() => ({
     image: "img",
   })),
   terminalCloseSession: vi.fn(async () => undefined),
-  terminalSessionFiles: vi.fn(async () => ({session_id: "term_1", files: []})),
+  terminalSessionFiles: vi.fn(async () => ({
+    session_id: "term_1",
+    files: [] as {path: string; size: number; is_dir: boolean}[],
+  })),
 }));
 
 vi.mock("../../api", () => ({
@@ -82,6 +108,7 @@ vi.mock("../../api", () => ({
     terminalExec: mocks.terminalExec,
     terminalCreateSession: mocks.terminalCreateSession,
     terminalSessions: mocks.terminalSessions,
+    terminalSession: mocks.terminalSession,
     terminalSessionExec: mocks.terminalSessionExec,
     terminalCloseSession: mocks.terminalCloseSession,
     terminalSessionFiles: mocks.terminalSessionFiles,
@@ -91,6 +118,7 @@ vi.mock("../../api", () => ({
 }));
 
 import {PreferencesProvider} from "../../preferences/Preferences";
+import {useAuth} from "../../stores/auth";
 import {TerminalPage} from "./TerminalPage";
 
 const roots: Root[] = [];
@@ -128,6 +156,11 @@ beforeEach(() => {
   for (const fn of Object.values(mocks)) fn.mockClear();
   mocks.terminalCommands.mockResolvedValue(DEFAULT_CATALOG);
   mocks.terminalSessions.mockResolvedValue({sessions: []});
+  mocks.terminalSessionFiles.mockResolvedValue({session_id: "term_1", files: []});
+  useAuth.setState({
+    token: "",
+    me: {key_id: "key", name: "Tester", role: "admin", permissions: ["write:agents"]},
+  });
 });
 
 afterEach(() => {
@@ -185,7 +218,7 @@ describe("终端会话", () => {
     });
 
     expect(mocks.terminalCreateSession).toHaveBeenCalled();
-    expect(mocks.terminalSessionExec).toHaveBeenCalledWith("term_1", "ls");
+    expect(mocks.terminalSessionExec).toHaveBeenCalledWith("term_1", "ls", 5);
     expect(mocks.terminalExec).not.toHaveBeenCalled();
   });
 
@@ -199,7 +232,7 @@ describe("终端会话", () => {
       input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true}));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(mocks.terminalExec).toHaveBeenCalledWith("ls");
+    expect(mocks.terminalExec).toHaveBeenCalledWith("ls", 5);
     expect(mocks.terminalSessionExec).not.toHaveBeenCalled();
   });
 
@@ -239,5 +272,99 @@ describe("终端会话", () => {
       input.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowUp", bubbles: true, cancelable: true}));
     });
     expect(input.value).toBe("ls");
+  });
+
+  it("会话历史会从服务端恢复", async () => {
+    const container = await render();
+    const modes = container.querySelectorAll<HTMLButtonElement>(".terminal-mode button");
+    await act(async () => {
+      modes[1].click();
+    });
+    const input = container.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async () => {
+      typeInto(input, "ls");
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true}));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    await act(async () => {
+      modes[0].click();
+    });
+    expect(container.querySelectorAll(".terminal-entry")).toHaveLength(0);
+
+    await act(async () => {
+      modes[1].click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(mocks.terminalSession).toHaveBeenCalledWith("term_1");
+    expect(container.querySelectorAll(".terminal-entry")).toHaveLength(1);
+    expect(container.textContent).toContain("file1");
+  });
+
+  it("会话模式可以查看会话文件", async () => {
+    mocks.terminalSessionFiles.mockResolvedValue({
+      session_id: "term_1",
+      files: [{path: "output/result.txt", size: 12, is_dir: false}],
+    });
+    const container = await render();
+    const modes = container.querySelectorAll<HTMLButtonElement>(".terminal-mode button");
+    await act(async () => {
+      modes[1].click();
+    });
+    const input = container.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async () => {
+      typeInto(input, "ls");
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true}));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    const fileButton = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(
+      (button) => button.textContent?.trim() === "文件",
+    );
+    await act(async () => {
+      fileButton?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(mocks.terminalSessionFiles).toHaveBeenCalledWith("term_1");
+    expect(document.body.textContent).toContain("output/result.txt");
+  });
+});
+
+describe("补齐能力", () => {
+  it("只读角色不能执行命令", async () => {
+    useAuth.setState({
+      token: "",
+      me: {key_id: "key", name: "Tester", role: "viewer", permissions: []},
+    });
+    const container = await render();
+    const input = container.querySelector(".terminal-input input") as HTMLInputElement;
+    expect(input.disabled).toBe(true);
+    expect(container.textContent).toContain("只读");
+  });
+
+  it("命令历史会写入本地存储", async () => {
+    const first = await render();
+    const input = first.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async () => {
+      typeInto(input, "ls");
+    });
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true}));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(localStorage.getItem("prism.terminal.history")).toContain("ls");
+
+    const second = await render();
+    const nextInput = second.querySelector(".terminal-input input") as HTMLInputElement;
+    await act(async () => {
+      nextInput.dispatchEvent(
+        new KeyboardEvent("keydown", {key: "ArrowUp", bubbles: true, cancelable: true}),
+      );
+    });
+    expect(nextInput.value).toBe("ls");
   });
 });
