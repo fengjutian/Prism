@@ -67,6 +67,20 @@ const LOG_SEP = "\t";
 /** 执行日志总量上限：超出后丢弃最旧的记录，只保留尾部，避免长输出拖垮浏览器。 */
 const STREAM_LOG_LIMIT = 20000;
 
+/** The backend paginates messages, so restoring a conversation must follow every page. */
+const MESSAGE_PAGE_SIZE = 200;
+
+async function loadAllMessages(conversationId: string): Promise<Message[]> {
+  const messages: Message[] = [];
+  let offset = 0;
+  while (true) {
+    const page = await api.messages(conversationId, offset, MESSAGE_PAGE_SIZE);
+    messages.push(...page.items);
+    offset += page.items.length;
+    if (page.items.length < MESSAGE_PAGE_SIZE || offset >= page.total) return messages;
+  }
+}
+
 /** 服务端斜杠命令的结果卡片：正文 + 结构化数据，随会话切换清空。 */
 export interface SlashResult {
   id: string;
@@ -336,12 +350,12 @@ export const useChat = create<ChatState>((set, get) => ({
       messagesFailed: false,
     });
     try {
-      const page = await api.messages(target.id);
+      const messages = await loadAllMessages(target.id);
       if (token === messageLoad) {
         set((current) => ({
           messages: [
-            ...page.items.filter((item) => item.conversation_id === target.id),
-            ...current.messages.filter((item) => !page.items.some((saved) => saved.id === item.id)),
+            ...messages.filter((item) => item.conversation_id === target.id),
+            ...current.messages.filter((item) => !messages.some((saved) => saved.id === item.id)),
           ],
         }));
       }

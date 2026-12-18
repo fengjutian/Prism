@@ -190,6 +190,21 @@ describe("对话消息区", () => {
     expect(html).toContain("已等待 1:05");
   });
 
+  it("直接显示运行中的工具和实时日志", () => {
+    const html = render({
+      busy: true,
+      runStartedAt: Date.now(),
+      runProgress: {turn: 4, tool: "artifact.files", status: "succeeded"},
+      streamTools: ["workspace.list", "workspace.list:succeeded", "artifact.files", "artifact.files:succeeded"],
+      streamLogs: ["stdout\tartifact.files\t正在读取工作目录"],
+    });
+
+    expect(html).toContain("run-activity");
+    expect(html).toContain("artifact.files");
+    expect(html).toContain("succeeded");
+    expect(html).toContain("正在读取工作目录");
+  });
+
   it("流式思考过程单独显示在正文之前", () => {
     const html = render({
       busy: true,

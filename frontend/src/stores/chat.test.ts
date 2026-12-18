@@ -100,6 +100,30 @@ describe("chat store", () => {
     expect(useChat.getState().messages).toHaveLength(1);
   });
 
+  it("loads every page when restoring a long conversation", async () => {
+    const firstPage = Array.from({length: 200}, (_, index) => ({
+      ...userMessage,
+      id: `m${index + 1}`,
+    }));
+    const secondPage = [
+      {...assistantMessage, id: "m201"},
+      {...userMessage, id: "m202"},
+    ];
+    mocks.messages.mockImplementation(async (_id: string, offset: number) => ({
+      items: offset === 0 ? firstPage : secondPage,
+      total: 202,
+      limit: 200,
+      offset,
+    }));
+
+    await useChat.getState().open(conversation);
+
+    expect(mocks.messages).toHaveBeenNthCalledWith(1, conversation.id, 0, 200);
+    expect(mocks.messages).toHaveBeenNthCalledWith(2, conversation.id, 200, 200);
+    expect(useChat.getState().messages).toHaveLength(202);
+    expect(useChat.getState().messages.at(-1)?.id).toBe("m202");
+  });
+
   it("restores the last conversation and unsent draft when returning to an agent", async () => {
     const other = {...conversation, id: "c2", agent_id: "a2"};
     mocks.conversations.mockImplementation(async (agentId: string) => ({

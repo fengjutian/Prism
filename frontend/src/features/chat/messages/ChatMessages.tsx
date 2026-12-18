@@ -39,6 +39,8 @@ export interface ChatMessagesProps {
   streamText: string;
   /** 运行中模型的思考增量；有内容时在实时气泡里单独显示。 */
   streamReasoning?: string;
+  /** Tool lifecycle events received during the current run, in arrival order. */
+  streamTools?: readonly string[];
   streamLogs: readonly string[];
   renderActions?: (id: string, content: string) => ReactNode;
   latestReplyTools?: ReactNode;
@@ -133,6 +135,33 @@ export function StreamLogBlock({logs}: {logs: readonly string[]}) {
         })}
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+function RunActivity({tools, logs}: {tools: readonly string[]; logs: readonly string[]}) {
+  const {t} = usePreferences();
+  const recent = tools.slice(-8).map((entry) => {
+    const separator = entry.lastIndexOf(":");
+    return separator > 0
+      ? {tool: entry.slice(0, separator), status: entry.slice(separator + 1)}
+      : {tool: entry, status: t("正在运行")};
+  });
+  if (!recent.length && !logs.length) return null;
+  return (
+    <section className="run-activity" aria-label={t("运行过程")}>
+      <strong className="run-activity-title">{t("运行过程")}</strong>
+      {recent.length > 0 && (
+        <ol className="run-activity-tools">
+          {recent.map((entry, index) => (
+            <li key={`${index}-${entry.tool}-${entry.status}`}>
+              <span>{entry.tool}</span>
+              <span className={`run-activity-status status-${entry.status}`}>{entry.status}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {logs.length > 0 && <StreamLogBlock logs={logs} />}
+    </section>
   );
 }
 
@@ -243,6 +272,7 @@ export function ChatMessages({
   runProgress,
   streamText,
   streamReasoning = "",
+  streamTools = [],
   streamLogs,
   renderActions,
   latestReplyTools,
@@ -405,6 +435,7 @@ export function ChatMessages({
               ) : (
                 <ThinkingIndicator key={runStartedAt} startedAt={runStartedAt} progress={runProgress} />
               )}
+              <RunActivity tools={streamTools} logs={streamLogs} />
             </CsMessage.CustomContent>
           </CsMessage>
         )}

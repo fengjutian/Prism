@@ -571,7 +571,10 @@ export const api = {
         ...(options?.knowledge_filters ? {knowledge_filters: options.knowledge_filters} : {}),
       }),
     }),
-  messages: (id: string) => request<Page<Message>>(`/conversations/${id}/messages`),
+  messages: (id: string, offset = 0, limit = 200) =>
+    request<Page<Message>>(
+      `/conversations/${encodeURIComponent(id)}/messages?offset=${offset}&limit=${limit}`,
+    ),
   conversationVersions: (id: string) =>
     request<{items: ConversationVersion[]}>(`/conversations/${encodeURIComponent(id)}/versions`),
   conversationVersion: (id: string, version: number) =>

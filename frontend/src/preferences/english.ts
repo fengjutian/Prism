@@ -104,6 +104,7 @@ export const english = new Map<string, string>([
   ["全屏查看", "View fullscreen"],
   ["查看回答", "View answer"],
   ["正在调用工具 {0}", "Calling {0}"],
+  ["运行过程", "Run activity"],
   ["工具 {0} 已返回 · {1}", "{0} returned · {1}"],
   ["Prism · Agent 等你回答", "Prism · Agent needs your input"],
   ["Prism · 工具待审批", "Prism · Tool approval required"],

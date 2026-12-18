@@ -270,6 +270,46 @@
   margin-top: 8px;
 }
 
+.chat-message-list .run-activity {
+  min-width: min(520px, 70vw);
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.chat-message-list .run-activity-title {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.chat-message-list .run-activity-tools {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.chat-message-list .run-activity-tools li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.chat-message-list .run-activity-status {
+  color: var(--muted);
+}
+.chat-message-list .run-activity-status.status-succeeded {
+  color: var(--success);
+}
+.chat-message-list .run-activity-status.status-failed,
+.chat-message-list .run-activity-status.status-error,
+.chat-message-list .run-activity-status.status-denied {
+  color: var(--danger);
+}
+
 /* 思考过程：折叠块里显示模型的实时推理，和正文分开 */
 .chat-message-list .reasoning-block {
   margin-bottom: 8px;

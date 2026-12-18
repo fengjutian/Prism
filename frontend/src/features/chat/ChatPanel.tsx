@@ -680,6 +680,7 @@ export function ChatPanel({
               runProgress={runProgress}
               streamText={streamText}
               streamReasoning={streamReasoning}
+              streamTools={streamTools}
               streamLogs={streamLogs}
               renderActions={renderReplyActions}
               latestReplyTools={
