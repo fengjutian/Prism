@@ -80,6 +80,48 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("--prompt")
     create.add_argument("--description")
 
+    models = sub.add_parser("models", help="模型目录与提供商").add_subparsers(
+        dest="action", required=True
+    )
+    models.add_parser("list", help="列出生效模型")
+    models.add_parser("discover", help="从兼容接口发现模型")
+    models.add_parser("providers", help="列出已配置提供商")
+    models.add_parser("presets", help="列出提供商预设")
+    models.add_parser("default", help="查看默认模型")
+    model_default_set = models.add_parser("default-set", help="设置默认模型；空字符串表示清除")
+    model_default_set.add_argument("model")
+    model_provider_set = models.add_parser("provider-set", help="创建或更新模型提供商")
+    model_provider_set.add_argument("provider_id")
+    model_provider_set.add_argument("--name", required=True)
+    model_provider_set.add_argument("--base-url", required=True)
+    model_provider_set.add_argument("--api-key")
+    model_provider_set.add_argument("--enabled", action=argparse.BooleanOptionalAction, default=False)
+    model_provider_set.add_argument("--models", nargs="*", default=[])
+    model_test = models.add_parser("test", help="测试提供商并列出可用模型")
+    model_test.add_argument("provider_id")
+
+    skills = sub.add_parser("skills", help="技能管理").add_subparsers(dest="action", required=True)
+    skills.add_parser("list", help="列出技能")
+    skill_get = skills.add_parser("get", help="查看技能")
+    skill_get.add_argument("skill_id")
+    skill_create = skills.add_parser("create", help="创建技能")
+    skill_create.add_argument("--name", required=True)
+    skill_create.add_argument("--description", default="")
+    skill_content = skill_create.add_mutually_exclusive_group(required=True)
+    skill_content.add_argument("--instructions")
+    skill_content.add_argument("--file", help="指令文件；- 表示 stdin")
+    skill_create.add_argument("--disabled", action="store_true")
+    skill_import = skills.add_parser("import", help="导入 SKILL.md")
+    skill_import.add_argument("file", help="SKILL.md；- 表示 stdin")
+    skill_update = skills.add_parser("update", help="更新技能")
+    skill_update.add_argument("skill_id")
+    skill_update.add_argument("--description")
+    skill_update.add_argument("--instructions")
+    skill_update.add_argument("--file", help="指令文件；- 表示 stdin")
+    for action in ("enable", "disable", "delete"):
+        command = skills.add_parser(action, help=f"{action} 技能")
+        command.add_argument("skill_id")
+
     chat = sub.add_parser("chat", help="发消息").add_subparsers(dest="action", required=True)
     send = chat.add_parser("send", help="给 Agent 发一条消息")
     send.add_argument("--agent", required=True, help="Agent id")
@@ -219,6 +261,10 @@ def run(
             result = api.send_message(conversation, args.message)
             _emit(result, out)
             return 0
+        if args.command == "models":
+            return _run_models_command(args, api, out)
+        if args.command == "skills":
+            return _run_skills_command(args, api, out)
         if args.command == "runs":
             page = api.list_runs(agent_id=args.agent, limit=args.limit)
             _table(page.get("items", []), ("id", "status", "model", "started_at"), out)
@@ -254,6 +300,90 @@ def run(
         print(str(err), file=sys.stderr)
         return 1
     return 2
+
+
+def _run_models_command(args: argparse.Namespace, api: Client, out: Callable[[str], None]) -> int:
+    if args.action == "list":
+        _table([{"model": model} for model in api.enabled_models()], ("model",), out)
+        return 0
+    if args.action == "discover":
+        _table([{"model": model} for model in api.discover_models()], ("model",), out)
+        return 0
+    if args.action == "providers":
+        _table(api.list_model_providers(), ("id", "name", "enabled", "has_key", "base_url"), out)
+        return 0
+    if args.action == "presets":
+        _table(api.list_model_presets(), ("id", "name", "kind", "base_url"), out)
+        return 0
+    if args.action == "default":
+        _emit(api.default_model(), out)
+        return 0
+    if args.action == "default-set":
+        _emit(api.set_default_model(args.model), out)
+        return 0
+    if args.action == "provider-set":
+        _emit(
+            api.save_model_provider(
+                args.provider_id,
+                name=args.name,
+                base_url=args.base_url,
+                api_key=args.api_key,
+                enabled=args.enabled,
+                models=args.models,
+            ),
+            out,
+        )
+        return 0
+    _table([{"model": model} for model in api.test_model_provider(args.provider_id)], ("model",), out)
+    return 0
+
+
+def _run_skills_command(args: argparse.Namespace, api: Client, out: Callable[[str], None]) -> int:
+    if args.action == "list":
+        page = api.list_skills(limit=200)
+        _table(page.get("items", []), ("id", "name", "enabled", "package_source"), out)
+        return 0
+    if args.action == "get":
+        _emit(api.get_skill(args.skill_id), out)
+        return 0
+    if args.action == "create":
+        instructions = args.instructions if args.instructions is not None else _read_text(args.file)
+        _emit(
+            api.create_skill(
+                args.name,
+                instructions,
+                description=args.description,
+                enabled=not args.disabled,
+            ),
+            out,
+        )
+        return 0
+    if args.action == "import":
+        _emit(api.import_skill(_read_text(args.file)), out)
+        return 0
+    if args.action == "update":
+        if args.instructions is not None and args.file is not None:
+            print("--instructions 与 --file 不能同时使用", file=sys.stderr)
+            return 2
+        patch = {
+            key: value
+            for key, value in {
+                "description": args.description,
+                "instructions": _read_text(args.file) if args.file is not None else args.instructions,
+            }.items()
+            if value is not None
+        }
+        if not patch:
+            print("至少提供一个更新字段", file=sys.stderr)
+            return 2
+        _emit(api.update_skill(args.skill_id, patch), out)
+        return 0
+    if args.action in ("enable", "disable"):
+        _emit(api.update_skill(args.skill_id, {"enabled": args.action == "enable"}), out)
+        return 0
+    api.delete_skill(args.skill_id)
+    out("deleted")
+    return 0
 
 
 def _run_bridge_command(args: argparse.Namespace, api: Client, out: Callable[[str], None]) -> int:

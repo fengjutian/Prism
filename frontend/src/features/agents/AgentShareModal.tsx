@@ -145,7 +145,7 @@ export function AgentShareModal({
       footer={canManage ? undefined : null}
       width={640}
     >
-      <Inline direction="vertical" size={12} style={{width: "100%"}}>
+      <Inline direction="vertical" size={12} align="stretch" style={{width: "100%"}}>
         <Text type="secondary">
           {t("被共享的组员能看到这个 Agent，并可以按上面的权限使用它；改配置仍然只属于有写权限的人。")}
         </Text>

@@ -27,7 +27,7 @@ export function Button({
   htmlType,
   danger,
   loading,
-  size = "middle",
+  size = "small",
   block,
   icon,
   className,

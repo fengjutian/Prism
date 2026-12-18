@@ -2,6 +2,7 @@ import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {
   Alert,
+  App,
   Button,
   Card,
   Descriptions,
@@ -125,6 +126,7 @@ export function WorkflowsPanel({
   embedded?: boolean;
 }) {
   const {t, language} = usePreferences();
+  const {message} = App.useApp();
   const [definitions, setDefinitions] = useState<WorkflowDefinition[]>([]);
   const [selected, setSelected] = useState<string>("");
   const [activeTab, setActiveTab] = useState("definitions");
@@ -136,7 +138,6 @@ export function WorkflowsPanel({
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [mermaid, setMermaid] = useState("");
   const [runInput, setRunInput] = useState("{}");
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -215,10 +216,9 @@ export function WorkflowsPanel({
   }, [current, onError]);
 
   async function validate() {
-    setNotice("");
     try {
       const result = await api.validateWorkflowSpec(JSON.parse(specText) as Record<string, unknown>);
-      setNotice(t("校验通过：{0} 个节点、{1} 条边", result.node_count, result.edge_count));
+      message.success(t("校验通过：{0} 个节点、{1} 条边", result.node_count, result.edge_count));
     } catch (err) {
       onError(err);
     }
@@ -226,10 +226,9 @@ export function WorkflowsPanel({
 
   /** 校验画布里的定义。走的是同一个后端校验接口，规则完全一致。 */
   async function validateCanvas(spec: Record<string, unknown>) {
-    setNotice("");
     try {
       const result = await api.validateWorkflowSpec(spec);
-      setNotice(t("校验通过：{0} 个节点、{1} 条边", result.node_count, result.edge_count));
+      message.success(t("校验通过：{0} 个节点、{1} 条边", result.node_count, result.edge_count));
     } catch (err) {
       onError(err);
     }
@@ -238,14 +237,13 @@ export function WorkflowsPanel({
   /** 保存画布里的定义：已存在就改，新建就建。 */
   async function saveCanvas(spec: Record<string, unknown>) {
     setBusy(true);
-    setNotice("");
     try {
       if (current) {
         await api.updateWorkflowDefinition(current.id, {name: canvasName.trim() || current.name, spec});
-        setNotice(t("已保存定义，版本 {0}", (current.version ?? 1) + 1));
+        message.success(t("已保存定义，版本 {0}", (current.version ?? 1) + 1));
       } else {
         const created = await api.createWorkflowDefinition({name: canvasName.trim() || "workflow", spec});
-        setNotice(t("已保存定义，版本 {0}", created.version));
+        message.success(t("已保存定义，版本 {0}", created.version));
         await reload();
         setSelected(created.id);
       }
@@ -279,14 +277,13 @@ export function WorkflowsPanel({
 
   async function create() {
     setBusy(true);
-    setNotice("");
     try {
       const spec = JSON.parse(specText) as Record<string, unknown>;
       const created = await api.createWorkflowDefinition({name: name.trim() || "workflow", spec});
       setName(t("审批后发布"));
       await reload();
       setSelected(created.id);
-      setNotice(t("已保存定义，版本 {0}", created.version));
+      message.success(t("已保存定义，版本 {0}", created.version));
     } catch (err) {
       onError(err);
     } finally {
@@ -559,7 +556,6 @@ export function WorkflowsPanel({
                           onError={onError}
                           onSave={(spec) => void saveCanvas(spec)}
                           onValidate={(spec) => void validateCanvas(spec)}
-                          notice={activeTab === "canvas" ? notice : undefined}
                         />
                       </Suspense>
                     </div>
@@ -620,7 +616,6 @@ export function WorkflowsPanel({
                     {t("在画布里编辑")}
                   </Button>
                 </Inline>
-                {notice && <Alert style={{marginTop: 12}} type="success" showIcon message={notice} />}
               </Card>
             ),
           },

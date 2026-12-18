@@ -1814,10 +1814,10 @@
 .ui-agent-skill-options > label.ui-checkbox:focus-within {
   border-color: var(--accent);
 }
-.ui-agent-skill-options > label.ui-checkbox > input {
+.ui-agent-skill-options > label.ui-checkbox > .ui-checkbox-control {
   flex: none;
 }
-.ui-agent-skill-options > label.ui-checkbox > span {
+.ui-agent-skill-options > label.ui-checkbox > span:not(.ui-checkbox-control) {
   display: flex;
   align-items: center;
   justify-content: space-between;

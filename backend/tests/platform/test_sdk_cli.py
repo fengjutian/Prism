@@ -131,6 +131,29 @@ class FakeClient:
         self.calls.append(("put_secret", name, value))
         return {"id": "s2", "name": name, "key_version": 1}
 
+    def enabled_models(self):
+        self.calls.append(("enabled_models",))
+        return ["openai/gpt-5", "anthropic/claude"]
+
+    def save_model_provider(self, provider_id, **payload):
+        self.calls.append(("save_model_provider", provider_id, payload))
+        return {"id": provider_id, **payload, "has_key": bool(payload.get("api_key"))}
+
+    def list_skills(self, *, limit=50):
+        self.calls.append(("list_skills", limit))
+        return {
+            "items": [{"id": "s1", "name": "review", "enabled": True, "package_source": ""}],
+            "total": 1,
+        }
+
+    def create_skill(self, name, instructions, **payload):
+        self.calls.append(("create_skill", name, instructions, payload))
+        return {"id": "s1", "name": name, "instructions": instructions, **payload}
+
+    def update_skill(self, skill_id, patch):
+        self.calls.append(("update_skill", skill_id, patch))
+        return {"id": skill_id, **patch}
+
 
 def _run(argv, client):
     printed: list[str] = []
@@ -181,6 +204,92 @@ def test_cli_secrets_list_hides_values():
 
     assert "TOKEN" in output
     assert "key_version" in output
+
+
+def test_cli_models_list_uses_enabled_catalog():
+    fake = FakeClient()
+    code, output = _run(["models", "list"], fake)
+
+    assert code == 0
+    assert fake.calls == [("enabled_models",)]
+    assert "openai/gpt-5" in output
+
+
+def test_cli_models_provider_set_forwards_configuration():
+    fake = FakeClient()
+    code, _ = _run(
+        [
+            "models",
+            "provider-set",
+            "openai",
+            "--name",
+            "OpenAI",
+            "--base-url",
+            "https://api.openai.com/v1",
+            "--api-key",
+            "secret",
+            "--enabled",
+            "--models",
+            "gpt-5",
+        ],
+        fake,
+    )
+
+    assert code == 0
+    assert fake.calls == [
+        (
+            "save_model_provider",
+            "openai",
+            {
+                "name": "OpenAI",
+                "base_url": "https://api.openai.com/v1",
+                "api_key": "secret",
+                "enabled": True,
+                "models": ["gpt-5"],
+            },
+        )
+    ]
+
+
+def test_cli_skills_create_and_disable():
+    fake = FakeClient()
+
+    create_code, _ = _run(
+        ["skills", "create", "--name", "review", "--instructions", "Review carefully"], fake
+    )
+    disable_code, _ = _run(["skills", "disable", "s1"], fake)
+
+    assert create_code == disable_code == 0
+    assert fake.calls == [
+        (
+            "create_skill",
+            "review",
+            "Review carefully",
+            {"description": "", "enabled": True},
+        ),
+        ("update_skill", "s1", {"enabled": False}),
+    ]
+
+
+def test_client_model_and_skill_methods_match_api_contract():
+    transport = FakeTransport(
+        [
+            (200, {"models": ["gpt-5"]}),
+            (201, {"id": "s1", "name": "review"}),
+        ]
+    )
+    client = Client("http://api.test/api/v1", "k", transport=transport)
+
+    assert client.enabled_models() == ["gpt-5"]
+    client.create_skill("review", "Review carefully", enabled=False)
+
+    assert transport.calls[0]["url"].endswith("/models/enabled")
+    assert json.loads(transport.calls[1]["body"]) == {
+        "name": "review",
+        "description": "",
+        "instructions": "Review carefully",
+        "enabled": False,
+    }
 
 
 def test_cli_reports_api_errors_as_exit_code_1():
@@ -250,6 +359,16 @@ def test_prism_delegates_resource_commands_to_existing_cli(monkeypatch):
 
     assert prism_cli.run(["agent", "list"]) == 0
     assert calls == [["agents", "list"]]
+
+
+def test_prism_accepts_singular_model_and_skill_aliases(monkeypatch):
+    calls = []
+    monkeypatch.setattr(prism_cli, "load_config", lambda: (_ for _ in ()).throw(FileNotFoundError()))
+    monkeypatch.setattr(prism_cli.remote_cli, "run", lambda argv, **kwargs: calls.append(argv) or 0)
+
+    assert prism_cli.run(["model", "list"]) == 0
+    assert prism_cli.run(["skill", "list"]) == 0
+    assert calls == [["models", "list"], ["skills", "list"]]
 
 
 def test_prism_service_dry_run_does_not_write_definition(tmp_path, monkeypatch):

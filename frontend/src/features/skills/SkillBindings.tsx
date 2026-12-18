@@ -51,7 +51,7 @@ export function SkillBindings({
         {names.length === 0 ? (
           <Text type="secondary">{t("还没有技能。")}</Text>
         ) : (
-          <Inline direction="vertical" size={2} style={{width: "100%"}}>
+          <Inline direction="vertical" size={2} align="stretch" style={{width: "100%"}}>
             {names.map((name) => {
               const checked = selected.includes(name);
               const skill = available.get(name);

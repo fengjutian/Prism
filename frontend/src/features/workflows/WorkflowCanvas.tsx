@@ -684,7 +684,6 @@ export default function WorkflowCanvas({
   onSave,
   onValidate,
   onError,
-  notice,
 }: {
   spec: Record<string, unknown>;
   agents: {id: string; name: string}[];
@@ -692,7 +691,6 @@ export default function WorkflowCanvas({
   onSave: (spec: Record<string, unknown>) => void;
   onValidate: (spec: Record<string, unknown>) => void;
   onError: (err: unknown) => void;
-  notice?: string;
 }) {
   // 画布内部用 onDirty 标记改动；外层目前不消费这个状态，因此只取 setter。
   const [, setDirty] = useState(false);
@@ -700,7 +698,6 @@ export default function WorkflowCanvas({
 
   return (
     <div className="wf-canvas-wrap">
-      {notice && <Alert type="success" showIcon message={notice} />}
       <ReactFlowProvider>
         <CanvasInner
           key={key}

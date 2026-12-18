@@ -20,6 +20,7 @@ function InputBase({
   prefix,
   suffix,
   className,
+  style,
   value,
   onChange,
   onPressEnter,
@@ -33,7 +34,7 @@ function InputBase({
     onChange?.({target: {value: ""}} as ChangeEvent<HTMLInputElement>);
   };
   return (
-    <span className={cx("ui-input-wrap", `ui-input-${size}`, className)}>
+    <span className={cx("ui-input-wrap", `ui-input-${size}`, className)} style={style}>
       {prefix && <span className="ui-input-prefix">{prefix}</span>}
       <input
         {...rest}

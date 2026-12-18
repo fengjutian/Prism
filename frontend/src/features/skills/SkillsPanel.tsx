@@ -8,7 +8,6 @@ import {
   List,
   Pagination,
   Select,
-  Inline,
   Switch,
   Table,
   Tabs,
@@ -17,7 +16,7 @@ import {
   Text,
   Upload,
 } from "@prism/ui";
-import {Upload as UploadIcon, List as ListIcon, Store, Link} from "lucide-react";
+import {Upload as UploadIcon, List as ListIcon, Store, Link, Search, Info} from "lucide-react";
 import type {TableColumnsType, UploadProps} from "@prism/ui";
 
 import {api} from "../../api";
@@ -341,64 +340,70 @@ export function SkillsPanel({
             icon: <Store className="workspace-tab-icon" aria-hidden="true" />,
             label: t("本地技能包"),
             children: (
-              <Card
-                size="small"
-                extra={
-                  <Text type="secondary">{t("技能包 = SKILL.md + 资源文件；包内不含可执行代码。")}</Text>
-                }
-              >
-                <Inline style={{marginBottom: 10}} wrap>
+              <Card size="small">
+                <Text as="p" type="secondary" className="skill-package-lead">
+                  {t("技能包 = SKILL.md + 资源文件；包内不含可执行代码。")}
+                </Text>
+                <form
+                  className="skill-package-search"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void loadHub(hubQuery || undefined);
+                  }}
+                >
                   <Input
-                    size="small"
-                    style={{width: 240}}
                     allowClear
+                    aria-label={t("搜索技能包")}
                     placeholder={t("搜索技能包")}
                     value={hubQuery}
                     onChange={(event) => setHubQuery(event.target.value)}
-                    onPressEnter={() => void loadHub(hubQuery || undefined)}
                   />
-                  <Button
-                    size="small"
-                    loading={hubLoading}
-                    onClick={() => void loadHub(hubQuery || undefined)}
-                  >
+                  <Button type="submit" icon={<Search size={15} aria-hidden="true" />} loading={hubLoading}>
                     {t("搜索")}
                   </Button>
-                </Inline>
-                <List
-                  size="small"
-                  loading={hubLoading}
-                  dataSource={hub}
-                  locale={{
-                    emptyText: (
-                      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("市场里没有技能包。")} />
-                    ),
-                  }}
-                  renderItem={(entry) => (
-                    <List.Item
-                      actions={[
-                        <Button
-                          key="install"
-                          size="small"
-                          disabled={!canManage || busy || entry.installed}
-                          onClick={() => void installHub(entry)}
-                        >
-                          {entry.installed ? t("已装上") : t("装上")}
-                        </Button>,
-                      ]}
-                    >
-                      <List.Item.Meta
-                        title={entry.name}
-                        description={
-                          <>
-                            {entry.description || t("（无描述）")}
-                            {entry.resources.length ? ` · ${entry.resources.length} ${t("个资源文件")}` : ""}
-                          </>
-                        }
-                      />
-                    </List.Item>
-                  )}
-                />
+                </form>
+                <div className="skill-package-results">
+                  <List
+                    size="small"
+                    loading={hubLoading}
+                    dataSource={hub}
+                    locale={{
+                      emptyText: (
+                        <Empty
+                          className="skill-package-empty"
+                          image={Empty.PRESENTED_IMAGE_SIMPLE}
+                          description={t("市场里没有技能包。")}
+                        />
+                      ),
+                    }}
+                    renderItem={(entry) => (
+                      <List.Item
+                        actions={[
+                          <Button
+                            key="install"
+                            size="small"
+                            disabled={!canManage || busy || entry.installed}
+                            onClick={() => void installHub(entry)}
+                          >
+                            {entry.installed ? t("已装上") : t("装上")}
+                          </Button>,
+                        ]}
+                      >
+                        <List.Item.Meta
+                          title={entry.name}
+                          description={
+                            <>
+                              {entry.description || t("（无描述）")}
+                              {entry.resources.length
+                                ? ` · ${entry.resources.length} ${t("个资源文件")}`
+                                : ""}
+                            </>
+                          }
+                        />
+                      </List.Item>
+                    )}
+                  />
+                </div>
                 {packages.length > 0 && (
                   <>
                     <Heading level={5}>{t("已安装的技能包")}</Heading>
@@ -461,12 +466,11 @@ export function SkillsPanel({
             icon: <Link className="workspace-tab-icon" aria-hidden="true" />,
             label: t("Agent 技能绑定"),
             children: (
-              <Card
-                size="small"
-                extra={
+              <Card size="small">
+                <div className="skill-bindings-lead">
+                  <Info size={14} aria-hidden="true" />
                   <Text type="secondary">{t("停用技能后，已有绑定会保留，Agent 运行时会跳过该技能。")}</Text>
-                }
-              >
+                </div>
                 <Select
                   id="skill-agent"
                   className="skill-agent-select"

@@ -24,6 +24,8 @@ from .lifecycle import (
 _REMOTE_ALIASES = {
     "agent": "agents",
     "connector": "connectors",
+    "model": "models",
+    "skill": "skills",
     "workflows": "workflow",
 }
 

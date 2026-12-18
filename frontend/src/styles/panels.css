@@ -1840,7 +1840,9 @@ button.artifact-thumb:hover {
   overflow: visible;
 }
 .workspace-tabs .ui-tabs-pane > .ui-card > .ui-card-head {
-  padding: 0 var(--workspace-padding);
+  /* 页签面板里卡片被压平后，头部仍要保留上下留白：
+     否则带 title 的卡片（如工作流「执行」页）标题会贴着上边框、下边框紧压文字。 */
+  padding: 12px var(--workspace-padding);
   background: transparent;
 }
 .workspace-tabs .ui-tabs-pane > .ui-card > .ui-card-body {

@@ -148,6 +148,81 @@ class Client:
         return self.request("GET", f"/usage/overview?days={days}")
 
     # -- 连接器 ---------------------------------------------------------
+    def enabled_models(self) -> list[str]:
+        return self.request("GET", "/models/enabled")["models"]
+
+    def discover_models(self) -> list[str]:
+        return self.request("GET", "/models/discovery")["models"]
+
+    def list_model_providers(self) -> list[dict[str, Any]]:
+        return self.request("GET", "/models/providers")
+
+    def list_model_presets(self) -> list[dict[str, Any]]:
+        return self.request("GET", "/models/presets")
+
+    def default_model(self) -> dict[str, Any]:
+        return self.request("GET", "/models/default")
+
+    def set_default_model(self, model: str) -> dict[str, Any]:
+        return self.request("PUT", "/models/default", {"model": model})
+
+    def save_model_provider(
+        self,
+        provider_id: str,
+        *,
+        name: str,
+        base_url: str,
+        api_key: str | None = None,
+        enabled: bool = False,
+        models: list[str] | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "name": name,
+            "base_url": base_url,
+            "enabled": enabled,
+            "models": models or [],
+        }
+        if api_key is not None:
+            body["api_key"] = api_key
+        return self.request("PUT", f"/models/providers/{provider_id}", body)
+
+    def test_model_provider(self, provider_id: str) -> list[str]:
+        return self.request("POST", f"/models/providers/{provider_id}/test")["models"]
+
+    def list_skills(self, *, offset: int = 0, limit: int = 50) -> dict[str, Any]:
+        return self.request("GET", f"/skills?offset={offset}&limit={limit}")
+
+    def get_skill(self, skill_id: str) -> dict[str, Any]:
+        return self.request("GET", f"/skills/{skill_id}")
+
+    def create_skill(
+        self,
+        name: str,
+        instructions: str,
+        *,
+        description: str = "",
+        enabled: bool = True,
+    ) -> dict[str, Any]:
+        return self.request(
+            "POST",
+            "/skills",
+            {
+                "name": name,
+                "description": description,
+                "instructions": instructions,
+                "enabled": enabled,
+            },
+        )
+
+    def import_skill(self, markdown: str) -> dict[str, Any]:
+        return self.request("POST", "/skills/import", {"markdown": markdown})
+
+    def update_skill(self, skill_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+        return self.request("PATCH", f"/skills/{skill_id}", patch)
+
+    def delete_skill(self, skill_id: str) -> None:
+        self.request("DELETE", f"/skills/{skill_id}")
+
     def list_connectors(self) -> list[dict[str, Any]]:
         """连接器目录（随服务端版本发布）。"""
         return self.request("GET", "/connectors/catalog")["connectors"]

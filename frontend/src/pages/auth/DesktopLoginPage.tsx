@@ -238,14 +238,7 @@ export function DesktopLoginPage() {
                       />
                     </FormItem>
                   </div>
-                  <Button
-                    type="primary"
-                    htmlType="submit"
-                    block
-                    loading={busy}
-                    size="large"
-                    style={{marginTop: 18}}
-                  >
+                  <Button type="primary" htmlType="submit" block loading={busy} style={{marginTop: 18}}>
                     {t("登录")}
                   </Button>
                 </form>
@@ -258,7 +251,6 @@ export function DesktopLoginPage() {
                   block
                   loading={ssoBusy}
                   disabled={!oidcConfigured}
-                  size="large"
                   icon={<LogIn size={17} />}
                   onClick={() => void loginWithOidc()}
                 >
