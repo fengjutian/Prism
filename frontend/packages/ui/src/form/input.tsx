@@ -24,6 +24,7 @@ function InputBase({
   value,
   onChange,
   onPressEnter,
+  hidden,
   ...rest
 }: InputProps) {
   const [inner, setInner] = useState(value ?? "");
@@ -34,10 +35,11 @@ function InputBase({
     onChange?.({target: {value: ""}} as ChangeEvent<HTMLInputElement>);
   };
   return (
-    <span className={cx("ui-input-wrap", `ui-input-${size}`, className)} style={style}>
+    <span hidden={hidden} className={cx("ui-input-wrap", `ui-input-${size}`, className)} style={style}>
       {prefix && <span className="ui-input-prefix">{prefix}</span>}
       <input
         {...rest}
+        hidden={hidden}
         className="ui-input"
         value={current}
         onKeyDown={(event) => {
