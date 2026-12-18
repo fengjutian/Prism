@@ -80,7 +80,7 @@ export function dataUrlForBytes(bytes: Uint8Array, mime: string): string {
   return `data:${mime};base64,${base64(bytes)}`;
 }
 
-function createLoader(agentId: string) {
+function createLoader(load: (path: string) => Promise<Blob | null>) {
   const blobs = new Map<string, Promise<Blob | null>>();
   let requests = 0;
   let bytes = 0;
@@ -90,7 +90,7 @@ function createLoader(agentId: string) {
     if (cached) return cached;
     if (requests >= MAX_ASSETS) return Promise.resolve(null);
     requests += 1;
-    const task = api.workspaceFile(agentId, path).catch(() => null);
+    const task = load(path).catch(() => null);
     blobs.set(path, task);
     return task;
   }
@@ -142,14 +142,17 @@ async function inlineCss(
 /**
  * 生成可以直接塞进 sandbox iframe 的 HTML。
  *
- * 关键点是把相对资源（样式、脚本、图片、字体）从工作区读出来换成 data URL：
+ * 关键点是把相对资源（样式、脚本、图片、字体）读出来换成 data URL：
  * iframe 用 `srcDoc` 渲染，没有可用的 base URL，不内联就全是 404。
  * 远程 http(s) 地址原样保留，由浏览器自己加载。
+ *
+ * 没有本地资源加载器时（例如爬虫保存的原始 HTML），可通过 baseUrl 保留相对引用的原站点基准。
  */
-export async function buildWorkspaceHtmlPreview(
-  agentId: string,
+export async function buildHtmlPreview(
   htmlPath: string,
   html: string,
+  loadAsset: ((path: string) => Promise<Blob | null>) | null = null,
+  baseUrl?: string,
 ): Promise<string> {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const head = doc.head;
@@ -164,14 +167,17 @@ export async function buildWorkspaceHtmlPreview(
 
   // 页面里的链接点开时不要顶掉预览本身，统一开新窗口。
   const base = doc.querySelector("base");
-  if (base) base.setAttribute("target", "_blank");
-  else {
+  if (base) {
+    base.setAttribute("target", "_blank");
+    if (baseUrl) base.setAttribute("href", baseUrl);
+  } else {
     const element = doc.createElement("base");
     element.setAttribute("target", "_blank");
+    if (baseUrl) element.setAttribute("href", baseUrl);
     head.prepend(element);
   }
 
-  const loader = createLoader(agentId);
+  const loader = createLoader(loadAsset ?? (() => Promise.resolve(null)));
   const jobs: Promise<void>[] = [];
   const inlineAttribute = (element: Element, attribute: string) => {
     const value = element.getAttribute(attribute);
@@ -209,4 +215,8 @@ export async function buildWorkspaceHtmlPreview(
 
   await Promise.all(jobs);
   return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
+}
+
+export function buildWorkspaceHtmlPreview(agentId: string, htmlPath: string, html: string): Promise<string> {
+  return buildHtmlPreview(htmlPath, html, (path) => api.workspaceFile(agentId, path));
 }

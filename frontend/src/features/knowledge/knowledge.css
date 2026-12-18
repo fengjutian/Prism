@@ -250,6 +250,12 @@
 .knowledge-document-name .ui-text-ellipsis {
   max-width: 100%;
 }
+.knowledge-document-time {
+  display: inline-block;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .knowledge-document-actions {
   display: flex;
   flex-wrap: nowrap;

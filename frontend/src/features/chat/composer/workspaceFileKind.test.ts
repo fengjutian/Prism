@@ -1,6 +1,9 @@
 import {describe, expect, it} from "vitest";
 import {
   fileAccent,
+  formatJsonl,
+  formatPreviewContent,
+  isJsonlFile,
   isTextFile,
   languageLabel,
   looksBinary,
@@ -31,6 +34,36 @@ describe("工作目录文件类型判断", () => {
     expect(workspaceLanguage("archive.xyz")).toBe("plaintext");
     expect(languageLabel("typescript")).toBe("TypeScript");
     expect(languageLabel("unknown-lang")).toBe("unknown-lang");
+  });
+
+  it("JSONL / NDJSON 作为带 JSON 高亮的文本文件", () => {
+    expect(isTextFile("manifest.jsonl")).toBe(true);
+    expect(isTextFile("events.ndjson")).toBe(true);
+    expect(workspaceLanguage("manifest.jsonl")).toBe("json");
+    expect(workspaceLanguage("events.ndjson")).toBe("json");
+    expect(isJsonlFile("manifest.jsonl")).toBe(true);
+    expect(isJsonlFile("manifest.json")).toBe(false);
+  });
+
+  it("JSONL 每行格式化成独立 JSON，坏行原样保留", () => {
+    const formatted = formatJsonl('{"a":1,"b":[1,2]}\n\nnot-json\n{"c":3}\n');
+    expect(formatted).toContain('{\n  "a": 1,\n  "b": [\n    1,\n    2\n  ]\n}');
+    expect(formatted).toContain("not-json");
+    expect(formatted.split("\n\n")).toHaveLength(3);
+    expect(formatPreviewContent("manifest.jsonl", '{"a":1}')).toBe('{\n  "a": 1\n}');
+    expect(formatPreviewContent("manifest.json", '{"a":1}')).toBe('{"a":1}');
+  });
+
+  it("HTML 源码按层级格式化，内联内容与脚本保持原样", () => {
+    const source =
+      '<!doctype html><html><head><meta charset="utf-8"><title>T</title></head><body><main><h1>Hello</h1><p>Hi <b>there</b></p><script>const a=1;</script></main></body></html>';
+    const formatted = formatPreviewContent("page.html", source);
+    expect(formatted).toContain("<!DOCTYPE html>");
+    expect(formatted).toContain('  <head>\n    <meta charset="utf-8">\n    <title>T</title>\n  </head>');
+    expect(formatted).toContain("      <h1>Hello</h1>");
+    expect(formatted).toContain("      <p>Hi <b>there</b></p>");
+    expect(formatted).toContain("      <script>const a=1;</script>");
+    expect(formatPreviewContent("manifest.json", '{"a":1}')).toBe('{"a":1}');
   });
 
   it("文件图标按语言分组", () => {

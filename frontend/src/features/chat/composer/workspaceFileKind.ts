@@ -1,4 +1,5 @@
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
+import {formatHtml} from "../../../shared/htmlFormat";
 
 /** 右侧编辑器怎么展示这个文件。`unknown` 需要读一小段字节再猜。 */
 export type WorkspaceFileKind = "image" | "text" | "unknown";
@@ -12,6 +13,8 @@ const TEXT_EXTENSIONS = new Set([
   "markdown",
   "mdx",
   "json",
+  "jsonl",
+  "ndjson",
   "jsonc",
   "json5",
   "yaml",
@@ -130,6 +133,8 @@ const LANGUAGE_BY_EXT: Record<string, string> = {
   mjs: "javascript",
   cjs: "javascript",
   json: "json",
+  jsonl: "json",
+  ndjson: "json",
   jsonc: "json",
   json5: "json",
   md: "markdown",
@@ -265,6 +270,34 @@ export function workspaceLanguage(path: string): string {
   const name = artifactFilename(path).toLowerCase();
   if (name === "dockerfile" || name.endsWith(".dockerfile")) return "dockerfile";
   return LANGUAGE_BY_EXT[extensionOf(name)] ?? "plaintext";
+}
+
+/** JSON Lines / NDJSON 按行解析，每行一个独立 JSON 值。 */
+export function isJsonlFile(path: string): boolean {
+  const extension = extensionOf(path);
+  return extension === "jsonl" || extension === "ndjson";
+}
+
+/** 把 JSONL 的每一行展开成格式化 JSON，无法解析的行原样保留。 */
+export function formatJsonl(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .filter((line) => line.trim())
+    .map((line) => {
+      try {
+        return JSON.stringify(JSON.parse(line), null, 2);
+      } catch {
+        return line;
+      }
+    })
+    .join("\n\n");
+}
+
+/** 预览时先格式化 JSONL / HTML，其它文件原样返回。 */
+export function formatPreviewContent(path: string, text: string): string {
+  if (isJsonlFile(path)) return formatJsonl(text);
+  if (isHtmlFile(path)) return formatHtml(text);
+  return text;
 }
 
 export function languageLabel(language: string): string {

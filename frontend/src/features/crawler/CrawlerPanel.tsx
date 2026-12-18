@@ -10,11 +10,13 @@ import {
   Select,
   Inline,
   Table,
+  Tabs,
   Tag,
   Tooltip,
+  UnstyledButton,
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
-import {BookPlus, Download, Eye, Play, Plus, RefreshCw, Square} from "lucide-react";
+import {BookPlus, Code2, Download, Eye, Play, Plus, RefreshCw, Square} from "lucide-react";
 import {Modal} from "@prism/ui";
 import {api, downloadCrawlFile} from "../../api";
 import type {
@@ -24,12 +26,14 @@ import type {
   CrawlJobStatus,
   CrawlPage,
   KnowledgeBase,
+  KnowledgeDocument,
 } from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
-import {workspaceLanguage} from "../chat/composer/workspaceFileKind";
+import {formatPreviewContent, isHtmlFile, workspaceLanguage} from "../chat/composer/workspaceFileKind";
+import {buildHtmlPreview} from "../chat/composer/htmlPreview";
 import "./crawler.css";
 
 const WorkspaceFileEditor = lazy(() => import("../chat/composer/WorkspaceFileEditor"));
@@ -64,6 +68,30 @@ function formatBytes(size: number): string {
   if (size < 1024) return `${size} B`;
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KiB`;
   return `${(size / 1024 / 1024).toFixed(1)} MiB`;
+}
+
+/** 爬虫文件在知识库里的位置：`pages/<host>/x` -> `crawler/<host>`，与任务 ID 无关。 */
+function knowledgeDestination(file: CrawlFile): {name: string; folderPath: string} {
+  const segments = file.path.replace(/^pages\//, "").split("/");
+  const name = segments.pop() ?? file.path;
+  return {name, folderPath: ["crawler", ...segments].join("/")};
+}
+
+/** 找出该知识库里之前从爬虫导入的文档，重新爬取后按文件名覆盖而不是重复新增。 */
+async function loadCrawlerKnowledgeDocuments(baseId: string): Promise<Map<string, KnowledgeDocument>> {
+  const existing = new Map<string, KnowledgeDocument>();
+  let offset = 0;
+  while (true) {
+    const page = await api.knowledgeDocuments(baseId, false, undefined, offset);
+    for (const document of page.items) {
+      const folder = document.folder_path ?? "";
+      if (folder !== "crawler" && !folder.startsWith("crawler/")) continue;
+      if (!existing.has(document.name)) existing.set(document.name, document);
+    }
+    offset += page.items.length;
+    if (!page.items.length || offset >= page.total) break;
+  }
+  return existing;
 }
 
 function seedLabel(job: CrawlJob): string {
@@ -118,7 +146,13 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [preview, setPreview] = useState<{path: string; content: string; loading: boolean} | null>(null);
+  const [preview, setPreview] = useState<{
+    path: string;
+    content: string;
+    loading: boolean;
+    html?: string;
+  } | null>(null);
+  const [previewMode, setPreviewMode] = useState<"code" | "preview">("code");
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[] | null>(null);
   const [knowledgeTargets, setKnowledgeTargets] = useState<CrawlFile[]>([]);
@@ -194,10 +228,16 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
     if (!selectedId) return;
     const jobId = selectedId;
     setPreview({path: file.path, content: "", loading: true});
+    setPreviewMode("code");
     try {
       const content = await api.crawlFileText(jobId, file.path);
+      let html: string | undefined;
+      if (isHtmlFile(file.path)) {
+        const page = detail?.pages?.find((item) => item.html_path === file.path);
+        html = await buildHtmlPreview(file.path, content, null, page?.final_url || page?.url);
+      }
       setPreview((current) =>
-        current && current.path === file.path ? {...current, content, loading: false} : current,
+        current && current.path === file.path ? {...current, content, loading: false, html} : current,
       );
     } catch (err) {
       setPreview(null);
@@ -226,24 +266,36 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
     if (!targets.length) return;
     const jobId = selectedId;
     const baseId = knowledgeId;
-    const jobFolder = `crawler/${jobId.slice(0, 8)}`;
     setKnowledgeBusy(true);
     setKnowledgeProgress({done: 0, total: targets.length});
+    let existingDocuments: Map<string, KnowledgeDocument>;
+    try {
+      existingDocuments = await loadCrawlerKnowledgeDocuments(baseId);
+    } catch (err) {
+      setKnowledgeBusy(false);
+      setKnowledgeProgress(null);
+      onError(err);
+      return;
+    }
     let done = 0;
     let failed = 0;
+    let updated = 0;
     for (const file of targets) {
       try {
         const content = await api.crawlFileText(jobId, file.path);
         if (content.trim()) {
-          const segments = file.path.replace(/^pages\//, "").split("/");
-          const name = segments.pop() ?? file.path;
-          const folderPath = [jobFolder, ...segments].join("/");
-          if (/\.html?$/i.test(file.path)) {
-            await api.uploadKnowledgeDocument(
-              baseId,
-              new File([content], name, {type: "text/html"}),
-              folderPath,
-            );
+          const {name, folderPath} = knowledgeDestination(file);
+          const isHtml = /\.html?$/i.test(file.path);
+          const upload = new File([content], name, {type: isHtml ? "text/html" : "text/plain"});
+          const previous = existingDocuments.get(name);
+          if (previous) {
+            await api.replaceKnowledgeDocument(baseId, previous.id, upload);
+            if ((previous.folder_path ?? "") !== folderPath) {
+              await api.moveKnowledgeDocument(baseId, previous.id, folderPath);
+            }
+            updated += 1;
+          } else if (isHtml) {
+            await api.uploadKnowledgeDocument(baseId, upload, folderPath);
           } else {
             await api.addKnowledgeDocument(baseId, {name, content, folder_path: folderPath});
           }
@@ -261,7 +313,13 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       return;
     }
     setKnowledgeOpen(false);
-    useUi.getState().setNotice(t("已将 {0} 个文档加入知识库", done));
+    useUi
+      .getState()
+      .setNotice(
+        updated > 0
+          ? t("已更新 {0} 个文档，新增 {1} 个", updated, done - updated)
+          : t("已将 {0} 个文档加入知识库", done),
+      );
   }
 
   const polling = useMemo(
@@ -364,8 +422,12 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       title: t("创建时间"),
       dataIndex: "created_at",
       key: "created_at",
-      width: 160,
-      render: (value: string) => time(value, locale),
+      width: 184,
+      render: (value: string) => (
+        <time className="crawler-time" dateTime={value}>
+          {time(value, locale)}
+        </time>
+      ),
     },
     {
       title: t("操作"),
@@ -695,50 +757,67 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
               </div>
             </div>
             {detail.error && <Alert type="error" showIcon message={detail.error} />}
-            <div className="crawler-pages">
-              <h3>{t("页面记录")}</h3>
-              <Table
-                columns={pageColumns}
-                dataSource={detail.pages ?? []}
-                rowKey="url"
-                pagination={{pageSize: 8, pageSizeOptions: [8, 20, 50], client: true}}
-                locale={{
-                  emptyText: (
-                    <Empty
-                      description={t(
-                        detail.status === "succeeded"
-                          ? "本次没有页面进入记录，可能被 robots.txt 跳过。"
-                          : "任务完成后这里会显示每一页的抓取结果。",
-                      )}
-                    />
+            <Tabs
+              className="crawler-detail-tabs"
+              defaultActiveKey="pages"
+              items={[
+                {
+                  key: "pages",
+                  label: `${t("页面记录")} (${detail.pages?.length ?? 0})`,
+                  children: (
+                    <div className="crawler-pages">
+                      <Table
+                        columns={pageColumns}
+                        dataSource={detail.pages ?? []}
+                        rowKey="url"
+                        pagination={{pageSize: 8, pageSizeOptions: [8, 20, 50], client: true}}
+                        locale={{
+                          emptyText: (
+                            <Empty
+                              description={t(
+                                detail.status === "succeeded"
+                                  ? "本次没有页面进入记录，可能被 robots.txt 跳过。"
+                                  : "任务完成后这里会显示每一页的抓取结果。",
+                              )}
+                            />
+                          ),
+                        }}
+                      />
+                    </div>
                   ),
-                }}
-              />
-            </div>
-            <div className="crawler-detail-grid">
-              <div>
-                <h3>{t("抓取日志")}</h3>
-                <pre className="crawler-log">{detail.log_tail || t("暂无日志")}</pre>
-              </div>
-              <div>
-                <div className="crawler-files-head">
-                  <h3>{t("本地文件")}</h3>
-                  <Button
-                    size="small"
-                    icon={<BookPlus size={14} aria-hidden="true" />}
-                    onClick={() => void openKnowledgeImport()}
-                  >
-                    {t("加入知识库")}
-                  </Button>
-                </div>
-                <Table
-                  columns={fileColumns}
-                  dataSource={detail.files}
-                  rowKey="path"
-                  locale={{emptyText: <Empty description={t("运行后这里会出现 HTML / 文本 / manifest")} />}}
-                />
-              </div>
-            </div>
+                },
+                {
+                  key: "logs",
+                  label: t("抓取日志"),
+                  children: <pre className="crawler-log">{detail.log_tail || t("暂无日志")}</pre>,
+                },
+                {
+                  key: "files",
+                  label: `${t("本地文件")} (${detail.files.length})`,
+                  children: (
+                    <div className="crawler-files-panel">
+                      <div className="crawler-files-actions">
+                        <Button
+                          size="small"
+                          icon={<BookPlus size={14} aria-hidden="true" />}
+                          onClick={() => void openKnowledgeImport()}
+                        >
+                          {t("加入知识库")}
+                        </Button>
+                      </div>
+                      <Table
+                        columns={fileColumns}
+                        dataSource={detail.files}
+                        rowKey="path"
+                        locale={{
+                          emptyText: <Empty description={t("运行后这里会出现 HTML / 文本 / manifest")} />,
+                        }}
+                      />
+                    </div>
+                  ),
+                },
+              ]}
+            />
             <p className="crawler-output">
               {t("输出目录：")}
               <code>{detail.output_dir}</code>
@@ -819,18 +898,53 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
         width={960}
       >
         {preview && (
-          <div className="crawler-file-preview">
-            {preview.loading ? (
-              <div className="crawler-drawer-loading">{t("加载中…")}</div>
-            ) : (
-              <Suspense fallback={<div className="crawler-drawer-loading">{t("加载中…")}</div>}>
-                <WorkspaceFileEditor
-                  value={preview.content}
-                  language={workspaceLanguage(preview.path)}
-                  wordWrap
-                />
-              </Suspense>
+          <div className="crawler-preview">
+            {!preview.loading && isHtmlFile(preview.path) && (
+              <div className="crawler-preview-toolbar">
+                <div className="crawler-view-toggle">
+                  <UnstyledButton
+                    type="button"
+                    className={previewMode === "code" ? "is-active" : ""}
+                    aria-pressed={previewMode === "code"}
+                    onClick={() => setPreviewMode("code")}
+                  >
+                    <Code2 size={13} aria-hidden="true" /> {t("代码")}
+                  </UnstyledButton>
+                  <UnstyledButton
+                    type="button"
+                    className={previewMode === "preview" ? "is-active" : ""}
+                    aria-pressed={previewMode === "preview"}
+                    onClick={() => setPreviewMode("preview")}
+                  >
+                    <Eye size={13} aria-hidden="true" /> {t("预览")}
+                  </UnstyledButton>
+                </div>
+              </div>
             )}
+            <div className="crawler-file-preview">
+              {preview.loading ? (
+                <div className="crawler-drawer-loading">{t("加载中…")}</div>
+              ) : isHtmlFile(preview.path) && previewMode === "preview" ? (
+                preview.html ? (
+                  <iframe
+                    className="crawler-preview-frame"
+                    title={`${preview.path} · ${t("预览")}`}
+                    sandbox="allow-scripts allow-popups"
+                    srcDoc={preview.html}
+                  />
+                ) : (
+                  <div className="crawler-drawer-loading">{t("加载中…")}</div>
+                )
+              ) : (
+                <Suspense fallback={<div className="crawler-drawer-loading">{t("加载中…")}</div>}>
+                  <WorkspaceFileEditor
+                    value={formatPreviewContent(preview.path, preview.content)}
+                    language={workspaceLanguage(preview.path)}
+                    wordWrap
+                  />
+                </Suspense>
+              )}
+            </div>
           </div>
         )}
       </Modal>

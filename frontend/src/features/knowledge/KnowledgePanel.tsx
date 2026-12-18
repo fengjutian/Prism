@@ -567,13 +567,17 @@ export function KnowledgePanel({
       title: t("时间"),
       dataIndex: "created_at",
       key: "created_at",
-      width: 170,
-      render: (value: string) => <Text type="secondary">{time(value, language)}</Text>,
+      width: 184,
+      render: (value: string) => (
+        <time className="knowledge-document-time" dateTime={value}>
+          {time(value, language)}
+        </time>
+      ),
     },
     {
       title: "",
       key: "actions",
-      width: 224,
+      width: 280,
       align: "right",
       render: (_, item) => (
         <div className="knowledge-document-actions">
@@ -1101,7 +1105,7 @@ export function KnowledgePanel({
                 dataSource={shownDocuments}
                 loading={loading}
                 pagination={false}
-                scroll={{x: 720}}
+                scroll={{x: 820}}
                 rowClassName={(item) => (focusedHere?.document.id === item.id ? "search-match" : "")}
                 locale={{
                   emptyText: (

@@ -25,6 +25,7 @@ import type {WorkspaceEntry} from "../../../types";
 import {buildWorkspaceHtmlPreview} from "./htmlPreview";
 import {
   fileAccent,
+  formatPreviewContent,
   isHtmlFile,
   languageLabel,
   looksBinary,
@@ -424,7 +425,11 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
           </div>
         }
       >
-        <WorkspaceFileEditor value={file.text} language={file.language} wordWrap={wordWrap} />
+        <WorkspaceFileEditor
+          value={formatPreviewContent(selected.path, file.text)}
+          language={file.language}
+          wordWrap={wordWrap}
+        />
       </Suspense>
     );
   }

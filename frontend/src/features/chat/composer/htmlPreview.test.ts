@@ -1,6 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {api} from "../../../api";
 import {
+  buildHtmlPreview,
   buildWorkspaceHtmlPreview,
   dataUrlForBytes,
   mimeTypeForPath,
@@ -72,5 +73,16 @@ describe("工作区 HTML 预览", () => {
     const css = atob(cssData ?? "");
     expect(css).toContain('url("data:image/png;base64,');
     expect(output).toContain("data:image/png;base64,");
+  });
+
+  it("没有本地资源加载器时保留相对引用，并用 baseUrl 作为基准", async () => {
+    const output = await buildHtmlPreview(
+      "pages/about.html",
+      '<html><head></head><body><img src="img/logo.png"></body></html>',
+      null,
+      "https://example.com/about",
+    );
+    expect(output).toContain('<base target="_blank" href="https://example.com/about">');
+    expect(output).toContain('src="img/logo.png"');
   });
 });

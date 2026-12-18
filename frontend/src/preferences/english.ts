@@ -100,6 +100,7 @@ export const english = new Map<string, string>([
   ["正在导入 {0} / {1}", "Importing {0} / {1}"],
   ["导入完成：成功 {0} 个，失败 {1} 个", "Import finished: {0} succeeded, {1} failed"],
   ["已将 {0} 个文档加入知识库", "Added {0} documents to the knowledge base"],
+  ["已更新 {0} 个文档，新增 {1} 个", "Updated {0} documents, added {1}"],
   ["正在调用工具 {0}", "Calling {0}"],
   ["工具 {0} 已返回 · {1}", "{0} returned · {1}"],
   ["Prism · Agent 等你回答", "Prism · Agent needs your input"],
