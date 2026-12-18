@@ -296,7 +296,7 @@ export function ChatComposer({
           <FolderOpen size={14} aria-hidden="true" />
           <span className="composer-workdir-path-text">{workDirectory}</span>
           {onRemoveWorkDirectory && (
-            <button
+            <UnstyledButton
               type="button"
               className="composer-workdir-remove"
               aria-label={t("移除工作目录")}
@@ -304,7 +304,7 @@ export function ChatComposer({
               onClick={onRemoveWorkDirectory}
             >
               <X size={13} aria-hidden="true" />
-            </button>
+            </UnstyledButton>
           )}
         </div>
       )}

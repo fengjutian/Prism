@@ -1,3 +1,4 @@
+import json
 import os
 from uuid import uuid4
 
@@ -31,6 +32,25 @@ def test_reads_text_from_selected_directory(folder):
     (folder / "docs").mkdir()
     (folder / "docs" / "note.md").write_text("你好", encoding="utf-8")
     assert read_local_file({"path": "docs/note.md"})["text"] == "你好"
+
+
+def test_agent_directories_are_isolated(tmp_path, monkeypatch):
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    (first / "note.txt").write_text("first", encoding="utf-8")
+    (second / "note.txt").write_text("second", encoding="utf-8")
+    config = tmp_path / "local-directory.txt"
+    config.write_text(json.dumps({"agent-1": str(first), "agent-2": str(second)}), encoding="utf-8")
+    monkeypatch.setattr(settings, "local_directory_config_file", str(config))
+
+    first_grant = local_directory_grant_key("agent-1")
+    second_grant = local_directory_grant_key("agent-2")
+
+    assert first_grant != second_grant
+    assert read_local_file({"path": "note.txt"}, grant_key=first_grant)["text"] == "first"
+    assert read_local_file({"path": "note.txt"}, grant_key=second_grant)["text"] == "second"
 
 
 @pytest.mark.parametrize(
