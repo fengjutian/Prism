@@ -339,16 +339,18 @@ export function OrganizationPanel({
             children: (
               <div className="workspace-tabs-pane">
                 {canManage ? (
-                  <Inline.Compact style={{width: "100%", marginBottom: 14}}>
+                  <div className="organization-member-form">
                     <Input
+                      aria-label={t("成员标识")}
                       value={subject}
                       onChange={(event) => setSubject(event.target.value)}
+                      onPressEnter={() => void addMember()}
                       placeholder={t("成员标识，例如 oidc:user-1")}
                     />
                     <Select
+                      aria-label={t("角色")}
                       value={role}
                       onChange={(next) => setRole(next as Role)}
-                      style={{width: 120}}
                       options={ROLES.map((option) => ({value: option, label: option}))}
                     />
                     <Button
@@ -358,7 +360,7 @@ export function OrganizationPanel({
                     >
                       {t("加入")}
                     </Button>
-                  </Inline.Compact>
+                  </div>
                 ) : (
                   <Text type="secondary">{t("当前角色无权管理成员（需要 admin）。")}</Text>
                 )}

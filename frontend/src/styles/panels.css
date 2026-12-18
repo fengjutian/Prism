@@ -1221,6 +1221,11 @@ button.artifact-thumb:hover {
 .workspace-page:has(> .ui-card:first-child) {
   padding: 0;
 }
+/* 卡片作为页面主体时高度由内容撑开，内容少的页面下方会露出页面底色。
+   页面底色跟随卡片用 surface，整页保持一块白底，不再出现灰色空区。 */
+.workspace-page:has(> .ui-card:first-child) {
+  background: var(--surface);
+}
 /* 贴边以后，页面级外框再画边框和圆角会在四角露出灰底，统一压平。 */
 .workspace-page:has(> .workspace-tabs:first-child) > .workspace-tabs,
 .workspace-page:has(> .ui-card:first-child) > .ui-card,

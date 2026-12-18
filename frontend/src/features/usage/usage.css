@@ -2,6 +2,23 @@
   display: grid;
   gap: 16px;
   grid-template-rows: auto minmax(160px, 1fr);
+  /* 整页铺成白底，卡片间不再露出灰色页面底色 */
+  background: var(--surface);
+}
+/* 用量页的卡片、页签、表格统一压平：白底、直角、无阴影 */
+.usage-page > .ui-card,
+.usage-page > .workspace-tabs,
+.usage-page .ui-card,
+.usage-page .ui-table-wrap,
+.usage-page .ui-table,
+.usage-page .ui-alert {
+  border-radius: 0;
+  background-color: var(--surface);
+  box-shadow: none;
+}
+.usage-page .ui-tabs-nav,
+.usage-page .ui-tabs-content {
+  border-radius: 0;
 }
 .usage-page > * {
   min-width: 0;
@@ -112,7 +129,7 @@
 }
 .usage-breakdown .ui-table-wrap {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 0;
   overflow: hidden;
 }
 .usage-breakdown .ui-table th {

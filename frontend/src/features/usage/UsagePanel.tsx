@@ -330,7 +330,11 @@ export function UsagePanel({onError}: {onError: (err: unknown) => void}) {
                     rowKey="key"
                     size="small"
                     dataSource={periods}
-                    pagination={false}
+                    pagination={{
+                      pageSize: 10,
+                      pageSizeOptions: [10, 20, 50],
+                      showTotal: (total) => t("共 {0} 条", total),
+                    }}
                     scroll={{x: 760}}
                     columns={[
                       {title: t("统计周期"), dataIndex: "key"},
@@ -370,7 +374,11 @@ export function UsagePanel({onError}: {onError: (err: unknown) => void}) {
                     columns={columns}
                     dataSource={breakdown}
                     loading={loading}
-                    pagination={false}
+                    pagination={{
+                      pageSize: 10,
+                      pageSizeOptions: [10, 20, 50],
+                      showTotal: (total) => t("共 {0} 条", total),
+                    }}
                     scroll={{x: 820}}
                     locale={{
                       emptyText: (

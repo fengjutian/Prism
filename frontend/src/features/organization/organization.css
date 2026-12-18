@@ -4,6 +4,35 @@
   max-width: 840px;
 }
 
+/* 成员管理：添加成员表单保持单行，输入框占满剩余宽度，角色与按钮靠右对齐。 */
+.organization-member-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.organization-member-form > .ui-input-wrap {
+  flex: 1 1 240px;
+  width: auto;
+  min-width: 0;
+}
+
+.organization-member-form > .ui-select {
+  flex: 0 0 132px;
+}
+
+.organization-member-form > .ui-button {
+  flex: none;
+}
+
+@media (max-width: 520px) {
+  .organization-member-form > .ui-input-wrap {
+    flex-basis: 100%;
+  }
+}
+
 .organization-tenant-pane > .ui-descriptions,
 .organization-tenant-provision {
   margin: 0;

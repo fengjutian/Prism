@@ -78,10 +78,26 @@
   max-width: min(100%, 946px);
   padding-inline-end: 32px;
 }
-.chat-reply-with-tools > .chat-tool-toggle {
+.chat-reply-with-tools > .chat-reply-tools {
   position: absolute;
   inset-block-start: 22px;
   inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ui-modal.chat-reply-fullscreen {
+  height: 80vh;
+  max-height: 80vh;
+}
+.chat-reply-fullscreen .ui-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 24px;
+}
+.chat-reply-fullscreen-body {
+  min-width: 0;
 }
 .chat-message-list .cs-message__content {
   margin-top: 0;

@@ -45,6 +45,7 @@ import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
 import {ChatMessages} from "./messages/ChatMessages";
 import {ReplyActions} from "./messages/ReplyActions";
+import {ReplyFullscreenButton} from "./messages/ReplyFullscreen";
 import {ToolResultView} from "./messages/toolRenderers";
 import {SlashResultCard} from "./slash/SlashResultCard";
 import {ConversationHistory} from "./history/ConversationHistory";
@@ -321,6 +322,9 @@ export function ChatPanel({
   }, [conversation?.id]);
   // 工具结果要带完整载荷才能画表格/键值表，摘要串撑不起来，所以直接读 store。
   const streamToolResults = useChat((state) => state.streamToolResults);
+  const lastMessage = messages.at(-1);
+  const latestReplyContent = streamText || (lastMessage?.role === "assistant" ? lastMessage.content : "");
+  const hasToolActivity = streamTools.length > 0 || streamToolResults.length > 0;
   const slashResults = useChat((state) => state.slashResults);
   const removeSlashResult = useChat((state) => state.removeSlashResult);
   const slashRunning = useChat((state) => state.slashRunning);
@@ -622,72 +626,79 @@ export function ChatPanel({
               streamLogs={streamLogs}
               renderActions={renderReplyActions}
               latestReplyTools={
-                (streamTools.length > 0 || streamToolResults.length > 0) && (
+                (hasToolActivity || latestReplyContent.trim()) && (
                   <>
-                    <UnstyledButton
-                      type="button"
-                      className="chat-tool-toggle"
-                      aria-label={t("工具调用")}
-                      aria-haspopup="dialog"
-                      title={t("工具调用")}
-                      onClick={() => setToolDrawerConversationId(conversation.id)}
-                    >
-                      <Wrench size={15} aria-hidden="true" />
-                    </UnstyledButton>
-                    <Drawer
-                      title={t("工具调用")}
-                      placement="right"
-                      className="tool-call-drawer"
-                      open={toolDrawerConversationId === conversation.id}
-                      onClose={() => setToolDrawerConversationId(null)}
-                    >
-                      <Collapse
-                        className="tool-call-collapse"
-                        items={[...streamToolResults].reverse().map((entry, index) => ({
-                          key: `${entry.completedAt}-${index}`,
-                          label: (
-                            <span className="tool-call-summary">
-                              <span className="tool-call-main">
-                                <strong>{entry.tool}</strong>
-                                <Tag
-                                  color={
-                                    entry.status === "succeeded"
-                                      ? "success"
-                                      : ["failed", "error", "denied"].includes(entry.status)
-                                        ? "error"
-                                        : "default"
-                                  }
-                                >
-                                  {entry.status}
-                                </Tag>
-                              </span>
-                              <time dateTime={new Date(entry.completedAt).toISOString()}>
-                                {new Date(entry.completedAt).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                  second: "2-digit",
-                                })}
-                              </time>
-                            </span>
-                          ),
-                          children: (
-                            <ToolResultView
-                              tool={entry.tool}
-                              status={entry.status}
-                              result={entry.result}
-                              renderer={entry.renderer}
-                              errorCode={entry.errorCode}
-                              errorMessage={entry.errorMessage}
-                            />
-                          ),
-                        }))}
-                      />
-                      {busy && runProgress?.tool && !runProgress.status && (
-                        <p>
-                          {runProgress.tool} <Tag color="processing">{t("正在运行")}</Tag>
-                        </p>
+                    <div className="chat-reply-tools">
+                      {hasToolActivity && (
+                        <UnstyledButton
+                          type="button"
+                          className="chat-tool-toggle"
+                          aria-label={t("工具调用")}
+                          aria-haspopup="dialog"
+                          title={t("工具调用")}
+                          onClick={() => setToolDrawerConversationId(conversation.id)}
+                        >
+                          <Wrench size={15} aria-hidden="true" />
+                        </UnstyledButton>
                       )}
-                    </Drawer>
+                      <ReplyFullscreenButton content={latestReplyContent} />
+                    </div>
+                    {hasToolActivity && (
+                      <Drawer
+                        title={t("工具调用")}
+                        placement="right"
+                        className="tool-call-drawer"
+                        open={toolDrawerConversationId === conversation.id}
+                        onClose={() => setToolDrawerConversationId(null)}
+                      >
+                        <Collapse
+                          className="tool-call-collapse"
+                          items={[...streamToolResults].reverse().map((entry, index) => ({
+                            key: `${entry.completedAt}-${index}`,
+                            label: (
+                              <span className="tool-call-summary">
+                                <span className="tool-call-main">
+                                  <strong>{entry.tool}</strong>
+                                  <Tag
+                                    color={
+                                      entry.status === "succeeded"
+                                        ? "success"
+                                        : ["failed", "error", "denied"].includes(entry.status)
+                                          ? "error"
+                                          : "default"
+                                    }
+                                  >
+                                    {entry.status}
+                                  </Tag>
+                                </span>
+                                <time dateTime={new Date(entry.completedAt).toISOString()}>
+                                  {new Date(entry.completedAt).toLocaleTimeString([], {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                    second: "2-digit",
+                                  })}
+                                </time>
+                              </span>
+                            ),
+                            children: (
+                              <ToolResultView
+                                tool={entry.tool}
+                                status={entry.status}
+                                result={entry.result}
+                                renderer={entry.renderer}
+                                errorCode={entry.errorCode}
+                                errorMessage={entry.errorMessage}
+                              />
+                            ),
+                          }))}
+                        />
+                        {busy && runProgress?.tool && !runProgress.status && (
+                          <p>
+                            {runProgress.tool} <Tag color="processing">{t("正在运行")}</Tag>
+                          </p>
+                        )}
+                      </Drawer>
+                    )}
                   </>
                 )
               }
