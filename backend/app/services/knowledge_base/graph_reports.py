@@ -343,13 +343,17 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
     job.processed_chunks = 0
     job.entity_count = 0
     job.relation_count = 0
-    db.execute(
-        delete(KnowledgeGraphCommunity).where(
-            KnowledgeGraphCommunity.knowledge_base_id == base_id
-        )
+    existing_rows = list(
+        db.scalars(
+            select(KnowledgeGraphCommunity).where(
+                KnowledgeGraphCommunity.knowledge_base_id == base_id
+            )
+        ).all()
     )
-    db.commit()
+    existing = {(row.kind, row.community_key): row for row in existing_rows}
     if not communities:
+        for row in existing_rows:
+            db.delete(row)
         job.status = "succeeded"
         job.finished_at = now_utc()
         db.commit()
@@ -360,19 +364,34 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
     entity_total = 0
     relation_total = 0
     for community in communities:
-        summary = await summarize_community(db, model=model, community=community)
-        summaries.append((community, summary))
-        db.add(
-            KnowledgeGraphCommunity(
+        digest = _community_digest(community, model)
+        row = existing.get(("community", community.key))
+        if row is not None and row.input_digest == digest:
+            summary = row.summary
+        else:
+            summary = await summarize_community(db, model=model, community=community)
+        if row is None:
+            row = KnowledgeGraphCommunity(
                 knowledge_base_id=base_id,
                 kind="community",
                 community_key=community.key,
                 title=community.title,
                 summary=summary,
-                entity_count=len(community.entities),
-                relation_count=len(community.relations),
             )
-        )
+            db.add(row)
+        else:
+            row.title = community.title
+            row.summary = summary
+        row.sensitivity = community.sensitivity
+        row.level = 1
+        row.parent_key = _GLOBAL_KEY
+        row.entity_keys = sorted(community.entity_keys)
+        row.document_ids = sorted(community.document_ids)
+        row.chunk_ids = sorted(community.chunk_ids)
+        row.entity_count = len(community.entities)
+        row.relation_count = len(community.relations)
+        row.input_digest = digest
+        summaries.append((community, summary))
         entity_total += len(community.entities)
         relation_total += len(community.relations)
         job.processed_documents += 1
@@ -380,20 +399,46 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
         job.relation_count = relation_total
         db.commit()
 
-    global_summary = await summarize_global(
-        db, model=model, communities=communities, summaries=summaries
-    )
-    db.add(
-        KnowledgeGraphCommunity(
+    global_digest = _global_digest(communities, summaries, model)
+    global_row = existing.get(("global", _GLOBAL_KEY))
+    if global_row is not None and global_row.input_digest == global_digest:
+        global_summary = global_row.summary
+    else:
+        global_summary = await summarize_global(
+            db, model=model, communities=communities, summaries=summaries
+        )
+    if global_row is None:
+        global_row = KnowledgeGraphCommunity(
             knowledge_base_id=base_id,
             kind="global",
-            community_key="global",
+            community_key=_GLOBAL_KEY,
             title="知识库全局摘要",
             summary=global_summary,
-            entity_count=entity_total,
-            relation_count=relation_total,
         )
+        db.add(global_row)
+    else:
+        global_row.summary = global_summary
+    global_row.sensitivity = sensitivity.max_level(
+        *(community.sensitivity for community in communities)
     )
+    global_row.level = 0
+    global_row.parent_key = ""
+    global_row.entity_keys = []
+    global_row.document_ids = sorted(
+        {document_id for community in communities for document_id in community.document_ids}
+    )
+    global_row.chunk_ids = sorted(
+        {chunk_id for community in communities for chunk_id in community.chunk_ids}
+    )[:60]
+    global_row.entity_count = entity_total
+    global_row.relation_count = relation_total
+    global_row.input_digest = global_digest
+
+    keep = {("community", community.key) for community in communities}
+    keep.add(("global", _GLOBAL_KEY))
+    for key, row in existing.items():
+        if key not in keep:
+            db.delete(row)
     job.processed_documents += 1
     job.status = "succeeded"
     job.finished_at = now_utc()
@@ -401,15 +446,106 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
     return {"status": "succeeded"}
 
 
-def list_communities(db: Session, base_id: str) -> list[KnowledgeGraphCommunity]:
-    return list(
-        db.scalars(
-            select(KnowledgeGraphCommunity)
-            .where(KnowledgeGraphCommunity.knowledge_base_id == base_id)
-            .order_by(
-                KnowledgeGraphCommunity.kind.desc(),
-                KnowledgeGraphCommunity.entity_count.desc(),
-                KnowledgeGraphCommunity.community_key,
-            )
-        ).all()
+def list_communities(
+    db: Session,
+    base_id: str,
+    *,
+    principal: Principal | None = None,
+) -> list[KnowledgeGraphCommunity]:
+    allowed = (
+        abac.member_sensitivity_limit(db, principal)
+        if principal is not None
+        else sensitivity.HIGHEST
     )
+    rows = db.scalars(
+        select(KnowledgeGraphCommunity)
+        .where(KnowledgeGraphCommunity.knowledge_base_id == base_id)
+        .order_by(
+            KnowledgeGraphCommunity.level.asc(),
+            KnowledgeGraphCommunity.entity_count.desc(),
+            KnowledgeGraphCommunity.community_key,
+        )
+    ).all()
+    return [row for row in rows if not sensitivity.exceeds(row.sensitivity, allowed)]
+
+
+def search_communities(
+    db: Session,
+    base_id: str,
+    query: str,
+    *,
+    limit: int = 4,
+    principal: Principal | None = None,
+    allowed_document_ids: set[str] | None = None,
+) -> list[dict[str, object]]:
+    """按问题召回社区摘要；级别、来源文档集合都会在这里收口。"""
+    text = " ".join((query or "").split())
+    query_features = lexical_features(text)
+    if not query_features:
+        return []
+    allowed = (
+        abac.member_sensitivity_limit(db, principal)
+        if principal is not None
+        else sensitivity.HIGHEST
+    )
+    rows = db.scalars(
+        select(KnowledgeGraphCommunity).where(
+            KnowledgeGraphCommunity.knowledge_base_id == base_id
+        )
+    ).all()
+    scored: list[tuple[float, KnowledgeGraphCommunity]] = []
+    for row in rows:
+        if sensitivity.exceeds(row.sensitivity, allowed):
+            continue
+        document_ids = {str(item) for item in (row.document_ids or [])}
+        if (
+            allowed_document_ids is not None
+            and document_ids
+            and not document_ids.intersection(allowed_document_ids)
+        ):
+            continue
+        material = " ".join(
+            [
+                row.title,
+                row.summary,
+                *[str(item) for item in (row.entity_keys or [])],
+            ]
+        )
+        tokens = lexical_features(material)
+        if not tokens:
+            continue
+        overlap = len(query_features.intersection(tokens))
+        if overlap == 0:
+            continue
+        score = overlap / max(1.0, (len(query_features) * len(tokens)) ** 0.5)
+        if row.kind == "global":
+            score *= 0.6
+        scored.append((score, row))
+    scored.sort(
+        key=lambda item: (
+            -item[0],
+            0 if item[1].kind == "community" else 1,
+            -item[1].entity_count,
+            item[1].community_key,
+        )
+    )
+    return [
+        {
+            "id": row.id,
+            "kind": row.kind,
+            "community_key": row.community_key,
+            "title": row.title,
+            "summary": row.summary,
+            "entity_count": row.entity_count,
+            "relation_count": row.relation_count,
+            "sensitivity": row.sensitivity,
+            "level": row.level,
+            "parent_key": row.parent_key,
+            "entity_keys": list(row.entity_keys or []),
+            "document_ids": list(row.document_ids or []),
+            "chunk_ids": list(row.chunk_ids or []),
+            "created_at": row.created_at,
+            "score": score,
+        }
+        for score, row in scored[: max(1, limit)]
+    ]

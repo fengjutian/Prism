@@ -511,7 +511,7 @@ def graph_search(
     limit: int = MAX_FACTS,
     principal: Principal | None = None,
     labels: list[str] | None = None,
-    max_hops: int = 1,
+    max_hops: int = 2,
     category: str = "",
     source: str = "",
     document_id: str = "",

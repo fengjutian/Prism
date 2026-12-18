@@ -284,6 +284,8 @@ class KnowledgeGraphNode(BaseModel):
     type: str
     mentions: int
     degree: int
+    community_key: str = ""
+    community_title: str = ""
 
 
 class KnowledgeGraphEdge(BaseModel):
@@ -301,6 +303,13 @@ class KnowledgeGraphView(BaseModel):
 class KnowledgeGraphSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     limit: int = Field(default=8, ge=1, le=50)
+    max_hops: int = Field(default=2, ge=1, le=3)
+    labels: list[str] = Field(default_factory=list, max_length=20)
+    category: str = Field(default="", max_length=120)
+    source: str = Field(default="", max_length=500)
+    document_id: str = Field(default="", max_length=36)
+    created_after: UtcDatetime | None = None
+    created_before: UtcDatetime | None = None
 
 
 class KnowledgeGraphEntityRead(BaseModel):
@@ -319,6 +328,7 @@ class KnowledgeGraphRelationRead(BaseModel):
     strength: float = 5.0
     document_id: str = ""
     chunk_id: str = ""
+    hop: int = 1
 
 
 class KnowledgeGraphChunkRead(BaseModel):
@@ -329,11 +339,32 @@ class KnowledgeGraphChunkRead(BaseModel):
     text: str
 
 
+class KnowledgeGraphCommunityRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    kind: str
+    community_key: str = ""
+    title: str
+    summary: str
+    entity_count: int = 0
+    relation_count: int = 0
+    sensitivity: str = "L1"
+    level: int = 0
+    parent_key: str = ""
+    entity_keys: list[str] = []
+    document_ids: list[str] = []
+    chunk_ids: list[str] = []
+    score: float = 0
+    chunks: list[KnowledgeGraphChunkRead] = []
+    created_at: UtcDatetime
+
+
 class KnowledgeGraphSearchResponse(BaseModel):
     entities: list[KnowledgeGraphEntityRead]
     relations: list[KnowledgeGraphRelationRead]
     chunks: list[KnowledgeGraphChunkRead]
     facts: list[str] = []
+    communities: list[KnowledgeGraphCommunityRead] = []
 
 
 class KnowledgeGraphEntityDetail(BaseModel):
@@ -357,12 +388,25 @@ class KnowledgeGraphAliasRead(BaseModel):
     created_at: UtcDatetime
 
 
-class KnowledgeGraphCommunityRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: str
-    kind: str
-    title: str
-    summary: str
-    entity_count: int = 0
-    relation_count: int = 0
-    created_at: UtcDatetime
+class KnowledgeGraphAliasSuggestion(BaseModel):
+    name: str
+    name_key: str
+    type: str = "other"
+    mentions: int = 0
+    score: float = 0
+    reason: str = "lexical"
+
+
+class KnowledgeGraphAliasPreview(BaseModel):
+    alias_name: str
+    canonical_name: str
+    alias_key: str
+    canonical_key: str
+    alias_mentions: int = 0
+    canonical_mentions: int = 0
+    alias_relations: int = 0
+    self_loops: int = 0
+    document_count: int = 0
+    existing_alias: bool = False
+    existing_canonical_key: str = ""
+    would_create_cycle: bool = False

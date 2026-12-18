@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -15,7 +17,9 @@ from app.db.session import get_db
 from app.models.entities import KnowledgeBase
 from app.schemas.knowledge import (
     KnowledgeGraphAliasCreate,
+    KnowledgeGraphAliasPreview,
     KnowledgeGraphAliasRead,
+    KnowledgeGraphAliasSuggestion,
     KnowledgeGraphCommunityRead,
     KnowledgeGraphEntityDetail,
     KnowledgeGraphJobRead,
@@ -90,7 +94,9 @@ def graph_status(
             if community_job is not None
             else None
         ),
-        stats=KnowledgeGraphStats.model_validate(graph.graph_stats(db, base_id)),
+        stats=KnowledgeGraphStats.model_validate(
+            graph.graph_stats(db, base_id, principal=principal)
+        ),
     )
 
 
@@ -103,11 +109,29 @@ def graph_view(
     base_id: str,
     limit: int = Query(80, ge=1, le=300),
     search: str = Query("", max_length=200),
+    category: str = Query("", max_length=120),
+    source: str = Query("", max_length=500),
+    document_id: str = Query("", max_length=36),
+    created_after: datetime | None = Query(None),
+    created_before: datetime | None = Query(None),
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     _base(db, principal, base_id, "read")
-    return KnowledgeGraphView.model_validate(graph.graph_view(db, base_id, limit=limit, search=search))
+    return KnowledgeGraphView.model_validate(
+        graph.graph_view(
+            db,
+            base_id,
+            limit=limit,
+            search=search,
+            principal=principal,
+            category=category,
+            source=source,
+            document_id=document_id,
+            created_after=created_after,
+            created_before=created_before,
+        )
+    )
 
 
 @router.post(
@@ -123,7 +147,20 @@ def graph_search(
 ):
     _base(db, principal, base_id, "read")
     return KnowledgeGraphSearchResponse.model_validate(
-        graph.graph_search(db, base_id, payload.query, limit=payload.limit)
+        graph.graph_search(
+            db,
+            base_id,
+            payload.query,
+            limit=payload.limit,
+            principal=principal,
+            labels=payload.labels,
+            max_hops=payload.max_hops,
+            category=payload.category,
+            source=payload.source,
+            document_id=payload.document_id,
+            created_after=payload.created_after,
+            created_before=payload.created_before,
+        )
     )
 
 
@@ -139,7 +176,7 @@ def graph_entity(
     db: Session = Depends(get_db),
 ):
     _base(db, principal, base_id, "read")
-    detail = graph.graph_entity(db, base_id, name)
+    detail = graph.graph_entity(db, base_id, name, principal=principal)
     if detail is None:
         raise AppError(ErrorCode.NOT_FOUND, "知识图谱实体不存在", status_code=404)
     return KnowledgeGraphEntityDetail.model_validate(detail)
@@ -157,6 +194,51 @@ def list_graph_aliases(
 ):
     _base(db, principal, base_id, "read")
     return graph_aliases.list_aliases(db, base_id)
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/graph/aliases/suggestions",
+    response_model=list[KnowledgeGraphAliasSuggestion],
+    responses=_ERRORS,
+)
+def suggest_graph_aliases(
+    base_id: str,
+    name: str = Query(min_length=1, max_length=255),
+    limit: int = Query(8, ge=1, le=30),
+    include_vector: bool = Query(True),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "read")
+    return graph_aliases.suggest_aliases(
+        db,
+        base_id=base_id,
+        name=name,
+        limit=limit,
+        include_vector=include_vector,
+        principal=principal,
+    )
+
+
+@router.post(
+    "/knowledge-bases/{base_id}/graph/aliases/preview",
+    response_model=KnowledgeGraphAliasPreview,
+    responses=_ERRORS,
+)
+def preview_graph_alias(
+    base_id: str,
+    payload: KnowledgeGraphAliasCreate,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "read")
+    return graph_aliases.merge_preview(
+        db,
+        base_id=base_id,
+        alias_name=payload.alias_name,
+        canonical_name=payload.canonical_name,
+        principal=principal,
+    )
 
 
 @router.post(
@@ -228,7 +310,7 @@ def list_graph_communities(
     db: Session = Depends(get_db),
 ):
     _base(db, principal, base_id, "read")
-    return graph_reports.list_communities(db, base_id)
+    return graph_reports.list_communities(db, base_id, principal=principal)
 
 
 @router.post(

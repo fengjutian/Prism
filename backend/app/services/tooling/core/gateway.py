@@ -535,8 +535,18 @@ class ToolGateway:
                     if settings.knowledge_graph_enabled:
                         from app.services.knowledge_base import graph
 
-                        graph_payload = graph.graph_search(self._db, base_id, query, limit=8)
-                        if graph_payload["facts"] or graph_payload["chunks"]:
+                        graph_payload = graph.graph_search(
+                            self._db,
+                            base_id,
+                            query,
+                            limit=8,
+                            principal=principal,
+                        )
+                        if (
+                            graph_payload["facts"]
+                            or graph_payload["chunks"]
+                            or graph_payload["communities"]
+                        ):
                             result["graph"] = graph_payload
             elif tool.execution_type == "builtin" and tool.name == SPAWN_TOOL_NAME:
                 # 子代理不是普通工具实现：它要派生一次完整运行（自己的会话与 Run）
