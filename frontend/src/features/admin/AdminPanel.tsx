@@ -548,7 +548,6 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
             key: "detail",
             icon: <FileText className="workspace-tab-icon" aria-hidden="true" />,
             label: t("租户详情"),
-            disabled: !selected,
             children: (
               <Card size="small">
                 {selected ? (
@@ -607,7 +606,11 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
                     />
                   </>
                 ) : (
-                  <Text type="secondary">{t("先在上面选一个租户")}</Text>
+                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("先在上面选一个租户")}>
+                    <Button type="primary" onClick={() => setActiveTab("tenants")}>
+                      {t("全部租户")}
+                    </Button>
+                  </Empty>
                 )}
               </Card>
             ),

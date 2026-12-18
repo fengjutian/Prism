@@ -156,7 +156,7 @@ export function GitRootsPanel({onError}: {onError: (err: unknown) => void}) {
             label: t("允许的仓库目录"),
             children: (
               <div className="workspace-tabs-pane stack">
-                <Inline.Compact style={{width: "100%"}}>
+                <div className="git-roots-form">
                   <Input
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
@@ -172,7 +172,7 @@ export function GitRootsPanel({onError}: {onError: (err: unknown) => void}) {
                   >
                     {t("添加")}
                   </Button>
-                </Inline.Compact>
+                </div>
                 <small className="muted">
                   {t("平台只接受已存在的目录。不是 git 仓库也可以先加，建好仓库后会自动识别。")}
                 </small>

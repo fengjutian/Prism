@@ -70,7 +70,6 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   const addToDock = useWorkspace((state) => state.addToDock);
   const removeFromDock = useWorkspace((state) => state.removeFromDock);
   const moveAgent = useWorkspace((state) => state.moveAgent);
-  const createConversation = useChat((state) => state.create);
   const runningAgentIds = useChat((state) => state.runningAgentIds);
 
   const view = location.pathname.split("/")[1] || "chat";
@@ -434,24 +433,6 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
               </span>
               {view === "chat" ? title : t(title)}
             </h1>
-          </div>
-          <div className="workspace-actions">
-            <Button type="button" className="workspace-command" onClick={openCommand}>
-              <Search size={15} aria-hidden="true" />
-              <span>{t("搜索")}</span>
-              <kbd>Ctrl K</kbd>
-            </Button>
-            {view === "chat" && activeAgent && (
-              <Button
-                type="primary"
-                size="small"
-                className="workspace-new-conversation"
-                icon={<Plus size={14} aria-hidden="true" />}
-                onClick={() => void createConversation()}
-              >
-                {t("新建会话")}
-              </Button>
-            )}
           </div>
         </header>
         {me?.impersonator && (

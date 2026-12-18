@@ -78,7 +78,10 @@ def main() -> int:
         print("[ok] 用户名密码登录")
 
         # ---- 2. 新建会话 → 发消息 → 等回答 ----
-        page.click("button:has-text('新建会话')")
+        # 没有历史会话时聊天区本身就是新建会话草稿，新建按钮只出现在已有会话的工具栏里。
+        new_conversation = page.locator("button:has-text('新建会话')")
+        if new_conversation.count():
+            new_conversation.first.click()
         editor = page.locator(".cs-message-input__content-editor")
         editor.wait_for(timeout=15000)
         editor.click()

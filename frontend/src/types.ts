@@ -684,6 +684,21 @@ export interface RunEvent {
   created_at: string;
 }
 
+export interface ToolInvocation {
+  id: string;
+  run_id: string;
+  agent_id: string | null;
+  conversation_id: string | null;
+  tool_name: string;
+  arguments: Record<string, unknown>;
+  result: unknown;
+  status: string;
+  error_code: string | null;
+  error_message: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
 export interface Tenant {
   id: string;
   name: string;

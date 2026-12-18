@@ -213,6 +213,11 @@
 .chat-head .chat-title small {
   margin-top: 0;
 }
+/* .chat-head span 会把按钮标签染成 accent；主按钮背景同为 accent，需恢复继承色才看得见。 */
+.chat-head .chat-new-conversation > span {
+  color: inherit;
+  font-size: inherit;
+}
 .chat-title .ui-button {
   flex: none;
   width: 26px;

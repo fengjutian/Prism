@@ -81,6 +81,7 @@ import type {
   Run,
   RunEvent,
   Secret,
+  ToolInvocation,
   SemanticCacheStats,
   SendMessageResponse,
   Skill,
@@ -815,6 +816,14 @@ export const api = {
     params.set("limit", String(query?.limit ?? 100));
     if (query?.offset) params.set("offset", String(query.offset));
     return request<Page<RunEvent>>(`/runs/${runId}/events?${params.toString()}`);
+  },
+  toolInvocations: (query: {run_id?: string; tool_name?: string; limit?: number; offset?: number}) => {
+    const params = new URLSearchParams();
+    if (query.run_id) params.set("run_id", query.run_id);
+    if (query.tool_name) params.set("tool_name", query.tool_name);
+    params.set("limit", String(query.limit ?? 50));
+    if (query.offset) params.set("offset", String(query.offset));
+    return request<Page<ToolInvocation>>(`/tool-invocations?${params.toString()}`);
   },
 
   currentTenant: (signal?: AbortSignal) => request<Tenant>("/tenants/current", {signal}),

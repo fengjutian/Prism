@@ -20,6 +20,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  Plus,
   Sparkles,
   Trash2,
   WandSparkles,
@@ -35,7 +36,14 @@ import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import {isTauri} from "../../desktop/runtime";
-import type {Agent, Artifact, Conversation, KnowledgeDocumentMetadata, Message} from "../../types";
+import type {
+  Agent,
+  Artifact,
+  Conversation,
+  KnowledgeDocumentMetadata,
+  Message,
+  ToolResultEntry,
+} from "../../types";
 import {ChatComposer} from "./composer/ChatComposer";
 import {directoryToolAccess, NO_DIRECTORY_TOOL_ACCESS, type DirectoryToolAccess} from "./directoryTools";
 import {ToolPreflight} from "./ToolPreflight";
@@ -145,6 +153,7 @@ export function ChatPanel({
   const compact = Grid.useBreakpoint().md === false;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [toolDrawerConversationId, setToolDrawerConversationId] = useState<string | null>(null);
+  const [historyToolResults, setHistoryToolResults] = useState<ToolResultEntry[]>([]);
   const scrollPositions = useRef(new Map<string, number>());
   const [titleEdit, setTitleEdit] = useState<{id: string; value: string} | null>(null);
   const [savingTitle, setSavingTitle] = useState(false);
@@ -324,7 +333,46 @@ export function ChatPanel({
   const streamToolResults = useChat((state) => state.streamToolResults);
   const lastMessage = messages.at(-1);
   const latestReplyContent = streamText || (lastMessage?.role === "assistant" ? lastMessage.content : "");
-  const hasToolActivity = streamTools.length > 0 || streamToolResults.length > 0;
+  const latestAssistantId = lastMessage?.role === "assistant" ? lastMessage.id : "";
+  const conversationId = conversation?.id;
+  // 刷新/切换会话后实时流里已经没有工具记录，按最近一次运行把调用明细补回来。
+  useEffect(() => {
+    if (!conversationId || busy || messagesLoading || !latestAssistantId) {
+      setHistoryToolResults([]);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const latestRun = (await api.runs({conversation_id: conversationId, limit: 1})).items[0];
+        if (!latestRun || latestRun.tool_calls <= 0) {
+          if (!cancelled) setHistoryToolResults([]);
+          return;
+        }
+        const page = await api.toolInvocations({run_id: latestRun.id, limit: 200});
+        if (cancelled) return;
+        setHistoryToolResults(
+          [...page.items].reverse().map((item) => ({
+            tool: item.tool_name,
+            status: item.status,
+            completedAt: new Date(item.finished_at ?? item.started_at).getTime(),
+            result: item.result,
+            renderer: "",
+            errorCode: item.error_code ?? "",
+            errorMessage: item.error_message ?? "",
+          })),
+        );
+      } catch {
+        if (!cancelled) setHistoryToolResults([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [busy, conversationId, latestAssistantId, messagesLoading]);
+  // 运行中的实时结果优先；没有实时流时用历史记录兜底。
+  const toolResults = streamToolResults.length > 0 ? streamToolResults : historyToolResults;
+  const hasToolActivity = streamTools.length > 0 || toolResults.length > 0;
   const slashResults = useChat((state) => state.slashResults);
   const removeSlashResult = useChat((state) => state.removeSlashResult);
   const slashRunning = useChat((state) => state.slashRunning);
@@ -534,6 +582,15 @@ export function ChatPanel({
                 </small>
               </div>
               <div className="chat-actions">
+                <Button
+                  type="primary"
+                  size="small"
+                  className="chat-new-conversation"
+                  icon={<Plus size={14} aria-hidden="true" />}
+                  onClick={() => void addConversation()}
+                >
+                  {t("新建会话")}
+                </Button>
                 {activeAgent && <AgentOverview agent={activeAgent} />}
                 {activeAgent && (
                   <ToolPreflight agentId={activeAgent.id} mode={mode} conversationId={conversation.id} />
@@ -653,7 +710,7 @@ export function ChatPanel({
                       >
                         <Collapse
                           className="tool-call-collapse"
-                          items={[...streamToolResults].reverse().map((entry, index) => ({
+                          items={[...toolResults].reverse().map((entry, index) => ({
                             key: `${entry.completedAt}-${index}`,
                             label: (
                               <span className="tool-call-summary">

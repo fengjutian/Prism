@@ -487,14 +487,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 68px;
-  padding: var(--workspace-padding);
+  min-height: 56px;
+  padding: 8px var(--workspace-padding);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .workspace-header h1 {
   margin: 0;
-  font-size: clamp(24px, 2vw, 31px);
+  font-size: clamp(20px, 1.8vw, 27px);
   line-height: 1.2;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
@@ -510,9 +510,9 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   color: var(--accent);
   background: var(--accent-soft);
 }
@@ -531,7 +531,8 @@
 
 @media (max-width: 1024px) {
   .workspace-header {
-    min-height: 60px;
+    min-height: 50px;
+    padding: 6px var(--workspace-padding);
     gap: 8px;
   }
   .workspace-header h1 {
