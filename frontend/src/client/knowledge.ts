@@ -3,9 +3,12 @@ import type {
   IndexJob,
   KnowledgeBase,
   KnowledgeDocument,
+  KnowledgeGraphAlias,
+  KnowledgeGraphCommunity,
   KnowledgeGraphEntityDetail,
   KnowledgeGraphSearchResponse,
   KnowledgeGraphStatus,
+  KnowledgeGraphView,
   KnowledgeSearchResponse,
   OcrStatus,
   Page,
@@ -226,5 +229,28 @@ export const knowledgeApi = {
   knowledgeGraphEntity: (baseId: string, name: string) =>
     request<KnowledgeGraphEntityDetail>(
       `/knowledge-bases/${encodeURIComponent(baseId)}/graph/entities?${new URLSearchParams({name})}`,
+    ),
+  knowledgeGraphCommunities: (baseId: string) =>
+    request<KnowledgeGraphCommunity[]>(`/knowledge-bases/${encodeURIComponent(baseId)}/graph/communities`),
+  buildKnowledgeGraphCommunities: (baseId: string) =>
+    request<import("../types").KnowledgeGraphJob>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/graph/communities/build`,
+      {method: "POST"},
+    ),
+  knowledgeGraphView: (baseId: string, limit = 80) =>
+    request<KnowledgeGraphView>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/graph?${new URLSearchParams({limit: String(limit)})}`,
+    ),
+  knowledgeGraphAliases: (baseId: string) =>
+    request<KnowledgeGraphAlias[]>(`/knowledge-bases/${encodeURIComponent(baseId)}/graph/aliases`),
+  upsertKnowledgeGraphAlias: (baseId: string, aliasName: string, canonicalName: string) =>
+    request<KnowledgeGraphAlias>(`/knowledge-bases/${encodeURIComponent(baseId)}/graph/aliases`, {
+      method: "POST",
+      body: JSON.stringify({alias_name: aliasName, canonical_name: canonicalName}),
+    }),
+  deleteKnowledgeGraphAlias: (baseId: string, aliasKey: string) =>
+    request<void>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/graph/aliases/${encodeURIComponent(aliasKey)}`,
+      {method: "DELETE"},
     ),
 };

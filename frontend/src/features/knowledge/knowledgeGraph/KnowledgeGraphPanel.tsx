@@ -3,10 +3,13 @@ import {useCallback, useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {
+  KnowledgeGraphAlias,
+  KnowledgeGraphCommunity,
   KnowledgeGraphEntityDetail,
   KnowledgeGraphSearchResponse,
   KnowledgeGraphStatus,
 } from "../../../types";
+import {KnowledgeGraphCanvas} from "./KnowledgeGraphCanvas";
 
 export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError: (err: unknown) => void}) {
   const {t} = usePreferences();
@@ -18,6 +21,12 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
   const [result, setResult] = useState<KnowledgeGraphSearchResponse | null>(null);
   const [entityDetail, setEntityDetail] = useState<KnowledgeGraphEntityDetail | null>(null);
   const [entityLoading, setEntityLoading] = useState(false);
+  const [communities, setCommunities] = useState<KnowledgeGraphCommunity[]>([]);
+  const [buildingCommunities, setBuildingCommunities] = useState(false);
+  const [aliases, setAliases] = useState<KnowledgeGraphAlias[]>([]);
+  const [aliasName, setAliasName] = useState("");
+  const [canonicalName, setCanonicalName] = useState("");
+  const [savingAlias, setSavingAlias] = useState(false);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -29,22 +38,50 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
     }
   }, [baseId, onError]);
 
+  const loadCommunities = useCallback(async () => {
+    try {
+      setCommunities(await api.knowledgeGraphCommunities(baseId));
+    } catch (err) {
+      onError(err);
+    }
+  }, [baseId, onError]);
+
+  const loadAliases = useCallback(async () => {
+    try {
+      setAliases(await api.knowledgeGraphAliases(baseId));
+    } catch (err) {
+      onError(err);
+    }
+  }, [baseId, onError]);
+
   useEffect(() => {
     setResult(null);
     setEntityDetail(null);
     setStatus(null);
+    setCommunities([]);
+    setAliases([]);
     setLoading(true);
     void loadStatus();
-  }, [loadStatus]);
+    void loadCommunities();
+    void loadAliases();
+  }, [loadStatus, loadCommunities, loadAliases]);
 
   const job = status?.job ?? null;
   const working = job?.status === "pending" || job?.status === "running";
+  const communityJob = status?.community_job ?? null;
+  const communityWorking = communityJob?.status === "pending" || communityJob?.status === "running";
 
   useEffect(() => {
-    if (!working) return;
+    if (!working && !communityWorking) return;
     const timer = window.setTimeout(() => void loadStatus(), 2000);
     return () => window.clearTimeout(timer);
-  }, [working, loadStatus]);
+  }, [working, communityWorking, loadStatus]);
+
+  useEffect(() => {
+    if (!communityWorking && communityJob?.status === "succeeded") {
+      void loadCommunities();
+    }
+  }, [communityWorking, communityJob?.status, loadCommunities]);
 
   async function build() {
     if (building || working) return;
@@ -56,6 +93,51 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
       onError(err);
     } finally {
       setBuilding(false);
+    }
+  }
+
+  async function buildCommunities() {
+    if (buildingCommunities || communityWorking) return;
+    setBuildingCommunities(true);
+    try {
+      await api.buildKnowledgeGraphCommunities(baseId);
+      await loadStatus();
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBuildingCommunities(false);
+    }
+  }
+
+  async function saveAlias() {
+    const alias = aliasName.trim();
+    const canonical = canonicalName.trim();
+    if (!alias || !canonical || savingAlias) return;
+    setSavingAlias(true);
+    try {
+      await api.upsertKnowledgeGraphAlias(baseId, alias, canonical);
+      setAliasName("");
+      setCanonicalName("");
+      await loadAliases();
+      await loadStatus();
+    } catch (err) {
+      onError(err);
+    } finally {
+      setSavingAlias(false);
+    }
+  }
+
+  async function removeAlias(aliasKey: string) {
+    if (savingAlias) return;
+    setSavingAlias(true);
+    try {
+      await api.deleteKnowledgeGraphAlias(baseId, aliasKey);
+      await loadAliases();
+      await loadStatus();
+    } catch (err) {
+      onError(err);
+    } finally {
+      setSavingAlias(false);
     }
   }
 
@@ -92,6 +174,11 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
         ? Math.round((job.processed_documents / job.total_documents) * 100)
         : 0
     : 0;
+  const communityPercent = communityJob
+    ? communityJob.total_documents > 0
+      ? Math.round((communityJob.processed_documents / communityJob.total_documents) * 100)
+      : 0
+    : 0;
 
   return (
     <section className="knowledge-graph-panel" aria-label={t("知识图谱")}>
@@ -117,6 +204,13 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
             status.stats.documents_total,
           )}
         </small>
+      )}
+      {status?.stats.built && (
+        <KnowledgeGraphCanvas
+          baseId={baseId}
+          refreshKey={`${status.job?.id ?? ""}:${status.job?.finished_at ?? ""}`}
+          onError={onError}
+        />
       )}
       {working && job && <Progress percent={percent} size="small" />}
       {job?.status === "failed" && (
@@ -216,6 +310,98 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
           )}
         </div>
       )}
+      <div className="knowledge-graph-communities-section">
+        <div className="knowledge-drawer-toolbar">
+          <h2>{t("社区摘要")}</h2>
+          <Button
+            size="small"
+            loading={buildingCommunities}
+            disabled={buildingCommunities || communityWorking || !status?.stats.built}
+            onClick={() => void buildCommunities()}
+          >
+            {communityWorking ? t("生成中") : t("生成社区摘要")}
+          </Button>
+        </div>
+        {communityWorking && communityJob && <Progress percent={communityPercent} size="small" />}
+        {communityJob?.status === "failed" && (
+          <small role="alert" className="knowledge-graph-error">
+            {communityJob.error || t("社区摘要生成失败")}
+          </small>
+        )}
+        {!!communities.length && (
+          <div className="knowledge-graph-communities">
+            {communities.map((community) => (
+              <article key={community.id} className="knowledge-graph-community">
+                <strong>{community.title}</strong>
+                <small className="muted">
+                  {t("实体 {0} · 关系 {1}", community.entity_count, community.relation_count)}
+                </small>
+                <p>{community.summary}</p>
+              </article>
+            ))}
+          </div>
+        )}
+        {!communities.length && (
+          <small className="muted">
+            {status?.stats.built ? t("还没有社区摘要。") : t("先构建知识图谱，再生成社区摘要。")}
+          </small>
+        )}
+      </div>
+      <div className="knowledge-graph-aliases-section">
+        <h2>{t("实体别名")}</h2>
+        <form
+          className="knowledge-graph-alias-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveAlias();
+          }}
+        >
+          <Input
+            value={aliasName}
+            maxLength={255}
+            disabled={savingAlias}
+            placeholder={t("别名，例如：预算")}
+            onChange={(event) => setAliasName(event.target.value)}
+          />
+          <Input
+            value={canonicalName}
+            maxLength={255}
+            disabled={savingAlias}
+            placeholder={t("规范名，例如：预算管理")}
+            onChange={(event) => setCanonicalName(event.target.value)}
+          />
+          <Button
+            type="submit"
+            size="small"
+            loading={savingAlias}
+            disabled={savingAlias || !aliasName.trim() || !canonicalName.trim()}
+          >
+            {t("添加别名")}
+          </Button>
+        </form>
+        {!!aliases.length && (
+          <ul className="knowledge-graph-alias-list">
+            {aliases.map((alias) => (
+              <li key={alias.id}>
+                <span>
+                  {alias.alias_name} → {alias.canonical_name}
+                </span>
+                <Button
+                  type="text"
+                  size="small"
+                  disabled={savingAlias}
+                  onClick={() => void removeAlias(alias.alias_key)}
+                >
+                  {t("删除")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!aliases.length && (
+          <small className="muted">{t("还没有别名规则。别名会在下次图谱重建时合并。")}</small>
+        )}
+      </div>
     </section>
   );
 }

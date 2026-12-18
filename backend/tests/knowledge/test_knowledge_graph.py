@@ -20,7 +20,13 @@ from app.models.entities import (
 )
 from app.services.conversations.conversation_knowledge import build_knowledge_block
 from app.services.identity.tenants import create_membership
-from app.services.knowledge_base import graph, graph_aliases, graph_extract, graph_worker
+from app.services.knowledge_base import (
+    graph,
+    graph_aliases,
+    graph_extract,
+    graph_reports,
+    graph_worker,
+)
 
 
 def _create_base(client, name: str = "图谱库") -> dict:
@@ -454,3 +460,65 @@ def test_graph_alias_api_schedules_rebuild(client, monkeypatch):
     )
     assert deleted.status_code == 204, deleted.text
     assert client.get(f"/api/v1/knowledge-bases/{base['id']}/graph/aliases").json() == []
+
+
+def test_community_job_builds_community_and_global_summaries(client, monkeypatch):
+    base, _job = _build_and_process(client)
+    with SessionLocal() as db:
+        job = graph.enqueue_community_job(db, base["id"])
+        db.commit()
+        job_id = job.id
+        tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
+
+    async def fake_community(db, *, model, community):
+        return f"社区摘要：{community.title}"
+
+    async def fake_global(db, *, model, communities, summaries):
+        return f"全局摘要：{len(communities)} 个社区"
+
+    monkeypatch.setattr(graph_reports, "summarize_community", fake_community)
+    monkeypatch.setattr(graph_reports, "summarize_global", fake_global)
+    assert asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id))["status"] == "succeeded"
+
+    with SessionLocal() as db:
+        communities = graph_reports.list_communities(db, base["id"])
+        assert {item.kind for item in communities} == {"community", "global"}
+        assert all(item.summary for item in communities)
+        job = db.get(KnowledgeGraphJob, job_id)
+        assert job is not None
+        assert job.kind == "communities"
+        assert job.processed_documents == job.total_documents
+        assert job.total_documents >= 2
+
+
+def test_community_api_schedules_and_lists_summaries(client, monkeypatch):
+    base, _job = _build_and_process(client)
+    monkeypatch.setattr(settings, "knowledge_graph_enabled", True)
+    response = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/graph/communities/build"
+    )
+    assert response.status_code == 202, response.text
+    job = response.json()
+    assert job["kind"] == "communities"
+    assert job["status"] == "pending"
+
+    status = client.get(f"/api/v1/knowledge-bases/{base['id']}/graph/status")
+    assert status.status_code == 200
+    assert status.json()["community_job"]["id"] == job["id"]
+
+    with SessionLocal() as db:
+        tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
+
+    async def fake_community(db, *, model, community):
+        return "社区摘要"
+
+    async def fake_global(db, *, model, communities, summaries):
+        return "全局摘要"
+
+    monkeypatch.setattr(graph_reports, "summarize_community", fake_community)
+    monkeypatch.setattr(graph_reports, "summarize_global", fake_global)
+    asyncio.run(graph_worker.process_graph_job(job["id"], tenant_id=tenant_id))
+
+    listing = client.get(f"/api/v1/knowledge-bases/{base['id']}/graph/communities")
+    assert listing.status_code == 200, listing.text
+    assert {item["kind"] for item in listing.json()} == {"community", "global"}

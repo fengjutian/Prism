@@ -258,6 +258,7 @@ class KnowledgeGraphJobRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
     knowledge_base_id: str
+    kind: str = "graph"
     status: str
     total_documents: int
     processed_documents: int
@@ -273,6 +274,7 @@ class KnowledgeGraphJobRead(BaseModel):
 
 class KnowledgeGraphStatus(BaseModel):
     job: KnowledgeGraphJobRead | None = None
+    community_job: KnowledgeGraphJobRead | None = None
     stats: KnowledgeGraphStats
 
 
@@ -352,4 +354,15 @@ class KnowledgeGraphAliasRead(BaseModel):
     canonical_name: str
     alias_key: str
     canonical_key: str
+    created_at: UtcDatetime
+
+
+class KnowledgeGraphCommunityRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    kind: str
+    title: str
+    summary: str
+    entity_count: int = 0
+    relation_count: int = 0
     created_at: UtcDatetime

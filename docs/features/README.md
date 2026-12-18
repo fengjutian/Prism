@@ -39,7 +39,7 @@
 | 网页爬虫（独立脚本 + 侧栏 `/crawler` 页面：抓取 → 本地 HTML / 文本 / manifest） | ✅ 已实现 | [standalone-crawler.md](tools/standalone-crawler.md) | 本次改动 |
 | 知识库原件保留（下载/清理/重解析的基础） | ✅ 已实现（默认关） | [knowledge-originals.md](knowledge/knowledge-originals.md) | 本次改动 |
 | 跨知识库移动文档与文件夹 | ✅ 已实现（同嵌入模型校验、审计、目录层级保持） | [knowledge-base.md](knowledge/knowledge-base.md#跨知识库移动) | 本次改动 |
-| 知识图谱（实体/关系抽取、图谱检索、构建进度） | ✅ 已实现（按库显式构建；片段缓存、自动重建、一跳扩展、实体详情、`knowledge_search` 附带关系事实） | [knowledge-base.md](knowledge/knowledge-base.md#知识图谱) | 本次改动 |
+| 知识图谱（实体/关系抽取、图谱检索、构建进度） | ✅ 已实现（片段缓存、自动重建、一跳扩展、实体详情、按敏感度自动注入、实体别名、社区摘要、力导向画布） | [knowledge-base.md](knowledge/knowledge-base.md#知识图谱) | 本次改动 |
 | 用量报表 | ✅ 已实现 | [usage-report.md](operations/usage-report.md) | `6da4f8a` |
 | 计费与成本口径 | ✅ 已实现 | [cost-accounting.md](operations/cost-accounting.md) | 见文档 §5 |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tools/tool-result-offload.md) | `f078685` + `b0788b2` |

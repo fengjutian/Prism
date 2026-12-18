@@ -117,6 +117,7 @@ def enqueue_graph_job(db: Session, base_id: str) -> KnowledgeGraphJob:
         )
     job = KnowledgeGraphJob(
         knowledge_base_id=base_id,
+        kind="graph",
         status=JOB_PENDING,
         total_documents=len(document_ids),
         total_chunks=int(total_chunks),
@@ -126,10 +127,37 @@ def enqueue_graph_job(db: Session, base_id: str) -> KnowledgeGraphJob:
     return job
 
 
-def latest_graph_job(db: Session, base_id: str) -> KnowledgeGraphJob | None:
+def enqueue_community_job(db: Session, base_id: str) -> KnowledgeGraphJob:
+    """排队一次社区摘要/全局归纳；同一库已有待办/运行中任务时复用。"""
+    existing = db.scalars(
+        select(KnowledgeGraphJob)
+        .where(
+            KnowledgeGraphJob.knowledge_base_id == base_id,
+            KnowledgeGraphJob.kind == "communities",
+            KnowledgeGraphJob.status.in_([JOB_PENDING, JOB_RUNNING]),
+        )
+        .order_by(KnowledgeGraphJob.created_at.desc())
+        .limit(1)
+    ).first()
+    if existing is not None:
+        return existing
+    job = KnowledgeGraphJob(
+        knowledge_base_id=base_id,
+        kind="communities",
+        status=JOB_PENDING,
+    )
+    db.add(job)
+    db.flush()
+    return job
+
+
+def latest_graph_job(db: Session, base_id: str, *, kind: str = "graph") -> KnowledgeGraphJob | None:
     return db.scalars(
         select(KnowledgeGraphJob)
-        .where(KnowledgeGraphJob.knowledge_base_id == base_id)
+        .where(
+            KnowledgeGraphJob.knowledge_base_id == base_id,
+            KnowledgeGraphJob.kind == kind,
+        )
         .order_by(KnowledgeGraphJob.created_at.desc(), KnowledgeGraphJob.id)
         .limit(1)
     ).first()

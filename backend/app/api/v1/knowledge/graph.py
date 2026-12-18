@@ -16,6 +16,7 @@ from app.models.entities import KnowledgeBase
 from app.schemas.knowledge import (
     KnowledgeGraphAliasCreate,
     KnowledgeGraphAliasRead,
+    KnowledgeGraphCommunityRead,
     KnowledgeGraphEntityDetail,
     KnowledgeGraphJobRead,
     KnowledgeGraphSearchRequest,
@@ -26,7 +27,7 @@ from app.schemas.knowledge import (
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac
-from app.services.knowledge_base import graph, graph_aliases
+from app.services.knowledge_base import graph, graph_aliases, graph_reports
 
 router = APIRouter(prefix="/api/v1", tags=["knowledge"], dependencies=[Depends(get_principal)])
 
@@ -81,8 +82,14 @@ def graph_status(
 ):
     _base(db, principal, base_id, "read")
     job = graph.latest_graph_job(db, base_id)
+    community_job = graph.latest_graph_job(db, base_id, kind="communities")
     return KnowledgeGraphStatus(
         job=KnowledgeGraphJobRead.model_validate(job) if job is not None else None,
+        community_job=(
+            KnowledgeGraphJobRead.model_validate(community_job)
+            if community_job is not None
+            else None
+        ),
         stats=KnowledgeGraphStats.model_validate(graph.graph_stats(db, base_id)),
     )
 
@@ -208,3 +215,51 @@ def delete_graph_alias(
     graph.schedule_rebuild_if_present(db, base_id)
     db.commit()
     return None
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/graph/communities",
+    response_model=list[KnowledgeGraphCommunityRead],
+    responses=_ERRORS,
+)
+def list_graph_communities(
+    base_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "read")
+    return graph_reports.list_communities(db, base_id)
+
+
+@router.post(
+    "/knowledge-bases/{base_id}/graph/communities/build",
+    response_model=KnowledgeGraphJobRead,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=_ERRORS,
+)
+def build_graph_communities(
+    base_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "write")
+    if not settings.knowledge_graph_enabled:
+        raise AppError(
+            ErrorCode.CONFLICT,
+            "知识图谱未启用（需设置 KNOWLEDGE_GRAPH_ENABLED=true）",
+            status_code=409,
+        )
+    if not graph.graph_exists(db, base_id):
+        raise AppError(ErrorCode.CONFLICT, "请先构建知识图谱，再生成社区摘要", status_code=409)
+    job = graph.enqueue_community_job(db, base_id)
+    body = KnowledgeGraphJobRead.model_validate(job)
+    AuditService(db).record(
+        action="knowledge.graph.communities.build",
+        actor=principal_actor(principal),
+        resource=f"knowledge_base:{base_id}",
+        decision="allow",
+        reason="排队生成知识图谱社区摘要",
+        detail={"job_id": job.id},
+    )
+    db.commit()
+    return body

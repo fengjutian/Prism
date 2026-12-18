@@ -102,6 +102,10 @@ Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、
 | GET | `/knowledge-bases/{base_id}/graph` | 节点/边视图，可传 `search` 和 `limit` |
 | POST | `/knowledge-bases/{base_id}/graph/search` | 按提问匹配实体，返回关系事实与证据片段 |
 | GET | `/knowledge-bases/{base_id}/graph/entities?name=` | 实体详情：相邻关系与证据片段 |
+| GET / POST | `/knowledge-bases/{base_id}/graph/aliases` | 列出 / 设置实体别名（别名 → 规范实体） |
+| DELETE | `/knowledge-bases/{base_id}/graph/aliases/{alias_key}` | 删除一条别名规则 |
+| GET | `/knowledge-bases/{base_id}/graph/communities` | 社区摘要与全局归纳列表 |
+| POST | `/knowledge-bases/{base_id}/graph/communities/build` | 排队生成社区摘要（202） |
 
 构建任务按文档和片段双口径记录进度（`total/processed_documents`、
 `total/processed_chunks`），以及实体、关系计数；单片段失败不会拖垮整份文档，整份文档所有片段
@@ -115,7 +119,17 @@ Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、
 图谱检索匹配提问里出现的实体名（大小写、空白不敏感），返回直接关系，并在预算允许时扩展一跳邻居
 关系，再给出证据片段；它不替代向量/关键词检索。`knowledge_search` 工具在开启图谱且命中时会附带
 `graph` 字段，供模型结合关系事实作答。实体详情接口返回该实体的相邻关系与证据片段，前端可在
-图谱检索结果里点选实体查看。
+图谱检索结果里点选实体查看。前端图谱画布用节点/边视图做力导向布局，节点可拖拽。
+
+会话绑定的知识库在自动检索片段时，也会把图谱命中事实注入会话上下文（`graph_facts`）。注入前按
+支撑文档的 `sensitivity` 与当前主体的可读上限过滤，事实文本再过内容审核；图谱级别会并入
+`KnowledgeBlock.sensitivity`，后续外发检查继续生效。没有向量命中但图谱命中时，仍会注入图谱事实。
+
+实体别名规则保存在 `knowledge_graph_aliases`：别名可指向规范实体，支持链式解析并拒绝成环。
+新抽取落库前应用别名，查询阶段会把别名扩展到规范实体；别名变化后，已有图谱会排队重建。
+社区摘要按关系图的连通分量切社区（最多 12 个），模型为每个社区生成摘要，再生成一条全局归纳，
+提示失败时退化为结构化摘要。摘要构建使用独立的 `communities` 任务类型，进度沿用图谱任务；
+`/graph/status` 同时返回最近一次图谱任务与摘要任务。
 
 ## 在线 Embedding 配置
 

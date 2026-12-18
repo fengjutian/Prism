@@ -1030,6 +1030,7 @@ export interface KnowledgeGraphStats {
 export interface KnowledgeGraphJob {
   id: string;
   knowledge_base_id: string;
+  kind?: string;
   status: "pending" | "running" | "succeeded" | "failed" | string;
   total_documents: number;
   processed_documents: number;
@@ -1045,6 +1046,7 @@ export interface KnowledgeGraphJob {
 
 export interface KnowledgeGraphStatus {
   job: KnowledgeGraphJob | null;
+  community_job?: KnowledgeGraphJob | null;
   stats: KnowledgeGraphStats;
 }
 
@@ -1085,6 +1087,45 @@ export interface KnowledgeGraphEntityDetail {
   entity: KnowledgeGraphEntity;
   relations: KnowledgeGraphRelation[];
   chunks: KnowledgeGraphChunk[];
+}
+
+export interface KnowledgeGraphCommunity {
+  id: string;
+  kind: "community" | "global" | string;
+  title: string;
+  summary: string;
+  entity_count: number;
+  relation_count: number;
+  created_at: string;
+}
+
+export interface KnowledgeGraphAlias {
+  id: string;
+  alias_name: string;
+  canonical_name: string;
+  alias_key: string;
+  canonical_key: string;
+  created_at: string;
+}
+
+export interface KnowledgeGraphNode {
+  id: string;
+  name: string;
+  type: string;
+  mentions: number;
+  degree: number;
+}
+
+export interface KnowledgeGraphEdge {
+  source: string;
+  target: string;
+  labels: string[];
+  weight: number;
+}
+
+export interface KnowledgeGraphView {
+  nodes: KnowledgeGraphNode[];
+  edges: KnowledgeGraphEdge[];
 }
 
 /** 用量报表：窗口内的总量指标。 */

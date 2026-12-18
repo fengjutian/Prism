@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from app.db.session import SessionLocal
 from app.models.entities import Conversation
 from app.services.agents import agent_runtime as agent_runtime_module
@@ -14,7 +16,28 @@ from app.services.conversations.todos import normalize_todos, todos_block
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
 
 
-def test_write_todos_persists_to_conversation(client, conversation):
+@pytest.fixture
+def allow_write_todos(client, agent) -> None:
+    """给 agent 显式放行 write_todos。
+
+    平台是 deny-by-default：工具注册了也不等于能用，必须有一条 allow 规则，
+    模型才看得到它、调用才会过治理链。没有这条规则时模型请求的工具会被
+    策略拒绝，测试就会看到「清单没落库」而不是「工具坏了」。
+    """
+    response = client.post(
+        "/api/v1/policy-rules",
+        json={
+            "agent_id": agent["id"],
+            "tool_name": "write_todos",
+            "effect": "allow",
+            "priority": 100,
+            "note": "测试放行待办工具",
+        },
+    )
+    assert response.status_code == 201, response.text
+
+
+def test_write_todos_persists_to_conversation(client, conversation, allow_write_todos):
     response = client.post(
         f"/api/v1/conversations/{conversation['id']}/messages",
         json={

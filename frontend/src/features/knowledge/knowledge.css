@@ -598,3 +598,63 @@
 .knowledge-graph-entity p {
   margin: 0;
 }
+.knowledge-graph-communities-section {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.knowledge-graph-communities {
+  display: grid;
+  gap: 8px;
+}
+.knowledge-graph-community {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.knowledge-graph-community p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.knowledge-graph-canvas {
+  height: 360px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.knowledge-graph-aliases-section {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.knowledge-graph-aliases-section h2 {
+  margin: 0;
+}
+.knowledge-graph-alias-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.knowledge-graph-alias-form input {
+  flex: 1 1 150px;
+}
+.knowledge-graph-alias-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.knowledge-graph-alias-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

@@ -4,6 +4,7 @@
 """
 
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -125,6 +126,78 @@ def test_expected_tables_exist(client):
 
     tables = set(inspect(engine).get_table_names())
     assert {"agents", "conversations", "messages"} <= tables
+
+
+def _scan_literal_text_defaults(directory: Path) -> list[str]:
+    """扫目录里的 .py，返回带字面量 server_default 的 Text / JSON 列声明。
+
+    只看同一次列声明里的类型与默认值，避免「同一行里既有 Text 注释
+    又有 VARCHAR 的字面量默认值」这种误报。
+    """
+    column_call = re.compile(
+        r"(?:mapped_column|sa\.Column)\s*\([^)]*\b(?:Text|LargeBinary|JSON)\b[^)]*"
+        r'server_default\s*=\s*["\']'
+    )
+    offenders: list[str] = []
+    for path in sorted(directory.glob("*.py")):
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if column_call.search(line):
+                offenders.append(f"{path.name}:{lineno}: {line.strip()}")
+    return offenders
+
+
+def test_text_and_json_columns_never_use_literal_server_defaults():
+    """Text / JSON 列不能带字面量 server_default。
+
+    MySQL 不允许 BLOB / TEXT / JSON 列有字面量默认值，直接报 1101
+    "BLOB, TEXT, GEOMETRY or JSON column can't have a default value"。
+    SQLite 和 PostgreSQL 都接受，所以本地测试全绿、MySQL 上却在
+    `alembic upgrade head` 崩掉——MySQL 那条路径此前一直没被真正验证过。
+
+    正确写法是表达式默认值（MySQL 8.0.13+ 支持）：
+    迁移里 `server_default=sa.text("('')")`，模型里 `server_default=text("('')")`。
+
+    这条测试同时扫迁移脚本和 ORM 模型：两边都要干净，否则 create_all
+    （测试与本地初始化走的路径）会在 MySQL 上生成非法 DDL。
+    """
+    offenders = _scan_literal_text_defaults(BACKEND_ROOT / "alembic" / "versions")
+    offenders += _scan_literal_text_defaults(BACKEND_ROOT / "app" / "models")
+    assert not offenders, (
+        "Text/JSON 列带了字面量 server_default，MySQL 会报 1101。"
+        '改成表达式默认值：迁移用 sa.text("(\'\')")，模型用 text("(\'\')")。\n'
+        + "\n".join(offenders)
+    )
+
+
+def test_text_default_guard_actually_catches_violations(tmp_path):
+    """护栏本身要能抓得住——只会通过的检查等于没有检查。"""
+    (tmp_path / "bad_migration.py").write_text(
+        'sa.Column("summary", sa.Text(), nullable=False, server_default=""),\n'
+        'error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")\n',
+        encoding="utf-8",
+    )
+    offenders = _scan_literal_text_defaults(tmp_path)
+    assert len(offenders) == 2, offenders
+
+    (tmp_path / "good_migration.py").write_text(
+        'sa.Column("summary", sa.Text(), nullable=False, server_default=sa.text("(\'\')")),\n'
+        'error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("(\'\')"))\n'
+        'status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="pending")\n',
+        encoding="utf-8",
+    )
+    offenders = _scan_literal_text_defaults(tmp_path)
+    assert len(offenders) == 2, offenders
+
+    (tmp_path / "good_migration.py").write_text(
+        'sa.Column("summary", sa.Text(), nullable=False, server_default=sa.text("(\'\')")),\n'
+        'error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("(\'\')"))\n'
+        'status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="pending")\n',
+        encoding="utf-8",
+    )
+    flagged_good = [
+        item for item in _scan_literal_text_defaults(tmp_path) if "good_migration" in item
+    ]
+    assert flagged_good == [], f"合规写法不该被判出来：{flagged_good}"
 
 
 def test_upgrade_with_existing_rows_adds_skill_names(tmp_path):
