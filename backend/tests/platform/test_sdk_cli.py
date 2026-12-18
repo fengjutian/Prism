@@ -7,6 +7,7 @@ CLI 用例注入假 client，断言「命令解析 → 调用哪个方法 → �
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -16,8 +17,14 @@ SDK_ROOT = Path(__file__).resolve().parents[3] / "sdk" / "python"
 if str(SDK_ROOT) not in sys.path:
     sys.path.insert(0, str(SDK_ROOT))
 
-from agent_platform import cli  # noqa: E402
+from agent_platform import cli, prism_cli  # noqa: E402
 from agent_platform.client import ApiError, Client  # noqa: E402
+from agent_platform.lifecycle import (  # noqa: E402
+    backend_command,
+    backup_sqlite,
+    init_config,
+    load_config,
+)
 
 
 class FakeTransport:
@@ -183,6 +190,75 @@ def test_cli_reports_api_errors_as_exit_code_1():
 
     code, _ = _run(["agents", "list"], Failing())
     assert code == 1
+
+
+# ---------------------------------------------------------------------------
+# 统一 prism CLI
+# ---------------------------------------------------------------------------
+
+
+def test_prism_init_creates_private_runtime_config(tmp_path, monkeypatch):
+    home = tmp_path / "prism-home"
+    source = Path(__file__).resolve().parents[3]
+    monkeypatch.setenv("PRISM_HOME", str(home))
+
+    config, path = init_config(source_root=source)
+
+    assert path == home / "config.json"
+    assert config.source_root == str(source)
+    assert config.database_url.endswith("/data/prism.db")
+    assert config.api_key.startswith("oak_")
+    assert load_config(home) == config
+    assert (home / "backups").is_dir()
+
+
+def test_prism_backend_command_reuses_source_and_runtime_config(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    source = Path(__file__).resolve().parents[3]
+    monkeypatch.setenv("PRISM_HOME", str(home))
+    config, _ = init_config(source_root=source, port=8123)
+
+    command, cwd, env = backend_command(config)
+
+    assert command[-4:] == ["--host", "127.0.0.1", "--port", "8123"]
+    assert cwd == source / "backend"
+    assert env["DATABASE_URL"] == config.database_url
+    assert env["BOOTSTRAP_ADMIN_API_KEY"] == config.api_key
+
+
+def test_prism_backup_uses_sqlite_online_backup(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    source = Path(__file__).resolve().parents[3]
+    monkeypatch.setenv("PRISM_HOME", str(home))
+    config, _ = init_config(source_root=source)
+    db_path = Path(config.database_url.removeprefix("sqlite:///"))
+    with sqlite3.connect(db_path) as connection:
+        connection.execute("CREATE TABLE demo (value TEXT)")
+        connection.execute("INSERT INTO demo VALUES ('kept')")
+
+    backup = backup_sqlite(config, reason="test")
+
+    assert backup is not None and backup.is_file()
+    with sqlite3.connect(backup) as connection:
+        assert connection.execute("SELECT value FROM demo").fetchone() == ("kept",)
+
+
+def test_prism_delegates_resource_commands_to_existing_cli(monkeypatch):
+    calls = []
+    monkeypatch.setattr(prism_cli, "load_config", lambda: (_ for _ in ()).throw(FileNotFoundError()))
+    monkeypatch.setattr(prism_cli.remote_cli, "run", lambda argv, **kwargs: calls.append(argv) or 0)
+
+    assert prism_cli.run(["agent", "list"]) == 0
+    assert calls == [["agents", "list"]]
+
+
+def test_prism_service_dry_run_does_not_write_definition(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    output = []
+
+    assert prism_cli.run(["service", "install", "--dry-run"], out=output.append) == 0
+    assert output
+    assert not (tmp_path / ".config/systemd/user/prism.service").exists()
 
 
 # ---------------------------------------------------------------------------

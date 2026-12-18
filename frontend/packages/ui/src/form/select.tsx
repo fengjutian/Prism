@@ -95,7 +95,7 @@ export function Select({
           {loading ? (
             <LoaderCircle className="ui-spin-icon" size={14} />
           ) : (
-            <BaseSelect.Icon>
+            <BaseSelect.Icon className="ui-select-icon">
               <ChevronDown size={14} />
             </BaseSelect.Icon>
           )}

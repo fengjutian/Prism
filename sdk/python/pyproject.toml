@@ -11,6 +11,7 @@ dependencies = []
 
 [project.scripts]
 agent-platform = "agent_platform.cli:main"
+prism = "agent_platform.prism_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

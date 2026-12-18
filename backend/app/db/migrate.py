@@ -6,7 +6,6 @@ schema 变更从此只有迁移这一条真相。
 
 from __future__ import annotations
 
-import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -37,12 +36,17 @@ def build_alembic_config() -> Config:
 def run_migrations() -> None:
     """把数据库升级到最新版本。空库会从零建表。"""
     config = build_alembic_config()
-    if os.environ.get("OAOS_DESKTOP_MANAGED") == "1":
-        _backup_before_desktop_upgrade(config)
+    _backup_before_upgrade(config)
     command.upgrade(config, "head")
 
 
-def _backup_before_desktop_upgrade(config: Config) -> None:
+def _backup_before_upgrade(config: Config) -> None:
+    """SQLite 有待执行的迁移时先做一致性备份。
+
+    Web、CLI、桌面和服务模式都经过同一个迁移入口，因此不能只在桌面模式保护数据。
+    外部数据库由部署侧快照/备份策略负责；这里不在应用进程中猜测 ``pg_dump`` 或
+    MySQL 工具的凭据与权限。
+    """
     url = make_url(settings.database_url)
     if url.get_backend_name() != "sqlite" or not url.database:
         return

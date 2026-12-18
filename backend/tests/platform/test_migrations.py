@@ -11,9 +11,23 @@ from pathlib import Path
 
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from app.db import migrate
 from app.db.session import Base, engine
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_run_migrations_always_backs_up_before_upgrade(monkeypatch):
+    """Web/CLI/服务模式共用同一个保护顺序，不再依赖桌面环境变量。"""
+    config = object()
+    calls = []
+    monkeypatch.setattr(migrate, "build_alembic_config", lambda: config)
+    monkeypatch.setattr(migrate, "_backup_before_upgrade", lambda value: calls.append(("backup", value)))
+    monkeypatch.setattr(migrate.command, "upgrade", lambda value, target: calls.append((target, value)))
+
+    migrate.run_migrations()
+
+    assert calls == [("backup", config), ("head", config)]
 
 
 def _alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:

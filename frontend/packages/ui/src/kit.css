@@ -314,6 +314,12 @@
 .ui-select-placeholder {
   color: var(--muted);
 }
+.ui-select-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
 .ui-select-actions {
   display: inline-flex;
   align-items: center;
