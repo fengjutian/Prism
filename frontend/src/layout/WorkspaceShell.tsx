@@ -4,6 +4,7 @@ import {Tooltip, Button, Drawer, Grid, Menu, Spin} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {MenuItem} from "@prism/ui";
 import {
+  Check,
   Ellipsis,
   Menu as MenuIcon,
   PanelLeftClose,
@@ -27,8 +28,7 @@ import {useServerStatus} from "../desktop/useServerStatus";
 import {ServerSettingsDialog} from "../features/client/ServerSettingsDialog";
 import "./workspace.css";
 
-/** 顶部 Agent 轨道只展示前几个，其余收进右侧「更多」抽屉。 */
-const AGENT_STRIP_VISIBLE_LIMIT = 7;
+/** 顶部 Dock 只显示用户手动添加的 Agent，全部智能体收进右侧抽屉。 */
 
 export function WorkspaceShell({children}: {children: ReactNode}) {
   const {t, hiddenNavItems} = usePreferences();
@@ -61,11 +61,14 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
 
   const agents = useWorkspace((state) => state.agents);
   const evalAgents = useWorkspace((state) => state.evalAgents);
+  const dockAgentIds = useWorkspace((state) => state.dockAgentIds);
   const agentsLoading = useAgentsLoading();
   const agentsFailed = useWorkspace((state) => state.loadFailed);
   const loadAgents = useWorkspace((state) => state.load);
   const activeAgent = useActiveAgent();
   const setActive = useWorkspace((state) => state.setActive);
+  const addToDock = useWorkspace((state) => state.addToDock);
+  const removeFromDock = useWorkspace((state) => state.removeFromDock);
   const moveAgent = useWorkspace((state) => state.moveAgent);
   const createConversation = useChat((state) => state.create);
   const runningAgentIds = useChat((state) => state.runningAgentIds);
@@ -129,15 +132,15 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     .filter((group) => group.children.length > 0);
 
   const closeMobile = () => setDrawerOpen(false);
-  // 评测 Agent 不再单独折叠，和普通 Agent 一起展示；顶部只留前几个，其余进「更多」。
-  const stripAgents = [...agents, ...evalAgents];
-  // 窄屏的 Agent 列表本来就在侧栏抽屉里，可以滚动，不分流。
-  const visibleStripAgents = compact ? stripAgents : stripAgents.slice(0, AGENT_STRIP_VISIBLE_LIMIT);
-  const overflowStripAgents = compact ? [] : stripAgents.slice(AGENT_STRIP_VISIBLE_LIMIT);
-  const moreAgentsCount = overflowStripAgents.length;
-  const hasMoreDrawer = !compact && moreAgentsCount > 0;
-  const moreAgentsLabel = t("更多 ({0})", moreAgentsCount);
-  const moreAgentsTitle = t("更多智能体 ({0})", moreAgentsCount);
+  // 评测 Agent 不再单独折叠，和普通 Agent 一起出现在右侧「所有智能体」抽屉里。
+  const allAgents = [...agents, ...evalAgents];
+  // 顶部 Dock 只展示用户手动添加过的 Agent，顺序就是用户拖出来的 Dock 顺序。
+  const dockAgents = dockAgentIds
+    .map((id) => allAgents.find((agent) => agent.id === id))
+    .filter((agent): agent is Agent => agent !== undefined);
+  // 窄屏没有顶部 Dock，侧栏仍列出全部 Agent，便于直接切换。
+  const visibleStripAgents = compact ? allAgents : dockAgents;
+  const allAgentsTitle = t("所有智能体 ({0})", allAgents.length);
 
   /** 根据指针位置算出要插到哪个 Agent 的前面/后面；横向标签条用 X，侧栏用 Y。 */
   function agentDropAtPoint(x: number, y: number): {id: string; side: "before" | "after"} | null {
@@ -145,12 +148,13 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     const targetId = element?.dataset.agentId;
     const draggedId = pointerDragRef.current?.id;
     if (!element || !targetId || !draggedId) return null;
-    const dragged = stripAgents.find((item) => item.id === draggedId);
-    const target = stripAgents.find((item) => item.id === targetId);
-    // 真实 Agent 与评测 Agent 分属两组，跨组拖拽没有意义。
-    if (!dragged || !target || Boolean(dragged.is_eval) !== Boolean(target.is_eval)) return null;
-    const rect = element.getBoundingClientRect();
+    const dragged = allAgents.find((item) => item.id === draggedId);
+    // Dock 里跨真实 Agent / 评测 Agent 排序是有意义的；窄屏侧栏仍按两组限制。
     const horizontal = Boolean(element.closest(".workspace-agent-strip"));
+    const target = allAgents.find((item) => item.id === targetId);
+    if (!dragged || !target) return null;
+    if (!horizontal && Boolean(dragged.is_eval) !== Boolean(target.is_eval)) return null;
+    const rect = element.getBoundingClientRect();
     const side = horizontal
       ? x < rect.left + rect.width / 2
         ? "before"
@@ -214,7 +218,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     }
   }
 
-  function renderAgentButton(agent: Agent, inDrawer = false) {
+  function renderAgentButton(agent: Agent) {
     const selected = activeAgent?.id === agent.id;
     return (
       <Button
@@ -223,7 +227,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         data-agent-id={agent.id}
         draggable={false}
         title={t("拖拽排序")}
-        className={`agent ${agent.is_eval ? "is-eval" : ""} ${selected ? "active" : ""} ${draggingAgentId === agent.id ? "is-dragging" : ""} ${dropTarget?.id === agent.id ? `is-drop-${dropTarget.side}` : ""} ${inDrawer ? "agent-more-item" : ""}`}
+        className={`agent ${agent.is_eval ? "is-eval" : ""} ${selected ? "active" : ""} ${draggingAgentId === agent.id ? "is-dragging" : ""} ${dropTarget?.id === agent.id ? `is-drop-${dropTarget.side}` : ""}`}
         aria-pressed={selected}
         aria-label={runningAgentIds.includes(agent.id) ? `${agent.name} · ${t("正在运行")}` : undefined}
         onDragStart={(event) => event.preventDefault()}
@@ -235,11 +239,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           // 拖拽落点由 drop 处理；浏览器若补发 click，不要顺带切换当前 Agent。
           if (Date.now() - dragEndedAtRef.current < 200) return;
           setActive(agent.id);
-          setMoreAgentsOpen(false);
           closeMobile();
         }}
       >
-        <AgentAvatar agent={agent} size={compact ? 29 : inDrawer ? 30 : 22} shape="square" />
+        <AgentAvatar agent={agent} size={compact ? 29 : 22} shape="square" />
         <span>
           <strong>{agent.name}</strong>
           <small>{agent.model}</small>
@@ -250,6 +253,57 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           </Tooltip>
         )}
       </Button>
+    );
+  }
+
+  /** 右侧「所有智能体」抽屉里的条目：点卡片切换 Agent，右侧按钮决定是否固定在 Dock。 */
+  function renderDrawerAgent(agent: Agent) {
+    const selected = activeAgent?.id === agent.id;
+    const docked = dockAgentIds.includes(agent.id);
+    const dockLabel = docked
+      ? t("从 Dock 移除 {0}", agent.name)
+      : t("添加 {0} 到 Dock", agent.name);
+    return (
+      <div
+        key={agent.id}
+        className={`agent-more-card ${agent.is_eval ? "is-eval" : ""} ${selected ? "active" : ""}`}
+      >
+        <button
+          type="button"
+          className="agent-more-item"
+          aria-pressed={selected}
+          aria-label={runningAgentIds.includes(agent.id) ? `${agent.name} · ${t("正在运行")}` : undefined}
+          onClick={() => {
+            setActive(agent.id);
+            setMoreAgentsOpen(false);
+            closeMobile();
+          }}
+        >
+          <AgentAvatar agent={agent} size={30} shape="square" />
+          <span>
+            <strong>{agent.name}</strong>
+            <small>{agent.model}</small>
+          </span>
+          {runningAgentIds.includes(agent.id) && (
+            <Tooltip title={t("正在运行")}>
+              <span className="agent-running-dot" aria-hidden="true" />
+            </Tooltip>
+          )}
+        </button>
+        <Button
+          type="text"
+          size="small"
+          className={`agent-dock-toggle ${docked ? "is-docked" : ""}`}
+          icon={docked ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
+          aria-pressed={docked}
+          aria-label={dockLabel}
+          title={dockLabel}
+          onClick={() => {
+            if (docked) removeFromDock(agent.id);
+            else addToDock(agent.id);
+          }}
+        />
+      </div>
     );
   }
 
@@ -266,19 +320,24 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           {t("重试")}
         </Button>
       )}
+      {!compact && dockAgents.length === 0 && !agentsLoading && (
+        <span className="agent-dock-empty">
+          {t("从「所有智能体」添加要固定到 Dock 的智能体")}
+        </span>
+      )}
       {visibleStripAgents.map((agent) => renderAgentButton(agent))}
-      {hasMoreDrawer && (
+      {!compact && (
         <Button
           type="button"
           className={`agent agent-more ${moreAgentsOpen ? "active" : ""}`}
           aria-haspopup="dialog"
           aria-expanded={moreAgentsOpen}
-          title={t("显示其余智能体")}
+          title={t("显示所有智能体")}
           onClick={() => setMoreAgentsOpen(true)}
         >
-          <Ellipsis size={compact ? 29 : 22} aria-hidden="true" />
+          <Ellipsis size={22} aria-hidden="true" />
           <span>
-            <strong>{moreAgentsLabel}</strong>
+            <strong>{allAgentsTitle}</strong>
           </span>
         </Button>
       )}
@@ -448,13 +507,15 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         onClose={() => setMoreAgentsOpen(false)}
         width={420}
         className="agent-more-drawer"
-        title={moreAgentsTitle}
+        title={allAgentsTitle}
       >
-        {overflowStripAgents.length > 0 && (
-          <div className="agent-more-list">
-            {overflowStripAgents.map((agent) => renderAgentButton(agent, true))}
+        <p className="agent-more-hint">{t("点击添加，将智能体固定到顶部 Dock。")}</p>
+        {agentsLoading && (
+          <div className="ui-card-loading">
+            <Spin />
           </div>
         )}
+        <div className="agent-more-list">{allAgents.map(renderDrawerAgent)}</div>
       </Drawer>
       <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen} />
     </div>

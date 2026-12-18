@@ -17,7 +17,7 @@ vi.mock("../api", () => ({
 }));
 
 import type {Agent} from "../types";
-import {AGENT_ORDER_STORAGE_KEY, useWorkspace} from "./workspace";
+import {AGENT_DOCK_STORAGE_KEY, AGENT_ORDER_STORAGE_KEY, useWorkspace} from "./workspace";
 
 function agent(id: string, name = id, createdAt = "2026-12-01T00:00:00Z"): Agent {
   return {
@@ -48,6 +48,7 @@ describe("workspace store", () => {
     useWorkspace.setState({
       agents: [],
       evalAgents: [],
+      dockAgentIds: [],
       activeAgentId: null,
       loading: false,
       loaded: false,
@@ -180,5 +181,53 @@ describe("workspace store", () => {
     expect(useWorkspace.getState().agents.map((item) => item.id)).toEqual(["a1"]);
     expect(useWorkspace.getState().evalAgents.map((item) => item.id)).toEqual(["e1"]);
     expect(localStorage.getItem(AGENT_ORDER_STORAGE_KEY)).toBeNull();
+  });
+
+  it("only restores agents the user added to the dock", async () => {
+    localStorage.setItem(AGENT_DOCK_STORAGE_KEY, JSON.stringify(["a2", "e1"]));
+    mocks.agents.mockResolvedValue(page([agent("a1"), agent("a2"), evalAgent("e1")]));
+
+    await useWorkspace.getState().load();
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual(["a2", "e1"]);
+  });
+
+  it("adds and removes dock entries without duplicates and persists the choice", () => {
+    useWorkspace.setState({agents: [agent("a1"), agent("a2")], evalAgents: [evalAgent("e1")]});
+
+    useWorkspace.getState().addToDock("a2");
+    useWorkspace.getState().addToDock("e1");
+    useWorkspace.getState().addToDock("a2");
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual(["a2", "e1"]);
+    expect(JSON.parse(localStorage.getItem(AGENT_DOCK_STORAGE_KEY) ?? "[]")).toEqual(["a2", "e1"]);
+
+    useWorkspace.getState().removeFromDock("a2");
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual(["e1"]);
+    expect(JSON.parse(localStorage.getItem(AGENT_DOCK_STORAGE_KEY) ?? "[]")).toEqual(["e1"]);
+  });
+
+  it("ignores unknown agents when adding them to the dock", () => {
+    useWorkspace.getState().addToDock("missing");
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual([]);
+    expect(localStorage.getItem(AGENT_DOCK_STORAGE_KEY)).toBeNull();
+  });
+
+  it("reorders the dock by drag and persists the dock order", () => {
+    useWorkspace.setState({
+      agents: [agent("a1"), agent("a2"), agent("a3")],
+      evalAgents: [evalAgent("e1")],
+      dockAgentIds: ["a1", "a3", "e1"],
+    });
+
+    useWorkspace.getState().moveAgent("e1", "a1", "before");
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual(["e1", "a1", "a3"]);
+    expect(JSON.parse(localStorage.getItem(AGENT_DOCK_STORAGE_KEY) ?? "[]")).toEqual(["e1", "a1", "a3"]);
+    // 跨组的 Dock 排序只影响 Dock，不改变两组 Agent 各自的顺序。
+    expect(useWorkspace.getState().agents.map((item) => item.id)).toEqual(["a1", "a2", "a3"]);
+    expect(useWorkspace.getState().evalAgents.map((item) => item.id)).toEqual(["e1"]);
   });
 });

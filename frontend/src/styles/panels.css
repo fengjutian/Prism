@@ -1303,6 +1303,37 @@ button.artifact-thumb:hover {
 .agents-page-table .ui-table {
   table-layout: fixed;
 }
+.agent-source-filter {
+  margin-bottom: 12px;
+}
+.agent-source-filter .ui-button {
+  font-weight: 500;
+}
+.agent-division-filter {
+  margin-top: -6px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+.agent-division-label {
+  flex: none;
+  font-size: 12px;
+}
+.agent-source-count {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+.agents-page .ui-table thead th {
+  font-weight: 500;
+  color: var(--muted);
+}
+.agents-page .agent-identity-name {
+  font-weight: 500;
+  color: var(--ink);
+  opacity: 0.86;
+}
 .agents-page-card .ui-pagination {
   border-top: 1px solid var(--line);
   margin-top: 8px;

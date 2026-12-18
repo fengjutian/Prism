@@ -9,6 +9,8 @@ interface WorkspaceState {
   agents: Agent[];
   /** 评测 runner 自动创建的 Agent（名字以 `eval:` 开头）。 */
   evalAgents: Agent[];
+  /** 用户手动固定到顶部 Dock 的 Agent，顺序即 Dock 里的展示顺序。 */
+  dockAgentIds: string[];
   activeAgentId: string | null;
   loading: boolean;
   loaded: boolean;
@@ -16,6 +18,10 @@ interface WorkspaceState {
   load: () => Promise<void>;
   setActive: (id: string) => void;
   upsert: (agent: Agent) => void;
+  /** 把 Agent 加到 Dock 末尾；重复添加不会产生重复项。 */
+  addToDock: (agentId: string) => void;
+  /** 把 Agent 从 Dock 移除，不影响 Agent 本身。 */
+  removeFromDock: (agentId: string) => void;
   /** 把 Agent 拖到同组另一个 Agent 的前面或后面，顺序会写到本地偏好里。 */
   moveAgent: (agentId: string, targetId: string, side: "before" | "after") => void;
   create: (name: string) => Promise<Agent | null>;
@@ -24,10 +30,12 @@ interface WorkspaceState {
 
 /** Agent 拖拽排序的本地持久化键，按当前浏览器/桌面端保存。 */
 export const AGENT_ORDER_STORAGE_KEY = "agent-platform.agent-order";
+/** 顶部 Dock 的本地持久化键；只保存用户手动添加过的 Agent。 */
+export const AGENT_DOCK_STORAGE_KEY = "agent-platform.agent-dock";
 
-function readAgentOrder(): string[] {
+function readIdList(key: string): string[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(AGENT_ORDER_STORAGE_KEY) ?? "[]") as unknown;
+    const parsed = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
     if (!Array.isArray(parsed)) return [];
     return [...new Set(parsed.filter((id): id is string => typeof id === "string"))];
   } catch {
@@ -35,15 +43,24 @@ function readAgentOrder(): string[] {
   }
 }
 
-function saveAgentOrder(agents: Agent[], evalAgents: Agent[]) {
+function saveIdList(key: string, ids: string[]) {
   try {
-    localStorage.setItem(
-      AGENT_ORDER_STORAGE_KEY,
-      JSON.stringify([...agents, ...evalAgents].map((agent) => agent.id)),
-    );
+    localStorage.setItem(key, JSON.stringify(ids));
   } catch {
-    /* 本地存储不可用时，当前会话里的顺序仍然生效。 */
+    /* 本地存储不可用时，当前会话里的选择仍然生效。 */
   }
+}
+
+function readDockIds(): string[] {
+  return readIdList(AGENT_DOCK_STORAGE_KEY);
+}
+
+function saveDockIds(ids: string[]) {
+  saveIdList(AGENT_DOCK_STORAGE_KEY, ids);
+}
+
+function saveAgentOrder(agents: Agent[], evalAgents: Agent[]) {
+  saveIdList(AGENT_ORDER_STORAGE_KEY, [...agents, ...evalAgents].map((agent) => agent.id));
 }
 
 /** 已保存的顺序优先；没记录过的新 Agent 保持 newest-first，排在已知 Agent 前面。 */
@@ -63,6 +80,17 @@ function moveWithin(items: Agent[], agentId: string, targetId: string, side: "be
   const next = [...items];
   const [moved] = next.splice(from, 1);
   const targetAt = next.findIndex((item) => item.id === targetId);
+  next.splice(side === "before" ? targetAt : targetAt + 1, 0, moved);
+  return next;
+}
+
+function moveIdWithin(ids: string[], agentId: string, targetId: string, side: "before" | "after"): string[] {
+  const from = ids.indexOf(agentId);
+  const targetAtRaw = ids.indexOf(targetId);
+  if (from < 0 || targetAtRaw < 0 || agentId === targetId) return ids;
+  const next = [...ids];
+  const [moved] = next.splice(from, 1);
+  const targetAt = next.indexOf(targetId);
   next.splice(side === "before" ? targetAt : targetAt + 1, 0, moved);
   return next;
 }
@@ -97,6 +125,7 @@ function upsertInto(items: Agent[], agent: Agent): Agent[] {
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   agents: [],
   evalAgents: [],
+  dockAgentIds: [],
   activeAgentId: null,
   loading: false,
   loaded: false,
@@ -110,7 +139,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       //
       // includeEval：一次把评测 Agent 也拿回来，在本地分成两组，两组都展示。
       const page = await api.agents(0, 200, true, true);
-      const order = readAgentOrder();
+      const order = readIdList(AGENT_ORDER_STORAGE_KEY);
       const agents = applyAgentOrder(newestFirst(page.items.filter((item) => !item.is_eval)), order);
       const evalAgents = applyAgentOrder(newestFirst(page.items.filter((item) => item.is_eval)), order);
       const current = get().activeAgentId;
@@ -120,6 +149,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       set({
         agents,
         evalAgents,
+        // Dock 只恢复用户添加过的 Agent；新出现的 Agent 不会自动进 Dock。
+        dockAgentIds: readDockIds(),
         activeAgentId: current && currentUsable ? current : (agents[0]?.id ?? evalAgents[0]?.id ?? null),
         loaded: true,
       });
@@ -131,22 +162,50 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     }
   },
   setActive: (id) => set({activeAgentId: id}),
+  addToDock: (agentId) =>
+    set((state) => {
+      const exists =
+        state.agents.some((item) => item.id === agentId) ||
+        state.evalAgents.some((item) => item.id === agentId);
+      if (!exists || state.dockAgentIds.includes(agentId)) return {};
+      const dockAgentIds = [...state.dockAgentIds, agentId];
+      saveDockIds(dockAgentIds);
+      return {dockAgentIds};
+    }),
+  removeFromDock: (agentId) =>
+    set((state) => {
+      if (!state.dockAgentIds.includes(agentId)) return {};
+      const dockAgentIds = state.dockAgentIds.filter((id) => id !== agentId);
+      saveDockIds(dockAgentIds);
+      return {dockAgentIds};
+    }),
   moveAgent: (agentId, targetId, side) =>
     set((state) => {
       const inAgents = state.agents.some((item) => item.id === agentId);
       const inEvalAgents = state.evalAgents.some((item) => item.id === agentId);
       if (!inAgents && !inEvalAgents) return {};
-      // 真实 Agent 和评测 Agent 是两组，不允许跨组拖拽。
-      if (inAgents) {
-        const agents = moveWithin(state.agents, agentId, targetId, side);
-        if (agents === state.agents) return {};
-        saveAgentOrder(agents, state.evalAgents);
-        return {agents};
+      // 真实 Agent 和评测 Agent 分属两组，组内顺序仍分别保存；
+      // Dock 是一条独立的轨道，两个组的 Agent 都固定在里面时可以跨组排序。
+      const agents = inAgents ? moveWithin(state.agents, agentId, targetId, side) : state.agents;
+      const evalAgents = inAgents
+        ? state.evalAgents
+        : moveWithin(state.evalAgents, agentId, targetId, side);
+      const dockAgentIds =
+        state.dockAgentIds.includes(agentId) && state.dockAgentIds.includes(targetId)
+          ? moveIdWithin(state.dockAgentIds, agentId, targetId, side)
+          : state.dockAgentIds;
+      if (
+        agents === state.agents &&
+        evalAgents === state.evalAgents &&
+        dockAgentIds === state.dockAgentIds
+      ) {
+        return {};
       }
-      const evalAgents = moveWithin(state.evalAgents, agentId, targetId, side);
-      if (evalAgents === state.evalAgents) return {};
-      saveAgentOrder(state.agents, evalAgents);
-      return {evalAgents};
+      if (agents !== state.agents || evalAgents !== state.evalAgents) {
+        saveAgentOrder(agents, evalAgents);
+      }
+      if (dockAgentIds !== state.dockAgentIds) saveDockIds(dockAgentIds);
+      return {agents, evalAgents, dockAgentIds};
     }),
   upsert: (agent) =>
     set((state) => {
@@ -183,6 +242,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     set({
       agents: [],
       evalAgents: [],
+      dockAgentIds: [],
       activeAgentId: null,
       loaded: false,
       loadFailed: false,

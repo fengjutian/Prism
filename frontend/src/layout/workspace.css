@@ -78,51 +78,123 @@
 .drawer-sidebar .agent.is-drop-after::after {
   bottom: -3px;
 }
+.agent-more-drawer .ui-drawer-title {
+  font-weight: 400;
+}
 .agent-more-drawer .ui-drawer-body {
   overflow-x: hidden;
   padding: 14px 14px 18px;
 }
+.agent-more-hint {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .agent-more-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
   min-width: 0;
 }
-.agent-more-list .agent {
+.agent-more-card {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
-  padding: 10px 12px;
-  border-radius: 10px;
-  gap: 12px;
+  padding: 8px 8px 8px 10px;
+  border: 1px solid var(--card-line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
   transition:
     background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
     color 0.15s ease;
 }
-.agent-more-list .agent:hover {
+.agent-more-card:hover {
+  background: var(--subtle);
+  border-color: var(--input-line);
+  box-shadow: var(--shadow);
+}
+.agent-more-card.active,
+.agent-more-card.active:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.agent-more-item {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agent-more-item:hover {
   background: var(--subtle);
 }
-.agent-more-list .agent.active,
-.agent-more-list .agent.active:hover {
-  background: var(--accent-soft);
+.agent-more-card.active .agent-more-item {
   color: var(--accent);
 }
-.agent-more-list .agent > span {
+.agent-more-item > span {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
-  gap: 12px;
+  gap: 1px;
 }
-.agent-more-list .agent > span > span {
-  flex: 1;
-  min-width: 0;
+.agent-more-item strong,
+.agent-more-item small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.agent-more-list .agent strong {
-  font-size: 14px;
+.agent-more-item strong {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+.agent-more-card.active .agent-more-item strong {
   font-weight: 600;
-  line-height: 1.3;
 }
-.agent-more-list .agent small {
-  margin-top: 1px;
-  font-size: 11px;
+.agent-more-item small {
+  font-size: 10.5px;
   line-height: 1.3;
+  color: var(--muted);
+}
+.agent-more-item .ui-avatar {
+  flex: none;
+}
+.agent-dock-toggle {
+  flex: none;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.agent-dock-toggle:hover,
+.agent-dock-toggle.is-docked:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.agent-dock-toggle.is-docked {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.agent-dock-empty {
+  padding: 0 6px 0 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
 }
 .ui-drawer .agent.is-dragging {
   opacity: 0.45;

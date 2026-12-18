@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useMemo, useState} from "react";
 import {Alert, App, Button, Card, Empty, Pagination, Inline, Table, Tag, Text, Tooltip} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {TableColumnsType} from "@prism/ui";
@@ -16,6 +16,36 @@ import {api} from "../../api";
 
 const DEFAULT_PAGE_SIZE = 10;
 
+type AgentSource = "all" | "default_expert" | "persona" | "custom" | "eval";
+type AgentOrigin = Exclude<AgentSource, "all">;
+type DivisionLabelsByLocale = Record<"zh" | "en", Record<string, string>>;
+
+function agentOrigin(
+  agent: Agent,
+  defaultExpertDivisions: Map<string, string>,
+  personaNames: Set<string>,
+): AgentOrigin {
+  if (agent.is_eval) return "eval";
+  if (agent.persona_code || personaNames.has(agent.name)) return "persona";
+  if (defaultExpertDivisions.has(agent.name)) return "default_expert";
+  return "custom";
+}
+
+/** 分类需要看全部 Agent；接口单页最多 200 条，超过时自动翻页拉全。 */
+async function fetchAllAgents(): Promise<Agent[]> {
+  const items: Agent[] = [];
+  let offset = 0;
+  let total = 0;
+  do {
+    const page = await api.agents(offset, 200, offset === 0, true);
+    items.push(...page.items);
+    total = page.total;
+    if (page.items.length === 0) break;
+    offset += page.items.length;
+  } while (offset < total);
+  return items;
+}
+
 export function AgentsPage() {
   const {t, language} = usePreferences();
   const locale = language === "en" ? "en" : "zh";
@@ -32,12 +62,17 @@ export function AgentsPage() {
   const [personaOpen, setPersonaOpen] = useState(false);
   const [installingDefaults, setInstallingDefaults] = useState(false);
 
-  // **服务端分页**：Agent 会越装越多（一键默认专家就 22 个），一次拉全量既慢又没必要。
-  // 页大小与页码都在查询里带上，`total` 由后端返回，前端不猜。
+  // 分类需要看到全部 Agent（同时包含评测 Agent），所以这里拉全量；
+  // 分页和来源筛选都在前端做，切换分类时不会漏掉后面几页的记录。
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [items, setItems] = useState<Agent[]>([]);
-  const [total, setTotal] = useState(0);
+  const [allItems, setAllItems] = useState<Agent[]>([]);
+  const [defaultExpertDivisions, setDefaultExpertDivisions] = useState<Map<string, string>>(() => new Map());
+  const [personaNames, setPersonaNames] = useState<Set<string>>(() => new Set());
+  const [divisionLabels, setDivisionLabels] = useState<DivisionLabelsByLocale>({zh: {}, en: {}});
+  const [divisionOrder, setDivisionOrder] = useState<string[]>([]);
+  const [sourceFilter, setSourceFilter] = useState<AgentSource>("all");
+  const [divisionFilter, setDivisionFilter] = useState("all");
   const [pageLoading, setPageLoading] = useState(true);
   // 增删改之后让它 +1，触发当前页重新查询（不重置页码）。
   const [reloadKey, setReloadKey] = useState(0);
@@ -62,19 +97,48 @@ export function AgentsPage() {
 
   const canWrite = me?.permissions.includes("write:agents") ?? false;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey 是增删改后的重查信号，不重置页码
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadKey 是增删改后的重查信号
   useEffect(() => {
     let stale = false;
     setPageLoading(true);
-    api
-      .agents((page - 1) * pageSize, pageSize)
-      .then((res) => {
+    Promise.all([
+      fetchAllAgents(),
+      // 模板库按语言存名字；两份都读，切换界面语言后默认专家仍能识别。
+      Promise.all([api.agentTemplates("zh"), api.agentTemplates("en")])
+        .then((lists) => {
+          const defaultExpertDivisions = new Map<string, string>();
+          const labels: DivisionLabelsByLocale = {zh: {}, en: {}};
+          let order: string[] = [];
+          lists.forEach((list, index) => {
+            const lang: "zh" | "en" = index === 0 ? "zh" : "en";
+            for (const division of list.divisions) labels[lang][division.id] = division.label;
+            if (lang === "zh") order = list.divisions.map((division) => division.id);
+            for (const template of list.templates) {
+              if (template.default_expert) {
+                defaultExpertDivisions.set(template.name, template.division);
+              }
+            }
+          });
+          if (!order.length) order = lists[1].divisions.map((division) => division.id);
+          return {defaultExpertDivisions, labels, order};
+        })
+        .catch(() => ({
+          defaultExpertDivisions: new Map<string, string>(),
+          labels: {zh: {}, en: {}} as DivisionLabelsByLocale,
+          order: [] as string[],
+        })),
+      api
+        .personas()
+        .then((list) => new Set(list.personas.flatMap((persona) => [persona.name_zh, persona.name_en])))
+        .catch(() => new Set<string>()),
+    ])
+      .then(([agents, catalog, personas]) => {
         if (stale) return;
-        setItems(res.items);
-        setTotal(res.total);
-        // 当前页被装满了新数据挤到后面（例如在最后一页删/改）时，退回最后一个有效页。
-        const lastPage = Math.max(1, Math.ceil(res.total / pageSize));
-        if (page > lastPage) setPage(lastPage);
+        setAllItems(agents);
+        setDefaultExpertDivisions(catalog.defaultExpertDivisions);
+        setPersonaNames(personas);
+        setDivisionLabels(catalog.labels);
+        setDivisionOrder(catalog.order);
       })
       .catch((error) => {
         if (!stale) handleError(error);
@@ -85,7 +149,61 @@ export function AgentsPage() {
     return () => {
       stale = true;
     };
-  }, [page, pageSize, reloadKey, handleError]);
+  }, [reloadKey, handleError]);
+
+  const categorized = useMemo(
+    () =>
+      allItems.map((agent) => {
+        const source = agentOrigin(agent, defaultExpertDivisions, personaNames);
+        return {
+          agent,
+          source,
+          division: source === "default_expert" ? (defaultExpertDivisions.get(agent.name) ?? null) : null,
+        };
+      }),
+    [allItems, defaultExpertDivisions, personaNames],
+  );
+  const sourceCounts = useMemo(() => {
+    const counts: Record<AgentSource, number> = {
+      all: categorized.length,
+      default_expert: 0,
+      persona: 0,
+      custom: 0,
+      eval: 0,
+    };
+    for (const item of categorized) counts[item.source] += 1;
+    return counts;
+  }, [categorized]);
+  const expertDivisionCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const item of categorized) {
+      if (item.source !== "default_expert") continue;
+      const division = item.division ?? "other";
+      counts[division] = (counts[division] ?? 0) + 1;
+    }
+    return counts;
+  }, [categorized]);
+  const filteredItems = useMemo(
+    () =>
+      categorized
+        .filter((item) => sourceFilter === "all" || item.source === sourceFilter)
+        .filter(
+          (item) =>
+            sourceFilter !== "default_expert" ||
+            divisionFilter === "all" ||
+            (item.division ?? "other") === divisionFilter,
+        )
+        .map((item) => item.agent),
+    [categorized, sourceFilter, divisionFilter],
+  );
+  const total = filteredItems.length;
+  const pageItems = filteredItems.slice((page - 1) * pageSize, page * pageSize);
+
+  // 筛选/数据变化后当前页可能超出范围，退回最后一页。
+  useEffect(() => {
+    const lastPage = Math.max(1, Math.ceil(total / pageSize));
+    if (page > lastPage) setPage(lastPage);
+  }, [page, pageSize, total]);
 
   /**
    * 一键安装模板库里标了 default_expert 的专家（含从 Octop 搬来的整批角色）。
@@ -129,7 +247,7 @@ export function AgentsPage() {
           {/* seed 用 agent.id 而不是名字：改名后头像不变，用户才认得出是同一个 Agent */}
           <AgentAvatar agent={agent} size={38} shape="square" className="agent-identity-avatar" />
           <div className="agent-identity-text">
-            <Text strong ellipsis={{tooltip: value}}>
+            <Text ellipsis={{tooltip: value}} className="agent-identity-name">
               {value}
             </Text>
             {agent.description && (
@@ -221,6 +339,21 @@ export function AgentsPage() {
     },
   ];
 
+  const sourceOptions: {key: AgentSource; label: string}[] = [
+    {key: "all", label: t("全部")},
+    {key: "default_expert", label: t("默认专家")},
+    {key: "persona", label: t("人设")},
+    {key: "custom", label: t("自定义")},
+    {key: "eval", label: t("评测")},
+  ];
+  const divisionOptions = [
+    ...divisionOrder.filter((id) => (expertDivisionCounts[id] ?? 0) > 0),
+    ...Object.keys(expertDivisionCounts).filter(
+      (id) => id !== "other" && !divisionOrder.includes(id) && (expertDivisionCounts[id] ?? 0) > 0,
+    ),
+  ];
+  const divisionLabelFor = (id: string) => divisionLabels[locale][id] ?? id;
+
   return (
     <div className="workspace-page agents-page">
       {remoteGroups.some((group) => group.agents.length > 0) && (
@@ -307,12 +440,61 @@ export function AgentsPage() {
             message={t("当前角色只能查看 Agent，编辑需要 write:agents 权限。")}
           />
         )}
-        <div className="agents-page-table" key={`${page}:${pageSize}`}>
+        <Inline className="agent-source-filter" size={6} wrap>
+          {sourceOptions.map((option) => (
+            <Button
+              key={option.key}
+              size="small"
+              type={sourceFilter === option.key ? "primary" : "default"}
+              onClick={() => {
+                setSourceFilter(option.key);
+                setDivisionFilter("all");
+                setPage(1);
+              }}
+            >
+              {option.label}
+              <span className="agent-source-count">{sourceCounts[option.key]}</span>
+            </Button>
+          ))}
+        </Inline>
+        {sourceFilter === "default_expert" && divisionOptions.length > 0 && (
+          <Inline className="agent-source-filter agent-division-filter" size={6} wrap>
+            <Text type="secondary" className="agent-division-label">
+              {t("分类")}
+            </Text>
+            <Button
+              size="small"
+              type={divisionFilter === "all" ? "primary" : "default"}
+              onClick={() => {
+                setDivisionFilter("all");
+                setPage(1);
+              }}
+            >
+              {t("全部")}
+              <span className="agent-source-count">{sourceCounts.default_expert}</span>
+            </Button>
+            {divisionOptions.map((id) => (
+              <Button
+                key={id}
+                size="small"
+                type={divisionFilter === id ? "primary" : "default"}
+                onClick={() => {
+                  setDivisionFilter(id);
+                  setPage(1);
+                }}
+              >
+                {divisionLabelFor(id)}
+                <span className="agent-source-count">{expertDivisionCounts[id] ?? 0}</span>
+              </Button>
+            ))}
+          </Inline>
+        )}
+        <div className="agents-page-table" key={`${page}:${pageSize}:${sourceFilter}:${divisionFilter}`}>
           <Table<Agent>
             rowKey="id"
             size="small"
             columns={columns}
-            dataSource={items}
+            dataSource={pageItems}
             loading={pageLoading}
             scroll={{x: 1030}}
             pagination={false}
@@ -347,7 +529,10 @@ export function AgentsPage() {
         onSaved={(saved) => {
           // 列表按 created_at 倒序，新建的落在第一页第一条：正停在别的页时先回第一页，
           // 否则刚建完的 Agent 在表格里看不到。
-          const isNew = !useWorkspace.getState().agents.some((item) => item.id === saved.id);
+          const workspace = useWorkspace.getState();
+          const isNew =
+            !workspace.agents.some((item) => item.id === saved.id) &&
+            !workspace.evalAgents.some((item) => item.id === saved.id);
           upsert(saved);
           setActive(saved.id);
           if (isNew) setPage(1);
