@@ -24,6 +24,7 @@ from app.db.session import SessionLocal
 from app.main import app
 from app.models.entities import ModelDownloadJob
 from app.services.identity.api_keys import ApiKeyService
+from app.services.knowledge_base import onnx_download
 from app.services.model_providers import download_jobs, ollama_manager
 from app.services.model_providers.download_jobs import (
     JOB_FAILED,
@@ -31,6 +32,7 @@ from app.services.model_providers.download_jobs import (
     JOB_RUNNING,
     JOB_SUCCEEDED,
     KIND_OLLAMA,
+    KIND_ONNX,
     ProgressThrottle,
     drain_download_jobs,
     enqueue_download_job,
@@ -158,7 +160,7 @@ def test_failed_job_records_the_error():
 
 def test_unsupported_kind_fails_the_job():
     with SessionLocal() as db:
-        job = enqueue_download_job(db, kind="onnx", model_name="bge-m3")
+        job = enqueue_download_job(db, kind="unknown", model_name="bge-m3")
         db.commit()
         job_id = job.id
 
@@ -166,7 +168,7 @@ def test_unsupported_kind_fails_the_job():
 
     row = _job_row(job_id)
     assert row.status == JOB_FAILED
-    assert "onnx" in row.error
+    assert "unknown" in row.error
 
 
 def test_a_job_is_claimed_only_once():

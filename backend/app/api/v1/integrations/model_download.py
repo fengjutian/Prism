@@ -39,11 +39,12 @@ from app.core.security import READ, WRITE_POLICY, Principal
 from app.models.entities import ModelDownloadJob
 from app.schemas.dto import ErrorEnvelope
 from app.services.audit.service import AuditService
-from app.services.knowledge_base import onnx_catalog
+from app.services.knowledge_base import onnx_catalog, onnx_download
 from app.services.model_providers import ollama_manager
 from app.services.model_providers.download_jobs import (
     JOB_FAILED,
     KIND_OLLAMA,
+    KIND_ONNX,
     enqueue_download_job,
     get_download_job,
     list_download_jobs,
@@ -59,7 +60,7 @@ _ERRORS: ResponsesSpec = {
     404: {"model": ErrorEnvelope, "description": "功能未启用或任务不存在"},
     409: {"model": ErrorEnvelope, "description": "状态不允许（只能重试失败的任务）"},
     422: {"model": ErrorEnvelope, "description": "模型名或下载类型不合法"},
-    502: {"model": ErrorEnvelope, "description": "Ollama 服务不可用"},
+    502: {"model": ErrorEnvelope, "description": "模型下载源或 Ollama 服务不可用"},
 }
 
 
@@ -78,8 +79,24 @@ class DownloadJobRead(BaseModel):
 
 class DownloadJobInput(BaseModel):
     model_name: str = Field(min_length=1, max_length=200)
-    # 表是通用的（ollama / onnx），但本轮只实现了 ollama 一条协议。
+    # ollama / onnx。ONNX 只接受下方目录里的模型，不允许任意 URL。
     kind: str = Field(default=KIND_OLLAMA, max_length=20)
+
+
+class OnnxDownloadFileRead(BaseModel):
+    filename: str
+    url: str
+    size_bytes: int
+    sha256: str = ""
+
+
+class OnnxDownloadModelRead(BaseModel):
+    name: str
+    display_name: str
+    description: str
+    license: str
+    size_bytes: int
+    files: list[OnnxDownloadFileRead]
 
 
 class InstalledModelRead(BaseModel):
@@ -158,16 +175,19 @@ def create_model_download(
     require_enabled()
 
     kind = (payload.kind or KIND_OLLAMA).strip().lower()
-    if kind != KIND_OLLAMA:
+    if kind not in (KIND_OLLAMA, KIND_ONNX):
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
             f"暂不支持的下载类型：{payload.kind}",
             status_code=422,
         )
-    try:
-        model_name = ollama_manager.validate_model_name(payload.model_name)
-    except ValueError as exc:
-        raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from None
+    if kind == KIND_ONNX:
+        model_name = onnx_download.get_model(payload.model_name).name
+    else:
+        try:
+            model_name = ollama_manager.validate_model_name(payload.model_name)
+        except ValueError as exc:
+            raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from None
 
     job = enqueue_download_job(db, kind=kind, model_name=model_name)
     # 先取好响应体再提交：提交后 ORM 实例的属性会被过期，
@@ -183,6 +203,33 @@ def create_model_download(
     )
     db.commit()
     return body
+
+
+@router.get("/onnx/catalog", response_model=list[OnnxDownloadModelRead], responses=_ERRORS)
+def list_onnx_download_catalog(
+    _principal: Principal = Depends(require_permission(READ)),
+):
+    """可一键下载的 ONNX 嵌入模型；只列经过挑选的目录项，不接受任意 URL。"""
+    require_enabled()
+    return [
+        OnnxDownloadModelRead(
+            name=model.name,
+            display_name=model.display_name,
+            description=model.description,
+            license=model.license,
+            size_bytes=model.size_bytes,
+            files=[
+                OnnxDownloadFileRead(
+                    filename=item.filename,
+                    url=item.url,
+                    size_bytes=item.size_bytes,
+                    sha256=item.sha256,
+                )
+                for item in model.files
+            ],
+        )
+        for model in onnx_download.catalog()
+    ]
 
 
 @router.get("/{job_id}", response_model=DownloadJobRead, responses=_ERRORS)
