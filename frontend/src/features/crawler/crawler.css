@@ -6,10 +6,10 @@
   align-items: stretch;
   overflow: auto;
   gap: 16px;
-  background: var(--subtle);
+  background: var(--surface);
 }
 
-/* 任务区和详情区各自成卡片，浅色页面底上拉开层次。 */
+/* 任务区和详情区各自成卡片，白色页面底上拉开层次。 */
 .crawler-page .ui-card {
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -119,18 +119,29 @@
 }
 
 .crawler-detail-drawer .ui-drawer-body {
-  background: var(--subtle);
+  background: var(--surface);
+  overflow-x: hidden;
 }
 .crawler-detail-content {
   display: grid;
   gap: 16px;
   min-width: 0;
 }
+.crawler-detail-content > * {
+  min-width: 0;
+}
+/* 详情里的表格按可用宽度收缩，长路径用省略号截断，避免出现横向滚动条。 */
+.crawler-detail-drawer .ui-table {
+  table-layout: fixed;
+}
 .crawler-detail-content .crawler-stats {
   margin-bottom: 0;
 }
 .crawler-detail-drawer .crawler-detail-grid {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+}
+.crawler-detail-drawer .crawler-detail-grid > * {
+  min-width: 0;
 }
 .crawler-detail-drawer .crawler-detail-grid h3 {
   margin-top: 0;
@@ -147,6 +158,23 @@
   border-radius: 10px;
   background: var(--surface);
   overflow: hidden;
+}
+.crawler-files-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+.crawler-files-head h3 {
+  margin: 0;
+}
+.crawler-file-actions.ui-inline {
+  flex-wrap: nowrap;
+}
+.crawler-file-actions .crawler-file-add.ui-button {
+  width: 28px;
+  padding: 0;
 }
 .crawler-pages {
   margin-bottom: 18px;

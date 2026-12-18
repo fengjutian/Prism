@@ -14,13 +14,21 @@ import {
   Tooltip,
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
-import {Download, Eye, Play, Plus, RefreshCw, Square} from "lucide-react";
+import {BookPlus, Download, Eye, Play, Plus, RefreshCw, Square} from "lucide-react";
 import {Modal} from "@prism/ui";
 import {api, downloadCrawlFile} from "../../api";
-import type {CrawlFile, CrawlJob, CrawlJobDetail, CrawlJobStatus, CrawlPage} from "../../types";
+import type {
+  CrawlFile,
+  CrawlJob,
+  CrawlJobDetail,
+  CrawlJobStatus,
+  CrawlPage,
+  KnowledgeBase,
+} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
+import {useUi} from "../../stores/ui";
 import {workspaceLanguage} from "../chat/composer/workspaceFileKind";
 import "./crawler.css";
 
@@ -111,6 +119,12 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
   const [unavailable, setUnavailable] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [preview, setPreview] = useState<{path: string; content: string; loading: boolean} | null>(null);
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[] | null>(null);
+  const [knowledgeTargets, setKnowledgeTargets] = useState<CrawlFile[]>([]);
+  const [knowledgeId, setKnowledgeId] = useState("");
+  const [knowledgeBusy, setKnowledgeBusy] = useState(false);
+  const [knowledgeProgress, setKnowledgeProgress] = useState<{done: number; total: number} | null>(null);
 
   const [urls, setUrls] = useState("");
   const [maxDepth, setMaxDepth] = useState("2");
@@ -118,6 +132,13 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
   const [delay, setDelay] = useState("1");
   const [sameOrigin, setSameOrigin] = useState(true);
   const [respectRobots, setRespectRobots] = useState(true);
+  const importableFiles = useMemo(
+    () =>
+      (detail?.files ?? []).filter(
+        (file) => file.path.startsWith("pages/") && file.path.toLowerCase().endsWith(".txt"),
+      ),
+    [detail],
+  );
 
   const loadJobs = useCallback(async () => {
     try {
@@ -182,6 +203,65 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       setPreview(null);
       onError(err);
     }
+  }
+
+  async function openKnowledgeImport(targets?: CrawlFile[]) {
+    setKnowledgeOpen(true);
+    setKnowledgeId("");
+    setKnowledgeProgress(null);
+    setKnowledgeBases(null);
+    setKnowledgeTargets(targets ?? importableFiles);
+    try {
+      const result = await api.knowledgeBases();
+      setKnowledgeBases(result.items);
+    } catch (err) {
+      onError(err);
+      setKnowledgeBases([]);
+    }
+  }
+
+  async function importToKnowledgeBase() {
+    if (!selectedId || !knowledgeId || knowledgeBusy) return;
+    const targets = knowledgeTargets;
+    if (!targets.length) return;
+    const jobId = selectedId;
+    const baseId = knowledgeId;
+    const jobFolder = `crawler/${jobId.slice(0, 8)}`;
+    setKnowledgeBusy(true);
+    setKnowledgeProgress({done: 0, total: targets.length});
+    let done = 0;
+    let failed = 0;
+    for (const file of targets) {
+      try {
+        const content = await api.crawlFileText(jobId, file.path);
+        if (content.trim()) {
+          const segments = file.path.replace(/^pages\//, "").split("/");
+          const name = segments.pop() ?? file.path;
+          const folderPath = [jobFolder, ...segments].join("/");
+          if (/\.html?$/i.test(file.path)) {
+            await api.uploadKnowledgeDocument(
+              baseId,
+              new File([content], name, {type: "text/html"}),
+              folderPath,
+            );
+          } else {
+            await api.addKnowledgeDocument(baseId, {name, content, folder_path: folderPath});
+          }
+        }
+      } catch {
+        failed += 1;
+      }
+      done += 1;
+      setKnowledgeProgress({done, total: targets.length});
+    }
+    setKnowledgeBusy(false);
+    setKnowledgeProgress(null);
+    if (failed > 0) {
+      useUi.getState().setError(t("导入完成：成功 {0} 个，失败 {1} 个", done - failed, failed));
+      return;
+    }
+    setKnowledgeOpen(false);
+    useUi.getState().setNotice(t("已将 {0} 个文档加入知识库", done));
   }
 
   const polling = useMemo(
@@ -377,9 +457,9 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
     {
       title: t("操作"),
       key: "download",
-      width: 170,
+      width: 200,
       render: (_value, file) => (
-        <Inline size={4}>
+        <Inline size={4} className="crawler-file-actions">
           <Button size="small" type="text" icon={<Eye size={14} />} onClick={() => void openPreview(file)}>
             {t("预览")}
           </Button>
@@ -394,6 +474,15 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
           >
             {t("下载")}
           </Button>
+          <Button
+            size="small"
+            type="text"
+            className="crawler-file-add"
+            title={t("加入知识库")}
+            aria-label={t("加入知识库")}
+            icon={<BookPlus size={14} />}
+            onClick={() => void openKnowledgeImport([file])}
+          />
         </Inline>
       ),
     },
@@ -613,7 +702,6 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
                 dataSource={detail.pages ?? []}
                 rowKey="url"
                 pagination={{pageSize: 8, pageSizeOptions: [8, 20, 50], client: true}}
-                scroll={{x: 560}}
                 locale={{
                   emptyText: (
                     <Empty
@@ -633,7 +721,16 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
                 <pre className="crawler-log">{detail.log_tail || t("暂无日志")}</pre>
               </div>
               <div>
-                <h3>{t("本地文件")}</h3>
+                <div className="crawler-files-head">
+                  <h3>{t("本地文件")}</h3>
+                  <Button
+                    size="small"
+                    icon={<BookPlus size={14} aria-hidden="true" />}
+                    onClick={() => void openKnowledgeImport()}
+                  >
+                    {t("加入知识库")}
+                  </Button>
+                </div>
                 <Table
                   columns={fileColumns}
                   dataSource={detail.files}
@@ -651,6 +748,65 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
           <div className="crawler-drawer-loading">{t("加载中…")}</div>
         )}
       </Drawer>
+
+      <Modal
+        footer={null}
+        open={knowledgeOpen}
+        onOpenChange={(open) => {
+          if (!open && !knowledgeBusy) {
+            setKnowledgeOpen(false);
+            setKnowledgeProgress(null);
+          }
+        }}
+        title={t("加入知识库")}
+        closeLabel={t("关闭")}
+        closeDisabled={knowledgeBusy}
+      >
+        {knowledgeBases === null ? (
+          <p className="muted">{t("加载中…")}</p>
+        ) : knowledgeBases.length ? (
+          <div className="ui-dialog-form">
+            <label>
+              {t("目标知识库")}
+              <Select
+                value={knowledgeId}
+                label={t("目标知识库")}
+                disabled={knowledgeBusy}
+                onChange={setKnowledgeId}
+                options={[
+                  {value: "", label: t("选择知识库")},
+                  ...knowledgeBases.map((base) => ({value: base.id, label: base.name})),
+                ]}
+              />
+            </label>
+            <small className="muted">
+              {knowledgeTargets.length
+                ? t("将导入 {0} 个文件", knowledgeTargets.length)
+                : t("没有可导入的文件")}
+            </small>
+            {knowledgeProgress && (
+              <small className="muted">
+                {t("正在导入 {0} / {1}", knowledgeProgress.done, knowledgeProgress.total)}
+              </small>
+            )}
+            <div className="ui-dialog-actions">
+              <Button disabled={knowledgeBusy} onClick={() => setKnowledgeOpen(false)}>
+                {t("取消")}
+              </Button>
+              <Button
+                variant="primary"
+                loading={knowledgeBusy}
+                disabled={!knowledgeId || knowledgeBusy || !knowledgeTargets.length}
+                onClick={() => void importToKnowledgeBase()}
+              >
+                {t("开始导入")}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p className="muted">{t("暂无可选知识库")}</p>
+        )}
+      </Modal>
 
       <Modal
         footer={null}
