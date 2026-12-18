@@ -12,18 +12,22 @@ import logging
 from collections import defaultdict
 from dataclasses import dataclass
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.security import Principal
 from app.core.tenancy import current_tenant
 from app.models.entities import now_utc
 from app.models.knowledge import (
+    KnowledgeDocument,
     KnowledgeGraphCommunity,
     KnowledgeGraphEntity,
     KnowledgeGraphJob,
     KnowledgeGraphRelation,
 )
+from app.services.governance import abac, sensitivity
+from app.services.knowledge_base.embeddings import lexical_features
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_gateway import get_model_provider
 from app.services.usage_reporting.quota import QuotaScope
@@ -34,6 +38,8 @@ MAX_COMMUNITIES = 12
 MAX_SUMMARY_ENTITIES = 30
 MAX_SUMMARY_RELATIONS = 40
 _MAX_FIELD_CHARS = 200
+SUMMARY_PROMPT_VERSION = "community-v2"
+_GLOBAL_KEY = "global"
 
 
 @dataclass(frozen=True)
@@ -59,6 +65,10 @@ class Community:
     title: str
     entities: tuple[CommunityEntity, ...]
     relations: tuple[CommunityRelation, ...]
+    entity_keys: frozenset[str]
+    document_ids: frozenset[str]
+    chunk_ids: frozenset[str]
+    sensitivity: str
 
 
 def _model_name() -> str:
@@ -105,6 +115,26 @@ def detect_communities(db: Session, base_id: str) -> list[Community]:
             )
         ).all()
     )
+    document_levels = {
+        row.id: row.sensitivity
+        for row in db.execute(
+            select(KnowledgeDocument.id, KnowledgeDocument.sensitivity).where(
+                KnowledgeDocument.knowledge_base_id == base_id
+            )
+        ).all()
+    }
+    entity_documents: dict[str, set[str]] = defaultdict(set)
+    entity_chunks: dict[str, set[str]] = defaultdict(set)
+    for row in db.execute(
+        select(
+            KnowledgeGraphEntity.name_key,
+            KnowledgeGraphEntity.document_id,
+            KnowledgeGraphEntity.chunk_id,
+        ).where(KnowledgeGraphEntity.knowledge_base_id == base_id)
+    ).all():
+        entity_documents[row.name_key].add(row.document_id)
+        entity_chunks[row.name_key].add(row.chunk_id)
+
     parent = {row.name_key: row.name_key for row in entity_rows}
     for relation in relation_rows:
         if relation.source_key in parent and relation.target_key in parent:
@@ -137,6 +167,11 @@ def detect_communities(db: Session, base_id: str) -> list[Community]:
         members.sort(key=lambda item: (-len(item.key), item.key))
         relation_rows.sort(key=lambda item: (-item.strength, item.source_key, item.target_key))
         keys_sorted = sorted(keys)
+        document_ids = {relation.document_id for relation in relation_rows}
+        chunk_ids = {relation.chunk_id for relation in relation_rows}
+        for key in keys:
+            document_ids.update(entity_documents.get(key, set()))
+            chunk_ids.update(entity_chunks.get(key, set()))
         community_key = hashlib.sha256("\0".join(keys_sorted).encode()).hexdigest()[:64]
         title = "、".join(item.name for item in members[:3])
         communities.append(
@@ -157,6 +192,12 @@ def detect_communities(db: Session, base_id: str) -> list[Community]:
                         strength=item.strength,
                     )
                     for item in relation_rows
+                ),
+                entity_keys=frozenset(keys_sorted),
+                document_ids=frozenset(document_ids),
+                chunk_ids=frozenset(chunk_ids),
+                sensitivity=sensitivity.max_level(
+                    *(document_levels.get(document_id) for document_id in document_ids)
                 ),
             )
         )
@@ -184,6 +225,38 @@ def _fallback_global(communities: list[Community]) -> str:
     ]
     lines.extend(f"- {item.title}" for item in communities[:MAX_COMMUNITIES])
     return "\n".join(lines)
+
+
+def _community_digest(community: Community, model: str) -> str:
+    material = "\n".join(
+        [
+            *[
+                f"E\0{item.key}\0{item.name}\0{item.type}\0{item.description}"
+                for item in community.entities
+            ],
+            *[
+                f"R\0{item.source}\0{item.label}\0{item.target}\0{item.description}\0{item.strength}"
+                for item in community.relations
+            ],
+        ]
+    )
+    return hashlib.sha256(
+        f"{SUMMARY_PROMPT_VERSION}\0{model}\0{material}".encode()
+    ).hexdigest()
+
+
+def _global_digest(
+    communities: list[Community],
+    summaries: list[tuple[Community, str]],
+    model: str,
+) -> str:
+    material = "\n".join(
+        f"{community.key}\0{_community_digest(community, model)}\0{summary}"
+        for community, summary in summaries
+    )
+    return hashlib.sha256(
+        f"{SUMMARY_PROMPT_VERSION}\0{model}\0{material}".encode()
+    ).hexdigest()
 
 
 async def summarize_community(

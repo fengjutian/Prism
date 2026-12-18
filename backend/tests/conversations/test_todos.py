@@ -14,30 +14,26 @@ from app.models.entities import Conversation
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.conversations.todos import normalize_todos, todos_block
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
+from app.services.tooling.builtin.todos import ensure_todo_tool
 
 
 @pytest.fixture
-def allow_write_todos(client, agent) -> None:
-    """给 agent 显式放行 write_todos。
+def write_todos_registered(client) -> None:
+    """把 write_todos 注册进工具注册表。
 
-    平台是 deny-by-default：工具注册了也不等于能用，必须有一条 allow 规则，
-    模型才看得到它、调用才会过治理链。没有这条规则时模型请求的工具会被
-    策略拒绝，测试就会看到「清单没落库」而不是「工具坏了」。
+    平台在租户播种时注册它（见 services/skills_catalog/builtin_skills.py），
+    但测试的 clean_tables 每个用例前都会清空 tool_definitions，注册表因此是空的。
+    工具没注册 = 模型这一轮看不到它 = 即使策略放行也会被「未在本轮提供给模型」拒绝，
+    于是清单不会落库。补一次注册，行为就与真实部署一致了。
+
+    策略那边不用管：write_todos 在 DEFAULT_ALLOWED_TOOLS 里，没有规则命中时默认放行。
     """
-    response = client.post(
-        "/api/v1/policy-rules",
-        json={
-            "agent_id": agent["id"],
-            "tool_name": "write_todos",
-            "effect": "allow",
-            "priority": 100,
-            "note": "测试放行待办工具",
-        },
-    )
-    assert response.status_code == 201, response.text
+    with SessionLocal() as db:
+        ensure_todo_tool(db)
+        db.commit()
 
 
-def test_write_todos_persists_to_conversation(client, conversation, allow_write_todos):
+def test_write_todos_persists_to_conversation(client, conversation, write_todos_registered):
     response = client.post(
         f"/api/v1/conversations/{conversation['id']}/messages",
         json={

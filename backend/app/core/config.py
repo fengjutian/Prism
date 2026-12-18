@@ -509,6 +509,9 @@ class Settings(BaseSettings):
     # 抽取模型留空时复用 MODEL_NAME。构建会调用模型，显式触发才产生费用。
     knowledge_graph_model: str = ""
     knowledge_graph_tick_seconds: float = 2.0
+    # 精确/模糊实体匹配都没有种子时，是否用当前 embedding 做向量实体链接。
+    # 默认关闭，避免把重模型加载带进每次图谱检索。
+    knowledge_graph_vector_linking_enabled: bool = False
     # ---- 索引队列（文件上传的慢路径）----
     # 是否启动后台索引 worker。关掉它，上传的文件会一直停在 pending。
     knowledge_index_enabled: bool = True

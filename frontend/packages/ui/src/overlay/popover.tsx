@@ -169,17 +169,16 @@ export function CommandMenu({
     }
     if (event.key === "Escape") changeOpen(false);
   };
-  const content = (dialog = false) => (
-    <div
-      className="ui-command-menu"
-      role={dialog ? "group" : "dialog"}
-      // `group` 这个 role 不支持 aria-label（assistive tech 会忽略或误报）。
-      // 嵌在弹窗里时，外层 BaseDialog.Popup 已经带上了名字（title 或
-      // "Command menu"），这里再标一次既冗余又会被读屏重复播报，所以只给
-      // 独立的 dialog 形态命名。
-      aria-label={dialog ? undefined : typeof title === "string" ? title : "Command menu"}
-      onKeyDown={keydown}
-    >
+  // 菜单内容。拆成两段渲染而不是让 role 变成动态表达式：
+  // 静态 role 才能让 biome 判定 ARIA 属性是否被该 role 支持，
+  // 动态 role 会被判成「未知 role 不支持 aria-label」。
+  //
+  // `group` 这个 role 不支持 aria-label（assistive tech 会忽略或误报）。
+  // 嵌在弹窗里时，外层 BaseDialog.Popup 已经带上了名字（title 或
+  // "Command menu"），这里再标一次既冗余又会被读屏重复播报，
+  // 所以只有独立的 dialog 形态才命名。
+  const menu = (dialog: boolean) => (
+    <>
       {title &&
         (dialog ? (
           <BaseDialog.Title className="ui-command-title">{title}</BaseDialog.Title>
@@ -227,8 +226,23 @@ export function CommandMenu({
           ))
         )}
       </div>
-    </div>
+    </>
   );
+  const content = (dialog = false) =>
+    dialog ? (
+      <div className="ui-command-menu" role="group" onKeyDown={keydown}>
+        {menu(true)}
+      </div>
+    ) : (
+      <div
+        className="ui-command-menu"
+        role="dialog"
+        aria-label={typeof title === "string" ? title : "Command menu"}
+        onKeyDown={keydown}
+      >
+        {menu(false)}
+      </div>
+    );
   if (!trigger)
     return (
       <BaseDialog.Root open={actualOpen} onOpenChange={changeOpen}>

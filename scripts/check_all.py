@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""一条命令跑完本地所有门禁。
+
+**为什么需要它**：这个仓库的门禁设计得挺好（mypy 棘轮、覆盖率门槛、前后端
+类型契约、文档契约、UI 视觉回归），但门禁只在 CI 里跑，提交之前没人跑。
+结果是「CI 红了 → 没人看 → 继续提交 → 下一个门禁也红」，失败集合只会变大。
+
+实测过的教训：main 连续 17 天全红（243 次运行全败），期间 12 道质量关卡
+一次都没执行过——因为最先跑的 `ruff format --check` 就挂了，后面全部 skipped。
+
+用法::
+
+    python scripts/check_all.py            # 全部门禁
+    python scripts/check_all.py --fast     # 跳过 pytest / vitest / cargo test
+    python scripts/check_all.py --fix      # 先自动修（ruff format、biome format）再检查
+
+退出码 0 = 全过，1 = 有门禁没过。**和 CI 跑的是同一批检查**，所以本地过了
+基本等价于 CI 会绿（MySQL 那条除外：它需要真实 MySQL 实例，本地跑不了）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BACKEND = ROOT / "backend"
+FRONTEND = ROOT / "frontend"
+RUST_EXECUTOR = ROOT / "rust-executor"
+SDK = ROOT / "sdk" / "python"
+IS_WINDOWS = os.name == "nt"
+
+
+def _venv_python() -> str:
+    """优先用 backend/.venv 里的解释器——CI 装的就是它，版本一致门禁才准。"""
+    for candidate in (
+        BACKEND / ".venv" / "Scripts" / "python.exe",
+        BACKEND / ".venv" / "bin" / "python",
+    ):
+        if candidate.is_file():
+            return str(candidate)
+    return sys.executable
+
+
+def _npm() -> list[str]:
+    """Windows 上 npm 是 npm.cmd，subprocess 得按 .cmd 调才不会报 WinError 193。"""
+    if IS_WINDOWS:
+        return ["cmd", "/c", "npm"]
+    return ["npm"]
+
+
+def _npx() -> list[str]:
+    if IS_WINDOWS:
+        return ["cmd", "/c", "npx"]
+    return ["npx"]
+
+
+class Gate:
+    """一道门禁。名字要能一眼看出它挡的是什么。"""
+
+    def __init__(self, name: str, argv: list[str], cwd: Path, slow: bool = False) -> None:
+        self.name = name
+        self.argv = argv
+        self.cwd = cwd
+        self.slow = slow
+
+
+def build_gates(fast: bool) -> list[Gate]:
+    py = _venv_python()
+    gates = [
+        Gate("后端 lint（ruff check）", [py, "-m", "ruff", "check", "."], BACKEND),
+        Gate("后端格式（ruff format）", [py, "-m", "ruff", "format", "--check", "."], BACKEND),
+        Gate("后端类型（mypy 棘轮 · app）", [py, str(ROOT / "scripts" / "mypy_ratchet.py")], ROOT),
+        Gate(
+            "后端类型（mypy 棘轮 · tests）",
+            [py, str(ROOT / "scripts" / "mypy_ratchet.py"), "--scope", "tests"],
+            ROOT,
+        ),
+        Gate("文档清单一致性", [py, str(ROOT / "scripts" / "count_inventory.py"), "--strict"], ROOT),
+        Gate("文档与实现一致", [py, str(ROOT / "scripts" / "check_docs_contract.py")], ROOT),
+        Gate("前后端类型契约", [py, str(ROOT / "scripts" / "check_api_types.py")], ROOT),
+        Gate("SDK lint", [py, "-m", "ruff", "check", str(SDK)], ROOT),
+        Gate("SDK 格式", [py, "-m", "ruff", "format", "--check", str(SDK)], ROOT),
+        Gate("前端 lint（biome）", [*_npx(), "biome", "ci", ".", "--diagnostic-level=error"], FRONTEND),
+        Gate("前端类型与构建", [*_npx(), "tsc", "-b"], FRONTEND),
+        Gate("Rust 构建", ["cargo", "build", "--locked"], RUST_EXECUTOR),
+        Gate("后端测试（pytest）", [py, "-m", "pytest", "-q", "--no-header"], BACKEND, slow=True),
+        Gate("前端测试（vitest）", [*_npx(), "vitest", "run"], FRONTEND, slow=True),
+        Gate("Rust 测试（cargo test）", ["cargo", "test", "--locked"], RUST_EXECUTOR, slow=True),
+    ]
+    if fast:
+        gates = [gate for gate in gates if not gate.slow]
+    return gates
+
+
+def apply_fixes() -> None:
+    """先自动修能自动修的：格式类问题不值得让人手工改。"""
+    py = _venv_python()
+    print("— 自动修复 —")
+    subprocess.run([py, "-m", "ruff", "check", "--fix", "."], cwd=BACKEND, check=False)
+    subprocess.run([py, "-m", "ruff", "format", "."], cwd=BACKEND, check=False)
+    subprocess.run([py, "-m", "ruff", "format", str(SDK)], cwd=ROOT, check=False)
+    subprocess.run([*_npx(), "biome", "format", "--write", "."], cwd=FRONTEND, check=False)
+    print()
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="跑完本地所有门禁")
+    parser.add_argument("--fast", action="store_true", help="跳过 pytest / vitest / cargo test")
+    parser.add_argument("--fix", action="store_true", help="先自动修格式类问题再检查")
+    args = parser.parse_args(argv)
+
+    for tool in ("cargo", "node"):
+        if shutil.which(tool) is None:
+            print(f"找不到 {tool}，先装好再跑（或只用 --fast 跳过相关门禁）", file=sys.stderr)
+            return 1
+
+    if args.fix:
+        apply_fixes()
+
+    gates = build_gates(args.fast)
+    failed: list[str] = []
+    for index, gate in enumerate(gates, 1):
+        started = time.monotonic()
+        result = subprocess.run(gate.argv, cwd=gate.cwd, check=False)
+        elapsed = time.monotonic() - started
+        status = "PASS" if result.returncode == 0 else "FAIL"
+        print(f"[{status}] {gate.name}  ({elapsed:.1f}s)")
+        if result.returncode != 0:
+            failed.append(gate.name)
+
+    print()
+    if failed:
+        print(f"{len(failed)}/{len(gates)} 道门禁没过：")
+        for name in failed:
+            print(f"  - {name}")
+        print("\n下一道门禁在 CI 里也是 skipped 状态——修好这一道再推，")
+        print("否则「CI 红 → 没人看 → 继续提交」会让失败集合越来越大。")
+        return 1
+    print(f"全部 {len(gates)} 道门禁通过。")
+    print("注意：MySQL 那条（真实 MySQL 8 迁移）本地跑不了，只有 CI 的 mysql job 会验。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -135,7 +135,7 @@ def _scan_literal_text_defaults(directory: Path) -> list[str]:
     又有 VARCHAR 的字面量默认值」这种误报。
     """
     column_call = re.compile(
-        r"(?:mapped_column|sa\.Column)\s*\([^)]*\b(?:Text|LargeBinary|JSON)\b[^)]*"
+        r"(?:mapped_column|sa\.Column)\s*\(.*?\b(?:Text|LargeBinary|JSON)\b.*?"
         r'server_default\s*=\s*["\']'
     )
     offenders: list[str] = []

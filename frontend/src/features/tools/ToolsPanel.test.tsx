@@ -312,11 +312,15 @@ describe("工具注册", () => {
 });
 
 describe("工具审计", () => {
-  it("进入策略页才加载审计，并把资源前缀交给服务端", async () => {
+  it("进入审计子页才加载审计，并把资源前缀交给服务端", async () => {
     await render();
     expect(mocks.auditLogs).not.toHaveBeenCalled();
     expect(mocks.auditActions).not.toHaveBeenCalled();
+    // 审计在「策略与审计」下面的「审计日志」子页里：只打开外层的策略页
+    // 还不会加载，必须再打开审计子页。
     await act(async () => document.querySelector<HTMLButtonElement>("#tab-policy")?.click());
+    expect(mocks.auditActions).not.toHaveBeenCalled();
+    await act(async () => document.querySelector<HTMLButtonElement>("#tab-audit")?.click());
     expect(mocks.auditActions).toHaveBeenCalledTimes(1);
     expect(mocks.auditLogs).toHaveBeenLastCalledWith({limit: 50, action: undefined, resource: undefined});
     const input = document.querySelector<HTMLInputElement>('input[placeholder*="tool:echo"]');
