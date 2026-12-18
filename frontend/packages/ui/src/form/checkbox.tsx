@@ -25,6 +25,7 @@ export function Checkbox({
     // biome-ignore lint/a11y/noLabelWithoutControl: association is supplied by Base UI.
     <label className={cx("ui-checkbox", disabled && "is-disabled", className)}>
       <BaseCheckbox.Root
+        className="ui-checkbox-control"
         checked={checked}
         indeterminate={indeterminate}
         disabled={disabled}
@@ -33,7 +34,7 @@ export function Checkbox({
           onCheckedChange?.(next);
         }}
       >
-        <BaseCheckbox.Indicator>
+        <BaseCheckbox.Indicator className="ui-checkbox-indicator">
           {indeterminate ? <Minus size={12} /> : <Check size={12} />}
         </BaseCheckbox.Indicator>
       </BaseCheckbox.Root>

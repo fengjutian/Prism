@@ -118,6 +118,36 @@
   align-items: start;
 }
 
+.crawler-detail-drawer .ui-drawer-body {
+  background: var(--subtle);
+}
+.crawler-detail-content {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.crawler-detail-content .crawler-stats {
+  margin-bottom: 0;
+}
+.crawler-detail-drawer .crawler-detail-grid {
+  grid-template-columns: 1fr;
+}
+.crawler-detail-drawer .crawler-detail-grid h3 {
+  margin-top: 0;
+}
+.crawler-drawer-loading {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--muted);
+}
+.crawler-file-preview {
+  position: relative;
+  height: min(68vh, 620px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
 .crawler-pages {
   margin-bottom: 18px;
 }

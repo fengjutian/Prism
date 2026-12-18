@@ -1,14 +1,30 @@
-import {useCallback, useEffect, useMemo, useState} from "react";
-import {Alert, Button, Card, Checkbox, Empty, Input, Select, Inline, Table, Tag, Tooltip} from "@prism/ui";
+import {lazy, Suspense, useCallback, useEffect, useMemo, useState} from "react";
+import {
+  Alert,
+  Button,
+  Card,
+  Checkbox,
+  Drawer,
+  Empty,
+  Input,
+  Select,
+  Inline,
+  Table,
+  Tag,
+  Tooltip,
+} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
-import {Download, Play, Plus, RefreshCw, Square} from "lucide-react";
+import {Download, Eye, Play, Plus, RefreshCw, Square} from "lucide-react";
 import {Modal} from "@prism/ui";
 import {api, downloadCrawlFile} from "../../api";
 import type {CrawlFile, CrawlJob, CrawlJobDetail, CrawlJobStatus, CrawlPage} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
+import {workspaceLanguage} from "../chat/composer/workspaceFileKind";
 import "./crawler.css";
+
+const WorkspaceFileEditor = lazy(() => import("../chat/composer/WorkspaceFileEditor"));
 
 const ACTIVE: readonly string[] = ["queued", "running"];
 
@@ -52,6 +68,35 @@ function seedLabel(job: CrawlJob): string {
   }
 }
 
+/** 兼容旧后端：详情没有 pages 时，直接读 manifest.jsonl 还原页面记录。 */
+function parseManifest(text: string): CrawlPage[] {
+  const records = new Map<string, CrawlPage>();
+  const order: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const raw = JSON.parse(line) as Record<string, unknown>;
+      const url = String(raw.canonical_url ?? raw.url ?? "");
+      if (!url) continue;
+      if (!records.has(url)) order.push(url);
+      records.set(url, {
+        url,
+        final_url: String(raw.final_url ?? ""),
+        status: String(raw.status ?? ""),
+        title: String(raw.title ?? ""),
+        http_status: Number(raw.http_status) || 0,
+        error: String(raw.error ?? ""),
+        depth: Number(raw.depth) || 0,
+        html_path: String(raw.html_path ?? ""),
+        text_path: String(raw.text_path ?? ""),
+      });
+    } catch {
+      // manifest 可能因为任务被强杀而有半行 JSON，忽略坏行。
+    }
+  }
+  return order.slice(0, 2000).map((url) => records.get(url) as CrawlPage);
+}
+
 export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
   const {t, language} = usePreferences();
   const me = useAuth((state) => state.me);
@@ -65,6 +110,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [preview, setPreview] = useState<{path: string; content: string; loading: boolean} | null>(null);
 
   const [urls, setUrls] = useState("");
   const [maxDepth, setMaxDepth] = useState("2");
@@ -78,7 +124,8 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       const page = await api.crawlJobs();
       setJobs(page.items);
       setUnavailable(false);
-      setSelectedId((current) => current || page.items[0]?.id || "");
+      // 不自动选中第一条：详情由「查看」显式打开，避免点击后看不出反馈。
+      setSelectedId((current) => (page.items.some((item) => item.id === current) ? current : ""));
     } catch (err) {
       if ((err as {status?: number}).status === 404) setUnavailable(true);
       else onError(err);
@@ -94,7 +141,15 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
         return;
       }
       try {
-        setDetail(await api.crawlJob(id));
+        const next = await api.crawlJob(id);
+        if (!next.pages?.length && next.files.some((file) => file.path === "manifest.jsonl")) {
+          try {
+            next.pages = parseManifest(await api.crawlFileText(id, "manifest.jsonl"));
+          } catch {
+            next.pages = [];
+          }
+        }
+        setDetail(next);
       } catch (err) {
         if ((err as {status?: number}).status !== 404) onError(err);
       }
@@ -109,6 +164,25 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
   useEffect(() => {
     void loadDetail(selectedId);
   }, [loadDetail, selectedId]);
+
+  function viewJob(id: string) {
+    setSelectedId(id);
+  }
+
+  async function openPreview(file: CrawlFile) {
+    if (!selectedId) return;
+    const jobId = selectedId;
+    setPreview({path: file.path, content: "", loading: true});
+    try {
+      const content = await api.crawlFileText(jobId, file.path);
+      setPreview((current) =>
+        current && current.path === file.path ? {...current, content, loading: false} : current,
+      );
+    } catch (err) {
+      setPreview(null);
+      onError(err);
+    }
+  }
 
   const polling = useMemo(
     () => jobs.some((job) => ACTIVE.includes(job.status)) || isActive(detail),
@@ -133,7 +207,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
     if (!seeds.length) return;
     setBusy(true);
     try {
-      const job = await api.createCrawlJob({
+      await api.createCrawlJob({
         urls: seeds,
         max_depth: Number(maxDepth) || 0,
         max_pages: Number(maxPages) || 1,
@@ -143,8 +217,6 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       });
       setUrls("");
       setCreateOpen(false);
-      setSelectedId(job.id);
-      setDetail(null);
       await loadJobs();
     } catch (err) {
       onError(err);
@@ -221,7 +293,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       width: 140,
       render: (_value, job) => (
         <Inline size={4}>
-          <Button size="small" type="text" onClick={() => setSelectedId(job.id)}>
+          <Button size="small" type="text" onClick={() => viewJob(job.id)}>
             {t("查看")}
           </Button>
           {canWrite && ACTIVE.includes(job.status) && (
@@ -305,19 +377,24 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
     {
       title: t("操作"),
       key: "download",
-      width: 100,
+      width: 170,
       render: (_value, file) => (
-        <Button
-          size="small"
-          type="text"
-          icon={<Download size={14} />}
-          onClick={() => {
-            const name = file.path.split("/").pop() || file.path;
-            void downloadCrawlFile(selectedId, file.path, name).catch(onError);
-          }}
-        >
-          {t("下载")}
-        </Button>
+        <Inline size={4}>
+          <Button size="small" type="text" icon={<Eye size={14} />} onClick={() => void openPreview(file)}>
+            {t("预览")}
+          </Button>
+          <Button
+            size="small"
+            type="text"
+            icon={<Download size={14} />}
+            onClick={() => {
+              const name = file.path.split("/").pop() || file.path;
+              void downloadCrawlFile(selectedId, file.path, name).catch(onError);
+            }}
+          >
+            {t("下载")}
+          </Button>
+        </Inline>
       ),
     },
   ];
@@ -465,15 +542,19 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
           loading={loading}
           scroll={{x: 680}}
           locale={{emptyText: <Empty description={t("还没有抓取任务")} />}}
-          onRow={(job) => ({onClick: () => setSelectedId(job.id)})}
+          onRow={(job) => ({onClick: () => viewJob(job.id)})}
           rowClassName={(job) => (job.id === selectedId ? "crawler-row-active" : "")}
         />
       </Card>
 
-      {detail && (
-        <Card
-          title={t("任务详情")}
-          extra={
+      <Drawer
+        placement="right"
+        width="min(820px, 100vw)"
+        className="crawler-detail-drawer"
+        open={Boolean(selectedId)}
+        title={t("任务详情")}
+        extra={
+          detail ? (
             <Inline size={8}>
               {isKnownStatus(detail.status) ? (
                 <Tag color={STATUS_COLOR[detail.status]}>{t(STATUS_LABEL[detail.status])}</Tag>
@@ -492,73 +573,111 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
                 </Button>
               )}
             </Inline>
-          }
-        >
-          <div className="crawler-stats">
-            <div>
-              <strong>{detail.saved_count}</strong>
-              <span>{t("已保存")}</span>
+          ) : null
+        }
+        onClose={() => {
+          setSelectedId("");
+          setDetail(null);
+          setPreview(null);
+        }}
+      >
+        {detail ? (
+          <div className="crawler-detail-content">
+            <div className="crawler-stats">
+              <div>
+                <strong>{detail.saved_count}</strong>
+                <span>{t("已保存")}</span>
+              </div>
+              <div>
+                <strong>{detail.failed_count}</strong>
+                <span>{t("失败")}</span>
+              </div>
+              <div>
+                <strong>{detail.skipped_count}</strong>
+                <span>{t("跳过")}</span>
+              </div>
+              <div>
+                <strong>{detail.max_depth}</strong>
+                <span>{t("深度")}</span>
+              </div>
+              <div>
+                <strong>{detail.max_pages}</strong>
+                <span>{t("页数上限")}</span>
+              </div>
             </div>
-            <div>
-              <strong>{detail.failed_count}</strong>
-              <span>{t("失败")}</span>
-            </div>
-            <div>
-              <strong>{detail.skipped_count}</strong>
-              <span>{t("跳过")}</span>
-            </div>
-            <div>
-              <strong>{detail.max_depth}</strong>
-              <span>{t("深度")}</span>
-            </div>
-            <div>
-              <strong>{detail.max_pages}</strong>
-              <span>{t("页数上限")}</span>
-            </div>
-          </div>
-          {detail.error && <Alert type="error" showIcon message={detail.error} />}
-          <div className="crawler-pages">
-            <h3>{t("页面记录")}</h3>
-            <Table
-              columns={pageColumns}
-              dataSource={detail.pages ?? []}
-              rowKey="url"
-              pagination={{pageSize: 8, pageSizeOptions: [8, 20, 50], client: true}}
-              scroll={{x: 560}}
-              locale={{
-                emptyText: (
-                  <Empty
-                    description={t(
-                      detail.status === "succeeded"
-                        ? "本次没有页面进入记录，可能被 robots.txt 跳过。"
-                        : "任务完成后这里会显示每一页的抓取结果。",
-                    )}
-                  />
-                ),
-              }}
-            />
-          </div>
-          <div className="crawler-detail-grid">
-            <div>
-              <h3>{t("抓取日志")}</h3>
-              <pre className="crawler-log">{detail.log_tail || t("暂无日志")}</pre>
-            </div>
-            <div>
-              <h3>{t("本地文件")}</h3>
+            {detail.error && <Alert type="error" showIcon message={detail.error} />}
+            <div className="crawler-pages">
+              <h3>{t("页面记录")}</h3>
               <Table
-                columns={fileColumns}
-                dataSource={detail.files}
-                rowKey="path"
-                locale={{emptyText: <Empty description={t("运行后这里会出现 HTML / 文本 / manifest")} />}}
+                columns={pageColumns}
+                dataSource={detail.pages ?? []}
+                rowKey="url"
+                pagination={{pageSize: 8, pageSizeOptions: [8, 20, 50], client: true}}
+                scroll={{x: 560}}
+                locale={{
+                  emptyText: (
+                    <Empty
+                      description={t(
+                        detail.status === "succeeded"
+                          ? "本次没有页面进入记录，可能被 robots.txt 跳过。"
+                          : "任务完成后这里会显示每一页的抓取结果。",
+                      )}
+                    />
+                  ),
+                }}
               />
             </div>
+            <div className="crawler-detail-grid">
+              <div>
+                <h3>{t("抓取日志")}</h3>
+                <pre className="crawler-log">{detail.log_tail || t("暂无日志")}</pre>
+              </div>
+              <div>
+                <h3>{t("本地文件")}</h3>
+                <Table
+                  columns={fileColumns}
+                  dataSource={detail.files}
+                  rowKey="path"
+                  locale={{emptyText: <Empty description={t("运行后这里会出现 HTML / 文本 / manifest")} />}}
+                />
+              </div>
+            </div>
+            <p className="crawler-output">
+              {t("输出目录：")}
+              <code>{detail.output_dir}</code>
+            </p>
           </div>
-          <p className="crawler-output">
-            {t("输出目录：")}
-            <code>{detail.output_dir}</code>
-          </p>
-        </Card>
-      )}
+        ) : (
+          <div className="crawler-drawer-loading">{t("加载中…")}</div>
+        )}
+      </Drawer>
+
+      <Modal
+        footer={null}
+        open={preview !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreview(null);
+        }}
+        title={preview ? `${t("预览")} · ${preview.path}` : t("预览")}
+        closeLabel={t("关闭")}
+        width={960}
+      >
+        {preview && (
+          <div className="crawler-file-preview">
+            {preview.loading ? (
+              <div className="crawler-drawer-loading">{t("加载中…")}</div>
+            ) : (
+              <Suspense fallback={<div className="crawler-drawer-loading">{t("加载中…")}</div>}>
+                <WorkspaceFileEditor
+                  value={preview.content}
+                  language={workspaceLanguage(preview.path)}
+                  wordWrap
+                />
+              </Suspense>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

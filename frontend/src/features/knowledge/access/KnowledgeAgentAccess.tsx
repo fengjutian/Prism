@@ -44,16 +44,16 @@ export function KnowledgeAgentAccess({
           {agentOptions.map(({id, name}) => {
             const checked = allowedAgentIds.includes(id);
             return (
-              <label key={id}>
-                <Checkbox
-                  checked={checked}
-                  disabled={busy || (!checked && allowedAgentIds.length >= 50)}
-                  onCheckedChange={(next) =>
-                    setAllowedAgentIds((ids) => (next ? [...ids, id] : ids.filter((item) => item !== id)))
-                  }
-                />
+              <Checkbox
+                key={id}
+                checked={checked}
+                disabled={busy || (!checked && allowedAgentIds.length >= 50)}
+                onCheckedChange={(next) =>
+                  setAllowedAgentIds((ids) => (next ? [...ids, id] : ids.filter((item) => item !== id)))
+                }
+              >
                 {name}
-              </label>
+              </Checkbox>
             );
           })}
           {!allowedAgentIds.length && <small>{t("请选择至少一个 Agent。")}</small>}

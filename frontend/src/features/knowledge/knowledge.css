@@ -326,12 +326,13 @@
 
 .knowledge-access {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   margin: 0;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--subtle) 55%, var(--surface));
 }
 .knowledge-create-sources,
 .knowledge-import-summary {
@@ -388,6 +389,38 @@
 }
 .knowledge-access legend {
   padding-inline: 4px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.knowledge-access > small {
+  line-height: 1.5;
+}
+.knowledge-access .ui-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.knowledge-access .ui-radio-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.knowledge-access .ui-radio-group label:hover {
+  border-color: var(--input-line);
+}
+.knowledge-access .ui-radio-group label:has([data-checked]) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: color-mix(in srgb, var(--ink) 82%, var(--accent));
 }
 .ui-dialog-form .knowledge-access label {
   display: flex;
@@ -395,17 +428,28 @@
   gap: 8px;
   overflow-wrap: anywhere;
 }
-.knowledge-access [data-slot="radio-group"] {
-  display: grid;
-  gap: 8px;
-}
 .knowledge-agent-options {
   display: grid;
-  gap: 8px;
-  max-height: 180px;
+  gap: 4px;
+  max-height: 220px;
   overflow: auto;
   padding: 8px 2px 2px;
   border-top: 1px solid var(--line);
+}
+.knowledge-agent-options .ui-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.knowledge-agent-options .ui-checkbox:hover {
+  background: var(--subtle);
+}
+.knowledge-agent-options .ui-checkbox:has([data-checked]) {
+  background: var(--accent-soft);
 }
 .knowledge-original-image {
   display: block;

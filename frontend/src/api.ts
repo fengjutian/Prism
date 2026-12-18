@@ -1013,6 +1013,15 @@ export const api = {
   cancelCrawlJob: (id: string) =>
     request<CrawlJob>(`/crawler/jobs/${encodeURIComponent(id)}/cancel`, {method: "POST"}),
   crawlFiles: (id: string) => request<CrawlFile[]>(`/crawler/jobs/${encodeURIComponent(id)}/files`),
+  crawlFileText: async (id: string, path: string) => {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    const res = await fetch(
+      `${getApiBase()}/crawler/jobs/${encodeURIComponent(id)}/files/${encoded}`,
+      authedInit(undefined, tokenStore.get()),
+    );
+    if (!res.ok) throw new ApiError(await describeError(res), res.status);
+    return res.text();
+  },
 
   ...workflowsApi,
   ...knowledgeApi,

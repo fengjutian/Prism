@@ -421,9 +421,69 @@
   accent-color: var(--accent);
   margin: 0;
 }
+.ui-checkbox-control {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--input-line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--on-accent);
+  cursor: pointer;
+  appearance: none;
+}
+.ui-checkbox-control[data-checked],
+.ui-checkbox-control[data-indeterminate] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.ui-checkbox-indicator {
+  display: grid;
+  place-items: center;
+}
 .ui-checkbox.is-disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+.ui-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ui-radio-item {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--input-line);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: pointer;
+  appearance: none;
+}
+.ui-radio-item[data-checked] {
+  border-color: var(--accent);
+}
+.ui-radio-indicator {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.ui-checkbox-indicator[hidden],
+.ui-radio-indicator[hidden] {
+  display: none;
+}
+.ui-checkbox-control:focus-visible,
+.ui-radio-item:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
 }
 .ui-switch {
   padding: 0;
