@@ -14,9 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Agent, ChannelLink, Conversation
-from app.services.agents.agent_runtime import AgentRuntime
 from app.services.audit.service import AuditService
 from app.services.conversations import slash as slash_service
+from app.services.conversations.dispatcher import conversation_dispatcher
 
 logger = logging.getLogger(__name__)
 
@@ -185,7 +185,9 @@ async def handle_inbound(
         # 命令不进模型：没有 run，也没有 token 消耗。
         return conversation, "", slash_reply
 
-    _, assistant_message = await AgentRuntime().respond(db, conversation, text, image_urls=image_urls)
+    _, assistant_message = await conversation_dispatcher.respond(
+        db, conversation, text, image_urls=image_urls
+    )
     run_id = _latest_run_id(db, conversation.id)
     return conversation, run_id, assistant_message.content
 

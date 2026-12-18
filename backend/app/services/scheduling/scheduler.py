@@ -22,7 +22,7 @@ from app.core.config import settings
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Conversation, CronJob, now_utc
-from app.services.agents.agent_runtime import AgentRuntime
+from app.services.conversations.dispatcher import conversation_dispatcher
 from app.services.scheduling.cron import CronError, next_run, parse_schedule
 
 logger = logging.getLogger(__name__)
@@ -52,7 +52,7 @@ async def run_job(job_id: str, *, tenant_id: str) -> dict:
                 db.flush()
 
             conversation_id = conversation.id
-            await AgentRuntime().respond(db, conversation, job.prompt)
+            await conversation_dispatcher.respond(db, conversation, job.prompt)
             db.commit()
             status = "succeeded"
     except Exception as exc:

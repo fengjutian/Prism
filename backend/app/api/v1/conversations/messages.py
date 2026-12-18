@@ -29,8 +29,8 @@ from app.schemas.dto import (
     MessageCreate,
     SendMessageResponse,
 )
-from app.services.agents.agent_runtime import AgentRuntime
 from app.services.conversations.chat_attachments import prepare_message_content
+from app.services.conversations.dispatcher import conversation_dispatcher
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.runs import record_stream_failure
 from app.services.governance import abac
@@ -95,7 +95,7 @@ async def send_message(
     run_id = f"run_{uuid4().hex}"
     token = run_id_var.set(run_id)
     try:
-        user_message, assistant_message = await AgentRuntime().respond(
+        user_message, assistant_message = await conversation_dispatcher.respond(
             db, conversation, prepared.content, mode=payload.mode, image_urls=prepared.image_urls
         )
     except ApprovalRequired as exc:
@@ -182,7 +182,7 @@ async def stream_message(
                 )
                 return
 
-            async for event in AgentRuntime().respond_stream(
+            async for event in conversation_dispatcher.respond_stream(
                 session, conversation, prepared.content, mode=payload.mode, image_urls=prepared.image_urls
             ):
                 if event.get("type") == "completed":
