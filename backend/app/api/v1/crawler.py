@@ -24,7 +24,13 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import CrawlJob
-from app.schemas.crawler_dto import CrawlFileRead, CrawlJobCreate, CrawlJobDetail, CrawlJobRead
+from app.schemas.crawler_dto import (
+    CrawlFileRead,
+    CrawlJobCreate,
+    CrawlJobDetail,
+    CrawlJobRead,
+    CrawlPageRead,
+)
 from app.schemas.dto import Page
 from app.services.audit.service import AuditService
 from app.services.crawler import runner
@@ -103,6 +109,7 @@ def _read(job: CrawlJob, *, detail: bool = False) -> CrawlJobRead | CrawlJobDeta
         **base.model_dump(),
         log_tail=runner.read_log(job),
         files=[CrawlFileRead.model_validate(item) for item in runner.list_files(job)],
+        pages=[CrawlPageRead.model_validate(item) for item in runner.read_pages(job)],
     )
 
 

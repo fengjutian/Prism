@@ -43,6 +43,19 @@ class CrawlJobRead(BaseModel):
     finished_at: UtcDatetime | None = None
 
 
+class CrawlPageRead(BaseModel):
+    url: str
+    final_url: str = ""
+    status: str
+    title: str = ""
+    http_status: int = 0
+    error: str = ""
+    depth: int = 0
+    html_path: str = ""
+    text_path: str = ""
+
+
 class CrawlJobDetail(CrawlJobRead):
     log_tail: str = ""
     files: list[CrawlFileRead] = Field(default_factory=list)
+    pages: list[CrawlPageRead] = Field(default_factory=list)

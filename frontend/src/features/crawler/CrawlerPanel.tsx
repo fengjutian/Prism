@@ -4,7 +4,7 @@ import type {TableColumnsType} from "@prism/ui";
 import {Download, Play, Plus, RefreshCw, Square} from "lucide-react";
 import {Modal} from "@prism/ui";
 import {api, downloadCrawlFile} from "../../api";
-import type {CrawlFile, CrawlJob, CrawlJobDetail, CrawlJobStatus} from "../../types";
+import type {CrawlFile, CrawlJob, CrawlJobDetail, CrawlJobStatus, CrawlPage} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
@@ -231,6 +231,59 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
           )}
         </Inline>
       ),
+    },
+  ];
+
+  const pageColumns: TableColumnsType<CrawlPage> = [
+    {
+      title: t("状态"),
+      dataIndex: "status",
+      key: "status",
+      width: 90,
+      render: (value: string) => {
+        if (value === "saved") return <Tag color="success">{t("已保存")}</Tag>;
+        if (value === "failed") return <Tag color="error">{t("失败")}</Tag>;
+        if (value === "skipped") return <Tag color="warning">{t("跳过")}</Tag>;
+        return <Tag>{value}</Tag>;
+      },
+    },
+    {
+      title: t("页面"),
+      dataIndex: "url",
+      key: "url",
+      ellipsis: true,
+      render: (_value, page) => (
+        <Tooltip title={page.url}>
+          <div className="crawler-page-cell">
+            <span className="crawler-page-title">{page.title || page.url}</span>
+            {page.title && <small>{page.url}</small>}
+          </div>
+        </Tooltip>
+      ),
+    },
+    {title: t("深度"), dataIndex: "depth", key: "depth", width: 64},
+    {
+      title: t("说明"),
+      key: "note",
+      ellipsis: true,
+      render: (_value, page) => {
+        if (page.error) {
+          const reason: Record<string, string> = {
+            robots_disallowed: t("robots.txt 禁止抓取"),
+            unsupported_content_type: t("不支持的内容类型"),
+          };
+          return <span className="crawler-page-note">{reason[page.error] ?? page.error}</span>;
+        }
+        if (page.status === "saved") {
+          return (
+            <span className="crawler-page-note">
+              {page.text_path || page.html_path || t("已保存")}
+            </span>
+          );
+        }
+        if (page.http_status) return <span className="crawler-page-note">HTTP {page.http_status}</span>;
+        return null;
+      },
     },
   ];
 
@@ -468,6 +521,27 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
             </div>
           </div>
           {detail.error && <Alert type="error" showIcon message={detail.error} />}
+          <div className="crawler-pages">
+            <h3>{t("页面记录")}</h3>
+            <Table
+              columns={pageColumns}
+              dataSource={detail.pages ?? []}
+              rowKey="url"
+              pagination={{pageSize: 8, pageSizeOptions: [8, 20, 50]}}
+              scroll={{x: 560}}
+              locale={{
+                emptyText: (
+                  <Empty
+                    description={t(
+                      detail.status === "succeeded"
+                        ? "本次没有页面进入记录，可能被 robots.txt 跳过。"
+                        : "任务完成后这里会显示每一页的抓取结果。",
+                    )}
+                  />
+                ),
+              }}
+            />
+          </div>
           <div className="crawler-detail-grid">
             <div>
               <h3>{t("抓取日志")}</h3>

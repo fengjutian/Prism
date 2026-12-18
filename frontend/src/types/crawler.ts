@@ -28,7 +28,21 @@ export interface CrawlFile {
   modified_at: string;
 }
 
+/** manifest 里的一条页面记录：查看任务时用它说明每页的保存 / 跳过 / 失败原因。 */
+export interface CrawlPage {
+  url: string;
+  final_url: string;
+  status: string;
+  title: string;
+  http_status: number;
+  error: string;
+  depth: number;
+  html_path: string;
+  text_path: string;
+}
+
 export interface CrawlJobDetail extends CrawlJob {
   log_tail: string;
   files: CrawlFile[];
+  pages: CrawlPage[];
 }

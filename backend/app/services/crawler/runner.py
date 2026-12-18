@@ -118,6 +118,55 @@ def read_log(job: CrawlJob) -> str:
     return "\n".join(lines[-limit:])[-200_000:]
 
 
+def read_pages(job: CrawlJob) -> list[dict[str, Any]]:
+    """读取 manifest，按 URL 去重后返回每页的抓取结果。"""
+    try:
+        target = job_dir(job)
+    except (OSError, RuntimeError):
+        return []
+    manifest = target / _MANIFEST_FILE
+    if not manifest.is_file():
+        return []
+    try:
+        lines = manifest.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    records: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(record, dict):
+            continue
+        url = str(record.get("canonical_url") or record.get("url") or "")
+        if not url:
+            continue
+        if url not in records:
+            order.append(url)
+        records[url] = record
+    pages: list[dict[str, Any]] = []
+    for url in order[:2000]:
+        record = records[url]
+        pages.append(
+            {
+                "url": url,
+                "final_url": str(record.get("final_url") or ""),
+                "status": str(record.get("status") or ""),
+                "title": str(record.get("title") or ""),
+                "http_status": int(record.get("http_status") or 0),
+                "error": str(record.get("error") or ""),
+                "depth": int(record.get("depth") or 0),
+                "html_path": str(record.get("html_path") or ""),
+                "text_path": str(record.get("text_path") or ""),
+            }
+        )
+    return pages
+
+
 def list_files(job: CrawlJob) -> list[dict[str, Any]]:
     try:
         target = job_dir(job)
