@@ -35,6 +35,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var, run_id_var
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, Run, RunEvent
+from app.services.conversations.chat_attachments import PreparedAttachment
 from app.services.execution.runs import record_stream_failure
 
 logger = logging.getLogger(__name__)
@@ -145,6 +146,7 @@ async def start_run_stream(
     run_id: str | None = None,
     mode: str | None = None,
     image_urls: tuple[str, ...] = (),
+    attachments: tuple[PreparedAttachment, ...] = (),
 ) -> AsyncGenerator[dict[str, Any], None]:
     """跑一次流式运行，把事件逐条吐出来。
 
@@ -182,7 +184,12 @@ async def start_run_stream(
                 return
 
             async for event in AgentRuntime().respond_stream(
-                session, conversation, user_content, mode=mode, image_urls=image_urls
+                session,
+                conversation,
+                user_content,
+                mode=mode,
+                image_urls=image_urls,
+                attachments=attachments,
             ):
                 if event.get("type") == "completed":
                     _persist_completed_event(session, run_id, event)

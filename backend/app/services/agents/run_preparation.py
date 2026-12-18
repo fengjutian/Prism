@@ -31,6 +31,10 @@ from app.services.agents.run_tools import (
     conversation_has_offloaded,
     read_only_tool_names,
 )
+from app.services.conversations.chat_attachments import (
+    PreparedAttachment,
+    persist_message_attachments,
+)
 from app.services.conversations.context import (
     _PER_MESSAGE_OVERHEAD,
     ChatMessage,
@@ -276,6 +280,7 @@ async def prepare_run(
     build_gateway: RunGatewayFactory,
     mode: str | None = None,
     image_urls: tuple[str, ...] = (),
+    attachments: tuple[PreparedAttachment, ...] = (),
     parent_run_id: str | None = None,
 ) -> RunState:
     # 输入审核发生在落库与建 Run 之前：被拦下的请求不该留下一条用户消息。
@@ -387,6 +392,13 @@ async def prepare_run(
     )
     db.add(user_message)
     db.flush()
+    if attachments:
+        persist_message_attachments(
+            db,
+            conversation_id=conversation.id,
+            message_id=user_message.id,
+            attachments=attachments,
+        )
 
     context, summary_chars = await _build_history_context(
         db, conversation, agent, system_prompt, recorder, run_id=run_id, build_gateway=build_gateway

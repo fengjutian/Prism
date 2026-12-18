@@ -1,15 +1,17 @@
 import base64
+import hashlib
 import json
 from io import BytesIO
 
 import httpx
 import pytest
 from docx import Document
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.model_capabilities import ModelCapabilities
 from app.db.session import SessionLocal
-from app.models.entities import Conversation, Run, ToolArtifact
+from app.models.entities import Conversation, MessageAttachment, Run, ToolArtifact
 from app.services.agents import agent_runtime
 from app.services.model_providers.model_gateway import OpenAICompatibleProvider
 
@@ -78,6 +80,33 @@ def test_attachment_only_is_processed_and_persisted(client, conversation, suffix
     assert len(items) == 2
     assert items[0]["content"] == "[Attachment: notes.html]\nBudget\n[/Attachment]"
     assert "Budget" in items[1]["content"]
+
+
+@pytest.mark.parametrize("suffix", ["", "/stream"])
+def test_attachment_original_is_retained_and_downloadable(client, conversation, suffix):
+    path = f"/api/v1/conversations/{conversation['id']}/messages"
+    data = b"<p>Budget</p>"
+    response = client.post(
+        path + suffix,
+        json={"content": "", "attachments": [_attachment("notes.html", data)]},
+    )
+    assert response.status_code in (200, 201), response.text
+    user_message = client.get(path).json()["items"][0]
+
+    with SessionLocal() as db:
+        row = db.scalars(
+            select(MessageAttachment).where(MessageAttachment.message_id == user_message["id"])
+        ).one()
+        assert row.filename == "notes.html"
+        assert row.original_key
+        assert row.original_sha256 == hashlib.sha256(data).hexdigest()
+        assert row.content_type == "text/html"
+        attachment_id = row.id
+
+    download = client.get(f"{path}/{user_message['id']}/attachments/{attachment_id}")
+    assert download.status_code == 200, download.text
+    assert download.content == data
+    assert download.headers["content-type"].startswith("text/html")
 
 
 @pytest.mark.parametrize(

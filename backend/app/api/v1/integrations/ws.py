@@ -280,6 +280,7 @@ async def ws_stream(
                     run_id=run_id,
                     mode=payload.mode,
                     image_urls=prepared.image_urls,
+                    attachments=prepared.attachments,
                 )
                 try:
                     async for event in stream:

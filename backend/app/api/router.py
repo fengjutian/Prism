@@ -80,6 +80,7 @@ from app.api.v1.knowledge.knowledge import router as knowledge_router
 from app.api.v1.knowledge.knowledge_upload import router as knowledge_upload_router
 from app.api.v1.knowledge.knowledge_upload import unavailable_router as knowledge_upload_unavailable
 from app.api.v1.knowledge.memory import router as memory_router
+from app.api.v1.knowledge.move import router as knowledge_move_router
 from app.api.v1.knowledge.memory_candidates import router as memory_candidates_router
 from app.api.v1.knowledge.memory_documents import router as memory_documents_router
 from app.api.v1.knowledge.memory_mcp import router as memory_mcp_router
@@ -189,6 +190,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(knowledge_documents_router)
     app.include_router(documents_chunks_router)
     app.include_router(knowledge_folders_router)
+    app.include_router(knowledge_move_router)
     app.include_router(knowledge_indexing_router)
 
     # ── 上传端点：依赖 python-multipart，缺失时只降级该端点 ─────────────────

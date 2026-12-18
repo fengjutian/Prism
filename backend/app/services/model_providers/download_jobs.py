@@ -41,6 +41,7 @@ from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.db.result import affected_rows
 from app.db.session import SessionLocal
 from app.models.entities import ModelDownloadJob, now_utc
+from app.services.knowledge_base import onnx_download
 from app.services.model_providers.ollama_manager import (
     PullProgress,
     pull_model,
@@ -57,6 +58,7 @@ JOB_FAILED = "failed"
 # 下载类型。表是通用的（两种下载协议不同，状态机一样），
 # 但本轮只实现了 ollama 一条。
 KIND_OLLAMA = "ollama"
+KIND_ONNX = "onnx"
 
 MAX_ERROR_LENGTH = 500
 # 一轮最多消费几个任务（照索引 worker 的做法，别让一个租户把队列占满）。
@@ -275,7 +277,7 @@ async def process_download_job(
             if affected_rows(claimed) == 0:
                 return {"status": "skipped"}
 
-            if kind != KIND_OLLAMA:
+            if kind not in (KIND_OLLAMA, KIND_ONNX):
                 message = f"暂不支持的下载类型：{kind}"
                 _finish(db, job_id, status_value=JOB_FAILED, error=message)
                 return {"status": "failed", "error": message}
@@ -288,7 +290,10 @@ async def process_download_job(
                 _write_progress(db, job_id, progress.percent)
 
             try:
-                await (puller or _default_puller)(model_name, on_progress)
+                if kind == KIND_ONNX:
+                    await onnx_download.download_model(model_name, on_progress)
+                else:
+                    await (puller or _default_puller)(model_name, on_progress)
             except AppError as exc:
                 logger.warning(
                     "模型下载任务失败",

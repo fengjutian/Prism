@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.models.entities import Conversation, Message
 from app.services.agents.agent_runtime import AgentRuntime
+from app.services.conversations.chat_attachments import PreparedAttachment
 
 
 class ConversationDispatcher:
@@ -31,6 +32,7 @@ class ConversationDispatcher:
         *,
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
+        attachments: tuple[PreparedAttachment, ...] = (),
     ) -> tuple[Message, Message]:
         return await self._runtime.respond(
             db,
@@ -38,6 +40,7 @@ class ConversationDispatcher:
             content,
             mode=mode,
             image_urls=image_urls,
+            attachments=attachments,
         )
 
     async def respond_stream(
@@ -48,6 +51,7 @@ class ConversationDispatcher:
         *,
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
+        attachments: tuple[PreparedAttachment, ...] = (),
     ) -> AsyncIterator[dict[str, Any]]:
         async for event in self._runtime.respond_stream(
             db,
@@ -55,6 +59,7 @@ class ConversationDispatcher:
             content,
             mode=mode,
             image_urls=image_urls,
+            attachments=attachments,
         ):
             yield event
 

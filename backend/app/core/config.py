@@ -501,6 +501,9 @@ class Settings(BaseSettings):
     # 原件在索引成功后清理。打开后原件落在存储后端（knowledge/<tenant>/...），
     # 可下载/核对/重新解析；删文档或删库时一并清理。
     knowledge_keep_originals: bool = False
+    # 聊天附件是否保留原始文件（默认开）。文本解析结果仍照旧进消息；
+    # 原件走 StorageBackend，按会话消息的读取权限下载。
+    chat_attachment_keep_originals: bool = True
     # ---- 索引队列（文件上传的慢路径）----
     # 是否启动后台索引 worker。关掉它，上传的文件会一直停在 pending。
     knowledge_index_enabled: bool = True

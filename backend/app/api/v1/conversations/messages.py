@@ -11,7 +11,7 @@ import logging
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Response, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -21,14 +21,15 @@ from app.api.helpers import get_or_404
 from app.api.sse import sse_event
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
-from app.core.security import WRITE_AGENTS, Principal
+from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import SessionLocal, get_db
-from app.models.entities import Agent, Conversation, RunEvent, ToolApproval
+from app.models.entities import Agent, Conversation, Message, MessageAttachment, RunEvent, ToolApproval
 from app.schemas.dto import (
     ApprovalPending,
     MessageCreate,
     SendMessageResponse,
 )
+from app.services.conversations import attachment_originals
 from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.conversations.dispatcher import conversation_dispatcher
 from app.services.execution.run_stream import get_run_hub
@@ -37,6 +38,7 @@ from app.services.governance import abac
 from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.governance.rate_limit import enforce_run_quota
 from app.services.model_providers.model_connection import require_vision_route
+from app.services.storage import StorageError
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +65,44 @@ async def cancel_message_run(
     if not channel.task.cancelling():
         channel.task.cancel()
     return Response(status_code=204)
+
+
+@router.get(
+    "/conversations/{conversation_id}/messages/{message_id}/attachments/{attachment_id}",
+)
+def download_message_attachment(
+    conversation_id: str,
+    message_id: str,
+    attachment_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """下载聊天附件的原始文件；读取权限跟消息所在会话一致。"""
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
+    message = get_or_404(db, Message, message_id, "Message")
+    if message.conversation_id != conversation.id:
+        raise AppError(ErrorCode.NOT_FOUND, "Message not found", status_code=404)
+    attachment = db.get(MessageAttachment, attachment_id)
+    if (
+        attachment is None
+        or attachment.conversation_id != conversation.id
+        or attachment.message_id != message.id
+    ):
+        raise AppError(ErrorCode.NOT_FOUND, "Attachment not found", status_code=404)
+    try:
+        path = attachment_originals.materialize(attachment)
+    except (FileNotFoundError, StorageError):
+        raise AppError(ErrorCode.NOT_FOUND, "Attachment original not available", status_code=404) from None
+    return FileResponse(
+        path,
+        filename=attachment.filename,
+        media_type=attachment.content_type or "application/octet-stream",
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post(
@@ -96,7 +136,12 @@ async def send_message(
     token = run_id_var.set(run_id)
     try:
         user_message, assistant_message = await conversation_dispatcher.respond(
-            db, conversation, prepared.content, mode=payload.mode, image_urls=prepared.image_urls
+            db,
+            conversation,
+            prepared.content,
+            mode=payload.mode,
+            image_urls=prepared.image_urls,
+            attachments=prepared.attachments,
         )
     except ApprovalRequired as exc:
         # 不是失败：用户消息、待审批记录与检查点都已落库，返回 202 让客户端去审批
@@ -183,7 +228,12 @@ async def stream_message(
                 return
 
             async for event in conversation_dispatcher.respond_stream(
-                session, conversation, prepared.content, mode=payload.mode, image_urls=prepared.image_urls
+                session,
+                conversation,
+                prepared.content,
+                mode=payload.mode,
+                image_urls=prepared.image_urls,
+                attachments=prepared.attachments,
             ):
                 if event.get("type") == "completed":
                     _persist_completed_event(session, run_id, event)

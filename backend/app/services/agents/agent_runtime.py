@@ -21,6 +21,7 @@ from app.services.agents.run_preparation import prepare_run
 from app.services.agents.run_state import RunState
 from app.services.agents.run_tool_execution import attach_workspace_images, load_deferred, run_tool
 from app.services.agents.run_tools import apply_tool_search, tool_result_message
+from app.services.conversations.chat_attachments import PreparedAttachment
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_gateway import (
     ModelProvider,
@@ -156,6 +157,7 @@ class AgentRuntime:
         *,
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
+        attachments: tuple[PreparedAttachment, ...] = (),
         parent_run_id: str | None = None,
     ) -> tuple[Message, Message]:
         """非流式入口：在外面套一层 span 与指标，主体逻辑在 _respond。"""
@@ -171,6 +173,7 @@ class AgentRuntime:
                     current,
                     mode=mode,
                     image_urls=image_urls,
+                    attachments=attachments,
                     parent_run_id=parent_run_id,
                 )
                 outcome = "succeeded"
@@ -188,6 +191,7 @@ class AgentRuntime:
         *,
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
+        attachments: tuple[PreparedAttachment, ...] = (),
         parent_run_id: str | None = None,
     ) -> tuple[Message, Message]:
         state = await prepare_run(
@@ -197,6 +201,7 @@ class AgentRuntime:
             build_gateway=self._build_gateway,
             mode=mode,
             image_urls=image_urls,
+            attachments=attachments,
             parent_run_id=parent_run_id,
         )
         current.set_attribute("agent.id", state.agent.id)
@@ -219,6 +224,7 @@ class AgentRuntime:
         *,
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
+        attachments: tuple[PreparedAttachment, ...] = (),
     ) -> AsyncIterator[dict[str, Any]]:
         """流式入口：套一层 span 与指标，主体逻辑在 _respond_stream。"""
         started = time.perf_counter()
@@ -227,7 +233,13 @@ class AgentRuntime:
             current.set_attribute("tenant.id", current_tenant())
             try:
                 async for event in self._respond_stream(
-                    db, conversation, user_content, current, mode=mode, image_urls=image_urls
+                    db,
+                    conversation,
+                    user_content,
+                    current,
+                    mode=mode,
+                    image_urls=image_urls,
+                    attachments=attachments,
                 ):
                     if event.get("type") == "completed":
                         outcome = "succeeded"
@@ -245,6 +257,7 @@ class AgentRuntime:
         *,
         mode: str | None = None,
         image_urls: tuple[str, ...] = (),
+        attachments: tuple[PreparedAttachment, ...] = (),
     ) -> AsyncIterator[dict[str, Any]]:
         """逐事件产出，最后落库。
 
@@ -252,7 +265,13 @@ class AgentRuntime:
         这里只负责把事件翻译成 SSE 帧——事件编码集中在适配器一处。
         """
         state = await prepare_run(
-            db, conversation, user_content, build_gateway=self._build_gateway, mode=mode, image_urls=image_urls
+            db,
+            conversation,
+            user_content,
+            build_gateway=self._build_gateway,
+            mode=mode,
+            image_urls=image_urls,
+            attachments=attachments,
         )
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)

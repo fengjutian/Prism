@@ -122,6 +122,30 @@ class KnowledgeFolderPath(BaseModel):
     folder_path: str = Field(max_length=1024)
 
 
+class KnowledgeDocumentMove(BaseModel):
+    """把一篇文档移动到目标知识库的指定目录（同一知识库也可用于改目录）。"""
+
+    target_base_id: str = Field(min_length=1, max_length=36)
+    folder_path: str = Field(default="", max_length=1024)
+
+
+class KnowledgeFolderMove(BaseModel):
+    """把源库的一个文件夹（含子目录）移动到目标库的指定父目录下。"""
+
+    path: str = Field(min_length=1, max_length=1024)
+    target_base_id: str = Field(min_length=1, max_length=36)
+    target_folder_path: str = Field(default="", max_length=1024)
+
+
+class KnowledgeFolderMoveResult(BaseModel):
+    source_base_id: str
+    target_base_id: str
+    source_path: str
+    target_path: str
+    moved_documents: int = 0
+    moved_folders: int = 0
+
+
 class KnowledgeFolderSyncEntry(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str

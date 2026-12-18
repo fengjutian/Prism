@@ -420,10 +420,11 @@ class Message(TenantScoped):
 
 
 class MessageAttachment(TenantScoped):
-    """聊天附件：上传时解析成纯文本，发消息时挂到那条消息上。
+    """聊天附件：上传时解析成文本，发消息时挂到那条消息上。
 
-    只存**解析后的文本**，不存原始文件——原始文件由用户自己留着，
-    平台没有二次提供下载的必要（那会变成一个文件托管服务）。
+    默认同时保留原始字节（``original_key`` 指向存储后端），有权限的会话成员
+    可以下载核对；``text`` 仍是给模型读的解析结果。关闭
+    ``CHAT_ATTACHMENT_KEEP_ORIGINALS`` 时只存文本，行为与旧版本一致。
 
     `message_id` 可空：附件先上传、消息后发，中间这段时间它是"待发送"状态。
     """
@@ -439,6 +440,17 @@ class MessageAttachment(TenantScoped):
     bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     text: Mapped[str] = mapped_column(Text, nullable=False, default="")
     chars: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # ---- 原始字节（CHAT_ATTACHMENT_KEEP_ORIGINALS，默认开）----
+    # 空 key = 未保留。文件名的展示用 filename，存储 key 只由 id + 摘要派生。
+    original_key: Mapped[str] = mapped_column(
+        String(1024), nullable=False, default="", server_default=""
+    )
+    original_sha256: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="", server_default=""
+    )
+    content_type: Mapped[str] = mapped_column(
+        String(120), nullable=False, default="", server_default=""
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 

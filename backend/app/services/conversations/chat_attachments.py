@@ -4,13 +4,16 @@ import asyncio
 import base64
 import binascii
 import json
+import logging
+import mimetypes
 from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
-from app.models.entities import Run, ToolArtifact
+from app.models.entities import MessageAttachment, Run, ToolArtifact
+from app.services.conversations import attachment_originals
 from app.schemas.dto import CHAT_ATTACHMENT_MAX_BYTES, MESSAGE_MAX_CHARS, MessageCreate
 from app.services.artifacts.service import can_read_artifact
 from app.services.governance import guardrails, sensitivity
@@ -24,12 +27,25 @@ _IMAGE_TYPES = {
     "jpeg": "image/jpeg",
     "webp": "image/webp",
 }
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class PreparedAttachment:
+    """一个待落库的附件：解析文本 + 原始字节（原件保留用）。"""
+
+    filename: str
+    data: bytes
+    text: str = ""
+    chars: int = 0
+    content_type: str = ""
 
 
 @dataclass(frozen=True)
 class PreparedMessage:
     content: str
     image_urls: tuple[str, ...] = ()
+    attachments: tuple[PreparedAttachment, ...] = ()
 
 
 def _image_type(data: bytes) -> str | None:
@@ -86,7 +102,9 @@ async def prepare_message_content(
                 details={"surface": "attachment"},
             )
         if guard.action == "redact":
-            prepared = PreparedMessage(guard.text, prepared.image_urls)
+            prepared = PreparedMessage(
+                guard.text, prepared.image_urls, prepared.attachments
+            )
     if not references:
         return prepared
     content = (
@@ -95,13 +113,14 @@ async def prepare_message_content(
     ).lstrip()
     if len(content) > MESSAGE_MAX_CHARS:
         raise AppError(ErrorCode.VALIDATION_ERROR, "消息与附件合计超过 30,000 字符", status_code=422)
-    return PreparedMessage(content, prepared.image_urls)
+    return PreparedMessage(content, prepared.image_urls, prepared.attachments)
 
 
 def _extract_message_content(payload: MessageCreate) -> PreparedMessage:
     remaining = _MAX_ATTACHMENT_CHARS
     blocks: list[str] = []
     image_urls: list[str] = []
+    prepared_attachments: list[PreparedAttachment] = []
     for attachment in payload.attachments:
         filename = attachment.filename.replace("\\", "/").rsplit("/", 1)[-1]
         if not filename or not filename.isprintable():
@@ -119,6 +138,13 @@ def _extract_message_content(payload: MessageCreate) -> PreparedMessage:
                 raise AppError(ErrorCode.VALIDATION_ERROR, "图片格式与文件扩展名不符", status_code=415)
             image_urls.append(f"data:{image_type};base64,{attachment.data_base64}")
             blocks.append(f"[Image: {filename}]")
+            prepared_attachments.append(
+                PreparedAttachment(
+                    filename=filename,
+                    data=data,
+                    content_type=image_type,
+                )
+            )
             continue
 
         # 文本附件的二进制守卫：名为 .txt 的二进制附件不能被 latin-1
@@ -130,9 +156,67 @@ def _extract_message_content(payload: MessageCreate) -> PreparedMessage:
         if remaining < 0:
             raise AppError(ErrorCode.VALIDATION_ERROR, "附件文本合计超过 12,000 字符", status_code=422)
         blocks.append(f"[Attachment: {filename}]\n{text}\n[/Attachment]")
+        prepared_attachments.append(
+            PreparedAttachment(
+                filename=filename,
+                data=data,
+                text=text,
+                chars=len(text),
+                content_type=mimetypes.guess_type(filename)[0] or "application/octet-stream",
+            )
+        )
     if payload.content:
         blocks.append(payload.content)
     content = "\n\n".join(blocks)
     if len(content) > MESSAGE_MAX_CHARS:
         raise AppError(ErrorCode.VALIDATION_ERROR, "消息与附件合计超过 30,000 字符", status_code=422)
-    return PreparedMessage(content, tuple(image_urls))
+    return PreparedMessage(content, tuple(image_urls), tuple(prepared_attachments))
+
+
+def persist_message_attachments(
+    db: Session,
+    *,
+    conversation_id: str,
+    message_id: str,
+    attachments: tuple[PreparedAttachment, ...],
+) -> list[MessageAttachment]:
+    """把附件解析结果与原始字节挂到刚创建的用户消息上。
+
+    文本仍留在 ``text`` 供审查/重放；原始字节由 ``attachment_originals`` 写入
+    存储后端。存储写入失败不阻断消息落库，错误进日志，用户仍能继续对话。
+    """
+    rows: list[MessageAttachment] = []
+    for item in attachments:
+        row = MessageAttachment(
+            conversation_id=conversation_id,
+            message_id=message_id,
+            filename=item.filename,
+            bytes=len(item.data),
+            text=item.text,
+            chars=item.chars,
+            content_type=item.content_type,
+        )
+        db.add(row)
+        db.flush()
+        try:
+            attachment_originals.store(
+                row,
+                item.data,
+                item.filename,
+                content_type=item.content_type,
+            )
+        except Exception as exc:  # noqa: BLE001 - 原件是增强能力，存储暂不可用时不丢消息
+            logger.warning(
+                "Chat attachment original storage failed",
+                extra={
+                    "fields": {
+                        "attachment_id": row.id,
+                        "conversation_id": conversation_id,
+                        "error_type": type(exc).__name__,
+                    }
+                },
+                exc_info=True,
+            )
+        rows.append(row)
+    db.flush()
+    return rows
