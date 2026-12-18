@@ -271,7 +271,9 @@ def test_write_from_keeps_copyfile_semantics(tmp_path: Path):
 # ---------------------------------------------------------------------------
 
 
-def test_persist_uses_conversation_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+def test_persist_uses_agent_and_conversation_folders(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
     artifact_dir = tmp_path / "artifacts"
     monkeypatch.setattr(settings, "storage_backend", "local")
     monkeypatch.setattr(settings, "artifact_dir", str(artifact_dir))
@@ -290,7 +292,14 @@ def test_persist_uses_conversation_folder(monkeypatch: pytest.MonkeyPatch, tmp_p
     )
 
     with SessionLocal() as db:
-        db.add(Run(id="run-1", conversation_id="conv-1", status="running"))
+        db.add(
+            Run(
+                id="run-1",
+                agent_id="agent-1",
+                conversation_id="conv-1",
+                status="running",
+            )
+        )
         db.flush()
         rows = ArtifactStore(db).persist(
             invocation_id="inv-1",
@@ -302,7 +311,16 @@ def test_persist_uses_conversation_folder(monkeypatch: pytest.MonkeyPatch, tmp_p
         assert len(rows) == 1
         artifact_id = rows[0].id
 
-    expected = artifact_root() / "default" / "conv-1" / "inv-1" / "sub" / "report.txt"
+    expected = (
+        artifact_root()
+        / "default"
+        / "agents"
+        / "agent-1"
+        / "conv-1"
+        / "inv-1"
+        / "sub"
+        / "report.txt"
+    )
     assert expected.is_file()
     assert expected.read_bytes() == payload
     assert hashlib.sha256(expected.read_bytes()).hexdigest() == sha
@@ -310,6 +328,7 @@ def test_persist_uses_conversation_folder(monkeypatch: pytest.MonkeyPatch, tmp_p
     with SessionLocal() as db:
         row = db.get(ToolArtifact, artifact_id)
         assert row is not None
+        assert row.agent_id == "agent-1"
         assert row.conversation_id == "conv-1"
         assert stored_path(row) == expected.resolve()
 

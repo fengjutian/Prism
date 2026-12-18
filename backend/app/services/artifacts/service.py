@@ -204,6 +204,7 @@ class ArtifactStore:
         tenant = current_tenant()
         backend = get_storage_backend()
         run = self._db.get(Run, run_id)
+        agent_id = run.agent_id if run is not None else None
         conversation_id = run.conversation_id if run is not None else None
         total = 0
         rows: list[ToolArtifact] = []
@@ -223,8 +224,13 @@ class ArtifactStore:
                     },
                 )
                 break
-            # 新产物按会话分目录；没有会话来源的系统调用保留旧布局。
-            prefix = f"{tenant}/{conversation_id}" if conversation_id else tenant
+            # Agent 产物先按 Agent、再按会话分目录；系统调用保留旧布局。
+            if agent_id:
+                prefix = f"{tenant}/agents/{agent_id}"
+                if conversation_id:
+                    prefix = f"{prefix}/{conversation_id}"
+            else:
+                prefix = f"{tenant}/{conversation_id}" if conversation_id else tenant
             key = f"{prefix}/{invocation_id}/{item.relative_path}"
             try:
                 backend.write_from(key, item.source)
@@ -238,6 +244,7 @@ class ArtifactStore:
             row = ToolArtifact(
                 invocation_id=invocation_id,
                 run_id=run_id,
+                agent_id=agent_id,
                 conversation_id=conversation_id,
                 tool_name=tool_name,
                 path=item.relative_path,
@@ -269,7 +276,16 @@ def artifact_storage_key(artifact: ToolArtifact) -> str | None:
     relative = safe_relative_path(artifact.path)
     if relative is None:
         return None
-    prefix = f"{artifact.tenant_id}/{artifact.conversation_id}" if artifact.conversation_id else artifact.tenant_id
+    if artifact.agent_id:
+        prefix = f"{artifact.tenant_id}/agents/{artifact.agent_id}"
+        if artifact.conversation_id:
+            prefix = f"{prefix}/{artifact.conversation_id}"
+    else:
+        prefix = (
+            f"{artifact.tenant_id}/{artifact.conversation_id}"
+            if artifact.conversation_id
+            else artifact.tenant_id
+        )
     return f"{prefix}/{artifact.invocation_id}/{relative}"
 
 

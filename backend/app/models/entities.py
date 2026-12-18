@@ -897,8 +897,8 @@ class ToolInvocation(TenantScoped):
 class ToolArtifact(TenantScoped):
     """隔离执行器产生的文件产物。
 
-    新文件落在 `ARTIFACT_DIR/<tenant>/<conversation>/<invocation>/...`；
-    `conversation_id` 为空的历史记录仍按旧布局读取。
+    新文件落在 `ARTIFACT_DIR/<tenant>/agents/<agent>/<conversation>/<invocation>/...`；
+    `agent_id` 为空的历史记录仍按旧布局读取。
     删除记录不会自动删文件（与审计同一思路：记录先于清理）。
     """
 
@@ -910,6 +910,7 @@ class ToolArtifact(TenantScoped):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     invocation_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
     run_id: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    agent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     tool_name: Mapped[str] = mapped_column(String(120), nullable=False)
     # 相对 output 目录的路径，统一用 / 分隔
