@@ -95,7 +95,7 @@ def _clip(value: object, limit: int) -> str:
 
 
 def _strength(value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
         return 5.0
     try:
         number = float(value)

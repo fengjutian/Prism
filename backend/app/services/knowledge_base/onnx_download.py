@@ -11,7 +11,6 @@ import hashlib
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from uuid import uuid4
 
 import httpx

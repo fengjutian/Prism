@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import MessageAttachment, Run, ToolArtifact
-from app.services.conversations import attachment_originals
 from app.schemas.dto import CHAT_ATTACHMENT_MAX_BYTES, MESSAGE_MAX_CHARS, MessageCreate
 from app.services.artifacts.service import can_read_artifact
+from app.services.conversations import attachment_originals
 from app.services.governance import guardrails, sensitivity
 from app.services.knowledge_base.parsing import extract_text
 from app.services.storage.binary_guard import assert_text_readable
