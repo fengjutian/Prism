@@ -530,6 +530,14 @@ class ToolGateway:
                             "hits 非空时仍按 citation 标注来源。"
                         ),
                     }
+                    from app.core.config import settings
+
+                    if settings.knowledge_graph_enabled:
+                        from app.services.knowledge_base import graph
+
+                        graph_payload = graph.graph_search(self._db, base_id, query, limit=8)
+                        if graph_payload["facts"] or graph_payload["chunks"]:
+                            result["graph"] = graph_payload
             elif tool.execution_type == "builtin" and tool.name == SPAWN_TOOL_NAME:
                 # 子代理不是普通工具实现：它要派生一次完整运行（自己的会话与 Run）
                 result = await run_subagent(self._db, arguments=arguments, parent_run_id=run_id)

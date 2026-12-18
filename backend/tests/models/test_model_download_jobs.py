@@ -487,3 +487,44 @@ def test_listing_is_filterable_by_status(client, download_enabled):
     assert len(pending.json()) == 1
     failed = client.get("/api/v1/model-downloads?status=failed")
     assert failed.json() == []
+
+
+def test_onnx_catalog_lists_the_curated_model(client, download_enabled):
+    response = client.get("/api/v1/model-downloads/onnx/catalog")
+    assert response.status_code == 200, response.text
+    models = response.json()
+    assert [item["name"] for item in models] == ["bge-small-zh-v1.5"]
+    assert models[0]["license"] == "MIT"
+    assert {item["filename"] for item in models[0]["files"]} == {"model.onnx", "tokenizer.json"}
+
+
+def test_onnx_catalog_model_can_be_enqueued(client, download_enabled):
+    response = client.post(
+        "/api/v1/model-downloads",
+        json={"kind": KIND_ONNX, "model_name": "bge-small-zh-v1.5"},
+    )
+    assert response.status_code == 202, response.text
+    body = response.json()
+    assert body["kind"] == KIND_ONNX
+    assert body["model_name"] == "bge-small-zh-v1.5"
+
+
+def test_onnx_job_uses_the_onnx_downloader(monkeypatch, download_enabled):
+    called: list[str] = []
+
+    async def fake_download(name: str, on_progress) -> None:
+        called.append(name)
+        on_progress(PullProgress(status="done", percent=100))
+
+    monkeypatch.setattr(onnx_download, "download_model", fake_download)
+    with SessionLocal() as db:
+        job = enqueue_download_job(db, kind=KIND_ONNX, model_name="bge-small-zh-v1.5")
+        db.commit()
+        job_id = job.id
+
+    asyncio.run(drain_download_jobs(puller=_ok_puller))
+
+    row = _job_row(job_id)
+    assert called == ["bge-small-zh-v1.5"]
+    assert row.status == JOB_SUCCEEDED
+    assert row.progress == 100

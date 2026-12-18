@@ -44,6 +44,18 @@ from app.models.knowledge import (
 from app.models.knowledge import (
     KnowledgeFolder as KnowledgeFolder,
 )
+from app.models.knowledge import (
+    KnowledgeGraphDocument as KnowledgeGraphDocument,
+)
+from app.models.knowledge import (
+    KnowledgeGraphEntity as KnowledgeGraphEntity,
+)
+from app.models.knowledge import (
+    KnowledgeGraphJob as KnowledgeGraphJob,
+)
+from app.models.knowledge import (
+    KnowledgeGraphRelation as KnowledgeGraphRelation,
+)
 from app.models.memory import Memory as Memory
 from app.models.memory import MemoryAnnotation as MemoryAnnotation
 from app.models.memory import MemoryToken as MemoryToken

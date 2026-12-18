@@ -504,6 +504,11 @@ class Settings(BaseSettings):
     # 聊天附件是否保留原始文件（默认开）。文本解析结果仍照旧进消息；
     # 原件走 StorageBackend，按会话消息的读取权限下载。
     chat_attachment_keep_originals: bool = True
+    # 知识图谱：构建是显式动作，不启用 worker 时任务会一直 pending。
+    knowledge_graph_enabled: bool = True
+    # 抽取模型留空时复用 MODEL_NAME。构建会调用模型，显式触发才产生费用。
+    knowledge_graph_model: str = ""
+    knowledge_graph_tick_seconds: float = 2.0
     # ---- 索引队列（文件上传的慢路径）----
     # 是否启动后台索引 worker。关掉它，上传的文件会一直停在 pending。
     knowledge_index_enabled: bool = True

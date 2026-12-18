@@ -241,3 +241,92 @@ class KnowledgeChunkRead(KnowledgePassage):
 
 class KnowledgeChunkCorrection(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16000)]
+
+
+class KnowledgeGraphStats(BaseModel):
+    built: bool
+    documents_total: int
+    documents_ready: int
+    documents_partial: int = 0
+    documents_pending: int
+    documents_failed: int
+    entities: int
+    relations: int
+
+
+class KnowledgeGraphJobRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    knowledge_base_id: str
+    status: str
+    total_documents: int
+    processed_documents: int
+    total_chunks: int
+    processed_chunks: int
+    entity_count: int
+    relation_count: int
+    error: str = ""
+    created_at: UtcDatetime
+    started_at: UtcDatetime | None = None
+    finished_at: UtcDatetime | None = None
+
+
+class KnowledgeGraphStatus(BaseModel):
+    job: KnowledgeGraphJobRead | None = None
+    stats: KnowledgeGraphStats
+
+
+class KnowledgeGraphNode(BaseModel):
+    id: str
+    name: str
+    type: str
+    mentions: int
+    degree: int
+
+
+class KnowledgeGraphEdge(BaseModel):
+    source: str
+    target: str
+    labels: list[str]
+    weight: float
+
+
+class KnowledgeGraphView(BaseModel):
+    nodes: list[KnowledgeGraphNode]
+    edges: list[KnowledgeGraphEdge]
+
+
+class KnowledgeGraphSearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
+    limit: int = Field(default=8, ge=1, le=50)
+
+
+class KnowledgeGraphEntityRead(BaseModel):
+    id: str
+    name: str
+    type: str
+    description: str = ""
+    mentions: int = 0
+
+
+class KnowledgeGraphRelationRead(BaseModel):
+    source: str
+    target: str
+    label: str
+    description: str = ""
+    strength: float = 5.0
+
+
+class KnowledgeGraphChunkRead(BaseModel):
+    chunk_id: str
+    document_id: str
+    document: str
+    seq: int
+    text: str
+
+
+class KnowledgeGraphSearchResponse(BaseModel):
+    entities: list[KnowledgeGraphEntityRead]
+    relations: list[KnowledgeGraphRelationRead]
+    chunks: list[KnowledgeGraphChunkRead]
+    facts: list[str] = []

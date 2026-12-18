@@ -29,6 +29,7 @@ from app.services.identity.api_keys import ApiKeyService
 from app.services.identity.password_auth import PasswordAuthService
 from app.services.identity.tenants import bootstrap_default_tenant
 from app.services.integrations.mcp_pool import get_mcp_pool
+from app.services.knowledge_base.graph_worker import graph_worker_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
 from app.services.model_providers.download_jobs import model_download_worker_loop
 from app.services.scheduling.scheduler import scheduler_loop
@@ -160,6 +161,8 @@ async def background_tasks(*, maintenance: bool, sessions: bool = False):
             tasks.append(asyncio.create_task(scheduler_loop(), name="scheduler_loop"))
         if maintenance and settings.knowledge_index_enabled:
             tasks.append(asyncio.create_task(index_worker_loop(), name="index_worker_loop"))
+        if maintenance and settings.knowledge_graph_enabled:
+            tasks.append(asyncio.create_task(graph_worker_loop(), name="graph_worker_loop"))
         if maintenance and settings.quota_enabled and settings.quota_reclaim_enabled:
             tasks.append(asyncio.create_task(reclaim_loop(), name="reclaim_loop"))
         if maintenance and settings.audit_anchor_enabled and settings.audit_anchor_backend != "none":

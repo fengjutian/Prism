@@ -41,6 +41,8 @@ os.environ["CRON_ENABLED"] = "false"
 # 让「上传后立刻断言 pending」这类断言变得不确定。
 # 索引用例直接调用 drain_index_jobs()（见 test_knowledge_index_jobs.py）。
 os.environ["KNOWLEDGE_INDEX_ENABLED"] = "false"
+# 图谱 worker 同理：图谱用例自己调用 drain_graph_jobs()，不让后台把任务先抢走。
+os.environ["KNOWLEDGE_GRAPH_ENABLED"] = "false"
 
 from uuid import uuid4  # noqa: E402
 

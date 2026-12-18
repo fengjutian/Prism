@@ -1,0 +1,117 @@
+"""知识图谱：构建、进度、视图与检索。"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_principal, principal_actor, require_permission
+from app.api.helpers import get_or_404
+from app.api.v1.knowledge.common import _ERRORS
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.core.security import READ, WRITE_AGENTS, Principal
+from app.db.session import get_db
+from app.models.entities import KnowledgeBase
+from app.schemas.knowledge import (
+    KnowledgeGraphJobRead,
+    KnowledgeGraphSearchRequest,
+    KnowledgeGraphSearchResponse,
+    KnowledgeGraphStats,
+    KnowledgeGraphStatus,
+    KnowledgeGraphView,
+)
+from app.services.audit.service import AuditService
+from app.services.governance import abac
+from app.services.knowledge_base import graph
+
+router = APIRouter(prefix="/api/v1", tags=["knowledge"], dependencies=[Depends(get_principal)])
+
+
+def _base(db: Session, principal: Principal, base_id: str, action: str) -> KnowledgeBase:
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action=action, resource_type="knowledge_base", resource=base)
+    return base
+
+
+@router.post(
+    "/knowledge-bases/{base_id}/graph/build",
+    response_model=KnowledgeGraphJobRead,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=_ERRORS,
+)
+def build_graph(
+    base_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "write")
+    if not settings.knowledge_graph_enabled:
+        raise AppError(
+            ErrorCode.CONFLICT,
+            "知识图谱未启用（需设置 KNOWLEDGE_GRAPH_ENABLED=true）",
+            status_code=409,
+        )
+    job = graph.enqueue_graph_job(db, base_id)
+    body = KnowledgeGraphJobRead.model_validate(job)
+    AuditService(db).record(
+        action="knowledge.graph.build",
+        actor=principal_actor(principal),
+        resource=f"knowledge_base:{base_id}",
+        decision="allow",
+        reason="排队构建知识图谱",
+        detail={"job_id": job.id, "total_documents": job.total_documents},
+    )
+    db.commit()
+    return body
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/graph/status",
+    response_model=KnowledgeGraphStatus,
+    responses=_ERRORS,
+)
+def graph_status(
+    base_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "read")
+    job = graph.latest_graph_job(db, base_id)
+    return KnowledgeGraphStatus(
+        job=KnowledgeGraphJobRead.model_validate(job) if job is not None else None,
+        stats=KnowledgeGraphStats.model_validate(graph.graph_stats(db, base_id)),
+    )
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/graph",
+    response_model=KnowledgeGraphView,
+    responses=_ERRORS,
+)
+def graph_view(
+    base_id: str,
+    limit: int = Query(80, ge=1, le=300),
+    search: str = Query("", max_length=200),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "read")
+    return KnowledgeGraphView.model_validate(graph.graph_view(db, base_id, limit=limit, search=search))
+
+
+@router.post(
+    "/knowledge-bases/{base_id}/graph/search",
+    response_model=KnowledgeGraphSearchResponse,
+    responses=_ERRORS,
+)
+def graph_search(
+    base_id: str,
+    payload: KnowledgeGraphSearchRequest,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "read")
+    return KnowledgeGraphSearchResponse.model_validate(
+        graph.graph_search(db, base_id, payload.query, limit=payload.limit)
+    )

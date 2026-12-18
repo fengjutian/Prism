@@ -1,7 +1,19 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import TenantScoped, now_utc
@@ -159,3 +171,123 @@ class KnowledgeChunkVectorBucket(TenantScoped):
     chunk_id: Mapped[str] = mapped_column(ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), primary_key=True)
     bucket: Mapped[int] = mapped_column(Integer, primary_key=True)
     knowledge_base_id: Mapped[str] = mapped_column(String(36), nullable=False)
+
+
+class KnowledgeGraphDocument(TenantScoped):
+    """一篇文档在知识图谱里的构建状态。"""
+
+    __tablename__ = "knowledge_graph_documents"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "knowledge_base_id", "document_id", name="uq_knowledge_graph_documents_doc"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", server_default="pending")
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
+
+
+class KnowledgeGraphEntity(TenantScoped):
+    """实体按片段落行；读取时按规范化名字合并，删除文档时随片段级联删除。"""
+
+    __tablename__ = "knowledge_graph_entities"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "knowledge_base_id",
+            "document_id",
+            "chunk_id",
+            "name_key",
+            name="uq_knowledge_graph_entities_mention",
+        ),
+        Index("ix_knowledge_graph_entities_lookup", "tenant_id", "knowledge_base_id", "name_key"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
+    )
+    chunk_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), index=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    name_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    type: Mapped[str] = mapped_column(String(30), nullable=False, default="other", server_default="other")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class KnowledgeGraphRelation(TenantScoped):
+    """实体关系按片段落行；权重是同一对实体在同一片段里的显式程度。"""
+
+    __tablename__ = "knowledge_graph_relations"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "knowledge_base_id",
+            "document_id",
+            "chunk_id",
+            "source_key",
+            "target_key",
+            "label",
+            name="uq_knowledge_graph_relations_mention",
+        ),
+        Index("ix_knowledge_graph_relations_source", "tenant_id", "knowledge_base_id", "source_key"),
+        Index("ix_knowledge_graph_relations_target", "tenant_id", "knowledge_base_id", "target_key"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
+    )
+    chunk_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), index=True
+    )
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    source_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    target_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    strength: Mapped[float] = mapped_column(Float, nullable=False, default=5.0, server_default="5")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class KnowledgeGraphJob(TenantScoped):
+    """一次图谱构建任务；进度按文档和片段双口径记录。"""
+
+    __tablename__ = "knowledge_graph_jobs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="pending", server_default="pending", index=True
+    )
+    total_documents: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    processed_documents: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    total_chunks: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    processed_chunks: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    entity_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    relation_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

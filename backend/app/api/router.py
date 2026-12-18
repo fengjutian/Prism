@@ -75,6 +75,7 @@ from app.api.v1.integrations.ws import router as ws_router
 from app.api.v1.knowledge.documents import router as knowledge_documents_router
 from app.api.v1.knowledge.documents_chunks import router as documents_chunks_router
 from app.api.v1.knowledge.folders import router as knowledge_folders_router
+from app.api.v1.knowledge.graph import router as knowledge_graph_router
 from app.api.v1.knowledge.indexing import router as knowledge_indexing_router
 from app.api.v1.knowledge.knowledge import router as knowledge_router
 from app.api.v1.knowledge.knowledge_upload import router as knowledge_upload_router
@@ -191,6 +192,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(documents_chunks_router)
     app.include_router(knowledge_folders_router)
     app.include_router(knowledge_move_router)
+    app.include_router(knowledge_graph_router)
     app.include_router(knowledge_indexing_router)
 
     # ── 上传端点：依赖 python-multipart，缺失时只降级该端点 ─────────────────
