@@ -171,6 +171,20 @@ describe("主题", () => {
     ["warm", "light"],
     ["deep-purple", "dark"],
     ["high-contrast", "dark"],
+    ["solarized-light", "light"],
+    ["solarized-dark", "dark"],
+    ["nord", "dark"],
+    ["dracula", "dark"],
+    ["tokyo-night", "dark"],
+    ["catppuccin-latte", "light"],
+    ["catppuccin-mocha", "dark"],
+    ["forest", "dark"],
+    ["ocean", "dark"],
+    ["sakura", "light"],
+    ["terminal", "dark"],
+    ["oled", "dark"],
+    ["paper", "light"],
+    ["colorblind-safe", "light"],
   ] as const)("支持 %s 主题并归入 %s 色系", async (theme, scheme) => {
     localStorage.setItem("agent-platform.theme", theme);
 

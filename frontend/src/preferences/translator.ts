@@ -10,6 +10,20 @@ export type Theme =
   | "warm"
   | "deep-purple"
   | "high-contrast"
+  | "solarized-light"
+  | "solarized-dark"
+  | "nord"
+  | "dracula"
+  | "tokyo-night"
+  | "catppuccin-latte"
+  | "catppuccin-mocha"
+  | "forest"
+  | "ocean"
+  | "sakura"
+  | "terminal"
+  | "oled"
+  | "paper"
+  | "colorblind-safe"
   | "system";
 const THEMES: readonly Theme[] = [
   "system",
@@ -20,6 +34,20 @@ const THEMES: readonly Theme[] = [
   "warm",
   "deep-purple",
   "high-contrast",
+  "solarized-light",
+  "solarized-dark",
+  "nord",
+  "dracula",
+  "tokyo-night",
+  "catppuccin-latte",
+  "catppuccin-mocha",
+  "forest",
+  "ocean",
+  "sakura",
+  "terminal",
+  "oled",
+  "paper",
+  "colorblind-safe",
 ];
 
 /** 把 localStorage / 服务端偏好里的任意值收敛成合法主题；不认识的值返回 null。 */

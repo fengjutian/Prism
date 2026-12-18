@@ -263,7 +263,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
     },
     {title: t("深度"), dataIndex: "depth", key: "depth", width: 64},
     {
-      title: t("说明"),
+      title: t("结果"),
       key: "note",
       ellipsis: true,
       render: (_value, page) => {

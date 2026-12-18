@@ -8768,6 +8768,25 @@ export interface components {
             /** Restored From */
             restored_from: string;
         };
+        /** CrawlPageRead */
+        CrawlPageRead: {
+            url: string;
+            /** Final Url */
+            final_url?: string;
+            status: string;
+            /** Title */
+            title?: string;
+            /** Http Status */
+            http_status?: number;
+            /** Error */
+            error?: string;
+            /** Depth */
+            depth?: number;
+            /** Html Path */
+            html_path?: string;
+            /** Text Path */
+            text_path?: string;
+        };
         /** CrawlFileRead */
         CrawlFileRead: {
             /** Path */
@@ -8858,6 +8877,8 @@ export interface components {
             log_tail: string;
             /** Files */
             files?: components["schemas"]["CrawlFileRead"][];
+            /** Pages */
+            pages?: components["schemas"]["CrawlPageRead"][];
         };
         /** CrawlJobRead */
         CrawlJobRead: {

@@ -73,9 +73,32 @@ describe("设置页的左侧目录", () => {
     expect(html).toContain("思源黑体");
   });
 
-  it("外观分区提供八档主题", () => {
+  it("外观分区提供全部主题", () => {
     const html = renderAt("/settings?section=appearance");
-    for (const label of ["跟随系统", "浅色", "深色", "深黑蓝", "石墨黑", "暖阳米白", "深邃紫", "高对比"]) {
+    for (const label of [
+      "跟随系统",
+      "浅色",
+      "深色",
+      "深黑蓝",
+      "石墨黑",
+      "暖阳米白",
+      "深邃紫",
+      "高对比",
+      "Solarized Light",
+      "Solarized Dark",
+      "Nord 极夜",
+      "Dracula",
+      "Tokyo Night",
+      "Catppuccin Latte",
+      "Catppuccin Mocha",
+      "森林绿",
+      "海洋蓝",
+      "樱花粉",
+      "复古终端",
+      "OLED 纯黑",
+      "纸张阅读",
+      "色觉友好",
+    ]) {
       expect(html).toContain(`>${label}</span>`);
     }
     expect(html).toContain('value="midnight"');
@@ -83,6 +106,9 @@ describe("设置页的左侧目录", () => {
     expect(html).toContain('value="warm"');
     expect(html).toContain('value="deep-purple"');
     expect(html).toContain('value="high-contrast"');
+    expect(html).toContain('value="solarized-light"');
+    expect(html).toContain('value="catppuccin-mocha"');
+    expect(html).toContain('value="colorblind-safe"');
   });
 
   it("非法分区回落到「连接」，不渲染空面板", () => {

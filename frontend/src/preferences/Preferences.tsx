@@ -91,6 +91,16 @@ function resolveTheme(theme: Theme): ResolvedTheme {
   return typeof window !== "undefined" && window.matchMedia(SYSTEM_THEME).matches ? "dark" : "light";
 }
 
+const LIGHT_THEMES = new Set<ResolvedTheme>([
+  "light",
+  "warm",
+  "solarized-light",
+  "catppuccin-latte",
+  "sakura",
+  "paper",
+  "colorblind-safe",
+]);
+
 export function PreferencesProvider({children}: {children: ReactNode}) {
   const [language, setLanguageState] = useState(initialLanguage);
   const [theme, setThemeState] = useState(initialTheme);
@@ -163,7 +173,7 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
       document.documentElement.dataset.theme = next;
       // data-theme 是具体主题名，data-scheme 只区分明暗两系：
       // 组件样式里「深色下要换一套颜色」的地方认后者，加新深色主题时不用改一遍选择器。
-      document.documentElement.dataset.scheme = next === "light" || next === "warm" ? "light" : "dark";
+      document.documentElement.dataset.scheme = LIGHT_THEMES.has(next) ? "light" : "dark";
       setResolvedTheme(next);
     };
     apply();
@@ -225,7 +235,7 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
       fontFamily,
       hiddenNavItems,
       resolvedTheme,
-      isDark: resolvedTheme !== "light" && resolvedTheme !== "warm",
+      isDark: !LIGHT_THEMES.has(resolvedTheme),
       synced,
       t: translatorFor(language),
       setLanguage,

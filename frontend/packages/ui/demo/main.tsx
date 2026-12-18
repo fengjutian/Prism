@@ -67,6 +67,20 @@ function Playground() {
                 <option value="warm">Warm ivory</option>
                 <option value="deep-purple">Deep purple</option>
                 <option value="high-contrast">High contrast</option>
+                <option value="solarized-light">Solarized Light</option>
+                <option value="solarized-dark">Solarized Dark</option>
+                <option value="nord">Nord</option>
+                <option value="dracula">Dracula</option>
+                <option value="tokyo-night">Tokyo Night</option>
+                <option value="catppuccin-latte">Catppuccin Latte</option>
+                <option value="catppuccin-mocha">Catppuccin Mocha</option>
+                <option value="forest">Forest</option>
+                <option value="ocean">Ocean</option>
+                <option value="sakura">Sakura</option>
+                <option value="terminal">Retro terminal</option>
+                <option value="oled">OLED black</option>
+                <option value="paper">Paper</option>
+                <option value="colorblind-safe">Color vision friendly</option>
               </select>
             </label>
             <label>
