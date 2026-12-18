@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import mimetypes
 import os
-import json
 import posixpath
 import re
 import stat
@@ -101,7 +101,7 @@ def _directory_snapshot(*, agent_id: str | None = None, grant_key: str | None = 
             if candidate[1] == grant_key:
                 return candidate
         raise ValueError("Directory authorization has changed")
-    elif len(entries) == 1:
+    elif entries:
         selected = next(iter(entries.values()))
         agent_id = next(iter(entries))
     else:

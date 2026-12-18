@@ -122,7 +122,10 @@ fn collect_knowledge_files(
         };
         *skipped += 1;
         if skipped_entries.len() < KNOWLEDGE_DIRECTORY_MAX_FILES {
-            skipped_entries.push(SkippedKnowledgeFile { relative_path, reason });
+            skipped_entries.push(SkippedKnowledgeFile {
+                relative_path,
+                reason,
+            });
         }
     }
     Ok(())
@@ -155,7 +158,14 @@ async fn choose_knowledge_directory(
     let mut skipped_files = 0;
     let mut skipped_entries = Vec::new();
     let mut truncated = false;
-    collect_knowledge_files(&path, &path, &mut files, &mut skipped_files, &mut skipped_entries, &mut truncated)?;
+    collect_knowledge_files(
+        &path,
+        &path,
+        &mut files,
+        &mut skipped_files,
+        &mut skipped_entries,
+        &mut truncated,
+    )?;
     files.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
     Ok(Some(LocalKnowledgeDirectory {
         path: path.to_string_lossy().to_string(),
@@ -247,7 +257,11 @@ fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
         .stderr(log)
         .env(
             "LOCAL_DIRECTORY_CONFIG_FILE",
-            app.path().app_config_dir()?.join("local-directory.txt").to_string_lossy().into_owned(),
+            app.path()
+                .app_config_dir()?
+                .join("local-directory.txt")
+                .to_string_lossy()
+                .into_owned(),
         )
         .env(
             "OAOS_DESKTOP_DATA_DIR",
@@ -301,21 +315,31 @@ fn prepare_default_directory(path: &std::path::Path) -> std::io::Result<()> {
     std::fs::create_dir_all(path)?;
     let metadata = std::fs::symlink_metadata(path)?;
     if !metadata.file_type().is_dir() {
-        return Err(std::io::Error::other("Default local path is not a regular directory"));
+        return Err(std::io::Error::other(
+            "Default local path is not a regular directory",
+        ));
     }
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
         if metadata.file_attributes() & 0x400 != 0 {
-            return Err(std::io::Error::other("Default local directory is redirected"));
+            return Err(std::io::Error::other(
+                "Default local directory is redirected",
+            ));
         }
     }
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let probe = path.join(format!(".prism-write-check-{}-{timestamp}", std::process::id()));
-    let file = std::fs::OpenOptions::new().write(true).create_new(true).open(&probe)?;
+    let probe = path.join(format!(
+        ".prism-write-check-{}-{timestamp}",
+        std::process::id()
+    ));
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)?;
     drop(file);
     std::fs::remove_file(probe)
 }
@@ -332,11 +356,18 @@ fn artifact_directory(app: &tauri::AppHandle) -> Result<String, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.to_string()),
     }
-    let home = || app.path().home_dir().map(|path| path.join(".prism")).map_err(|error| error.to_string());
+    let home = || {
+        app.path()
+            .home_dir()
+            .map(|path| path.join(".prism"))
+            .map_err(|error| error.to_string())
+    };
     #[cfg(windows)]
     let default = {
         let preferred = std::path::PathBuf::from(r"C:\.prism");
-        if prepare_default_directory(&preferred).is_ok() { preferred } else {
+        if prepare_default_directory(&preferred).is_ok() {
+            preferred
+        } else {
             let fallback = home()?;
             prepare_default_directory(&fallback).map_err(|error| error.to_string())?;
             fallback
@@ -348,7 +379,10 @@ fn artifact_directory(app: &tauri::AppHandle) -> Result<String, String> {
         prepare_default_directory(&path).map_err(|error| error.to_string())?;
         path
     };
-    let path = default.into_os_string().into_string().map_err(|_| "Invalid folder path")?;
+    let path = default
+        .into_os_string()
+        .into_string()
+        .map_err(|_| "Invalid folder path")?;
     if let Some(config) = file.parent() {
         std::fs::create_dir_all(config).map_err(|error| error.to_string())?;
     }
@@ -387,7 +421,8 @@ async fn choose_artifact_directory(app: tauri::AppHandle) -> Result<Option<Strin
         .app_config_dir()
         .map_err(|error| error.to_string())?;
     std::fs::create_dir_all(&config).map_err(|error| error.to_string())?;
-    std::fs::write(config.join("artifact-directory.txt"), &path).map_err(|error| error.to_string())?;
+    std::fs::write(config.join("artifact-directory.txt"), &path)
+        .map_err(|error| error.to_string())?;
     Ok(Some(path))
 }
 
@@ -405,8 +440,14 @@ fn open_artifact_directory(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-fn agent_directories(app: &tauri::AppHandle) -> Result<std::collections::HashMap<String, String>, String> {
-    let file = app.path().app_config_dir().map_err(|error| error.to_string())?.join("local-directory.txt");
+fn agent_directories(
+    app: &tauri::AppHandle,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    let file = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| error.to_string())?
+        .join("local-directory.txt");
     let text = match std::fs::read_to_string(file) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Default::default()),
@@ -415,28 +456,50 @@ fn agent_directories(app: &tauri::AppHandle) -> Result<std::collections::HashMap
     serde_json::from_str(&text).or_else(|_| Ok(Default::default()))
 }
 
-fn save_agent_directories(app: &tauri::AppHandle, directories: &std::collections::HashMap<String, String>) -> Result<(), String> {
-    let config = app.path().app_config_dir().map_err(|error| error.to_string())?;
+fn save_agent_directories(
+    app: &tauri::AppHandle,
+    directories: &std::collections::HashMap<String, String>,
+) -> Result<(), String> {
+    let config = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| error.to_string())?;
     std::fs::create_dir_all(&config).map_err(|error| error.to_string())?;
     let text = serde_json::to_string_pretty(directories).map_err(|error| error.to_string())?;
     std::fs::write(config.join("local-directory.txt"), text).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-fn get_agent_work_directory(app: tauri::AppHandle, agent_id: String) -> Result<Option<String>, String> {
+fn get_agent_work_directory(
+    app: tauri::AppHandle,
+    agent_id: String,
+) -> Result<Option<String>, String> {
     Ok(agent_directories(&app)?.remove(&agent_id))
 }
 
 #[tauri::command]
-async fn choose_agent_work_directory(app: tauri::AppHandle, agent_id: String) -> Result<Option<String>, String> {
+async fn choose_agent_work_directory(
+    app: tauri::AppHandle,
+    agent_id: String,
+) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     let dialog_app = app.clone();
-    let folder = tauri::async_runtime::spawn_blocking(move || dialog_app.dialog().file().blocking_pick_folder())
-        .await.map_err(|error| error.to_string())?;
-    let Some(folder) = folder else { return Ok(None); };
+    let folder = tauri::async_runtime::spawn_blocking(move || {
+        dialog_app.dialog().file().blocking_pick_folder()
+    })
+    .await
+    .map_err(|error| error.to_string())?;
+    let Some(folder) = folder else {
+        return Ok(None);
+    };
     let path = folder.into_path().map_err(|error| error.to_string())?;
-    if !path.is_absolute() || !path.is_dir() { return Err("Directory does not exist".into()); }
-    let path = path.into_os_string().into_string().map_err(|_| "Invalid folder path")?;
+    if !path.is_absolute() || !path.is_dir() {
+        return Err("Directory does not exist".into());
+    }
+    let path = path
+        .into_os_string()
+        .into_string()
+        .map_err(|_| "Invalid folder path")?;
     let mut directories = agent_directories(&app)?;
     directories.insert(agent_id, path.clone());
     save_agent_directories(&app, &directories)?;
@@ -451,7 +514,11 @@ fn remove_agent_work_directory(app: tauri::AppHandle, agent_id: String) -> Resul
 }
 
 #[cfg(not(target_os = "windows"))]
-fn deliver_approval_notification(app: &tauri::AppHandle, title: &str, body: &str) -> Result<(), String> {
+fn deliver_approval_notification(
+    app: &tauri::AppHandle,
+    title: &str,
+    body: &str,
+) -> Result<(), String> {
     use tauri_plugin_notification::NotificationExt;
 
     app.notification()
@@ -463,18 +530,29 @@ fn deliver_approval_notification(app: &tauri::AppHandle, title: &str, body: &str
 }
 
 #[cfg(target_os = "windows")]
-fn deliver_approval_notification(app: &tauri::AppHandle, title: &str, body: &str) -> Result<(), String> {
+fn deliver_approval_notification(
+    app: &tauri::AppHandle,
+    title: &str,
+    body: &str,
+) -> Result<(), String> {
     let mut notification = notify_rust::Notification::new();
     notification.summary(title).body(body);
     // An unpackaged development build uses the Windows sender provided by notify-rust.
     if !tauri::is_dev() {
         notification.app_id(&app.config().identifier);
     }
-    notification.show().map(|_| ()).map_err(|error| error.to_string())
+    notification
+        .show()
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-async fn show_approval_notification(app: tauri::AppHandle, title: String, body: String) -> Result<(), String> {
+async fn show_approval_notification(
+    app: tauri::AppHandle,
+    title: String,
+    body: String,
+) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
         if !window.is_focused().unwrap_or(false) {
             let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
