@@ -88,6 +88,19 @@ def test_files_are_read_from_managed_output(client, monkeypatch, tmp_path: Path)
     assert detail.json()["saved_count"] == 1
     assert "完成" in detail.json()["log_tail"]
     assert {item["path"] for item in detail.json()["files"]} == {"manifest.jsonl", "run.log"}
+    assert detail.json()["pages"] == [
+        {
+            "url": "https://example.com/",
+            "final_url": "",
+            "status": "saved",
+            "title": "Home",
+            "http_status": 0,
+            "error": "",
+            "depth": 0,
+            "html_path": "",
+            "text_path": "",
+        }
+    ]
 
     downloaded = client.get(f"/api/v1/crawler/jobs/{job['id']}/files/manifest.jsonl")
     assert downloaded.status_code == 200

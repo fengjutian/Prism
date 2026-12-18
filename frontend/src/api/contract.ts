@@ -42,6 +42,8 @@ import type {
   ConversationVersion,
   CrawlFile,
   CrawlJob,
+  CrawlJobDetail,
+  CrawlPage,
   CronJob,
   DegradationReport,
   EgressDestination,
@@ -179,6 +181,8 @@ type _Conversation = Expect<Extends<DeepDefined<S["ConversationRead"]>, Conversa
 type _ConversationVersion = Expect<Extends<DeepDefined<S["ConversationVersionRead"]>, ConversationVersion>>;
 type _CrawlFile = Expect<Extends<DeepDefined<S["CrawlFileRead"]>, CrawlFile>>;
 type _CrawlJob = Expect<Extends<DeepDefined<S["CrawlJobRead"]>, CrawlJob>>;
+type _CrawlPage = Expect<Extends<DeepDefined<S["CrawlPageRead"]>, CrawlPage>>;
+type _CrawlJobDetail = Expect<Extends<DeepDefined<S["CrawlJobDetail"]>, CrawlJobDetail>>;
 type _CronJob = Expect<Extends<DeepDefined<S["CronJobRead"]>, CronJob>>;
 type _DegradationReport = Expect<Extends<DeepDefined<S["DegradationReportRead"]>, DegradationReport>>;
 type _EgressDestination = Expect<Extends<DeepDefined<S["EgressDestinationRead"]>, EgressDestination>>;
