@@ -40,7 +40,9 @@ from app.api.v1.crawler import router as crawler_router
 from app.api.v1.execution.cron import router as cron_router
 from app.api.v1.execution.git import router as git_router
 from app.api.v1.execution.run import router as run_router
+from app.api.v1.execution.run_checkpoints import router as run_checkpoints_router
 from app.api.v1.execution.terminal import router as terminal_router
+from app.api.v1.execution.terminal_sessions import router as terminal_sessions_router
 from app.api.v1.execution.workflow_agent_runs import router as workflow_agent_runs_router
 from app.api.v1.execution.workflow_definitions import router as workflow_definitions_router
 from app.api.v1.execution.workflow_executions import router as workflow_executions_router
@@ -146,6 +148,8 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(admin_router)
 
     # ── 执行与编排 ─────────────────────────────────────────────────────────
+    # 文件检查点端点在 run 之前注册：拆分前它们就是 run 模块里的头几个路由。
+    app.include_router(run_checkpoints_router)
     app.include_router(run_router)
     app.include_router(workflow_agent_runs_router)
     app.include_router(workflow_definitions_router)
@@ -153,6 +157,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(cron_router)
     app.include_router(slash_router)
     app.include_router(terminal_router)
+    app.include_router(terminal_sessions_router)
 
     # ── Agent 扩展面 ───────────────────────────────────────────────────────
     app.include_router(skill_router)

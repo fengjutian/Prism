@@ -38,7 +38,7 @@ export function Select({
   style,
   className,
   popupClassName,
-  size = "middle",
+  size = "small",
   loading,
   id,
   label,

@@ -15,6 +15,7 @@ from app.api.v1.tools import (
     browser,
     connectors,
     connectors_oauth,
+    invocations,
     invoke,
     mcp,
     plugins,
@@ -32,6 +33,9 @@ router = APIRouter(
 router.include_router(plugins.router)
 router.include_router(registry.router)
 router.include_router(invoke.router)
+# 调用记录先于产物：/tool-invocations* 与 /artifacts* 是两条入口，
+# 顺序与拆分前保持一致。
+router.include_router(invocations.router)
 router.include_router(artifacts.router)
 router.include_router(mcp.router)
 router.include_router(connectors.router)

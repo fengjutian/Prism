@@ -291,7 +291,7 @@
     border-color 0.15s,
     box-shadow 0.15s;
 }
-.ui-select-small .ui-select-trigger {
+.ui-select-trigger.ui-select-small {
   height: 30px;
   padding: 0 9px;
   font-size: 13px;
