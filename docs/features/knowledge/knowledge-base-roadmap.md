@@ -49,6 +49,12 @@
 
 Office 兼容补项包括旧版 `.xls` 和 DOCX 嵌入式 `altChunk`。验收覆盖工作表顺序、嵌入内容顺序、损坏文件和解压限制。参考 [Octop 解析器](D:/github/HomeMind/src/octop/infra/knowledge/parse.py)。
 
-## 后续评估 · GraphRAG
+## 知识图谱（基础实体图已落地）
 
-积累需要跨文档关联实体或做全局归纳的真实问题后，用独立实验比较基础混合检索与 GraphRAG 的答题质量、引用可追溯性、索引成本与查询延迟，再决定是否纳入交付计划。[Microsoft GraphRAG](https://github.com/microsoft/graphrag)
+已交付按知识库显式构建的实体图：模型按片段抽取实体/关系，任务持久化并记录文档与片段进度，
+支持节点/边视图、按实体名检索关系事实与证据片段；检索工具在命中时附带图谱结果。实现见
+[知识库实现说明](knowledge-base.md) 的「知识图谱」一节。
+
+**仍未做**：跨文档全局归纳、社区摘要、图谱自动随文档重索引更新，以及 GraphRAG 的实验对照。
+后续若真实问题需要全局归纳，再以独立实验比较基础混合检索与 GraphRAG 的答题质量、引用可追溯性、
+索引成本与查询延迟，再决定是否扩展。[Microsoft GraphRAG](https://github.com/microsoft/graphrag)

@@ -45,6 +45,18 @@ Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、
 根目录，目标不存在时自动创建。移动只更新目录，原文件、片段和引用继续可用。移动最后一个文档后，
 原目录仍会保留。
 
+## 跨知识库移动
+
+文档和文件夹可以在知识库之间移动。文档行的移动对话框选择目标知识库与目标目录，文件夹行提供
+「移动文件夹」入口；接口为
+`POST /api/v1/knowledge-bases/{base_id}/documents/{document_id}/move` 与
+`POST /api/v1/knowledge-bases/{base_id}/folders/move`。移动文件夹会连同子目录和空文件夹一起走，
+保持相对层级。
+
+移动不是复制：文档、片段、关键词索引、向量桶和索引历史一起改挂到目标库，两库的 `chunk_count`
+同步更新。目标库必须与源库使用同一个嵌入实现，否则返回 409 并提示先对齐模型；系统知识库不能
+作为移动目标；文档正在索引时拒绝移动。调用方需要对源库和目标库都有写权限，移动会写审计。
+
 桌面端「同步本地文件夹」会预览新增、修改、未变化和本地已移除的文件，再按相对路径与 SHA-256
 指纹提交变化项。下次选择同一本地文件夹和库内目标目录时复用同步记录。修改保留文档 ID，后台发布
 新索引前仍可检索旧版本。首次同步单独建立追踪记录，之前手动导入的文档无法自动关联。
@@ -73,6 +85,31 @@ Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、
 `KNOWLEDGE_RERANK_CANDIDATES` 和 `KNOWLEDGE_RERANK_TIMEOUT_SECONDS` 调整。
 重排只调整顺序，检索测试仍显示初始召回分数和分支排名。服务报错或响应无效时保留初始排名，
 检索诊断会注明降级。
+
+## 知识图谱
+
+平台为每个知识库提供可选的知识图谱：构建时按片段调用聊天模型抽取实体与关系，落库后可按
+实体名检索关系事实和证据片段。`KNOWLEDGE_GRAPH_ENABLED` 默认开启，抽取模型用
+`KNOWLEDGE_GRAPH_MODEL`，留空时复用 `MODEL_NAME`；后台 worker 的轮询间隔由
+`KNOWLEDGE_GRAPH_TICK_SECONDS` 控制。
+
+接口（均在 `/api/v1`）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/knowledge-bases/{base_id}/graph/build` | 排队构建；返回任务（202），同一库已有待办/运行中任务时复用 |
+| GET | `/knowledge-bases/{base_id}/graph/status` | 最新任务与汇总：实体、关系、文档进度 |
+| GET | `/knowledge-bases/{base_id}/graph` | 节点/边视图，可传 `search` 和 `limit` |
+| POST | `/knowledge-bases/{base_id}/graph/search` | 按提问匹配实体，返回关系事实与证据片段 |
+
+构建任务按文档和片段双口径记录进度（`total/processed_documents`、
+`total/processed_chunks`），以及实体、关系计数；单片段失败不会拖垮整份文档，整份文档所有片段
+失败时文档记为失败，任务仍会结束并在 `error` 里记录失败文档数。图谱按文档重建：替换某篇文档的
+旧实体/关系；文档重新索引后需要重新触发构建，当前不会自动同步图谱。
+
+图谱检索只匹配提问里出现的实体名（大小写、空白不敏感），再返回这些实体的直接关系和证据片段；
+它不替代向量/关键词检索。`knowledge_search` 工具在开启图谱且命中时会附带 `graph` 字段，供模型结合
+关系事实作答。实体/关系随文档与片段级联删除；删除文档不会留下孤儿图谱行。
 
 ## 在线 Embedding 配置
 

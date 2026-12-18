@@ -3,6 +3,8 @@ import type {
   IndexJob,
   KnowledgeBase,
   KnowledgeDocument,
+  KnowledgeGraphSearchResponse,
+  KnowledgeGraphStatus,
   KnowledgeSearchResponse,
   OcrStatus,
   Page,
@@ -81,12 +83,7 @@ export const knowledgeApi = {
       `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/folder`,
       {method: "PATCH", body: JSON.stringify({folder_path: folderPath})},
     ),
-  moveKnowledgeDocumentToBase: (
-    baseId: string,
-    id: string,
-    targetBaseId: string,
-    folderPath: string,
-  ) =>
+  moveKnowledgeDocumentToBase: (baseId: string, id: string, targetBaseId: string, folderPath: string) =>
     request<KnowledgeDocument>(
       `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/move`,
       {
@@ -94,12 +91,7 @@ export const knowledgeApi = {
         body: JSON.stringify({target_base_id: targetBaseId, folder_path: folderPath}),
       },
     ),
-  moveKnowledgeFolderToBase: (
-    baseId: string,
-    path: string,
-    targetBaseId: string,
-    targetFolderPath: string,
-  ) =>
+  moveKnowledgeFolderToBase: (baseId: string, path: string, targetBaseId: string, targetFolderPath: string) =>
     request<{
       source_base_id: string;
       target_base_id: string;
@@ -217,5 +209,17 @@ export const knowledgeApi = {
     request<KnowledgeSearchResponse>(`/knowledge-bases/${baseId}/search`, {
       method: "POST",
       body: JSON.stringify({query, limit, include_diagnostics: includeDiagnostics, filters}),
+    }),
+  knowledgeGraphStatus: (baseId: string) =>
+    request<KnowledgeGraphStatus>(`/knowledge-bases/${encodeURIComponent(baseId)}/graph/status`),
+  buildKnowledgeGraph: (baseId: string) =>
+    request<import("../types").KnowledgeGraphJob>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/graph/build`,
+      {method: "POST"},
+    ),
+  searchKnowledgeGraph: (baseId: string, query: string, limit = 8) =>
+    request<KnowledgeGraphSearchResponse>(`/knowledge-bases/${encodeURIComponent(baseId)}/graph/search`, {
+      method: "POST",
+      body: JSON.stringify({query, limit}),
     }),
 };

@@ -546,3 +546,39 @@
 .knowledge-sync-remove input {
   accent-color: var(--accent);
 }
+.knowledge-graph-panel {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.knowledge-graph-panel h2 {
+  margin: 0;
+}
+.knowledge-graph-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.knowledge-graph-search label {
+  display: grid;
+  flex: 1 1 220px;
+  gap: 4px;
+}
+.knowledge-graph-result ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+}
+.knowledge-graph-result li {
+  overflow-wrap: anywhere;
+}
+.knowledge-graph-result li span {
+  display: block;
+  color: var(--muted);
+}
+.knowledge-graph-error {
+  color: var(--danger);
+}

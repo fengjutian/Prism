@@ -41,6 +41,7 @@ import {KnowledgeTextEditor} from "./documents/KnowledgeTextEditor";
 import {KnowledgeFolderSync} from "./sync/KnowledgeFolderSync";
 import {KnowledgeIndexHistory} from "./history/KnowledgeIndexHistory";
 import {KnowledgeChunksDialog} from "./documents/KnowledgeChunksDialog";
+import {KnowledgeGraphPanel} from "./knowledgeGraph/KnowledgeGraphPanel";
 
 export interface DocumentFocus {
   base: KnowledgeBase;
@@ -1188,6 +1189,7 @@ export function KnowledgePanel({
               sectionRef={searchSection}
               onError={onError}
             />
+            <KnowledgeGraphPanel key={`graph-${selected.id}`} baseId={selected.id} onError={onError} />
           </div>
         )}
       </Drawer>
@@ -1274,9 +1276,7 @@ export function KnowledgePanel({
                 value={folderDraft.path}
                 maxLength={1024}
                 disabled={busy}
-                placeholder={
-                  folderDraft.kind === "create" ? undefined : t("留空表示目标知识库根目录")
-                }
+                placeholder={folderDraft.kind === "create" ? undefined : t("留空表示目标知识库根目录")}
                 onChange={(event) => setFolderDraft({...folderDraft, path: event.target.value})}
               />
             </label>

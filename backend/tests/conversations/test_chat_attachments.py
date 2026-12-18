@@ -92,6 +92,16 @@ def test_attachment_original_is_retained_and_downloadable(client, conversation, 
     )
     assert response.status_code in (200, 201), response.text
     user_message = client.get(path).json()["items"][0]
+    assert user_message["attachments"] == [
+        {
+            "id": user_message["attachments"][0]["id"],
+            "filename": "notes.html",
+            "bytes": len(data),
+            "chars": len("Budget"),
+            "content_type": "text/html",
+            "has_original": True,
+        }
+    ]
 
     with SessionLocal() as db:
         row = db.scalars(

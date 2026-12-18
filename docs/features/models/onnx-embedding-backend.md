@@ -1,7 +1,7 @@
 # ONNX 嵌入后端（本地语义模型）
 
 > 对标：Octop 知识库侧的本地嵌入接入（见 [octop-feature-inventory.md](../planning/octop-feature-inventory.md) §10）。
-> 状态：**接入层已实现**（默认关；真实推理需部署方自带模型文件）；**模型目录管理已实现**（§3.7）。
+> 状态：**接入层与真实推理已实现**（默认关）；**模型目录管理已实现**；**受控模型下载目录已实现**（§3.6）。模型文件仍不入仓库，可由部署方自带或通过后台下载。
 > 设计稿：[gap-closing-plan.md](../planning/gap-closing-plan.md) §2.4。
 
 ## 1. 问题
@@ -76,11 +76,17 @@ onnxruntime 的会话 **CPU 密集且不可重入**。处理方式：
 provider 的名字是 `onnx:<模型标识>:<维度>`，带上维度是为了「同一个模型名、
 换了份权重」这种情况也能被认出来——维度不同就不能混着检索。
 
-### 3.6 模型目录（不下载，只管理）
+### 3.6 模型目录与受控下载
 
-**为什么不做下载。** 模型从哪来、许可证怎么确认是部署方的事（§5），而且「任意 URL
-下载」会多开一个 SSRF 面。但「不做下载」不等于「不用管」——模型散在目录里时运维
-看不见装了什么、切模型要重启、删模型只能 `rm -rf` 且可能删掉正在用的那份。
+**为什么只提供受控目录。** 任意 URL 下载会多开一个 SSRF 面，许可证也需要人工确认，所以平台
+不接受自由 URL。但「不让部署方自己找文件」和「完全不管模型」都不合适：模型散在目录里时运维
+看不见装了什么、切模型要重启、删模型只能 `rm -rf` 且可能删掉正在用的那份。因此平台提供
+**经过挑选的模型目录**下载，以及目录扫描/删除接口。
+
+模型下载走已有的 `ModelDownloadJob` 队列（`POST /api/v1/model-downloads`，`kind=onnx`），需要
+`MODEL_DOWNLOAD_WORKER_ENABLED=true` 才会启动 worker。当前目录只有一个 MIT 许可的中文 BGE 小模型；
+下载先写临时目录，逐文件校验大小与 SHA-256（目录项提供时），全部成功后整体换入模型目录。
+正在使用的模型不会被覆盖。
 
 目录约定（`KNOWLEDGE_ONNX_MODELS_DIR`，默认 `.local/onnx-models`）：
 
@@ -109,6 +115,8 @@ provider 的名字是 `onnx:<模型标识>:<维度>`，带上维度是为了「�
 |---|---|---|
 | GET | `/api/v1/model-downloads/onnx/models` | 列出目录里的模型：大小、是否在用、`problems`（缺文件/空文件/名字不合法） |
 | DELETE | `/api/v1/model-downloads/onnx/models?name=` | 删目录；**正在使用的模型 409** |
+| GET | `/api/v1/model-downloads/onnx/catalog` | 列出可一键下载的模型、文件、许可与大小 |
+| POST | `/api/v1/model-downloads` | 排队下载（`kind=onnx`）；进度/重试沿用模型下载任务接口 |
 
 **坏目录不抛错**：扫描把问题列进 `problems`，页面上能看见「我明明放进去了」的原因；
 只有真正被选中时才 424（`resolve_model()` 会把「名字对、目录在、两个文件都非空」
@@ -137,9 +145,8 @@ provider 的名字是 `onnx:<模型标识>:<维度>`，带上维度是为了「�
 
 ## 5. 明确不做
 
-- **不做导入期下载模型**：模型从哪来、许可证怎么确认，是部署方的事。
-  §3.6 的目录管理只解决「放进去之后怎么看见、怎么选、怎么删」，**不提供任何下载入口**；
-  真要下载，运维自己 `curl` 到 `KNOWLEDGE_ONNX_MODELS_DIR/<name>/` 下即可。
+- **不做任意 URL 下载**：平台只接受 §3.6 的精选目录项；许可证由目录项逐条标明，部署方可审阅后
+  再下载。模型文件仍不入仓库，运维也可以自行把文件放进 `KNOWLEDGE_ONNX_MODELS_DIR/<name>/`。
 - **不做 GPU 加速**：onnxruntime 的 CPU provider 已够用，且 GPU 依赖会让
   部署环境变复杂；
 - **不做向量库的向量压缩 / 量化**：换实现就已经要重建索引了，
@@ -170,3 +177,6 @@ provider 的名字是 `onnx:<模型标识>:<维度>`，带上维度是为了「�
 
 `backend/tests/models/test_onnx_catalog_api.py`（6 条）覆盖接口：非平台超管 403、
 列表里 `usable` / `problems` 如实返回、删除成功、删当前模型 409、未知 404、非法名 422。
+
+`backend/tests/models/test_model_download_jobs.py` 增加 ONNX 目录/排队/worker 分支用例：
+目录只列精选模型并带许可与文件、`kind=onnx` 可排队、worker 调用 ONNX 下载器而不是 Ollama。
