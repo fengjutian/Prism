@@ -372,7 +372,13 @@ export function WorkflowsPanel({
 
   const definitionColumns: TableColumnsType<WorkflowDefinition> = [
     {title: t("名称"), dataIndex: "name", key: "name", ellipsis: true},
-    {title: "v", dataIndex: "version", key: "version", width: 52},
+    {
+      title: t("版本"),
+      dataIndex: "version",
+      key: "version",
+      width: 64,
+      render: (value: number) => <span className="muted small">v{value}</span>,
+    },
     {
       title: t("更新时间"),
       dataIndex: "updated_at",
@@ -386,7 +392,7 @@ export function WorkflowsPanel({
       width: 96,
       align: "right",
       render: (_, item) => (
-        <Inline size={0}>
+        <Inline size={0} style={{flexWrap: "nowrap", justifyContent: "flex-end"}}>
           <Tooltip title={t("运行")}>
             <Button
               size="small"
