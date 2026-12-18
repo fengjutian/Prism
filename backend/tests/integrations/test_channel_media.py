@@ -74,7 +74,7 @@ def test_handle_inbound_passes_image_urls_to_agent(monkeypatch, agent, conversat
             return SimpleNamespace(id="u"), SimpleNamespace(content="ok")
 
     runtime = FakeRuntime()
-    monkeypatch.setattr(core, "AgentRuntime", lambda: runtime)
+    monkeypatch.setattr(core, "conversation_dispatcher", runtime)
     with SessionLocal() as db:
         result = asyncio.run(
             core.handle_inbound(
