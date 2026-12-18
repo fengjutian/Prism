@@ -22,7 +22,7 @@ interface WorkspaceState {
   addToDock: (agentId: string) => void;
   /** 把 Agent 从 Dock 移除，不影响 Agent 本身。 */
   removeFromDock: (agentId: string) => void;
-  /** 把 Agent 拖到同组另一个 Agent 的前面或后面，顺序会写到本地偏好里。 */
+  /** 把 Agent 拖到另一个 Agent 的前面或后面；分组顺序和 Dock 顺序都会写到本地偏好里。 */
   moveAgent: (agentId: string, targetId: string, side: "before" | "after") => void;
   create: (name: string) => Promise<Agent | null>;
   reset: () => void;
@@ -60,7 +60,10 @@ function saveDockIds(ids: string[]) {
 }
 
 function saveAgentOrder(agents: Agent[], evalAgents: Agent[]) {
-  saveIdList(AGENT_ORDER_STORAGE_KEY, [...agents, ...evalAgents].map((agent) => agent.id));
+  saveIdList(
+    AGENT_ORDER_STORAGE_KEY,
+    [...agents, ...evalAgents].map((agent) => agent.id),
+  );
 }
 
 /** 已保存的顺序优先；没记录过的新 Agent 保持 newest-first，排在已知 Agent 前面。 */
@@ -146,12 +149,23 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       // 当前选中的仍可用就保留（评测 Agent 也属于可见列表）。
       const currentUsable =
         agents.some((item) => item.id === current) || evalAgents.some((item) => item.id === current);
+      const defaultAgentId = agents[0]?.id ?? evalAgents[0]?.id ?? null;
+      // Dock 为空（首次使用、保存过空 Dock 或原 Agent 已不存在）时默认选中第一个 Agent，
+      // 避免顶部轨道空着。
+      const storedDockIds = readDockIds();
+      const hasUsableDock = storedDockIds.some((id) =>
+        [...agents, ...evalAgents].some((agent) => agent.id === id),
+      );
+      let dockAgentIds = storedDockIds;
+      if (!hasUsableDock) {
+        dockAgentIds = defaultAgentId ? [defaultAgentId] : [];
+        saveDockIds(dockAgentIds);
+      }
       set({
         agents,
         evalAgents,
-        // Dock 只恢复用户添加过的 Agent；新出现的 Agent 不会自动进 Dock。
-        dockAgentIds: readDockIds(),
-        activeAgentId: current && currentUsable ? current : (agents[0]?.id ?? evalAgents[0]?.id ?? null),
+        dockAgentIds,
+        activeAgentId: current && currentUsable ? current : defaultAgentId,
         loaded: true,
       });
     } catch (error) {
@@ -175,7 +189,13 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   removeFromDock: (agentId) =>
     set((state) => {
       if (!state.dockAgentIds.includes(agentId)) return {};
-      const dockAgentIds = state.dockAgentIds.filter((id) => id !== agentId);
+      const remaining = state.dockAgentIds.filter((id) => id !== agentId);
+      // 移除最后一个时默认选中剩余 Agent 里的第一个，避免顶部 Dock 变空。
+      const fallbackId =
+        remaining.length > 0
+          ? null
+          : ([...state.agents, ...state.evalAgents].find((item) => item.id !== agentId)?.id ?? null);
+      const dockAgentIds = fallbackId ? [fallbackId] : remaining;
       saveDockIds(dockAgentIds);
       return {dockAgentIds};
     }),
@@ -187,18 +207,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       // 真实 Agent 和评测 Agent 分属两组，组内顺序仍分别保存；
       // Dock 是一条独立的轨道，两个组的 Agent 都固定在里面时可以跨组排序。
       const agents = inAgents ? moveWithin(state.agents, agentId, targetId, side) : state.agents;
-      const evalAgents = inAgents
-        ? state.evalAgents
-        : moveWithin(state.evalAgents, agentId, targetId, side);
+      const evalAgents = inAgents ? state.evalAgents : moveWithin(state.evalAgents, agentId, targetId, side);
       const dockAgentIds =
         state.dockAgentIds.includes(agentId) && state.dockAgentIds.includes(targetId)
           ? moveIdWithin(state.dockAgentIds, agentId, targetId, side)
           : state.dockAgentIds;
-      if (
-        agents === state.agents &&
-        evalAgents === state.evalAgents &&
-        dockAgentIds === state.dockAgentIds
-      ) {
+      if (agents === state.agents && evalAgents === state.evalAgents && dockAgentIds === state.dockAgentIds) {
         return {};
       }
       if (agents !== state.agents || evalAgents !== state.evalAgents) {

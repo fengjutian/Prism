@@ -260,9 +260,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   function renderDrawerAgent(agent: Agent) {
     const selected = activeAgent?.id === agent.id;
     const docked = dockAgentIds.includes(agent.id);
-    const dockLabel = docked
-      ? t("从 Dock 移除 {0}", agent.name)
-      : t("添加 {0} 到 Dock", agent.name);
+    const dockLabel = docked ? t("从 Dock 移除 {0}", agent.name) : t("添加 {0} 到 Dock", agent.name);
     return (
       <div
         key={agent.id}
@@ -320,10 +318,8 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           {t("重试")}
         </Button>
       )}
-      {!compact && dockAgents.length === 0 && !agentsLoading && (
-        <span className="agent-dock-empty">
-          {t("从「所有智能体」添加要固定到 Dock 的智能体")}
-        </span>
+      {!compact && dockAgents.length === 0 && allAgents.length > 0 && !agentsLoading && !agentsFailed && (
+        <span className="agent-dock-empty">{t("从「所有智能体」添加要固定到 Dock 的智能体")}</span>
       )}
       {visibleStripAgents.map((agent) => renderAgentButton(agent))}
       {!compact && (

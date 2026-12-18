@@ -65,6 +65,27 @@ describe("workspace store", () => {
     expect(useWorkspace.getState().loaded).toBe(true);
   });
 
+  it("defaults the dock to the first agent when no dock has been stored", async () => {
+    mocks.agents.mockResolvedValue(page([agent("a1"), agent("a2")]));
+
+    await useWorkspace.getState().load();
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual(["a1"]);
+    expect(JSON.parse(localStorage.getItem(AGENT_DOCK_STORAGE_KEY) ?? "[]")).toEqual(["a1"]);
+  });
+
+  it("falls back to the first agent when the stored dock is empty", async () => {
+    localStorage.setItem(AGENT_DOCK_STORAGE_KEY, "[]");
+    mocks.agents.mockResolvedValue(
+      page([agent("a1", "a1", "2026-12-01T00:00:00Z"), agent("a2", "a2", "2026-12-02T00:00:00Z")]),
+    );
+
+    await useWorkspace.getState().load();
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual(["a2"]);
+    expect(JSON.parse(localStorage.getItem(AGENT_DOCK_STORAGE_KEY) ?? "[]")).toEqual(["a2"]);
+  });
+
   it("keeps eval agents in their own bucket but still prefers a real agent on load", async () => {
     mocks.agents.mockResolvedValue(page([evalAgent("e1"), agent("a1")]));
 
@@ -213,6 +234,28 @@ describe("workspace store", () => {
 
     expect(useWorkspace.getState().dockAgentIds).toEqual([]);
     expect(localStorage.getItem(AGENT_DOCK_STORAGE_KEY)).toBeNull();
+  });
+
+  it("defaults to the first remaining agent when the last dock entry is removed", () => {
+    useWorkspace.setState({agents: [agent("a1"), agent("a2")], dockAgentIds: ["a2"]});
+
+    useWorkspace.getState().removeFromDock("a2");
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual(["a1"]);
+    expect(JSON.parse(localStorage.getItem(AGENT_DOCK_STORAGE_KEY) ?? "[]")).toEqual(["a1"]);
+
+    useWorkspace.setState({dockAgentIds: ["a1"]});
+    useWorkspace.getState().removeFromDock("a1");
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual(["a2"]);
+  });
+
+  it("leaves the dock empty when the only agent is removed", () => {
+    useWorkspace.setState({agents: [agent("a1")], dockAgentIds: ["a1"]});
+
+    useWorkspace.getState().removeFromDock("a1");
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual([]);
   });
 
   it("reorders the dock by drag and persists the dock order", () => {

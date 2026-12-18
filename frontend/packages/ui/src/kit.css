@@ -261,6 +261,11 @@
 }
 
 /* ---------------- Select ---------------- */
+/* Base UI 把下拉层 Portal 到 body，若不给层级会落在弹窗（z-index 2000/2001）后面，
+   表现为“点开没反应”。旧的手写实现用的是内联 z-index: 2200，这里保持一致。 */
+.ui-select-positioner {
+  z-index: 2200;
+}
 .ui-select {
   position: relative;
   min-width: 0;
@@ -363,6 +368,7 @@
   line-height: 1;
 }
 .ui-select-popup {
+  min-width: var(--anchor-width);
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -385,10 +391,12 @@
   text-align: left;
   font-size: 14px;
 }
-.ui-select-option:hover {
+.ui-select-option:hover,
+.ui-select-option[data-highlighted] {
   background: var(--subtle);
 }
-.ui-select-option.is-selected {
+.ui-select-option.is-selected,
+.ui-select-option[data-selected] {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;

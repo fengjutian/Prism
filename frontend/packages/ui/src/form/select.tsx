@@ -106,7 +106,12 @@ export function Select({
           </button>
         )}
         <BaseSelect.Portal>
-          <BaseSelect.Positioner className="ui-select-positioner" sideOffset={4} alignItemWithTrigger={false}>
+          <BaseSelect.Positioner
+            className="ui-select-positioner"
+            sideOffset={4}
+            align="start"
+            alignItemWithTrigger={false}
+          >
             <BaseSelect.Popup className={cx("ui-select-popup", popupClassName)}>
               <BaseSelect.List>
                 {items.map((item) => (
