@@ -104,9 +104,7 @@ def test_attachment_original_is_retained_and_downloadable(client, conversation, 
     ]
 
     with SessionLocal() as db:
-        row = db.scalars(
-            select(MessageAttachment).where(MessageAttachment.message_id == user_message["id"])
-        ).one()
+        row = db.scalars(select(MessageAttachment).where(MessageAttachment.message_id == user_message["id"])).one()
         assert row.filename == "notes.html"
         assert row.original_key
         assert row.original_sha256 == hashlib.sha256(data).hexdigest()

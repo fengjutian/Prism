@@ -254,9 +254,7 @@ def test_cli_models_provider_set_forwards_configuration():
 def test_cli_skills_create_and_disable():
     fake = FakeClient()
 
-    create_code, _ = _run(
-        ["skills", "create", "--name", "review", "--instructions", "Review carefully"], fake
-    )
+    create_code, _ = _run(["skills", "create", "--name", "review", "--instructions", "Review carefully"], fake)
     disable_code, _ = _run(["skills", "disable", "s1"], fake)
 
     assert create_code == disable_code == 0

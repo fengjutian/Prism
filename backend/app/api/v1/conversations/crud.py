@@ -201,9 +201,7 @@ def list_messages(
     by_message: dict[str, list[MessageAttachmentRead]] = {}
     if items:
         attachments = db.scalars(
-            select(MessageAttachment).where(
-                MessageAttachment.message_id.in_([item.id for item in items])
-            )
+            select(MessageAttachment).where(MessageAttachment.message_id.in_([item.id for item in items]))
         ).all()
         for attachment in attachments:
             if attachment.message_id is None:
@@ -219,9 +217,7 @@ def list_messages(
                 )
             )
     reads = [
-        MessageRead.model_validate(item).model_copy(
-            update={"attachments": by_message.get(item.id, [])}
-        )
+        MessageRead.model_validate(item).model_copy(update={"attachments": by_message.get(item.id, [])})
         for item in items
     ]
     return Page[MessageRead](items=reads, total=total, limit=page.limit, offset=page.offset)

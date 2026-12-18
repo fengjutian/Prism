@@ -60,9 +60,7 @@ def _build_and_process(client, *, content: str = "预算管理需要财务复核
         db.commit()
         job_id = job.id
         tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
-    result = asyncio.run(
-        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=_fake_extract)
-    )
+    result = asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=_fake_extract))
     assert result["status"] == "succeeded", result
     with SessionLocal() as db:
         job = db.get(KnowledgeGraphJob, job_id)
@@ -105,9 +103,7 @@ def test_build_stores_entities_relations_and_progress(client):
             or 0
         ) >= 1
         state = db.scalars(
-            select(KnowledgeGraphDocument).where(
-                KnowledgeGraphDocument.knowledge_base_id == base["id"]
-            )
+            select(KnowledgeGraphDocument).where(KnowledgeGraphDocument.knowledge_base_id == base["id"])
         ).one()
         assert state.status == graph.DOC_READY
 
@@ -249,29 +245,24 @@ def test_graph_search_expands_one_neighbor_hop(client):
                 graph_extract.ChunkEntity(name="甲方公司", type="organization", description=""),
                 graph_extract.ChunkEntity(name="乙方公司", type="organization", description=""),
             )
-            relation = graph_extract.ChunkRelation(
-                source="甲方公司", target="乙方公司", label="需要", strength=8
-            )
+            relation = graph_extract.ChunkRelation(source="甲方公司", target="乙方公司", label="需要", strength=8)
         else:
             entities = (
                 graph_extract.ChunkEntity(name="乙方公司", type="organization", description=""),
                 graph_extract.ChunkEntity(name="丙方公司", type="organization", description=""),
             )
-            relation = graph_extract.ChunkRelation(
-                source="乙方公司", target="丙方公司", label="关联", strength=7
-            )
-        return graph_extract.ChunkGraph(
-            ordinal=ordinal, entities=entities, relations=(relation,)
-        )
+            relation = graph_extract.ChunkRelation(source="乙方公司", target="丙方公司", label="关联", strength=7)
+        return graph_extract.ChunkGraph(ordinal=ordinal, entities=entities, relations=(relation,))
 
     with SessionLocal() as db:
         job = graph.enqueue_graph_job(db, base["id"])
         db.commit()
         job_id = job.id
         tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
-    assert asyncio.run(
-        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=chain)
-    )["status"] == "succeeded"
+    assert (
+        asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=chain))["status"]
+        == "succeeded"
+    )
 
     with SessionLocal() as db:
         result = graph.graph_search(db, base["id"], "甲方公司", limit=8)

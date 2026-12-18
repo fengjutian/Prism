@@ -135,7 +135,7 @@
 | 权限门（哪些 Agent 可读） | `gate.py` | ✅ `allowed_agent_ids` allowlist，被拦按 policy_denied 处理 |
 | 索引任务队列 | `jobs.py` | ✅（见 [knowledge-index-queue.md](../knowledge/knowledge-index-queue.md)） |
 | 知识库工具（给模型用） | `tools.py` | ✅（`knowledge_search`，见 [knowledge-base.md](../knowledge/knowledge-base.md)） |
-| 知识图谱（实体/关系抽取、图谱检索、构建进度） | `infra/knowledge/graph*.py` | ✅ 显式构建、任务进度、实体/关系检索、`knowledge_search` 命中时附带图谱事实，见 [knowledge-base.md](../knowledge/knowledge-base.md#知识图谱) |
+| 知识图谱（实体/关系抽取、图谱检索、构建进度） | `infra/knowledge/graph*.py` | ✅ 显式构建、任务进度、实体/关系检索、片段缓存、自动重建、一跳邻居扩展、实体详情、`knowledge_search` 命中时附带图谱事实，见 [knowledge-base.md](../knowledge/knowledge-base.md#知识图谱) |
 | 跨知识库移动文档与文件夹 | `infra/knowledge/service.py` | ✅ 文档/文件夹跨库移动，保持片段与索引、写审计，见 [knowledge-base.md](../knowledge/knowledge-base.md#跨知识库移动) |
 
 ## 6. 记忆

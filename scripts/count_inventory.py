@@ -391,9 +391,12 @@ def write_metric_blocks() -> None:
     blocks = [(METRICS_START, METRICS_END, render_metrics(measure(), octop))]
     # §0.1 不是每篇文档都有（测试里的最小文档就没有），有标记才写。
     if _has_block(text, COMPOSITION_START, COMPOSITION_END):
-        blocks.append(
-            (COMPOSITION_START, COMPOSITION_END, render_composition(measure_composition(octop)))
-        )
+        rows = measure_composition(octop)
+        # 没有对标副本就实测不了成分表。这时保留文档里已有的表格，
+        # 别拿占位文案把它覆盖掉——CI 里没有 Octop/ 副本，
+        # 覆盖一次就再也测不出真实成分了。
+        if rows is not None:
+            blocks.append((COMPOSITION_START, COMPOSITION_END, render_composition(rows)))
     for start_mark, end_mark, block in blocks:
         start = text.find(start_mark)
         end = text.find(end_mark)
@@ -438,9 +441,14 @@ def main(argv: list[str]) -> int:
     doc_text = DOC.read_text(encoding="utf-8")
     blocks = [("§0", render_metrics(metrics, octop).strip(), current_metrics_block())]
     if _has_block(doc_text, COMPOSITION_START, COMPOSITION_END):
-        blocks.append(
-            ("§0.1", render_composition(measure_composition(octop)).strip(), current_composition_block())
-        )
+        rows = measure_composition(octop)
+        if rows is None:
+            # 仓内没有对标副本时，这份表实测不出来。拿占位文案去和已提交的
+            # 表格比对必然不一致——CI 上没有 Octop/ 副本，这道门就会恒红。
+            # 实测不了就跳过比对，不给 CI 制造假失败。
+            print("§0.1 无对标副本，无法实测，跳过比对")
+        else:
+            blocks.append(("§0.1", render_composition(rows).strip(), current_composition_block()))
     for label, expected, actual in blocks:
         if actual != expected:
             print(f"{label} 指标块与实测不一致（跑 --write 重新生成）")

@@ -84,11 +84,7 @@ def download_message_attachment(
     if message.conversation_id != conversation.id:
         raise AppError(ErrorCode.NOT_FOUND, "Message not found", status_code=404)
     attachment = db.get(MessageAttachment, attachment_id)
-    if (
-        attachment is None
-        or attachment.conversation_id != conversation.id
-        or attachment.message_id != message.id
-    ):
+    if attachment is None or attachment.conversation_id != conversation.id or attachment.message_id != message.id:
         raise AppError(ErrorCode.NOT_FOUND, "Attachment not found", status_code=404)
     try:
         path = attachment_originals.materialize(attachment)

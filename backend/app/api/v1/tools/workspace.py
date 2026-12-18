@@ -206,9 +206,7 @@ def list_agent_workspace(
     """列出工作目录的一层内容（文件夹在前，按名称排序）。"""
     agent = _workspace_agent(db, _principal, agent_id)
     root = workspace_root(agent.local_directory_grant_key)
-    result = list_local_directory(
-        {"path": path or ".", "depth": 1}, grant_key=agent.local_directory_grant_key
-    )
+    result = list_local_directory({"path": path or ".", "depth": 1}, grant_key=agent.local_directory_grant_key)
     entries = sorted(
         result["entries"],
         key=lambda item: (item["type"] != "dir", item["name"].lower()),

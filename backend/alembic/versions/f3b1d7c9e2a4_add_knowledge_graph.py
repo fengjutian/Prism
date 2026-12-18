@@ -19,13 +19,18 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    # 说明：Text 列的默认值一律写成 `sa.text("('')")` 表达式形式。
+    # MySQL 不允许 TEXT/BLOB/JSON 列带字面量默认值（报 1101
+    # "BLOB, TEXT, GEOMETRY or JSON column can't have a default value"），
+    # 字面量 `""` 只能在 SQLite / PostgreSQL 上跑通。8.0.13+ 的 MySQL
+    # 支持表达式默认值，所以统一用这个写法，三种数据库行为一致。
     op.create_table(
         "knowledge_graph_documents",
         sa.Column("id", sa.String(length=36), nullable=False),
         sa.Column("knowledge_base_id", sa.String(length=36), nullable=False),
         sa.Column("document_id", sa.String(length=36), nullable=False),
         sa.Column("status", sa.String(length=20), nullable=False, server_default="pending"),
-        sa.Column("error", sa.Text(), nullable=False, server_default=""),
+        sa.Column("error", sa.Text(), nullable=False, server_default=sa.text("('')")),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("tenant_id", sa.String(length=36), nullable=False),
         sa.ForeignKeyConstraint(["document_id"], ["knowledge_documents.id"], ondelete="CASCADE"),
@@ -57,7 +62,7 @@ def upgrade() -> None:
         sa.Column("name_key", sa.String(length=255), nullable=False),
         sa.Column("name", sa.String(length=255), nullable=False),
         sa.Column("type", sa.String(length=30), nullable=False, server_default="other"),
-        sa.Column("description", sa.Text(), nullable=False, server_default=""),
+        sa.Column("description", sa.Text(), nullable=False, server_default=sa.text("('')")),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("tenant_id", sa.String(length=36), nullable=False),
         sa.ForeignKeyConstraint(["chunk_id"], ["knowledge_chunks.id"], ondelete="CASCADE"),
@@ -103,7 +108,7 @@ def upgrade() -> None:
         sa.Column("source_key", sa.String(length=255), nullable=False),
         sa.Column("target_key", sa.String(length=255), nullable=False),
         sa.Column("label", sa.String(length=120), nullable=False),
-        sa.Column("description", sa.Text(), nullable=False, server_default=""),
+        sa.Column("description", sa.Text(), nullable=False, server_default=sa.text("('')")),
         sa.Column("strength", sa.Float(), nullable=False, server_default="5"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("tenant_id", sa.String(length=36), nullable=False),
@@ -158,7 +163,7 @@ def upgrade() -> None:
         sa.Column("processed_chunks", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("entity_count", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("relation_count", sa.Integer(), nullable=False, server_default="0"),
-        sa.Column("error", sa.Text(), nullable=False, server_default=""),
+        sa.Column("error", sa.Text(), nullable=False, server_default=sa.text("('')")),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),

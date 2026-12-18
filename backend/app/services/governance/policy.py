@@ -147,11 +147,7 @@ class PolicyEngine:
         if tool.execution_type == "builtin" and tool.name in DIRECTORY_RESTRICTED_BUILTINS:
             return True
         config = getattr(tool, "config", None) or {}
-        if (
-            tool.execution_type == "executor"
-            and offline_executor_available()
-            and not config.get("inputs")
-        ):
+        if tool.execution_type == "executor" and offline_executor_available() and not config.get("inputs"):
             return True
         if tool.execution_type == "plugin":
             plugin = find_plugin(str(config.get("plugin") or "").strip())

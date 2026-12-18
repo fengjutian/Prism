@@ -518,6 +518,10 @@ struct StreamDecoder {
 }
 
 impl StreamDecoder {
+    /// 只有测试用得到（生产路径一律走 `with_limit`），
+    /// 所以标 `cfg(test)`：否则非测试构建里它是死代码，
+    /// 而 CI 的 `RUSTFLAGS=-D warnings` 会因此构建失败。
+    #[cfg(test)]
     fn new() -> Self {
         Self::with_limit(usize::MAX)
     }

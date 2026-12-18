@@ -102,9 +102,7 @@ async def prepare_message_content(
                 details={"surface": "attachment"},
             )
         if guard.action == "redact":
-            prepared = PreparedMessage(
-                guard.text, prepared.image_urls, prepared.attachments
-            )
+            prepared = PreparedMessage(guard.text, prepared.image_urls, prepared.attachments)
     if not references:
         return prepared
     content = (

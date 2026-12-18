@@ -81,13 +81,13 @@ from app.api.v1.knowledge.knowledge import router as knowledge_router
 from app.api.v1.knowledge.knowledge_upload import router as knowledge_upload_router
 from app.api.v1.knowledge.knowledge_upload import unavailable_router as knowledge_upload_unavailable
 from app.api.v1.knowledge.memory import router as memory_router
-from app.api.v1.knowledge.move import router as knowledge_move_router
 from app.api.v1.knowledge.memory_candidates import router as memory_candidates_router
 from app.api.v1.knowledge.memory_documents import router as memory_documents_router
 from app.api.v1.knowledge.memory_mcp import router as memory_mcp_router
 from app.api.v1.knowledge.memory_package import router as memory_package_router
 from app.api.v1.knowledge.memory_stats import router as memory_stats_router
 from app.api.v1.knowledge.memory_tokens import router as memory_tokens_router
+from app.api.v1.knowledge.move import router as knowledge_move_router
 from app.api.v1.knowledge.search import router as search_router
 from app.api.v1.operations.admin import router as admin_router
 from app.api.v1.operations.backup import router as backup_router

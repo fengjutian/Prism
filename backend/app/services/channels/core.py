@@ -185,9 +185,7 @@ async def handle_inbound(
         # 命令不进模型：没有 run，也没有 token 消耗。
         return conversation, "", slash_reply
 
-    _, assistant_message = await conversation_dispatcher.respond(
-        db, conversation, text, image_urls=image_urls
-    )
+    _, assistant_message = await conversation_dispatcher.respond(db, conversation, text, image_urls=image_urls)
     run_id = _latest_run_id(db, conversation.id)
     return conversation, run_id, assistant_message.content
 

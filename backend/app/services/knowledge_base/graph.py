@@ -60,21 +60,23 @@ def _chunk_payloads(
         .limit(limit)
     ).all()
     document_ids = {row.document_id for row in rows}
-    names = {
-        row.id: row.name
-        for row in db.execute(
-            select(KnowledgeDocument.id, KnowledgeDocument.name).where(
-                KnowledgeDocument.id.in_(document_ids)
-            )
-        ).all()
-    } if document_ids else {}
+    names = (
+        {
+            row.id: row.name
+            for row in db.execute(
+                select(KnowledgeDocument.id, KnowledgeDocument.name).where(KnowledgeDocument.id.in_(document_ids))
+            ).all()
+        }
+        if document_ids
+        else {}
+    )
     return [
         {
             "chunk_id": row.id,
             "document_id": row.document_id,
             "document": names.get(row.document_id, "未命名文档"),
             "seq": row.seq,
-            "text": (row.text or "")[: _MAX_PASSAGE_CHARS],
+            "text": (row.text or "")[:_MAX_PASSAGE_CHARS],
         }
         for row in rows
     ]
@@ -135,9 +137,7 @@ def latest_graph_job(db: Session, base_id: str) -> KnowledgeGraphJob | None:
 def graph_exists(db: Session, base_id: str) -> bool:
     return bool(
         db.scalar(
-            select(KnowledgeGraphDocument.id)
-            .where(KnowledgeGraphDocument.knowledge_base_id == base_id)
-            .limit(1)
+            select(KnowledgeGraphDocument.id).where(KnowledgeGraphDocument.knowledge_base_id == base_id).limit(1)
         )
     )
 
@@ -180,9 +180,7 @@ def schedule_rebuild_if_present(db: Session, base_id: str) -> KnowledgeGraphJob 
 def graph_stats(db: Session, base_id: str) -> dict[str, Any]:
     states = list(
         db.scalars(
-            select(KnowledgeGraphDocument.status).where(
-                KnowledgeGraphDocument.knowledge_base_id == base_id
-            )
+            select(KnowledgeGraphDocument.status).where(KnowledgeGraphDocument.knowledge_base_id == base_id)
         ).all()
     )
     document_total = (
@@ -332,9 +330,7 @@ def graph_search(db: Session, base_id: str, query: str, *, limit: int = MAX_FACT
             .limit(max(1, limit))
         ).all()
     )
-    seeded_keys = {relation.source_key for relation in relations} | {
-        relation.target_key for relation in relations
-    }
+    seeded_keys = {relation.source_key for relation in relations} | {relation.target_key for relation in relations}
     neighbor_keys = sorted(seeded_keys - set(seeds))
     remaining = max(1, limit) - len(relations)
     if neighbor_keys and remaining > 0:
@@ -396,6 +392,8 @@ def graph_search(db: Session, base_id: str, query: str, *, limit: int = MAX_FACT
                 "label": relation.label,
                 "description": relation.description,
                 "strength": relation.strength,
+                "chunk_id": relation.chunk_id,
+                "document_id": relation.document_id,
             }
             for relation in relations
         ],
@@ -481,6 +479,8 @@ def graph_entity(db: Session, base_id: str, name: str) -> dict[str, Any] | None:
                 "label": relation.label,
                 "description": relation.description,
                 "strength": relation.strength,
+                "chunk_id": relation.chunk_id,
+                "document_id": relation.document_id,
             }
             for relation in relations
         ],

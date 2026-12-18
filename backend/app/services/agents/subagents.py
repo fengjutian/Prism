@@ -190,9 +190,7 @@ def _task_with_parent_context(db: Session, parent: Run | None, task: str) -> str
             "artifacts": ["string"],
             "open_questions": ["string"],
             "claims": [{"claim": "string", "evidence": ["string"], "confidence": "0..1"}],
-            "criteria": [
-                {"criterion": "string", "passed": "boolean", "evidence": ["string"], "reason": "string"}
-            ],
+            "criteria": [{"criterion": "string", "passed": "boolean", "evidence": ["string"], "reason": "string"}],
         },
     }
     return (
@@ -460,7 +458,7 @@ async def run_subagent(
             quality = dict(quality)
             quality["accepted"] = False
             quality["needs_review"] = True
-            quality["issues"] = [*quality["issues"], f'independent_review_{review["verdict"]}']
+            quality["issues"] = [*quality["issues"], f"independent_review_{review['verdict']}"]
 
     if require_quality and quality["needs_review"] and run_count >= max_expert_runs:
         quality = dict(quality)

@@ -178,23 +178,17 @@ class KnowledgeGraphDocument(TenantScoped):
 
     __tablename__ = "knowledge_graph_documents"
     __table_args__ = (
-        UniqueConstraint(
-            "tenant_id", "knowledge_base_id", "document_id", name="uq_knowledge_graph_documents_doc"
-        ),
+        UniqueConstraint("tenant_id", "knowledge_base_id", "document_id", name="uq_knowledge_graph_documents_doc"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     knowledge_base_id: Mapped[str] = mapped_column(
         ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
     )
-    document_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
-    )
+    document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", server_default="pending")
-    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
 class KnowledgeGraphEntity(TenantScoped):
@@ -217,17 +211,13 @@ class KnowledgeGraphEntity(TenantScoped):
     knowledge_base_id: Mapped[str] = mapped_column(
         ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
     )
-    document_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
-    )
-    chunk_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), index=True
-    )
+    document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True)
+    chunk_id: Mapped[str] = mapped_column(ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), index=True)
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     name_key: Mapped[str] = mapped_column(String(255), nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     type: Mapped[str] = mapped_column(String(30), nullable=False, default="other", server_default="other")
-    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
@@ -254,17 +244,13 @@ class KnowledgeGraphRelation(TenantScoped):
     knowledge_base_id: Mapped[str] = mapped_column(
         ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
     )
-    document_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True
-    )
-    chunk_id: Mapped[str] = mapped_column(
-        ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), index=True
-    )
+    document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True)
+    chunk_id: Mapped[str] = mapped_column(ForeignKey("knowledge_chunks.id", ondelete="CASCADE"), index=True)
     ordinal: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     source_key: Mapped[str] = mapped_column(String(255), nullable=False)
     target_key: Mapped[str] = mapped_column(String(255), nullable=False)
     label: Mapped[str] = mapped_column(String(120), nullable=False)
-    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     strength: Mapped[float] = mapped_column(Float, nullable=False, default=5.0, server_default="5")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
@@ -287,7 +273,7 @@ class KnowledgeGraphJob(TenantScoped):
     processed_chunks: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     entity_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     relation_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
-    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

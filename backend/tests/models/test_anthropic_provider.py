@@ -137,9 +137,7 @@ def test_thinking_delta_is_streamed_separately(monkeypatch):
         {"type": "message_stop"},
     )
     provider = _provider(
-        lambda request: httpx.Response(
-            200, content=body, headers={"content-type": "text/event-stream"}
-        )
+        lambda request: httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
     )
 
     async def collect_events():

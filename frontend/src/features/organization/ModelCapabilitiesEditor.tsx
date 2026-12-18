@@ -362,11 +362,7 @@ export function ModelCapabilitiesEditor({
           placeholder={t("模型 ID")}
           onChange={(event) => setNewModel(event.target.value)}
         />
-        <Button
-          icon={<Plus size={14} aria-hidden="true" />}
-          disabled={!newModel.trim()}
-          onClick={addModel}
-        >
+        <Button icon={<Plus size={14} aria-hidden="true" />} disabled={!newModel.trim()} onClick={addModel}>
           {t("添加模型覆盖")}
         </Button>
       </div>

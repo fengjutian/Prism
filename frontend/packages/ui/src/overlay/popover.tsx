@@ -173,7 +173,11 @@ export function CommandMenu({
     <div
       className="ui-command-menu"
       role={dialog ? "group" : "dialog"}
-      aria-label={typeof title === "string" ? title : "Command menu"}
+      // `group` 这个 role 不支持 aria-label（assistive tech 会忽略或误报）。
+      // 嵌在弹窗里时，外层 BaseDialog.Popup 已经带上了名字（title 或
+      // "Command menu"），这里再标一次既冗余又会被读屏重复播报，所以只给
+      // 独立的 dialog 形态命名。
+      aria-label={dialog ? undefined : typeof title === "string" ? title : "Command menu"}
       onKeyDown={keydown}
     >
       {title &&

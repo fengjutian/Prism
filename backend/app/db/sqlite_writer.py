@@ -99,4 +99,3 @@ def touch_password_session_last_used(session_id: str, used_at: datetime) -> bool
             extra={"fields": {"password_session_id": session_id}},
         )
         return False
-

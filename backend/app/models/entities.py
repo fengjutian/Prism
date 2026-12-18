@@ -291,7 +291,7 @@ class ConnectorInstance(TenantScoped):
         String(16), nullable=False, default="connected", server_default="connected"
     )
     # AES-256-GCM 密文（base64），见 services/connectors/instances.py
-    credentials_ct: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    credentials_ct: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     scopes: Mapped[list] = mapped_column(JSON, default=list)
     # 连接器级工具白名单（远程工具名，如 "create_issue"）。空 = 不限制。
     # 同步工具时按它过滤：不在名单里的工具不会进 tool_definitions。
@@ -454,15 +454,9 @@ class MessageAttachment(TenantScoped):
     chars: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     # ---- 原始字节（CHAT_ATTACHMENT_KEEP_ORIGINALS，默认开）----
     # 空 key = 未保留。文件名的展示用 filename，存储 key 只由 id + 摘要派生。
-    original_key: Mapped[str] = mapped_column(
-        String(1024), nullable=False, default="", server_default=""
-    )
-    original_sha256: Mapped[str] = mapped_column(
-        String(64), nullable=False, default="", server_default=""
-    )
-    content_type: Mapped[str] = mapped_column(
-        String(120), nullable=False, default="", server_default=""
-    )
+    original_key: Mapped[str] = mapped_column(String(1024), nullable=False, default="", server_default="")
+    original_sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="", server_default="")
+    content_type: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 

@@ -80,9 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("--prompt")
     create.add_argument("--description")
 
-    models = sub.add_parser("models", help="模型目录与提供商").add_subparsers(
-        dest="action", required=True
-    )
+    models = sub.add_parser("models", help="模型目录与提供商").add_subparsers(dest="action", required=True)
     models.add_parser("list", help="列出生效模型")
     models.add_parser("discover", help="从兼容接口发现模型")
     models.add_parser("providers", help="列出已配置提供商")

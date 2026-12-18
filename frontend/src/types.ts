@@ -1062,6 +1062,8 @@ export interface KnowledgeGraphRelation {
   label: string;
   description: string;
   strength: number;
+  document_id?: string;
+  chunk_id?: string;
 }
 
 export interface KnowledgeGraphChunk {

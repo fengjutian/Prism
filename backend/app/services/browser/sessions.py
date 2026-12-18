@@ -81,6 +81,7 @@ async def preview_frame(
             )
         return frame if result.success else None
 
+
 logger = logging.getLogger(__name__)
 
 # 后台回收周期；比最短的回收阈值小就够了，具体阈值看配置。

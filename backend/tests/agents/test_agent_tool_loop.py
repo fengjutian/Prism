@@ -65,9 +65,7 @@ def test_no_tool_is_advertised_when_policy_denies_all(client, conversation, echo
     assert provider.calls[0]["tools"] is None
 
 
-def test_bound_but_denied_tool_is_disclosed_in_system_prompt(
-    client, agent, conversation, echo_tool, monkeypatch
-):
+def test_bound_but_denied_tool_is_disclosed_in_system_prompt(client, agent, conversation, echo_tool, monkeypatch):
     client.patch(f"/api/v1/agents/{agent['id']}", json={"tool_names": [echo_tool["name"]]})
     provider = ScriptedProvider([ModelReply(text="我会说明限制")])
     _use(monkeypatch, provider)
@@ -232,10 +230,7 @@ def test_unoffered_tool_call_is_denied(client, agent, conversation, allow_echo, 
         },
     )
     assert created.status_code == 201, created.text
-    assert (
-        client.patch(f"/api/v1/agents/{agent['id']}", json={"tool_names": ["other_tool"]}).status_code
-        == 200
-    )
+    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"tool_names": ["other_tool"]}).status_code == 200
     provider = ScriptedProvider([_echo_call("hi"), ModelReply(text="无法调用")])
     _use(monkeypatch, provider)
 

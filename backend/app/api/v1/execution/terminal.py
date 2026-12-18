@@ -276,9 +276,7 @@ async def _stream_execution(
                 break
             else:
                 code, message, status = data
-                yield sse_event(
-                    {"type": "error", "code": code, "message": message, "status": status}
-                )
+                yield sse_event({"type": "error", "code": code, "message": message, "status": status})
                 break
     finally:
         if not task.done():

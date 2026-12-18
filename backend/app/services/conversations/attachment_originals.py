@@ -95,9 +95,7 @@ def delete(attachment: MessageAttachment, *, backend: StorageBackend | None = No
 def delete_for_conversation(db: Session, conversation_id: str) -> int:
     """删会话前清掉它所有附件的原件对象；行由会话/消息级联删除。"""
     rows = list(
-        db.scalars(
-            select(MessageAttachment).where(MessageAttachment.conversation_id == conversation_id)
-        ).all()
+        db.scalars(select(MessageAttachment).where(MessageAttachment.conversation_id == conversation_id)).all()
     )
     for row in rows:
         delete(row)

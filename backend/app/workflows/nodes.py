@@ -432,6 +432,3 @@ class NodeExecutor:
 def _node_run_id(execution_id: str, node_id: str) -> str:
     """确定性的 run_id：续跑时能凭它判断「这个节点是不是已经跑过」。"""
     return f"wfx_{execution_id[:20]}_{node_id}"[:36]
-
-
-

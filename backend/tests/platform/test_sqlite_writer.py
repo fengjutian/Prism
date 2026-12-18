@@ -46,4 +46,3 @@ def test_writer_can_restart_across_application_lifespans() -> None:
     asyncio.run(sqlite_writer.stop_sqlite_writer())
     sqlite_writer.start_sqlite_writer()
     asyncio.run(sqlite_writer.stop_sqlite_writer())
-

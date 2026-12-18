@@ -106,9 +106,7 @@ async def process_graph_job(
 
             document_ids = {document.id for document in documents}
             for stale in db.scalars(
-                select(KnowledgeGraphDocument).where(
-                    KnowledgeGraphDocument.knowledge_base_id == base_id
-                )
+                select(KnowledgeGraphDocument).where(KnowledgeGraphDocument.knowledge_base_id == base_id)
             ).all():
                 if stale.document_id not in document_ids:
                     db.delete(stale)
@@ -138,9 +136,7 @@ async def process_graph_job(
                 errors: list[str] = []
                 for chunk in chunks:
                     digest = graph_cache.chunk_digest(chunk.text)
-                    result = graph_cache.get(
-                        db, base_id=base_id, model=model, digest=digest
-                    )
+                    result = graph_cache.get(db, base_id=base_id, model=model, digest=digest)
                     if result is not None:
                         result = replace(result, ordinal=chunk.seq)
                     else:

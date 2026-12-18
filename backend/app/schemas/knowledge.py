@@ -315,6 +315,8 @@ class KnowledgeGraphRelationRead(BaseModel):
     label: str
     description: str = ""
     strength: float = 5.0
+    document_id: str = ""
+    chunk_id: str = ""
 
 
 class KnowledgeGraphChunkRead(BaseModel):

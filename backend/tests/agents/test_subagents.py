@@ -280,9 +280,7 @@ def test_subagent_retries_low_quality_delivery_once(client, agent, conversation,
         "risks": [],
         "artifacts": [],
         "open_questions": [],
-        "claims": [
-            {"claim": "库存为 7 件", "evidence": ["库存系统查询结果 #42"], "confidence": 0.99}
-        ],
+        "claims": [{"claim": "库存为 7 件", "evidence": ["库存系统查询结果 #42"], "confidence": 0.99}],
         "criteria": [
             {
                 "criterion": "结论有可核验证据",
@@ -327,9 +325,7 @@ def test_subagent_uses_independent_reviewer(client, agent, conversation, monkeyp
         "artifacts": [],
         "open_questions": [],
         "claims": [{"claim": "库存为 7 件", "evidence": ["库存系统 #42"], "confidence": 0.99}],
-        "criteria": [
-            {"criterion": "核验库存", "passed": True, "evidence": ["库存系统 #42"], "reason": "已查询"}
-        ],
+        "criteria": [{"criterion": "核验库存", "passed": True, "evidence": ["库存系统 #42"], "reason": "已查询"}],
     }
     review = {
         "verdict": "approved",

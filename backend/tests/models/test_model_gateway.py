@@ -59,9 +59,7 @@ def test_openai_compatible_streams_reasoning_separately_from_text(monkeypatch):
     body = "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in chunks) + "data: [DONE]\n\n"
 
     provider = _provider(
-        lambda request: httpx.Response(
-            200, content=body, headers={"content-type": "text/event-stream"}
-        )
+        lambda request: httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
     )
 
     async def collect_events():

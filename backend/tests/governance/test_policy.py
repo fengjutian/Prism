@@ -124,9 +124,7 @@ def test_directory_isolation_denials_are_distinct_and_actionable(client, agent):
         assert "未授权本地目录" in no_grant.reason
         assert "授予" in no_grant.reason
 
-        shell = SimpleNamespace(
-            name="shell.exec", execution_type="executor", config={"runtime": "shell"}
-        )
+        shell = SimpleNamespace(name="shell.exec", execution_type="executor", config={"runtime": "shell"})
         not_isolated = engine.evaluate_tool(agent_id=agent["id"], tool=shell)
         assert not not_isolated.allowed
         assert "未接入目录隔离" in not_isolated.reason

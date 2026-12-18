@@ -93,11 +93,7 @@ def _move_document_rows(
             .where(KnowledgeChunkVectorBucket.chunk_id.in_(chunk_ids))
             .values(knowledge_base_id=target.id)
         )
-        db.execute(
-            update(IndexJob)
-            .where(IndexJob.document_id == document.id)
-            .values(knowledge_base_id=target.id)
-        )
+        db.execute(update(IndexJob).where(IndexJob.document_id == document.id).values(knowledge_base_id=target.id))
         source.chunk_count = max(0, (source.chunk_count or 0) - chunk_count)
         target.chunk_count = (target.chunk_count or 0) + chunk_count
     document.knowledge_base_id = target.id

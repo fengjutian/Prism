@@ -103,6 +103,7 @@ def test_list_sessions_includes_last_screenshot(client, monkeypatch):
 
 def test_live_frame_returns_jpeg_only_for_current_tenant(client, monkeypatch):
     monkeypatch.setattr(settings, "browser_enabled", True)
+
     async def initialize_session_loop():
         browser_sessions._lock()
 
@@ -132,9 +133,12 @@ def test_live_frame_returns_jpeg_only_for_current_tenant(client, monkeypatch):
     assert client.get("/api/v1/browser/sessions/t-other-preview/frame").status_code == 404
     payload = {"revision": response.headers["X-Browser-Frame"], "x": 0.25, "y": 0.5}
     assert client.post("/api/v1/browser/sessions/t-other-preview/click", json=payload).status_code == 404
-    assert client.post(
-        "/api/v1/browser/sessions/t-default-preview/click", json={**payload, "revision": "0" * 64}
-    ).status_code == 409
+    assert (
+        client.post(
+            "/api/v1/browser/sessions/t-default-preview/click", json={**payload, "revision": "0" * 64}
+        ).status_code
+        == 409
+    )
     assert clicks == []
     assert client.post("/api/v1/browser/sessions/t-default-preview/click", json=payload).status_code == 200
     assert clicks == [(200, 300)]

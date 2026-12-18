@@ -382,10 +382,7 @@ def save_failover_policy(policy: FailoverPolicy) -> FailoverPolicy:
     """Validate and persist multiple ordered chains of enabled model aliases."""
 
     enabled = {
-        model_alias(row["id"], model)
-        for row in records()
-        if row["enabled"]
-        for model in public_record(row).models
+        model_alias(row["id"], model) for row in records() if row["enabled"] for model in public_record(row).models
     }
     rules: list[FailoverRule] = []
     seen_primary: set[str] = set()

@@ -25,7 +25,9 @@ def upgrade():
         sa.Column("name", sa.String(120), nullable=False),
         sa.Column("auth_kind", sa.String(32), nullable=False),
         sa.Column("status", sa.String(16), nullable=False, server_default="connected"),
-        sa.Column("credentials_ct", sa.Text(), nullable=False, server_default=""),
+        # MySQL 不允许 TEXT 列带字面量默认值（报 1101），只能用表达式默认值。
+        sa.Column("credentials_ct", sa.Text(), nullable=False, server_default=sa.text("('')")),
+
         sa.Column("scopes", sa.JSON(), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_checked_at", sa.DateTime(timezone=True), nullable=True),

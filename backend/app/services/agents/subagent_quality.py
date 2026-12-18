@@ -152,7 +152,7 @@ def classify_delivery_failures(quality: dict[str, Any], review: dict[str, Any] |
     if review and review.get("verdict") in {"revise", "rejected"}:
         failures.append(
             {
-                "code": f'independent_review_{review["verdict"]}',
+                "code": f"independent_review_{review['verdict']}",
                 "category": "independent_review",
                 "recoverable": review["verdict"] == "revise",
             }

@@ -28,10 +28,11 @@ class CapabilityReadiness:
 
 def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadiness:
     skill_names = tuple(dict.fromkeys(agent.skill_names or []))
-    skills = {
-        skill.name: skill
-        for skill in db.scalars(select(Skill).where(Skill.name.in_(skill_names))).all()
-    } if skill_names else {}
+    skills = (
+        {skill.name: skill for skill in db.scalars(select(Skill).where(Skill.name.in_(skill_names))).all()}
+        if skill_names
+        else {}
+    )
     missing_skills = tuple(name for name in skill_names if name not in skills)
     disabled_skills = tuple(name for name in skill_names if name in skills and not skills[name].enabled)
     active_skills = tuple(name for name in skill_names if name in skills and skills[name].enabled)
@@ -49,9 +50,9 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
         target.append(tool.name)
 
     secret_names = tuple(dict.fromkeys(agent.secret_names or []))
-    existing_secrets = set(
-        db.scalars(select(Secret.name).where(Secret.name.in_(secret_names))).all()
-    ) if secret_names else set()
+    existing_secrets = (
+        set(db.scalars(select(Secret.name).where(Secret.name.in_(secret_names))).all()) if secret_names else set()
+    )
     missing_secrets = tuple(name for name in secret_names if name not in existing_secrets)
 
     degraded = bool(missing_skills or disabled_skills or denied_tools or unavailable_tools or missing_secrets)

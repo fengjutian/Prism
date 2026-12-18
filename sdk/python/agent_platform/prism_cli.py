@@ -140,7 +140,7 @@ def _service_command(action: str, *, materialize: bool = True) -> list[str]:
                     "After=network-online.target",
                     "",
                     "[Service]",
-                    f'ExecStart={sys.executable} -m agent_platform.prism_cli run --backend-only',
+                    f"ExecStart={sys.executable} -m agent_platform.prism_cli run --backend-only",
                     "Restart=on-failure",
                     "RestartSec=3",
                     "",

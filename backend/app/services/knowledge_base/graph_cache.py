@@ -30,8 +30,7 @@ def _encode(result: ChunkGraph) -> dict[str, Any]:
     return {
         "entities": [[item.name, item.type, item.description] for item in result.entities],
         "relations": [
-            [item.source, item.target, item.label, item.description, item.strength]
-            for item in result.relations
+            [item.source, item.target, item.label, item.description, item.strength] for item in result.relations
         ],
     }
 

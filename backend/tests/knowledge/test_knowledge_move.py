@@ -47,12 +47,8 @@ def test_move_document_between_bases_moves_chunks_and_search(client):
     assert bases[source["id"]]["chunk_count"] == 0
     assert bases[target["id"]]["chunk_count"] == document["chunk_count"]
 
-    source_hits = client.post(
-        f"/api/v1/knowledge-bases/{source['id']}/search", json={"query": "预算管理原则"}
-    )
-    target_hits = client.post(
-        f"/api/v1/knowledge-bases/{target['id']}/search", json={"query": "预算管理原则"}
-    )
+    source_hits = client.post(f"/api/v1/knowledge-bases/{source['id']}/search", json={"query": "预算管理原则"})
+    target_hits = client.post(f"/api/v1/knowledge-bases/{target['id']}/search", json={"query": "预算管理原则"})
     assert source_hits.status_code == 200
     assert source_hits.json()["count"] == 0
     assert target_hits.status_code == 200
@@ -87,9 +83,7 @@ def test_move_folder_between_bases_keeps_relative_paths(client):
     source = _create_base(client, "源库")
     target = _create_base(client, "目标库")
     direct = _add_doc(client, source["id"], name="总览", folder_path="team/docs", content="团队总览")
-    nested = _add_doc(
-        client, source["id"], name="细则", folder_path="team/docs/sub", content="团队细则"
-    )
+    nested = _add_doc(client, source["id"], name="细则", folder_path="team/docs/sub", content="团队细则")
     # 空文件夹也要跟着走。
     empty_folder = client.post(
         f"/api/v1/knowledge-bases/{source['id']}/folders", json={"folder_path": "team/docs/empty"}
@@ -120,9 +114,7 @@ def test_move_folder_between_bases_keeps_relative_paths(client):
     assert target_docs[nested["id"]]["folder_path"] == "archive/docs/sub"
 
     def all_folders(base_id: str, folder: str = "") -> list[str]:
-        items = client.get(
-            f"/api/v1/knowledge-bases/{base_id}/folders", params={"folder": folder}
-        ).json()
+        items = client.get(f"/api/v1/knowledge-bases/{base_id}/folders", params={"folder": folder}).json()
         result: list[str] = []
         for item in items:
             result.append(item["path"])

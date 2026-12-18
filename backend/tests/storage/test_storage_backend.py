@@ -271,9 +271,7 @@ def test_write_from_keeps_copyfile_semantics(tmp_path: Path):
 # ---------------------------------------------------------------------------
 
 
-def test_persist_uses_agent_and_conversation_folders(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-):
+def test_persist_uses_agent_and_conversation_folders(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     artifact_dir = tmp_path / "artifacts"
     monkeypatch.setattr(settings, "storage_backend", "local")
     monkeypatch.setattr(settings, "artifact_dir", str(artifact_dir))
@@ -311,16 +309,7 @@ def test_persist_uses_agent_and_conversation_folders(
         assert len(rows) == 1
         artifact_id = rows[0].id
 
-    expected = (
-        artifact_root()
-        / "default"
-        / "agents"
-        / "agent-1"
-        / "conv-1"
-        / "inv-1"
-        / "sub"
-        / "report.txt"
-    )
+    expected = artifact_root() / "default" / "agents" / "agent-1" / "conv-1" / "inv-1" / "sub" / "report.txt"
     assert expected.is_file()
     assert expected.read_bytes() == payload
     assert hashlib.sha256(expected.read_bytes()).hexdigest() == sha
