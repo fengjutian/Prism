@@ -27,7 +27,7 @@ from app.models.knowledge import (
     KnowledgeGraphJob,
     KnowledgeGraphRelation,
 )
-from app.services.knowledge_base import graph, graph_cache, graph_extract
+from app.services.knowledge_base import graph, graph_aliases, graph_cache, graph_extract
 from app.services.knowledge_base.graph_extract import ChunkGraph
 
 logger = logging.getLogger(__name__)
@@ -113,6 +113,7 @@ async def process_graph_job(
             db.commit()
 
             model = _model_name()
+            aliases = graph_aliases.resolve_map(db, base_id)
             extract = extractor or graph_extract.extract_chunk
             failed_documents = 0
             for document in documents:
@@ -171,10 +172,16 @@ async def process_graph_job(
                             )
                     if result is not None:
                         extracted += 1
+                        seen_entities: set[str] = set()
+                        inserted_entities = 0
                         for entity in result.entities:
-                            key = graph_extract.entity_key(entity.name)
-                            if not key:
+                            key, display_name = graph_aliases.resolve_entity(
+                                entity.name, aliases
+                            )
+                            if not key or key in seen_entities:
                                 continue
+                            seen_entities.add(key)
+                            inserted_entities += 1
                             db.add(
                                 KnowledgeGraphEntity(
                                     knowledge_base_id=base_id,
@@ -182,16 +189,27 @@ async def process_graph_job(
                                     chunk_id=chunk.id,
                                     ordinal=chunk.seq,
                                     name_key=key,
-                                    name=entity.name,
+                                    name=display_name,
                                     type=entity.type or "other",
                                     description=entity.description,
                                 )
                             )
+                        seen_relations: set[tuple[str, str, str]] = set()
+                        inserted_relations = 0
                         for relation in result.relations:
-                            source = graph_extract.entity_key(relation.source)
-                            target = graph_extract.entity_key(relation.target)
+                            source, _ = graph_aliases.resolve_entity(
+                                relation.source, aliases
+                            )
+                            target, _ = graph_aliases.resolve_entity(
+                                relation.target, aliases
+                            )
                             if not source or not target or source == target or not relation.label:
                                 continue
+                            relation_key = (source, target, relation.label)
+                            if relation_key in seen_relations:
+                                continue
+                            seen_relations.add(relation_key)
+                            inserted_relations += 1
                             db.add(
                                 KnowledgeGraphRelation(
                                     knowledge_base_id=base_id,
@@ -205,8 +223,8 @@ async def process_graph_job(
                                     strength=relation.strength,
                                 )
                             )
-                        job.entity_count += len(result.entities)
-                        job.relation_count += len(result.relations)
+                        job.entity_count += inserted_entities
+                        job.relation_count += inserted_relations
                     job.processed_chunks += 1
                     db.commit()
 

@@ -20,6 +20,7 @@ from app.models.knowledge import (
     KnowledgeGraphJob,
     KnowledgeGraphRelation,
 )
+from app.services.knowledge_base import graph_aliases
 
 JOB_PENDING = "pending"
 JOB_RUNNING = "running"
@@ -309,10 +310,17 @@ def graph_search(db: Session, base_id: str, query: str, *, limit: int = MAX_FACT
         .group_by(KnowledgeGraphEntity.name_key)
     ).all()
     names = {row.name_key: row.name or row.name_key for row in rows}
-    seeds = sorted(
-        [row.name_key for row in rows if len(row.name_key) >= 2 and row.name_key in text],
-        key=lambda key: (-len(key), key),
-    )[:MAX_SEEDS]
+    aliases = graph_aliases.resolve_map(db, base_id)
+    expanded = {
+        row.name_key
+        for row in rows
+        if len(row.name_key) >= 2 and row.name_key in text
+    }
+    for alias_key, (canonical_key, _canonical_name) in aliases.items():
+        if alias_key in text or canonical_key in text:
+            expanded.add(alias_key)
+            expanded.add(canonical_key)
+    seeds = sorted(expanded, key=lambda key: (-len(key), key))[:MAX_SEEDS]
     if not seeds:
         return {"entities": [], "relations": [], "chunks": [], "facts": []}
 
@@ -404,23 +412,33 @@ def graph_search(db: Session, base_id: str, query: str, *, limit: int = MAX_FACT
 
 def graph_entity(db: Session, base_id: str, name: str) -> dict[str, Any] | None:
     """一个实体的详情：汇总名字、类型、描述、相邻关系和证据片段。"""
-    key = _entity_key(name)
-    if not key:
+    raw_key = _entity_key(name)
+    if not raw_key:
         return None
-    row = db.execute(
-        select(
-            KnowledgeGraphEntity.name_key,
-            func.min(KnowledgeGraphEntity.name).label("name"),
-            func.min(KnowledgeGraphEntity.type).label("type"),
-            func.min(KnowledgeGraphEntity.description).label("description"),
-            func.count(KnowledgeGraphEntity.id).label("mentions"),
-        )
-        .where(
-            KnowledgeGraphEntity.knowledge_base_id == base_id,
-            KnowledgeGraphEntity.name_key == key,
-        )
-        .group_by(KnowledgeGraphEntity.name_key)
-    ).first()
+    aliases = graph_aliases.resolve_map(db, base_id)
+    key, _ = graph_aliases.resolve_entity(name, aliases)
+    candidates = [key]
+    if raw_key != key:
+        candidates.append(raw_key)
+    row = None
+    for candidate in candidates:
+        row = db.execute(
+            select(
+                KnowledgeGraphEntity.name_key,
+                func.min(KnowledgeGraphEntity.name).label("name"),
+                func.min(KnowledgeGraphEntity.type).label("type"),
+                func.min(KnowledgeGraphEntity.description).label("description"),
+                func.count(KnowledgeGraphEntity.id).label("mentions"),
+            )
+            .where(
+                KnowledgeGraphEntity.knowledge_base_id == base_id,
+                KnowledgeGraphEntity.name_key == candidate,
+            )
+            .group_by(KnowledgeGraphEntity.name_key)
+        ).first()
+        if row is not None:
+            key = candidate
+            break
     if row is None:
         return None
     relations = list(

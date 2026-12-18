@@ -338,3 +338,18 @@ class KnowledgeGraphEntityDetail(BaseModel):
     entity: KnowledgeGraphEntityRead
     relations: list[KnowledgeGraphRelationRead]
     chunks: list[KnowledgeGraphChunkRead]
+
+
+class KnowledgeGraphAliasCreate(BaseModel):
+    alias_name: str = Field(min_length=1, max_length=255)
+    canonical_name: str = Field(min_length=1, max_length=255)
+
+
+class KnowledgeGraphAliasRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    alias_name: str
+    canonical_name: str
+    alias_key: str
+    canonical_key: str
+    created_at: UtcDatetime

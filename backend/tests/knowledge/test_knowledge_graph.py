@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+from uuid import uuid4
 
 from sqlalchemy import func, select
 
 from app.core.config import settings
+from app.core.request_context import principal_var
+from app.core.security import Principal
 from app.db.session import SessionLocal
 from app.models.entities import (
     KnowledgeBase,
@@ -15,7 +18,9 @@ from app.models.entities import (
     KnowledgeGraphJob,
     KnowledgeGraphRelation,
 )
-from app.services.knowledge_base import graph, graph_extract, graph_worker
+from app.services.conversations.conversation_knowledge import build_knowledge_block
+from app.services.identity.tenants import create_membership
+from app.services.knowledge_base import graph, graph_aliases, graph_extract, graph_worker
 
 
 def _create_base(client, name: str = "图谱库") -> dict:
@@ -317,3 +322,135 @@ def test_moving_document_removes_source_graph_rows(client):
             )
             or 0
         ) == 0
+
+
+def test_graph_facts_are_injected_into_knowledge_block(client, monkeypatch):
+    base, _job = _build_and_process(client)
+    monkeypatch.setattr(settings, "knowledge_graph_enabled", True)
+    with SessionLocal() as db:
+        block = build_knowledge_block(
+            db,
+            knowledge_base_ids=[base["id"]],
+            agent_id="any-agent",
+            query="预算管理",
+        )
+    assert block.graph_facts >= 1
+    assert "图谱事实" in block.text
+
+
+def test_graph_facts_filtered_by_document_sensitivity(client, monkeypatch):
+    monkeypatch.setattr(settings, "knowledge_graph_enabled", True)
+    monkeypatch.setattr(settings, "sensitivity_enabled", True)
+    base = _create_base(client)
+    response = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/documents",
+        json={
+            "name": "密级预算文档",
+            "content": "预算管理需要财务复核。",
+            "sensitivity": "L3",
+        },
+    )
+    assert response.status_code == 201, response.text
+    with SessionLocal() as db:
+        job = graph.enqueue_graph_job(db, base["id"])
+        db.commit()
+        job_id = job.id
+        tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
+    assert asyncio.run(
+        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=_fake_extract)
+    )["status"] == "succeeded"
+
+    # 没有主体上限时能看到 L3 图谱事实。
+    with SessionLocal() as db:
+        high = build_knowledge_block(
+            db,
+            knowledge_base_ids=[base["id"]],
+            agent_id="any-agent",
+            query="预算管理",
+        )
+    assert high.graph_facts >= 1
+
+    subject = f"graph-l2-{uuid4().hex}"
+    with SessionLocal() as db:
+        create_membership(db, subject=subject, role="developer", max_sensitivity="L2")
+        db.commit()
+    principal = Principal(
+        key_id=subject,
+        name="graph-l2-viewer",
+        role="developer",
+        tenant_id="default",
+    )
+    token = principal_var.set(principal)
+    try:
+        with SessionLocal() as db:
+            block = build_knowledge_block(
+                db,
+                knowledge_base_ids=[base["id"]],
+                agent_id="any-agent",
+                query="预算管理",
+            )
+    finally:
+        principal_var.reset(token)
+    assert block.graph_facts == 0
+    assert "图谱事实" not in block.text
+
+
+def test_graph_alias_merges_entities_on_rebuild(client):
+    base, _job = _build_and_process(client)
+    with SessionLocal() as db:
+        graph_aliases.upsert_alias(
+            db,
+            base_id=base["id"],
+            alias_name="预算管理",
+            canonical_name="预算管理部",
+        )
+        db.commit()
+        job = graph.enqueue_graph_job(db, base["id"])
+        db.commit()
+        job_id = job.id
+        tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
+    assert asyncio.run(
+        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=_fake_extract)
+    )["status"] == "succeeded"
+
+    with SessionLocal() as db:
+        keys = set(
+            db.scalars(
+                select(KnowledgeGraphEntity.name_key).where(
+                    KnowledgeGraphEntity.knowledge_base_id == base["id"]
+                )
+            ).all()
+        )
+        assert "预算管理部" in keys
+        assert "预算管理" not in keys
+        result = graph.graph_search(db, base["id"], "预算管理", limit=8)
+        assert result["facts"]
+        assert "预算管理部" in "\n".join(result["facts"])
+
+
+def test_graph_alias_api_schedules_rebuild(client, monkeypatch):
+    base, _job = _build_and_process(client)
+    monkeypatch.setattr(settings, "knowledge_graph_enabled", True)
+    response = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/graph/aliases",
+        json={"alias_name": "old-budget", "canonical_name": "budget"},
+    )
+    assert response.status_code == 200, response.text
+    alias = response.json()
+    assert alias["alias_key"] == "old-budget"
+    assert alias["canonical_key"] == "budget"
+
+    listing = client.get(f"/api/v1/knowledge-bases/{base['id']}/graph/aliases")
+    assert listing.status_code == 200
+    assert [item["alias_key"] for item in listing.json()] == ["old-budget"]
+
+    with SessionLocal() as db:
+        job = graph.latest_graph_job(db, base["id"])
+        assert job is not None
+        assert job.status == graph.JOB_PENDING
+
+    deleted = client.delete(
+        f"/api/v1/knowledge-bases/{base['id']}/graph/aliases/old-budget"
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert client.get(f"/api/v1/knowledge-bases/{base['id']}/graph/aliases").json() == []

@@ -10,20 +10,28 @@
     python scripts/count_inventory.py            # 打印汇总，并提示指标块是否过期
     python scripts/count_inventory.py --write    # 重新生成 §0 / §0.1 指标块
     python scripts/count_inventory.py --strict   # 指标块或 §15 数字不符时退出码 1（可进 CI）
+    python scripts/count_inventory.py --refresh-octop --write
+                                             # 换对标基线版本（需要本地有 Octop/ 副本）
 
 口径（写在脚本里，改口径就改这里）：
     - 后端文件 / 行数只统计 `backend/app/**.py`，不含 `tests/` 与 `.venv`；
     - 前端统计 `frontend/src` 下的 *.ts / *.tsx；
     - 用例数只数 `def test_*`，参数化展开前；收集后的条数略多，属正常；
-    - Octop 侧**不手填数字**：直接从仓内 `Octop/src/octop`（v1.0.3b9 / 1fad0751）实测，
-      仓内没有该副本时回落到 `OCTOP_BASELINE`（同一副本的历史实测值，不是另一套口径）；
+    - Octop 侧的数字**钉在 `scripts/octop-baseline.json`**：副本目录 `Octop/`
+      是 gitignore 的，CI 的检出里没有，现场实测会让本地与 CI 算出两套数，
+      文档就不可能同时在两边成立。版本号也钉在同一个文件里，
+      避免「实测了新版、文档还标着旧版」的静默错配；
+    - 换基线版本跑 `python scripts/count_inventory.py --refresh-octop --write`
+      （需要本地有 `Octop/` 副本），脚本重钉数字与版本号并重写文档；
     - Octop 的 `tests/` 在 `src/octop` 之外，单独统计并单独成行，不混进「后端代码行」。
 """
 
 from __future__ import annotations
 
 import ast
+import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -38,30 +46,42 @@ METRICS_END = "<!-- inventory-metrics:end -->"
 COMPOSITION_START = "<!-- inventory-composition:start -->"
 COMPOSITION_END = "<!-- inventory-composition:end -->"
 
-# 对标基线：仓内 vendor 的 Octop 副本。以前这里是一组手填常量
-# （657 文件 / 125,000 行 / 55 路由），副本换了版本之后没人改，
-# 于是 §0 长期用旧分母算出「1.5 倍」，与真实差距差了一倍。
-# 现在默认实测，常量只在没有副本的检出里兜底。
+# 对标基线：钉在 `scripts/octop-baseline.json` 里。
+#
+# 为什么不用现场实测：现场实测需要仓内的 `Octop/` 副本，而那个目录是
+# gitignore 的（副本不进仓库），CI 的检出里没有。于是同一条命令在本地
+# 读到的是副本当前版本、在 CI 读到的是兜底常量——两边算出的 §0 不一样，
+# 文档就不可能同时在本地和 CI 里成立，这道门只会恒红。
+#
+# 钉住之后：门禁比对的是「文档里的表 == 基线文件里的数」，同源可比。
+# 换基线版本时显式跑 `--refresh-octop`（需要本地有 Octop/ 副本），
+# 由脚本重钉并写回 JSON，同时把版本号写进 `ref`，避免「实测了 b12
+# 却还标着 b9」这种静默错配。
+BASELINE_PATH = Path(__file__).resolve().parent / "octop-baseline.json"
+
+
+def _load_baseline() -> tuple[str, dict[str, int], dict[str, int]]:
+    """读基线文件。返回 (版本标签, 规模指标, §0.1 分组行数)。"""
+    if not BASELINE_PATH.is_file():
+        raise FileNotFoundError(f"对标基线文件丢了：{BASELINE_PATH}")
+    payload = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+    return (
+        str(payload["ref"]),
+        dict(payload["metrics"]),
+        dict(payload["composition"]),
+    )
+
+
+OCTOP_REF, OCTOP_BASELINE, OCTOP_COMPOSITION_BASELINE = _load_baseline()
+
 OCTOP_DIR = ROOT / "Octop"
 OCTOP_SRC = OCTOP_DIR / "src" / "octop"
 OCTOP_TESTS_DIR = OCTOP_DIR / "tests"
 OCTOP_PLUGINS_DIR = OCTOP_DIR / "plugins"
-OCTOP_REF = "v1.0.3b9 / 1fad0751"
 OCTOP_FRONTEND = "dashboard（React）+ desktop + mobile"
 
-OCTOP_BASELINE: dict[str, int] = {
-    "src_files": 757,
-    "src_lines": 195_068,
-    "router_files": 99,
-    "endpoints": 693,
-    "test_files": 669,
-    "test_lines": 141_208,
-    "test_funcs": 5_853,
-    "plugin_dirs": 6,
-}
-
 # §0.1 的分组。目录列表是本文件里唯一的主观判断：什么算「接入与端」、
-# 什么算「内容与运营」。数字仍然全部来自实测。
+# 什么算「内容与运营」。行数本身不在这里——钉在基线文件里。
 OCTOP_GROUPS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     (
         "接入与端",
@@ -252,7 +272,17 @@ def measure() -> dict[str, object]:
 
 
 def measure_octop() -> dict[str, int]:
-    """实测对标侧。仓内没有副本时回落到基线常量（同一副本的历史实测值）。"""
+    """对标侧的规模指标——取基线里钉住的值。
+
+    不做现场实测：现场实测需要仓内的 `Octop/` 副本（gitignore，CI 没有），
+    本地与 CI 会算出两套数，文档就没法同时在两边成立。详见 BASELINE_PATH
+    处的说明。换基线用 `--refresh-octop`。
+    """
+    return dict(OCTOP_BASELINE)
+
+
+def measure_octop_live() -> dict[str, int]:
+    """现场实测对标侧（只给 `--refresh-octop` 用）。"""
     if not OCTOP_SRC.is_dir():
         return dict(OCTOP_BASELINE)
 
@@ -321,7 +351,21 @@ def render_metrics(m: dict[str, object], o: dict[str, int]) -> str:
 
 
 def measure_composition(o: dict[str, int]) -> list[tuple[str, int, str]] | None:
-    """§0.1 的三行分组实测。返回 None 表示仓内没有对标副本，无法实测。"""
+    """§0.1 的三行分组——取基线里钉住的行数。
+
+    和 `measure_octop` 同一个理由：门禁要比对的是「文档里的表 == 基线里的数」，
+    两边同源才可比。现场实测走 `measure_composition_live()`，只在
+    `--refresh-octop` 时用。
+    """
+    pinned = OCTOP_COMPOSITION_BASELINE
+    missing = [name for name, _paths, _note in OCTOP_GROUPS if name not in pinned]
+    if missing:
+        raise SystemExit(f"基线文件缺少分组行数：{'、'.join(missing)}")
+    return [(name, pinned[name], note) for name, _paths, note in OCTOP_GROUPS]
+
+
+def measure_composition_live(o: dict[str, int]) -> list[tuple[str, int, str]] | None:
+    """现场实测 §0.1 的三行分组（只给 `--refresh-octop` 用）。"""
     if not OCTOP_SRC.is_dir():
         return None
 
@@ -385,6 +429,60 @@ def current_composition_block() -> str:
     return _block(DOC.read_text(encoding="utf-8"), COMPOSITION_START, COMPOSITION_END)
 
 
+def _octop_ref() -> str:
+    """副本的版本标签与短 commit。取不到就只留标签。"""
+    tag = ""
+    sha = ""
+    try:
+        tag = subprocess.run(
+            ["git", "-C", str(OCTOP_DIR), "describe", "--tags"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        ).stdout.strip()
+        sha = subprocess.run(
+            ["git", "-C", str(OCTOP_DIR), "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return " / ".join(part for part in (tag, sha) if part) or "未知版本"
+
+
+def refresh_octop_baseline() -> None:
+    """从仓内 `Octop/` 副本重钉基线，写回 `scripts/octop-baseline.json`。
+
+    换基线版本时显式跑一次。它同时改数字和版本号，所以不会出现
+    「实测了 b12、文档还标着 b9」这种静默错配——以前那是因为
+    §0 现场实测、版本号手写，两边各说各话。
+    """
+    if not OCTOP_SRC.is_dir():
+        raise SystemExit("仓内没有 Octop/ 副本，无法重钉基线")
+    live = measure_octop_live()
+    composition = measure_composition_live(live)
+    if composition is None:
+        raise SystemExit("仓内没有 Octop/ 副本，无法重钉 §0.1 的分组行数")
+    payload = {
+        "ref": _octop_ref(),
+        "metrics": live,
+        "composition": {name: lines for name, lines, _note in composition},
+    }
+    BASELINE_PATH.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"基线已重钉：{BASELINE_PATH.name}（{payload['ref']}）")
+
+
+def _reload_baseline() -> None:
+    """把重钉后的基线读回内存——否则这次运行还在用旧数。"""
+    global OCTOP_REF, OCTOP_BASELINE, OCTOP_COMPOSITION_BASELINE
+    OCTOP_REF, OCTOP_BASELINE, OCTOP_COMPOSITION_BASELINE = _load_baseline()
+
+
 def write_metric_blocks() -> None:
     text = DOC.read_text(encoding="utf-8")
     octop = measure_octop()
@@ -419,6 +517,11 @@ def main(argv: list[str]) -> int:
                 stream.reconfigure(errors="replace")
         except Exception:
             pass
+
+    if "--refresh-octop" in argv:
+        refresh_octop_baseline()
+        # 重钉完要把新基线读回内存，否则这次运行还在用旧数写文档。
+        _reload_baseline()
 
     if "--write" in argv:
         write_metric_blocks()

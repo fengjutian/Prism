@@ -14,6 +14,8 @@ from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import KnowledgeBase
 from app.schemas.knowledge import (
+    KnowledgeGraphAliasCreate,
+    KnowledgeGraphAliasRead,
     KnowledgeGraphEntityDetail,
     KnowledgeGraphJobRead,
     KnowledgeGraphSearchRequest,
@@ -24,7 +26,7 @@ from app.schemas.knowledge import (
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac
-from app.services.knowledge_base import graph
+from app.services.knowledge_base import graph, graph_aliases
 
 router = APIRouter(prefix="/api/v1", tags=["knowledge"], dependencies=[Depends(get_principal)])
 
@@ -134,3 +136,75 @@ def graph_entity(
     if detail is None:
         raise AppError(ErrorCode.NOT_FOUND, "知识图谱实体不存在", status_code=404)
     return KnowledgeGraphEntityDetail.model_validate(detail)
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/graph/aliases",
+    response_model=list[KnowledgeGraphAliasRead],
+    responses=_ERRORS,
+)
+def list_graph_aliases(
+    base_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "read")
+    return graph_aliases.list_aliases(db, base_id)
+
+
+@router.post(
+    "/knowledge-bases/{base_id}/graph/aliases",
+    response_model=KnowledgeGraphAliasRead,
+    responses=_ERRORS,
+)
+def upsert_graph_alias(
+    base_id: str,
+    payload: KnowledgeGraphAliasCreate,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "write")
+    alias = graph_aliases.upsert_alias(
+        db,
+        base_id=base_id,
+        alias_name=payload.alias_name,
+        canonical_name=payload.canonical_name,
+    )
+    AuditService(db).record(
+        action="knowledge.graph.alias.upsert",
+        actor=principal_actor(principal),
+        resource=f"knowledge_base:{base_id}",
+        decision="allow",
+        reason="设置知识图谱实体别名",
+        detail={"alias": alias.alias_name, "canonical": alias.canonical_name},
+    )
+    graph.schedule_rebuild_if_present(db, base_id)
+    db.commit()
+    return alias
+
+
+@router.delete(
+    "/knowledge-bases/{base_id}/graph/aliases/{alias_key}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses=_ERRORS,
+)
+def delete_graph_alias(
+    base_id: str,
+    alias_key: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "write")
+    if not graph_aliases.delete_alias(db, base_id=base_id, alias_key=alias_key):
+        raise AppError(ErrorCode.NOT_FOUND, "知识图谱实体别名不存在", status_code=404)
+    AuditService(db).record(
+        action="knowledge.graph.alias.delete",
+        actor=principal_actor(principal),
+        resource=f"knowledge_base:{base_id}",
+        decision="allow",
+        reason="删除知识图谱实体别名",
+        detail={"alias_key": alias_key},
+    )
+    graph.schedule_rebuild_if_present(db, base_id)
+    db.commit()
+    return None

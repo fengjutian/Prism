@@ -1,0 +1,18 @@
+{
+  "ref": "v1.0.3b9 / 1fad0751",
+  "metrics": {
+    "src_files": 757,
+    "src_lines": 195068,
+    "router_files": 99,
+    "endpoints": 693,
+    "test_files": 669,
+    "test_lines": 141208,
+    "test_funcs": 5853,
+    "plugin_dirs": 6
+  },
+  "composition": {
+    "接入与端": 49416,
+    "内容与运营": 7100,
+    "内核（其余）": 139046
+  }
+}

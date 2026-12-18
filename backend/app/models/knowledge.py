@@ -264,6 +264,10 @@ class KnowledgeGraphJob(TenantScoped):
     knowledge_base_id: Mapped[str] = mapped_column(
         ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
     )
+    # graph：按文档抽取实体/关系；communities：生成社区摘要与全局归纳。
+    kind: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="graph", server_default="graph", index=True
+    )
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="pending", server_default="pending", index=True
     )
@@ -301,3 +305,57 @@ class KnowledgeGraphChunk(TenantScoped):
     digest: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class KnowledgeGraphAlias(TenantScoped):
+    """实体别名规则：把别名归并到规范实体。"""
+
+    __tablename__ = "knowledge_graph_aliases"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "knowledge_base_id",
+            "alias_key",
+            name="uq_knowledge_graph_aliases_key",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    alias_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    alias_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    canonical_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    canonical_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class KnowledgeGraphCommunity(TenantScoped):
+    """图表里的社区摘要；kind=global 的汇总行覆盖整库。"""
+
+    __tablename__ = "knowledge_graph_communities"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "knowledge_base_id",
+            "kind",
+            "community_key",
+            name="uq_knowledge_graph_communities_key",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="community")
+    community_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    entity_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    relation_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_utc, onupdate=now_utc
+    )
