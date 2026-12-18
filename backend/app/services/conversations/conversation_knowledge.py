@@ -74,11 +74,7 @@ def _graph_context(
     """
     if not settings.knowledge_graph_enabled or not bases or not query.strip():
         return [], base_level, set(), [], 0, 0
-    allowed = (
-        abac.member_sensitivity_limit(db, principal)
-        if principal is not None
-        else sensitivity.HIGHEST
-    )
+    allowed = abac.member_sensitivity_limit(db, principal) if principal is not None else sensitivity.HIGHEST
     lines: list[str] = []
     used: set[str] = set()
     citations: list[dict] = []
@@ -98,11 +94,7 @@ def _graph_context(
         relations = payload.get("relations", [])
         chunks = payload.get("chunks", [])
         chunk_map = {str(chunk["chunk_id"]): chunk for chunk in chunks}
-        document_ids = {
-            str(item.get("document_id") or "")
-            for item in relations
-            if item.get("document_id")
-        }
+        document_ids = {str(item.get("document_id") or "") for item in relations if item.get("document_id")}
         document_levels = (
             {
                 row.id: row.sensitivity

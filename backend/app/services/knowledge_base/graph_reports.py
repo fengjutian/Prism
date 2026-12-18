@@ -109,11 +109,7 @@ def detect_communities(db: Session, base_id: str) -> list[Community]:
     if not entity_rows:
         return []
     relation_rows = list(
-        db.scalars(
-            select(KnowledgeGraphRelation).where(
-                KnowledgeGraphRelation.knowledge_base_id == base_id
-            )
-        ).all()
+        db.scalars(select(KnowledgeGraphRelation).where(KnowledgeGraphRelation.knowledge_base_id == base_id)).all()
     )
     document_levels = {
         row.id: row.sensitivity
@@ -209,10 +205,7 @@ def _fallback_community(community: Community) -> str:
     entity_text = "、".join(item.name for item in community.entities[:8])
     lines = [f"社区包含实体：{entity_text}。"]
     if community.relations:
-        relation_text = "；".join(
-            f"{item.source} {item.label} {item.target}"
-            for item in community.relations[:8]
-        )
+        relation_text = "；".join(f"{item.source} {item.label} {item.target}" for item in community.relations[:8])
         lines.append(f"主要关系：{relation_text}。")
     return " ".join(lines)
 
@@ -220,9 +213,7 @@ def _fallback_community(community: Community) -> str:
 def _fallback_global(communities: list[Community]) -> str:
     if not communities:
         return ""
-    lines = [
-        f"图谱共归纳出 {len(communities)} 个社区，以下为各社区主题："
-    ]
+    lines = [f"图谱共归纳出 {len(communities)} 个社区，以下为各社区主题："]
     lines.extend(f"- {item.title}" for item in communities[:MAX_COMMUNITIES])
     return "\n".join(lines)
 
@@ -230,19 +221,14 @@ def _fallback_global(communities: list[Community]) -> str:
 def _community_digest(community: Community, model: str) -> str:
     material = "\n".join(
         [
-            *[
-                f"E\0{item.key}\0{item.name}\0{item.type}\0{item.description}"
-                for item in community.entities
-            ],
+            *[f"E\0{item.key}\0{item.name}\0{item.type}\0{item.description}" for item in community.entities],
             *[
                 f"R\0{item.source}\0{item.label}\0{item.target}\0{item.description}\0{item.strength}"
                 for item in community.relations
             ],
         ]
     )
-    return hashlib.sha256(
-        f"{SUMMARY_PROMPT_VERSION}\0{model}\0{material}".encode()
-    ).hexdigest()
+    return hashlib.sha256(f"{SUMMARY_PROMPT_VERSION}\0{model}\0{material}".encode()).hexdigest()
 
 
 def _global_digest(
@@ -251,12 +237,9 @@ def _global_digest(
     model: str,
 ) -> str:
     material = "\n".join(
-        f"{community.key}\0{_community_digest(community, model)}\0{summary}"
-        for community, summary in summaries
+        f"{community.key}\0{_community_digest(community, model)}\0{summary}" for community, summary in summaries
     )
-    return hashlib.sha256(
-        f"{SUMMARY_PROMPT_VERSION}\0{model}\0{material}".encode()
-    ).hexdigest()
+    return hashlib.sha256(f"{SUMMARY_PROMPT_VERSION}\0{model}\0{material}".encode()).hexdigest()
 
 
 async def summarize_community(
@@ -266,8 +249,7 @@ async def summarize_community(
     community: Community,
 ) -> str:
     entities = "\n".join(
-        f"- {item.name}（{item.type}）{item.description}"
-        for item in community.entities[:MAX_SUMMARY_ENTITIES]
+        f"- {item.name}（{item.type}）{item.description}" for item in community.entities[:MAX_SUMMARY_ENTITIES]
     )
     relations = "\n".join(
         f"- {item.source} --{item.label}--> {item.target}: {item.description}"
@@ -284,9 +266,7 @@ async def summarize_community(
             db=db,
             default_provider_factory=lambda: get_model_provider(),
         )
-        reply = await gateway.generate(
-            model=model, messages=[{"role": "user", "content": prompt}]
-        )
+        reply = await gateway.generate(model=model, messages=[{"role": "user", "content": prompt}])
         text = (reply.text or "").strip()
         return text or _fallback_community(community)
     except Exception:  # noqa: BLE001 - 摘要失败退化为结构化摘要
@@ -307,9 +287,7 @@ async def summarize_global(
 ) -> str:
     if not communities:
         return ""
-    material = "\n".join(
-        f"- {community.title}：{summary[:600]}" for community, summary in summaries
-    )
+    material = "\n".join(f"- {community.title}：{summary[:600]}" for community, summary in summaries)
     prompt = (
         "你是一个知识图谱全局摘要器。请基于这些社区摘要写一段跨文档的全局归纳，"
         "指出整个知识库的主要主题和社区之间的整体关系。只输出摘要正文，不要编造。\n\n"
@@ -321,9 +299,7 @@ async def summarize_global(
             db=db,
             default_provider_factory=lambda: get_model_provider(),
         )
-        reply = await gateway.generate(
-            model=model, messages=[{"role": "user", "content": prompt}]
-        )
+        reply = await gateway.generate(model=model, messages=[{"role": "user", "content": prompt}])
         text = (reply.text or "").strip()
         return text or _fallback_global(communities)
     except Exception:  # noqa: BLE001 - 摘要失败退化为结构化摘要
@@ -345,9 +321,7 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
     job.relation_count = 0
     existing_rows = list(
         db.scalars(
-            select(KnowledgeGraphCommunity).where(
-                KnowledgeGraphCommunity.knowledge_base_id == base_id
-            )
+            select(KnowledgeGraphCommunity).where(KnowledgeGraphCommunity.knowledge_base_id == base_id)
         ).all()
     )
     existing = {(row.kind, row.community_key): row for row in existing_rows}
@@ -404,9 +378,7 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
     if global_row is not None and global_row.input_digest == global_digest:
         global_summary = global_row.summary
     else:
-        global_summary = await summarize_global(
-            db, model=model, communities=communities, summaries=summaries
-        )
+        global_summary = await summarize_global(db, model=model, communities=communities, summaries=summaries)
     if global_row is None:
         global_row = KnowledgeGraphCommunity(
             knowledge_base_id=base_id,
@@ -418,18 +390,14 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
         db.add(global_row)
     else:
         global_row.summary = global_summary
-    global_row.sensitivity = sensitivity.max_level(
-        *(community.sensitivity for community in communities)
-    )
+    global_row.sensitivity = sensitivity.max_level(*(community.sensitivity for community in communities))
     global_row.level = 0
     global_row.parent_key = ""
     global_row.entity_keys = []
     global_row.document_ids = sorted(
         {document_id for community in communities for document_id in community.document_ids}
     )
-    global_row.chunk_ids = sorted(
-        {chunk_id for community in communities for chunk_id in community.chunk_ids}
-    )[:60]
+    global_row.chunk_ids = sorted({chunk_id for community in communities for chunk_id in community.chunk_ids})[:60]
     global_row.entity_count = entity_total
     global_row.relation_count = relation_total
     global_row.input_digest = global_digest
@@ -452,11 +420,7 @@ def list_communities(
     *,
     principal: Principal | None = None,
 ) -> list[KnowledgeGraphCommunity]:
-    allowed = (
-        abac.member_sensitivity_limit(db, principal)
-        if principal is not None
-        else sensitivity.HIGHEST
-    )
+    allowed = abac.member_sensitivity_limit(db, principal) if principal is not None else sensitivity.HIGHEST
     rows = db.scalars(
         select(KnowledgeGraphCommunity)
         .where(KnowledgeGraphCommunity.knowledge_base_id == base_id)
@@ -483,15 +447,9 @@ def search_communities(
     query_features = lexical_features(text)
     if not query_features:
         return []
-    allowed = (
-        abac.member_sensitivity_limit(db, principal)
-        if principal is not None
-        else sensitivity.HIGHEST
-    )
+    allowed = abac.member_sensitivity_limit(db, principal) if principal is not None else sensitivity.HIGHEST
     rows = db.scalars(
-        select(KnowledgeGraphCommunity).where(
-            KnowledgeGraphCommunity.knowledge_base_id == base_id
-        )
+        select(KnowledgeGraphCommunity).where(KnowledgeGraphCommunity.knowledge_base_id == base_id)
     ).all()
     scored: list[tuple[float, KnowledgeGraphCommunity]] = []
     for row in rows:

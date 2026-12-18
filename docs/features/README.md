@@ -35,6 +35,7 @@
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](knowledge/long-term-memory.md) | `0156a28` |
 | 独立记忆库（搬运 octop-memory） | 🚧 M5 工具与 MCP 已接（向量索引未做） | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
 | 子代理 | ✅ 已实现 | [subagents.md](agents/subagents.md) | `3d4cd95` |
+| 专家智能层（子代理表现样本、评分与推荐） | ✅ 后端首版已实现 | [expert-intelligence.md](agents/expert-intelligence.md) | 本次改动 |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge/knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
 | 网页爬虫（独立脚本 + 侧栏 `/crawler` 页面：抓取 → 本地 HTML / 文本 / manifest） | ✅ 已实现 | [standalone-crawler.md](tools/standalone-crawler.md) | 本次改动 |
 | 知识库原件保留（下载/清理/重解析的基础） | ✅ 已实现（默认关） | [knowledge-originals.md](knowledge/knowledge-originals.md) | 本次改动 |
@@ -46,6 +47,7 @@
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](execution/executor-input-mounts.md) | `2b21efb` + `8869264` |
 | 产物中心 | ✅ 已实现 | [artifact-center.md](execution/artifact-center.md) | `a05a5bf` |
 | 备份与恢复 | ✅ 已实现 | [backup.md](operations/backup.md) | `ebe05ea` |
+| 迁移前数据库备份（SQLite / PostgreSQL / MySQL，备份失败即中止迁移） | ✅ 已实现 | [migration-backups.md](operations/migration-backups.md) | 本次改动 |
 | 备份自动调度 + 远端镜像（StorageBackend / WebDAV） | ✅ 已实现（默认关闭） | [backup-schedule.md](operations/backup-schedule.md) | 本次改动 |
 | 运行时配置管理（租户级覆盖、加密落库、热生效） | ✅ 已实现（默认关闭） | [runtime-settings.md](operations/runtime-settings.md) | 本次改动 |
 | 服务端 i18n（错误文案按语言翻译） | ✅ 已实现（默认关闭） | [server-i18n.md](operations/server-i18n.md) | 本次改动 |

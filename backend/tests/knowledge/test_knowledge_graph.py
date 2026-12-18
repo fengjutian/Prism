@@ -362,9 +362,10 @@ def test_graph_facts_filtered_by_document_sensitivity(client, monkeypatch):
         db.commit()
         job_id = job.id
         tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
-    assert asyncio.run(
-        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=_fake_extract)
-    )["status"] == "succeeded"
+    assert (
+        asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=_fake_extract))["status"]
+        == "succeeded"
+    )
 
     # 没有主体上限时能看到 L3 图谱事实。
     with SessionLocal() as db:
@@ -415,16 +416,15 @@ def test_graph_alias_merges_entities_on_rebuild(client):
         db.commit()
         job_id = job.id
         tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
-    assert asyncio.run(
-        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=_fake_extract)
-    )["status"] == "succeeded"
+    assert (
+        asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=_fake_extract))["status"]
+        == "succeeded"
+    )
 
     with SessionLocal() as db:
         keys = set(
             db.scalars(
-                select(KnowledgeGraphEntity.name_key).where(
-                    KnowledgeGraphEntity.knowledge_base_id == base["id"]
-                )
+                select(KnowledgeGraphEntity.name_key).where(KnowledgeGraphEntity.knowledge_base_id == base["id"])
             ).all()
         )
         assert "预算管理部" in keys
@@ -455,9 +455,7 @@ def test_graph_alias_api_schedules_rebuild(client, monkeypatch):
         assert job is not None
         assert job.status == graph.JOB_PENDING
 
-    deleted = client.delete(
-        f"/api/v1/knowledge-bases/{base['id']}/graph/aliases/old-budget"
-    )
+    deleted = client.delete(f"/api/v1/knowledge-bases/{base['id']}/graph/aliases/old-budget")
     assert deleted.status_code == 204, deleted.text
     assert client.get(f"/api/v1/knowledge-bases/{base['id']}/graph/aliases").json() == []
 
@@ -494,9 +492,7 @@ def test_community_job_builds_community_and_global_summaries(client, monkeypatch
 def test_community_api_schedules_and_lists_summaries(client, monkeypatch):
     base, _job = _build_and_process(client)
     monkeypatch.setattr(settings, "knowledge_graph_enabled", True)
-    response = client.post(
-        f"/api/v1/knowledge-bases/{base['id']}/graph/communities/build"
-    )
+    response = client.post(f"/api/v1/knowledge-bases/{base['id']}/graph/communities/build")
     assert response.status_code == 202, response.text
     job = response.json()
     assert job["kind"] == "communities"

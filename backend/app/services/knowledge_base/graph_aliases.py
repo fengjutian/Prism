@@ -13,7 +13,6 @@ from difflib import SequenceMatcher
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
 from app.models.knowledge import (
@@ -38,11 +37,7 @@ def _display(name: str) -> str:
 def resolve_map(db: Session, base_id: str) -> dict[str, tuple[str, str]]:
     """alias_key -> (最终规范 key, 规范展示名)；链式别名会被压平。"""
     rows = list(
-        db.scalars(
-            select(KnowledgeGraphAlias).where(
-                KnowledgeGraphAlias.knowledge_base_id == base_id
-            )
-        ).all()
+        db.scalars(select(KnowledgeGraphAlias).where(KnowledgeGraphAlias.knowledge_base_id == base_id)).all()
     )
     raw = {row.alias_key: (row.canonical_key, row.canonical_name) for row in rows}
     resolved: dict[str, tuple[str, str]] = {}
@@ -147,11 +142,7 @@ def _visible_document_ids(
     base_id: str,
     principal: Principal | None,
 ) -> set[str] | None:
-    allowed = (
-        abac.member_sensitivity_limit(db, principal)
-        if principal is not None
-        else sensitivity.HIGHEST
-    )
+    allowed = abac.member_sensitivity_limit(db, principal) if principal is not None else sensitivity.HIGHEST
     if allowed == sensitivity.HIGHEST:
         return None
     return {
@@ -229,9 +220,7 @@ def suggest_aliases(
 
             candidates = rows[:200]
             provider = get_embedding_provider()
-            vectors = provider.embed(
-                [query, *[row.name or row.name_key for row in candidates]]
-            )
+            vectors = provider.embed([query, *[row.name or row.name_key for row in candidates]])
             query_vector = vectors[0]
             for row, vector in zip(candidates, vectors[1:], strict=False):
                 if row.name_key == key:
@@ -322,18 +311,14 @@ def merge_preview(
         ),
     )
     if visible_ids is not None:
-        alias_entity_statement = alias_entity_statement.where(
-            KnowledgeGraphEntity.document_id.in_(visible_ids)
-        )
+        alias_entity_statement = alias_entity_statement.where(KnowledgeGraphEntity.document_id.in_(visible_ids))
         canonical_entity_statement = canonical_entity_statement.where(
             KnowledgeGraphEntity.document_id.in_(visible_ids)
         )
         alias_relation_statement = alias_relation_statement.where(
             KnowledgeGraphRelation.document_id.in_(visible_ids)
         )
-        self_loop_statement = self_loop_statement.where(
-            KnowledgeGraphRelation.document_id.in_(visible_ids)
-        )
+        self_loop_statement = self_loop_statement.where(KnowledgeGraphRelation.document_id.in_(visible_ids))
         entity_document_statement = entity_document_statement.where(
             KnowledgeGraphEntity.document_id.in_(visible_ids)
         )

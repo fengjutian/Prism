@@ -179,9 +179,7 @@ async def process_graph_job(
                         seen_entities: set[str] = set()
                         inserted_entities = 0
                         for entity in result.entities:
-                            key, display_name = graph_aliases.resolve_entity(
-                                entity.name, aliases
-                            )
+                            key, display_name = graph_aliases.resolve_entity(entity.name, aliases)
                             if not key or key in seen_entities:
                                 continue
                             seen_entities.add(key)
@@ -201,12 +199,8 @@ async def process_graph_job(
                         seen_relations: set[tuple[str, str, str]] = set()
                         inserted_relations = 0
                         for relation in result.relations:
-                            source, _ = graph_aliases.resolve_entity(
-                                relation.source, aliases
-                            )
-                            target, _ = graph_aliases.resolve_entity(
-                                relation.target, aliases
-                            )
+                            source, _ = graph_aliases.resolve_entity(relation.source, aliases)
+                            target, _ = graph_aliases.resolve_entity(relation.target, aliases)
                             if not source or not target or source == target or not relation.label:
                                 continue
                             relation_key = (source, target, relation.label)

@@ -89,14 +89,8 @@ def graph_status(
     community_job = graph.latest_graph_job(db, base_id, kind="communities")
     return KnowledgeGraphStatus(
         job=KnowledgeGraphJobRead.model_validate(job) if job is not None else None,
-        community_job=(
-            KnowledgeGraphJobRead.model_validate(community_job)
-            if community_job is not None
-            else None
-        ),
-        stats=KnowledgeGraphStats.model_validate(
-            graph.graph_stats(db, base_id, principal=principal)
-        ),
+        community_job=(KnowledgeGraphJobRead.model_validate(community_job) if community_job is not None else None),
+        stats=KnowledgeGraphStats.model_validate(graph.graph_stats(db, base_id, principal=principal)),
     )
 
 

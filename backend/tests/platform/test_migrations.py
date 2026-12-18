@@ -164,8 +164,7 @@ def test_text_and_json_columns_never_use_literal_server_defaults():
     offenders += _scan_literal_text_defaults(BACKEND_ROOT / "app" / "models")
     assert not offenders, (
         "Text/JSON 列带了字面量 server_default，MySQL 会报 1101。"
-        '改成表达式默认值：迁移用 sa.text("(\'\')")，模型用 text("(\'\')")。\n'
-        + "\n".join(offenders)
+        "改成表达式默认值：迁移用 sa.text(\"('')\")，模型用 text(\"('')\")。\n" + "\n".join(offenders)
     )
 
 
@@ -194,9 +193,7 @@ def test_text_default_guard_actually_catches_violations(tmp_path):
         'status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="pending")\n',
         encoding="utf-8",
     )
-    flagged_good = [
-        item for item in _scan_literal_text_defaults(tmp_path) if "good_migration" in item
-    ]
+    flagged_good = [item for item in _scan_literal_text_defaults(tmp_path) if "good_migration" in item]
     assert flagged_good == [], f"合规写法不该被判出来：{flagged_good}"
 
 

@@ -356,29 +356,15 @@ class KnowledgeGraphCommunity(TenantScoped):
     entity_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     relation_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # 摘要来自哪些文档，级别取这些文档的最严者；列表/检索再按主体上限过滤。
-    sensitivity: Mapped[str] = mapped_column(
-        String(2), nullable=False, default="L1", server_default="L1"
-    )
+    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
     # 0=全局归纳（根），1=社区摘要（global 的子节点）。
     level: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
-    parent_key: Mapped[str] = mapped_column(
-        String(64), nullable=False, default="global", server_default="global"
-    )
+    parent_key: Mapped[str] = mapped_column(String(64), nullable=False, default="global", server_default="global")
     # 社区内的实体/文档/证据片段；用于检索命中、引用回链和前端着色。
-    entity_keys: Mapped[list] = mapped_column(
-        JSON, nullable=False, default=list, server_default=text("('[]')")
-    )
-    document_ids: Mapped[list] = mapped_column(
-        JSON, nullable=False, default=list, server_default=text("('[]')")
-    )
-    chunk_ids: Mapped[list] = mapped_column(
-        JSON, nullable=False, default=list, server_default=text("('[]')")
-    )
+    entity_keys: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
+    document_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
+    chunk_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     # 输入摘要；相同则复用摘要，避免每次全量重建都调用模型。
-    input_digest: Mapped[str] = mapped_column(
-        String(64), nullable=False, default="", server_default=""
-    )
+    input_digest: Mapped[str] = mapped_column(String(64), nullable=False, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=now_utc, onupdate=now_utc
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)

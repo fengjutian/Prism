@@ -60,6 +60,7 @@ export {
   dataToCsv,
   dataToExcelHtml,
   downloadTable,
+  downloadText,
   useDataTableRequest,
   useDataTableState,
 } from "./data/dataTableTools";

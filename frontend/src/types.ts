@@ -286,7 +286,11 @@ export interface MessageCitation {
   chunk_id: string;
   seq: number;
 }
-export interface MessageAttachment {
+// 消息附件的**读**模型。名字必须跟后端的 `MessageAttachmentRead` 对齐：
+// 后端还有一个同名前缀的 `MessageAttachment`，那是**上传**用的请求体
+// （filename + data_base64），字段完全不同。名字写错会让契约校验拿请求体
+// 去比读模型，报出一堆「后端不返回这个字段」的假错。
+export interface MessageAttachmentRead {
   id: string;
   filename: string;
   bytes: number;
@@ -301,7 +305,7 @@ export interface Message {
   content: string;
   created_at: string;
   citations?: MessageCitation[];
-  attachments?: MessageAttachment[];
+  attachments?: MessageAttachmentRead[];
 }
 
 /** 列表接口的统一分页信封。 */
@@ -1066,6 +1070,7 @@ export interface KnowledgeGraphRelation {
   strength: number;
   document_id?: string;
   chunk_id?: string;
+  hop?: number;
 }
 
 export interface KnowledgeGraphChunk {
@@ -1081,6 +1086,17 @@ export interface KnowledgeGraphSearchResponse {
   relations: KnowledgeGraphRelation[];
   chunks: KnowledgeGraphChunk[];
   facts: string[];
+  communities?: KnowledgeGraphCommunity[];
+}
+
+export interface KnowledgeGraphSearchOptions {
+  max_hops?: number;
+  labels?: string[];
+  category?: string;
+  source?: string;
+  document_id?: string;
+  created_after?: string;
+  created_before?: string;
 }
 
 export interface KnowledgeGraphEntityDetail {
@@ -1092,10 +1108,19 @@ export interface KnowledgeGraphEntityDetail {
 export interface KnowledgeGraphCommunity {
   id: string;
   kind: "community" | "global" | string;
+  community_key?: string;
   title: string;
   summary: string;
   entity_count: number;
   relation_count: number;
+  sensitivity?: string;
+  level?: number;
+  parent_key?: string;
+  entity_keys?: string[];
+  document_ids?: string[];
+  chunk_ids?: string[];
+  score?: number;
+  chunks?: KnowledgeGraphChunk[];
   created_at: string;
 }
 
@@ -1108,12 +1133,38 @@ export interface KnowledgeGraphAlias {
   created_at: string;
 }
 
+export interface KnowledgeGraphAliasSuggestion {
+  name: string;
+  name_key: string;
+  type: string;
+  mentions: number;
+  score: number;
+  reason: "lexical" | "vector" | "both" | string;
+}
+
+export interface KnowledgeGraphAliasPreview {
+  alias_name: string;
+  canonical_name: string;
+  alias_key: string;
+  canonical_key: string;
+  alias_mentions: number;
+  canonical_mentions: number;
+  alias_relations: number;
+  self_loops: number;
+  document_count: number;
+  existing_alias: boolean;
+  existing_canonical_key: string;
+  would_create_cycle: boolean;
+}
+
 export interface KnowledgeGraphNode {
   id: string;
   name: string;
   type: string;
   mentions: number;
   degree: number;
+  community_key?: string;
+  community_title?: string;
 }
 
 export interface KnowledgeGraphEdge {

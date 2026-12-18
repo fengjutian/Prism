@@ -1,9 +1,56 @@
 import "@xyflow/react/dist/style.css";
-import {Background, Controls, MiniMap, ReactFlow, type Edge, type Node} from "@prism/ui";
-import {useEffect, useMemo, useState} from "react";
+import {
+  Background,
+  Button,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  downloadText,
+  type Edge,
+  type Node,
+} from "@prism/ui";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {KnowledgeGraphEdge, KnowledgeGraphNode, KnowledgeGraphView} from "../../../types";
+
+const COMMUNITY_PALETTE = ["#7c3aed", "#2563eb", "#0891b2", "#16a34a", "#ca8a04", "#dc2626", "#db2777", "#4f46e5"];
+
+function communityColor(key: string) {
+  let hash = 0;
+  for (let index = 0; index < key.length; index += 1) {
+    hash = (hash * 31 + key.charCodeAt(index)) >>> 0;
+  }
+  return COMMUNITY_PALETTE[hash % COMMUNITY_PALETTE.length];
+}
+
+function readStoredLayout(baseId: string): Record<string, {x: number; y: number}> {
+  try {
+    const raw = window.localStorage.getItem(`prism.knowledge.graph.layout.${baseId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, {x?: number; y?: number}>;
+    return Object.fromEntries(
+      Object.entries(parsed)
+        .filter(([, position]) => typeof position?.x === "number" && typeof position?.y === "number")
+        .map(([key, position]) => [key, {x: position.x ?? 0, y: position.y ?? 0}]),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function saveNodePosition(baseId: string, nodeId: string, position: {x: number; y: number}) {
+  try {
+    const stored = readStoredLayout(baseId);
+    stored[nodeId] = {x: position.x, y: position.y};
+    window.localStorage.setItem(
+      `prism.knowledge.graph.layout.${baseId}`,
+      JSON.stringify(stored),
+    );
+  } catch {
+    // 布局持久化失败不影响图谱展示。
+  }
+}
 
 function forceLayout(
   nodes: KnowledgeGraphNode[],
@@ -77,17 +124,23 @@ function forceLayout(
 export function KnowledgeGraphCanvas({
   baseId,
   refreshKey,
+  focusKey,
   onError,
   onEntitySelect,
 }: {
   baseId: string;
   refreshKey: string;
+  focusKey?: string;
   onError: (err: unknown) => void;
-  onEntitySelect?: (name: string) => void;
+  onEntitySelect?: (name: string, key: string) => void;
 }) {
   const {t} = usePreferences();
   const [view, setView] = useState<KnowledgeGraphView | null>(null);
   const [loading, setLoading] = useState(true);
+  const [layoutVersion, setLayoutVersion] = useState(0);
+  const instanceRef = useRef<{
+    fitView?: (options?: {nodes?: Array<{id: string}>; duration?: number; maxZoom?: number}) => unknown;
+  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,21 +164,27 @@ export function KnowledgeGraphCanvas({
 
   const flow = useMemo(() => {
     if (!view) return {nodes: [] as Node[], edges: [] as Edge[]};
-    const layout = forceLayout(view.nodes, view.edges);
-    const nodes: Node[] = view.nodes.map((node) => ({
-      id: node.id,
-      position: layout.get(node.id) ?? {x: 0, y: 0},
-      data: {label: node.name},
-      style: {
-        borderRadius: 18,
-        border: "1px solid var(--border)",
-        background: "var(--surface)",
-        color: "var(--ink)",
-        fontSize: 12,
-        padding: "6px 10px",
-        width: "auto",
-      },
-    }));
+    const computed = forceLayout(view.nodes, view.edges);
+    const stored = readStoredLayout(baseId);
+    const nodes: Node[] = view.nodes.map((node) => {
+      const color = node.community_key ? communityColor(node.community_key) : "";
+      return {
+        id: node.id,
+        position: stored[node.id] ?? computed.get(node.id) ?? {x: 0, y: 0},
+        data: {label: node.name, community: node.community_title ?? ""},
+        style: {
+          borderRadius: 18,
+          border: color ? `2px solid ${color}` : "1px solid var(--border)",
+          background: color
+            ? `color-mix(in srgb, ${color} 12%, var(--surface))`
+            : "var(--surface)",
+          color: "var(--ink)",
+          fontSize: 12,
+          padding: "6px 10px",
+          width: "auto",
+        },
+      };
+    });
     const edges: Edge[] = view.edges.map((edge) => ({
       id: `${edge.source}->${edge.target}`,
       source: edge.source,
@@ -134,7 +193,46 @@ export function KnowledgeGraphCanvas({
       style: {strokeWidth: Math.min(3, Math.max(1, edge.weight / 8))},
     }));
     return {nodes, edges};
+  }, [view, baseId, layoutVersion]);
+
+  const communityLegend = useMemo(() => {
+    const entries = new Map<string, string>();
+    for (const node of view?.nodes ?? []) {
+      if (node.community_key) {
+        entries.set(node.community_key, node.community_title || node.community_key);
+      }
+    }
+    return [...entries.entries()];
   }, [view]);
+
+  useEffect(() => {
+    if (!focusKey || !instanceRef.current?.fitView) return;
+    instanceRef.current.fitView({nodes: [{id: focusKey}], duration: 350, maxZoom: 1.4});
+  }, [focusKey, flow.nodes]);
+
+  function exportGraph() {
+    if (!view) return;
+    const content = JSON.stringify(
+      {
+        baseId,
+        nodes: view.nodes,
+        edges: view.edges,
+        layout: readStoredLayout(baseId),
+      },
+      null,
+      2,
+    );
+    downloadText(content, `knowledge-graph-${baseId}.json`, "application/json;charset=utf-8");
+  }
+
+  function resetLayout() {
+    try {
+      window.localStorage.removeItem(`prism.knowledge.graph.layout.${baseId}`);
+    } catch {
+      // 忽略浏览器存储不可用。
+    }
+    setLayoutVersion((value) => value + 1);
+  }
 
   if (loading) {
     return <small className="muted">{t("正在加载图谱…")}</small>;
@@ -144,6 +242,24 @@ export function KnowledgeGraphCanvas({
   }
   return (
     <section className="knowledge-graph-canvas" aria-label={t("知识图谱画布")}>
+      <div className="knowledge-graph-canvas-toolbar">
+        <Button size="small" onClick={exportGraph}>
+          {t("导出 JSON")}
+        </Button>
+        <Button size="small" onClick={resetLayout}>
+          {t("重置布局")}
+        </Button>
+      </div>
+      {!!communityLegend.length && (
+        <div className="knowledge-graph-canvas-legend">
+          {communityLegend.map(([key, title]) => (
+            <span key={key}>
+              <i style={{background: communityColor(key)}} aria-hidden="true" />
+              {title}
+            </span>
+          ))}
+        </div>
+      )}
       <ReactFlow
         nodes={flow.nodes}
         edges={flow.edges}
@@ -153,9 +269,13 @@ export function KnowledgeGraphCanvas({
         minZoom={0.3}
         maxZoom={1.6}
         proOptions={{hideAttribution: true}}
+        onInit={(instance) => {
+          instanceRef.current = instance as unknown as typeof instanceRef.current;
+        }}
+        onNodeDragStop={(_, node) => saveNodePosition(baseId, node.id, node.position)}
         onNodeClick={(_, node) => {
           const label = String(node.data.label ?? "");
-          if (label) onEntitySelect?.(label);
+          if (label) onEntitySelect?.(label, node.id);
         }}
       >
         <Background />

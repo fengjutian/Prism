@@ -542,11 +542,7 @@ class ToolGateway:
                             limit=8,
                             principal=principal,
                         )
-                        if (
-                            graph_payload["facts"]
-                            or graph_payload["chunks"]
-                            or graph_payload["communities"]
-                        ):
+                        if graph_payload["facts"] or graph_payload["chunks"] or graph_payload["communities"]:
                             result["graph"] = graph_payload
             elif tool.execution_type == "builtin" and tool.name == SPAWN_TOOL_NAME:
                 # 子代理不是普通工具实现：它要派生一次完整运行（自己的会话与 Run）

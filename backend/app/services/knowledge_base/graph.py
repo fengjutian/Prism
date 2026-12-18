@@ -94,11 +94,7 @@ def _visible_document_ids(
         statement = statement.where(KnowledgeDocument.created_at >= created_after)
     if created_before is not None:
         statement = statement.where(KnowledgeDocument.created_at <= created_before)
-    return {
-        row.id
-        for row in db.execute(statement).all()
-        if not sensitivity.exceeds(row.sensitivity, allowed)
-    }
+    return {row.id for row in db.execute(statement).all() if not sensitivity.exceeds(row.sensitivity, allowed)}
 
 
 def _fuzzy_seed_keys(
@@ -175,7 +171,11 @@ def _community_map(
         if sensitivity.exceeds(row.sensitivity, allowed_level):
             continue
         document_ids = {str(item) for item in (row.document_ids or [])}
-        if allowed_document_ids is not None and document_ids and not document_ids.intersection(allowed_document_ids):
+        if (
+            allowed_document_ids is not None
+            and document_ids
+            and not document_ids.intersection(allowed_document_ids)
+        ):
             continue
         for entity_key in row.entity_keys or []:
             mapping[str(entity_key)] = (row.community_key, row.title)
@@ -357,9 +357,7 @@ def graph_stats(
         KnowledgeGraphDocument.knowledge_base_id == base_id
     )
     if allowed_ids is not None:
-        states_statement = states_statement.where(
-            KnowledgeGraphDocument.document_id.in_(allowed_ids)
-        )
+        states_statement = states_statement.where(KnowledgeGraphDocument.document_id.in_(allowed_ids))
     states = list(db.scalars(states_statement).all())
     document_statement = select(func.count(KnowledgeDocument.id)).where(
         KnowledgeDocument.knowledge_base_id == base_id,
@@ -372,9 +370,7 @@ def graph_stats(
         KnowledgeGraphEntity.knowledge_base_id == base_id
     )
     if allowed_ids is not None:
-        entity_statement = entity_statement.where(
-            KnowledgeGraphEntity.document_id.in_(allowed_ids)
-        )
+        entity_statement = entity_statement.where(KnowledgeGraphEntity.document_id.in_(allowed_ids))
     entity_count = db.scalar(entity_statement) or 0
     relation_statement = (
         select(
@@ -386,12 +382,8 @@ def graph_stats(
         .distinct()
     )
     if allowed_ids is not None:
-        relation_statement = relation_statement.where(
-            KnowledgeGraphRelation.document_id.in_(allowed_ids)
-        )
-    relation_count = (
-        db.scalar(select(func.count()).select_from(relation_statement.subquery())) or 0
-    )
+        relation_statement = relation_statement.where(KnowledgeGraphRelation.document_id.in_(allowed_ids))
+    relation_count = db.scalar(select(func.count()).select_from(relation_statement.subquery())) or 0
     return {
         "built": bool(states),
         "documents_total": int(document_total),
@@ -473,9 +465,7 @@ def graph_view(
             ),
         )
         if allowed_ids is not None:
-            relation_statement = relation_statement.where(
-                KnowledgeGraphRelation.document_id.in_(allowed_ids)
-            )
+            relation_statement = relation_statement.where(KnowledgeGraphRelation.document_id.in_(allowed_ids))
         relations = db.scalars(relation_statement).all()
         for relation in relations:
             pair = (relation.source_key, relation.target_key)
@@ -547,19 +537,13 @@ def graph_search(
     rows = db.execute(entity_statement.group_by(KnowledgeGraphEntity.name_key)).all()
     names = {row.name_key: row.name or row.name_key for row in rows}
     aliases = graph_aliases.resolve_map(db, base_id)
-    expanded = {
-        row.name_key
-        for row in rows
-        if len(row.name_key) >= 2 and row.name_key in text
-    }
+    expanded = {row.name_key for row in rows if len(row.name_key) >= 2 and row.name_key in text}
     for alias_key, (canonical_key, _canonical_name) in aliases.items():
         if alias_key in text or canonical_key in text:
             expanded.add(alias_key)
             expanded.add(canonical_key)
     if len(expanded) < MAX_SEEDS:
-        expanded.update(
-            _fuzzy_seed_keys(rows, text, expanded, MAX_SEEDS - len(expanded))
-        )
+        expanded.update(_fuzzy_seed_keys(rows, text, expanded, MAX_SEEDS - len(expanded)))
     if not expanded:
         expanded.update(_vector_seed_keys(rows, text, expanded, MAX_SEEDS))
     seeds = sorted(expanded, key=lambda key: (-len(key), key))[:MAX_SEEDS]
@@ -580,9 +564,7 @@ def graph_search(
                 ),
             )
             if allowed_ids is not None:
-                relation_statement = relation_statement.where(
-                    KnowledgeGraphRelation.document_id.in_(allowed_ids)
-                )
+                relation_statement = relation_statement.where(KnowledgeGraphRelation.document_id.in_(allowed_ids))
             if label_filter:
                 relation_statement = relation_statement.where(
                     func.lower(KnowledgeGraphRelation.label).in_(sorted(label_filter))
@@ -597,11 +579,7 @@ def graph_search(
                 if relation.id in selected:
                     continue
                 selected[relation.id] = (relation, hop)
-                other = (
-                    relation.target_key
-                    if relation.source_key in frontier
-                    else relation.source_key
-                )
+                other = relation.target_key if relation.source_key in frontier else relation.source_key
                 if other not in visited_nodes:
                     visited_nodes.add(other)
                     if hop < hops:
@@ -659,9 +637,7 @@ def graph_search(
     chunk_map = {chunk["chunk_id"]: chunk for chunk in chunks}
     for community in communities:
         community["chunks"] = [
-            chunk_map[chunk_id]
-            for chunk_id in community.get("chunk_ids", [])
-            if chunk_id in chunk_map
+            chunk_map[chunk_id] for chunk_id in community.get("chunk_ids", []) if chunk_id in chunk_map
         ]
     matched = [
         {
@@ -729,9 +705,7 @@ def graph_entity(
             .group_by(KnowledgeGraphEntity.name_key)
         )
         if allowed_ids is not None:
-            entity_statement = entity_statement.where(
-                KnowledgeGraphEntity.document_id.in_(allowed_ids)
-            )
+            entity_statement = entity_statement.where(KnowledgeGraphEntity.document_id.in_(allowed_ids))
         row = db.execute(entity_statement).first()
         if row is not None:
             key = candidate
@@ -746,14 +720,12 @@ def graph_entity(
         ),
     )
     if allowed_ids is not None:
-        relation_statement = relation_statement.where(
-            KnowledgeGraphRelation.document_id.in_(allowed_ids)
-        )
+        relation_statement = relation_statement.where(KnowledgeGraphRelation.document_id.in_(allowed_ids))
     relations = list(
         db.scalars(
-            relation_statement.order_by(
-                KnowledgeGraphRelation.strength.desc(), KnowledgeGraphRelation.id
-            ).limit(50)
+            relation_statement.order_by(KnowledgeGraphRelation.strength.desc(), KnowledgeGraphRelation.id).limit(
+                50
+            )
         ).all()
     )
     endpoint_keys = {key}
@@ -772,21 +744,14 @@ def graph_entity(
         .group_by(KnowledgeGraphEntity.name_key)
     )
     if allowed_ids is not None:
-        names_statement = names_statement.where(
-            KnowledgeGraphEntity.document_id.in_(allowed_ids)
-        )
-    names = {
-        item.name_key: item.name or item.name_key
-        for item in db.execute(names_statement).all()
-    }
+        names_statement = names_statement.where(KnowledgeGraphEntity.document_id.in_(allowed_ids))
+    names = {item.name_key: item.name or item.name_key for item in db.execute(names_statement).all()}
     chunk_statement = select(KnowledgeGraphEntity.chunk_id).where(
         KnowledgeGraphEntity.knowledge_base_id == base_id,
         KnowledgeGraphEntity.name_key == key,
     )
     if allowed_ids is not None:
-        chunk_statement = chunk_statement.where(
-            KnowledgeGraphEntity.document_id.in_(allowed_ids)
-        )
+        chunk_statement = chunk_statement.where(KnowledgeGraphEntity.document_id.in_(allowed_ids))
     chunk_ids = set(db.scalars(chunk_statement).all())
     chunk_ids.update(relation.chunk_id for relation in relations)
     return {

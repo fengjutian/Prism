@@ -4,8 +4,11 @@ import type {
   KnowledgeBase,
   KnowledgeDocument,
   KnowledgeGraphAlias,
+  KnowledgeGraphAliasPreview,
+  KnowledgeGraphAliasSuggestion,
   KnowledgeGraphCommunity,
   KnowledgeGraphEntityDetail,
+  KnowledgeGraphSearchOptions,
   KnowledgeGraphSearchResponse,
   KnowledgeGraphStatus,
   KnowledgeGraphView,
@@ -221,11 +224,19 @@ export const knowledgeApi = {
       `/knowledge-bases/${encodeURIComponent(baseId)}/graph/build`,
       {method: "POST"},
     ),
-  searchKnowledgeGraph: (baseId: string, query: string, limit = 8) =>
-    request<KnowledgeGraphSearchResponse>(`/knowledge-bases/${encodeURIComponent(baseId)}/graph/search`, {
-      method: "POST",
-      body: JSON.stringify({query, limit}),
-    }),
+  searchKnowledgeGraph: (
+    baseId: string,
+    query: string,
+    limit = 8,
+    options: KnowledgeGraphSearchOptions = {},
+  ) =>
+    request<KnowledgeGraphSearchResponse>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/graph/search`,
+      {
+        method: "POST",
+        body: JSON.stringify({query, limit, ...options}),
+      },
+    ),
   knowledgeGraphEntity: (baseId: string, name: string) =>
     request<KnowledgeGraphEntityDetail>(
       `/knowledge-bases/${encodeURIComponent(baseId)}/graph/entities?${new URLSearchParams({name})}`,
@@ -243,6 +254,21 @@ export const knowledgeApi = {
     ),
   knowledgeGraphAliases: (baseId: string) =>
     request<KnowledgeGraphAlias[]>(`/knowledge-bases/${encodeURIComponent(baseId)}/graph/aliases`),
+  suggestKnowledgeGraphAliases: (baseId: string, name: string, includeVector = true) =>
+    request<KnowledgeGraphAliasSuggestion[]>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/graph/aliases/suggestions?${new URLSearchParams({
+        name,
+        include_vector: String(includeVector),
+      })}`,
+    ),
+  previewKnowledgeGraphAlias: (baseId: string, aliasName: string, canonicalName: string) =>
+    request<KnowledgeGraphAliasPreview>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/graph/aliases/preview`,
+      {
+        method: "POST",
+        body: JSON.stringify({alias_name: aliasName, canonical_name: canonicalName}),
+      },
+    ),
   upsertKnowledgeGraphAlias: (baseId: string, aliasName: string, canonicalName: string) =>
     request<KnowledgeGraphAlias>(`/knowledge-bases/${encodeURIComponent(baseId)}/graph/aliases`, {
       method: "POST",

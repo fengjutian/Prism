@@ -4,6 +4,8 @@ import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {
   KnowledgeGraphAlias,
+  KnowledgeGraphAliasPreview,
+  KnowledgeGraphAliasSuggestion,
   KnowledgeGraphCommunity,
   KnowledgeGraphEntityDetail,
   KnowledgeGraphSearchResponse,
@@ -27,6 +29,10 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
   const [aliasName, setAliasName] = useState("");
   const [canonicalName, setCanonicalName] = useState("");
   const [savingAlias, setSavingAlias] = useState(false);
+  const [aliasSuggestions, setAliasSuggestions] = useState<KnowledgeGraphAliasSuggestion[]>([]);
+  const [aliasPreview, setAliasPreview] = useState<KnowledgeGraphAliasPreview | null>(null);
+  const [checkingAlias, setCheckingAlias] = useState(false);
+  const [focusKey, setFocusKey] = useState("");
 
   const loadStatus = useCallback(async () => {
     try {
@@ -60,6 +66,9 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
     setStatus(null);
     setCommunities([]);
     setAliases([]);
+    setAliasSuggestions([]);
+    setAliasPreview(null);
+    setFocusKey("");
     setLoading(true);
     void loadStatus();
     void loadCommunities();
@@ -118,12 +127,41 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
       await api.upsertKnowledgeGraphAlias(baseId, alias, canonical);
       setAliasName("");
       setCanonicalName("");
+      setAliasSuggestions([]);
+      setAliasPreview(null);
       await loadAliases();
       await loadStatus();
     } catch (err) {
       onError(err);
     } finally {
       setSavingAlias(false);
+    }
+  }
+
+  async function findAliasSuggestions() {
+    const alias = aliasName.trim();
+    if (!alias || checkingAlias) return;
+    setCheckingAlias(true);
+    try {
+      setAliasSuggestions(await api.suggestKnowledgeGraphAliases(baseId, alias));
+    } catch (err) {
+      onError(err);
+    } finally {
+      setCheckingAlias(false);
+    }
+  }
+
+  async function previewAlias() {
+    const alias = aliasName.trim();
+    const canonical = canonicalName.trim();
+    if (!alias || !canonical || checkingAlias) return;
+    setCheckingAlias(true);
+    try {
+      setAliasPreview(await api.previewKnowledgeGraphAlias(baseId, alias, canonical));
+    } catch (err) {
+      onError(err);
+    } finally {
+      setCheckingAlias(false);
     }
   }
 
@@ -147,7 +185,9 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
     setSearching(true);
     setEntityDetail(null);
     try {
-      setResult(await api.searchKnowledgeGraph(baseId, text));
+      const next = await api.searchKnowledgeGraph(baseId, text);
+      setResult(next);
+      setFocusKey(next.entities[0]?.id ?? "");
     } catch (err) {
       onError(err);
     } finally {
@@ -165,6 +205,11 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
     } finally {
       setEntityLoading(false);
     }
+  }
+
+  function openEntity(name: string, key: string) {
+    setFocusKey(key);
+    void loadEntity(name);
   }
 
   const percent = job
@@ -209,7 +254,9 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
         <KnowledgeGraphCanvas
           baseId={baseId}
           refreshKey={`${status.job?.id ?? ""}:${status.job?.finished_at ?? ""}`}
+          focusKey={focusKey}
           onError={onError}
+          onEntitySelect={(name, key) => openEntity(name, key)}
         />
       )}
       {working && job && <Progress percent={percent} size="small" />}
@@ -253,39 +300,11 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
                   size="small"
                   type={entityDetail?.entity.id === entity.id ? "primary" : "default"}
                   disabled={entityLoading}
-                  onClick={() => void loadEntity(entity.name)}
+                  onClick={() => openEntity(entity.name, entity.id)}
                 >
                   {entity.name}
                 </Button>
               ))}
-            </div>
-          )}
-          {entityDetail && (
-            <div className="knowledge-graph-entity">
-              <strong>{entityDetail.entity.name}</strong>
-              <small className="muted">
-                {entityDetail.entity.type} · {t("提及 {0} 次", entityDetail.entity.mentions)}
-              </small>
-              {entityDetail.entity.description && <p>{entityDetail.entity.description}</p>}
-              {!!entityDetail.relations.length && (
-                <ul>
-                  {entityDetail.relations.map((relation) => (
-                    <li key={`${relation.source}-${relation.target}-${relation.label}`}>
-                      {relation.source} → {relation.label} → {relation.target}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {!!entityDetail.chunks.length && (
-                <ul>
-                  {entityDetail.chunks.map((chunk) => (
-                    <li key={chunk.chunk_id}>
-                      <strong>{chunk.document}</strong>
-                      <span>{chunk.text}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </div>
           )}
           {!!result.facts.length && (
@@ -307,6 +326,34 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
           )}
           {!result.facts.length && !result.chunks.length && (
             <small className="muted">{t("没有命中图谱实体。")}</small>
+          )}
+        </div>
+      )}
+      {entityDetail && (
+        <div className="knowledge-graph-entity">
+          <strong>{entityDetail.entity.name}</strong>
+          <small className="muted">
+            {entityDetail.entity.type} · {t("提及 {0} 次", entityDetail.entity.mentions)}
+          </small>
+          {entityDetail.entity.description && <p>{entityDetail.entity.description}</p>}
+          {!!entityDetail.relations.length && (
+            <ul>
+              {entityDetail.relations.map((relation) => (
+                <li key={`${relation.source}-${relation.target}-${relation.label}`}>
+                  {relation.source} → {relation.label} → {relation.target}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!!entityDetail.chunks.length && (
+            <ul>
+              {entityDetail.chunks.map((chunk) => (
+                <li key={chunk.chunk_id}>
+                  <strong>{chunk.document}</strong>
+                  <span>{chunk.text}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}
@@ -379,6 +426,58 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
             {t("添加别名")}
           </Button>
         </form>
+        <div className="knowledge-graph-alias-actions">
+          <Button
+            type="button"
+            size="small"
+            loading={checkingAlias}
+            disabled={checkingAlias || !aliasName.trim()}
+            onClick={() => void findAliasSuggestions()}
+          >
+            {t("查找相似")}
+          </Button>
+          <Button
+            type="button"
+            size="small"
+            loading={checkingAlias}
+            disabled={checkingAlias || !aliasName.trim() || !canonicalName.trim()}
+            onClick={() => void previewAlias()}
+          >
+            {t("合并预览")}
+          </Button>
+        </div>
+        {!!aliasSuggestions.length && (
+          <div className="knowledge-graph-alias-suggestions">
+            <small className="muted">{t("相似实体（分数越高越可能同名）")}</small>
+            <div className="knowledge-graph-entities">
+              {aliasSuggestions.map((suggestion) => (
+                <Button
+                  key={suggestion.name_key}
+                  size="small"
+                  disabled={checkingAlias}
+                  onClick={() => {
+                    setCanonicalName(suggestion.name);
+                    setAliasPreview(null);
+                  }}
+                >
+                  {suggestion.name} ({suggestion.score})
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
+        {aliasPreview && (
+          <small className="muted">
+            {t(
+              "合并预览：{0} 次提及、{1} 条关系会归并；{2} 条关系将变成自环；影响 {3} 篇文档。",
+              aliasPreview.alias_mentions,
+              aliasPreview.alias_relations,
+              aliasPreview.self_loops,
+              aliasPreview.document_count,
+            )}
+            {aliasPreview.would_create_cycle ? ` ${t("会形成循环，无法保存。")}` : ""}
+          </small>
+        )}
         {!!aliases.length && (
           <ul className="knowledge-graph-alias-list">
             {aliases.map((alias) => (
