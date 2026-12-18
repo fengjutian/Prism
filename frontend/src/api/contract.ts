@@ -42,7 +42,6 @@ import type {
   ConversationVersion,
   CrawlFile,
   CrawlJob,
-  CrawlJobDetail,
   CrawlPage,
   CronJob,
   DegradationReport,
@@ -71,6 +70,21 @@ import type {
   KnowledgeDocumentText,
   KnowledgeFolder,
   KnowledgeFolderSyncEntry,
+  KnowledgeGraphAlias,
+  KnowledgeGraphAliasPreview,
+  KnowledgeGraphAliasSuggestion,
+  KnowledgeGraphChunk,
+  KnowledgeGraphCommunity,
+  KnowledgeGraphEdge,
+  KnowledgeGraphEntity,
+  KnowledgeGraphEntityDetail,
+  KnowledgeGraphJob,
+  KnowledgeGraphNode,
+  KnowledgeGraphRelation,
+  KnowledgeGraphSearchResponse,
+  KnowledgeGraphStats,
+  KnowledgeGraphStatus,
+  KnowledgeGraphView,
   KnowledgePassage,
   KnowledgeSearchDiagnostics,
   KnowledgeSearchHit,
@@ -87,6 +101,7 @@ import type {
   MemoryEvidence,
   MemoryToken,
   Message,
+  MessageAttachmentRead,
   MessageCitation,
   ModelCapabilities,
   OcrStatus,
@@ -126,6 +141,7 @@ import type {
   TerminalSessionCommand,
   TerminalSessionFile,
   Tool,
+  ToolInvocation,
   UsageBucket,
   UsageOverview,
   UserGroup,
@@ -182,7 +198,6 @@ type _ConversationVersion = Expect<Extends<DeepDefined<S["ConversationVersionRea
 type _CrawlFile = Expect<Extends<DeepDefined<S["CrawlFileRead"]>, CrawlFile>>;
 type _CrawlJob = Expect<Extends<DeepDefined<S["CrawlJobRead"]>, CrawlJob>>;
 type _CrawlPage = Expect<Extends<DeepDefined<S["CrawlPageRead"]>, CrawlPage>>;
-type _CrawlJobDetail = Expect<Extends<DeepDefined<S["CrawlJobDetail"]>, CrawlJobDetail>>;
 type _CronJob = Expect<Extends<DeepDefined<S["CronJobRead"]>, CronJob>>;
 type _DegradationReport = Expect<Extends<DeepDefined<S["DegradationReportRead"]>, DegradationReport>>;
 type _EgressDestination = Expect<Extends<DeepDefined<S["EgressDestinationRead"]>, EgressDestination>>;
@@ -210,6 +225,21 @@ type _KnowledgeDocumentMetadata = Expect<Extends<DeepDefined<S["KnowledgeDocumen
 type _KnowledgeDocumentText = Expect<Extends<DeepDefined<S["KnowledgeDocumentTextRead"]>, KnowledgeDocumentText>>;
 type _KnowledgeFolder = Expect<Extends<DeepDefined<S["KnowledgeFolderRead"]>, KnowledgeFolder>>;
 type _KnowledgeFolderSyncEntry = Expect<Extends<DeepDefined<S["KnowledgeFolderSyncEntry"]>, KnowledgeFolderSyncEntry>>;
+type _KnowledgeGraphAlias = Expect<Extends<DeepDefined<S["KnowledgeGraphAliasRead"]>, KnowledgeGraphAlias>>;
+type _KnowledgeGraphAliasPreview = Expect<Extends<DeepDefined<S["KnowledgeGraphAliasPreview"]>, KnowledgeGraphAliasPreview>>;
+type _KnowledgeGraphAliasSuggestion = Expect<Extends<DeepDefined<S["KnowledgeGraphAliasSuggestion"]>, KnowledgeGraphAliasSuggestion>>;
+type _KnowledgeGraphChunk = Expect<Extends<DeepDefined<S["KnowledgeGraphChunkRead"]>, KnowledgeGraphChunk>>;
+type _KnowledgeGraphCommunity = Expect<Extends<DeepDefined<S["KnowledgeGraphCommunityRead"]>, KnowledgeGraphCommunity>>;
+type _KnowledgeGraphEdge = Expect<Extends<DeepDefined<S["KnowledgeGraphEdge"]>, KnowledgeGraphEdge>>;
+type _KnowledgeGraphEntity = Expect<Extends<DeepDefined<S["KnowledgeGraphEntityRead"]>, KnowledgeGraphEntity>>;
+type _KnowledgeGraphEntityDetail = Expect<Extends<DeepDefined<S["KnowledgeGraphEntityDetail"]>, KnowledgeGraphEntityDetail>>;
+type _KnowledgeGraphJob = Expect<Extends<DeepDefined<S["KnowledgeGraphJobRead"]>, KnowledgeGraphJob>>;
+type _KnowledgeGraphNode = Expect<Extends<DeepDefined<S["KnowledgeGraphNode"]>, KnowledgeGraphNode>>;
+type _KnowledgeGraphRelation = Expect<Extends<DeepDefined<S["KnowledgeGraphRelationRead"]>, KnowledgeGraphRelation>>;
+type _KnowledgeGraphSearchResponse = Expect<Extends<DeepDefined<S["KnowledgeGraphSearchResponse"]>, KnowledgeGraphSearchResponse>>;
+type _KnowledgeGraphStats = Expect<Extends<DeepDefined<S["KnowledgeGraphStats"]>, KnowledgeGraphStats>>;
+type _KnowledgeGraphStatus = Expect<Extends<DeepDefined<S["KnowledgeGraphStatus"]>, KnowledgeGraphStatus>>;
+type _KnowledgeGraphView = Expect<Extends<DeepDefined<S["KnowledgeGraphView"]>, KnowledgeGraphView>>;
 type _KnowledgePassage = Expect<Extends<DeepDefined<S["KnowledgePassage"]>, KnowledgePassage>>;
 type _KnowledgeSearchDiagnostics = Expect<Extends<DeepDefined<S["KnowledgeSearchDiagnostics"]>, KnowledgeSearchDiagnostics>>;
 type _KnowledgeSearchHit = Expect<Extends<DeepDefined<S["KnowledgeSearchHit"]>, KnowledgeSearchHit>>;
@@ -226,6 +256,7 @@ type _MemoryDetail = Expect<Extends<DeepDefined<S["MemoryDetailRead"]>, MemoryDe
 type _MemoryEvidence = Expect<Extends<DeepDefined<S["MemoryEvidenceRead"]>, MemoryEvidence>>;
 type _MemoryToken = Expect<Extends<DeepDefined<S["MemoryTokenRead"]>, MemoryToken>>;
 type _Message = Expect<Extends<DeepDefined<S["MessageRead"]>, Message>>;
+type _MessageAttachmentRead = Expect<Extends<DeepDefined<S["MessageAttachmentRead"]>, MessageAttachmentRead>>;
 type _MessageCitation = Expect<Extends<DeepDefined<S["MessageCitation"]>, MessageCitation>>;
 type _ModelCapabilities = Expect<Extends<DeepDefined<S["ModelCapabilities"]>, ModelCapabilities>>;
 type _OcrStatus = Expect<Extends<DeepDefined<S["OcrStatusRead"]>, OcrStatus>>;
@@ -265,6 +296,7 @@ type _TerminalSession = Expect<Extends<DeepDefined<S["TerminalSessionRead"]>, Te
 type _TerminalSessionCommand = Expect<Extends<DeepDefined<S["TerminalSessionCommand"]>, TerminalSessionCommand>>;
 type _TerminalSessionFile = Expect<Extends<DeepDefined<S["TerminalSessionFile"]>, TerminalSessionFile>>;
 type _Tool = Expect<Extends<DeepDefined<S["ToolRead"]>, Tool>>;
+type _ToolInvocation = Expect<Extends<DeepDefined<S["ToolInvocationRead"]>, ToolInvocation>>;
 type _UsageBucket = Expect<Extends<DeepDefined<S["UsageBucketRead"]>, UsageBucket>>;
 type _UsageOverview = Expect<Extends<DeepDefined<S["UsageOverviewRead"]>, UsageOverview>>;
 type _UserGroup = Expect<Extends<DeepDefined<S["UserGroupRead"]>, UserGroup>>;

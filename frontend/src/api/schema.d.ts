@@ -184,6 +184,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversations/{conversation_id}/messages/{message_id}/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Message Attachment
+         * @description 下载聊天附件的原始文件；读取权限跟消息所在会话一致。
+         */
+        get: operations["download_message_attachment_api_v1_conversations__conversation_id__messages__message_id__attachments__attachment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/conversations/{conversation_id}/messages/stream": {
         parameters: {
             query?: never;
@@ -2676,6 +2696,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/terminal/exec/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stream Exec Command */
+        post: operations["stream_exec_command_api_v1_terminal_exec_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terminal/sessions": {
         parameters: {
             query?: never;
@@ -2723,6 +2760,23 @@ export interface paths {
         put?: never;
         /** Exec Session Command */
         post: operations["exec_session_command_api_v1_terminal_sessions__session_id__exec_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/terminal/sessions/{session_id}/exec/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stream Exec Session Command */
+        post: operations["stream_exec_session_command_api_v1_terminal_sessions__session_id__exec_stream_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4808,6 +4862,228 @@ export interface paths {
         patch: operations["move_document_api_v1_knowledge_bases__base_id__documents__document_id__folder_patch"];
         trace?: never;
     };
+    "/api/v1/knowledge-bases/{base_id}/documents/{document_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Document */
+        post: operations["move_document_api_v1_knowledge_bases__base_id__documents__document_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/folders/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Folder */
+        post: operations["move_folder_api_v1_knowledge_bases__base_id__folders_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build Graph */
+        post: operations["build_graph_api_v1_knowledge_bases__base_id__graph_build_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Graph Status */
+        get: operations["graph_status_api_v1_knowledge_bases__base_id__graph_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Graph View */
+        get: operations["graph_view_api_v1_knowledge_bases__base_id__graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Graph Search */
+        post: operations["graph_search_api_v1_knowledge_bases__base_id__graph_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Graph Entity */
+        get: operations["graph_entity_api_v1_knowledge_bases__base_id__graph_entities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Graph Aliases */
+        get: operations["list_graph_aliases_api_v1_knowledge_bases__base_id__graph_aliases_get"];
+        put?: never;
+        /** Upsert Graph Alias */
+        post: operations["upsert_graph_alias_api_v1_knowledge_bases__base_id__graph_aliases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph/aliases/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest Graph Aliases */
+        get: operations["suggest_graph_aliases_api_v1_knowledge_bases__base_id__graph_aliases_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph/aliases/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Graph Alias */
+        post: operations["preview_graph_alias_api_v1_knowledge_bases__base_id__graph_aliases_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph/aliases/{alias_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Graph Alias */
+        delete: operations["delete_graph_alias_api_v1_knowledge_bases__base_id__graph_aliases__alias_key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph/communities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Graph Communities */
+        get: operations["list_graph_communities_api_v1_knowledge_bases__base_id__graph_communities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge-bases/{base_id}/graph/communities/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build Graph Communities */
+        post: operations["build_graph_communities_api_v1_knowledge_bases__base_id__graph_communities_build_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/knowledge-ocr-status": {
         parameters: {
             query?: never;
@@ -5193,8 +5469,8 @@ export interface paths {
          * Quota
          * @description 当前调用方实际适用的配额。
          *
-         *     作用域回退是 key → tenant → global：没有 key 的内部调用
-         *     （定时任务、记忆提炼）会落到租户配额上，而不是「无配额放行」。
+         *     作用域回退是 key → user → agent → tenant → global：没有 key 的内部调用
+         *     （定时任务、记忆提炼）会落到 user / agent / 租户配额上，而不是「无配额放行」。
          */
         get: operations["quota_api_v1_usage_quota_get"];
         put?: never;
@@ -5326,7 +5602,7 @@ export interface paths {
         };
         /**
          * Quota Status
-         * @description 当前调用方实际适用的配额（key → tenant → global 回退后的结果）。
+         * @description 当前调用方实际适用的配额（key → user → agent → tenant → global 回退后的结果）。
          */
         get: operations["quota_status_api_v1_gateway_quota_get"];
         put?: never;
@@ -5850,6 +6126,26 @@ export interface paths {
          *     返回 202：任务已受理，完成与否看任务状态。
          */
         post: operations["create_model_download_api_v1_model_downloads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/model-downloads/onnx/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Onnx Download Catalog
+         * @description 可一键下载的 ONNX 嵌入模型；只列经过挑选的目录项，不接受任意 URL。
+         */
+        get: operations["list_onnx_download_catalog_api_v1_model_downloads_onnx_catalog_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7444,6 +7740,11 @@ export interface components {
             directory_guard_enabled?: boolean | null;
             /** Local Directory Access */
             local_directory_access?: ("deny" | "read" | "edit") | null;
+            /**
+             * Refresh Local Directory Grant
+             * @default false
+             */
+            refresh_local_directory_grant: boolean;
             /** Persona Code */
             persona_code?: string | null;
             /** Tool Names */
@@ -8768,25 +9069,6 @@ export interface components {
             /** Restored From */
             restored_from: string;
         };
-        /** CrawlPageRead */
-        CrawlPageRead: {
-            url: string;
-            /** Final Url */
-            final_url?: string;
-            status: string;
-            /** Title */
-            title?: string;
-            /** Http Status */
-            http_status?: number;
-            /** Error */
-            error?: string;
-            /** Depth */
-            depth?: number;
-            /** Html Path */
-            html_path?: string;
-            /** Text Path */
-            text_path?: string;
-        };
         /** CrawlFileRead */
         CrawlFileRead: {
             /** Path */
@@ -8921,6 +9203,48 @@ export interface components {
             started_at?: string | null;
             /** Finished At */
             finished_at?: string | null;
+        };
+        /** CrawlPageRead */
+        CrawlPageRead: {
+            /** Url */
+            url: string;
+            /**
+             * Final Url
+             * @default
+             */
+            final_url: string;
+            /** Status */
+            status: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Http Status
+             * @default 0
+             */
+            http_status: number;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /**
+             * Depth
+             * @default 0
+             */
+            depth: number;
+            /**
+             * Html Path
+             * @default
+             */
+            html_path: string;
+            /**
+             * Text Path
+             * @default
+             */
+            text_path: string;
         };
         /** CronJobCreate */
         CronJobCreate: {
@@ -10159,6 +10483,19 @@ export interface components {
             /** Sensitivity */
             sensitivity?: ("L1" | "L2" | "L3" | "L4") | null;
         };
+        /**
+         * KnowledgeDocumentMove
+         * @description 把一篇文档移动到目标知识库的指定目录（同一知识库也可用于改目录）。
+         */
+        KnowledgeDocumentMove: {
+            /** Target Base Id */
+            target_base_id: string;
+            /**
+             * Folder Path
+             * @default
+             */
+            folder_path: string;
+        };
         /** KnowledgeDocumentRead */
         KnowledgeDocumentRead: {
             /**
@@ -10262,6 +10599,42 @@ export interface components {
             /** Revision */
             revision: string;
         };
+        /**
+         * KnowledgeFolderMove
+         * @description 把源库的一个文件夹（含子目录）移动到目标库的指定父目录下。
+         */
+        KnowledgeFolderMove: {
+            /** Path */
+            path: string;
+            /** Target Base Id */
+            target_base_id: string;
+            /**
+             * Target Folder Path
+             * @default
+             */
+            target_folder_path: string;
+        };
+        /** KnowledgeFolderMoveResult */
+        KnowledgeFolderMoveResult: {
+            /** Source Base Id */
+            source_base_id: string;
+            /** Target Base Id */
+            target_base_id: string;
+            /** Source Path */
+            source_path: string;
+            /** Target Path */
+            target_path: string;
+            /**
+             * Moved Documents
+             * @default 0
+             */
+            moved_documents: number;
+            /**
+             * Moved Folders
+             * @default 0
+             */
+            moved_folders: number;
+        };
         /** KnowledgeFolderPath */
         KnowledgeFolderPath: {
             /** Folder Path */
@@ -10296,6 +10669,418 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "unchanged";
+        };
+        /** KnowledgeGraphAliasCreate */
+        KnowledgeGraphAliasCreate: {
+            /** Alias Name */
+            alias_name: string;
+            /** Canonical Name */
+            canonical_name: string;
+        };
+        /** KnowledgeGraphAliasPreview */
+        KnowledgeGraphAliasPreview: {
+            /** Alias Name */
+            alias_name: string;
+            /** Canonical Name */
+            canonical_name: string;
+            /** Alias Key */
+            alias_key: string;
+            /** Canonical Key */
+            canonical_key: string;
+            /**
+             * Alias Mentions
+             * @default 0
+             */
+            alias_mentions: number;
+            /**
+             * Canonical Mentions
+             * @default 0
+             */
+            canonical_mentions: number;
+            /**
+             * Alias Relations
+             * @default 0
+             */
+            alias_relations: number;
+            /**
+             * Self Loops
+             * @default 0
+             */
+            self_loops: number;
+            /**
+             * Document Count
+             * @default 0
+             */
+            document_count: number;
+            /**
+             * Existing Alias
+             * @default false
+             */
+            existing_alias: boolean;
+            /**
+             * Existing Canonical Key
+             * @default
+             */
+            existing_canonical_key: string;
+            /**
+             * Would Create Cycle
+             * @default false
+             */
+            would_create_cycle: boolean;
+        };
+        /** KnowledgeGraphAliasRead */
+        KnowledgeGraphAliasRead: {
+            /** Id */
+            id: string;
+            /** Alias Name */
+            alias_name: string;
+            /** Canonical Name */
+            canonical_name: string;
+            /** Alias Key */
+            alias_key: string;
+            /** Canonical Key */
+            canonical_key: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** KnowledgeGraphAliasSuggestion */
+        KnowledgeGraphAliasSuggestion: {
+            /** Name */
+            name: string;
+            /** Name Key */
+            name_key: string;
+            /**
+             * Type
+             * @default other
+             */
+            type: string;
+            /**
+             * Mentions
+             * @default 0
+             */
+            mentions: number;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number;
+            /**
+             * Reason
+             * @default lexical
+             */
+            reason: string;
+        };
+        /** KnowledgeGraphChunkRead */
+        KnowledgeGraphChunkRead: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Document Id */
+            document_id: string;
+            /** Document */
+            document: string;
+            /** Seq */
+            seq: number;
+            /** Text */
+            text: string;
+        };
+        /** KnowledgeGraphCommunityRead */
+        KnowledgeGraphCommunityRead: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Community Key
+             * @default
+             */
+            community_key: string;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /**
+             * Entity Count
+             * @default 0
+             */
+            entity_count: number;
+            /**
+             * Relation Count
+             * @default 0
+             */
+            relation_count: number;
+            /**
+             * Sensitivity
+             * @default L1
+             */
+            sensitivity: string;
+            /**
+             * Level
+             * @default 0
+             */
+            level: number;
+            /**
+             * Parent Key
+             * @default
+             */
+            parent_key: string;
+            /**
+             * Entity Keys
+             * @default []
+             */
+            entity_keys: string[];
+            /**
+             * Document Ids
+             * @default []
+             */
+            document_ids: string[];
+            /**
+             * Chunk Ids
+             * @default []
+             */
+            chunk_ids: string[];
+            /**
+             * Score
+             * @default 0
+             */
+            score: number;
+            /**
+             * Chunks
+             * @default []
+             */
+            chunks: components["schemas"]["KnowledgeGraphChunkRead"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** KnowledgeGraphEdge */
+        KnowledgeGraphEdge: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Labels */
+            labels: string[];
+            /** Weight */
+            weight: number;
+        };
+        /** KnowledgeGraphEntityDetail */
+        KnowledgeGraphEntityDetail: {
+            entity: components["schemas"]["KnowledgeGraphEntityRead"];
+            /** Relations */
+            relations: components["schemas"]["KnowledgeGraphRelationRead"][];
+            /** Chunks */
+            chunks: components["schemas"]["KnowledgeGraphChunkRead"][];
+        };
+        /** KnowledgeGraphEntityRead */
+        KnowledgeGraphEntityRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Mentions
+             * @default 0
+             */
+            mentions: number;
+        };
+        /** KnowledgeGraphJobRead */
+        KnowledgeGraphJobRead: {
+            /** Id */
+            id: string;
+            /** Knowledge Base Id */
+            knowledge_base_id: string;
+            /**
+             * Kind
+             * @default graph
+             */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Total Documents */
+            total_documents: number;
+            /** Processed Documents */
+            processed_documents: number;
+            /** Total Chunks */
+            total_chunks: number;
+            /** Processed Chunks */
+            processed_chunks: number;
+            /** Entity Count */
+            entity_count: number;
+            /** Relation Count */
+            relation_count: number;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+        };
+        /** KnowledgeGraphNode */
+        KnowledgeGraphNode: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Mentions */
+            mentions: number;
+            /** Degree */
+            degree: number;
+            /**
+             * Community Key
+             * @default
+             */
+            community_key: string;
+            /**
+             * Community Title
+             * @default
+             */
+            community_title: string;
+        };
+        /** KnowledgeGraphRelationRead */
+        KnowledgeGraphRelationRead: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /** Label */
+            label: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Strength
+             * @default 5
+             */
+            strength: number;
+            /**
+             * Document Id
+             * @default
+             */
+            document_id: string;
+            /**
+             * Chunk Id
+             * @default
+             */
+            chunk_id: string;
+            /**
+             * Hop
+             * @default 1
+             */
+            hop: number;
+        };
+        /** KnowledgeGraphSearchRequest */
+        KnowledgeGraphSearchRequest: {
+            /** Query */
+            query: string;
+            /**
+             * Limit
+             * @default 8
+             */
+            limit: number;
+            /**
+             * Max Hops
+             * @default 2
+             */
+            max_hops: number;
+            /** Labels */
+            labels?: string[];
+            /**
+             * Category
+             * @default
+             */
+            category: string;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Document Id
+             * @default
+             */
+            document_id: string;
+            /** Created After */
+            created_after?: string | null;
+            /** Created Before */
+            created_before?: string | null;
+        };
+        /** KnowledgeGraphSearchResponse */
+        KnowledgeGraphSearchResponse: {
+            /** Entities */
+            entities: components["schemas"]["KnowledgeGraphEntityRead"][];
+            /** Relations */
+            relations: components["schemas"]["KnowledgeGraphRelationRead"][];
+            /** Chunks */
+            chunks: components["schemas"]["KnowledgeGraphChunkRead"][];
+            /**
+             * Facts
+             * @default []
+             */
+            facts: string[];
+            /**
+             * Communities
+             * @default []
+             */
+            communities: components["schemas"]["KnowledgeGraphCommunityRead"][];
+        };
+        /** KnowledgeGraphStats */
+        KnowledgeGraphStats: {
+            /** Built */
+            built: boolean;
+            /** Documents Total */
+            documents_total: number;
+            /** Documents Ready */
+            documents_ready: number;
+            /**
+             * Documents Partial
+             * @default 0
+             */
+            documents_partial: number;
+            /** Documents Pending */
+            documents_pending: number;
+            /** Documents Failed */
+            documents_failed: number;
+            /** Entities */
+            entities: number;
+            /** Relations */
+            relations: number;
+        };
+        /** KnowledgeGraphStatus */
+        KnowledgeGraphStatus: {
+            job?: components["schemas"]["KnowledgeGraphJobRead"] | null;
+            community_job?: components["schemas"]["KnowledgeGraphJobRead"] | null;
+            stats: components["schemas"]["KnowledgeGraphStats"];
+        };
+        /** KnowledgeGraphView */
+        KnowledgeGraphView: {
+            /** Nodes */
+            nodes: components["schemas"]["KnowledgeGraphNode"][];
+            /** Edges */
+            edges: components["schemas"]["KnowledgeGraphEdge"][];
         };
         /** KnowledgePassage */
         KnowledgePassage: {
@@ -10895,6 +11680,30 @@ export interface components {
             /** Data Base64 */
             data_base64: string;
         };
+        /**
+         * MessageAttachmentRead
+         * @description 消息附件元数据；原始文件走下载接口，不在这里塞 base64。
+         */
+        MessageAttachmentRead: {
+            /** Id */
+            id: string;
+            /** Filename */
+            filename: string;
+            /** Bytes */
+            bytes: number;
+            /** Chars */
+            chars: number;
+            /**
+             * Content Type
+             * @default
+             */
+            content_type: string;
+            /**
+             * Has Original
+             * @default false
+             */
+            has_original: boolean;
+        };
         /** MessageCitation */
         MessageCitation: {
             /** Label */
@@ -10933,6 +11742,8 @@ export interface components {
             content: string;
             /** Citations */
             citations?: components["schemas"]["MessageCitation"][];
+            /** Attachments */
+            attachments?: components["schemas"]["MessageAttachmentRead"][];
             /**
              * Created At
              * Format: date-time
@@ -10956,6 +11767,8 @@ export interface components {
              * @default false
              */
             rerank: boolean;
+            /** Max Input Tokens */
+            max_input_tokens?: number | null;
             /** Adapter */
             adapter?: ("openai_reasoning_effort" | "thinking" | "openrouter" | "anthropic_budget" | "dashscope" | "status_only" | "thinking_nested_effort") | null;
             /**
@@ -11032,6 +11845,35 @@ export interface components {
             description?: string | null;
             /** Version */
             version?: string | null;
+        };
+        /** OnnxDownloadFileRead */
+        OnnxDownloadFileRead: {
+            /** Filename */
+            filename: string;
+            /** Url */
+            url: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Sha256
+             * @default
+             */
+            sha256: string;
+        };
+        /** OnnxDownloadModelRead */
+        OnnxDownloadModelRead: {
+            /** Name */
+            name: string;
+            /** Display Name */
+            display_name: string;
+            /** Description */
+            description: string;
+            /** License */
+            license: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Files */
+            files: components["schemas"]["OnnxDownloadFileRead"][];
         };
         /**
          * OnnxModelRead
@@ -12035,7 +12877,7 @@ export interface components {
              * Scope Type
              * @enum {string}
              */
-            scope_type: "key" | "agent" | "tenant" | "global";
+            scope_type: "key" | "user" | "agent" | "tenant" | "global";
             /**
              * Scope Id
              * @default
@@ -13289,7 +14131,7 @@ export interface components {
              * Scope Type
              * @enum {string}
              */
-            scope_type: "key" | "agent" | "tenant" | "global";
+            scope_type: "key" | "user" | "agent" | "tenant" | "global";
             /**
              * Scope Id
              * @default
@@ -15034,6 +15876,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    download_message_attachment_api_v1_conversations__conversation_id__messages__message_id__attachments__attachment_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                conversation_id: string;
+                message_id: string;
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description 请求参数校验失败 */
             422: {
@@ -23907,6 +24794,97 @@ export interface operations {
             };
         };
     };
+    stream_exec_command_api_v1_terminal_exec_stream_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalExecRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话不存在 / 功能未启用 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话数或命令数达上限 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 命令不在白名单 / 含控制字符 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 隔离执行器未启用 */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 执行超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_sessions_api_v1_terminal_sessions_get: {
         parameters: {
             query?: never;
@@ -24278,6 +25256,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TerminalSessionExecResult"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话不存在 / 功能未启用 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 会话数或命令数达上限 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 命令不在白名单 / 含控制字符 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 隔离执行器未启用 */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 执行超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    stream_exec_session_command_api_v1_terminal_sessions__session_id__exec_stream_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalSessionExecRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/event-stream": unknown;
                 };
             };
             /** @description 未认证 */
@@ -32659,6 +33730,894 @@ export interface operations {
             };
         };
     };
+    move_document_api_v1_knowledge_bases__base_id__documents__document_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+                document_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeDocumentMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeDocumentRead"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    move_folder_api_v1_knowledge_bases__base_id__folders_move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeFolderMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeFolderMoveResult"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    build_graph_api_v1_knowledge_bases__base_id__graph_build_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphJobRead"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    graph_status_api_v1_knowledge_bases__base_id__graph_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphStatus"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    graph_view_api_v1_knowledge_bases__base_id__graph_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                search?: string;
+                category?: string;
+                source?: string;
+                document_id?: string;
+                created_after?: string | null;
+                created_before?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphView"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    graph_search_api_v1_knowledge_bases__base_id__graph_search_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeGraphSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphSearchResponse"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    graph_entity_api_v1_knowledge_bases__base_id__graph_entities_get: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphEntityDetail"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_graph_aliases_api_v1_knowledge_bases__base_id__graph_aliases_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphAliasRead"][];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    upsert_graph_alias_api_v1_knowledge_bases__base_id__graph_aliases_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeGraphAliasCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphAliasRead"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    suggest_graph_aliases_api_v1_knowledge_bases__base_id__graph_aliases_suggestions_get: {
+        parameters: {
+            query: {
+                name: string;
+                limit?: number;
+                include_vector?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphAliasSuggestion"][];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_graph_alias_api_v1_knowledge_bases__base_id__graph_aliases_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeGraphAliasCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphAliasPreview"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_graph_alias_api_v1_knowledge_bases__base_id__graph_aliases__alias_key__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+                alias_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_graph_communities_api_v1_knowledge_bases__base_id__graph_communities_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphCommunityRead"][];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    build_graph_communities_api_v1_knowledge_bases__base_id__graph_communities_build_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                base_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeGraphJobRead"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 参数非法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     get_ocr_status_api_v1_knowledge_ocr_status_get: {
         parameters: {
             query?: never;
@@ -36236,7 +38195,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Ollama 服务不可用 */
+            /** @description 模型下载源或 Ollama 服务不可用 */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -36317,7 +38276,84 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Ollama 服务不可用 */
+            /** @description 模型下载源或 Ollama 服务不可用 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_onnx_download_catalog_api_v1_model_downloads_onnx_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnnxDownloadModelRead"][];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 功能未启用或任务不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 状态不允许（只能重试失败的任务） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 模型名或下载类型不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 模型下载源或 Ollama 服务不可用 */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -36396,7 +38432,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Ollama 服务不可用 */
+            /** @description 模型下载源或 Ollama 服务不可用 */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -36475,7 +38511,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Ollama 服务不可用 */
+            /** @description 模型下载源或 Ollama 服务不可用 */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -36552,7 +38588,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Ollama 服务不可用 */
+            /** @description 模型下载源或 Ollama 服务不可用 */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -36629,7 +38665,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Ollama 服务不可用 */
+            /** @description 模型下载源或 Ollama 服务不可用 */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -36706,7 +38742,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Ollama 服务不可用 */
+            /** @description 模型下载源或 Ollama 服务不可用 */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -36783,7 +38819,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Ollama 服务不可用 */
+            /** @description 模型下载源或 Ollama 服务不可用 */
             502: {
                 headers: {
                     [name: string]: unknown;

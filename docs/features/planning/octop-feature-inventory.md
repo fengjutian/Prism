@@ -12,14 +12,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop（v1.0.3b9 / 1fad0751） | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 757 | 459 |
-| 后端代码行 | 195,068 | 92,831 |
-| API 端点 | 693（99 个路由文件） | 448（123 个文件、80 个 router） |
-| 前端 | dashboard（React）+ desktop + mobile | 267 个 ts/tsx、94,051 行、30 个视图 |
+| 后端 Python 文件 | 757 | 460 |
+| 后端代码行 | 195,068 | 94,139 |
+| API 端点 | 693（99 个路由文件） | 452（123 个文件、80 个 router） |
+| 前端 | dashboard（React）+ desktop + mobile | 268 个 ts/tsx、94,788 行、30 个视图 |
 | 内建工具 | 主仓 6 个插件目录（26 个内置插件已移出主仓） | 55 个（artifact.list / artifact.read / browser.capture_layout / browser.capture_state / browser.click / browser.dom_tree / browser.eval_js / browser.explain_click / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.inspect_assets / browser.navigate / browser.network_summary / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.set_viewport / browser.type / browser.wait / browser.wait_for_stable / current_time / desktop.backend_status / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.read_document / local_directory.stat / office.exec / spawn_subagent / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
-| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 222 个测试文件、3,066 个用例函数（参数化展开前）+ 75 条 Rust 单测 |
+| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 222 个测试文件、3,076 个用例函数（参数化展开前）+ 75 条 Rust 单测 |
 
-**结论先行**：后端代码是对方的 48%（195,068 vs 92,831 行，差 2.1 倍），API 端点 65%（693 vs 448），用例数 52%（5,853 vs 3,066）。
+**结论先行**：后端代码是对方的 48%（195,068 vs 94,139 行，差 2.1 倍），API 端点 65%（693 vs 452），用例数 53%（5,853 vs 3,076）。
 差距**不在产品内容**（旧口径「44% 是内容与生态」已随 v1.0.3b9 失效，见 §0.1），而在 Agent 运行时的广度、API 面与测试厚度——这三样只能逐条补，不能靠搬运。
 <!-- inventory-metrics:end -->
 
@@ -135,7 +135,7 @@
 | 权限门（哪些 Agent 可读） | `gate.py` | ✅ `allowed_agent_ids` allowlist，被拦按 policy_denied 处理 |
 | 索引任务队列 | `jobs.py` | ✅（见 [knowledge-index-queue.md](../knowledge/knowledge-index-queue.md)） |
 | 知识库工具（给模型用） | `tools.py` | ✅（`knowledge_search`，见 [knowledge-base.md](../knowledge/knowledge-base.md)） |
-| 知识图谱（实体/关系抽取、图谱检索、构建进度） | `infra/knowledge/graph*.py` | ✅ 显式构建、任务进度、实体/关系检索、片段缓存、自动重建、一跳邻居扩展、实体详情、按文档敏感度自动注入、实体别名、基础社区摘要、力导向画布，见 [knowledge-base.md](../knowledge/knowledge-base.md#知识图谱) |
+| 知识图谱（实体/关系抽取、图谱检索、构建进度） | `infra/knowledge/graph*.py` | ✅ 显式构建、任务进度、多跳/过滤检索、片段缓存、自动重建、实体详情、全链路敏感度过滤、实体别名/推荐/预览、社区摘要接入检索与引用、增量摘要、力导向画布交互，见 [knowledge-base.md](../knowledge/knowledge-base.md#知识图谱) |
 | 跨知识库移动文档与文件夹 | `infra/knowledge/service.py` | ✅ 文档/文件夹跨库移动，保持片段与索引、写审计，见 [knowledge-base.md](../knowledge/knowledge-base.md#跨知识库移动) |
 
 ## 6. 记忆

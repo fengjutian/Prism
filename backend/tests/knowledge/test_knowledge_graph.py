@@ -70,21 +70,23 @@ def _build_and_process(client, *, content: str = "预算管理需要财务复核
         job = graph.enqueue_graph_job(db, base["id"])
         db.commit()
         job_id = job.id
-        tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
+        base_row = db.get(KnowledgeBase, base["id"])
+        assert base_row is not None
+        tenant_id = base_row.tenant_id
     result = asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=_fake_extract))
     assert result["status"] == "succeeded", result
     with SessionLocal() as db:
-        job = db.get(KnowledgeGraphJob, job_id)
-        assert job is not None
+        job_row = db.get(KnowledgeGraphJob, job_id)
+        assert job_row is not None
         return base, {
-            "id": job.id,
-            "status": job.status,
-            "processed_documents": job.processed_documents,
-            "total_documents": job.total_documents,
-            "processed_chunks": job.processed_chunks,
-            "total_chunks": job.total_chunks,
-            "entity_count": job.entity_count,
-            "relation_count": job.relation_count,
+            "id": job_row.id,
+            "status": job_row.status,
+            "processed_documents": job_row.processed_documents,
+            "total_documents": job_row.total_documents,
+            "processed_chunks": job_row.processed_chunks,
+            "total_chunks": job_row.total_chunks,
+            "entity_count": job_row.entity_count,
+            "relation_count": job_row.relation_count,
         }
 
 
@@ -520,17 +522,13 @@ def test_graph_surfaces_filter_documents_by_sensitivity(client, monkeypatch):
                 graph_extract.ChunkEntity(name="机密项目", type="project", description=""),
                 graph_extract.ChunkEntity(name="并购", type="event", description=""),
             )
-            relation = graph_extract.ChunkRelation(
-                source="机密项目", target="并购", label="涉及", strength=8
-            )
+            relation = graph_extract.ChunkRelation(source="机密项目", target="并购", label="涉及", strength=8)
         else:
             entities = (
                 graph_extract.ChunkEntity(name="公开项目", type="project", description=""),
                 graph_extract.ChunkEntity(name="预算", type="concept", description=""),
             )
-            relation = graph_extract.ChunkRelation(
-                source="公开项目", target="预算", label="需要", strength=8
-            )
+            relation = graph_extract.ChunkRelation(source="公开项目", target="预算", label="需要", strength=8)
         return graph_extract.ChunkGraph(ordinal=ordinal, entities=entities, relations=(relation,))
 
     with SessionLocal() as db:
@@ -538,9 +536,10 @@ def test_graph_surfaces_filter_documents_by_sensitivity(client, monkeypatch):
         db.commit()
         job_id = job.id
         tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
-    assert asyncio.run(
-        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=extract)
-    )["status"] == "succeeded"
+    assert (
+        asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=extract))["status"]
+        == "succeeded"
+    )
 
     with SessionLocal() as db:
         principal = _principal_with_limit(db, "L2")
@@ -575,11 +574,7 @@ def test_community_summaries_are_sensitivity_filtered_and_injected(client, monke
                 graph_extract.ChunkEntity(name="机密项目", type="project", description=""),
                 graph_extract.ChunkEntity(name="并购", type="event", description=""),
             ),
-            relations=(
-                graph_extract.ChunkRelation(
-                    source="机密项目", target="并购", label="涉及", strength=8
-                ),
-            ),
+            relations=(graph_extract.ChunkRelation(source="机密项目", target="并购", label="涉及", strength=8),),
         )
 
     with SessionLocal() as db:
@@ -587,9 +582,10 @@ def test_community_summaries_are_sensitivity_filtered_and_injected(client, monke
         db.commit()
         job_id = job.id
         tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
-    assert asyncio.run(
-        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=extract)
-    )["status"] == "succeeded"
+    assert (
+        asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=extract))["status"]
+        == "succeeded"
+    )
     with SessionLocal() as db:
         job = graph.enqueue_community_job(db, base["id"])
         db.commit()
@@ -603,9 +599,9 @@ def test_community_summaries_are_sensitivity_filtered_and_injected(client, monke
 
     monkeypatch.setattr(graph_reports, "summarize_community", fake_community)
     monkeypatch.setattr(graph_reports, "summarize_global", fake_global)
-    assert asyncio.run(
-        graph_worker.process_graph_job(community_job_id, tenant_id=tenant_id)
-    )["status"] == "succeeded"
+    assert (
+        asyncio.run(graph_worker.process_graph_job(community_job_id, tenant_id=tenant_id))["status"] == "succeeded"
+    )
 
     with SessionLocal() as db:
         rows = graph_reports.list_communities(db, base["id"])
@@ -614,9 +610,7 @@ def test_community_summaries_are_sensitivity_filtered_and_injected(client, monke
         assert graph_reports.search_communities(db, base["id"], "机密项目")
         principal = _principal_with_limit(db, "L2")
         assert graph_reports.list_communities(db, base["id"], principal=principal) == []
-        assert graph_reports.search_communities(
-            db, base["id"], "机密项目", principal=principal
-        ) == []
+        assert graph_reports.search_communities(db, base["id"], "机密项目", principal=principal) == []
 
     monkeypatch.setattr(settings, "knowledge_graph_enabled", True)
     with SessionLocal() as db:
@@ -665,9 +659,7 @@ def test_community_job_reuses_unchanged_summaries(client, monkeypatch):
             db.commit()
             job_id = job.id
             tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
-        assert asyncio.run(
-            graph_worker.process_graph_job(job_id, tenant_id=tenant_id)
-        )["status"] == "succeeded"
+        assert asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id))["status"] == "succeeded"
     assert calls == {"community": 1, "global": 1}
 
 
@@ -695,13 +687,9 @@ def test_alias_suggestions_and_merge_preview_api(client):
 def test_graph_search_respects_label_filter_and_vector_linking(client, monkeypatch):
     base, _job = _build_and_process(client)
     with SessionLocal() as db:
-        filtered = graph.graph_search(
-            db, base["id"], "预算管理", labels=["不存在的标签"], max_hops=1
-        )
+        filtered = graph.graph_search(db, base["id"], "预算管理", labels=["不存在的标签"], max_hops=1)
         assert filtered["facts"] == []
-        direct = graph.graph_search(
-            db, base["id"], "预算管理", labels=["需要"], max_hops=1
-        )
+        direct = graph.graph_search(db, base["id"], "预算管理", labels=["需要"], max_hops=1)
         assert "预算管理 -> 需要 -> 财务复核" in "\n".join(direct["facts"])
 
     monkeypatch.setattr(settings, "knowledge_graph_vector_linking_enabled", True)
@@ -723,6 +711,23 @@ def test_graph_search_respects_label_filter_and_vector_linking(client, monkeypat
     with SessionLocal() as db:
         linked = graph.graph_search(db, base["id"], "预算控制", limit=8)
         assert "预算管理 -> 需要 -> 财务复核" in "\n".join(linked["facts"])
+
+
+def test_graph_search_api_accepts_hop_and_label_filters(client):
+    base, _job = _build_and_process(client)
+    response = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/graph/search",
+        json={"query": "预算管理", "labels": ["需要"], "max_hops": 1, "limit": 8},
+    )
+    assert response.status_code == 200, response.text
+    assert "预算管理 -> 需要 -> 财务复核" in "\n".join(response.json()["facts"])
+
+    filtered = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/graph/search",
+        json={"query": "预算管理", "labels": ["不存在"], "max_hops": 1},
+    )
+    assert filtered.status_code == 200, filtered.text
+    assert filtered.json()["facts"] == []
 
 
 def test_community_api_schedules_and_lists_summaries(client, monkeypatch):
@@ -754,3 +759,10 @@ def test_community_api_schedules_and_lists_summaries(client, monkeypatch):
     listing = client.get(f"/api/v1/knowledge-bases/{base['id']}/graph/communities")
     assert listing.status_code == 200, listing.text
     assert {item["kind"] for item in listing.json()} == {"community", "global"}
+
+    search = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/graph/search",
+        json={"query": "预算管理", "limit": 8},
+    )
+    assert search.status_code == 200, search.text
+    assert search.json()["communities"]

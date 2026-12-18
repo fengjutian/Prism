@@ -323,6 +323,7 @@ def test_read_only_agent_cannot_run_git_writes(client, agent, allowed_repo: Path
 
     with SessionLocal() as db:
         tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == git_tools.GIT_COMMIT_TOOL))
+        assert tool is not None
         decision = PolicyEngine(db).evaluate_tool(agent_id=agent["id"], tool=tool)
     assert decision.allowed is False
     assert "只读" in decision.reason

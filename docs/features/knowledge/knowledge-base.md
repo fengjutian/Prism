@@ -99,10 +99,12 @@ Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、
 |---|---|---|
 | POST | `/knowledge-bases/{base_id}/graph/build` | 排队构建；返回任务（202），同一库已有待办/运行中任务时复用 |
 | GET | `/knowledge-bases/{base_id}/graph/status` | 最新任务与汇总：实体、关系、文档进度 |
-| GET | `/knowledge-bases/{base_id}/graph` | 节点/边视图，可传 `search` 和 `limit` |
-| POST | `/knowledge-bases/{base_id}/graph/search` | 按提问匹配实体，返回关系事实与证据片段 |
+| GET | `/knowledge-bases/{base_id}/graph` | 节点/边视图，支持 `search`、`limit`、`category`、`source`、`document_id`、时间范围过滤 |
+| POST | `/knowledge-bases/{base_id}/graph/search` | 按提问匹配实体，支持多跳、关系标签、来源/分类/文档/时间过滤，返回事实、社区摘要与证据片段 |
 | GET | `/knowledge-bases/{base_id}/graph/entities?name=` | 实体详情：相邻关系与证据片段 |
 | GET / POST | `/knowledge-bases/{base_id}/graph/aliases` | 列出 / 设置实体别名（别名 → 规范实体） |
+| GET | `/knowledge-bases/{base_id}/graph/aliases/suggestions?name=` | 按字面与可选向量相似度推荐合并候选 |
+| POST | `/knowledge-bases/{base_id}/graph/aliases/preview` | 合并前预览：提及、关系、自环与影响文档数 |
 | DELETE | `/knowledge-bases/{base_id}/graph/aliases/{alias_key}` | 删除一条别名规则 |
 | GET | `/knowledge-bases/{base_id}/graph/communities` | 社区摘要与全局归纳列表 |
 | POST | `/knowledge-bases/{base_id}/graph/communities/build` | 排队生成社区摘要（202） |
@@ -116,20 +118,30 @@ Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、
 片段抽取结果按「片段文本摘要 + 模型」缓存（`knowledge_graph_chunks`）：重建、重新索引或同一段文字
 出现在另一篇文档里时先命中缓存，不再重复调用模型。提示词版本变化时会换摘要，旧缓存自然失效。
 
-图谱检索匹配提问里出现的实体名（大小写、空白不敏感），返回直接关系，并在预算允许时扩展一跳邻居
-关系，再给出证据片段；它不替代向量/关键词检索。`knowledge_search` 工具在开启图谱且命中时会附带
-`graph` 字段，供模型结合关系事实作答。实体详情接口返回该实体的相邻关系与证据片段，前端可在
-图谱检索结果里点选实体查看。前端图谱画布用节点/边视图做力导向布局，节点可拖拽。
+图谱检索匹配提问里出现的实体名（大小写、空白不敏感），支持精确实体名、别名、模糊匹配与可选的
+向量实体链接（`KNOWLEDGE_GRAPH_VECTOR_LINKING_ENABLED`，默认关闭）。检索默认最多两跳，可用
+`max_hops` 调整，支持按关系标签、文档分类/来源/文档 id 与时间范围过滤；结果按关系强度和跳数排序，
+并返回证据片段。它不替代向量/关键词检索。`knowledge_search` 工具在开启图谱且命中时会附带
+`graph` 字段，供模型结合关系事实和社区摘要作答。实体详情接口返回该实体的相邻关系与证据片段。
 
-会话绑定的知识库在自动检索片段时，也会把图谱命中事实注入会话上下文（`graph_facts`）。注入前按
-支撑文档的 `sensitivity` 与当前主体的可读上限过滤，事实文本再过内容审核；图谱级别会并入
-`KnowledgeBlock.sensitivity`，后续外发检查继续生效。没有向量命中但图谱命中时，仍会注入图谱事实。
+图谱的 `status`、`view`、`search`、`entities` 与社区摘要列表都在服务层按当前主体的可读级别上限
+与文档 `sensitivity` 过滤；分类/来源/时间过滤也会先把可见文档收窄。图谱行本身不复制级别，而是
+沿文档继承，因此 L2 成员看不到由 L3 文档生成的节点、证据片段或摘要。会话绑定时，关系事实和社区
+摘要都会注入上下文（`graph_facts`、`community_summaries`），事实/摘要文本再过内容审核；带证据的
+内容会生成 `[G]`/`[C]` 引用并随消息落库，回答里写出标签后可回链原文片段。图谱级别会并入
+`KnowledgeBlock.sensitivity`，后续外发检查继续生效。
 
 实体别名规则保存在 `knowledge_graph_aliases`：别名可指向规范实体，支持链式解析并拒绝成环。
-新抽取落库前应用别名，查询阶段会把别名扩展到规范实体；别名变化后，已有图谱会排队重建。
-社区摘要按关系图的连通分量切社区（最多 12 个），模型为每个社区生成摘要，再生成一条全局归纳，
-提示失败时退化为结构化摘要。摘要构建使用独立的 `communities` 任务类型，进度沿用图谱任务；
-`/graph/status` 同时返回最近一次图谱任务与摘要任务。
+新抽取落库前应用别名，查询阶段会把别名扩展到规范实体；别名变化后，已有图谱会排队重建。别名接口
+支持相似实体推荐（字面 + 可选向量）与合并预览，预览会给出提及、关系、自环和影响文档数。
+
+社区摘要按关系图的连通分量切社区（最多 12 个），每个社区保存 `sensitivity`、来源文档和证据片段；
+全局归纳是根节点，社区是它的子节点。社区摘要行存 `input_digest`，再次构建时输入未变的社区直接
+复用摘要，只有变化的社区和全局归纳会重新调用模型。摘要构建使用独立的 `communities` 任务类型，
+进度沿用图谱任务；`/graph/status` 同时返回最近一次图谱任务与摘要任务。
+
+前端图谱画布用节点/边视图做力导向布局，节点按社区着色并显示社区图例；节点可拖拽，布局位置保存在
+浏览器本地存储；点选节点加载实体详情，检索命中实体时画布定位到该节点；支持导出 JSON 和重置布局。
 
 ## 在线 Embedding 配置
 
