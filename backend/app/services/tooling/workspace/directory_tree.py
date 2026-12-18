@@ -54,9 +54,9 @@ MAX_SCAN_FILES = 500
 MAX_LINE_CHARS = 300
 
 
-def _root() -> Path:
+def _root(grant_key: str | None = None) -> Path:
     try:
-        root, _ = _directory_snapshot()
+        root, _ = _directory_snapshot(grant_key=grant_key)
     except (OSError, ValueError) as exc:
         raise AppError(
             ErrorCode.TOOL_EXECUTION_FAILED,
@@ -100,9 +100,9 @@ def _hint(truncated: bool, what: str) -> str:
     )
 
 
-def list_local_directory(arguments: dict[str, Any]) -> dict[str, Any]:
+def list_local_directory(arguments: dict[str, Any], *, grant_key: str | None = None) -> dict[str, Any]:
     """列目录（默认只列一层，最多四层）。"""
-    root = _root()
+    root = _root(grant_key)
     parts = _parts(arguments.get("path"))
     depth = _int_arg(arguments.get("depth"), 1, low=1, high=MAX_DEPTH)
     base = root.joinpath(*parts)
@@ -161,9 +161,9 @@ def list_local_directory(arguments: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def glob_local_directory(arguments: dict[str, Any]) -> dict[str, Any]:
+def glob_local_directory(arguments: dict[str, Any], *, grant_key: str | None = None) -> dict[str, Any]:
     """按通配模式找文件，例如 ``**/*.tsx``。"""
-    root = _root()
+    root = _root(grant_key)
     pattern = str(arguments.get("pattern") or "").strip().replace("\\", "/")
     if not pattern:
         raise AppError(ErrorCode.VALIDATION_ERROR, "pattern 不能为空", status_code=422)
@@ -225,9 +225,9 @@ def _walk_files(root: Path, base_parts: list[str], file_glob: str | None) -> Ite
                 continue
 
 
-def grep_local_directory(arguments: dict[str, Any]) -> dict[str, Any]:
+def grep_local_directory(arguments: dict[str, Any], *, grant_key: str | None = None) -> dict[str, Any]:
     """在授权目录里按正则搜索文件内容。"""
-    root = _root()
+    root = _root(grant_key)
     raw = str(arguments.get("pattern") or "")
     if not raw:
         raise AppError(ErrorCode.VALIDATION_ERROR, "pattern 不能为空", status_code=422)

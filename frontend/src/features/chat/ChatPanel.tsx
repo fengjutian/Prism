@@ -182,7 +182,7 @@ export function ChatPanel({
     const agentId = workDirectoryAgentId.current;
     const access = activeAgent?.local_directory_access ?? "deny";
     void import("@tauri-apps/api/core")
-      .then(({invoke}) => invoke<string | null>("get_local_directory"))
+      .then(({invoke}) => invoke<string | null>("get_agent_work_directory", {agentId}))
       .then((path) => {
         if (!active || workDirectoryAgentId.current !== agentId) return;
         if (!agentId || !path || access === "deny") {
@@ -231,7 +231,7 @@ export function ChatPanel({
     setChoosingWorkDirectory(true);
     try {
       const {invoke} = await import("@tauri-apps/api/core");
-      const path = await invoke<string | null>("choose_local_directory");
+      const path = await invoke<string | null>("choose_agent_work_directory", {agentId});
       if (path === null) return;
       const access = activeAgent.local_directory_access === "edit" ? "edit" : "read";
       const saved = await api.updateAgent(activeAgent.id, {
@@ -260,6 +260,10 @@ export function ChatPanel({
     workDirectoriesByAgent.current.delete(agentId);
     if (workDirectoryAgentId.current === agentId) setWorkDirectory("");
     try {
+      if (isTauri()) {
+        const {invoke} = await import("@tauri-apps/api/core");
+        await invoke("remove_agent_work_directory", {agentId});
+      }
       const saved = await api.updateAgent(agentId, {local_directory_access: "deny"});
       upsertAgent(saved);
       setDirectoryAccessTick((tick) => tick + 1);

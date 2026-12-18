@@ -156,10 +156,10 @@ def _scan_changes(root: Path, started: float, finished: float) -> tuple[list[Wor
     return entries, False
 
 
-def workspace_root() -> Path | None:
+def workspace_root(grant_key: str | None = None) -> Path | None:
     """当前桌面端授权目录；没配置或已失效时返回 None。"""
     try:
-        return _directory_snapshot()[0]
+        return _directory_snapshot(grant_key=grant_key)[0]
     except (OSError, ValueError):
         return None
 
@@ -176,7 +176,7 @@ def _workspace_agent(db: Session, principal: Principal, agent_id: str) -> Agent:
             "目录授权已失效，请先禁止访问并重新授权",
             status_code=403,
         )
-    current = local_directory_grant_key()
+    current = local_directory_grant_key(agent.id)
     if current is None:
         raise AppError(
             ErrorCode.CONFLICT,
@@ -205,8 +205,10 @@ def list_agent_workspace(
 ):
     """列出工作目录的一层内容（文件夹在前，按名称排序）。"""
     _workspace_agent(db, _principal, agent_id)
-    root = workspace_root()
-    result = list_local_directory({"path": path or ".", "depth": 1})
+    root = workspace_root(agent.local_directory_grant_key)
+    result = list_local_directory(
+        {"path": path or ".", "depth": 1}, grant_key=agent.local_directory_grant_key
+    )
     entries = sorted(
         result["entries"],
         key=lambda item: (item["type"] != "dir", item["name"].lower()),
@@ -237,8 +239,8 @@ def list_workspace_changes(
     时间窗取该会话最近一次运行（`started_at` → `finished_at`，仍在跑就取当前时间），
     两边各放宽几秒吸收文件系统时间戳的抖动。
     """
-    _workspace_agent(db, _principal, agent_id)
-    root = workspace_root()
+    agent = _workspace_agent(db, _principal, agent_id)
+    root = workspace_root(agent.local_directory_grant_key)
     run = _latest_run(db, conversation_id)
     if root is None or run is None or run.started_at is None:
         return WorkspaceChangesRead(entries=[])

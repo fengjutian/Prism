@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import mimetypes
 import os
+import json
 import posixpath
 import re
 import stat
@@ -71,12 +72,45 @@ MAX_DOCUMENT_CHARS = 12000
 _WINDOWS_DEVICE = re.compile(r"(?i)^(?:con|conin\$|conout\$|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\.|$)")
 
 
-def _directory_snapshot() -> tuple[Path, str]:
+def _directory_entries() -> dict[str, str]:
     if not settings.local_directory_config_file:
         raise OSError("Local directory support is disabled")
-    with Path(settings.local_directory_config_file).open(encoding="utf-8") as config:
-        root = Path(config.read())
-        selection = os.fstat(config.fileno())
+    text = Path(settings.local_directory_config_file).read_text(encoding="utf-8").strip()
+    if not text:
+        return {}
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        return {"__legacy__": text}
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid local directory configuration")
+    return {str(key): value for key, value in payload.items() if isinstance(value, str) and value}
+
+
+def _directory_snapshot(*, agent_id: str | None = None, grant_key: str | None = None) -> tuple[Path, str]:
+    entries = _directory_entries()
+    if agent_id is not None:
+        selected = entries.get(agent_id)
+    elif grant_key is not None:
+        selected = None
+        for entry_id, entry_path in entries.items():
+            candidate = _snapshot(entry_id, entry_path)
+            if candidate[1] == grant_key:
+                return candidate
+        raise ValueError("Directory authorization has changed")
+    elif len(entries) == 1:
+        selected = next(iter(entries.values()))
+        agent_id = next(iter(entries))
+    else:
+        selected = entries.get("__legacy__")
+        agent_id = "__legacy__"
+    if not selected:
+        raise OSError("Local directory is not configured for this agent")
+    return _snapshot(agent_id or "__legacy__", selected)
+
+
+def _snapshot(agent_id: str, selected: str) -> tuple[Path, str]:
+    root = Path(selected)
     if not root.is_absolute() or ".." in root.parts or root == Path(root.anchor):
         raise ValueError("Invalid local directory")
     if os.name == "nt" and not re.fullmatch(r"[A-Za-z]:\\", root.anchor):
@@ -84,13 +118,13 @@ def _directory_snapshot() -> tuple[Path, str]:
     identity = root.stat()
     if not stat.S_ISDIR(identity.st_mode):
         raise ValueError("Invalid local directory")
-    data = (str(root), selection.st_mtime_ns, identity.st_dev, identity.st_ino)
+    data = (agent_id, str(root), identity.st_dev, identity.st_ino)
     return root, sha256(repr(data).encode("utf-8")).hexdigest()
 
 
-def local_directory_grant_key() -> str | None:
+def local_directory_grant_key(agent_id: str | None = None) -> str | None:
     try:
-        return _directory_snapshot()[1]
+        return _directory_snapshot(agent_id=agent_id)[1]
     except (OSError, ValueError):
         return None
 
@@ -102,7 +136,7 @@ def authorized_local_directory(grant_key: str | None) -> Path:
     它们不走 `_open_file`，所以由调用方拿这个根做包含性校验。
     """
     try:
-        root, current_key = _directory_snapshot()
+        root, current_key = _directory_snapshot(grant_key=grant_key)
     except (OSError, ValueError) as exc:
         raise AppError(ErrorCode.POLICY_DENIED, "本地目录授权无效", status_code=403) from exc
     if not grant_key or grant_key != current_key:
@@ -373,7 +407,7 @@ def _access_local_file(
     expected_text: str | None = None,
 ) -> dict:
     try:
-        root, current_key = _directory_snapshot()
+        root, current_key = _directory_snapshot(grant_key=grant_key)
         if grant_key is not None and grant_key != current_key:
             raise ValueError("Directory authorization has changed")
         relative = arguments["path"]
@@ -464,7 +498,7 @@ def move_local_file(arguments: dict, *, grant_key: str) -> dict:
     source = arguments["path"]
     destination = arguments["destination"]
     try:
-        root, current_key = _directory_snapshot()
+        root, current_key = _directory_snapshot(grant_key=grant_key)
         if current_key != grant_key:
             raise ValueError("Directory authorization has changed")
         source_path = root.joinpath(*_file_parts(source))
@@ -478,7 +512,7 @@ def move_local_file(arguments: dict, *, grant_key: str) -> dict:
         with ExitStack() as handles:
             for parent in parents:
                 handles.enter_context(verified_directory(parent))
-            if _directory_snapshot() != (root, grant_key):
+            if _directory_snapshot(grant_key=grant_key) != (root, grant_key):
                 raise ValueError("Directory authorization has changed")
             info = source_path.lstat()
             if (
@@ -501,7 +535,7 @@ def move_local_file(arguments: dict, *, grant_key: str) -> dict:
 def export_workspace_zip(arguments: dict, *, grant_key: str) -> dict:
     limit = 32 * 1024 * 1024
     try:
-        root, current_key = _directory_snapshot()
+        root, current_key = _directory_snapshot(grant_key=grant_key)
         if current_key != grant_key:
             raise ValueError("Directory authorization has changed")
         output = arguments["path"]
@@ -523,7 +557,7 @@ def export_workspace_zip(arguments: dict, *, grant_key: str) -> dict:
                 if total > limit:
                     raise ValueError("ZIP input exceeds 32 MiB")
                 archive.writestr(path, content)
-        if _directory_snapshot() != (root, grant_key):
+        if _directory_snapshot(grant_key=grant_key) != (root, grant_key):
             raise ValueError("Directory authorization has changed")
         with os.fdopen(_open_file(root, output_parts, write=True, create=True), "wb") as stream:
             size = stream.write(buffer.getbuffer())
@@ -536,7 +570,7 @@ def export_workspace_zip(arguments: dict, *, grant_key: str) -> dict:
 
 def stat_local_file(arguments: dict, *, grant_key: str) -> dict:
     try:
-        root, current_key = _directory_snapshot()
+        root, current_key = _directory_snapshot(grant_key=grant_key)
         if current_key != grant_key:
             raise ValueError("Directory authorization has changed")
         relative = arguments["path"]
@@ -635,7 +669,7 @@ def _suffix_of(relative: str) -> str:
 def _read_local_bytes(arguments: dict, *, grant_key: str) -> tuple[Path, str, bytes]:
     """按同一套句柄校验把整个文件读进内存；返回 (真实路径, 相对路径, 字节)。"""
     try:
-        root, current_key = _directory_snapshot()
+        root, current_key = _directory_snapshot(grant_key=grant_key)
         if current_key != grant_key:
             raise ValueError("Directory authorization has changed")
         relative = arguments["path"]
@@ -788,7 +822,7 @@ async def download_local_file(arguments: dict, *, grant_key: str) -> dict:
     if not settings.web_fetch_enabled:
         raise AppError(ErrorCode.POLICY_DENIED, "Web fetch is disabled", status_code=403)
     try:
-        root, current_key = _directory_snapshot()
+        root, current_key = _directory_snapshot(grant_key=grant_key)
         if current_key != grant_key:
             raise ValueError("Directory authorization has changed")
         relative = arguments["path"]
@@ -805,7 +839,7 @@ async def download_local_file(arguments: dict, *, grant_key: str) -> dict:
         )
         if response["status"] != 200 or response["truncated"]:
             raise ValueError("Resource request failed or exceeded the download limit")
-        if _directory_snapshot() != (root, grant_key):
+        if _directory_snapshot(grant_key=grant_key) != (root, grant_key):
             raise ValueError("Directory authorization has changed")
         with os.fdopen(_open_file(root, parts, write=True, create=True), "wb") as stream:
             size = stream.write(response["content"])
@@ -822,7 +856,7 @@ async def download_local_file(arguments: dict, *, grant_key: str) -> dict:
 
 def make_local_directory(arguments: dict, *, grant_key: str | None = None) -> dict:
     try:
-        root, current_key = _directory_snapshot()
+        root, current_key = _directory_snapshot(grant_key=grant_key)
         if grant_key is not None and grant_key != current_key:
             raise ValueError("Directory authorization has changed")
         relative = arguments["path"]
@@ -907,7 +941,7 @@ def edit_local_file(
 
 def remove_checkpoint_file(path: str, *, grant_key: str, expected_text: str) -> None:
     """Remove a checkpoint-created file only if its contents still match."""
-    root, current_key = _directory_snapshot()
+    root, current_key = _directory_snapshot(grant_key=grant_key)
     if grant_key != current_key:
         raise OSError("Directory authorization has changed")
     parts = _file_parts(path)

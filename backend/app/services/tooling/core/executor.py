@@ -48,6 +48,7 @@ from app.services.tooling.workspace.directory_tree import (
     GLOB_TOOL_NAME,
     GREP_TOOL_NAME,
     LIST_TOOL_NAME,
+    TREE_TOOL_NAMES,
     glob_local_directory,
     grep_local_directory,
     list_local_directory,
@@ -310,7 +311,7 @@ async def _execute_builtin(
     try:
         # 内建实现是同步的，放线程池跑以适配超时控制。
         kwargs: dict[str, Any] = {}
-        if tool.name in LOCAL_DIRECTORY_TOOLS:
+        if tool.name in LOCAL_DIRECTORY_TOOLS or tool.name in TREE_TOOL_NAMES:
             if directory_grant_key is None:
                 raise AppError(ErrorCode.POLICY_DENIED, "本地目录授权无效", status_code=403)
             kwargs["grant_key"] = directory_grant_key

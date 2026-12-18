@@ -4,7 +4,7 @@ import {Alert, Button} from "@prism/ui";
 import {isTauri} from "../../desktop/runtime";
 import {usePreferences} from "../../preferences/Preferences";
 
-export function LocalDirectorySettings() {
+export function ArtifactDirectorySettings() {
   const {t} = usePreferences();
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,7 +15,7 @@ export function LocalDirectorySettings() {
     let active = true;
     setBusy(true);
     void import("@tauri-apps/api/core")
-      .then(({invoke}) => invoke<string | null>("get_local_directory"))
+      .then(({invoke}) => invoke<string | null>("get_artifact_directory"))
       .then((saved) => {
         if (active) setPath(saved ?? "");
       })
@@ -36,9 +36,9 @@ export function LocalDirectorySettings() {
     try {
       const {invoke} = await import("@tauri-apps/api/core");
       if (action === "open") {
-        await invoke("open_local_directory");
+        await invoke("open_artifact_directory");
       } else {
-        const chosen = await invoke<string | null>("choose_local_directory");
+        const chosen = await invoke<string | null>("choose_artifact_directory");
         if (chosen !== null) setPath(chosen);
       }
     } catch {
@@ -55,8 +55,8 @@ export function LocalDirectorySettings() {
           <FolderOpen size={18} />
         </span>
         <div>
-          <h2>{t("本地目录")}</h2>
-          <p>{t("选择一个文件夹，用来存放文件、代码和资料。目录路径仅保存在当前设备。")}</p>
+          <h2>{t("产物目录")}</h2>
+          <p>{t("Agent 生成的文档、图片和其他产物默认保存在这里。默认目录为 .prism。")}</p>
         </div>
       </div>
       {isTauri() ? (
@@ -74,7 +74,7 @@ export function LocalDirectorySettings() {
           </div>
         </div>
       ) : (
-        <Alert type="info" message={t("本地目录设置仅在桌面客户端可用。")} />
+        <Alert type="info" message={t("产物目录设置仅在桌面客户端可用。")} />
       )}
       {error && <Alert type="error" message={error} />}
     </>

@@ -85,7 +85,7 @@ class PolicyEngine:
                 and tool.execution_type == "builtin"
                 and agent.local_directory_access in {"read", "edit"}
                 and agent.local_directory_grant_key
-                and agent.local_directory_grant_key == local_directory_grant_key()
+                and agent.local_directory_grant_key == local_directory_grant_key(agent.id)
                 and (not is_write or (agent.local_directory_access == "edit" and not tool.read_only))
             ):
                 decision = self.evaluate(agent_id=agent_id, tool_name=tool.name)
@@ -168,7 +168,7 @@ class PolicyEngine:
             agent is not None
             and agent.local_directory_access in {"read", "edit"}
             and agent.local_directory_grant_key
-            and agent.local_directory_grant_key == local_directory_grant_key()
+            and agent.local_directory_grant_key == local_directory_grant_key(agent.id)
         ):
             return agent.local_directory_access
         return None

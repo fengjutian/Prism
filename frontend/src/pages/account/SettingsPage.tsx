@@ -18,7 +18,7 @@ import {Alert, Button, Switch, Text} from "@prism/ui";
 import {AppearancePreferences} from "../../preferences/AppearancePreferences";
 import {usePreferences} from "../../preferences/Preferences";
 import {useServerStatus} from "../../desktop/useServerStatus";
-import {LocalDirectorySettings} from "../../features/client/LocalDirectorySettings";
+import {ArtifactDirectorySettings} from "../../features/client/LocalDirectorySettings";
 import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 import {ConnectorsPanel} from "../../features/connectors/ConnectorsPanel";
 import {loadClientInfo} from "../../desktop/runtime";
@@ -41,7 +41,7 @@ const SECTION_KEYS = [
   "shortcuts",
   "about",
   "connectors",
-  "local-directory",
+  "artifact-directory",
 ] as const;
 type SettingsSection = (typeof SECTION_KEYS)[number];
 
@@ -101,7 +101,7 @@ export function SettingsPage() {
     {key: "shortcuts", label: t("快捷键"), icon: <Keyboard size={17} />},
     {key: "about", label: t("关于"), icon: <Info size={17} />},
     {key: "connectors", label: t("连接器"), icon: <Plug size={17} />},
-    {key: "local-directory", label: t("本地目录"), icon: <FolderOpen size={17} />},
+    {key: "artifact-directory", label: t("产物目录"), icon: <FolderOpen size={17} />},
   ];
 
   const connection = (
@@ -320,7 +320,7 @@ export function SettingsPage() {
       </>
     ),
     connectors: <ConnectorsPanel />,
-    "local-directory": <LocalDirectorySettings />,
+    "artifact-directory": <ArtifactDirectorySettings />,
   };
 
   return (

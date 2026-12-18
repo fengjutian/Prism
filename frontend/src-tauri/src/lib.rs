@@ -257,7 +257,7 @@ fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
         .env("OAOS_DESKTOP_HOST", "127.0.0.1")
         .env("OAOS_DESKTOP_MANAGED", "1")
         .env("DATABASE_URL", database_url)
-        .env("ARTIFACT_DIR", artifacts.to_string_lossy().to_string())
+        .env("ARTIFACT_DIR", artifact_directory(app)?)
         .env(
             "LOCAL_MODEL_CATALOG_PATH",
             model_catalog
@@ -320,12 +320,12 @@ fn prepare_default_directory(path: &std::path::Path) -> std::io::Result<()> {
     std::fs::remove_file(probe)
 }
 
-fn local_directory(app: &tauri::AppHandle) -> Result<String, String> {
+fn artifact_directory(app: &tauri::AppHandle) -> Result<String, String> {
     let file = app
         .path()
         .app_config_dir()
         .map_err(|error| error.to_string())?
-        .join("local-directory.txt");
+        .join("artifact-directory.txt");
     match std::fs::read_to_string(&file) {
         Ok(path) if !path.is_empty() => return Ok(path),
         Ok(_) => {}
@@ -357,12 +357,12 @@ fn local_directory(app: &tauri::AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn get_local_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
-    local_directory(&app).map(Some)
+fn get_artifact_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    artifact_directory(&app).map(Some)
 }
 
 #[tauri::command]
-async fn choose_local_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
+async fn choose_artifact_directory(app: tauri::AppHandle) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
 
     let dialog_app = app.clone();
@@ -387,15 +387,15 @@ async fn choose_local_directory(app: tauri::AppHandle) -> Result<Option<String>,
         .app_config_dir()
         .map_err(|error| error.to_string())?;
     std::fs::create_dir_all(&config).map_err(|error| error.to_string())?;
-    std::fs::write(config.join("local-directory.txt"), &path).map_err(|error| error.to_string())?;
+    std::fs::write(config.join("artifact-directory.txt"), &path).map_err(|error| error.to_string())?;
     Ok(Some(path))
 }
 
 #[tauri::command]
-fn open_local_directory(app: tauri::AppHandle) -> Result<(), String> {
+fn open_artifact_directory(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
 
-    let path = get_local_directory(app.clone())?.ok_or("No directory selected")?;
+    let path = get_artifact_directory(app.clone())?.ok_or("No directory selected")?;
     let directory = std::path::Path::new(&path);
     if !directory.is_absolute() || !directory.is_dir() {
         return Err("Directory does not exist".into());
@@ -403,6 +403,51 @@ fn open_local_directory(app: tauri::AppHandle) -> Result<(), String> {
     app.opener()
         .open_path(path, None::<&str>)
         .map_err(|error| error.to_string())
+}
+
+fn agent_directories(app: &tauri::AppHandle) -> Result<std::collections::HashMap<String, String>, String> {
+    let file = app.path().app_config_dir().map_err(|error| error.to_string())?.join("local-directory.txt");
+    let text = match std::fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Default::default()),
+        Err(error) => return Err(error.to_string()),
+    };
+    serde_json::from_str(&text).or_else(|_| Ok(Default::default()))
+}
+
+fn save_agent_directories(app: &tauri::AppHandle, directories: &std::collections::HashMap<String, String>) -> Result<(), String> {
+    let config = app.path().app_config_dir().map_err(|error| error.to_string())?;
+    std::fs::create_dir_all(&config).map_err(|error| error.to_string())?;
+    let text = serde_json::to_string_pretty(directories).map_err(|error| error.to_string())?;
+    std::fs::write(config.join("local-directory.txt"), text).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn get_agent_work_directory(app: tauri::AppHandle, agent_id: String) -> Result<Option<String>, String> {
+    Ok(agent_directories(&app)?.remove(&agent_id))
+}
+
+#[tauri::command]
+async fn choose_agent_work_directory(app: tauri::AppHandle, agent_id: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog_app = app.clone();
+    let folder = tauri::async_runtime::spawn_blocking(move || dialog_app.dialog().file().blocking_pick_folder())
+        .await.map_err(|error| error.to_string())?;
+    let Some(folder) = folder else { return Ok(None); };
+    let path = folder.into_path().map_err(|error| error.to_string())?;
+    if !path.is_absolute() || !path.is_dir() { return Err("Directory does not exist".into()); }
+    let path = path.into_os_string().into_string().map_err(|_| "Invalid folder path")?;
+    let mut directories = agent_directories(&app)?;
+    directories.insert(agent_id, path.clone());
+    save_agent_directories(&app, &directories)?;
+    Ok(Some(path))
+}
+
+#[tauri::command]
+fn remove_agent_work_directory(app: tauri::AppHandle, agent_id: String) -> Result<(), String> {
+    let mut directories = agent_directories(&app)?;
+    directories.remove(&agent_id);
+    save_agent_directories(&app, &directories)
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -454,8 +499,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .setup(|_app| {
-            if let Err(error) = local_directory(_app.handle()) {
-                eprintln!("failed to initialize the Prism local folder: {error}");
+            if let Err(error) = artifact_directory(_app.handle()) {
+                eprintln!("failed to initialize the Prism artifact folder: {error}");
             }
             #[cfg(not(debug_assertions))]
             if let Err(error) = start_embedded_backend(_app.handle()) {
@@ -466,9 +511,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             client_info,
             show_approval_notification,
-            get_local_directory,
-            choose_local_directory,
-            open_local_directory,
+            get_artifact_directory,
+            choose_artifact_directory,
+            open_artifact_directory,
+            get_agent_work_directory,
+            choose_agent_work_directory,
+            remove_agent_work_directory,
             choose_knowledge_directory,
             read_local_knowledge_file
         ])

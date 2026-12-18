@@ -186,7 +186,7 @@ def update_agent(
     wants_grant = payload.local_directory_access in {"read", "edit"} or (
         payload.refresh_local_directory_grant and item.local_directory_access in {"read", "edit"}
     )
-    requested_grant_key = local_directory_grant_key() if wants_grant else None
+    requested_grant_key = local_directory_grant_key(agent_id) if wants_grant else None
     grant_refresh = (
         payload.refresh_local_directory_grant
         and not access_changed

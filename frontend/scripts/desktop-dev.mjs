@@ -13,7 +13,7 @@
  * stay in one place.
  */
 import {spawn, spawnSync} from "node:child_process";
-import {existsSync, readFileSync} from "node:fs";
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import {homedir} from "node:os";
 import {setTimeout as delay} from "node:timers/promises";
 import path from "node:path";
@@ -30,10 +30,20 @@ const configRoot = isWindows
   : process.platform === "darwin"
     ? path.join(homedir(), "Library", "Application Support")
     : process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config");
+const desktopConfig = path.join(configRoot, identifier);
+const artifactConfig = path.join(desktopConfig, "artifact-directory.txt");
+const defaultArtifactDirectory = isWindows ? "C:\\.prism" : path.join(homedir(), ".prism");
+if (!existsSync(artifactConfig)) {
+  mkdirSync(desktopConfig, {recursive: true});
+  mkdirSync(defaultArtifactDirectory, {recursive: true});
+  writeFileSync(artifactConfig, defaultArtifactDirectory, "utf8");
+}
 const backendEnv = {
   ...process.env,
   LOCAL_DIRECTORY_CONFIG_FILE:
-    process.env.LOCAL_DIRECTORY_CONFIG_FILE?.trim() || path.join(configRoot, identifier, "local-directory.txt"),
+    process.env.LOCAL_DIRECTORY_CONFIG_FILE?.trim() || path.join(desktopConfig, "local-directory.txt"),
+  ARTIFACT_DIR:
+    process.env.ARTIFACT_DIR?.trim() || readFileSync(artifactConfig, "utf8").trim() || defaultArtifactDirectory,
 };
 const children = new Set();
 let shuttingDown = false;

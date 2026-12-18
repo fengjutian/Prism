@@ -281,7 +281,7 @@ _previews: dict[str, tuple[Any, ...]] = {}
 def preview_authorized(owner, grant_key):
     from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
-    if local_directory_grant_key() != grant_key:
+    if local_directory_grant_key(owner) != grant_key:
         return False
     with SessionLocal() as db:
         agent = db.get(Agent, owner)
