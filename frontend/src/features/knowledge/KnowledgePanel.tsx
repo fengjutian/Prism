@@ -2,7 +2,7 @@ import {UnstyledButton} from "@prism/ui";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
-import {Drawer, Empty, Pagination, Inline, Table, Tag, Text, Upload} from "@prism/ui";
+import {Drawer, Empty, Pagination, Table, Tag, Text, Upload} from "@prism/ui";
 import type {TableColumnsType, UploadProps} from "@prism/ui";
 import {Upload as UploadIcon} from "lucide-react";
 import {
@@ -16,6 +16,8 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
+  Tags,
   Trash2,
 } from "lucide-react";
 import {useWorkspace} from "../../stores/workspace";
@@ -511,8 +513,10 @@ export function KnowledgePanel({
       dataIndex: "name",
       key: "name",
       render: (value: string, item) => (
-        <div className="skill-cell">
-          <Text>{value}</Text>
+        <div className="skill-cell knowledge-document-name">
+          <Text ellipsis title={value}>
+            {value}
+          </Text>
           {folder === null && item.folder_path && <Text type="secondary">{item.folder_path}</Text>}
           {item.category && (
             <Text type="secondary">
@@ -569,37 +573,40 @@ export function KnowledgePanel({
     {
       title: "",
       key: "actions",
-      width: 210,
+      width: 224,
       align: "right",
       render: (_, item) => (
-        <Inline size={0} wrap>
+        <div className="knowledge-document-actions">
           {canWrite && item.editable_text && item.index_status === "ready" && (
             <Button
               type="text"
               size="small"
+              title={t("编辑正文")}
+              aria-label={t("编辑正文")}
               disabled={busy || item.update_status === "pending"}
-              icon={<FilePenLine size={14} aria-hidden="true" />}
+              icon={<FilePenLine size={15} aria-hidden="true" />}
               onClick={() => setTextDocument(item)}
-            >
-              {t("编辑正文")}
-            </Button>
+            />
           )}
           {item.chunk_count > 0 && (
             <Button
               type="text"
               size="small"
+              title={t("查看分块")}
+              aria-label={t("查看分块")}
               disabled={busy}
-              icon={<ListTree size={14} aria-hidden="true" />}
+              icon={<ListTree size={15} aria-hidden="true" />}
               onClick={() => setChunkDocument(item)}
-            >
-              {t("查看分块")}
-            </Button>
+            />
           )}
           {canWrite && (
             <Button
               type="text"
               size="small"
+              title={t("编辑元数据")}
+              aria-label={t("编辑元数据")}
               disabled={busy}
+              icon={<Tags size={15} aria-hidden="true" />}
               onClick={() =>
                 setMetadataDraft({
                   document: item,
@@ -608,41 +615,40 @@ export function KnowledgePanel({
                   sensitivity: item.sensitivity ?? "L1",
                 })
               }
-            >
-              {t("编辑元数据")}
-            </Button>
+            />
           )}
           {canWrite && (
             <Button
               type="text"
               size="small"
+              title={t("重命名")}
+              aria-label={t("重命名")}
               disabled={busy}
-              icon={<Pencil size={14} aria-hidden="true" />}
+              icon={<Pencil size={15} aria-hidden="true" />}
               onClick={() => setRenameDraft({document: item, name: item.name})}
-            >
-              {t("重命名")}
-            </Button>
+            />
           )}
           {canWrite && (
             <Button
               type="text"
               size="small"
+              title={t("移动到目录")}
+              aria-label={t("移动到目录")}
               disabled={busy}
-              icon={<FolderInput size={14} aria-hidden="true" />}
+              icon={<FolderInput size={15} aria-hidden="true" />}
               onClick={() => setFolderDraft({kind: "move", document: item, path: item.folder_path ?? ""})}
-            >
-              {t("移动到目录")}
-            </Button>
+            />
           )}
           {(item.index_status === "failed" || item.update_status === "failed") && (
             <Button
               type="text"
               size="small"
+              title={t("重试")}
+              aria-label={t("重试")}
               disabled={!canWrite || busy}
+              icon={<RotateCcw size={15} aria-hidden="true" />}
               onClick={() => void reindexDocument(item)}
-            >
-              {t("重试")}
-            </Button>
+            />
           )}
           {canWrite && item.index_status === "ready" && item.update_status !== "pending" && (
             <>
@@ -653,14 +659,25 @@ export function KnowledgePanel({
                   return false;
                 }}
               >
-                <Button type="text" size="small" disabled={busy}>
-                  {t("替换文档")}
-                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  title={t("替换文档")}
+                  aria-label={t("替换文档")}
+                  disabled={busy}
+                  icon={<UploadIcon size={15} aria-hidden="true" />}
+                />
               </Upload>
               {!item.update_status && (
-                <Button type="text" size="small" disabled={busy} onClick={() => void reindexDocument(item)}>
-                  {t("重建索引")}
-                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  title={t("重建索引")}
+                  aria-label={t("重建索引")}
+                  disabled={busy}
+                  icon={<RefreshCw size={15} aria-hidden="true" />}
+                  onClick={() => void reindexDocument(item)}
+                />
               )}
             </>
           )}
@@ -668,12 +685,13 @@ export function KnowledgePanel({
             type="text"
             danger
             size="small"
+            title={t("删除")}
+            aria-label={t("删除")}
             disabled={!canWrite || busy || item.update_status === "pending"}
+            icon={<Trash2 size={15} aria-hidden="true" />}
             onClick={() => void removeDocument(item)}
-          >
-            {t("删除")}
-          </Button>
-        </Inline>
+          />
+        </div>
       ),
     },
   ];
@@ -794,7 +812,7 @@ export function KnowledgePanel({
       </section>
       <Drawer
         placement="right"
-        width="min(720px, 100vw)"
+        width="min(920px, 100vw)"
         className="knowledge-documents-drawer"
         backdropClassName="knowledge-drawer-backdrop"
         open={Boolean(selected)}
@@ -843,65 +861,72 @@ export function KnowledgePanel({
             <section className="knowledge-drawer-section">
               <div className="knowledge-drawer-toolbar">
                 <h2>{t("文档")}</h2>
-                <Inline wrap>
-                  {canWrite && selected.chunk_count > 0 && (
-                    <Button size="small" disabled={busy} onClick={() => void reindexBase(selected.id)}>
-                      {t("重建整库向量")}
-                    </Button>
-                  )}
-                  {!!selected.document_counts?.ready && (
+                {canWrite && (
+                  <Upload {...uploadProps}>
                     <Button
+                      type="primary"
                       size="small"
-                      onClick={() => searchSection.current?.scrollIntoView({block: "start"})}
+                      icon={<UploadIcon size={15} aria-hidden="true" />}
+                      loading={busy}
+                      title={t("上传文件")}
+                      aria-label={t("上传文件")}
                     >
-                      {t("检索测试")}
+                      {t("上传文件")}
                     </Button>
-                  )}
-                  {canWrite && !failedOnly && (
-                    <Button
-                      size="small"
-                      icon={<FolderPlus size={15} aria-hidden="true" />}
-                      disabled={busy}
-                      onClick={() =>
-                        setFolderDraft({kind: "create", baseId: selected.id, parent: folder ?? "", path: ""})
-                      }
-                    >
-                      {t("新建文件夹")}
-                    </Button>
-                  )}
-                  {canWrite && isTauri() && (
-                    <Button
-                      size="small"
-                      icon={<FolderOpen size={15} />}
-                      disabled={busy}
-                      onClick={() => {
-                        setBusy(true);
-                        void importDirectory(selected.id)
-                          .catch(onError)
-                          .finally(() => setBusy(false));
-                      }}
-                    >
-                      {t("导入文件夹")}
-                    </Button>
-                  )}
-                  {canWrite && isTauri() && !failedOnly && (
-                    <Button
-                      size="small"
-                      disabled={busy}
-                      icon={<RefreshCw size={15} aria-hidden="true" />}
-                      onClick={() => setSyncTarget({baseId: selected.id, parent: folder ?? ""})}
-                    >
-                      {t("同步本地文件夹")}
-                    </Button>
-                  )}
-                  {canWrite && (
-                    <Upload {...uploadProps}>
-                      <Button type="primary" size="small" icon={<UploadIcon size={15} />} loading={busy}>
-                        {t("上传文件")}
-                      </Button>
-                    </Upload>
-                  )}
-                </Inline>
+                  </Upload>
+                )}
+              </div>
+              <div className="knowledge-drawer-actions">
+                {canWrite && selected.chunk_count > 0 && (
+                  <Button size="small" disabled={busy} onClick={() => void reindexBase(selected.id)}>
+                    {t("重建整库向量")}
+                  </Button>
+                )}
+                {!!selected.document_counts?.ready && (
+                  <Button
+                    size="small"
+                    onClick={() => searchSection.current?.scrollIntoView({block: "start"})}
+                  >
+                    {t("检索测试")}
+                  </Button>
+                )}
+                {canWrite && !failedOnly && (
+                  <Button
+                    size="small"
+                    icon={<FolderPlus size={15} aria-hidden="true" />}
+                    disabled={busy}
+                    onClick={() =>
+                      setFolderDraft({kind: "create", baseId: selected.id, parent: folder ?? "", path: ""})
+                    }
+                  >
+                    {t("新建文件夹")}
+                  </Button>
+                )}
+                {canWrite && isTauri() && (
+                  <Button
+                    size="small"
+                    icon={<FolderOpen size={15} />}
+                    disabled={busy}
+                    onClick={() => {
+                      setBusy(true);
+                      void importDirectory(selected.id)
+                        .catch(onError)
+                        .finally(() => setBusy(false));
+                    }}
+                  >
+                    {t("导入文件夹")}
+                  </Button>
+                )}
+                {canWrite && isTauri() && !failedOnly && (
+                  <Button
+                    size="small"
+                    disabled={busy}
+                    icon={<RefreshCw size={15} aria-hidden="true" />}
+                    onClick={() => setSyncTarget({baseId: selected.id, parent: folder ?? ""})}
+                  >
+                    {t("同步本地文件夹")}
+                  </Button>
+                )}
               </div>
               <small className="muted">
                 {t("块数")} {selected.chunk_count} · {t("嵌入模型")} {selected.embedding_model}
@@ -964,10 +989,11 @@ export function KnowledgePanel({
                 </div>
               )}
               {canWrite && !!selected.document_counts?.ready && chatAgent && (
-                <Inline wrap>
+                <div className="knowledge-drawer-chat">
                   <label>
-                    {t("Agent")}{" "}
+                    <span>{t("Agent")}</span>
                     <Select
+                      size="small"
                       value={chatAgent.id}
                       label={t("Agent")}
                       onChange={setChatAgentId}
@@ -981,7 +1007,7 @@ export function KnowledgePanel({
                   >
                     {t("用此库对话")}
                   </Button>
-                </Inline>
+                </div>
               )}
               {failedOnly && (
                 <Button size="small" onClick={() => setFailedOnly(false)}>
@@ -1066,13 +1092,14 @@ export function KnowledgePanel({
                 </div>
               )}
               <Table<KnowledgeDocument>
+                className="knowledge-document-table"
                 rowKey="id"
                 size="small"
                 columns={columns}
                 dataSource={shownDocuments}
                 loading={loading}
                 pagination={false}
-                scroll={{x: 480}}
+                scroll={{x: 720}}
                 rowClassName={(item) => (focusedHere?.document.id === item.id ? "search-match" : "")}
                 locale={{
                   emptyText: (

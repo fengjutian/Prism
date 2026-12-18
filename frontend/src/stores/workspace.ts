@@ -161,11 +161,16 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         dockAgentIds = defaultAgentId ? [defaultAgentId] : [];
         saveDockIds(dockAgentIds);
       }
+      // 没有明确选中项时跟随 Dock 的第一个 Agent，保证顶部高亮和聊天区标题一致。
+      const firstDockedId =
+        dockAgentIds.find(
+          (id) => agents.some((item) => item.id === id) || evalAgents.some((item) => item.id === id),
+        ) ?? null;
       set({
         agents,
         evalAgents,
         dockAgentIds,
-        activeAgentId: current && currentUsable ? current : defaultAgentId,
+        activeAgentId: current && currentUsable ? current : (firstDockedId ?? defaultAgentId),
         loaded: true,
       });
     } catch (error) {

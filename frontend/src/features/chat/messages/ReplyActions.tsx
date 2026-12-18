@@ -119,39 +119,46 @@ export function ReplyActions({
         closeDisabled={working}
         title={t("加入知识库")}
       >
-        {bases?.length ? (
-          <label>
-            {t("目标知识库")}
-            <Select
-              disabled={working}
-              value={baseId}
-              label={t("目标知识库")}
-              onChange={setBaseId}
-              options={[
-                {value: "", label: t("选择知识库")},
-                ...bases.map((base) => ({value: base.id, label: base.name})),
-              ]}
-            />
-          </label>
-        ) : (
-          <p>{t("暂无可选知识库")}</p>
-        )}
-        <Button
-          type="primary"
-          disabled={!baseId || working}
-          onClick={() =>
-            void perform(async () => {
-              await api.uploadKnowledgeDocument(
-                baseId,
-                new File([content], `reply-${id}.md`, {type: "text/markdown"}),
-              );
-              setBases(null);
-              useUi.getState().setNotice(t("已提交知识库导入"));
-            })
-          }
-        >
-          {t("保存")}
-        </Button>
+        <div className="ui-dialog-form">
+          {bases?.length ? (
+            <label>
+              {t("目标知识库")}
+              <Select
+                disabled={working}
+                value={baseId}
+                label={t("目标知识库")}
+                onChange={setBaseId}
+                options={[
+                  {value: "", label: t("选择知识库")},
+                  ...bases.map((base) => ({value: base.id, label: base.name})),
+                ]}
+              />
+            </label>
+          ) : (
+            <p className="muted">{t("暂无可选知识库")}</p>
+          )}
+          <div className="ui-dialog-actions">
+            <Button disabled={working} onClick={() => setBases(null)}>
+              {t("取消")}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!baseId || working}
+              onClick={() =>
+                void perform(async () => {
+                  await api.uploadKnowledgeDocument(
+                    baseId,
+                    new File([content], `reply-${id}.md`, {type: "text/markdown"}),
+                  );
+                  setBases(null);
+                  useUi.getState().setNotice(t("已提交知识库导入"));
+                })
+              }
+            >
+              {t("保存")}
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

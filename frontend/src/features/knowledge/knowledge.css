@@ -158,6 +158,74 @@
   justify-content: space-between;
   gap: 12px;
 }
+.knowledge-drawer-toolbar > h2 {
+  flex: none;
+}
+.knowledge-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.knowledge-drawer-actions:empty {
+  display: none;
+}
+.knowledge-drawer-chat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--subtle);
+}
+.knowledge-drawer-chat label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.knowledge-drawer-chat .ui-select {
+  width: 200px;
+  max-width: 100%;
+}
+.knowledge-document-table table {
+  table-layout: fixed;
+}
+.knowledge-document-table th:first-child,
+.knowledge-document-table td:first-child {
+  min-width: 0;
+}
+.knowledge-document-name {
+  min-width: 0;
+}
+.knowledge-document-name > .ui-text {
+  display: block;
+  font-weight: 500;
+}
+.knowledge-document-name .ui-text-ellipsis {
+  max-width: 100%;
+}
+.knowledge-document-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.knowledge-document-actions .ui-button.ui-button-small {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+.knowledge-document-actions .ui-button.ui-button-small > svg {
+  flex: none;
+}
 .knowledge-folder-browser {
   display: grid;
   gap: 8px;

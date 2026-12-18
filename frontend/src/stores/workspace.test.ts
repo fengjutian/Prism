@@ -86,6 +86,16 @@ describe("workspace store", () => {
     expect(JSON.parse(localStorage.getItem(AGENT_DOCK_STORAGE_KEY) ?? "[]")).toEqual(["a2"]);
   });
 
+  it("selects the first docked agent when there is no active selection", async () => {
+    localStorage.setItem(AGENT_DOCK_STORAGE_KEY, JSON.stringify(["a2"]));
+    mocks.agents.mockResolvedValue(page([agent("a1"), agent("a2")]));
+
+    await useWorkspace.getState().load();
+
+    expect(useWorkspace.getState().dockAgentIds).toEqual(["a2"]);
+    expect(useWorkspace.getState().activeAgentId).toBe("a2");
+  });
+
   it("keeps eval agents in their own bucket but still prefers a real agent on load", async () => {
     mocks.agents.mockResolvedValue(page([evalAgent("e1"), agent("a1")]));
 

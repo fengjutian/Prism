@@ -121,10 +121,8 @@ it("shows when a queued reindex will use existing text instead of the original",
         </MemoryRouter>,
       ),
     );
-    const button = [...document.querySelectorAll("button")].find(
-      (item) => item.textContent?.trim() === "重建索引",
-    );
-    expect(button).toBeDefined();
+    const button = document.querySelector<HTMLButtonElement>('button[aria-label="重建索引"]');
+    expect(button).not.toBeNull();
     await act(async () => button?.click());
     expect(reindex).toHaveBeenCalledWith(base.id, doc.id);
     expect(
