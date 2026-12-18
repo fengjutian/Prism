@@ -166,6 +166,23 @@ describe("偏好远端同步", () => {
 });
 
 describe("主题", () => {
+  it.each([
+    ["graphite", "dark"],
+    ["warm", "light"],
+    ["deep-purple", "dark"],
+    ["high-contrast", "dark"],
+  ] as const)("支持 %s 主题并归入 %s 色系", async (theme, scheme) => {
+    localStorage.setItem("agent-platform.theme", theme);
+
+    const probe = await renderProbe();
+
+    expect(probe.current.theme).toBe(theme);
+    expect(probe.current.resolvedTheme).toBe(theme);
+    expect(document.documentElement.dataset.theme).toBe(theme);
+    expect(document.documentElement.dataset.scheme).toBe(scheme);
+    expect(probe.current.isDark).toBe(scheme === "dark");
+  });
+
   it("深黑蓝落到 data-theme，并按深色系标 data-scheme", async () => {
     localStorage.setItem("agent-platform.theme", "midnight");
 

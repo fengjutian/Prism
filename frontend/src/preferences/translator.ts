@@ -2,8 +2,25 @@ import {createInstance} from "i18next";
 import {english} from "./english";
 
 export type Language = "zh-CN" | "en";
-export type Theme = "light" | "dark" | "midnight" | "system";
-const THEMES: readonly Theme[] = ["system", "light", "dark", "midnight"];
+export type Theme =
+  | "light"
+  | "dark"
+  | "midnight"
+  | "graphite"
+  | "warm"
+  | "deep-purple"
+  | "high-contrast"
+  | "system";
+const THEMES: readonly Theme[] = [
+  "system",
+  "light",
+  "dark",
+  "midnight",
+  "graphite",
+  "warm",
+  "deep-purple",
+  "high-contrast",
+];
 
 /** 把 localStorage / 服务端偏好里的任意值收敛成合法主题；不认识的值返回 null。 */
 export function parseTheme(value: unknown): Theme | null {

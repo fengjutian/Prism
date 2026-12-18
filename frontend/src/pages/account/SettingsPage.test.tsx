@@ -73,12 +73,16 @@ describe("设置页的左侧目录", () => {
     expect(html).toContain("思源黑体");
   });
 
-  it("外观分区提供四档主题，含深黑蓝", () => {
+  it("外观分区提供八档主题", () => {
     const html = renderAt("/settings?section=appearance");
-    for (const label of ["跟随系统", "浅色", "深色", "深黑蓝"]) {
+    for (const label of ["跟随系统", "浅色", "深色", "深黑蓝", "石墨黑", "暖阳米白", "深邃紫", "高对比"]) {
       expect(html).toContain(`>${label}</span>`);
     }
     expect(html).toContain('value="midnight"');
+    expect(html).toContain('value="graphite"');
+    expect(html).toContain('value="warm"');
+    expect(html).toContain('value="deep-purple"');
+    expect(html).toContain('value="high-contrast"');
   });
 
   it("非法分区回落到「连接」，不渲染空面板", () => {

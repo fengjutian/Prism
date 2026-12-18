@@ -132,3 +132,151 @@
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   --focus-ring: rgba(111, 168, 255, 0.24);
 }
+
+/* 石墨黑：中性、低干扰的开发者主题。 */
+:root[data-theme="graphite"] {
+  --ink: #e6e8ec;
+  --muted: #9ba1aa;
+  --surface: #181a1f;
+  --preview-surface: #fff;
+  --subtle: #101216;
+  --line: #30343b;
+  --accent: #7aa2f7;
+  --accent-soft: #222b3d;
+  --accent-hover: #a7c2ff;
+  --on-accent: #10141d;
+  --input-line: #515966;
+  --danger: #ff8e89;
+  --success: #73d5a2;
+  --error-surface: #3b2022;
+  --error-ink: #ffd0cd;
+  --error-line: #714044;
+  --notice-surface: #1c2b3b;
+  --notice-ink: #c7e2ff;
+  --notice-line: #38546f;
+  --warn-surface: #342d1d;
+  --warn-line: #62522f;
+  --warn-ink: #f0d18b;
+  --warn-ink-soft: #d4af63;
+  --purple-surface: #29233a;
+  --purple-line: #4b4166;
+  --purple-ink: #cdbcf3;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+  --shadow-sm: 0 8px 20px rgba(0, 0, 0, 0.48);
+  --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --card-line: rgba(255, 255, 255, 0.07);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.38);
+  --focus-ring: rgba(122, 162, 247, 0.28);
+}
+
+/* 暖阳米白：适合长时间阅读的低冷光浅色主题。 */
+:root[data-theme="warm"] {
+  --ink: #352f27;
+  --muted: #786d60;
+  --surface: #fffaf0;
+  --preview-surface: #fff;
+  --subtle: #f6efe2;
+  --line: #ded2bf;
+  --accent: #b85c24;
+  --accent-soft: #f8e5d5;
+  --accent-hover: #934619;
+  --on-accent: #fffaf5;
+  --input-line: #b7a58e;
+  --danger: #a9342a;
+  --success: #397a48;
+  --error-surface: #ffebe5;
+  --error-ink: #842d25;
+  --error-line: #e3b5aa;
+  --notice-surface: #e8f1f4;
+  --notice-ink: #294b58;
+  --notice-line: #b9d1d8;
+  --warn-surface: #fbefcf;
+  --warn-line: #e5cd91;
+  --warn-ink: #6b5018;
+  --warn-ink-soft: #987020;
+  --purple-surface: #f2e8f3;
+  --purple-line: #d9c4dc;
+  --purple-ink: #67416d;
+  --shadow: 0 1px 2px rgba(76, 52, 29, 0.06), 0 10px 30px rgba(76, 52, 29, 0.08);
+  --shadow-sm: 0 8px 20px rgba(70, 45, 24, 0.16);
+  --shadow-md: 0 16px 40px rgba(70, 45, 24, 0.18);
+  --shadow-lg: 0 24px 64px rgba(70, 45, 24, 0.22);
+  --card-line: #e8ddcc;
+  --card-shadow: 0 1px 2px rgba(72, 48, 25, 0.07);
+  --focus-ring: rgba(184, 92, 36, 0.18);
+}
+
+/* 深邃紫：突出 Prism 品牌与 AI 创作氛围。 */
+:root[data-theme="deep-purple"] {
+  --ink: #eee8ff;
+  --muted: #aaa0c4;
+  --surface: #171322;
+  --preview-surface: #fff;
+  --subtle: #0d0a14;
+  --line: #352c4b;
+  --accent: #a78bfa;
+  --accent-soft: #2c2346;
+  --accent-hover: #c4b2ff;
+  --on-accent: #170d2c;
+  --input-line: #594b78;
+  --danger: #ff929e;
+  --success: #72d6ae;
+  --error-surface: #3d1d2a;
+  --error-ink: #ffd0d7;
+  --error-line: #74384b;
+  --notice-surface: #202744;
+  --notice-ink: #cbdcff;
+  --notice-line: #3e4b79;
+  --warn-surface: #352c1c;
+  --warn-line: #62502d;
+  --warn-ink: #efd08b;
+  --warn-ink-soft: #d5ae61;
+  --purple-surface: #30244d;
+  --purple-line: #584280;
+  --purple-ink: #dbc8ff;
+  --shadow: 0 2px 12px rgba(3, 0, 12, 0.58);
+  --shadow-sm: 0 8px 20px rgba(3, 0, 12, 0.55);
+  --shadow-md: 0 16px 40px rgba(3, 0, 12, 0.52);
+  --shadow-lg: 0 24px 64px rgba(3, 0, 12, 0.65);
+  --card-line: rgba(255, 255, 255, 0.07);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --focus-ring: rgba(167, 139, 250, 0.3);
+}
+
+/* 高对比：强化文字、边界和焦点可见性。 */
+:root[data-theme="high-contrast"] {
+  --ink: #fff;
+  --muted: #d8d8d8;
+  --surface: #000;
+  --preview-surface: #fff;
+  --subtle: #080808;
+  --line: #fff;
+  --accent: #ffdf00;
+  --accent-soft: #302a00;
+  --accent-hover: #fff06a;
+  --on-accent: #000;
+  --input-line: #fff;
+  --danger: #ff6b6b;
+  --success: #5cff9d;
+  --error-surface: #3d0000;
+  --error-ink: #fff;
+  --error-line: #ff6b6b;
+  --notice-surface: #002b4d;
+  --notice-ink: #fff;
+  --notice-line: #5cc8ff;
+  --warn-surface: #352d00;
+  --warn-line: #ffdf00;
+  --warn-ink: #fff;
+  --warn-ink-soft: #ffeb70;
+  --purple-surface: #26004d;
+  --purple-line: #d29cff;
+  --purple-ink: #fff;
+  --shadow: 0 0 0 1px #fff;
+  --shadow-sm: 0 0 0 1px #fff;
+  --shadow-md: 0 0 0 2px #fff;
+  --shadow-lg: 0 0 0 2px #fff;
+  --card-line: #fff;
+  --card-shadow: none;
+  --focus-ring: rgba(255, 223, 0, 0.55);
+}

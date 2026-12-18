@@ -24,10 +24,10 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 16px 16px 10px;
-  gap: 12px;
+  padding: 16px 16px 12px;
+  gap: 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--surface);
   overflow-wrap: anywhere;
   transition:
@@ -38,12 +38,20 @@
 .knowledge-card:hover,
 .knowledge-card:focus-within {
   border-color: var(--input-line);
-  box-shadow: 0 3px 12px color-mix(in srgb, var(--ink) 7%, transparent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.knowledge-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
 }
 .knowledge-card-title {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   align-self: flex-start;
   padding: 0;
   text-align: start;
@@ -53,7 +61,21 @@
   font: inherit;
   cursor: pointer;
 }
-
+.knowledge-card-title > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.knowledge-card-title strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+}
 .knowledge-card-title:hover {
   color: var(--accent);
 }
@@ -61,9 +83,9 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   color: var(--accent);
   background: var(--accent-soft);
 }
@@ -73,18 +95,36 @@
   color: var(--muted);
   white-space: pre-wrap;
 }
+.knowledge-card-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .knowledge-card dl {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  margin: auto 0 0;
+  gap: 10px 24px;
+  margin: 2px 0 0;
+}
+.knowledge-card dl > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 .knowledge-card dt {
   color: var(--muted);
-  font-size: 0.85em;
+  font-size: 11px;
+  line-height: 1.4;
 }
 .knowledge-card dd {
-  margin: 2px 0 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.25;
 }
 .knowledge-count-link {
   padding: 0;
@@ -99,6 +139,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  margin-top: auto;
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }

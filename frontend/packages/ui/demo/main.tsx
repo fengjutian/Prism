@@ -63,6 +63,10 @@ function Playground() {
                 <option value="light">Light</option>
                 <option value="dark">Dark</option>
                 <option value="midnight">Midnight</option>
+                <option value="graphite">Graphite</option>
+                <option value="warm">Warm ivory</option>
+                <option value="deep-purple">Deep purple</option>
+                <option value="high-contrast">High contrast</option>
               </select>
             </label>
             <label>

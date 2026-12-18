@@ -714,16 +714,18 @@ export function KnowledgePanel({
             const failures = (counts?.failed ?? 0) + (counts?.update_failed ?? 0);
             return (
               <article className="knowledge-card" key={base.id}>
-                <Button type="button" className="knowledge-card-title" onClick={() => openDocuments(base)}>
-                  <span className="knowledge-card-icon">
-                    <Database size={18} aria-hidden="true" />
-                  </span>
-                  <strong>{base.name}</strong>
-                </Button>
-                {base.sensitivity && base.sensitivity !== "L1" && (
-                  <Tag color={base.sensitivity === "L4" ? "error" : "warning"}>{base.sensitivity}</Tag>
-                )}
-                {base.description && <p>{base.description}</p>}
+                <div className="knowledge-card-head">
+                  <Button type="button" className="knowledge-card-title" onClick={() => openDocuments(base)}>
+                    <span className="knowledge-card-icon">
+                      <Database size={18} aria-hidden="true" />
+                    </span>
+                    <strong>{base.name}</strong>
+                  </Button>
+                  {base.sensitivity && base.sensitivity !== "L1" && (
+                    <Tag color={base.sensitivity === "L4" ? "error" : "warning"}>{base.sensitivity}</Tag>
+                  )}
+                </div>
+                {base.description && <p className="knowledge-card-desc">{base.description}</p>}
                 {empty ? (
                   <p>{t("暂无资料")}</p>
                 ) : (

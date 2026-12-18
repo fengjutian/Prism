@@ -65,6 +65,10 @@ export function AppearancePreferences() {
             {value: "light", label: t("浅色")},
             {value: "dark", label: t("深色")},
             {value: "midnight", label: t("深黑蓝")},
+            {value: "graphite", label: t("石墨黑")},
+            {value: "warm", label: t("暖阳米白")},
+            {value: "deep-purple", label: t("深邃紫")},
+            {value: "high-contrast", label: t("高对比")},
           ]}
         />
       ),

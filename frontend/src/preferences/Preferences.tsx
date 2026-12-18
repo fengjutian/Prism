@@ -84,7 +84,7 @@ type PreferencesContextValue = {
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 
 /** 解析后的具体主题：`system` 已经展开成 light / dark。 */
-export type ResolvedTheme = "light" | "dark" | "midnight";
+export type ResolvedTheme = Exclude<Theme, "system">;
 
 function resolveTheme(theme: Theme): ResolvedTheme {
   if (theme !== "system") return theme;
@@ -161,9 +161,9 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
     const apply = () => {
       const next = resolveTheme(theme);
       document.documentElement.dataset.theme = next;
-      // data-theme 是具体主题名（light / dark / midnight），data-scheme 只区分明暗两系：
+      // data-theme 是具体主题名，data-scheme 只区分明暗两系：
       // 组件样式里「深色下要换一套颜色」的地方认后者，加新深色主题时不用改一遍选择器。
-      document.documentElement.dataset.scheme = next === "light" ? "light" : "dark";
+      document.documentElement.dataset.scheme = next === "light" || next === "warm" ? "light" : "dark";
       setResolvedTheme(next);
     };
     apply();
@@ -225,7 +225,7 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
       fontFamily,
       hiddenNavItems,
       resolvedTheme,
-      isDark: resolvedTheme !== "light",
+      isDark: resolvedTheme !== "light" && resolvedTheme !== "warm",
       synced,
       t: translatorFor(language),
       setLanguage,
