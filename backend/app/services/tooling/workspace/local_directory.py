@@ -91,6 +91,9 @@ def _directory_snapshot(*, agent_id: str | None = None, grant_key: str | None = 
     entries = _directory_entries()
     if agent_id is not None:
         selected = entries.get(agent_id)
+        if selected is None and "__legacy__" in entries:
+            selected = entries["__legacy__"]
+            agent_id = "__legacy__"
     elif grant_key is not None:
         selected = None
         for entry_id, entry_path in entries.items():
