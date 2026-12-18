@@ -83,6 +83,21 @@ it("reuses one transcript while replacing messages and navigation on a conversat
   }
 });
 
+it("renders matching navigation markers for questions and answers", () => {
+  const html = render({
+    messages: [
+      message({id: "u1", role: "user", content: "问题"}),
+      message({id: "a1", content: "回答一"}),
+      message({id: "a2", content: "回答二"}),
+    ],
+  });
+  const answerNav = html.split('class="chat-answer-nav"')[1]?.split("</nav>")[0] ?? "";
+  expect(html).toContain('class="chat-question-nav"');
+  expect(answerNav.match(/<button/g)).toHaveLength(2);
+  expect(answerNav).toContain("第 1 轮回答");
+  expect(answerNav).toContain("第 2 轮回答");
+});
+
 it("renders reply actions in the footer only for saved assistant messages", () => {
   const renderActions = vi.fn(() => <button type="button">Reply actions</button>);
   const html = render({

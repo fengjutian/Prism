@@ -243,25 +243,43 @@
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  padding: 3px 4px 3px 8px;
-  border: 1px solid var(--line);
+  padding: 4px 5px 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
   border-radius: 999px;
-  background: var(--subtle);
+  background: var(--accent-soft);
+  color: color-mix(in srgb, var(--ink) 82%, var(--accent));
   font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.composer-kb-chips li > svg {
+  flex: none;
+  color: var(--accent);
 }
 .composer-kb-chips li span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.composer-kb-chips li button {
+.composer .composer-kb-chips li button {
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
   border: 0;
+  border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  padding: 0 4px;
+  cursor: pointer;
 }
-.composer-kb-chips li button:hover:not(:disabled) {
+.composer .composer-kb-chips li button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.composer .composer-kb-chips li button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
   color: var(--danger);
 }
 .composer-kb-positioner {

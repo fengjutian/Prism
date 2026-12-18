@@ -64,6 +64,12 @@
 .chat-message-list .cs-message--incoming .cs-message__content-wrapper {
   width: fit-content;
   max-width: calc(100% - 34px);
+  /* AI 回答整条包成一个卡片：头像留在框外，正文、来源和回复操作都在框内。 */
+  padding: 10px 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px 12px 12px 3px;
+  background: var(--subtle);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
 }
 .chat-reply-with-tools {
   position: relative;
@@ -99,9 +105,11 @@
 }
 .chat-message-list .cs-message--incoming .cs-message__content {
   width: 100%;
-  padding: 6px 0 14px;
+  padding: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
+  box-shadow: none;
 }
 
 .chat-message-list .cs-message.chat-message-user .cs-message__content {
@@ -113,9 +121,10 @@
 @media (max-width: 640px) {
   .chat-message-list .cs-message--incoming .cs-message__content-wrapper {
     max-width: calc(100% - 32px);
+    padding: 8px 12px 10px;
   }
   .chat-message-list .cs-message--incoming .cs-message__content {
-    padding: 12px 14px 14px;
+    padding: 0;
   }
 }
 
@@ -211,6 +220,15 @@
   border-radius: 2px;
   background: var(--accent);
   opacity: 0.5;
+}
+.chat-message-list .cs-message--incoming.is-live .cs-message__content-wrapper {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.chat-message-list .cs-message--incoming.is-live .cs-message__content {
+  padding-inline-start: 0;
+}
+.chat-message-list .cs-message--incoming.is-live .cs-message__content::before {
+  display: none;
 }
 
 /* 气泡里的工具调用与执行日志 */
@@ -391,11 +409,16 @@
   padding-inline-end: calc(var(--question-nav-width) + 4px);
 }
 
-.chat-question-nav {
+.chat-transcript.has-answer-nav {
+  --answer-nav-width: 24px;
+  padding-inline-start: calc(var(--answer-nav-width) + 4px);
+}
+
+.chat-question-nav,
+.chat-answer-nav {
   position: absolute;
   inset-block: 0;
-  inset-inline-end: 0;
-  width: var(--question-nav-width);
+  width: 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -405,7 +428,16 @@
   scrollbar-width: thin;
 }
 
-.chat-question-nav button {
+.chat-question-nav {
+  inset-inline-end: 0;
+}
+
+.chat-answer-nav {
+  inset-inline-start: 0;
+}
+
+.chat-question-nav button,
+.chat-answer-nav button {
   flex: none;
   display: grid;
   place-items: center;
@@ -417,7 +449,8 @@
   cursor: pointer;
 }
 
-.chat-question-nav button::before {
+.chat-question-nav button::before,
+.chat-answer-nav button::before {
   content: "";
   width: 8px;
   height: 8px;
@@ -426,11 +459,14 @@
 }
 
 .chat-question-nav button:hover::before,
-.chat-question-nav button:focus-visible::before {
+.chat-question-nav button:focus-visible::before,
+.chat-answer-nav button:hover::before,
+.chat-answer-nav button:focus-visible::before {
   background: var(--accent-soft);
 }
 
-.chat-question-nav button[aria-current="location"]::before {
+.chat-question-nav button[aria-current="location"]::before,
+.chat-answer-nav button[aria-current="location"]::before {
   border-color: var(--accent);
   background: var(--accent);
 }

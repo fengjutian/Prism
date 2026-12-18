@@ -176,7 +176,7 @@ export const BubbleRow = memo(function BubbleRow({
   const sender = outgoing ? t("你") : (agent?.name ?? t("Agent"));
   return (
     <CsMessage
-      id={outgoing ? `${anchorPrefix}-${bubble.id}` : undefined}
+      id={`${anchorPrefix}-${bubble.id}`}
       model={{direction: outgoing ? "outgoing" : "incoming", position}}
       className={`chat-message chat-message-${bubble.role}${bubble.live ? " is-live" : ""}`}
     >
@@ -254,6 +254,7 @@ export function ChatMessages({
   const anchorPrefix = useId();
   const jumpSpace = useRef<HTMLDivElement>(null);
   const [activeQuestion, setActiveQuestion] = useState<string>();
+  const [activeAnswer, setActiveAnswer] = useState<string>();
 
   // 历史气泡与运行中的临时气泡分开计算：流式增量只改后者，
   // 前者对象保持引用稳定，`BubbleRow` 的 memo 才能在每 token 的父级重渲染里跳过。
@@ -298,6 +299,7 @@ export function ChatMessages({
 
   const positions = useMemo(() => bubblePositions(bubbles), [bubbles]);
   const questions = useMemo(() => bubbles.filter((bubble) => bubble.role === "user"), [bubbles]);
+  const answers = useMemo(() => bubbles.filter((bubble) => bubble.role === "assistant"), [bubbles]);
 
   useLayoutEffect(() => {
     const element = scroller.current;
@@ -323,8 +325,30 @@ export function ChatMessages({
 
   const agentName = agent?.name ?? t("Agent");
 
+  function jumpToBubble(id: string) {
+    const container = scroller.current;
+    const target = document.getElementById(`${anchorPrefix}-${id}`);
+    if (!container || !target) return;
+    const top =
+      container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top - 8;
+    const spacer = jumpSpace.current;
+    if (spacer) {
+      const extra = container.clientHeight + top - container.scrollHeight + spacer.offsetHeight;
+      spacer.style.height = extra > 0 ? `${Math.ceil(extra)}px` : "";
+    }
+    container.scrollTo({top});
+  }
+
+  const transcriptClass = [
+    "chat-transcript",
+    questions.length && "has-question-nav",
+    answers.length && "has-answer-nav",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className={questions.length ? "chat-transcript has-question-nav" : "chat-transcript"}>
+    <div className={transcriptClass}>
       <div
         className="messages chat-message-list"
         ref={scroller}
@@ -338,6 +362,11 @@ export function ChatMessages({
             return target && target.getBoundingClientRect().top <= top;
           });
           setActiveQuestion(current?.id ?? questions[0]?.id);
+          const currentAnswer = [...answers].reverse().find((answer) => {
+            const target = document.getElementById(`${anchorPrefix}-${answer.id}`);
+            return target && target.getBoundingClientRect().top <= top;
+          });
+          setActiveAnswer(currentAnswer?.id ?? answers[0]?.id);
         }}
       >
         {bubbles.map((bubble, index) => {
@@ -388,6 +417,37 @@ export function ChatMessages({
           aria-hidden="true"
         />
       </div>
+      {answers.length > 0 && (
+        <nav className="chat-answer-nav" aria-label={t("回答导航")}>
+          {answers.map((answer, index) => {
+            const anchor = `${anchorPrefix}-${answer.id}`;
+            const preview = answer.content.trim().split("\n", 1)[0]?.slice(0, 100);
+            const label = [t("第 {0} 轮回答", index + 1), preview].filter(Boolean).join(" · ");
+            return (
+              <Tooltip key={answer.id} title={preview || label}>
+                <UnstyledButton
+                  type="button"
+                  aria-label={label}
+                  aria-controls={anchor}
+                  aria-current={
+                    (
+                      answers.some((item) => item.id === activeAnswer)
+                        ? activeAnswer === answer.id
+                        : index === 0
+                    )
+                      ? "location"
+                      : undefined
+                  }
+                  onClick={() => {
+                    jumpToBubble(answer.id);
+                    setActiveAnswer(answer.id);
+                  }}
+                />
+              </Tooltip>
+            );
+          })}
+        </nav>
+      )}
       {questions.length > 0 && (
         <nav className="chat-question-nav" aria-label={t("问答导航")}>
           {questions.map((question, index) => {
@@ -410,21 +470,7 @@ export function ChatMessages({
                       : undefined
                   }
                   onClick={() => {
-                    const container = scroller.current;
-                    const target = document.getElementById(anchor);
-                    if (!container || !target) return;
-                    const top =
-                      container.scrollTop +
-                      target.getBoundingClientRect().top -
-                      container.getBoundingClientRect().top -
-                      8;
-                    const spacer = jumpSpace.current;
-                    if (spacer) {
-                      const extra =
-                        container.clientHeight + top - container.scrollHeight + spacer.offsetHeight;
-                      spacer.style.height = extra > 0 ? `${Math.ceil(extra)}px` : "";
-                    }
-                    container.scrollTo({top});
+                    jumpToBubble(question.id);
                     setActiveQuestion(question.id);
                   }}
                 />

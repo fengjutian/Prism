@@ -1,5 +1,5 @@
 import {Tooltip} from "@prism/ui";
-import {Button} from "@prism/ui";
+import {Button, UnstyledButton} from "@prism/ui";
 import {useEffect, useId, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent, ReactNode} from "react";
@@ -246,6 +246,25 @@ export function ChatComposer({
           </ul>
         </section>
       )}
+      {selectedBases.length > 0 && (
+        <ul className="composer-kb-chips" aria-label={t("已挂载的知识库")}>
+          {selectedBases.map((id) => (
+            <li key={id}>
+              <Database size={13} aria-hidden="true" />
+              <span>{baseName(id)}</span>
+              <UnstyledButton
+                type="button"
+                disabled={disabled}
+                aria-label={t("移除知识库 {0}", baseName(id))}
+                title={t("移除知识库 {0}", baseName(id))}
+                onClick={() => toggleBase(id, false)}
+              >
+                <X size={12} aria-hidden="true" />
+              </UnstyledButton>
+            </li>
+          ))}
+        </ul>
+      )}
       <div
         ref={inputArea}
         onFocus={() => setMenuOpen(true)}
@@ -306,24 +325,6 @@ export function ChatComposer({
                 onClick={() => removeArtifact?.(item.id)}
               >
                 {t("移除")}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {selectedBases.length > 0 && (
-        <ul className="composer-kb-chips" aria-label={t("已挂载的知识库")}>
-          {selectedBases.map((id) => (
-            <li key={id}>
-              <Database size={12} aria-hidden="true" />
-              <span>{baseName(id)}</span>
-              <Button
-                type="button"
-                disabled={disabled}
-                aria-label={t("移除知识库 {0}", baseName(id))}
-                onClick={() => toggleBase(id, false)}
-              >
-                ×
               </Button>
             </li>
           ))}

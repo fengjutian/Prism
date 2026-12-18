@@ -77,6 +77,8 @@ export const english = new Map<string, string>([
   ["此技能暂无说明", "No description for this skill"],
   ["问答导航", "Question navigation"],
   ["第 {0} 轮提问", "Question {0}"],
+  ["回答导航", "Answer navigation"],
+  ["第 {0} 轮回答", "Answer {0}"],
   ["正在调用工具 {0}", "Calling {0}"],
   ["工具 {0} 已返回 · {1}", "{0} returned · {1}"],
   ["Prism · Agent 等你回答", "Prism · Agent needs your input"],
