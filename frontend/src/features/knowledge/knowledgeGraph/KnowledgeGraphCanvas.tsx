@@ -14,7 +14,16 @@ import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {KnowledgeGraphEdge, KnowledgeGraphNode, KnowledgeGraphView} from "../../../types";
 
-const COMMUNITY_PALETTE = ["#7c3aed", "#2563eb", "#0891b2", "#16a34a", "#ca8a04", "#dc2626", "#db2777", "#4f46e5"];
+const COMMUNITY_PALETTE = [
+  "#7c3aed",
+  "#2563eb",
+  "#0891b2",
+  "#16a34a",
+  "#ca8a04",
+  "#dc2626",
+  "#db2777",
+  "#4f46e5",
+];
 
 function communityColor(key: string) {
   let hash = 0;
@@ -43,10 +52,7 @@ function saveNodePosition(baseId: string, nodeId: string, position: {x: number; 
   try {
     const stored = readStoredLayout(baseId);
     stored[nodeId] = {x: position.x, y: position.y};
-    window.localStorage.setItem(
-      `prism.knowledge.graph.layout.${baseId}`,
-      JSON.stringify(stored),
-    );
+    window.localStorage.setItem(`prism.knowledge.graph.layout.${baseId}`, JSON.stringify(stored));
   } catch {
     // 布局持久化失败不影响图谱展示。
   }
@@ -163,6 +169,7 @@ export function KnowledgeGraphCanvas({
   }, [baseId, refreshKey, onError]);
 
   const flow = useMemo(() => {
+    void layoutVersion;
     if (!view) return {nodes: [] as Node[], edges: [] as Edge[]};
     const computed = forceLayout(view.nodes, view.edges);
     const stored = readStoredLayout(baseId);
@@ -175,9 +182,7 @@ export function KnowledgeGraphCanvas({
         style: {
           borderRadius: 18,
           border: color ? `2px solid ${color}` : "1px solid var(--border)",
-          background: color
-            ? `color-mix(in srgb, ${color} 12%, var(--surface))`
-            : "var(--surface)",
+          background: color ? `color-mix(in srgb, ${color} 12%, var(--surface))` : "var(--surface)",
           color: "var(--ink)",
           fontSize: 12,
           padding: "6px 10px",
@@ -206,6 +211,7 @@ export function KnowledgeGraphCanvas({
   }, [view]);
 
   useEffect(() => {
+    void flow.nodes;
     if (!focusKey || !instanceRef.current?.fitView) return;
     instanceRef.current.fitView({nodes: [{id: focusKey}], duration: 350, maxZoom: 1.4});
   }, [focusKey, flow.nodes]);

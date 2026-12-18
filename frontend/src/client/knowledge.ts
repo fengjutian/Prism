@@ -230,13 +230,10 @@ export const knowledgeApi = {
     limit = 8,
     options: KnowledgeGraphSearchOptions = {},
   ) =>
-    request<KnowledgeGraphSearchResponse>(
-      `/knowledge-bases/${encodeURIComponent(baseId)}/graph/search`,
-      {
-        method: "POST",
-        body: JSON.stringify({query, limit, ...options}),
-      },
-    ),
+    request<KnowledgeGraphSearchResponse>(`/knowledge-bases/${encodeURIComponent(baseId)}/graph/search`, {
+      method: "POST",
+      body: JSON.stringify({query, limit, ...options}),
+    }),
   knowledgeGraphEntity: (baseId: string, name: string) =>
     request<KnowledgeGraphEntityDetail>(
       `/knowledge-bases/${encodeURIComponent(baseId)}/graph/entities?${new URLSearchParams({name})}`,

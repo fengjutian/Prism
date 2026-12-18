@@ -16,9 +16,7 @@ describe("DataTable export adapters", () => {
     const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:graph");
     const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const link = {href: "", download: "", click: vi.fn()};
-    const createElement = vi
-      .spyOn(document, "createElement")
-      .mockReturnValue(link as unknown as HTMLElement);
+    const createElement = vi.spyOn(document, "createElement").mockReturnValue(link as unknown as HTMLElement);
     downloadText('{"nodes": []}', "graph.json", "application/json");
     expect(link.download).toBe("graph.json");
     expect(link.click).toHaveBeenCalledOnce();

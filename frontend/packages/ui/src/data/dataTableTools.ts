@@ -29,11 +29,7 @@ export function dataToExcelHtml<T extends object>(rows: T[], columns?: (keyof T)
     cell(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   return `<!doctype html><meta charset="utf-8"><table><thead><tr>${keys.map((key) => `<th>${html(key)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${keys.map((key) => `<td>${html(row[key])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
-export function downloadText(
-  content: string,
-  filename = "export.txt",
-  type = "text/plain;charset=utf-8",
-) {
+export function downloadText(content: string, filename = "export.txt", type = "text/plain;charset=utf-8") {
   const blob = new Blob([content], {type});
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
