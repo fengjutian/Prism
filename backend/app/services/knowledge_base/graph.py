@@ -57,15 +57,17 @@ def enqueue_graph_job(db: Session, base_id: str) -> KnowledgeGraphJob:
             )
         ).all()
     )
-    total_chunks = (
-        db.scalar(
-            select(func.count(KnowledgeChunk.id)).where(
-                KnowledgeChunk.knowledge_base_id == base_id,
-                KnowledgeChunk.document_id.in_(document_ids) if document_ids else False,
+    total_chunks = 0
+    if document_ids:
+        total_chunks = (
+            db.scalar(
+                select(func.count(KnowledgeChunk.id)).where(
+                    KnowledgeChunk.knowledge_base_id == base_id,
+                    KnowledgeChunk.document_id.in_(document_ids),
+                )
             )
+            or 0
         )
-        or 0
-    )
     job = KnowledgeGraphJob(
         knowledge_base_id=base_id,
         status=JOB_PENDING,

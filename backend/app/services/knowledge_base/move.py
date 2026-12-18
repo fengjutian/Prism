@@ -143,7 +143,7 @@ def move_folder_to_base(
     target_base_id: str,
     path: str,
     target_folder_path: str,
-) -> dict[str, object]:
+) -> dict[str, str | int]:
     """把源库的文件夹及其子目录整体移动，保持目录相对层级。"""
     source_path = validate_folder_path(path)
     target_parent = validate_folder_path(target_folder_path)

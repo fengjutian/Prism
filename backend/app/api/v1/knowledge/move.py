@@ -113,4 +113,11 @@ def move_folder(
             },
         )
     db.commit()
-    return KnowledgeFolderMoveResult(**result)
+    return KnowledgeFolderMoveResult(
+        source_base_id=str(result["source_base_id"]),
+        target_base_id=str(result["target_base_id"]),
+        source_path=str(result["source_path"]),
+        target_path=str(result["target_path"]),
+        moved_documents=int(result["moved_documents"]),
+        moved_folders=int(result["moved_folders"]),
+    )
