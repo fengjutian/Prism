@@ -59,6 +59,9 @@ function startMonitoring(): void {
   void probe();
   interval = window.setInterval(() => void probe(), 30_000);
   window.addEventListener(SERVER_CHANGED_EVENT, probe);
+  // 回到窗口时立刻补一次探测，服务端重启/升级后版本号不用等轮询。
+  window.addEventListener("focus", probe);
+  document.addEventListener("visibilitychange", onVisibilityChange);
 }
 
 function stopMonitoring(): void {
@@ -69,6 +72,12 @@ function stopMonitoring(): void {
   probeController?.abort();
   probeController = null;
   window.removeEventListener(SERVER_CHANGED_EVENT, probe);
+  window.removeEventListener("focus", probe);
+  document.removeEventListener("visibilitychange", onVisibilityChange);
+}
+
+function onVisibilityChange(): void {
+  if (document.visibilityState === "visible") void probe();
 }
 
 /**
