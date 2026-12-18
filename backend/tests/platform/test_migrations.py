@@ -9,6 +9,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+from sqlalchemy.engine import make_url
+
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from app.db import migrate
@@ -28,6 +31,65 @@ def test_run_migrations_always_backs_up_before_upgrade(monkeypatch):
     migrate.run_migrations()
 
     assert calls == [("backup", config), ("head", config)]
+
+
+@pytest.mark.parametrize(
+    ("dsn", "tool_name", "password_env", "suffix"),
+    [
+        ("postgresql+psycopg://user:secret@db.test:5433/prism", "pg_dump", "PGPASSWORD", ".dump"),
+        ("mysql+pymysql://user:secret@db.test:3307/prism", "mysqldump", "MYSQL_PWD", ".sql"),
+    ],
+)
+def test_external_backup_uses_official_dump_tool_without_password_in_args(
+    tmp_path, monkeypatch, dsn, tool_name, password_env, suffix
+):
+    calls = []
+    monkeypatch.setenv("DATABASE_BACKUP_DIR", str(tmp_path))
+    monkeypatch.setattr(migrate.shutil, "which", lambda name: f"/tools/{name}" if name == tool_name else None)
+
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        output_arg = (
+            next(value for value in command if value.startswith("--result-file="))
+            if tool_name == "mysqldump"
+            else None
+        )
+        output = Path(output_arg.split("=", 1)[1]) if output_arg else Path(command[command.index("--file") + 1])
+        output.write_bytes(b"database backup")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(migrate.subprocess, "run", fake_run)
+
+    backup = migrate._backup_external_database(make_url(dsn), {"revision_1"})
+
+    assert backup.suffix == suffix
+    assert backup.read_bytes() == b"database backup"
+    command, options = calls[0]
+    assert "secret" not in " ".join(command)
+    assert options["env"][password_env] == "secret"
+    assert options["check"] is True
+
+
+def test_external_backup_refuses_migration_when_dump_tool_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_BACKUP_DIR", str(tmp_path))
+    monkeypatch.setattr(migrate.shutil, "which", lambda _name: None)
+
+    with pytest.raises(RuntimeError, match="pg_dump"):
+        migrate._backup_external_database(
+            make_url("postgresql+psycopg://user:secret@db.test/prism"), {"revision_1"}
+        )
+
+
+def test_external_database_at_head_skips_dump(monkeypatch):
+    monkeypatch.setattr(migrate.settings, "database_url", "postgresql+psycopg://u:p@db.test/prism")
+    monkeypatch.setattr(migrate, "_database_revisions", lambda config, url: ({"head_1"}, {"head_1"}))
+    monkeypatch.setattr(
+        migrate,
+        "_backup_external_database",
+        lambda *args: pytest.fail("database at head must not be dumped"),
+    )
+
+    migrate._backup_before_upgrade(object())
 
 
 def _alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:

@@ -455,7 +455,7 @@ export function WorkflowsPanel({
       align: "right",
       render: (_, item) => (
         <Button size="small" type="text" onClick={() => void refreshDetail(item.id)}>
-          {t("详情")}
+          {item.status === "waiting_approval" ? t("审批") : t("详情")}
         </Button>
       ),
     },

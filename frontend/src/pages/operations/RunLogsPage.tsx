@@ -104,12 +104,14 @@ function RunLogs({initialId}: {initialId: string}) {
             />
           </label>
           <div className="run-log-filter-actions">
-            <Button type="primary" onClick={search}>
-              <Search size={15} />
+            <Button type="primary" icon={<Search size={15} />} onClick={search}>
               {t("搜索")}
             </Button>
-            <Button aria-label={t("刷新")} onClick={() => setQuery({...query})}>
-              <RefreshCw size={15} />
+            <Button
+              icon={<RefreshCw size={15} />}
+              aria-label={t("刷新")}
+              onClick={() => setQuery({...query})}
+            >
               {t("刷新")}
             </Button>
           </div>

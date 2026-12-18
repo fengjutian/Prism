@@ -457,14 +457,14 @@ export function ChatPanel({
         <Button
           type="button"
           className={`sessions-expand${compact ? " sessions-expand-compact" : ""}`}
+          icon={compact ? <History size={18} /> : <PanelLeftOpen size={18} strokeWidth={1.75} />}
           aria-label={t("展开会话列表")}
           aria-expanded={showSessions}
           aria-haspopup={compact ? "dialog" : undefined}
           title={t("展开会话列表")}
           onClick={() => setSessionsCollapsed(false)}
         >
-          {compact ? <History size={18} /> : <PanelLeftOpen size={18} strokeWidth={1.75} />}
-          {compact && <span>{t("会话")}</span>}
+          {compact ? <span>{t("会话")}</span> : undefined}
         </Button>
       )}
       <section className="chat">

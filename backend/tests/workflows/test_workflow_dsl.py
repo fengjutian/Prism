@@ -12,7 +12,8 @@ from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import WorkflowExecution
 from app.services.agents import agent_runtime as agent_runtime_module
-from app.services.model_providers.model_gateway import ModelReply
+from app.services.model_providers.model_gateway import ModelReply, ToolCall
+from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
 from app.workflows import dsl, graph
 
 
@@ -322,6 +323,59 @@ def test_agent_node_runs_through_the_same_runtime(client, agent, monkeypatch):
     conversation_id = detail["node_outputs"]["draft"]["conversation_id"]
     messages = client.get(f"/api/v1/conversations/{conversation_id}/messages").json()["items"]
     assert [item["role"] for item in messages] == ["user", "assistant"]
+
+
+def test_agent_node_degrades_ask_user_question_to_headless_fallback(client, agent, monkeypatch):
+    """工作流的 Agent 节点没有可回答的用户：提问工具走兜底，而不是把节点打成失败。"""
+    with SessionLocal() as db:
+        ensure_ask_user_tool(db)
+        db.commit()
+    allowed = client.post(
+        "/api/v1/policy-rules",
+        json={"agent_id": agent["id"], "tool_name": "ask_user_question", "effect": "allow"},
+    )
+    assert allowed.status_code == 201, allowed.text
+
+    class AskThenContinueProvider:
+        def __init__(self) -> None:
+            self.calls = 0
+            self.histories: list[list[dict]] = []
+
+        async def generate(self, *, model, messages, tools=None):
+            self.calls += 1
+            self.histories.append(list(messages))
+            if self.calls == 1:
+                return ModelReply(
+                    text="",
+                    tool_calls=(
+                        ToolCall(
+                            id="call_ask",
+                            name="ask_user_question",
+                            arguments={"questions": [{"question": "要不要继续？"}]},
+                        ),
+                    ),
+                )
+            return ModelReply(text="已按默认假设继续")
+
+        async def stream(self, *, model, messages, tools=None):
+            from app.services.model_providers.model_gateway import StreamDone
+
+            yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
+
+    provider = AskThenContinueProvider()
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    spec = {
+        "nodes": [{"id": "draft", "kind": "agent", "agent": agent["id"], "prompt": "直接开始"}],
+        "output": {"text": "{{draft.text}}"},
+    }
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"])["id"])
+    assert detail["status"] == "succeeded", (detail["error_code"], detail["error_message"])
+    assert detail["output"]["values"]["text"] == "已按默认假设继续"
+    assert provider.calls == 2
+    # 兜底结果真的回给了模型（没有悬空的审批），模型据此继续完成节点。
+    assert "unanswered" in str(provider.histories[-1])
 
 
 class RecordingProvider:

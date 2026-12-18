@@ -1023,6 +1023,12 @@ body {
   font-size: 11px;
 }
 
+.login-inline-link > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .login-server {
   display: flex;
   align-items: center;

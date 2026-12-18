@@ -507,10 +507,10 @@ export function AgentEditor({
             <div style={{display: "grid", gap: 8, marginTop: 10}}>
               <Button
                 style={{justifySelf: "start"}}
+                icon={<RefreshCw size={16} aria-hidden="true" />}
                 onClick={() => void loadModels()}
                 disabled={loadingModels}
               >
-                <RefreshCw size={16} aria-hidden="true" />
                 {loadingModels ? t("加载中…") : t("从服务加载模型列表")}
               </Button>
               {modelDirectoryFailed && (

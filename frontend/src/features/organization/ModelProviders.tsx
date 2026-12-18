@@ -464,8 +464,11 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                     </p>
                   </div>
                   <div className="model-failover-actions">
-                    <Button disabled={savingFailover} onClick={addFailoverRule}>
-                      <Plus size={16} aria-hidden="true" />
+                    <Button
+                      icon={<Plus size={16} aria-hidden="true" />}
+                      disabled={savingFailover}
+                      onClick={addFailoverRule}
+                    >
                       {t("新建切换规则")}
                     </Button>
                     <Button variant="primary" disabled={savingFailover} onClick={() => void saveFailover()}>
@@ -486,10 +489,10 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                         <strong>{t("切换规则 {0}", ruleIndex + 1)}</strong>
                         <Button
                           variant="link"
+                          icon={<Trash2 size={16} aria-hidden="true" />}
                           aria-label={t("删除切换规则 {0}", ruleIndex + 1)}
                           onClick={() => removeFailoverRule(ruleIndex)}
                         >
-                          <Trash2 size={16} aria-hidden="true" />
                           {t("删除")}
                         </Button>
                       </div>

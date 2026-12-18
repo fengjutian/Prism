@@ -20,6 +20,10 @@ run_id_var: ContextVar[str | None] = ContextVar("run_id", default=None)
 principal_key_id_var: ContextVar[str | None] = ContextVar("principal_key_id", default=None)
 principal_var: ContextVar["Principal | None"] = ContextVar("principal", default=None)
 
+# 当前运行没有可交互的用户（例如工作流节点）。headless 下 ask_user_question
+# 不再暂停等回答，而是走工具内置兜底，让模型基于假设继续。
+headless_run_var: ContextVar[bool] = ContextVar("headless_run", default=False)
+
 # 当前请求的界面语言（"zh" / "en"）。由 RequestContextMiddleware 从 Accept-Language
 # 解析后写入，请求结束时成对 reset——不 reset 会串到下一个请求。
 locale_var: ContextVar[str | None] = ContextVar("locale", default=None)

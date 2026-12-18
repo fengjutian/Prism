@@ -191,12 +191,19 @@ export function ProfilePage() {
           </Text>
         </div>
         <div className="profile-hero-actions">
-          <Button disabled={avatarBusy} onClick={() => avatarInput.current?.click()}>
-            <Upload size={15} aria-hidden="true" />
+          <Button
+            icon={<Upload size={15} aria-hidden="true" />}
+            disabled={avatarBusy}
+            onClick={() => avatarInput.current?.click()}
+          >
             {t("更换头像")}
           </Button>
-          <Button danger disabled={avatarBusy || !profile.avatar_sha256} onClick={() => void clearAvatar()}>
-            <Trash2 size={15} aria-hidden="true" />
+          <Button
+            danger
+            icon={<Trash2 size={15} aria-hidden="true" />}
+            disabled={avatarBusy || !profile.avatar_sha256}
+            onClick={() => void clearAvatar()}
+          >
             {t("恢复默认头像")}
           </Button>
         </div>

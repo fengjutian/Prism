@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
-from app.core.request_context import principal_key_id_var, principal_var
+from app.core.request_context import headless_run_var, principal_key_id_var, principal_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Conversation, Run, ToolApproval, ToolInvocation, now_utc
@@ -324,7 +324,10 @@ class ToolGateway:
         # 审批链可以来自工具默认值，也可以被命中的策略规则覆盖（更具体的规则优先，
         # 与策略本身的匹配口径一致）。flow_id 为空时是单步审批，与旧行为完全一致。
         approval_flow_id = decision.approval_flow_id or getattr(tool, "approval_flow_id", None)
-        if (tool.requires_approval or approval_flow_id) and not approved:
+        # 没有可回答的用户时（工作流节点等 headless 运行），提问工具不该把流程
+        # 挂在一个没人能点的审批上：直接放行到内置兜底实现，让模型按假设继续。
+        ask_without_user = tool_name == ASK_USER_TOOL and headless_run_var.get()
+        if (tool.requires_approval or approval_flow_id) and not approved and not ask_without_user:
             approval = ToolApproval(
                 run_id=run_id,
                 invocation_id=invocation.id,

@@ -1347,9 +1347,9 @@ export function AgentStudio() {
               role="tab"
               aria-selected={previewTab === "preview"}
               className={previewTab === "preview" ? "is-active" : ""}
+              icon={<MessageSquareText size={15} aria-hidden="true" />}
               onClick={() => setPreviewTab("preview")}
             >
-              <MessageSquareText size={15} aria-hidden="true" />
               {t("预览")}
             </Button>
             <Button
@@ -1357,9 +1357,9 @@ export function AgentStudio() {
               role="tab"
               aria-selected={previewTab === "runs"}
               className={previewTab === "runs" ? "is-active" : ""}
+              icon={<History size={15} aria-hidden="true" />}
               onClick={() => setPreviewTab("runs")}
             >
-              <History size={15} aria-hidden="true" />
               {t("最近运行")}
             </Button>
           </div>

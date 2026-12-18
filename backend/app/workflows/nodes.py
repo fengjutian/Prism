@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.core.request_context import run_id_var
+from app.core.request_context import headless_run_var, run_id_var
 from app.models.base import now_utc
 from app.models.entities import Agent, Conversation, Run
 from app.models.workflow import WorkflowExecution
@@ -96,6 +96,15 @@ class NodeExecutor:
         self._spec = spec
 
     async def run(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
+        # 工作流节点没有可交互的用户：提问类工具走内置兜底，由模型基于假设继续；
+        # 需要人的地方由显式的 approval / form 节点来挂起，而不是工具级审批。
+        token = headless_run_var.set(True)
+        try:
+            return await self._dispatch(node, scope)
+        finally:
+            headless_run_var.reset(token)
+
+    async def _dispatch(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
         if node.kind == "agent":
             return await self._run_agent(node, scope)
         if node.kind == "tool":

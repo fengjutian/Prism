@@ -256,10 +256,10 @@ export function ModelCapabilitiesEditor({
       <div className="model-capabilities-heading">
         <strong>{t("能力配置")}</strong>
         <Button
+          icon={<Eraser size={14} aria-hidden="true" />}
           onClick={clearAll}
           disabled={!draft.dirty && !draft.default && !Object.keys(draft.models).length}
         >
-          <Eraser size={14} aria-hidden="true" />
           {t("清除能力配置")}
         </Button>
       </div>
@@ -362,8 +362,11 @@ export function ModelCapabilitiesEditor({
           placeholder={t("模型 ID")}
           onChange={(event) => setNewModel(event.target.value)}
         />
-        <Button disabled={!newModel.trim()} onClick={addModel}>
-          <Plus size={14} aria-hidden="true" />
+        <Button
+          icon={<Plus size={14} aria-hidden="true" />}
+          disabled={!newModel.trim()}
+          onClick={addModel}
+        >
           {t("添加模型覆盖")}
         </Button>
       </div>

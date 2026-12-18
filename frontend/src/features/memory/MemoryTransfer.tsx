@@ -110,12 +110,19 @@ export function MemoryTransfer({
         {file && <small className="muted">{file.name}</small>}
       </div>
       <div className="memory-actions">
-        <Button disabled={!agent || busy} onClick={() => void download()}>
-          <Download size={16} aria-hidden="true" />
+        <Button
+          icon={<Download size={16} aria-hidden="true" />}
+          disabled={!agent || busy}
+          onClick={() => void download()}
+        >
           {t(operation === "export" ? "正在导出…" : "导出记忆 JSON")}
         </Button>
-        <Button variant="primary" disabled={!agent || !file || busy} onClick={() => void upload()}>
-          <Upload size={16} aria-hidden="true" />
+        <Button
+          variant="primary"
+          icon={<Upload size={16} aria-hidden="true" />}
+          disabled={!agent || !file || busy}
+          onClick={() => void upload()}
+        >
           {t("导入到 {0}", agent?.name ?? "Agent")}
         </Button>
       </div>
@@ -131,16 +138,19 @@ export function MemoryTransfer({
         {packageFile && <small className="muted">{packageFile.name}</small>}
       </div>
       <div className="memory-actions">
-        <Button disabled={!agent || busy} onClick={() => void downloadPackage()}>
-          <Download size={16} aria-hidden="true" />
+        <Button
+          icon={<Download size={16} aria-hidden="true" />}
+          disabled={!agent || busy}
+          onClick={() => void downloadPackage()}
+        >
           {t("导出整包（含证据）")}
         </Button>
         <Button
           variant="primary"
+          icon={<Upload size={16} aria-hidden="true" />}
           disabled={!agent || !packageFile || busy}
           onClick={() => void uploadPackage()}
         >
-          <Upload size={16} aria-hidden="true" />
           {t("导入整包")}
         </Button>
       </div>

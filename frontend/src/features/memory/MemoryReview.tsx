@@ -131,12 +131,19 @@ export function MemoryReview({
                 </p>
               )}
               <div className="memory-actions">
-                <Button disabled={Boolean(busy)} onClick={() => void decide(item, "promote")}>
-                  <Check size={16} aria-hidden="true" />
+                <Button
+                  icon={<Check size={16} aria-hidden="true" />}
+                  disabled={Boolean(busy)}
+                  onClick={() => void decide(item, "promote")}
+                >
                   {t("晋升")}
                 </Button>
-                <Button danger disabled={Boolean(busy)} onClick={() => void decide(item, "reject")}>
-                  <X size={16} aria-hidden="true" />
+                <Button
+                  danger
+                  icon={<X size={16} aria-hidden="true" />}
+                  disabled={Boolean(busy)}
+                  onClick={() => void decide(item, "reject")}
+                >
                   {t("丢弃")}
                 </Button>
               </div>
@@ -155,12 +162,19 @@ export function MemoryReview({
                 <strong>{item.content}</strong>
               </div>
               <div className="memory-actions">
-                <Button disabled={Boolean(busy)} onClick={() => void decide(item, "keep")}>
-                  <Check size={16} aria-hidden="true" />
+                <Button
+                  icon={<Check size={16} aria-hidden="true" />}
+                  disabled={Boolean(busy)}
+                  onClick={() => void decide(item, "keep")}
+                >
                   {t("保留召回")}
                 </Button>
-                <Button danger disabled={Boolean(busy)} onClick={() => void decide(item, "suppress")}>
-                  <ShieldOff size={16} aria-hidden="true" />
+                <Button
+                  danger
+                  icon={<ShieldOff size={16} aria-hidden="true" />}
+                  disabled={Boolean(busy)}
+                  onClick={() => void decide(item, "suppress")}
+                >
                   {t("暂停召回")}
                 </Button>
               </div>

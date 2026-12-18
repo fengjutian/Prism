@@ -6,7 +6,11 @@ schema 变更从此只有迁移这一条真相。
 
 from __future__ import annotations
 
+import hashlib
+import os
+import shutil
 import sqlite3
+import subprocess
 from contextlib import closing
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -41,31 +45,43 @@ def run_migrations() -> None:
 
 
 def _backup_before_upgrade(config: Config) -> None:
-    """SQLite 有待执行的迁移时先做一致性备份。
+    """数据库有待执行的迁移时先做一致性备份。
 
     Web、CLI、桌面和服务模式都经过同一个迁移入口，因此不能只在桌面模式保护数据。
-    外部数据库由部署侧快照/备份策略负责；这里不在应用进程中猜测 ``pg_dump`` 或
-    MySQL 工具的凭据与权限。
+    PostgreSQL/MySQL 使用官方 dump 工具；工具缺失或备份失败时拒绝继续迁移。
     """
     url = make_url(settings.database_url)
-    if url.get_backend_name() != "sqlite" or not url.database:
+    backend = url.get_backend_name()
+    if backend not in {"sqlite", "postgresql", "mysql"} or not url.database:
         return
-    path = Path(url.database)
-    if not path.is_file() or not path.stat().st_size:
+    if backend == "sqlite":
+        path = Path(url.database)
+        if not path.is_file() or not path.stat().st_size:
+            return
+    current, heads = _database_revisions(config, url)
+    if current == heads:
         return
+    scripts = ScriptDirectory.from_config(config)
+    # Refuse an unknown revision before replacing any existing backup.
+    for revision in current:
+        scripts.get_revision(revision)
+    if backend == "sqlite":
+        _backup_sqlite(path, heads)
+        return
+    _backup_external_database(url, heads)
+
+
+def _database_revisions(config: Config, url) -> tuple[set[str], set[str]]:
     engine = create_engine(url)
     try:
         with engine.connect() as connection:
             current = set(MigrationContext.configure(connection).get_current_heads())
     finally:
         engine.dispose()
-    scripts = ScriptDirectory.from_config(config)
-    heads = set(scripts.get_heads())
-    if current == heads:
-        return
-    # Refuse an unknown revision before replacing any existing backup.
-    for revision in current:
-        scripts.get_revision(revision)
+    return current, set(ScriptDirectory.from_config(config).get_heads())
+
+
+def _backup_sqlite(path: Path, heads: set[str]) -> None:
     backup = path.with_suffix(f".before-{'-'.join(sorted(heads))}.sqlite3")
     if backup.exists():
         return
@@ -77,3 +93,72 @@ def _backup_before_upgrade(config: Config) -> None:
         pending.replace(backup)
     finally:
         pending.unlink(missing_ok=True)
+
+
+def _backup_external_database(url, heads: set[str]) -> Path:
+    backend = url.get_backend_name()
+    tool_names = ("pg_dump",) if backend == "postgresql" else ("mysqldump", "mariadb-dump")
+    tool = next((path for name in tool_names if (path := shutil.which(name))), None)
+    if tool is None:
+        names = " / ".join(tool_names)
+        raise RuntimeError(f"数据库迁移前备份需要 {names}，但 PATH 中未找到")
+
+    backup_dir = Path(os.environ.get("DATABASE_BACKUP_DIR", BACKEND_ROOT / ".local/database-backups"))
+    if not backup_dir.is_absolute():
+        backup_dir = BACKEND_ROOT / backup_dir
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    identity = url.render_as_string(hide_password=True)
+    digest = hashlib.sha256(identity.encode()).hexdigest()[:12]
+    revision = "-".join(sorted(heads)) or "head"
+    database = "".join(char if char.isalnum() or char in "._-" else "_" for char in url.database)
+    database = database[:80] or "database"
+    suffix = ".dump" if backend == "postgresql" else ".sql"
+    target = backup_dir / f"{backend}-{database}-{digest}.before-{revision}{suffix}"
+    if target.exists() and target.stat().st_size:
+        return target
+
+    with NamedTemporaryFile(dir=backup_dir, suffix=suffix, delete=False) as temporary:
+        pending = Path(temporary.name)
+    pending.unlink(missing_ok=True)
+    env = os.environ.copy()
+    command = _dump_command(tool, url, pending, env)
+    try:
+        subprocess.run(command, env=env, capture_output=True, text=True, check=True, timeout=3600)
+        if not pending.is_file() or not pending.stat().st_size:
+            raise RuntimeError(f"{Path(tool).name} 未生成有效备份文件")
+        pending.chmod(0o600)
+        pending.replace(target)
+        return target
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "unknown error").strip()[-1000:]
+        raise RuntimeError(f"数据库迁移前备份失败：{detail}") from exc
+    finally:
+        pending.unlink(missing_ok=True)
+
+
+def _dump_command(tool: str, url, output: Path, env: dict[str, str]) -> list[str]:
+    backend = url.get_backend_name()
+    if backend == "postgresql":
+        if url.host:
+            env["PGHOST"] = url.host
+        if url.port:
+            env["PGPORT"] = str(url.port)
+        if url.username:
+            env["PGUSER"] = url.username
+        if url.password:
+            env["PGPASSWORD"] = url.password
+        if sslmode := url.query.get("sslmode"):
+            env["PGSSLMODE"] = sslmode
+        return [tool, "--format=custom", "--no-password", "--file", str(output), url.database]
+
+    command = [tool, "--single-transaction", "--routines", "--events", "--triggers"]
+    if url.host:
+        command.extend(["--host", url.host])
+    if url.port:
+        command.extend(["--port", str(url.port)])
+    if url.username:
+        command.extend(["--user", url.username])
+    if url.password:
+        env["MYSQL_PWD"] = url.password
+    command.extend([f"--result-file={output}", url.database])
+    return command

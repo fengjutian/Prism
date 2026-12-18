@@ -84,8 +84,7 @@ export function OnlineSkills({
             maxLength={100}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <Button type="submit">
-            <Search size={16} aria-hidden="true" />
+          <Button type="submit" icon={<Search size={16} aria-hidden="true" />}>
             {t("搜索")}
           </Button>
         </form>
@@ -145,12 +144,12 @@ export function OnlineSkills({
                       ) : (
                         <Button
                           className="online-skill-install"
+                          icon={<Download size={16} aria-hidden="true" />}
                           disabled={!canManage || installing || !item.version}
                           onClick={() => {
                             if (item.version) void install(item.slug, item.version);
                           }}
                         >
-                          <Download size={16} aria-hidden="true" />
                           {t("安装")}
                         </Button>
                       )}
