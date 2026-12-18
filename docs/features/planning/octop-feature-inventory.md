@@ -135,6 +135,8 @@
 | 权限门（哪些 Agent 可读） | `gate.py` | ✅ `allowed_agent_ids` allowlist，被拦按 policy_denied 处理 |
 | 索引任务队列 | `jobs.py` | ✅（见 [knowledge-index-queue.md](../knowledge/knowledge-index-queue.md)） |
 | 知识库工具（给模型用） | `tools.py` | ✅（`knowledge_search`，见 [knowledge-base.md](../knowledge/knowledge-base.md)） |
+| 知识图谱（实体/关系抽取、图谱检索、构建进度） | `infra/knowledge/graph*.py` | ✅ 显式构建、任务进度、实体/关系检索、`knowledge_search` 命中时附带图谱事实，见 [knowledge-base.md](../knowledge/knowledge-base.md#知识图谱) |
+| 跨知识库移动文档与文件夹 | `infra/knowledge/service.py` | ✅ 文档/文件夹跨库移动，保持片段与索引、写审计，见 [knowledge-base.md](../knowledge/knowledge-base.md#跨知识库移动) |
 
 ## 6. 记忆
 
@@ -152,7 +154,7 @@
 | 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | ✅ [OpenAI-compatible 目录探测](../models/model-discovery.md) + 内置提供商预设清单与 Anthropic 适配器（见 [model-provider-presets.md](../models/model-provider-presets.md)） |
 | 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | ✅ 已支持 [模型能力配置与三个推理适配器](../models/model-reasoning.md) + 能力可存进目录库并**可在界面上编辑**（见 [model-provider-presets.md](../models/model-provider-presets.md)）；不做自动探测 |
 | OAuth 登录式提供商（Codex） | `codex_oauth.py`、`codex_apply.py` | ❌ |
-| 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用与下载管理已实现（见 [local-model-ollama.md](../models/local-model-ollama.md) / [ollama-model-management.md](../models/ollama-model-management.md)）；**[ONNX 嵌入接入层](../models/onnx-embedding-backend.md)** 与**模型目录管理已做**（扫描 / 校验 / 按名字选中 / 平台超管删除，见 §3.6）；**下载与服务未做**——下载被明确排除（许可证 + 任意 URL 的 SSRF 面），真实推理仍需部署方自带 ≥90MB 模型文件（不进仓库） |
+| 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用与下载管理已实现（见 [local-model-ollama.md](../models/local-model-ollama.md) / [ollama-model-management.md](../models/ollama-model-management.md)）；**[ONNX 嵌入接入层](../models/onnx-embedding-backend.md)** 与**模型目录管理已做**（扫描 / 校验 / 按名字选中 / 平台超管删除，见 §3.6）；**受控目录下载已做**（仅精选模型，worker 默认关），模型文件仍不入仓库；真实推理需模型文件，可由目录下载或部署方自带 ≥90MB 文件；独立 ONNX 推理服务未做 |
 | Ollama 模型管理 | `api/routers/ollama_models`、`ollama_download_store` | ✅ 调用（NDJSON + 工具调用）+ 模型下载/目录管理（见 [ollama-model-management.md](../models/ollama-model-management.md)） |
 
 ## 8. 网关与多渠道
@@ -198,7 +200,7 @@
 |---|---|---|
 | 语音 STT / TTS | `infra/voice`、`api/routers/voice` | ❌ |
 | 媒体生成（图片等） | `api/routers/media_generation`、`agents/settings/media_generation.py` | ❌ |
-| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 支持[聊天文档与视觉图片附件](../conversations/chat-attachments.md)（**只存文本，不留原件**）；**知识库文档的原件保留已做**（保留 / 按权限下载 / 删除清理 / 重新索引时回灌，见 [knowledge-originals.md](../knowledge/knowledge-originals.md)，默认关） |
+| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 支持[聊天文档与视觉图片附件](../conversations/chat-attachments.md)，**原件默认保留**并可随会话权限下载；**知识库文档的原件保留已做**（保留 / 按权限下载 / 删除清理 / 重新索引时回灌，见 [knowledge-originals.md](../knowledge/knowledge-originals.md)，默认关） |
 | 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | ✅ 隔离执行器 + [受控命令控制台与终端会话](../tools/terminal.md)（白名单命令、逐条审计、会话工作区有 TTL；不是任意 shell） |
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
@@ -231,8 +233,8 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 65 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、**上下文 token 分项**、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）** 等 |
-| 🟡 部分 | 5 | **机制有、内容或末期没跟完**：连接器（机制全做完，catalog 10 条 vs 对方 36 个）、浏览器（P3 的 record-replay 与代理出口）、文件上传与原文件管理、ONNX 真实推理（接入层已做，推理需部署方自带模型文件）、OpenAPI 元数据定制 |
+| ✅ 已有 | 67 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、**上下文 token 分项**、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）** 等 |
+| 🟡 部分 | 5 | **机制有、内容或末期没跟完**：连接器（机制全做完，catalog 10 条 vs 对方 36 个）、浏览器（P3 的 record-replay 与代理出口）、文件上传与原文件管理、ONNX 真实推理（目录下载已做，推理需模型文件）、OpenAPI 元数据定制 |
 | ❌ 没有 | 10 | 语音 STT/TTS、媒体生成、远程桌面、远程 Android、ACP、主动关怀、机器人创建器、`octop_ui` 渲染协议、Codex OAuth、其余扁平路由 |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。

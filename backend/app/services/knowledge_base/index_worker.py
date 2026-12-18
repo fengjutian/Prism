@@ -44,6 +44,7 @@ from app.services.knowledge_base.index_jobs import (
     index_input_source,
     resolve_source,
 )
+from app.services.knowledge_base import graph
 from app.services.knowledge_base.knowledge import replace_document_chunks
 from app.services.knowledge_base.ocr import OcrFailed, get_ocr_provider
 from app.services.knowledge_base.parsing import NeedsOcrError, extract_pdf_pages, extract_text
@@ -176,6 +177,8 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                 if not retain_source:
                     job.source_path = ""
                 db.commit()
+                if graph.schedule_rebuild_if_present(db, document.knowledge_base_id):
+                    db.commit()
             except TimeoutError:
                 db.rollback()
                 limit = settings.knowledge_index_extract_timeout_seconds

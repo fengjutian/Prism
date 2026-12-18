@@ -3,6 +3,7 @@ import type {
   IndexJob,
   KnowledgeBase,
   KnowledgeDocument,
+  KnowledgeGraphEntityDetail,
   KnowledgeGraphSearchResponse,
   KnowledgeGraphStatus,
   KnowledgeSearchResponse,
@@ -222,4 +223,8 @@ export const knowledgeApi = {
       method: "POST",
       body: JSON.stringify({query, limit}),
     }),
+  knowledgeGraphEntity: (baseId: string, name: string) =>
+    request<KnowledgeGraphEntityDetail>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/graph/entities?${new URLSearchParams({name})}`,
+    ),
 };

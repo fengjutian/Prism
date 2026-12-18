@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -26,7 +27,7 @@ from app.models.knowledge import (
     KnowledgeGraphJob,
     KnowledgeGraphRelation,
 )
-from app.services.knowledge_base import graph, graph_extract
+from app.services.knowledge_base import graph, graph_cache, graph_extract
 from app.services.knowledge_base.graph_extract import ChunkGraph
 
 logger = logging.getLogger(__name__)
@@ -136,27 +137,43 @@ async def process_graph_job(
                 extracted = 0
                 errors: list[str] = []
                 for chunk in chunks:
-                    try:
-                        result = await extract(
-                            db,
-                            model=model,
-                            filename=document.name,
-                            ordinal=chunk.seq,
-                            text=chunk.text,
-                        )
-                    except Exception as exc:  # noqa: BLE001 - 单片段失败不拖垮整份文档
-                        logger.warning(
-                            "knowledge graph extraction failed",
-                            extra={
-                                "fields": {
-                                    "document_id": document.id,
-                                    "chunk_id": chunk.id,
-                                    "error_type": type(exc).__name__,
-                                }
-                            },
-                        )
-                        errors.append(str(exc)[:200])
+                    digest = graph_cache.chunk_digest(chunk.text)
+                    result = graph_cache.get(
+                        db, base_id=base_id, model=model, digest=digest
+                    )
+                    if result is not None:
+                        result = replace(result, ordinal=chunk.seq)
                     else:
+                        try:
+                            result = await extract(
+                                db,
+                                model=model,
+                                filename=document.name,
+                                ordinal=chunk.seq,
+                                text=chunk.text,
+                            )
+                        except Exception as exc:  # noqa: BLE001 - 单片段失败不拖垮整份文档
+                            logger.warning(
+                                "knowledge graph extraction failed",
+                                extra={
+                                    "fields": {
+                                        "document_id": document.id,
+                                        "chunk_id": chunk.id,
+                                        "error_type": type(exc).__name__,
+                                    }
+                                },
+                            )
+                            errors.append(str(exc)[:200])
+                            result = None
+                        else:
+                            graph_cache.put(
+                                db,
+                                base_id=base_id,
+                                model=model,
+                                digest=digest,
+                                result=result,
+                            )
+                    if result is not None:
                         extracted += 1
                         for entity in result.entities:
                             key = graph_extract.entity_key(entity.name)

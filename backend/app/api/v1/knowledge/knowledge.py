@@ -28,6 +28,7 @@ from app.schemas.dto import (
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac, sensitivity
+from app.services.knowledge_base import graph
 from app.services.knowledge_base.folders import validate_folder_path
 from app.services.knowledge_base.knowledge import (
     add_document,
@@ -255,6 +256,7 @@ def upload_document(
         reason="导入文档并切块",
         detail={"knowledge_base_id": base.id, "chunk_count": document.chunk_count},
     )
+    graph.schedule_rebuild_if_present(db, base.id)
     db.commit()
     db.refresh(document)
     return document

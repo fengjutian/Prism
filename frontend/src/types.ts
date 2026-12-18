@@ -1079,6 +1079,12 @@ export interface KnowledgeGraphSearchResponse {
   facts: string[];
 }
 
+export interface KnowledgeGraphEntityDetail {
+  entity: KnowledgeGraphEntity;
+  relations: KnowledgeGraphRelation[];
+  chunks: KnowledgeGraphChunk[];
+}
+
 /** 用量报表：窗口内的总量指标。 */
 export interface UsageOverview {
   days: number;

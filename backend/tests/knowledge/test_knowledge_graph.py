@@ -194,3 +194,135 @@ def test_graph_parser_keeps_only_valid_entities_and_relations():
     assert len(parsed.relations) == 1
     assert parsed.relations[0].label == "需要"
     assert parsed.relations[0].strength == 8
+
+
+def test_graph_rebuild_reuses_cached_chunk_extraction(client):
+    base = _create_base(client)
+    _add_doc(client, base["id"])
+    calls: list[str] = []
+
+    async def counting(db, *, model, filename, ordinal, text):
+        calls.append(text)
+        return await _fake_extract(db, model=model, filename=filename, ordinal=ordinal, text=text)
+
+    with SessionLocal() as db:
+        first = graph.enqueue_graph_job(db, base["id"])
+        db.commit()
+        first_id = first.id
+        tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
+    asyncio.run(graph_worker.process_graph_job(first_id, tenant_id=tenant_id, extractor=counting))
+    first_calls = len(calls)
+    assert first_calls >= 1
+
+    with SessionLocal() as db:
+        second = graph.enqueue_graph_job(db, base["id"])
+        db.commit()
+        second_id = second.id
+    asyncio.run(graph_worker.process_graph_job(second_id, tenant_id=tenant_id, extractor=counting))
+    assert len(calls) == first_calls
+
+    with SessionLocal() as db:
+        job = db.get(KnowledgeGraphJob, second_id)
+        assert job is not None
+        assert job.status == graph.JOB_SUCCEEDED
+
+
+def test_new_document_enqueues_graph_rebuild_when_graph_exists(client, monkeypatch):
+    base, _job = _build_and_process(client)
+    monkeypatch.setattr(settings, "knowledge_graph_enabled", True)
+    _add_doc(client, base["id"], content="新增的预算规则需要备案。")
+    with SessionLocal() as db:
+        job = graph.latest_graph_job(db, base["id"])
+        assert job is not None
+        assert job.status == graph.JOB_PENDING
+        assert job.total_documents == 2
+
+
+def test_graph_search_expands_one_neighbor_hop(client):
+    base = _create_base(client)
+    _add_doc(client, base["id"], content="甲方公司需要乙方公司。")
+    _add_doc(client, base["id"], content="乙方公司关联丙方公司。")
+
+    async def chain(db, *, model, filename, ordinal, text):
+        if "甲方公司" in text:
+            entities = (
+                graph_extract.ChunkEntity(name="甲方公司", type="organization", description=""),
+                graph_extract.ChunkEntity(name="乙方公司", type="organization", description=""),
+            )
+            relation = graph_extract.ChunkRelation(
+                source="甲方公司", target="乙方公司", label="需要", strength=8
+            )
+        else:
+            entities = (
+                graph_extract.ChunkEntity(name="乙方公司", type="organization", description=""),
+                graph_extract.ChunkEntity(name="丙方公司", type="organization", description=""),
+            )
+            relation = graph_extract.ChunkRelation(
+                source="乙方公司", target="丙方公司", label="关联", strength=7
+            )
+        return graph_extract.ChunkGraph(
+            ordinal=ordinal, entities=entities, relations=(relation,)
+        )
+
+    with SessionLocal() as db:
+        job = graph.enqueue_graph_job(db, base["id"])
+        db.commit()
+        job_id = job.id
+        tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
+    assert asyncio.run(
+        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=chain)
+    )["status"] == "succeeded"
+
+    with SessionLocal() as db:
+        result = graph.graph_search(db, base["id"], "甲方公司", limit=8)
+        facts = "\n".join(result["facts"])
+        assert "甲方公司 -> 需要 -> 乙方公司" in facts
+        assert "乙方公司 -> 关联 -> 丙方公司" in facts
+
+
+def test_graph_entity_detail_api(client):
+    base, _job = _build_and_process(client)
+    response = client.get(
+        f"/api/v1/knowledge-bases/{base['id']}/graph/entities",
+        params={"name": "预算管理"},
+    )
+    assert response.status_code == 200, response.text
+    detail = response.json()
+    assert detail["entity"]["name"] == "预算管理"
+    assert detail["relations"]
+    assert detail["chunks"]
+
+    missing = client.get(
+        f"/api/v1/knowledge-bases/{base['id']}/graph/entities",
+        params={"name": "不存在的实体"},
+    )
+    assert missing.status_code == 404
+
+
+def test_moving_document_removes_source_graph_rows(client):
+    base, _job = _build_and_process(client)
+    target = _create_base(client, "目标库")
+    document = client.get(f"/api/v1/knowledge-bases/{base['id']}/documents").json()["items"][0]
+
+    response = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/documents/{document['id']}/move",
+        json={"target_base_id": target["id"]},
+    )
+    assert response.status_code == 200, response.text
+    with SessionLocal() as db:
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(KnowledgeGraphEntity)
+                .where(KnowledgeGraphEntity.document_id == document["id"])
+            )
+            or 0
+        ) == 0
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(KnowledgeGraphDocument)
+                .where(KnowledgeGraphDocument.document_id == document["id"])
+            )
+            or 0
+        ) == 0

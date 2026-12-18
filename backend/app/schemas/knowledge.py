@@ -330,3 +330,9 @@ class KnowledgeGraphSearchResponse(BaseModel):
     relations: list[KnowledgeGraphRelationRead]
     chunks: list[KnowledgeGraphChunkRead]
     facts: list[str] = []
+
+
+class KnowledgeGraphEntityDetail(BaseModel):
+    entity: KnowledgeGraphEntityRead
+    relations: list[KnowledgeGraphRelationRead]
+    chunks: list[KnowledgeGraphChunkRead]

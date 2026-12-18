@@ -20,6 +20,7 @@ from app.models.entities import (
     KnowledgeDocument,
     KnowledgeFolder,
 )
+from app.services.knowledge_base import graph
 from app.services.knowledge_base.folders import ensure_knowledge_folder, validate_folder_path
 from app.services.knowledge_base.index_jobs import JOB_PENDING, JOB_RUNNING
 from app.services.knowledge_base.knowledge import lock_knowledge_base
@@ -75,6 +76,7 @@ def _move_document_rows(
     ensure_knowledge_folder(db, target.id, folder_path)
     chunk_count = document.chunk_count or 0
     if source.id != target.id:
+        graph.delete_document_graph(db, source.id, [document.id])
         chunk_ids = select(KnowledgeChunk.id).where(KnowledgeChunk.document_id == document.id)
         db.execute(
             update(KnowledgeChunk)
@@ -132,6 +134,8 @@ def move_document_to_base(
         target=target,
         folder_path=target_folder,
     )
+    if source.id != target.id:
+        graph.schedule_rebuild_if_present(db, target.id)
     db.flush()
     return document
 
@@ -238,6 +242,8 @@ def move_folder_to_base(
         ensure_knowledge_folder(db, target.id, target_prefix + relative)
     for folder in folders:
         db.delete(folder)
+    if source.id != target.id:
+        graph.schedule_rebuild_if_present(db, target.id)
     db.flush()
     return {
         "source_base_id": source.id,

@@ -582,3 +582,19 @@
 .knowledge-graph-error {
   color: var(--danger);
 }
+.knowledge-graph-entities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.knowledge-graph-entity {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.knowledge-graph-entity p {
+  margin: 0;
+}

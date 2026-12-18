@@ -38,6 +38,8 @@
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge/knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
 | 网页爬虫（独立脚本 + 侧栏 `/crawler` 页面：抓取 → 本地 HTML / 文本 / manifest） | ✅ 已实现 | [standalone-crawler.md](tools/standalone-crawler.md) | 本次改动 |
 | 知识库原件保留（下载/清理/重解析的基础） | ✅ 已实现（默认关） | [knowledge-originals.md](knowledge/knowledge-originals.md) | 本次改动 |
+| 跨知识库移动文档与文件夹 | ✅ 已实现（同嵌入模型校验、审计、目录层级保持） | [knowledge-base.md](knowledge/knowledge-base.md#跨知识库移动) | 本次改动 |
+| 知识图谱（实体/关系抽取、图谱检索、构建进度） | ✅ 已实现（按库显式构建；`knowledge_search` 命中时附带关系事实） | [knowledge-base.md](knowledge/knowledge-base.md#知识图谱) | 本次改动 |
 | 用量报表 | ✅ 已实现 | [usage-report.md](operations/usage-report.md) | `6da4f8a` |
 | 计费与成本口径 | ✅ 已实现 | [cost-accounting.md](operations/cost-accounting.md) | 见文档 §5 |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tools/tool-result-offload.md) | `f078685` + `b0788b2` |
@@ -56,7 +58,7 @@
 | 首启向导与 TLS（出厂不再带默认口令） | ✅ Web 与桌面登录入口支持创建首个管理员 | [first-run-setup.md](operations/first-run-setup.md) | 本次改动 |
 | OAuth 授权码登录 / LDAP 登录 | ✅ 已实现（默认关闭） | [oauth-ldap.md](governance/oauth-ldap.md) | 本次改动 |
 | SSO Cookie 会话 + CSRF 防护 | ✅ 已实现（默认关闭；cookie 与 CSRF 同一开关） | [cookie-session.md](governance/cookie-session.md) | 本次改动 |
-| ONNX 嵌入后端（本地语义模型） | ✅ 已实现（接入层；默认关，模型文件不入库） | [onnx-embedding-backend.md](models/onnx-embedding-backend.md) | 本次改动 |
+| ONNX 嵌入后端（本地语义模型） | ✅ 已实现（默认关；模型文件不入库，受控目录可下载） | [onnx-embedding-backend.md](models/onnx-embedding-backend.md) | 本次改动 |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversations/conversation-fork.md) | `8aa6553` |
 | 会话历史版本化（自动存版 / 手动存版 / 按快照恢复） | ✅ 已实现（默认保留 20 版） | [conversation-versions.md](conversations/conversation-versions.md) | 本次改动 |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](integrations/webhook-channel.md) | `ae7df14` |
@@ -91,7 +93,7 @@
 | 用量报表 XLSX 导出 | ✅ 已实现 | [usage-xlsx-export.md](operations/usage-xlsx-export.md) | `c791b3c` |
 | 工作区搜索 | ✅ 已实现 | [workspace-search.md](knowledge/workspace-search.md) | `4669682` |
 | 产物内容检索 + 全文索引 | ✅ 已实现（产物落盘时建索引；子串召回 + FTS5 召回并存） | [artifact-search.md](execution/artifact-search.md) | 本次改动 |
-| 聊天附件 | ✅ 已实现 | [chat-attachments.md](conversations/chat-attachments.md) | `94d7d09` |
+| 聊天附件 | ✅ 已实现（默认保留原件，可按会话权限下载） | [chat-attachments.md](conversations/chat-attachments.md) | `94d7d09` + 本次改动 |
 | 对话消息区（ChatScope 气泡 + Markdown 渲染 + 头像/时间/生成中状态） | ✅ 已实现 | [chat-messages.md](conversations/chat-messages.md) | 本次改动 |
 | 聊天页斜杠命令 | ✅ 已实现 | [chat-slash-commands.md](conversations/chat-slash-commands.md) | `f280186` |
 | Office 文档解析 | ✅ 已实现 | [office-knowledge-import.md](knowledge/office-knowledge-import.md) | `48c7bdf` |

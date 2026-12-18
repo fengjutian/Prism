@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.knowledge import (
     KnowledgeChunk,
     KnowledgeDocument,
@@ -34,6 +35,49 @@ MAX_SEEDS = 8
 MAX_FACTS = 8
 MAX_SEARCH_CHUNKS = 6
 _MAX_PASSAGE_CHARS = 600
+
+
+def _entity_key(name: str) -> str:
+    return " ".join(str(name or "").split()).casefold()
+
+
+def _chunk_payloads(
+    db: Session,
+    base_id: str,
+    chunk_ids: set[str],
+    *,
+    limit: int = MAX_SEARCH_CHUNKS,
+) -> list[dict[str, Any]]:
+    if not chunk_ids:
+        return []
+    rows = db.scalars(
+        select(KnowledgeChunk)
+        .where(
+            KnowledgeChunk.knowledge_base_id == base_id,
+            KnowledgeChunk.id.in_(chunk_ids),
+        )
+        .order_by(KnowledgeChunk.document_id, KnowledgeChunk.seq)
+        .limit(limit)
+    ).all()
+    document_ids = {row.document_id for row in rows}
+    names = {
+        row.id: row.name
+        for row in db.execute(
+            select(KnowledgeDocument.id, KnowledgeDocument.name).where(
+                KnowledgeDocument.id.in_(document_ids)
+            )
+        ).all()
+    } if document_ids else {}
+    return [
+        {
+            "chunk_id": row.id,
+            "document_id": row.document_id,
+            "document": names.get(row.document_id, "未命名文档"),
+            "seq": row.seq,
+            "text": (row.text or "")[: _MAX_PASSAGE_CHARS],
+        }
+        for row in rows
+    ]
 
 
 def enqueue_graph_job(db: Session, base_id: str) -> KnowledgeGraphJob:
@@ -96,6 +140,41 @@ def graph_exists(db: Session, base_id: str) -> bool:
             .limit(1)
         )
     )
+
+
+def delete_document_graph(db: Session, base_id: str, document_ids: list[str]) -> None:
+    """删掉这些文档在源库图谱里的行（跨库移动时用）。"""
+    if not document_ids:
+        return
+    db.execute(
+        delete(KnowledgeGraphEntity).where(
+            KnowledgeGraphEntity.knowledge_base_id == base_id,
+            KnowledgeGraphEntity.document_id.in_(document_ids),
+        )
+    )
+    db.execute(
+        delete(KnowledgeGraphRelation).where(
+            KnowledgeGraphRelation.knowledge_base_id == base_id,
+            KnowledgeGraphRelation.document_id.in_(document_ids),
+        )
+    )
+    db.execute(
+        delete(KnowledgeGraphDocument).where(
+            KnowledgeGraphDocument.knowledge_base_id == base_id,
+            KnowledgeGraphDocument.document_id.in_(document_ids),
+        )
+    )
+
+
+def schedule_rebuild_if_present(db: Session, base_id: str) -> KnowledgeGraphJob | None:
+    """索引/编辑/移动后，如果这个库已经有图谱，就排一次增量重建。
+
+    图谱行按片段保存，构建时命中片段缓存，所以即使调用整库构建，未变化的
+    片段也不会再次调用模型。已有待办/运行中任务时由 `enqueue_graph_job` 复用。
+    """
+    if not settings.knowledge_graph_enabled or not graph_exists(db, base_id):
+        return None
+    return enqueue_graph_job(db, base_id)
 
 
 def graph_stats(db: Session, base_id: str) -> dict[str, Any]:
@@ -253,6 +332,34 @@ def graph_search(db: Session, base_id: str, query: str, *, limit: int = MAX_FACT
             .limit(max(1, limit))
         ).all()
     )
+    seeded_keys = {relation.source_key for relation in relations} | {
+        relation.target_key for relation in relations
+    }
+    neighbor_keys = sorted(seeded_keys - set(seeds))
+    remaining = max(1, limit) - len(relations)
+    if neighbor_keys and remaining > 0:
+        direct = {(item.source_key, item.target_key, item.label) for item in relations}
+        indirect = db.scalars(
+            select(KnowledgeGraphRelation)
+            .where(
+                KnowledgeGraphRelation.knowledge_base_id == base_id,
+                or_(
+                    KnowledgeGraphRelation.source_key.in_(neighbor_keys),
+                    KnowledgeGraphRelation.target_key.in_(neighbor_keys),
+                ),
+            )
+            .order_by(KnowledgeGraphRelation.strength.desc(), KnowledgeGraphRelation.id)
+            .limit(remaining * 3)
+        ).all()
+        for relation in indirect:
+            key = (relation.source_key, relation.target_key, relation.label)
+            if key in direct:
+                continue
+            direct.add(key)
+            relations.append(relation)
+            if len(relations) >= max(1, limit):
+                break
+
     facts: list[str] = []
     for relation in relations:
         source = names.get(relation.source_key, relation.source_key)
@@ -268,34 +375,7 @@ def graph_search(db: Session, base_id: str, query: str, *, limit: int = MAX_FACT
         )
     ).all()
     chunk_ids.update(entity_chunks)
-    chunks: list[dict[str, Any]] = []
-    if chunk_ids:
-        document_names = {
-            row.id: row.name
-            for row in db.execute(
-                select(KnowledgeDocument.id, KnowledgeDocument.name).where(
-                    KnowledgeDocument.id.in_(
-                        select(KnowledgeChunk.document_id).where(KnowledgeChunk.id.in_(chunk_ids))
-                    )
-                )
-            ).all()
-        }
-        chunk_rows = db.scalars(
-            select(KnowledgeChunk)
-            .where(KnowledgeChunk.id.in_(chunk_ids))
-            .order_by(KnowledgeChunk.document_id, KnowledgeChunk.seq)
-            .limit(MAX_SEARCH_CHUNKS)
-        ).all()
-        for row in chunk_rows:
-            chunks.append(
-                {
-                    "chunk_id": row.id,
-                    "document_id": row.document_id,
-                    "document": document_names.get(row.document_id, "未命名文档"),
-                    "seq": row.seq,
-                    "text": (row.text or "")[:_MAX_PASSAGE_CHARS],
-                }
-            )
+    chunks = _chunk_payloads(db, base_id, chunk_ids)
     matched = [
         {
             "id": row.name_key,
@@ -321,4 +401,88 @@ def graph_search(db: Session, base_id: str, query: str, *, limit: int = MAX_FACT
         ],
         "chunks": chunks,
         "facts": facts,
+    }
+
+
+def graph_entity(db: Session, base_id: str, name: str) -> dict[str, Any] | None:
+    """一个实体的详情：汇总名字、类型、描述、相邻关系和证据片段。"""
+    key = _entity_key(name)
+    if not key:
+        return None
+    row = db.execute(
+        select(
+            KnowledgeGraphEntity.name_key,
+            func.min(KnowledgeGraphEntity.name).label("name"),
+            func.min(KnowledgeGraphEntity.type).label("type"),
+            func.min(KnowledgeGraphEntity.description).label("description"),
+            func.count(KnowledgeGraphEntity.id).label("mentions"),
+        )
+        .where(
+            KnowledgeGraphEntity.knowledge_base_id == base_id,
+            KnowledgeGraphEntity.name_key == key,
+        )
+        .group_by(KnowledgeGraphEntity.name_key)
+    ).first()
+    if row is None:
+        return None
+    relations = list(
+        db.scalars(
+            select(KnowledgeGraphRelation)
+            .where(
+                KnowledgeGraphRelation.knowledge_base_id == base_id,
+                or_(
+                    KnowledgeGraphRelation.source_key == key,
+                    KnowledgeGraphRelation.target_key == key,
+                ),
+            )
+            .order_by(KnowledgeGraphRelation.strength.desc(), KnowledgeGraphRelation.id)
+            .limit(50)
+        ).all()
+    )
+    endpoint_keys = {key}
+    for relation in relations:
+        endpoint_keys.add(relation.source_key)
+        endpoint_keys.add(relation.target_key)
+    names = {
+        item.name_key: item.name or item.name_key
+        for item in db.execute(
+            select(
+                KnowledgeGraphEntity.name_key,
+                func.min(KnowledgeGraphEntity.name).label("name"),
+            )
+            .where(
+                KnowledgeGraphEntity.knowledge_base_id == base_id,
+                KnowledgeGraphEntity.name_key.in_(endpoint_keys),
+            )
+            .group_by(KnowledgeGraphEntity.name_key)
+        ).all()
+    }
+    chunk_ids = set(
+        db.scalars(
+            select(KnowledgeGraphEntity.chunk_id).where(
+                KnowledgeGraphEntity.knowledge_base_id == base_id,
+                KnowledgeGraphEntity.name_key == key,
+            )
+        ).all()
+    )
+    chunk_ids.update(relation.chunk_id for relation in relations)
+    return {
+        "entity": {
+            "id": row.name_key,
+            "name": row.name or row.name_key,
+            "type": row.type or "other",
+            "description": row.description or "",
+            "mentions": int(row.mentions),
+        },
+        "relations": [
+            {
+                "source": names.get(relation.source_key, relation.source_key),
+                "target": names.get(relation.target_key, relation.target_key),
+                "label": relation.label,
+                "description": relation.description,
+                "strength": relation.strength,
+            }
+            for relation in relations
+        ],
+        "chunks": _chunk_payloads(db, base_id, chunk_ids, limit=10),
     }

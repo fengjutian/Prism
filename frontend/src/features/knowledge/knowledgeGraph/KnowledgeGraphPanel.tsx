@@ -2,7 +2,11 @@ import {Button, Input, Progress} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import type {KnowledgeGraphSearchResponse, KnowledgeGraphStatus} from "../../../types";
+import type {
+  KnowledgeGraphEntityDetail,
+  KnowledgeGraphSearchResponse,
+  KnowledgeGraphStatus,
+} from "../../../types";
 
 export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError: (err: unknown) => void}) {
   const {t} = usePreferences();
@@ -12,6 +16,8 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [result, setResult] = useState<KnowledgeGraphSearchResponse | null>(null);
+  const [entityDetail, setEntityDetail] = useState<KnowledgeGraphEntityDetail | null>(null);
+  const [entityLoading, setEntityLoading] = useState(false);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -25,6 +31,7 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
 
   useEffect(() => {
     setResult(null);
+    setEntityDetail(null);
     setStatus(null);
     setLoading(true);
     void loadStatus();
@@ -56,12 +63,25 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
     const text = query.trim();
     if (!text || searching) return;
     setSearching(true);
+    setEntityDetail(null);
     try {
       setResult(await api.searchKnowledgeGraph(baseId, text));
     } catch (err) {
       onError(err);
     } finally {
       setSearching(false);
+    }
+  }
+
+  async function loadEntity(name: string) {
+    if (entityLoading) return;
+    setEntityLoading(true);
+    try {
+      setEntityDetail(await api.knowledgeGraphEntity(baseId, name));
+    } catch (err) {
+      onError(err);
+    } finally {
+      setEntityLoading(false);
     }
   }
 
@@ -131,6 +151,49 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
       </form>
       {result && (
         <div className="knowledge-graph-result" role="status">
+          {!!result.entities.length && (
+            <div className="knowledge-graph-entities">
+              {result.entities.map((entity) => (
+                <Button
+                  key={entity.id}
+                  size="small"
+                  type={entityDetail?.entity.id === entity.id ? "primary" : "default"}
+                  disabled={entityLoading}
+                  onClick={() => void loadEntity(entity.name)}
+                >
+                  {entity.name}
+                </Button>
+              ))}
+            </div>
+          )}
+          {entityDetail && (
+            <div className="knowledge-graph-entity">
+              <strong>{entityDetail.entity.name}</strong>
+              <small className="muted">
+                {entityDetail.entity.type} · {t("提及 {0} 次", entityDetail.entity.mentions)}
+              </small>
+              {entityDetail.entity.description && <p>{entityDetail.entity.description}</p>}
+              {!!entityDetail.relations.length && (
+                <ul>
+                  {entityDetail.relations.map((relation) => (
+                    <li key={`${relation.source}-${relation.target}-${relation.label}`}>
+                      {relation.source} → {relation.label} → {relation.target}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!!entityDetail.chunks.length && (
+                <ul>
+                  {entityDetail.chunks.map((chunk) => (
+                    <li key={chunk.chunk_id}>
+                      <strong>{chunk.document}</strong>
+                      <span>{chunk.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {!!result.facts.length && (
             <ul>
               {result.facts.map((fact) => (

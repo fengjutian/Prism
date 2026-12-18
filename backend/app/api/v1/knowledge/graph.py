@@ -14,6 +14,7 @@ from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import KnowledgeBase
 from app.schemas.knowledge import (
+    KnowledgeGraphEntityDetail,
     KnowledgeGraphJobRead,
     KnowledgeGraphSearchRequest,
     KnowledgeGraphSearchResponse,
@@ -115,3 +116,21 @@ def graph_search(
     return KnowledgeGraphSearchResponse.model_validate(
         graph.graph_search(db, base_id, payload.query, limit=payload.limit)
     )
+
+
+@router.get(
+    "/knowledge-bases/{base_id}/graph/entities",
+    response_model=KnowledgeGraphEntityDetail,
+    responses=_ERRORS,
+)
+def graph_entity(
+    base_id: str,
+    name: str = Query(min_length=1, max_length=255),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "read")
+    detail = graph.graph_entity(db, base_id, name)
+    if detail is None:
+        raise AppError(ErrorCode.NOT_FOUND, "知识图谱实体不存在", status_code=404)
+    return KnowledgeGraphEntityDetail.model_validate(detail)
