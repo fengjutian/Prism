@@ -195,7 +195,12 @@ describe("对话消息区", () => {
       busy: true,
       runStartedAt: Date.now(),
       runProgress: {turn: 4, tool: "artifact.files", status: "succeeded"},
-      streamTools: ["workspace.list", "workspace.list:succeeded", "artifact.files", "artifact.files:succeeded"],
+      streamTools: [
+        "workspace.list",
+        "workspace.list:succeeded",
+        "artifact.files",
+        "artifact.files:succeeded",
+      ],
       streamLogs: ["stdout\tartifact.files\t正在读取工作目录"],
     });
 

@@ -140,20 +140,23 @@ export function StreamLogBlock({logs}: {logs: readonly string[]}) {
 
 function RunActivity({tools, logs}: {tools: readonly string[]; logs: readonly string[]}) {
   const {t} = usePreferences();
-  const recent = tools.slice(-8).map((entry) => {
+  const latestByTool = new Map<string, string>();
+  for (const entry of tools) {
     const separator = entry.lastIndexOf(":");
-    return separator > 0
-      ? {tool: entry.slice(0, separator), status: entry.slice(separator + 1)}
-      : {tool: entry, status: t("正在运行")};
-  });
+    const tool = separator > 0 ? entry.slice(0, separator) : entry;
+    const status = separator > 0 ? entry.slice(separator + 1) : t("正在运行");
+    latestByTool.delete(tool);
+    latestByTool.set(tool, status);
+  }
+  const recent = [...latestByTool].slice(-8).map(([tool, status]) => ({tool, status}));
   if (!recent.length && !logs.length) return null;
   return (
     <section className="run-activity" aria-label={t("运行过程")}>
       <strong className="run-activity-title">{t("运行过程")}</strong>
       {recent.length > 0 && (
         <ol className="run-activity-tools">
-          {recent.map((entry, index) => (
-            <li key={`${index}-${entry.tool}-${entry.status}`}>
+          {recent.map((entry) => (
+            <li key={entry.tool}>
               <span>{entry.tool}</span>
               <span className={`run-activity-status status-${entry.status}`}>{entry.status}</span>
             </li>
