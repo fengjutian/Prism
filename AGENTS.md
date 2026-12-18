@@ -42,3 +42,11 @@ This project is indexed by GitNexus as **open-agent-os** (50983 symbols, 94630 r
 | Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->
+
+## Frontend Component Policy
+
+- **MUST use components exported by `@prism/ui` in application code under `frontend/src`.** This includes buttons, inputs, text areas, selects, checkboxes, radios, switches, file pickers/uploads, forms, dialogs, drawers, tabs, tables, pagination, tooltips, and other interactive controls.
+- **NEVER add raw native interactive/form elements in `frontend/src`**, including `<button>`, `<input>`, `<textarea>`, `<select>`, `<option>`, `<dialog>`, or native checkbox/radio/file inputs. Hidden elements are not an exception.
+- If `@prism/ui` does not support a required behavior or HTML attribute, extend or add the component in `frontend/packages/ui` first, add coverage there, export it through the package public API, and only then consume it from application code.
+- Native elements may be used inside `frontend/packages/ui` to implement the design-system primitives. Semantic non-interactive layout/content elements such as `<main>`, `<section>`, `<div>`, `<span>`, headings, paragraphs, and lists remain allowed where appropriate.
+- When modifying an existing application component, do not copy nearby raw controls. Replace any raw interactive control touched by the change with the corresponding `@prism/ui` component.

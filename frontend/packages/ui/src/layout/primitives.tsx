@@ -1,5 +1,6 @@
 import type {CSSProperties, ElementType, HTMLAttributes, ReactNode} from "react";
 import {cx} from "../internal/cx";
+import {Tooltip} from "../overlay/tooltip";
 
 type BoxProps = HTMLAttributes<HTMLElement> & {
   as?: ElementType;
@@ -83,7 +84,8 @@ export function Text({
   code?: boolean;
   ellipsis?: boolean | {tooltip?: ReactNode};
 }) {
-  return (
+  const tooltip = typeof ellipsis === "object" ? ellipsis.tooltip : undefined;
+  const text = (
     <Component
       {...props}
       className={cx(
@@ -98,4 +100,5 @@ export function Text({
       {code ? <code className="ui-code">{children}</code> : children}
     </Component>
   );
+  return tooltip != null && tooltip !== "" ? <Tooltip title={tooltip}>{text}</Tooltip> : text;
 }
