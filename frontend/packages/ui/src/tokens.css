@@ -1,5 +1,5 @@
 /**
- * 设计系统 tokens：三套主题（亮色 / 深色 / 深黑蓝）的全部 CSS 变量。
+ * 设计系统 tokens：所有内置主题的 CSS 变量。
  *
  * 随 `@prism/ui` 一起分发，宿主不需要再复制一份；主题切换靠 `:root` 上的
  * `data-theme` / `data-scheme` / `data-font` 属性。
@@ -279,4 +279,368 @@
   --card-line: #fff;
   --card-shadow: none;
   --focus-ring: rgba(255, 223, 0, 0.55);
+}
+
+/* 扩展浅色主题共享的状态语义色。 */
+:root:is(
+  [data-theme="solarized-light"],
+  [data-theme="catppuccin-latte"],
+  [data-theme="sakura"],
+  [data-theme="paper"],
+  [data-theme="colorblind-safe"]
+) {
+  --danger: #b33a3a;
+  --success: #287a55;
+  --error-surface: #fff0ee;
+  --error-ink: #852c25;
+  --error-line: #e2b2ad;
+  --notice-surface: #eaf4fb;
+  --notice-ink: #183e54;
+  --notice-line: #bad6e7;
+  --warn-surface: #fdf3d8;
+  --warn-line: #e8d29a;
+  --warn-ink: #684d12;
+  --warn-ink-soft: #98701b;
+  --purple-surface: #f1ecfb;
+  --purple-line: #d9ccf2;
+  --purple-ink: #5b3f9e;
+}
+
+/* 扩展深色主题共享的状态语义色。 */
+:root:is(
+  [data-theme="solarized-dark"],
+  [data-theme="nord"],
+  [data-theme="dracula"],
+  [data-theme="tokyo-night"],
+  [data-theme="catppuccin-mocha"],
+  [data-theme="forest"],
+  [data-theme="ocean"],
+  [data-theme="terminal"],
+  [data-theme="oled"]
+) {
+  --danger: #ff8f88;
+  --success: #69d3a7;
+  --error-surface: #3b2024;
+  --error-ink: #ffd2cd;
+  --error-line: #734047;
+  --notice-surface: #172c40;
+  --notice-ink: #c5e4ff;
+  --notice-line: #365775;
+  --warn-surface: #352e1d;
+  --warn-line: #63522d;
+  --warn-ink: #efd18d;
+  --warn-ink-soft: #d4af64;
+  --purple-surface: #2b2440;
+  --purple-line: #4f4270;
+  --purple-ink: #cfbdf4;
+}
+
+:root[data-theme="solarized-light"] {
+  --ink: #586e75;
+  --muted: #839496;
+  --surface: #fdf6e3;
+  --preview-surface: #fff;
+  --subtle: #eee8d5;
+  --line: #d6cfb8;
+  --accent: #268bd2;
+  --accent-soft: #dbeaf0;
+  --accent-hover: #0875b5;
+  --on-accent: #fff;
+  --input-line: #a9a58f;
+  --shadow: 0 1px 2px #657b8312, 0 10px 30px #657b8317;
+  --shadow-sm: 0 8px 20px #657b8329;
+  --shadow-md: 0 16px 40px #657b832e;
+  --shadow-lg: 0 24px 64px #657b8338;
+  --card-line: #ded7c1;
+  --card-shadow: 0 1px 2px #657b8317;
+  --focus-ring: #268bd238;
+}
+
+:root[data-theme="solarized-dark"] {
+  --ink: #93a1a1;
+  --muted: #839496;
+  --surface: #073642;
+  --preview-surface: #fff;
+  --subtle: #002b36;
+  --line: #31545d;
+  --accent: #2aa198;
+  --accent-soft: #134a50;
+  --accent-hover: #58c7bd;
+  --on-accent: #002b36;
+  --input-line: #52727a;
+  --shadow: 0 2px 8px #001b22a8;
+  --shadow-sm: 0 8px 20px #001b22b8;
+  --shadow-md: 0 16px 40px #001b22b0;
+  --shadow-lg: 0 24px 64px #001b22c4;
+  --card-line: #ffffff12;
+  --card-shadow: 0 1px 2px #001b22a6;
+  --focus-ring: #2aa19847;
+}
+
+:root[data-theme="nord"] {
+  --ink: #eceff4;
+  --muted: #aeb9cc;
+  --surface: #3b4252;
+  --preview-surface: #fff;
+  --subtle: #2e3440;
+  --line: #4c566a;
+  --accent: #88c0d0;
+  --accent-soft: #3d5363;
+  --accent-hover: #a3d4df;
+  --on-accent: #26313d;
+  --input-line: #69758b;
+  --shadow: 0 2px 8px #1d222bbd;
+  --shadow-sm: 0 8px 20px #1d222bc2;
+  --shadow-md: 0 16px 40px #1d222bb8;
+  --shadow-lg: 0 24px 64px #1d222bd1;
+  --card-line: #ffffff12;
+  --card-shadow: 0 1px 2px #1d222ba8;
+  --focus-ring: #88c0d052;
+}
+
+:root[data-theme="dracula"] {
+  --ink: #f8f8f2;
+  --muted: #b7b3c9;
+  --surface: #282a36;
+  --preview-surface: #fff;
+  --subtle: #1e1f29;
+  --line: #44475a;
+  --accent: #bd93f9;
+  --accent-soft: #3d3157;
+  --accent-hover: #d4b5ff;
+  --on-accent: #21182f;
+  --input-line: #686b80;
+  --shadow: 0 2px 8px #11121ab8;
+  --shadow-sm: 0 8px 20px #11121ac2;
+  --shadow-md: 0 16px 40px #11121ab8;
+  --shadow-lg: 0 24px 64px #11121ad1;
+  --card-line: #ffffff12;
+  --card-shadow: 0 1px 2px #11121aad;
+  --focus-ring: #bd93f952;
+}
+
+:root[data-theme="tokyo-night"] {
+  --ink: #c0caf5;
+  --muted: #9aa5ce;
+  --surface: #1a1b26;
+  --preview-surface: #fff;
+  --subtle: #101118;
+  --line: #343b58;
+  --accent: #7aa2f7;
+  --accent-soft: #222b46;
+  --accent-hover: #a2bdff;
+  --on-accent: #101522;
+  --input-line: #4f5877;
+  --shadow: 0 2px 10px #06070dbd;
+  --shadow-sm: 0 8px 20px #06070dc7;
+  --shadow-md: 0 16px 40px #06070dc2;
+  --shadow-lg: 0 24px 64px #06070dd6;
+  --card-line: #ffffff10;
+  --card-shadow: 0 1px 2px #06070db3;
+  --focus-ring: #7aa2f752;
+}
+
+:root[data-theme="catppuccin-latte"] {
+  --ink: #4c4f69;
+  --muted: #7c7f93;
+  --surface: #eff1f5;
+  --preview-surface: #fff;
+  --subtle: #e6e9ef;
+  --line: #ccd0da;
+  --accent: #8839ef;
+  --accent-soft: #e6d9f7;
+  --accent-hover: #6f22d4;
+  --on-accent: #fff;
+  --input-line: #acb0be;
+  --shadow: 0 1px 2px #4c4f6914, 0 10px 30px #4c4f6919;
+  --shadow-sm: 0 8px 20px #4c4f6926;
+  --shadow-md: 0 16px 40px #4c4f692b;
+  --shadow-lg: 0 24px 64px #4c4f6933;
+  --card-line: #d6d9e2;
+  --card-shadow: 0 1px 2px #4c4f6917;
+  --focus-ring: #8839ef33;
+}
+
+:root[data-theme="catppuccin-mocha"] {
+  --ink: #cdd6f4;
+  --muted: #a6adc8;
+  --surface: #1e1e2e;
+  --preview-surface: #fff;
+  --subtle: #11111b;
+  --line: #45475a;
+  --accent: #cba6f7;
+  --accent-soft: #352b49;
+  --accent-hover: #dec4ff;
+  --on-accent: #1e142c;
+  --input-line: #62667d;
+  --shadow: 0 2px 9px #090911bd;
+  --shadow-sm: 0 8px 20px #090911c7;
+  --shadow-md: 0 16px 40px #090911c2;
+  --shadow-lg: 0 24px 64px #090911d6;
+  --card-line: #ffffff10;
+  --card-shadow: 0 1px 2px #090911b3;
+  --focus-ring: #cba6f752;
+}
+
+:root[data-theme="forest"] {
+  --ink: #e2f0e8;
+  --muted: #9eb8aa;
+  --surface: #182820;
+  --preview-surface: #fff;
+  --subtle: #0d1712;
+  --line: #304c3d;
+  --accent: #72d6a0;
+  --accent-soft: #203f31;
+  --accent-hover: #9be8bd;
+  --on-accent: #0b2518;
+  --input-line: #4d705e;
+  --shadow: 0 2px 9px #05100abd;
+  --shadow-sm: 0 8px 20px #05100ac7;
+  --shadow-md: 0 16px 40px #05100ac2;
+  --shadow-lg: 0 24px 64px #05100ad6;
+  --card-line: #ffffff10;
+  --card-shadow: 0 1px 2px #05100bb3;
+  --focus-ring: #72d6a052;
+}
+
+:root[data-theme="ocean"] {
+  --ink: #def4ff;
+  --muted: #93b7c8;
+  --surface: #0d2938;
+  --preview-surface: #fff;
+  --subtle: #061721;
+  --line: #24506a;
+  --accent: #55d5e8;
+  --accent-soft: #123e4d;
+  --accent-hover: #87e5f2;
+  --on-accent: #04232b;
+  --input-line: #3e7088;
+  --shadow: 0 2px 10px #020d14bd;
+  --shadow-sm: 0 8px 20px #020d14c7;
+  --shadow-md: 0 16px 40px #020d14c2;
+  --shadow-lg: 0 24px 64px #020d14d6;
+  --card-line: #ffffff10;
+  --card-shadow: 0 1px 2px #020d14b3;
+  --focus-ring: #55d5e852;
+}
+
+:root[data-theme="sakura"] {
+  --ink: #4d3942;
+  --muted: #846d77;
+  --surface: #fff7fa;
+  --preview-surface: #fff;
+  --subtle: #f8eaf0;
+  --line: #e7ccd7;
+  --accent: #c74377;
+  --accent-soft: #f8dce8;
+  --accent-hover: #a92f60;
+  --on-accent: #fff;
+  --input-line: #c5a4b2;
+  --shadow: 0 1px 2px #7d405a12, 0 10px 30px #7d405a17;
+  --shadow-sm: 0 8px 20px #7d405a29;
+  --shadow-md: 0 16px 40px #7d405a2e;
+  --shadow-lg: 0 24px 64px #7d405a38;
+  --card-line: #edd7e0;
+  --card-shadow: 0 1px 2px #7d405a17;
+  --focus-ring: #c7437738;
+}
+
+:root[data-theme="terminal"] {
+  --ink: #7cff8a;
+  --muted: #55b862;
+  --surface: #050805;
+  --preview-surface: #fff;
+  --subtle: #000;
+  --line: #245c2c;
+  --accent: #52ff6d;
+  --accent-soft: #0c3514;
+  --accent-hover: #9affaa;
+  --on-accent: #001904;
+  --input-line: #3e8749;
+  --shadow: 0 0 10px #2dff4930;
+  --shadow-sm: 0 0 16px #2dff4938;
+  --shadow-md: 0 0 24px #2dff493d;
+  --shadow-lg: 0 0 32px #2dff4945;
+  --card-line: #2d7137;
+  --card-shadow: 0 0 6px #2dff4926;
+  --focus-ring: #52ff6d66;
+}
+
+:root[data-theme="oled"] {
+  --ink: #f5f5f5;
+  --muted: #aaa;
+  --surface: #050505;
+  --preview-surface: #fff;
+  --subtle: #000;
+  --line: #2d2d2d;
+  --accent: #5eb5ff;
+  --accent-soft: #10283e;
+  --accent-hover: #94ceff;
+  --on-accent: #001625;
+  --input-line: #555;
+  --shadow: 0 2px 8px #000;
+  --shadow-sm: 0 8px 20px #000;
+  --shadow-md: 0 16px 40px #000;
+  --shadow-lg: 0 24px 64px #000;
+  --card-line: #292929;
+  --card-shadow: none;
+  --focus-ring: #5eb5ff52;
+}
+
+:root[data-theme="paper"] {
+  --ink: #332f28;
+  --muted: #71695d;
+  --surface: #fbf7ec;
+  --preview-surface: #fff;
+  --subtle: #f1ebdc;
+  --line: #d7ceba;
+  --accent: #765c32;
+  --accent-soft: #ebe0c7;
+  --accent-hover: #5b4321;
+  --on-accent: #fffdf7;
+  --input-line: #ada28c;
+  --shadow: 0 1px 2px #4a3a2212, 0 8px 24px #4a3a2214;
+  --shadow-sm: 0 8px 20px #4a3a2226;
+  --shadow-md: 0 16px 40px #4a3a222b;
+  --shadow-lg: 0 24px 64px #4a3a2233;
+  --card-line: #e0d7c4;
+  --card-shadow: 0 1px 2px #4a3a2217;
+  --focus-ring: #765c3238;
+}
+
+/* Okabe-Ito 色系：成功用蓝色、危险用橙色，避免红绿成为唯一线索。 */
+:root[data-theme="colorblind-safe"] {
+  --ink: #202124;
+  --muted: #62666d;
+  --surface: #fff;
+  --preview-surface: #fff;
+  --subtle: #f4f5f7;
+  --line: #c9ccd1;
+  --accent: #0072b2;
+  --accent-soft: #dceef7;
+  --accent-hover: #005b8e;
+  --on-accent: #fff;
+  --input-line: #93989f;
+  --danger: #d55e00;
+  --success: #0072b2;
+  --error-surface: #fff0df;
+  --error-ink: #7a3500;
+  --error-line: #e69f63;
+  --notice-surface: #e5f2f8;
+  --notice-ink: #003f5f;
+  --notice-line: #56b4e9;
+  --warn-surface: #fff6cc;
+  --warn-line: #e6c84e;
+  --warn-ink: #5c4a00;
+  --warn-ink-soft: #7d6600;
+  --purple-surface: #eee6f4;
+  --purple-line: #b79ac8;
+  --purple-ink: #6b3f7d;
+  --shadow: 0 1px 2px #20212412, 0 10px 30px #20212414;
+  --shadow-sm: 0 8px 20px #20212426;
+  --shadow-md: 0 16px 40px #2021242b;
+  --shadow-lg: 0 24px 64px #20212433;
+  --card-line: #d7d9dd;
+  --card-shadow: 0 1px 2px #20212417;
+  --focus-ring: #0072b23d;
 }

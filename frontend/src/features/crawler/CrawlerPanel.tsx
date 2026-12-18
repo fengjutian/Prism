@@ -275,11 +275,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
           return <span className="crawler-page-note">{reason[page.error] ?? page.error}</span>;
         }
         if (page.status === "saved") {
-          return (
-            <span className="crawler-page-note">
-              {page.text_path || page.html_path || t("已保存")}
-            </span>
-          );
+          return <span className="crawler-page-note">{page.text_path || page.html_path || t("已保存")}</span>;
         }
         if (page.http_status) return <span className="crawler-page-note">HTTP {page.http_status}</span>;
         return null;
@@ -527,7 +523,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
               columns={pageColumns}
               dataSource={detail.pages ?? []}
               rowKey="url"
-              pagination={{pageSize: 8, pageSizeOptions: [8, 20, 50]}}
+              pagination={{pageSize: 8, pageSizeOptions: [8, 20, 50], client: true}}
               scroll={{x: 560}}
               locale={{
                 emptyText: (
