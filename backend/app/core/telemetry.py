@@ -29,7 +29,7 @@ from app.core.trace_context import current_trace_ids as current_trace_ids
 
 logger = logging.getLogger(__name__)
 
-SERVICE_VERSION = "0.10.0"
+SERVICE_VERSION = "0.11.0"
 _TRACER_NAME = "agent_platform"
 
 _initialized = False
