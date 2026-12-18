@@ -284,6 +284,17 @@ class MessageCitation(BaseModel):
     seq: int
 
 
+class MessageAttachmentRead(BaseModel):
+    """消息附件元数据；原始文件走下载接口，不在这里塞 base64。"""
+
+    id: str
+    filename: str
+    bytes: int
+    chars: int
+    content_type: str = ""
+    has_original: bool = False
+
+
 class MessageRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
@@ -291,6 +302,7 @@ class MessageRead(BaseModel):
     role: str
     content: str
     citations: list[MessageCitation] = Field(default_factory=list)
+    attachments: list[MessageAttachmentRead] = Field(default_factory=list)
     created_at: UtcDatetime
 
 

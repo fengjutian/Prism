@@ -81,6 +81,40 @@ export const knowledgeApi = {
       `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/folder`,
       {method: "PATCH", body: JSON.stringify({folder_path: folderPath})},
     ),
+  moveKnowledgeDocumentToBase: (
+    baseId: string,
+    id: string,
+    targetBaseId: string,
+    folderPath: string,
+  ) =>
+    request<KnowledgeDocument>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/move`,
+      {
+        method: "POST",
+        body: JSON.stringify({target_base_id: targetBaseId, folder_path: folderPath}),
+      },
+    ),
+  moveKnowledgeFolderToBase: (
+    baseId: string,
+    path: string,
+    targetBaseId: string,
+    targetFolderPath: string,
+  ) =>
+    request<{
+      source_base_id: string;
+      target_base_id: string;
+      source_path: string;
+      target_path: string;
+      moved_documents: number;
+      moved_folders: number;
+    }>(`/knowledge-bases/${encodeURIComponent(baseId)}/folders/move`, {
+      method: "POST",
+      body: JSON.stringify({
+        path,
+        target_base_id: targetBaseId,
+        target_folder_path: targetFolderPath,
+      }),
+    }),
   renameKnowledgeDocument: (baseId: string, id: string, name: string) =>
     request<KnowledgeDocument>(
       `/knowledge-bases/${encodeURIComponent(baseId)}/documents/${encodeURIComponent(id)}/name`,

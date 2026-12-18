@@ -7,7 +7,8 @@ import {
 import {memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState} from "react";
 import type {ReactNode} from "react";
 import {Link} from "react-router-dom";
-import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
+import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
+import {downloadMessageAttachment} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {decodeStreamLog} from "../../../stores/chat";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
@@ -81,6 +82,7 @@ interface Bubble {
   content: string;
   createdAt?: string;
   citations?: MessageCitation[];
+  attachments?: Message["attachments"];
   /** 运行中的临时气泡：还没落库。 */
   live?: boolean;
   /** 运行中模型的思考增量（仅实时气泡有）。 */
@@ -193,6 +195,7 @@ export const BubbleRow = memo(function BubbleRow({
   position,
   agent,
   anchorPrefix,
+  conversationId,
   renderActions,
   streamLogs,
 }: {
@@ -200,6 +203,7 @@ export const BubbleRow = memo(function BubbleRow({
   position: BubblePosition;
   agent: Agent | null;
   anchorPrefix: string;
+  conversationId: string;
   renderActions?: (id: string, content: string) => ReactNode;
   streamLogs: readonly string[];
 }) {
@@ -225,6 +229,31 @@ export const BubbleRow = memo(function BubbleRow({
           <p className="chat-message-plain">{bubble.content}</p>
         ) : (
           <Markdown content={bubble.content} />
+        )}
+        {outgoing && !!bubble.attachments?.length && (
+          <ul className="chat-tool-events" aria-label={t("附件")}>
+            {bubble.attachments.map((attachment) => (
+              <li key={attachment.id}>
+                <span>{attachment.filename}</span>
+                {attachment.has_original && (
+                  <Button
+                    type="link"
+                    size="small"
+                    onClick={() =>
+                      void downloadMessageAttachment(
+                        conversationId,
+                        bubble.id,
+                        attachment.id,
+                        attachment.filename,
+                      )
+                    }
+                  >
+                    {t("下载")}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
         {!outgoing && !!bubble.citations?.length && (
           <ul className="chat-tool-events" aria-label={t("引用来源")}>
@@ -304,6 +333,7 @@ export function ChatMessages({
           content: item.content,
           createdAt: item.created_at,
           citations: item.citations,
+          attachments: item.attachments,
         })),
     [messages, conversationId],
   );
@@ -410,6 +440,7 @@ export function ChatMessages({
               position={positions[index] ?? "single"}
               agent={agent}
               anchorPrefix={anchorPrefix}
+              conversationId={conversationId}
               renderActions={renderActions}
               streamLogs={bubble.live ? streamLogs : NO_LOGS}
             />

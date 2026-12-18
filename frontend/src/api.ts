@@ -1078,6 +1078,18 @@ export function downloadMessageWord(conversationId: string, messageId: string): 
   );
 }
 
+export function downloadMessageAttachment(
+  conversationId: string,
+  messageId: string,
+  attachmentId: string,
+  filename: string,
+): Promise<void> {
+  return downloadFile(
+    `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    filename,
+  );
+}
+
 export function downloadUsage(days: number, bucket: string): Promise<void> {
   const params = new URLSearchParams({days: String(days), bucket});
   return downloadFile(`/usage/export?${params}`, `usage-${bucket}-${days}d.xlsx`);

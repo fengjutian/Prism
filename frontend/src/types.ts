@@ -286,6 +286,14 @@ export interface MessageCitation {
   chunk_id: string;
   seq: number;
 }
+export interface MessageAttachment {
+  id: string;
+  filename: string;
+  bytes: number;
+  chars: number;
+  content_type?: string;
+  has_original?: boolean;
+}
 export interface Message {
   id: string;
   conversation_id: string;
@@ -293,6 +301,7 @@ export interface Message {
   content: string;
   created_at: string;
   citations?: MessageCitation[];
+  attachments?: MessageAttachment[];
 }
 
 /** 列表接口的统一分页信封。 */
@@ -1005,6 +1014,69 @@ export interface KnowledgeSearchResponse {
   hits: KnowledgeSearchHit[];
   count: number;
   diagnostics?: KnowledgeSearchDiagnostics | null;
+}
+
+export interface KnowledgeGraphStats {
+  built: boolean;
+  documents_total: number;
+  documents_ready: number;
+  documents_partial?: number;
+  documents_pending: number;
+  documents_failed: number;
+  entities: number;
+  relations: number;
+}
+
+export interface KnowledgeGraphJob {
+  id: string;
+  knowledge_base_id: string;
+  status: "pending" | "running" | "succeeded" | "failed" | string;
+  total_documents: number;
+  processed_documents: number;
+  total_chunks: number;
+  processed_chunks: number;
+  entity_count: number;
+  relation_count: number;
+  error: string;
+  created_at: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+export interface KnowledgeGraphStatus {
+  job: KnowledgeGraphJob | null;
+  stats: KnowledgeGraphStats;
+}
+
+export interface KnowledgeGraphEntity {
+  id: string;
+  name: string;
+  type: string;
+  description: string;
+  mentions: number;
+}
+
+export interface KnowledgeGraphRelation {
+  source: string;
+  target: string;
+  label: string;
+  description: string;
+  strength: number;
+}
+
+export interface KnowledgeGraphChunk {
+  chunk_id: string;
+  document_id: string;
+  document: string;
+  seq: number;
+  text: string;
+}
+
+export interface KnowledgeGraphSearchResponse {
+  entities: KnowledgeGraphEntity[];
+  relations: KnowledgeGraphRelation[];
+  chunks: KnowledgeGraphChunk[];
+  facts: string[];
 }
 
 /** 用量报表：窗口内的总量指标。 */

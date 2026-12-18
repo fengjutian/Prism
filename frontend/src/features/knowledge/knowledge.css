@@ -290,6 +290,11 @@
   color: var(--accent);
   background: var(--accent-soft);
 }
+.knowledge-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .knowledge-folder-children button {
   max-width: 100%;
 }

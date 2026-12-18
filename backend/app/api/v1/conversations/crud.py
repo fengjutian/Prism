@@ -17,14 +17,14 @@ from app.api.pagination import PageParams
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import Agent, Conversation, Message
+from app.models.entities import Agent, Conversation, Message, MessageAttachment
 from app.schemas.dto import (
     ConversationRead,
     ConversationUpdate,
     ErrorEnvelope,
+    MessageAttachmentRead,
     MessageRead,
     Page,
-    as_read,
 )
 from app.services.artifacts.deletion import delete_conversation_artifacts
 from app.services.audit.service import AuditService
@@ -198,4 +198,30 @@ def list_messages(
         .limit(page.limit)
         .offset(page.offset)
     ).all()
-    return Page[MessageRead](items=as_read(MessageRead, items), total=total, limit=page.limit, offset=page.offset)
+    by_message: dict[str, list[MessageAttachmentRead]] = {}
+    if items:
+        attachments = db.scalars(
+            select(MessageAttachment).where(
+                MessageAttachment.message_id.in_([item.id for item in items])
+            )
+        ).all()
+        for attachment in attachments:
+            if attachment.message_id is None:
+                continue
+            by_message.setdefault(attachment.message_id, []).append(
+                MessageAttachmentRead(
+                    id=attachment.id,
+                    filename=attachment.filename,
+                    bytes=attachment.bytes,
+                    chars=attachment.chars,
+                    content_type=attachment.content_type,
+                    has_original=bool(attachment.original_key),
+                )
+            )
+    reads = [
+        MessageRead.model_validate(item).model_copy(
+            update={"attachments": by_message.get(item.id, [])}
+        )
+        for item in items
+    ]
+    return Page[MessageRead](items=reads, total=total, limit=page.limit, offset=page.offset)

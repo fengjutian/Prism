@@ -90,7 +90,8 @@ export function KnowledgePanel({
   const [renameDraft, setRenameDraft] = useState<{document: KnowledgeDocument; name: string} | null>(null);
   const [folderDraft, setFolderDraft] = useState<
     | {kind: "create"; baseId: string; parent: string; path: string}
-    | {kind: "move"; document: KnowledgeDocument; path: string}
+    | {kind: "move"; document: KnowledgeDocument; targetBaseId: string; path: string}
+    | {kind: "moveFolder"; baseId: string; sourcePath: string; targetBaseId: string; path: string}
     | null
   >(null);
   const [baseName, setBaseName] = useState("");
@@ -466,13 +467,31 @@ export function KnowledgePanel({
         const {baseId, parent} = folderDraft;
         await api.createKnowledgeFolder(baseId, parent ? `${parent}/${path}` : path);
         await reloadDocuments(baseId);
-      } else {
-        const {document} = folderDraft;
-        const updated = await api.moveKnowledgeDocument(document.knowledge_base_id, document.id, path);
-        setFocused((current) =>
-          current?.document.id === updated.id ? {...current, document: updated} : current,
+      } else if (folderDraft.kind === "move") {
+        const {document, targetBaseId} = folderDraft;
+        const updated = await api.moveKnowledgeDocumentToBase(
+          document.knowledge_base_id,
+          document.id,
+          targetBaseId,
+          path,
         );
+        if (targetBaseId === document.knowledge_base_id) {
+          setFocused((current) =>
+            current?.document.id === updated.id ? {...current, document: updated} : current,
+          );
+        } else {
+          setFocused(null);
+        }
         await reloadDocuments(document.knowledge_base_id);
+        if (targetBaseId !== document.knowledge_base_id) await reloadDocuments(targetBaseId);
+        await reloadBases();
+      } else {
+        const {baseId, sourcePath, targetBaseId} = folderDraft;
+        await api.moveKnowledgeFolderToBase(baseId, sourcePath, targetBaseId, path);
+        if (folder === sourcePath || folder?.startsWith(`${sourcePath}/`)) setFolder(null);
+        await reloadDocuments(baseId);
+        if (targetBaseId !== baseId) await reloadDocuments(targetBaseId);
+        await reloadBases();
       }
       setFolderDraft(null);
     } catch (err) {
@@ -640,7 +659,14 @@ export function KnowledgePanel({
               aria-label={t("移动到目录")}
               disabled={busy}
               icon={<FolderInput size={15} aria-hidden="true" />}
-              onClick={() => setFolderDraft({kind: "move", document: item, path: item.folder_path ?? ""})}
+              onClick={() =>
+                setFolderDraft({
+                  kind: "move",
+                  document: item,
+                  targetBaseId: item.knowledge_base_id,
+                  path: item.folder_path ?? "",
+                })
+              }
             />
           )}
           {(item.index_status === "failed" || item.update_status === "failed") && (
@@ -1083,15 +1109,35 @@ export function KnowledgePanel({
                   {!!folders.length && (
                     <div className="knowledge-folder-children">
                       {folders.map((child) => (
-                        <Button
-                          key={child.path}
-                          size="small"
-                          disabled={busy}
-                          icon={<FolderOpen size={15} aria-hidden="true" />}
-                          onClick={() => browseFolder(child.path)}
-                        >
-                          {child.name}
-                        </Button>
+                        <div key={child.path} className="knowledge-folder-row">
+                          <Button
+                            size="small"
+                            disabled={busy}
+                            icon={<FolderOpen size={15} aria-hidden="true" />}
+                            onClick={() => browseFolder(child.path)}
+                          >
+                            {child.name}
+                          </Button>
+                          {canWrite && (
+                            <Button
+                              type="text"
+                              size="small"
+                              title={t("移动文件夹")}
+                              aria-label={t("移动文件夹")}
+                              disabled={busy}
+                              icon={<FolderInput size={15} aria-hidden="true" />}
+                              onClick={() =>
+                                setFolderDraft({
+                                  kind: "moveFolder",
+                                  baseId: selected.id,
+                                  sourcePath: child.path,
+                                  targetBaseId: selected.id,
+                                  path: "",
+                                })
+                              }
+                            />
+                          )}
+                        </div>
                       ))}
                     </div>
                   )}
@@ -1171,7 +1217,13 @@ export function KnowledgePanel({
       <Modal
         footer={null}
         open={folderDraft !== null}
-        title={t(folderDraft?.kind === "move" ? "移动到目录" : "新建文件夹")}
+        title={t(
+          folderDraft?.kind === "create"
+            ? "新建文件夹"
+            : folderDraft?.kind === "moveFolder"
+              ? "移动文件夹"
+              : "移动到目录",
+        )}
         closeLabel={t("关闭")}
         closeDisabled={busy}
         onOpenChange={(open) => {
@@ -1190,20 +1242,45 @@ export function KnowledgePanel({
               <small className="muted">
                 {t("所在目录")} · {folderDraft.parent || t("根目录")}
               </small>
-            ) : (
+            ) : folderDraft.kind === "move" ? (
               <small className="muted">{folderDraft.document.name}</small>
+            ) : (
+              <small className="muted">
+                {t("文件夹")} · {folderDraft.sourcePath}
+              </small>
+            )}
+            {folderDraft.kind !== "create" && (
+              <label>
+                {t("目标知识库")}
+                <Select
+                  size="small"
+                  value={folderDraft.targetBaseId}
+                  label={t("目标知识库")}
+                  disabled={busy}
+                  onChange={(value) => setFolderDraft({...folderDraft, targetBaseId: value})}
+                  options={shownBases.map((base) => ({value: base.id, label: base.name}))}
+                />
+              </label>
             )}
             <label>
-              {t(folderDraft.kind === "create" ? "文件夹名称" : "目标目录")}
+              {t(
+                folderDraft.kind === "create"
+                  ? "文件夹名称"
+                  : folderDraft.kind === "move"
+                    ? "目标目录"
+                    : "目标父目录",
+              )}
               <Input
                 value={folderDraft.path}
                 maxLength={1024}
                 disabled={busy}
-                placeholder={folderDraft.kind === "move" ? t("留空表示根目录") : undefined}
+                placeholder={
+                  folderDraft.kind === "create" ? undefined : t("留空表示目标知识库根目录")
+                }
                 onChange={(event) => setFolderDraft({...folderDraft, path: event.target.value})}
               />
             </label>
-            {folderDraft.kind === "move" && (
+            {folderDraft.kind !== "create" && (
               <small className="muted">{t("使用 / 分隔层级，目标目录不存在时会创建。")}</small>
             )}
             <Button
@@ -1211,9 +1288,10 @@ export function KnowledgePanel({
               variant="primary"
               disabled={
                 busy ||
-                (folderDraft.kind === "create"
-                  ? !folderDraft.path.trim()
-                  : folderDraft.path.trim() === (folderDraft.document.folder_path ?? ""))
+                (folderDraft.kind === "create" && !folderDraft.path.trim()) ||
+                (folderDraft.kind === "move" &&
+                  folderDraft.targetBaseId === folderDraft.document.knowledge_base_id &&
+                  folderDraft.path.trim() === (folderDraft.document.folder_path ?? ""))
               }
             >
               {t("保存")}
