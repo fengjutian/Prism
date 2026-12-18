@@ -48,7 +48,6 @@ describe("workspace store", () => {
     useWorkspace.setState({
       agents: [],
       evalAgents: [],
-      showEvalAgents: false,
       activeAgentId: null,
       loading: false,
       loaded: false,
@@ -65,7 +64,7 @@ describe("workspace store", () => {
     expect(useWorkspace.getState().loaded).toBe(true);
   });
 
-  it("keeps eval agents apart and never auto-selects them", async () => {
+  it("keeps eval agents in their own bucket but still prefers a real agent on load", async () => {
     mocks.agents.mockResolvedValue(page([evalAgent("e1"), agent("a1")]));
 
     await useWorkspace.getState().load();
@@ -74,21 +73,15 @@ describe("workspace store", () => {
     expect(state.agents.map((item) => item.id)).toEqual(["a1"]);
     expect(state.evalAgents.map((item) => item.id)).toEqual(["e1"]);
     expect(state.activeAgentId).toBe("a1");
-    expect(state.showEvalAgents).toBe(false);
   });
 
-  it("drops an eval selection when the group is collapsed", async () => {
-    useWorkspace.setState({
-      agents: [agent("a1")],
-      evalAgents: [evalAgent("e1")],
-      showEvalAgents: true,
-      activeAgentId: "e1",
-    });
+  it("keeps an eval selection across reloads now that eval agents are always visible", async () => {
+    useWorkspace.setState({activeAgentId: "e1"});
+    mocks.agents.mockResolvedValue(page([agent("a1"), evalAgent("e1")]));
 
-    useWorkspace.getState().toggleEvalAgents();
+    await useWorkspace.getState().load();
 
-    expect(useWorkspace.getState().showEvalAgents).toBe(false);
-    expect(useWorkspace.getState().activeAgentId).toBe("a1");
+    expect(useWorkspace.getState().activeAgentId).toBe("e1");
   });
 
   it("keeps the current selection when it still exists", async () => {

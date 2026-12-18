@@ -5,7 +5,6 @@ import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {MenuItem} from "@prism/ui";
 import {
   Ellipsis,
-  FlaskConical,
   Menu as MenuIcon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -62,8 +61,6 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
 
   const agents = useWorkspace((state) => state.agents);
   const evalAgents = useWorkspace((state) => state.evalAgents);
-  const showEvalAgents = useWorkspace((state) => state.showEvalAgents);
-  const toggleEvalAgents = useWorkspace((state) => state.toggleEvalAgents);
   const agentsLoading = useAgentsLoading();
   const agentsFailed = useWorkspace((state) => state.loadFailed);
   const loadAgents = useWorkspace((state) => state.load);
@@ -132,12 +129,15 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     .filter((group) => group.children.length > 0);
 
   const closeMobile = () => setDrawerOpen(false);
-  // 评测 Agent 默认不出现：每跑一次评测就多出好几条，混在真实 Agent 里
-  // 会让工作区看着像被污染了。它们在评测侧仍然可查，这里给一个展开开关。
-  const stripAgents = showEvalAgents ? [...agents, ...evalAgents] : agents;
+  // 评测 Agent 不再单独折叠，和普通 Agent 一起展示；顶部只留前几个，其余进「更多」。
+  const stripAgents = [...agents, ...evalAgents];
   // 窄屏的 Agent 列表本来就在侧栏抽屉里，可以滚动，不分流。
   const visibleStripAgents = compact ? stripAgents : stripAgents.slice(0, AGENT_STRIP_VISIBLE_LIMIT);
   const overflowStripAgents = compact ? [] : stripAgents.slice(AGENT_STRIP_VISIBLE_LIMIT);
+  const moreAgentsCount = overflowStripAgents.length;
+  const hasMoreDrawer = !compact && moreAgentsCount > 0;
+  const moreAgentsLabel = t("更多 ({0})", moreAgentsCount);
+  const moreAgentsTitle = t("更多智能体 ({0})", moreAgentsCount);
 
   /** 根据指针位置算出要插到哪个 Agent 的前面/后面；横向标签条用 X，侧栏用 Y。 */
   function agentDropAtPoint(x: number, y: number): {id: string; side: "before" | "after"} | null {
@@ -239,7 +239,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           closeMobile();
         }}
       >
-        <AgentAvatar agent={agent} size={compact ? 29 : inDrawer ? 28 : 22} shape="square" />
+        <AgentAvatar agent={agent} size={compact ? 29 : inDrawer ? 30 : 22} shape="square" />
         <span>
           <strong>{agent.name}</strong>
           <small>{agent.model}</small>
@@ -267,21 +267,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         </Button>
       )}
       {visibleStripAgents.map((agent) => renderAgentButton(agent))}
-      {evalAgents.length > 0 && (
-        <Button
-          type="button"
-          className={`agent agent-eval-toggle ${showEvalAgents ? "active" : ""}`}
-          aria-pressed={showEvalAgents}
-          title={t("评测脚本自动创建的 Agent，默认不显示")}
-          onClick={toggleEvalAgents}
-        >
-          <FlaskConical size={compact ? 29 : 22} aria-hidden="true" />
-          <span>
-            <strong>{showEvalAgents ? t("收起评测 Agent") : t("评测 Agent ({0})", evalAgents.length)}</strong>
-          </span>
-        </Button>
-      )}
-      {overflowStripAgents.length > 0 && (
+      {hasMoreDrawer && (
         <Button
           type="button"
           className={`agent agent-more ${moreAgentsOpen ? "active" : ""}`}
@@ -292,7 +278,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         >
           <Ellipsis size={compact ? 29 : 22} aria-hidden="true" />
           <span>
-            <strong>{t("更多 ({0})", overflowStripAgents.length)}</strong>
+            <strong>{moreAgentsLabel}</strong>
           </span>
         </Button>
       )}
@@ -460,12 +446,15 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       <Drawer
         open={moreAgentsOpen}
         onClose={() => setMoreAgentsOpen(false)}
-        width={340}
-        title={t("更多智能体 ({0})", overflowStripAgents.length)}
+        width={420}
+        className="agent-more-drawer"
+        title={moreAgentsTitle}
       >
-        <div className="agent-more-list">
-          {overflowStripAgents.map((agent) => renderAgentButton(agent, true))}
-        </div>
+        {overflowStripAgents.length > 0 && (
+          <div className="agent-more-list">
+            {overflowStripAgents.map((agent) => renderAgentButton(agent, true))}
+          </div>
+        )}
       </Drawer>
       <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen} />
     </div>

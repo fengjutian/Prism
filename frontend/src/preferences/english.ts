@@ -1736,9 +1736,6 @@ export const english = new Map<string, string>([
   ["保存", "Save"],
   ["取消", "Cancel"],
   ["这个插件没有可配置项。", "This plugin has no settings."],
-  ["评测 Agent ({0})", "Eval Agents ({0})"],
-  ["收起评测 Agent", "Hide eval agents"],
-  ["评测脚本自动创建的 Agent，默认不显示", "Agents created by the eval runner; hidden by default"],
   [
     "平台还没有开放 git 能力：需要先划定允许操作的仓库目录。",
     "Git is not enabled yet: allowed repository directories must be configured first.",

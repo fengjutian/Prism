@@ -5,19 +5,16 @@ import {useUi} from "./ui";
 import {DEFAULT_SYSTEM_PROMPT} from "../shared/defaultPrompt";
 
 interface WorkspaceState {
-  /** 真实 Agent（含专家、子代理）。工作区默认只展示这一批。 */
+  /** 真实 Agent（含专家、子代理）。 */
   agents: Agent[];
-  /** 评测 runner 自动创建的 Agent（名字以 `eval:` 开头）。默认收起。 */
+  /** 评测 runner 自动创建的 Agent（名字以 `eval:` 开头）。 */
   evalAgents: Agent[];
-  /** 是否展开评测 Agent。 */
-  showEvalAgents: boolean;
   activeAgentId: string | null;
   loading: boolean;
   loaded: boolean;
   loadFailed: boolean;
   load: () => Promise<void>;
   setActive: (id: string) => void;
-  toggleEvalAgents: () => void;
   upsert: (agent: Agent) => void;
   /** 把 Agent 拖到同组另一个 Agent 的前面或后面，顺序会写到本地偏好里。 */
   moveAgent: (agentId: string, targetId: string, side: "before" | "after") => void;
@@ -100,7 +97,6 @@ function upsertInto(items: Agent[], agent: Agent): Agent[] {
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   agents: [],
   evalAgents: [],
-  showEvalAgents: false,
   activeAgentId: null,
   loading: false,
   loaded: false,
@@ -112,19 +108,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       // ensureDefault：一个 Agent 都没有的租户按需建一个默认的。
       // 空列表对新用户是死路——聊天页没有可选对象，工作区看着像坏了。
       //
-      // includeEval：一次把评测 Agent 也拿回来，在本地分成两组。
-      // 它们默认收起（跑一次评测就会多出好几条），但「显示评测」是个开关，
-      // 不该为了它再打一次列表接口。
+      // includeEval：一次把评测 Agent 也拿回来，在本地分成两组，两组都展示。
       const page = await api.agents(0, 200, true, true);
       const order = readAgentOrder();
       const agents = applyAgentOrder(newestFirst(page.items.filter((item) => !item.is_eval)), order);
       const evalAgents = applyAgentOrder(newestFirst(page.items.filter((item) => item.is_eval)), order);
       const current = get().activeAgentId;
-      // 当前选中的仍可用就保留；评测 Agent 在收起状态下不算「可用」，
-      // 否则会留下一个列表里看不见、却在聊天页生效的选中项。
+      // 当前选中的仍可用就保留（评测 Agent 也属于可见列表）。
       const currentUsable =
-        agents.some((item) => item.id === current) ||
-        (get().showEvalAgents && evalAgents.some((item) => item.id === current));
+        agents.some((item) => item.id === current) || evalAgents.some((item) => item.id === current);
       set({
         agents,
         evalAgents,
@@ -139,17 +131,6 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     }
   },
   setActive: (id) => set({activeAgentId: id}),
-  toggleEvalAgents: () =>
-    set((state) => {
-      const showEvalAgents = !state.showEvalAgents;
-      const hiddenCurrent =
-        !showEvalAgents && state.evalAgents.some((item) => item.id === state.activeAgentId);
-      return {
-        showEvalAgents,
-        // 收起时如果正停在某个评测 Agent 上，回落到第一个真实 Agent。
-        activeAgentId: hiddenCurrent ? (state.agents[0]?.id ?? null) : state.activeAgentId,
-      };
-    }),
   moveAgent: (agentId, targetId, side) =>
     set((state) => {
       const inAgents = state.agents.some((item) => item.id === agentId);
@@ -202,7 +183,6 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     set({
       agents: [],
       evalAgents: [],
-      showEvalAgents: false,
       activeAgentId: null,
       loaded: false,
       loadFailed: false,
