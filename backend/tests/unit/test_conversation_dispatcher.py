@@ -43,7 +43,7 @@ def test_dispatcher_forwards_non_streaming_turn() -> None:
             db,
             conversation,
             "hello",
-            {"mode": "plan", "image_urls": ("image://1",)},
+            {"mode": "plan", "image_urls": ("image://1",), "attachments": ()},
         )
     ]
 
@@ -74,6 +74,6 @@ def test_dispatcher_preserves_stream_events() -> None:
             db,
             conversation,
             "hello",
-            {"mode": None, "image_urls": ()},
+            {"mode": None, "image_urls": (), "attachments": ()},
         )
     ]

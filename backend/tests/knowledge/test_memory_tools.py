@@ -1,10 +1,21 @@
 """M5：模型可见的记忆工具（memory_search / memory_save）。"""
 
 from app.db.session import SessionLocal
-from app.services.memory_store.tools import MEMORY_GET_TOOL, MEMORY_SEARCH_TOOL, run_memory_tool
+from app.services.memory_store.tools import (
+    MEMORY_GET_TOOL,
+    MEMORY_SEARCH_TOOL,
+    ensure_memory_tools,
+    run_memory_tool,
+)
 
 
 def test_agent_saves_memory_through_tool_call(client, agent, conversation):
+    # 注册表在测试里是空的（clean_tables 每个用例前会清空 tool_definitions），
+    # 工具没注册 = 模型这一轮看不到它 = 调用被拒。先按平台播种的方式注册一次。
+    with SessionLocal() as db:
+        ensure_memory_tools(db)
+        db.commit()
+
     response = client.post(
         f"/api/v1/conversations/{conversation['id']}/messages",
         json={"content": 'CALL:memory_save {"content": "发布前必须跑一遍全量测试"}'},

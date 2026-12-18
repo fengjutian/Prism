@@ -63,35 +63,116 @@ def _npx() -> list[str]:
 class Gate:
     """一道门禁。名字要能一眼看出它挡的是什么。"""
 
-    def __init__(self, name: str, argv: list[str], cwd: Path, slow: bool = False) -> None:
+    def __init__(
+        self,
+        name: str,
+        argv: list[str],
+        cwd: Path,
+        slow: bool = False,
+        env: dict[str, str] | None = None,
+    ) -> None:
         self.name = name
         self.argv = argv
         self.cwd = cwd
         self.slow = slow
+        self.env = env or {}
+
+
+def _ci_env() -> dict[str, str]:
+    """把环境对齐到 CI。
+
+    本机 `backend/.env` 里往往开了真实模型、开了运行时设置开关——CI 的检出
+    里没有 .env，这些默认都是关的。不对齐的话，本地会看到一堆 CI 看不到的
+    失败（比如评测套件真去调了本机配的模型），久而久之就没人信本地结果了。
+    """
+    return {
+        "MODEL_PROVIDER": "mock",
+        "RUNTIME_SETTINGS_ENABLED": "false",
+    }
+
+
+def _eval_env() -> dict[str, str]:
+    """评测套件单独再覆盖两项。
+
+    - 库：CI 每次都是空库；本机是日常开发库，里面已经有 echo 工具了，
+      再注册一次会 409，整个 tools 套件假失败。
+    - 模型目录：CI 没有本地模型目录，Agent 的模型解析不到具体上游，
+      才会走评测注入的确定性 provider；本机配了目录就会走真实模型。
+    """
+    env = _ci_env()
+    env["DATABASE_URL"] = f"sqlite:///{(ROOT / 'backend' / '.tmp-check-all.db').as_posix()}"
+    env["LOCAL_MODEL_CATALOG_PATH"] = str(ROOT / "backend" / ".tmp-check-all-catalog.sqlite3")
+    return env
 
 
 def build_gates(fast: bool) -> list[Gate]:
     py = _venv_python()
+    common = _ci_env()
     gates = [
-        Gate("后端 lint（ruff check）", [py, "-m", "ruff", "check", "."], BACKEND),
-        Gate("后端格式（ruff format）", [py, "-m", "ruff", "format", "--check", "."], BACKEND),
-        Gate("后端类型（mypy 棘轮 · app）", [py, str(ROOT / "scripts" / "mypy_ratchet.py")], ROOT),
+        Gate("后端 lint（ruff check）", [py, "-m", "ruff", "check", "."], BACKEND, env=common),
+        Gate("后端格式（ruff format）", [py, "-m", "ruff", "format", "--check", "."], BACKEND, env=common),
+        Gate(
+            "后端类型（mypy 棘轮 · app）",
+            [py, str(ROOT / "scripts" / "mypy_ratchet.py")],
+            ROOT,
+            env=common,
+        ),
         Gate(
             "后端类型（mypy 棘轮 · tests）",
             [py, str(ROOT / "scripts" / "mypy_ratchet.py"), "--scope", "tests"],
             ROOT,
+            env=common,
         ),
-        Gate("文档清单一致性", [py, str(ROOT / "scripts" / "count_inventory.py"), "--strict"], ROOT),
-        Gate("文档与实现一致", [py, str(ROOT / "scripts" / "check_docs_contract.py")], ROOT),
-        Gate("前后端类型契约", [py, str(ROOT / "scripts" / "check_api_types.py")], ROOT),
-        Gate("SDK lint", [py, "-m", "ruff", "check", str(SDK)], ROOT),
-        Gate("SDK 格式", [py, "-m", "ruff", "format", "--check", str(SDK)], ROOT),
-        Gate("前端 lint（biome）", [*_npx(), "biome", "ci", ".", "--diagnostic-level=error"], FRONTEND),
-        Gate("前端类型与构建", [*_npx(), "tsc", "-b"], FRONTEND),
-        Gate("Rust 构建", ["cargo", "build", "--locked"], RUST_EXECUTOR),
-        Gate("后端测试（pytest）", [py, "-m", "pytest", "-q", "--no-header"], BACKEND, slow=True),
-        Gate("前端测试（vitest）", [*_npx(), "vitest", "run"], FRONTEND, slow=True),
-        Gate("Rust 测试（cargo test）", ["cargo", "test", "--locked"], RUST_EXECUTOR, slow=True),
+        Gate(
+            "文档清单一致性",
+            [py, str(ROOT / "scripts" / "count_inventory.py"), "--strict"],
+            ROOT,
+            env=common,
+        ),
+        Gate(
+            "文档与实现一致",
+            [py, str(ROOT / "scripts" / "check_docs_contract.py")],
+            ROOT,
+            env=common,
+        ),
+        Gate(
+            "前后端类型契约",
+            [py, str(ROOT / "scripts" / "check_api_types.py")],
+            ROOT,
+            env=common,
+        ),
+        Gate("SDK lint", [py, "-m", "ruff", "check", str(SDK)], ROOT, env=common),
+        Gate("SDK 格式", [py, "-m", "ruff", "format", "--check", str(SDK)], ROOT, env=common),
+        Gate(
+            "前端 lint（biome）",
+            [*_npx(), "biome", "ci", ".", "--diagnostic-level=error"],
+            FRONTEND,
+            env=common,
+        ),
+        Gate("前端类型与构建", [*_npx(), "tsc", "-b"], FRONTEND, env=common),
+        Gate("Rust 构建", ["cargo", "build", "--locked"], RUST_EXECUTOR, env=common),
+        Gate(
+            "后端测试（pytest）",
+            [py, "-m", "pytest", "-q", "--no-header"],
+            BACKEND,
+            slow=True,
+            env=common,
+        ),
+        Gate("前端测试（vitest）", [*_npx(), "vitest", "run"], FRONTEND, slow=True, env=common),
+        Gate(
+            "Rust 测试（cargo test）",
+            ["cargo", "test", "--locked"],
+            RUST_EXECUTOR,
+            slow=True,
+            env=common,
+        ),
+        Gate(
+            "评测套件",
+            [py, "-m", "app.evals", "--suite", "evals/baseline.json", "--suite", "evals/tools.json", "--quiet"],
+            BACKEND,
+            slow=True,
+            env=_eval_env(),
+        ),
     ]
     if fast:
         gates = [gate for gate in gates if not gate.slow]
@@ -127,7 +208,9 @@ def main(argv: list[str]) -> int:
     failed: list[str] = []
     for index, gate in enumerate(gates, 1):
         started = time.monotonic()
-        result = subprocess.run(gate.argv, cwd=gate.cwd, check=False)
+        env = dict(os.environ)
+        env.update(gate.env)
+        result = subprocess.run(gate.argv, cwd=gate.cwd, check=False, env=env)
         elapsed = time.monotonic() - started
         status = "PASS" if result.returncode == 0 else "FAIL"
         print(f"[{status}] {gate.name}  ({elapsed:.1f}s)")

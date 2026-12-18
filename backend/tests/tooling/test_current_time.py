@@ -65,6 +65,12 @@ def test_current_time_is_default_allowed():
 
 
 def test_agent_can_call_current_time(client, conversation):
+    # 注册表在测试里是空的（clean_tables 每个用例前会清空 tool_definitions），
+    # 工具没注册 = 模型这一轮看不到它 = 调用被拒。先按平台播种的方式注册一次。
+    with SessionLocal() as db:
+        ensure_current_time_tool(db)
+        db.commit()
+
     response = client.post(
         f"/api/v1/conversations/{conversation['id']}/messages",
         json={"content": 'CALL:current_time {"tz": "Asia/Shanghai"}'},

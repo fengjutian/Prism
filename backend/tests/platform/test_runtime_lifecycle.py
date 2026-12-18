@@ -11,6 +11,7 @@ def test_maintenance_and_session_tasks_follow_process_role(monkeypatch):
         SimpleNamespace(
             cron_enabled=True,
             knowledge_index_enabled=False,
+            knowledge_graph_enabled=False,
             quota_enabled=False,
             audit_anchor_enabled=False,
             approval_sweep_enabled=False,

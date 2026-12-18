@@ -359,7 +359,7 @@
   "新建定义": "New definition",
   "无法启动隔离执行器": "Unable to start isolation executor",
   "无法恢复运行：Agent 或会话已不存在": "Unable to resume operation: Agent or session no longer exists",
-  "无法恢复运行：缺少用户消息": "Unable to resume operation: Missing user message",
+  "无法恢复运行：无法定位原始用户消息": "Unable to resume operation: Cannot locate the original user message",
   "无法执行 git 命令": "Unable to execute git command",
   "无法获取 OIDC 公钥（JWKS）": "Unable to obtain OIDC public key (JWKS)",
   "无法解密 {label}：密钥变了，或者密文被移动过": "Unable to decrypt {label}: the key has changed or the ciphertext has been moved",
