@@ -1,4 +1,4 @@
-.chat-workspace {
+﻿.chat-workspace {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -507,7 +507,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  border: 1px solid var(--line);
+  border: 1px dashed var(--line);
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
