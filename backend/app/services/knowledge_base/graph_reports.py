@@ -11,6 +11,7 @@ import hashlib
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -326,8 +327,10 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
     )
     existing = {(row.kind, row.community_key): row for row in existing_rows}
     if not communities:
-        for row in existing_rows:
-            db.delete(row)
+        # 循环变量别叫 row：下面同一个函数里 row 是「可能为 None 的社区行」，
+        # 复用同一个名字会让类型检查按先前的绑定推断，两边对不上。
+        for stale in existing_rows:
+            db.delete(stale)
         job.status = "succeeded"
         job.finished_at = now_utc()
         db.commit()
@@ -441,7 +444,7 @@ def search_communities(
     limit: int = 4,
     principal: Principal | None = None,
     allowed_document_ids: set[str] | None = None,
-) -> list[dict[str, object]]:
+) -> list[dict[str, Any]]:
     """按问题召回社区摘要；级别、来源文档集合都会在这里收口。"""
     text = " ".join((query or "").split())
     query_features = lexical_features(text)

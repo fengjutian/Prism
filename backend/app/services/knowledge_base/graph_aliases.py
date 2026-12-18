@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 from difflib import SequenceMatcher
+from typing import Any
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
@@ -205,7 +206,7 @@ def suggest_aliases(
     visible = _visible_entity_keys(db, base_id, principal)
     if visible is not None:
         rows = [row for row in rows if row.name_key in visible]
-    scored: dict[str, tuple[float, str, object]] = {}
+    scored: dict[str, tuple[float, str, Any]] = {}
     for row in rows:
         if row.name_key == key:
             continue

@@ -314,6 +314,19 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
               ))}
             </ul>
           )}
+          {!!result.communities?.length && (
+            <div className="knowledge-graph-result-communities">
+              {result.communities.map((community) => (
+                <article key={community.id} className="knowledge-graph-community">
+                  <strong>{community.title}</strong>
+                  <small className="muted">
+                    {community.kind} · {community.sensitivity || "L1"}
+                  </small>
+                  <p>{community.summary}</p>
+                </article>
+              ))}
+            </div>
+          )}
           {!!result.chunks.length && (
             <ul>
               {result.chunks.map((chunk) => (
@@ -324,7 +337,7 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
               ))}
             </ul>
           )}
-          {!result.facts.length && !result.chunks.length && (
+          {!result.facts.length && !result.chunks.length && !result.communities?.length && (
             <small className="muted">{t("没有命中图谱实体。")}</small>
           )}
         </div>
@@ -382,6 +395,7 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
                 <strong>{community.title}</strong>
                 <small className="muted">
                   {t("实体 {0} · 关系 {1}", community.entity_count, community.relation_count)}
+                  {community.sensitivity ? ` · ${community.sensitivity}` : ""}
                 </small>
                 <p>{community.summary}</p>
               </article>

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Sequence
 from datetime import datetime
 from difflib import SequenceMatcher
 from typing import Any
@@ -98,7 +99,7 @@ def _visible_document_ids(
 
 
 def _fuzzy_seed_keys(
-    rows: list[Any],
+    rows: Sequence[Any],
     text: str,
     existing: set[str],
     limit: int,
@@ -119,7 +120,7 @@ def _fuzzy_seed_keys(
 
 
 def _vector_seed_keys(
-    rows: list[Any],
+    rows: Sequence[Any],
     text: str,
     existing: set[str],
     limit: int,
@@ -511,7 +512,7 @@ def graph_search(
 ) -> dict[str, Any]:
     """按提问匹配实体，返回关系（可多跳）、证据、社区摘要与事实。"""
     text = " ".join((query or "").split()).casefold()
-    empty = {"entities": [], "relations": [], "chunks": [], "facts": [], "communities": []}
+    empty: dict[str, Any] = {"entities": [], "relations": [], "chunks": [], "facts": [], "communities": []}
     if not text or not graph_exists(db, base_id):
         return empty
     allowed_ids = _visible_document_ids(
