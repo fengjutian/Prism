@@ -967,6 +967,27 @@ class MediaJob(TenantScoped):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class TaskBudget(TenantScoped):
+    """任务级预算：按会话限制搜索次数、出图张数和视频时长。"""
+
+    __tablename__ = "task_budgets"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "conversation_id", name="uq_task_budgets_tenant_conversation"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    conversation_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    template_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    max_searches: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_images: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_video_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    used_searches: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    used_images: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    used_video_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
 class AuditLog(TenantScoped):
     """审计事件。同样不挂外键，保证记录不可被级联删除。
 

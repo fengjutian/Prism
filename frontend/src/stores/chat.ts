@@ -172,7 +172,12 @@ interface ChatState {
   open: (conversation: Conversation) => Promise<void>;
   create: (
     mode?: "ask" | "plan" | "craft",
-    options?: {model?: string; knowledge_base_ids?: string[]; knowledge_filters?: KnowledgeDocumentMetadata},
+    options?: {
+      model?: string;
+      knowledge_base_ids?: string[];
+      knowledge_filters?: KnowledgeDocumentMetadata;
+      task_template_id?: string;
+    },
   ) => Promise<void>;
   remove: (conversation: Conversation) => Promise<void>;
   send: (files?: readonly File[], options?: SendOptions) => Promise<boolean>;
@@ -205,6 +210,8 @@ interface ChatState {
   setInput: (value: string) => void;
   pendingPrompt: string;
   setPendingPrompt: (value: string) => void;
+  pendingTaskId: string;
+  setPendingTaskId: (value: string) => void;
   reset: () => void;
 }
 
@@ -285,6 +292,7 @@ export const useChat = create<ChatState>((set, get) => ({
   messagesFailed: false,
   input: "",
   pendingPrompt: "",
+  pendingTaskId: "",
   busy: false,
   pendingText: "",
   runStartedAt: null,
@@ -312,8 +320,8 @@ export const useChat = create<ChatState>((set, get) => ({
       loadedAgentId: agentId,
       conversations: target ? [target] : [],
       conversation: target,
-      input: pending || (drafts.get(draftKey(agentId, target)) ?? ""),
-      pendingPrompt: "",
+      input: pending && !target ? pending : (drafts.get(draftKey(agentId, target)) ?? ""),
+      pendingPrompt: target ? pending : "",
       messages: [],
       slashResults: [],
       messagesLoading: Boolean(target),
@@ -379,12 +387,17 @@ export const useChat = create<ChatState>((set, get) => ({
     const id = agent.activeAgentId;
     if (!id) return;
     try {
-      const created = await api.createConversation(id, mode, options);
+      const pendingTaskId = get().pendingTaskId;
+      const created = await api.createConversation(id, mode, {
+        ...options,
+        ...(options?.task_template_id || !pendingTaskId ? {} : {task_template_id: pendingTaskId}),
+      });
       if (useWorkspace.getState().activeAgentId !== id) return;
       const current = get();
       const carryDraft = !current.conversation && current.loadedAgentId === id;
       if (carryDraft && current.input) drafts.set(draftKey(id, created), current.input);
       set((state) => ({conversations: [created, ...state.conversations]}));
+      if (pendingTaskId) set({pendingTaskId: ""});
       const opening = get().open(created);
       if (carryDraft) drafts.delete(draftKey(id, null));
       await opening;
@@ -793,6 +806,8 @@ export const useChat = create<ChatState>((set, get) => ({
 
   setPendingPrompt: (value) => set({pendingPrompt: value}),
 
+  setPendingTaskId: (value) => set({pendingTaskId: value}),
+
   reset: () => {
     ++messageLoad;
     runs.clear();
@@ -809,6 +824,7 @@ export const useChat = create<ChatState>((set, get) => ({
       messagesFailed: false,
       input: "",
       pendingPrompt: "",
+      pendingTaskId: "",
       busy: false,
       pendingText: "",
       runStartedAt: null,

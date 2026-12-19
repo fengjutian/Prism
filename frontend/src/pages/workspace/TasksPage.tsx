@@ -35,6 +35,7 @@ export function TasksPage() {
 
   const start = (template: TaskTemplate) => {
     useChat.getState().setPendingPrompt(template.prompt);
+    useChat.getState().setPendingTaskId(template.id);
     navigate("/chat");
   };
 

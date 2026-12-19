@@ -144,7 +144,7 @@
 | 渐进式工具加载（tool_search + deferred schema） | 🚧 P0 已实现（默认关；词法检索；关闭时 payload 逐字节不变） | [progressive-tool-loading.md](tools/progressive-tool-loading.md) | 本次改动 |
 | 摘要输入上限与上下文溢出降级 | 🚧 P0 已实现（默认关；占位摘要会推进覆盖范围） | [summarization-limits.md](conversations/summarization-limits.md) | 本次改动 |
 | fastmcp 技能（REST / OpenAPI → MCP 服务器） | 🚧 P0 已实现（内置技能，默认停用；模板内联在 SKILL.md） | [fastmcp-skill.md](tools/fastmcp-skill.md) | 本次改动 |
-| 企业任务总纲（四个任务的共用底座与分阶段） | 🚧 P0 已实现（任务技能 / 模板生成器 / 专家包）；P1–P3 仍为设计稿 | [enterprise-tasks.md](tasks/enterprise-tasks.md) | 本次改动 |
+| 企业任务总纲（四个任务的共用底座与分阶段） | ✅ P0–P3 已实现（任务入口与会话级任务预算已补） | [enterprise-tasks.md](tasks/enterprise-tasks.md) | 本次改动 |
 | 写文档任务（体裁层技能 + 模板 + 分次续写 + 校验三段） | ✅ P0 已实现，P1 已补（上传附件落产物、章节级变更说明、`visually_reviewed` 事件判定） | [document-authoring.md](tasks/document-authoring.md) | 本次改动 |
 | 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | ✅ P0 已实现，P2 预览/`.pptx` 资源白名单/页面预算自检/原生/图片图表页脚本/技能包模板挂载已补 | [deck-authoring.md](tasks/deck-authoring.md) | 本次改动 |
 | 画图与做视频（本地图表；生成式图与视频走 provider） | ✅ 图表、DOT 示意图、`media.generate_image`、按图片或 pptx 生成 `video.slideshow`、异步 `media.generate_video` 与前端 image/video 媒体块已实现 | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |

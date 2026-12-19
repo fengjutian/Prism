@@ -32,13 +32,13 @@ from app.schemas.agents import QuickPromptRead as QuickPromptRead
 from app.schemas.agents import QuickPromptWrite as QuickPromptWrite
 from app.schemas.common import SensitivityLevel as SensitivityLevel
 from app.schemas.common import UtcDatetime as UtcDatetime
+from app.schemas.knowledge import ExternalDocumentSyncResult as ExternalDocumentSyncResult
+from app.schemas.knowledge import ExternalDocumentUpsert as ExternalDocumentUpsert
 from app.schemas.knowledge import IndexJobRead as IndexJobRead
 from app.schemas.knowledge import KnowledgeBaseCreate as KnowledgeBaseCreate
 from app.schemas.knowledge import KnowledgeBaseRead as KnowledgeBaseRead
 from app.schemas.knowledge import KnowledgeBaseUpdate as KnowledgeBaseUpdate
 from app.schemas.knowledge import KnowledgeChunkCorrection as KnowledgeChunkCorrection
-from app.schemas.knowledge import ExternalDocumentSyncResult as ExternalDocumentSyncResult
-from app.schemas.knowledge import ExternalDocumentUpsert as ExternalDocumentUpsert
 from app.schemas.knowledge import KnowledgeChunkPreviewRequest as KnowledgeChunkPreviewRequest
 from app.schemas.knowledge import KnowledgeChunkRead as KnowledgeChunkRead
 from app.schemas.knowledge import KnowledgeDocumentCounts as KnowledgeDocumentCounts
@@ -186,6 +186,8 @@ class ConversationCreate(BaseModel):
     # 会话绑定的知识库；最多 5 个，服务端会校验它们属于当前租户
     knowledge_base_ids: list[str] = Field(default_factory=list, max_length=5)
     knowledge_filters: KnowledgeDocumentMetadata = Field(default_factory=KnowledgeDocumentMetadata)
+    # 从任务入口创建时带上模板 id；服务端据此建立任务级预算。
+    task_template_id: str | None = Field(default=None, max_length=64)
 
 
 class ConversationUpdate(BaseModel):

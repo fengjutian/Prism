@@ -26,6 +26,7 @@ from app.services.conversations.conversation_settings import (
     normalize_knowledge_filters,
 )
 from app.services.governance import abac
+from app.services.governance.task_budget import ensure_task_budget
 
 router = APIRouter()
 
@@ -53,6 +54,8 @@ def create_conversation(
         knowledge_filters=normalize_knowledge_filters(payload.knowledge_filters),
     )
     db.add(item)
+    db.flush()
+    ensure_task_budget(db, item.id, payload.task_template_id)
     db.commit()
     db.refresh(item)
     return item

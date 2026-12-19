@@ -6,6 +6,7 @@ import type {KnowledgeDocumentMetadata} from "../../types";
 
 export function ChatPage() {
   const starting = useRef(false);
+  const taskStarting = useRef(false);
   const [draftMode, setDraftMode] = useState<"ask" | "plan" | "craft">("craft");
   // 还没有会话时在输入框上选的模型/知识库：随第一条消息一起落到新建的会话上。
   const [draftModel, setDraftModel] = useState("");
@@ -45,9 +46,23 @@ export function ChatPage() {
 
   useEffect(() => {
     if (!pendingPrompt || !activeAgent || loadedAgentId !== activeAgent.id || messagesLoading) return;
+    if (conversation) {
+      if (taskStarting.current) return;
+      taskStarting.current = true;
+      const prompt = pendingPrompt;
+      void create("craft")
+        .then(() => {
+          setInput(prompt);
+          useChat.getState().setPendingPrompt("");
+        })
+        .finally(() => {
+          taskStarting.current = false;
+        });
+      return;
+    }
     setInput(pendingPrompt);
     useChat.getState().setPendingPrompt("");
-  }, [activeAgent, loadedAgentId, messagesLoading, pendingPrompt, setInput]);
+  }, [activeAgent, conversation, create, loadedAgentId, messagesLoading, pendingPrompt, setInput]);
 
   return (
     <ChatPanel

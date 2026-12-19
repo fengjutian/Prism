@@ -569,6 +569,7 @@ export const api = {
       model?: string;
       knowledge_base_ids?: string[];
       knowledge_filters?: import("./types").KnowledgeDocumentMetadata;
+      task_template_id?: string;
     },
   ) =>
     request<Conversation>(`/agents/${id}/conversations`, {
@@ -580,6 +581,7 @@ export const api = {
         ...(options?.model ? {model: options.model} : {}),
         ...(options?.knowledge_base_ids?.length ? {knowledge_base_ids: options.knowledge_base_ids} : {}),
         ...(options?.knowledge_filters ? {knowledge_filters: options.knowledge_filters} : {}),
+        ...(options?.task_template_id ? {task_template_id: options.task_template_id} : {}),
       }),
     }),
   messages: (id: string, offset = 0, limit = 200) =>

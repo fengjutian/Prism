@@ -1,7 +1,7 @@
 # 企业任务总纲（PPT / 文档 / 图与视频 / 市场调研）
 
 > 对标对象：Octop 的成品技能 + 专家库；通用办公 Agent 产品的「任务 → 交付物」形态
-> 状态：**P0 已实现**（任务技能 / 模板生成器 / 专家包）；P1–P3 仍为设计稿
+> 状态：**P0–P3 已实现**（前端「任务」视图 + 模板 API + 会话级任务预算）
 > 目标版本：V1.3 起分批交付（P0 随本次改动落地，见 §9）
 > 关联：[office-documents-skill.md](../tools/office-documents-skill.md)（现有的 Office 执行能力）、
 > [artifact-center.md](../execution/artifact-center.md)、[doc-preview.md](../execution/doc-preview.md)、
@@ -113,7 +113,7 @@
 | 产物 | `ToolArtifact`（`models/entities.py:1265`）+ 下载 + docx 预览 | 5 MB / 20 份上限；视频无预览；无「交付规格」记录 | 小产物走现状；大产物单独立项（§5）；预览按扩展名加转换器 |
 | 检索 | `web_search`（tavily/serper/bocha，`services/tooling/builtin/web.py:187`）、`web_fetch`、`knowledge_search` | 无来源登记、无抓取时间、无站点限定、无并发 | 证据表产物 + 工作流并发（market-research 子文档） |
 | 编排 | 工作流 DSL（11 类节点）+ 子代理 + cron | 缺任务级模板 | 用工作流定义「调研流水线」，不新增引擎 |
-| 治理 | 策略 / 审批 / 配额 / 敏感级 / 审计 | 缺**任务级预算**（搜索次数、出图张数、视频时长） | 用既有工具调用配额近似，专用预算列为 P2 |
+| 治理 | 策略 / 审批 / 配额 / 敏感级 / 审计 | 已补**任务级预算**（按会话限制搜索次数、出图张数、视频时长） | 从任务模板创建会话时建立 `TaskBudget`，工具网关按调用扣减 |
 
 ### 3.4 文档与 PPT 的交付契约（统一样式）
 
@@ -238,7 +238,7 @@ agent 会变成一个会说「我来做 PPT」然后反复撞空工具的空壳�
 | **P0** | 文档与 PPT 技能拆分 + 交付契约 + 默认模板 + 逐页渲染回灌 + 两个专家包（§3.7） | 2 份技能正文（`document-authoring` / `deck-authoring`）、镜内模板目录（`templates/docx`、`templates/pptx`）、`experts.json` 的 `document-writer` / `deck-builder` 条目 | 同一句需求跑 3 次，页数/字号/标题层级一致；`visually_reviewed` 与实际渲染器可用性一致；用专家包建出的 Agent 技能已绑、欢迎语与快捷提示正确 |
 | **P1** | 图表（matplotlib，规格脚本）+ 调研流水线（证据表 + `web_fetch` 证据字段） | 镜像 `CHARTS` 参数、`chart-authoring` 技能、`research` 技能与证据字段、1 份工作流模板 | 图表可直接进 PPT；报告里每条结论可点回 URL 且有平台记录的抓取时间 |
 | **P2** | 生成式图 / 视频 provider + 大产物通道 | `media.generate_image` / `media.generate_video`（后端）、`video.slideshow`（后端 ffmpeg）、产物直写 StorageBackend | 未配 provider 时工具不注册；视频产物不经执行器也能登记与下载；执行器的 5 MB 上限保持不变 |
-| **P3** | 任务入口（前端「任务」视图）与任务级预算 | 前端视图、预算配置 | 用户不写 prompt 也能从模板发起一次任务 |
+| **P3** | 任务入口（前端「任务」视图）与任务级预算 | 前端「任务」页 + `GET /api/v1/task-templates`（四类模板）+ 会话级 `TaskBudget` | 用户不写 prompt 也能从模板发起一次任务；超出搜索/出图/视频预算时调用被拒绝 |
 
 **为什么 P3 排最后**：任务入口是「怎么发起」，前两阶段解决「做出来的东西能不能用」。
 先做入口等于把不可用的产物更快地送到用户手上。

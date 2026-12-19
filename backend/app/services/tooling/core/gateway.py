@@ -41,6 +41,7 @@ from app.services.governance.approvals import (
 )
 from app.services.governance.policy import PolicyEngine
 from app.services.governance.secrets import resolve_arguments as resolve_secret_arguments
+from app.services.governance.task_budget import charge_task_budget
 from app.services.governance.tool_quota import charge as charge_tool_quota
 from app.services.identity.teams import member_agent_ids as team_member_ids
 from app.services.integrations.plugin_config import resolve_config as resolve_plugin_config
@@ -401,6 +402,11 @@ class ToolGateway:
                 tool_name=tool_name,
                 invocation_id=invocation.id,
             )
+        except AppError as exc:
+            return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
+
+        try:
+            charge_task_budget(self._db, conversation_id, tool_name=tool_name, arguments=arguments)
         except AppError as exc:
             return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
 
