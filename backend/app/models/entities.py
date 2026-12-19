@@ -941,6 +941,32 @@ class ToolArtifact(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
+class MediaJob(TenantScoped):
+    """后端媒体生成异步任务（当前用于 video）。"""
+
+    __tablename__ = "media_jobs"
+    __table_args__ = (Index("ix_media_jobs_tenant_status", "tenant_id", "status"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="video")
+    provider: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    model: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    prompt: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued", index=True)
+    provider_job_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    run_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    agent_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    invocation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
+    artifact_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
+    result: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default=text("('{}')"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class AuditLog(TenantScoped):
     """审计事件。同样不挂外键，保证记录不可被级联删除。
 

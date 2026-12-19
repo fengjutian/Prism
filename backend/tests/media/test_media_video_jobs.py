@@ -1,0 +1,99 @@
+"""Async video provider contract and job worker."""
+
+from __future__ import annotations
+
+import base64
+
+import httpx
+
+from app.core.config import settings
+from app.db.session import SessionLocal
+from app.services.media import video_provider
+from app.services.media.video_jobs import create_job, tick_media_jobs
+
+
+def _configure(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "media_video_base_url", "https://video.example/v1")
+    monkeypatch.setattr(settings, "media_video_api_key", "sk-video-secret")
+    monkeypatch.setattr(settings, "media_video_model", "test-video-model")
+
+
+def test_video_provider_submits_and_polls_base64(monkeypatch):
+    _configure(monkeypatch)
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(f"{request.method} {request.url.path}")
+        if request.method == "POST":
+            return httpx.Response(200, json={"id": "vp-1"})
+        return httpx.Response(
+            200,
+            json={"status": "completed", "b64_json": base64.b64encode(b"mp4-body").decode()},
+        )
+
+    transport = httpx.MockTransport(handler)
+    job_id = video_provider.submit_video("a dog runs", transport=transport)
+    assert job_id == "vp-1"
+    result = video_provider.poll_video("vp-1", transport=transport)
+    assert result["status"] == "succeeded"
+    assert result["video"] == b"mp4-body"
+    assert calls == ["POST /v1/videos/generations", "GET /v1/videos/generations/vp-1"]
+
+
+def test_video_job_worker_submits_polls_and_persists_artifact(monkeypatch):
+    _configure(monkeypatch)
+    monkeypatch.setattr(video_provider, "submit_video", lambda prompt, model=None, transport=None: "vp-2")
+    monkeypatch.setattr(
+        video_provider,
+        "poll_video",
+        lambda provider_job_id, transport=None: {"status": "succeeded", "video": b"video-bytes", "error": ""},
+    )
+    with SessionLocal() as db:
+        job = create_job(
+            db,
+            prompt="a dog runs",
+            model="test-video-model",
+            run_id="run-media",
+            agent_id=None,
+            conversation_id=None,
+            invocation_id="inv-media",
+            sensitivity_level="L1",
+        )
+        job_id = job.id
+        db.commit()
+
+        tick_media_jobs(db)
+        db.refresh(job)
+        assert job.status == "succeeded"
+        assert job.artifact_id
+        assert job.result["artifact_id"] == job.artifact_id
+        assert job.result["size"] == len(b"video-bytes")
+
+    # 状态查询走同一个表，不需要 provider。
+    with SessionLocal() as db:
+        from app.services.tooling.builtin.media_video import run_media_video_status
+
+        status = run_media_video_status(db, {"job_id": job_id})
+        assert status["status"] == "succeeded"
+        assert status["artifact_id"]
+
+
+def test_media_job_status_api(client):
+    with SessionLocal() as db:
+        job = create_job(
+            db,
+            prompt="status api",
+            model="test-video-model",
+            run_id="run-api",
+            agent_id=None,
+            conversation_id=None,
+            invocation_id="inv-api",
+            sensitivity_level="L1",
+        )
+        job_id = job.id
+        db.commit()
+
+    response = client.get(f"/api/v1/media/jobs/{job_id}")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "queued"
+

@@ -243,5 +243,6 @@ slide.shapes.title.text = "…"             # 填占位符，不碰坐标
 `chart-authoring` + `png_id`）；技能包自定义模板挂载：`office.exec` 的 `pptx_template`
 参数接受 `skill_name:templates/xxx.pptx`，只允许当前 Agent 已绑定的技能包。
 
-**未做**：图片图表暂无独立的一键插页脚本（当前是 `chart-authoring` 出 PNG 后由模型用
-`add_picture` 插入）。
+**已补**：图片图表整页脚本 `add_picture_slide.py`（把 `chart-authoring` 产出的 PNG 追加为 PPT 图片页）。
+
+**未做**：无。

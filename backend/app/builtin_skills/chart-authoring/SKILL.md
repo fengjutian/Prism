@@ -25,6 +25,12 @@ python3 /opt/oaos/charts/render_diagram.py /workspace/diagram.dot /workspace/out
 python3 /opt/oaos/charts/add_chart_slide.py deck.pptx chart-spec.json out.pptx --title "营收趋势"
 ```
 
+图片图表（已渲染的 PNG）追加整页：
+
+```sh
+python3 /opt/oaos/charts/add_picture_slide.py deck.pptx /workspace/input/chart.png out.pptx --title "营收趋势" --caption "结论一句话"
+```
+
 `--check` 打印 `charts available` 才能画；打印 `charts unavailable` 就明确告诉用户
 "镜像没开图表能力（构建时需要 `--build-arg CHARTS=on`）"，**不要**自己手写 matplotlib 顶替。
 

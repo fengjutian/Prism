@@ -146,8 +146,8 @@
 | fastmcp 技能（REST / OpenAPI → MCP 服务器） | 🚧 P0 已实现（内置技能，默认停用；模板内联在 SKILL.md） | [fastmcp-skill.md](tools/fastmcp-skill.md) | 本次改动 |
 | 企业任务总纲（四个任务的共用底座与分阶段） | 🚧 P0 已实现（任务技能 / 模板生成器 / 专家包）；P1–P3 仍为设计稿 | [enterprise-tasks.md](tasks/enterprise-tasks.md) | 本次改动 |
 | 写文档任务（体裁层技能 + 模板 + 分次续写 + 校验三段） | ✅ P0 已实现，P1 已补（上传附件落产物、章节级变更说明、`visually_reviewed` 事件判定） | [document-authoring.md](tasks/document-authoring.md) | 本次改动 |
-| 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | ✅ P0 已实现，P2 预览/`.pptx` 资源白名单/页面预算自检/原生图表页脚本/技能包模板挂载已补 | [deck-authoring.md](tasks/deck-authoring.md) | 本次改动 |
-| 画图与做视频（本地图表；生成式图与视频走 provider） | 🚧 图表、DOT 示意图、`media.generate_image`、按图片或 pptx 生成 `video.slideshow` 与前端 image/video 媒体块已实现；生成式视频未做 | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |
+| 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | ✅ P0 已实现，P2 预览/`.pptx` 资源白名单/页面预算自检/原生/图片图表页脚本/技能包模板挂载已补 | [deck-authoring.md](tasks/deck-authoring.md) | 本次改动 |
+| 画图与做视频（本地图表；生成式图与视频走 provider） | ✅ 图表、DOT 示意图、`media.generate_image`、按图片或 pptx 生成 `video.slideshow`、异步 `media.generate_video` 与前端 image/video 媒体块已实现 | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |
 | 市场调研（证据表 + 工作流并发 + 可回源报告） | ✅ 技能、证据字段、xlsx 渲染、`prompt_injection` 规则集与 6 路调研工作流模板已实现 | [market-research.md](tasks/market-research.md) | 本次改动 |
 
 ## 已实现能力（本仓）

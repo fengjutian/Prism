@@ -136,6 +136,15 @@ export interface ToolCatalog {
   tool_names: string[];
 }
 
+export interface TaskTemplate {
+  id: string;
+  title: string;
+  description: string;
+  prompt: string;
+  skills: string[];
+  budget: {searches: number; images: number; video_seconds: number};
+}
+
 /** 头像 blob 缓存：key = agentId:sha，sha 变了自然换 URL。 */
 const avatarCache = new Map<string, string>();
 
@@ -169,6 +178,8 @@ async function fetchUserAvatar(sha: string): Promise<string | null> {
 
 export const api = {
   ...connectorsApi,
+
+  taskTemplates: () => request<{items: TaskTemplate[]}>("/task-templates"),
 
   /** 用户名密码登录：返回 `sess_...` 会话令牌。 */
   setupStatus: () =>

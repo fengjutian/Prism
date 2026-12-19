@@ -615,6 +615,13 @@ class Settings(BaseSettings):
     media_image_api_key: str = ""
     media_image_model: str = "gpt-image-1"
     media_image_timeout_seconds: float = 60.0
+    # 生成式视频：异步任务；provider 走 OpenAI 兼容的 POST/GET /videos/generations。
+    media_video_base_url: str = ""
+    media_video_api_key: str = ""
+    media_video_model: str = "sora-2"
+    media_video_timeout_seconds: float = 30.0
+    media_video_poll_interval_seconds: float = 10.0
+    media_video_max_wait_seconds: float = 1800.0
     # ---- 网页爬虫页面（工作区 /crawler）----
     # 页面是 ``scripts/crawl_site.py`` 的壳：表单参数交给子进程，产物落在
     # CRAWLER_DATA_DIR 下的租户目录。默认开启，但只能写受控目录、不能选任意路径。

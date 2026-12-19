@@ -60,6 +60,13 @@ from app.services.tooling.builtin.current_time import CURRENT_TIME_TOOL
 from app.services.tooling.builtin.delivery import DELIVER_TOOL, FILES_TOOL, run_deliver_tool, run_files_tool
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.builtin.media import MEDIA_IMAGE_TOOL, ensure_media_tools, run_media_image
+from app.services.tooling.builtin.media_video import (
+    MEDIA_VIDEO_STATUS_TOOL,
+    MEDIA_VIDEO_TOOL,
+    ensure_media_video_tools,
+    run_media_generate_video,
+    run_media_video_status,
+)
 from app.services.tooling.builtin.skills import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.builtin.todos import TODO_TOOL
 from app.services.tooling.builtin.video import VIDEO_SLIDESHOW_TOOL, ensure_video_tools, run_video_slideshow
@@ -217,6 +224,8 @@ class ToolGateway:
             ensure_web_tools(self._db)
         if tool_name == MEDIA_IMAGE_TOOL:
             ensure_media_tools(self._db)
+        if tool_name in {MEDIA_VIDEO_TOOL, MEDIA_VIDEO_STATUS_TOOL}:
+            ensure_media_video_tools(self._db)
         if tool_name == VIDEO_SLIDESHOW_TOOL:
             ensure_video_tools(self._db)
         # 时间工具是平台能力：被清理/迁移掉也要能自愈。
@@ -451,6 +460,17 @@ class ToolGateway:
                     run_id=run_id or "",
                     invocation_id=invocation.id,
                 )
+            elif tool.execution_type == "builtin" and tool.name == MEDIA_VIDEO_TOOL:
+                result = run_media_generate_video(
+                    self._db,
+                    arguments,
+                    run_id=run_id,
+                    invocation_id=invocation.id,
+                    agent_id=agent_id,
+                    conversation_id=conversation_id,
+                )
+            elif tool.execution_type == "builtin" and tool.name == MEDIA_VIDEO_STATUS_TOOL:
+                result = run_media_video_status(self._db, arguments)
             elif tool.execution_type == "builtin" and tool.name == VIDEO_SLIDESHOW_TOOL:
                 result = await run_video_slideshow(
                     self._db,

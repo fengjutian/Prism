@@ -53,6 +53,8 @@ COPY docker/executor-office/charts/render_diagram.py /opt/oaos/charts/render_dia
 RUN chmod 0755 /opt/oaos/charts/render_diagram.py
 COPY docker/executor-office/charts/add_chart_slide.py /opt/oaos/charts/add_chart_slide.py
 RUN chmod 0755 /opt/oaos/charts/add_chart_slide.py
+COPY docker/executor-office/charts/add_picture_slide.py /opt/oaos/charts/add_picture_slide.py
+RUN chmod 0755 /opt/oaos/charts/add_picture_slide.py
 
 # 证据表渲染：调研交付的 xlsx 由固定 schema 生成，列名/状态/超链接不随模型漂移。
 COPY docker/executor-office/evidence/render_evidence.py /opt/oaos/evidence/render_evidence.py

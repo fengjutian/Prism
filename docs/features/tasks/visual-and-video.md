@@ -286,7 +286,12 @@ POST 提交 → 立即返回 job_id（不占工具调用）
 合成无声 MP4，返回视频与首图封面 artifact_id；pptx 先用 LibreOffice 转 PDF、PyMuPDF 逐页渲染，
 缺 ffmpeg / LibreOffice 时明确 422）。
 
-**未做**：`media.generate_video`。
+**已补**：`media.generate_video`（异步任务：`media.generate_video` 提交返回 `job_id`，
+`media.video_status` / `GET /api/v1/media/jobs/{job_id}` 轮询；provider 走 OpenAI 兼容的
+`POST/GET /videos/generations`，只接受 `b64_json`；后台 worker 轮询并在完成后把视频登记为产物）。
+需要配置 `MEDIA_VIDEO_BASE_URL` / `MEDIA_VIDEO_API_KEY` / `MEDIA_VIDEO_MODEL`。
+
+**未做**：无（生成式视频链路已具备；实际 provider 需按上述两接口适配）。
 
 体积账：`CHARTS=on` 会多装 matplotlib（约 +120 MB）。默认关，因为它只服务图表这一类任务；
 不开时 `--check` 会明确说"镜像没开图表能力"，技能要求此时退回原生图表而不是手写 matplotlib。

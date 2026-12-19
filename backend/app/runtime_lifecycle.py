@@ -31,6 +31,7 @@ from app.services.identity.tenants import bootstrap_default_tenant
 from app.services.integrations.mcp_pool import get_mcp_pool
 from app.services.knowledge_base.graph_worker import graph_worker_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
+from app.services.media.video_jobs import media_job_worker_loop
 from app.services.model_providers.download_jobs import model_download_worker_loop
 from app.services.scheduling.scheduler import scheduler_loop
 from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
@@ -179,6 +180,12 @@ async def background_tasks(*, maintenance: bool, sessions: bool = False):
             tasks.append(asyncio.create_task(retention_loop(), name="retention_loop"))
         if maintenance and settings.model_download_worker_enabled:
             tasks.append(asyncio.create_task(model_download_worker_loop(), name="model_download_worker_loop"))
+        if (
+            maintenance
+            and getattr(settings, "media_video_base_url", "")
+            and getattr(settings, "media_video_api_key", "")
+        ):
+            tasks.append(asyncio.create_task(media_job_worker_loop(), name="media_job_worker_loop"))
         if sessions and settings.terminal_sessions_enabled:
             tasks.append(asyncio.create_task(terminal_session_sweep_loop(), name="terminal_session_sweep_loop"))
         yield

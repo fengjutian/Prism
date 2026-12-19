@@ -203,6 +203,8 @@ interface ChatState {
   changeKnowledgeBases: (ids: string[]) => Promise<void>;
   changeKnowledgeFilters: (filters: KnowledgeDocumentMetadata) => Promise<void>;
   setInput: (value: string) => void;
+  pendingPrompt: string;
+  setPendingPrompt: (value: string) => void;
   reset: () => void;
 }
 
@@ -282,6 +284,7 @@ export const useChat = create<ChatState>((set, get) => ({
   messagesLoading: false,
   messagesFailed: false,
   input: "",
+  pendingPrompt: "",
   busy: false,
   pendingText: "",
   runStartedAt: null,
@@ -303,12 +306,14 @@ export const useChat = create<ChatState>((set, get) => ({
       agentViews.set(previous.loadedAgentId, previous.conversation);
     }
     const target = focus ?? agentViews.get(agentId) ?? null;
+    const pending = previous.pendingPrompt;
     set({
       ...(target ? (runs.get(target.id) ?? idleRun()) : idleRun()),
       loadedAgentId: agentId,
       conversations: target ? [target] : [],
       conversation: target,
-      input: drafts.get(draftKey(agentId, target)) ?? "",
+      input: pending || (drafts.get(draftKey(agentId, target)) ?? ""),
+      pendingPrompt: "",
       messages: [],
       slashResults: [],
       messagesLoading: Boolean(target),
@@ -786,6 +791,8 @@ export const useChat = create<ChatState>((set, get) => ({
 
   setInput: (value) => set({input: value}),
 
+  setPendingPrompt: (value) => set({pendingPrompt: value}),
+
   reset: () => {
     ++messageLoad;
     runs.clear();
@@ -801,6 +808,7 @@ export const useChat = create<ChatState>((set, get) => ({
       messagesLoading: false,
       messagesFailed: false,
       input: "",
+      pendingPrompt: "",
       busy: false,
       pendingText: "",
       runStartedAt: null,

@@ -271,3 +271,49 @@ def test_add_chart_slide_creates_a_native_chart(tmp_path):
     assert len(deck.slides) == 1
     assert any(getattr(shape, "has_chart", False) for shape in deck.slides[0].shapes)
     assert deck.slides[0].shapes.title.text == "营收趋势"
+
+
+ADD_PICTURE_SCRIPT = REPO_ROOT / "docker" / "executor-office" / "charts" / "add_picture_slide.py"
+
+
+def _load_add_picture_script():
+    spec = importlib.util.spec_from_file_location("add_picture_slide_script", ADD_PICTURE_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_add_picture_slide_script_path_is_consistent():
+    skill_text = SKILL.read_text(encoding="utf-8")
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+    assert ADD_PICTURE_SCRIPT.is_file()
+    assert office_charts.ADD_PICTURE_SLIDE_SCRIPT in skill_text
+    assert office_charts.ADD_PICTURE_SLIDE_SCRIPT in dockerfile
+    assert "docker/executor-office/charts/add_picture_slide.py" in dockerfile
+
+
+def test_add_picture_slide_creates_a_picture_slide(tmp_path):
+    pytest.importorskip("pptx", reason="python-pptx 只在镜像 / 可选依赖里")
+    from PIL import Image
+    from pptx import Presentation
+
+    deck_path = tmp_path / "deck.pptx"
+    Presentation().save(deck_path)
+    image_path = tmp_path / "chart.png"
+    Image.new("RGB", (32, 18), (10, 20, 30)).save(image_path)
+    output = tmp_path / "out.pptx"
+    assert _load_add_picture_script().main(
+        [
+            str(deck_path),
+            str(image_path),
+            str(output),
+            "--title",
+            "图片图表",
+            "--caption",
+            "结论一句话",
+        ]
+    ) == 0
+    deck = Presentation(output)
+    assert len(deck.slides) == 1
+    assert any(getattr(shape, "shape_type", None) == 13 for shape in deck.slides[0].shapes)
+    assert deck.slides[0].shapes.title.text == "图片图表"
