@@ -71,10 +71,20 @@ Measured on the vendored copy (Python 3.12.13, Windows, no PostgreSQL):
 ruff check src tests ......... pass (225 files)
 ruff format --check .......... pass (225 files)
 mypy (strict) ................ pass (131 source files)
-pytest ....................... 1510 passed, 289 skipped, 4 failed
+pytest ....................... 1512 passed, 289 skipped, 4 failed
 ```
 
 The 289 skips are PostgreSQL cases without `TEST_POSTGRES_DSN` — expected, not a pass.
+
+**Prerequisite: `%TEMP%` must be writable.** SQLite needs a scratch file in the OS temp
+directory (dropping an FTS5 virtual table, spilling a large transaction); if that directory
+is read-only, six *extra* failures appear with `sqlite3.OperationalError: unable to open
+database file` — in `test_migration_rename_preview.py`, `test_cli_migration_gc.py`,
+`test_backend_parity.py` and `test_server.py`. They are an environment defect, not a port
+defect, and they vanish once `TEMP`/`TMP` point at a writable directory. Python 3.12's
+`tempfile.gettempdir()` falls back to the current directory in that situation, which also
+plants pytest's `tmp_path` tree inside the checkout (`memory/pytest-of-*/`); the repository
+`.gitignore` excludes that pattern.
 
 The 4 failures are platform assumptions in the upstream tests, not porting defects:
 
@@ -89,4 +99,17 @@ The first three fail identically on an untouched upstream checkout on this machi
 the evidence that the port did not change behavior. They pass on the Linux CI runner.
 Do not "fix" them here — patches to upstream tests break the zero-diff rule. If a future
 Windows CI leg is added, skip them there and record it in this table instead.
+
+### Load-sensitive flake: `test_hermes_adapter.py::test_memory_get_returns_json_string`
+
+The recall pipeline runs under a hard wall-clock budget
+(`pipeline/recall/__init__.py`: `total_budget_ms=200`, enforced by `Stopwatch` /
+`with_deadline`). When the machine is loaded — two full pytest suites at once took the
+local run from 138 s to 545 s — the search stage can expire and return zero hits, so the
+test's `search["hits"][0]` raises `IndexError: list index out of range`.
+
+Observed once, under concurrent load; the same file passes 3/3 when run alone. It is an
+inherent property of the upstream time budget, not a port defect, and it was left
+unpatched for the same zero-diff reason. Treat a lone occurrence of this failure as load,
+not as a regression; re-run the file alone before investigating.
 

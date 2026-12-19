@@ -14,8 +14,12 @@
     python scripts/check_all.py --fast     # 跳过 pytest / vitest / cargo test
     python scripts/check_all.py --fix      # 先自动修（ruff format、biome format）再检查
 
+覆盖 CI 的全部 job：backend（含 gateway 子包）、frontend、sdk、rust-executor、memory，
+外加文档清单 / 文档契约 / 前后端类型契约三道仓库级门禁。MySQL 那条需要真实 MySQL 8 实例，
+本地跑不了，只有 CI 的 mysql job 会验。
+
 退出码 0 = 全过，1 = 有门禁没过。**和 CI 跑的是同一批检查**，所以本地过了
-基本等价于 CI 会绿（MySQL 那条除外：它需要真实 MySQL 实例，本地跑不了）。
+基本等价于 CI 会绿（MySQL 那条除外）。
 """
 
 from __future__ import annotations
@@ -33,6 +37,8 @@ BACKEND = ROOT / "backend"
 FRONTEND = ROOT / "frontend"
 RUST_EXECUTOR = ROOT / "rust-executor"
 SDK = ROOT / "sdk" / "python"
+GATEWAY = ROOT / "gateway"
+MEMORY = ROOT / "memory"
 IS_WINDOWS = os.name == "nt"
 
 
@@ -78,6 +84,29 @@ class Gate:
         self.env = env or {}
 
 
+def _temp_env() -> dict[str, str]:
+    """把临时目录钉到工作区内。
+
+    两个理由，都是实测出来的：
+
+    1. **SQLite 需要临时文件**：删 FTS5 虚拟表、大事务落盘时，SQLite 会往
+       OS 临时目录写 scratch 文件。受限的桌面沙箱里系统 ``%TEMP%`` 不可写，
+       于是直接报 ``unable to open database file``——库文件明明在仓库里，
+       只是临时文件没地方放（``memory`` 包一度因此多出 6 条假失败）。
+    2. **别把临时文件落在仓库里**：系统临时目录不可写时，Python 3.12 的
+       ``tempfile.gettempdir()`` 会回落到 cwd，pytest 的 ``tmp_path`` 于是
+       生成在仓库内（``memory/pytest-of-*/``），会被仓库的自动提交机制扫进版本库。
+
+    这里**无条件**改写而不是「探测到不可写才改」：同一台机器上，
+    ``uv`` 托管的 Python 能写系统 TEMP，venv 里的 Python 不能——同一个解释器
+    只因为进程环境不同就判定相反，探针式判断不可靠。
+    CI 的 Linux 上 ``/tmp`` 可写，这段是等价替换而不是行为变更。
+    """
+    fallback = ROOT / ".tmp-temp"
+    fallback.mkdir(parents=True, exist_ok=True)
+    return {"TMPDIR": str(fallback), "TEMP": str(fallback), "TMP": str(fallback)}
+
+
 def _ci_env() -> dict[str, str]:
     """把环境对齐到 CI。
 
@@ -85,10 +114,12 @@ def _ci_env() -> dict[str, str]:
     里没有 .env，这些默认都是关的。不对齐的话，本地会看到一堆 CI 看不到的
     失败（比如评测套件真去调了本机配的模型），久而久之就没人信本地结果了。
     """
-    return {
+    env = {
         "MODEL_PROVIDER": "mock",
         "RUNTIME_SETTINGS_ENABLED": "false",
     }
+    env.update(_temp_env())
+    return env
 
 
 def _eval_env() -> dict[str, str]:
@@ -103,6 +134,29 @@ def _eval_env() -> dict[str, str]:
     env["DATABASE_URL"] = f"sqlite:///{(ROOT / 'backend' / '.tmp-check-all.db').as_posix()}"
     env["LOCAL_MODEL_CATALOG_PATH"] = str(ROOT / "backend" / ".tmp-check-all-catalog.sqlite3")
     return env
+
+
+def _memory_pytest_argv() -> list[str]:
+    """记忆包的 pytest 命令。
+
+    Windows 上有 4 条上游测试是平台假设（POSIX 路径、``USERPROFILE``、
+    路径分隔符、symlink 权限），在 Linux CI 上会过。本地跑必须把它们
+    **deselect** 掉——改上游测试会破坏 zero-diff 规则（UPSTREAM.md 有说明）。
+    不跳过的话本地门禁恒红，而恒红的门禁等于没有门禁。
+    """
+    argv = ["uv", "run", "pytest", "-q", "--no-header"]
+    if IS_WINDOWS:
+        argv += [
+            "--deselect",
+            "tests/test_dashboard_api.py::TestConnect::test_connect_db_not_found",
+            "--deselect",
+            "tests/test_server.py::test_sqlite_default_and_private_databases",
+            "--deselect",
+            "tests/test_server.py::test_space_config_picks_sqlite_or_postgres",
+            "--deselect",
+            "tests/test_server.py::test_sqlite_conflict_compares_actual_file[symlink]",
+        ]
+    return argv
 
 
 def build_gates(fast: bool) -> list[Gate]:
@@ -143,6 +197,28 @@ def build_gates(fast: bool) -> list[Gate]:
         ),
         Gate("SDK lint", [py, "-m", "ruff", "check", str(SDK)], ROOT, env=common),
         Gate("SDK 格式", [py, "-m", "ruff", "format", "--check", str(SDK)], ROOT, env=common),
+        # 网关是独立包，但 CI 装依赖时跟 backend 一起（requirements-dev.txt 里
+        # 有 -e ../gateway），所以这里复用 backend 的虚拟环境，行为与 CI 一致。
+        Gate("网关包 lint", [py, "-m", "ruff", "check", "."], GATEWAY, env=common),
+        Gate("网关包类型（mypy）", [py, "-m", "mypy"], GATEWAY, env=common),
+        Gate("网关包测试（pytest）", [py, "-m", "pytest", "-q"], GATEWAY, slow=True, env=common),
+        # 记忆包是 vendored 的 octop-memory：自己的 pyproject + 自己的 venv，
+        # CI 用 uv（PEP 735 dependency-groups，pip 不认）。
+        Gate("记忆包 lint（ruff）", ["uv", "run", "ruff", "check", "src", "tests"], MEMORY, env=common),
+        Gate(
+            "记忆包格式（ruff format）",
+            ["uv", "run", "ruff", "format", "--check", "src", "tests"],
+            MEMORY,
+            env=common,
+        ),
+        Gate("记忆包类型（mypy）", ["uv", "run", "mypy"], MEMORY, env=common),
+        Gate(
+            "记忆包测试（pytest）",
+            _memory_pytest_argv(),
+            MEMORY,
+            slow=True,
+            env=common,
+        ),
         Gate(
             "前端 lint（biome）",
             [*_npx(), "biome", "ci", ".", "--diagnostic-level=error"],
@@ -196,7 +272,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--fix", action="store_true", help="先自动修格式类问题再检查")
     args = parser.parse_args(argv)
 
-    for tool in ("cargo", "node"):
+    for tool in ("cargo", "node", "uv"):
         if shutil.which(tool) is None:
             print(f"找不到 {tool}，先装好再跑（或只用 --fast 跳过相关门禁）", file=sys.stderr)
             return 1
