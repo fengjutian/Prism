@@ -282,10 +282,11 @@ POST 提交 → 立即返回 job_id（不占工具调用）
 **已补**：示意图（Graphviz DOT → PNG/SVG，`render_diagram.py`，随 `CHARTS=on` 安装 graphviz）；
 `media.generate_image`（OpenAI 兼容 `/images/generations`，只接受 `b64_json`，未配置 provider 时不注册，
 生成结果直接登记为 `tool_artifacts`，密钥不进入错误信息）；对话交付卡片对 `image` / `video` 类型
-通过鉴权 blob 内联显示图片与 `<video controls>` 播放器；`video.slideshow`（后端 ffmpeg 把多张图片产物
-合成无声 MP4，返回视频与首图封面 artifact_id，缺 ffmpeg 时明确 422）。
+通过鉴权 blob 内联显示图片与 `<video controls>` 播放器；`video.slideshow`（后端 ffmpeg 把多张图片产物或一份 pptx 产物
+合成无声 MP4，返回视频与首图封面 artifact_id；pptx 先用 LibreOffice 转 PDF、PyMuPDF 逐页渲染，
+缺 ffmpeg / LibreOffice 时明确 422）。
 
-**未做**：`media.generate_video`；`video.slideshow` 直接接收 .pptx 的渲染路径（当前接收图片产物列表）。
+**未做**：`media.generate_video`。
 
 体积账：`CHARTS=on` 会多装 matplotlib（约 +120 MB）。默认关，因为它只服务图表这一类任务；
 不开时 `--check` 会明确说"镜像没开图表能力"，技能要求此时退回原生图表而不是手写 matplotlib。

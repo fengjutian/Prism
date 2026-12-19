@@ -1,7 +1,7 @@
 # 市场调研任务
 
 > 对标对象：Octop 的检索类 Agent + 工作流编排；咨询/投研的「证据表 → 报告」范式
-> 状态：**技能已实现**（证据表口径 / 交叉验证 / 检索说明）；`web_fetch` 抓取时间与工作流模板未做
+> 状态：**P1/P2 已补齐**（技能、证据字段、xlsx 渲染、注入规则集与 6 路调研工作流模板均已完成；模板使用运行输入指定 agent）
 > 目标版本：V1.3 P1
 > 关联：[enterprise-tasks.md](enterprise-tasks.md)、[web-search.md](../tools/web-search.md)、
 > [workflow-dsl.md](../workflows/workflow-dsl.md)、[tool-call-quota.md](../governance/tool-call-quota.md)、
@@ -244,4 +244,11 @@ P1 靠「结构隔离 + 审批 + 出口管控」把风险降下来，不声称�
 | 专家包 | `experts.json` 的 `market-analyst`（含子代理「检索员」「事实核查员」）+ 中英模板 | ✅ |
 | 测试 | `tests/agents/test_expert_meta.py`：专家包只能绑真实存在的技能；`tests/tooling/test_web_tools.py`：证据字段可复算、指纹只跟正文；`tests/skills/test_office_evidence.py`：缺来源/重复 id/枚举非法一律拒绝，产物带超链接与着色 | ✅ |
 
-**未做**：调研工作流模板（P1-3）、注入分类器（P2-2）。
+**已补**：
+
+- 调研工作流模板：`GET /api/v1/workflow-templates` 返回 `market-research` 模板；`POST /api/v1/workflow-templates/market-research/definitions` 创建定义。
+  模板包含 6 路并发的 `research_1..6` agent 节点、`merge` 汇聚、`approve` 审批、`write` 成文、`render` 渲染，
+  节点 `agent` 字段支持 `{{input.researcher_agent}}` 这类运行输入表达式。
+- 注入防护：Guardrail 新增 `prompt_injection` 规则集，作为 `tool_result` surface 生效。
+
+**未做**：模板仍是通用结构，实际 4 件套产出依赖所绑定的 Agent 与工具策略。

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.v1.execution.workflow_common import WORKFLOW_ERRORS
+from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.base import now_utc
@@ -24,6 +25,7 @@ from app.schemas.workflow import (
 )
 from app.services.audit.service import AuditService
 from app.workflows import dsl
+from app.workflows.templates import TEMPLATES
 
 _PAGE_SIZE = 50
 _MAX_PAGE_SIZE = 200
@@ -68,6 +70,63 @@ def create_definition(
         decision="allow",
         reason="新建定义",
         detail={"name": item.name, "nodes": len(spec.nodes)},
+    )
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.get("/workflow-templates")
+def list_workflow_templates(_principal: Principal = Depends(require_permission(READ))):
+    """内置工作流模板；spec 的 agent 字段可用运行输入（如 {{input.researcher_agent}}）解析。"""
+    return {
+        "items": [
+            {
+                "id": item["id"],
+                "name": item["name"],
+                "description": item["description"],
+                "parameters": item["parameters"],
+                "spec": item["spec"],
+            }
+            for item in TEMPLATES
+        ]
+    }
+
+
+@router.post(
+    "/workflow-templates/{template_id}/definitions",
+    response_model=WorkflowDefinitionRead,
+    status_code=status.HTTP_201_CREATED,
+    responses=WORKFLOW_ERRORS,
+    summary="从内置模板创建工作流定义",
+)
+def create_definition_from_template(
+    template_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    template = next((item for item in TEMPLATES if item["id"] == template_id), None)
+    if template is None:
+        raise AppError(ErrorCode.NOT_FOUND, "Workflow template not found", status_code=404)
+    spec = dsl.load(template["spec"])
+    item = Workflow(
+        name=template["name"],
+        description=template["description"],
+        spec=spec.to_dict(),
+        version=1,
+        enabled=True,
+        created_at=now_utc(),
+        updated_at=now_utc(),
+    )
+    db.add(item)
+    db.flush()
+    AuditService(db).record(
+        action="workflow.definition_created",
+        actor=principal_actor(principal),
+        resource=f"workflow-definition:{item.id}",
+        decision="allow",
+        reason="从模板新建定义",
+        detail={"name": item.name, "nodes": len(spec.nodes), "template": template_id},
     )
     db.commit()
     db.refresh(item)

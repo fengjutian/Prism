@@ -232,7 +232,7 @@ class NodeExecutor:
     async def _run_agent(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
         from app.services.agents.agent_runtime import AgentRuntime
 
-        agent = self._resolve_agent(node.get("agent"))
+        agent = self._resolve_agent(dsl.resolve(node.get("agent"), scope))
         prompt = dsl.resolve(node.get("prompt"), scope)
         if not isinstance(prompt, str) or not prompt.strip():
             raise NodeFailure("node_input_invalid", f"节点 {node.id} 的 prompt 解析后为空")
@@ -292,7 +292,7 @@ class NodeExecutor:
             raise NodeFailure("node_input_invalid", f"节点 {node.id} 的 input 必须是对象")
 
         agent_ref = node.get("agent")
-        agent_id = self._resolve_agent(agent_ref).id if agent_ref else None
+        agent_id = self._resolve_agent(dsl.resolve(agent_ref, scope)).id if agent_ref else None
         outcome = await ToolGateway(self._db).invoke(
             run_id=_node_run_id(self._execution.id, node.id),
             tool_name=tool_name,
