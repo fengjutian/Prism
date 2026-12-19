@@ -44,6 +44,19 @@ OFFICE_INPUTS = (
     {"argument": "xlsx_id", "target": "input/workbook.xlsx", "required": False},
     {"argument": "pptx_id", "target": "input/deck.pptx", "required": False},
     {"argument": "png_id", "target": "input/chart.png", "required": False},
+    # 技能包自定义模板：值形如 "skill_name:templates/deck.pptx"，只允许 Agent 已绑定的技能。
+    {
+        "argument": "docx_template",
+        "target": "input/document-template.docx",
+        "required": False,
+        "source": "skill",
+    },
+    {
+        "argument": "pptx_template",
+        "target": "input/deck-template.pptx",
+        "required": False,
+        "source": "skill",
+    },
 )
 
 OFFICE_EXEC_DESCRIPTION = (
@@ -52,6 +65,7 @@ OFFICE_EXEC_DESCRIPTION = (
     "可选参数 docx_id / xlsx_id / pptx_id / png_id：既有产物的 id，会只读挂载到"
     " /workspace/input/document.docx、/workspace/input/workbook.xlsx、"
     " /workspace/input/deck.pptx、/workspace/input/chart.png。"
+    "docx_template / pptx_template 可传 skill_name:templates/xxx 形式的技能包自定义模板。"
 )
 
 OFFICE_EXEC_SCHEMA: dict[str, object] = {
@@ -79,6 +93,20 @@ OFFICE_EXEC_SCHEMA: dict[str, object] = {
         "png_id": {
             "type": "string",
             "description": "可选：图片产物的 id（如渲染好的图表），只读挂载到 /workspace/input/chart.png",
+        },
+        "docx_template": {
+            "type": "string",
+            "description": (
+                "可选：技能包自定义 Word 模板，格式 skill_name:templates/xxx.docx，"
+                "只读挂载到 input/document-template.docx"
+            ),
+        },
+        "pptx_template": {
+            "type": "string",
+            "description": (
+                "可选：技能包自定义 PPT 模板，格式 skill_name:templates/xxx.pptx，"
+                "只读挂载到 input/deck-template.pptx"
+            ),
         },
     },
     "required": ["command"],

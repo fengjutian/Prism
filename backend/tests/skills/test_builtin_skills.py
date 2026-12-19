@@ -132,6 +132,18 @@ def test_office_skill_and_tool_are_seeded_when_image_configured(office_enabled):
             {"argument": "xlsx_id", "target": "input/workbook.xlsx", "required": False},
             {"argument": "pptx_id", "target": "input/deck.pptx", "required": False},
             {"argument": "png_id", "target": "input/chart.png", "required": False},
+            {
+                "argument": "docx_template",
+                "target": "input/document-template.docx",
+                "required": False,
+                "source": "skill",
+            },
+            {
+                "argument": "pptx_template",
+                "target": "input/deck-template.pptx",
+                "required": False,
+                "source": "skill",
+            },
         ]
         # 命令只能来自模型参数：config 里不允许出现命令字段。
         assert "command" not in tool.config

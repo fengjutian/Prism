@@ -179,6 +179,10 @@ class ArtifactStore:
     def __init__(self, db: Session) -> None:
         self._db = db
 
+    @property
+    def db(self) -> Session:
+        return self._db
+
     def resolve_input(self, artifact_id: str) -> Path | None:
         """把产物 id 还原成宿主机路径。
 
@@ -334,10 +338,55 @@ def safe_input_target(raw: str) -> str | None:
     return "/".join(parts)
 
 
+def _resolve_skill_mount(
+    value: str,
+    *,
+    db: Session | None,
+    agent_id: str | None,
+) -> Path:
+    """解析 `skill_name:relative/path` 形式的技能包模板挂载。"""
+    from app.models.entities import Agent, Skill
+
+    if db is None or not agent_id:
+        raise AppError(ErrorCode.TOOL_ARGUMENTS_INVALID, "技能包模板挂载需要 Agent 上下文", status_code=422)
+    skill_name, separator, relative = value.partition(":")
+    if not separator or not skill_name.strip() or not relative.strip():
+        raise AppError(
+            ErrorCode.TOOL_ARGUMENTS_INVALID,
+            "技能包模板参数格式应为 skill_name:relative/path",
+            status_code=422,
+        )
+    skill = db.scalar(select(Skill).where(Skill.name == skill_name.strip()))
+    if skill is None:
+        raise AppError(ErrorCode.TOOL_ARGUMENTS_INVALID, f"技能不存在：{skill_name.strip()}", status_code=422)
+    agent = db.get(Agent, agent_id)
+    if agent is None or skill.name not in (agent.skill_names or []):
+        raise AppError(
+            ErrorCode.TOOL_ARGUMENTS_INVALID,
+            f"当前 Agent 未绑定技能 {skill.name}，不能挂载其模板",
+            status_code=422,
+        )
+    package_dir = safe_relative_path(skill.package_dir or "")
+    relative_path = safe_relative_path(relative.strip())
+    if not package_dir or not relative_path:
+        raise AppError(ErrorCode.TOOL_ARGUMENTS_INVALID, "技能包模板路径不合法", status_code=422)
+    key = f"{package_dir}/{relative_path}"
+    try:
+        path = get_storage_backend().materialize(key)
+    except StorageError:
+        raise AppError(ErrorCode.TOOL_ARGUMENTS_INVALID, "技能包模板文件不可读", status_code=422) from None
+    if not path.is_file():
+        raise AppError(ErrorCode.TOOL_ARGUMENTS_INVALID, "技能包模板文件不存在", status_code=422)
+    return path
+
+
 def resolve_input_mounts(
     store: ArtifactStore,
     config: dict[str, Any],
     arguments: dict[str, Any],
+    *,
+    db: Session | None = None,
+    agent_id: str | None = None,
 ) -> list[dict[str, str]]:
     """把工具 config 里的 `inputs` 声明解析成具体挂载。
 
@@ -396,13 +445,17 @@ def resolve_input_mounts(
             continue
 
         artifact_id = str(value).strip()
-        source = store.resolve_input(artifact_id)
-        if source is None:
+        mounted: Path | None
+        if str(item.get("source") or "artifact") == "skill":
+            mounted = _resolve_skill_mount(artifact_id, db=db, agent_id=agent_id)
+        else:
+            mounted = store.resolve_input(artifact_id)
+        if mounted is None:
             # 不区分"不存在"和"属于别的租户"：跨租户时不该泄露是否存在
             raise AppError(
                 ErrorCode.TOOL_ARGUMENTS_INVALID,
                 f"输入产物 {artifact_id} 不存在或不可用",
                 status_code=422,
             )
-        mounts.append({"source": str(source), "target": target})
+        mounts.append({"source": str(mounted), "target": target})
     return mounts

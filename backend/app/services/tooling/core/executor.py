@@ -175,6 +175,7 @@ async def execute_tool(
             artifact_store=artifact_store,
             on_log=on_log,
             directory_restricted=directory_restricted,
+            agent_id=agent_id,
         )
     if tool.execution_type == "plugin":
         return await _execute_plugin(
@@ -478,6 +479,7 @@ async def _execute_executor(
     artifact_store: ArtifactStore | None,
     on_log: Callable[[ExecutorLogLine], None] | None = None,
     directory_restricted: bool = False,
+    agent_id: str | None = None,
 ) -> dict[str, Any]:
     """在 Docker 容器里执行命令，并把产物登记下来。
 
@@ -504,7 +506,7 @@ async def _execute_executor(
     # 输入文件：只能挂本租户登记过的产物，且一律只读。
     inputs: list[dict[str, str]] = []
     if artifact_store is not None:
-        inputs = resolve_input_mounts(artifact_store, config, arguments)
+        inputs = resolve_input_mounts(artifact_store, config, arguments, db=artifact_store.db, agent_id=agent_id)
 
     with span(
         "executor.run",
