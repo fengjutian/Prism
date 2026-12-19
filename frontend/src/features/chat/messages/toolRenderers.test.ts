@@ -255,4 +255,43 @@ describe("core tool views", () => {
     expect(container.textContent).toContain("首页截图");
     expect(container.querySelector("button")).not.toBeNull();
   });
+
+  it("renders image and video deliveries inline through an authenticated blob", async () => {
+    const originalFetch = globalThis.fetch;
+    const originalCreate = URL.createObjectURL;
+    const originalRevoke = URL.revokeObjectURL;
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      blob: async () => new Blob(["media"], {type: "image/png"}),
+    }) as unknown as typeof fetch;
+    URL.createObjectURL = vi.fn(() => "blob:artifact");
+    URL.revokeObjectURL = vi.fn();
+    try {
+      const image = await renderView({
+        tool: "send_file_to_user",
+        status: "succeeded",
+        result: {type: "image", artifact_id: "art-image", filename: "chart.png", size: 10},
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(image.querySelector("img.tool-delivery-media")?.getAttribute("src")).toBe("blob:artifact");
+
+      const video = await renderView({
+        tool: "send_file_to_user",
+        status: "succeeded",
+        result: {type: "video", artifact_id: "art-video", filename: "demo.mp4", size: 20},
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      const player = video.querySelector("video.tool-delivery-media");
+      expect(player?.getAttribute("src")).toBe("blob:artifact");
+      expect(player?.hasAttribute("controls")).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+      URL.createObjectURL = originalCreate;
+      URL.revokeObjectURL = originalRevoke;
+    }
+  });
 });

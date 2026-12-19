@@ -5,11 +5,24 @@ description: Render data charts from a JSON spec inside the Office executor — 
 
 # 数据图表
 
-这份技能管**数据图**（柱/线/面积/堆叠/饼/散点）。示意图、架构图、插画不在这里。
-渲染器由执行器镜像提供，`office.exec` 调用它——不需要额外工具：
+这份技能管**数据图**（柱/线/面积/堆叠/饼/散点）与 **DOT 示意图**（架构图/流程图/关系图）。
+插画不在这里。渲染器由执行器镜像提供，`office.exec` 调用它——不需要额外工具：
 
 ```sh
-python3 /opt/oaos/charts/render_chart.py --check        # 先确认环境
+python3 /opt/oaos/charts/render_chart.py --check        # 先确认图表环境
+python3 /opt/oaos/charts/render_diagram.py --check      # 示意图需要 Graphviz
+```
+
+示意图用 DOT 文本交给 Graphviz 渲染：
+
+```sh
+python3 /opt/oaos/charts/render_diagram.py /workspace/diagram.dot /workspace/output/diagram.png
+```
+
+插入到 PPT 时，数据可能被修改的图用**原生图表**，不想手写 python-pptx 代码时用：
+
+```sh
+python3 /opt/oaos/charts/add_chart_slide.py deck.pptx chart-spec.json out.pptx --title "营收趋势"
 ```
 
 `--check` 打印 `charts available` 才能画；打印 `charts unavailable` 就明确告诉用户
@@ -96,7 +109,7 @@ python3 /opt/oaos/charts/render_chart.py /workspace/chart-spec.json /workspace/o
 
 ## 边界（不要做）
 
-- 不做示意图/架构图/流程图：镜像里没有 Graphviz，手写 SVG 摆坐标的产物不可维护。
+- 示意图只走 Graphviz DOT；镜像没装 Graphviz（`--check` 失败）时如实说明，不用手写 SVG 摆坐标顶替。
 - 不做设计图、插画、信息图——那是生成式模型的能力，走外部 provider。
 - 不用 3D 图、渐变填充、装饰性网格线。
 - 不为了让图"好看"改数据、截断轴、隐藏不利区间。

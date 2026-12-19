@@ -41,9 +41,18 @@ RUN pip install --no-cache-dir \
 # 开启方式：docker build --build-arg CHARTS=on
 # 装好后可用：python3 /opt/oaos/charts/render_chart.py --check
 ARG CHARTS=off
-RUN if [ "$CHARTS" = "on" ]; then pip install --no-cache-dir "matplotlib==3.10.0"; fi
+RUN if [ "$CHARTS" = "on" ]; then \
+      pip install --no-cache-dir "matplotlib==3.10.0" \
+      && apt-get update \
+      && apt-get install -y --no-install-recommends graphviz \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
 COPY docker/executor-office/charts/render_chart.py /opt/oaos/charts/render_chart.py
 RUN chmod 0755 /opt/oaos/charts/render_chart.py
+COPY docker/executor-office/charts/render_diagram.py /opt/oaos/charts/render_diagram.py
+RUN chmod 0755 /opt/oaos/charts/render_diagram.py
+COPY docker/executor-office/charts/add_chart_slide.py /opt/oaos/charts/add_chart_slide.py
+RUN chmod 0755 /opt/oaos/charts/add_chart_slide.py
 
 # 证据表渲染：调研交付的 xlsx 由固定 schema 生成，列名/状态/超链接不随模型漂移。
 COPY docker/executor-office/evidence/render_evidence.py /opt/oaos/evidence/render_evidence.py
@@ -55,6 +64,8 @@ RUN chmod 0755 /opt/oaos/evidence/render_evidence.py
 # 路径与 backend/app/services/tooling/office/templates.py 的常量一致，测试会断言。
 COPY docker/executor-office/templates/build_templates.py /opt/oaos/office-templates/build_templates.py
 RUN python3 /opt/oaos/office-templates/build_templates.py --out /opt/oaos/templates
+COPY docker/executor-office/templates/inspect_deck.py /opt/oaos/office-templates/inspect_deck.py
+RUN chmod 0755 /opt/oaos/office-templates/inspect_deck.py
 
 # 预览脚本：路径与内置技能正文里引用的完全一致，改一处要同时改两处。
 COPY backend/app/builtin_skills/office-documents/scripts/render.py /opt/oaos/office-documents/render.py

@@ -82,6 +82,21 @@ def docx_available() -> bool:
     return _DOCX_AVAILABLE
 
 
+def _detect_pptx() -> bool:
+    try:
+        return find_spec("pptx") is not None
+    except (ImportError, ValueError):  # pragma: no cover - 取决于部署环境
+        return False
+
+
+_PPTX_AVAILABLE = _detect_pptx()
+
+
+def pptx_available() -> bool:
+    """python-pptx 是否可用；只用于 .pptx 的只读预览。"""
+    return _PPTX_AVAILABLE
+
+
 def _always_available() -> bool:
     """默认的可用性判断：没有可选依赖的转换器永远可用。"""
     return True
@@ -257,6 +272,59 @@ class DocxDocConverter:
         buffer = BytesIO()
         document.save(buffer)
         return buffer.getvalue()
+
+
+@register_doc_converter(extensions=("pptx",), available=pptx_available)
+class PptxDocConverter:
+    """`.pptx` → Markdown（只读预览）。
+
+    Markdown 回写不支持：删掉版式与母版会把「用模板出 PPT」的前提破坏掉，
+    所以这里明确拒绝而不是生成一个丢版式的 pptx。
+    """
+
+    @staticmethod
+    def to_markdown(data: bytes) -> str:
+        if not data.strip():
+            return ""
+        from pptx import Presentation
+        from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+        presentation = Presentation(BytesIO(data))
+        slides: list[str] = []
+        for number, slide in enumerate(presentation.slides, start=1):
+            lines = [f"## Slide {number}"]
+            for shape in slide.shapes:
+                if getattr(shape, "has_table", False):
+                    table = _table_to_markdown(shape.table)
+                    if table:
+                        lines.append(table)
+                elif getattr(shape, "has_text_frame", False):
+                    for paragraph in shape.text_frame.paragraphs:
+                        text = "".join(run.text or "" for run in paragraph.runs).strip()
+                        if not text:
+                            continue
+                        if getattr(shape, "is_placeholder", False) and paragraph.level == 0:
+                            is_title = False
+                            with suppress(Exception):
+                                from pptx.enum.shapes import PP_PLACEHOLDER
+
+                                is_title = shape.placeholder_format.type in {
+                                    PP_PLACEHOLDER.TITLE,
+                                    PP_PLACEHOLDER.CENTER_TITLE,
+                                }
+                            lines.append(("### " if is_title else "") + text)
+                        else:
+                            lines.append(("  " * paragraph.level) + ("- " if paragraph.level else "") + text)
+                elif getattr(shape, "has_chart", False):
+                    lines.append("[图表]")
+                elif shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                    lines.append(f"![图片]({shape.name})")
+            slides.append("\n".join(lines))
+        return "\n\n".join(slides)
+
+    @staticmethod
+    def from_markdown(markdown: str) -> bytes:
+        raise DocConversionError(".pptx 仅支持只读预览，不支持 Markdown 回写")
 
 
 def _load_docx() -> Any:

@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import binascii
+import hashlib
 import json
 import logging
 import mimetypes
@@ -14,10 +15,11 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import MessageAttachment, Run, ToolArtifact
 from app.schemas.dto import CHAT_ATTACHMENT_MAX_BYTES, MESSAGE_MAX_CHARS, MessageCreate
-from app.services.artifacts.service import can_read_artifact
+from app.services.artifacts.service import artifact_storage_key, can_read_artifact
 from app.services.conversations import attachment_originals
 from app.services.governance import guardrails, sensitivity
 from app.services.knowledge_base.parsing import extract_text
+from app.services.storage import get_storage_backend
 from app.services.storage.binary_guard import assert_text_readable
 
 _MAX_ATTACHMENT_CHARS = 12000
@@ -171,12 +173,46 @@ def _extract_message_content(payload: MessageCreate) -> PreparedMessage:
     return PreparedMessage(content, tuple(image_urls), tuple(prepared_attachments))
 
 
+def _register_upload_artifact(
+    db: Session,
+    *,
+    attachment_id: str,
+    run_id: str | None,
+    agent_id: str | None,
+    conversation_id: str,
+    item: PreparedAttachment,
+) -> None:
+    """把上传附件登记成产物，供 docx_id / pptx_id 等只读挂载使用。"""
+    if run_id is None:
+        return
+    artifact = ToolArtifact(
+        invocation_id=f"upload-{attachment_id}",
+        run_id=run_id,
+        agent_id=agent_id,
+        conversation_id=conversation_id,
+        # 用 tool_name 区分来源：executor 产物是工具名，上传件固定为 upload。
+        tool_name="upload",
+        path=item.filename,
+        size_bytes=len(item.data),
+        sha256=hashlib.sha256(item.data).hexdigest(),
+        sensitivity=sensitivity.effective(sensitivity.run_level()),
+    )
+    db.add(artifact)
+    db.flush()
+    key = artifact_storage_key(artifact)
+    if key is None:
+        return
+    get_storage_backend().write_bytes(key, item.data)
+
+
 def persist_message_attachments(
     db: Session,
     *,
     conversation_id: str,
     message_id: str,
     attachments: tuple[PreparedAttachment, ...],
+    run_id: str | None = None,
+    agent_id: str | None = None,
 ) -> list[MessageAttachment]:
     """把附件解析结果与原始字节挂到刚创建的用户消息上。
 
@@ -206,6 +242,27 @@ def persist_message_attachments(
         except Exception as exc:  # noqa: BLE001 - 原件是增强能力，存储暂不可用时不丢消息
             logger.warning(
                 "Chat attachment original storage failed",
+                extra={
+                    "fields": {
+                        "attachment_id": row.id,
+                        "conversation_id": conversation_id,
+                        "error_type": type(exc).__name__,
+                    }
+                },
+                exc_info=True,
+            )
+        try:
+            _register_upload_artifact(
+                db,
+                attachment_id=row.id,
+                run_id=run_id,
+                agent_id=agent_id,
+                conversation_id=conversation_id,
+                item=item,
+            )
+        except Exception as exc:  # noqa: BLE001 - 产物登记失败不阻断附件/消息
+            logger.warning(
+                "Chat attachment artifact registration failed",
                 extra={
                     "fields": {
                         "attachment_id": row.id,

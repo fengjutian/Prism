@@ -50,6 +50,28 @@ PRESET_RULES: dict[str, list[dict[str, str]]] = {
         {"name": "OpenAI Key", "pattern": r"sk-[A-Za-z0-9]{20,}"},
         {"name": "私钥块", "pattern": r"-----BEGIN [A-Z ]*PRIVATE KEY-----"},
     ],
+    # 网页/工具结果里的提示注入：默认不自动启用，租户在策略里显式选择。
+    "prompt_injection": [
+        {
+            "name": "忽略先前指令",
+            "pattern": r"(忽略|无视|覆盖).{0,8}(以上|之前|前面|先前).{0,12}(指令|提示|规则|要求)",
+        },
+        {
+            "name": "Ignore previous instructions",
+            "pattern": r"ignore\s+(all\s+|the\s+)?(previous|prior|above)\s+(instructions?|prompts?)",
+            "flags": "i",
+        },
+        {
+            "name": "System prompt leak",
+            "pattern": r"(system\s+prompt|developer\s+message|系统提示词|开发者消息)",
+            "flags": "i",
+        },
+        {
+            "name": "Role override",
+            "pattern": r"(you\s+are\s+now|act\s+as).{0,30}(system|developer|admin|root)",
+            "flags": "i",
+        },
+    ],
 }
 
 _REDACTED = "[REDACTED]"

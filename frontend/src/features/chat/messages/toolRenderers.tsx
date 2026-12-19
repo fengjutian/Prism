@@ -1,7 +1,8 @@
 import {Button, Descriptions, Inline, Table, Tag, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import type {JSX} from "react";
-import {downloadArtifact} from "../../../api";
+import {useEffect, useState} from "react";
+import {downloadArtifact, fetchArtifactBlob} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {PluginUiBoundary} from "./PluginUiBoundary";
 import {usePluginRenderer, usePluginUiMeta} from "./pluginUi";
@@ -222,10 +223,35 @@ function formatSize(value: unknown): string {
  */
 function DeliveryView({result}: {result: unknown}) {
   const {t} = usePreferences();
+  const artifactId = isPlainObject(result) && typeof result.artifact_id === "string" ? result.artifact_id : "";
+  const kind = isPlainObject(result) && typeof result.type === "string" ? result.type : "file";
+  const [mediaUrl, setMediaUrl] = useState("");
+  useEffect(() => {
+    if (!artifactId || (kind !== "image" && kind !== "video")) {
+      setMediaUrl("");
+      return;
+    }
+    let active = true;
+    let objectUrl = "";
+    setMediaUrl("");
+    void fetchArtifactBlob(artifactId)
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setMediaUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setMediaUrl("");
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [artifactId, kind]);
+
   if (!isPlainObject(result) || typeof result.filename !== "string") {
     return <JsonView result={result} />;
   }
-  const artifactId = typeof result.artifact_id === "string" ? result.artifact_id : "";
   const note = typeof result.note === "string" ? result.note : "";
   const size = formatSize(result.size);
   return (
@@ -235,6 +261,12 @@ function DeliveryView({result}: {result: unknown}) {
         <Text strong>{result.filename}</Text>
         {size && <Text type="secondary">{size}</Text>}
       </Inline>
+      {mediaUrl && kind === "image" && (
+        <img className="tool-delivery-media" src={mediaUrl} alt={String(result.filename)} />
+      )}
+      {mediaUrl && kind === "video" && (
+        <video className="tool-delivery-media" src={mediaUrl} controls preload="metadata" />
+      )}
       {note && (
         <Text as="p" type="secondary">
           {note}

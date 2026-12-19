@@ -82,6 +82,27 @@ def test_attachment_only_is_processed_and_persisted(client, conversation, suffix
     assert "Budget" in items[1]["content"]
 
 
+def test_attachment_is_registered_as_upload_artifact(client, conversation):
+    from app.services.artifacts.service import artifact_storage_key
+    from app.services.storage import get_storage_backend
+
+    path = f"/api/v1/conversations/{conversation['id']}/messages"
+    data = b"<p>Budget</p>"
+    response = client.post(
+        path,
+        json={"content": "", "attachments": [_attachment("notes.html", data)]},
+    )
+    assert response.status_code in (200, 201), response.text
+    with SessionLocal() as db:
+        artifact = db.scalars(select(ToolArtifact).where(ToolArtifact.tool_name == "upload")).one()
+        assert artifact.path == "notes.html"
+        assert artifact.size_bytes == len(data)
+        assert artifact.sha256 == hashlib.sha256(data).hexdigest()
+        key = artifact_storage_key(artifact)
+        assert key is not None
+        assert get_storage_backend().read_bytes(key) == data
+
+
 @pytest.mark.parametrize("suffix", ["", "/stream"])
 def test_attachment_original_is_retained_and_downloadable(client, conversation, suffix):
     path = f"/api/v1/conversations/{conversation['id']}/messages"

@@ -398,6 +398,8 @@ async def prepare_run(
             conversation_id=conversation.id,
             message_id=user_message.id,
             attachments=attachments,
+            run_id=run.id,
+            agent_id=agent.id,
         )
 
     context, summary_chars = await _build_history_context(

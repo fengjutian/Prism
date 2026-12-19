@@ -228,3 +228,43 @@ def test_broken_document_raises_conversion_error():
     """内容坏了要报错——不能静默返回空串，那会被当成「文档是空的」。"""
     with pytest.raises(DocConversionError):
         preview_markdown(b"definitely not a zip package", "broken.docx")
+
+
+requires_pptx = pytest.mark.skipif(not doc_edit.pptx_available(), reason="python-pptx 未安装，跳过 PPT 预览用例")
+
+
+@requires_pptx
+def test_pptx_preview_renders_titles_tables_and_bullets():
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[1])
+    slide.shapes.title.text = "季度汇报"
+    body = slide.placeholders[1].text_frame
+    body.text = "营收增长"
+    body.add_paragraph().text = "成本下降"
+    slide.shapes.add_table(2, 2, Inches(1), Inches(4), Inches(4), Inches(1.5))
+    table = slide.shapes[-1].table
+    table.cell(0, 0).text = "指标"
+    table.cell(0, 1).text = "数值"
+    table.cell(1, 0).text = "营收"
+    table.cell(1, 1).text = "1234"
+    buffer = io.BytesIO()
+    presentation.save(buffer)
+
+    markdown = preview_markdown(buffer.getvalue(), "deck.pptx")
+
+    assert markdown is not None
+    assert "## Slide 1" in markdown
+    assert "### 季度汇报" in markdown
+    assert "营收增长" in markdown
+    assert "| 指标 | 数值 |" in markdown
+    assert "| 营收 | 1234 |" in markdown
+
+
+@requires_pptx
+def test_pptx_is_preview_only_not_markdown_writeback():
+    assert get_doc_converter("deck.pptx") is not None
+    with pytest.raises(DocConversionError):
+        markdown_to_document("## Slide 1", "deck.pptx")

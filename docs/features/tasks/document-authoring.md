@@ -1,7 +1,7 @@
 # 写文档任务（Word 长文 / 企业文档）
 
 > 对标对象：Octop `office-documents` 成品技能；企业公文 / 方案 / 周报 / 会议纪要的写作约定
-> 状态：**P0 已实现**（技能正文 + 4 套 docx 模板 + 专家包）；改稿通道与 `visually_reviewed` 事件判定未做
+> 状态：**P0 已实现，P1 已补**（技能正文 + 4 套 docx 模板 + 专家包；上传附件落产物、章节级变更说明、`visually_reviewed` 事件判定已实现，见文末）
 > 目标版本：V1.3 P0
 > 关联：[enterprise-tasks.md](enterprise-tasks.md)（总纲）、
 > [office-documents-skill.md](../tools/office-documents-skill.md)（现有执行能力）、
@@ -269,5 +269,14 @@ P0 先把「从零写一份好文档」做对，比先做「改用户的文件�
 | 专家包 | `experts.json` 的 `document-writer` | ✅ 自动绑 `document-authoring` + `office-documents` |
 | 测试 | `tests/skills/test_office_templates.py`（样式/占位符/页脚域/四路径一致）、`tests/skills/test_builtin_skills.py`（门控与正文契约） | ✅ |
 
-**未做**：上传附件落产物（P1-1，现在上传件仍只解析成文本）、章节级变更说明（P1-2）、
-`visually_reviewed` 的事件判定（当前是技能正文自律 + 既有图片回灌机制）。
+**P1 补齐**：
+
+- 上传附件落产物：`persist_message_attachments` 在写入附件原件的同时登记一条 `tool_artifacts`
+  记录（`tool_name=upload`，`sha256` 与附件内容一致），可通过 `docx_id` / `pptx_id` 等只读挂载；
+- 章节级变更说明：`app/services/artifacts/document_diff.py` 的 `section_diff(old_docx, new_docx)`
+  按标题切章节，输出新增/删除段落与表格计数；
+- `visually_reviewed` 事件判定：`GET /api/v1/runs/{run_id}/delivery-facts` 从
+  `workspace.image.attached` / `workspace.image.skipped` 事件计算，不从模型自述读取。
+
+测试：`tests/conversations/test_chat_attachments.py`（上传件登记产物）、
+`tests/storage/test_document_diff.py`、`tests/execution/test_delivery_facts.py`。

@@ -95,6 +95,7 @@ ALLOWED_RESOURCE_SUFFIXES = frozenset(
         ".webp",
         ".xlsx",
         ".docx",
+        ".pptx",
     }
 )
 

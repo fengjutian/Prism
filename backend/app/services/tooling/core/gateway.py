@@ -59,8 +59,10 @@ from app.services.tooling.builtin.cron import CRON_TOOL_NAMES, run_cron_tool
 from app.services.tooling.builtin.current_time import CURRENT_TIME_TOOL
 from app.services.tooling.builtin.delivery import DELIVER_TOOL, FILES_TOOL, run_deliver_tool, run_files_tool
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES, run_git_tool
+from app.services.tooling.builtin.media import MEDIA_IMAGE_TOOL, ensure_media_tools, run_media_image
 from app.services.tooling.builtin.skills import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.builtin.todos import TODO_TOOL
+from app.services.tooling.builtin.video import VIDEO_SLIDESHOW_TOOL, ensure_video_tools, run_video_slideshow
 from app.services.tooling.builtin.web import WEB_TOOL_NAMES, run_web_tool
 from app.services.tooling.core.executor import execute_tool
 from app.services.tooling.core.offload import (
@@ -213,6 +215,10 @@ class ToolGateway:
             from app.services.tooling.builtin.web import ensure_web_tools
 
             ensure_web_tools(self._db)
+        if tool_name == MEDIA_IMAGE_TOOL:
+            ensure_media_tools(self._db)
+        if tool_name == VIDEO_SLIDESHOW_TOOL:
+            ensure_video_tools(self._db)
         # 时间工具是平台能力：被清理/迁移掉也要能自愈。
         if tool_name == CURRENT_TIME_TOOL:
             from app.services.tooling.builtin.current_time import ensure_current_time_tool
@@ -438,6 +444,20 @@ class ToolGateway:
                     invocation.finished_at = now_utc()
                     self._db.commit()
                     raise
+            elif tool.execution_type == "builtin" and tool.name == MEDIA_IMAGE_TOOL:
+                result = await run_media_image(
+                    self._db,
+                    arguments,
+                    run_id=run_id or "",
+                    invocation_id=invocation.id,
+                )
+            elif tool.execution_type == "builtin" and tool.name == VIDEO_SLIDESHOW_TOOL:
+                result = await run_video_slideshow(
+                    self._db,
+                    arguments,
+                    run_id=run_id or "",
+                    invocation_id=invocation.id,
+                )
             elif tool.execution_type == "builtin" and tool.name == DELIVER_TOOL:
                 # 交付要读产物表并做租户可读性判断，走网关分支。
                 result = run_deliver_tool(self._db, arguments)

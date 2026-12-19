@@ -77,6 +77,12 @@ for i, slide in enumerate(deck.slides, 1):
         print(f"page {i}: title too long ({len(title)})")
 ```
 
+也可以直接跑平台自检脚本，输出 JSON（含 `over_budget_pages`）：
+
+```sh
+python3 /opt/oaos/office-templates/inspect_deck.py /workspace/output/deck.pptx
+```
+
 ## 四、图表：原生优先，截图禁止
 
 | 情况 | 做法 |
@@ -90,6 +96,11 @@ for i, slide in enumerate(deck.slides, 1):
   不要手写 matplotlib。
 - 原生图表会跟着母版主题色走，不要逐系列手调颜色。
 - 图表页必须有结论句（放在标题或图下第一行），图不解释等于没放。
+- 不想手写 python-pptx 图表代码时，用镜像脚本按同一份 chart spec 追加原生图表页：
+
+```sh
+python3 /opt/oaos/charts/add_chart_slide.py /workspace/output/deck.pptx /workspace/chart-spec.json /workspace/output/deck.pptx --title "营收趋势"
+```
 
 ## 五、讲稿：每页都要有
 

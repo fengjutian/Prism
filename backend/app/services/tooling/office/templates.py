@@ -33,6 +33,8 @@ PPTX_TEMPLATE_FILES: dict[str, str] = {
 
 # 构建脚本在镜像里的位置（Dockerfile COPY 的目标）。
 TEMPLATE_BUILDER_SCRIPT = "/opt/oaos/office-templates/build_templates.py"
+# 页面预算自检脚本（同样只由镜像提供）。
+DECK_INSPECTION_SCRIPT = "/opt/oaos/office-templates/inspect_deck.py"
 
 
 def docx_template_path(template_id: str) -> str:

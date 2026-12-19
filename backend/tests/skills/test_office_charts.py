@@ -191,3 +191,83 @@ def test_render_writes_png(tmp_path):
 
     assert written.is_file()
     assert written.stat().st_size > 1024
+
+
+# ---------------------------------------------------------------------------
+# Graphviz 示意图
+# ---------------------------------------------------------------------------
+
+DIAGRAM_SCRIPT = REPO_ROOT / "docker" / "executor-office" / "charts" / "render_diagram.py"
+
+
+def _load_diagram_script():
+    spec = importlib.util.spec_from_file_location("render_diagram_script", DIAGRAM_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_diagram_script_path_is_consistent_across_skill_dockerfile_and_code():
+    skill_text = SKILL.read_text(encoding="utf-8")
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+
+    assert DIAGRAM_SCRIPT.is_file()
+    assert office_charts.DIAGRAM_RENDER_SCRIPT in skill_text
+    assert office_charts.DIAGRAM_RENDER_SCRIPT in dockerfile
+    assert "docker/executor-office/charts/render_diagram.py" in dockerfile
+    assert "graphviz" in dockerfile
+
+
+def test_diagram_check_reports_missing_graphviz(monkeypatch, capsys):
+    module = _load_diagram_script()
+    monkeypatch.setattr(module.shutil, "which", lambda _name: None)
+
+    assert module.main(["--check"]) == 1
+    assert "graphviz" in capsys.readouterr().err
+
+
+ADD_CHART_SCRIPT = REPO_ROOT / "docker" / "executor-office" / "charts" / "add_chart_slide.py"
+
+
+def _load_add_chart_script():
+    spec = importlib.util.spec_from_file_location("add_chart_slide_script", ADD_CHART_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_add_chart_slide_script_path_is_consistent():
+    skill_text = SKILL.read_text(encoding="utf-8")
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+    assert ADD_CHART_SCRIPT.is_file()
+    assert office_charts.ADD_CHART_SLIDE_SCRIPT in skill_text
+    assert office_charts.ADD_CHART_SLIDE_SCRIPT in dockerfile
+    assert "docker/executor-office/charts/add_chart_slide.py" in dockerfile
+
+
+def test_add_chart_slide_creates_a_native_chart(tmp_path):
+    pytest.importorskip("pptx", reason="python-pptx 只在镜像 / 可选依赖里")
+    from pptx import Presentation
+
+    deck_path = tmp_path / "deck.pptx"
+    Presentation().save(deck_path)
+    spec_path = tmp_path / "spec.json"
+    spec_path.write_text(
+        json.dumps(
+            {
+                "kind": "bar",
+                "columns": ["月份", "营收", "成本"],
+                "rows": [["1月", 120, 80], ["2月", 150, 96]],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    output = tmp_path / "out.pptx"
+    assert _load_add_chart_script().main(
+        [str(deck_path), str(spec_path), str(output), "--title", "营收趋势"]
+    ) == 0
+    deck = Presentation(output)
+    assert len(deck.slides) == 1
+    assert any(getattr(shape, "has_chart", False) for shape in deck.slides[0].shapes)
+    assert deck.slides[0].shapes.title.text == "营收趋势"

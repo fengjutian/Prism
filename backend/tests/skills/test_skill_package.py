@@ -337,6 +337,13 @@ def test_package_with_unsupported_file_type_is_rejected(client, resources):
     assert list(hub.iterdir()) == []
 
 
+def test_package_accepts_pptx_template_resource(client, resources):
+    _publish(client, _package_zip({"templates/deck.pptx": "fake pptx bytes"}))
+    response = _install(client, "report-writer")
+    assert response.status_code == 201, response.text
+    assert response.json()["resources"] == ["templates/deck.pptx"]
+
+
 # ---------------------------------------------------------------------------
 # zip-slip
 # ---------------------------------------------------------------------------

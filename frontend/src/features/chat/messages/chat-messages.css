@@ -414,6 +414,14 @@
   background: var(--surface);
   overflow-wrap: anywhere;
 }
+.tool-delivery-media {
+  display: block;
+  max-width: min(100%, 560px);
+  max-height: 360px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--subtle);
+}
 .chat-message-list .cs-message__footer {
   display: block;
   margin: 4px 0 0;

@@ -191,6 +191,17 @@ def read_preview_checks(
     return {"items": items}
 
 
+@router.get("/runs/{run_id}/delivery-facts")
+def read_delivery_facts(
+    run_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)
+):
+    """由事件推导的交付事实：视觉核对是否真的发生、本次运行有哪些产物。"""
+    from app.services.execution.delivery_facts import delivery_facts
+
+    _read_run(db, principal, run_id)
+    return delivery_facts(db, run_id)
+
+
 @router.get("/runs/{run_id}", response_model=RunRead, responses=_ERRORS)
 def get_run(
     run_id: str,

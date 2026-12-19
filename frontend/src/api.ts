@@ -1062,6 +1062,17 @@ export function downloadArtifact(id: string, filename: string): Promise<void> {
   return downloadFile(`/artifacts/${encodeURIComponent(id)}/download`, filename);
 }
 
+/** 取产物内容用于对话内媒体块（图片/视频）；仍走 Authorization 头。 */
+export async function fetchArtifactBlob(id: string): Promise<Blob> {
+  const key = tokenStore.get();
+  const res = await fetch(
+    `${getApiBase()}/artifacts/${encodeURIComponent(id)}/download`,
+    authedInit(undefined, key),
+  );
+  if (!res.ok) throw new ApiError(await describeError(res), res.status);
+  return res.blob();
+}
+
 /** 下载工作目录里的文件；`download=true` 让服务端强制 attachment。 */
 export function downloadWorkspaceFile(agentId: string, path: string, filename: string): Promise<void> {
   const query = new URLSearchParams({path, download: "true"});

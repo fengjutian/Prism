@@ -1,7 +1,7 @@
 # 画图与做视频任务
 
 > 对标对象：Octop 的 `media_generation` 判定；通用 Agent 产品的「图表 / 示意图 / 短视频」能力
-> 状态：**图表已实现**（规格脚本 + `CHARTS` 构建参数 + 专家包）；示意图、生成式图与视频仍为设计稿
+> 状态：**图表与示意图已实现**（规格脚本 + `CHARTS` 构建参数 + 专家包；示意图走 Graphviz DOT）；生成式图与视频仍为设计稿
 > 目标版本：V1.3 P1（图表）/ V1.4 P2（生成式图 / 视频）
 > 关联：[enterprise-tasks.md](enterprise-tasks.md)、[storage-backends.md](../operations/storage-backends.md)、
 > [binary-guard.md](../execution/binary-guard.md)、[cost-accounting.md](../operations/cost-accounting.md)
@@ -276,11 +276,16 @@ POST 提交 → 立即返回 job_id（不占工具调用）
 | 路径契约 | `backend/app/services/tooling/office/charts.py`（脚本 / spec / 输出三个常量） | ✅ |
 | 输入挂载 | `office.exec` 增加 `png_id` → `/workspace/input/chart.png` | ✅ |
 | 技能 | `backend/app/builtin_skills/chart-authoring/SKILL.md` | ✅ |
-| 专家包 | `experts.json` 的 `visual-designer` + 中英模板 | ✅（只有图表能力，边界里写明不做示意图） |
-| 测试 | `backend/tests/skills/test_office_charts.py`：规格校验 12 条、`--check` 三条降级路径、BOM、路径三处一致 | ✅（真正的渲染在无 matplotlib 的机器上 skip） |
+| 专家包 | `experts.json` 的 `visual-designer` + 中英模板 | ✅（图表 + 示意图） |
+| 测试 | `backend/tests/skills/test_office_charts.py`：规格校验 12 条、`--check` 三条降级路径、BOM、路径三处一致、Graphviz 路径与缺依赖提示 | ✅（真正的渲染在无 matplotlib 的机器上 skip） |
 
-**未做**：示意图（Graphviz）、`media.generate_image` / `media.generate_video`、
-`video.slideshow`、前端媒体块与视频播放器。
+**已补**：示意图（Graphviz DOT → PNG/SVG，`render_diagram.py`，随 `CHARTS=on` 安装 graphviz）；
+`media.generate_image`（OpenAI 兼容 `/images/generations`，只接受 `b64_json`，未配置 provider 时不注册，
+生成结果直接登记为 `tool_artifacts`，密钥不进入错误信息）；对话交付卡片对 `image` / `video` 类型
+通过鉴权 blob 内联显示图片与 `<video controls>` 播放器；`video.slideshow`（后端 ffmpeg 把多张图片产物
+合成无声 MP4，返回视频与首图封面 artifact_id，缺 ffmpeg 时明确 422）。
+
+**未做**：`media.generate_video`；`video.slideshow` 直接接收 .pptx 的渲染路径（当前接收图片产物列表）。
 
 体积账：`CHARTS=on` 会多装 matplotlib（约 +120 MB）。默认关，因为它只服务图表这一类任务；
 不开时 `--check` 会明确说"镜像没开图表能力"，技能要求此时退回原生图表而不是手写 matplotlib。

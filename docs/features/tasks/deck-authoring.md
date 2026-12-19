@@ -1,7 +1,7 @@
 # 做 PPT 任务（演示文稿）
 
 > 对标对象：Octop `office-documents`；咨询/汇报类演示文稿的结构约定
-> 状态：**P0 已实现**（16:9 母版由构建脚本生成 + 技能正文 + 专家包）；图表能力与回灌预算未改
+> 状态：**P0 已实现，P2 预览已补**（16:9 母版由构建脚本生成 + 技能正文 + 专家包；`.pptx → Markdown` 只读预览与技能包 `.pptx` 资源白名单已实现）
 > 目标版本：V1.3 P0
 > 关联：[enterprise-tasks.md](enterprise-tasks.md)、[document-authoring.md](document-authoring.md)（共用的续写与校验机制）、
 > [office-documents-skill.md](../tools/office-documents-skill.md)、[artifact-center.md](../execution/artifact-center.md)
@@ -236,5 +236,11 @@ slide.shapes.title.text = "…"             # 填占位符，不碰坐标
 | 专家包 | `experts.json` 的 `deck-builder` | ✅ |
 | 测试 | `tests/skills/test_office_templates.py`：版式名与索引一致、宽度 > 9.5in（挡「只改 slide_width」）、主题含 CJK 字体与主色 | ✅（本机无 python-pptx 时 skip，CI 装依赖后生效） |
 
-**未做**：原生图表/图片图表的镜像能力（charts 变体）、pptx → Markdown 预览转换器、
-按页预算自动告警的平台侧实现（当前由技能要求脚本里自己 print）。
+**已补**：`.pptx → Markdown` 只读预览（`doc_edit.PptxDocConverter`，支持标题/要点/表格/图表占位，
+不支持 Markdown 回写）；技能包资源白名单放开 `.pptx`（自定义模板可随技能包上传/安装）；
+页面预算自检脚本 `inspect_deck.py`（输出 JSON，含 `over_budget_pages`，技能正文已接入）；
+原生图表页脚本 `add_chart_slide.py`（按 chart spec 追加原生 PPT 图表；图片图表继续走
+`chart-authoring` + `png_id`）。
+
+**未做**：技能包模板仍需执行器侧挂载通道才能直接用于生成；图片图表暂无独立的一键插页脚本
+（当前是 `chart-authoring` 出 PNG 后由模型用 `add_picture` 插入）。

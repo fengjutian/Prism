@@ -16,3 +16,5 @@
 from __future__ import annotations
 
 CHART_RENDER_SCRIPT = "/opt/oaos/charts/render_chart.py"
+DIAGRAM_RENDER_SCRIPT = "/opt/oaos/charts/render_diagram.py"
+ADD_CHART_SLIDE_SCRIPT = "/opt/oaos/charts/add_chart_slide.py"

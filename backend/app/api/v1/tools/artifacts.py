@@ -245,7 +245,7 @@ def preview_artifact(
     if not doc_edit.is_previewable(filename):
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
-            f"暂不支持预览 {filename}（目前支持 Word 文档 .docx）",
+            f"暂不支持预览 {filename}（目前支持 .docx 与 .pptx）",
             status_code=422,
         )
     try:
@@ -259,7 +259,7 @@ def preview_artifact(
     if markdown is None:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
-            "服务端缺少 python-docx，无法预览 Word 文档",
+            "服务端缺少对应的文档转换依赖（python-docx / python-pptx）",
             status_code=422,
         )
     return ArtifactPreviewRead(

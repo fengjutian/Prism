@@ -609,6 +609,12 @@ class Settings(BaseSettings):
     # 搜索服务密钥。**只来自环境变量**，与 ProviderConfig 的立场一致。
     web_search_api_key: str = ""
     web_search_timeout_seconds: float = 15.0
+    # 生成式图片：未配置 base_url / api_key / model 时**不注册** media.generate_image。
+    # 只接受 OpenAI 兼容 /images/generations 返回的 b64_json，避免服务端去抓远端 URL。
+    media_image_base_url: str = ""
+    media_image_api_key: str = ""
+    media_image_model: str = "gpt-image-1"
+    media_image_timeout_seconds: float = 60.0
     # ---- 网页爬虫页面（工作区 /crawler）----
     # 页面是 ``scripts/crawl_site.py`` 的壳：表单参数交给子进程，产物落在
     # CRAWLER_DATA_DIR 下的租户目录。默认开启，但只能写受控目录、不能选任意路径。
