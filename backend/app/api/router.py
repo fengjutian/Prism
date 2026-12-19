@@ -93,7 +93,6 @@ from app.api.v1.knowledge.memory_tokens import router as memory_tokens_router
 from app.api.v1.knowledge.move import router as knowledge_move_router
 from app.api.v1.knowledge.search import router as search_router
 from app.api.v1.media import router as media_router
-from app.api.v1.tasks import router as tasks_router
 from app.api.v1.operations.admin import router as admin_router
 from app.api.v1.operations.backup import router as backup_router
 from app.api.v1.operations.degradations import router as degradations_router
@@ -101,6 +100,7 @@ from app.api.v1.operations.runtime_settings import router as runtime_settings_ro
 from app.api.v1.operations.setup import router as setup_router
 from app.api.v1.operations.usage import router as usage_router
 from app.api.v1.operations.version import router as version_router
+from app.api.v1.tasks import router as tasks_router
 from app.api.v1.tools.mcp_market_upload import router as mcp_market_upload_router
 from app.api.v1.tools.mcp_market_upload import unavailable_router as mcp_market_upload_unavailable
 from app.api.v1.tools.mcp_servers import router as mcp_router

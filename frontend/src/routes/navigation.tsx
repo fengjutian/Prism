@@ -51,6 +51,7 @@ export const navigation: NavGroup[] = [
     label: "工作区",
     items: [
       {id: "chat", label: "对话", title: "对话", icon: <CommentOutlined />},
+      {id: "tasks", label: "任务", title: "任务", icon: <RocketOutlined />},
       {id: "search", label: "搜索", title: "工作区搜索", icon: <SearchOutlined />},
       {id: "knowledge", label: "知识库", title: "知识库", icon: <DatabaseOutlined />},
       {id: "crawler", label: "爬虫", title: "网页爬虫", icon: <Bug />},

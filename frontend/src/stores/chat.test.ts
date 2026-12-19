@@ -403,4 +403,14 @@ describe("chat store", () => {
     expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
     expect(mocks.sendMessageOverWs).not.toHaveBeenCalled();
   });
+
+  it("带任务提示进入 Agent 时，提示会落到输入框而不是被草稿清掉", async () => {
+    mocks.conversations.mockResolvedValue({items: [], total: 0, limit: 50, offset: 0});
+    useChat.getState().setPendingPrompt("请帮我写一份调研报告");
+
+    await useChat.getState().load("a1");
+
+    expect(useChat.getState().input).toBe("请帮我写一份调研报告");
+    expect(useChat.getState().pendingPrompt).toBe("");
+  });
 });

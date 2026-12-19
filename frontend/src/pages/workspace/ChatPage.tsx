@@ -17,6 +17,7 @@ export function ChatPage() {
   const conversations = useChat((state) => state.conversations);
   const conversation = useChat((state) => state.conversation);
   const messages = useChat((state) => state.messages);
+  const messagesLoading = useChat((state) => state.messagesLoading);
   const input = useChat((state) => state.input);
   const busy = useChat((state) => state.busy);
   const pendingText = useChat((state) => state.pendingText);

@@ -19,6 +19,9 @@ const LoginPage = lazy(() =>
 const ChatPage = lazy(() =>
   import("./pages/workspace/ChatPage").then((module) => ({default: module.ChatPage})),
 );
+const TasksPage = lazy(() =>
+  import("./pages/workspace/TasksPage").then((module) => ({default: module.TasksPage})),
+);
 const SearchPage = lazy(() =>
   import("./pages/workspace/SearchPage").then((module) => ({default: module.SearchPage})),
 );
@@ -222,6 +225,7 @@ function AppRoutes() {
           <Route element={<ProtectedLayout />}>
             <Route index element={<Navigate to="/chat" replace />} />
             <Route path="chat" element={<ChatPage />} />
+            <Route path="tasks" element={<TasksPage />} />
             <Route path="search" element={<SearchPage />} />
             <Route path="knowledge" element={<KnowledgePage />} />
             <Route path="crawler" element={<CrawlerPage />} />

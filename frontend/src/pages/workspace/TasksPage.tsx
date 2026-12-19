@@ -40,7 +40,10 @@ export function TasksPage() {
 
   return (
     <div className="workspace-page">
-      <Card title="任务" description="选一个任务模板，自动把起始提示带入对话；如需更完整的模板参数，可在对话里继续补充。">
+      <Card title="任务">
+        <Text type="secondary" style={{display: "block", marginBottom: 12}}>
+          选一个任务模板，自动把起始提示带入对话；如需更完整的模板参数，可在对话里继续补充。
+        </Text>
         {loading ? (
           <Spin />
         ) : failed ? (
