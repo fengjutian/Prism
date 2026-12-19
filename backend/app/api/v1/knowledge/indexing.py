@@ -18,6 +18,8 @@ from app.models.entities import KnowledgeBase, KnowledgeDocument
 from app.schemas.dto import (
     ErrorEnvelope,
     IndexJobRead,
+    KnowledgeChunkPreviewRequest,
+    KnowledgePassage,
     KnowledgeSearchDiagnostics,
     KnowledgeSearchHit,
     KnowledgeSearchRequest,
@@ -27,8 +29,10 @@ from app.schemas.dto import (
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac
+from app.services.knowledge_base.chunking import chunk_text_sections
 from app.services.knowledge_base.index_jobs import list_jobs, requeue_document
 from app.services.knowledge_base.knowledge import (
+    effective_chunk_settings,
     rebuild_base_embeddings,
     search_chunks,
 )
@@ -141,6 +145,30 @@ def reindex_document(
 
 
 @router.post(
+    "/knowledge-bases/{base_id}/chunk-preview",
+    response_model=list[KnowledgePassage],
+    responses=_ERRORS,
+)
+def preview_document_chunks(
+    base_id: str,
+    payload: KnowledgeChunkPreviewRequest,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """用当前库级切块配置预览切块结果（只计算，不写库）。"""
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
+    size, overlap = effective_chunk_settings(base)
+    chunks = chunk_text_sections(payload.content, size=size, overlap=overlap)
+    if not chunks:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "内容为空，无法切块", status_code=422)
+    return [
+        KnowledgePassage(seq=index, text=chunk, section=section)
+        for index, (section, chunk) in enumerate(chunks)
+    ]
+
+
+@router.post(
     "/knowledge-bases/{base_id}/search",
     response_model=KnowledgeSearchResponse,
     response_model_exclude_none=True,
@@ -163,6 +191,8 @@ def search(
         diagnostics=diagnostics,
         category=payload.filters.category if payload.filters else "",
         source=payload.filters.source if payload.filters else "",
+        tags=tuple(payload.filters.tags) if payload.filters else (),
+        name_contains=payload.filters.name_contains if payload.filters else "",
     )
     return KnowledgeSearchResponse(
         hits=[KnowledgeSearchHit(document_id=hit.document_id, **hit.to_dict()) for hit in hits],

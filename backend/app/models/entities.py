@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -110,7 +111,7 @@ class Conversation(TenantScoped):
     # 会话绑定的知识库。每轮按用户输入检索一次并注入 system prompt（见
     # services/conversations/conversation_knowledge.py）；不绑定时这里是空列表，注入逻辑整体跳过。
     knowledge_base_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
-    knowledge_filters: Mapped[dict[str, str]] = mapped_column(
+    knowledge_filters: Mapped[dict[str, Any]] = mapped_column(
         JSON, nullable=False, default=dict, server_default=text("('{}')")
     )
     # 会话级待办清单（V0.6）：`write_todos` 写入，每轮注入 system prompt。
@@ -475,7 +476,7 @@ class Run(TenantScoped):
     knowledge_citations: Mapped[list] = mapped_column(
         JSON, nullable=False, default=list, server_default=text("('[]')")
     )
-    knowledge_filters: Mapped[dict[str, str]] = mapped_column(
+    knowledge_filters: Mapped[dict[str, Any]] = mapped_column(
         JSON, nullable=False, default=dict, server_default=text("('{}')")
     )
 

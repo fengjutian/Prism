@@ -516,8 +516,10 @@ class ToolGateway:
                         self._db,
                         knowledge_base_id=base_id,
                         query=query,
-                        category=(filters or {}).get("category", ""),
-                        source=(filters or {}).get("source", ""),
+                        category=str((filters or {}).get("category", "")),
+                        source=str((filters or {}).get("source", "")),
+                        tags=tuple((filters or {}).get("tags") or ()),
+                        name_contains=str((filters or {}).get("name_contains", "")),
                     )
                     result = {
                         "count": len(hits),

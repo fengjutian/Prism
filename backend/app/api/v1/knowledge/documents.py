@@ -181,7 +181,10 @@ def update_document_metadata(
     for field, value in fields.items():
         if value is None:
             continue
-        setattr(document, field, value.strip())
+        if field == "tags":
+            setattr(document, field, [tag.strip() for tag in value if tag.strip()])
+        else:
+            setattr(document, field, value.strip())
     if level is not None and level != document.sensitivity:
         # 级别变更单独留痕：`sensitivity.downgrade` 能回答「谁把机密降成了公开」。
         sensitivity.record_change(

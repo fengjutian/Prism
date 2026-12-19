@@ -42,6 +42,15 @@ class KnowledgeBase(TenantScoped):
     is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     # 库级默认级别（V0.5）：其下未显式打标的文档继承它（见 services/governance/sensitivity.py）。
     sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")
+    # 库级切块/检索配置（为空/0 表示沿用全局 settings 的旧行为）。
+    chunk_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    chunk_overlap: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 库级原件保留：None=沿用全局 KNOWLEDGE_KEEP_ORIGINALS，True/False=本库覆盖。
+    keep_originals: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # 会话绑定该库时是否自动检索（False 时仍可由模型调用 knowledge_search 按需检索）。
+    auto_retrieve: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    # 短文档全文注入上限（0=不启用）。库内文档总字数不超过该值时直接把全文放进上下文。
+    full_text_max_chars: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
@@ -66,6 +75,7 @@ class KnowledgeDocument(TenantScoped):
     folder_path: Mapped[str] = mapped_column(String(1024), nullable=False, default="", server_default="")
     category: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     source: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    tags: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     content: Mapped[str] = mapped_column(Text, nullable=False)
     editable_text: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     sync_source_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
@@ -150,6 +160,8 @@ class KnowledgeChunk(TenantScoped):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list] = mapped_column(JSON, default=list)
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 章节/标题位置：解析时若识别到标题，记录该片段所属的标题路径（如 "第 2 章 > 预算"）。
+    section: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 

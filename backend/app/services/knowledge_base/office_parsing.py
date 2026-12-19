@@ -4,6 +4,8 @@ Copyright (c) 2026 Octop. See docs/features/knowledge/office-knowledge-import.md
 for the MIT license.
 """
 
+import html
+import posixpath
 import re
 import struct
 from collections.abc import Iterable, Iterator
@@ -11,6 +13,7 @@ from io import BytesIO
 from zipfile import ZipFile
 
 from lxml.etree import _Element
+from lxml.etree import fromstring as xml_fromstring
 
 _FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 _MAX_EXPANDED_BYTES = 32 * 1024 * 1024
@@ -28,6 +31,8 @@ class OfficeSizeLimitExceeded(ValueError):
 def extract_office(suffix: str, data: bytes) -> str:
     if suffix == ".ppt":
         return _parse_ppt(data)
+    if suffix == ".xls":
+        return _parse_xls(data)
     stream = BytesIO(data)
     with ZipFile(stream) as archive:
         if sum(entry.file_size for entry in archive.infolist()) > _MAX_EXPANDED_BYTES:
@@ -61,16 +66,106 @@ def _paragraph_text(element: _Element) -> str:
     return "".join(parts)
 
 
-def _parse_docx(stream: BytesIO) -> str:
+_ALT_CHUNK_MAX_DEPTH = 4
+
+
+def _decode_bytes(data: bytes) -> str:
+    for encoding in ("utf-8-sig", "utf-8", "gb18030", "cp1252"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("cp1252", errors="replace")
+
+
+def _html_text(text: str) -> str:
+    without_scripts = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", text, flags=re.IGNORECASE | re.DOTALL)
+    return html.unescape(re.sub(r"<[^>]+>", " ", without_scripts))
+
+
+def _rtf_text(text: str) -> str:
+    text = re.sub(r"\\[a-zA-Z]+-?\d* ?", " ", text)
+    return text.replace("{", " ").replace("}", " ")
+
+
+def _parse_alt_chunk(data: bytes, suffix: str, *, depth: int) -> str:
+    """按 altChunk 目标部件的扩展名抽文本（外部链接已被调用方拒绝）。"""
+    if depth > _ALT_CHUNK_MAX_DEPTH:
+        return ""
+    if suffix in {".html", ".htm"}:
+        return _html_text(_decode_bytes(data))
+    if suffix in {".txt", ".csv", ".log", ".md"}:
+        return _decode_bytes(data)
+    if suffix == ".rtf":
+        return _rtf_text(_decode_bytes(data))
+    if suffix == ".docx":
+        return _parse_docx(BytesIO(data), depth=depth)
+    if suffix == ".xlsx":
+        return _parse_xlsx(BytesIO(data))
+    if suffix == ".pptx":
+        return _parse_pptx(BytesIO(data))
+    if suffix == ".xls":
+        return _parse_xls(data)
+    return ""
+
+
+def _docx_alt_chunk_parts(payload: bytes) -> dict[str, tuple[str, bytes]]:
+    """读取 word/_rels/document.xml.rels 中**包内**的 altChunk 目标部件。
+
+    TargetMode=External 一律跳过：那会指向本地文件或网络 URL，解析器不能去取。
+    """
+    parts: dict[str, tuple[str, bytes]] = {}
+    with ZipFile(BytesIO(payload)) as archive:
+        try:
+            rels_xml = archive.read("word/_rels/document.xml.rels")
+        except KeyError:
+            return parts
+        try:
+            root = xml_fromstring(rels_xml)
+        except Exception:
+            return parts
+        for rel in root:
+            rel_id = rel.get("Id")
+            target = rel.get("Target")
+            if not rel_id or not target or rel.get("TargetMode") == "External":
+                continue
+            target = target.replace("\\", "/")
+            if target.startswith("/"):
+                path = target.lstrip("/")
+            else:
+                path = posixpath.normpath(posixpath.join("word", target))
+            if path.startswith("../") or "/../" in path or path.startswith(".."):
+                continue
+            try:
+                parts[rel_id] = (path, archive.read(path))
+            except KeyError:
+                continue
+    return parts
+
+
+def _parse_docx(stream: BytesIO, *, depth: int = 0) -> str:
     from docx import Document
     from docx.oxml.ns import qn
 
+    stream.seek(0)
+    payload = stream.read()
+    stream.seek(0)
     document = Document(stream)
+    alt_parts = _docx_alt_chunk_parts(payload)
     lines: list[str] = []
 
     for child in document.element.body.iterchildren():
         if child.tag == qn("w:p"):
             text = _paragraph_text(child)
+            if text:
+                lines.append(text)
+        elif child.tag == qn("w:altChunk"):
+            rel_id = child.get(qn("r:id"))
+            part = alt_parts.get(rel_id or "")
+            if part is None:
+                continue
+            path, data = part
+            text = _parse_alt_chunk(data, posixpath.splitext(path)[1].lower(), depth=depth + 1).strip()
             if text:
                 lines.append(text)
         elif child.tag == qn("w:tbl"):
@@ -136,6 +231,32 @@ def _parse_xlsx(stream: BytesIO) -> str:
         return "\n\n".join(parts)
     finally:
         workbook.close()
+
+
+def _parse_xls(data: bytes) -> str:
+    """旧版 Excel（BIFF/OLE）。只读单元格文本，不计算公式。"""
+    import xlrd
+
+    workbook = xlrd.open_workbook(file_contents=data, on_demand=True)
+    remaining_cells = _MAX_CELLS
+    parts: list[str] = []
+    try:
+        for sheet in workbook.sheets():
+            lines: list[str] = []
+            for row_index in range(sheet.nrows):
+                remaining_cells -= max(1, sheet.ncols)
+                if remaining_cells < 0:
+                    raise ValueError("Workbook exceeds the cell limit")
+                cells = [_stringify_cell(sheet.cell_value(row_index, col)) for col in range(sheet.ncols)]
+                while cells and not cells[-1]:
+                    cells.pop()
+                if cells:
+                    lines.append("\t".join(cells))
+            if lines:
+                parts.append("\n".join([f"# {sheet.name}", *lines]))
+    finally:
+        workbook.release_resources()
+    return "\n\n".join(parts)
 
 
 def _parse_pptx(stream: BytesIO) -> str:

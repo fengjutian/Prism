@@ -22,15 +22,23 @@
 「检索测试」显示每条命中在关键词与向量分支的排名。展开「检索诊断」可查看扫描量、是否截断、
 各路候选数，以及扫描、向量化和排序耗时。API 调用可通过 `include_diagnostics: true` 请求这些信息。
 
-可在知识库文档列表中编辑「分类」和「来源」，保存后无需重建索引。「检索测试」可按这两项精确
-匹配，两个条件同时填写时取交集。过滤发生在候选扫描、向量排序和重排之前。
-API 使用 `PATCH /api/v1/knowledge-bases/{base_id}/documents/{document_id}/metadata` 更新字段，
-使用搜索请求的 `filters.category` 和 `filters.source` 限定检索范围。
+可在知识库文档列表中编辑「分类」和「来源」并添加「标签」，保存后无需重建索引。「检索测试」可按
+分类/来源精确匹配、按标题（文档名）包含匹配、按标签筛选（传入的标签必须全部命中，多个条件取交集）。
+过滤发生在候选扫描、向量排序和重排之前。API 使用
+`PATCH /api/v1/knowledge-bases/{base_id}/documents/{document_id}/metadata` 更新字段，
+使用搜索请求的 `filters.category`、`filters.source`、`filters.name_contains` 和 `filters.tags`
+限定检索范围。
 
 聊天输入框的「知识库 → 文档筛选」可为会话设置相同的条件。手选库与 Agent 默认库都受筛选，
 Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、分叉和恢复会话会保留各自的
 筛选设置，在运行期间修改会话只影响后续回合。会话 API 使用 `knowledge_filters` 整体更新条件，
 传 `{}` 可清除筛选。
+
+知识库支持按库覆盖切块配置：`chunk_size`、`chunk_overlap` 为空时沿用全局
+`KNOWLEDGE_CHUNK_SIZE` / `KNOWLEDGE_CHUNK_OVERLAP`；保存前可用
+`POST /api/v1/knowledge-bases/{base_id}/chunk-preview` 传入正文预览切块（只计算、不写库）。
+切块按段落 → 句子 → 硬切，并在切块时识别 Markdown 标题与「第 N 章/节」标题，把章节路径记到
+片段的 `section` 字段；PDF 同时保留 `page_number`。修改库级配置后，后续导入/重建索引生效。
 
 文档列表的「查看分块」按顺序分页展示索引正文及 PDF 页码。有写权限的成员可修正单个片段，
 服务只重算该片段的向量，并保留其位置和页码。修正产生新的片段 ID，旧版引用会提示不可用。
@@ -63,6 +71,13 @@ Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、
 移除操作须勾选确认，只移除本同步来源的知识库文档。扫描不完整、无法读取文件或提交失败时跳过移除，
 跳过的本地条目不会被当成已删除文件。同步不会把本地绝对路径发送给服务端。
 
+外部系统可用 API Key（`write:agents`）按 `external_source + external_id` 推送文档：
+`PUT /api/v1/knowledge-bases/{base_id}/external/documents/{external_id}` 幂等创建/更新纯文本，
+重复推送相同正文返回 `unchanged`，内容变化则原地更新并重建该文档的分块与向量，文档 ID 保持不变；
+`DELETE` 按同一外部 ID 移除；`GET /api/v1/knowledge-bases/{base_id}/external/documents` 列出该来源的
+同步文档。外部文档仍落在普通知识库文档表，复用知识库读取权限、ABAC、敏感度、引用回链与审计；
+索引中的文档返回 409，交由调用方重试。
+
 通过粘贴文本创建的文档支持「编辑正文」。提交后后台重建分块与向量，成功时一次性发布新正文和
 索引。更新失败会保留旧版本及草稿，可在编辑器继续修改或用「重试」重新提交。表格、PDF 和上传的
 文件沿用替换文件流程。迁移会启用从未进入文件索引队列的已有文本；已有索引任务且来源无法区分的
@@ -74,6 +89,10 @@ Agent 主动调用 `knowledge_search` 也使用本轮保存的条件。新建、
 使用 5 个可读库。目录会把当前可读库的 ID、名称和描述提供给 Agent，供 `knowledge_search` 选库。
 自动检索共用一次查询向量，在各库扫描所得片段上统一进行关键词和向量排名，去掉相同正文后取前
 6 条注入。切换过 Embedding 但尚未重建的库会被跳过。
+
+库级 `auto_retrieve=false` 时，该库仍出现在目录里供 Agent 调用 `knowledge_search`，但每轮不再
+确定性地把片段塞进上下文。库级 `full_text_max_chars > 0` 且库内可检索文档总字数不超过该值时，
+跳过检索，直接把这些文档全文注入上下文并用 `[F1]` 等编号标注来源；超过上限则自动退回检索。
 
 ## 在线 Rerank
 
@@ -247,6 +266,10 @@ Agent 能通过工具检索。它**只约束模型侧**——租户成员在界�
 | GET | `/knowledge-bases/{id}/documents` | 文档列表 |
 | DELETE | `/knowledge-bases/{id}/documents/{doc_id}` | 删文档（连带块） |
 | POST | `/knowledge-bases/{id}/search` | 检索，返回 top-k 片段与分数 |
+| POST | `/knowledge-bases/{id}/chunk-preview` | 按库级切块配置预览分块（不写库） |
+| PUT | `/knowledge-bases/{id}/external/documents/{external_id}` | 外部来源幂等推送/更新文档 |
+| DELETE | `/knowledge-bases/{id}/external/documents/{external_id}` | 按外部 ID 移除同步文档 |
+| GET | `/knowledge-bases/{id}/external/documents` | 列出某外部来源的同步文档 |
 
 ## 6. 前端界面
 
@@ -301,10 +324,11 @@ OCR 出来的页与文本层的页**按页序拼回去**。整篇级判断会把
 
 ## 8. 边界与已知限制
 
-- 导入支持**粘贴纯文本**与**上传文件**（`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf` / `.docx` / `.xlsx` / 图片）；
-  Office 格式的抽取规则见 [移植说明](office-knowledge-import.md)。
-  PDF 用 pypdf 抽文本，抽不出的页交给 OCR（见 §7）；
-  其它格式（docx/xlsx 等）直接 415 拒绝，不做猜测；
+- 导入支持**粘贴纯文本**与**上传文件**（`.txt` / `.md` / `.csv` / `.log` / `.html` / `.pdf` /
+  `.docx` / `.xls` / `.xlsx` / `.ppt` / `.pptx` / 图片）；Office 格式的抽取规则见
+  [移植说明](office-knowledge-import.md)。`.doc` 等未列出的格式直接 415 拒绝，不做猜测；
+  DOCX 的 `altChunk` 只读取包内部件（HTML/TXT/RTF/嵌套 Office），外部 `TargetMode=External`
+  引用一律跳过，不发起网络或本地文件读取；
 - 检索是**全量扫描**，单库超过 `KNOWLEDGE_MAX_SCAN_CHUNKS`（默认 5000）时结果会被截断；
 - 前端不提供 Agent 与知识库的绑定关系管理（工具参数里的 `knowledge_base_id` 由调用方给）。
 
@@ -312,7 +336,8 @@ OCR 出来的页与文本层的页**按页序拼回去**。整篇级判断会把
 
 | 关注点 | 位置 |
 |---|---|
-| 切块 | `backend/app/services/knowledge_base/chunking.py` |
+| 切块 / 章节识别 | `backend/app/services/knowledge_base/chunking.py` |
+| 外部知识库增量同步 | `backend/app/services/knowledge_base/external_sync.py`、`backend/app/api/v1/knowledge/external.py` |
 | 向量与余弦 | `backend/app/services/knowledge_base/embeddings.py` |
 | 建库/导入/检索 | `backend/app/services/knowledge_base/knowledge.py` |
 | 文件解析（按扩展名分发） | `backend/app/services/knowledge_base/parsing.py` |

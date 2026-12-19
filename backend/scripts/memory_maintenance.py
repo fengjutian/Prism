@@ -128,6 +128,24 @@ def pg_vacuum(tenant_id: str) -> dict[str, Any]:
     return {"before_bytes": before, "after_bytes": after, "backup": ""}
 
 
+def consolidate(tenant_id: str, agent_id: str | None = None, *, dry_run: bool = True) -> dict[str, Any]:
+    """去重压缩（上游 consolidate 的高相似规则判定，不调用模型）。"""
+    from app.db.session import SessionLocal
+    from app.services.memory_store.library import LibraryStore
+
+    with SessionLocal() as db:
+        return LibraryStore(db, tenant_id).consolidate(agent_id=agent_id, dry_run=dry_run)
+
+
+def backfill_vectors(tenant_id: str, agent_id: str | None = None) -> int:
+    """把已有记忆原子写入向量索引；未开启 MEMORY_VECTOR_ENABLED 时返回 0。"""
+    from app.db.session import SessionLocal
+    from app.services.memory_store.library import LibraryStore
+
+    with SessionLocal() as db:
+        return LibraryStore(db, tenant_id).backfill_vectors(agent_id=agent_id)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -135,7 +153,33 @@ def main() -> int:
         command = sub.add_parser(name)
         command.add_argument("--tenant", required=True)
         command.add_argument("--agent", default=None, help="只看某个 Agent 的命名空间")
+    command = sub.add_parser("consolidate", help="合并同实体内的高相似重复记忆")
+    command.add_argument("--tenant", required=True)
+    command.add_argument("--agent", default=None, help="只看某个 Agent 的命名空间")
+    command.add_argument("--apply", action="store_true", help="真正写入（默认 dry-run）")
+    command = sub.add_parser("backfill-vectors", help="把已有原子写入向量索引")
+    command.add_argument("--tenant", required=True)
+    command.add_argument("--agent", default=None, help="只看某个 Agent 的命名空间")
     args = parser.parse_args()
+
+    if args.command == "backfill-vectors":
+        count = backfill_vectors(args.tenant, args.agent)
+        print(f"backfill-vectors: {count}")
+        return 0
+
+    if args.command == "consolidate":
+        result = consolidate(args.tenant, args.agent, dry_run=not args.apply)
+        mode = "dry-run" if result["dry_run"] else "applied"
+        print(f"consolidate ({mode}):")
+        for key in (
+            "entities_scanned",
+            "duplicate_clusters_found",
+            "atoms_deprecated",
+            "llm_calls",
+            "journal_rows_added",
+        ):
+            print(f"  {key}: {result[key]}")
+        return 0
 
     kind = backend_name(args.tenant)
     if kind == "postgres":

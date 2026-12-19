@@ -91,6 +91,11 @@ def create_knowledge_base(
         labels=payload.labels,
         sensitivity=payload.sensitivity,
         owner_id=abac.owner_of(principal),
+        chunk_size=payload.chunk_size,
+        chunk_overlap=payload.chunk_overlap,
+        keep_originals=payload.keep_originals,
+        auto_retrieve=payload.auto_retrieve,
+        full_text_max_chars=payload.full_text_max_chars,
     )
     db.add(base)
     db.flush()
@@ -174,6 +179,16 @@ def update_knowledge_base(
         base.allowed_agent_ids = payload.allowed_agent_ids
     if payload.labels is not None:
         base.labels = payload.labels
+    if "chunk_size" in payload.model_fields_set:
+        base.chunk_size = payload.chunk_size
+    if "chunk_overlap" in payload.model_fields_set:
+        base.chunk_overlap = payload.chunk_overlap
+    if "keep_originals" in payload.model_fields_set:
+        base.keep_originals = payload.keep_originals
+    if payload.auto_retrieve is not None:
+        base.auto_retrieve = payload.auto_retrieve
+    if payload.full_text_max_chars is not None:
+        base.full_text_max_chars = payload.full_text_max_chars
     if payload.sensitivity is not None and payload.sensitivity != base.sensitivity:
         # 降级需要写策略权限（WRITE_POLICY 由路由层保证），并且单独留一条审计：
         # 「谁把机密降成公开」是这套机制最该被追问的动作。

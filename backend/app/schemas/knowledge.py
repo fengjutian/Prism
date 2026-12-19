@@ -1,13 +1,27 @@
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.schemas.common import SensitivityLevel, UtcDatetime
+
+KnowledgeTag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 
 
 class KnowledgeDocumentMetadata(BaseModel):
     category: str = Field(default="", max_length=120)
     source: str = Field(default="", max_length=500)
+    tags: list[KnowledgeTag] = Field(default_factory=list, max_length=20)
+
+    @field_validator("tags")
+    @classmethod
+    def _dedupe_tags(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(value))
+
+
+class KnowledgeSearchFilters(KnowledgeDocumentMetadata):
+    """检索时的文档元数据筛选：在 category/source 之外支持标题包含与标签（全部命中）。"""
+
+    name_contains: str = Field(default="", max_length=200)
 
 
 class KnowledgeDocumentMetadataUpdate(BaseModel):
@@ -19,8 +33,14 @@ class KnowledgeDocumentMetadataUpdate(BaseModel):
 
     category: str | None = Field(default=None, max_length=120)
     source: str | None = Field(default=None, max_length=500)
+    tags: list[KnowledgeTag] | None = Field(default=None, max_length=20)
     # 文档级数据级别（V0.5）；下调会写 `sensitivity.downgrade` 审计。
     sensitivity: SensitivityLevel | None = None
+
+    @field_validator("tags")
+    @classmethod
+    def _dedupe_tags(cls, value: list[str] | None) -> list[str] | None:
+        return None if value is None else list(dict.fromkeys(value))
 
 
 class KnowledgeBaseCreate(BaseModel):
@@ -32,6 +52,13 @@ class KnowledgeBaseCreate(BaseModel):
     labels: dict[str, Any] = Field(default_factory=dict)
     # 库级数据级别（V0.5）：其下未显式打标的文档继承它。
     sensitivity: SensitivityLevel = "L1"
+    # 库级切块配置：不传则沿用全局 settings（旧行为）。
+    chunk_size: int | None = Field(default=None, ge=100, le=4000)
+    chunk_overlap: int | None = Field(default=None, ge=0, le=1000)
+    # 库级原件保留：不传=沿用全局 KNOWLEDGE_KEEP_ORIGINALS。
+    keep_originals: bool | None = None
+    auto_retrieve: bool = True
+    full_text_max_chars: int = Field(default=0, ge=0, le=200_000)
 
 
 class KnowledgeBaseUpdate(BaseModel):
@@ -40,6 +67,11 @@ class KnowledgeBaseUpdate(BaseModel):
     allowed_agent_ids: list[str] | None = Field(default=None, max_length=50)
     labels: dict[str, Any] | None = None
     sensitivity: SensitivityLevel | None = None
+    chunk_size: int | None = Field(default=None, ge=100, le=4000)
+    chunk_overlap: int | None = Field(default=None, ge=0, le=1000)
+    keep_originals: bool | None = None
+    auto_retrieve: bool | None = None
+    full_text_max_chars: int | None = Field(default=None, ge=0, le=200_000)
 
 
 class KnowledgeDocumentCounts(BaseModel):
@@ -63,6 +95,11 @@ class KnowledgeBaseRead(BaseModel):
     owner_id: str | None = None
     labels: dict[str, Any] = Field(default_factory=dict)
     sensitivity: SensitivityLevel = "L1"
+    chunk_size: int | None = None
+    chunk_overlap: int | None = None
+    keep_originals: bool | None = None
+    auto_retrieve: bool = True
+    full_text_max_chars: int = 0
     created_at: UtcDatetime
 
 
@@ -100,6 +137,31 @@ class KnowledgeDocumentRead(KnowledgeDocumentMetadata):
 
 class KnowledgeDocumentRename(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class KnowledgeChunkPreviewRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=500_000)
+
+
+class ExternalDocumentUpsert(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=500_000)
+    external_source: str = Field(default="default", min_length=1, max_length=120)
+    folder_path: str = Field(default="", max_length=1024)
+    category: str = Field(default="", max_length=120)
+    source: str = Field(default="", max_length=500)
+    tags: list[KnowledgeTag] = Field(default_factory=list, max_length=20)
+    sensitivity: SensitivityLevel | None = None
+
+    @field_validator("tags")
+    @classmethod
+    def _dedupe_tags(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(value))
+
+
+class ExternalDocumentSyncResult(BaseModel):
+    document_id: str
+    status: Literal["created", "updated", "unchanged"]
 
 
 class KnowledgeDocumentTextRead(BaseModel):
@@ -187,7 +249,7 @@ class KnowledgeSearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     limit: int = Field(default=4, ge=1, le=20)
     include_diagnostics: bool = False
-    filters: KnowledgeDocumentMetadata | None = None
+    filters: KnowledgeSearchFilters | None = None
 
 
 class KnowledgeSearchHit(BaseModel):
@@ -198,6 +260,8 @@ class KnowledgeSearchHit(BaseModel):
     seq: int
     score: float
     text: str
+    page_number: int | None = None
+    section: str = ""
 
 
 class KnowledgeSearchHitDiagnostics(BaseModel):
@@ -233,6 +297,7 @@ class KnowledgePassage(BaseModel):
     seq: int
     text: str
     page_number: int | None = None
+    section: str = ""
 
 
 class KnowledgeChunkRead(KnowledgePassage):

@@ -26,6 +26,7 @@ python-multipart==0.0.29
 pypdf==6.5.0
 python-docx==1.2.0
 openpyxl==3.1.5
+xlrd==2.0.1
 python-pptx==1.0.2
 olefile==0.47
 defusedxml==0.7.1

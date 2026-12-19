@@ -330,6 +330,8 @@ class Settings(BaseSettings):
     memory_backend: str = ""
     # 记忆库落盘目录；空 = 与控制面 SQLite 同目录的 memory/ 子目录
     memory_dir: str = ""
+    # 可选语义向量索引（默认关；复用知识库的 Embedding 配置，写入时同步索引）
+    memory_vector_enabled: bool = False
     # 对话结束把这一轮写成 L0 证据（默认关：先把脱敏与保留策略定下来）
     memory_capture_enabled: bool = False
     # 后台按会话增量提炼（L0 -> L1 -> L2）；默认关
@@ -374,6 +376,8 @@ class Settings(BaseSettings):
     gateway_inbound_rate_limit_per_minute: int = 60
     # 硬配额总开关（灰度用）。关掉时网关只做路由与韧性，不预留额度。
     quota_enabled: bool = True
+    # token 配额计数后端：db（默认，DB 事务条件更新）/ redis（多副本共享计数）
+    gateway_quota_backend: str = "db"
     # 预留的有效期（秒）：到期仍未结算的预留会被回收，否则进程崩溃会永久占住额度。
     quota_reservation_ttl_seconds: float = 3600.0
     # 回收循环：是否启动、轮询间隔（秒）

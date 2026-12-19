@@ -200,7 +200,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [x] 模型可见的记忆工具：`memory_search` / `memory_save`（默认放行、写操作审计）。
 - [x] MCP 记忆服务：`POST /api/v1/mcp/memory`（JSON-RPC，Bearer 鉴权，租户级共享）。
 - [x] MCP 终端令牌：`mmt_` 前缀，只读/读写、可单独吊销（`/memories/tokens`）。
-- [ ] M5 可选：向量索引；MCP 独立进程形态（多副本时的鉴权与端口）。
+- [x] M5 可选：向量索引（`MEMORY_VECTOR_ENABLED`，SQLite 持久化 + 复用知识库 Embedding）；MCP 独立进程形态（`python -m uvicorn app.memory_mcp_server:app`）；去重压缩（`consolidate` / `POST /memories/consolidate`）。
 
 ### 交付验证（按决定暂缓 Docker）
 

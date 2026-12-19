@@ -472,8 +472,13 @@ session 级临时目录会让用例互相看到对方的记忆。
 
 本地没有 PG，单测用 `skipif(DATABASE_URL 不是 postgresql)` 跳过；数据结构断言留给有 PG 的 CI。
 
-**仍未做**：去重压缩（上游的 slim 针对 LangGraph checkpoint，不适用于原子表）、
-PG 下的 `.hmpkg` 与快照（PG 用 pg_dump；接口仍然明确返回 422，不假装支持）。
+**去重压缩**：已接上游 `prism_memory.pipeline.lifecycle.consolidate.run_consolidation`，
+对同一实体内高相似（Jaccard 阈值）的原子做合并，较差者标记为 superseded；不调用模型。
+入口：`POST /api/v1/memories/consolidate`（默认 `dry_run=true`）、
+`python -m scripts.memory_maintenance consolidate --tenant X`（默认 dry-run，`--apply` 才写入）。
+上游的 slim 仍只用于 LangGraph checkpoint，不用于原子表。
+
+**仍未做**：PG 下的 `.hmpkg` 与快照（PG 用 pg_dump；接口仍然明确返回 422，不假装支持）。
 
 ### M5 实测（模型可见的记忆工具）
 
@@ -558,6 +563,18 @@ JSON、一键复制，并管理**终端令牌**。
 
 明文只在创建时返回一次，库里存 SHA-256；`/memories/tokens` 只回前缀。
 
+### M5 实测（可选向量索引）
+
+`MEMORY_VECTOR_ENABLED=true` 时，`open_memory` 会给上游 `Memory` 注入向量索引与 Embedding 适配器：
+- 索引落在记忆库目录的 `tenant-<token>-vectors.sqlite`（按 `namespace` 隔离），不新增外部向量库依赖；
+- Embedding 复用知识库配置（本地哈希 / ONNX / 远程），维度不一致时自动降级为词法召回并记录告警；
+- 写入时同步 upsert，召回走上游 `recall_for_prompt` 的 vector 分支；删除原子时同步删除向量；
+- 开启后可执行 `python -m scripts.memory_maintenance backfill-vectors --tenant X [--agent Y]` 回填历史原子；
+- 默认关闭，关闭时行为与 FTS 路径逐字节不变。
+
+验收：`tests/knowledge/test_memory_vector.py`（向量索引写入/检索/删除、命名空间隔离、开关关闭、
+去重压缩 dry-run/apply 与 API）。
+
 ### 情景与日志（L2.5 / L4 可见）
 
 记忆页新增「情景与日志」卡片（选 Agent）：
@@ -581,7 +598,7 @@ JSON、一键复制，并管理**终端令牌**。
 | **M2** | capture + extract worker + 候选/晋升 API + 前端候选页 | M1 |
 | **M3** | USER.md / MEMORY.md + 对账 + 前端强记忆页 | M1（可与 M2 并行） |
 | **M4** | 迁移（JSONL / hmpkg）、统计、存储维护、备份接线 | M2/M3 |
-| **M5** | 可选向量索引、独立 MCP 服务（`[server]` extra） | M4，按需求 |
+| **M5** | 可选向量索引、独立 MCP 服务（`[server]` extra）、去重压缩 | M4，按需求 |
 
 平台也可以单独启动记忆 MCP HTTP 进程。在 `backend/` 下运行
 `python -m uvicorn app.memory_mcp_server:app --host 127.0.0.1 --port 8012`。

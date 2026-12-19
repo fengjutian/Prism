@@ -68,7 +68,7 @@ def test_extract_unsupported_type():
     from app.core.errors import AppError
 
     with pytest.raises(AppError) as excinfo:
-        extract_text("a.xls", b"whatever")
+        extract_text("a.doc", b"whatever")
     assert excinfo.value.status_code == 415
 
 
@@ -299,13 +299,19 @@ def test_upload_html(client):
 def test_upload_unsupported_type(client):
     """扩展名判断是确定的——当场 415，不用等后台失败一次。"""
     base = _create_base(client)
-    response = _upload(client, base["id"], "报告.xls", b"binary")
+    response = _upload(client, base["id"], "报告.doc", b"binary")
     assert response.status_code == 415
 
 
 def test_upload_accepts_legacy_ppt_extension(client):
     base = _create_base(client)
     response = _upload(client, base["id"], "旧版汇报.ppt", b"not-a-real-ppt")
+    assert response.status_code == 201, response.text
+
+
+def test_upload_accepts_legacy_xls_extension(client):
+    base = _create_base(client)
+    response = _upload(client, base["id"], "旧版表格.xls", b"not-a-real-xls")
     assert response.status_code == 201, response.text
 
 

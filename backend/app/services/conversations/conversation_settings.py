@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -24,8 +26,18 @@ def normalize_conversation_model(raw: str | None) -> str | None:
     return value or None
 
 
-def normalize_knowledge_filters(filters: KnowledgeDocumentMetadata) -> dict[str, str]:
-    return {field: value.strip() for field, value in filters.model_dump().items() if value.strip()}
+def normalize_knowledge_filters(filters: KnowledgeDocumentMetadata) -> dict[str, Any]:
+    normalized: dict[str, Any] = {}
+    for field, value in filters.model_dump().items():
+        if isinstance(value, list):
+            items = [str(item).strip() for item in value if str(item).strip()]
+            if items:
+                normalized[field] = items
+            continue
+        text = str(value).strip()
+        if text:
+            normalized[field] = text
+    return normalized
 
 
 def normalize_knowledge_base_ids(db: Session, values: list[str]) -> list[str]:

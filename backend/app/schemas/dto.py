@@ -37,6 +37,9 @@ from app.schemas.knowledge import KnowledgeBaseCreate as KnowledgeBaseCreate
 from app.schemas.knowledge import KnowledgeBaseRead as KnowledgeBaseRead
 from app.schemas.knowledge import KnowledgeBaseUpdate as KnowledgeBaseUpdate
 from app.schemas.knowledge import KnowledgeChunkCorrection as KnowledgeChunkCorrection
+from app.schemas.knowledge import ExternalDocumentSyncResult as ExternalDocumentSyncResult
+from app.schemas.knowledge import ExternalDocumentUpsert as ExternalDocumentUpsert
+from app.schemas.knowledge import KnowledgeChunkPreviewRequest as KnowledgeChunkPreviewRequest
 from app.schemas.knowledge import KnowledgeChunkRead as KnowledgeChunkRead
 from app.schemas.knowledge import KnowledgeDocumentCounts as KnowledgeDocumentCounts
 from app.schemas.knowledge import KnowledgeDocumentCreate as KnowledgeDocumentCreate
@@ -52,6 +55,7 @@ from app.schemas.knowledge import KnowledgeFolderSyncEntry as KnowledgeFolderSyn
 from app.schemas.knowledge import KnowledgeFolderSyncResult as KnowledgeFolderSyncResult
 from app.schemas.knowledge import KnowledgePassage as KnowledgePassage
 from app.schemas.knowledge import KnowledgeSearchDiagnostics as KnowledgeSearchDiagnostics
+from app.schemas.knowledge import KnowledgeSearchFilters as KnowledgeSearchFilters
 from app.schemas.knowledge import KnowledgeSearchHit as KnowledgeSearchHit
 from app.schemas.knowledge import KnowledgeSearchHitDiagnostics as KnowledgeSearchHitDiagnostics
 from app.schemas.knowledge import KnowledgeSearchRequest as KnowledgeSearchRequest
@@ -618,6 +622,11 @@ class MemoryCreate(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=10)
     source_conversation_id: str | None = None
     sensitivity: SensitivityLevel | None = None
+
+
+class MemoryConsolidateRequest(BaseModel):
+    agent_id: str | None = None
+    dry_run: bool = True
 
 
 class MemoryRead(BaseModel):

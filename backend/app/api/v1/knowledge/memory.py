@@ -23,7 +23,14 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Message
-from app.schemas.dto import ErrorEnvelope, MemoryCreate, MemoryDetailRead, MemoryRead, Page
+from app.schemas.dto import (
+    ErrorEnvelope,
+    MemoryConsolidateRequest,
+    MemoryCreate,
+    MemoryDetailRead,
+    MemoryRead,
+    Page,
+)
 from app.services.audit.service import AuditService
 from app.services.governance import abac, sensitivity
 from app.services.memory_store.library import LibraryStore, MemoryItem
@@ -276,6 +283,30 @@ def delete_memory(
     )
     db.commit()
     return None
+
+
+@router.post("/memories/consolidate", responses=_ERRORS)
+def consolidate_memories(
+    payload: MemoryConsolidateRequest,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """去重压缩：同实体高相似记忆合并，差的标记为 superseded。默认 dry-run。"""
+    if payload.agent_id is not None:
+        get_or_404(db, Agent, payload.agent_id, "Agent")
+    result = LibraryStore(db, principal.tenant_id).consolidate(
+        agent_id=payload.agent_id, dry_run=payload.dry_run
+    )
+    AuditService(db).record(
+        action="memory.consolidate",
+        actor=principal_actor(principal),
+        resource="memory:consolidate",
+        decision="allow",
+        reason="合并重复记忆",
+        detail={"agent_id": payload.agent_id, "dry_run": payload.dry_run, **result},
+    )
+    db.commit()
+    return result
 
 
 @router.post(

@@ -33,7 +33,7 @@
 | 上下文压缩（历史摘要） | ✅ 已实现 | [context-summary.md](conversations/context-summary.md) | `072c456` |
 | 文案辅助（草稿润色、标题建议） | ✅ 已实现 | [text-assist.md](conversations/text-assist.md) | 本次改动 |
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](knowledge/long-term-memory.md) | `0156a28` |
-| 独立记忆库（搬运 octop-memory） | 🚧 M5 工具与 MCP 已接（向量索引未做） | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
+| 独立记忆库（搬运 octop-memory） | ✅ M5 已完成（可选向量索引、独立 MCP 进程、去重压缩） | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
 | 子代理 | ✅ 已实现 | [subagents.md](agents/subagents.md) | `3d4cd95` |
 | 专家智能层（子代理表现样本、评分与推荐） | ✅ 后端首版已实现 | [expert-intelligence.md](agents/expert-intelligence.md) | 本次改动 |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge/knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
@@ -116,13 +116,13 @@
 | 模型能力与推理力度 | ✅ 已实现 | [model-reasoning.md](models/model-reasoning.md) | `1e779f5` |
 | 提供商预设 + Anthropic 适配 + 目录库能力存储 | ✅ 已实现（含前端能力编辑区） | [model-provider-presets.md](models/model-provider-presets.md) | 本次改动 |
 | 本地模型下载与目录管理（Ollama） | ✅ 后端已实现（默认关；不做前端） | [ollama-model-management.md](models/ollama-model-management.md) | 本次改动 |
-| AI 网关（多上游路由 / 韧性 / token 配额） | ✅ P0–P3 已实现；P4 入站 OpenAI 兼容层、Redis 熔断、可选 tiktoken 已接（默认关；Redis token 配额未做） | [ai-gateway.md](models/ai-gateway.md) | 见文档 §7/§11 |
+| AI 网关（多上游路由 / 韧性 / token 配额） | ✅ P0–P4 已实现（入站 OpenAI 兼容层、Redis 熔断、可选 tiktoken、Redis 版 token 配额；默认仍走 DB 配额） | [ai-gateway.md](models/ai-gateway.md) | 见文档 §7/§11 |
 | 资源级授权 ABAC（规则 + owner/labels + check） | ✅ 已实现（仅 Agent / 知识库） | [abac.md](governance/abac.md) | 本次改动 |
 | 按工具调用次数配额（key/user/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 | [tool-call-quota.md](governance/tool-call-quota.md) | 本次改动 |
 | 审计哈希链外部锚定（db / file / http 后端） | ✅ 已实现 | [audit-anchoring.md](governance/audit-anchoring.md) | 本次改动 |
 | 企业信息保密（数据分级 / 外发矩阵 / 导出与留存管控） | 🚧 P0 + P1 大部分已实现；P2 已做本地 KMS 信封加密、备份加密、下载/预览水印、文本/OOXML/PNG/PDF 文件级不可见水印、规则/LLM 分级建议（真实云 KMS/取证级水印待做） | [information-confidentiality.md](governance/information-confidentiality.md) | 本次改动 |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge/knowledge-index-queue.md) | `6c61a3b` |
-| 知识库优化需求（检索质量 / 文档治理 / 原件与 Agent 体验） | 📋 已立项（P0/P1/P2 分批交付，多数已落地） | [knowledge-base-roadmap.md](knowledge/knowledge-base-roadmap.md) | `ee47d74` |
+| 知识库优化需求（检索质量 / 文档治理 / 原件与 Agent 体验） | ✅ P0/P1/P2 已交付（向量分桶索引、混合召回 + Rerank、标签/标题过滤、外部推送同步、全文注入、.xls/altChunk） | [knowledge-base-roadmap.md](knowledge/knowledge-base-roadmap.md) | `ee47d74` + 本次改动 |
 | 存储后端抽象 | ✅ 已实现（协议 + local 实现 + **WebDAV 远端实现** + 可插拔注册） | [storage-backends.md](operations/storage-backends.md) | 见文档 §6 |
 | MCP 服务器管理与市场 | ✅ 已实现（清单 + 本地目录市场 + **zip 包上传** + 安装/卸载 + **stdio / streamable-http 双传输** + 环境隔离） | [mcp-servers.md](tools/mcp-servers.md) | 见文档 §6 |
 | 管理员后台（平台超管控制台） | ✅ 已实现（含前端控制台页） | [admin-console.md](governance/admin-console.md) | 见文档 §6 |

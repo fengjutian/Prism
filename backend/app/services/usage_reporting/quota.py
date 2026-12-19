@@ -180,6 +180,58 @@ def _env_default(scope_type: str, window_kind: str) -> int:
     }.get(scope_type, 0)
 
 
+def _redis_enabled() -> bool:
+    return settings.gateway_quota_backend.strip().lower() == "redis"
+
+
+def _redis_key(ledger: QuotaLedger) -> str:
+    from app.services.usage_reporting import quota_redis
+
+    start = ledger.window_start
+    if start.tzinfo is not None:
+        start = start.astimezone(UTC).replace(tzinfo=None)
+    return quota_redis.key_for(
+        tenant_id=ledger.tenant_id,
+        scope_type=ledger.scope_type,
+        scope_id=ledger.scope_id,
+        window_kind=ledger.window_kind,
+        window_start=start.isoformat(),
+    )
+
+
+def _redis_ttl(ledger: QuotaLedger) -> int:
+    _start, end = window_bounds(ledger.window_kind, ledger.window_start)
+    return max(60, int((end - now_utc()).total_seconds() + settings.quota_reservation_ttl_seconds))
+
+
+def _quota_exceeded(quota: EffectiveQuota, used: int) -> AppError:
+    return AppError(
+        ErrorCode.QUOTA_EXCEEDED,
+        f"配额已用尽（{quota.window_kind} 窗口，上限 {quota.limit_tokens} token）",
+        status_code=429,
+        details={
+            "limit_tokens": quota.limit_tokens,
+            "used_tokens": used,
+            "scope_type": quota.scope_type,
+            "window_kind": quota.window_kind,
+            "resets_at": window_bounds(quota.window_kind)[1].isoformat(),
+        },
+        headers={"Retry-After": "60"},
+    )
+
+
+def _redis_used(key: str | None, db: Session, ledger: QuotaLedger) -> int:
+    if key is not None:
+        try:
+            from app.services.usage_reporting import quota_redis
+
+            data = quota_redis.read(key)
+            return data["consumed_tokens"] + data["reserved_tokens"]
+        except Exception:  # noqa: BLE001 - status fallback only
+            logger.warning("redis quota status read failed", exc_info=True)
+    return _read_usage(db, ledger)
+
+
 def resolve_quota(db: Session, scope: QuotaScope, window_kind: str = "day") -> EffectiveQuota | None:
     """找出这次请求实际适用的配额。
 
@@ -297,41 +349,62 @@ def reserve(
     # 这个 run 之前记过运行数没有？记过就不重复记。
     run_inc = 0 if _already_counted_run(db, ledger.id, run_id) else 1
 
-    conditions = [
-        QuotaLedger.id == ledger.id,
-        # 租户过滤只作用于 SELECT，批量 UPDATE 必须自己带上条件。
-        QuotaLedger.tenant_id == current_tenant(),
-        QuotaLedger.consumed_tokens + QuotaLedger.reserved_tokens + est_tokens <= quota.limit_tokens,
-    ]
-    if quota.limit_runs is not None:
-        conditions.append(QuotaLedger.consumed_runs + QuotaLedger.reserved_runs + run_inc <= quota.limit_runs)
+    redis_key: str | None = None
+    redis_allowed: bool | None = None
+    if _redis_enabled():
+        from app.services.usage_reporting import quota_redis
 
-    result = db.execute(
-        update(QuotaLedger)
-        .where(*conditions)
-        .values(
-            reserved_tokens=QuotaLedger.reserved_tokens + est_tokens,
-            reserved_runs=QuotaLedger.reserved_runs + run_inc,
+        try:
+            redis_key = _redis_key(ledger)
+            redis_allowed = quota_redis.reserve(
+                redis_key,
+                est_tokens=est_tokens,
+                limit_tokens=quota.limit_tokens,
+                run_inc=run_inc,
+                limit_runs=quota.limit_runs,
+                ttl_seconds=_redis_ttl(ledger),
+            )
+        except Exception:  # noqa: BLE001 - Redis outage falls back to the DB gate
+            logger.warning("redis quota unavailable; falling back to database quota", exc_info=True)
+            redis_allowed = None
+
+    if redis_allowed is False:
+        # **不 rollback**：这是调用方的事务，回滚它会把调用方的工作一起丢掉。
+        raise _quota_exceeded(quota, _redis_used(redis_key, db, ledger))
+    if redis_allowed is True:
+        # Redis 已原子准入；DB 只做账本同步（不再用条件 UPDATE 重复拦一次）。
+        db.execute(
+            update(QuotaLedger)
+            .where(QuotaLedger.id == ledger.id, QuotaLedger.tenant_id == current_tenant())
+            .values(
+                reserved_tokens=QuotaLedger.reserved_tokens + est_tokens,
+                reserved_runs=QuotaLedger.reserved_runs + run_inc,
+            )
+            .execution_options(synchronize_session=False)
         )
-        .execution_options(synchronize_session=False)
-    )
-    if affected_rows(result) == 0:
-        used = _read_usage(db, ledger)
-        # **不 rollback**：这是调用方的事务，回滚它会把调用方的工作一起丢掉
-        # （比如刚插入的 Run 行）。UPDATE 命中 0 行不是错误，事务仍然有效。
-        raise AppError(
-            ErrorCode.QUOTA_EXCEEDED,
-            f"配额已用尽（{quota.window_kind} 窗口，上限 {quota.limit_tokens} token）",
-            status_code=429,
-            details={
-                "limit_tokens": quota.limit_tokens,
-                "used_tokens": used,
-                "scope_type": quota.scope_type,
-                "window_kind": quota.window_kind,
-                "resets_at": window_bounds(quota.window_kind)[1].isoformat(),
-            },
-            headers={"Retry-After": "60"},
+    else:
+        conditions = [
+            QuotaLedger.id == ledger.id,
+            # 租户过滤只作用于 SELECT，批量 UPDATE 必须自己带上条件。
+            QuotaLedger.tenant_id == current_tenant(),
+            QuotaLedger.consumed_tokens + QuotaLedger.reserved_tokens + est_tokens <= quota.limit_tokens,
+        ]
+        if quota.limit_runs is not None:
+            conditions.append(QuotaLedger.consumed_runs + QuotaLedger.reserved_runs + run_inc <= quota.limit_runs)
+
+        result = db.execute(
+            update(QuotaLedger)
+            .where(*conditions)
+            .values(
+                reserved_tokens=QuotaLedger.reserved_tokens + est_tokens,
+                reserved_runs=QuotaLedger.reserved_runs + run_inc,
+            )
+            .execution_options(synchronize_session=False)
         )
+        if affected_rows(result) == 0:
+            # **不 rollback**：这是调用方的事务，回滚它会把调用方的工作一起丢掉
+            # （比如刚插入的 Run 行）。UPDATE 命中 0 行不是错误，事务仍然有效。
+            raise _quota_exceeded(quota, _read_usage(db, ledger))
 
     reservation = QuotaReservation(
         run_id=run_id,
@@ -373,15 +446,30 @@ def settle(
     if ledger is None:
         return
     consumed = actual_tokens if actual_tokens is not None else reservation.reserved_tokens
+    reserved_tokens = reservation.reserved_tokens
+    run_counted = reservation.run_counted
     reservation.settled_tokens = consumed
     reservation.state = STATE_SETTLED
     ledger.consumed_tokens += consumed
-    ledger.reserved_tokens = max(0, ledger.reserved_tokens - reservation.reserved_tokens)
-    if reservation.run_counted:
+    ledger.reserved_tokens = max(0, ledger.reserved_tokens - reserved_tokens)
+    if run_counted:
         ledger.consumed_runs += 1
         ledger.reserved_runs = max(0, ledger.reserved_runs - 1)
         reservation.run_counted = False
     db.flush()
+    if _redis_enabled():
+        from app.services.usage_reporting import quota_redis
+
+        try:
+            quota_redis.settle(
+                _redis_key(ledger),
+                reserved_tokens=reserved_tokens,
+                actual_tokens=consumed,
+                run_counted=run_counted,
+                ttl_seconds=_redis_ttl(ledger),
+            )
+        except Exception:  # noqa: BLE001 - DB ledger already updated; Redis TTL bounds drift
+            logger.warning("redis quota settle failed", exc_info=True)
 
 
 def release(db: Session, reservation_id: str, *, expired: bool = False) -> None:
@@ -401,12 +489,26 @@ def release(db: Session, reservation_id: str, *, expired: bool = False) -> None:
         return
     reservation.state = STATE_EXPIRED if expired else STATE_RELEASED
     reservation.settled_tokens = 0
-    ledger.reserved_tokens = max(0, ledger.reserved_tokens - reservation.reserved_tokens)
-    if reservation.run_counted:
+    reserved_tokens = reservation.reserved_tokens
+    run_counted = reservation.run_counted
+    ledger.reserved_tokens = max(0, ledger.reserved_tokens - reserved_tokens)
+    if run_counted:
         ledger.consumed_runs += 1
         ledger.reserved_runs = max(0, ledger.reserved_runs - 1)
         reservation.run_counted = False
     db.flush()
+    if _redis_enabled():
+        from app.services.usage_reporting import quota_redis
+
+        try:
+            quota_redis.release(
+                _redis_key(ledger),
+                reserved_tokens=reserved_tokens,
+                run_counted=run_counted,
+                ttl_seconds=_redis_ttl(ledger),
+            )
+        except Exception:  # noqa: BLE001 - DB ledger already updated; Redis TTL bounds drift
+            logger.warning("redis quota release failed", exc_info=True)
 
 
 def drain_expired_reservations(
@@ -436,11 +538,25 @@ def _drain(db: Session) -> int:
     ).all()
     for reservation in stale:
         ledger = db.get(QuotaLedger, reservation.ledger_id)
+        reserved_tokens = reservation.reserved_tokens
+        run_counted = reservation.run_counted
         if ledger is not None:
-            ledger.reserved_tokens = max(0, ledger.reserved_tokens - reservation.reserved_tokens)
-            if reservation.run_counted:
+            ledger.reserved_tokens = max(0, ledger.reserved_tokens - reserved_tokens)
+            if run_counted:
                 ledger.consumed_runs += 1
                 ledger.reserved_runs = max(0, ledger.reserved_runs - 1)
+            if _redis_enabled():
+                from app.services.usage_reporting import quota_redis
+
+                try:
+                    quota_redis.release(
+                        _redis_key(ledger),
+                        reserved_tokens=reserved_tokens,
+                        run_counted=run_counted,
+                        ttl_seconds=_redis_ttl(ledger),
+                    )
+                except Exception:  # noqa: BLE001 - TTL bounds drift after a crash
+                    logger.warning("redis quota expired release failed", exc_info=True)
         reservation.state = STATE_EXPIRED
         reservation.settled_tokens = 0
         reservation.run_counted = False
@@ -464,6 +580,17 @@ def current_status(db: Session, scope: QuotaScope, window_kind: str = "day") -> 
     )
     consumed = ledger.consumed_tokens if ledger is not None else 0
     reserved = ledger.reserved_tokens if ledger is not None else 0
+    consumed_runs = ledger.consumed_runs if ledger is not None else 0
+    if ledger is not None and _redis_enabled():
+        from app.services.usage_reporting import quota_redis
+
+        try:
+            data = quota_redis.read(_redis_key(ledger))
+            consumed = data["consumed_tokens"]
+            reserved = data["reserved_tokens"]
+            consumed_runs = data["consumed_runs"]
+        except Exception:  # noqa: BLE001 - status falls back to the durable DB ledger
+            logger.warning("redis quota status read failed", exc_info=True)
     return {
         "scope_type": quota.scope_type,
         "scope_id": quota.scope_id,
@@ -473,7 +600,7 @@ def current_status(db: Session, scope: QuotaScope, window_kind: str = "day") -> 
         "consumed_tokens": consumed,
         "reserved_tokens": reserved,
         "used_tokens": consumed + reserved,
-        "consumed_runs": ledger.consumed_runs if ledger is not None else 0,
+        "consumed_runs": consumed_runs,
         "source": quota.source,
         "window_start": start.isoformat(),
         "resets_at": end.isoformat(),

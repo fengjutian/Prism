@@ -314,7 +314,7 @@ def test_knowledge_counts_and_passage_context(client, tenant_key):
     hit = client.post(path + "/search", json={"query": "预算管理"}).json()["hits"][0]
     assert hit["document_id"] == document["id"]
     passage_path = f"{path}/documents/{document['id']}/passages/{hit['seq']}"
-    assert {"seq": hit["seq"], "text": hit["text"]} in client.get(passage_path).json()
+    assert {"seq": hit["seq"], "text": hit["text"], "section": ""} in client.get(passage_path).json()
     other_headers = {"Authorization": f"Bearer {tenant_key('other-passages')}"}
     assert client.get(passage_path, headers=other_headers).status_code == 404
 
@@ -423,7 +423,7 @@ def test_knowledge_search_tool(client, agent, monkeypatch):
             "knowledge_filters": {"category": " 财务 ", "source": "手册"},
         },
     ).json()
-    assert conversation["knowledge_filters"] == {"category": "财务", "source": "手册"}
+    assert conversation["knowledge_filters"] == {"category": "财务", "source": "手册", "tags": []}
 
     from app.services.agents import agent_runtime as agent_runtime_module
     from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
@@ -479,7 +479,7 @@ def test_knowledge_search_tool(client, agent, monkeypatch):
     assert fork.json()["conversation"]["knowledge_filters"] == conversation["knowledge_filters"]
     cleared = client.patch(path, json={"knowledge_filters": {}})
     assert cleared.status_code == 200
-    assert cleared.json()["knowledge_filters"] == {"category": "", "source": ""}
+    assert cleared.json()["knowledge_filters"] == {"category": "", "source": "", "tags": []}
 
 
 @pytest.mark.parametrize("query", ["x"])

@@ -34,7 +34,7 @@ import logging
 from pathlib import Path
 
 from app.core.config import settings
-from app.models.entities import KnowledgeDocument
+from app.models.entities import KnowledgeBase, KnowledgeDocument
 from app.services.storage import StorageBackend, get_storage_backend
 
 logger = logging.getLogger(__name__)
@@ -49,6 +49,13 @@ _MAX_SUFFIX = 16
 def enabled() -> bool:
     """当前是否保留原件（开关关闭时所有写路径都是空操作）。"""
     return bool(getattr(settings, "knowledge_keep_originals", False))
+
+
+def enabled_for(base: KnowledgeBase | None) -> bool:
+    """库级配置优先；未设置（None）时沿用全局开关。"""
+    if base is not None and base.keep_originals is not None:
+        return bool(base.keep_originals)
+    return enabled()
 
 
 def key_for(document: KnowledgeDocument, filename: str, content_hash: str) -> str:
@@ -71,13 +78,20 @@ def digest(filename: str, data: bytes) -> str:
     return hasher.hexdigest()
 
 
-def store(document: KnowledgeDocument, filename: str, data: bytes) -> None:
+def store(
+    document: KnowledgeDocument,
+    filename: str,
+    data: bytes,
+    *,
+    keep: bool | None = None,
+) -> None:
     """把原件写进存储后端，并把四个字段记到文档上。
 
     先删旧原件再写新的：同一文档换了文件时，旧 key 可能不同（内容变了），
-    留着就是一份不会被任何地方引用的孤儿。
+    留着就是一份不会被任何地方引用的孤儿。`keep` 显式给出时覆盖全局开关
+    （供调用方传入库级 `keep_originals`）。
     """
-    if not enabled():
+    if keep is False or (keep is None and not enabled()):
         return
     backend = get_storage_backend()
     delete(document, backend=backend)

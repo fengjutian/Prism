@@ -1,6 +1,6 @@
 # AI 网关改造：provider 路由 / 请求韧性 / token 配额
 
-> 状态：**P0–P3 已实现；P4 部分落地**（入站 OpenAI 兼容层、Redis 熔断、可选 tiktoken；P4 的 Redis 版 token 配额仍未做）
+> 状态：**P0–P3 已实现；P4 已实现**（入站 OpenAI 兼容层、Redis 熔断、可选 tiktoken、Redis 版 token 配额）
 > 对标：LiteLLM Router 的 fallback/quota 语义、Octop `infra/connectors/gateway`（多上游接入）
 > 起点：[local-model-ollama.md](local-model-ollama.md)、[model-discovery.md](model-discovery.md)、[usage-report.md](../operations/usage-report.md)
 >
@@ -284,7 +284,7 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
 | **P1** 韧性 | 重试边界、截止时间、熔断、`model_unavailable` | ✅ 已实现 |
 | **P2** 配额 | 3 张表 + `reserve/settle/release` + 各调用方接入 + 迁移 | ✅ 已实现 |
 | **P3** 观测 | 配额/上游只读接口、`provider` 维度、前端配额条 | ✅ 已实现 |
-| **P4**（可选） | 入站 `/v1/chat/completions` 兼容层、价格表与金额、Redis 版熔断/配额 | 🚧 入站兼容层、Redis 熔断、可选 tiktoken 已做；金额口径早已落地；Redis 版 token 配额未做（仍用 DB 事务配额，见 §11） |
+| **P4**（可选） | 入站 `/v1/chat/completions` 兼容层、价格表与金额、Redis 版熔断/配额 | ✅ 入站兼容层、Redis 熔断、可选 tiktoken、Redis 版 token 配额已实现（`GATEWAY_QUOTA_BACKEND=redis`，默认仍为 DB 事务配额，见 §11） |
 
 ## 8. 测试
 
@@ -383,9 +383,10 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
   `SET NX EX` 半开单探测；Redis 不可用自动回退进程内实现，不让服务起不来。
 - `GATEWAY_TOKENIZER=tiktoken` 且装了可选依赖时用 `cl100k_base`；
   缺依赖静默回退 `chars/3.2`，默认行为不变。
-- **Redis 版 token 配额未做**：token 配额仍与调用方共用 DB 事务
-  （SQLite 下这是避免写锁互等的既定设计）。入站层只把“每分钟请求数”
-  交给 Redis 限流后端。
+- **Redis 版 token 配额**：`GATEWAY_QUOTA_BACKEND=redis` 时用 `quota_redis.py` 做原子准入
+  （Redis 哈希保存 consumed/reserved/runs，`WATCH` 事务避免并发超卖），DB 账本仍同步落库供报表与
+  预留记录使用；`settle` / `release` / 过期回收会同时调整 Redis 计数，进程崩溃时由预留 TTL 兜底。
+  Redis 不可用时回退 DB 条件更新，不让服务起不来。默认 `db`，行为与改造前一致。
 
 ### 11.4 测试
 

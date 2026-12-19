@@ -76,6 +76,7 @@ from app.api.v1.integrations.openai_compat import router as openai_compat_router
 from app.api.v1.integrations.ws import router as ws_router
 from app.api.v1.knowledge.documents import router as knowledge_documents_router
 from app.api.v1.knowledge.documents_chunks import router as documents_chunks_router
+from app.api.v1.knowledge.external import router as knowledge_external_router
 from app.api.v1.knowledge.folders import router as knowledge_folders_router
 from app.api.v1.knowledge.graph import router as knowledge_graph_router
 from app.api.v1.knowledge.indexing import router as knowledge_indexing_router
@@ -196,6 +197,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(knowledge_documents_router)
     app.include_router(documents_chunks_router)
     app.include_router(knowledge_folders_router)
+    app.include_router(knowledge_external_router)
     app.include_router(knowledge_move_router)
     app.include_router(knowledge_graph_router)
     app.include_router(knowledge_indexing_router)

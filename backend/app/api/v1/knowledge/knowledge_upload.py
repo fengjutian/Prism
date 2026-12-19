@@ -120,7 +120,7 @@ async def upload_document_file(
     db.add(document)
     db.flush()
     # 开关关着时是空操作；开着就把原始字节落到存储后端（见 originals.py）。
-    originals.store(document, filename, data)
+    originals.store(document, filename, data, keep=originals.enabled_for(base))
     job = enqueue_index_job(db, document=document, filename=filename, source_path=source_path)
     AuditService(db).record(
         action="knowledge.document.upload",
@@ -173,7 +173,7 @@ async def replace_document_file(
     try:
         job = enqueue_index_job(db, document=document, filename=filename, source_path=source_path)
         # 替换时旧原件在 store() 里先被删掉，再写新的一份。
-        originals.store(document, filename, data)
+        originals.store(document, filename, data, keep=originals.enabled_for(base))
         document.sync_digest = ""
         AuditService(db).record(
             action="knowledge.document.replace",
@@ -261,7 +261,7 @@ async def sync_folder_file(
     try:
         document.sync_digest = digest
         job = enqueue_index_job(db, document=document, filename=filename, source_path=source_path)
-        originals.store(document, filename, data)
+        originals.store(document, filename, data, keep=originals.enabled_for(base))
         AuditService(db).record(
             action="knowledge.folder_sync.queue",
             actor=principal_actor(principal),

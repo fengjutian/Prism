@@ -102,11 +102,28 @@ def backend_spec(tenant_id: str) -> tuple[str, dict[str, Any]]:
     return "sqlite", {"db_path": str(root / f"tenant-{_token(tenant_id)}.sqlite")}
 
 
+def _memory_vector(tenant_id: str, namespace: str):
+    if not getattr(settings, "memory_vector_enabled", False):
+        return None, None
+    from app.services.memory_store.vector_index import build_memory_vector
+
+    built = build_memory_vector(tenant_id=tenant_id, namespace=namespace)
+    return built if built is not None else (None, None)
+
+
 @contextmanager
 def open_memory(tenant_id: str, agent_id: str | None) -> Iterator[Memory]:
     """打开一个命名空间的连接；用完即关，不跨请求缓存（测试会换库路径）。"""
     kind, config = backend_spec(tenant_id)
-    memory = Memory(namespace=namespace_for(tenant_id, agent_id), backend=kind, backend_config=config)
+    namespace = namespace_for(tenant_id, agent_id)
+    vector_index, embedding_provider = _memory_vector(tenant_id, namespace)
+    memory = Memory(
+        namespace=namespace,
+        backend=kind,
+        backend_config=config,
+        vector_index=vector_index,
+        embedding_provider=embedding_provider,
+    )
     try:
         yield memory
     finally:
@@ -369,6 +386,41 @@ class LibraryStore:
         with open_memory(self.tenant_id, agent_id) as memory:
             atoms = memory.list_atoms(limit=1000)
         return [self._item(atom, agent_id) for atom in atoms]
+
+    def consolidate(self, *, agent_id: str | None = None, dry_run: bool = True) -> dict[str, Any]:
+        """去重压缩：同实体高相似原子合并，较差的标记为 superseded。
+
+        默认只跑规则判定（高 Jaccard），不调用模型；LLM 灰区确认留给上游 CLI。
+        """
+        from prism_memory.pipeline.lifecycle.consolidate import run_consolidation
+
+        totals = {
+            "dry_run": dry_run,
+            "entities_scanned": 0,
+            "duplicate_clusters_found": 0,
+            "atoms_deprecated": 0,
+            "llm_calls": 0,
+            "journal_rows_added": 0,
+        }
+        for scope in self._scopes(agent_id):
+            with open_memory(self.tenant_id, scope) as memory:
+                stats = run_consolidation(memory, dry_run=dry_run)
+            totals["entities_scanned"] += stats.entities_scanned
+            totals["duplicate_clusters_found"] += stats.duplicate_clusters_found
+            totals["atoms_deprecated"] += stats.atoms_deprecated
+            totals["llm_calls"] += stats.llm_calls
+            totals["journal_rows_added"] += stats.journal_rows_added
+        return totals
+
+    def backfill_vectors(self, *, agent_id: str | None = None) -> int:
+        """把已有原子补写进向量索引（开启 MEMORY_VECTOR_ENABLED 后的一次性回填）。"""
+        from app.services.memory_store.vector_index import backfill_memory_vectors
+
+        total = 0
+        for scope in self._scopes(agent_id):
+            with open_memory(self.tenant_id, scope) as memory:
+                total += backfill_memory_vectors(memory)
+        return total
 
     # ------------------------------------------------------------------
     # 提炼候选（L1）

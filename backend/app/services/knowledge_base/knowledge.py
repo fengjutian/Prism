@@ -27,7 +27,7 @@ from app.models.entities import (
 )
 from app.services.governance import sensitivity
 from app.services.knowledge_base import originals
-from app.services.knowledge_base.chunking import chunk_text
+from app.services.knowledge_base.chunking import chunk_text_sections
 from app.services.knowledge_base.embeddings import (
     EmbeddingProvider,
     cosine,
@@ -103,6 +103,17 @@ def lock_knowledge_base(db: Session, base_id: str) -> None:
         raise AppError(ErrorCode.NOT_FOUND, "Knowledge base not found", status_code=404)
 
 
+def effective_chunk_settings(base: KnowledgeBase | None) -> tuple[int, int]:
+    """库级切块配置优先，未配置（None）时回落到全局 settings。"""
+    size = base.chunk_size if base is not None and base.chunk_size else settings.knowledge_chunk_size
+    if base is not None and base.chunk_overlap is not None:
+        overlap = base.chunk_overlap
+    else:
+        overlap = settings.knowledge_chunk_overlap
+    size = max(100, min(int(size), 4000))
+    return size, max(0, min(int(overlap), size // 2))
+
+
 def rebuild_base_embeddings(db: Session, base: KnowledgeBase) -> dict[str, str | int]:
     provider = get_embedding_provider()
     base_id = base.id
@@ -171,6 +182,7 @@ def correct_document_chunk(
         document_id=document_id,
         seq=chunk.seq,
         page_number=chunk.page_number,
+        section=chunk.section,
         text=text,
         embedding=vector,
     )
@@ -196,6 +208,8 @@ class RetrievalHit:
     # 本次检索内的引用编号（如 "[1]"）。只在同一次结果里有意义，用于让模型标注来源。
     citation: str = ""
     knowledge_base_id: str = ""
+    page_number: int | None = None
+    section: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -204,6 +218,8 @@ class RetrievalHit:
             "seq": self.seq,
             "score": round(self.score, 4),
             "text": self.text,
+            "page_number": self.page_number,
+            "section": self.section,
         }
 
 
@@ -220,21 +236,21 @@ def replace_document_chunks(
     换了 OCR 引擎再来一次）走的就是这条路径——不先删就会留下两份块，
     检索时同一个句子被召回两次，知识库的 chunk_count 也会越滚越大。
     """
+    knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
+    chunk_size, chunk_overlap = effective_chunk_settings(knowledge_base)
     sections: list[tuple[int | None, str]] = (
         [(index, body) for index, body in pages] if pages is not None else [(None, text)]
     )
-    chunks = [
-        (page_index + 1 if page_index is not None else None, chunk)
-        for page_index, section in sections
-        for chunk in chunk_text(
-            section, size=settings.knowledge_chunk_size, overlap=settings.knowledge_chunk_overlap
-        )
+    chunks: list[tuple[int | None, str, str]] = [
+        (page_index + 1 if page_index is not None else None, section, chunk)
+        for page_index, body in sections
+        for section, chunk in chunk_text_sections(body, size=chunk_size, overlap=chunk_overlap)
     ]
     if not chunks:
         raise AppError(ErrorCode.VALIDATION_ERROR, "文档内容为空，无法切块", status_code=422)
 
     provider = get_embedding_provider()
-    vectors = provider.embed([chunk for _, chunk in chunks])
+    vectors = provider.embed([chunk for _, _, chunk in chunks])
     lock_knowledge_base(db, document.knowledge_base_id)
     old_count = (
         db.scalar(
@@ -242,7 +258,6 @@ def replace_document_chunks(
         )
         or 0
     )
-    knowledge_base = db.get(KnowledgeBase, document.knowledge_base_id)
     if knowledge_base is not None:
         db.refresh(knowledge_base)
     if knowledge_base is not None and knowledge_base.embedding_model != provider.name:
@@ -271,9 +286,10 @@ def replace_document_chunks(
             seq=index,
             text=chunk,
             page_number=page_number,
+            section=section,
             embedding=vector,
         )
-        for index, ((page_number, chunk), vector) in enumerate(zip(chunks, vectors, strict=True))
+        for index, ((page_number, section, chunk), vector) in enumerate(zip(chunks, vectors, strict=True))
     ]
     db.add_all(pending_chunks)
     index_chunk_terms(db, pending_chunks)
@@ -340,6 +356,8 @@ def search_chunks(
     skip_incompatible: bool = False,
     category: str = "",
     source: str = "",
+    tags: tuple[str, ...] = (),
+    name_contains: str = "",
 ) -> list[RetrievalHit]:
     query = (query or "").strip()
     if not query:
@@ -366,18 +384,24 @@ def search_chunks(
     query_vector: list[float] | None = None
     bucket_keys: list[int] = []
     embedding_seconds = 0.0
-    category, source = category.strip(), source.strip()
+    category, source, name_contains = category.strip(), source.strip(), name_contains.strip()
+    normalized_tags = tuple(tag.strip() for tag in tags if tag.strip())
     for base_id in dict.fromkeys((knowledge_base_id, *additional_base_ids)):
         try:
             _assert_same_embedding(db, base_id, provider)
             statement = select(KnowledgeChunk).where(KnowledgeChunk.knowledge_base_id == base_id)
-            if category or source:
-                documents = select(KnowledgeDocument.id).where(KnowledgeDocument.knowledge_base_id == base_id)
-                if category:
-                    documents = documents.where(KnowledgeDocument.category == category)
-                if source:
-                    documents = documents.where(KnowledgeDocument.source == source)
-                statement = statement.where(KnowledgeChunk.document_id.in_(documents))
+            if category or source or tags or name_contains:
+                document_ids = _matching_document_ids(
+                    db,
+                    base_id,
+                    category=category,
+                    source=source,
+                    tags=normalized_tags,
+                    name_contains=name_contains,
+                )
+                if not document_ids:
+                    continue
+                statement = statement.where(KnowledgeChunk.document_id.in_(document_ids))
             batch = db.scalars(
                 statement.order_by(KnowledgeChunk.document_id, KnowledgeChunk.seq).limit(
                     scan_limit + (1 if diagnostics is not None else 0)
@@ -516,6 +540,8 @@ def search_chunks(
             score=score,
             citation=f"[{index + 1}]",
             knowledge_base_id=row.knowledge_base_id,
+            page_number=row.page_number,
+            section=row.section,
         )
         for index, (row, score) in enumerate(kept)
     ]
@@ -545,6 +571,28 @@ def _assert_same_embedding(
         f"{provider.name}），需要重建索引后才能检索",
         status_code=409,
     )
+
+
+def _matching_document_ids(
+    db: Session,
+    base_id: str,
+    *,
+    category: str,
+    source: str,
+    tags: tuple[str, ...],
+    name_contains: str,
+) -> list[str]:
+    conditions = [KnowledgeDocument.knowledge_base_id == base_id]
+    if category:
+        conditions.append(KnowledgeDocument.category == category)
+    if source:
+        conditions.append(KnowledgeDocument.source == source)
+    if name_contains:
+        conditions.append(KnowledgeDocument.name.contains(name_contains))
+    if not tags:
+        return list(db.scalars(select(KnowledgeDocument.id).where(*conditions)).all())
+    documents = db.scalars(select(KnowledgeDocument).where(*conditions)).all()
+    return [document.id for document in documents if all(tag in (document.tags or []) for tag in tags)]
 
 
 def _document_names(db: Session, document_ids: set[str]) -> dict[str, str]:
