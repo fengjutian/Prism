@@ -240,7 +240,8 @@ slide.shapes.title.text = "…"             # 填占位符，不碰坐标
 不支持 Markdown 回写）；技能包资源白名单放开 `.pptx`（自定义模板可随技能包上传/安装）；
 页面预算自检脚本 `inspect_deck.py`（输出 JSON，含 `over_budget_pages`，技能正文已接入）；
 原生图表页脚本 `add_chart_slide.py`（按 chart spec 追加原生 PPT 图表；图片图表继续走
-`chart-authoring` + `png_id`）。
+`chart-authoring` + `png_id`）；技能包自定义模板挂载：`office.exec` 的 `pptx_template`
+参数接受 `skill_name:templates/xxx.pptx`，只允许当前 Agent 已绑定的技能包。
 
-**未做**：技能包模板仍需执行器侧挂载通道才能直接用于生成；图片图表暂无独立的一键插页脚本
-（当前是 `chart-authoring` 出 PNG 后由模型用 `add_picture` 插入）。
+**未做**：图片图表暂无独立的一键插页脚本（当前是 `chart-authoring` 出 PNG 后由模型用
+`add_picture` 插入）。

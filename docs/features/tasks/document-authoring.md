@@ -277,6 +277,8 @@ P0 先把「从零写一份好文档」做对，比先做「改用户的文件�
   按标题切章节，输出新增/删除段落与表格计数；
 - `visually_reviewed` 事件判定：`GET /api/v1/runs/{run_id}/delivery-facts` 从
   `workspace.image.attached` / `workspace.image.skipped` 事件计算，不从模型自述读取。
+- 技能包自定义模板：`office.exec` 的 `docx_template` 参数接受 `skill_name:templates/xxx.docx`，
+  只允许当前 Agent 已绑定的技能包；挂载到 `input/document-template.docx`。
 
 测试：`tests/conversations/test_chat_attachments.py`（上传件登记产物）、
 `tests/storage/test_document_diff.py`、`tests/execution/test_delivery_facts.py`。
