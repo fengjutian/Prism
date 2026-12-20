@@ -23,6 +23,34 @@ export function resolveToolRenderer(name?: string): ToolRendererName {
   return RENDERER_NAMES.find((item) => item === name) ?? DEFAULT_TOOL_RENDERER;
 }
 
+function parseJsonObject(result: unknown): Record<string, unknown> | null {
+  if (isPlainObject(result)) return result;
+  if (typeof result !== "string") return null;
+  try {
+    const parsed = JSON.parse(result) as unknown;
+    return isPlainObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 读取 Octop 插件包络里的渲染器名。 */
+export function octopUiRenderer(result: unknown): string | undefined {
+  const payload = parseJsonObject(result);
+  const hint = payload?.octop_ui;
+  if (!isPlainObject(hint) || typeof hint.renderer !== "string") return undefined;
+  const renderer = hint.renderer.trim();
+  return renderer || undefined;
+}
+
+/** 渲染前解包 Octop 插件的 `octop_ui` 包络，与上游 `data` 语义对齐。 */
+export function unwrapOctopUi(result: unknown): unknown {
+  const payload = parseJsonObject(result);
+  if (!payload || !octopUiRenderer(payload)) return result;
+  if ("data" in payload) return payload.data;
+  return result;
+}
+
 /** 普通对象判定：数组、null、Date 之类都不算「键值对」。 */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null) return false;
@@ -313,11 +341,13 @@ export function ToolResultView({
 }: ToolResultViewProps): JSX.Element {
   const {t} = usePreferences();
   const meta = usePluginUiMeta(tool);
+  const effectiveRenderer = renderer || octopUiRenderer(result);
+  const pluginResult = unwrapOctopUi(result);
   // 自带前端的插件注册时只存 ui_entry、不存 renderer，结果里的 renderer 是空串。
   // 约定渲染器名 = 插件名（= 工具名），所以这里用 tool 兜底；
   // 插件没注册同名渲染器时仍然拿不到组件，退回内置渲染器，行为不变。
-  const PluginView = usePluginRenderer(tool, meta, renderer || tool);
-  const name = resolveToolRenderer(renderer);
+  const PluginView = usePluginRenderer(tool, meta, effectiveRenderer || tool);
+  const name = resolveToolRenderer(effectiveRenderer);
   const failed = status === "failed" || status === "denied";
   const core = CORE_RENDERERS[tool];
   const failure = failed ? (
@@ -343,7 +373,7 @@ export function ToolResultView({
       <div className="tool-result">
         {failure}
         <PluginUiBoundary fallback={<JsonView result={result} />}>
-          <PluginView result={result} tool={tool} status={status} />
+          <PluginView result={pluginResult} tool={tool} status={status} />
         </PluginUiBoundary>
       </div>
     );

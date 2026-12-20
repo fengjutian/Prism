@@ -18,7 +18,11 @@ from app.schemas.dto import CHAT_ATTACHMENT_MAX_BYTES, MESSAGE_MAX_CHARS, Messag
 from app.services.artifacts.service import artifact_storage_key, can_read_artifact
 from app.services.conversations import attachment_originals
 from app.services.governance import guardrails, sensitivity
-from app.services.knowledge_base.parsing import extract_text
+from app.services.knowledge_base.parsing import (
+    extract_text,
+    is_supported_filename,
+    unsupported_type_error,
+)
 from app.services.storage import get_storage_backend
 from app.services.storage.binary_guard import assert_text_readable
 
@@ -143,6 +147,24 @@ def _extract_message_content(payload: MessageCreate) -> PreparedMessage:
                     filename=filename,
                     data=data,
                     content_type=image_type,
+                )
+            )
+            continue
+
+        if not is_supported_filename(filename):
+            if not attachment_originals.enabled():
+                raise unsupported_type_error(filename)
+            # 非文本/图片附件不解析内容；保留原件并在消息里占位，避免把二进制
+            # 当文本塞进上下文。下载仍走会话附件的原件接口。
+            content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+            blocks.append(
+                f"[Attachment: {filename}]\n[Binary attachment; original retained]\n[/Attachment]"
+            )
+            prepared_attachments.append(
+                PreparedAttachment(
+                    filename=filename,
+                    data=data,
+                    content_type=content_type,
                 )
             )
             continue

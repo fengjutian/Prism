@@ -21,6 +21,8 @@ from app.schemas.knowledge import (
     KnowledgeGraphAliasRead,
     KnowledgeGraphAliasSuggestion,
     KnowledgeGraphCommunityRead,
+    KnowledgeGraphCoreferenceGroup,
+    KnowledgeGraphCoreferenceRequest,
     KnowledgeGraphEntityDetail,
     KnowledgeGraphJobRead,
     KnowledgeGraphSearchRequest,
@@ -31,7 +33,7 @@ from app.schemas.knowledge import (
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac
-from app.services.knowledge_base import graph, graph_aliases, graph_reports
+from app.services.knowledge_base import graph, graph_aliases, graph_coref, graph_reports
 
 router = APIRouter(prefix="/api/v1", tags=["knowledge"], dependencies=[Depends(get_principal)])
 
@@ -233,6 +235,27 @@ def preview_graph_alias(
         canonical_name=payload.canonical_name,
         principal=principal,
     )
+
+
+@router.post(
+    "/knowledge-bases/{base_id}/graph/coreference/suggest",
+    response_model=list[KnowledgeGraphCoreferenceGroup],
+    responses=_ERRORS,
+)
+async def suggest_graph_coreference(
+    base_id: str,
+    payload: KnowledgeGraphCoreferenceRequest,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    _base(db, principal, base_id, "read")
+    groups = await graph_coref.suggest_groups(
+        db,
+        base_id,
+        principal=principal,
+        model=payload.model,
+    )
+    return [KnowledgeGraphCoreferenceGroup.model_validate(group) for group in groups]
 
 
 @router.post(

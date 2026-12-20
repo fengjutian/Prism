@@ -256,6 +256,23 @@ def test_chat_image_attachment_still_goes_to_vision_branch():
     assert "[Image: pixel.png]" in prepared.content
 
 
+def test_chat_unsupported_binary_is_retained_only_when_originals_enabled(monkeypatch):
+    monkeypatch.setattr(settings, "chat_attachment_keep_originals", True)
+    payload = MessageCreate(
+        content="",
+        attachments=[_attachment("archive.bin", b"\x00\x01\x02binary")],
+    )
+    prepared = asyncio.run(prepare_message_content(payload))
+    assert prepared.attachments[0].text == ""
+    assert prepared.attachments[0].content_type == "application/octet-stream"
+    assert "Binary attachment; original retained" in prepared.content
+
+    monkeypatch.setattr(settings, "chat_attachment_keep_originals", False)
+    with pytest.raises(AppError) as excinfo:
+        asyncio.run(prepare_message_content(payload))
+    assert excinfo.value.status_code == 415
+
+
 def test_chat_image_with_wrong_magic_is_still_415():
     """格式与扩展名不符仍然是 415（既有语义不变）。"""
     payload = MessageCreate(content="", attachments=[_attachment("image.png", b"image")])

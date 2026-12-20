@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.error_handlers import register_exception_handlers
 from app.api.middleware import RequestContextMiddleware
+from app.api.openapi_meta import install_openapi_metadata
 from app.api.router import register_routers
 from app.core.config import settings
 from app.core.version import API_VERSION
@@ -33,3 +34,6 @@ register_routers(app)
 @app.get("/health")
 def health():
     return {"status": "ok", "version": API_VERSION}
+
+
+install_openapi_metadata(app)

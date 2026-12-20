@@ -61,9 +61,10 @@
 |---|---|---|---|---|---|
 | 数据图表 | `office.exec` 调 `render_chart.py` | 执行器（Office 镜像 + `CHARTS=on`） | 禁 | 随镜像 | ✅ 已实现 |
 | 示意图 | 待定（Graphviz） | 执行器 | 禁 | — | 📋 未做 |
-| 生成式图片 | `media.generate_image` | 后端进程 → provider | 白名单 | 关 | 📋 未做 |
-| 幻灯片成片 | `video.slideshow` | 后端（ffmpeg） | 禁 | 关 | 📋 未做 |
-| 生成式视频 | `media.generate_video` | 后端 → provider，异步 | 白名单 | 关 | 📋 未做 |
+| 生成式图片 | `media.generate_image` | 后端进程 → provider | 白名单 | 关 | ✅ 已实现 |
+| 幻灯片成片 | `video.slideshow` | 后端（ffmpeg） | 禁 | 关 | ✅ 已实现 |
+| 生成式视频 | `media.generate_video` | 后端 → provider，异步 | 白名单 | 关 | ✅ 已实现 |
+| 生成式音频 | `media.generate_audio` | 后端进程 → provider | 白名单 | 关 | ✅ 已实现 |
 
 **为什么图表不是一条新工具**：`office.exec` 已经能跑容器里的 python，产物照样落
 `/workspace/output/` 被收集、照样过策略/配额/审计。新增 `chart.render` 只会多出一片治理面，
@@ -291,7 +292,11 @@ POST 提交 → 立即返回 job_id（不占工具调用）
 `POST/GET /videos/generations`，只接受 `b64_json`；后台 worker 轮询并在完成后把视频登记为产物）。
 需要配置 `MEDIA_VIDEO_BASE_URL` / `MEDIA_VIDEO_API_KEY` / `MEDIA_VIDEO_MODEL`。
 
-**未做**：无（生成式视频链路已具备；实际 provider 需按上述两接口适配）。
+**已补**：`media.generate_audio`（OpenAI 兼容 `POST /audio/speech`，支持 mp3/wav/opus/aac/flac，
+生成结果登记为产物；未配置 `MEDIA_AUDIO_BASE_URL` / `MEDIA_AUDIO_API_KEY` / `MEDIA_AUDIO_MODEL`
+时不注册）。
+
+**未做**：无（生成式图片/视频/音频链路已具备；实际 provider 需按上述接口适配）。
 
 体积账：`CHARTS=on` 会多装 matplotlib（约 +120 MB）。默认关，因为它只服务图表这一类任务；
 不开时 `--check` 会明确说"镜像没开图表能力"，技能要求此时退回原生图表而不是手写 matplotlib。

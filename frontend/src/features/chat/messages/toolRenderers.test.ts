@@ -2,7 +2,12 @@ import {afterEach, beforeAll, describe, expect, it, vi} from "vitest";
 import {act, createElement} from "react";
 import {createRoot} from "react-dom/client";
 import {PreferencesProvider} from "../../../preferences/Preferences";
-import {resolveToolRenderer, ToolResultView} from "./toolRenderers";
+import {
+  octopUiRenderer,
+  resolveToolRenderer,
+  ToolResultView,
+  unwrapOctopUi,
+} from "./toolRenderers";
 
 // 只替换「插件目录 / 渲染器注册表」，其余行为用真实实现。
 // 这个 mock 的核心是：renderer 为空时，ToolResultView 必须按工具名去查插件渲染器。
@@ -71,6 +76,29 @@ afterEach(async () => {
     });
   }
   document.body.innerHTML = "";
+});
+
+describe("octop_ui envelope", () => {
+  it("reads renderer and unwraps data from an object envelope", () => {
+    const result = {octop_ui: {renderer: "chart_card", version: 1}, data: {title: "收入"}};
+    expect(octopUiRenderer(result)).toBe("chart_card");
+    expect(unwrapOctopUi(result)).toEqual({title: "收入"});
+  });
+
+  it("parses a JSON string envelope", () => {
+    const result = JSON.stringify({
+      octop_ui: {renderer: "chart_card"},
+      data: {title: "成本"},
+    });
+    expect(octopUiRenderer(result)).toBe("chart_card");
+    expect(unwrapOctopUi(result)).toEqual({title: "成本"});
+  });
+
+  it("leaves non-envelope results untouched", () => {
+    const result = {data: {title: "plain"}};
+    expect(octopUiRenderer(result)).toBeUndefined();
+    expect(unwrapOctopUi(result)).toBe(result);
+  });
 });
 
 describe("resolveToolRenderer", () => {

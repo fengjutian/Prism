@@ -475,3 +475,14 @@ class KnowledgeGraphAliasPreview(BaseModel):
     existing_alias: bool = False
     existing_canonical_key: str = ""
     would_create_cycle: bool = False
+
+
+class KnowledgeGraphCoreferenceRequest(BaseModel):
+    model: str = Field(default="", max_length=120)
+
+
+class KnowledgeGraphCoreferenceGroup(BaseModel):
+    canonical_name: str
+    canonical_key: str
+    alias_names: list[str] = []
+    alias_keys: list[str] = []

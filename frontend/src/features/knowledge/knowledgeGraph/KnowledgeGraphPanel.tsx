@@ -1,4 +1,4 @@
-﻿import {Alert, Button, Card, Empty, Form, Input, Progress, Statistic, Tabs, Tag} from "@prism/ui";
+import {Alert, Button, Card, Empty, Form, Input, Progress, Statistic, Tabs, Tag} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -347,7 +347,8 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
                                 <article key={community.id} className="knowledge-graph-community">
                                   <strong>{community.title}</strong>
                                   <small className="muted">
-                                    {community.kind} · {community.sensitivity || "L1"}
+                                    {community.kind} · L{community.level ?? 1} ·{" "}
+                                    {community.sensitivity || "L1"}
                                   </small>
                                   <p>{community.summary}</p>
                                 </article>
@@ -458,6 +459,7 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
                           <strong>{community.title}</strong>
                           <small className="muted">
                             {t("实体 {0} · 关系 {1}", community.entity_count, community.relation_count)}
+                            {community.level ? ` · L${community.level}` : ""}
                             {community.sensitivity ? ` · ${community.sensitivity}` : ""}
                           </small>
                           <p>{community.summary}</p>

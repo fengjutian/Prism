@@ -70,6 +70,8 @@ class Community:
     document_ids: frozenset[str]
     chunk_ids: frozenset[str]
     sensitivity: str
+    level: int = 1
+    parent_key: str = "global"
 
 
 def _model_name() -> str:
@@ -93,7 +95,14 @@ def _union(parent: dict[str, str], left: str, right: str) -> None:
         parent[right_root] = left_root
 
 
-def detect_communities(db: Session, base_id: str) -> list[Community]:
+def _detect_communities_at(
+    db: Session,
+    base_id: str,
+    *,
+    min_strength: float | None,
+    level: int,
+    parent_keys: dict[str, str] | None,
+) -> list[Community]:
     entity_rows = list(
         db.execute(
             select(
@@ -112,6 +121,10 @@ def detect_communities(db: Session, base_id: str) -> list[Community]:
     relation_rows = list(
         db.scalars(select(KnowledgeGraphRelation).where(KnowledgeGraphRelation.knowledge_base_id == base_id)).all()
     )
+    if min_strength is not None:
+        relation_rows = [
+            relation for relation in relation_rows if relation.strength >= min_strength
+        ]
     document_levels = {
         row.id: row.sensitivity
         for row in db.execute(
@@ -171,6 +184,12 @@ def detect_communities(db: Session, base_id: str) -> list[Community]:
             chunk_ids.update(entity_chunks.get(key, set()))
         community_key = hashlib.sha256("\0".join(keys_sorted).encode()).hexdigest()[:64]
         title = "、".join(item.name for item in members[:3])
+        parent_key = "global"
+        if parent_keys:
+            parent_key = next(
+                (parent_keys[key] for key in keys_sorted if key in parent_keys),
+                "global",
+            )
         communities.append(
             Community(
                 key=community_key,
@@ -196,10 +215,39 @@ def detect_communities(db: Session, base_id: str) -> list[Community]:
                 sensitivity=sensitivity.max_level(
                     *(document_levels.get(document_id) for document_id in document_ids)
                 ),
+                level=level,
+                parent_key=parent_key,
             )
         )
     communities.sort(key=lambda item: (-len(item.relations), -len(item.entities), item.key))
     return communities[:MAX_COMMUNITIES]
+
+
+def detect_communities(db: Session, base_id: str) -> list[Community]:
+    coarse = _detect_communities_at(
+        db,
+        base_id,
+        min_strength=None,
+        level=1,
+        parent_keys=None,
+    )
+    if not coarse:
+        return []
+    parent_keys = {
+        entity_key: community.key
+        for community in coarse
+        for entity_key in community.entity_keys
+    }
+    fine = _detect_communities_at(
+        db,
+        base_id,
+        min_strength=float(settings.knowledge_graph_fine_edge_threshold),
+        level=2,
+        parent_keys=parent_keys,
+    )
+    coarse_keys = {community.key for community in coarse}
+    fine = [community for community in fine if community.key not in coarse_keys]
+    return coarse + fine
 
 
 def _fallback_community(community: Community) -> str:
@@ -340,6 +388,8 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
     summaries: list[tuple[Community, str]] = []
     entity_total = 0
     relation_total = 0
+    coarse_entity_total = 0
+    coarse_relation_total = 0
     for community in communities:
         digest = _community_digest(community, model)
         row = existing.get(("community", community.key))
@@ -360,8 +410,8 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
             row.title = community.title
             row.summary = summary
         row.sensitivity = community.sensitivity
-        row.level = 1
-        row.parent_key = _GLOBAL_KEY
+        row.level = community.level
+        row.parent_key = community.parent_key
         row.entity_keys = sorted(community.entity_keys)
         row.document_ids = sorted(community.document_ids)
         row.chunk_ids = sorted(community.chunk_ids)
@@ -371,6 +421,9 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
         summaries.append((community, summary))
         entity_total += len(community.entities)
         relation_total += len(community.relations)
+        if community.level == 1:
+            coarse_entity_total += len(community.entities)
+            coarse_relation_total += len(community.relations)
         job.processed_documents += 1
         job.entity_count = entity_total
         job.relation_count = relation_total
@@ -401,8 +454,8 @@ async def process_community_job(db: Session, job: KnowledgeGraphJob) -> dict[str
         {document_id for community in communities for document_id in community.document_ids}
     )
     global_row.chunk_ids = sorted({chunk_id for community in communities for chunk_id in community.chunk_ids})[:60]
-    global_row.entity_count = entity_total
-    global_row.relation_count = relation_total
+    global_row.entity_count = coarse_entity_total
+    global_row.relation_count = coarse_relation_total
     global_row.input_digest = global_digest
 
     keep = {("community", community.key) for community in communities}

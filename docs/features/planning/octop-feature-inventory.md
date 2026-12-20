@@ -106,7 +106,7 @@
 | 工具注册 + JSON Schema 校验 | `infra/agents/plugins`、`api/routers/agent_tools` | ✅ |
 | 服务端策略（deny-by-default）+ 审计 | `infra/agents/security/policy_store.py`、`tool_guard_rules.py` | ✅ |
 | 插件系统 + 插件市场 + 插件 UI 渲染宿主 | `infra/agents/plugins`（8 文件）、仓根 `plugins/`（6 个 demo 插件，原 `bundled/` 26 个已移出主仓）、dashboard `toolRenderers` | ✅ 协议 + 市场（本地目录 + 平台超管安装）+ 白名单渲染宿主，见 [plugin-protocol.md](../tools/plugin-protocol.md) |
-| Octop UI 渲染协议（`octop_ui.renderer`） | 原 26 个内置插件（v1.0.3b9 已移出主仓） | ❌ 上游协议未对标（我们用的是自己的白名单渲染宿主） |
+| Octop UI 渲染协议（`octop_ui.renderer`） | 原 26 个内置插件（v1.0.3b9 已移出主仓） | ✅ 兼容层已做：工具结果里的 `octop_ui.renderer` 可驱动插件渲染器，`data` 解包后交给渲染器；后端/前端测试覆盖 |
 | MCP 客户端 | `api/routers/internal_mcp`、`infra/connectors` MCP builders | ✅（stdio + streamable-http，连接池） |
 | MCP 服务器管理 / 市场 | `infra/connectors`（45 文件：catalog、credential、oauth） | ✅ 服务器清单（环境变量 + 已安装取并集）+ 本地目录市场 + **zip 包上传** + 安装/卸载（平台超管）+ **stdio / streamable-http 双传输** + 子进程环境隔离 + 连接池配置指纹，见 [mcp-servers.md](../tools/mcp-servers.md) |
 | 隔离执行器（Docker） | 本项目 `rust-executor`（对标物在 Octop 是 workspace/terminal） | ✅（见 [executor-input-mounts.md](../execution/executor-input-mounts.md)、[executor-network-allowlist.md](../execution/executor-network-allowlist.md)、[executor-streaming-logs.md](../execution/executor-streaming-logs.md)、[executor-sandbox-backends.md](../execution/executor-sandbox-backends.md)） |
@@ -154,7 +154,7 @@
 | 提供商探测 / 预设 | `probe.py`、`presets.py`、`resolved.py` | ✅ [OpenAI-compatible 目录探测](../models/model-discovery.md) + 内置提供商预设清单与 Anthropic 适配器（见 [model-provider-presets.md](../models/model-provider-presets.md)） |
 | 模型能力标记 / 推理力度 | `model_flags.py`、`reasoning.py`、`middleware/reasoning.py` | ✅ 已支持 [模型能力配置与三个推理适配器](../models/model-reasoning.md) + 能力可存进目录库并**可在界面上编辑**（见 [model-provider-presets.md](../models/model-provider-presets.md)）；不做自动探测 |
 | OAuth 登录式提供商（Codex） | `codex_oauth.py`、`codex_apply.py` | ❌ |
-| 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | 🟡 Ollama 调用与下载管理已实现（见 [local-model-ollama.md](../models/local-model-ollama.md) / [ollama-model-management.md](../models/ollama-model-management.md)）；**[ONNX 嵌入接入层](../models/onnx-embedding-backend.md)** 与**模型目录管理已做**（扫描 / 校验 / 按名字选中 / 平台超管删除，见 §3.6）；**受控目录下载已做**（仅精选模型，worker 默认关），模型文件仍不入仓库；真实推理需模型文件，可由目录下载或部署方自带 ≥90MB 文件；独立 ONNX 推理服务未做 |
+| 本地模型：ONNX 目录/下载/服务 | `onnx_catalog.py`、`onnx_download.py`、`onnx_service.py`、`api/routers/onnx_models` | ✅ Ollama 调用与下载管理已实现（见 [local-model-ollama.md](../models/local-model-ollama.md) / [ollama-model-management.md](../models/ollama-model-management.md)）；**[ONNX 嵌入接入层](../models/onnx-embedding-backend.md)**、模型目录管理、受控目录下载与独立推理接口 `/api/v1/onnx/status`、`/api/v1/onnx/embeddings` 已做；模型文件仍不入仓库 |
 | Ollama 模型管理 | `api/routers/ollama_models`、`ollama_download_store` | ✅ 调用（NDJSON + 工具调用）+ 模型下载/目录管理（见 [ollama-model-management.md](../models/ollama-model-management.md)） |
 
 ## 8. 网关与多渠道
@@ -163,7 +163,7 @@
 |---|---|---|
 | 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | ✅ HTTP + SSE + **[WS 网关](../integrations/ws-gateway.md)**（默认关闭；含 Origin 校验与前端接入，SSE 仍是主通道）+ **上游路由**（见 [ai-gateway.md](../models/ai-gateway.md)） |
 | IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | ✅ 钉钉 / 企业微信 / 微信公众号文本接入（见 [multi-channel-gateway.md](../integrations/multi-channel-gateway.md)）；个人微信与富媒体不做 |
-| 机器人创建器 | `gateway/bot_creators` | ❌ |
+| 机器人创建器 | `gateway/bot_creators` | 🟡 后端起会话/完成创建/手动凭据链路已做；安装 `lark-oapi` 时可走扫码创建，未安装时回退手动创建；缺前端创建向导 |
 | 斜杠命令 | `gateway/slash`、`api/routers/slash` | ✅ [聊天页支持 /help 和 /new](../conversations/chat-slash-commands.md) + **服务端命令目录**（9 条只读命令，`GET /slash/commands` + 服务端执行）+ **多渠道分发与结果卡片**（见 [slash-commands.md](../conversations/slash-commands.md)） |
 | HITL 审批流 | `gateway/hitl` | ✅（见 [hitl.md](../workflows/hitl.md)） |
 
@@ -198,9 +198,9 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 语音 STT / TTS | `infra/voice`、`api/routers/voice` | ❌ |
-| 媒体生成（图片等） | `api/routers/media_generation`、`agents/settings/media_generation.py` | ❌ |
-| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | 🟡 支持[聊天文档与视觉图片附件](../conversations/chat-attachments.md)，**原件默认保留**并可随会话权限下载；**知识库文档的原件保留已做**（保留 / 按权限下载 / 删除清理 / 重新索引时回灌，见 [knowledge-originals.md](../knowledge/knowledge-originals.md)，默认关） |
+| 语音 STT / TTS | `infra/voice`、`api/routers/voice` | 🟡 `/api/v1/voice/transcribe`、`/synthesize`、状态接口与 `voice.transcribe` 工具已做；缺实时流式、语音 provider 管理与前端录音入口 |
+| 媒体生成（图片等） | `api/routers/media_generation`、`agents/settings/media_generation.py` | ✅ `media.generate_image`（图片）、异步 `media.generate_video`（视频）、`media.generate_audio`（语音）均已实现；未配置 provider 时不注册；见 [visual-and-video.md](../tasks/visual-and-video.md) |
+| 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | ✅ 支持[聊天文档、视觉图片与任意二进制附件](../conversations/chat-attachments.md)，**原件默认保留**并可随会话权限下载；非文本附件在开启原件保留时以原件形式保存；**知识库文档原件保留已做**（保留 / 按权限下载 / 删除清理 / 重新索引时回灌，见 [knowledge-originals.md](../knowledge/knowledge-originals.md)） |
 | 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | ✅ 隔离执行器 + [受控命令控制台与终端会话](../tools/terminal.md)（白名单命令、逐条审计、会话工作区有 TTL；不是任意 shell） |
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
@@ -222,10 +222,10 @@
 |---|---|---|
 | 国际化 i18n | `src/octop/i18n`、`api/routers/i18n` | ✅ 前端支持简体中文、英文及本地语言偏好；**后端错误文案也按语言翻译**（服务端偏好 > `Accept-Language` > 中文，规则引擎 + 机器翻译词表，默认关闭，见 [server-i18n.md](../operations/server-i18n.md)） |
 | CLI（repl + 命令集） | `src/octop/cli`（commands / repl / support） | ✅（见 [sdk-cli.md](../integrations/sdk-cli.md)：零依赖 Python SDK + `agent-platform` 命令） |
-| OpenAPI 元数据定制 | `api/openapi_meta.py` | 🟡 有 `/openapi.json` 测试 |
+| OpenAPI 元数据定制 | `api/openapi_meta.py` | ✅ 标签描述、API 说明、操作摘要补齐；`/openapi.json` 契约测试覆盖标签描述与摘要完整性 |
 | 管理员后台 | `api/routers/admin` | ✅ 平台超管跨租户控制台（概览 / 租户 / 成员 / 密钥 / 审计 / 租户启停 + 前端控制台页），见 [admin-console.md](../governance/admin-console.md) |
 | 偏好设置 | `api/routers/preferences` | ✅ 个人偏好按「租户 + 身份」存服务端 + 前端远端同步与设置页，见 [preferences.md](../client/preferences.md) |
-| 专家目录 / 技能包安装等其余路由 | 见 §0 的 99 个路由文件 / 693 个端点 | ❌（专家目录与技能包安装都已做，见上；缺的是 Octop 那 99 个路由文件里的其余几条） |
+| 专家目录 / 技能包安装等其余路由 | 见 §0 的 99 个路由文件 / 693 个端点 | ✅ 已审计：能力由资源化路由覆盖，不复制扁平文件布局；映射见 [octop-flat-route-map.md](octop-flat-route-map.md)；剩余具体能力归入 ACP / cloud / TLS 等独立缺口 |
 
 ---
 
@@ -233,9 +233,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 67 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、**上下文 token 分项**、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）** 等 |
-| 🟡 部分 | 5 | **机制有、内容或末期没跟完**：连接器（机制全做完，catalog 10 条 vs 对方 36 个）、浏览器（P3 的 record-replay 与代理出口）、文件上传与原文件管理、ONNX 真实推理（目录下载已做，推理需模型文件）、OpenAPI 元数据定制 |
-| ❌ 没有 | 10 | 语音 STT/TTS、媒体生成、远程桌面、远程 Android、ACP、主动关怀、机器人创建器、`octop_ui` 渲染协议、Codex OAuth、其余扁平路由 |
+| ✅ 已有 | 73 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、**上下文 token 分项**、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）**、**文件上传/原件、ONNX 独立推理、媒体生成、OpenAPI 元数据、Octop UI 渲染协议、扁平路由等价覆盖**等 |
+| 🟡 部分 | 4 | **机制有、内容或末期没跟完**：连接器（机制全做完，catalog 10 条 vs 对方 36 个）、浏览器（P3 的 record-replay 与代理出口）、语音（STT/TTS 已做，缺实时/Provider 管理/前端录音）、机器人创建器（后端手动/扫码框架已做，缺前端向导） |
+| ❌ 没有 | 5 | 远程桌面、远程 Android、ACP、主动关怀、Codex OAuth |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 > 三行（✅ / 🟡 / ❌）必须齐全——缺一行会让 `--strict` 的合计比对直接跳过，
@@ -262,9 +262,9 @@
 
 **第二层：需要新基础设施或外部服务（尚未做）**
 
-- 多渠道网关：**钉钉 / 企业微信 / 微信公众号文本接入已完成**（见 [multi-channel-gateway.md](../integrations/multi-channel-gateway.md)）；个人微信（无官方协议）、Slack、富媒体与机器人创建器仍属本层
-- 语音 STT/TTS（模型文件或云 API）
-- 本地模型 ONNX / Ollama（需要模型下载与运行时）
+- 多渠道网关：**钉钉 / 企业微信 / 微信公众号文本接入已完成**（见 [multi-channel-gateway.md](../integrations/multi-channel-gateway.md)）；个人微信（无官方协议）、Slack、富媒体仍属本层；机器人创建器已提供后端手动/扫码框架
+- 语音 STT/TTS：基础接口与工具已做，实时流式、Provider 管理与前端录音仍属本层
+- 本地模型 ONNX / Ollama：模型下载、目录管理与独立推理已做
 - 对象存储 / 自更新（需要外部存储与发布通道）
 - 远程桌面 / Android / 浏览器（需要目标设备与网络）
 - 连接器市场 / OAuth 集成（需要各家开发者凭据）：📋 已立项，设计稿见 [connectors.md](../integrations/connectors.md)
@@ -308,7 +308,7 @@
 | 生态 | 插件市场与 UI 渲染宿主 / 技能包与 SkillHub / 扫描件 OCR | ✅ 完成 |
 | 平台化 | 管理员后台 / 偏好设置 / MCP 服务器管理 / 存储后端抽象 / 二进制守卫与图片中间件 | ✅ 完成 |
 | 安全 | 资源级授权 ABAC（[abac.md](../governance/abac.md)）/ 按工具调用配额（[tool-call-quota.md](../governance/tool-call-quota.md)）/ 审计外部锚定（[audit-anchoring.md](../governance/audit-anchoring.md)）/ 用户组与按组共享（[user-groups.md](../governance/user-groups.md)） | ✅ 完成 |
-| 渠道 | 钉钉 / 企业微信 / 微信公众号文本接入（验签、去重、主动推送、配置加密） | ✅ 完成（个人微信、富媒体、机器人创建器不做） |
+| 渠道 | 钉钉 / 企业微信 / 微信公众号文本接入（验签、去重、主动推送、配置加密） | ✅ 完成（个人微信、富媒体不做；机器人创建器后端框架已做，缺前端向导） |
 | 计划 V1.1 | 审批超时 / 多级审批、专家头像、表达式增强 + 沙箱脚本节点 | ✅ 全部已实现（见 [hitl.md](../workflows/hitl.md)、[agent-avatars.md](../agents/agent-avatars.md)、[workflow-expressions-and-script.md](../workflows/workflow-expressions-and-script.md)） |
 | V1.0 | Agent Studio（单 Agent 工作台：配置 / 真实预览 / 发布） | ✅ 已实现，见 [agent-studio.md](../agents/agent-studio.md) |
 | 计划 V1.2 | 专家市场发布、通用流程引擎、impersonation、语义缓存、Prompt 防火墙 | ✅ 全部已实现，逐项状态见 [planned-backlog.md](planned-backlog.md) §0 |

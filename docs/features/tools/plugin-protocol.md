@@ -474,3 +474,22 @@ UI 是单文件 ESM、技能头能解析）。设计取舍见
   （`http_request` / `webhook_send` 用 `dry_run`，保持离线）、UI 入口是单文件 ESM、技能头能解析
   （`backend/tests/integrations/test_builtin_plugins.py`）。
 
+## Octop `octop_ui` 兼容层
+
+工具结果可以是 Octop 风格的 JSON 包络：
+
+```json
+{
+  "octop_ui": {"renderer": "chart_card", "version": 1},
+  "data": {"title": "收入"},
+  "text": "..."
+}
+```
+
+后端从 `octop_ui.renderer` 取渲染器名，随 `tool.result` 事件发给前端；工具定义里的
+`config.renderer` 仍然优先。前端 `ToolResultView` 用同一个包络选插件渲染器，并把 `data`
+解包后传给 `PluginRenderer`，与 Octop 上游语义一致；没有 `data` 时保留原始结果。
+对象和 JSON 字符串两种形态都支持。实现见
+`backend/app/services/tooling/core/gateway.py` 与
+`frontend/src/features/chat/messages/toolRenderers.tsx`。
+

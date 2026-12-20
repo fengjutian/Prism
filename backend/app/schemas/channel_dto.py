@@ -98,3 +98,40 @@ class ChannelPushRequest(BaseModel):
 
     external_user_id: str = Field(min_length=1, max_length=120)
     text: str = Field(min_length=1, max_length=30000)
+
+
+class BotCreatorProviderRead(BaseModel):
+    platform: str
+    label: str
+    qr_available: bool
+    manual_required: bool
+    setup_url: str
+    steps: list[str] = []
+
+
+class BotCreatorSessionCreate(BaseModel):
+    platform: str = Field(default="feishu", max_length=20)
+
+
+class BotCreatorSessionRead(BaseModel):
+    id: str
+    platform: str
+    status: str
+    qr_url: str = ""
+    expire_in: int = 0
+    error: str = ""
+    app_id: str = ""
+    has_app_secret: bool = False
+    channel_id: str = ""
+    events: list[str] = []
+    setup_url: str = ""
+    steps: list[str] = []
+
+
+class BotCreatorComplete(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    enabled: bool = True
+    encrypt_key: str = ""
+    verification_token: str = ""
+    app_id: str = ""
+    app_secret: str = ""

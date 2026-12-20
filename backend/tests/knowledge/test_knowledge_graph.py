@@ -23,6 +23,7 @@ from app.services.identity.tenants import create_membership
 from app.services.knowledge_base import (
     graph,
     graph_aliases,
+    graph_coref,
     graph_extract,
     graph_reports,
     graph_worker,
@@ -639,6 +640,62 @@ def test_community_summaries_are_sensitivity_filtered_and_injected(client, monke
     assert "机密项目社区摘要" not in low.text
 
 
+def test_community_job_builds_multilevel_communities(client, monkeypatch):
+    base = _create_base(client)
+    _add_doc(client, base["id"], content="甲方需要乙方，乙方关联丙方。")
+
+    async def extract(db, *, model, filename, ordinal, text):
+        return graph_extract.ChunkGraph(
+            ordinal=ordinal,
+            entities=(
+                graph_extract.ChunkEntity(name="甲方", type="org", description=""),
+                graph_extract.ChunkEntity(name="乙方", type="org", description=""),
+                graph_extract.ChunkEntity(name="丙方", type="org", description=""),
+            ),
+            relations=(
+                graph_extract.ChunkRelation(
+                    source="甲方", target="乙方", label="需要", strength=9
+                ),
+                graph_extract.ChunkRelation(
+                    source="乙方", target="丙方", label="关联", strength=5
+                ),
+            ),
+        )
+
+    with SessionLocal() as db:
+        job = graph.enqueue_graph_job(db, base["id"])
+        db.commit()
+        job_id = job.id
+        tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
+    assert asyncio.run(
+        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=extract)
+    )["status"] == "succeeded"
+    with SessionLocal() as db:
+        job = graph.enqueue_community_job(db, base["id"])
+        db.commit()
+        community_job_id = job.id
+
+    async def fake_community(db, *, model, community):
+        return f"摘要：{community.title}"
+
+    async def fake_global(db, *, model, communities, summaries):
+        return "全局摘要"
+
+    monkeypatch.setattr(graph_reports, "summarize_community", fake_community)
+    monkeypatch.setattr(graph_reports, "summarize_global", fake_global)
+    assert asyncio.run(
+        graph_worker.process_graph_job(community_job_id, tenant_id=tenant_id)
+    )["status"] == "succeeded"
+
+    with SessionLocal() as db:
+        rows = graph_reports.list_communities(db, base["id"])
+        assert {row.level for row in rows} == {0, 1, 2}
+        coarse = {row.community_key for row in rows if row.level == 1}
+        fine = [row for row in rows if row.level == 2]
+        assert fine
+        assert all(row.parent_key in coarse for row in fine)
+
+
 def test_community_job_reuses_unchanged_summaries(client, monkeypatch):
     base, _job = _build_and_process(client)
     calls = {"community": 0, "global": 0}
@@ -711,6 +768,45 @@ def test_graph_search_respects_label_filter_and_vector_linking(client, monkeypat
     with SessionLocal() as db:
         linked = graph.graph_search(db, base["id"], "预算控制", limit=8)
         assert "预算管理 -> 需要 -> 财务复核" in "\n".join(linked["facts"])
+
+
+def test_coreference_parser_filters_unknown_names():
+    names = {"甲方公司": "甲方公司", "甲方": "甲方", "乙方公司": "乙方公司"}
+    groups = graph_coref._parse_groups(
+        '[{"canonical": "甲方公司", "aliases": ["甲方", "不存在"]}]',
+        names,
+    )
+    assert groups == [
+        {
+            "canonical_key": "甲方公司",
+            "canonical_name": "甲方公司",
+            "alias_keys": ["甲方"],
+            "alias_names": ["甲方"],
+        }
+    ]
+
+
+def test_coreference_api_returns_model_groups(client, monkeypatch):
+    base, _job = _build_and_process(client)
+
+    async def fake_groups(db, base_id, *, principal=None, model=""):
+        return [
+            {
+                "canonical_key": "预算管理",
+                "canonical_name": "预算管理",
+                "alias_keys": ["预算"],
+                "alias_names": ["预算"],
+            }
+        ]
+
+    monkeypatch.setattr(graph_coref, "suggest_groups", fake_groups)
+    response = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/graph/coreference/suggest",
+        json={"model": "test-model"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()[0]["canonical_name"] == "预算管理"
+    assert response.json()[0]["alias_names"] == ["预算"]
 
 
 def test_graph_search_api_accepts_hop_and_label_filters(client):

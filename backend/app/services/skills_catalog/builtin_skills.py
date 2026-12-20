@@ -44,7 +44,9 @@ from app.services.tooling.builtin.current_time import ensure_current_time_tool
 from app.services.tooling.builtin.delivery import ensure_deliver_tool
 from app.services.tooling.builtin.git import ensure_git_tools
 from app.services.tooling.builtin.media import ensure_media_tools
+from app.services.tooling.builtin.media_audio import ensure_media_audio_tools
 from app.services.tooling.builtin.media_video import ensure_media_video_tools
+from app.services.tooling.builtin.voice import ensure_voice_tools
 from app.services.tooling.builtin.skills import ensure_skill_tools
 from app.services.tooling.builtin.todos import ensure_todo_tool
 from app.services.tooling.builtin.video import ensure_video_tools
@@ -234,8 +236,12 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         ensure_web_tools(db)
         # 生成式图片：只有配置了图片 provider 才注册。
         ensure_media_tools(db)
+        # 生成式音频：配置了音频 provider 才注册。
+        ensure_media_audio_tools(db)
         # 生成式视频：配置了视频 provider 才注册（generate + status）。
         ensure_media_video_tools(db)
+        # 语音转写：配置了 STT provider 才注册。
+        ensure_voice_tools(db)
         # 幻灯片视频：后端能力，缺少 ffmpeg 时调用会明确报错。
         ensure_video_tools(db)
         # 时间工具：每次都该有，且星期由平台算好（移植自 octop-harness）。

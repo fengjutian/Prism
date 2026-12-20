@@ -3,9 +3,6 @@ import {useEffect, useId, useState} from "react";
 import {usePreferences} from "../../../preferences/Preferences";
 
 const IMAGE_SUFFIXES = new Set([".png", ".jpg", ".jpeg", ".webp"]);
-const DOCUMENT_SUFFIXES = ".txt,.md,.markdown,.csv,.log,.rst,.html,.htm,.pdf,.docx,.xlsx";
-const ALL_SUFFIXES = [DOCUMENT_SUFFIXES, ...IMAGE_SUFFIXES].join(",");
-const suffixes = new Set(ALL_SUFFIXES.split(","));
 const MAX_FILES = 3;
 const MAX_BYTES = 1024 * 1024;
 
@@ -53,10 +50,6 @@ export function ComposerAttachments({
         onError(t("当前模型未启用图片输入。"));
         return;
       }
-      if (!suffixes.has(suffix(file.name))) {
-        onError(t("不支持此附件类型：{0}", file.name));
-        return;
-      }
       if (!file.size || file.size > MAX_BYTES) {
         onError(t("附件不能为空，且单个文件不能超过 1 MiB。"));
         return;
@@ -91,13 +84,12 @@ export function ComposerAttachments({
       <FilePicker
         multiple
         disabled={disabled || files.length >= MAX_FILES}
-        accept={supportsImages ? ALL_SUFFIXES : DOCUMENT_SUFFIXES}
         onFiles={addFiles}
       >
         {t("添加附件")}
       </FilePicker>
       <span className="attachment-hint muted" id={hintId}>
-        {t(supportsImages ? "支持文档和图片" : "仅支持文档")}
+        {t(supportsImages ? "支持文档、图片和其他附件" : "支持文档和其他附件")}
       </span>
     </section>
   );

@@ -63,6 +63,7 @@ from app.api.v1.identity.profile import router as profile_router
 from app.api.v1.identity.team import router as team_router
 from app.api.v1.identity.tenant import router as tenant_router
 from app.api.v1.identity.user_groups import router as user_groups_router
+from app.api.v1.integrations.bot_creator import router as bot_creator_router
 from app.api.v1.integrations.bridge import router as bridge_router
 from app.api.v1.integrations.bridge_approvals import router as bridge_approvals_router
 from app.api.v1.integrations.channel import router as channel_router
@@ -72,7 +73,9 @@ from app.api.v1.integrations.gateway import router as gateway_router
 from app.api.v1.integrations.internal_gateway import router as internal_gateway_router
 from app.api.v1.integrations.model import router as model_router
 from app.api.v1.integrations.model_download import router as model_download_router
+from app.api.v1.integrations.onnx_service import router as onnx_service_router
 from app.api.v1.integrations.openai_compat import router as openai_compat_router
+from app.api.v1.integrations.voice import router as voice_router
 from app.api.v1.integrations.ws import router as ws_router
 from app.api.v1.knowledge.documents import router as knowledge_documents_router
 from app.api.v1.knowledge.documents_chunks import router as documents_chunks_router
@@ -253,6 +256,8 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(crawler_router)
     app.include_router(model_router)
     app.include_router(model_download_router)
+    app.include_router(onnx_service_router)
+    app.include_router(voice_router)
     app.include_router(backup_router)
 
     # ── 通道与版本 ─────────────────────────────────────────────────────────
@@ -263,6 +268,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(bridge_router)
     app.include_router(bridge_approvals_router)
     app.include_router(channel_admin_router)
+    app.include_router(bot_creator_router)
     app.include_router(channel_webhook_router)
     app.include_router(channel_router)
     # L2 独立网关进程：服务签名鉴权，不进 OpenAPI，默认（无服务凭据）返回 404。

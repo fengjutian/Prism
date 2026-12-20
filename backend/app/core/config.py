@@ -513,6 +513,8 @@ class Settings(BaseSettings):
     # 抽取模型留空时复用 MODEL_NAME。构建会调用模型，显式触发才产生费用。
     knowledge_graph_model: str = ""
     knowledge_graph_tick_seconds: float = 2.0
+    # 多分辨率社区：高于该关系强度的边组成更细的子社区。
+    knowledge_graph_fine_edge_threshold: float = 7.0
     # 精确/模糊实体匹配都没有种子时，是否用当前 embedding 做向量实体链接。
     # 默认关闭，避免把重模型加载带进每次图谱检索。
     knowledge_graph_vector_linking_enabled: bool = False
@@ -622,6 +624,22 @@ class Settings(BaseSettings):
     media_video_timeout_seconds: float = 30.0
     media_video_poll_interval_seconds: float = 10.0
     media_video_max_wait_seconds: float = 1800.0
+    # 生成式音频：OpenAI 兼容 /audio/speech；未配置时**不注册** media.generate_audio。
+    media_audio_base_url: str = ""
+    media_audio_api_key: str = ""
+    media_audio_model: str = "tts-1"
+    media_audio_voice: str = "alloy"
+    media_audio_timeout_seconds: float = 60.0
+    media_audio_max_bytes: int = 20 * 1024 * 1024
+    # 语音能力：STT 走 OpenAI 兼容 /audio/transcriptions，TTS 走 /audio/speech。
+    # 未配置 base_url / api_key 时对应接口返回 503，不注册语音工具。
+    voice_base_url: str = ""
+    voice_api_key: str = ""
+    voice_stt_model: str = "whisper-1"
+    voice_tts_model: str = "tts-1"
+    voice_tts_voice: str = "alloy"
+    voice_timeout_seconds: float = 60.0
+    voice_stt_max_bytes: int = 25 * 1024 * 1024
     # ---- 网页爬虫页面（工作区 /crawler）----
     # 页面是 ``scripts/crawl_site.py`` 的壳：表单参数交给子进程，产物落在
     # CRAWLER_DATA_DIR 下的租户目录。默认开启，但只能写受控目录、不能选任意路径。

@@ -40,7 +40,7 @@
 | 网页爬虫（独立脚本 + 侧栏 `/crawler` 页面：抓取 → 本地 HTML / 文本 / manifest） | ✅ 已实现 | [standalone-crawler.md](tools/standalone-crawler.md) | 本次改动 |
 | 知识库原件保留（下载/清理/重解析的基础） | ✅ 已实现（默认关） | [knowledge-originals.md](knowledge/knowledge-originals.md) | 本次改动 |
 | 跨知识库移动文档与文件夹 | ✅ 已实现（同嵌入模型校验、审计、目录层级保持） | [knowledge-base.md](knowledge/knowledge-base.md#跨知识库移动) | 本次改动 |
-| 知识图谱（实体/关系抽取、图谱检索、构建进度） | ✅ 已实现（片段缓存、自动重建、多跳与过滤、实体详情、全链路敏感度过滤、实体别名/推荐/预览、社区摘要接入检索与引用、增量摘要、力导向画布交互） | [knowledge-base.md](knowledge/knowledge-base.md#知识图谱) | 本次改动 |
+| 知识图谱（实体/关系抽取、图谱检索、构建进度） | ✅ 已实现（片段缓存、自动重建、多跳与过滤、实体详情、全链路敏感度过滤、实体别名/推荐/预览、社区摘要接入检索与引用、增量摘要、力导向画布交互、多分辨率社区、模型指代消解建议、GraphRAG 对照评测） | [knowledge-base.md](knowledge/knowledge-base.md#知识图谱) / [graphrag-evaluation.md](knowledge/graphrag-evaluation.md) | 本次改动 |
 | 用量报表 | ✅ 已实现 | [usage-report.md](operations/usage-report.md) | `6da4f8a` |
 | 计费与成本口径 | ✅ 已实现 | [cost-accounting.md](operations/cost-accounting.md) | 见文档 §5 |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tools/tool-result-offload.md) | `f078685` + `b0788b2` |
@@ -60,15 +60,17 @@
 | 首启向导与 TLS（出厂不再带默认口令） | ✅ Web 与桌面登录入口支持创建首个管理员 | [first-run-setup.md](operations/first-run-setup.md) | 本次改动 |
 | OAuth 授权码登录 / LDAP 登录 | ✅ 已实现（默认关闭） | [oauth-ldap.md](governance/oauth-ldap.md) | 本次改动 |
 | SSO Cookie 会话 + CSRF 防护 | ✅ 已实现（默认关闭；cookie 与 CSRF 同一开关） | [cookie-session.md](governance/cookie-session.md) | 本次改动 |
-| ONNX 嵌入后端（本地语义模型） | ✅ 已实现（默认关；模型文件不入库，受控目录可下载） | [onnx-embedding-backend.md](models/onnx-embedding-backend.md) | 本次改动 |
+| ONNX 嵌入后端（本地语义模型） | ✅ 已实现（默认关；模型文件不入库，受控目录可下载；独立推理接口 `/api/v1/onnx`） | [onnx-embedding-backend.md](models/onnx-embedding-backend.md) | 本次改动 |
+| 语音 STT / TTS | 🟡 基础接口与工具已实现（缺实时流式、Provider 管理与前端录音） | [voice-stt-tts.md](models/voice-stt-tts.md) | 本次改动 |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversations/conversation-fork.md) | `8aa6553` |
 | 会话历史版本化（自动存版 / 手动存版 / 按快照恢复） | ✅ 已实现（默认保留 20 版） | [conversation-versions.md](conversations/conversation-versions.md) | 本次改动 |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](integrations/webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号 / 飞书） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](integrations/multi-channel-gateway.md) | 本次改动 |
+| 机器人创建器 | 🟡 后端创建会话/完成建渠道与手动凭据链路已实现；扫码需可选 `lark-oapi`；缺前端向导 | [bot-creator.md](integrations/bot-creator.md) | 本次改动 |
 | IM 渠道网关独立包 `prism-gateway` | 🚧 P0–P2 已实现（P2 本地测试；compose 未实跑），P3 飞书/mention/注册已接（真实飞书未联调） | [im-gateway-package.md](integrations/im-gateway-package.md) | 本次改动 |
 | L2 网关服务凭据安全评审 | ✅ 第一轮完成：方法/路径绑定、body 上限、no-store、轮换双 key；残留网络策略/mTLS | [im-gateway-security-review.md](integrations/im-gateway-security-review.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](models/local-model-ollama.md) | `dd557ba` |
-| 插件化工具协议 | ✅ 已实现（清单 v2 / 三种 kind / 市场与版本升级 / 每 Agent 配置 / 插件自带前端 / 钩子运行时 / 内置供给 23 个） | [plugin-protocol.md](tools/plugin-protocol.md) | 本次改动 |
+| 插件化工具协议 | ✅ 已实现（清单 v2 / 三种 kind / 市场与版本升级 / 每 Agent 配置 / 插件自带前端 / 钩子运行时 / 内置供给 23 个 / Octop `octop_ui` 包络兼容） | [plugin-protocol.md](tools/plugin-protocol.md) | 本次改动 |
 | 钩子插件（kind=hook） | ✅ 已实现（`before_tool` / `after_tool`，租户级启用，失败放行） | [plugin-hooks.md](tools/plugin-hooks.md) | 本次改动 |
 | 插件扩充第二批（`http_request` / `pii_redact` / `chart_card` / `csv_sql` / `text_diff` / `cron_describe` / `webhook_send` / `ip_calc` / `url_toolkit` / `path_guard`） | ✅ 已实现 | [plugin-expansion-plan.md](tools/plugin-expansion-plan.md) | 本次改动 |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](tools/local-skill-import.md) | `face629` |
@@ -95,7 +97,7 @@
 | 用量报表 XLSX 导出 | ✅ 已实现 | [usage-xlsx-export.md](operations/usage-xlsx-export.md) | `c791b3c` |
 | 工作区搜索 | ✅ 已实现 | [workspace-search.md](knowledge/workspace-search.md) | `4669682` |
 | 产物内容检索 + 全文索引 | ✅ 已实现（产物落盘时建索引；子串召回 + FTS5 召回并存） | [artifact-search.md](execution/artifact-search.md) | 本次改动 |
-| 聊天附件 | ✅ 已实现（默认保留原件，可按会话权限下载） | [chat-attachments.md](conversations/chat-attachments.md) | `94d7d09` + 本次改动 |
+| 聊天附件 | ✅ 已实现（默认保留原件，支持任意二进制原件，可按会话权限下载） | [chat-attachments.md](conversations/chat-attachments.md) | `94d7d09` + 本次改动 |
 | 对话消息区（ChatScope 气泡 + Markdown 渲染 + 头像/时间/生成中状态） | ✅ 已实现 | [chat-messages.md](conversations/chat-messages.md) | 本次改动 |
 | 聊天页斜杠命令 | ✅ 已实现 | [chat-slash-commands.md](conversations/chat-slash-commands.md) | `f280186` |
 | Office 文档解析 | ✅ 已实现 | [office-knowledge-import.md](knowledge/office-knowledge-import.md) | `48c7bdf` |
@@ -147,7 +149,7 @@
 | 企业任务总纲（四个任务的共用底座与分阶段） | ✅ P0–P3 已实现（任务入口与会话级任务预算已补） | [enterprise-tasks.md](tasks/enterprise-tasks.md) | 本次改动 |
 | 写文档任务（体裁层技能 + 模板 + 分次续写 + 校验三段） | ✅ P0 已实现，P1 已补（上传附件落产物、章节级变更说明、`visually_reviewed` 事件判定） | [document-authoring.md](tasks/document-authoring.md) | 本次改动 |
 | 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | ✅ P0 已实现，P2 预览/`.pptx` 资源白名单/页面预算自检/原生/图片图表页脚本/技能包模板挂载已补 | [deck-authoring.md](tasks/deck-authoring.md) | 本次改动 |
-| 画图与做视频（本地图表；生成式图与视频走 provider） | ✅ 图表、DOT 示意图、`media.generate_image`、按图片或 pptx 生成 `video.slideshow`、异步 `media.generate_video` 与前端 image/video 媒体块已实现 | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |
+| 画图、做视频与生成语音（本地图表；生成式图/视频/音频走 provider） | ✅ 图表、DOT 示意图、`media.generate_image`、按图片或 pptx 生成 `video.slideshow`、异步 `media.generate_video`、`media.generate_audio` 与前端 image/video 媒体块已实现 | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |
 | 市场调研（证据表 + 工作流并发 + 可回源报告） | ✅ 技能、证据字段、xlsx 渲染、`prompt_injection` 规则集与 6 路调研工作流模板已实现 | [market-research.md](tasks/market-research.md) | 本次改动 |
 
 ## 已实现能力（本仓）

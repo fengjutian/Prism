@@ -182,8 +182,8 @@ async def background_tasks(*, maintenance: bool, sessions: bool = False):
             tasks.append(asyncio.create_task(model_download_worker_loop(), name="model_download_worker_loop"))
         if (
             maintenance
-            and getattr(settings, "media_video_base_url", "")
-            and getattr(settings, "media_video_api_key", "")
+            and bool(getattr(settings, "media_video_base_url", ""))
+            and bool(getattr(settings, "media_video_api_key", ""))
         ):
             tasks.append(asyncio.create_task(media_job_worker_loop(), name="media_job_worker_loop"))
         if sessions and settings.terminal_sessions_enabled:

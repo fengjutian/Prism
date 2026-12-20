@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -61,6 +62,11 @@ from app.services.tooling.builtin.current_time import CURRENT_TIME_TOOL
 from app.services.tooling.builtin.delivery import DELIVER_TOOL, FILES_TOOL, run_deliver_tool, run_files_tool
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES, run_git_tool
 from app.services.tooling.builtin.media import MEDIA_IMAGE_TOOL, ensure_media_tools, run_media_image
+from app.services.tooling.builtin.media_audio import (
+    MEDIA_AUDIO_TOOL,
+    ensure_media_audio_tools,
+    run_media_audio,
+)
 from app.services.tooling.builtin.media_video import (
     MEDIA_VIDEO_STATUS_TOOL,
     MEDIA_VIDEO_TOOL,
@@ -71,6 +77,11 @@ from app.services.tooling.builtin.media_video import (
 from app.services.tooling.builtin.skills import SKILL_TOOL_NAMES, run_skill_tool
 from app.services.tooling.builtin.todos import TODO_TOOL
 from app.services.tooling.builtin.video import VIDEO_SLIDESHOW_TOOL, ensure_video_tools, run_video_slideshow
+from app.services.tooling.builtin.voice import (
+    VOICE_TRANSCRIBE_TOOL,
+    ensure_voice_tools,
+    run_voice_transcribe,
+)
 from app.services.tooling.builtin.web import WEB_TOOL_NAMES, run_web_tool
 from app.services.tooling.core.executor import execute_tool
 from app.services.tooling.core.offload import (
@@ -122,6 +133,23 @@ def _renderer_of(tool: Any) -> str:
         return ""
     renderer = config.get("renderer")
     return renderer if isinstance(renderer, str) else ""
+
+
+def _renderer_from_result(result: Any) -> str:
+    """兼容 Octop 插件返回的 ``{"octop_ui": {"renderer": ...}}`` 包络。"""
+    payload = result
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except ValueError:
+            return ""
+    if not isinstance(payload, dict):
+        return ""
+    hint = payload.get("octop_ui")
+    if not isinstance(hint, dict):
+        return ""
+    renderer = hint.get("renderer")
+    return renderer.strip() if isinstance(renderer, str) else ""
 
 
 @dataclass(frozen=True)
@@ -225,6 +253,10 @@ class ToolGateway:
             ensure_web_tools(self._db)
         if tool_name == MEDIA_IMAGE_TOOL:
             ensure_media_tools(self._db)
+        if tool_name == MEDIA_AUDIO_TOOL:
+            ensure_media_audio_tools(self._db)
+        if tool_name == VOICE_TRANSCRIBE_TOOL:
+            ensure_voice_tools(self._db)
         if tool_name in {MEDIA_VIDEO_TOOL, MEDIA_VIDEO_STATUS_TOOL}:
             ensure_media_video_tools(self._db)
         if tool_name == VIDEO_SLIDESHOW_TOOL:
@@ -466,6 +498,15 @@ class ToolGateway:
                     run_id=run_id or "",
                     invocation_id=invocation.id,
                 )
+            elif tool.execution_type == "builtin" and tool.name == MEDIA_AUDIO_TOOL:
+                result = await run_media_audio(
+                    self._db,
+                    arguments,
+                    run_id=run_id or "",
+                    invocation_id=invocation.id,
+                )
+            elif tool.execution_type == "builtin" and tool.name == VOICE_TRANSCRIBE_TOOL:
+                result = await run_voice_transcribe(self._db, arguments)
             elif tool.execution_type == "builtin" and tool.name == MEDIA_VIDEO_TOOL:
                 result = run_media_generate_video(
                     self._db,
@@ -792,7 +833,7 @@ class ToolGateway:
             allowed=True,
             reason=decision.reason,
             result=result,
-            renderer=_renderer_of(tool),
+            renderer=_renderer_of(tool) or _renderer_from_result(result),
         )
 
     def _denied(
