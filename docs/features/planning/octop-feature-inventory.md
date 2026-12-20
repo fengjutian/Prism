@@ -163,7 +163,7 @@
 |---|---|---|
 | 全局交互网关（WS / 流式 / 路由） | `infra/gateway`（55 文件，含 ws、media、process、slash） | ✅ HTTP + SSE + **[WS 网关](../integrations/ws-gateway.md)**（默认关闭；含 Origin 校验与前端接入，SSE 仍是主通道）+ **上游路由**（见 [ai-gateway.md](../models/ai-gateway.md)） |
 | IM 渠道接入（钉钉扫码绑定等） | `gateway/channels`、`api/routers/channels` | ✅ 钉钉 / 企业微信 / 微信公众号文本接入（见 [multi-channel-gateway.md](../integrations/multi-channel-gateway.md)）；个人微信与富媒体不做 |
-| 机器人创建器 | `gateway/bot_creators` | 🟡 后端起会话/完成创建/手动凭据链路已做；安装 `lark-oapi` 时可走扫码创建，未安装时回退手动创建；缺前端创建向导 |
+| 机器人创建器 | `gateway/bot_creators` | 🟡 后端起会话/完成创建/手动凭据链路与前端创建向导已做；真实扫码创建依赖可选 `lark-oapi`，未联调 |
 | 斜杠命令 | `gateway/slash`、`api/routers/slash` | ✅ [聊天页支持 /help 和 /new](../conversations/chat-slash-commands.md) + **服务端命令目录**（9 条只读命令，`GET /slash/commands` + 服务端执行）+ **多渠道分发与结果卡片**（见 [slash-commands.md](../conversations/slash-commands.md)） |
 | HITL 审批流 | `gateway/hitl` | ✅（见 [hitl.md](../workflows/hitl.md)） |
 
@@ -198,7 +198,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 语音 STT / TTS | `infra/voice`、`api/routers/voice` | 🟡 `/api/v1/voice/transcribe`、`/synthesize`、状态接口与 `voice.transcribe` 工具已做；缺实时流式、语音 provider 管理与前端录音入口 |
+| 语音 STT / TTS | `infra/voice`、`api/routers/voice` | 🟡 `/api/v1/voice/transcribe`、`/synthesize`、状态接口、`voice.transcribe` 工具与聊天输入框录音入口已做；缺实时流式与语音 provider/音色管理 |
 | 媒体生成（图片等） | `api/routers/media_generation`、`agents/settings/media_generation.py` | ✅ `media.generate_image`（图片）、异步 `media.generate_video`（视频）、`media.generate_audio`（语音）均已实现；未配置 provider 时不注册；见 [visual-and-video.md](../tasks/visual-and-video.md) |
 | 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | ✅ 支持[聊天文档、视觉图片与任意二进制附件](../conversations/chat-attachments.md)，**原件默认保留**并可随会话权限下载；非文本附件在开启原件保留时以原件形式保存；**知识库文档原件保留已做**（保留 / 按权限下载 / 删除清理 / 重新索引时回灌，见 [knowledge-originals.md](../knowledge/knowledge-originals.md)） |
 | 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | ✅ 隔离执行器 + [受控命令控制台与终端会话](../tools/terminal.md)（白名单命令、逐条审计、会话工作区有 TTL；不是任意 shell） |
@@ -234,7 +234,7 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 73 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、**上下文 token 分项**、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）**、**文件上传/原件、ONNX 独立推理、媒体生成、OpenAPI 元数据、Octop UI 渲染协议、扁平路由等价覆盖**等 |
-| 🟡 部分 | 4 | **机制有、内容或末期没跟完**：连接器（机制全做完，catalog 10 条 vs 对方 36 个）、浏览器（P3 的 record-replay 与代理出口）、语音（STT/TTS 已做，缺实时/Provider 管理/前端录音）、机器人创建器（后端手动/扫码框架已做，缺前端向导） |
+| 🟡 部分 | 4 | **机制有、内容或末期没跟完**：连接器（机制全做完，catalog 10 条 vs 对方 36 个）、浏览器（P3 的 record-replay 与代理出口）、语音（STT/TTS、聊天录音入口已做，缺实时/Provider 与音色管理）、机器人创建器（后端与前端向导已做，真实扫码依赖可选 `lark-oapi` 未联调） |
 | ❌ 没有 | 5 | 远程桌面、远程 Android、ACP、主动关怀、Codex OAuth |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。

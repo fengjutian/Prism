@@ -61,12 +61,12 @@
 | OAuth 授权码登录 / LDAP 登录 | ✅ 已实现（默认关闭） | [oauth-ldap.md](governance/oauth-ldap.md) | 本次改动 |
 | SSO Cookie 会话 + CSRF 防护 | ✅ 已实现（默认关闭；cookie 与 CSRF 同一开关） | [cookie-session.md](governance/cookie-session.md) | 本次改动 |
 | ONNX 嵌入后端（本地语义模型） | ✅ 已实现（默认关；模型文件不入库，受控目录可下载；独立推理接口 `/api/v1/onnx`） | [onnx-embedding-backend.md](models/onnx-embedding-backend.md) | 本次改动 |
-| 语音 STT / TTS | 🟡 基础接口与工具已实现（缺实时流式、Provider 管理与前端录音） | [voice-stt-tts.md](models/voice-stt-tts.md) | 本次改动 |
+| 语音 STT / TTS | 🟡 基础接口、工具与聊天录音入口已实现（缺实时流式、Provider 与音色管理） | [voice-stt-tts.md](models/voice-stt-tts.md) | 本次改动 |
 | 会话分叉 fork | ✅ 已实现 | [conversation-fork.md](conversations/conversation-fork.md) | `8aa6553` |
 | 会话历史版本化（自动存版 / 手动存版 / 按快照恢复） | ✅ 已实现（默认保留 20 版） | [conversation-versions.md](conversations/conversation-versions.md) | 本次改动 |
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](integrations/webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号 / 飞书） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](integrations/multi-channel-gateway.md) | 本次改动 |
-| 机器人创建器 | 🟡 后端创建会话/完成建渠道与手动凭据链路已实现；扫码需可选 `lark-oapi`；缺前端向导 | [bot-creator.md](integrations/bot-creator.md) | 本次改动 |
+| 机器人创建器 | 🟡 后端创建会话/完成建渠道/手动凭据与前端创建向导已实现；真实扫码依赖可选 `lark-oapi` 未联调 | [bot-creator.md](integrations/bot-creator.md) | 本次改动 |
 | IM 渠道网关独立包 `prism-gateway` | 🚧 P0–P2 已实现（P2 本地测试；compose 未实跑），P3 飞书/mention/注册已接（真实飞书未联调） | [im-gateway-package.md](integrations/im-gateway-package.md) | 本次改动 |
 | L2 网关服务凭据安全评审 | ✅ 第一轮完成：方法/路径绑定、body 上限、no-store、轮换双 key；残留网络策略/mTLS | [im-gateway-security-review.md](integrations/im-gateway-security-review.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](models/local-model-ollama.md) | `dd557ba` |

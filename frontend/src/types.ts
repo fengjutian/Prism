@@ -1302,6 +1302,30 @@ export interface ChannelProbeResult {
   latency_ms: number;
 }
 
+export interface BotCreatorProvider {
+  platform: string;
+  label: string;
+  qr_available: boolean;
+  manual_required: boolean;
+  setup_url: string;
+  steps: string[];
+}
+
+export interface BotCreatorSession {
+  id: string;
+  platform: string;
+  status: string;
+  qr_url: string;
+  expire_in: number;
+  error: string;
+  app_id: string;
+  has_app_secret: boolean;
+  channel_id: string;
+  events: string[];
+  setup_url: string;
+  steps: string[];
+}
+
 /**
  * 隔离执行器的文件产物索引。
  * 列表不返回文件内容，下载走 /artifacts/{id}/download。

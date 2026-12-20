@@ -20,7 +20,13 @@ import {
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import {serverOrigin} from "../../client/config";
-import type {Agent, Channel, ChannelKind} from "../../types";
+import type {
+  Agent,
+  BotCreatorProvider,
+  BotCreatorSession,
+  Channel,
+  ChannelKind,
+} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
 /**
@@ -60,6 +66,18 @@ export function ChannelsPanel({
   const [pushUserId, setPushUserId] = useState("");
   const [pushText, setPushText] = useState("");
   const [pushing, setPushing] = useState(false);
+  const [creatorOpen, setCreatorOpen] = useState(false);
+  const [creatorProviders, setCreatorProviders] = useState<BotCreatorProvider[]>([]);
+  const [creatorSession, setCreatorSession] = useState<BotCreatorSession | null>(null);
+  const [creatorName, setCreatorName] = useState("");
+  const [creatorForm, setCreatorForm] = useState({
+    app_id: "",
+    app_secret: "",
+    encrypt_key: "",
+    verification_token: "",
+  });
+  const [creatorLoading, setCreatorLoading] = useState(false);
+  const [creatorError, setCreatorError] = useState("");
 
   useEffect(() => {
     api.channelKinds().then(setKinds).catch(onError);
@@ -92,6 +110,28 @@ export function ChannelsPanel({
     void reload();
   }, [reload]);
 
+  useEffect(() => {
+    if (
+      !creatorOpen ||
+      !creatorSession ||
+      !["starting", "waiting_scan"].includes(creatorSession.status)
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      api
+        .botCreatorSession(agentId, creatorSession.id)
+        .then((next) => {
+          setCreatorSession(next);
+          if (next.app_id) {
+            setCreatorForm((prev) => ({...prev, app_id: next.app_id}));
+          }
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [agentId, creatorOpen, creatorSession, creatorSession?.status]);
+
   const activeKind = useMemo(() => kinds.find((item) => item.kind === kind), [kinds, kind]);
   const agentOptions = useMemo(() => agents.map((agent) => ({value: agent.id, label: agent.name})), [agents]);
   const kindOptions = useMemo(() => kinds.map((item) => ({value: item.kind, label: item.label})), [kinds]);
@@ -120,6 +160,67 @@ export function ChannelsPanel({
     setValues(next);
     setFormError("");
     setOpen(true);
+  }
+
+  function openCreator() {
+    setCreatorOpen(true);
+    setCreatorProviders([]);
+    setCreatorSession(null);
+    setCreatorName("");
+    setCreatorForm({app_id: "", app_secret: "", encrypt_key: "", verification_token: ""});
+    setCreatorError("");
+    if (!agentId) return;
+    api
+      .botCreators(agentId)
+      .then(setCreatorProviders)
+      .catch((error: unknown) => {
+        setCreatorError(error instanceof Error ? error.message : String(error));
+      });
+  }
+
+  async function startCreator() {
+    if (!agentId) return;
+    setCreatorLoading(true);
+    setCreatorError("");
+    try {
+      const session = await api.startBotCreatorSession(
+        agentId,
+        creatorProviders[0]?.platform ?? "feishu",
+      );
+      setCreatorSession(session);
+      if (session.app_id) setCreatorForm((prev) => ({...prev, app_id: session.app_id}));
+    } catch (error) {
+      setCreatorError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCreatorLoading(false);
+    }
+  }
+
+  async function completeCreator() {
+    if (!creatorSession) return;
+    if (!creatorName.trim()) {
+      setCreatorError(t("请填写渠道名称"));
+      return;
+    }
+    setCreatorLoading(true);
+    setCreatorError("");
+    try {
+      await api.completeBotCreatorSession(agentId, creatorSession.id, {
+        name: creatorName.trim(),
+        enabled: true,
+        encrypt_key: creatorForm.encrypt_key,
+        verification_token: creatorForm.verification_token,
+        app_id: creatorForm.app_id,
+        app_secret: creatorForm.app_secret,
+      });
+      message.success(t("机器人已创建。"));
+      setCreatorOpen(false);
+      await reload();
+    } catch (error) {
+      setCreatorError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCreatorLoading(false);
+    }
   }
 
   /** 把表单拼成后端配置；校验失败返回 null 并显示错误。 */
@@ -332,9 +433,12 @@ export function ChannelsPanel({
               style={{width: 200}}
             />
             {canManage ? (
-              <Button type="primary" onClick={openCreate}>
-                {t("新建渠道")}
-              </Button>
+              <>
+                <Button onClick={openCreator}>{t("机器人创建器")}</Button>
+                <Button type="primary" onClick={openCreate}>
+                  {t("新建渠道")}
+                </Button>
+              </>
             ) : (
               <Tag>{t("只读")}</Tag>
             )}
@@ -478,6 +582,130 @@ export function ChannelsPanel({
               onChange={(event) => setPushText(event.target.value)}
             />
           </FormItem>
+        </div>
+      </Modal>
+
+      <Modal
+        title={t("机器人创建器")}
+        open={creatorOpen}
+        onCancel={() => setCreatorOpen(false)}
+        onOk={() => void (creatorSession ? completeCreator() : startCreator())}
+        confirmLoading={creatorLoading}
+        okText={creatorSession ? t("完成创建") : t("开始创建")}
+        cancelText={t("取消")}
+      >
+        <div className="ui-dialog-form">
+          {creatorError && <Alert type="error" showIcon message={creatorError} />}
+          {!creatorSession && (
+            <>
+              <Text type="secondary">
+                {t("先创建机器人会话；扫码创建需要可选的 lark-oapi，未安装时可手动填写凭据。")}
+              </Text>
+              {(creatorProviders[0]?.steps ?? []).map((step, index) => (
+                <Text key={step}>{`${index + 1}. ${step}`}</Text>
+              ))}
+              {creatorProviders[0]?.setup_url && (
+                <Inline>
+                  <Text code>{creatorProviders[0].setup_url}</Text>
+                  <CopyButton
+                    value={creatorProviders[0].setup_url}
+                    label={t("复制")}
+                    size="small"
+                  />
+                </Inline>
+              )}
+            </>
+          )}
+          {creatorSession && (
+            <>
+              <Inline>
+                <Text>{t("创建状态")}</Text>
+                <Tag
+                  color={
+                    ["created", "completed"].includes(creatorSession.status)
+                      ? "green"
+                      : creatorSession.status === "failed"
+                        ? "red"
+                        : creatorSession.status === "manual_required"
+                          ? "blue"
+                          : "processing"
+                  }
+                >
+                  {creatorSession.status}
+                </Tag>
+              </Inline>
+              {creatorSession.error && (
+                <Alert type="error" showIcon message={creatorSession.error} />
+              )}
+              {creatorSession.qr_url && (
+                <Inline>
+                  <Button
+                    onClick={() =>
+                      window.open(creatorSession.qr_url, "_blank", "noopener,noreferrer")
+                    }
+                  >
+                    {t("打开授权链接")}
+                  </Button>
+                  <CopyButton value={creatorSession.qr_url} label={t("复制")} size="small" />
+                </Inline>
+              )}
+              {(creatorSession.steps ?? []).map((step, index) => (
+                <Text key={step}>{`${index + 1}. ${step}`}</Text>
+              ))}
+              <FormItem label={t("渠道名称")}>
+                <Input
+                  maxLength={120}
+                  value={creatorName}
+                  placeholder={t("例如：客服飞书机器人")}
+                  onChange={(event) => setCreatorName(event.target.value)}
+                />
+              </FormItem>
+              <FormItem label="App ID">
+                <Input
+                  value={creatorForm.app_id}
+                  placeholder={creatorSession.app_id || "cli_..."}
+                  onChange={(event) =>
+                    setCreatorForm((prev) => ({...prev, app_id: event.target.value}))
+                  }
+                />
+              </FormItem>
+              <FormItem
+                label="App Secret"
+                extra={
+                  creatorSession.has_app_secret
+                    ? t("扫码创建已提供，可留空")
+                    : t("飞书开放平台里的 App Secret")
+                }
+              >
+                <Input
+                  type="password"
+                  value={creatorForm.app_secret}
+                  onChange={(event) =>
+                    setCreatorForm((prev) => ({...prev, app_secret: event.target.value}))
+                  }
+                />
+              </FormItem>
+              <FormItem label="Encrypt Key">
+                <Input
+                  value={creatorForm.encrypt_key}
+                  onChange={(event) =>
+                    setCreatorForm((prev) => ({...prev, encrypt_key: event.target.value}))
+                  }
+                />
+              </FormItem>
+              <FormItem label="Verification Token">
+                <Input
+                  value={creatorForm.verification_token}
+                  onChange={(event) =>
+                    setCreatorForm((prev) => ({
+                      ...prev,
+                      verification_token: event.target.value,
+                    }))
+                  }
+                />
+              </FormItem>
+            </>
+          )}
         </div>
       </Modal>
     </div>

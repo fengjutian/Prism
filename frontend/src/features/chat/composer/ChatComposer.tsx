@@ -12,6 +12,7 @@ import {useUi} from "../../../stores/ui";
 import {api} from "../../../api";
 import {matchSlashCommand, planSlashCommand, suggestSlashCommands} from "../slash/slashCommands";
 import {ComposerAttachments} from "./ComposerAttachments";
+import {VoiceInput} from "./VoiceInput";
 import "./composer.css";
 import type {Artifact, KnowledgeBase, KnowledgeDocumentMetadata} from "../../../types";
 
@@ -77,6 +78,7 @@ export function ChatComposer({
   const navigate = useNavigate();
   const menuId = useId();
   const inputArea = useRef<HTMLDivElement>(null);
+  const latestInput = useRef(input);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selection, setSelection] = useState<number | null>(null);
   const [filterDraft, setFilterDraft] = useState<KnowledgeDocumentMetadata>({});
@@ -88,6 +90,9 @@ export function ChatComposer({
   useEffect(() => {
     if (selection !== null) selectedCommand.current?.scrollIntoView?.({block: "nearest"});
   }, [selection]);
+  useEffect(() => {
+    latestInput.current = input;
+  }, [input]);
   const [help, setHelp] = useState(false);
   const [creating, setCreating] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
@@ -355,6 +360,13 @@ export function ChatComposer({
               setSelection(null);
               setAttachmentError("");
             }}
+            onError={setAttachmentError}
+          />
+          <VoiceInput
+            disabled={disabled}
+            onText={(text) =>
+              setInput(`${latestInput.current}${latestInput.current.trim() ? " " : ""}${text}`)
+            }
             onError={setAttachmentError}
           />
           {changeKnowledgeBases && (

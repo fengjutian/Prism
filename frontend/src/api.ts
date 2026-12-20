@@ -32,6 +32,8 @@ import type {
   ApiKeyRow,
   Approval,
   AuditLog,
+  BotCreatorProvider,
+  BotCreatorSession,
   Channel,
   ChannelKind,
   ChannelProbeResult,
@@ -449,6 +451,54 @@ export const api = {
     }),
   clearRuntimeSetting: (key: string) =>
     request<void>(`/runtime-settings/${encodeURIComponent(key)}`, {method: "DELETE"}),
+  voiceStatus: () =>
+    request<{
+      configured: boolean;
+      stt_configured: boolean;
+      tts_configured: boolean;
+      stt_model: string;
+      tts_model: string;
+      tts_voice: string;
+    }>("/voice/status"),
+  transcribeVoice: async (file: File, language = "") => {
+    const key = tokenStore.get();
+    const body = new FormData();
+    body.append("file", file);
+    if (language) body.append("language", language);
+    const res = await fetch(
+      `${getApiBase()}/voice/transcribe`,
+      authedInit({method: "POST", body}, key),
+    );
+    if (!res.ok) throw new ApiError(await describeError(res), res.status);
+    return res.json() as Promise<{text: string; model: string}>;
+  },
+  botCreators: (agentId: string) =>
+    request<BotCreatorProvider[]>(`/agents/${encodeURIComponent(agentId)}/bot-creators`),
+  startBotCreatorSession: (agentId: string, platform = "feishu") =>
+    request<BotCreatorSession>(
+      `/agents/${encodeURIComponent(agentId)}/bot-creators/sessions`,
+      {method: "POST", body: JSON.stringify({platform})},
+    ),
+  botCreatorSession: (agentId: string, sessionId: string) =>
+    request<BotCreatorSession>(
+      `/agents/${encodeURIComponent(agentId)}/bot-creators/sessions/${encodeURIComponent(sessionId)}`,
+    ),
+  completeBotCreatorSession: (
+    agentId: string,
+    sessionId: string,
+    data: {
+      name: string;
+      enabled?: boolean;
+      encrypt_key: string;
+      verification_token: string;
+      app_id?: string;
+      app_secret?: string;
+    },
+  ) =>
+    request<Channel>(
+      `/agents/${encodeURIComponent(agentId)}/bot-creators/sessions/${encodeURIComponent(sessionId)}/complete`,
+      {method: "POST", body: JSON.stringify(data)},
+    ),
   channelKinds: () => request<ChannelKind[]>("/channel-kinds"),
   channels: (agentId: string) => request<Channel[]>(`/agents/${encodeURIComponent(agentId)}/channels`),
   createChannel: (

@@ -27,4 +27,7 @@ VOICE_TTS_VOICE=alloy
 Agent 工具：配置 STT 后注册 `voice.transcribe`，输入一个音频产物的 `artifact_id`，
 返回转写文本。TTS 仍可使用 `media.generate_audio`。
 
+前端聊天输入框在 `/voice/status` 报告 STT 已配置且浏览器支持 `MediaRecorder` 时显示
+「语音」按钮：录音结束后上传到 `/voice/transcribe`，转写文本追加到当前草稿。
+
 实现：`backend/app/services/voice.py`、`backend/app/api/v1/integrations/voice.py`。

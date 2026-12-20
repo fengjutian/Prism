@@ -36,6 +36,14 @@ beforeEach(() => {
   vi.spyOn(api, "enabledModels").mockResolvedValue({
     models: ["gpt-4o-mini", "local:minimax:MiniMax-M3.1-Flash"],
   });
+  vi.spyOn(api, "voiceStatus").mockResolvedValue({
+    configured: false,
+    stt_configured: false,
+    tts_configured: false,
+    stt_model: "",
+    tts_model: "",
+    tts_voice: "",
+  });
   vi.spyOn(api, "knowledgeBases").mockResolvedValue(
     page<KnowledgeBase>([
       {

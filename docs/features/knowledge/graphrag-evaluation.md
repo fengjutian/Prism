@@ -56,5 +56,16 @@ python -m evals.graphrag_compare \
 `--summary-eval` 额外输出每个社区的实体覆盖率、关系覆盖率与长度，用于评估社区摘要质量。
 `--without-communities` 可只比较事实 + 片段。
 
-该脚本只测检索证据是否命中预期词，不调用 LLM 判分，因此结果可复现；它不替代人工
-标注的端到端答案质量评测。实现：`backend/evals/graphrag_compare.py`。
+该脚本默认只测检索证据是否命中预期词，不调用 LLM 判分，因此结果可复现。加上
+`--llm-judge` 后会做端到端答案质量实验：
+
+```bash
+python -m evals.graphrag_compare \
+  --base-id <id> --cases cases.json --llm-judge \
+  --model gpt-4o-mini --judge-model gpt-4o-mini
+```
+
+对 baseline / graphrag 两侧分别让模型只根据检索证据作答，再让评审模型输出
+`correctness`、`groundedness`、`completeness`（1–5）。结果会记录每题答案、评分和耗时；
+模型未配置或调用失败会写进该题的 `error`，不影响其他题。这个模式会产生额外模型调用成本，
+默认关闭。实现：`backend/evals/graphrag_compare.py`。
