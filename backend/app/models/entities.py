@@ -988,6 +988,22 @@ class TaskBudget(TenantScoped):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
+class VoiceProfile(TenantScoped):
+    """Tenant-level named TTS voice preset."""
+
+    __tablename__ = "voice_profiles"
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_voice_profiles_tenant_name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    provider_voice: Mapped[str] = mapped_column(String(100), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
+    language: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
 class LeaderLease(TenantScoped):
     """跨副本选主租约：同一时刻只允许一个进程执行全局后台循环。"""
 

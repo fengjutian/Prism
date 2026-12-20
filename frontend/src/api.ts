@@ -147,6 +147,15 @@ export interface TaskTemplate {
   budget: {searches: number; images: number; video_seconds: number};
 }
 
+export interface VoiceProfile {
+  id: string;
+  name: string;
+  provider_voice: string;
+  description: string;
+  language: string;
+  is_default: boolean;
+}
+
 /** 头像 blob 缓存：key = agentId:sha，sha 变了自然换 URL。 */
 const avatarCache = new Map<string, string>();
 
@@ -459,7 +468,36 @@ export const api = {
       stt_model: string;
       tts_model: string;
       tts_voice: string;
+      streaming_enabled?: boolean;
     }>("/voice/status"),
+  voiceStreamUrl: (language = "") => {
+    const base = getApiBase();
+    const url = new URL(
+      base,
+      typeof window !== "undefined" ? window.location.origin : "http://localhost",
+    );
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    url.pathname = `${url.pathname.replace(/\/$/, "")}/voice/stream`;
+    const token = tokenStore.get();
+    if (token) url.searchParams.set("token", token);
+    if (language) url.searchParams.set("language", language);
+    return url.toString();
+  },
+  voiceProfiles: () => request<VoiceProfile[]>("/voice/voices"),
+  createVoiceProfile: (data: {
+    name: string;
+    provider_voice: string;
+    description?: string;
+    language?: string;
+    is_default?: boolean;
+  }) => request<VoiceProfile>("/voice/voices", {method: "POST", body: JSON.stringify(data)}),
+  updateVoiceProfile: (id: string, data: Partial<Omit<VoiceProfile, "id">>) =>
+    request<VoiceProfile>(`/voice/voices/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  deleteVoiceProfile: (id: string) =>
+    request<void>(`/voice/voices/${encodeURIComponent(id)}`, {method: "DELETE"}),
   transcribeVoice: async (file: File, language = "") => {
     const key = tokenStore.get();
     const body = new FormData();
@@ -483,6 +521,15 @@ export const api = {
     request<BotCreatorSession>(
       `/agents/${encodeURIComponent(agentId)}/bot-creators/sessions/${encodeURIComponent(sessionId)}`,
     ),
+  botCreatorQr: async (agentId: string, sessionId: string) => {
+    const key = tokenStore.get();
+    const res = await fetch(
+      `${getApiBase()}/agents/${encodeURIComponent(agentId)}/bot-creators/sessions/${encodeURIComponent(sessionId)}/qr`,
+      authedInit(undefined, key),
+    );
+    if (!res.ok) throw new ApiError(await describeError(res), res.status);
+    return res.blob();
+  },
   completeBotCreatorSession: (
     agentId: string,
     sessionId: string,

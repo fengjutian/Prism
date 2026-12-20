@@ -649,6 +649,9 @@ class Settings(BaseSettings):
     voice_tts_voice: str = "alloy"
     voice_timeout_seconds: float = 60.0
     voice_stt_max_bytes: int = 25 * 1024 * 1024
+    # 实时语音流：WebSocket 接收音频块，按间隔用 STT 做滚动转写。
+    voice_stream_enabled: bool = False
+    voice_stream_partial_interval_seconds: float = 1.5
     # ---- 网页爬虫页面（工作区 /crawler）----
     # 页面是 ``scripts/crawl_site.py`` 的壳：表单参数交给子进程，产物落在
     # CRAWLER_DATA_DIR 下的租户目录。默认开启，但只能写受控目录、不能选任意路径。

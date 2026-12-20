@@ -78,6 +78,7 @@ export function ChannelsPanel({
   });
   const [creatorLoading, setCreatorLoading] = useState(false);
   const [creatorError, setCreatorError] = useState("");
+  const [creatorQr, setCreatorQr] = useState("");
 
   useEffect(() => {
     api.channelKinds().then(setKinds).catch(onError);
@@ -131,6 +132,30 @@ export function ChannelsPanel({
     }, 2000);
     return () => window.clearInterval(timer);
   }, [agentId, creatorOpen, creatorSession, creatorSession?.status]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl = "";
+    if (!creatorOpen || !creatorSession?.qr_url) {
+      setCreatorQr("");
+      return;
+    }
+    setCreatorQr("");
+    api
+      .botCreatorQr(agentId, creatorSession.id)
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setCreatorQr(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setCreatorQr("");
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [agentId, creatorOpen, creatorSession?.id, creatorSession?.qr_url]);
 
   const activeKind = useMemo(() => kinds.find((item) => item.kind === kind), [kinds, kind]);
   const agentOptions = useMemo(() => agents.map((agent) => ({value: agent.id, label: agent.name})), [agents]);
@@ -648,6 +673,13 @@ export function ChannelsPanel({
                   </Button>
                   <CopyButton value={creatorSession.qr_url} label={t("复制")} size="small" />
                 </Inline>
+              )}
+              {creatorQr && (
+                <img
+                  src={creatorQr}
+                  alt={t("机器人创建二维码")}
+                  style={{width: 220, height: 220, display: "block", margin: "8px 0"}}
+                />
               )}
               {(creatorSession.steps ?? []).map((step, index) => (
                 <Text key={step}>{`${index + 1}. ${step}`}</Text>

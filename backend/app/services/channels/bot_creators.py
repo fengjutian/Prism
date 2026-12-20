@@ -13,6 +13,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
+from io import BytesIO
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -47,6 +48,7 @@ class BotCreatorSession:
     agent_id: str = ""
     tenant_id: str = ""
     events: list[str] = field(default_factory=list)
+    cancel_event: threading.Event = field(default_factory=threading.Event, repr=False)
 
 
 _sessions: dict[str, BotCreatorSession] = {}
@@ -74,7 +76,9 @@ def _cleanup(now: float | None = None) -> None:
     current = now or time.time()
     expired = [key for key, value in _sessions.items() if value.expires_at <= current]
     for key in expired:
-        _sessions.pop(key, None)
+        session = _sessions.pop(key, None)
+        if session is not None:
+            session.cancel_event.set()
 
 
 def _snapshot(session: BotCreatorSession) -> dict[str, Any]:
@@ -130,7 +134,7 @@ def _start_qr_session(session: BotCreatorSession, platform: str) -> None:
             else "https://accounts.larksuite.com",
             lark_domain="https://accounts.larksuite.com",
             app_preset={"desc": "Prism bot"},
-            create_only=True,
+            cancel_event=session.cancel_event,
         )
         if not isinstance(result, dict):
             raise RuntimeError("register_app returned no credentials")
@@ -200,6 +204,44 @@ def get_session(
         ):
             raise AppError(ErrorCode.NOT_FOUND, "机器人创建会话不存在或已过期", status_code=404)
         return _snapshot(session)
+
+
+def qr_png(text: str) -> bytes:
+    if not text.strip():
+        raise AppError(ErrorCode.VALIDATION_ERROR, "二维码内容不能为空", status_code=422)
+    try:
+        import qrcode
+    except ImportError:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            "服务端未安装 qrcode，无法生成扫码图片",
+            status_code=503,
+        ) from None
+    image = qrcode.make(text.strip())
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def session_qr_png(
+    session_id: str,
+    *,
+    agent_id: str = "",
+    tenant_id: str = "",
+) -> bytes:
+    with _lock:
+        _cleanup()
+        session = _sessions.get(session_id)
+        if session is None:
+            raise AppError(ErrorCode.NOT_FOUND, "机器人创建会话不存在或已过期", status_code=404)
+        if (agent_id and session.agent_id != agent_id) or (
+            tenant_id and session.tenant_id != tenant_id
+        ):
+            raise AppError(ErrorCode.NOT_FOUND, "机器人创建会话不存在或已过期", status_code=404)
+        qr_url = session.qr_url
+    if not qr_url:
+        raise AppError(ErrorCode.CONFLICT, "扫码链接尚未生成", status_code=409)
+    return qr_png(qr_url)
 
 
 def complete_channel(

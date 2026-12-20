@@ -6,6 +6,7 @@ import {
   FolderOpen,
   Info,
   Keyboard,
+  Mic,
   Monitor,
   PanelLeft,
   Plug,
@@ -21,6 +22,7 @@ import {useServerStatus} from "../../desktop/useServerStatus";
 import {ArtifactDirectorySettings} from "../../features/client/LocalDirectorySettings";
 import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 import {ConnectorsPanel} from "../../features/connectors/ConnectorsPanel";
+import {VoiceProfilesPanel} from "../../features/voice/VoiceProfilesPanel";
 import {loadClientInfo} from "../../desktop/runtime";
 import type {NativeClientInfo} from "../../desktop/runtime";
 import {navigation} from "../../routes/navigation";
@@ -41,6 +43,7 @@ const SECTION_KEYS = [
   "shortcuts",
   "about",
   "connectors",
+  "voice",
   "artifact-directory",
 ] as const;
 type SettingsSection = (typeof SECTION_KEYS)[number];
@@ -101,6 +104,7 @@ export function SettingsPage() {
     {key: "shortcuts", label: t("快捷键"), icon: <Keyboard size={17} />},
     {key: "about", label: t("关于"), icon: <Info size={17} />},
     {key: "connectors", label: t("连接器"), icon: <Plug size={17} />},
+    {key: "voice", label: t("语音"), icon: <Mic size={17} />},
     {key: "artifact-directory", label: t("产物目录"), icon: <FolderOpen size={17} />},
   ];
 
@@ -320,6 +324,7 @@ export function SettingsPage() {
       </>
     ),
     connectors: <ConnectorsPanel />,
+    voice: <VoiceProfilesPanel />,
     "artifact-directory": <ArtifactDirectorySettings />,
   };
 

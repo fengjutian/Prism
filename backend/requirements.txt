@@ -2,3 +2,4 @@
 -r requirements-core.txt
 -r requirements-ocr.txt
 -r requirements-browser.txt
+-r requirements-channels.txt

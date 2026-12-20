@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.api.contracts import ResponsesSpec
@@ -84,6 +84,30 @@ def read_bot_creator_session(
         session_id,
         agent_id=agent_id,
         tenant_id=current_tenant(),
+    )
+
+
+@router.get(
+    "/agents/{agent_id}/bot-creators/sessions/{session_id}/qr",
+    responses=_ERRORS,
+    summary="获取机器人创建会话的扫码二维码",
+)
+def read_bot_creator_qr(
+    agent_id: str,
+    session_id: str,
+    _principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    channel_service.list_channels(db, agent_id)
+    image = bot_creators.session_qr_png(
+        session_id,
+        agent_id=agent_id,
+        tenant_id=current_tenant(),
+    )
+    return Response(
+        content=image,
+        media_type="image/png",
+        headers={"Cache-Control": "no-store"},
     )
 
 

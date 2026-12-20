@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import httpx
 import pytest
 from sqlalchemy import select
@@ -89,3 +91,67 @@ def test_voice_tool_is_registered_only_when_stt_configured(monkeypatch):
             is not None
         )
         db.rollback()
+
+
+def test_voice_profiles_crud_and_synthesize_uses_default_voice(client, monkeypatch):
+    _configure(monkeypatch)
+    captured: dict[str, str] = {}
+
+    def fake_synthesize(text, *, voice="", response_format="mp3", transport=None):
+        captured["voice"] = voice
+        return b"mp3", ".mp3"
+
+    monkeypatch.setattr(voice, "synthesize", fake_synthesize)
+    created = client.post(
+        "/api/v1/voice/voices",
+        json={
+            "name": "温暖女声",
+            "provider_voice": "nova",
+            "description": "客服默认音色",
+            "language": "zh",
+            "is_default": True,
+        },
+    )
+    assert created.status_code == 201, created.text
+    voice_id = created.json()["id"]
+
+    assert [item["provider_voice"] for item in client.get("/api/v1/voice/voices").json()] == ["nova"]
+    synthesized = client.post("/api/v1/voice/synthesize", json={"text": "hello"})
+    assert synthesized.status_code == 200, synthesized.text
+    assert captured["voice"] == "nova"
+
+    patched = client.patch(
+        f"/api/v1/voice/voices/{voice_id}",
+        json={"provider_voice": "alloy"},
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["provider_voice"] == "alloy"
+
+    deleted = client.delete(f"/api/v1/voice/voices/{voice_id}")
+    assert deleted.status_code == 204
+    assert client.get("/api/v1/voice/voices").json() == []
+
+
+def test_voice_stream_ws_emits_partial_and_final(client, make_key, monkeypatch):
+    _configure(monkeypatch)
+    monkeypatch.setattr(settings, "voice_stream_enabled", True)
+    monkeypatch.setattr(settings, "voice_stream_partial_interval_seconds", 0.2)
+
+    def fake_transcribe(data, **kwargs):
+        return "hello" if len(data) <= 3 else "hello world"
+
+    monkeypatch.setattr(voice, "transcribe", fake_transcribe)
+    token = make_key("admin")
+    with client.websocket_connect(f"/api/v1/voice/stream?token={token}") as ws:
+        assert ws.receive_json()["type"] == "ready"
+        ws.send_bytes(b"abc")
+        partial = ws.receive_json()
+        assert partial == {"type": "partial", "text": "hello"}
+        time.sleep(0.25)
+        ws.send_bytes(b"def")
+        partial = ws.receive_json()
+        assert partial == {"type": "partial", "text": "hello world"}
+        ws.send_json({"type": "stop"})
+        final = ws.receive_json()
+        assert final == {"type": "final", "text": "hello world"}
+
