@@ -1,0 +1,66 @@
+# Single-replica baseline. Multi-replica requires leader leases / stream fanout
+# work described in docs/features/operations/private-deployment.md.
+
+replicaCount: 1
+
+image:
+  repository: open-agent-os/backend
+  tag: latest
+  pullPolicy: IfNotPresent
+
+frontend:
+  image:
+    repository: open-agent-os/frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+
+backendService:
+  port: 8000
+
+config:
+  # Prefer an external PostgreSQL/MySQL database for production and put the
+  # complete DATABASE_URL in secrets.existingSecret.
+  databaseUrl: "sqlite:////app/data/agent_platform.db"
+  authEnabled: "false"
+  corsOrigins: "*"
+  extraEnv: {}
+
+secrets:
+  # Name of a pre-created Secret; chart never renders credentials.
+  existingSecret: ""
+
+migrations:
+  # Enable with an external database: the pre-install/pre-upgrade hook Job runs
+  # "alembic upgrade head" once and backend Pods then skip startup migrations.
+  # With SQLite + a pre-install hook the PVC does not exist yet; keep false for
+  # the default single-replica SQLite path.
+  enabled: false
+  backoffLimit: 3
+
+persistence:
+  enabled: true
+  size: 10Gi
+  storageClass: ""
+  mountPath: /app/data
+
+ingress:
+  enabled: false
+  className: ""
+  host: prism.example.com
+  tls:
+    enabled: false
+    secretName: ""
+  annotations: {}
+
+probes:
+  livenessPath: /livez
+  readinessPath: /readyz
+
+pdb:
+  enabled: false
+  minAvailable: 1
+
+resources: {}

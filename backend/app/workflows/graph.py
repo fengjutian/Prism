@@ -37,6 +37,7 @@ from app.core.errors import AppError, ErrorCode
 from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.base import now_utc
 from app.models.workflow import Workflow, WorkflowExecution
+from app.services.operations.leader_lease import leader_lease
 from app.workflows import dsl, nodes
 from app.workflows.execution import (
     KIND_AGENT_RUN,
@@ -568,8 +569,12 @@ async def maintenance_loop() -> None:
     while True:
         try:
             await asyncio.sleep(interval)
-            resume_due_delays()
-            resume_waiting_subflows()
+            async with leader_lease(
+                "workflow_maintenance", ttl_seconds=max(30.0, interval * 3)
+            ) as leader:
+                if leader:
+                    resume_due_delays()
+                    resume_waiting_subflows()
         except asyncio.CancelledError:
             raise
         except Exception:

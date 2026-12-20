@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import timedelta
 
 from sqlalchemy import select, update
 
@@ -258,6 +259,21 @@ async def drain_index_jobs(*, limit: int | None = None) -> list[str]:
     return processed
 
 
+def _requeue_stale_running_jobs() -> None:
+    """只恢复超时仍 running 的任务，避免多副本启动时抢走其他副本的在途任务。"""
+    cutoff = now_utc() - timedelta(seconds=settings.knowledge_index_stale_job_seconds)
+    with SessionLocal() as db:
+        db.execute(
+            update(IndexJob)
+            .where(
+                IndexJob.status == JOB_RUNNING,
+                (IndexJob.started_at.is_(None)) | (IndexJob.started_at < cutoff),
+            )
+            .values(status=JOB_PENDING, started_at=None)
+        )
+        db.commit()
+
+
 async def index_worker_loop() -> None:
     """后台轮询。由 lifespan 启动，退出时取消。"""
     logger.info(
@@ -268,14 +284,7 @@ async def index_worker_loop() -> None:
     while True:
         try:
             if not recovered:
-                # 启动时独占该队列，running 只能来自上一次中断的进程。
-                with SessionLocal() as db:
-                    db.execute(
-                        update(IndexJob)
-                        .where(IndexJob.status == JOB_RUNNING)
-                        .values(status=JOB_PENDING, started_at=None)
-                    )
-                    db.commit()
+                _requeue_stale_running_jobs()
                 recovered = True
             await drain_index_jobs()
             with SessionLocal() as db:

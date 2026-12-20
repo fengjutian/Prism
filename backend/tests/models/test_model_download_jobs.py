@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
@@ -331,6 +332,8 @@ def test_worker_loop_does_nothing_when_disabled(monkeypatch):
 
 def test_stale_running_jobs_are_requeued():
     """上次进程中断时卡在 running 的任务，启动时要重新排队。"""
+    from app.models.entities import now_utc
+
     with SessionLocal() as db:
         job = enqueue_download_job(db, model_name="qwen2.5:7b")
         db.commit()
@@ -338,6 +341,7 @@ def test_stale_running_jobs_are_requeued():
         row = db.get(ModelDownloadJob, job_id)
         assert row is not None
         row.status = JOB_RUNNING
+        row.started_at = now_utc() - timedelta(hours=7)
         db.commit()
 
     download_jobs._requeue_stale_running_jobs()
@@ -345,6 +349,25 @@ def test_stale_running_jobs_are_requeued():
     row = _job_row(job_id)
     assert row.status == JOB_PENDING
     assert row.started_at is None
+
+
+def test_recent_running_job_is_not_stolen_by_another_replica():
+    from app.models.entities import now_utc
+
+    with SessionLocal() as db:
+        job = enqueue_download_job(db, model_name="qwen2.5:7b")
+        db.commit()
+        job_id = job.id
+        row = db.get(ModelDownloadJob, job_id)
+        assert row is not None
+        row.status = JOB_RUNNING
+        row.started_at = now_utc()
+        db.commit()
+
+    download_jobs._requeue_stale_running_jobs()
+
+    row = _job_row(job_id)
+    assert row.status == JOB_RUNNING
 
 
 # ---------------------------------------------------------------------------

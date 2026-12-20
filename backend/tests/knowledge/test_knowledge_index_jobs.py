@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 
 import pytest
 
@@ -21,7 +22,11 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import KnowledgeChunk
 from app.services.knowledge_base import index_jobs
-from app.services.knowledge_base.index_worker import drain_index_jobs, index_worker_loop
+from app.services.knowledge_base.index_worker import (
+    _requeue_stale_running_jobs,
+    drain_index_jobs,
+    index_worker_loop,
+)
 from app.services.knowledge_base.ocr import OcrProvider
 
 TEXT = "预算管理的第一条原则是先冻结非必要支出。超过五万元的采购需要财务复核。"
@@ -158,7 +163,7 @@ def test_worker_startup_recovers_interrupted_job(client):
     with SessionLocal() as db:
         job = db.get(IndexJob, job_id)
         job.status = "running"
-        job.started_at = now_utc()
+        job.started_at = now_utc() - timedelta(hours=2)
         job.attempts = 1
         db.commit()
 
@@ -183,6 +188,27 @@ def test_worker_startup_recovers_interrupted_job(client):
     assert result["status"] == "succeeded"
     assert result["attempts"] == 2
     assert result["chunk_count"] >= 1
+
+
+def test_recent_running_job_is_not_stolen_by_another_replica(client):
+    from app.db.session import SessionLocal
+    from app.models.entities import IndexJob, now_utc
+
+    base = _create_base(client)
+    _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8"))
+    job_id = client.get(f"/api/v1/knowledge-bases/{base['id']}/index-jobs").json()["items"][0]["id"]
+    with SessionLocal() as db:
+        job = db.get(IndexJob, job_id)
+        job.status = "running"
+        job.started_at = now_utc()
+        db.commit()
+
+    _requeue_stale_running_jobs()
+
+    with SessionLocal() as db:
+        job = db.get(IndexJob, job_id)
+        assert job is not None
+        assert job.status == "running"
 
 
 def test_already_claimed_job_is_skipped(client):

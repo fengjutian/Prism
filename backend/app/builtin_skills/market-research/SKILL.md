@@ -100,7 +100,18 @@ python3 /opt/oaos/evidence/render_evidence.py /workspace/evidence.json /workspac
 
 ## 六、交付
 
-四件套：`report.docx` + `evidence.xlsx` + 一页摘要 + 检索说明。
+四件套：`report.docx` + `evidence.xlsx` + 一页摘要 + 检索说明。先把 `report.md`、`summary.md`、
+`methodology.md`、`evidence.json` 写到 `/workspace/research/`，再一起渲染：
+
+```sh
+python3 /opt/oaos/evidence/render_research_bundle.py \
+  --report /workspace/research/report.md \
+  --summary /workspace/research/summary.md \
+  --methodology /workspace/research/methodology.md \
+  --evidence /workspace/research/evidence.json \
+  --out /workspace/output
+```
+
 用 `send_file_to_user` 交付，回复里给链接与一句话结论，不要把报告正文贴进聊天。
 
 ## 边界（不要做）

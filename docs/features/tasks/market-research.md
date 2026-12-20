@@ -249,6 +249,8 @@ P1 靠「结构隔离 + 审批 + 出口管控」把风险降下来，不声称�
 - 调研工作流模板：`GET /api/v1/workflow-templates` 返回 `market-research` 模板；`POST /api/v1/workflow-templates/market-research/definitions` 创建定义。
   模板包含 6 路并发的 `research_1..6` agent 节点、`merge` 汇聚、`approve` 审批、`write` 成文、`render` 渲染，
   节点 `agent` 字段支持 `{{input.researcher_agent}}` 这类运行输入表达式。
+- 四件套渲染脚本：`render_research_bundle.py` 把 `report.md` / `summary.md` / `methodology.md` / `evidence.json`
+  渲染成 `report.docx` / `evidence.xlsx` / `summary.docx` / `methodology.md`，测试覆盖一次生成四件产出。
 - 注入防护：Guardrail 新增 `prompt_injection` 规则集，作为 `tool_result` surface 生效。
 
-**未做**：模板仍是通用结构，实际 4 件套产出依赖所绑定的 Agent 与工具策略。
+**未做**：真实网络的 6 路调研联调仍依赖所绑定的 Agent 与工具策略；本次以脚本级测试覆盖四件套渲染。

@@ -4,10 +4,26 @@
 > `deploy/docker/`、OCI 发布到 `ghcr.io/tencentcloud/octop/charts/octop`。
 > 本仓当前只有开发态 `docker-compose.yml`（backend / frontend / egress-proxy），
 > 无 Helm、无 K8s manifests，见 [octop-feature-inventory.md](../planning/octop-feature-inventory.md) §16「第二层」。
-> 状态：**📋 设计稿（未动工）** —— 目标版本 V1.5
+> 状态：**🚧 单副本 Helm 基线已落地**（chart / values / 探针 / 可选迁移 Job）；多副本状态改造未做 —— 目标版本 V1.5
 > 关联：[graceful-degradation.md](graceful-degradation.md)（能力降级快照）、
 > [backup-schedule.md](backup-schedule.md)、[runtime-settings.md](runtime-settings.md)、
 > [storage-backends.md](storage-backends.md)
+
+## 0. 本次落地（单副本基线）
+
+- 新增 `deploy/helm/prism`：backend/frontend Deployment + Service、可选 Ingress/PDB/PVC、
+  可选 pre-install/pre-upgrade 迁移 Job、values 与 README。
+- 新增 `SKIP_MIGRATIONS`：应用启动时可跳过 Alembic；chart 在启用迁移 Job 时注入。
+- 新增 `/livez` 与 `/readyz`：readiness 会检查数据库连通性与 Alembic schema 是否到达 head。
+- PostgreSQL/MySQL 的迁移入口加数据库级命名锁（`pg_advisory_lock` / `GET_LOCK`），
+  多副本同时启动时只会有一个进程真正执行迁移。
+- 默认 `replicaCount: 1`、`migrations.enabled: false`；SQLite 单机路径由应用启动自行迁移。
+- 新增 `LeaderLease` 租约原语（DB 行 + 心跳续租）；已接入 cron、自动备份、审计锚定、工作流
+  delay/subflow 唤醒四个全局循环，只有领到租约的副本执行。
+- 索引 / 模型下载 worker 原本就靠原子 `UPDATE` 认领任务；启动恢复改为只重排超过阈值的
+  running 任务（`KNOWLEDGE_INDEX_STALE_JOB_SECONDS` / `MODEL_DOWNLOAD_STALE_JOB_SECONDS`），
+  避免新副本启动时抢走其他副本的在途任务。
+- **多副本仍未完整支持**：运行事件流跨副本扇出、浏览器会话粘性仍未做。
 
 ## 1. 问题
 
@@ -106,7 +122,7 @@ values 分区：
 
 现状是每个 Pod 启动都 `run_migrations()`。改成：
 
-- 新增 `PRISM_SKIP_MIGRATIONS=1`（默认 false，保持单机行为不变）；
+- 新增 `SKIP_MIGRATIONS=1`（默认 false，保持单机行为不变；chart 在启用迁移 Job 时注入）；
 - chart 里由 `job-migrate`（`helm.sh/hook: pre-install,pre-upgrade`）跑一次；
 - Pod 启动时若检测到 schema 版本落后 → **直接退出并报错**（让 K8s 重试/告警），
   而不是自己偷偷迁移；

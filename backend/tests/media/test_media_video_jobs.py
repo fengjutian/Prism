@@ -28,7 +28,11 @@ def test_video_provider_submits_and_polls_base64(monkeypatch):
             return httpx.Response(200, json={"id": "vp-1"})
         return httpx.Response(
             200,
-            json={"status": "completed", "b64_json": base64.b64encode(b"mp4-body").decode()},
+            json={
+                "status": "completed",
+                "b64_json": base64.b64encode(b"mp4-body").decode(),
+                "duration": 8,
+            },
         )
 
     transport = httpx.MockTransport(handler)
@@ -37,6 +41,7 @@ def test_video_provider_submits_and_polls_base64(monkeypatch):
     result = video_provider.poll_video("vp-1", transport=transport)
     assert result["status"] == "succeeded"
     assert result["video"] == b"mp4-body"
+    assert result["duration_seconds"] == 8.0
     assert calls == ["POST /v1/videos/generations", "GET /v1/videos/generations/vp-1"]
 
 
@@ -46,16 +51,26 @@ def test_video_job_worker_submits_polls_and_persists_artifact(monkeypatch):
     monkeypatch.setattr(
         video_provider,
         "poll_video",
-        lambda provider_job_id, transport=None: {"status": "succeeded", "video": b"video-bytes", "error": ""},
+        lambda provider_job_id, transport=None: {
+            "status": "succeeded",
+            "video": b"video-bytes",
+            "error": "",
+            "duration_seconds": 12.0,
+        },
     )
+    from app.services.governance.task_budget import charge_task_budget, ensure_task_budget
+
     with SessionLocal() as db:
+        budget = ensure_task_budget(db, "conv-video-budget", "visual-and-video")
+        assert budget is not None
+        charge_task_budget(db, "conv-video-budget", tool_name="media.generate_video", arguments={})
         job = create_job(
             db,
             prompt="a dog runs",
             model="test-video-model",
             run_id="run-media",
             agent_id=None,
-            conversation_id=None,
+            conversation_id="conv-video-budget",
             invocation_id="inv-media",
             sensitivity_level="L1",
         )
@@ -64,10 +79,13 @@ def test_video_job_worker_submits_polls_and_persists_artifact(monkeypatch):
 
         tick_media_jobs(db)
         db.refresh(job)
+        db.refresh(budget)
         assert job.status == "succeeded"
         assert job.artifact_id
         assert job.result["artifact_id"] == job.artifact_id
         assert job.result["size"] == len(b"video-bytes")
+        assert job.result["duration_seconds"] == 12.0
+        assert budget.used_video_seconds == 12
 
     # 状态查询走同一个表，不需要 provider。
     with SessionLocal() as db:

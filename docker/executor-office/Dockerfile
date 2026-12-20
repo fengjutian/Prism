@@ -59,6 +59,8 @@ RUN chmod 0755 /opt/oaos/charts/add_picture_slide.py
 # 证据表渲染：调研交付的 xlsx 由固定 schema 生成，列名/状态/超链接不随模型漂移。
 COPY docker/executor-office/evidence/render_evidence.py /opt/oaos/evidence/render_evidence.py
 RUN chmod 0755 /opt/oaos/evidence/render_evidence.py
+COPY docker/executor-office/evidence/render_research_bundle.py /opt/oaos/evidence/render_research_bundle.py
+RUN chmod 0755 /opt/oaos/evidence/render_research_bundle.py
 
 # 模板：**构建时生成**，仓库里不存二进制（模板是代码，改了要能评审）。
 # 产物：/opt/oaos/templates/docx/{report,proposal,weekly,minutes}.docx

@@ -18,6 +18,7 @@ from app.db.session import SessionLocal
 from app.models.entities import MediaJob
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
 from app.services.governance import sensitivity
+from app.services.governance.task_budget import settle_video_task_budget
 from app.services.media import video_provider
 
 logger = logging.getLogger(__name__)
@@ -150,6 +151,10 @@ def tick_media_jobs(db: Session | None = None) -> int:
                     "sha256": row.sha256,
                     "size": row.size_bytes,
                 }
+                duration = result.get("duration_seconds")
+                if duration is not None:
+                    job.result["duration_seconds"] = duration
+                    settle_video_task_budget(session, job.conversation_id, float(duration))
                 job.finished_at = datetime.now(UTC)
             elif status == "failed":
                 _fail(job, result.get("error") or "provider 报告视频生成失败")

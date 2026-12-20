@@ -289,7 +289,8 @@ POST 提交 → 立即返回 job_id（不占工具调用）
 
 **已补**：`media.generate_video`（异步任务：`media.generate_video` 提交返回 `job_id`，
 `media.video_status` / `GET /api/v1/media/jobs/{job_id}` 轮询；provider 走 OpenAI 兼容的
-`POST/GET /videos/generations`，只接受 `b64_json`；后台 worker 轮询并在完成后把视频登记为产物）。
+`POST/GET /videos/generations`，只接受 `b64_json`；后台 worker 轮询并在完成后把视频登记为产物；
+provider 返回 `duration` 时按真实时长结算任务预算）。
 需要配置 `MEDIA_VIDEO_BASE_URL` / `MEDIA_VIDEO_API_KEY` / `MEDIA_VIDEO_MODEL`。
 
 **已补**：`media.generate_audio`（OpenAI 兼容 `POST /audio/speech`，支持 mp3/wav/opus/aac/flac，

@@ -10,3 +10,4 @@
 from __future__ import annotations
 
 EVIDENCE_RENDER_SCRIPT = "/opt/oaos/evidence/render_evidence.py"
+RESEARCH_BUNDLE_SCRIPT = "/opt/oaos/evidence/render_research_bundle.py"

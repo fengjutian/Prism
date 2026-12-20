@@ -82,7 +82,8 @@ async def lifespan(app: FastAPI):
     # 默认关闭；配置 OTEL_ENABLED 后才会真正建立 provider
     init_telemetry()
     # 原先是 Base.metadata.create_all；现在 schema 由 Alembic 迁移唯一负责。
-    run_migrations()
+    if not settings.skip_migrations:
+        run_migrations()
     start_sqlite_writer()
     if settings.crawler_enabled:
         try:

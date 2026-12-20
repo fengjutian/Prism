@@ -988,6 +988,19 @@ class TaskBudget(TenantScoped):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
+class LeaderLease(TenantScoped):
+    """跨副本选主租约：同一时刻只允许一个进程执行全局后台循环。"""
+
+    __tablename__ = "leader_leases"
+    __table_args__ = (UniqueConstraint("tenant_id", "name", name="uq_leader_leases_tenant_name"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    holder: Mapped[str] = mapped_column(String(200), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
 class AuditLog(TenantScoped):
     """审计事件。同样不挂外键，保证记录不可被级联删除。
 

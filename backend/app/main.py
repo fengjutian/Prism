@@ -1,5 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from app.api.error_handlers import register_exception_handlers
 from app.api.middleware import RequestContextMiddleware
@@ -7,6 +8,8 @@ from app.api.openapi_meta import install_openapi_metadata
 from app.api.router import register_routers
 from app.core.config import settings
 from app.core.version import API_VERSION
+from app.db.migrate import schema_is_current
+from app.db.session import SessionLocal
 from app.runtime_lifecycle import lifespan
 
 
@@ -34,6 +37,26 @@ register_routers(app)
 @app.get("/health")
 def health():
     return {"status": "ok", "version": API_VERSION}
+
+
+@app.get("/livez")
+def livez():
+    return {"status": "ok"}
+
+
+@app.get("/readyz")
+def readyz(response: Response):
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        schema_current = schema_is_current()
+    except Exception:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"status": "unavailable", "checks": {"database": False, "schema": False}}
+    if not schema_current:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"status": "unavailable", "checks": {"database": True, "schema": False}}
+    return {"status": "ready", "checks": {"database": True, "schema": True}}
 
 
 install_openapi_metadata(app)

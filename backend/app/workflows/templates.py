@@ -49,13 +49,19 @@ def research_workflow_spec() -> dict[str, Any]:
                 "id": "write",
                 "kind": "agent",
                 "agent": "{{input.writer_agent}}",
-                "prompt": "基于已确认的调研结论撰写报告，保留可回源的证据与引用。",
+                "prompt": (
+                    "基于已确认的调研结论，写出 report.md、summary.md、methodology.md 与 evidence.json，"
+                    "保留可回源的证据与引用。"
+                ),
             },
             {
                 "id": "render",
                 "kind": "agent",
                 "agent": "{{input.writer_agent}}",
-                "prompt": "用 office.exec 渲染证据表与报告，并交付可下载产物。",
+                "prompt": (
+                    "用 office.exec 调用 render_research_bundle.py，把 report.md、summary.md、"
+                    "methodology.md、evidence.json 渲染成交付四件套并交付。"
+                ),
             },
         ]
     )

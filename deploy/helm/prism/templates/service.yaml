@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  # Frontend nginx proxies /api and /health to the fixed in-cluster name
+  # "backend:8000"; keep this service name for compatibility.
+  name: backend
+  labels:
+    {{- include "prism.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "prism.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+  ports:
+    - name: http
+      port: {{ .Values.backendService.port }}
+      targetPort: http

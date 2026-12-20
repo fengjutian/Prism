@@ -30,6 +30,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import select, update
@@ -348,15 +349,15 @@ async def drain_download_jobs(
 
 
 def _requeue_stale_running_jobs() -> None:
-    """把「上次进程中断时卡在 running」的任务重新排队。
-
-    启动时独占该队列：running 只能来自上一次被杀掉/重启的进程。
-    `attempts` **不清零**——中断也是一次尝试。
-    """
+    """只恢复超时仍 running 的任务，避免多副本启动时抢走其他副本的在途下载。"""
+    cutoff = now_utc() - timedelta(seconds=settings.model_download_stale_job_seconds)
     with SessionLocal() as db:
         db.execute(
             update(ModelDownloadJob)
-            .where(ModelDownloadJob.status == JOB_RUNNING)
+            .where(
+                ModelDownloadJob.status == JOB_RUNNING,
+                (ModelDownloadJob.started_at.is_(None)) | (ModelDownloadJob.started_at < cutoff),
+            )
             .values(status=JOB_PENDING, started_at=None)
         )
         db.commit()

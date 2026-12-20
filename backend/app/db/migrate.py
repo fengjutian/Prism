@@ -11,12 +11,12 @@ import os
 import shutil
 import sqlite3
 import subprocess
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from sqlalchemy import create_engine
-from sqlalchemy.engine import make_url
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL, make_url
 
 from alembic import command
 from alembic.config import Config
@@ -37,11 +37,60 @@ def build_alembic_config() -> Config:
     return config
 
 
+PRISM_MIGRATION_LOCK_KEY = 0x505249534D000001
+PRISM_MIGRATION_LOCK_NAME = "prism_migrations"
+
+
+@contextmanager
+def _migration_guard(url: URL):
+    """PG/MySQL 用数据库级命名锁串行化多副本同时启动时的迁移。"""
+    backend = url.get_backend_name()
+    if backend not in {"postgresql", "mysql"}:
+        yield
+        return
+    engine = create_engine(url)
+    try:
+        with engine.connect() as connection:
+            if backend == "postgresql":
+                connection.execute(
+                    text("SELECT pg_advisory_lock(:key)"), {"key": PRISM_MIGRATION_LOCK_KEY}
+                )
+                try:
+                    yield
+                finally:
+                    connection.execute(
+                        text("SELECT pg_advisory_unlock(:key)"),
+                        {"key": PRISM_MIGRATION_LOCK_KEY},
+                    )
+            else:
+                connection.execute(
+                    text("SELECT GET_LOCK(:name, :timeout)"),
+                    {"name": PRISM_MIGRATION_LOCK_NAME, "timeout": 300},
+                )
+                try:
+                    yield
+                finally:
+                    connection.execute(
+                        text("SELECT RELEASE_LOCK(:name)"),
+                        {"name": PRISM_MIGRATION_LOCK_NAME},
+                    )
+    finally:
+        engine.dispose()
+
+
 def run_migrations() -> None:
     """把数据库升级到最新版本。空库会从零建表。"""
     config = build_alembic_config()
-    _backup_before_upgrade(config)
-    command.upgrade(config, "head")
+    with _migration_guard(make_url(settings.database_url)):
+        _backup_before_upgrade(config)
+        command.upgrade(config, "head")
+
+
+def schema_is_current() -> bool:
+    """当前数据库 revision 是否等于 Alembic head（供 readiness 使用）。"""
+    config = build_alembic_config()
+    current, heads = _database_revisions(config, make_url(settings.database_url))
+    return bool(heads) and current == heads
 
 
 def _backup_before_upgrade(config: Config) -> None:

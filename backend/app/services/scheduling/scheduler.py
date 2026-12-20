@@ -23,6 +23,7 @@ from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Conversation, CronJob, now_utc
 from app.services.conversations.dispatcher import conversation_dispatcher
+from app.services.operations.leader_lease import leader_lease
 from app.services.scheduling.cron import CronError, next_run, parse_schedule
 
 logger = logging.getLogger(__name__)
@@ -125,7 +126,11 @@ async def scheduler_loop() -> None:
     )
     while True:
         try:
-            await run_due_jobs()
+            async with leader_lease(
+                "cron", ttl_seconds=max(30.0, settings.cron_tick_seconds * 3)
+            ) as leader:
+                if leader:
+                    await run_due_jobs()
         except asyncio.CancelledError:
             raise
         except Exception:

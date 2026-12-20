@@ -121,4 +121,7 @@ def poll_video(provider_job_id: str, *, transport: httpx.BaseTransport | None = 
         if not video:
             raise AppError(ErrorCode.INTERNAL_ERROR, "视频生成 provider 返回了空视频", status_code=502)
         result["video"] = video
+        raw_duration = body.get("duration", body.get("duration_seconds"))
+        if isinstance(raw_duration, int | float) and raw_duration > 0:
+            result["duration_seconds"] = float(raw_duration)
     return result

@@ -44,6 +44,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import AuditAnchor, AuditLog, now_utc
 from app.services.audit.chain import VerifyReport, verify_chain
+from app.services.operations.leader_lease import leader_lease
 
 logger = logging.getLogger(__name__)
 
@@ -377,10 +378,15 @@ async def anchor_loop() -> None:
     while True:
         try:
             await asyncio.sleep(interval)
-            with SessionLocal() as db:
-                if settings.audit_anchor_backend != "none":
-                    anchor_once(db)
-                    flush_pending(db, settings.audit_anchor_flush_limit)
+            async with leader_lease(
+                "audit_anchor", ttl_seconds=max(30.0, interval * 3)
+            ) as leader:
+                if not leader:
+                    continue
+                with SessionLocal() as db:
+                    if settings.audit_anchor_backend != "none":
+                        anchor_once(db)
+                        flush_pending(db, settings.audit_anchor_flush_limit)
         except asyncio.CancelledError:
             raise
         except Exception:

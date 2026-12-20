@@ -36,6 +36,7 @@ from app.services.audit.service import AuditService
 from app.services.backup.service import export_tenant
 from app.services.backup.store import as_utc, backup_key, prune_backups, write_backup
 from app.services.identity.tenants import STATUS_ACTIVE
+from app.services.operations.leader_lease import leader_lease
 from app.services.scheduling.cron import CronError, next_run_expression
 from app.services.storage import StorageBackend, get_storage_backend
 
@@ -235,7 +236,12 @@ async def scheduler_loop() -> None:
     )
     while True:
         try:
-            await run_due_backups()
+            async with leader_lease(
+                "backup_scheduler",
+                ttl_seconds=max(30.0, settings.backup_schedule_tick_seconds * 3),
+            ) as leader:
+                if leader:
+                    await run_due_backups()
         except asyncio.CancelledError:
             raise
         except Exception:

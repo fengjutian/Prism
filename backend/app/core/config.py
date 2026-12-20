@@ -47,6 +47,8 @@ def system_prompt_limit_for(context_max_chars: int, agent_max: int) -> int:
 class Settings(BaseSettings):
     app_name: str = "Enterprise Agent Platform"
     database_url: str = "sqlite:///./agent_platform.db"
+    # 私有化部署：由 Helm pre-upgrade Job 执行迁移时，应用 Pod 跳过启动迁移。
+    skip_migrations: bool = False
     # 连接池（仅对非 SQLite 生效，见 db/session.py）。
     #
     # 以前这些值全部依赖 SQLAlchemy 的隐式默认（pool_size=5、max_overflow=10、
@@ -524,6 +526,8 @@ class Settings(BaseSettings):
     # 轮询间隔（秒）与单轮最多处理的任务数
     knowledge_index_tick_seconds: float = 2.0
     knowledge_index_max_jobs_per_tick: int = 5
+    # 多副本启动恢复：只把超过该时长仍 running 的任务重新排队，避免抢走其他副本正在跑的任务。
+    knowledge_index_stale_job_seconds: int = 3600
     # 原件暂存目录；留空则挂在 artifact 目录下
     knowledge_index_staging_dir: str = ""
     knowledge_retain_originals: bool = False
@@ -831,6 +835,8 @@ class Settings(BaseSettings):
     # 模型下载任务（Ollama / ONNX）的后台 worker。默认关。
     model_download_worker_enabled: bool = False
     model_download_worker_tick_seconds: float = 5.0
+    # 下载任务可能很久；只有超过该阈值仍 running 才视为上次进程中断。
+    model_download_stale_job_seconds: int = 21600
     # WebSocket 网关。默认关。
     ws_enabled: bool = False
     # SSO Cookie 会话 + CSRF。默认关——只做 cookie 不做 CSRF 是负收益，
