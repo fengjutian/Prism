@@ -43,6 +43,9 @@ def test_chart_has_required_workloads_and_probes():
     assert "SKIP_MIGRATIONS" in backend
     assert "backend" in _text("service.yaml")
     assert "frontend" in frontend
+    assert "RUN_STREAM_BACKEND" in _text("configmap.yaml")
+    assert "REDIS_URL" in _text("configmap.yaml")
+    assert "sessionAffinity" in frontend
 
 
 def test_migration_job_is_a_helm_hook_and_secret_is_not_rendered():

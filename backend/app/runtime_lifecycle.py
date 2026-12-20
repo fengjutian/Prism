@@ -130,6 +130,15 @@ async def lifespan(app: FastAPI):
                 ensure_builtin_catalogs(db, tenant_id)
             db.commit()
 
+    if settings.run_stream_backend == "redis":
+        try:
+            await get_run_hub().start()
+        except Exception:
+            logger.warning(
+                "run stream redis unavailable; falling back to in-process fanout",
+                exc_info=True,
+            )
+
     try:
         async with background_tasks(maintenance=settings.web_maintenance_enabled, sessions=True):
             # 实例互联：把库里标记为 connected 的出站连接重新拉起来（断线由守护任务退避重连）。

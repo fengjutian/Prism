@@ -26,7 +26,7 @@ import asyncio
 import logging
 from datetime import timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from app.core.config import settings
 from app.core.tenancy import reset_tenant, set_tenant
@@ -49,6 +49,7 @@ from app.services.knowledge_base.index_jobs import (
 from app.services.knowledge_base.knowledge import replace_document_chunks
 from app.services.knowledge_base.ocr import OcrFailed, get_ocr_provider
 from app.services.knowledge_base.parsing import NeedsOcrError, extract_pdf_pages, extract_text
+from app.services.operations.job_heartbeat import job_heartbeat
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,7 @@ async def process_index_job(job_id: str, *, tenant_id: str) -> dict[str, str | i
                 .values(
                     status=JOB_RUNNING,
                     started_at=now_utc(),
+                    heartbeat_at=now_utc(),
                     attempts=IndexJob.attempts + 1,
                     input_source=index_input_source(source_path, job.pending_text),
                 )
@@ -249,7 +251,8 @@ async def drain_index_jobs(*, limit: int | None = None) -> list[str]:
 
     processed: list[str] = []
     for job_id, tenant_id in due:
-        result = await process_index_job(job_id, tenant_id=tenant_id)
+        async with job_heartbeat(IndexJob, job_id):
+            result = await process_index_job(job_id, tenant_id=tenant_id)
         processed.append(job_id)
         if result.get("status") == "failed":
             logger.info(
@@ -262,14 +265,15 @@ async def drain_index_jobs(*, limit: int | None = None) -> list[str]:
 def _requeue_stale_running_jobs() -> None:
     """只恢复超时仍 running 的任务，避免多副本启动时抢走其他副本的在途任务。"""
     cutoff = now_utc() - timedelta(seconds=settings.knowledge_index_stale_job_seconds)
+    last_seen = func.coalesce(IndexJob.heartbeat_at, IndexJob.started_at)
     with SessionLocal() as db:
         db.execute(
             update(IndexJob)
             .where(
                 IndexJob.status == JOB_RUNNING,
-                (IndexJob.started_at.is_(None)) | (IndexJob.started_at < cutoff),
+                last_seen.is_(None) | (last_seen < cutoff),
             )
-            .values(status=JOB_PENDING, started_at=None)
+            .values(status=JOB_PENDING, started_at=None, heartbeat_at=None)
         )
         db.commit()
 

@@ -528,6 +528,8 @@ class Settings(BaseSettings):
     knowledge_index_max_jobs_per_tick: int = 5
     # 多副本启动恢复：只把超过该时长仍 running 的任务重新排队，避免抢走其他副本正在跑的任务。
     knowledge_index_stale_job_seconds: int = 3600
+    # 索引/下载 worker 在途任务的心跳间隔；心跳让长任务不被误判为进程中断。
+    worker_heartbeat_seconds: float = 30.0
     # 原件暂存目录；留空则挂在 artifact 目录下
     knowledge_index_staging_dir: str = ""
     knowledge_retain_originals: bool = False
@@ -561,6 +563,9 @@ class Settings(BaseSettings):
     run_stream_poll_seconds: float = 0.2
     # 回放端点最长跟随多久（秒）；超时后以 stream.end(reason=timeout) 收尾
     run_stream_max_seconds: float = 120.0
+    # 跨副本运行事件分发：memory（进程内）或 redis（Redis pub/sub）。
+    run_stream_backend: str = "memory"
+    run_stream_redis_prefix: str = "prism:run:"
     # 注入 system prompt 的技能内容字符上限，超出则截断。
     skill_max_chars: int = 8000
     # 允许 git 操作的仓库根目录（逗号分隔的绝对路径）。

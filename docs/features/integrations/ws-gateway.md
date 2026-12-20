@@ -46,9 +46,9 @@ SSE 是**单向**的：服务端 → 客户端。要发一条消息，客户端�
 3. **鉴权是 HTTP 形状。** `backend/app/api/deps.py:77` 的 `get_principal` 从
    `Authorization` / `X-API-Key` 头取凭据，而浏览器的 `WebSocket` API
    **不能自定义请求头** → 只剩 query、子协议、Cookie 三条路。
-4. **事件总线是进程内内存。** `backend/app/services/execution/run_stream.py:81` 的 `RunHub`
-   没有 Redis pub/sub，也没有「订阅一个**已存在**的 run」的接口；运行一结束就
-   `discard`。
+4. **事件总线默认在进程内。** `backend/app/services/execution/run_stream.py` 的 `RunHub`
+   默认仍是内存总线；配置 `RUN_STREAM_BACKEND=redis` 后才启用 Redis pub/sub 跨副本扇出。
+   运行结束时会 `discard`，回放端点通过 `RunHub.attach()` 订阅在途 run。
 
 ## 3. 方案
 
@@ -222,9 +222,8 @@ app.include_router(ws_router)
   （`stores/chat.ts` 的 `send` 里二选一，不同时开）。
 - **WS 与 cookie 会话模式不兼容**：握手凭据只能走 query，而 cookie 模式下前端
   没有 token。此时自动回落 SSE（见 §3.10）。
-- **进程内事件总线**：`RunHub` 是内存里的，多副本部署时 WS 订阅到的运行可能不在
-  自己这个进程里 —— 这也是本批只做「回放已落库事件」而不是「订阅任意在途运行」的
-  原因。
+- **事件总线可切换**：默认 `RunHub` 在进程内；开启 `RUN_STREAM_BACKEND=redis` 后，
+  WS 回放通道可跨副本收到在途增量文本。
 - **增量文本不落库**：断线拿不回断流前那段文字，WS 与 SSE 在这一点上完全一样。
 - **`seq` 口径按端点不同**：主通道是连接内自增，回放通道是落库序号。
 - **回放通道是 DB 轮询**：轮询间隔与最长跟随时间沿用 `run_stream_poll_seconds`
@@ -250,9 +249,9 @@ app.include_router(ws_router)
 
 - **不做一次性票据**：query token 的泄漏面如实写在 §3.8，但票据本身留作后续。
 - **不做自动重连**：断线由上层走 SSE 回放兜底，不做指数退避重连。
-- **不做 Redis pub/sub / 多副本事件总线**：`RunHub` 仍是进程内内存。
-- **不提供「订阅任意在途运行」的接口**：回放通道只服务**已存在**的 run，
-  且只给已落库的事件。
+- **默认不走 Redis**：进程内总线仍是默认行为；Redis 扇出需显式开启。
+- **不提供跨租户/无鉴权的任意订阅**：回放通道仍要求 run 存在并通过鉴权；
+  已落库事件按游标回放，在途增量文本由 hub 补发。
 - **不改 SSE 路由**（现在是 `backend/app/api/v1/conversations/messages.py`）：它改用
   `start_run_stream(...)` 是主线的一处改动；本批只把共用逻辑抽出来，不动那个文件。
 - **不碰 `docs/api-contract.md`**：FastAPI 的 WebSocket 路由不进 OpenAPI，

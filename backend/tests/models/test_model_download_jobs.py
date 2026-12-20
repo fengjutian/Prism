@@ -370,6 +370,26 @@ def test_recent_running_job_is_not_stolen_by_another_replica():
     assert row.status == JOB_RUNNING
 
 
+def test_recent_heartbeat_protects_a_long_running_job():
+    from app.models.entities import now_utc
+
+    with SessionLocal() as db:
+        job = enqueue_download_job(db, model_name="qwen2.5:7b")
+        db.commit()
+        job_id = job.id
+        row = db.get(ModelDownloadJob, job_id)
+        assert row is not None
+        row.status = JOB_RUNNING
+        row.started_at = now_utc() - timedelta(hours=7)
+        row.heartbeat_at = now_utc()
+        db.commit()
+
+    download_jobs._requeue_stale_running_jobs()
+
+    row = _job_row(job_id)
+    assert row.status == JOB_RUNNING
+
+
 # ---------------------------------------------------------------------------
 # 接口：默认关闭
 # ---------------------------------------------------------------------------

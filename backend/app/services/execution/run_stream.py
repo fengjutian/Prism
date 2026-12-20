@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import logging
 import time
 from collections.abc import AsyncGenerator
@@ -43,11 +44,118 @@ logger = logging.getLogger(__name__)
 Queue = asyncio.Queue
 
 
+class _RedisRunBus:
+    """Redis pub/sub bridge: local publish plus remote fanout across replicas."""
+
+    def __init__(
+        self,
+        hub: RunHub,
+        *,
+        redis_url: str,
+        prefix: str,
+        redis_client: Any | None = None,
+    ) -> None:
+        self._hub = hub
+        self._redis_url = redis_url
+        self._prefix = prefix
+        self._instance_id = uuid4().hex
+        self._redis = redis_client
+        self._pubsub: Any | None = None
+        self._started = False
+        self._listener_task: asyncio.Task | None = None
+        self._publisher_task: asyncio.Task | None = None
+        self._outbound: asyncio.Queue[tuple[str, dict[str, Any]]] = asyncio.Queue()
+
+    @property
+    def started(self) -> bool:
+        return self._started
+
+    async def start(self) -> None:
+        if self._started:
+            return
+        if self._redis is None:
+            from redis.asyncio import Redis
+
+            self._redis = Redis.from_url(self._redis_url, decode_responses=True)
+        self._pubsub = self._redis.pubsub()
+        await self._pubsub.psubscribe(f"{self._prefix}*")
+        self._started = True
+        self._listener_task = asyncio.create_task(self._listen(), name="run-stream-redis-listen")
+        self._publisher_task = asyncio.create_task(
+            self._publish_loop(), name="run-stream-redis-publish"
+        )
+
+    async def _listen(self) -> None:
+        assert self._pubsub is not None
+        try:
+            async for message in self._pubsub.listen():
+                if message.get("type") != "pmessage":
+                    continue
+                channel = str(message.get("channel") or "")
+                if not channel.startswith(self._prefix):
+                    continue
+                run_id = channel[len(self._prefix) :]
+                if not run_id:
+                    continue
+                try:
+                    payload = json.loads(message.get("data"))
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(payload, dict) or payload.get("origin") == self._instance_id:
+                    continue
+                event = payload.get("event")
+                if isinstance(event, dict):
+                    self._hub.deliver_remote(run_id, event)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("run stream redis listener failed")
+
+    def publish(self, run_id: str, event: dict[str, Any]) -> None:
+        self._outbound.put_nowait((run_id, event))
+
+    async def _publish_loop(self) -> None:
+        assert self._redis is not None
+        while True:
+            run_id, event = await self._outbound.get()
+            payload = json.dumps(
+                {"origin": self._instance_id, "event": event},
+                ensure_ascii=False,
+                default=str,
+            )
+            try:
+                await self._redis.publish(f"{self._prefix}{run_id}", payload)
+            except Exception:
+                logger.exception("run stream redis publish failed")
+
+    async def close(self) -> None:
+        self._started = False
+        tasks = (self._listener_task, self._publisher_task)
+        for task in tasks:
+            if task is not None:
+                task.cancel()
+        for task in tasks:
+            if task is not None:
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
+        if self._pubsub is not None:
+            with contextlib.suppress(Exception):
+                close = getattr(self._pubsub, "aclose", None)
+                if close is not None:
+                    await close()
+                else:
+                    await self._pubsub.close()
+        if self._redis is not None:
+            with contextlib.suppress(Exception):
+                await self._redis.aclose()
+
+
 class RunChannel:
     """一次运行的广播通道。"""
 
-    def __init__(self, run_id: str) -> None:
+    def __init__(self, run_id: str, remote: _RedisRunBus | None = None) -> None:
         self.run_id = run_id
+        self._remote = remote
         self.task: asyncio.Task | None = None
         self.conversation_id: str | None = None
         self.principal_key_id: str | None = None
@@ -70,9 +178,14 @@ class RunChannel:
     def unsubscribe(self, queue: Queue) -> None:
         self._subscribers.discard(queue)
 
-    def publish(self, event: dict[str, Any]) -> None:
+    def deliver_local(self, event: dict[str, Any]) -> None:
         for queue in list(self._subscribers):
             queue.put_nowait(event)
+
+    def publish(self, event: dict[str, Any]) -> None:
+        self.deliver_local(event)
+        if self._remote is not None:
+            self._remote.publish(self.run_id, event)
 
     def close(self) -> None:
         """通知所有订阅者结束（不影响任务本身）。"""
@@ -83,16 +196,46 @@ class RunChannel:
 
 
 class RunHub:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        backend: str = "memory",
+        redis_url: str = "",
+        prefix: str = "prism:run:",
+        redis_client: Any | None = None,
+    ) -> None:
         self._channels: dict[str, RunChannel] = {}
+        self._remote: _RedisRunBus | None = None
+        if backend == "redis" and redis_url:
+            self._remote = _RedisRunBus(
+                self,
+                redis_url=redis_url,
+                prefix=prefix,
+                redis_client=redis_client,
+            )
+
+    async def start(self) -> None:
+        if self._remote is not None:
+            await self._remote.start()
 
     def create(self, run_id: str) -> RunChannel:
-        channel = RunChannel(run_id)
-        self._channels[run_id] = channel
+        channel = self._channels.get(run_id)
+        if channel is None or channel.closed:
+            channel = RunChannel(run_id, remote=self._remote)
+            self._channels[run_id] = channel
         return channel
+
+    def attach(self, run_id: str) -> RunChannel:
+        """Get or create a channel for following a run (possibly from another replica)."""
+        return self.create(run_id)
 
     def get(self, run_id: str) -> RunChannel | None:
         return self._channels.get(run_id)
+
+    def deliver_remote(self, run_id: str, event: dict[str, Any]) -> None:
+        channel = self._channels.get(run_id)
+        if channel is not None:
+            channel.deliver_local(event)
 
     def discard(self, run_id: str) -> None:
         self._channels.pop(run_id, None)
@@ -115,9 +258,15 @@ class RunHub:
                 continue
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await channel.task
+        if self._remote is not None:
+            await self._remote.close()
 
 
-_hub = RunHub()
+_hub = RunHub(
+    backend=settings.run_stream_backend,
+    redis_url=settings.redis_url,
+    prefix=settings.run_stream_redis_prefix,
+)
 
 
 def get_run_hub() -> RunHub:
@@ -256,6 +405,9 @@ async def replay_run_events(
 
     # 回放期间运行任务在写，独立会话 + WAL 保证两者不互相阻塞
     session = SessionLocal()
+    hub = get_run_hub()
+    channel = hub.attach(run_id)
+    queue = channel.subscribe()
     emitted = after
     try:
         while True:
@@ -283,6 +435,17 @@ async def replay_run_events(
                     "seq": emitted,
                 }
                 return
-            await asyncio.sleep(poll)
+            # 增量文本不落库；在途运行通过 hub（Redis 模式下跨副本）补发。
+            try:
+                live = await asyncio.wait_for(queue.get(), timeout=poll)
+            except TimeoutError:
+                continue
+            if live is None:
+                continue
+            if isinstance(live, dict) and live.get("type") in ("delta", "reasoning.delta"):
+                yield live
     finally:
+        channel.unsubscribe(queue)
+        if channel.task is None:
+            hub.discard(run_id)
         session.close()

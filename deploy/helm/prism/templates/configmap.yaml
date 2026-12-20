@@ -8,6 +8,8 @@ data:
   DATABASE_URL: {{ .Values.config.databaseUrl | quote }}
   AUTH_ENABLED: {{ .Values.config.authEnabled | quote }}
   CORS_ORIGINS: {{ .Values.config.corsOrigins | quote }}
+  RUN_STREAM_BACKEND: {{ .Values.config.runStreamBackend | quote }}
+  REDIS_URL: {{ .Values.config.redisUrl | quote }}
   {{- range $key, $value := .Values.config.extraEnv }}
   {{ $key }}: {{ $value | quote }}
   {{- end }}

@@ -16,6 +16,10 @@ frontend:
   service:
     type: ClusterIP
     port: 80
+    # 浏览器会话仍是进程内状态；用 ClientIP 粘性把同一客户端钉在同一 Pod。
+    # 如需按浏览器 Cookie 粘性，可在 ingress.annotations 配置 ingress-nginx affinity。
+    sessionAffinity: ClientIP
+    sessionAffinityTimeoutSeconds: 10800
 
 backendService:
   port: 8000
@@ -26,6 +30,9 @@ config:
   databaseUrl: "sqlite:////app/data/agent_platform.db"
   authEnabled: "false"
   corsOrigins: "*"
+  # 多副本时设为 redis 并配置 redisUrl，启用跨副本运行事件扇出。
+  runStreamBackend: "memory"
+  redisUrl: ""
   extraEnv: {}
 
 secrets:

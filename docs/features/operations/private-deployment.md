@@ -20,10 +20,15 @@
 - 默认 `replicaCount: 1`、`migrations.enabled: false`；SQLite 单机路径由应用启动自行迁移。
 - 新增 `LeaderLease` 租约原语（DB 行 + 心跳续租）；已接入 cron、自动备份、审计锚定、工作流
   delay/subflow 唤醒四个全局循环，只有领到租约的副本执行。
-- 索引 / 模型下载 worker 原本就靠原子 `UPDATE` 认领任务；启动恢复改为只重排超过阈值的
-  running 任务（`KNOWLEDGE_INDEX_STALE_JOB_SECONDS` / `MODEL_DOWNLOAD_STALE_JOB_SECONDS`），
-  避免新副本启动时抢走其他副本的在途任务。
-- **多副本仍未完整支持**：运行事件流跨副本扇出、浏览器会话粘性仍未做。
+- 索引 / 模型下载 worker 原本就靠原子 `UPDATE` 认领任务；启动恢复改为只重排
+  `coalesce(heartbeat_at, started_at)` 超过阈值的 running 任务
+  （`KNOWLEDGE_INDEX_STALE_JOB_SECONDS` / `MODEL_DOWNLOAD_STALE_JOB_SECONDS`）。
+- 在途任务每 `WORKER_HEARTBEAT_SECONDS`（默认 30 秒）写一次 `heartbeat_at`，
+  长任务不会因超过阈值被其他副本误判为中断。
+- 运行事件流支持 `RUN_STREAM_BACKEND=redis`：Redis pub/sub 跨副本扇出增量文本；
+  回放端点 `GET /runs/{id}/events/stream` 会在同一次跟随中补发在途 delta。
+- 浏览器会话仍是进程内状态；Helm chart 给 frontend Service 默认开启 `sessionAffinity: ClientIP`，
+  并允许通过 Ingress 注解追加 Cookie 粘性。**集中化会话存储未做**。
 
 ## 1. 问题
 
@@ -158,13 +163,12 @@ job = claim_one("index_jobs")               # SELECT ... FOR UPDATE SKIP LOCKED
 
 ### 4.4 流式：先粘性，后 Redis
 
-- **P1（2 副本可用）**：Ingress 层用 cookie 粘性（Spring 的 `affinity: cookie`、nginx
-  `sticky`），把同一个浏览器钉在同一个 Pod；文档写清「断线重连可能落到另一个 Pod，
-  此时靠 `GET /runs/{id}/events/stream` 的游标重放恢复」。这是最便宜的一步。
-- **P2（真正无状态）**：`RunHub` 换成 Redis pub/sub。`rate_limit.py:73` 已经有 Redis 客户端
-  和 `REDIS_URL` 配置，复用即可，不引第二个客户端库。
-- 注意：增量文本**本来就不落库**（`run_stream.py:1` 的模块说明），换 Redis 也不会改变这一点；
-  跨 Pod 重放仍然只能拿到生命周期事件与最终消息。
+- **P1（2 副本可用）**：Helm chart 已给 frontend Service 默认 `sessionAffinity: ClientIP`；
+  需要按 Cookie 粘性时可在 `ingress.annotations` 配置 ingress-nginx affinity。
+  文档写清「断线重连可能落到另一个 Pod，此时靠 `GET /runs/{id}/events/stream` 的游标重放恢复」。
+- **P2（真正无状态）**：`RunHub` 已支持 `RUN_STREAM_BACKEND=redis` + `REDIS_URL` 的
+  Redis pub/sub 扇出；回放端点会把在途增量文本与已落库生命周期事件合并输出。
+- 注意：增量文本仍**不落库**；Redis 只解决在途运行期间的跨副本分发，断流前的文字依然无法回放。
 
 ### 4.5 执行器
 

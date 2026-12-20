@@ -33,7 +33,7 @@ from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -47,6 +47,7 @@ from app.services.model_providers.ollama_manager import (
     PullProgress,
     pull_model,
 )
+from app.services.operations.job_heartbeat import job_heartbeat
 
 logger = logging.getLogger(__name__)
 
@@ -271,6 +272,7 @@ async def process_download_job(
                 .values(
                     status=JOB_RUNNING,
                     started_at=now_utc(),
+                    heartbeat_at=now_utc(),
                     attempts=ModelDownloadJob.attempts + 1,
                 )
             )
@@ -338,7 +340,8 @@ async def drain_download_jobs(
 
     processed: list[str] = []
     for job_id, tenant_id in due:
-        result = await process_download_job(job_id, tenant_id=tenant_id, puller=puller)
+        async with job_heartbeat(ModelDownloadJob, job_id):
+            result = await process_download_job(job_id, tenant_id=tenant_id, puller=puller)
         processed.append(job_id)
         if result.get("status") == "failed":
             logger.info(
@@ -351,14 +354,15 @@ async def drain_download_jobs(
 def _requeue_stale_running_jobs() -> None:
     """只恢复超时仍 running 的任务，避免多副本启动时抢走其他副本的在途下载。"""
     cutoff = now_utc() - timedelta(seconds=settings.model_download_stale_job_seconds)
+    last_seen = func.coalesce(ModelDownloadJob.heartbeat_at, ModelDownloadJob.started_at)
     with SessionLocal() as db:
         db.execute(
             update(ModelDownloadJob)
             .where(
                 ModelDownloadJob.status == JOB_RUNNING,
-                (ModelDownloadJob.started_at.is_(None)) | (ModelDownloadJob.started_at < cutoff),
+                last_seen.is_(None) | (last_seen < cutoff),
             )
-            .values(status=JOB_PENDING, started_at=None)
+            .values(status=JOB_PENDING, started_at=None, heartbeat_at=None)
         )
         db.commit()
 

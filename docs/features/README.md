@@ -143,7 +143,7 @@
 | 半成品缺口补齐计划（🟡 21 项逐项设计与验收口径） | 🚧 进行中（W1 的 i18n / 备份调度 / 运行时配置 / 会话版本 / 工具目录 / 斜杠卡片已落地） | [gap-closing-plan.md](planning/gap-closing-plan.md) | — |
 | 连接器（目录 + 用户级 OAuth + MCP 装配） | ✅ P1 + P2 已实现（默认关；两种作用域；OAuth 授权/刷新；工具与 Agent 白名单；设置页面板；CLI 子命令） | [connectors.md](integrations/connectors.md) | 本次改动 |
 | 实例互联 Bridge（跨实例使用对端 Agent） | ✅ 已实现（默认关；连接页 / CLI / 按连接限流 / 远程审批） | [instance-bridge.md](integrations/instance-bridge.md) | 本次改动 |
-| 私有化部署（Helm Chart 与多副本） | 🚧 单副本 Helm 基线、probe/schema 检查、迁移锁、leader lease 与 worker 超时恢复已落地；事件流扇出与浏览器粘性未做 | [private-deployment.md](operations/private-deployment.md) | 本次改动 |
+| 私有化部署（Helm Chart 与多副本） | 🚧 单副本 Helm 基线、probe/schema 检查、迁移锁、leader lease、worker 心跳/超时恢复、Redis 事件流扇出与 ClientIP 浏览器粘性已落地；集中化浏览器会话未做 | [private-deployment.md](operations/private-deployment.md) | 本次改动 |
 | 渐进式工具加载（tool_search + deferred schema） | 🚧 P0 已实现（默认关；词法检索；关闭时 payload 逐字节不变） | [progressive-tool-loading.md](tools/progressive-tool-loading.md) | 本次改动 |
 | 摘要输入上限与上下文溢出降级 | 🚧 P0 已实现（默认关；占位摘要会推进覆盖范围） | [summarization-limits.md](conversations/summarization-limits.md) | 本次改动 |
 | fastmcp 技能（REST / OpenAPI → MCP 服务器） | 🚧 P0 已实现（内置技能，默认停用；模板内联在 SKILL.md） | [fastmcp-skill.md](tools/fastmcp-skill.md) | 本次改动 |

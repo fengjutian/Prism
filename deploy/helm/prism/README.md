@@ -33,7 +33,15 @@ kubectl create secret generic prism-secrets \
   --from-literal=DATABASE_URL='postgresql+psycopg://...'
 ```
 
-2. 外部数据库场景打开迁移 Job：
+2. 需要跨副本实时事件流时，配置：
+
+```yaml
+config:
+  runStreamBackend: redis
+  redisUrl: redis://redis:6379/0
+```
+
+3. 外部数据库场景打开迁移 Job：
 
 ```yaml
 migrations:
@@ -42,12 +50,18 @@ migrations:
 
 此时 backend Deployment 会自动设置 `SKIP_MIGRATIONS=1`，由 Job 执行一次 `alembic upgrade head`。
 
-3. 使用 SQLite 的单机路径保持 `migrations.enabled: false`，由应用启动时自己迁移；PVC 是
+4. 使用 SQLite 的单机路径保持 `migrations.enabled: false`，由应用启动时自己迁移；PVC 是
    ReadWriteOnce，默认 Deployment 策略为 `Recreate` 避免两个 Pod 同时写 SQLite。
+
+## 浏览器粘性
+
+`frontend` Service 默认使用 `sessionAffinity: ClientIP`，把同一客户端尽量固定到同一
+frontend Pod；如果 Ingress 控制器支持 Cookie 粘性，可在 `ingress.annotations` 里追加
+`nginx.ingress.kubernetes.io/affinity: cookie` 等配置。
 
 ## 尚未支持
 
-- **多副本**：cron、索引 worker、运行事件流、浏览器会话等仍是进程内状态，直接调大
-  `replicaCount` 会重复执行或收不到事件；需要先按
-  [private-deployment.md](../../../docs/features/operations/private-deployment.md) 的租约/抢占/流式扇出方案改造。
+- **多副本**：cron、索引 worker、运行事件流、浏览器会话等仍需要按
+  [private-deployment.md](../../../docs/features/operations/private-deployment.md) 的租约/抢占/流式扇出方案改造；
+  chart 已提供 `.Values.config.runStreamBackend=redis` 与浏览器 ClientIP 粘性作为运行前提。
 - 独立 executor、对象存储、pgvector 内置数据库等，本 chart 暂不包含。
