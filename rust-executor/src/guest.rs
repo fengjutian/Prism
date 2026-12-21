@@ -165,7 +165,8 @@ fn execute(
     if request.argv.is_empty() {
         return Err("argv 为空".to_string());
     }
-    std::fs::create_dir_all(&request.cwd).map_err(|err| format!("创建 {0} 失败: {err}", request.cwd))?;
+    std::fs::create_dir_all(&request.cwd)
+        .map_err(|err| format!("创建 {0} 失败: {err}", request.cwd))?;
 
     // 输入文件：只允许 workspace 下的相对路径。
     for file in &request.inputs {
@@ -190,7 +191,9 @@ fn execute(
 
     let stdout_task = spawn_pipe_reader(child.stdout.take(), "stdout", writer.clone());
     let stderr_task = spawn_pipe_reader(child.stderr.take(), "stderr", writer.clone());
-    let status = child.wait().map_err(|err| format!("等待命令退出失败: {err}"))?;
+    let status = child
+        .wait()
+        .map_err(|err| format!("等待命令退出失败: {err}"))?;
     let _ = stdout_task.join();
     let _ = stderr_task.join();
 
@@ -321,7 +324,11 @@ fn walk(
 
 /// 把相对路径安全地拼到 workspace 下。拒绝绝对路径、`..`、盘符。
 fn safe_join(base: &Path, relative: &str) -> Result<PathBuf, String> {
-    if relative.is_empty() || relative.starts_with('/') || relative.contains('\\') || relative.contains(':') {
+    if relative.is_empty()
+        || relative.starts_with('/')
+        || relative.contains('\\')
+        || relative.contains(':')
+    {
         return Err(format!("输入路径必须是相对 POSIX 路径：{relative}"));
     }
     let mut target = base.to_path_buf();

@@ -166,10 +166,7 @@ pub fn check_config(config: &FirecrackerConfig) -> Result<(), String> {
         let meta = std::fs::metadata(path)
             .map_err(|err| format!("{label}不可用（{env}={}）：{err}", path.display()))?;
         if !meta.is_file() {
-            return Err(format!(
-                "{label}不是普通文件（{env}={}）",
-                path.display()
-            ));
+            return Err(format!("{label}不是普通文件（{env}={}）", path.display()));
         }
         if meta.len() == 0 {
             return Err(format!("{label}是空文件（{env}={}）", path.display()));
@@ -186,7 +183,8 @@ pub fn check_config(config: &FirecrackerConfig) -> Result<(), String> {
 pub fn check_kvm() -> Result<(), String> {
     let path = Path::new("/dev/kvm");
     let meta = std::fs::metadata(path).map_err(|_| {
-        "Firecracker 需要 /dev/kvm：当前环境没有 KVM（虚拟机里的嵌套虚拟化需要宿主机开启）".to_string()
+        "Firecracker 需要 /dev/kvm：当前环境没有 KVM（虚拟机里的嵌套虚拟化需要宿主机开启）"
+            .to_string()
     })?;
     if meta.is_dir() {
         return Err("/dev/kvm 是个目录，不是 KVM 设备节点".to_string());
@@ -203,7 +201,10 @@ pub fn check_kvm() -> Result<(), String> {
 /// 检查 `firecracker --version`。
 pub fn check_binary(binary: &str) -> Result<(), String> {
     let parts = split_command(binary);
-    let program = parts.first().cloned().unwrap_or_else(|| "firecracker".to_string());
+    let program = parts
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "firecracker".to_string());
     match std::process::Command::new(&program)
         .args(&parts[1..])
         .arg("--version")
@@ -598,7 +599,16 @@ fn run_vm(
     stderr_path: &Path,
     sink: Option<LogSinkRef>,
 ) -> Outcome {
-    unix::run(config, name, workspace, request, limits, stdout_path, stderr_path, sink)
+    unix::run(
+        config,
+        name,
+        workspace,
+        request,
+        limits,
+        stdout_path,
+        stderr_path,
+        sink,
+    )
 }
 
 #[cfg(unix)]

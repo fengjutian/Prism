@@ -83,7 +83,10 @@ pub fn run(
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             return Outcome::Rejected(
                 "executor_unavailable",
-                format!("找不到 firecracker 可执行文件（{ENV_BIN}={}）", config.binary),
+                format!(
+                    "找不到 firecracker 可执行文件（{ENV_BIN}={}）",
+                    config.binary
+                ),
             )
         }
         Err(err) => {
@@ -201,9 +204,8 @@ fn connect_guest(
                 let mut writer = stream.try_clone().map_err(|err| err.to_string())?;
                 let _ = writer.write_all(format!("CONNECT {}\n", config.vsock_port).as_bytes());
                 let _ = writer.flush();
-                let mut reader = std::io::BufReader::new(
-                    stream.try_clone().map_err(|err| err.to_string())?,
-                );
+                let mut reader =
+                    std::io::BufReader::new(stream.try_clone().map_err(|err| err.to_string())?);
                 let mut line = String::new();
                 match reader.read_line(&mut line) {
                     Ok(0) => return Err("vsock 代理在握手时关闭了连接".to_string()),
@@ -252,10 +254,10 @@ fn converse(
         .map_err(|err| format!("向 guest 发送请求失败: {err}"))?;
 
     let mut reader = std::io::BufReader::new(stream);
-    let mut stdout_file = std::fs::File::create(stdout_path)
-        .map_err(|err| format!("创建 stdout 快照失败: {err}"))?;
-    let mut stderr_file = std::fs::File::create(stderr_path)
-        .map_err(|err| format!("创建 stderr 快照失败: {err}"))?;
+    let mut stdout_file =
+        std::fs::File::create(stdout_path).map_err(|err| format!("创建 stdout 快照失败: {err}"))?;
+    let mut stderr_file =
+        std::fs::File::create(stderr_path).map_err(|err| format!("创建 stderr 快照失败: {err}"))?;
     let mut artifact_entries: Vec<GuestFile> = Vec::new();
     let mut artifact_bytes: u64 = 0;
     let file_cap = max_output_bytes.saturating_add(1);
@@ -295,18 +297,39 @@ fn converse(
         let frame: GuestFrame = serde_json::from_str(line.trim())
             .map_err(|err| format!("guest 帧不是合法 JSON: {err}"))?;
         match frame {
-            GuestFrame::Log { stream: which, text } => {
-                let stream = if which == "stderr" { "stderr" } else { "stdout" };
+            GuestFrame::Log {
+                stream: which,
+                text,
+            } => {
+                let stream = if which == "stderr" {
+                    "stderr"
+                } else {
+                    "stdout"
+                };
                 let (file, written) = if stream == "stderr" {
                     (&mut stderr_file, &mut stderr_written)
                 } else {
                     (&mut stdout_file, &mut stdout_written)
                 };
                 write_line_capped(file, &text, written, file_cap);
-                emit_log_line(&sink, stream, &text, &mut logged, &mut announced, max_log_bytes);
+                emit_log_line(
+                    &sink,
+                    stream,
+                    &text,
+                    &mut logged,
+                    &mut announced,
+                    max_log_bytes,
+                );
             }
-            GuestFrame::LogBytes { stream: which, data_hex } => {
-                let stream = if which == "stderr" { "stderr" } else { "stdout" };
+            GuestFrame::LogBytes {
+                stream: which,
+                data_hex,
+            } => {
+                let stream = if which == "stderr" {
+                    "stderr"
+                } else {
+                    "stdout"
+                };
                 let (file, written) = if stream == "stderr" {
                     (&mut stderr_file, &mut stderr_written)
                 } else {
@@ -347,10 +370,7 @@ fn converse(
                     if artifact_bytes > total_limit {
                         return Ok(Outcome::Rejected(
                             "executor_error",
-                            format!(
-                                "产物总量超过上限（{} MiB）",
-                                total_limit / 1024 / 1024
-                            ),
+                            format!("产物总量超过上限（{} MiB）", total_limit / 1024 / 1024),
                         ));
                     }
                     artifact_entries.push(file);
@@ -367,10 +387,7 @@ fn converse(
                 return Ok(match exit_code {
                     Some(0) => Outcome::Succeeded(Some(0)),
                     Some(code) => Outcome::Failed(Some(code)),
-                    None => Outcome::Rejected(
-                        "executor_error",
-                        "guest 没有返回退出码".to_string(),
-                    ),
+                    None => Outcome::Rejected("executor_error", "guest 没有返回退出码".to_string()),
                 });
             }
         }

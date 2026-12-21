@@ -230,11 +230,7 @@ impl ExecutionRequest {
         match std::fs::metadata(&workspace) {
             Ok(meta) if meta.is_dir() => {}
             Ok(_) => return Err(ProtocolError::new("workspace_dir 不是目录")),
-            Err(err) => {
-                return Err(ProtocolError::new(format!(
-                    "workspace_dir 不可用: {err}"
-                )))
-            }
+            Err(err) => return Err(ProtocolError::new(format!("workspace_dir 不可用: {err}"))),
         }
 
         let user = match self.user {
@@ -282,7 +278,10 @@ impl ExecutionRequest {
                 .max_total_artifact_bytes
                 .unwrap_or(DEFAULT_TOTAL_ARTIFACT_BYTES)
                 .min(MAX_TOTAL_ARTIFACT_BYTES),
-            max_artifacts: self.max_artifacts.unwrap_or(DEFAULT_ARTIFACTS).min(MAX_ARTIFACTS),
+            max_artifacts: self
+                .max_artifacts
+                .unwrap_or(DEFAULT_ARTIFACTS)
+                .min(MAX_ARTIFACTS),
             user,
             inputs,
             network,
@@ -314,16 +313,29 @@ fn check_job_id(raw: &str) -> Result<String, ProtocolError> {
 fn check_image_policy(image: &str) -> Result<(), ProtocolError> {
     let require_digest = std::env::var("EXECUTOR_REQUIRE_IMAGE_DIGEST")
         .ok()
-        .is_some_and(|value| matches!(value.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"));
-    if require_digest && !image.split_once('@').is_some_and(|(_, digest)| is_sha256_digest(digest)) {
-        return Err(ProtocolError::new(
-            "执行器策略要求镜像固定到 @sha256: 摘要",
-        ));
+        .is_some_and(|value| {
+            matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes"
+            )
+        });
+    if require_digest
+        && !image
+            .split_once('@')
+            .is_some_and(|(_, digest)| is_sha256_digest(digest))
+    {
+        return Err(ProtocolError::new("执行器策略要求镜像固定到 @sha256: 摘要"));
     }
     if let Ok(raw) = std::env::var("EXECUTOR_IMAGE_ALLOWLIST") {
-        let allowed: Vec<_> = raw.split(',').map(str::trim).filter(|item| !item.is_empty()).collect();
+        let allowed: Vec<_> = raw
+            .split(',')
+            .map(str::trim)
+            .filter(|item| !item.is_empty())
+            .collect();
         if !allowed.is_empty() && !allowed.contains(&image) {
-            return Err(ProtocolError::new(format!("镜像不在执行器白名单内：{image}")));
+            return Err(ProtocolError::new(format!(
+                "镜像不在执行器白名单内：{image}"
+            )));
         }
     }
     Ok(())
@@ -333,10 +345,9 @@ fn check_network_name(value: &str) -> Result<(), ProtocolError> {
     if value.is_empty()
         || value.len() > 64
         || value == "host"
-        || !value
-            .bytes()
-            .enumerate()
-            .all(|(index, byte)| byte.is_ascii_alphanumeric() || (index > 0 && matches!(byte, b'.' | b'_' | b'-')))
+        || !value.bytes().enumerate().all(|(index, byte)| {
+            byte.is_ascii_alphanumeric() || (index > 0 && matches!(byte, b'.' | b'_' | b'-'))
+        })
     {
         return Err(ProtocolError::new(
             "egress_network 必须是安全的 Docker 网络名，且不能使用 host",
@@ -350,7 +361,10 @@ fn check_egress_network(
     network: Option<String>,
 ) -> Result<Option<String>, ProtocolError> {
     if policy.mode != "allowlist" {
-        if network.as_deref().is_some_and(|value| !value.trim().is_empty()) {
+        if network
+            .as_deref()
+            .is_some_and(|value| !value.trim().is_empty())
+        {
             return Err(ProtocolError::new(
                 "egress_network 只能在 network.mode=allowlist 时使用",
             ));
@@ -465,14 +479,18 @@ fn check_proxy(raw: &str) -> Result<String, ProtocolError> {
     } else if let Some(rest) = value.strip_prefix("https://") {
         rest
     } else {
-        return Err(ProtocolError::new("出口代理地址必须以 http:// 或 https:// 开头"));
+        return Err(ProtocolError::new(
+            "出口代理地址必须以 http:// 或 https:// 开头",
+        ));
     };
     // 不允许出现空白与控制字符：它们会被拼进容器环境变量。
     if rest.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err(ProtocolError::new("出口代理地址含有非法字符"));
     }
     if !rest.contains(':') {
-        return Err(ProtocolError::new("出口代理地址必须包含端口，形如 http://host:port"));
+        return Err(ProtocolError::new(
+            "出口代理地址必须包含端口，形如 http://host:port",
+        ));
     }
     Ok(value.to_string())
 }
@@ -568,9 +586,10 @@ fn check_image(image: &str) -> Result<(), ProtocolError> {
             "image 必须以字母或数字开头（防止被当作 docker 选项）",
         ));
     }
-    if !image.chars().all(|c| {
-        c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '/' | ':' | '@')
-    }) {
+    if !image
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '/' | ':' | '@'))
+    {
         return Err(ProtocolError::new(
             "image 含有不支持的字符（仅允许字母、数字和 . _ - / : @）",
         ));
@@ -629,7 +648,9 @@ fn check_user(user: &str) -> Result<(), ProtocolError> {
     let (uid, gid) = user
         .split_once(':')
         .ok_or_else(|| ProtocolError::new("user 必须是 uid:gid 形式"))?;
-    let digits = |part: &str| !part.is_empty() && part.len() <= 7 && part.chars().all(|c| c.is_ascii_digit());
+    let digits = |part: &str| {
+        !part.is_empty() && part.len() <= 7 && part.chars().all(|c| c.is_ascii_digit())
+    };
     if !digits(uid) || !digits(gid) || user.matches(':').count() != 1 {
         return Err(ProtocolError::new("user 必须是 uid:gid 形式的十进制数字"));
     }
@@ -710,7 +731,9 @@ pub fn decode_output(bytes: &[u8]) -> DecodedOutput {
             } else {
                 // 只是末尾被截断的半个字符：按 valid_up_to 截断，不算二进制。
                 let valid = err.valid_up_to();
-                let text = std::str::from_utf8(&bytes[..valid]).unwrap_or("").to_string();
+                let text = std::str::from_utf8(&bytes[..valid])
+                    .unwrap_or("")
+                    .to_string();
                 DecodedOutput {
                     text,
                     binary: false,

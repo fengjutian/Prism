@@ -62,12 +62,76 @@ pub fn shared_sink(sink: Box<dyn LogSink>) -> LogSinkRef {
 }
 
 /// 本次执行的临时容器名。`--rm` 会在正常退出时清理，超时路径用它兜底。
-pub fn container_name() -> String {
-    format!("agent-exec-{}", uuid::Uuid::new_v4().simple())
-}
-
 pub fn container_name_for(job_id: &str) -> String {
     format!("agent-exec-{}", &job_id[..job_id.len().min(48)])
+}
+
+fn expired_container_ids(output: &str, now: u64) -> Vec<&str> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let (id, deadline) = line.split_once('\t')?;
+            let deadline = deadline.trim().parse::<u64>().ok()?;
+            (!id.trim().is_empty() && deadline <= now).then_some(id.trim())
+        })
+        .collect()
+}
+
+/// Remove executor containers whose labelled deadline has elapsed.
+/// Containers without a valid deadline label are left untouched for manual inspection.
+pub async fn cleanup_expired_containers() -> Result<Vec<String>, String> {
+    let docker = docker_command();
+    let listed = timeout(
+        KILL_TIMEOUT,
+        Command::new(&docker[0])
+            .args(&docker[1..])
+            .args([
+                "ps",
+                "-a",
+                "--filter",
+                "label=agent-executor=1",
+                "--format",
+                "{{.ID}}\t{{.Label \"agent-executor.deadline-unix\"}}",
+            ])
+            .output(),
+    )
+    .await
+    .map_err(|_| "列出过期 executor 容器超时".to_string())?
+    .map_err(|err| format!("列出 executor 容器失败: {err}"))?;
+    if !listed.status.success() {
+        return Err(format!(
+            "列出 executor 容器失败: {}",
+            String::from_utf8_lossy(&listed.stderr).trim()
+        ));
+    }
+
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let stdout = String::from_utf8_lossy(&listed.stdout);
+    let ids = expired_container_ids(&stdout, now);
+    let mut removed = Vec::with_capacity(ids.len());
+    for id in ids {
+        let result = timeout(
+            KILL_TIMEOUT,
+            Command::new(&docker[0])
+                .args(&docker[1..])
+                .args(["rm", "-f", id])
+                .output(),
+        )
+        .await
+        .map_err(|_| format!("回收 executor 容器 {id} 超时"))?
+        .map_err(|err| format!("回收 executor 容器 {id} 失败: {err}"))?;
+        if !result.status.success() {
+            return Err(format!(
+                "回收 executor 容器 {id} 失败: {}",
+                String::from_utf8_lossy(&result.stderr).trim()
+            ));
+        }
+        removed.push(id.to_string());
+    }
+    Ok(removed)
 }
 
 /// 读取 `AGENT_EXECUTOR_DOCKER_BIN`，允许带参数（例如 `python fake_docker.py`、
@@ -160,8 +224,7 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
         "allowlist" => {
             args.push("--network".into());
             args.push(
-                job
-                    .egress_network
+                job.egress_network
                     .clone()
                     .expect("validated allowlist network"),
             );
@@ -222,10 +285,7 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
     // 输入文件以**只读**方式挂到 /workspace 下。放在 workspace 挂载之后，
     // 更具体的路径才会覆盖同名路径（Docker 按出现顺序处理挂载）。
     args.push("-v".into());
-    args.push(format!(
-        "{}:/workspace:rw",
-        mount_path(&job.workspace)
-    ));
+    args.push(format!("{}:/workspace:rw", mount_path(&job.workspace)));
     for item in &job.inputs {
         args.push("-v".into());
         args.push(format!(
@@ -280,9 +340,7 @@ pub async fn run_with_backend(
     let stderr_path = log_dir.join("stderr.log");
 
     let outcome = match backend.container() {
-        Some(container) => {
-            execute(job, name, &stdout_path, &stderr_path, container, sink).await
-        }
+        Some(container) => execute(job, name, &stdout_path, &stderr_path, container, sink).await,
         None => crate::firecracker::execute(job, name, &stdout_path, &stderr_path, sink).await,
     };
 
@@ -365,9 +423,7 @@ async fn execute(
                 format!("找不到 docker 可执行文件（{display}）"),
             )
         }
-        Err(err) => {
-            return Outcome::Rejected("executor_error", format!("启动 docker 失败: {err}"))
-        }
+        Err(err) => return Outcome::Rejected("executor_error", format!("启动 docker 失败: {err}")),
     };
 
     // 两个管道并发读：谁先读完谁先结束。写文件与送日志都在各自的任务里做。
@@ -397,9 +453,7 @@ async fn execute(
             let _ = stderr_task.await;
             classify(status)
         }
-        Ok(Err(err)) => {
-            Outcome::Rejected("executor_error", format!("等待 docker 退出失败: {err}"))
-        }
+        Ok(Err(err)) => Outcome::Rejected("executor_error", format!("等待 docker 退出失败: {err}")),
         Err(_) => {
             kill_container(&docker, name).await;
             let _ = child.kill().await;
@@ -777,6 +831,31 @@ mod tests {
         }
     }
 
+    #[test]
+    fn cleanup_parser_only_selects_expired_labelled_containers() {
+        let output = "old-id\t99\nfuture-id\t101\nmissing\t\ninvalid\tnope\n";
+        assert_eq!(expired_container_ids(output, 100), vec!["old-id"]);
+    }
+
+    #[test]
+    fn container_args_include_recovery_labels_and_isolated_network() {
+        let mut job = job();
+        job.network = NetworkPolicy {
+            mode: "allowlist".to_string(),
+            allowlist: vec!["api.example.com".to_string()],
+            proxy: Some("http://proxy.internal:3128".to_string()),
+        };
+        job.egress_network = Some("agent-egress".to_string());
+        let args = build_args(&job, "agent-exec-test");
+        let joined = args.join(" ");
+
+        assert!(joined.contains("--network agent-egress"));
+        assert!(!joined.contains("--network bridge"));
+        assert!(joined.contains("agent-executor=1"));
+        assert!(joined.contains("agent-executor.job-id=test-job"));
+        assert!(joined.contains("agent-executor.deadline-unix="));
+    }
+
     /// 收集流式日志的测试替身。
     ///
     /// 自己带锁，这样测试可以直接读内容——外层的 `Arc<Mutex<dyn LogSink>>`
@@ -830,10 +909,7 @@ mod tests {
     #[test]
     fn build_args_mounts_only_workspace_and_keeps_argv_order() {
         let args = build_args(&job(), "agent-exec-test");
-        let volume = args
-            .iter()
-            .position(|arg| arg == "-v")
-            .expect("missing -v");
+        let volume = args.iter().position(|arg| arg == "-v").expect("missing -v");
         assert_eq!(args[volume + 1], "C:/tmp/agent-workspace:/workspace:rw");
         // image 之后紧跟 argv，Docker 不会再把它们当选项解析
         let image = args
@@ -904,11 +980,24 @@ mod tests {
         // allowlist 模式下不再是 --network none
         assert!(!joined.contains("--network none"), "unexpected: {joined}");
         // 代理地址要注入容器环境变量（大写小写都给，部分工具只认小写）
-        assert!(joined.contains("HTTP_PROXY=http://proxy.internal:3128"), "{joined}");
-        assert!(joined.contains("HTTPS_PROXY=http://proxy.internal:3128"), "{joined}");
-        assert!(joined.contains("http_proxy=http://proxy.internal:3128"), "{joined}");
+        assert!(
+            joined.contains("HTTP_PROXY=http://proxy.internal:3128"),
+            "{joined}"
+        );
+        assert!(
+            joined.contains("HTTPS_PROXY=http://proxy.internal:3128"),
+            "{joined}"
+        );
+        assert!(
+            joined.contains("http_proxy=http://proxy.internal:3128"),
+            "{joined}"
+        );
         // 隔离参数不能因为开了网就消失
-        for flag in ["--read-only", "--cap-drop ALL", "--security-opt no-new-privileges"] {
+        for flag in [
+            "--read-only",
+            "--cap-drop ALL",
+            "--security-opt no-new-privileges",
+        ] {
             assert!(joined.contains(flag), "missing {flag}: {joined}");
         }
     }
@@ -985,8 +1074,14 @@ mod tests {
 
         assert_eq!(result.status, STATUS_SUCCEEDED);
         let streams: Vec<&str> = collected.iter().map(|(s, _)| s.as_str()).collect();
-        assert!(streams.contains(&"stdout"), "no stdout frames: {collected:?}");
-        assert!(streams.contains(&"stderr"), "no stderr frames: {collected:?}");
+        assert!(
+            streams.contains(&"stdout"),
+            "no stdout frames: {collected:?}"
+        );
+        assert!(
+            streams.contains(&"stderr"),
+            "no stderr frames: {collected:?}"
+        );
         let all: Vec<&str> = collected.iter().map(|(_, t)| t.as_str()).collect();
         assert!(all.contains(&"line one"), "missing line one: {collected:?}");
         assert!(all.contains(&"line two"), "missing line two: {collected:?}");
@@ -996,7 +1091,11 @@ mod tests {
             "missing stderr: {collected:?}"
         );
         // 最终结果里也要有 stdout（快照文件）
-        assert!(result.stdout.contains("line one"), "stdout: {}", result.stdout);
+        assert!(
+            result.stdout.contains("line one"),
+            "stdout: {}",
+            result.stdout
+        );
     }
 
     #[test]
@@ -1006,7 +1105,10 @@ mod tests {
             split_command(r#""C:/Program Files/Python/python.exe" fake_docker.py"#),
             vec!["C:/Program Files/Python/python.exe", "fake_docker.py"]
         );
-        assert_eq!(split_command("  sudo   -n docker "), vec!["sudo", "-n", "docker"]);
+        assert_eq!(
+            split_command("  sudo   -n docker "),
+            vec!["sudo", "-n", "docker"]
+        );
         assert_eq!(split_command("   "), vec!["docker"]);
     }
 
@@ -1102,7 +1204,10 @@ mod tests {
     #[test]
     fn stream_decoder_caps_unterminated_line() {
         let mut decoder = StreamDecoder::with_limit(4);
-        assert_eq!(decoder.push(b"123456789"), vec![LOG_TRUNCATED_NOTICE.to_string()]);
+        assert_eq!(
+            decoder.push(b"123456789"),
+            vec![LOG_TRUNCATED_NOTICE.to_string()]
+        );
         assert!(decoder.push(b"more\n").is_empty());
         assert!(decoder.finish().is_empty());
     }

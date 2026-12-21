@@ -253,7 +253,10 @@ mod tests {
         let gvisor = GvisorBackend;
         let args = gvisor.build_run_args(&job(), "agent-exec-test");
         let joined = args.join(" ");
-        assert!(joined.contains("--runtime=runsc"), "missing runtime: {joined}");
+        assert!(
+            joined.contains("--runtime=runsc"),
+            "missing runtime: {joined}"
+        );
         // 运行时参数必须排在 image 之前
         let runtime = args.iter().position(|a| a == "--runtime=runsc").unwrap();
         let image = args
@@ -283,7 +286,10 @@ mod tests {
     fn docker_backend_has_no_runtime_flag() {
         let docker = DockerBackend;
         let joined = docker.build_run_args(&job(), "agent-exec-test").join(" ");
-        assert!(!joined.contains("--runtime"), "unexpected runtime: {joined}");
+        assert!(
+            !joined.contains("--runtime"),
+            "unexpected runtime: {joined}"
+        );
     }
 
     #[test]

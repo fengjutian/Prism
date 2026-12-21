@@ -54,12 +54,12 @@ async fn main() -> ExitCode {
     if std::env::args().any(|arg| arg == "--check") {
         return check();
     }
+    if std::env::args().any(|arg| arg == "--cleanup") {
+        return cleanup().await;
+    }
 
     let mut raw = String::new();
-    if let Err(err) = io::stdin()
-        .take(MAX_REQUEST_BYTES)
-        .read_to_string(&mut raw)
-    {
+    if let Err(err) = io::stdin().take(MAX_REQUEST_BYTES).read_to_string(&mut raw) {
         return emit_rejected("invalid_request", format!("读取 stdin 失败: {err}"));
     }
     if raw.trim().is_empty() {
@@ -121,6 +121,32 @@ async fn main() -> ExitCode {
 }
 
 /// `agent-executor --check`：给运维一个不执行任何东西的健康检查。
+async fn cleanup() -> ExitCode {
+    let payload = match docker::cleanup_expired_containers().await {
+        Ok(removed) => serde_json::json!({
+            "schema_version": SCHEMA_VERSION,
+            "status": "succeeded",
+            "removed": removed,
+        }),
+        Err(message) => serde_json::json!({
+            "schema_version": SCHEMA_VERSION,
+            "status": "failed",
+            "error": {"code": "cleanup_failed", "message": message},
+        }),
+    };
+    let success = payload["status"] == "succeeded";
+    let stdout = io::stdout();
+    let mut out = stdout.lock();
+    let _ = serde_json::to_writer(&mut out, &payload);
+    let _ = writeln!(out);
+    let _ = out.flush();
+    if success {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}
+
 fn check() -> ExitCode {
     let available = docker::docker_available();
     // 逐个后端给出可用性；`firecracker` 还要看 /dev/kvm 与 guest 镜像，
@@ -131,9 +157,8 @@ fn check() -> ExitCode {
             let spec = protocol::SandboxSpec {
                 backend: (*name).to_string(),
             };
-            sandbox::check_backend(&spec).map(|(name, ok)| {
-                serde_json::json!({"backend": name, "available": ok})
-            })
+            sandbox::check_backend(&spec)
+                .map(|(name, ok)| serde_json::json!({"backend": name, "available": ok}))
         })
         .collect();
     let firecracker_ready = backends

@@ -172,6 +172,21 @@ mod tests {
 
         std::fs::remove_dir_all(&root).ok();
     }
+
+    #[test]
+    fn respects_total_size_limit_in_stable_path_order() {
+        let root = temp_root();
+        std::fs::write(root.join("a.txt"), b"1234").unwrap();
+        std::fs::write(root.join("b.txt"), b"5678").unwrap();
+        std::fs::write(root.join("c.txt"), b"90").unwrap();
+
+        let artifacts = collect_with_total(&root, 10, 0, 6);
+        let paths: Vec<_> = artifacts.iter().map(|item| item.path.as_str()).collect();
+        assert_eq!(paths, vec!["a.txt", "c.txt"]);
+        assert_eq!(artifacts.iter().map(|item| item.size).sum::<u64>(), 6);
+
+        std::fs::remove_dir_all(&root).ok();
+    }
     /// 安全回归：容器可以在 `output/` 里创建指向敏感文件的软链。
     /// 收集是**在宿主机上**执行的，一旦跟随软链就会把宿主机文件读出来。
     ///

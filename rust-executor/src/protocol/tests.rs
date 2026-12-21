@@ -262,10 +262,7 @@ fn rejects_wildcard_in_allowlist() {
             allowlist: vec![rule.to_string()],
             proxy: Some("http://proxy:3128".to_string()),
         };
-        assert!(
-            req.into_job().is_err(),
-            "rule should be rejected: {rule}"
-        );
+        assert!(req.into_job().is_err(), "rule should be rejected: {rule}");
     }
 }
 
@@ -301,10 +298,7 @@ fn rejects_allowlist_entry_with_control_or_space_characters() {
             allowlist: vec![rule.to_string()],
             proxy: Some("http://proxy:3128".to_string()),
         };
-        assert!(
-            req.into_job().is_err(),
-            "rule should be rejected: {rule:?}"
-        );
+        assert!(req.into_job().is_err(), "rule should be rejected: {rule:?}");
     }
 }
 
@@ -319,7 +313,10 @@ fn normalizes_allowlist_to_lowercase() {
     };
     req.egress_network = Some("agent-egress".to_string());
     let job = req.into_job().unwrap();
-    assert_eq!(job.network.allowlist, vec!["api.example.com", ".example.com"]);
+    assert_eq!(
+        job.network.allowlist,
+        vec!["api.example.com", ".example.com"]
+    );
     assert_eq!(job.network.proxy.as_deref(), Some("http://proxy:3128"));
 }
 
