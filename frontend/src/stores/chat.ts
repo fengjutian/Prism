@@ -578,6 +578,26 @@ export const useChat = create<ChatState>((set, get) => ({
       },
       onCompleted: applyCompleted,
       onApprovalRequired: (approvalId, tool) => {
+        // Approval can end the stream without a completed message pair.
+        const id = run.activeRun?.userMessageId;
+        if (id && runs.get(conversationId) === run && get().conversation?.id === conversationId) {
+          set((current) =>
+            current.messages.some((message) => message.id === id)
+              ? current
+              : {
+                  messages: [
+                    ...current.messages,
+                    {
+                      id,
+                      conversation_id: conversationId,
+                      role: "user",
+                      content: run.pendingText,
+                      created_at: new Date(run.runStartedAt ?? Date.now()).toISOString(),
+                    },
+                  ],
+                },
+          );
+        }
         if (!options?.onApprovalRequired) ui.setNotice(tr("等待人工审批"));
         options?.onApprovalRequired?.(tool, approvalId);
       },

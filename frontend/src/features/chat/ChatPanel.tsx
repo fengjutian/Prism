@@ -701,6 +701,7 @@ export function ChatPanel({
                           onClick={() => setToolDrawerConversationId(conversation.id)}
                         >
                           <Wrench size={15} aria-hidden="true" />
+                          <span>{t("工具调用")}</span>
                         </UnstyledButton>
                       )}
                       <ReplyFullscreenButton content={latestReplyContent} />

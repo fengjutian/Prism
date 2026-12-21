@@ -158,6 +158,32 @@ describe("chat store", () => {
     expect(useChat.getState().input).toBe("draft B");
   });
 
+  it("keeps the question and previous turns when approval ends the stream", async () => {
+    useChat.setState({conversation, input: "continue", messages: [userMessage, assistantMessage]});
+    mocks.sendMessageStream.mockImplementation(async (_id, _text, handlers: StreamHandlers) => {
+      handlers.onStarted?.("run-1", "m3");
+      handlers.onApprovalRequired?.("ap1", "ask_user");
+      handlers.onApprovalRequired?.("ap1", "ask_user");
+    });
+    await useChat.getState().send();
+    expect(useChat.getState().messages).toMatchObject([
+      userMessage,
+      assistantMessage,
+      {id: "m3", content: "continue", role: "user", conversation_id: conversation.id},
+    ]);
+  });
+
+  it("ignores approval messages from a background conversation", async () => {
+    useChat.setState({conversation, input: "hi"});
+    mocks.sendMessageStream.mockImplementation(async (_id, _text, handlers: StreamHandlers) => {
+      handlers.onStarted?.("run-1", "m1");
+      useChat.setState({conversation: {...conversation, id: "other"}, messages: []});
+      handlers.onApprovalRequired?.("ap1", "ask_user");
+    });
+    await useChat.getState().send();
+    expect(useChat.getState().messages).toEqual([]);
+  });
+
   it("streams a reply and appends the persisted messages", async () => {
     useChat.setState({conversation, input: "hi"});
     mocks.sendMessageStream.mockImplementation(

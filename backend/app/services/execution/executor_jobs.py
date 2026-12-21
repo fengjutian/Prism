@@ -265,30 +265,42 @@ async def executor_job_worker_loop() -> None:
     owner = f"{socket.gethostname()}:{os.getpid()}:{uuid4().hex[:8]}"
     running: set[asyncio.Task] = set()
     last_cleanup = 0.0
+    last_recovery = 0.0
     _recover_stale()
-    while True:
-        try:
-            running = {task for task in running if not task.done()}
-            capacity = max(1, settings.executor_max_concurrency) - len(running)
-            if capacity > 0:
-                with SessionLocal() as db:
-                    rows = db.scalars(
-                        select(ExecutorJob)
-                        .where(ExecutorJob.status == QUEUED, ExecutorJob.cancel_requested.is_(False))
-                        .order_by(ExecutorJob.created_at)
-                        .limit(capacity)
-                        .execution_options(include_all_tenants=True)
-                    ).all()
-                    due = [(row.id, row.tenant_id) for row in rows]
-                for job_id, tenant_id in due:
-                    running.add(asyncio.create_task(process_job(job_id, tenant_id, owner)))
-            loop_time = asyncio.get_running_loop().time()
-            if loop_time - last_cleanup >= max(10.0, settings.executor_job_cleanup_seconds):
-                last_cleanup = loop_time
-                with contextlib.suppress(Exception):
-                    await _cleanup_expired_containers()
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("executor worker tick failed")
-        await asyncio.sleep(max(0.2, settings.executor_job_worker_tick_seconds))
+    try:
+        while True:
+            try:
+                completed = {task for task in running if task.done()}
+                if completed:
+                    await asyncio.gather(*completed, return_exceptions=True)
+                    running.difference_update(completed)
+                capacity = max(1, settings.executor_max_concurrency) - len(running)
+                if capacity > 0:
+                    with SessionLocal() as db:
+                        rows = db.scalars(
+                            select(ExecutorJob)
+                            .where(ExecutorJob.status == QUEUED, ExecutorJob.cancel_requested.is_(False))
+                            .order_by(ExecutorJob.created_at)
+                            .limit(capacity)
+                            .execution_options(include_all_tenants=True)
+                        ).all()
+                        due = [(row.id, row.tenant_id) for row in rows]
+                    for job_id, tenant_id in due:
+                        running.add(asyncio.create_task(process_job(job_id, tenant_id, owner)))
+                loop_time = asyncio.get_running_loop().time()
+                if loop_time - last_recovery >= max(2.0, settings.executor_job_lease_seconds / 2):
+                    last_recovery = loop_time
+                    await asyncio.to_thread(_recover_stale)
+                if loop_time - last_cleanup >= max(10.0, settings.executor_job_cleanup_seconds):
+                    last_cleanup = loop_time
+                    with contextlib.suppress(Exception):
+                        await _cleanup_expired_containers()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("executor worker tick failed")
+            await asyncio.sleep(max(0.2, settings.executor_job_worker_tick_seconds))
+    finally:
+        for task in running:
+            task.cancel()
+        await asyncio.gather(*running, return_exceptions=True)

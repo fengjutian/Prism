@@ -93,6 +93,12 @@ async def create_job(
     _principal=Depends(require_permission(INVOKE_TOOLS)),
     db: Session = Depends(get_db),
 ):
+    if not settings.executor_enabled or not settings.executor_job_worker_enabled:
+        raise AppError(
+            ErrorCode.NOT_FOUND,
+            "持久化执行器 worker 未启用",
+            status_code=404,
+        )
     values = payload.model_dump(exclude={"disconnect_policy"})
     if payload.timeout_seconds > settings.executor_timeout_seconds:
         raise AppError(

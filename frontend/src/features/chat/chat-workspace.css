@@ -248,6 +248,21 @@
   background: var(--accent-soft);
 }
 
+.chat-reply-with-tools .chat-tool-toggle span {
+  display: none;
+}
+
+.messages > .chat-reply-tools .chat-tool-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding-inline: 10px;
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .tool-call-drawer .ui-drawer-head {
   padding-block: 14px;
 }

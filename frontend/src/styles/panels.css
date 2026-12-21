@@ -340,6 +340,53 @@
   gap: 12px;
 }
 
+.chat-approval-card.chat-resume {
+  width: auto;
+  align-self: stretch;
+  margin: 8px clamp(20px, 3vw, 48px);
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.chat-resume .chat-approval-running {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.chat-resume-text {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-resume-text::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 8px 2px 0;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.chat-resume-detail {
+  margin: 2px 0 0 15px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chat-resume a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.chat-resume a:hover {
+  text-decoration: underline;
+}
+
 .approval-ask {
   display: grid;
   gap: 18px;

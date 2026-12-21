@@ -33,14 +33,15 @@ def main() -> None:
         time.sleep(30)
         sys.exit(0)
 
-    # 从 `-v <host>:/workspace:rw` 里取出宿主机路径，模拟容器往 /workspace 写文件。
+    # 从 `-v <host>:/workspace:rw,rprivate` 里取出宿主机路径，模拟容器写文件。
     mount = ""
     for index, arg in enumerate(args):
         if arg == "-v" and index + 1 < len(args):
             mount = args[index + 1]
             break
-    if mount.endswith(":/workspace:rw"):
-        host = mount[: -len(":/workspace:rw")]
+    suffix = ":/workspace:rw,rprivate"
+    if mount.endswith(suffix):
+        host = mount[: -len(suffix)]
         output = Path(host) / "output"
         output.mkdir(parents=True, exist_ok=True)
         (output / "report.txt").write_text("from fake docker", encoding="utf-8")

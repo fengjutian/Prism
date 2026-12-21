@@ -24,7 +24,7 @@ def upgrade() -> None:
         sa.Column("payload", sa.JSON(), nullable=False),
         sa.Column("result", sa.JSON(), nullable=True),
         sa.Column("error_code", sa.String(80), nullable=False, server_default=""),
-        sa.Column("error", sa.Text(), nullable=False, server_default=""),
+        sa.Column("error", sa.Text(), nullable=False, server_default=sa.text("('')")),
         sa.Column("cancel_requested", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("disconnect_policy", sa.String(16), nullable=False, server_default="continue"),
         sa.Column("owner", sa.String(200), nullable=False, server_default=""),

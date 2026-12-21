@@ -141,7 +141,19 @@ def test_running_job_observes_cross_process_cancel(client, monkeypatch):
 
 
 def test_executor_job_api_submit_get_and_cancel(client, admin_auth):
-    body = client.post("/api/v1/executor-jobs", json=payload()).json()
+    settings_token = (
+        executor_jobs.settings.executor_enabled,
+        executor_jobs.settings.executor_job_worker_enabled,
+    )
+    executor_jobs.settings.executor_enabled = True
+    executor_jobs.settings.executor_job_worker_enabled = True
+    try:
+        body = client.post("/api/v1/executor-jobs", json=payload()).json()
+    finally:
+        (
+            executor_jobs.settings.executor_enabled,
+            executor_jobs.settings.executor_job_worker_enabled,
+        ) = settings_token
     assert body["status"] == "queued"
     job_id = body["id"]
 

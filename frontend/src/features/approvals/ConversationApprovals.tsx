@@ -132,7 +132,7 @@ export function ConversationApprovals({
         <Button onClick={() => setRevision((value) => value + 1)}>{t("重新加载待处理事项")}</Button>
       )}
       {resumeError?.conversationId === conversationId && !busy && (
-        <section className="chat-approval-card">
+        <section className="chat-approval-card chat-resume">
           <div className="chat-approval-running" role="status">
             <span>{t("任务续跑失败")}</span>
             <Link to={`/run-logs?id=${encodeURIComponent(resumeError.lookup)}`}>{t("查看运行日志")}</Link>
@@ -140,29 +140,27 @@ export function ConversationApprovals({
         </section>
       )}
       {resuming && (
-        <section className="chat-approval-card">
-          <h3>{t("任务续跑")}</h3>
+        <section className="chat-approval-card chat-resume">
           <div className="chat-approval-running" role="status">
-            <span>
+            <div className="chat-resume-text">
               {t(
                 resuming.tool_name === ASK_USER_TOOL
                   ? "已提交回答，Agent 正在继续任务…"
                   : "正在处理审批并继续任务…",
               )}
-            </span>
+              {progress && (
+                <div className="chat-resume-detail" title={time(progress.created_at, language)}>
+                  {typeof progressIteration === "number" && <>{t("第 {0} 轮", progressIteration)} · </>}
+                  {typeof progressTool === "string" ? progressTool : progress.type}
+                  {typeof progressStatus === "string" && <> · {progressStatus}</>}
+                </div>
+              )}
+            </div>
+            <Link to={`/run-logs?id=${encodeURIComponent(resuming.run_id)}`}>{t("查看运行日志")}</Link>
             <Button size="small" onClick={() => void stop(resuming)}>
               {t("停止任务")}
             </Button>
           </div>
-          {progress && (
-            <p>
-              {time(progress.created_at, language)} ·{" "}
-              {typeof progressIteration === "number" && <>{t("第 {0} 轮", progressIteration)} · </>}
-              {typeof progressTool === "string" ? progressTool : progress.type}
-              {typeof progressStatus === "string" && <> · {progressStatus}</>}
-            </p>
-          )}
-          <Link to={`/run-logs?id=${encodeURIComponent(resuming.run_id)}`}>{t("查看运行日志")}</Link>
         </section>
       )}
       {items.map((item) => (
