@@ -16,6 +16,27 @@ import {ApiError} from "../api";
 import {useUi} from "./ui";
 
 describe("ui store", () => {
+  it("普通提示 4 秒后关闭，重复提示重新计时，错误保留", () => {
+    vi.useFakeTimers();
+    try {
+      const ui = useUi.getState();
+      ui.setError("failed");
+      ui.setNotice("saved");
+      vi.advanceTimersByTime(3000);
+      ui.setNotice("saved");
+      vi.advanceTimersByTime(3999);
+      expect(useUi.getState().notice).toBe("saved");
+      vi.advanceTimersByTime(1);
+      expect(useUi.getState().notice).toBe("");
+      expect(useUi.getState().error).toBe("failed");
+      ui.setNotice("done");
+      ui.clearNotice();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   beforeEach(() => {
     useUi.setState({error: "", errorKind: "", notice: "", onUnauthorized: null});
   });

@@ -23,6 +23,9 @@ interface UiState {
   handle: (error: unknown) => void;
 }
 
+const NOTICE_DURATION_MS = 4000;
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
 export const useUi = create<UiState>((set, get) => ({
   error: "",
   errorKind: "",
@@ -30,9 +33,13 @@ export const useUi = create<UiState>((set, get) => ({
   onUnauthorized: null,
   setUnauthorizedHandler: (handler) => set({onUnauthorized: handler}),
   setError: (message) => set({error: message, errorKind: "other"}),
-  setNotice: (message) => set({notice: message}),
+  setNotice: (message) => {
+    clearTimeout(noticeTimer);
+    noticeTimer = message ? setTimeout(get().clearNotice, NOTICE_DURATION_MS) : undefined;
+    set({notice: message});
+  },
   clearError: () => set({error: "", errorKind: ""}),
-  clearNotice: () => set({notice: ""}),
+  clearNotice: () => get().setNotice(""),
   handle: (error) => {
     if (error instanceof ApiError && error.status === 401) {
       get().onUnauthorized?.();
