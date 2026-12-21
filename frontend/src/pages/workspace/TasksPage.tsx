@@ -118,6 +118,10 @@ export function TasksPage() {
                   {template.title}
                 </h3>
                 <p>{template.description}</p>
+                <div className="task-prompt">
+                  <h4>任务内容</h4>
+                  <p>{template.prompt}</p>
+                </div>
                 <div className="task-budget">
                   <span>建议预算</span>
                   {budget.length ? (
@@ -138,11 +142,14 @@ export function TasksPage() {
                   />
                 </div>
                 <Button
+                  type="primary"
+                  className="task-start"
                   aria-label={`开始：${template.title}`}
                   disabled={!agent}
                   onClick={() => agent && start(template, agent)}
                 >
-                  开始任务 <ArrowRight size={15} aria-hidden="true" />
+                  开始任务
+                  <ArrowRight size={16} aria-hidden="true" />
                 </Button>
               </Card>
             );

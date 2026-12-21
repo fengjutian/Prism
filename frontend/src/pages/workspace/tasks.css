@@ -79,8 +79,32 @@
   color: color-mix(in srgb, #10a28c 80%, var(--ink));
 }
 
+.task-template > .ui-card-body > p {
+  min-height: 2lh;
+}
+
+.task-prompt {
+  flex: 1;
+  padding: 12px 14px;
+  border-radius: 9px;
+  background: var(--subtle);
+}
+
+.task-prompt h4 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tasks-page .task-prompt p {
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
 .task-budget {
-  margin-top: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
@@ -101,17 +125,32 @@
   font-size: 12px;
 }
 
-.task-template .ui-button {
-  justify-content: center;
-  gap: 8px;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-color: transparent;
+.task-template .task-start {
+  height: 38px;
+  border-radius: 9px;
+  font-size: 14px;
   box-shadow: none;
 }
 
-.task-template .ui-button:is(:hover, :focus-visible) {
-  border-color: var(--accent);
+.task-start > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-start:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .task-start svg {
+    transition: transform 150ms ease;
+  }
+
+  .task-start:hover:enabled svg {
+    transform: translateX(3px);
+  }
 }
 
 @container (width < 1100px) {

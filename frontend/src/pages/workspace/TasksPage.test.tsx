@@ -54,6 +54,8 @@ it("仅显示非零预算并将所选任务带入对话", async () => {
         </MemoryRouter>,
       );
     });
+    expect(container.querySelector(".task-prompt p")?.textContent).toBe(template.prompt);
+    expect(container.querySelectorAll(".task-prompt")).toHaveLength(3);
     expect(container.textContent).toContain("搜索 12 次");
     expect(container.textContent).toContain("图片 2 张");
     expect(container.textContent).not.toContain("视频 0 秒");
