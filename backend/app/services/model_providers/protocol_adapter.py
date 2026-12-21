@@ -38,8 +38,6 @@ class AdaptedRequest:
 class ModelProtocolAdapter:
     """Translate canonical requests to a provider-safe wire representation."""
 
-    _ALIAS_PREFIX = "prism_"
-
     def __init__(self, capabilities: ProtocolCapabilities | None = None) -> None:
         self.capabilities = capabilities or ProtocolCapabilities()
 
@@ -87,14 +85,20 @@ class ModelProtocolAdapter:
         for name in sorted(names):
             if name in canonical_to_upstream:
                 continue
-            salt = 0
-            while True:
-                source = name if salt == 0 else f"{name}:{salt}"
-                digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
-                alias = f"{self._ALIAS_PREFIX}{digest}"
-                if alias not in upstream_to_canonical:
-                    break
-                salt += 1
+            # Keep tool names recognizable for the model, including in replayed calls.
+            stem = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_") or "tool"
+            limit = min(64, self.capabilities.max_tool_name_length)
+            alias = stem
+            if len(alias) > limit or not self._is_valid(alias) or alias in upstream_to_canonical:
+                # Only ambiguous or oversized aliases need a short discriminator.
+                for salt in range(256):
+                    digest = hashlib.sha256(f"{salt}:{name}".encode()).hexdigest()[:8]
+                    prefix = stem[: limit - 9] + "_" if limit > 9 else ""
+                    alias = prefix + digest[:limit]
+                    if self._is_valid(alias) and alias not in upstream_to_canonical:
+                        break
+                else:
+                    raise ValueError(f"Cannot allocate a unique provider tool name for {name!r}")
             canonical_to_upstream[name] = alias
             upstream_to_canonical[alias] = name
 

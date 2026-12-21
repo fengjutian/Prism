@@ -208,7 +208,7 @@ def test_incompatible_tool_names_round_trip_through_protocol_adapter(monkeypatch
     def handler(request: httpx.Request) -> httpx.Response:
         payload = json.loads(request.content)
         wire_name = payload["tools"][0]["function"]["name"]
-        assert wire_name.startswith("prism_")
+        assert wire_name == "browser_capture_layout"
         assert "." not in wire_name
         assert payload["messages"][-2]["tool_calls"][0]["function"]["name"] == wire_name
         return httpx.Response(
