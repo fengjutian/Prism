@@ -51,11 +51,13 @@ it("follows streaming reasoning until scrolled away and resumes at the bottom", 
   const container = document.createElement("div");
   const root = createRoot(container);
   const show = (text: string, streaming = true) =>
-    flushSync(() => root.render(
-      <PreferencesProvider>
-        <ReasoningBlock text={text} streaming={streaming} />
-      </PreferencesProvider>,
-    ));
+    flushSync(() =>
+      root.render(
+        <PreferencesProvider>
+          <ReasoningBlock text={text} streaming={streaming} />
+        </PreferencesProvider>,
+      ),
+    );
   try {
     show("a");
     const body = container.querySelector<HTMLElement>(".reasoning-body")!;
