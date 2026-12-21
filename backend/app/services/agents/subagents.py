@@ -48,6 +48,7 @@ from app.services.agents.subagent_quality import (
     normalize_independent_review,
 )
 from app.services.governance.approvals import ApprovalRequired
+from app.services.usage_reporting.hard_budget import BudgetAccount, account_snapshot, budget_scope
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +109,8 @@ SPAWN_BATCH_TOOL_SCHEMA: dict[str, Any] = {
         "max_concurrency": {"type": "integer", "minimum": 1, "maximum": 8, "default": 4},
         "task_timeout_seconds": {"type": "number", "minimum": 1, "maximum": 600},
         "total_timeout_seconds": {"type": "number", "minimum": 1, "maximum": 1800},
+        "token_budget": {"type": "integer", "minimum": 1},
+        "cost_budget_micros": {"type": "integer", "minimum": 1},
     },
     "required": ["tasks"],
     "additionalProperties": False,
@@ -228,10 +231,57 @@ async def run_subagent_batch(
         settings.subagent_batch_total_timeout_seconds,
     )
     semaphore = asyncio.Semaphore(concurrency)
+    ttl_seconds = max(60, int(total_timeout + 60))
+    shared_accounts: list[BudgetAccount] = []
+    if policy.get("token_budget") or policy.get("cost_budget_micros"):
+        shared_accounts.append(
+            BudgetAccount(
+                scope_type="team",
+                scope_id=f"{policy.get('team_id') or 'none'}:{parent_run_id}",
+                token_limit=int(policy["token_budget"]) if policy.get("token_budget") else None,
+                cost_limit_micros=(
+                    int(policy["cost_budget_micros"])
+                    if policy.get("cost_budget_micros")
+                    else None
+                ),
+                ttl_seconds=ttl_seconds,
+            )
+        )
+    if arguments.get("token_budget") or arguments.get("cost_budget_micros"):
+        shared_accounts.append(
+            BudgetAccount(
+                scope_type="batch",
+                scope_id=parent_run_id,
+                token_limit=(int(arguments["token_budget"]) if arguments.get("token_budget") else None),
+                cost_limit_micros=(
+                    int(arguments["cost_budget_micros"])
+                    if arguments.get("cost_budget_micros")
+                    else None
+                ),
+                ttl_seconds=ttl_seconds,
+            )
+        )
 
     async def worker(index: int, task: dict[str, Any]) -> dict[str, Any]:
         async with semaphore:
             try:
+                accounts = list(shared_accounts)
+                if task.get("token_budget") or task.get("cost_budget_micros"):
+                    accounts.append(
+                        BudgetAccount(
+                            scope_type="task",
+                            scope_id=f"{parent_run_id}:{index}",
+                            token_limit=(
+                                int(task["token_budget"]) if task.get("token_budget") else None
+                            ),
+                            cost_limit_micros=(
+                                int(task["cost_budget_micros"])
+                                if task.get("cost_budget_micros")
+                                else None
+                            ),
+                            ttl_seconds=ttl_seconds,
+                        )
+                    )
                 slot_key = str(policy.get("team_id") or f"batch:{parent_run_id}")
                 async with DistributedSlot(
                     slot_key,
@@ -239,12 +289,13 @@ async def run_subagent_batch(
                     ttl_seconds=task_timeout + 30,
                     wait_seconds=min(task_timeout, total_timeout),
                 ):
-                    with SessionLocal() as child_db:
-                        result = await asyncio.wait_for(
-                            run_subagent(child_db, arguments=task, parent_run_id=parent_run_id),
-                            timeout=task_timeout,
-                        )
-                        child_db.commit()
+                    with budget_scope(accounts):
+                        with SessionLocal() as child_db:
+                            result = await asyncio.wait_for(
+                                run_subagent(child_db, arguments=task, parent_run_id=parent_run_id),
+                                timeout=task_timeout,
+                            )
+                            child_db.commit()
                 return {"index": index, "status": "succeeded", "result": result}
             except TimeoutError:
                 return {"index": index, "status": "failed", "error_code": "subagent_timeout"}
@@ -323,6 +374,9 @@ async def run_subagent_batch(
                     "failed": failed,
                     "concurrency": concurrency,
                     "duration_ms": round((perf_counter() - started) * 1000, 3),
+                    "budget_accounts": [
+                        account_snapshot(account) for account in shared_accounts
+                    ],
                 },
             )
         )
@@ -334,6 +388,7 @@ async def run_subagent_batch(
         "failed": failed,
         "usage": {"tokens": total_tokens, "cost_micros": total_cost_micros},
         "budget_exceeded": budget_exceeded,
+        "budget_accounts": [account_snapshot(account) for account in shared_accounts],
         "aggregation": _aggregate_batch_results(results, str(policy.get("aggregation_strategy") or "coordinator")),
     }
 

@@ -55,6 +55,8 @@ from app.services.model_providers.registry import (
     ProviderSpec,
     get_registry,
 )
+from app.services.usage_reporting.hard_budget import BudgetReservation, reserve_hard_budget
+from app.services.usage_reporting.pricing import current_price_table
 from app.services.usage_reporting.quota import (
     QuotaScope,
     estimate_input_tokens,
@@ -215,7 +217,17 @@ class Gateway(ModelProvider):
 
         est = estimate_tokens(messages)
         input_tokens = estimate_input_tokens(messages)
-        reservation_id = self._reserve(est)
+        hard_reservation = reserve_hard_budget(
+            model=model,
+            input_tokens=input_tokens,
+            output_tokens=max(0, est - input_tokens),
+        )
+        try:
+            reservation_id = self._reserve(est)
+        except BaseException:
+            if hard_reservation is not None:
+                hard_reservation.release()
+            raise
 
         first_error: AppError | None = None
         last_error: AppError | None = None
@@ -277,6 +289,7 @@ class Gateway(ModelProvider):
                             yield event
                         self._breaker.record_success(key)
                         self._settle(reservation_id, reply)
+                        self._settle_hard(hard_reservation, model, reply)
                         return
                     except AppError as exc:
                         details = exc.details if isinstance(exc.details, dict) else {}
@@ -292,6 +305,7 @@ class Gateway(ModelProvider):
                             # 已经吐过内容：不能重试、不能换上游。
                             # 也不知道到底用了多少 token，按预留额结算。
                             self._settle(reservation_id, None)
+                            self._settle_hard(hard_reservation, model, None)
                             raise
                         if not is_retryable(exc):
                             # 配置错，重试没用——但**换上游**可能有用，
@@ -325,8 +339,11 @@ class Gateway(ModelProvider):
             # 吐过字就不知道用了多少 token，按预留额结算；一个字都没吐就全额释放。
             if yielded:
                 self._settle(reservation_id, None)
+                self._settle_hard(hard_reservation, model, None)
             else:
                 self._release(reservation_id)
+                if hard_reservation is not None:
+                    hard_reservation.release()
             raise
 
     # ------------------------------------------------------------------
@@ -479,6 +496,25 @@ class Gateway(ModelProvider):
             settle(self._db, reservation_id, actual_tokens=actual)
         except Exception:
             logger.exception("quota settle failed")
+
+    @staticmethod
+    def _settle_hard(
+        reservation: BudgetReservation | None,
+        model: str,
+        reply: ModelReply | None,
+    ) -> None:
+        if reservation is None:
+            return
+        actual_tokens: int | None = None
+        actual_cost: int | None = None
+        if reply is not None and reply.prompt_tokens is not None and reply.completion_tokens is not None:
+            actual_tokens = reply.prompt_tokens + reply.completion_tokens
+            actual_cost = current_price_table().cost_micros(
+                model,
+                reply.prompt_tokens,
+                reply.completion_tokens,
+            )
+        reservation.settle(actual_tokens=actual_tokens, actual_cost_micros=actual_cost)
 
     def _release(self, reservation_id: str | None) -> None:
         if reservation_id is None or self._db is None:

@@ -99,6 +99,8 @@ def test_ready_branches_execute_concurrently_and_persist_results(client, monkeyp
 
 
 def test_join_any_cooperatively_cancels_running_sibling(client, monkeypatch):
+    cancelled = threading.Event()
+
     def fake_execute(execution_id, node_id, scope):
         claim = scope["_workflow_claim"]
         if node_id == "left":
@@ -111,6 +113,7 @@ def test_join_any_cooperatively_cancels_running_sibling(client, monkeypatch):
                 claim["owner"],
                 claim["fence"],
             ):
+                cancelled.set()
                 raise nodes.NodeCancelled()
             time.sleep(0.01)
         return nodes.NodeResult(output={"late": True})
@@ -129,11 +132,10 @@ def test_join_any_cooperatively_cancels_running_sibling(client, monkeypatch):
         },
     )
 
-    started = time.perf_counter()
     execution = _run(client, workflow["id"])
     detail = _detail(client, execution["id"])
 
-    assert time.perf_counter() - started < 0.8
+    assert cancelled.is_set()
     assert detail["status"] == "succeeded"
     assert detail["node_state"]["right"]["status"] == "cancelled"
 
