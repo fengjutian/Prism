@@ -6,6 +6,9 @@
 
 from __future__ import annotations
 
+import threading
+import time
+
 import pytest
 
 from app.core.errors import AppError
@@ -14,7 +17,7 @@ from app.models.entities import WorkflowExecution
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelReply, ToolCall
 from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
-from app.workflows import dsl, graph
+from app.workflows import dsl, graph, nodes
 
 
 def test_join_any_and_failure_policy_round_trip():
@@ -42,6 +45,43 @@ def test_join_any_and_failure_policy_round_trip():
     )
     assert action == "run"
     assert node.id == "join"
+
+
+def test_ready_branches_execute_concurrently_and_persist_results(client, monkeypatch):
+    active = 0
+    maximum = 0
+    lock = threading.Lock()
+
+    def fake_execute(_execution_id, node_id, _scope):
+        nonlocal active, maximum
+        with lock:
+            active += 1
+            maximum = max(maximum, active)
+        time.sleep(0.03)
+        with lock:
+            active -= 1
+        return nodes.NodeResult(output={"node": node_id})
+
+    monkeypatch.setattr(graph, "_execute_parallel_node", fake_execute)
+    workflow = _definition(
+        client,
+        {
+            "name": "parallel-runtime",
+            "nodes": [
+                {"id": "left", "kind": "noop"},
+                {"id": "right", "kind": "noop"},
+                {"id": "join", "kind": "noop"},
+            ],
+            "edges": [{"from": "left", "to": "join"}, {"from": "right", "to": "join"}],
+        },
+    )
+
+    execution = _run(client, workflow["id"])
+    detail = _detail(client, execution["id"])
+    assert detail["status"] == "succeeded"
+    assert maximum == 2
+    assert detail["node_outputs"]["left"] == {"node": "left"}
+    assert detail["node_outputs"]["right"] == {"node": "right"}
 
 
 def _definition(client, spec: dict, *, name: str = "测试工作流", enabled: bool = True) -> dict:

@@ -336,6 +336,17 @@ def _enable_notion(monkeypatch):
     )
 
 
+def _enable_slack(monkeypatch):
+    from app.core.config import ConnectorOAuthClient
+
+    monkeypatch.setattr(
+        settings,
+        "connector_oauth_clients",
+        {"slack": ConnectorOAuthClient(client_id="slack-cid", client_secret="slack-sec")},
+        raising=False,
+    )
+
+
 def _start_url(client, instance_id: str) -> str:
     response = client.get(
         "/api/v1/connectors/notion/oauth/start",
@@ -354,6 +365,55 @@ def test_oauth_start_redirects_to_provider(client, enabled, monkeypatch):
     assert "client_id=cid" in url
     assert "code_challenge_method=S256" in url
     assert "state=" in url
+
+
+def test_slack_oauth_discovers_metadata_and_resource(monkeypatch):
+    import httpx
+
+    from app.services.connectors import oauth
+
+    _enable_slack(monkeypatch)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/.well-known/oauth-protected-resource/mcp":
+            return httpx.Response(
+                200,
+                json={
+                    "resource": "https://mcp.slack.com/mcp",
+                    "authorization_servers": ["https://mcp.slack.com"],
+                },
+            )
+        if request.url.path == "/.well-known/oauth-authorization-server":
+            return httpx.Response(
+                200,
+                json={
+                    "issuer": "https://mcp.slack.com",
+                    "authorization_endpoint": "https://slack.com/oauth/v2_user/authorize",
+                    "token_endpoint": "https://slack.com/api/oauth.v2.user.access",
+                    "scopes_supported": ["search:read.public", "channels:history"],
+                },
+            )
+        return httpx.Response(404)
+
+    client = asyncio.run(oauth.resolve_client("slack", transport=httpx.MockTransport(handler)))
+    assert client.authorize_url == "https://slack.com/oauth/v2_user/authorize"
+    assert client.token_url == "https://slack.com/api/oauth.v2.user.access"
+    assert client.resource == "https://mcp.slack.com/mcp"
+
+    url = oauth.build_authorize_url(client, redirect_uri="https://prism.test/callback", state="s", challenge="c")
+    assert httpx.URL(url).params["resource"] == "https://mcp.slack.com/mcp"
+
+
+def test_slack_oauth_falls_back_to_catalog_when_metadata_is_unavailable(monkeypatch):
+    import httpx
+
+    from app.services.connectors import oauth
+
+    _enable_slack(monkeypatch)
+    transport = httpx.MockTransport(lambda request: httpx.Response(503))
+    client = asyncio.run(oauth.resolve_client("slack", transport=transport))
+    assert client.authorize_url == "https://slack.com/oauth/v2_user/authorize"
+    assert client.token_url == "https://slack.com/api/oauth.v2.user.access"
 
 
 def test_oauth_callback_stores_tokens(client, enabled, monkeypatch):
