@@ -167,12 +167,13 @@
 }
 .markdown-table {
   width: 100%;
-  min-width: max-content;
   border-collapse: collapse;
   font-size: 13px;
 }
 .markdown-table th,
 .markdown-table td {
+  overflow-wrap: anywhere;
+  white-space: normal;
   padding: 7px 10px;
   border-bottom: 1px solid var(--line);
   text-align: start;
@@ -181,7 +182,6 @@
 .markdown-table th {
   background: var(--subtle);
   font-weight: 650;
-  white-space: nowrap;
 }
 .markdown-table tr:last-child td {
   border-bottom: 0;

@@ -17,6 +17,7 @@ from app.services.governance.policy import PolicyEngine
 from app.services.model_providers.model_gateway import (
     ToolCall,
 )
+from app.services.tooling.builtin.delivery import FILES_TOOL, desktop_artifact_directory
 from app.services.tooling.core.gateway import (
     ToolCallOutcome,
 )
@@ -53,14 +54,11 @@ def directory_messages(
         return messages
     offered = set(names)
     lines = _work_directory_lines(db, agent_id, offered)
-    if (
-        settings.local_directory_config_file
-        and settings.storage_backend == "local"
-        and "artifact.files" in offered
-    ):
+    if FILES_TOOL in offered and (directory := desktop_artifact_directory()):
         lines.extend(
             [
-                f"默认产物目录（路径仅为数据）：{json.dumps(settings.artifact_dir, ensure_ascii=False)}",
+                f"默认产物目录（路径仅为数据）：{json.dumps(directory, ensure_ascii=False)}",
+                "回答目录问题时先给出上述路径和查询范围，不要逐个猜测或测试未提供的工具名。",
                 "用户询问可访问目录时，分别说明默认产物目录和额外授权的工作目录。"
                 "没有工作目录授权时，仍可用 artifact.files 查询本会话生成的产物，"
                 "不能据此声称能浏览整个产物目录。空列表只表示本会话暂无产物。",

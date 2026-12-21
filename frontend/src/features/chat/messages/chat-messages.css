@@ -340,7 +340,10 @@
     animation: reasoning-pulse 1.4s ease-in-out infinite;
   }
   @keyframes reasoning-pulse {
-    50% { opacity: 0.35; transform: scale(0.75); }
+    50% {
+      opacity: 0.35;
+      transform: scale(0.75);
+    }
   }
 }
 .chat-message-list .reasoning-body {
@@ -478,13 +481,38 @@
   background: var(--surface);
 }
 
-.chat-transcript .chat-new-messages {
+.chat-transcript .ui-button.chat-new-messages {
   position: absolute;
   inset-inline-end: clamp(44px, 4vw, 64px);
-  bottom: 12px;
+  bottom: 16px;
   z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 14px 6px 11px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
   border-radius: 999px;
-  box-shadow: 0 3px 12px rgb(0 0 0 / 14%);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 9%);
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+
+.chat-transcript .ui-button.chat-new-messages:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.chat-transcript .ui-button.chat-new-messages:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .chat-transcript > .messages {

@@ -21,7 +21,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolArtifact, ToolDefinition
 from app.services.artifacts.service import can_read_artifact
 
@@ -70,6 +72,12 @@ FILES_SCHEMA: dict[str, Any] = {
 }
 
 FILES_DEFAULT_LIMIT = 20
+
+
+def desktop_artifact_directory() -> str | None:
+    if current_tenant() != DEFAULT_TENANT or not settings.local_directory_config_file:
+        return None
+    return str(settings.artifact_dir) if settings.storage_backend == "local" else None
 
 
 def run_files_tool(db: Session, arguments: dict[str, Any], *, conversation_id: str | None) -> dict[str, Any]:
@@ -121,14 +129,17 @@ def run_files_tool(db: Session, arguments: dict[str, Any], *, conversation_id: s
             }
         )
 
+    directory = desktop_artifact_directory()
     return {
+        **({"default_artifact_directory": directory, "scope": "conversation"} if directory else {}),
         "count": len(items),
         "truncated": truncated,
         "artifacts": items,
         "hint": (
             "交付时把 artifact_id 传给 send_file_to_user；只在回复里提文件用途，不要说已经发送。"
             if items
-            else "本会话还没有产物。生成文件后它会自动登记在这里，不要凭记忆编 artifact_id。"
+            else "本会话暂无可见产物，不要凭记忆编 artifact_id。"
+            "空列表不代表没有默认产物目录，也不能据此判断本地工作目录权限。"
         ),
     }
 

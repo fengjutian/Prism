@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import pytest
 
+from app.core.config import settings
 from app.core.errors import AppError
+from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Run, ToolArtifact, ToolInvocation, now_utc
 from app.services.tooling.builtin.delivery import (
@@ -164,6 +166,24 @@ def _seed_conversation_artifact(db, conversation_id: str, *, path: str = "out/re
     db.add(artifact)
     db.flush()
     return artifact.id
+
+
+def test_empty_conversation_reports_desktop_artifact_directory_only_for_local_tenant(monkeypatch):
+    monkeypatch.setattr(settings, "local_directory_config_file", "local-directory.txt")
+    monkeypatch.setattr(settings, "storage_backend", "local")
+    monkeypatch.setattr(settings, "artifact_dir", r"C:\.prism")
+    with SessionLocal() as db:
+        result = run_files_tool(db, {}, conversation_id="empty-conversation")
+        assert result["count"] == 0
+        assert result["scope"] == "conversation"
+        assert result["default_artifact_directory"] == r"C:\.prism"
+        token = set_tenant("other")
+        try:
+            assert "default_artifact_directory" not in run_files_tool(db, {}, conversation_id="other")
+        finally:
+            reset_tenant(token)
+        monkeypatch.setattr(settings, "local_directory_config_file", "")
+        assert "default_artifact_directory" not in run_files_tool(db, {}, conversation_id="empty")
 
 
 def test_files_tool_lists_conversation_artifacts(client, agent):
