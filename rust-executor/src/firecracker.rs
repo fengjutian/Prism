@@ -572,6 +572,7 @@ pub struct VmLimits {
 struct VmLimits;
 
 #[cfg(not(unix))]
+#[allow(clippy::too_many_arguments)]
 fn run_vm(
     _config: &FirecrackerConfig,
     _name: &str,
@@ -589,6 +590,7 @@ fn run_vm(
 }
 
 #[cfg(unix)]
+#[allow(clippy::too_many_arguments)]
 fn run_vm(
     config: &FirecrackerConfig,
     name: &str,

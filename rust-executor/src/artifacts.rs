@@ -19,6 +19,7 @@ const MAX_DEPTH: usize = 8;
 /// - `max_files == 0` 表示不收集；
 /// - `max_bytes == 0` 表示不限制单文件大小；
 /// - 超过大小上限的文件被跳过（不会出现在清单里）。
+#[cfg(test)]
 pub fn collect(root: &Path, max_files: usize, max_bytes: u64) -> Vec<Artifact> {
     collect_with_total(root, max_files, max_bytes, 0)
 }
@@ -32,34 +33,29 @@ pub fn collect_with_total(
     if max_files == 0 || !root.is_dir() {
         return Vec::new();
     }
-    let mut found = Vec::new();
-    let mut total_bytes = 0u64;
-    walk(
-        root,
-        root,
-        0,
+    let mut state = CollectionState {
         max_files,
         max_bytes,
         max_total_bytes,
-        &mut total_bytes,
-        &mut found,
-    );
-    found.sort_by(|a, b| a.path.cmp(&b.path));
-    found.truncate(max_files);
-    found
+        total_bytes: 0,
+        found: Vec::new(),
+    };
+    walk(root, root, 0, &mut state);
+    state.found.sort_by(|a, b| a.path.cmp(&b.path));
+    state.found.truncate(max_files);
+    state.found
 }
 
-fn walk(
-    root: &Path,
-    dir: &Path,
-    depth: usize,
+struct CollectionState {
     max_files: usize,
     max_bytes: u64,
     max_total_bytes: u64,
-    total_bytes: &mut u64,
-    out: &mut Vec<Artifact>,
-) {
-    if depth > MAX_DEPTH || out.len() >= max_files {
+    total_bytes: u64,
+    found: Vec<Artifact>,
+}
+
+fn walk(root: &Path, dir: &Path, depth: usize, state: &mut CollectionState) {
+    if depth > MAX_DEPTH || state.found.len() >= state.max_files {
         return;
     }
     let entries = match std::fs::read_dir(dir) {
@@ -70,7 +66,7 @@ fn walk(
     entries.sort_by_key(|entry| entry.file_name());
 
     for entry in entries {
-        if out.len() >= max_files {
+        if state.found.len() >= state.max_files {
             return;
         }
         let path = entry.path();
@@ -82,25 +78,18 @@ fn walk(
             continue;
         }
         if meta.is_dir() {
-            walk(
-                root,
-                &path,
-                depth + 1,
-                max_files,
-                max_bytes,
-                max_total_bytes,
-                total_bytes,
-                out,
-            );
+            walk(root, &path, depth + 1, state);
             continue;
         }
         if !meta.is_file() {
             continue;
         }
-        if max_bytes > 0 && meta.len() > max_bytes {
+        if state.max_bytes > 0 && meta.len() > state.max_bytes {
             continue;
         }
-        if max_total_bytes > 0 && total_bytes.saturating_add(meta.len()) > max_total_bytes {
+        if state.max_total_bytes > 0
+            && state.total_bytes.saturating_add(meta.len()) > state.max_total_bytes
+        {
             continue;
         }
         let Ok(relative) = path.strip_prefix(root) else {
@@ -110,11 +99,11 @@ fn walk(
         if relative.is_empty() || relative.starts_with("..") {
             continue;
         }
-        out.push(Artifact {
+        state.found.push(Artifact {
             path: relative,
             size: meta.len(),
         });
-        *total_bytes = total_bytes.saturating_add(meta.len());
+        state.total_bytes = state.total_bytes.saturating_add(meta.len());
     }
 }
 

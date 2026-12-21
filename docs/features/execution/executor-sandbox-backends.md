@@ -184,6 +184,17 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
 
 ## 6. 部署注意
 
+### 孤儿容器回收
+
+执行容器带有 `agent-executor=1`、任务 ID 和截止时间标签。worker 异常退出后，运维可安全执行：
+
+```bash
+agent-executor --cleanup
+```
+
+该命令只强制删除带执行器标签且截止时间已到的容器；标签缺失、格式非法或尚未到期的容器
+保持不动。命令输出 JSON，失败时返回非零退出码，适合由 systemd timer、CronJob 或启动脚本调用。
+
 **升级顺序同协议 v2**：先升 Rust 二进制，再升后端。
 新后端会发 `sandbox` 字段，旧二进制不认识（`deny_unknown_fields`），
 会直接拒绝请求。

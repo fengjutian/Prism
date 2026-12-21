@@ -240,7 +240,10 @@ fn allowlist_mode_requires_a_safe_isolated_egress_network() {
             proxy: Some("http://proxy:3128".to_string()),
         };
         req.egress_network = network.map(str::to_string);
-        assert!(req.into_job().is_err(), "network should be rejected: {network:?}");
+        assert!(
+            req.into_job().is_err(),
+            "network should be rejected: {network:?}"
+        );
     }
 
     let mut req = request(&dir);
