@@ -159,7 +159,7 @@ def _advance_once(session: Session, execution: WorkflowExecution) -> bool:
     while True:
         pick = _pick(spec, state)
         if pick is None:
-            return False
+            return any(item.get("status") == "running" for item in state.values())
         action, value = pick
 
         if action == "skip":
@@ -208,14 +208,120 @@ def _pick(spec: dsl.WorkflowSpec, state: dict[str, Any]) -> tuple[str, Any] | No
         if node.id in state:
             continue
         preds = spec.predecessors(node.id)
-        if any(edge.source not in state for edge in preds):
-            continue
         if not preds:
             return ("run", node)
-        if any(edge.matches(state[edge.source].get("port", "out")) for edge in preds):
+        concluded = [
+            edge
+            for edge in preds
+            if state.get(edge.source, {}).get("status") in {"succeeded", "failed", "skipped"}
+        ]
+        matched = [edge for edge in concluded if edge.matches(state[edge.source].get("port", "out"))]
+        if node.get("join", "all") == "any" and matched:
+            return ("run", node)
+        if len(concluded) < len(preds):
+            continue
+        if matched:
             return ("run", node)
         return ("skip", node.id)
     return None
+
+
+_PARALLEL_SAFE_KINDS = frozenset({"agent", "tool", "branch", "noop", "script", "http", "loop"})
+
+
+def _parallel_candidates(spec: dsl.WorkflowSpec, state: dict[str, Any]) -> list[dsl.Node]:
+    candidates: list[dsl.Node] = []
+    for node in spec.nodes:
+        current = state.get(node.id)
+        if current and current.get("status") == "running":
+            candidates.append(node)
+            continue
+        if current or node.kind not in _PARALLEL_SAFE_KINDS:
+            continue
+        if node.kind == "agent" and str(node.get("session") or "own") == "shared":
+            continue
+        preds = spec.predecessors(node.id)
+        concluded = [
+            edge
+            for edge in preds
+            if state.get(edge.source, {}).get("status") in {"succeeded", "failed", "skipped"}
+        ]
+        matched = [edge for edge in concluded if edge.matches(state[edge.source].get("port", "out"))]
+        ready = not preds or (node.get("join", "all") == "any" and bool(matched)) or (
+            len(concluded) == len(preds) and bool(matched)
+        )
+        if ready:
+            candidates.append(node)
+    return candidates
+
+
+def _execute_parallel_node(
+    execution_id: str,
+    node_id: str,
+    scope: dict[str, Any],
+) -> nodes.NodeResult:
+    with _session() as session:
+        execution = _load(session, execution_id)
+        spec = dsl.load(execution.payload.get("spec") or {})
+        node = spec.by_id[node_id]
+        result = _run_with_retry(session, execution, spec, node, scope)
+        session.commit()
+        return result
+
+
+def advance_parallel(execution_id: str) -> dict[str, Any]:
+    """Claim and execute all currently-ready safe nodes with durable running markers."""
+    with _session() as session:
+        execution = _load(session, execution_id)
+        if execution.status in TERMINAL or execution.status in SUSPENDED:
+            return _result(execution)
+        spec = dsl.load(execution.payload.get("spec") or {})
+        state = _node_state(execution)
+        candidates = _parallel_candidates(spec, state)
+        if len(candidates) < 2:
+            session.rollback()
+            return advance(execution_id)
+        scopes = {node.id: _scope(execution, spec, state) for node in candidates}
+        claimed_at = datetime.now(UTC).isoformat()
+        for node in candidates:
+            state[node.id] = {"status": "running", "port": "out", "claimed_at": claimed_at}
+        execution.status = STATUS_RUNNING
+        execution.current_node = candidates[0].id
+        _store_state(execution, state)
+        session.commit()
+
+    async def run_claimed() -> list[Any]:
+        return await asyncio.gather(
+            *(
+                asyncio.to_thread(_execute_parallel_node, execution_id, node.id, scopes[node.id])
+                for node in candidates
+            ),
+            return_exceptions=True,
+        )
+
+    results = asyncio.run(run_claimed())
+    with _session() as session:
+        execution = _load(session, execution_id)
+        spec = dsl.load(execution.payload.get("spec") or {})
+        state = _node_state(execution)
+        failure_policy = spec.failure_policy
+        for node, result in zip(candidates, results, strict=True):
+            if isinstance(result, Exception):
+                code = result.code if isinstance(result, nodes.NodeFailure) else "node_error"
+                state[node.id] = {"status": "failed", "port": "out", "error": code}
+                if str(node.get("on_error") or failure_policy) == "fail_fast":
+                    _store_state(execution, state)
+                    _fail(execution, code, f"节点 {node.id}：{result}")
+                    session.commit()
+                    return _result(execution)
+                continue
+            state[node.id] = {"status": "succeeded", "port": result.port}
+            execution.node_outputs = {**(execution.node_outputs or {}), node.id: result.output}
+        execution.current_node = None
+        _store_state(execution, state)
+        _bump_step(execution, state)
+        session.commit()
+        return _result(execution)
 
 
 def _run_with_retry(
@@ -705,7 +811,7 @@ def _notify_parent(execution_id: str) -> None:
 def run_to_completion(execution_id: str, *, max_steps: int = 200) -> dict[str, Any]:
     result: dict[str, Any] = {"status": STATUS_PENDING, "step": 0, "node": None}
     for _ in range(max_steps):
-        result = advance(execution_id)
+        result = advance_parallel(execution_id)
         if result["status"] in TERMINAL:
             break
         if result["status"] == STATUS_WAITING_SUBFLOW:

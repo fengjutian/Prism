@@ -201,3 +201,56 @@ def semantic_search(
     if hits:
         return [spec for _score, _index, spec in hits], True
     return catalog[:limit], False
+
+
+def hybrid_search(
+    catalog: list[dict[str, Any]],
+    query: str,
+    *,
+    provider: EmbeddingProvider,
+    lexical_weight: float = 0.35,
+    limit: int = 5,
+) -> tuple[list[dict[str, Any]], bool, list[dict[str, Any]]]:
+    """Combine lexical and embedding scores and expose safe ranking reasons."""
+    if not catalog or limit <= 0:
+        return [], False, []
+    weight = max(0.0, min(float(lexical_weight), 1.0))
+    texts = [query]
+    for spec in catalog:
+        function = _function(spec)
+        texts.append(f"{function.get('name') or ''}\n{function.get('description') or ''}")
+    vectors = provider.embed(texts)
+    if len(vectors) != len(texts):
+        raise ValueError("embedding provider returned an unexpected vector count")
+    lexical = [score(query, spec) for spec in catalog]
+    lexical_max = max(lexical, default=0) or 1
+    ranked = []
+    for index, (spec, vector, lexical_score) in enumerate(zip(catalog, vectors[1:], lexical, strict=True)):
+        semantic_score = cosine(vectors[0], vector)
+        combined = weight * (lexical_score / lexical_max) + (1.0 - weight) * max(semantic_score, 0.0)
+        if lexical_score > 0 and semantic_score > 0:
+            reason = "hybrid"
+        else:
+            reason = "lexical" if lexical_score > 0 else "semantic"
+        ranked.append(
+            (
+                combined,
+                index,
+                spec,
+                {
+                    "name": spec_name(spec),
+                    "score": round(combined, 6),
+                    "lexical_score": lexical_score,
+                    "semantic_score": round(semantic_score, 6),
+                    "reason": reason,
+                },
+            )
+        )
+    ranked.sort(key=lambda item: (-item[0], item[1]))
+    hits = [item for item in ranked if item[0] > 0][:limit]
+    if not hits:
+        return catalog[:limit], False, [
+            {"name": spec_name(spec), "score": 0.0, "reason": "catalog_fallback"}
+            for spec in catalog[:limit]
+        ]
+    return [item[2] for item in hits], True, [item[3] for item in hits]

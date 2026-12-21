@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import time
@@ -37,6 +38,7 @@ from app.services.tooling.core.offload import (
 )
 from app.services.tooling.core.search import (
     TOOL_SEARCH_NAME,
+    hybrid_search,
     semantic_search,
     spec_name,
 )
@@ -45,6 +47,9 @@ from app.services.tooling.core.search import (
 )
 
 logger = logging.getLogger(__name__)
+
+_embedding_failures = 0
+_embedding_open_until = 0.0
 
 
 def _artifact_ids_of(outcomes: Iterable[ToolCallOutcome]) -> list[str]:
@@ -294,21 +299,51 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
     started = time.perf_counter()
     ranking = "lexical"
     fallback = False
-    if settings.tool_search_ranking.strip().lower() == "embedding":
+    explanations: list[dict[str, Any]] = []
+    requested_ranking = settings.tool_search_ranking.strip().lower()
+    global _embedding_failures, _embedding_open_until
+    circuit_open = time.monotonic() < _embedding_open_until
+    if requested_ranking in {"embedding", "hybrid"} and not circuit_open:
         try:
-            matches, matched = semantic_search(
-                state.deferred_specs,
-                query,
-                provider=get_embedding_provider(),
-                limit=limit,
-            )
-            ranking = "embedding"
+            provider = get_embedding_provider()
+            if requested_ranking == "hybrid":
+                matches, matched, explanations = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        hybrid_search,
+                        state.deferred_specs,
+                        query,
+                        provider=provider,
+                        lexical_weight=settings.tool_search_hybrid_lexical_weight,
+                        limit=limit,
+                    ),
+                    timeout=settings.tool_search_embedding_timeout_seconds,
+                )
+            else:
+                matches, matched = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        semantic_search,
+                        state.deferred_specs,
+                        query,
+                        provider=provider,
+                        limit=limit,
+                    ),
+                    timeout=settings.tool_search_embedding_timeout_seconds,
+                )
+            ranking = requested_ranking
+            _embedding_failures = 0
+            _embedding_open_until = 0.0
         except Exception:
             logger.warning("semantic tool search failed; using lexical ranking", exc_info=True)
             matches, matched = search_tools(state.deferred_specs, query, limit=limit)
             fallback = True
+            _embedding_failures += 1
+            if _embedding_failures >= max(1, settings.tool_search_embedding_failure_threshold):
+                _embedding_open_until = time.monotonic() + max(
+                    0.0, settings.tool_search_embedding_cooldown_seconds
+                )
     else:
         matches, matched = search_tools(state.deferred_specs, query, limit=limit)
+        fallback = circuit_open and requested_ranking in {"embedding", "hybrid"}
     loaded = load_deferred(state, [spec_name(spec) for spec in matches])
     state.recorder.event(
         "tools.loaded",
@@ -318,6 +353,8 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
         loaded=len(loaded),
         ranking=ranking,
         fallback=fallback,
+        circuit_open=circuit_open,
+        top_score=explanations[0]["score"] if explanations else None,
         duration_ms=round((time.perf_counter() - started) * 1000, 3),
     )
     return ToolCallOutcome(
@@ -331,6 +368,7 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
             "loaded": loaded,
             "ranking": ranking,
             "fallback": fallback,
+            "explanations": explanations,
             "tools": [spec.get("function") or {} for spec in matches],
         },
     )

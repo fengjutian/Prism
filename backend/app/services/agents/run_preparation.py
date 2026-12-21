@@ -513,6 +513,13 @@ async def _ensure_summary(
     pending_end = len(history) - keep
     # 还没攒够一批就不摘要：否则每轮都要多调一次模型，得不偿失
     if pending_end - already < max(1, keep):
+        if already > 0:
+            recorder.event(
+                "history.summarize_suppressed",
+                reason="no_new_batch",
+                covered_messages=already,
+                history_messages=len(history),
+            )
         return conversation.summary
 
     total = sum(len(message.content) + _PER_MESSAGE_OVERHEAD for message in history)
@@ -559,6 +566,7 @@ async def _ensure_summary(
             exc_info=True,
             extra={"fields": {"conversation_id": conversation.id}},
         )
+        recorder.event("history.summarize_failed", covered_messages=already)
         return conversation.summary
 
     conversation.summary = outcome.text
@@ -577,6 +585,15 @@ async def _ensure_summary(
         summarized_messages=pending_end - already,
         summary_chars=len(outcome.text),
         degraded=outcome.degraded or "",
+    )
+    source_chars = sum(len(message.content) for message in history[already:pending_end])
+    recorder.event(
+        "history.summarized",
+        summarized_messages=pending_end - already,
+        covered_messages=conversation.summary_message_count,
+        summary_chars=len(outcome.text),
+        compression_ratio=round(len(outcome.text) / max(1, source_chars), 6),
+        quality="degraded" if outcome.degraded else "normal",
     )
     if outcome.degraded:
         recorder.event(

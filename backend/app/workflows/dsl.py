@@ -117,6 +117,7 @@ class WorkflowSpec:
     nodes: tuple[Node, ...]
     edges: tuple[Edge, ...]
     output: dict[str, Any] | None = None
+    failure_policy: str = "fail_fast"
 
     @property
     def by_id(self) -> dict[str, Node]:
@@ -148,6 +149,8 @@ class WorkflowSpec:
         }
         if self.output is not None:
             payload["output"] = self.output
+        if self.failure_policy != "fail_fast":
+            payload["failure_policy"] = self.failure_policy
         return payload
 
 
@@ -197,11 +200,16 @@ def load(spec: dict[str, Any] | str) -> WorkflowSpec:
     if output is not None and not isinstance(output, dict):
         raise WorkflowSpecError("output 必须是对象（变量到输出的映射）")
 
+    failure_policy = str(spec.get("failure_policy") or "fail_fast")
+    if failure_policy not in {"fail_fast", "continue", "allow_partial"}:
+        raise WorkflowSpecError("failure_policy must be fail_fast / continue / allow_partial")
+
     return WorkflowSpec(
         name=str(spec.get("name") or "未命名工作流"),
         nodes=tuple(nodes),
         edges=tuple(edges),
         output=output,
+        failure_policy=failure_policy,
     )
 
 
@@ -230,6 +238,10 @@ def parse_text(text: str) -> dict[str, Any]:
 
 
 def _validate_node(node: Node) -> None:
+    if node.get("join", "all") not in {"all", "any"}:
+        raise WorkflowSpecError(f"node {node.id} join must be all / any")
+    if node.get("on_error", "fail_fast") not in {"fail_fast", "continue", "allow_partial"}:
+        raise WorkflowSpecError(f"node {node.id} on_error must be fail_fast / continue / allow_partial")
     if node.kind == "agent":
         if not node.get("agent"):
             raise WorkflowSpecError(f"节点 {node.id} 缺少 agent（agent id 或名称）")

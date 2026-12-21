@@ -26,7 +26,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.core.request_context import headless_run_var, run_id_var
 from app.models.base import now_utc
-from app.models.entities import Agent, Conversation, Run
+from app.models.entities import Agent, Conversation, Message, Run
 from app.models.workflow import WorkflowExecution
 from app.services.execution.executor_client import ExecutorClient
 from app.workflows import dsl
@@ -240,6 +240,26 @@ class NodeExecutor:
         run_id = _node_run_id(self._execution.id, node.id)
         existing = self._db.get(Run, run_id)
         if existing is not None:
+            if existing.status == "succeeded" and existing.conversation_id:
+                assistant = self._db.scalar(
+                    select(Message)
+                    .where(
+                        Message.conversation_id == existing.conversation_id,
+                        Message.role == "assistant",
+                    )
+                    .order_by(Message.created_at.desc(), Message.id.desc())
+                    .limit(1)
+                )
+                if assistant is not None:
+                    return NodeResult(
+                        output={
+                            "text": assistant.content,
+                            "conversation_id": existing.conversation_id,
+                            "message_id": assistant.id,
+                            "agent_id": agent.id,
+                            "recovered": True,
+                        }
+                    )
             # 节点成功会先写 node_state，再写完成；能走到这里说明上一次死在节点中间。
             raise NodeFailure(
                 "node_interrupted",

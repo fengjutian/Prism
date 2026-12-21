@@ -21,6 +21,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from contextvars import ContextVar
@@ -28,13 +29,14 @@ from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
-from app.models.entities import Agent, Conversation, Message, Run, ToolDefinition
+from app.db.session import SessionLocal
+from app.models.entities import Agent, Conversation, Message, Run, RunEvent, ToolDefinition
 from app.services.agents.subagent_quality import (
     assess_subagent_delivery,
     build_independent_review_task,
@@ -49,6 +51,7 @@ from app.services.governance.approvals import ApprovalRequired
 logger = logging.getLogger(__name__)
 
 SPAWN_TOOL_NAME = "spawn_subagent"
+SPAWN_BATCH_TOOL_NAME = "spawn_subagents"
 
 SPAWN_TOOL_DESCRIPTION = (
     "把一部分工作派给另一个 Agent，让它独立完成并只把最终回答给你。"
@@ -87,6 +90,23 @@ SPAWN_TOOL_SCHEMA: dict[str, Any] = {
         },
     },
     "required": ["agent_id", "task"],
+    "additionalProperties": False,
+}
+
+SPAWN_BATCH_TOOL_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "tasks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": SPAWN_TOOL_SCHEMA,
+        },
+        "max_concurrency": {"type": "integer", "minimum": 1, "maximum": 8, "default": 4},
+        "task_timeout_seconds": {"type": "number", "minimum": 1, "maximum": 600},
+        "total_timeout_seconds": {"type": "number", "minimum": 1, "maximum": 1800},
+    },
+    "required": ["tasks"],
     "additionalProperties": False,
 }
 
@@ -130,8 +150,144 @@ def ensure_spawn_tool(db: Session) -> None:
     db.flush()
 
 
+def ensure_spawn_batch_tool(db: Session) -> None:
+    existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == SPAWN_BATCH_TOOL_NAME))
+    if existing:
+        if existing.execution_type == "builtin":
+            existing.description = "并行派发一组独立子任务；结果保持输入顺序，单项失败不会丢失其他结果。"
+            existing.input_schema = SPAWN_BATCH_TOOL_SCHEMA
+            db.flush()
+        return
+    db.add(
+        ToolDefinition(
+            name=SPAWN_BATCH_TOOL_NAME,
+            description="并行派发一组独立子任务；结果保持输入顺序，单项失败不会丢失其他结果。",
+            input_schema=SPAWN_BATCH_TOOL_SCHEMA,
+            execution_type="builtin",
+            enabled=True,
+        )
+    )
+    db.flush()
+
+
 def reset_depth(token) -> None:
     _depth_var.reset(token)
+
+
+async def run_subagent_batch(
+    db: Session,
+    *,
+    arguments: dict[str, Any],
+    parent_run_id: str,
+) -> dict[str, Any]:
+    """Run bounded independent subagents and retain one result slot per requested task."""
+    raw_tasks = arguments.get("tasks")
+    tasks = list(raw_tasks) if isinstance(raw_tasks, list) else []
+    if not tasks:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "子任务列表不能为空", status_code=422)
+    if len(tasks) > settings.subagent_batch_max_tasks:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"子任务数量超过上限 {settings.subagent_batch_max_tasks}",
+            status_code=422,
+        )
+    requested_runs = sum(max(1, min(3, int(item.get("max_expert_runs") or 3))) for item in tasks)
+    if requested_runs > settings.subagent_batch_total_run_budget:
+        raise AppError(
+            ErrorCode.QUOTA_EXCEEDED,
+            "批量子任务总运行预算不足",
+            status_code=429,
+            details={"requested": requested_runs, "limit": settings.subagent_batch_total_run_budget},
+        )
+
+    concurrency = max(
+        1,
+        min(
+            int(arguments.get("max_concurrency") or settings.subagent_batch_max_concurrency),
+            settings.subagent_batch_max_concurrency,
+            len(tasks),
+        ),
+    )
+    task_timeout = min(
+        float(arguments.get("task_timeout_seconds") or settings.subagent_batch_task_timeout_seconds),
+        settings.subagent_batch_task_timeout_seconds,
+    )
+    total_timeout = min(
+        float(arguments.get("total_timeout_seconds") or settings.subagent_batch_total_timeout_seconds),
+        settings.subagent_batch_total_timeout_seconds,
+    )
+    semaphore = asyncio.Semaphore(concurrency)
+
+    async def worker(index: int, task: dict[str, Any]) -> dict[str, Any]:
+        async with semaphore:
+            try:
+                with SessionLocal() as child_db:
+                    result = await asyncio.wait_for(
+                        run_subagent(child_db, arguments=task, parent_run_id=parent_run_id),
+                        timeout=task_timeout,
+                    )
+                    child_db.commit()
+                return {"index": index, "status": "succeeded", "result": result}
+            except TimeoutError:
+                return {"index": index, "status": "failed", "error_code": "subagent_timeout"}
+            except ApprovalRequired as exc:
+                return {
+                    "index": index,
+                    "status": "failed",
+                    "error_code": "approval_required",
+                    "approval_id": exc.approval_id,
+                }
+            except AppError as exc:
+                return {
+                    "index": index,
+                    "status": "failed",
+                    "error_code": str(exc.code),
+                    "message": exc.message,
+                }
+            except Exception as exc:
+                logger.exception("subagent batch item failed", extra={"fields": {"index": index}})
+                return {
+                    "index": index,
+                    "status": "failed",
+                    "error_code": "subagent_failed",
+                    "message": str(exc)[:500],
+                }
+
+    started = perf_counter()
+    pending = [worker(index, task) for index, task in enumerate(tasks)]
+    try:
+        results = await asyncio.wait_for(asyncio.gather(*pending), timeout=total_timeout)
+    except TimeoutError:
+        results = [
+            {"index": index, "status": "failed", "error_code": "batch_timeout"}
+            for index in range(len(tasks))
+        ]
+    succeeded = sum(item["status"] == "succeeded" for item in results)
+    failed = len(results) - succeeded
+    parent = db.get(Run, parent_run_id)
+    if parent is not None:
+        seq = (db.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == parent_run_id)) or 0) + 1
+        db.add(
+            RunEvent(
+                run_id=parent_run_id,
+                seq=seq,
+                type="subagents.batch.completed",
+                payload={
+                    "tasks": len(tasks),
+                    "succeeded": succeeded,
+                    "failed": failed,
+                    "concurrency": concurrency,
+                    "duration_ms": round((perf_counter() - started) * 1000, 3),
+                },
+            )
+        )
+        db.flush()
+    return {
+        "status": "succeeded" if failed == 0 else "partial" if succeeded else "failed",
+        "results": results,
+        "succeeded": succeeded,
+        "failed": failed,
+    }
 
 
 def _task_with_parent_context(db: Session, parent: Run | None, task: str) -> str:

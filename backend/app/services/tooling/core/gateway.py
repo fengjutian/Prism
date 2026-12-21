@@ -29,7 +29,12 @@ from app.core.request_context import headless_run_var, principal_key_id_var, pri
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Conversation, Run, ToolApproval, ToolInvocation, now_utc
-from app.services.agents.subagents import SPAWN_TOOL_NAME, run_subagent
+from app.services.agents.subagents import (
+    SPAWN_BATCH_TOOL_NAME,
+    SPAWN_TOOL_NAME,
+    run_subagent,
+    run_subagent_batch,
+)
 from app.services.artifacts.service import ArtifactStore
 from app.services.audit.service import AuditService, agent_actor
 from app.services.connectors.instances import resolve_connector_server
@@ -294,6 +299,10 @@ class ToolGateway:
             from app.services.agents.subagents import ensure_spawn_tool
 
             ensure_spawn_tool(self._db)
+        if tool_name == SPAWN_BATCH_TOOL_NAME:
+            from app.services.agents.subagents import ensure_spawn_batch_tool
+
+            ensure_spawn_batch_tool(self._db)
         if tool_name == KNOWLEDGE_TOOL_NAME:
             from app.services.knowledge_base.knowledge import ensure_knowledge_tool
 
@@ -335,17 +344,22 @@ class ToolGateway:
             # 团队会话里的派发只能落在成员上。写在授权阶段而不是执行阶段：
             # 模型完全可以生成一个不在团队里的 agent_id，必须在派生运行之前拒掉，
             # 而且「不可授权」应该表现为 denied，而不是执行失败。
-            if tool_name == SPAWN_TOOL_NAME and conversation_id:
+            if tool_name in {SPAWN_TOOL_NAME, SPAWN_BATCH_TOOL_NAME} and conversation_id:
                 conversation = self._db.get(Conversation, conversation_id)
                 if conversation is not None and conversation.team_id:
                     allowed = team_member_ids(self._db, conversation.team_id)
-                    target = str(arguments.get("agent_id") or "")
-                    if target not in allowed:
+                    targets = (
+                        [str(item.get("agent_id") or "") for item in arguments.get("tasks") or []]
+                        if tool_name == SPAWN_BATCH_TOOL_NAME
+                        else [str(arguments.get("agent_id") or "")]
+                    )
+                    denied = [target for target in targets if target not in allowed]
+                    if denied:
                         raise AppError(
                             ErrorCode.POLICY_DENIED,
                             "只能把任务派给团队成员",
                             status_code=403,
-                            details={"agent_id": target},
+                            details={"agent_ids": denied},
                         )
         except AppError as exc:
             return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
@@ -636,6 +650,8 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name == SPAWN_TOOL_NAME:
                 # 子代理不是普通工具实现：它要派生一次完整运行（自己的会话与 Run）
                 result = await run_subagent(self._db, arguments=arguments, parent_run_id=run_id)
+            elif tool.execution_type == "builtin" and tool.name == SPAWN_BATCH_TOOL_NAME:
+                result = await run_subagent_batch(self._db, arguments=arguments, parent_run_id=run_id)
             elif tool.execution_type == "builtin" and tool.name == ARTIFACT_READ_TOOL_NAME:
                 # 取回被旁路的大结果：要读 DB，走网关分支
                 result = read_slice(
@@ -764,7 +780,7 @@ class ToolGateway:
                     mcp_server=mcp_server,
                 )
         except AppError as exc:
-            if tool_name == SPAWN_TOOL_NAME:
+            if tool_name in {SPAWN_TOOL_NAME, SPAWN_BATCH_TOOL_NAME}:
                 logger.warning(
                     "subagent tool execution failed",
                     extra={

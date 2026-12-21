@@ -1,7 +1,7 @@
 import logging
 from typing import Any
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.integration_config import (
@@ -317,6 +317,30 @@ class Settings(BaseSettings):
     tool_search_min_chars: int = 24000
     tool_search_top_k: int = 5
     tool_search_ranking: str = "lexical"
+    tool_search_embedding_timeout_seconds: float = 2.0
+    tool_search_embedding_failure_threshold: int = 3
+    tool_search_embedding_cooldown_seconds: float = 30.0
+    tool_search_hybrid_lexical_weight: float = 0.35
+
+    @model_validator(mode="after")
+    def validate_runtime_budgets(self) -> "Settings":
+        if not 0 < self.context_summary_trigger_ratio <= 1:
+            raise ValueError("context_summary_trigger_ratio must be within (0, 1]")
+        if self.context_summary_max_chars <= 0:
+            raise ValueError("context_summary_max_chars must be positive")
+        if self.context_summary_input_retry_token_limit <= 0:
+            raise ValueError("context_summary_input_retry_token_limit must be positive")
+        if self.context_summary_input_retry_token_limit > self.context_summary_input_token_limit:
+            raise ValueError("context summary retry budget cannot exceed the primary budget")
+        if self.context_summary_placeholder_keep_messages < 0:
+            raise ValueError("context_summary_placeholder_keep_messages cannot be negative")
+        if self.tool_search_embedding_timeout_seconds <= 0:
+            raise ValueError("tool_search_embedding_timeout_seconds must be positive")
+        if not 0 <= self.tool_search_hybrid_lexical_weight <= 1:
+            raise ValueError("tool_search_hybrid_lexical_weight must be within [0, 1]")
+        if self.subagent_batch_total_run_budget < self.subagent_batch_max_tasks:
+            raise ValueError("subagent batch total run budget must cover every task once")
+        return self
     # 会话历史版本：每轮对话落库后存一版快照，只保留最近 N 版；<=0 关闭。
     conversation_version_retention: int = 20
     # 工具循环里累积的工具结果不受上面的预算约束（它们不是历史，是本次新产生的）。
@@ -551,6 +575,11 @@ class Settings(BaseSettings):
     tool_result_preview_chars: int = 400
     # 子代理：允许的最大嵌套层数（A 派 B 为 1 层）
     subagent_max_depth: int = 2
+    subagent_batch_max_tasks: int = 8
+    subagent_batch_max_concurrency: int = 4
+    subagent_batch_task_timeout_seconds: float = 120.0
+    subagent_batch_total_timeout_seconds: float = 300.0
+    subagent_batch_total_run_budget: int = 16
     # 会话模式默认值：ask / plan / craft（见 services/conversations/conversation_modes.py）
     default_conversation_mode: str = "craft"
     # 定时任务：是否启动后台调度循环，以及轮询间隔（秒）
