@@ -1,5 +1,6 @@
 """子代理：把子任务交给另一个 Agent 执行。"""
 
+import asyncio
 import json
 
 import pytest
@@ -8,6 +9,7 @@ from sqlalchemy import select
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, Run, ToolDefinition
 from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents import subagents as subagents_module
 from app.services.agents.subagents import SPAWN_TOOL_SCHEMA, ensure_spawn_tool
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
@@ -43,6 +45,49 @@ class ScriptedProvider(ModelProvider):
 
 def _use(monkeypatch, provider) -> None:
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+
+def test_batch_results_keep_input_order_and_isolate_failures(monkeypatch):
+    class FakeSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def commit(self):
+            return None
+
+        def get(self, *_args):
+            return None
+
+    async def fake_run(_db, *, arguments, parent_run_id):
+        await asyncio.sleep(0.01 if arguments["task"] == "slow" else 0)
+        if arguments["task"] == "bad":
+            raise RuntimeError("boom")
+        return {"task": arguments["task"], "parent": parent_run_id}
+
+    monkeypatch.setattr(subagents_module, "SessionLocal", FakeSession)
+    monkeypatch.setattr(subagents_module, "run_subagent", fake_run)
+    result = asyncio.run(
+        subagents_module.run_subagent_batch(
+            FakeSession(),
+            arguments={
+                "tasks": [
+                    {"agent_id": "a", "task": "slow", "max_expert_runs": 1},
+                    {"agent_id": "b", "task": "bad", "max_expert_runs": 1},
+                    {"agent_id": "c", "task": "fast", "max_expert_runs": 1},
+                ],
+                "max_concurrency": 3,
+            },
+            parent_run_id="run_parent",
+        )
+    )
+
+    assert result["status"] == "partial"
+    assert [item["index"] for item in result["results"]] == [0, 1, 2]
+    assert result["results"][1]["error_code"] == "subagent_failed"
+    assert result["succeeded"] == 2
 
 
 def _spawn_agent(client, name: str) -> dict:

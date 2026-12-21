@@ -11,6 +11,7 @@ from app.services.tooling.core.search import (
     DEFERRED_SUFFIX,
     TOOL_SEARCH_NAME,
     deferred_reference,
+    hybrid_search,
     score,
     search,
     semantic_search,
@@ -94,6 +95,22 @@ def test_semantic_search_uses_embedding_similarity():
 
     assert matched is True
     assert [spec["function"]["name"] for spec in matches] == ["mail"]
+
+
+def test_hybrid_search_returns_safe_explanations():
+    class Provider:
+        def embed(self, texts):
+            return [[1.0, 0.0], [0.0, 1.0], [1.0, 0.0]]
+
+    catalog = [_spec("calendar", "list events"), _spec("mail", "send a message")]
+    matches, matched, reasons = hybrid_search(
+        catalog, "send message", provider=Provider(), lexical_weight=0.5, limit=1
+    )
+
+    assert matched is True
+    assert matches[0]["function"]["name"] == "mail"
+    assert reasons[0]["name"] == "mail"
+    assert "parameters" not in reasons[0]
 
 
 # ---------------------------------------------------------------------------

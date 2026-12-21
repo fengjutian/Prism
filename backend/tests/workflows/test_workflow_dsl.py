@@ -17,6 +17,33 @@ from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
 from app.workflows import dsl, graph
 
 
+def test_join_any_and_failure_policy_round_trip():
+    spec = dsl.load(
+        {
+            "name": "parallel",
+            "failure_policy": "allow_partial",
+            "nodes": [
+                {"id": "left", "kind": "noop"},
+                {"id": "right", "kind": "noop"},
+                {"id": "join", "kind": "noop", "join": "any"},
+            ],
+            "edges": [{"from": "left", "to": "join"}, {"from": "right", "to": "join"}],
+        }
+    )
+
+    assert spec.failure_policy == "allow_partial"
+    assert spec.to_dict()["failure_policy"] == "allow_partial"
+    action, node = graph._pick(
+        spec,
+        {
+            "left": {"status": "succeeded", "port": "out"},
+            "right": {"status": "running", "port": "out"},
+        },
+    )
+    assert action == "run"
+    assert node.id == "join"
+
+
 def _definition(client, spec: dict, *, name: str = "测试工作流", enabled: bool = True) -> dict:
     response = client.post(
         "/api/v1/workflow-definitions",
