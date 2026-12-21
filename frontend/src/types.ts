@@ -407,6 +407,11 @@ export interface Team {
   supervisor_agent_id: string;
   supervisor_name: string;
   members: TeamMember[];
+  max_concurrency: number;
+  max_runs_per_batch: number;
+  token_budget_per_batch: number | null;
+  cost_budget_micros_per_batch: number | null;
+  aggregation_strategy: "coordinator" | "consensus" | "review";
   created_at: string;
   updated_at: string;
 }

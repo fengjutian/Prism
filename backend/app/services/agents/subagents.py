@@ -36,7 +36,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
-from app.models.entities import Agent, Conversation, Message, Run, RunEvent, ToolDefinition
+from app.models.entities import Agent, Conversation, Message, Run, RunCost, RunEvent, ToolDefinition
 from app.services.agents.subagent_quality import (
     assess_subagent_delivery,
     build_independent_review_task,
@@ -88,6 +88,8 @@ SPAWN_TOOL_SCHEMA: dict[str, Any] = {
             "default": 3,
             "description": "执行、重试和审查合计最多运行次数",
         },
+        "token_budget": {"type": "integer", "minimum": 1},
+        "cost_budget_micros": {"type": "integer", "minimum": 1},
     },
     "required": ["agent_id", "task"],
     "additionalProperties": False,
@@ -193,13 +195,18 @@ async def run_subagent_batch(
             f"子任务数量超过上限 {settings.subagent_batch_max_tasks}",
             status_code=422,
         )
+    policy = arguments.get("_team_policy") if isinstance(arguments.get("_team_policy"), dict) else {}
+    run_limit = min(
+        settings.subagent_batch_total_run_budget,
+        int(policy.get("max_runs") or settings.subagent_batch_total_run_budget),
+    )
     requested_runs = sum(max(1, min(3, int(item.get("max_expert_runs") or 3))) for item in tasks)
-    if requested_runs > settings.subagent_batch_total_run_budget:
+    if requested_runs > run_limit:
         raise AppError(
             ErrorCode.QUOTA_EXCEEDED,
             "批量子任务总运行预算不足",
             status_code=429,
-            details={"requested": requested_runs, "limit": settings.subagent_batch_total_run_budget},
+            details={"requested": requested_runs, "limit": run_limit},
         )
 
     concurrency = max(
@@ -207,6 +214,7 @@ async def run_subagent_batch(
         min(
             int(arguments.get("max_concurrency") or settings.subagent_batch_max_concurrency),
             settings.subagent_batch_max_concurrency,
+            int(policy.get("max_concurrency") or settings.subagent_batch_max_concurrency),
             len(tasks),
         ),
     )
@@ -268,6 +276,29 @@ async def run_subagent_batch(
             results.append(item.result())
         else:
             results.append({"index": index, "status": "failed", "error_code": "batch_timeout"})
+    total_tokens = 0
+    total_cost_micros = 0
+    for index, item in enumerate(results):
+        result = item.get("result") if isinstance(item.get("result"), dict) else {}
+        run_id = str(result.get("run_id") or "")
+        run = db.get(Run, run_id) if run_id else None
+        tokens = (run.prompt_tokens or 0) + (run.completion_tokens or 0) if run is not None else 0
+        cost = db.scalar(select(RunCost).where(RunCost.run_id == run_id)) if run_id else None
+        cost_micros = cost.total_cost_micros if cost is not None else 0
+        item["usage"] = {"tokens": tokens, "cost_micros": cost_micros}
+        total_tokens += tokens
+        total_cost_micros += cost_micros
+        token_limit = tasks[index].get("token_budget")
+        cost_limit = tasks[index].get("cost_budget_micros")
+        if (token_limit and tokens > int(token_limit)) or (cost_limit and cost_micros > int(cost_limit)):
+            item["status"] = "failed"
+            item["error_code"] = "subagent_budget_exceeded"
+    team_token_limit = policy.get("token_budget")
+    team_cost_limit = policy.get("cost_budget_micros")
+    budget_exceeded = bool(
+        (team_token_limit and total_tokens > int(team_token_limit))
+        or (team_cost_limit and total_cost_micros > int(team_cost_limit))
+    )
     succeeded = sum(item["status"] == "succeeded" for item in results)
     failed = len(results) - succeeded
     parent = db.get(Run, parent_run_id)
@@ -293,7 +324,29 @@ async def run_subagent_batch(
         "results": results,
         "succeeded": succeeded,
         "failed": failed,
+        "usage": {"tokens": total_tokens, "cost_micros": total_cost_micros},
+        "budget_exceeded": budget_exceeded,
+        "aggregation": _aggregate_batch_results(results, str(policy.get("aggregation_strategy") or "coordinator")),
     }
+
+
+def _aggregate_batch_results(results: list[dict[str, Any]], strategy: str) -> dict[str, Any]:
+    succeeded = [item for item in results if item.get("status") == "succeeded"]
+    answers = [str((item.get("result") or {}).get("answer") or "").strip() for item in succeeded]
+    answers = [answer for answer in answers if answer]
+    if strategy == "consensus" and answers:
+        counts = {answer: answers.count(answer) for answer in dict.fromkeys(answers)}
+        answer = max(counts, key=counts.get)  # type: ignore[arg-type]
+        return {"strategy": strategy, "answer": answer, "votes": counts[answer], "total": len(answers)}
+    if strategy == "review" and succeeded:
+        def score(item: dict[str, Any]) -> tuple[int, int]:
+            result = item.get("result") or {}
+            quality = result.get("quality") or {}
+            return (int(bool(quality.get("accepted"))), -int(result.get("retry_count") or 0))
+
+        selected = max(succeeded, key=score)
+        return {"strategy": strategy, "selected_index": selected["index"], "answer": (selected["result"] or {}).get("answer")}
+    return {"strategy": "coordinator", "answers": answers}
 
 
 def _task_with_parent_context(db: Session, parent: Run | None, task: str) -> str:

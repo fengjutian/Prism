@@ -68,6 +68,11 @@ def _team_read(db: Session, team: Team) -> TeamRead:
         supervisor_agent_id=team.supervisor_agent_id,
         supervisor_name=supervisor.name if supervisor else "（已删除）",
         members=members,
+        max_concurrency=team.max_concurrency,
+        max_runs_per_batch=team.max_runs_per_batch,
+        token_budget_per_batch=team.token_budget_per_batch,
+        cost_budget_micros_per_batch=team.cost_budget_micros_per_batch,
+        aggregation_strategy=team.aggregation_strategy,
         created_at=team.created_at,
         updated_at=team.updated_at,
     )
@@ -99,6 +104,11 @@ def create_team(
         description=payload.description,
         supervisor_agent_id=payload.supervisor_agent_id,
         members=[item.model_dump() for item in payload.members],
+        max_concurrency=payload.max_concurrency,
+        max_runs_per_batch=payload.max_runs_per_batch,
+        token_budget_per_batch=payload.token_budget_per_batch,
+        cost_budget_micros_per_batch=payload.cost_budget_micros_per_batch,
+        aggregation_strategy=payload.aggregation_strategy,
         actor=principal_actor(principal),
     )
     AuditService(db).record(
@@ -138,6 +148,11 @@ def update_team(
         description=payload.description,
         supervisor_agent_id=payload.supervisor_agent_id,
         members=[item.model_dump() for item in payload.members] if payload.members else None,
+        max_concurrency=payload.max_concurrency,
+        max_runs_per_batch=payload.max_runs_per_batch,
+        token_budget_per_batch=payload.token_budget_per_batch,
+        cost_budget_micros_per_batch=payload.cost_budget_micros_per_batch,
+        aggregation_strategy=payload.aggregation_strategy,
     )
     AuditService(db).record(
         action="team.updated",

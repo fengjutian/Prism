@@ -127,6 +127,11 @@ def create_team(
     supervisor_agent_id: str,
     members: list[dict[str, Any]],
     actor: str | None = None,
+    max_concurrency: int = 4,
+    max_runs_per_batch: int = 16,
+    token_budget_per_batch: int | None = None,
+    cost_budget_micros_per_batch: int | None = None,
+    aggregation_strategy: str = "coordinator",
 ) -> Team:
     name = name.strip()
     if not name or len(name) > MAX_NAME:
@@ -144,6 +149,11 @@ def create_team(
         description=description,
         supervisor_agent_id=supervisor_agent_id,
         created_by=actor,
+        max_concurrency=max_concurrency,
+        max_runs_per_batch=max_runs_per_batch,
+        token_budget_per_batch=token_budget_per_batch,
+        cost_budget_micros_per_batch=cost_budget_micros_per_batch,
+        aggregation_strategy=aggregation_strategy,
         created_at=now_utc(),
         updated_at=now_utc(),
     )
@@ -161,6 +171,11 @@ def update_team(
     description: str | None = None,
     supervisor_agent_id: str | None = None,
     members: list[dict[str, Any]] | None = None,
+    max_concurrency: int | None = None,
+    max_runs_per_batch: int | None = None,
+    token_budget_per_batch: int | None = None,
+    cost_budget_micros_per_batch: int | None = None,
+    aggregation_strategy: str | None = None,
 ) -> Team:
     if name is not None:
         name = name.strip()
@@ -186,6 +201,16 @@ def update_team(
             "协调者不能同时是团队成员",
             status_code=422,
         )
+    if max_concurrency is not None:
+        team.max_concurrency = max_concurrency
+    if max_runs_per_batch is not None:
+        team.max_runs_per_batch = max_runs_per_batch
+    if token_budget_per_batch is not None:
+        team.token_budget_per_batch = token_budget_per_batch
+    if cost_budget_micros_per_batch is not None:
+        team.cost_budget_micros_per_batch = cost_budget_micros_per_batch
+    if aggregation_strategy is not None:
+        team.aggregation_strategy = aggregation_strategy
     team.updated_at = now_utc()
     db.flush()
     return team
@@ -206,6 +231,10 @@ def context_block(db: Session, team: Team) -> str:
     """
     lines = [
         f"你是团队「{team.name}」的协调者。{team.description}".strip(),
+        (
+            f"团队运行策略：并发≤{team.max_concurrency}，批次运行次数≤{team.max_runs_per_batch}，"
+            f"汇总方式={team.aggregation_strategy}。"
+        ),
         "团队成员：",
     ]
     for member, agent in member_agents(db, team.id):

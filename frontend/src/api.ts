@@ -592,6 +592,11 @@ export const api = {
     description?: string;
     supervisor_agent_id: string;
     members: {agent_id: string; role?: string; description?: string}[];
+    max_concurrency?: number;
+    max_runs_per_batch?: number;
+    token_budget_per_batch?: number | null;
+    cost_budget_micros_per_batch?: number | null;
+    aggregation_strategy?: "coordinator" | "consensus" | "review";
   }) => request<Team>("/teams", {method: "POST", body: JSON.stringify(data)}),
   updateTeam: (
     id: string,
@@ -600,6 +605,11 @@ export const api = {
       description?: string;
       supervisor_agent_id?: string;
       members?: {agent_id: string; role?: string; description?: string}[];
+      max_concurrency?: number;
+      max_runs_per_batch?: number;
+      token_budget_per_batch?: number | null;
+      cost_budget_micros_per_batch?: number | null;
+      aggregation_strategy?: "coordinator" | "consensus" | "review";
     },
   ) => request<Team>(`/teams/${encodeURIComponent(id)}`, {method: "PATCH", body: JSON.stringify(data)}),
   deleteTeam: (id: string) => request<void>(`/teams/${encodeURIComponent(id)}`, {method: "DELETE"}),

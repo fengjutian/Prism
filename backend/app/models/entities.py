@@ -154,6 +154,13 @@ class Team(TenantScoped):
     description: Mapped[str] = mapped_column(Text, default="")
     # 协调者：团队会话就是和它对话，它通过 spawn_subagent 派活
     supervisor_agent_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    max_concurrency: Mapped[int] = mapped_column(Integer, nullable=False, default=4, server_default="4")
+    max_runs_per_batch: Mapped[int] = mapped_column(Integer, nullable=False, default=16, server_default="16")
+    token_budget_per_batch: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost_budget_micros_per_batch: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    aggregation_strategy: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="coordinator", server_default="coordinator"
+    )
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)

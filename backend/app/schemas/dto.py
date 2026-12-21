@@ -143,6 +143,11 @@ class TeamCreate(BaseModel):
     description: str = Field(default="", max_length=2000)
     supervisor_agent_id: str = Field(min_length=1, max_length=36)
     members: list[TeamMemberWrite] = Field(min_length=1, max_length=8)
+    max_concurrency: int = Field(default=4, ge=1, le=8)
+    max_runs_per_batch: int = Field(default=16, ge=1, le=64)
+    token_budget_per_batch: int | None = Field(default=None, ge=1)
+    cost_budget_micros_per_batch: int | None = Field(default=None, ge=1)
+    aggregation_strategy: str = Field(default="coordinator", pattern="^(coordinator|consensus|review)$")
 
 
 class TeamUpdate(BaseModel):
@@ -150,6 +155,11 @@ class TeamUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     supervisor_agent_id: str | None = Field(default=None, min_length=1, max_length=36)
     members: list[TeamMemberWrite] | None = Field(default=None, min_length=1, max_length=8)
+    max_concurrency: int | None = Field(default=None, ge=1, le=8)
+    max_runs_per_batch: int | None = Field(default=None, ge=1, le=64)
+    token_budget_per_batch: int | None = Field(default=None, ge=1)
+    cost_budget_micros_per_batch: int | None = Field(default=None, ge=1)
+    aggregation_strategy: str | None = Field(default=None, pattern="^(coordinator|consensus|review)$")
 
 
 class TeamMemberRead(BaseModel):
@@ -166,6 +176,11 @@ class TeamRead(BaseModel):
     supervisor_agent_id: str
     supervisor_name: str
     members: list[TeamMemberRead]
+    max_concurrency: int
+    max_runs_per_batch: int
+    token_budget_per_batch: int | None
+    cost_budget_micros_per_batch: int | None
+    aggregation_strategy: str
     created_at: UtcDatetime
     updated_at: UtcDatetime
 

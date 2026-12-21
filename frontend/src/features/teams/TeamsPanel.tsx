@@ -25,6 +25,11 @@ interface TeamForm {
   description?: string;
   supervisor_agent_id: string;
   members: {agent_id: string; role?: string; description?: string}[];
+  max_concurrency: number;
+  max_runs_per_batch: number;
+  token_budget_per_batch?: number;
+  cost_budget_micros_per_batch?: number;
+  aggregation_strategy: "coordinator" | "consensus" | "review";
 }
 
 /**
@@ -58,6 +63,9 @@ export function TeamsPanel({
     description: "",
     supervisor_agent_id: "",
     members: [],
+    max_concurrency: 4,
+    max_runs_per_batch: 16,
+    aggregation_strategy: "coordinator",
   });
   const [formError, setFormError] = useState("");
 
@@ -79,7 +87,15 @@ export function TeamsPanel({
   function openCreate() {
     setEditing(null);
     setFormError("");
-    setDraft({name: "", description: "", supervisor_agent_id: agents[0]?.id ?? "", members: []});
+    setDraft({
+      name: "",
+      description: "",
+      supervisor_agent_id: agents[0]?.id ?? "",
+      members: [],
+      max_concurrency: 4,
+      max_runs_per_batch: 16,
+      aggregation_strategy: "coordinator",
+    });
     setOpen(true);
   }
 
@@ -95,6 +111,11 @@ export function TeamsPanel({
         role: member.role,
         description: member.description,
       })),
+      max_concurrency: team.max_concurrency,
+      max_runs_per_batch: team.max_runs_per_batch,
+      token_budget_per_batch: team.token_budget_per_batch ?? undefined,
+      cost_budget_micros_per_batch: team.cost_budget_micros_per_batch ?? undefined,
+      aggregation_strategy: team.aggregation_strategy,
     });
     setOpen(true);
   }
@@ -147,6 +168,11 @@ export function TeamsPanel({
           role: member.role?.trim() ?? "",
           description: member.description?.trim() ?? "",
         })),
+        max_concurrency: values.max_concurrency,
+        max_runs_per_batch: values.max_runs_per_batch,
+        token_budget_per_batch: values.token_budget_per_batch,
+        cost_budget_micros_per_batch: values.cost_budget_micros_per_batch,
+        aggregation_strategy: values.aggregation_strategy,
       };
       if (editing) await api.updateTeam(editing.id, payload);
       else await api.createTeam(payload);
@@ -345,6 +371,63 @@ export function TeamsPanel({
               placeholder={t("选择 Agent")}
             />
           </FormItem>
+          <Inline style={{display: "flex", flexWrap: "wrap"}}>
+            <FormItem label={t("最大并发数")}>
+              <Input
+                type="number"
+                min={1}
+                max={8}
+                value={draft.max_concurrency}
+                onChange={(event) => updateDraft({max_concurrency: Number(event.target.value) || 1})}
+              />
+            </FormItem>
+            <FormItem label={t("批次运行上限")}>
+              <Input
+                type="number"
+                min={1}
+                max={64}
+                value={draft.max_runs_per_batch}
+                onChange={(event) => updateDraft({max_runs_per_batch: Number(event.target.value) || 1})}
+              />
+            </FormItem>
+            <FormItem label={t("汇总策略")}>
+              <Select
+                value={draft.aggregation_strategy}
+                onChange={(value) =>
+                  updateDraft({aggregation_strategy: String(value) as TeamForm["aggregation_strategy"]})
+                }
+                options={[
+                  {value: "coordinator", label: t("协调者汇总")},
+                  {value: "consensus", label: t("多数共识")},
+                  {value: "review", label: t("质量评审")},
+                ]}
+              />
+            </FormItem>
+          </Inline>
+          <Inline style={{display: "flex", flexWrap: "wrap"}}>
+            <FormItem label={t("批次 Token 预算")} extra={t("留空表示不单独限制") }>
+              <Input
+                type="number"
+                min={1}
+                value={draft.token_budget_per_batch ?? ""}
+                onChange={(event) =>
+                  updateDraft({token_budget_per_batch: event.target.value ? Number(event.target.value) : undefined})
+                }
+              />
+            </FormItem>
+            <FormItem label={t("批次成本预算（微单位）")} extra={t("留空表示不单独限制") }>
+              <Input
+                type="number"
+                min={1}
+                value={draft.cost_budget_micros_per_batch ?? ""}
+                onChange={(event) =>
+                  updateDraft({
+                    cost_budget_micros_per_batch: event.target.value ? Number(event.target.value) : undefined,
+                  })
+                }
+              />
+            </FormItem>
+          </Inline>
           <div className="muted">{t("成员")}</div>
           {draft.members.map((member, index) => (
             <Inline key={index} align="baseline" style={{display: "flex", marginTop: 6, flexWrap: "wrap"}}>

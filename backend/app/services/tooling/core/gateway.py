@@ -28,7 +28,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import headless_run_var, principal_key_id_var, principal_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
-from app.models.entities import Agent, Conversation, Run, ToolApproval, ToolInvocation, now_utc
+from app.models.entities import Agent, Conversation, Run, Team, ToolApproval, ToolInvocation, now_utc
 from app.services.agents.subagents import (
     SPAWN_BATCH_TOOL_NAME,
     SPAWN_TOOL_NAME,
@@ -361,6 +361,19 @@ class ToolGateway:
                             status_code=403,
                             details={"agent_ids": denied},
                         )
+                    if tool_name == SPAWN_BATCH_TOOL_NAME:
+                        team = self._db.get(Team, conversation.team_id)
+                        if team is not None:
+                            arguments = {
+                                **arguments,
+                                "_team_policy": {
+                                    "max_concurrency": team.max_concurrency,
+                                    "max_runs": team.max_runs_per_batch,
+                                    "token_budget": team.token_budget_per_batch,
+                                    "cost_budget_micros": team.cost_budget_micros_per_batch,
+                                    "aggregation_strategy": team.aggregation_strategy,
+                                },
+                            }
         except AppError as exc:
             return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
 
