@@ -68,9 +68,7 @@ def _client(transport: httpx.BaseTransport | None) -> httpx.Client:
     )
 
 
-def submit_video(
-    prompt: str, *, model: str | None = None, transport: httpx.BaseTransport | None = None
-) -> str:
+def submit_video(prompt: str, *, model: str | None = None, transport: httpx.BaseTransport | None = None) -> str:
     if not configured():
         raise AppError(ErrorCode.INTERNAL_ERROR, "视频生成 provider 未配置", status_code=503)
     payload = {

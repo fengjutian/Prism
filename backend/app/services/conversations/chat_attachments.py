@@ -157,9 +157,7 @@ def _extract_message_content(payload: MessageCreate) -> PreparedMessage:
             # 非文本/图片附件不解析内容；保留原件并在消息里占位，避免把二进制
             # 当文本塞进上下文。下载仍走会话附件的原件接口。
             content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-            blocks.append(
-                f"[Attachment: {filename}]\n[Binary attachment; original retained]\n[/Attachment]"
-            )
+            blocks.append(f"[Attachment: {filename}]\n[Binary attachment; original retained]\n[/Attachment]")
             prepared_attachments.append(
                 PreparedAttachment(
                     filename=filename,

@@ -163,8 +163,7 @@ def preview_document_chunks(
     if not chunks:
         raise AppError(ErrorCode.VALIDATION_ERROR, "内容为空，无法切块", status_code=422)
     return [
-        KnowledgePassage(seq=index, text=chunk, section=section)
-        for index, (section, chunk) in enumerate(chunks)
+        KnowledgePassage(seq=index, text=chunk, section=section) for index, (section, chunk) in enumerate(chunks)
     ]
 
 

@@ -47,11 +47,7 @@ def load_cases(path: str | Path) -> list[RetrievalCase]:
     cases: list[RetrievalCase] = []
     for item in raw:
         query = str(item.get("query") or "").strip()
-        terms = tuple(
-            str(term).strip()
-            for term in item.get("expected_terms") or []
-            if str(term).strip()
-        )
+        terms = tuple(str(term).strip() for term in item.get("expected_terms") or [] if str(term).strip())
         if query and terms:
             cases.append(RetrievalCase(query=query, expected_terms=terms))
     return cases
@@ -114,9 +110,7 @@ def run_retrieval_experiment(
         baseline_ms = (time.perf_counter() - started) * 1000
 
         started = time.perf_counter()
-        graph_items = _graph_items(
-            db, base_id, case.query, limit, include_communities
-        )
+        graph_items = _graph_items(db, base_id, case.query, limit, include_communities)
         graph_ms = (time.perf_counter() - started) * 1000
 
         rows.append(
@@ -182,18 +176,20 @@ def evaluate_community_summaries(db, base_id: str) -> dict[str, Any]:
             if entity_names
             else 1.0
         )
-        relations = db.scalars(
-            select(KnowledgeGraphRelation.label).where(
-                KnowledgeGraphRelation.knowledge_base_id == base_id,
-                KnowledgeGraphRelation.source_key.in_(entity_keys),
-                KnowledgeGraphRelation.target_key.in_(entity_keys),
-            )
-        ).all() if entity_keys else []
+        relations = (
+            db.scalars(
+                select(KnowledgeGraphRelation.label).where(
+                    KnowledgeGraphRelation.knowledge_base_id == base_id,
+                    KnowledgeGraphRelation.source_key.in_(entity_keys),
+                    KnowledgeGraphRelation.target_key.in_(entity_keys),
+                )
+            ).all()
+            if entity_keys
+            else []
+        )
         labels = {str(label) for label in relations if label}
         relation_coverage = (
-            sum(1 for label in labels if label.casefold() in summary) / len(labels)
-            if labels
-            else 1.0
+            sum(1 for label in labels if label.casefold() in summary) / len(labels) if labels else 1.0
         )
         evaluations.append(
             {
@@ -207,9 +203,7 @@ def evaluate_community_summaries(db, base_id: str) -> dict[str, Any]:
         )
     return {
         "count": len(evaluations),
-        "avg_entity_coverage": round(
-            sum(item["entity_coverage"] for item in evaluations) / len(evaluations), 4
-        )
+        "avg_entity_coverage": round(sum(item["entity_coverage"] for item in evaluations) / len(evaluations), 4)
         if evaluations
         else 0.0,
         "avg_relation_coverage": round(
@@ -278,9 +272,7 @@ async def _ask_model(db, model: str, prompt: str) -> str:
     return (reply.text or "").strip()
 
 
-async def _answer_with_evidence(
-    db, model: str, question: str, evidence: str
-) -> str:
+async def _answer_with_evidence(db, model: str, question: str, evidence: str) -> str:
     return await _ask_model(
         db,
         model,
@@ -352,12 +344,8 @@ async def run_llm_judge_experiment(
             started = time.perf_counter()
             error = ""
             try:
-                answer = await _answer_with_evidence(
-                    db, answer_model, case.query, _evidence_text(items)
-                )
-                scores = await _judge_answer(
-                    db, judge, case.query, answer, case.expected_terms
-                )
+                answer = await _answer_with_evidence(db, answer_model, case.query, _evidence_text(items))
+                scores = await _judge_answer(db, judge, case.query, answer, case.expected_terms)
             except Exception as exc:  # noqa: BLE001 - 评测脚本记录失败后继续
                 logger.warning("GraphRAG LLM judge failed", exc_info=True)
                 answer = ""
@@ -404,9 +392,7 @@ def main() -> None:
                 ),
             }
             if args.summary_eval:
-                report["community_summaries"] = evaluate_community_summaries(
-                    db, args.base_id
-                )
+                report["community_summaries"] = evaluate_community_summaries(db, args.base_id)
             if args.llm_judge:
                 report["llm_judge"] = asyncio.run(
                     run_llm_judge_experiment(

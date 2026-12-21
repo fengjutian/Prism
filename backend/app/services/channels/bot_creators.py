@@ -129,9 +129,7 @@ def _start_qr_session(session: BotCreatorSession, platform: str) -> None:
             on_qr_code=on_qr_code,
             on_status_change=on_status_change,
             source="prism",
-            domain="https://accounts.feishu.cn"
-            if platform == "feishu"
-            else "https://accounts.larksuite.com",
+            domain="https://accounts.feishu.cn" if platform == "feishu" else "https://accounts.larksuite.com",
             lark_domain="https://accounts.larksuite.com",
             app_preset={"desc": "Prism bot"},
             cancel_event=session.cancel_event,
@@ -199,9 +197,7 @@ def get_session(
         session = _sessions.get(session_id)
         if session is None:
             raise AppError(ErrorCode.NOT_FOUND, "机器人创建会话不存在或已过期", status_code=404)
-        if (agent_id and session.agent_id != agent_id) or (
-            tenant_id and session.tenant_id != tenant_id
-        ):
+        if (agent_id and session.agent_id != agent_id) or (tenant_id and session.tenant_id != tenant_id):
             raise AppError(ErrorCode.NOT_FOUND, "机器人创建会话不存在或已过期", status_code=404)
         return _snapshot(session)
 
@@ -234,9 +230,7 @@ def session_qr_png(
         session = _sessions.get(session_id)
         if session is None:
             raise AppError(ErrorCode.NOT_FOUND, "机器人创建会话不存在或已过期", status_code=404)
-        if (agent_id and session.agent_id != agent_id) or (
-            tenant_id and session.tenant_id != tenant_id
-        ):
+        if (agent_id and session.agent_id != agent_id) or (tenant_id and session.tenant_id != tenant_id):
             raise AppError(ErrorCode.NOT_FOUND, "机器人创建会话不存在或已过期", status_code=404)
         qr_url = session.qr_url
     if not qr_url:

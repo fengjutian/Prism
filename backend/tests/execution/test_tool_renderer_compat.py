@@ -9,10 +9,7 @@ from app.services.tooling.core.gateway import _renderer_from_result
 
 def test_renderer_from_object_envelope():
     assert (
-        _renderer_from_result(
-            {"octop_ui": {"renderer": "billboard_player", "version": 1}}
-        )
-        == "billboard_player"
+        _renderer_from_result({"octop_ui": {"renderer": "billboard_player", "version": 1}}) == "billboard_player"
     )
 
 

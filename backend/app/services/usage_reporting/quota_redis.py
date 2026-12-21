@@ -55,9 +55,7 @@ def _int(raw: dict[Any, Any], field: str) -> int:
     return int(raw.get(field, raw.get(field.encode(), 0)) or 0)
 
 
-def key_for(
-    *, tenant_id: str, scope_type: str, scope_id: str, window_kind: str, window_start: str
-) -> str:
+def key_for(*, tenant_id: str, scope_type: str, scope_id: str, window_kind: str, window_start: str) -> str:
     return f"{KEY_PREFIX}{tenant_id}:{scope_type}:{scope_id}:{window_kind}:{window_start}"
 
 
@@ -118,9 +116,7 @@ def _adjust(key: str, deltas: dict[str, int], *, ttl_seconds: int | None = None)
                 continue
 
 
-def settle(
-    key: str, *, reserved_tokens: int, actual_tokens: int, run_counted: bool, ttl_seconds: int
-) -> None:
+def settle(key: str, *, reserved_tokens: int, actual_tokens: int, run_counted: bool, ttl_seconds: int) -> None:
     deltas = {
         "reserved_tokens": -reserved_tokens,
         "consumed_tokens": actual_tokens,

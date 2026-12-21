@@ -106,9 +106,7 @@ def run_media_video_status(db: Session, arguments: dict[str, object]) -> dict[st
     job_id = str(arguments.get("job_id") or "").strip()
     if not job_id:
         raise AppError(ErrorCode.VALIDATION_ERROR, "job_id 不能为空", status_code=422)
-    job = db.scalar(
-        select(MediaJob).where(MediaJob.id == job_id, MediaJob.kind == "video")
-    )
+    job = db.scalar(select(MediaJob).where(MediaJob.id == job_id, MediaJob.kind == "video"))
     if job is None:
         raise AppError(ErrorCode.NOT_FOUND, "视频任务不存在或无权限访问", status_code=404)
     return {

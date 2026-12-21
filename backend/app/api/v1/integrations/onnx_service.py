@@ -58,6 +58,4 @@ def onnx_embeddings(
         raise AppError(ErrorCode.VALIDATION_ERROR, "texts 不能包含空文本", status_code=422)
     if any(len(text) > 8000 for text in texts):
         raise AppError(ErrorCode.VALIDATION_ERROR, "单条文本不能超过 8000 字符", status_code=422)
-    return OnnxEmbeddingResponse.model_validate(
-        onnx_service.embed_texts(texts, model_name=payload.model)
-    )
+    return OnnxEmbeddingResponse.model_validate(onnx_service.embed_texts(texts, model_name=payload.model))

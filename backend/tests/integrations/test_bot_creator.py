@@ -42,9 +42,7 @@ def test_bot_creator_manual_session_can_create_channel(client, agent, monkeypatc
     assert channel["name"] == "手动飞书机器人"
     assert channel["config"]["app_id"] == "cli_manual"
 
-    status = client.get(
-        f"/api/v1/agents/{agent['id']}/bot-creators/sessions/{session['id']}"
-    )
+    status = client.get(f"/api/v1/agents/{agent['id']}/bot-creators/sessions/{session['id']}")
     assert status.status_code == 200
     assert status.json()["status"] == "completed"
     assert status.json()["channel_id"] == channel["id"]
@@ -105,9 +103,7 @@ def test_bot_creator_qr_endpoint_returns_png(client, agent, monkeypatch):
         bot_creators._sessions[session["id"]].qr_url = "https://accounts.feishu.cn/qr/abc"
     monkeypatch.setattr(bot_creators, "qr_png", lambda text: b"\x89PNG\r\n\x1a\nfake")
 
-    response = client.get(
-        f"/api/v1/agents/{agent['id']}/bot-creators/sessions/{session['id']}/qr"
-    )
+    response = client.get(f"/api/v1/agents/{agent['id']}/bot-creators/sessions/{session['id']}/qr")
     assert response.status_code == 200, response.text
     assert response.headers["content-type"].startswith("image/png")
     assert response.content.startswith(b"\x89PNG")
@@ -117,4 +113,3 @@ def test_qr_png_renders_real_png():
     data = bot_creators.qr_png("https://accounts.feishu.cn/qr/abc")
     assert data.startswith(b"\x89PNG")
     assert len(data) > 100
-

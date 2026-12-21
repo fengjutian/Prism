@@ -294,9 +294,7 @@ def consolidate_memories(
     """去重压缩：同实体高相似记忆合并，差的标记为 superseded。默认 dry-run。"""
     if payload.agent_id is not None:
         get_or_404(db, Agent, payload.agent_id, "Agent")
-    result = LibraryStore(db, principal.tenant_id).consolidate(
-        agent_id=payload.agent_id, dry_run=payload.dry_run
-    )
+    result = LibraryStore(db, principal.tenant_id).consolidate(agent_id=payload.agent_id, dry_run=payload.dry_run)
     AuditService(db).record(
         action="memory.consolidate",
         actor=principal_actor(principal),

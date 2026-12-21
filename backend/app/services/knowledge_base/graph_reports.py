@@ -122,9 +122,7 @@ def _detect_communities_at(
         db.scalars(select(KnowledgeGraphRelation).where(KnowledgeGraphRelation.knowledge_base_id == base_id)).all()
     )
     if min_strength is not None:
-        relation_rows = [
-            relation for relation in relation_rows if relation.strength >= min_strength
-        ]
+        relation_rows = [relation for relation in relation_rows if relation.strength >= min_strength]
     document_levels = {
         row.id: row.sensitivity
         for row in db.execute(
@@ -233,11 +231,7 @@ def detect_communities(db: Session, base_id: str) -> list[Community]:
     )
     if not coarse:
         return []
-    parent_keys = {
-        entity_key: community.key
-        for community in coarse
-        for entity_key in community.entity_keys
-    }
+    parent_keys = {entity_key: community.key for community in coarse for entity_key in community.entity_keys}
     fine = _detect_communities_at(
         db,
         base_id,

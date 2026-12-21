@@ -58,20 +58,23 @@ def test_research_bundle_produces_four_files(tmp_path: Path):
         encoding="utf-8",
     )
     output = tmp_path / "output"
-    assert _load().main(
-        [
-            "--report",
-            str(tmp_path / "report.md"),
-            "--summary",
-            str(tmp_path / "summary.md"),
-            "--methodology",
-            str(tmp_path / "methodology.md"),
-            "--evidence",
-            str(tmp_path / "evidence.json"),
-            "--out",
-            str(output),
-        ]
-    ) == 0
+    assert (
+        _load().main(
+            [
+                "--report",
+                str(tmp_path / "report.md"),
+                "--summary",
+                str(tmp_path / "summary.md"),
+                "--methodology",
+                str(tmp_path / "methodology.md"),
+                "--evidence",
+                str(tmp_path / "evidence.json"),
+                "--out",
+                str(output),
+            ]
+        )
+        == 0
+    )
     assert (output / "report.docx").is_file()
     assert (output / "evidence.xlsx").is_file()
     assert (output / "summary.docx").is_file()

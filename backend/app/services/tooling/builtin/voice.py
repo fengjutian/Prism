@@ -36,8 +36,7 @@ def ensure_voice_tools(db: Session) -> list[str]:
         ToolDefinition(
             name=VOICE_TRANSCRIBE_TOOL,
             description=(
-                "把一个音频产物转写为文本。输入 artifact_id，返回 text；"
-                "未配置语音 STT provider 时本工具不注册。"
+                "把一个音频产物转写为文本。输入 artifact_id，返回 text；未配置语音 STT provider 时本工具不注册。"
             ),
             input_schema=VOICE_TRANSCRIBE_SCHEMA,
             execution_type="builtin",

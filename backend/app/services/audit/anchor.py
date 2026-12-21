@@ -378,9 +378,7 @@ async def anchor_loop() -> None:
     while True:
         try:
             await asyncio.sleep(interval)
-            async with leader_lease(
-                "audit_anchor", ttl_seconds=max(30.0, interval * 3)
-            ) as leader:
+            async with leader_lease("audit_anchor", ttl_seconds=max(30.0, interval * 3)) as leader:
                 if not leader:
                     continue
                 with SessionLocal() as db:

@@ -27,11 +27,7 @@ def _visible_names(
     base_id: str,
     principal: Principal | None,
 ) -> list[tuple[str, str]]:
-    allowed = (
-        abac.member_sensitivity_limit(db, principal)
-        if principal is not None
-        else sensitivity.HIGHEST
-    )
+    allowed = abac.member_sensitivity_limit(db, principal) if principal is not None else sensitivity.HIGHEST
     document_ids: set[str] | None = None
     if allowed != sensitivity.HIGHEST:
         document_ids = {
@@ -120,7 +116,7 @@ async def suggest_groups(
     listing = "\n".join(f"- {name}" for _key, name in names_list)
     prompt = (
         "你是实体消歧器。下面是从同一知识库抽取的实体名。请找出明确指向同一实体的别名组。"
-        "只输出 JSON 数组，每项为 {\"canonical\": \"规范名\", \"aliases\": [\"别名1\", \"别名2\"]}；"
+        '只输出 JSON 数组，每项为 {"canonical": "规范名", "aliases": ["别名1", "别名2"]}；'
         "只能在给定名字里选，不要编造；没有明确同义关系就输出 []。\n\n"
         f"实体名：\n{listing}"
     )

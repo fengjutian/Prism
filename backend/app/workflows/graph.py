@@ -569,9 +569,7 @@ async def maintenance_loop() -> None:
     while True:
         try:
             await asyncio.sleep(interval)
-            async with leader_lease(
-                "workflow_maintenance", ttl_seconds=max(30.0, interval * 3)
-            ) as leader:
+            async with leader_lease("workflow_maintenance", ttl_seconds=max(30.0, interval * 3)) as leader:
                 if leader:
                     resume_due_delays()
                     resume_waiting_subflows()

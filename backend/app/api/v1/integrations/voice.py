@@ -257,9 +257,7 @@ async def voice_stream(
                     await websocket.close(code=1008)
                     return
                 now = time.monotonic()
-                if now - last_partial >= max(
-                    0.2, settings.voice_stream_partial_interval_seconds
-                ):
+                if now - last_partial >= max(0.2, settings.voice_stream_partial_interval_seconds):
                     last_partial = now
                     try:
                         text = await _run_transcribe(
@@ -269,9 +267,7 @@ async def voice_stream(
                             language=language,
                         )
                     except AppError as exc:
-                        await websocket.send_json(
-                            {"type": "error", "code": exc.code, "message": exc.message}
-                        )
+                        await websocket.send_json({"type": "error", "code": exc.code, "message": exc.message})
                         await websocket.close(code=1011)
                         return
                     if text != last_text:
@@ -300,9 +296,7 @@ async def voice_stream(
                     )
                 except AppError as exc:
                     with contextlib.suppress(Exception):
-                        await websocket.send_json(
-                            {"type": "error", "code": exc.code, "message": exc.message}
-                        )
+                        await websocket.send_json({"type": "error", "code": exc.code, "message": exc.message})
                     return
             await websocket.send_json({"type": "final", "text": final_text})
     except WebSocketDisconnect:

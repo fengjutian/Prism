@@ -126,9 +126,7 @@ async def scheduler_loop() -> None:
     )
     while True:
         try:
-            async with leader_lease(
-                "cron", ttl_seconds=max(30.0, settings.cron_tick_seconds * 3)
-            ) as leader:
+            async with leader_lease("cron", ttl_seconds=max(30.0, settings.cron_tick_seconds * 3)) as leader:
                 if leader:
                     await run_due_jobs()
         except asyncio.CancelledError:

@@ -15,11 +15,7 @@ from app.models.entities import VoiceProfile
 
 
 def list_profiles(db: Session) -> list[VoiceProfile]:
-    return list(
-        db.scalars(
-            select(VoiceProfile).order_by(VoiceProfile.is_default.desc(), VoiceProfile.name)
-        ).all()
-    )
+    return list(db.scalars(select(VoiceProfile).order_by(VoiceProfile.is_default.desc(), VoiceProfile.name)).all())
 
 
 def get_profile(db: Session, profile_id: str) -> VoiceProfile:
@@ -119,9 +115,7 @@ def delete_profile(db: Session, profile_id: str) -> None:
 
 def default_profile(db: Session) -> VoiceProfile | None:
     return db.scalar(
-        select(VoiceProfile)
-        .where(VoiceProfile.is_default.is_(True))
-        .order_by(VoiceProfile.updated_at.desc())
+        select(VoiceProfile).where(VoiceProfile.is_default.is_(True)).order_by(VoiceProfile.updated_at.desc())
     )
 
 

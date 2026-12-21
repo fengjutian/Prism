@@ -90,8 +90,7 @@ def install_openapi_metadata(app: FastAPI) -> None:
     function-name-derived operations without needing to touch every decorator.
     """
     app.openapi_tags = [
-        {"name": name, "description": description}
-        for name, description in TAG_DESCRIPTIONS.items()
+        {"name": name, "description": description} for name, description in TAG_DESCRIPTIONS.items()
     ]
     app.description = OPENAPI_DESCRIPTION
     original_openapi = app.openapi
@@ -103,9 +102,7 @@ def install_openapi_metadata(app: FastAPI) -> None:
                 if not isinstance(operation, dict):
                     continue
                 if not operation.get("summary"):
-                    operation["summary"] = _fallback_summary(
-                        str(operation.get("operationId") or "")
-                    )
+                    operation["summary"] = _fallback_summary(str(operation.get("operationId") or ""))
         app.openapi_schema = schema
         return schema
 

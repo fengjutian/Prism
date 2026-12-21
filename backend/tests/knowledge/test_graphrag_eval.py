@@ -16,9 +16,7 @@ def test_score_items_reports_hit_recall_and_mrr():
 
 
 def test_llm_judge_parser_clamps_scores():
-    result = graphrag_compare._parse_judgement(
-        '{"correctness": 7, "groundedness": 0, "completeness": 3}'
-    )
+    result = graphrag_compare._parse_judgement('{"correctness": 7, "groundedness": 0, "completeness": 3}')
     assert result["correctness"] == 5.0
     assert result["groundedness"] == 1.0
     assert result["completeness"] == 3.0

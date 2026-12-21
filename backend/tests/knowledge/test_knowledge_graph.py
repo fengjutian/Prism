@@ -653,12 +653,8 @@ def test_community_job_builds_multilevel_communities(client, monkeypatch):
                 graph_extract.ChunkEntity(name="丙方", type="org", description=""),
             ),
             relations=(
-                graph_extract.ChunkRelation(
-                    source="甲方", target="乙方", label="需要", strength=9
-                ),
-                graph_extract.ChunkRelation(
-                    source="乙方", target="丙方", label="关联", strength=5
-                ),
+                graph_extract.ChunkRelation(source="甲方", target="乙方", label="需要", strength=9),
+                graph_extract.ChunkRelation(source="乙方", target="丙方", label="关联", strength=5),
             ),
         )
 
@@ -667,9 +663,10 @@ def test_community_job_builds_multilevel_communities(client, monkeypatch):
         db.commit()
         job_id = job.id
         tenant_id = db.get(KnowledgeBase, base["id"]).tenant_id
-    assert asyncio.run(
-        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=extract)
-    )["status"] == "succeeded"
+    assert (
+        asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=extract))["status"]
+        == "succeeded"
+    )
     with SessionLocal() as db:
         job = graph.enqueue_community_job(db, base["id"])
         db.commit()
@@ -683,9 +680,9 @@ def test_community_job_builds_multilevel_communities(client, monkeypatch):
 
     monkeypatch.setattr(graph_reports, "summarize_community", fake_community)
     monkeypatch.setattr(graph_reports, "summarize_global", fake_global)
-    assert asyncio.run(
-        graph_worker.process_graph_job(community_job_id, tenant_id=tenant_id)
-    )["status"] == "succeeded"
+    assert (
+        asyncio.run(graph_worker.process_graph_job(community_job_id, tenant_id=tenant_id))["status"] == "succeeded"
+    )
 
     with SessionLocal() as db:
         rows = graph_reports.list_communities(db, base["id"])

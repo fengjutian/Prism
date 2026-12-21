@@ -264,9 +264,7 @@ def test_add_chart_slide_creates_a_native_chart(tmp_path):
         encoding="utf-8",
     )
     output = tmp_path / "out.pptx"
-    assert _load_add_chart_script().main(
-        [str(deck_path), str(spec_path), str(output), "--title", "营收趋势"]
-    ) == 0
+    assert _load_add_chart_script().main([str(deck_path), str(spec_path), str(output), "--title", "营收趋势"]) == 0
     deck = Presentation(output)
     assert len(deck.slides) == 1
     assert any(getattr(shape, "has_chart", False) for shape in deck.slides[0].shapes)
@@ -302,17 +300,20 @@ def test_add_picture_slide_creates_a_picture_slide(tmp_path):
     image_path = tmp_path / "chart.png"
     Image.new("RGB", (32, 18), (10, 20, 30)).save(image_path)
     output = tmp_path / "out.pptx"
-    assert _load_add_picture_script().main(
-        [
-            str(deck_path),
-            str(image_path),
-            str(output),
-            "--title",
-            "图片图表",
-            "--caption",
-            "结论一句话",
-        ]
-    ) == 0
+    assert (
+        _load_add_picture_script().main(
+            [
+                str(deck_path),
+                str(image_path),
+                str(output),
+                "--title",
+                "图片图表",
+                "--caption",
+                "结论一句话",
+            ]
+        )
+        == 0
+    )
     deck = Presentation(output)
     assert len(deck.slides) == 1
     assert any(getattr(shape, "shape_type", None) == 13 for shape in deck.slides[0].shapes)

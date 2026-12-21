@@ -34,6 +34,7 @@ from app.services.knowledge_base.folders import validate_folder_path
 
 router = APIRouter(prefix="/api/v1", tags=["knowledge"], dependencies=[Depends(get_principal)])
 
+
 def _base(db: Session, principal: Principal, base_id: str) -> KnowledgeBase:
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
     abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
@@ -97,9 +98,7 @@ def delete_external(
     db: Session = Depends(get_db),
 ):
     base = _base(db, principal, base_id)
-    document = delete_external_document(
-        db, base, external_source=external_source, external_id=external_id
-    )
+    document = delete_external_document(db, base, external_source=external_source, external_id=external_id)
     AuditService(db).record(
         action="knowledge.external.document.delete",
         actor=principal_actor(principal),
@@ -126,9 +125,7 @@ def list_external(
     db: Session = Depends(get_db),
 ):
     base = _base(db, principal, base_id)
-    items, total = list_external_documents(
-        db, base, external_source=external_source, limit=limit, offset=offset
-    )
+    items, total = list_external_documents(db, base, external_source=external_source, limit=limit, offset=offset)
     return Page[KnowledgeDocumentRead](
         items=as_read(KnowledgeDocumentRead, items), total=total, limit=limit, offset=offset
     )

@@ -68,8 +68,5 @@ def test_audio_tool_is_registered_only_when_configured(monkeypatch):
     _configure(monkeypatch)
     with SessionLocal() as db:
         assert ensure_media_audio_tools(db) == [MEDIA_AUDIO_TOOL]
-        assert (
-            db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == MEDIA_AUDIO_TOOL))
-            is not None
-        )
+        assert db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == MEDIA_AUDIO_TOOL)) is not None
         db.rollback()

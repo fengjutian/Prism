@@ -40,9 +40,7 @@ def test_generate_image_accepts_base64_png(monkeypatch):
         seen.append(request)
         return httpx.Response(200, json={"data": [{"b64_json": base64.b64encode(PNG).decode()}]})
 
-    image, suffix = generate_image(
-        "a cat", size="1024x1024", transport=httpx.MockTransport(handler)
-    )
+    image, suffix = generate_image("a cat", size="1024x1024", transport=httpx.MockTransport(handler))
 
     assert image == PNG
     assert suffix == ".png"

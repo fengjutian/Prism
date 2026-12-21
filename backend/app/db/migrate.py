@@ -52,9 +52,7 @@ def _migration_guard(url: URL):
     try:
         with engine.connect() as connection:
             if backend == "postgresql":
-                connection.execute(
-                    text("SELECT pg_advisory_lock(:key)"), {"key": PRISM_MIGRATION_LOCK_KEY}
-                )
+                connection.execute(text("SELECT pg_advisory_lock(:key)"), {"key": PRISM_MIGRATION_LOCK_KEY})
                 try:
                     yield
                 finally:

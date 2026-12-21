@@ -81,9 +81,7 @@ class _RedisRunBus:
         await self._pubsub.psubscribe(f"{self._prefix}*")
         self._started = True
         self._listener_task = asyncio.create_task(self._listen(), name="run-stream-redis-listen")
-        self._publisher_task = asyncio.create_task(
-            self._publish_loop(), name="run-stream-redis-publish"
-        )
+        self._publisher_task = asyncio.create_task(self._publish_loop(), name="run-stream-redis-publish")
 
     async def _listen(self) -> None:
         assert self._pubsub is not None

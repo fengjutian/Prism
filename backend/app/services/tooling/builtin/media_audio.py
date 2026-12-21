@@ -71,9 +71,7 @@ async def run_media_audio(
     fmt = str(arguments.get("format") or "mp3").strip().lower()
     if not text:
         raise AppError(ErrorCode.VALIDATION_ERROR, "text 不能为空", status_code=422)
-    audio, suffix = await asyncio.to_thread(
-        generate_audio, text, voice=voice, response_format=fmt
-    )
+    audio, suffix = await asyncio.to_thread(generate_audio, text, voice=voice, response_format=fmt)
     digest = hashlib.sha256(audio).hexdigest()
     fd, raw_path = tempfile.mkstemp(suffix=suffix)
     os.close(fd)

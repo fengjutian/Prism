@@ -75,9 +75,9 @@ def _docx_with_alt_chunk(
         + "/></Relationships>"
     )
     document_body = (
-        '<w:p><w:r><w:t>正文之前</w:t></w:r></w:p>'
+        "<w:p><w:r><w:t>正文之前</w:t></w:r></w:p>"
         '<w:altChunk xmlns:r="' + R_NS + '" r:id="rIdAlt"/>'
-        '<w:p><w:r><w:t>正文之后</w:t></w:r></w:p>'
+        "<w:p><w:r><w:t>正文之后</w:t></w:r></w:p>"
     )
     document = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'

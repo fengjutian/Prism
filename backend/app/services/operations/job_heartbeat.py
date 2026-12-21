@@ -17,9 +17,7 @@ from app.models.base import now_utc
 def _touch(model: Any, job_id: str) -> None:
     with SessionLocal() as db:
         db.execute(
-            update(model)
-            .where(model.id == job_id, model.status == "running")
-            .values(heartbeat_at=now_utc())
+            update(model).where(model.id == job_id, model.status == "running").values(heartbeat_at=now_utc())
         )
         db.commit()
 

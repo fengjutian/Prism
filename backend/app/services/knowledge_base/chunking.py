@@ -75,9 +75,7 @@ def _chunks_for_text(text: str, *, size: int, overlap: int) -> list[str]:
     return chunks
 
 
-def chunk_text_sections(
-    text: str, *, size: int = 800, overlap: int = 100
-) -> list[tuple[str, str]]:
+def chunk_text_sections(text: str, *, size: int = 800, overlap: int = 100) -> list[tuple[str, str]]:
     """切块并记录每块所属的章节路径。
 
     返回 `(section, chunk)`；没有识别到标题时 section 为空串，切块结果与

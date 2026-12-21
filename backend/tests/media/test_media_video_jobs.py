@@ -114,4 +114,3 @@ def test_media_job_status_api(client):
     response = client.get(f"/api/v1/media/jobs/{job_id}")
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "queued"
-

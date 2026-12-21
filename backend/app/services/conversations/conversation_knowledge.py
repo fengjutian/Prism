@@ -343,14 +343,12 @@ def build_knowledge_block(
             logger.warning("conversation knowledge search failed", extra={"fields": {"error": exc.message}})
             hits = []
         rerank_fallback = diagnostics.get("rerank_status") == "fallback"
-        graph_lines, graph_level, graph_bases, graph_citations, graph_fact_count, community_count = (
-            _graph_context(
-                db,
-                search_bases,
-                query,
-                base_level=base_level,
-                principal=principal,
-            )
+        graph_lines, graph_level, graph_bases, graph_citations, graph_fact_count, community_count = _graph_context(
+            db,
+            search_bases,
+            query,
+            base_level=base_level,
+            principal=principal,
         )
     if not hits and not graph_lines and not full_lines:
         return KnowledgeBlock(

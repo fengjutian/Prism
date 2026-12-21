@@ -27,17 +27,13 @@ _MEDIA_TYPES = {
 
 def stt_configured() -> bool:
     return bool(
-        settings.voice_base_url.strip()
-        and settings.voice_api_key.strip()
-        and settings.voice_stt_model.strip()
+        settings.voice_base_url.strip() and settings.voice_api_key.strip() and settings.voice_stt_model.strip()
     )
 
 
 def tts_configured() -> bool:
     return bool(
-        settings.voice_base_url.strip()
-        and settings.voice_api_key.strip()
-        and settings.voice_tts_model.strip()
+        settings.voice_base_url.strip() and settings.voice_api_key.strip() and settings.voice_tts_model.strip()
     )
 
 

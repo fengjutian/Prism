@@ -84,12 +84,7 @@ def test_voice_tool_is_registered_only_when_stt_configured(monkeypatch):
     _configure(monkeypatch)
     with SessionLocal() as db:
         assert ensure_voice_tools(db) == [VOICE_TRANSCRIBE_TOOL]
-        assert (
-            db.scalar(
-                select(ToolDefinition.id).where(ToolDefinition.name == VOICE_TRANSCRIBE_TOOL)
-            )
-            is not None
-        )
+        assert db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == VOICE_TRANSCRIBE_TOOL)) is not None
         db.rollback()
 
 
@@ -154,4 +149,3 @@ def test_voice_stream_ws_emits_partial_and_final(client, make_key, monkeypatch):
         ws.send_json({"type": "stop"})
         final = ws.receive_json()
         assert final == {"type": "final", "text": "hello world"}
-

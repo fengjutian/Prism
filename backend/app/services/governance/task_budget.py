@@ -121,8 +121,6 @@ def settle_video_task_budget(
     if budget is None:
         return None
     actual = max(0, math.ceil(actual_seconds))
-    budget.used_video_seconds = max(
-        0, budget.used_video_seconds - VIDEO_JOB_RESERVED_SECONDS + actual
-    )
+    budget.used_video_seconds = max(0, budget.used_video_seconds - VIDEO_JOB_RESERVED_SECONDS + actual)
     db.flush()
     return budget
