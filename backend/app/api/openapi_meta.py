@@ -50,6 +50,7 @@ TAG_DESCRIPTIONS: dict[str, str] = {
     "personas": "人设档案、MBTI 测评与运行时切换。",
     "preferences": "用户界面与行为偏好。",
     "profile": "当前用户资料、会话与密码。",
+    "proactive": "主动决策策略、事件、执行与效果反馈。",
     "retention": "数据保留策略与清理记录。",
     "runs": "Agent 运行、事件流、引用与结果。",
     "runtime-settings": "运行时配置的读取与更新。",

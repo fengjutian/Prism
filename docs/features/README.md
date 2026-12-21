@@ -221,6 +221,8 @@
 | 多 Agent 协作 | 团队（协调者 + 成员）、成员清单注入、派发边界在网关强制 | `services/identity/teams.py`、`api/v1/identity/team.py`、`tooling/tool_gateway.py` |
 | 持久化工作流 | 三步编排（prepare / respond / finish）、每步提交、幂等续跑；进程内 + Temporal 适配层 | `workflows/execution.py`、`workflows/backends.py`、`api/v1/execution/workflow_agent_runs.py` |
 | 工作流编排 | 十一类节点（agent / tool / branch / loop / approval / noop / script / **http / form / delay / subflow**）、节点级 checkpoint 与续跑、条件出边、循环、审批/表单/延时/子流程挂起、mermaid 只读图 | `workflows/dsl.py`、`workflows/graph.py`、`workflows/nodes.py`、`workflows/http_node.py`、`frontend/src/features/workflows/WorkflowsPanel.tsx` |
+| 运行时能力补强 | 批量子代理、团队并发预算、持久化并行工作流、混合工具检索、摘要质量观测 | [runtime-depth-plan.md](planning/runtime-depth-plan.md) |
+| 主动关怀 | 事件驱动的主动决策、频率抑制、静默时段、去重、撤销和反馈 | [proactive-care.md](workflows/proactive-care.md) |
 | 存储后端 | 产物与技能资源落盘收口到 `StorageBackend` 协议后面；本地实现 + **WebDAV 远端实现**（本地缓存 materialize）+ 可插拔注册（行为与抽象化前逐字节一致） | `services/storage/`、`services/artifacts/service.py`、`services/skills_catalog/skill_package.py` |
 | MCP 服务器管理 | 服务器清单（环境变量 + 已安装取并集）、本地目录市场 + **zip 包上传**、安装/卸载（平台超管）、**stdio / streamable-http 双传输**、子进程环境隔离、连接池配置指纹 | `services/integrations/mcp_servers.py`、`services/integrations/mcp_market.py`、`services/integrations/mcp_client.py`、`services/integrations/mcp_pool.py`、`api/v1/tools/mcp.py`、`api/v1/tools/mcp_market_upload.py` |
 | 管理员后台 | 平台超管跨租户控制台：概览、租户、成员、密钥、**人（按人视角）**、审计、租户启停 + 前端控制台页 | `services/operations/admin.py`、`api/v1/operations/admin.py`、`frontend/src/features/admin/AdminPanel.tsx` |
