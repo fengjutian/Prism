@@ -119,7 +119,6 @@ def upgrade() -> None:
         sa.UniqueConstraint(
             "tenant_id",
             "knowledge_base_id",
-            "document_id",
             "chunk_id",
             "source_key",
             "target_key",

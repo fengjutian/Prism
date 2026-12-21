@@ -472,10 +472,7 @@ export const api = {
     }>("/voice/status"),
   voiceStreamUrl: (language = "") => {
     const base = getApiBase();
-    const url = new URL(
-      base,
-      typeof window !== "undefined" ? window.location.origin : "http://localhost",
-    );
+    const url = new URL(base, typeof window !== "undefined" ? window.location.origin : "http://localhost");
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     url.pathname = `${url.pathname.replace(/\/$/, "")}/voice/stream`;
     const token = tokenStore.get();
@@ -503,20 +500,17 @@ export const api = {
     const body = new FormData();
     body.append("file", file);
     if (language) body.append("language", language);
-    const res = await fetch(
-      `${getApiBase()}/voice/transcribe`,
-      authedInit({method: "POST", body}, key),
-    );
+    const res = await fetch(`${getApiBase()}/voice/transcribe`, authedInit({method: "POST", body}, key));
     if (!res.ok) throw new ApiError(await describeError(res), res.status);
     return res.json() as Promise<{text: string; model: string}>;
   },
   botCreators: (agentId: string) =>
     request<BotCreatorProvider[]>(`/agents/${encodeURIComponent(agentId)}/bot-creators`),
   startBotCreatorSession: (agentId: string, platform = "feishu") =>
-    request<BotCreatorSession>(
-      `/agents/${encodeURIComponent(agentId)}/bot-creators/sessions`,
-      {method: "POST", body: JSON.stringify({platform})},
-    ),
+    request<BotCreatorSession>(`/agents/${encodeURIComponent(agentId)}/bot-creators/sessions`, {
+      method: "POST",
+      body: JSON.stringify({platform}),
+    }),
   botCreatorSession: (agentId: string, sessionId: string) =>
     request<BotCreatorSession>(
       `/agents/${encodeURIComponent(agentId)}/bot-creators/sessions/${encodeURIComponent(sessionId)}`,

@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useCallback, useEffect, useState} from "react";
 import {App, Button, Card, FormItem, Input, Popconfirm, Switch, Tag, Text} from "@prism/ui";
 import {api} from "../../api";
 import type {VoiceProfile} from "../../api";
@@ -17,7 +17,7 @@ export function VoiceProfilesPanel() {
   const [language, setLanguage] = useState("zh");
   const [isDefault, setIsDefault] = useState(true);
 
-  async function reload() {
+  const reload = useCallback(async () => {
     try {
       setItems(await api.voiceProfiles());
     } catch (error) {
@@ -25,11 +25,11 @@ export function VoiceProfilesPanel() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [handleError]);
 
   useEffect(() => {
     void reload();
-  }, []);
+  }, [reload]);
 
   async function create() {
     if (!name.trim() || !providerVoice.trim()) return;
@@ -71,11 +71,7 @@ export function VoiceProfilesPanel() {
   }
 
   return (
-    <Card
-      size="small"
-      title={t("语音音色")}
-      loading={loading}
-    >
+    <Card size="small" title={t("语音音色")} loading={loading}>
       <Text type="secondary" style={{display: "block", marginBottom: 12}}>
         {t("音色是 provider 的 voice 名称；设为默认后，TTS 未显式指定音色时使用它。")}
       </Text>
@@ -95,11 +91,7 @@ export function VoiceProfilesPanel() {
           />
         </FormItem>
         <FormItem label={t("语言")}>
-          <Input
-            value={language}
-            placeholder="zh"
-            onChange={(event) => setLanguage(event.target.value)}
-          />
+          <Input value={language} placeholder="zh" onChange={(event) => setLanguage(event.target.value)} />
         </FormItem>
       </div>
       <div style={{display: "flex", alignItems: "center", gap: 12, marginBottom: 12}}>
@@ -109,7 +101,12 @@ export function VoiceProfilesPanel() {
           unCheckedChildren={t("普通")}
           onChange={setIsDefault}
         />
-        <Button type="primary" loading={saving} disabled={!name.trim() || !providerVoice.trim()} onClick={() => void create()}>
+        <Button
+          type="primary"
+          loading={saving}
+          disabled={!name.trim() || !providerVoice.trim()}
+          onClick={() => void create()}
+        >
           {t("添加音色")}
         </Button>
       </div>
@@ -128,8 +125,7 @@ export function VoiceProfilesPanel() {
             }}
           >
             <div style={{flex: 1}}>
-              <Text strong>{item.name}</Text>{" "}
-              <Text code>{item.provider_voice}</Text>
+              <Text strong>{item.name}</Text> <Text code>{item.provider_voice}</Text>
               {item.language && <Text type="secondary"> · {item.language}</Text>}
             </div>
             {item.is_default ? (

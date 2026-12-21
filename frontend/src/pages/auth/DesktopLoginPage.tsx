@@ -220,6 +220,7 @@ export function DesktopLoginPage() {
                   <FormItem label={t("用户名")}>
                     <Input
                       value={username}
+                      aria-label={t("用户名")}
                       autoComplete="username"
                       autoFocus
                       size="large"
@@ -231,6 +232,7 @@ export function DesktopLoginPage() {
                     <FormItem label={t("密码")}>
                       <Input.Password
                         value={password}
+                        aria-label={t("密码")}
                         autoComplete="current-password"
                         size="large"
                         placeholder={t("请输入密码")}

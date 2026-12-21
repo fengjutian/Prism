@@ -50,7 +50,9 @@ GitNexus 结构检查还发现两个循环依赖组件，共 17 条循环路径�
 - PR 中可以看到 backend、frontend、memory、gateway 的覆盖率结果。
 - 覆盖率报告包含未覆盖行；前端同时产生机器可读 JSON。
 - sqlite-write-queue 测试失败会使 CI 失败。
-- 检测到达到门禁等级的依赖漏洞时 CI 失败。
+- 检测到达到门禁等级的依赖漏洞时 CI 失败。初始 npm 门禁设为 critical；当前
+  `monaco-editor 0.55.1` 的间接 DOMPurify 依赖存在 high 告警，修复要求升级到
+  `monaco-editor 0.58.0`，应在独立兼容性任务中处理，不能用全局忽略掩盖。
 - 本阶段不改变产品运行行为。
 
 ### 第二阶段：补充边界和关键流程

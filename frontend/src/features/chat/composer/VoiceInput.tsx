@@ -45,14 +45,18 @@ export function VoiceInput({disabled, onText, onError}: Props) {
       socket.current?.close();
       socket.current = null;
       recorder.current?.stop();
-      stream.current?.getTracks().forEach((track) => track.stop());
+      stream.current?.getTracks().forEach((track) => {
+        track.stop();
+      });
     };
   }, []);
 
   if (!enabled || typeof MediaRecorder === "undefined") return null;
 
   function stopMedia() {
-    stream.current?.getTracks().forEach((track) => track.stop());
+    stream.current?.getTracks().forEach((track) => {
+      track.stop();
+    });
     stream.current = null;
   }
 
@@ -194,9 +198,7 @@ export function VoiceInput({disabled, onText, onError}: Props) {
       startUpload(media);
     } catch (error) {
       stopMedia();
-      onError(
-        error instanceof Error ? t("无法访问麦克风：{0}", error.message) : t("无法访问麦克风"),
-      );
+      onError(error instanceof Error ? t("无法访问麦克风：{0}", error.message) : t("无法访问麦克风"));
     }
   }
 
@@ -204,24 +206,14 @@ export function VoiceInput({disabled, onText, onError}: Props) {
     recorder.current?.stop();
   }
 
-  const label = recording
-    ? partialText || t("录音中")
-    : transcribing
-      ? t("转写中")
-      : t("语音");
+  const label = recording ? partialText || t("录音中") : transcribing ? t("转写中") : t("语音");
 
   return (
     <Tooltip title={recording ? t("停止录音") : t("语音输入")}>
       <Button
         type="button"
         className="composer-attachment-button"
-        icon={
-          recording ? (
-            <Square size={15} aria-hidden="true" />
-          ) : (
-            <Mic size={16} aria-hidden="true" />
-          )
-        }
+        icon={recording ? <Square size={15} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
         disabled={disabled || transcribing}
         aria-label={recording ? t("停止录音") : t("语音输入")}
         onClick={recording ? stop : start}

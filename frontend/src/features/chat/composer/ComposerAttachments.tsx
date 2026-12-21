@@ -81,11 +81,7 @@ export function ComposerAttachments({
           ))}
         </ul>
       )}
-      <FilePicker
-        multiple
-        disabled={disabled || files.length >= MAX_FILES}
-        onFiles={addFiles}
-      >
+      <FilePicker multiple disabled={disabled || files.length >= MAX_FILES} onFiles={addFiles}>
         {t("添加附件")}
       </FilePicker>
       <span className="attachment-hint muted" id={hintId}>

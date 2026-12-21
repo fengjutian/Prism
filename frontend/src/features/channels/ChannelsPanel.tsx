@@ -20,13 +20,7 @@ import {
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import {serverOrigin} from "../../client/config";
-import type {
-  Agent,
-  BotCreatorProvider,
-  BotCreatorSession,
-  Channel,
-  ChannelKind,
-} from "../../types";
+import type {Agent, BotCreatorProvider, BotCreatorSession, Channel, ChannelKind} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
 /**
@@ -112,11 +106,7 @@ export function ChannelsPanel({
   }, [reload]);
 
   useEffect(() => {
-    if (
-      !creatorOpen ||
-      !creatorSession ||
-      !["starting", "waiting_scan"].includes(creatorSession.status)
-    ) {
+    if (!creatorOpen || !creatorSession || !["starting", "waiting_scan"].includes(creatorSession.status)) {
       return;
     }
     const timer = window.setInterval(() => {
@@ -208,10 +198,7 @@ export function ChannelsPanel({
     setCreatorLoading(true);
     setCreatorError("");
     try {
-      const session = await api.startBotCreatorSession(
-        agentId,
-        creatorProviders[0]?.platform ?? "feishu",
-      );
+      const session = await api.startBotCreatorSession(agentId, creatorProviders[0]?.platform ?? "feishu");
       setCreatorSession(session);
       if (session.app_id) setCreatorForm((prev) => ({...prev, app_id: session.app_id}));
     } catch (error) {
@@ -632,11 +619,7 @@ export function ChannelsPanel({
               {creatorProviders[0]?.setup_url && (
                 <Inline>
                   <Text code>{creatorProviders[0].setup_url}</Text>
-                  <CopyButton
-                    value={creatorProviders[0].setup_url}
-                    label={t("复制")}
-                    size="small"
-                  />
+                  <CopyButton value={creatorProviders[0].setup_url} label={t("复制")} size="small" />
                 </Inline>
               )}
             </>
@@ -659,16 +642,10 @@ export function ChannelsPanel({
                   {creatorSession.status}
                 </Tag>
               </Inline>
-              {creatorSession.error && (
-                <Alert type="error" showIcon message={creatorSession.error} />
-              )}
+              {creatorSession.error && <Alert type="error" showIcon message={creatorSession.error} />}
               {creatorSession.qr_url && (
                 <Inline>
-                  <Button
-                    onClick={() =>
-                      window.open(creatorSession.qr_url, "_blank", "noopener,noreferrer")
-                    }
-                  >
+                  <Button onClick={() => window.open(creatorSession.qr_url, "_blank", "noopener,noreferrer")}>
                     {t("打开授权链接")}
                   </Button>
                   <CopyButton value={creatorSession.qr_url} label={t("复制")} size="small" />
@@ -696,9 +673,7 @@ export function ChannelsPanel({
                 <Input
                   value={creatorForm.app_id}
                   placeholder={creatorSession.app_id || "cli_..."}
-                  onChange={(event) =>
-                    setCreatorForm((prev) => ({...prev, app_id: event.target.value}))
-                  }
+                  onChange={(event) => setCreatorForm((prev) => ({...prev, app_id: event.target.value}))}
                 />
               </FormItem>
               <FormItem
@@ -712,17 +687,13 @@ export function ChannelsPanel({
                 <Input
                   type="password"
                   value={creatorForm.app_secret}
-                  onChange={(event) =>
-                    setCreatorForm((prev) => ({...prev, app_secret: event.target.value}))
-                  }
+                  onChange={(event) => setCreatorForm((prev) => ({...prev, app_secret: event.target.value}))}
                 />
               </FormItem>
               <FormItem label="Encrypt Key">
                 <Input
                   value={creatorForm.encrypt_key}
-                  onChange={(event) =>
-                    setCreatorForm((prev) => ({...prev, encrypt_key: event.target.value}))
-                  }
+                  onChange={(event) => setCreatorForm((prev) => ({...prev, encrypt_key: event.target.value}))}
                 />
               </FormItem>
               <FormItem label="Verification Token">

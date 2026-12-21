@@ -2,12 +2,7 @@ import {afterEach, beforeAll, describe, expect, it, vi} from "vitest";
 import {act, createElement} from "react";
 import {createRoot} from "react-dom/client";
 import {PreferencesProvider} from "../../../preferences/Preferences";
-import {
-  octopUiRenderer,
-  resolveToolRenderer,
-  ToolResultView,
-  unwrapOctopUi,
-} from "./toolRenderers";
+import {octopUiRenderer, resolveToolRenderer, ToolResultView, unwrapOctopUi} from "./toolRenderers";
 
 // 只替换「插件目录 / 渲染器注册表」，其余行为用真实实现。
 // 这个 mock 的核心是：renderer 为空时，ToolResultView 必须按工具名去查插件渲染器。

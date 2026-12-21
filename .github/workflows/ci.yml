@@ -84,7 +84,7 @@ jobs:
         run: |
           ruff check .
           mypy
-          pytest
+          pytest --cov=prism_gateway --cov-report=term-missing
       # 画布的一致性 fixture 由前端生成（见 frontend/src/features/workflows/canvasSpecFixture.test.ts）。
       # 后端的一致性测试读它，所以前端那一步必须先跑——顺序反了就是拿旧 fixture 验新代码。
       - name: Generate canvas spec fixture
@@ -151,7 +151,7 @@ jobs:
       - name: Typecheck
         run: uv run mypy
       - name: Test
-        run: uv run pytest -q
+        run: uv run pytest -q --cov=prism_memory --cov-report=term-missing
 
   # SDK 是独立的分发包，只依赖标准库：单独一个 job 才能证明它没有被后端耦合。
   sdk:
@@ -171,7 +171,7 @@ jobs:
         # 所以这里先真正装一遍，顺便验证打包元数据没坏。
         run: |
           pip install -e sdk/python
-          pytest backend/tests/platform/test_sdk_cli.py -q
+          pytest --confcutdir=backend/tests/platform backend/tests/platform/test_sdk_cli.py -q
 
   frontend:
     runs-on: ubuntu-latest
@@ -188,9 +188,24 @@ jobs:
       - run: npm ci
       - name: Lint and format check
         run: npx biome ci . --diagnostic-level=error
-      - run: npm test
+      - name: Test with coverage
+        run: npm test -- --coverage
       - run: npm run build
       - run: npm run ui:verify
+
+  sqlite-write-queue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: packages/sqlite-write-queue/pyproject.toml
+      - name: Install package test dependencies
+        run: pip install -e "packages/sqlite-write-queue[test]"
+      - name: Test package
+        run: pytest packages/sqlite-write-queue/tests
 
   ui-visual:
     if: github.event_name == 'pull_request'

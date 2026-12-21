@@ -251,7 +251,8 @@ function formatSize(value: unknown): string {
  */
 function DeliveryView({result}: {result: unknown}) {
   const {t} = usePreferences();
-  const artifactId = isPlainObject(result) && typeof result.artifact_id === "string" ? result.artifact_id : "";
+  const artifactId =
+    isPlainObject(result) && typeof result.artifact_id === "string" ? result.artifact_id : "";
   const kind = isPlainObject(result) && typeof result.type === "string" ? result.type : "file";
   const [mediaUrl, setMediaUrl] = useState("");
   useEffect(() => {
@@ -293,6 +294,7 @@ function DeliveryView({result}: {result: unknown}) {
         <img className="tool-delivery-media" src={mediaUrl} alt={String(result.filename)} />
       )}
       {mediaUrl && kind === "video" && (
+        // biome-ignore lint/a11y/useMediaCaption: delivered videos do not always include a caption artifact.
         <video className="tool-delivery-media" src={mediaUrl} controls preload="metadata" />
       )}
       {note && (
