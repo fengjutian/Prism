@@ -13,6 +13,8 @@ import json
 import re
 from typing import Any
 
+from app.services.knowledge_base.embeddings import EmbeddingProvider, cosine
+
 TOOL_SEARCH_NAME = "tool_search"
 
 # 模型看到的占位描述：告诉它「这个工具存在，但要先 tool_search」。
@@ -163,6 +165,36 @@ def search(catalog: list[dict[str, Any]], query: str, *, limit: int = 5) -> tupl
         return [], False
     ranked = sorted(
         ((score(query, spec), index, spec) for index, spec in enumerate(catalog)),
+        key=lambda item: (-item[0], item[1]),
+    )
+    hits = [item for item in ranked if item[0] > 0][:limit]
+    if hits:
+        return [spec for _score, _index, spec in hits], True
+    return catalog[:limit], False
+
+
+def semantic_search(
+    catalog: list[dict[str, Any]],
+    query: str,
+    *,
+    provider: EmbeddingProvider,
+    limit: int = 5,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Rank deferred tools by embedding similarity, preserving catalog order for ties."""
+    if not catalog or limit <= 0:
+        return [], False
+    texts = [query]
+    for spec in catalog:
+        function = _function(spec)
+        texts.append(f"{function.get('name') or ''}\n{function.get('description') or ''}")
+    vectors = provider.embed(texts)
+    if len(vectors) != len(texts):
+        raise ValueError("embedding provider returned an unexpected vector count")
+    ranked = sorted(
+        (
+            (cosine(vectors[0], vector), index, spec)
+            for index, (vector, spec) in enumerate(zip(vectors[1:], catalog, strict=True))
+        ),
         key=lambda item: (-item[0], item[1]),
     )
     hits = [item for item in ranked if item[0] > 0][:limit]

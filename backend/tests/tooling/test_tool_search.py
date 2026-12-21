@@ -13,6 +13,7 @@ from app.services.tooling.core.search import (
     deferred_reference,
     score,
     search,
+    semantic_search,
     split_specs,
     tool_search_spec,
 )
@@ -80,6 +81,19 @@ def test_search_falls_back_to_the_head_of_the_catalog():
     matches, matched = search(catalog, "完全无关的词", limit=1)
     assert matched is False
     assert [spec["function"]["name"] for spec in matches] == ["a"]
+
+
+def test_semantic_search_uses_embedding_similarity():
+    class Provider:
+        def embed(self, texts):
+            assert len(texts) == 3
+            return [[1.0, 0.0], [0.0, 1.0], [1.0, 0.0]]
+
+    catalog = [_spec("calendar", "list events"), _spec("mail", "send a message")]
+    matches, matched = semantic_search(catalog, "contact someone", provider=Provider(), limit=1)
+
+    assert matched is True
+    assert [spec["function"]["name"] for spec in matches] == ["mail"]
 
 
 # ---------------------------------------------------------------------------

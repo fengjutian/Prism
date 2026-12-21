@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from collections.abc import Callable, Iterable
 from typing import Any
 
@@ -17,6 +18,7 @@ from app.services.artifacts.workspace_image import collect_workspace_images, to_
 from app.services.execution.executor_client import ExecutorLogLine
 from app.services.execution.run_stream import get_run_hub
 from app.services.governance.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
+from app.services.knowledge_base.embeddings import get_embedding_provider
 from app.services.model_providers.model_connection import require_vision_route
 from app.services.model_providers.model_gateway import (
     ModelReply,
@@ -35,6 +37,7 @@ from app.services.tooling.core.offload import (
 )
 from app.services.tooling.core.search import (
     TOOL_SEARCH_NAME,
+    semantic_search,
     spec_name,
 )
 from app.services.tooling.core.search import (
@@ -288,7 +291,24 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
     except (TypeError, ValueError):
         limit = settings.tool_search_top_k
     limit = max(1, min(limit, 10))
-    matches, matched = search_tools(state.deferred_specs, query, limit=limit)
+    started = time.perf_counter()
+    ranking = "lexical"
+    fallback = False
+    if settings.tool_search_ranking.strip().lower() == "embedding":
+        try:
+            matches, matched = semantic_search(
+                state.deferred_specs,
+                query,
+                provider=get_embedding_provider(),
+                limit=limit,
+            )
+            ranking = "embedding"
+        except Exception:
+            logger.warning("semantic tool search failed; using lexical ranking", exc_info=True)
+            matches, matched = search_tools(state.deferred_specs, query, limit=limit)
+            fallback = True
+    else:
+        matches, matched = search_tools(state.deferred_specs, query, limit=limit)
     loaded = load_deferred(state, [spec_name(spec) for spec in matches])
     state.recorder.event(
         "tools.loaded",
@@ -296,6 +316,9 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
         query=query[:200],
         matched=matched,
         loaded=len(loaded),
+        ranking=ranking,
+        fallback=fallback,
+        duration_ms=round((time.perf_counter() - started) * 1000, 3),
     )
     return ToolCallOutcome(
         invocation_id="",
@@ -306,6 +329,8 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
         result={
             "matched": matched,
             "loaded": loaded,
+            "ranking": ranking,
+            "fallback": fallback,
             "tools": [spec.get("function") or {} for spec in matches],
         },
     )

@@ -243,7 +243,14 @@ async def _build_history_context(
             )
 
     summary = await _ensure_summary(
-        db, conversation, agent, history, system_prompt, run_id=run_id, build_gateway=build_gateway
+        db,
+        conversation,
+        agent,
+        history,
+        system_prompt,
+        recorder=recorder,
+        run_id=run_id,
+        build_gateway=build_gateway,
     )
     context = build_messages(
         system_prompt, history, runtime_config.get_setting("context_max_chars"), summary=summary
@@ -489,6 +496,7 @@ async def _ensure_summary(
     history: list[ChatMessage],
     system_prompt: str,
     *,
+    recorder: RunRecorder,
     run_id: str,
     build_gateway: RunGatewayFactory,
 ) -> str | None:
@@ -570,4 +578,11 @@ async def _ensure_summary(
         summary_chars=len(outcome.text),
         degraded=outcome.degraded or "",
     )
+    if outcome.degraded:
+        recorder.event(
+            "history.summarize_degraded",
+            mode=outcome.degraded,
+            summarized_messages=pending_end - already,
+            summary_chars=len(outcome.text),
+        )
     return conversation.summary
