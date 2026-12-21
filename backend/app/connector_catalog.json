@@ -27,6 +27,25 @@
       ]
     },
     {
+      "kind": "slack",
+      "name_zh": "Slack",
+      "name_en": "Slack",
+      "description_zh": "搜索和读取工作区中的消息、频道、文件与成员信息。通过 Slack 官方 MCP 和 OAuth 授权连接。",
+      "description_en": "Search and read workspace messages, channels, files and member profiles through Slack's official MCP server and OAuth.",
+      "category": "communication",
+      "auth_kind": "oauth2",
+      "mcp_url": "https://mcp.slack.com/mcp",
+      "doc_url": "https://docs.slack.dev/ai/slack-mcp-server/",
+      "icon": "message-square",
+      "header_name": "Authorization",
+      "header_prefix": "Bearer ",
+      "credential_fields": [],
+      "authorize_url": "https://slack.com/oauth/v2_user/authorize",
+      "token_url": "https://slack.com/api/oauth.v2.user.access",
+      "token_auth_style": "post",
+      "default_scopes": "search:read.public search:read.private search:read.mpim search:read.im search:read.files search:read.users channels:history channels:read groups:history groups:read im:history im:read mpim:history mpim:read files:read users:read"
+    },
+    {
       "kind": "context7",
       "name_zh": "Context7",
       "name_en": "Context7",

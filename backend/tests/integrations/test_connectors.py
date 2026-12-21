@@ -61,6 +61,17 @@ def test_catalog_has_entries_and_fields():
     assert github.credential_fields[0].key == "token"
 
 
+def test_catalog_has_official_slack_oauth_connector():
+    slack = catalog_mod.get_entry("slack")
+    assert slack is not None
+    assert slack.auth_kind == "oauth2"
+    assert slack.mcp_url == "https://mcp.slack.com/mcp"
+    assert slack.authorize_url == "https://slack.com/oauth/v2_user/authorize"
+    assert slack.token_url == "https://slack.com/api/oauth.v2.user.access"
+    assert slack.token_auth_style == "post"
+    assert {"search:read.public", "channels:history", "files:read"} <= set(slack.default_scopes.split())
+
+
 def test_catalog_rejects_bad_entries(tmp_path, monkeypatch):
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"connectors": [{"kind": "BadKind", "name_zh": "x"}]}), encoding="utf-8")
@@ -110,7 +121,7 @@ def test_catalog_endpoint_lists_entries(client, enabled):
     response = client.get("/api/v1/connectors/catalog")
     assert response.status_code == 200
     kinds = {item["kind"] for item in response.json()["connectors"]}
-    assert {"github", "deepwiki"} <= kinds
+    assert {"github", "slack", "deepwiki"} <= kinds
 
 
 def test_create_personal_instance_hides_credentials(client, enabled):

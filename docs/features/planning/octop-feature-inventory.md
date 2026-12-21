@@ -12,14 +12,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop（v1.0.3b9 / 1fad0751） | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 757 | 496 |
-| 后端代码行 | 195,068 | 99,861 |
-| API 端点 | 693（99 个路由文件） | 477（133 个文件、88 个 router） |
+| 后端 Python 文件 | 757 | 499 |
+| 后端代码行 | 195,068 | 100,536 |
+| API 端点 | 693（99 个路由文件） | 485（134 个文件、89 个 router） |
 | 前端 | dashboard（React）+ desktop + mobile | 271 个 ts/tsx、97,979 行、31 个视图 |
 | 内建工具 | 主仓 6 个插件目录（26 个内置插件已移出主仓） | 55 个（artifact.list / artifact.read / browser.capture_layout / browser.capture_state / browser.click / browser.dom_tree / browser.eval_js / browser.explain_click / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.inspect_assets / browser.navigate / browser.network_summary / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.set_viewport / browser.type / browser.wait / browser.wait_for_stable / current_time / desktop.backend_status / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.read_document / local_directory.stat / office.exec / spawn_subagent / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
-| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 250 个测试文件、3,190 个用例函数（参数化展开前）+ 75 条 Rust 单测 |
+| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 251 个测试文件、3,195 个用例函数（参数化展开前）+ 75 条 Rust 单测 |
 
-**结论先行**：后端代码是对方的 51%（195,068 vs 99,861 行，差 2.0 倍），API 端点 69%（693 vs 477），用例数 55%（5,853 vs 3,190）。
+**结论先行**：后端代码是对方的 52%（195,068 vs 100,536 行，差 1.9 倍），API 端点 70%（693 vs 485），用例数 55%（5,853 vs 3,195）。
 差距**不在产品内容**（旧口径「44% 是内容与生态」已随 v1.0.3b9 失效，见 §0.1），而在 Agent 运行时的广度、API 面与测试厚度——这三样只能逐条补，不能靠搬运。
 <!-- inventory-metrics:end -->
 
@@ -213,7 +213,7 @@
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
 | 定时任务 cron（增删改查 + 立即执行） | `infra/cron`（7 文件）、`api/routers/cron` | ✅（见 [cron.md](../workflows/cron.md)） |
-| 主动关怀（proactive care） | `infra/proactive`、`api/routers/proactive_care` | ❌ |
+| 主动关怀（proactive care） | `infra/proactive`、`api/routers/proactive_care` | ✅ [规则驱动主动决策层](../workflows/proactive-care.md)：结构化事件、条件匹配、静默时段、频控、每日上限、去重、默认人工复核、显式自动投递、解释/撤销/反馈与审计；模型自治不在 P0 范围 |
 | 渠道推送 | `gateway/channels` | ✅ 入站回复 + 不跑 Agent 的主动推送（钉钉 sessionWebhook / robot batchSend、企微与公众号消息接口，见 [multi-channel-gateway.md](../integrations/multi-channel-gateway.md)） |
 
 ## 14. 平台化杂项
@@ -233,9 +233,9 @@
 
 | 状态 | 数量 | 说明 |
 |---|---|---|
-| ✅ 已有 | 73 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、**上下文 token 分项**、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）**、**文件上传/原件、ONNX 独立推理、媒体生成、OpenAPI 元数据、Octop UI 渲染协议、扁平路由等价覆盖**等 |
+| ✅ 已有 | 74 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、**上下文 token 分项**、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、**规则驱动主动关怀**、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）**、**文件上传/原件、ONNX 独立推理、媒体生成、OpenAPI 元数据、Octop UI 渲染协议、扁平路由等价覆盖**等 |
 | 🟡 部分 | 4 | **机制有、内容或末期没跟完**：连接器（机制全做完，catalog 10 条 vs 对方 36 个）、浏览器（P3 的 record-replay 与代理出口）、语音（实时滚动转写与音色管理已做，缺多供应商 provider 管理）、机器人创建器（扫码链路与二维码已做，真实飞书环境未联调） |
-| ❌ 没有 | 5 | 远程桌面、远程 Android、ACP、主动关怀、Codex OAuth |
+| ❌ 没有 | 4 | 远程桌面、远程 Android、ACP、Codex OAuth |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。
 > 三行（✅ / 🟡 / ❌）必须齐全——缺一行会让 `--strict` 的合计比对直接跳过，
