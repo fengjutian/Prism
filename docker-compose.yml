@@ -71,6 +71,9 @@ services:
       # 容器内必须监听 0.0.0.0，否则发布出去的端口连不上
       EXECUTOR_EGRESS_BIND: 0.0.0.0
       EXECUTOR_EGRESS_PORT: "3128"
+    networks:
+      - default
+      - executor-egress
     ports:
       # 发布到宿主机的地址。默认只绑回环（代理无认证，不能对整个网段敞开）。
       # 执行器容器怎么找到它：
@@ -81,3 +84,8 @@ services:
 volumes:
   agent-data:
   mysql-data:
+
+networks:
+  executor-egress:
+    name: agent-executor-egress
+    internal: true

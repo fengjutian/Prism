@@ -113,6 +113,7 @@ def test_network_allowlist_normalizes_entries(monkeypatch):
     monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
     monkeypatch.setattr(settings, "executor_egress_allowlist", "API.Example.com, .example.org ,")
     monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
+    monkeypatch.setattr(settings, "executor_egress_network", "agent-egress")
     policy = network_policy()
     assert policy["mode"] == "allowlist"
     assert policy["allowlist"] == ["api.example.com", ".example.org"]
@@ -135,6 +136,7 @@ def test_network_allowlist_passes_proxy_syntax_through(monkeypatch):
         "10.0.0.0/8, API.Example.com:8443, .example.org",
     )
     monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
+    monkeypatch.setattr(settings, "executor_egress_network", "agent-egress")
     policy = network_policy()
     assert policy["allowlist"] == [
         "10.0.0.0/8",
@@ -165,6 +167,7 @@ def test_network_policy_is_sent_to_executor(monkeypatch):
     monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
     monkeypatch.setattr(settings, "executor_egress_allowlist", "api.example.com")
     monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
+    monkeypatch.setattr(settings, "executor_egress_network", "agent-egress")
     monkeypatch.setattr(ExecutorClient, "_invoke", fake_invoke)
 
     asyncio.run(
@@ -181,6 +184,19 @@ def test_network_policy_is_sent_to_executor(monkeypatch):
         "allowlist": ["api.example.com"],
         "proxy": "http://proxy:3128",
     }
+    assert seen["egress_network"] == "agent-egress"
+    assert seen["job_id"]
+
+
+def test_network_allowlist_requires_isolated_egress_network(monkeypatch):
+    monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
+    monkeypatch.setattr(settings, "executor_egress_allowlist", "api.example.com")
+    monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
+    monkeypatch.setattr(settings, "executor_egress_network", "")
+
+    with pytest.raises(AppError) as exc:
+        network_policy()
+    assert exc.value.code == ErrorCode.EXECUTOR_ERROR
 
 
 def test_sandbox_backend_is_sent_to_executor(monkeypatch):

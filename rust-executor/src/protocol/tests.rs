@@ -16,6 +16,16 @@ fn rejects_malformed_or_uppercase_digest() {
     assert!(check_image("@sha256:0000").is_err());
 }
 
+#[test]
+fn image_policy_requires_digest_and_exact_allowlist_match() {
+    let digest = format!("sha256:{}", "a".repeat(64));
+    let pinned = format!("python:3.12-slim@{digest}");
+
+    assert!(check_image_policy_values("python:3.12-slim", true, "").is_err());
+    assert!(check_image_policy_values(&pinned, true, &pinned).is_ok());
+    assert!(check_image_policy_values(&pinned, false, "alpine:3.20").is_err());
+}
+
 fn workspace() -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "agent-executor-protocol-{}",
@@ -217,6 +227,41 @@ fn allowlist_mode_requires_proxy_and_non_empty_allowlist() {
         proxy: Some("http://proxy:3128".to_string()),
     };
     assert!(req.into_job().unwrap_err().0.contains("allowlist"));
+}
+
+#[test]
+fn allowlist_mode_requires_a_safe_isolated_egress_network() {
+    let dir = workspace();
+    for network in [None, Some("host"), Some("bad network")] {
+        let mut req = request(&dir);
+        req.network = NetworkPolicy {
+            mode: "allowlist".to_string(),
+            allowlist: vec!["api.example.com".to_string()],
+            proxy: Some("http://proxy:3128".to_string()),
+        };
+        req.egress_network = network.map(str::to_string);
+        assert!(req.into_job().is_err(), "network should be rejected: {network:?}");
+    }
+
+    let mut req = request(&dir);
+    req.network = NetworkPolicy {
+        mode: "allowlist".to_string(),
+        allowlist: vec!["api.example.com".to_string()],
+        proxy: Some("http://proxy:3128".to_string()),
+    };
+    req.egress_network = Some("agent-egress".to_string());
+    assert_eq!(
+        req.into_job().unwrap().egress_network.as_deref(),
+        Some("agent-egress")
+    );
+}
+
+#[test]
+fn none_mode_rejects_an_egress_network() {
+    let dir = workspace();
+    let mut req = request(&dir);
+    req.egress_network = Some("agent-egress".to_string());
+    assert!(req.into_job().is_err());
 }
 
 #[test]

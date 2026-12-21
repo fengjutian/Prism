@@ -84,7 +84,7 @@ if mode != "allowlist":
 
 ```rust
 match job.network.mode.as_str() {
-    "allowlist" => { args.push("--network"); args.push("bridge"); }
+    "allowlist" => { args.push("--network"); args.push(job.egress_network); }
     _           => { args.push("--network"); args.push("none"); }
 }
 ```
@@ -161,6 +161,7 @@ for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
 | `EXECUTOR_NETWORK_MODE` 不是 `none`/`allowlist` | 后端报 `EXECUTOR_ERROR`（HTTP 500） |
 | `allowlist` 模式但白名单为空 | 后端报 `EXECUTOR_ERROR` |
 | `allowlist` 模式但没配代理地址 | 后端报 `EXECUTOR_ERROR` |
+| `allowlist` 模式但没配隔离网络 | 后端报 `EXECUTOR_ERROR` |
 | 代理地址不是 `http(s)://host:port` | Rust 侧 `invalid_request` |
 | 未知 `network.mode` | Rust 侧 `invalid_request` |
 | 未知沙箱后端 | Rust 侧 `invalid_request`（**不退回 Docker**） |
@@ -198,7 +199,7 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   none 模式带白名单/代理要报错、未知 mode 要报错、通配符要报错、
   CIDR 与「主机名:端口」要透传、控制字符要拒绝、代理地址格式要校验。
 - `rust-executor/src/docker.rs` 单测：none 模式保持 `--network none`、
-  allowlist 模式换成 `--network bridge` 且注入代理环境变量、
+  allowlist 模式换成预创建的隔离 egress 网络（绝不使用普通 `bridge`）且注入代理环境变量、
   **白名单明文不进容器参数**。
 
 > **本机没有 Docker 引擎**，以上都是单元测试与假 docker 层面的验证。
@@ -224,17 +225,16 @@ egress-proxy:
 
 ### 6.2 执行器容器怎么找到代理
 
-执行器容器跑在**宿主机**的 docker 默认网段上，够不到 compose 网络里的
-服务名，所以要用宿主机可达的地址：
+compose 会创建固定名称 `agent-executor-egress` 的 `internal` 网络，并让代理同时加入
+默认网络与该隔离网络。allowlist 部署设置：
 
-| 环境 | `EXECUTOR_NETWORK_PROXY` |
-|---|---|
-| Docker Desktop（Win/Mac） | `http://host.docker.internal:3128` |
-| Linux | `http://172.17.0.1:3128`（docker0 网关） |
+```env
+EXECUTOR_EGRESS_NETWORK=agent-executor-egress
+EXECUTOR_NETWORK_PROXY=http://egress-proxy:3128
+```
 
-Linux 上还要把发布地址改成网关地址
-（`EXECUTOR_EGRESS_PUBLISH=172.17.0.1:3128`），
-否则绑在 `127.0.0.1` 上的端口，容器是够不到的。
+执行容器只加入 `agent-executor-egress`，不能直接访问互联网；只有双网卡的代理可以访问
+上游。不要把这里改回默认 `bridge`，否则容器可以忽略 `HTTP_PROXY` 直接建立连接。
 
 ### 6.3 代理端口不要对整个网段敞开
 

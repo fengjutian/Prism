@@ -52,8 +52,9 @@ rust-executor/src/protocol.rs           协议：network 策略字段（none / a
 | `EXECUTOR_NETWORK_MODE` | `none` | `none` / `allowlist` |
 | `EXECUTOR_NETWORK_ALLOWLIST` | 空 | 逗号分隔；支持 `host[:port]` 与 `cidr` |
 | `EXECUTOR_NETWORK_PROXY` | 空 | 出口代理地址；`allowlist` 模式下必填 |
+| `EXECUTOR_EGRESS_NETWORK` | 空 | 只包含执行容器与出口代理的预创建隔离 Docker 网络；`allowlist` 模式下必填 |
 
-`allowlist` 模式但没配代理 → 启动即报错（500），不静默退化成断网或放行。
+`allowlist` 模式但没配代理或隔离网络 → 启动即报错（500），不静默退化成普通 bridge、断网或放行。
 
 ## 5. 边界
 

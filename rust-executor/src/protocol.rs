@@ -319,6 +319,15 @@ fn check_image_policy(image: &str) -> Result<(), ProtocolError> {
                 "1" | "true" | "yes"
             )
         });
+    let allowlist = std::env::var("EXECUTOR_IMAGE_ALLOWLIST").unwrap_or_default();
+    check_image_policy_values(image, require_digest, &allowlist)
+}
+
+fn check_image_policy_values(
+    image: &str,
+    require_digest: bool,
+    allowlist: &str,
+) -> Result<(), ProtocolError> {
     if require_digest
         && !image
             .split_once('@')
@@ -326,17 +335,15 @@ fn check_image_policy(image: &str) -> Result<(), ProtocolError> {
     {
         return Err(ProtocolError::new("执行器策略要求镜像固定到 @sha256: 摘要"));
     }
-    if let Ok(raw) = std::env::var("EXECUTOR_IMAGE_ALLOWLIST") {
-        let allowed: Vec<_> = raw
-            .split(',')
-            .map(str::trim)
-            .filter(|item| !item.is_empty())
-            .collect();
-        if !allowed.is_empty() && !allowed.contains(&image) {
-            return Err(ProtocolError::new(format!(
-                "镜像不在执行器白名单内：{image}"
-            )));
-        }
+    let allowed: Vec<_> = allowlist
+        .split(',')
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+        .collect();
+    if !allowed.is_empty() && !allowed.contains(&image) {
+        return Err(ProtocolError::new(format!(
+            "镜像不在执行器白名单内：{image}"
+        )));
     }
     Ok(())
 }
