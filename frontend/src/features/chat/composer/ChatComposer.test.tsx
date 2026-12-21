@@ -4,6 +4,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {MemoryRouter, useLocation} from "react-router-dom";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import {api} from "../../../api";
+import {useUi} from "../../../stores/ui";
 import type {KnowledgeBase} from "../../../types";
 import {ChatComposer} from "./ChatComposer";
 
@@ -146,7 +147,13 @@ describe("聊天输入框粘贴", () => {
   it("模型不支持图片时提示错误并阻止原图插入", async () => {
     const {container} = await renderComposer();
     expect(paste(container, [new File(["png"], "image.png", {type: "image/png"})])).toBe(true);
-    expect(container.textContent).toContain("当前模型未启用图片输入");
+    try {
+      expect(useUi.getState().notice).toContain("当前模型未启用图片输入");
+      expect(container.textContent).not.toContain("当前模型未启用图片输入");
+      expect(container.querySelector(".composer [role=alert]")).toBeNull();
+    } finally {
+      useUi.getState().clearNotice();
+    }
   });
 });
 

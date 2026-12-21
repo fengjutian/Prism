@@ -97,7 +97,8 @@ export function ChatComposer({
   const [creating, setCreating] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const addFilesRef = useRef<((next: File[]) => void) | null>(null);
-  const [attachmentError, setAttachmentError] = useState("");
+  const setNotice = useUi((state) => state.setNotice);
+  const setError = useUi((state) => state.setError);
   const [models, setModels] = useState<string[]>([]);
   const [bases, setBases] = useState<KnowledgeBase[]>([]);
   const [basesLoading, setBasesLoading] = useState(false);
@@ -167,7 +168,6 @@ export function ChatComposer({
     // 服务端命令交给 send() 执行并渲染结果卡片；这里只处理纯前端命令。
     if (command?.action !== "client") {
       setHelp(false);
-      setAttachmentError("");
       if (await send(files)) setFiles([]);
       return;
     }
@@ -329,11 +329,6 @@ export function ChatComposer({
           }}
         />
       </div>
-      {attachmentError && (
-        <p className="no" role="alert">
-          {attachmentError}
-        </p>
-      )}
       {artifacts.length > 0 && (
         <ul aria-label={t("产物")}>
           {artifacts.map((item) => (
@@ -375,16 +370,15 @@ export function ChatComposer({
               setFiles(next);
               setHelp(false);
               setSelection(null);
-              setAttachmentError("");
             }}
-            onError={setAttachmentError}
+            onError={setNotice}
           />
           <VoiceInput
             disabled={disabled}
             onText={(text) =>
               setInput(`${latestInput.current}${latestInput.current.trim() ? " " : ""}${text}`)
             }
-            onError={setAttachmentError}
+            onError={setError}
           />
           {changeKnowledgeBases && (
             <Popover.Root
