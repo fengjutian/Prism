@@ -122,6 +122,9 @@ pub struct ExecutionRequest {
     /// 网络策略。缺省是完全禁网（`mode = "none"`）。
     #[serde(default)]
     pub network: NetworkPolicy,
+    /// Pre-created isolated Docker network containing only the egress proxy.
+    #[serde(default)]
+    pub egress_network: Option<String>,
     /// 沙箱后端选择。缺省是 Docker。
     #[serde(default)]
     pub sandbox: SandboxSpec,
@@ -145,9 +148,6 @@ pub struct NetworkPolicy {
     /// 出口代理地址，形如 `http://host:port`。`allowlist` 模式下必填。
     #[serde(default)]
     pub proxy: Option<String>,
-    /// Pre-created isolated Docker network containing only the egress proxy.
-    #[serde(default)]
-    pub egress_network: Option<String>,
 }
 
 /// 沙箱后端选择。
@@ -204,6 +204,7 @@ pub struct Job {
     pub user: String,
     pub inputs: Vec<InputMount>,
     pub network: NetworkPolicy,
+    pub egress_network: Option<String>,
     pub sandbox: SandboxSpec,
 }
 
@@ -246,6 +247,8 @@ impl ExecutionRequest {
 
         let inputs = check_inputs(&self.inputs)?;
 
+        let network = check_network(self.network)?;
+        let egress_network = check_egress_network(&network, self.egress_network)?;
         Ok(Job {
             job_id,
             tool: self.tool,
@@ -282,7 +285,8 @@ impl ExecutionRequest {
             max_artifacts: self.max_artifacts.unwrap_or(DEFAULT_ARTIFACTS).min(MAX_ARTIFACTS),
             user,
             inputs,
-            network: check_network(self.network)?,
+            network,
+            egress_network,
             sandbox: check_sandbox(self.sandbox)?,
         })
     }
@@ -341,6 +345,29 @@ fn check_network_name(value: &str) -> Result<(), ProtocolError> {
     Ok(())
 }
 
+fn check_egress_network(
+    policy: &NetworkPolicy,
+    network: Option<String>,
+) -> Result<Option<String>, ProtocolError> {
+    if policy.mode != "allowlist" {
+        if network.as_deref().is_some_and(|value| !value.trim().is_empty()) {
+            return Err(ProtocolError::new(
+                "egress_network 只能在 network.mode=allowlist 时使用",
+            ));
+        }
+        return Ok(None);
+    }
+    let value = network
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            ProtocolError::new("network.mode=allowlist 时必须提供隔离的 egress_network")
+        })?;
+    check_network_name(value)?;
+    Ok(Some(value.to_string()))
+}
+
 fn check_network(policy: NetworkPolicy) -> Result<NetworkPolicy, ProtocolError> {
     let mode = policy.mode.trim().to_ascii_lowercase();
     match mode.as_str() {
@@ -355,7 +382,6 @@ fn check_network(policy: NetworkPolicy) -> Result<NetworkPolicy, ProtocolError> 
                 mode: "none".to_string(),
                 allowlist: Vec::new(),
                 proxy: None,
-                egress_network: None,
             })
         }
         "allowlist" => {
@@ -381,22 +407,10 @@ fn check_network(policy: NetworkPolicy) -> Result<NetworkPolicy, ProtocolError> 
                     ))
                 }
             };
-            let egress_network = policy
-                .egress_network
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .ok_or_else(|| {
-                    ProtocolError::new(
-                        "network.mode=allowlist 时必须提供隔离的 egress_network",
-                    )
-                })?;
-            check_network_name(egress_network)?;
             Ok(NetworkPolicy {
                 mode: "allowlist".to_string(),
                 allowlist,
                 proxy: Some(proxy),
-                egress_network: Some(egress_network.to_string()),
             })
         }
         other => Err(ProtocolError::new(format!(

@@ -28,6 +28,7 @@ fn workspace() -> PathBuf {
 fn request(workspace: &PathBuf) -> ExecutionRequest {
     ExecutionRequest {
         schema_version: SCHEMA_VERSION.to_string(),
+        job_id: "test-job".to_string(),
         tool: "shell".to_string(),
         image: "python:3.12-slim".to_string(),
         argv: vec!["sh".into(), "-lc".into(), "echo hi".into()],
@@ -38,10 +39,12 @@ fn request(workspace: &PathBuf) -> ExecutionRequest {
         pids_limit: Some(64),
         max_output_bytes: Some(8192),
         max_artifact_bytes: Some(1024),
+        max_total_artifact_bytes: Some(4096),
         max_artifacts: Some(5),
         user: None,
         inputs: Vec::new(),
         network: NetworkPolicy::default(),
+        egress_network: None,
         sandbox: SandboxSpec::default(),
     }
 }
@@ -280,6 +283,7 @@ fn passes_cidr_and_port_rules_through_to_the_proxy() {
         ],
         proxy: Some("http://proxy:3128".to_string()),
     };
+    req.egress_network = Some("agent-egress".to_string());
     let job = req.into_job().unwrap();
     assert_eq!(
         job.network.allowlist,
@@ -313,6 +317,7 @@ fn normalizes_allowlist_to_lowercase() {
         allowlist: vec!["API.Example.COM".to_string(), ".Example.com".to_string()],
         proxy: Some("http://proxy:3128".to_string()),
     };
+    req.egress_network = Some("agent-egress".to_string());
     let job = req.into_job().unwrap();
     assert_eq!(job.network.allowlist, vec!["api.example.com", ".example.com"]);
     assert_eq!(job.network.proxy.as_deref(), Some("http://proxy:3128"));

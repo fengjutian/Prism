@@ -521,6 +521,7 @@ pub async fn execute(
         memory_mb: job.memory_mb,
         max_artifacts: job.max_artifacts,
         max_artifact_bytes: job.max_artifact_bytes,
+        max_total_artifact_bytes: job.max_total_artifact_bytes,
         max_output_bytes: job.max_output_bytes,
         timeout: job.timeout,
     };
@@ -561,6 +562,7 @@ pub struct VmLimits {
     pub memory_mb: u32,
     pub max_artifacts: usize,
     pub max_artifact_bytes: u64,
+    pub max_total_artifact_bytes: u64,
     pub max_output_bytes: usize,
     pub timeout: Duration,
 }
@@ -622,6 +624,7 @@ mod tests {
 
     fn job() -> Job {
         Job {
+            job_id: "test-job".to_string(),
             tool: "shell".to_string(),
             image: "firecracker-rootfs".to_string(),
             argv: vec!["/bin/sh".into(), "-lc".into(), "echo hi".into()],
@@ -632,10 +635,12 @@ mod tests {
             pids_limit: 128,
             max_output_bytes: 65536,
             max_artifact_bytes: 5 * 1024 * 1024,
+            max_total_artifact_bytes: 20 * 1024 * 1024,
             max_artifacts: 20,
             user: "65534:65534".to_string(),
             inputs: Vec::new(),
             network: NetworkPolicy::default(),
+            egress_network: None,
             sandbox: SandboxSpec::default(),
         }
     }

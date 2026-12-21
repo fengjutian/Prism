@@ -160,7 +160,7 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
         "allowlist" => {
             args.push("--network".into());
             args.push(
-                job.network
+                job
                     .egress_network
                     .clone()
                     .expect("validated allowlist network"),
@@ -756,6 +756,7 @@ mod tests {
 
     fn job() -> Job {
         Job {
+            job_id: "test-job".to_string(),
             tool: "shell".to_string(),
             image: "python:3.12-slim".to_string(),
             argv: vec!["sh".into(), "-lc".into(), "echo hi".into()],
@@ -766,10 +767,12 @@ mod tests {
             pids_limit: 128,
             max_output_bytes: 65536,
             max_artifact_bytes: 5 * 1024 * 1024,
+            max_total_artifact_bytes: 20 * 1024 * 1024,
             max_artifacts: 20,
             user: "65534:65534".to_string(),
             inputs: Vec::new(),
             network: NetworkPolicy::default(),
+            egress_network: None,
             sandbox: SandboxSpec::default(),
         }
     }
@@ -895,6 +898,7 @@ mod tests {
             allowlist: vec!["api.example.com".to_string()],
             proxy: Some("http://proxy.internal:3128".to_string()),
         };
+        job.egress_network = Some("agent-egress".to_string());
         let joined = build_args(&job, "agent-exec-test").join(" ");
 
         // allowlist 模式下不再是 --network none
@@ -917,6 +921,7 @@ mod tests {
             allowlist: vec!["api.example.com".to_string()],
             proxy: Some("http://proxy.internal:3128".to_string()),
         };
+        job.egress_network = Some("agent-egress".to_string());
         let joined = build_args(&job, "agent-exec-test").join(" ");
         // 白名单由出口代理执行，不该以明文塞进容器环境
         assert!(!joined.contains("api.example.com"), "leaked: {joined}");

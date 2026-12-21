@@ -20,11 +20,30 @@ const MAX_DEPTH: usize = 8;
 /// - `max_bytes == 0` 表示不限制单文件大小；
 /// - 超过大小上限的文件被跳过（不会出现在清单里）。
 pub fn collect(root: &Path, max_files: usize, max_bytes: u64) -> Vec<Artifact> {
+    collect_with_total(root, max_files, max_bytes, 0)
+}
+
+pub fn collect_with_total(
+    root: &Path,
+    max_files: usize,
+    max_bytes: u64,
+    max_total_bytes: u64,
+) -> Vec<Artifact> {
     if max_files == 0 || !root.is_dir() {
         return Vec::new();
     }
     let mut found = Vec::new();
-    walk(root, root, 0, max_files, max_bytes, &mut found);
+    let mut total_bytes = 0u64;
+    walk(
+        root,
+        root,
+        0,
+        max_files,
+        max_bytes,
+        max_total_bytes,
+        &mut total_bytes,
+        &mut found,
+    );
     found.sort_by(|a, b| a.path.cmp(&b.path));
     found.truncate(max_files);
     found
@@ -36,6 +55,8 @@ fn walk(
     depth: usize,
     max_files: usize,
     max_bytes: u64,
+    max_total_bytes: u64,
+    total_bytes: &mut u64,
     out: &mut Vec<Artifact>,
 ) {
     if depth > MAX_DEPTH || out.len() >= max_files {
@@ -61,13 +82,25 @@ fn walk(
             continue;
         }
         if meta.is_dir() {
-            walk(root, &path, depth + 1, max_files, max_bytes, out);
+            walk(
+                root,
+                &path,
+                depth + 1,
+                max_files,
+                max_bytes,
+                max_total_bytes,
+                total_bytes,
+                out,
+            );
             continue;
         }
         if !meta.is_file() {
             continue;
         }
         if max_bytes > 0 && meta.len() > max_bytes {
+            continue;
+        }
+        if max_total_bytes > 0 && total_bytes.saturating_add(meta.len()) > max_total_bytes {
             continue;
         }
         let Ok(relative) = path.strip_prefix(root) else {
@@ -81,6 +114,7 @@ fn walk(
             path: relative,
             size: meta.len(),
         });
+        *total_bytes = total_bytes.saturating_add(meta.len());
     }
 }
 

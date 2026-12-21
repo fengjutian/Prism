@@ -249,12 +249,7 @@ def network_policy() -> dict[str, Any]:
             "EXECUTOR_NETWORK_MODE=allowlist 时必须配置隔离的 EXECUTOR_EGRESS_NETWORK",
             status_code=500,
         )
-    return {
-        "mode": "allowlist",
-        "allowlist": allowlist,
-        "proxy": proxy,
-        "egress_network": egress_network,
-    }
+    return {"mode": "allowlist", "allowlist": allowlist, "proxy": proxy}
 
 
 async def _drain(stream: asyncio.StreamReader | None) -> None:
@@ -330,6 +325,11 @@ class ExecutorClient:
                 "inputs": inputs or [],
                 # 网络策略与沙箱后端：都由服务端配置决定，调用方不能自带
                 "network": network,
+                "egress_network": (
+                    settings.executor_egress_network.strip()
+                    if network["mode"] == "allowlist"
+                    else None
+                ),
                 "sandbox": {"backend": backend},
             }
             # 显式指定容器用户：与 workspace 的属主保持一致，避免放宽目录权限。

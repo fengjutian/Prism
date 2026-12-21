@@ -116,6 +116,7 @@ pub fn run(
         deadline,
         limits.max_artifacts,
         limits.max_artifact_bytes,
+        limits.max_total_artifact_bytes,
         limits.max_output_bytes,
         stdout_path,
         stderr_path,
@@ -232,6 +233,7 @@ fn converse(
     deadline: Instant,
     max_artifacts: usize,
     max_artifact_bytes: u64,
+    max_total_artifact_bytes: u64,
     max_output_bytes: usize,
     stdout_path: &Path,
     stderr_path: &Path,
@@ -337,12 +339,17 @@ fn converse(
                 }
                 for file in artifacts {
                     artifact_bytes += file.data_hex.len() as u64 / 2;
-                    if artifact_bytes > MAX_ARTIFACT_WIRE_BYTES {
+                    let total_limit = if max_total_artifact_bytes == 0 {
+                        MAX_ARTIFACT_WIRE_BYTES
+                    } else {
+                        max_total_artifact_bytes.min(MAX_ARTIFACT_WIRE_BYTES)
+                    };
+                    if artifact_bytes > total_limit {
                         return Ok(Outcome::Rejected(
                             "executor_error",
                             format!(
                                 "产物总量超过上限（{} MiB）",
-                                MAX_ARTIFACT_WIRE_BYTES / 1024 / 1024
+                                total_limit / 1024 / 1024
                             ),
                         ));
                     }

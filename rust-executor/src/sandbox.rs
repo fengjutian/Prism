@@ -196,6 +196,7 @@ mod tests {
 
     fn job() -> Job {
         Job {
+            job_id: "test-job".to_string(),
             tool: "shell".to_string(),
             image: "python:3.12-slim".to_string(),
             argv: vec!["sh".into(), "-lc".into(), "echo hi".into()],
@@ -206,10 +207,12 @@ mod tests {
             pids_limit: 128,
             max_output_bytes: 65536,
             max_artifact_bytes: 5 * 1024 * 1024,
+            max_total_artifact_bytes: 20 * 1024 * 1024,
             max_artifacts: 20,
             user: "65534:65534".to_string(),
             inputs: Vec::new(),
             network: NetworkPolicy::default(),
+            egress_network: None,
             sandbox: SandboxSpec::default(),
         }
     }
