@@ -32,7 +32,7 @@ from typing import Any
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -41,6 +41,7 @@ from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.base import now_utc
 from app.models.workflow import (
     Workflow,
+    WorkflowCancellationRequest,
     WorkflowExecution,
     WorkflowNodeClaim,
     WorkflowNodeResult,
@@ -198,6 +199,19 @@ def _advance_once(session: Session, execution: WorkflowExecution) -> bool:
             state[value] = {"status": "skipped", "port": "out"}
             _store_state(execution, state)
             _bump_step(execution, state)
+            if session.get(WorkflowNodeResult, (execution.id, value)) is None:
+                session.add(
+                    WorkflowNodeResult(
+                        execution_id=execution.id,
+                        node_id=value,
+                        idempotency_key=f"workflow-node:{execution.id}:{value}",
+                        tenant_id=execution.tenant_id,
+                        fence=0,
+                        status="skipped",
+                        port="out",
+                        output={},
+                    )
+                )
             continue
 
         node = value
@@ -206,8 +220,13 @@ def _advance_once(session: Session, execution: WorkflowExecution) -> bool:
         session.flush()
 
         scope = _scope(execution, spec, state)
+        persisted = session.get(WorkflowNodeResult, (execution.id, node.id))
         try:
-            result = _run_with_retry(session, execution, spec, node, scope)
+            result = (
+                nodes.NodeResult(output=dict(persisted.output or {}), port=persisted.port)
+                if persisted is not None and persisted.status == "succeeded"
+                else _run_with_retry(session, execution, spec, node, scope)
+            )
         except nodes.ApprovalSuspend as suspend:
             _suspend(execution, node, suspend)
             _emit_outbox(
@@ -237,8 +256,34 @@ def _advance_once(session: Session, execution: WorkflowExecution) -> bool:
                 node_id=node.id,
                 payload={"error_code": failure.code},
             )
+            if persisted is None:
+                session.add(
+                    WorkflowNodeResult(
+                        execution_id=execution.id,
+                        node_id=node.id,
+                        idempotency_key=f"workflow-node:{execution.id}:{node.id}",
+                        tenant_id=execution.tenant_id,
+                        fence=0,
+                        status="failed",
+                        port="out",
+                        output={"error_code": failure.code},
+                    )
+                )
             return True
 
+        if persisted is None:
+            session.add(
+                WorkflowNodeResult(
+                    execution_id=execution.id,
+                    node_id=node.id,
+                    idempotency_key=f"workflow-node:{execution.id}:{node.id}",
+                    tenant_id=execution.tenant_id,
+                    fence=0,
+                    status="succeeded",
+                    port=result.port,
+                    output=result.output,
+                )
+            )
         state[node.id] = {"status": "succeeded", "port": result.port}
         execution.node_outputs = {**(execution.node_outputs or {}), node.id: result.output}
         execution.current_node = None
@@ -394,10 +439,22 @@ def _execute_parallel_node(
             )
         if _claim_is_cancelled(execution_id, node_id, owner, fence):
             raise nodes.NodeCancelled()
+        claim = session.scalar(
+            select(WorkflowNodeClaim)
+            .where(
+                WorkflowNodeClaim.execution_id == execution_id,
+                WorkflowNodeClaim.node_id == node_id,
+            )
+            .with_for_update()
+        )
+        if claim is None or claim.owner != owner or claim.fence != fence or claim.cancel_requested:
+            session.rollback()
+            raise nodes.NodeCancelled()
         session.add(
             WorkflowNodeResult(
                 execution_id=execution_id,
                 node_id=node_id,
+                idempotency_key=f"workflow-node:{execution_id}:{node_id}",
                 tenant_id=execution.tenant_id,
                 fence=fence,
                 status="succeeded",
@@ -496,16 +553,173 @@ def _request_cancel_nodes(execution_id: str, node_ids: list[str], owner: str) ->
     if not node_ids:
         return
     with _session() as session:
-        session.execute(
-            update(WorkflowNodeClaim)
-            .where(
-                WorkflowNodeClaim.execution_id == execution_id,
-                WorkflowNodeClaim.node_id.in_(node_ids),
-                WorkflowNodeClaim.owner == owner,
+        execution = _load(session, execution_id)
+        claims = list(
+            session.scalars(
+                select(WorkflowNodeClaim).where(
+                    WorkflowNodeClaim.execution_id == execution_id,
+                    WorkflowNodeClaim.node_id.in_(node_ids),
+                    WorkflowNodeClaim.owner == owner,
+                )
+            ).all()
+        )
+        for claim in claims:
+            claim.cancel_requested = True
+            key = f"join-any:{execution_id}:{claim.node_id}:{claim.fence}"
+            existing = session.scalar(
+                select(WorkflowCancellationRequest).where(
+                    WorkflowCancellationRequest.idempotency_key == key
+                )
             )
-            .values(cancel_requested=True)
+            if existing is None:
+                session.add(
+                    WorkflowCancellationRequest(
+                        tenant_id=execution.tenant_id,
+                        execution_id=execution_id,
+                        node_id=claim.node_id,
+                        idempotency_key=key,
+                        status="cancel_requested",
+                        attempts=1,
+                        external_job_id=f"workflow-node:{execution_id}:{claim.node_id}",
+                        reason="join_any_short_circuit",
+                        deadline_at=now_utc()
+                        + timedelta(seconds=max(1.0, settings.workflow_cancel_timeout_seconds)),
+                    )
+                )
+        session.commit()
+
+
+def _finish_cancellation_requests(
+    session: Session,
+    execution_id: str,
+    node_id: str,
+    status: str,
+    *,
+    error: str | None = None,
+) -> None:
+    requests = session.scalars(
+        select(WorkflowCancellationRequest).where(
+            WorkflowCancellationRequest.execution_id == execution_id,
+            WorkflowCancellationRequest.node_id == node_id,
+            WorkflowCancellationRequest.status == "cancel_requested",
+        )
+    ).all()
+    for request in requests:
+        request.status = status
+        request.last_error = error
+        request.finished_at = now_utc()
+
+
+def request_node_cancellation(
+    execution_id: str,
+    node_id: str,
+    *,
+    idempotency_key: str | None = None,
+    reason: str | None = None,
+    timeout_seconds: float | None = None,
+) -> WorkflowCancellationRequest:
+    """Persist and apply an idempotent cancellation request."""
+    with _session() as session:
+        execution = _load(session, execution_id)
+        spec = dsl.load(execution.payload.get("spec") or {})
+        node = spec.by_id.get(node_id)
+        if node is None:
+            raise AppError(ErrorCode.NOT_FOUND, f"node {node_id} not found", status_code=404)
+        default_cancellable = node.kind in {"agent", "branch", "noop", "loop", "delay", "subflow"}
+        if not bool(node.get("cancellable", default_cancellable)):
+            raise AppError(
+                ErrorCode.CONFLICT,
+                f"node {node_id} is not cancellable because it may have external side effects",
+                status_code=409,
+            )
+        claim = session.get(WorkflowNodeClaim, (execution_id, node_id))
+        key = idempotency_key or f"cancel:{execution_id}:{node_id}:{claim.fence if claim else 0}"
+        existing = session.scalar(
+            select(WorkflowCancellationRequest).where(
+                WorkflowCancellationRequest.idempotency_key == key
+            )
+        )
+        if existing is not None and (
+            existing.execution_id != execution_id or existing.node_id != node_id
+        ):
+            raise AppError(
+                ErrorCode.CONFLICT,
+                "cancellation idempotency key is already bound to another node",
+                status_code=409,
+            )
+        if existing is not None and existing.status != "cancel_failed":
+            return existing
+        deadline = now_utc() + timedelta(
+            seconds=max(1.0, timeout_seconds or settings.workflow_cancel_timeout_seconds)
+        )
+        if existing is None:
+            request = WorkflowCancellationRequest(
+                tenant_id=execution.tenant_id,
+                execution_id=execution_id,
+                node_id=node_id,
+                idempotency_key=key,
+                status="cancel_requested",
+                attempts=1,
+                external_job_id=f"workflow-node:{execution_id}:{node_id}",
+                reason=reason,
+                deadline_at=deadline,
+            )
+            session.add(request)
+        else:
+            request = existing
+            request.status = "cancel_requested"
+            request.attempts += 1
+            request.reason = reason or request.reason
+            request.last_error = None
+            request.deadline_at = deadline
+            request.finished_at = None
+        session.flush()
+        if claim is not None and claim.owner:
+            claim.cancel_requested = True
+        else:
+            state = _node_state(execution)
+            current = state.get(node_id) or {}
+            execution_payload = dict(execution.payload or {})
+            waits = dict(execution_payload.get("waits") or {})
+            wait = dict(waits.get(node_id) or {})
+            legacy_key = next(
+                (
+                    key
+                    for key in ("approval", "form", "delay", "subflow")
+                    if (execution_payload.get(key) or {}).get("node_id") == node_id
+                ),
+                None,
+            )
+            if current.get("status", "").startswith("waiting_") or wait or legacy_key:
+                waits.pop(node_id, None)
+                if legacy_key:
+                    wait = dict(execution_payload.pop(legacy_key) or {})
+                child_id = wait.get("child_execution_id")
+                if child_id:
+                    child = session.get(WorkflowExecution, str(child_id))
+                    if child is not None and child.status not in TERMINAL:
+                        _fail(child, "node_cancelled", f"cancelled by parent node {node_id}")
+                execution_payload["waits"] = waits
+                execution.payload = execution_payload
+                state[node_id] = {"status": "cancelled", "port": "out", "reason": reason or "requested"}
+                _store_state(execution, state)
+                execution.status = STATUS_RUNNING
+                request.status = "cancelled"
+                request.finished_at = now_utc()
+            elif current.get("status") in {"cancelled", "failed", "succeeded", "skipped"}:
+                request.status = "cancelled" if current.get("status") == "cancelled" else "cancel_failed"
+                request.last_error = f"node already {current.get('status')}"
+                request.finished_at = now_utc()
+        _emit_outbox(
+            session,
+            execution,
+            "workflow.node.cancel_requested",
+            node_id=node_id,
+            payload={"request_id": request.id, "reason": reason},
         )
         session.commit()
+        session.refresh(request)
+        return request
 
 
 def advance_parallel(execution_id: str) -> dict[str, Any]:
@@ -631,7 +845,14 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
         waits = dict((execution.payload or {}).get("waits") or {})
         for node, result in zip(candidates, results, strict=True):
             lease = leases[node.id]
-            claim = session.get(WorkflowNodeClaim, (execution_id, node.id))
+            claim = session.scalar(
+                select(WorkflowNodeClaim)
+                .where(
+                    WorkflowNodeClaim.execution_id == execution_id,
+                    WorkflowNodeClaim.node_id == node.id,
+                )
+                .with_for_update()
+            )
             if claim is None or claim.owner != owner or claim.fence != lease[1]:
                 logger.warning(
                     "discarding stale workflow node result",
@@ -667,6 +888,7 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
                         "reason": "join_any_short_circuit",
                     }
                     _emit_outbox(session, execution, "workflow.node.cancelled", node_id=node.id)
+                    _finish_cancellation_requests(session, execution_id, node.id, "cancelled")
                     continue
                 status = "cancel_failed" if claim.cancel_requested else "failed"
                 state[node.id] = {"status": status, "port": "out", "error": code}
@@ -677,6 +899,14 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
                     node_id=node.id,
                     payload={"error_code": code},
                 )
+                if claim.cancel_requested:
+                    _finish_cancellation_requests(
+                        session,
+                        execution_id,
+                        node.id,
+                        "cancel_failed",
+                        error=code,
+                    )
                 if str(node.get("on_error") or failure_policy) == "fail_fast":
                     _store_state(execution, state)
                     _fail(execution, code, f"节点 {node.id}：{result}")
@@ -694,6 +924,14 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
                 "workflow.node.cancel_failed" if claim.cancel_requested else "workflow.node.succeeded",
                 node_id=node.id,
             )
+            if claim.cancel_requested:
+                _finish_cancellation_requests(
+                    session,
+                    execution_id,
+                    node.id,
+                    "cancel_failed",
+                    error="node completed before cancellation took effect",
+                )
             execution.node_outputs = {**(execution.node_outputs or {}), node.id: result.output}
         execution.current_node = None
         if waits:
@@ -930,6 +1168,20 @@ def approve(
 
 
 def _complete_node(execution: WorkflowExecution, node_id: str, output: dict[str, Any]) -> None:
+    session = object_session(execution)
+    if session is not None and session.get(WorkflowNodeResult, (execution.id, node_id)) is None:
+        session.add(
+            WorkflowNodeResult(
+                execution_id=execution.id,
+                node_id=node_id,
+                idempotency_key=f"workflow-node:{execution.id}:{node_id}",
+                tenant_id=execution.tenant_id,
+                fence=0,
+                status="succeeded",
+                port="out",
+                output=output,
+            )
+        )
     state = _node_state(execution)
     state[node_id] = {"status": "succeeded", "port": "out"}
     execution.node_outputs = {**(execution.node_outputs or {}), node_id: output}
@@ -1103,6 +1355,21 @@ def resume_waiting_subflows() -> int:
     return len(ids)
 
 
+def _publish_workflow_outbox_event(event: WorkflowOutboxEvent) -> None:
+    logger.info(
+        "workflow outbox event",
+        extra={
+            "fields": {
+                "event_id": event.id,
+                "event_type": event.event_type,
+                "execution_id": event.execution_id,
+                "node_id": event.node_id,
+            }
+        },
+    )
+    record_runtime_event(kind="workflow_outbox", status=event.event_type)
+
+
 def drain_workflow_outbox(limit: int = 100) -> int:
     """Publish committed workflow events; retries leave events pending for the next sweep."""
     with _session() as session:
@@ -1120,26 +1387,103 @@ def drain_workflow_outbox(limit: int = 100) -> int:
         )
         for event in events:
             try:
-                logger.info(
-                    "workflow outbox event",
-                    extra={
-                        "fields": {
-                            "event_id": event.id,
-                            "event_type": event.event_type,
-                            "execution_id": event.execution_id,
-                            "node_id": event.node_id,
-                        }
-                    },
-                )
-                record_runtime_event(kind="workflow_outbox", status=event.event_type)
+                _publish_workflow_outbox_event(event)
                 event.status = "published"
                 event.published_at = now_utc()
-            except Exception:
+                event.last_error = None
+            except Exception as exc:
                 event.attempts += 1
-                event.available_at = now_utc() + timedelta(seconds=min(300, 2 ** min(event.attempts, 8)))
+                event.last_error = str(exc)[:2000] or type(exc).__name__
+                if event.attempts >= max(1, settings.workflow_outbox_max_attempts):
+                    event.status = "dead_letter"
+                    event.dead_lettered_at = now_utc()
+                else:
+                    delay = min(
+                        max(1.0, settings.workflow_outbox_retry_max_seconds),
+                        max(0.1, settings.workflow_outbox_retry_base_seconds)
+                        * (2 ** max(0, event.attempts - 1)),
+                    )
+                    event.available_at = now_utc() + timedelta(seconds=delay)
                 logger.exception("workflow outbox publish failed")
         session.commit()
         return sum(event.status == "published" for event in events)
+
+
+def replay_outbox_event(event_id: str) -> WorkflowOutboxEvent:
+    with _session() as session:
+        event = session.get(WorkflowOutboxEvent, event_id)
+        if event is None:
+            raise AppError(ErrorCode.NOT_FOUND, "workflow outbox event not found", status_code=404)
+        if event.status != "dead_letter":
+            raise AppError(ErrorCode.CONFLICT, "only dead-letter events can be replayed", status_code=409)
+        event.status = "pending"
+        event.attempts = 0
+        event.available_at = now_utc()
+        event.dead_lettered_at = None
+        event.last_error = None
+        session.commit()
+        session.refresh(event)
+        return event
+
+
+def recover_expired_workflow_leases(limit: int = 100) -> int:
+    """Resume executions whose worker disappeared after its node lease expired."""
+    with _session() as session:
+        execution_ids = list(
+            session.scalars(
+                select(WorkflowNodeClaim.execution_id)
+                .join(WorkflowExecution, WorkflowExecution.id == WorkflowNodeClaim.execution_id)
+                .where(
+                    WorkflowNodeClaim.owner != "",
+                    WorkflowNodeClaim.lease_expires_at <= now_utc(),
+                    WorkflowExecution.status == STATUS_RUNNING,
+                )
+                .distinct()
+                .limit(max(1, min(limit, 500)))
+                .execution_options(**{INCLUDE_ALL_TENANTS: True})
+            ).all()
+        )
+    recovered = 0
+    for execution_id in execution_ids:
+        try:
+            run_to_completion(str(execution_id))
+            recovered += 1
+        except Exception:
+            logger.exception(
+                "expired workflow lease recovery failed",
+                extra={"fields": {"execution_id": execution_id}},
+            )
+    return recovered
+
+
+def expire_cancellation_requests(limit: int = 100) -> int:
+    """Fence timed-out workers and make an unconfirmed cancellation explicit."""
+    with _session() as session:
+        requests = list(
+            session.scalars(
+                select(WorkflowCancellationRequest)
+                .where(
+                    WorkflowCancellationRequest.status == "cancel_requested",
+                    WorkflowCancellationRequest.deadline_at <= now_utc(),
+                )
+                .limit(max(1, min(limit, 500)))
+                .with_for_update(skip_locked=True)
+                .execution_options(**{INCLUDE_ALL_TENANTS: True})
+            ).all()
+        )
+        for request in requests:
+            request.status = "cancel_failed"
+            request.last_error = "cancellation was not confirmed before its deadline"
+            request.finished_at = now_utc()
+            claim = session.get(WorkflowNodeClaim, (request.execution_id, request.node_id))
+            if claim is not None:
+                claim.owner = ""
+                claim.fence += 1
+                claim.cancel_requested = True
+                claim.lease_expires_at = now_utc()
+                claim.heartbeat_at = now_utc()
+        session.commit()
+        return len(requests)
 
 
 async def maintenance_loop() -> None:
@@ -1156,6 +1500,8 @@ async def maintenance_loop() -> None:
                 if leader:
                     resume_due_delays()
                     resume_waiting_subflows()
+                    expire_cancellation_requests()
+                    recover_expired_workflow_leases()
                     drain_workflow_outbox()
         except asyncio.CancelledError:
             raise

@@ -758,6 +758,20 @@ export function WorkflowsPanel({
                       render: (value) => value ?? "fail_fast",
                     },
                     {
+                      key: "cancellation",
+                      title: t("取消策略"),
+                      render: (_value, row) => {
+                        const policy = row as Record<string, unknown>;
+                        return policy.cancellable ? (
+                          <Tag color="green">{t("可取消")}</Tag>
+                        ) : (
+                          <Tooltip title={String(policy.side_effect_risk ?? t("外部副作用可能继续执行"))}>
+                            <Tag color="orange">{t("不可取消")}</Tag>
+                          </Tooltip>
+                        );
+                      },
+                    },
+                    {
                       key: "owner",
                       title: t("执行租约"),
                       dataIndex: "claim_owner",

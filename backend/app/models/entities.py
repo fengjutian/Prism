@@ -62,6 +62,7 @@ from app.models.memory import MemoryAnnotation as MemoryAnnotation
 from app.models.memory import MemoryToken as MemoryToken
 from app.models.scheduling import CronJob as CronJob
 from app.models.workflow import Workflow as Workflow
+from app.models.workflow import WorkflowCancellationRequest as WorkflowCancellationRequest
 from app.models.workflow import WorkflowExecution as WorkflowExecution
 from app.models.workflow import WorkflowNodeClaim as WorkflowNodeClaim
 from app.models.workflow import WorkflowNodeResult as WorkflowNodeResult

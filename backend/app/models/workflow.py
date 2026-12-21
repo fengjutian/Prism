@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import TenantScoped, now_utc
@@ -88,11 +88,15 @@ class WorkflowNodeResult(TenantScoped):
     """Durable idempotency record written before a node result is merged into its execution."""
 
     __tablename__ = "workflow_node_results"
+    __table_args__ = (
+        Index("uq_workflow_node_results_idempotency_key", "idempotency_key", unique=True),
+    )
 
     execution_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("workflow_executions.id", ondelete="CASCADE"), primary_key=True
     )
     node_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     fence: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="succeeded")
     port: Mapped[str] = mapped_column(String(40), nullable=False, default="out")
@@ -120,3 +124,33 @@ class WorkflowOutboxEvent(TenantScoped):
     available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    dead_lettered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class WorkflowCancellationRequest(TenantScoped):
+    """Durable, idempotent cancellation request for a running or waiting node."""
+
+    __tablename__ = "workflow_cancellation_requests"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "idempotency_key",
+            name="uq_workflow_cancellation_tenant_idempotency",
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    execution_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("workflow_executions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    node_id: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    idempotency_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="cancel_requested", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    external_job_id: Mapped[str | None] = mapped_column(String(160), nullable=True, index=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
+    deadline_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

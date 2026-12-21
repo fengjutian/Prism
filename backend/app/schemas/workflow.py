@@ -110,5 +110,43 @@ class WorkflowFormCreate(BaseModel):
     token: str | None = Field(default=None, max_length=120)
 
 
+class WorkflowCancellationCreate(BaseModel):
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=200)
+    reason: str | None = Field(default=None, max_length=1000)
+    timeout_seconds: float | None = Field(default=None, ge=1, le=3600)
+
+
+class WorkflowCancellationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    execution_id: str
+    node_id: str
+    idempotency_key: str
+    status: str
+    attempts: int
+    external_job_id: str | None = None
+    reason: str | None = None
+    last_error: str | None = None
+    requested_at: UtcDatetime
+    deadline_at: UtcDatetime
+    finished_at: UtcDatetime | None = None
+
+
+class WorkflowOutboxEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    execution_id: str
+    node_id: str | None = None
+    event_type: str
+    payload: dict[str, Any]
+    status: str
+    attempts: int
+    available_at: UtcDatetime
+    created_at: UtcDatetime
+    published_at: UtcDatetime | None = None
+    dead_lettered_at: UtcDatetime | None = None
+    last_error: str | None = None
+
+
 class WorkflowDiagramRead(BaseModel):
     mermaid: str

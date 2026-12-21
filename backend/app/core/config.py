@@ -478,6 +478,10 @@ class Settings(BaseSettings):
     workflow_delay_sweep_tick_seconds: float = 5.0
     workflow_node_lease_seconds: float = 60.0
     workflow_node_heartbeat_seconds: float = 15.0
+    workflow_outbox_max_attempts: int = 8
+    workflow_outbox_retry_base_seconds: float = 2.0
+    workflow_outbox_retry_max_seconds: float = 300.0
+    workflow_cancel_timeout_seconds: float = 30.0
     # ---- 审计哈希链的外部锚定 ----
     # 默认关闭：锚定会写外部介质，不应在开发/测试里隐式发生。
     audit_anchor_enabled: bool = False
