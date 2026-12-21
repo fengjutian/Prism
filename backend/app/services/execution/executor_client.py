@@ -28,6 +28,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -79,6 +80,7 @@ class ExecutorRun:
     duration_ms: int
     artifacts: list[ExecutorArtifact]
     workspace_dir: Path
+    job_id: str = ""
 
 
 def _is_binary_flag(value: Any) -> bool | None:

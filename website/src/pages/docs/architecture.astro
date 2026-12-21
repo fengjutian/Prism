@@ -8,6 +8,7 @@ const sections = [
   { id: 'structure', label: '总体结构' },
   { id: 'modules', label: '模块边界' },
   { id: 'runtime', label: '运行时流程' },
+  { id: 'harness', label: 'Agent Harness' },
   { id: 'protocols', label: '协议' },
   { id: 'deployment', label: '部署演进' },
   { id: 'status', label: '实现状态' },
@@ -37,6 +38,36 @@ const pipeline = `validate agent & conversation
   → feed result back
   → finish or continue
   → persist events & result`;
+
+const harnessLayers = `Browser / API / SSE
+        │
+AgentRuntime.respond / respond_stream / resume
+        │  HarnessRun(runtime, db, state)
+Adapter  backend/app/services/agents/agent_harness.py
+  _ModelPort   Gateway.stream        → ModelPort
+  _ToolPort    run_tool / _run_tool  → ToolPort
+  _Hooks       trim / budget / limits → Hooks
+  ORM → RunContext; loop events → SSE frames
+        │  import（单向）
+Kernel   backend/app/harness/  (stdlib only)
+  RunContext · ModelPort / ToolPort · Hooks
+  Events · LoopConfig · agent_loop()`;
+
+const harnessTurn = `for each turn:
+  check duration limit
+  hooks.prepare_request(ctx)          # trim / inject
+  model.stream(...)                   # text / reasoning deltas
+  hooks.budget_exhausted(ctx)         # soft token budget
+  if no tool_calls:
+      hooks.finish_turn → "end" | "continue"
+  else:
+      hooks.before_tool_call
+      tools.invoke(call)
+      hooks.after_tool_call
+      append assistant + tool messages
+      hooks.after_tools               # whole-batch work
+hooks.on_finish(ctx, result)          # persist BEFORE RunFinished
+yield RunFinished(result)`;
 ---
 
 <DocPageLayout
@@ -100,6 +131,37 @@ const pipeline = `validate agent & conversation
     <CodeBlock lang="text" title="agent runtime" code={pipeline} />
     <p>模型只能提出调用请求，不能授予自己权限。工具调用循环受 <code>MAX_TOOL_ITERATIONS</code> 限制；未放行的工具不会出现在模型可见的工具列表里。</p>
     <p>自 V0.3 起，<code>execution_type=executor</code> 的工具在隔离容器中执行，产物落在 <code>ARTIFACT_DIR/&lt;tenant&gt;/&lt;invocation_id&gt;/</code>，并在写盘后重新校验路径与哈希。</p>
+  </section>
+
+  <section id="harness">
+    <h2>Agent Harness</h2>
+    <p>Agent Harness 是把「模型 ⇄ 工具」循环从 <code>AgentRuntime</code> 里抽出来的内核：一条 async generator 主循环、两个 Protocol 端口、一组钩子和一条事件流。内核在 <code>backend/app/harness/</code>，零平台依赖，只 import 标准库；平台接线在 <code>backend/app/services/agents/agent_harness.py</code>。依赖是单向的——平台 import harness，harness 不知道平台存在。</p>
+    <CodeBlock lang="text" title="harness layers" code={harnessLayers} />
+    <p>循环本身只处理「模型 ⇄ 工具」的调度；ORM、模型网关、治理策略、审批与 SSE 都留在适配层。流式与非流式消费的是<strong>同一条</strong> <code>agent_loop()</code>：<code>run()</code> 只等到 <code>RunFinished</code>，<code>stream()</code> 把每个事件翻译成 SSE 帧。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>抽象</th><th>位置</th><th>职责</th></tr></thead>
+        <tbody>
+          <tr><td><code>RunContext</code></td><td><code>harness/context.py</code></td><td>一次运行的可变状态：消息、工具声明、轮次，以及上层自用的 <code>data</code> 口袋</td></tr>
+          <tr><td><code>ModelPort</code></td><td><code>harness/ports.py</code></td><td>永远流式的模型端口，产出文本 / 思考增量与完整回复</td></tr>
+          <tr><td><code>ToolPort</code></td><td><code>harness/ports.py</code></td><td>一次调用返回一个结果；审批挂起用 <code>ToolApprovalInterrupt</code> 表达</td></tr>
+          <tr><td><code>Hooks</code></td><td><code>harness/hooks.py</code></td><td>循环内决策点：裁剪、预算、工具前后、收尾，全部有默认实现</td></tr>
+          <tr><td><code>Events</code></td><td><code>harness/events.py</code></td><td>循环唯一对外可见面：<code>TurnStarted</code>、<code>TextDelta</code>、<code>ToolFinished</code>、<code>RunFinished</code> 等</td></tr>
+          <tr><td><code>LoopConfig</code></td><td><code>harness/loop.py</code></td><td>依赖与上限：模型、工具、钩子、轮次、时长、工具次数、重复调用</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>一轮的运行过程如下：</p>
+    <CodeBlock lang="text" title="one harness turn" code={harnessTurn} />
+    <p>几条必须守住的约束：</p>
+    <ul>
+      <li><strong>事件是唯一出口</strong>：<code>on_finish</code>（落库、写事件、提交）在 <code>RunFinished</code> 之前 await 完，客户端收到 <code>completed</code> 时数据已经持久化。</li>
+      <li><strong>上限截断不算失败</strong>：时长 / 工具次数 / 重复调用触发时保留已有文本并追加一句说明，运行仍正常收尾，并单独发出 <code>run.limit_reached</code> 审计事件。</li>
+      <li><strong>工具调用必须成对</strong>：超出次数上限的调用不执行，但仍回一条 error 结果的 tool 消息，避免下一轮请求被上游拒绝。</li>
+      <li><strong>治理链不拆进钩子</strong>：Schema → Policy → 审批 → Audit 仍然完整地留在 <code>ToolGateway</code>，钩子只负责循环内部的决定。</li>
+      <li><strong>审批挂起</strong>通过 <code>ToolApprovalInterrupt</code> 中断循环、保存检查点；恢复时从 <code>start_turn</code> 续跑。</li>
+    </ul>
+    <p>需要改变行为时，优先覆盖对应的钩子（裁剪 / 预算 / 工具拦截 / 结果改写 / 收尾），而不是复制整条循环。内核没有平台 import，也可以整体搬到独立包。</p>
   </section>
 
   <section id="protocols">

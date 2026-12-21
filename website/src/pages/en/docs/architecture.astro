@@ -8,6 +8,7 @@ const sections = [
   { id: 'structure', label: 'Structure' },
   { id: 'modules', label: 'Module boundaries' },
   { id: 'runtime', label: 'Runtime flow' },
+  { id: 'harness', label: 'Agent Harness' },
   { id: 'protocols', label: 'Protocols' },
   { id: 'deployment', label: 'Deployment path' },
   { id: 'status', label: 'Implementation status' },
@@ -37,6 +38,36 @@ const pipeline = `validate agent & conversation
   → feed result back
   → finish or continue
   → persist events & result`;
+
+const harnessLayers = `Browser / API / SSE
+        │
+AgentRuntime.respond / respond_stream / resume
+        │  HarnessRun(runtime, db, state)
+Adapter  backend/app/services/agents/agent_harness.py
+  _ModelPort   Gateway.stream        → ModelPort
+  _ToolPort    run_tool / _run_tool  → ToolPort
+  _Hooks       trim / budget / limits → Hooks
+  ORM → RunContext; loop events → SSE frames
+        │  import (one way)
+Kernel   backend/app/harness/  (stdlib only)
+  RunContext · ModelPort / ToolPort · Hooks
+  Events · LoopConfig · agent_loop()`;
+
+const harnessTurn = `for each turn:
+  check duration limit
+  hooks.prepare_request(ctx)          # trim / inject
+  model.stream(...)                   # text / reasoning deltas
+  hooks.budget_exhausted(ctx)         # soft token budget
+  if no tool_calls:
+      hooks.finish_turn → "end" | "continue"
+  else:
+      hooks.before_tool_call
+      tools.invoke(call)
+      hooks.after_tool_call
+      append assistant + tool messages
+      hooks.after_tools               # whole-batch work
+hooks.on_finish(ctx, result)          # persist BEFORE RunFinished
+yield RunFinished(result)`;
 ---
 
 <DocPageLayout
@@ -100,6 +131,37 @@ const pipeline = `validate agent & conversation
     <CodeBlock lang="text" title="agent runtime" code={pipeline} />
     <p>The model can only propose a call — it can never grant itself permission. The tool loop is bounded by <code>MAX_TOOL_ITERATIONS</code>, and tools without an allow rule are not even included in the list the model sees.</p>
     <p>Since V0.3, tools with <code>execution_type=executor</code> run in isolated containers. Artifacts land in <code>ARTIFACT_DIR/&lt;tenant&gt;/&lt;invocation_id&gt;/</code> and are re-validated for path and hash after being written.</p>
+  </section>
+
+  <section id="harness">
+    <h2>Agent Harness</h2>
+    <p>The Agent Harness is the core that pulls the model ⇄ tool loop out of <code>AgentRuntime</code>: one async-generator loop, two Protocol ports, a set of hooks and an event stream. The kernel lives in <code>backend/app/harness/</code> and has no platform imports — it only uses the standard library. The adapter lives in <code>backend/app/services/agents/agent_harness.py</code>. The dependency is one-way: the platform imports the harness, the harness does not know the platform exists.</p>
+    <CodeBlock lang="text" title="harness layers" code={harnessLayers} />
+    <p>The loop only schedules model ⇄ tool interaction. ORM access, the model gateway, policy, approvals and SSE stay in the adapter. Streaming and non-streaming consumers consume the <strong>same</strong> <code>agent_loop()</code>: <code>run()</code> waits for <code>RunFinished</code>; <code>stream()</code> translates each event into an SSE frame.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Abstraction</th><th>Location</th><th>Responsibility</th></tr></thead>
+        <tbody>
+          <tr><td><code>RunContext</code></td><td><code>harness/context.py</code></td><td>Mutable state for one run: messages, tool specs, turn counters and a <code>data</code> bag owned by the caller</td></tr>
+          <tr><td><code>ModelPort</code></td><td><code>harness/ports.py</code></td><td>Always-streaming model port producing text / reasoning deltas and the complete reply</td></tr>
+          <tr><td><code>ToolPort</code></td><td><code>harness/ports.py</code></td><td>One result per call; approval suspension is expressed with <code>ToolApprovalInterrupt</code></td></tr>
+          <tr><td><code>Hooks</code></td><td><code>harness/hooks.py</code></td><td>In-loop decisions: trimming, budget, before/after tools, finalization — all with defaults</td></tr>
+          <tr><td><code>Events</code></td><td><code>harness/events.py</code></td><td>The loop's only external surface: <code>TurnStarted</code>, <code>TextDelta</code>, <code>ToolFinished</code>, <code>RunFinished</code>, …</td></tr>
+          <tr><td><code>LoopConfig</code></td><td><code>harness/loop.py</code></td><td>Dependencies and limits: model, tools, hooks, turns, duration, tool calls, repeated calls</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>One turn runs like this:</p>
+    <CodeBlock lang="text" title="one harness turn" code={harnessTurn} />
+    <p>Constraints that must hold:</p>
+    <ul>
+      <li><strong>Events are the only exit</strong>: <code>on_finish</code> (persist, record events, commit) is awaited before <code>RunFinished</code>, so data is durable when the client receives <code>completed</code>.</li>
+      <li><strong>A limit stop is not a failure</strong>: duration, tool-call count and repeated-call limits keep the existing text, append an explanation and still finish normally, with a separate <code>run.limit_reached</code> audit event.</li>
+      <li><strong>Tool calls stay paired</strong>: a call over the budget is not executed but still returns an error tool message, so the next request is not rejected by the provider.</li>
+      <li><strong>Governance stays out of hooks</strong>: schema → policy → approval → audit remains entirely in <code>ToolGateway</code>; hooks only make in-loop decisions.</li>
+      <li><strong>Approval suspension</strong> raises <code>ToolApprovalInterrupt</code>, saves a checkpoint and resumes from <code>start_turn</code>.</li>
+    </ul>
+    <p>To change behavior, override the matching hook (trim / budget / tool interception / result rewriting / finalization) instead of copying the loop. With no platform imports, the kernel can also be moved into a standalone package.</p>
   </section>
 
   <section id="protocols">

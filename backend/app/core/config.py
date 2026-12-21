@@ -769,6 +769,9 @@ class Settings(BaseSettings):
     executor_egress_allowlist: str = ""
     # allowlist 模式下的出口代理地址，形如 http://host:port。
     executor_network_proxy: str = ""
+    # Pre-created isolated Docker network containing only the egress proxy.
+    # Required for allowlist mode so workloads cannot bypass HTTP_PROXY via bridge networking.
+    executor_egress_network: str = ""
     # 产物落盘根目录（按租户 / 调用 id 分目录）。
     artifact_dir: str = "./artifacts"
     # 存储后端名：local（默认，行为与抽象化之前逐字节一致）
