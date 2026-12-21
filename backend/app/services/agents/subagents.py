@@ -37,6 +37,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Conversation, Message, Run, RunCost, RunEvent, ToolDefinition
+from app.services.agents.distributed_slots import DistributedSlot
 from app.services.agents.subagent_quality import (
     assess_subagent_delivery,
     build_independent_review_task,
@@ -231,12 +232,19 @@ async def run_subagent_batch(
     async def worker(index: int, task: dict[str, Any]) -> dict[str, Any]:
         async with semaphore:
             try:
-                with SessionLocal() as child_db:
-                    result = await asyncio.wait_for(
-                        run_subagent(child_db, arguments=task, parent_run_id=parent_run_id),
-                        timeout=task_timeout,
-                    )
-                    child_db.commit()
+                slot_key = str(policy.get("team_id") or f"batch:{parent_run_id}")
+                async with DistributedSlot(
+                    slot_key,
+                    limit=concurrency,
+                    ttl_seconds=task_timeout + 30,
+                    wait_seconds=min(task_timeout, total_timeout),
+                ):
+                    with SessionLocal() as child_db:
+                        result = await asyncio.wait_for(
+                            run_subagent(child_db, arguments=task, parent_run_id=parent_run_id),
+                            timeout=task_timeout,
+                        )
+                        child_db.commit()
                 return {"index": index, "status": "succeeded", "result": result}
             except TimeoutError:
                 return {"index": index, "status": "failed", "error_code": "subagent_timeout"}

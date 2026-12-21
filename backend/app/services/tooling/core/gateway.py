@@ -367,6 +367,7 @@ class ToolGateway:
                             arguments = {
                                 **arguments,
                                 "_team_policy": {
+                                    "team_id": team.id,
                                     "max_concurrency": team.max_concurrency,
                                     "max_runs": team.max_runs_per_batch,
                                     "token_budget": team.token_budget_per_batch,
