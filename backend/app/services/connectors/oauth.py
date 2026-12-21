@@ -40,7 +40,7 @@ STATE_VERSION = 1
 # 测试注入点：回调端点没法把 transport 一路传进来，所以留一个模块级覆盖。
 # 生产恒为 None —— 与 core/oidc.py 的 `set_jwks_transport` 是同一套做法。
 _transport_override: httpx.AsyncBaseTransport | None = None
-_metadata_cache: dict[str, "OAuthMetadata"] = {}
+_metadata_cache: dict[str, OAuthMetadata] = {}
 
 
 def set_oauth_transport(transport: httpx.AsyncBaseTransport | None) -> None:
@@ -180,7 +180,10 @@ def _protected_resource_metadata_urls(mcp_url: str) -> tuple[str, ...]:
 
 async def _json_document(url: str, *, transport: httpx.AsyncBaseTransport | None = None) -> dict[str, Any]:
     async with httpx.AsyncClient(timeout=10, transport=_transport(transport)) as http:
-        response = await http.get(_public_https_url(url, field="metadata_url"), headers={"Accept": "application/json"})
+        response = await http.get(
+            _public_https_url(url, field="metadata_url"),
+            headers={"Accept": "application/json"},
+        )
     response.raise_for_status()
     payload = response.json()
     if not isinstance(payload, dict):
@@ -202,7 +205,8 @@ async def discover_oauth_metadata(
     if cached is not None:
         return cached
 
-    issuer = entry.oauth_issuer.strip()
+    declared_issuer = entry.oauth_issuer.strip()
+    issuer = declared_issuer
     resource = entry.oauth_resource.strip() or entry.mcp_url
     for metadata_url in _protected_resource_metadata_urls(resource):
         try:
@@ -211,13 +215,19 @@ async def discover_oauth_metadata(
             continue
         servers = protected.get("authorization_servers")
         if isinstance(servers, list) and servers and isinstance(servers[0], str):
-            issuer = servers[0].strip()
+            discovered_issuer = servers[0].strip()
+            if declared_issuer and discovered_issuer.rstrip("/") != declared_issuer.rstrip("/"):
+                raise ValueError("protected-resource metadata issuer does not match the catalog")
+            issuer = discovered_issuer
             break
     if not issuer:
         raise ValueError(f"connector {entry.kind} did not declare or publish an OAuth issuer")
 
     issuer = _public_https_url(issuer, field="issuer").rstrip("/")
     raw = await _json_document(_authorization_metadata_url(issuer), transport=transport)
+    metadata_issuer = str(raw.get("issuer") or "").strip().rstrip("/")
+    if metadata_issuer and metadata_issuer != issuer:
+        raise ValueError("authorization-server metadata issuer does not match the requested issuer")
     authorization_endpoint = _public_https_url(
         str(raw.get("authorization_endpoint") or ""), field="authorization_endpoint"
     )
