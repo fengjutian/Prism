@@ -21,6 +21,7 @@ from app.services.backup.scheduler import scheduler_loop as backup_scheduler_loo
 from app.services.bridge.manager import get_bridge_manager
 from app.services.browser.sessions import close_all as close_browser_sessions
 from app.services.crawler import runner as crawler_runner
+from app.services.execution.executor_jobs import executor_job_worker_loop
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.terminal_sessions import terminal_session_sweep_loop
 from app.services.governance.approvals import approval_sweep_loop
@@ -191,6 +192,8 @@ async def background_tasks(*, maintenance: bool, sessions: bool = False):
             tasks.append(asyncio.create_task(retention_loop(), name="retention_loop"))
         if maintenance and settings.model_download_worker_enabled:
             tasks.append(asyncio.create_task(model_download_worker_loop(), name="model_download_worker_loop"))
+        if maintenance and settings.executor_job_worker_enabled:
+            tasks.append(asyncio.create_task(executor_job_worker_loop(), name="executor_job_worker_loop"))
         if maintenance:
             tasks.append(asyncio.create_task(proactive_loop(), name="proactive_loop"))
         if (

@@ -1550,6 +1550,30 @@ class ModelDownloadJob(TenantScoped):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class ExecutorJob(TenantScoped):
+    """持久化沙箱任务；worker 通过 owner + lease 防止多副本重复执行。"""
+
+    __tablename__ = "executor_jobs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="queued", index=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    error_code: Mapped[str] = mapped_column(String(80), nullable=False, default="", server_default="")
+    error: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    disconnect_policy: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="continue", server_default="continue"
+    )
+    owner: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="", index=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class RuntimeSetting(TenantScoped):
     """租户级运行时配置（界面可改，不必重启即生效）。
 

@@ -111,6 +111,11 @@ async fn main() -> ExitCode {
             format!("沙箱后端 {} 不可用：{reason}", backend.name()),
         );
     }
+    if backend.container().is_some() {
+        if let Err(reason) = docker::validate_daemon_security() {
+            return emit_rejected("sandbox_unavailable", reason);
+        }
+    }
 
     let name = docker::container_name_for(&job.job_id);
     let sink = docker::shared_sink(Box::new(StdoutSink {

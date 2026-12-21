@@ -772,6 +772,14 @@ class Settings(BaseSettings):
     # Pre-created isolated Docker network containing only the egress proxy.
     # Required for allowlist mode so workloads cannot bypass HTTP_PROXY via bridge networking.
     executor_egress_network: str = ""
+    # 持久化 executor 任务队列。同步 ExecutorClient API 保持兼容；该队列供长任务和
+    # 客户端断线后继续执行使用。
+    executor_job_worker_enabled: bool = False
+    executor_job_worker_tick_seconds: float = 1.0
+    executor_job_lease_seconds: float = 30.0
+    executor_job_heartbeat_seconds: float = 5.0
+    executor_job_cleanup_seconds: float = 60.0
+    executor_job_max_attempts: int = 3
     # 产物落盘根目录（按租户 / 调用 id 分目录）。
     artifact_dir: str = "./artifacts"
     # 存储后端名：local（默认，行为与抽象化之前逐字节一致）

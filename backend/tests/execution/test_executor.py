@@ -371,6 +371,8 @@ def _configure_real_binary(monkeypatch, mode: str = "success") -> None:
         f'"{Path(sys.executable).as_posix()}" "{FAKE_DOCKER.as_posix()}"',
     )
     monkeypatch.setenv("FAKE_DOCKER_MODE", mode)
+    # 假 docker 没有 daemon info；rootless fail-closed 由 Rust 单测覆盖。
+    monkeypatch.setenv("AGENT_EXECUTOR_REQUIRE_ROOTLESS", "false")
 
 
 @pytest.mark.skipif(not RUST_BINARY.exists(), reason="agent-executor 未构建（cargo build）")

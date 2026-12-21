@@ -72,3 +72,6 @@ certs/
 
 # 本地测试/调试日志，不进仓库
 *.log
+
+# Local database backups before migrations
+/backend/agent_platform.before-*.sqlite3

@@ -38,6 +38,7 @@ from app.api.v1.conversations.conversation_version import router as conversation
 from app.api.v1.conversations.slash import router as slash_router
 from app.api.v1.crawler import router as crawler_router
 from app.api.v1.execution.cron import router as cron_router
+from app.api.v1.execution.executor_jobs import router as executor_jobs_router
 from app.api.v1.execution.git import router as git_router
 from app.api.v1.execution.run import router as run_router
 from app.api.v1.execution.run_checkpoints import router as run_checkpoints_router
@@ -162,6 +163,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(workflow_definitions_router)
     app.include_router(workflow_executions_router)
     app.include_router(cron_router)
+    app.include_router(executor_jobs_router)
     app.include_router(slash_router)
     app.include_router(terminal_router)
     app.include_router(terminal_sessions_router)

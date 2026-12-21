@@ -141,6 +141,40 @@ pub fn docker_command() -> Vec<String> {
     split_command(&raw)
 }
 
+fn env_bool(name: &str, default: bool) -> bool {
+    std::env::var(name).map_or(default, |value| {
+        matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        )
+    })
+}
+
+fn daemon_reports_rootless(output: &[u8]) -> bool {
+    String::from_utf8_lossy(output)
+        .to_ascii_lowercase()
+        .contains("rootless")
+}
+
+/// Enforce a rootless daemon when requested by deployment policy.
+pub fn validate_daemon_security() -> Result<(), String> {
+    if !env_bool("AGENT_EXECUTOR_REQUIRE_ROOTLESS", true) {
+        return Ok(());
+    }
+    let docker = docker_command();
+    let output = std::process::Command::new(&docker[0])
+        .args(&docker[1..])
+        .args(["info", "--format", "{{json .SecurityOptions}}"])
+        .output()
+        .map_err(|err| format!("无法检查容器运行时 rootless 状态: {err}"))?;
+    if !output.status.success() || !daemon_reports_rootless(&output.stdout) {
+        return Err(
+            "执行器策略要求 rootless Docker/Podman，但运行时未报告 rootless 安全选项".to_string(),
+        );
+    }
+    Ok(())
+}
+
 /// 极简命令拆分：支持单/双引号，够覆盖路径里带空格的场景。
 fn split_command(raw: &str) -> Vec<String> {
     let mut parts = Vec::new();
@@ -236,12 +270,22 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
     }
     args.extend([
         "--read-only".into(),
+        "--ipc".into(),
+        "none".into(),
+        "--shm-size".into(),
+        "16m".into(),
         "--tmpfs".into(),
         "/tmp:rw,nosuid,nodev,size=64m,mode=1777".into(),
         "--cap-drop".into(),
         "ALL".into(),
         "--security-opt".into(),
-        "no-new-privileges".into(),
+        "no-new-privileges=true".into(),
+        "--security-opt".into(),
+        "seccomp=builtin".into(),
+        "--ulimit".into(),
+        "core=0:0".into(),
+        "--ulimit".into(),
+        "nofile=1024:1024".into(),
         "--pids-limit".into(),
         job.pids_limit.to_string(),
         "--memory".into(),
@@ -271,6 +315,34 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
                 .saturating_add(KILL_TIMEOUT.as_secs())
         ),
     ]);
+    if let Ok(profile) = std::env::var("AGENT_EXECUTOR_APPARMOR_PROFILE") {
+        let profile = profile.trim();
+        if !profile.is_empty() && profile != "unconfined" {
+            args.push("--security-opt".into());
+            args.push(format!("apparmor={profile}"));
+        }
+    }
+    if let Ok(label) = std::env::var("AGENT_EXECUTOR_SELINUX_LABEL") {
+        let label = label.trim();
+        if !label.is_empty() && label != "disable" {
+            args.push("--security-opt".into());
+            args.push(format!("label={label}"));
+        }
+    }
+    if let Ok(size) = std::env::var("AGENT_EXECUTOR_STORAGE_SIZE") {
+        let size = size.trim();
+        if !size.is_empty() {
+            args.push("--storage-opt".into());
+            args.push(format!("size={size}"));
+        }
+    }
+    if let Ok(weight) = std::env::var("AGENT_EXECUTOR_BLKIO_WEIGHT") {
+        let weight = weight.trim();
+        if !weight.is_empty() {
+            args.push("--blkio-weight".into());
+            args.push(weight.to_string());
+        }
+    }
     // allowlist 模式：让容器内的 HTTP(S) 客户端走出口代理。
     // 不设 NO_PROXY——容器里没有需要绕过的内网地址。
     if job.network.mode == "allowlist" {
@@ -285,11 +357,14 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
     // 输入文件以**只读**方式挂到 /workspace 下。放在 workspace 挂载之后，
     // 更具体的路径才会覆盖同名路径（Docker 按出现顺序处理挂载）。
     args.push("-v".into());
-    args.push(format!("{}:/workspace:rw", mount_path(&job.workspace)));
+    args.push(format!(
+        "{}:/workspace:rw,rprivate",
+        mount_path(&job.workspace)
+    ));
     for item in &job.inputs {
         args.push("-v".into());
         args.push(format!(
-            "{}:/workspace/{}:ro",
+            "{}:/workspace/{}:ro,rprivate",
             mount_path(Path::new(&item.source)),
             item.target
         ));
@@ -838,6 +913,15 @@ mod tests {
     }
 
     #[test]
+    fn rootless_detection_is_fail_closed() {
+        assert!(daemon_reports_rootless(
+            br#"["name=seccomp","name=rootless"]"#
+        ));
+        assert!(!daemon_reports_rootless(br#"["name=seccomp"]"#));
+        assert!(!daemon_reports_rootless(b""));
+    }
+
+    #[test]
     fn container_args_include_recovery_labels_and_isolated_network() {
         let mut job = job();
         job.network = NetworkPolicy {
@@ -893,7 +977,11 @@ mod tests {
             "--network none",
             "--read-only",
             "--cap-drop ALL",
-            "--security-opt no-new-privileges",
+            "--security-opt no-new-privileges=true",
+            "--security-opt seccomp=builtin",
+            "--ipc none",
+            "--ulimit core=0:0",
+            "--ulimit nofile=1024:1024",
             "--pids-limit 128",
             "--memory 512m",
             "--memory-swap 512m",
@@ -910,7 +998,10 @@ mod tests {
     fn build_args_mounts_only_workspace_and_keeps_argv_order() {
         let args = build_args(&job(), "agent-exec-test");
         let volume = args.iter().position(|arg| arg == "-v").expect("missing -v");
-        assert_eq!(args[volume + 1], "C:/tmp/agent-workspace:/workspace:rw");
+        assert_eq!(
+            args[volume + 1],
+            "C:/tmp/agent-workspace:/workspace:rw,rprivate"
+        );
         // image 之后紧跟 argv，Docker 不会再把它们当选项解析
         let image = args
             .iter()
@@ -931,13 +1022,13 @@ mod tests {
 
         // 输入文件必须只读挂载，且落在 /workspace 下
         assert!(
-            joined.contains("C:/data/report.csv:/workspace/input/report.csv:ro"),
+            joined.contains("C:/data/report.csv:/workspace/input/report.csv:ro,rprivate"),
             "input mount missing: {joined}"
         );
         // 不能出现可写挂载
         assert!(!joined.contains(":/workspace/input/report.csv:rw"));
         // workspace 仍是可写的（产物要写进去）
-        assert!(joined.contains("C:/tmp/agent-workspace:/workspace:rw"));
+        assert!(joined.contains("C:/tmp/agent-workspace:/workspace:rw,rprivate"));
         // 只挂这一个输入，不该出现宿主机目录
         assert!(!joined.contains("docker.sock"));
     }
@@ -996,7 +1087,8 @@ mod tests {
         for flag in [
             "--read-only",
             "--cap-drop ALL",
-            "--security-opt no-new-privileges",
+            "--security-opt no-new-privileges=true",
+            "--security-opt seccomp=builtin",
         ] {
             assert!(joined.contains(flag), "missing {flag}: {joined}");
         }
