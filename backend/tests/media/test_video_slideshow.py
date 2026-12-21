@@ -54,7 +54,7 @@ def test_pptx_pages_are_rendered_to_png(tmp_path: Path):
         slide.shapes.title.text = f"第 {index + 1} 页"
         slide.placeholders[1].text_frame.text = "正文"
     source = tmp_path / "deck.pptx"
-    deck.save(source)
+    deck.save(str(source))
 
     pages = video.render_pptx_pages(source, tmp_path / "rendered")
 
@@ -81,7 +81,7 @@ def test_video_slideshow_tool_accepts_pptx_artifact(tmp_path: Path):
         slide = deck.slides.add_slide(deck.slide_layouts[1])
         slide.shapes.title.text = f"第 {index + 1} 页"
     source = tmp_path / "deck.pptx"
-    deck.save(source)
+    deck.save(str(source))
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
 
     with SessionLocal() as db:

@@ -6,11 +6,12 @@ from io import BytesIO
 
 import docx
 import pytest
+from docx.document import Document as DocumentObject
 
 from app.services.artifacts.document_diff import section_diff
 
 
-def _docx() -> docx.Document:
+def _docx() -> DocumentObject:
     document = docx.Document()
     document.add_heading("第一章 背景", level=1)
     document.add_paragraph("项目背景说明。")
@@ -22,7 +23,7 @@ def _docx() -> docx.Document:
     return document
 
 
-def _bytes(document: docx.Document) -> bytes:
+def _bytes(document: DocumentObject) -> bytes:
     buffer = BytesIO()
     document.save(buffer)
     return buffer.getvalue()

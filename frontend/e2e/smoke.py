@@ -69,10 +69,15 @@ def main() -> int:
         page.goto(BASE, wait_until="networkidle")
 
         # ---- 1. 登录 ----
-        assert page.locator('input[aria-label="用户名"]').count() == 1, "应显示用户名输入框"
+        # 使用浏览器登录语义定位输入框，避免把翻译后的可访问性文案当成功能契约。
+        # 首屏截图放在断言前，CI 失败时也能保留实际页面状态。
+        username_input = page.locator('input[autocomplete="username"]')
+        password_input = page.locator('input[autocomplete="current-password"]')
         page.screenshot(path=str(shots / "00-gate.png"))
-        page.fill('input[aria-label="用户名"]', USERNAME)
-        page.fill('input[aria-label="密码"]', PASSWORD)
+        username_input.wait_for(timeout=15000)
+        password_input.wait_for(timeout=15000)
+        username_input.fill(USERNAME)
+        password_input.fill(PASSWORD)
         page.get_by_role("button", name="登录", exact=True).click()
         page.wait_for_selector(".sidebar", timeout=15000)
         print("[ok] 用户名密码登录")

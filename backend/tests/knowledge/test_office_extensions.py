@@ -21,7 +21,8 @@ class _FakeSheet:
     ncols = 2
 
     def cell_value(self, row: int, col: int) -> object:
-        return [["项目", "金额"], ["差旅", 1200]][row][col]
+        cells: tuple[tuple[object, ...], ...] = (("项目", "金额"), ("差旅", 1200))
+        return cells[row][col]
 
 
 class _FakeWorkbook:
