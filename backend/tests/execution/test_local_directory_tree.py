@@ -78,6 +78,41 @@ def test_directory_hint_tracks_grant_and_offered_tools(agent, folder, monkeypatc
         assert directory_messages(db, row.id, messages, names) is messages
 
 
+def test_directory_list_reaches_model_and_runs_in_granted_folder(client, agent, conversation, folder, monkeypatch):
+    from app.services.agents import agent_runtime
+    from app.services.model_providers.model_gateway import ModelReply, ToolCall
+
+    with SessionLocal() as db:
+        ensure_local_directory_tree_tools(db)
+        row = db.get(Agent, agent["id"])
+        row.local_directory_access = "read"
+        row.local_directory_grant_key = local_directory_grant_key(row.id)
+        row.directory_guard_enabled = True
+        db.commit()
+
+    requests = []
+
+    class Scripted:
+        async def generate(self, *, model, messages, tools=None):
+            requests.append((list(messages), tools))
+            if len(requests) == 1:
+                call = ToolCall(id="dir1", name=LIST_TOOL_NAME, arguments={"path": ".", "depth": 1})
+                return ModelReply(text="", tool_calls=(call,))
+            return ModelReply(text="完成")
+
+    monkeypatch.setattr(agent_runtime, "get_model_provider", lambda: Scripted())
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "本项目有哪些文件？"}
+    )
+    assert response.is_success, response.text
+    first, tools = requests[0]
+    assert LIST_TOOL_NAME in {tool["function"]["name"] for tool in tools}
+    assert "优先直接调用 local_directory.list" in first[0]["content"]
+    second, _ = requests[1]
+    assert second[0]["content"].count("当前授权工作目录") == 1
+    assert "blob.bin" in second[-1]["content"]
+
+
 def test_list_depth_walks_into_subdirectories(folder):
     result = list_local_directory({"path": "src", "depth": 2})
     paths = {entry["path"] for entry in result["entries"]}

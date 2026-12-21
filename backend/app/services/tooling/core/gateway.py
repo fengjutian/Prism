@@ -99,6 +99,7 @@ from app.services.tooling.core.offload import (
     read_slice,
 )
 from app.services.tooling.core.registry import ToolRegistry
+from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
     CREATE_TOOL_NAME,
     DOCUMENT_TOOL_NAME,
@@ -788,7 +789,9 @@ class ToolGateway:
                     ),
                     directory_grant_key=(
                         agent.local_directory_grant_key
-                        if tool_name in LOCAL_DIRECTORY_TOOLS and agent_id and agent is not None
+                        if agent_id and agent is not None and (
+                            tool_name in LOCAL_DIRECTORY_TOOLS or tool_name in TREE_TOOL_NAMES
+                        )
                         else None
                     ),
                     tool_config=(

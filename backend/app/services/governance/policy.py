@@ -31,7 +31,9 @@ DENY = "deny"
 ANY_TOOL = "*"
 # These browser actions use a managed profile and artifact storage. They
 # still require explicit policy authorization, like other browser tools.
-DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
+DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | TREE_TOOL_NAMES | {
+    "local_directory.read",
+    "local_directory.stat",
     "echo",
     "current_time",
     "desktop.backend_status",
