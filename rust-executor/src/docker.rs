@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tokio::process::Command;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::artifacts;
 use crate::protocol::{
@@ -158,6 +158,18 @@ fn daemon_reports_rootless(output: &[u8]) -> bool {
 
 /// Enforce a rootless daemon when requested by deployment policy.
 pub fn validate_daemon_security() -> Result<(), String> {
+    if std::env::var("AGENT_EXECUTOR_APPARMOR_PROFILE")
+        .ok()
+        .is_some_and(|value| value.trim() == "unconfined")
+    {
+        return Err("禁止使用 unconfined AppArmor profile".to_string());
+    }
+    if std::env::var("AGENT_EXECUTOR_SELINUX_LABEL")
+        .ok()
+        .is_some_and(|value| value.trim() == "disable")
+    {
+        return Err("禁止关闭 SELinux label confinement".to_string());
+    }
     if !env_bool("AGENT_EXECUTOR_REQUIRE_ROOTLESS", true) {
         return Ok(());
     }
@@ -343,6 +355,20 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
             args.push(weight.to_string());
         }
     }
+    for (environment, flag) in [
+        ("AGENT_EXECUTOR_DEVICE_READ_IOPS", "--device-read-iops"),
+        ("AGENT_EXECUTOR_DEVICE_WRITE_IOPS", "--device-write-iops"),
+        ("AGENT_EXECUTOR_DEVICE_READ_BPS", "--device-read-bps"),
+        ("AGENT_EXECUTOR_DEVICE_WRITE_BPS", "--device-write-bps"),
+    ] {
+        if let Ok(limit) = std::env::var(environment) {
+            let limit = limit.trim();
+            if !limit.is_empty() {
+                args.push(flag.into());
+                args.push(limit.to_string());
+            }
+        }
+    }
     // allowlist 模式：让容器内的 HTTP(S) 客户端走出口代理。
     // 不设 NO_PROXY——容器里没有需要绕过的内网地址。
     if job.network.mode == "allowlist" {
@@ -522,23 +548,78 @@ async fn execute(
         job.max_output_bytes,
     );
 
-    match timeout(job.timeout, child.wait()).await {
-        Ok(Ok(status)) => {
-            let _ = stdout_task.await;
-            let _ = stderr_task.await;
-            classify(status)
+    let started = Instant::now();
+    let max_workspace_bytes = env_u64("AGENT_EXECUTOR_MAX_WORKSPACE_BYTES", 512 * 1024 * 1024);
+    let max_workspace_files = env_u64("AGENT_EXECUTOR_MAX_WORKSPACE_FILES", 10_000);
+    let outcome = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break classify(status),
+            Ok(None) => {}
+            Err(err) => {
+                break Outcome::Rejected("executor_error", format!("等待 docker 退出失败: {err}"));
+            }
         }
-        Ok(Err(err)) => Outcome::Rejected("executor_error", format!("等待 docker 退出失败: {err}")),
-        Err(_) => {
+        if started.elapsed() >= job.timeout {
             kill_container(&docker, name).await;
             let _ = child.kill().await;
             let _ = timeout(Duration::from_secs(5), child.wait()).await;
-            // 管道在子进程退出后会自然关闭，读任务会自行结束。
-            let _ = stdout_task.await;
-            let _ = stderr_task.await;
-            Outcome::TimedOut
+            break Outcome::TimedOut;
+        }
+        let (bytes, files) = workspace_usage(&job.workspace);
+        if (max_workspace_bytes > 0 && bytes > max_workspace_bytes)
+            || (max_workspace_files > 0 && files > max_workspace_files)
+        {
+            kill_container(&docker, name).await;
+            let _ = child.kill().await;
+            let _ = timeout(Duration::from_secs(5), child.wait()).await;
+            break Outcome::Rejected(
+                "resource_limit",
+                format!(
+                    "workspace 配额超限: {bytes} bytes/{files} files（上限 {max_workspace_bytes}/{max_workspace_files}）"
+                ),
+            );
+        }
+        sleep(Duration::from_millis(250)).await;
+    };
+    let _ = stdout_task.await;
+    let _ = stderr_task.await;
+    outcome
+}
+
+fn env_u64(name: &str, default: u64) -> u64 {
+    std::env::var(name)
+        .ok()
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or(default)
+}
+
+fn workspace_usage(root: &Path) -> (u64, u64) {
+    let mut bytes = 0u64;
+    let mut files = 0u64;
+    let mut pending = vec![(root.to_path_buf(), 0usize)];
+    while let Some((dir, depth)) = pending.pop() {
+        if depth > 16 {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(metadata) = std::fs::symlink_metadata(entry.path()) else {
+                continue;
+            };
+            if metadata.file_type().is_symlink() {
+                continue;
+            }
+            if metadata.is_dir() {
+                pending.push((entry.path(), depth + 1));
+            } else if metadata.is_file() {
+                files = files.saturating_add(1);
+                bytes = bytes.saturating_add(metadata.len());
+            }
         }
     }
+    (bytes, files)
 }
 
 /// 启动一个读取管道的后台任务：把读到的内容写进快照文件，并（可选）送去流式日志。
@@ -919,6 +1000,19 @@ mod tests {
         ));
         assert!(!daemon_reports_rootless(br#"["name=seccomp"]"#));
         assert!(!daemon_reports_rootless(b""));
+    }
+
+    #[test]
+    fn workspace_usage_counts_regular_files_without_following_symlinks() {
+        let root = std::env::temp_dir().join(format!(
+            "agent-executor-workspace-quota-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::create_dir_all(root.join("nested")).unwrap();
+        std::fs::write(root.join("a.txt"), b"1234").unwrap();
+        std::fs::write(root.join("nested/b.txt"), b"56").unwrap();
+        assert_eq!(workspace_usage(&root), (6, 2));
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]

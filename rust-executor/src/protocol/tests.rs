@@ -188,6 +188,14 @@ fn rejects_missing_workspace() {
     assert!(req.into_job().is_err());
 }
 
+#[cfg(unix)]
+#[test]
+fn rejects_workspace_with_unix_socket() {
+    let dir = workspace();
+    let _listener = std::os::unix::net::UnixListener::bind(dir.join("host.sock")).unwrap();
+    assert!(request(&dir).into_job().is_err());
+}
+
 #[test]
 fn rejects_empty_argv() {
     let dir = workspace();

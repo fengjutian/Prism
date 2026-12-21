@@ -9,7 +9,7 @@
 //! `LogFrame`（NDJSON，每行一条），最后再写一条 `ExecutionResult`。
 //! Python 侧按行读，先到先处理。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -232,6 +232,7 @@ impl ExecutionRequest {
             Ok(_) => return Err(ProtocolError::new("workspace_dir 不是目录")),
             Err(err) => return Err(ProtocolError::new(format!("workspace_dir 不可用: {err}"))),
         }
+        check_workspace_special_files(&workspace)?;
 
         let user = match self.user {
             Some(user) => {
@@ -289,6 +290,40 @@ impl ExecutionRequest {
             sandbox: check_sandbox(self.sandbox)?,
         })
     }
+}
+
+#[cfg(unix)]
+fn check_workspace_special_files(root: &Path) -> Result<(), ProtocolError> {
+    use std::os::unix::fs::FileTypeExt;
+
+    let mut pending = vec![(root.to_path_buf(), 0usize)];
+    while let Some((dir, depth)) = pending.pop() {
+        if depth > 8 {
+            continue;
+        }
+        let entries = std::fs::read_dir(dir)
+            .map_err(|err| ProtocolError::new(format!("无法检查 workspace: {err}")))?;
+        for entry in entries.flatten() {
+            let metadata = std::fs::symlink_metadata(entry.path())
+                .map_err(|err| ProtocolError::new(format!("无法检查 workspace 文件: {err}")))?;
+            let kind = metadata.file_type();
+            if kind.is_socket() || kind.is_fifo() || kind.is_block_device() || kind.is_char_device()
+            {
+                return Err(ProtocolError::new(
+                    "workspace 含 Unix socket/FIFO/设备文件，拒绝挂载到沙箱",
+                ));
+            }
+            if kind.is_dir() {
+                pending.push((entry.path(), depth + 1));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn check_workspace_special_files(_root: &Path) -> Result<(), ProtocolError> {
+    Ok(())
 }
 
 /// 网络策略校验。`allowlist` 模式必须同时给出代理地址，
