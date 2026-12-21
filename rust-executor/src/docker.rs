@@ -18,7 +18,7 @@ use std::io::Read;
 use std::path::Path;
 use std::process::{ExitStatus, Stdio};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tokio::process::Command;
 use tokio::time::timeout;
@@ -64,6 +64,10 @@ pub fn shared_sink(sink: Box<dyn LogSink>) -> LogSinkRef {
 /// 本次执行的临时容器名。`--rm` 会在正常退出时清理，超时路径用它兜底。
 pub fn container_name() -> String {
     format!("agent-exec-{}", uuid::Uuid::new_v4().simple())
+}
+
+pub fn container_name_for(job_id: &str) -> String {
+    format!("agent-exec-{}", &job_id[..job_id.len().min(48)])
 }
 
 /// 读取 `AGENT_EXECUTOR_DOCKER_BIN`，允许带参数（例如 `python fake_docker.py`、
@@ -155,7 +159,12 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
     match job.network.mode.as_str() {
         "allowlist" => {
             args.push("--network".into());
-            args.push("bridge".into());
+            args.push(
+                job.network
+                    .egress_network
+                    .clone()
+                    .expect("validated allowlist network"),
+            );
         }
         _ => {
             args.push("--network".into());
@@ -186,6 +195,18 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
         "PYTHONDONTWRITEBYTECODE=1".into(),
         "--label".into(),
         "agent-executor=1".into(),
+        "--label".into(),
+        format!("agent-executor.job-id={}", job.job_id),
+        "--label".into(),
+        format!(
+            "agent-executor.deadline-unix={}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs()
+                .saturating_add(job.timeout.as_secs())
+                .saturating_add(KILL_TIMEOUT.as_secs())
+        ),
     ]);
     // allowlist 模式：让容器内的 HTTP(S) 客户端走出口代理。
     // 不设 NO_PROXY——容器里没有需要绕过的内网地址。
@@ -289,14 +310,16 @@ pub async fn run_with_backend(
         }
     };
 
-    let artifacts: Vec<Artifact> = artifacts::collect(
+    let artifacts: Vec<Artifact> = artifacts::collect_with_total(
         &job.workspace.join("output"),
         job.max_artifacts,
         job.max_artifact_bytes,
+        job.max_total_artifact_bytes,
     );
 
     let result = ExecutionResult {
         schema_version: SCHEMA_VERSION.to_string(),
+        job_id: job.job_id.clone(),
         status: status.to_string(),
         exit_code,
         stdout,

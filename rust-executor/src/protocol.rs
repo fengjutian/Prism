@@ -43,7 +43,9 @@ const MAX_PIDS: u32 = 4096;
 const MIN_OUTPUT_BYTES: usize = 1024;
 const MAX_OUTPUT_BYTES: usize = 1024 * 1024;
 const MAX_ARTIFACT_BYTES: u64 = 50 * 1024 * 1024;
+const MAX_TOTAL_ARTIFACT_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_ARTIFACTS: usize = 100;
+const MAX_JOB_ID_LEN: usize = 64;
 /// 单次执行最多挂载多少个输入文件。
 const MAX_INPUTS: usize = 16;
 /// 输入目标路径的长度上限。
@@ -57,6 +59,7 @@ pub const DEFAULT_CPUS: f64 = 1.0;
 pub const DEFAULT_PIDS: u32 = 128;
 pub const DEFAULT_OUTPUT_BYTES: usize = 64 * 1024;
 pub const DEFAULT_ARTIFACT_BYTES: u64 = 5 * 1024 * 1024;
+pub const DEFAULT_TOTAL_ARTIFACT_BYTES: u64 = 20 * 1024 * 1024;
 pub const DEFAULT_ARTIFACTS: usize = 20;
 
 pub const STATUS_SUCCEEDED: &str = "succeeded";
@@ -79,6 +82,9 @@ impl ProtocolError {
 #[serde(deny_unknown_fields)]
 pub struct ExecutionRequest {
     pub schema_version: String,
+    /// Stable identifier used for container labels, cleanup, audit, and cancellation lookup.
+    #[serde(default)]
+    pub job_id: String,
     /// 工具名，仅用于日志/排查，不参与执行。
     #[serde(default)]
     pub tool: String,
@@ -101,6 +107,9 @@ pub struct ExecutionRequest {
     /// 0 表示不限制单个产物文件大小。
     #[serde(default)]
     pub max_artifact_bytes: Option<u64>,
+    /// 0 disables artifact collection; otherwise this caps the sum of collected files.
+    #[serde(default)]
+    pub max_total_artifact_bytes: Option<u64>,
     #[serde(default)]
     pub max_artifacts: Option<usize>,
     /// 容器内运行的用户（`uid:gid`）。缺省按平台选择，见 `default_user`。
@@ -136,6 +145,9 @@ pub struct NetworkPolicy {
     /// 出口代理地址，形如 `http://host:port`。`allowlist` 模式下必填。
     #[serde(default)]
     pub proxy: Option<String>,
+    /// Pre-created isolated Docker network containing only the egress proxy.
+    #[serde(default)]
+    pub egress_network: Option<String>,
 }
 
 /// 沙箱后端选择。
@@ -176,6 +188,7 @@ pub struct InputMount {
 /// 通过校验、可以直接交给 Docker 后端的执行计划。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Job {
+    pub job_id: String,
     pub tool: String,
     pub image: String,
     pub argv: Vec<String>,
@@ -186,6 +199,7 @@ pub struct Job {
     pub pids_limit: u32,
     pub max_output_bytes: usize,
     pub max_artifact_bytes: u64,
+    pub max_total_artifact_bytes: u64,
     pub max_artifacts: usize,
     pub user: String,
     pub inputs: Vec<InputMount>,
@@ -204,7 +218,9 @@ impl ExecutionRequest {
         }
 
         check_image(&self.image)?;
+        check_image_policy(&self.image)?;
         check_argv(&self.argv)?;
+        let job_id = check_job_id(&self.job_id)?;
 
         let workspace = PathBuf::from(&self.workspace_dir);
         if !workspace.is_absolute() {
@@ -231,6 +247,7 @@ impl ExecutionRequest {
         let inputs = check_inputs(&self.inputs)?;
 
         Ok(Job {
+            job_id,
             tool: self.tool,
             image: self.image,
             argv: self.argv,
@@ -258,6 +275,10 @@ impl ExecutionRequest {
                 .max_artifact_bytes
                 .unwrap_or(DEFAULT_ARTIFACT_BYTES)
                 .min(MAX_ARTIFACT_BYTES),
+            max_total_artifact_bytes: self
+                .max_total_artifact_bytes
+                .unwrap_or(DEFAULT_TOTAL_ARTIFACT_BYTES)
+                .min(MAX_TOTAL_ARTIFACT_BYTES),
             max_artifacts: self.max_artifacts.unwrap_or(DEFAULT_ARTIFACTS).min(MAX_ARTIFACTS),
             user,
             inputs,
@@ -269,6 +290,57 @@ impl ExecutionRequest {
 
 /// 网络策略校验。`allowlist` 模式必须同时给出代理地址，
 /// 否则等于「允许出网但没有把关」——那种情况要显式失败，不能默默放行。
+fn check_job_id(raw: &str) -> Result<String, ProtocolError> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return Ok(uuid::Uuid::new_v4().simple().to_string());
+    }
+    if value.len() > MAX_JOB_ID_LEN
+        || !value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return Err(ProtocolError::new(
+            "job_id 只能包含字母、数字、-、_，且最长 64 字节",
+        ));
+    }
+    Ok(value.to_string())
+}
+
+fn check_image_policy(image: &str) -> Result<(), ProtocolError> {
+    let require_digest = std::env::var("EXECUTOR_REQUIRE_IMAGE_DIGEST")
+        .ok()
+        .is_some_and(|value| matches!(value.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"));
+    if require_digest && !image.split_once('@').is_some_and(|(_, digest)| is_sha256_digest(digest)) {
+        return Err(ProtocolError::new(
+            "执行器策略要求镜像固定到 @sha256: 摘要",
+        ));
+    }
+    if let Ok(raw) = std::env::var("EXECUTOR_IMAGE_ALLOWLIST") {
+        let allowed: Vec<_> = raw.split(',').map(str::trim).filter(|item| !item.is_empty()).collect();
+        if !allowed.is_empty() && !allowed.contains(&image) {
+            return Err(ProtocolError::new(format!("镜像不在执行器白名单内：{image}")));
+        }
+    }
+    Ok(())
+}
+
+fn check_network_name(value: &str) -> Result<(), ProtocolError> {
+    if value.is_empty()
+        || value.len() > 64
+        || value == "host"
+        || !value
+            .bytes()
+            .enumerate()
+            .all(|(index, byte)| byte.is_ascii_alphanumeric() || (index > 0 && matches!(byte, b'.' | b'_' | b'-')))
+    {
+        return Err(ProtocolError::new(
+            "egress_network 必须是安全的 Docker 网络名，且不能使用 host",
+        ));
+    }
+    Ok(())
+}
+
 fn check_network(policy: NetworkPolicy) -> Result<NetworkPolicy, ProtocolError> {
     let mode = policy.mode.trim().to_ascii_lowercase();
     match mode.as_str() {
@@ -283,6 +355,7 @@ fn check_network(policy: NetworkPolicy) -> Result<NetworkPolicy, ProtocolError> 
                 mode: "none".to_string(),
                 allowlist: Vec::new(),
                 proxy: None,
+                egress_network: None,
             })
         }
         "allowlist" => {
@@ -308,10 +381,22 @@ fn check_network(policy: NetworkPolicy) -> Result<NetworkPolicy, ProtocolError> 
                     ))
                 }
             };
+            let egress_network = policy
+                .egress_network
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| {
+                    ProtocolError::new(
+                        "network.mode=allowlist 时必须提供隔离的 egress_network",
+                    )
+                })?;
+            check_network_name(egress_network)?;
             Ok(NetworkPolicy {
                 mode: "allowlist".to_string(),
                 allowlist,
                 proxy: Some(proxy),
+                egress_network: Some(egress_network.to_string()),
             })
         }
         other => Err(ProtocolError::new(format!(
@@ -624,6 +709,8 @@ pub fn decode_output(bytes: &[u8]) -> DecodedOutput {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExecutionResult {
     pub schema_version: String,
+    #[serde(default)]
+    pub job_id: String,
     /// succeeded | failed | timeout | rejected
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -655,6 +742,7 @@ impl ExecutionResult {
     pub fn rejected(code: &str, message: impl Into<String>) -> Self {
         Self {
             schema_version: SCHEMA_VERSION.to_string(),
+            job_id: String::new(),
             status: STATUS_REJECTED.to_string(),
             exit_code: None,
             stdout: String::new(),

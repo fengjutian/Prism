@@ -112,7 +112,7 @@ async fn main() -> ExitCode {
         );
     }
 
-    let name = docker::container_name();
+    let name = docker::container_name_for(&job.job_id);
     let sink = docker::shared_sink(Box::new(StdoutSink {
         stdout: io::stdout(),
     }));

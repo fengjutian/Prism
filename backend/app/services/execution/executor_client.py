@@ -242,7 +242,19 @@ def network_policy() -> dict[str, Any]:
             "EXECUTOR_NETWORK_MODE=allowlist 时必须配置 EXECUTOR_NETWORK_PROXY（出口代理地址）",
             status_code=500,
         )
-    return {"mode": "allowlist", "allowlist": allowlist, "proxy": proxy}
+    egress_network = (settings.executor_egress_network or "").strip()
+    if not egress_network:
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "EXECUTOR_NETWORK_MODE=allowlist 时必须配置隔离的 EXECUTOR_EGRESS_NETWORK",
+            status_code=500,
+        )
+    return {
+        "mode": "allowlist",
+        "allowlist": allowlist,
+        "proxy": proxy,
+        "egress_network": egress_network,
+    }
 
 
 async def _drain(stream: asyncio.StreamReader | None) -> None:
@@ -298,8 +310,10 @@ class ExecutorClient:
             workspace = Path(workspace_dir)  # type: ignore[arg-type]
         try:
             (workspace / "output").mkdir(parents=True, exist_ok=True)
+            job_id = uuid4().hex
             payload = {
                 "schema_version": PROTOCOL_VERSION,
+                "job_id": job_id,
                 "tool": tool_name,
                 "image": image,
                 "argv": command_argv(runtime, command),
@@ -310,6 +324,7 @@ class ExecutorClient:
                 "pids_limit": settings.executor_pids_limit,
                 "max_output_bytes": settings.executor_max_output_bytes,
                 "max_artifact_bytes": settings.executor_max_artifact_bytes,
+                "max_total_artifact_bytes": settings.executor_max_total_artifact_bytes,
                 "max_artifacts": settings.executor_max_artifacts,
                 # 只读输入挂载：来源与目标都已由 Python 侧校验过
                 "inputs": inputs or [],
@@ -508,4 +523,5 @@ class ExecutorClient:
             duration_ms=int(body["duration_ms"]) if isinstance(body.get("duration_ms"), int) else 0,
             artifacts=artifacts,
             workspace_dir=workspace,
+            job_id=str(body.get("job_id") or ""),
         )
