@@ -125,6 +125,31 @@ async function renderComposer(overrides: Partial<Parameters<typeof ChatComposer>
   return {container, changeModel, changeKnowledgeBases};
 }
 
+describe("聊天输入框粘贴", () => {
+  function paste(container: HTMLElement, files: File[]) {
+    const event = new Event("paste", {bubbles: true, cancelable: true});
+    Object.defineProperty(event, "clipboardData", {value: {files, getData: () => ""}});
+    act(() => {
+      container.querySelector("[contenteditable]")!.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  }
+
+  it("截图作为附件加入，普通文字仍由编辑器处理", async () => {
+    const {container} = await renderComposer({supportsImages: true});
+    expect(paste(container, [])).toBe(false);
+    expect(paste(container, [new File(["png"], "image.png", {type: "image/png"})])).toBe(true);
+    expect(container.querySelector(".composer-attachments")?.textContent).toContain("image.png");
+    expect(container.querySelector("[contenteditable] img")).toBeNull();
+  });
+
+  it("模型不支持图片时提示错误并阻止原图插入", async () => {
+    const {container} = await renderComposer();
+    expect(paste(container, [new File(["png"], "image.png", {type: "image/png"})])).toBe(true);
+    expect(container.textContent).toContain("当前模型未启用图片输入");
+  });
+});
+
 describe("ChatComposer 的会话工具栏", () => {
   it("渲染模型下拉与知识库入口", async () => {
     const {container} = await renderComposer();

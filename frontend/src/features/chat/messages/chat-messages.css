@@ -327,6 +327,22 @@
 .chat-message-list .reasoning-block > [data-slot="collapsible-trigger"]:hover {
   color: var(--ink);
 }
+.chat-message-list .reasoning-pulse {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: 6px;
+  border-radius: 50%;
+  background: var(--accent, currentColor);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-message-list .reasoning-pulse {
+    animation: reasoning-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes reasoning-pulse {
+    50% { opacity: 0.35; transform: scale(0.75); }
+  }
+}
 .chat-message-list .reasoning-body {
   max-height: 240px;
   overflow: auto;

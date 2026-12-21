@@ -1,5 +1,5 @@
 import {Button, FilePicker, ImagePreview} from "@prism/ui";
-import {useEffect, useId, useState} from "react";
+import {useEffect, useId, useImperativeHandle, useState, type Ref} from "react";
 import {usePreferences} from "../../../preferences/Preferences";
 
 const IMAGE_SUFFIXES = new Set([".png", ".jpg", ".jpeg", ".webp"]);
@@ -22,12 +22,14 @@ function suffix(name: string) {
 }
 
 export function ComposerAttachments({
+  addFilesRef,
   files,
   disabled,
   supportsImages,
   onChange,
   onError,
 }: {
+  addFilesRef?: Ref<(next: File[]) => void>;
   files: File[];
   disabled: boolean;
   supportsImages: boolean;
@@ -37,7 +39,7 @@ export function ComposerAttachments({
   const {t, language} = usePreferences();
   const hintId = useId();
   const size = new Intl.NumberFormat(language, {maximumFractionDigits: 1});
-  // Upload 一次选择多个文件会逐个回调，先攒一拍再统一校验
+  useImperativeHandle(addFilesRef, () => addFiles);
 
   function addFiles(next: File[]) {
     if (!next.length || disabled) return;

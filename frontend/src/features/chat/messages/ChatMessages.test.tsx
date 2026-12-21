@@ -4,7 +4,7 @@ import {flushSync} from "react-dom";
 import {createRoot} from "react-dom/client";
 import type {ComponentProps} from "react";
 import {PreferencesProvider} from "../../../preferences/Preferences";
-import {bubblePositions, ChatMessages} from "./ChatMessages";
+import {bubblePositions, ChatMessages, ReasoningBlock} from "./ChatMessages";
 import type {Agent, Message} from "../../../types";
 
 const agent: Agent = {
@@ -46,6 +46,37 @@ function render(props: Partial<ComponentProps<typeof ChatMessages>> = {}): strin
     </PreferencesProvider>,
   );
 }
+
+it("follows streaming reasoning until scrolled away and resumes at the bottom", () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const show = (text: string, streaming = true) =>
+    flushSync(() => root.render(
+      <PreferencesProvider>
+        <ReasoningBlock text={text} streaming={streaming} />
+      </PreferencesProvider>,
+    ));
+  try {
+    show("a");
+    const body = container.querySelector<HTMLElement>(".reasoning-body")!;
+    Object.defineProperties(body, {scrollHeight: {value: 500}, clientHeight: {value: 240}});
+    show("ab");
+    expect(body.scrollTop).toBe(500);
+    body.scrollTop = 100;
+    body.dispatchEvent(new Event("scroll"));
+    show("abc");
+    expect(body.scrollTop).toBe(100);
+    body.scrollTop = 260;
+    body.dispatchEvent(new Event("scroll"));
+    show("abcd");
+    expect(body.scrollTop).toBe(500);
+    expect(container.querySelector(".reasoning-pulse")).toBeTruthy();
+    show("abcd", false);
+    expect(container.querySelector(".reasoning-pulse")).toBeNull();
+  } finally {
+    flushSync(() => root.unmount());
+  }
+});
 
 it("reuses one transcript while replacing messages and navigation on a conversation switch", () => {
   const container = document.createElement("div");

@@ -96,6 +96,7 @@ export function ChatComposer({
   const [help, setHelp] = useState(false);
   const [creating, setCreating] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  const addFilesRef = useRef<((next: File[]) => void) | null>(null);
   const [attachmentError, setAttachmentError] = useState("");
   const [models, setModels] = useState<string[]>([]);
   const [bases, setBases] = useState<KnowledgeBase[]>([]);
@@ -291,6 +292,20 @@ export function ChatComposer({
         ref={inputArea}
         onFocus={() => setMenuOpen(true)}
         onKeyDownCapture={handleKey}
+        onPasteCapture={(event) => {
+          const clipboard = event.clipboardData;
+          if (clipboard.files.length) {
+            event.preventDefault();
+            event.stopPropagation();
+            addFilesRef.current?.(Array.from(clipboard.files));
+          } else if (/<img\b/i.test(clipboard.getData("text/html"))) {
+            // 富文本中的图片不能直接插入编辑器，保留选区和纯文本。
+            event.preventDefault();
+            event.stopPropagation();
+            const text = clipboard.getData("text/plain");
+            if (text) document.execCommand("insertText", false, text);
+          }
+        }}
         role="group"
         aria-label={t("消息")}
         aria-controls={help || suggestions.length ? menuId : undefined}
@@ -351,6 +366,7 @@ export function ChatComposer({
             </Button>
           )}
           <ComposerAttachments
+            addFilesRef={addFilesRef}
             files={files}
             disabled={disabled}
             supportsImages={supportsImages}

@@ -107,13 +107,32 @@ export function bubblePositions(bubbles: readonly Bubble[]): BubblePosition[] {
 }
 
 /** 思考过程：模型实时推理内容，与正文分开展示。 */
-export function ReasoningBlock({text}: {text: string}) {
+export function ReasoningBlock({text, streaming = false}: {text: string; streaming?: boolean}) {
   const {t} = usePreferences();
+  const body = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const [open, setOpen] = useState(true);
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (open && streaming && follow.current && el) el.scrollTop = el.scrollHeight;
+  }, [text, streaming, open]);
+
   return (
-    <Collapsible className="reasoning-block" defaultOpen>
-      <CollapsibleTrigger>{t("思考过程")}</CollapsibleTrigger>
-      <CollapsibleContent className="reasoning-body">
-        <Markdown content={text} />
+    <Collapsible className="reasoning-block" open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger>
+        {t("思考过程")}
+        {streaming && <span className="reasoning-pulse" aria-hidden="true" />}
+      </CollapsibleTrigger>
+      <CollapsibleContent keepMounted>
+        <div
+          className="reasoning-body"
+          ref={body}
+          onScroll={({currentTarget: el}) => {
+            follow.current = el.scrollHeight - el.clientHeight - el.scrollTop <= 4;
+          }}
+        >
+          <Markdown content={text} />
+        </div>
       </CollapsibleContent>
     </Collapsible>
   );
@@ -224,7 +243,9 @@ export const BubbleRow = memo(function BubbleRow({
         sentTime={bubble.createdAt ? clockTime(bubble.createdAt, language) : ""}
       />
       <CsMessage.CustomContent>
-        {!outgoing && bubble.reasoning && <ReasoningBlock text={bubble.reasoning} />}
+        {!outgoing && bubble.reasoning && (
+          <ReasoningBlock text={bubble.reasoning} streaming={bubble.live && !bubble.content} />
+        )}
         {outgoing ? (
           <p className="chat-message-plain">{bubble.content}</p>
         ) : (
