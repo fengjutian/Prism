@@ -36,6 +36,7 @@ from app.services.connectors.catalog import (
     ConnectorEntry,
     require_entry,
 )
+from app.services.connectors.hosted import HOSTED_COMMAND_PREFIX, get_hosted_adapter
 from app.services.governance.secrets import decrypt_for_aad, encrypt_for_aad
 from app.services.integrations.mcp_servers import McpServerSpec
 
@@ -221,6 +222,20 @@ def build_spec(
     ``access_token`` 由调用方（需要先刷新时）传入；不传就从密文里读。
     返回的对象只在执行期短暂存在：不要写日志、不要回传给前端。
     """
+    if entry.hosted:
+        if get_hosted_adapter(entry.kind) is None:
+            raise AppError(
+                ErrorCode.TOOL_EXECUTION_FAILED,
+                f"托管连接器适配器未注册：{entry.kind}",
+                status_code=503,
+            )
+        return McpServerSpec(
+            name=server_name(instance.id, instance.kind),
+            description=entry.display_name(),
+            command=f"{HOSTED_COMMAND_PREFIX}{entry.kind}",
+            env=decrypt_credentials(instance),
+        )
+
     headers: dict[str, str] = {}
     if entry.header_name:
         token = access_token

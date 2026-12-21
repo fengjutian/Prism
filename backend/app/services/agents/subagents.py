@@ -345,7 +345,11 @@ def _aggregate_batch_results(results: list[dict[str, Any]], strategy: str) -> di
             return (int(bool(quality.get("accepted"))), -int(result.get("retry_count") or 0))
 
         selected = max(succeeded, key=score)
-        return {"strategy": strategy, "selected_index": selected["index"], "answer": (selected["result"] or {}).get("answer")}
+        return {
+            "strategy": strategy,
+            "selected_index": selected["index"],
+            "answer": (selected["result"] or {}).get("answer"),
+        }
     return {"strategy": "coordinator", "answers": answers}
 
 

@@ -76,6 +76,8 @@ class ConnectorEntry:
     oauth_discovery: bool = False
     oauth_issuer: str = ""
     oauth_resource: str = ""
+    # Platform-hosted adapter. This is allowed only when no official remote MCP exists.
+    hosted: bool = False
     # 少数厂商要求在授权 URL 上额外带参数（如 Atlassian 的 audience / prompt）
     extra_authorize_params: tuple[tuple[str, str], ...] = field(default_factory=tuple)
     credential_fields: tuple[CredentialField, ...] = field(default_factory=tuple)
@@ -163,13 +165,17 @@ def _parse_entry(item: Any) -> ConnectorEntry:
             ErrorCode.INTERNAL_ERROR,
             f"连接器 {kind} 的 auth_kind={auth_kind!r} 不在 {sorted(AUTH_KINDS)} 里",
         )
-    mcp_url = _require_text(item, "mcp_url", where=kind)
-    parsed = urlparse(mcp_url)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise AppError(
-            ErrorCode.INTERNAL_ERROR,
-            f"连接器 {kind} 的 mcp_url 必须是 http(s) 绝对地址（当前 {mcp_url!r}）",
-        )
+    hosted = bool(item.get("hosted", False))
+    mcp_url = str(item.get("mcp_url") or "").strip() if hosted else _require_text(item, "mcp_url", where=kind)
+    if hosted and mcp_url:
+        raise AppError(ErrorCode.INTERNAL_ERROR, f"托管连接器 {kind} 不能同时声明 mcp_url")
+    if mcp_url:
+        parsed = urlparse(mcp_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise AppError(
+                ErrorCode.INTERNAL_ERROR,
+                f"连接器 {kind} 的 mcp_url 必须是 http(s) 绝对地址（当前 {mcp_url!r}）",
+            )
     header_name = str(item.get("header_name") or "").strip()
     if auth_kind in {AUTH_API_KEY, AUTH_PERSONAL_TOKEN} and not header_name:
         # 非 OAuth 的授权方式必须说明「凭证放进哪个请求头」，否则凭证无处安放。
@@ -214,6 +220,7 @@ def _parse_entry(item: Any) -> ConnectorEntry:
         oauth_discovery=bool(item.get("oauth_discovery", False)),
         oauth_issuer=str(item.get("oauth_issuer") or "").strip(),
         oauth_resource=str(item.get("oauth_resource") or "").strip(),
+        hosted=hosted,
         extra_authorize_params=tuple(
             (str(key), str(value)) for key, value in dict(item.get("extra_authorize_params") or {}).items()
         ),

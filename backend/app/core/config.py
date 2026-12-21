@@ -299,6 +299,8 @@ class Settings(BaseSettings):
     context_summary_trigger_ratio: float = 0.8
     context_summary_keep_messages: int = 6
     context_summary_max_chars: int = 2000
+    context_summary_semantic_threshold: float = 0.15
+    context_summary_factual_threshold: float = 0.9
     # 摘要请求的输入上限（P0 开关）。默认关：关闭时行为与之前完全一致。
     # 打开后按 token 两档裁剪输入，只有厂商明确报「上下文超窗」才降级。
     # 见 docs/features/conversations/summarization-limits.md。
@@ -474,6 +476,8 @@ class Settings(BaseSettings):
     workflow_delay_max_seconds: int = 86400
     workflow_delay_sweep_enabled: bool = True
     workflow_delay_sweep_tick_seconds: float = 5.0
+    workflow_node_lease_seconds: float = 60.0
+    workflow_node_heartbeat_seconds: float = 15.0
     # ---- 审计哈希链的外部锚定 ----
     # 默认关闭：锚定会写外部介质，不应在开发/测试里隐式发生。
     audit_anchor_enabled: bool = False

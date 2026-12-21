@@ -63,6 +63,7 @@ from app.models.memory import MemoryToken as MemoryToken
 from app.models.scheduling import CronJob as CronJob
 from app.models.workflow import Workflow as Workflow
 from app.models.workflow import WorkflowExecution as WorkflowExecution
+from app.models.workflow import WorkflowNodeClaim as WorkflowNodeClaim
 
 # TEXT / JSON 列的 server_default 一律写成 `text("('字面量')")`。
 #

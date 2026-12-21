@@ -21,6 +21,7 @@ from app.services.execution.executor_client import ExecutorLogLine
 from app.services.execution.run_stream import get_run_hub
 from app.services.governance.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
 from app.services.knowledge_base.embeddings import get_embedding_provider
+from app.services.model_providers.circuit import get_tool_search_circuit_breaker
 from app.services.model_providers.model_connection import require_vision_route
 from app.services.model_providers.model_gateway import (
     ModelReply,
@@ -48,10 +49,6 @@ from app.services.tooling.core.search import (
 )
 
 logger = logging.getLogger(__name__)
-
-_embedding_failures = 0
-_embedding_open_until = 0.0
-
 
 def _artifact_ids_of(outcomes: Iterable[ToolCallOutcome]) -> list[str]:
     """从工具结果里挑出产物 id。
@@ -302,8 +299,9 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
     fallback = False
     explanations: list[dict[str, Any]] = []
     requested_ranking = settings.tool_search_ranking.strip().lower()
-    global _embedding_failures, _embedding_open_until
-    circuit_open = time.monotonic() < _embedding_open_until
+    circuit = get_tool_search_circuit_breaker()
+    circuit_key = "tool-search-embedding"
+    circuit_open = not circuit.allow(circuit_key)
     if requested_ranking in {"embedding", "hybrid"} and not circuit_open:
         try:
             provider = get_embedding_provider()
@@ -331,17 +329,12 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
                     timeout=settings.tool_search_embedding_timeout_seconds,
                 )
             ranking = requested_ranking
-            _embedding_failures = 0
-            _embedding_open_until = 0.0
+            circuit.record_success(circuit_key)
         except Exception:
             logger.warning("semantic tool search failed; using lexical ranking", exc_info=True)
             matches, matched = search_tools(state.deferred_specs, query, limit=limit)
             fallback = True
-            _embedding_failures += 1
-            if _embedding_failures >= max(1, settings.tool_search_embedding_failure_threshold):
-                _embedding_open_until = time.monotonic() + max(
-                    0.0, settings.tool_search_embedding_cooldown_seconds
-                )
+            circuit.record_failure(circuit_key)
     else:
         matches, matched = search_tools(state.deferred_specs, query, limit=limit)
         fallback = circuit_open and requested_ranking in {"embedding", "hybrid"}

@@ -49,6 +49,7 @@ from app.services.conversations.summarizer import (
     summarize_history,
     summarize_with_limits,
 )
+from app.services.conversations.summary_quality import evaluate_summary
 from app.services.conversations.todos import normalize_todos, todos_block
 from app.services.conversations.word_export import requests_word
 from app.services.execution.runs import (
@@ -590,17 +591,24 @@ async def _ensure_summary(
         degraded=outcome.degraded or "",
     )
     source_chars = sum(len(message.content) for message in history[already:pending_end])
+    source_text = "\n".join(message.content for message in history[already:pending_end])
+    quality = evaluate_summary(source_text, outcome.text)
+    quality_low = (
+        quality["semantic_similarity"] < settings.context_summary_semantic_threshold
+        or quality["factual_consistency"] < settings.context_summary_factual_threshold
+    )
     recorder.event(
         "history.summarized",
         summarized_messages=pending_end - already,
         covered_messages=conversation.summary_message_count,
         summary_chars=len(outcome.text),
         compression_ratio=round(len(outcome.text) / max(1, source_chars), 6),
-        quality="degraded" if outcome.degraded else "normal",
+        quality="degraded" if outcome.degraded else "low" if quality_low else "normal",
+        **quality,
     )
     record_runtime_event(
         kind="context_summary",
-        status=outcome.degraded or "normal",
+        status=outcome.degraded or ("low_quality" if quality_low else "normal"),
     )
     if outcome.degraded:
         recorder.event(

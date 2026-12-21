@@ -115,7 +115,7 @@ export function TeamsPanel({
       max_runs_per_batch: team.max_runs_per_batch,
       token_budget_per_batch: team.token_budget_per_batch ?? undefined,
       cost_budget_micros_per_batch: team.cost_budget_micros_per_batch ?? undefined,
-      aggregation_strategy: team.aggregation_strategy,
+      aggregation_strategy: team.aggregation_strategy as TeamForm["aggregation_strategy"],
     });
     setOpen(true);
   }
@@ -405,17 +405,19 @@ export function TeamsPanel({
             </FormItem>
           </Inline>
           <Inline style={{display: "flex", flexWrap: "wrap"}}>
-            <FormItem label={t("批次 Token 预算")} extra={t("留空表示不单独限制") }>
+            <FormItem label={t("批次 Token 预算")} extra={t("留空表示不单独限制")}>
               <Input
                 type="number"
                 min={1}
                 value={draft.token_budget_per_batch ?? ""}
                 onChange={(event) =>
-                  updateDraft({token_budget_per_batch: event.target.value ? Number(event.target.value) : undefined})
+                  updateDraft({
+                    token_budget_per_batch: event.target.value ? Number(event.target.value) : undefined,
+                  })
                 }
               />
             </FormItem>
-            <FormItem label={t("批次成本预算（微单位）")} extra={t("留空表示不单独限制") }>
+            <FormItem label={t("批次成本预算（微单位）")} extra={t("留空表示不单独限制")}>
               <Input
                 type="number"
                 min={1}

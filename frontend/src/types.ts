@@ -411,7 +411,7 @@ export interface Team {
   max_runs_per_batch: number;
   token_budget_per_batch: number | null;
   cost_budget_micros_per_batch: number | null;
-  aggregation_strategy: "coordinator" | "consensus" | "review";
+  aggregation_strategy: string;
   created_at: string;
   updated_at: string;
 }
@@ -1443,6 +1443,8 @@ export interface WorkflowExecutionDetail {
   delay: {node_id: string; resume_at: string} | null;
   subflow: {node_id: string; workflow: string; child_execution_id: string | null} | null;
   input: Record<string, unknown> | null;
+  node_state: Record<string, Record<string, unknown>> | null;
+  node_policies: Record<string, {kind?: string; join?: string; on_error?: string}> | null;
 }
 
 export interface WorkflowSpecValidation {

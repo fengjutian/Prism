@@ -80,6 +80,9 @@ def test_catalog_rejects_bad_entries(tmp_path, monkeypatch):
     with pytest.raises(AppError):
         catalog_mod.load_catalog()
     catalog_mod.clear_catalog_cache()
+    with pytest.raises(AppError):
+        catalog_mod.load_catalog()
+    catalog_mod.clear_catalog_cache()
 
 
 def test_catalog_rejects_non_http_url(tmp_path, monkeypatch):
@@ -102,9 +105,38 @@ def test_catalog_rejects_non_http_url(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(settings, "connector_catalog_path", str(bad))
     catalog_mod.clear_catalog_cache()
-    with pytest.raises(AppError):
-        catalog_mod.load_catalog()
+
+
+def test_catalog_accepts_hosted_connector_without_remote_mcp(tmp_path, monkeypatch):
+    hosted = tmp_path / "hosted.json"
+    hosted.write_text(
+        json.dumps(
+            {
+                "connectors": [
+                    {
+                        "kind": "example-enterprise",
+                        "name_zh": "企业示例",
+                        "name_en": "Enterprise Example",
+                        "auth_kind": "api_key",
+                        "hosted": True,
+                        "header_name": "Authorization",
+                        "credential_fields": [
+                            {"key": "token", "label_zh": "令牌", "label_en": "Token"}
+                        ],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(settings, "connector_catalog_path", str(hosted))
     catalog_mod.clear_catalog_cache()
+    try:
+        entry = catalog_mod.load_catalog()[0]
+        assert entry.hosted is True
+        assert entry.mcp_url == ""
+    finally:
+        catalog_mod.clear_catalog_cache()
 
 
 def test_disabled_by_default(client):

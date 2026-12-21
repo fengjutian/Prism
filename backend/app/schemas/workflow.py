@@ -41,6 +41,8 @@ class WorkflowExecutionDetailRead(WorkflowExecutionRead):
     delay: dict[str, Any] | None = None
     subflow: dict[str, Any] | None = None
     input: dict[str, Any] | None = None
+    node_state: dict[str, Any] | None = None
+    node_policies: dict[str, Any] | None = None
 
 
 class WorkflowDefinitionCreate(BaseModel):

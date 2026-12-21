@@ -46,6 +46,18 @@ def test_join_any_and_failure_policy_round_trip():
     assert action == "run"
     assert node.id == "join"
 
+    state = {
+        "left": {"status": "succeeded", "port": "out"},
+        "right": {"status": "running", "port": "out"},
+    }
+    graph._cancel_join_any_siblings(spec, state, [node])
+    assert state["right"] == {
+        "status": "cancelled",
+        "port": "out",
+        "reason": "join_any_short_circuit",
+        "winner": "left",
+    }
+
 
 def test_ready_branches_execute_concurrently_and_persist_results(client, monkeypatch):
     active = 0
@@ -82,6 +94,8 @@ def test_ready_branches_execute_concurrently_and_persist_results(client, monkeyp
     assert maximum == 2
     assert detail["node_outputs"]["left"] == {"node": "left"}
     assert detail["node_outputs"]["right"] == {"node": "right"}
+    assert detail["node_state"]["left"]["status"] == "succeeded"
+    assert detail["node_policies"]["join"]["join"] == "all"
 
 
 def _definition(client, spec: dict, *, name: str = "测试工作流", enabled: bool = True) -> dict:

@@ -1,0 +1,28 @@
+groups:
+  - name: open-agent-os-runtime
+    rules:
+      - alert: AgentRuntimeFallbackSpike
+        expr: sum(rate(agent_runtime_events_total{status=~"failed|fallback|degraded|placeholder|low_quality|circuit_open"}[10m])) by (kind) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Runtime fallback rate is elevated for {{ $labels.kind }}"
+          description: "More than 0.1 fallback or quality-degradation events/sec for 10 minutes."
+      - alert: ToolSearchCircuitOpen
+        expr: increase(agent_runtime_events_total{kind="tool_search",status="circuit_open"}[10m]) > 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Semantic tool-search circuit remains open"
+          description: "Tool retrieval repeatedly fell back to lexical ranking."
+      - alert: ContextSummaryQualityLow
+        expr: increase(agent_runtime_events_total{kind="context_summary",status=~"low_quality|failed|placeholder"}[15m]) > 3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Conversation summary quality is degraded"
+          description: "Inspect semantic coverage, fact consistency, and summarizer availability."
+

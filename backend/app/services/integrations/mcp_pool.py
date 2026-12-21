@@ -32,7 +32,8 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 from app.core.config import McpServerConfig, settings
-from app.services.integrations.mcp_client import McpError, McpHttpClient, McpStdioClient
+from app.services.connectors.hosted import HostedConnectorClient, hosted_kind_from_command
+from app.services.integrations.mcp_client import McpClient, McpError, McpHttpClient, McpStdioClient
 from app.services.integrations.mcp_servers import McpServerSpec, fingerprint_of
 
 logger = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ def server_of_key(key: str) -> str:
 
 @dataclass
 class _Entry:
-    client: McpStdioClient | McpHttpClient | None = None
+    client: McpClient | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     last_used: float = field(default_factory=time.monotonic)
 
@@ -72,7 +73,7 @@ class McpPool:
             return entry
 
     @staticmethod
-    def _is_alive(client: McpStdioClient | McpHttpClient | None) -> bool:
+    def _is_alive(client: McpClient | None) -> bool:
         if client is None:
             return False
         return client.is_alive()
@@ -80,12 +81,15 @@ class McpPool:
     @staticmethod
     def _build_client(
         config: McpServerConfig | McpServerSpec, *, timeout: float
-    ) -> McpStdioClient | McpHttpClient:
+    ) -> McpClient:
         """按传输建客户端：**url 非空 ⇒ streamable-http，否则 stdio**。
 
         http 的单请求超时另有一道上限（``settings.mcp_http_timeout_seconds``），
         取它与服务器自己声明的 timeout 的较小值。
         """
+        hosted_kind = hosted_kind_from_command(str(config.command or ""))
+        if hosted_kind:
+            return HostedConnectorClient(kind=hosted_kind, credentials=dict(config.env or {}))
         url = str(getattr(config, "url", "") or "").strip()
         if url:
             http_timeout = min(settings.mcp_http_timeout_seconds, float(config.timeout_seconds))
@@ -105,7 +109,7 @@ class McpPool:
     @asynccontextmanager
     async def session(
         self, server_name: str, config: McpServerConfig | McpServerSpec, *, timeout: float
-    ) -> AsyncIterator[McpStdioClient | McpHttpClient]:
+    ) -> AsyncIterator[McpClient]:
         # key 里带着配置指纹：配置变了就是另一条连接，不会复用旧进程。
         key = pool_key(server_name, config)
         # 同一个服务器换了配置，旧指纹那条进程跑的还是上一份配置，直接关掉。
@@ -217,7 +221,7 @@ class McpPool:
             await self._close_quietly(entry.client)
 
     @staticmethod
-    async def _close_quietly(client: McpStdioClient | McpHttpClient | None) -> None:
+    async def _close_quietly(client: McpClient | None) -> None:
         if client is None:
             return
         try:

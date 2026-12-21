@@ -705,6 +705,50 @@ export function WorkflowsPanel({
                 {key: "node", label: t("当前节点"), children: detail.current_node ?? "—"},
               ]}
             />
+            {detail.node_state && Object.keys(detail.node_state).length > 0 ? (
+              <Card size="small" title={t("并行分支状态")}>
+                <Table
+                  rowKey="node_id"
+                  size="small"
+                  pagination={false}
+                  dataSource={Object.entries(detail.node_state).map(([node_id, state]) => ({
+                    node_id,
+                    ...state,
+                    ...detail.node_policies?.[node_id],
+                  }))}
+                  columns={[
+                    {key: "node", title: t("节点"), dataIndex: "node_id"},
+                    {
+                      key: "status",
+                      title: t("状态"),
+                      dataIndex: "status",
+                      render: (value) => <Tag color={statusColor(String(value))}>{String(value)}</Tag>,
+                    },
+                    {key: "kind", title: t("类型"), dataIndex: "kind", render: (value) => value ?? "—"},
+                    {key: "join", title: "Join", dataIndex: "join", render: (value) => value ?? "all"},
+                    {
+                      key: "policy",
+                      title: t("失败策略"),
+                      dataIndex: "on_error",
+                      render: (value) => value ?? "fail_fast",
+                    },
+                    {
+                      key: "owner",
+                      title: t("执行租约"),
+                      dataIndex: "claim_owner",
+                      render: (value, row) =>
+                        value ? (
+                          <Tooltip title={String(value)}>
+                            {String((row as Record<string, unknown>).claim_expires_at ?? "active")}
+                          </Tooltip>
+                        ) : (
+                          "—"
+                        ),
+                    },
+                  ]}
+                />
+              </Card>
+            ) : null}
             {detail.error_code && (
               <Alert type="error" showIcon message={detail.error_code} description={detail.error_message} />
             )}

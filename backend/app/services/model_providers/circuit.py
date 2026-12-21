@@ -291,6 +291,8 @@ class _CircuitSignature(NamedTuple):
 
 _breaker: CircuitBreaker | None = None
 _breaker_signature: _CircuitSignature | None = None
+_tool_search_breaker: CircuitBreaker | None = None
+_tool_search_signature: _CircuitSignature | None = None
 
 
 def _build_redis_breaker(signature: _CircuitSignature) -> CircuitBreaker | None:
@@ -348,3 +350,34 @@ def get_circuit_breaker() -> CircuitBreaker:
     )
     _breaker_signature = signature
     return _breaker
+
+
+def get_tool_search_circuit_breaker() -> CircuitBreaker:
+    """Return a Redis-backed circuit for semantic retrieval when configured."""
+    global _tool_search_breaker, _tool_search_signature
+
+    threshold = max(1, settings.tool_search_embedding_failure_threshold)
+    signature = _CircuitSignature(
+        settings.gateway_circuit_backend,
+        settings.redis_url,
+        max(5.0, settings.tool_search_embedding_cooldown_seconds),
+        threshold,
+        0.0,
+        settings.tool_search_embedding_cooldown_seconds,
+    )
+    if _tool_search_breaker is not None and _tool_search_signature == signature:
+        return _tool_search_breaker
+    if signature.backend == "redis":
+        breaker = _build_redis_breaker(signature)
+        if breaker is not None:
+            _tool_search_breaker = breaker
+            _tool_search_signature = signature
+            return breaker
+    _tool_search_breaker = InProcessCircuitBreaker(
+        window_seconds=signature.window_seconds,
+        min_samples=signature.min_samples,
+        error_rate=signature.error_rate,
+        cooldown_seconds=signature.cooldown_seconds,
+    )
+    _tool_search_signature = signature
+    return _tool_search_breaker

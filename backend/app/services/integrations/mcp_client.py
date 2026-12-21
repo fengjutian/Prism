@@ -571,11 +571,28 @@ def _snippet(body: bytes, limit: int = 200) -> str:
     return body.decode("utf-8", errors="replace").strip()[:limit]
 
 
-def build_client(config: McpTransportConfig, *, timeout: float) -> McpStdioClient | McpHttpClient:
+class McpClient(Protocol):
+    async def start(self) -> None: ...
+
+    async def close(self) -> None: ...
+
+    def is_alive(self) -> bool: ...
+
+    async def list_tools(self) -> list[McpTool]: ...
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> McpCallResult: ...
+
+
+def build_client(config: McpTransportConfig, *, timeout: float) -> McpClient:
     """按传输建客户端：**url 非空 ⇒ streamable-http，否则 stdio**。
 
     调用方只管把配置丢进来，不用自己判断传输。
     """
+    from app.services.connectors.hosted import HostedConnectorClient, hosted_kind_from_command
+
+    hosted_kind = hosted_kind_from_command(str(config.command or ""))
+    if hosted_kind:
+        return HostedConnectorClient(kind=hosted_kind, credentials=dict(config.env or {}))
     url = str(config.url or "").strip()
     if url:
         return McpHttpClient(

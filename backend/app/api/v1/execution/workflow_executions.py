@@ -74,6 +74,17 @@ def start_definition_run(
 
 def _detail(db: Session, item: WorkflowExecution) -> WorkflowExecutionDetailRead:
     payload = item.payload or {}
+    spec = payload.get("spec") if isinstance(payload.get("spec"), dict) else {}
+    raw_nodes = spec.get("nodes") if isinstance(spec, dict) else []
+    node_policies = {
+        str(node.get("id")): {
+            "kind": node.get("kind"),
+            "join": node.get("join", "all"),
+            "on_error": node.get("on_error", spec.get("failure_policy", "fail_fast")),
+        }
+        for node in raw_nodes or []
+        if isinstance(node, dict) and node.get("id")
+    }
     return WorkflowExecutionDetailRead(
         id=item.id,
         kind=item.kind,
@@ -94,6 +105,8 @@ def _detail(db: Session, item: WorkflowExecution) -> WorkflowExecutionDetailRead
         delay=payload.get("delay"),
         subflow=payload.get("subflow"),
         input=payload.get("input"),
+        node_state=payload.get("node_state"),
+        node_policies=node_policies or None,
     )
 
 
