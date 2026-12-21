@@ -30,7 +30,7 @@ import {
   Save,
 } from "lucide-react";
 import {api} from "../../api";
-import type {Agent, WorkflowDefinition, WorkflowExecutionDetail} from "../../types";
+import type {Agent, WorkflowDefinition, WorkflowExecutionDetail, WorkflowFormField} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {lazy, Suspense} from "react";
@@ -326,11 +326,17 @@ export function WorkflowsPanel({
     }
   }
 
-  async function decide(approved: boolean) {
+  async function decide(approved: boolean, token?: string) {
     if (!detail) return;
     setBusy(true);
     try {
-      setDetail(await api.approveWorkflowExecution(detail.id, {approved, reason: t("界面审批")}));
+      setDetail(
+        await api.approveWorkflowExecution(detail.id, {
+          approved,
+          reason: t("界面审批"),
+          token,
+        }),
+      );
       if (current) setExecutions((await api.workflowExecutions(current.id)).items);
     } catch (err) {
       onError(err);
@@ -351,14 +357,20 @@ export function WorkflowsPanel({
     }
   }
 
-  async function submitForm() {
-    if (!detail?.form) return;
+  async function submitForm(
+    form: {token?: string; fields?: WorkflowFormField[]} | null | undefined = detail?.form,
+  ) {
+    if (!detail || !form) return;
+    const names = new Set((form.fields ?? []).map((field) => field.name));
+    const values = Object.fromEntries(
+      Object.entries(formValues).filter(([name]) => names.size === 0 || names.has(name)),
+    );
     setBusy(true);
     try {
       setDetail(
         await api.submitWorkflowForm(detail.id, {
-          values: formValues,
-          token: detail.form.token,
+          values,
+          token: form.token,
         }),
       );
       setFormValues({});
@@ -770,6 +782,37 @@ export function WorkflowsPanel({
                 }
               />
             )}
+            {(detail.interactions ?? [])
+              .filter((interaction) => interaction.kind === "approval")
+              .map((interaction) => (
+                <Alert
+                  key={interaction.node_id}
+                  type="warning"
+                  showIcon
+                  message={t("等待并行审批：{0}", interaction.node_id)}
+                  description={interaction.ask}
+                  action={
+                    <Inline>
+                      <Button
+                        size="small"
+                        type="primary"
+                        disabled={busy}
+                        onClick={() => void decide(true, interaction.token)}
+                      >
+                        {t("批准")}
+                      </Button>
+                      <Button
+                        size="small"
+                        danger
+                        disabled={busy}
+                        onClick={() => void decide(false, interaction.token)}
+                      >
+                        {t("拒绝")}
+                      </Button>
+                    </Inline>
+                  }
+                />
+              ))}
             {detail.form && (
               <Card size="small" title={t("等待填写表单")}>
                 <div className="ui-dialog-form">
@@ -824,6 +867,56 @@ export function WorkflowsPanel({
                 </div>
               </Card>
             )}
+            {(detail.interactions ?? [])
+              .filter((interaction) => interaction.kind === "form")
+              .map((interaction) => (
+                <Card
+                  key={interaction.node_id}
+                  size="small"
+                  title={t("等待并行表单：{0}", interaction.node_id)}
+                >
+                  <div className="ui-dialog-form">
+                    <Text as="p">{interaction.ask}</Text>
+                    {(interaction.fields ?? []).map((field) => (
+                      <FormItem key={field.name} label={field.label || field.name}>
+                        {field.type === "boolean" ? (
+                          <Switch
+                            checked={Boolean(formValues[field.name])}
+                            onChange={(checked) =>
+                              setFormValues((current) => ({...current, [field.name]: checked}))
+                            }
+                          />
+                        ) : field.type === "select" ? (
+                          <Select
+                            value={String(formValues[field.name] ?? "")}
+                            onChange={(value) =>
+                              setFormValues((current) => ({...current, [field.name]: value}))
+                            }
+                            options={(field.options ?? []).map((option) => ({
+                              value: option,
+                              label: option,
+                            }))}
+                          />
+                        ) : (
+                          <Input
+                            type={field.type === "number" ? "number" : "text"}
+                            value={String(formValues[field.name] ?? "")}
+                            onChange={(event) =>
+                              setFormValues((current) => ({
+                                ...current,
+                                [field.name]: event.target.value,
+                              }))
+                            }
+                          />
+                        )}
+                      </FormItem>
+                    ))}
+                    <Button type="primary" loading={busy} onClick={() => void submitForm(interaction)}>
+                      {t("提交此分支")}
+                    </Button>
+                  </div>
+                </Card>
+              ))}
             {detail.delay && (
               <Alert
                 type="warning"

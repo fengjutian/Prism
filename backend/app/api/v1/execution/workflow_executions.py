@@ -261,3 +261,33 @@ def submit_execution_form(
     db.commit()
     db.refresh(item)
     return _detail(db, item)
+
+
+@router.post(
+    "/workflow-executions/{execution_id}/nodes/{node_id}/replay",
+    response_model=WorkflowExecutionDetailRead,
+    responses=WORKFLOW_ERRORS,
+    summary="Replay one failed workflow node",
+)
+def replay_execution_node(
+    execution_id: str,
+    node_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, WorkflowExecution, execution_id, "workflow execution")
+    if item.kind != graph.KIND_WORKFLOW_RUN:
+        raise AppError(ErrorCode.CONFLICT, "execution is not a graph workflow", status_code=409)
+    result = graph.replay_failed_node(execution_id, node_id)
+    db.expire_all()
+    item = get_or_404(db, WorkflowExecution, execution_id, "workflow execution")
+    AuditService(db).record(
+        action="workflow.node_replayed",
+        actor=principal_actor(principal),
+        resource=f"workflow:{execution_id}:node:{node_id}",
+        decision="allow",
+        reason="manual dead-letter replay",
+        detail={"status": result["status"]},
+    )
+    db.commit()
+    return _detail(db, item)

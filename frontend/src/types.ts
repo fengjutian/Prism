@@ -1412,6 +1412,17 @@ export interface WorkflowApproval {
   requested_at?: string;
 }
 
+export interface WorkflowInteraction {
+  node_id: string;
+  kind: "approval" | "form" | "delay" | "subflow" | string;
+  token?: string;
+  ask?: string;
+  fields?: WorkflowFormField[];
+  resume_at?: string;
+  workflow?: string;
+  child_execution_id?: string | null;
+}
+
 /**
  * 一次节点图执行。node_outputs 是「节点 id → 该节点的产出」；
  * 被跳过的分支不在 node_outputs 里，但会计入 step。
@@ -1445,6 +1456,7 @@ export interface WorkflowExecutionDetail {
   input: Record<string, unknown> | null;
   node_state: Record<string, Record<string, unknown>> | null;
   node_policies: Record<string, {kind?: string; join?: string; on_error?: string}> | null;
+  interactions: WorkflowInteraction[] | null;
 }
 
 export interface WorkflowSpecValidation {

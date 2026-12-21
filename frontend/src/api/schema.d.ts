@@ -16027,6 +16027,10 @@ export interface components {
             node_policies?: {
                 [key: string]: unknown;
             } | null;
+            /** Interactions */
+            interactions?: {
+                [key: string]: unknown;
+            }[] | null;
         };
         /**
          * WorkflowExecutionRead

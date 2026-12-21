@@ -10,10 +10,11 @@ import threading
 import time
 
 import pytest
+from sqlalchemy import select
 
 from app.core.errors import AppError
 from app.db.session import SessionLocal
-from app.models.entities import WorkflowExecution
+from app.models.entities import WorkflowExecution, WorkflowNodeResult, WorkflowOutboxEvent
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelReply, ToolCall
 from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
@@ -96,6 +97,28 @@ def test_ready_branches_execute_concurrently_and_persist_results(client, monkeyp
     assert detail["node_outputs"]["right"] == {"node": "right"}
     assert detail["node_state"]["left"]["status"] == "succeeded"
     assert detail["node_policies"]["join"]["join"] == "all"
+    with SessionLocal() as session:
+        events = list(
+            session.scalars(
+                select(WorkflowOutboxEvent).where(
+                    WorkflowOutboxEvent.execution_id == execution["id"]
+                )
+            ).all()
+        )
+        assert any(event.event_type == "workflow.node.succeeded" for event in events)
+
+
+def test_node_result_is_persisted_before_execution_merge(client):
+    workflow = _definition(
+        client,
+        {"name": "durable-result", "nodes": [{"id": "work", "kind": "noop"}], "edges": []},
+    )
+    execution = _run(client, workflow["id"])
+
+    with SessionLocal() as session:
+        persisted = session.get(WorkflowNodeResult, (execution["id"], "work"))
+        assert persisted is not None
+        assert persisted.status == "succeeded"
 
 
 def test_join_any_cooperatively_cancels_running_sibling(client, monkeypatch):
@@ -176,6 +199,32 @@ def test_parallel_approvals_resume_independently(client):
     )
     assert second.status_code == 200, second.text
     assert second.json()["status"] == "succeeded"
+
+
+def test_failed_node_can_be_manually_replayed(client, monkeypatch):
+    attempts = 0
+
+    def flaky_execute(_execution_id, _node_id, _scope):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise nodes.NodeFailure("temporary", "first attempt failed")
+        return nodes.NodeResult(output={"recovered": True})
+
+    monkeypatch.setattr(graph, "_execute_parallel_node", flaky_execute)
+    workflow = _definition(
+        client,
+        {"name": "replay", "nodes": [{"id": "work", "kind": "noop"}], "edges": []},
+    )
+    execution = _run(client, workflow["id"])
+    assert _detail(client, execution["id"])["status"] == "failed"
+
+    replay = client.post(
+        f"/api/v1/workflow-executions/{execution['id']}/nodes/work/replay"
+    )
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["status"] == "succeeded"
+    assert replay.json()["node_outputs"]["work"] == {"recovered": True}
 
 
 def _definition(client, spec: dict, *, name: str = "测试工作流", enabled: bool = True) -> dict:
