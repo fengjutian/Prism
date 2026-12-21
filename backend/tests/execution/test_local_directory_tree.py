@@ -42,6 +42,37 @@ def folder(tmp_path, monkeypatch):
     return root
 
 
+def test_default_artifact_directory_survives_work_directory_revocation(agent, folder, monkeypatch):
+    monkeypatch.setattr(settings, "storage_backend", "local")
+    monkeypatch.setattr(settings, "artifact_dir", r"C:\.prism")
+    messages = [{"role": "user", "content": "可访问哪些目录？"}]
+    names = ["artifact.files", LIST_TOOL_NAME]
+    with SessionLocal() as db:
+        row = db.get(Agent, agent["id"])
+        row.local_directory_access = "read"
+        row.local_directory_grant_key = local_directory_grant_key(row.id)
+        db.flush()
+        prompt = directory_messages(db, row.id, messages, names)[0]["content"]
+        assert json.dumps(str(folder), ensure_ascii=False) in prompt
+        assert json.dumps(settings.artifact_dir) in prompt
+
+        row.local_directory_access = "deny"
+        row.local_directory_grant_key = None
+        db.flush()
+        prompt = directory_messages(db, row.id, messages, names)[0]["content"]
+        assert json.dumps(settings.artifact_dir) in prompt
+        assert "artifact.files" in prompt and "本会话" in prompt
+        assert str(folder.name) not in prompt and LIST_TOOL_NAME not in prompt
+        assert directory_messages(db, row.id, messages, [LIST_TOOL_NAME]) is messages
+
+        monkeypatch.setattr(settings, "artifact_dir", r"D:\产物")
+        prompt = directory_messages(db, row.id, messages, ["artifact.files"])[0]["content"]
+        assert "产物" in prompt and ".prism" not in prompt
+        assert json.dumps(settings.artifact_dir, ensure_ascii=False) in prompt
+        monkeypatch.setattr(settings, "storage_backend", "s3")
+        assert directory_messages(db, row.id, messages, names) is messages
+
+
 def test_list_root_lists_directories_and_files(folder):
     result = list_local_directory({"path": ".", "depth": 1})
 
