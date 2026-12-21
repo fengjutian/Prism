@@ -43,6 +43,7 @@ class WorkflowExecutionDetailRead(WorkflowExecutionRead):
     input: dict[str, Any] | None = None
     node_state: dict[str, Any] | None = None
     node_policies: dict[str, Any] | None = None
+    interactions: list[dict[str, Any]] | None = None
 
 
 class WorkflowDefinitionCreate(BaseModel):

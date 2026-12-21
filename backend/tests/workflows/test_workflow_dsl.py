@@ -140,6 +140,44 @@ def test_join_any_cooperatively_cancels_running_sibling(client, monkeypatch):
     assert detail["node_state"]["right"]["status"] == "cancelled"
 
 
+def test_parallel_approvals_resume_independently(client):
+    workflow = _definition(
+        client,
+        {
+            "name": "parallel-approvals",
+            "nodes": [
+                {"id": "legal", "kind": "approval", "ask": "legal?"},
+                {"id": "security", "kind": "approval", "ask": "security?"},
+                {"id": "publish", "kind": "noop"},
+            ],
+            "edges": [
+                {"from": "legal", "to": "publish"},
+                {"from": "security", "to": "publish"},
+            ],
+        },
+    )
+    execution = _run(client, workflow["id"])
+    detail = _detail(client, execution["id"])
+
+    assert detail["status"] == "waiting_interaction"
+    approvals = [item for item in detail["interactions"] if item["kind"] == "approval"]
+    assert {item["node_id"] for item in approvals} == {"legal", "security"}
+
+    first = client.post(
+        f"/api/v1/workflow-executions/{execution['id']}/approve",
+        json={"approved": True, "token": approvals[0]["token"]},
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "waiting_interaction"
+
+    second = client.post(
+        f"/api/v1/workflow-executions/{execution['id']}/approve",
+        json={"approved": True, "token": approvals[1]["token"]},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["status"] == "succeeded"
+
+
 def _definition(client, spec: dict, *, name: str = "测试工作流", enabled: bool = True) -> dict:
     response = client.post(
         "/api/v1/workflow-definitions",

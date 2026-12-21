@@ -26,6 +26,7 @@ import copy
 import logging
 import secrets
 import time
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -57,11 +58,13 @@ STATUS_WAITING_APPROVAL = "waiting_approval"
 STATUS_WAITING_FORM = "waiting_form"
 STATUS_WAITING_DELAY = "waiting_delay"
 STATUS_WAITING_SUBFLOW = "waiting_subflow"
+STATUS_WAITING_INTERACTION = "waiting_interaction"
 SUSPENDED = (
     STATUS_WAITING_APPROVAL,
     STATUS_WAITING_FORM,
     STATUS_WAITING_DELAY,
     STATUS_WAITING_SUBFLOW,
+    STATUS_WAITING_INTERACTION,
 )
 
 # 这些失败重试没有意义：重试只会重复花钱或重复报同一个错
@@ -227,7 +230,15 @@ def _pick(spec: dsl.WorkflowSpec, state: dict[str, Any]) -> tuple[str, Any] | No
     return None
 
 
-_PARALLEL_SAFE_KINDS = frozenset({"agent", "tool", "branch", "noop", "script", "http", "loop"})
+_PARALLEL_SAFE_KINDS = frozenset(
+    {"agent", "tool", "branch", "noop", "script", "http", "loop", "approval", "form", "delay", "subflow"}
+)
+
+
+@dataclass(frozen=True)
+class _ParallelWait:
+    kind: str
+    payload: dict[str, Any]
 
 
 def _parallel_candidates(
@@ -312,7 +323,7 @@ def _execute_parallel_node(
     execution_id: str,
     node_id: str,
     scope: dict[str, Any],
-) -> nodes.NodeResult:
+) -> nodes.NodeResult | _ParallelWait:
     claim_context = scope.pop("_workflow_claim", {})
     owner = str(claim_context.get("owner") or "")
     fence = int(claim_context.get("fence") or 0)
@@ -320,16 +331,28 @@ def _execute_parallel_node(
         execution = _load(session, execution_id)
         spec = dsl.load(execution.payload.get("spec") or {})
         node = spec.by_id[node_id]
-        result = _run_with_retry(
-            session,
-            execution,
-            spec,
-            node,
-            scope,
-            cancellation_requested=lambda: _claim_is_cancelled(
-                execution_id, node_id, owner, fence
-            ),
-        )
+        try:
+            result = _run_with_retry(
+                session,
+                execution,
+                spec,
+                node,
+                scope,
+                cancellation_requested=lambda: _claim_is_cancelled(
+                    execution_id, node_id, owner, fence
+                ),
+            )
+        except nodes.ApprovalSuspend as suspend:
+            return _ParallelWait("approval", {"ask": suspend.ask, "rerun": False})
+        except nodes.FormSuspend as suspend:
+            return _ParallelWait("form", {"ask": suspend.ask, "fields": suspend.fields})
+        except nodes.DelaySuspend as suspend:
+            return _ParallelWait("delay", {"resume_at": suspend.resume_at.isoformat()})
+        except nodes.SubflowSuspend as suspend:
+            return _ParallelWait(
+                "subflow",
+                {"workflow": suspend.workflow, "input": suspend.input, "child_execution_id": None},
+            )
         session.commit()
         return result
 
@@ -447,6 +470,9 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
         if not candidates:
             session.rollback()
             return advance(execution_id)
+        if len(candidates) == 1 and candidates[0].kind in {"approval", "form", "delay", "subflow"}:
+            session.rollback()
+            return advance(execution_id)
         _cancel_join_any_siblings(spec, state, candidates)
         candidates = [node for node in candidates if state.get(node.id, {}).get("status") != "cancelled"]
         if not candidates:
@@ -516,6 +542,8 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
                     preds = spec.predecessors(join.id)
                     winner_edges = [edge for edge in preds if edge.source == node.id]
                     result = task.result()
+                    if isinstance(result, _ParallelWait):
+                        continue
                     if not any(edge.matches(result.port) for edge in winner_edges):
                         continue
                     for edge in preds:
@@ -546,6 +574,7 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
         spec = dsl.load(execution.payload.get("spec") or {})
         state = _node_state(execution)
         failure_policy = spec.failure_policy
+        waits = dict((execution.payload or {}).get("waits") or {})
         for node, result in zip(candidates, results, strict=True):
             lease = leases[node.id]
             claim = session.get(WorkflowNodeClaim, (execution_id, node.id))
@@ -556,6 +585,17 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
                 )
                 continue
             if state.get(node.id, {}).get("status") == "cancelled":
+                continue
+            if isinstance(result, _ParallelWait):
+                wait = {
+                    "node_id": node.id,
+                    "kind": result.kind,
+                    "token": secrets.token_urlsafe(12),
+                    "requested_at": datetime.now(UTC).isoformat(),
+                    **result.payload,
+                }
+                waits[node.id] = wait
+                state[node.id] = {"status": f"waiting_{result.kind}", "port": "out"}
                 continue
             if isinstance(result, Exception):
                 code = result.code if isinstance(result, nodes.NodeFailure) else "node_error"
@@ -578,6 +618,9 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
             state[node.id] = {"status": "succeeded", "port": result.port}
             execution.node_outputs = {**(execution.node_outputs or {}), node.id: result.output}
         execution.current_node = None
+        if waits:
+            execution.payload = {**(execution.payload or {}), "waits": waits}
+            execution.status = STATUS_WAITING_INTERACTION
         _store_state(execution, state)
         _bump_step(execution, state)
         session.commit()
@@ -713,6 +756,28 @@ def _suspend_subflow(execution: WorkflowExecution, node: dsl.Node, suspend: node
     execution.started_at = execution.started_at or now_utc()
 
 
+def _select_wait(
+    payload: dict[str, Any], kind: str, token: str | None, legacy_key: str
+) -> tuple[dict[str, Any], bool]:
+    legacy = dict(payload.get(legacy_key) or {})
+    if legacy:
+        return legacy, True
+    matches = [
+        dict(wait)
+        for wait in (payload.get("waits") or {}).values()
+        if isinstance(wait, dict)
+        and wait.get("kind") == kind
+        and (token is None or wait.get("token") == token)
+    ]
+    if len(matches) != 1:
+        raise AppError(
+            ErrorCode.CONFLICT,
+            f"expected exactly one pending {kind}; provide its token",
+            status_code=409,
+        )
+    return matches[0], False
+
+
 def approve(
     execution_id: str,
     *,
@@ -728,13 +793,14 @@ def approve(
     """
     with _session() as session:
         execution = _load(session, execution_id)
-        if execution.status != STATUS_WAITING_APPROVAL:
+        if execution.status not in {STATUS_WAITING_APPROVAL, STATUS_WAITING_INTERACTION}:
             raise AppError(
                 ErrorCode.CONFLICT,
                 f"执行当前状态是 {execution.status}，没有待审批的节点",
                 status_code=409,
             )
-        approval = (execution.payload or {}).get("approval") or {}
+        payload = dict(execution.payload or {})
+        approval, legacy = _select_wait(payload, "approval", token, "approval")
         if token and approval.get("token") != token:
             raise AppError(ErrorCode.CONFLICT, "审批令牌不匹配", status_code=409)
 
@@ -743,9 +809,13 @@ def approve(
         if not node_id:
             raise AppError(ErrorCode.INTERNAL_ERROR, "执行记录里没有待审批节点", status_code=500)
 
-        payload = dict(execution.payload or {})
         rerun = bool(approval.get("rerun"))
-        payload.pop("approval", None)
+        if legacy:
+            payload.pop("approval", None)
+        else:
+            waits = dict(payload.get("waits") or {})
+            waits.pop(str(node_id), None)
+            payload["waits"] = waits
         execution.payload = payload
 
         if not approved:
@@ -775,8 +845,10 @@ def approve(
         _store_state(execution, state)
         _bump_step(execution, state)
         execution.current_node = None
-        execution.status = STATUS_RUNNING
+        execution.status = STATUS_WAITING_INTERACTION if payload.get("waits") else STATUS_RUNNING
         session.commit()
+        if payload.get("waits"):
+            return _result(execution)
 
     return run_to_completion(execution_id)
 
@@ -821,13 +893,14 @@ def submit_form(
     """提交表单节点；校验字段后把节点标成功并续跑。"""
     with _session() as session:
         execution = _load(session, execution_id)
-        if execution.status != STATUS_WAITING_FORM:
+        if execution.status not in {STATUS_WAITING_FORM, STATUS_WAITING_INTERACTION}:
             raise AppError(
                 ErrorCode.CONFLICT,
                 f"执行当前状态是 {execution.status}，没有待提交的表单",
                 status_code=409,
             )
-        form = dict((execution.payload or {}).get("form") or {})
+        payload = dict(execution.payload or {})
+        form, legacy = _select_wait(payload, "form", token, "form")
         if token and form.get("token") != token:
             raise AppError(ErrorCode.CONFLICT, "表单令牌不匹配", status_code=409)
         node_id = str(form.get("node_id") or "")
@@ -857,13 +930,24 @@ def submit_form(
             except (TypeError, ValueError) as exc:
                 raise AppError(ErrorCode.VALIDATION_ERROR, f"字段 {name} 无效：{exc}", status_code=422) from exc
 
-        payload = dict(execution.payload or {})
-        payload.pop("form", None)
+        if legacy:
+            payload.pop("form", None)
+        else:
+            waits = dict(payload.get("waits") or {})
+            waits.pop(node_id, None)
+            payload["waits"] = waits
         execution.payload = payload
         _complete_node(execution, node_id, {"values": typed, "submitted_by": actor})
+        if payload.get("waits"):
+            execution.status = STATUS_WAITING_INTERACTION
         session.commit()
+        has_waits = bool(payload.get("waits"))
+        waiting_result = _result(execution) if has_waits else None
 
     _notify_parent(execution_id)
+    if has_waits:
+        assert waiting_result is not None
+        return waiting_result
     result = run_to_completion(execution_id)
     _notify_parent(execution_id)
     return result
@@ -876,7 +960,11 @@ def resume_due_delays(now: datetime | None = None) -> int:
         ids = list(
             session.scalars(
                 select(WorkflowExecution.id)
-                .where(WorkflowExecution.status == STATUS_WAITING_DELAY)
+                .where(
+                    WorkflowExecution.status.in_(
+                        [STATUS_WAITING_DELAY, STATUS_WAITING_INTERACTION]
+                    )
+                )
                 .execution_options(**{INCLUDE_ALL_TENANTS: True})
             ).all()
         )
@@ -884,30 +972,43 @@ def resume_due_delays(now: datetime | None = None) -> int:
     for execution_id in ids:
         with _session() as session:
             execution = _load(session, execution_id)
-            delay = dict((execution.payload or {}).get("delay") or {})
-            try:
-                resume_at = datetime.fromisoformat(str(delay.get("resume_at")))
-            except ValueError:
-                continue
-            if resume_at.tzinfo is None:
-                resume_at = resume_at.replace(tzinfo=UTC)
-            if resume_at > moment:
-                continue
-            node_id = str(delay.get("node_id") or "")
-            if not node_id:
-                continue
             payload = dict(execution.payload or {})
-            payload.pop("delay", None)
-            execution.payload = payload
-            _complete_node(
-                execution,
-                node_id,
-                {"resumed_at": moment.isoformat(), "requested_at": delay.get("resume_at")},
+            waits = dict(payload.get("waits") or {})
+            delays = [dict(payload.get("delay") or {})] if payload.get("delay") else []
+            delays.extend(
+                dict(wait)
+                for wait in waits.values()
+                if isinstance(wait, dict) and wait.get("kind") == "delay"
             )
+            completed = 0
+            for delay in delays:
+                try:
+                    resume_at = datetime.fromisoformat(str(delay.get("resume_at")))
+                except ValueError:
+                    continue
+                if resume_at.tzinfo is None:
+                    resume_at = resume_at.replace(tzinfo=UTC)
+                node_id = str(delay.get("node_id") or "")
+                if resume_at > moment or not node_id:
+                    continue
+                payload.pop("delay", None)
+                waits.pop(node_id, None)
+                execution.payload = {**payload, "waits": waits}
+                _complete_node(
+                    execution,
+                    node_id,
+                    {"resumed_at": moment.isoformat(), "requested_at": delay.get("resume_at")},
+                )
+                completed += 1
+            if not completed:
+                continue
+            if waits:
+                execution.status = STATUS_WAITING_INTERACTION
             session.commit()
-        resumed += 1
+        resumed += completed
         _notify_parent(execution_id)
-        run_to_completion(execution_id)
+        if not waits:
+            run_to_completion(execution_id)
     return resumed
 
 
@@ -917,7 +1018,11 @@ def resume_waiting_subflows() -> int:
         ids = list(
             session.scalars(
                 select(WorkflowExecution.id)
-                .where(WorkflowExecution.status == STATUS_WAITING_SUBFLOW)
+                .where(
+                    WorkflowExecution.status.in_(
+                        [STATUS_WAITING_SUBFLOW, STATUS_WAITING_INTERACTION]
+                    )
+                )
                 .execution_options(**{INCLUDE_ALL_TENANTS: True})
             ).all()
         )
@@ -969,9 +1074,23 @@ def drive_subflow(execution_id: str) -> dict[str, Any]:
 
     with _session() as session:
         parent = _load(session, execution_id)
-        if parent.status != STATUS_WAITING_SUBFLOW:
+        if parent.status not in {STATUS_WAITING_SUBFLOW, STATUS_WAITING_INTERACTION}:
             return _result(parent)
-        info = dict((parent.payload or {}).get("subflow") or {})
+        payload = dict(parent.payload or {})
+        legacy = bool(payload.get("subflow"))
+        if legacy:
+            info = dict(payload.get("subflow") or {})
+        else:
+            info = next(
+                (
+                    dict(wait)
+                    for wait in (payload.get("waits") or {}).values()
+                    if isinstance(wait, dict) and wait.get("kind") == "subflow"
+                ),
+                {},
+            )
+        if not info:
+            return _result(parent)
         node_id = str(info.get("node_id") or "")
         reference = str(info.get("workflow") or "")
         child_id = info.get("child_execution_id")
@@ -1007,10 +1126,15 @@ def drive_subflow(execution_id: str) -> dict[str, Any]:
                 "subflow_depth": depth,
                 "subflow_chain": [*chain, workflow.id],
             }
-            parent.payload = {
-                **(parent.payload or {}),
-                "subflow": {**info, "child_execution_id": child.id},
-            }
+            updated = {**info, "child_execution_id": child.id}
+            parent_payload = dict(parent.payload or {})
+            if legacy:
+                parent_payload["subflow"] = updated
+            else:
+                waits = dict(parent_payload.get("waits") or {})
+                waits[node_id] = updated
+                parent_payload["waits"] = waits
+            parent.payload = parent_payload
             session.commit()
             child_id = child.id
 
@@ -1030,9 +1154,21 @@ def drive_subflow(execution_id: str) -> dict[str, Any]:
 
     with _session() as session:
         parent = _load(session, execution_id)
-        if parent.status != STATUS_WAITING_SUBFLOW:
+        if parent.status not in {STATUS_WAITING_SUBFLOW, STATUS_WAITING_INTERACTION}:
             return _result(parent)
-        info = dict((parent.payload or {}).get("subflow") or {})
+        payload = dict(parent.payload or {})
+        legacy = bool(payload.get("subflow"))
+        if legacy:
+            info = dict(payload.get("subflow") or {})
+        else:
+            info = next(
+                (
+                    dict(wait)
+                    for wait in (payload.get("waits") or {}).values()
+                    if isinstance(wait, dict) and wait.get("kind") == "subflow"
+                ),
+                {},
+            )
         node_id = str(info.get("node_id") or "")
         child = session.get(WorkflowExecution, str(info.get("child_execution_id") or ""))
         if child is None:
@@ -1051,12 +1187,22 @@ def drive_subflow(execution_id: str) -> dict[str, Any]:
             # 子流程还在等表单/审批/延时，父执行继续等待。
             return _result(parent)
         payload = dict(parent.payload or {})
-        payload.pop("subflow", None)
+        if legacy:
+            payload.pop("subflow", None)
+        else:
+            waits = dict(payload.get("waits") or {})
+            waits.pop(node_id, None)
+            payload["waits"] = waits
         parent.payload = payload
         _complete_node(parent, node_id, {"execution_id": child.id, "output": child.output})
+        if payload.get("waits"):
+            parent.status = STATUS_WAITING_INTERACTION
         session.commit()
+        has_waits = bool(payload.get("waits"))
 
     _notify_parent(execution_id)
+    if has_waits:
+        return drive_subflow(execution_id)
     result = run_to_completion(execution_id)
     _notify_parent(execution_id)
     return result
@@ -1081,7 +1227,7 @@ def run_to_completion(execution_id: str, *, max_steps: int = 200) -> dict[str, A
         result = advance_parallel(execution_id)
         if result["status"] in TERMINAL:
             break
-        if result["status"] == STATUS_WAITING_SUBFLOW:
+        if result["status"] in {STATUS_WAITING_SUBFLOW, STATUS_WAITING_INTERACTION}:
             result = drive_subflow(execution_id)
             if result["status"] in SUSPENDED:
                 break

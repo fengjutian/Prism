@@ -107,6 +107,7 @@ def _detail(db: Session, item: WorkflowExecution) -> WorkflowExecutionDetailRead
         input=payload.get("input"),
         node_state=payload.get("node_state"),
         node_policies=node_policies or None,
+        interactions=list((payload.get("waits") or {}).values()) or None,
     )
 
 
