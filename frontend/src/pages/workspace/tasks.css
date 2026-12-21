@@ -93,6 +93,14 @@
   white-space: nowrap;
 }
 
+.task-assignee {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .task-template .ui-button {
   justify-content: center;
   gap: 8px;
