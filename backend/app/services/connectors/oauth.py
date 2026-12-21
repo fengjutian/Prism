@@ -22,7 +22,7 @@ import secrets
 import time
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urljoin, urlparse
 
 import httpx
 
@@ -33,14 +33,20 @@ from app.services.governance import secrets as secrets_service
 
 STATE_VERSION = 1
 
+# Portions of the OAuth metadata/discovery design are adapted from Octop's
+# ``infra/connectors/oauth`` package. Copyright (c) 2026 Octop, MIT License.
+# See ``Octop/LICENSE`` in this repository.
+
 # 测试注入点：回调端点没法把 transport 一路传进来，所以留一个模块级覆盖。
 # 生产恒为 None —— 与 core/oidc.py 的 `set_jwks_transport` 是同一套做法。
 _transport_override: httpx.AsyncBaseTransport | None = None
+_metadata_cache: dict[str, "OAuthMetadata"] = {}
 
 
 def set_oauth_transport(transport: httpx.AsyncBaseTransport | None) -> None:
     global _transport_override
     _transport_override = transport
+    _metadata_cache.clear()
 
 
 def _transport(transport: httpx.AsyncBaseTransport | None) -> httpx.AsyncBaseTransport | None:
@@ -125,6 +131,112 @@ class OAuthClient:
     entry: ConnectorEntry
     client_id: str
     client_secret: str
+    authorize_url: str
+    token_url: str
+    resource: str = ""
+
+
+@dataclass(frozen=True)
+class OAuthMetadata:
+    """Validated RFC 8414 authorization-server metadata used by one connector."""
+
+    issuer: str
+    authorization_endpoint: str
+    token_endpoint: str
+    registration_endpoint: str = ""
+    scopes_supported: tuple[str, ...] = ()
+
+
+def _public_https_url(value: str, *, field: str) -> str:
+    """Accept only absolute HTTPS metadata URLs without embedded credentials."""
+    parsed = urlparse(value.strip())
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+    ):
+        raise ValueError(f"{field} must be an absolute HTTPS URL without credentials or fragments")
+    return parsed.geturl()
+
+
+def _authorization_metadata_url(issuer: str) -> str:
+    """Build the RFC 8414 well-known URL, including path-scoped issuers."""
+    parsed = urlparse(_public_https_url(issuer, field="issuer"))
+    issuer_path = parsed.path.rstrip("/")
+    return f"{parsed.scheme}://{parsed.netloc}/.well-known/oauth-authorization-server{issuer_path}"
+
+
+def _protected_resource_metadata_urls(mcp_url: str) -> tuple[str, ...]:
+    parsed = urlparse(_public_https_url(mcp_url, field="mcp_url"))
+    base = f"{parsed.scheme}://{parsed.netloc}"
+    urls: list[str] = []
+    if parsed.path and parsed.path != "/":
+        urls.append(urljoin(base, f"/.well-known/oauth-protected-resource{parsed.path}"))
+    urls.append(urljoin(base, "/.well-known/oauth-protected-resource"))
+    return tuple(dict.fromkeys(urls))
+
+
+async def _json_document(url: str, *, transport: httpx.AsyncBaseTransport | None = None) -> dict[str, Any]:
+    async with httpx.AsyncClient(timeout=10, transport=_transport(transport)) as http:
+        response = await http.get(_public_https_url(url, field="metadata_url"), headers={"Accept": "application/json"})
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict):
+        raise ValueError("OAuth metadata response must be a JSON object")
+    return payload
+
+
+async def discover_oauth_metadata(
+    entry: ConnectorEntry,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> OAuthMetadata:
+    """Discover and validate MCP protected-resource and authorization metadata.
+
+    The catalog remains the trust root: discovery is enabled per connector and all
+    discovered endpoints must be absolute HTTPS URLs. Results are process-cached.
+    """
+    cached = _metadata_cache.get(entry.kind)
+    if cached is not None:
+        return cached
+
+    issuer = entry.oauth_issuer.strip()
+    resource = entry.oauth_resource.strip() or entry.mcp_url
+    for metadata_url in _protected_resource_metadata_urls(resource):
+        try:
+            protected = await _json_document(metadata_url, transport=transport)
+        except (httpx.HTTPError, ValueError):
+            continue
+        servers = protected.get("authorization_servers")
+        if isinstance(servers, list) and servers and isinstance(servers[0], str):
+            issuer = servers[0].strip()
+            break
+    if not issuer:
+        raise ValueError(f"connector {entry.kind} did not declare or publish an OAuth issuer")
+
+    issuer = _public_https_url(issuer, field="issuer").rstrip("/")
+    raw = await _json_document(_authorization_metadata_url(issuer), transport=transport)
+    authorization_endpoint = _public_https_url(
+        str(raw.get("authorization_endpoint") or ""), field="authorization_endpoint"
+    )
+    token_endpoint = _public_https_url(str(raw.get("token_endpoint") or ""), field="token_endpoint")
+    registration = str(raw.get("registration_endpoint") or "").strip()
+    if registration:
+        registration = _public_https_url(registration, field="registration_endpoint")
+    scopes = raw.get("scopes_supported") or []
+    if not isinstance(scopes, list) or not all(isinstance(scope, str) for scope in scopes):
+        raise ValueError("scopes_supported must be a list of strings")
+    metadata = OAuthMetadata(
+        issuer=issuer,
+        authorization_endpoint=authorization_endpoint,
+        token_endpoint=token_endpoint,
+        registration_endpoint=registration,
+        scopes_supported=tuple(scopes),
+    )
+    _metadata_cache[entry.kind] = metadata
+    return metadata
 
 
 def client_for(kind: str) -> OAuthClient:
@@ -144,7 +256,37 @@ def client_for(kind: str) -> OAuthClient:
             "CONNECTOR_OAUTH_CLIENTS 里填写 client_id / client_secret",
             status_code=503,
         )
-    return OAuthClient(entry=entry, client_id=configured.client_id, client_secret=configured.client_secret)
+    return OAuthClient(
+        entry=entry,
+        client_id=configured.client_id,
+        client_secret=configured.client_secret,
+        authorize_url=entry.authorize_url,
+        token_url=entry.token_url,
+        resource=entry.oauth_resource,
+    )
+
+
+async def resolve_client(
+    kind: str, *, transport: httpx.AsyncBaseTransport | None = None
+) -> OAuthClient:
+    """Resolve a configured OAuth client, preferring validated metadata when enabled."""
+    client = client_for(kind)
+    if not client.entry.oauth_discovery:
+        return client
+    try:
+        metadata = await discover_oauth_metadata(client.entry, transport=transport)
+    except (httpx.HTTPError, ValueError):
+        # Fixed catalog endpoints are a deliberate compatibility fallback. Discovery
+        # improves standards compliance but must not make an existing connector brittle.
+        return client
+    return OAuthClient(
+        entry=client.entry,
+        client_id=client.client_id,
+        client_secret=client.client_secret,
+        authorize_url=metadata.authorization_endpoint,
+        token_url=metadata.token_endpoint,
+        resource=client.entry.oauth_resource,
+    )
 
 
 def build_authorize_url(client: OAuthClient, *, redirect_uri: str, state: str, challenge: str) -> str:
@@ -159,10 +301,12 @@ def build_authorize_url(client: OAuthClient, *, redirect_uri: str, state: str, c
     }
     if entry.default_scopes:
         query["scope"] = entry.default_scopes
+    if client.resource:
+        query["resource"] = client.resource
     for key, value in entry.extra_authorize_params:
         query[key] = value
-    separator = "&" if "?" in entry.authorize_url else "?"
-    return f"{entry.authorize_url}{separator}" + urlencode(query)
+    separator = "&" if "?" in client.authorize_url else "?"
+    return f"{client.authorize_url}{separator}" + urlencode(query)
 
 
 def _basic_auth(client: OAuthClient) -> httpx.BasicAuth | None:
@@ -203,12 +347,14 @@ async def exchange_code(
         "client_id": client.client_id,
         "code_verifier": code_verifier,
     }
+    if client.resource:
+        form["resource"] = client.resource
     basic = _basic_auth(client)
     if basic is None:
         form["client_secret"] = client.client_secret
     async with httpx.AsyncClient(timeout=15, transport=_transport(transport)) as http:
         response = await http.post(
-            client.entry.token_url,
+            client.token_url,
             data=form,
             auth=basic if basic is not None else httpx.USE_CLIENT_DEFAULT,
             headers={"Accept": "application/json"},
@@ -239,12 +385,14 @@ async def refresh_access_token(
         "refresh_token": refresh_token,
         "client_id": client.client_id,
     }
+    if client.resource:
+        form["resource"] = client.resource
     basic = _basic_auth(client)
     if basic is None:
         form["client_secret"] = client.client_secret
     async with httpx.AsyncClient(timeout=15, transport=_transport(transport)) as http:
         response = await http.post(
-            client.entry.token_url,
+            client.token_url,
             data=form,
             auth=basic if basic is not None else httpx.USE_CLIENT_DEFAULT,
             headers={"Accept": "application/json"},

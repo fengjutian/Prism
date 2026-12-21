@@ -49,7 +49,7 @@ def _success_url(*, ok: bool, kind: str) -> str:
     "/connectors/{kind}/oauth/start",
     dependencies=[Depends(require_connectors_enabled), Depends(get_principal)],
 )
-def oauth_start(
+async def oauth_start(
     kind: str,
     request: Request,
     instance_id: str,
@@ -67,7 +67,7 @@ def oauth_start(
         raise AppError(ErrorCode.NOT_FOUND, "连接器类型与实例不匹配", status_code=404)
     require_writable(instance, principal)
 
-    client = oauth.client_for(kind)
+    client = await oauth.resolve_client(kind)
     verifier, challenge = oauth.pkce_pair()
     redirect_uri = oauth.redirect_uri_for(str(request.base_url).rstrip("/"))
     state = oauth.make_state(
@@ -115,7 +115,7 @@ async def oauth_callback(
         instance = db.get(ConnectorInstance, str(payload.get("instance_id") or ""))
         if instance is None or instance.kind != payload.get("kind"):
             raise AppError(ErrorCode.NOT_FOUND, "连接器实例不存在", status_code=404)
-        client = oauth.client_for(instance.kind)
+        client = await oauth.resolve_client(instance.kind)
         tokens = await oauth.exchange_code(
             client,
             code=code,
@@ -157,7 +157,7 @@ async def refresh_instance(
     refresh_token = str(credentials.get("refresh_token") or "")
     if not refresh_token:
         raise AppError(ErrorCode.VALIDATION_ERROR, "没有 refresh_token，需要重新授权", status_code=422)
-    client = oauth.client_for(instance.kind)
+    client = await oauth.resolve_client(instance.kind)
     tokens = await oauth.refresh_access_token(client, refresh_token=refresh_token)
     save_tokens(db, instance, tokens)
     AuditService(db).record(

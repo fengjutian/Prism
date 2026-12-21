@@ -194,6 +194,7 @@ def test_team_run_injects_member_list_into_system_prompt(client, agent, monkeypa
     assert "写手" in system and "审稿" in system
     assert writer["id"] in system
     assert "spawn_subagent" in system
+    assert "spawn_subagents" in system
 
     conversation_id = response.json()["user_message"]["conversation_id"]
     assert client.get(f"/api/v1/conversations/{conversation_id}").json()["team_id"] == team["id"]

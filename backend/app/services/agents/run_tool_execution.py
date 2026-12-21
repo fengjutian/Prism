@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.logging import log_event
+from app.core.telemetry import record_runtime_event
 from app.models.entities import (
     ToolApproval,
     ToolInvocation,
@@ -345,6 +346,12 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
         matches, matched = search_tools(state.deferred_specs, query, limit=limit)
         fallback = circuit_open and requested_ranking in {"embedding", "hybrid"}
     loaded = load_deferred(state, [spec_name(spec) for spec in matches])
+    duration_ms = round((time.perf_counter() - started) * 1000, 3)
+    record_runtime_event(
+        kind="tool_search",
+        status="circuit_open" if circuit_open else "fallback" if fallback else ranking,
+        duration_ms=duration_ms,
+    )
     state.recorder.event(
         "tools.loaded",
         iteration=iteration,
@@ -355,7 +362,7 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
         fallback=fallback,
         circuit_open=circuit_open,
         top_score=explanations[0]["score"] if explanations else None,
-        duration_ms=round((time.perf_counter() - started) * 1000, 3),
+        duration_ms=duration_ms,
     )
     return ToolCallOutcome(
         invocation_id="",

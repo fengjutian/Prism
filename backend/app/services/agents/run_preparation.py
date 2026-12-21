@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.logging import log_event
 from app.core.request_context import principal_key_id_var, run_id_var
+from app.core.telemetry import record_runtime_event
 from app.models.entities import (
     Agent,
     ApiKey,
@@ -520,6 +521,7 @@ async def _ensure_summary(
                 covered_messages=already,
                 history_messages=len(history),
             )
+            record_runtime_event(kind="context_summary", status="suppressed")
         return conversation.summary
 
     total = sum(len(message.content) + _PER_MESSAGE_OVERHEAD for message in history)
@@ -567,6 +569,7 @@ async def _ensure_summary(
             extra={"fields": {"conversation_id": conversation.id}},
         )
         recorder.event("history.summarize_failed", covered_messages=already)
+        record_runtime_event(kind="context_summary", status="failed")
         return conversation.summary
 
     conversation.summary = outcome.text
@@ -594,6 +597,10 @@ async def _ensure_summary(
         summary_chars=len(outcome.text),
         compression_ratio=round(len(outcome.text) / max(1, source_chars), 6),
         quality="degraded" if outcome.degraded else "normal",
+    )
+    record_runtime_event(
+        kind="context_summary",
+        status=outcome.degraded or "normal",
     )
     if outcome.degraded:
         recorder.event(

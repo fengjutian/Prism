@@ -336,8 +336,14 @@ class Settings(BaseSettings):
             raise ValueError("context_summary_placeholder_keep_messages cannot be negative")
         if self.tool_search_embedding_timeout_seconds <= 0:
             raise ValueError("tool_search_embedding_timeout_seconds must be positive")
+        if self.tool_search_ranking not in {"lexical", "embedding", "hybrid"}:
+            raise ValueError("tool_search_ranking must be lexical / embedding / hybrid")
         if not 0 <= self.tool_search_hybrid_lexical_weight <= 1:
             raise ValueError("tool_search_hybrid_lexical_weight must be within [0, 1]")
+        if self.subagent_batch_max_concurrency <= 0:
+            raise ValueError("subagent_batch_max_concurrency must be positive")
+        if self.subagent_batch_task_timeout_seconds <= 0 or self.subagent_batch_total_timeout_seconds <= 0:
+            raise ValueError("subagent batch timeouts must be positive")
         if self.subagent_batch_total_run_budget < self.subagent_batch_max_tasks:
             raise ValueError("subagent batch total run budget must cover every task once")
         return self

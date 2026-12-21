@@ -10,7 +10,13 @@ from app.db.session import SessionLocal
 from app.models.entities import Conversation, Run, ToolDefinition
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.agents import subagents as subagents_module
-from app.services.agents.subagents import SPAWN_TOOL_SCHEMA, ensure_spawn_tool
+from app.services.agents.subagents import (
+    SPAWN_BATCH_TOOL_NAME,
+    SPAWN_BATCH_TOOL_SCHEMA,
+    SPAWN_TOOL_SCHEMA,
+    ensure_spawn_batch_tool,
+    ensure_spawn_tool,
+)
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
 SPAWN_SCHEMA = {
@@ -88,6 +94,15 @@ def test_batch_results_keep_input_order_and_isolate_failures(monkeypatch):
     assert [item["index"] for item in result["results"]] == [0, 1, 2]
     assert result["results"][1]["error_code"] == "subagent_failed"
     assert result["succeeded"] == 2
+
+
+def test_batch_tool_is_registered_with_bounded_schema():
+    with SessionLocal() as db:
+        ensure_spawn_batch_tool(db)
+        tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == SPAWN_BATCH_TOOL_NAME))
+        assert tool is not None
+        assert tool.input_schema == SPAWN_BATCH_TOOL_SCHEMA
+        assert tool.input_schema["properties"]["tasks"]["maxItems"] == 8
 
 
 def _spawn_agent(client, name: str) -> dict:

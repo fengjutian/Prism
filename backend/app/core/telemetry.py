@@ -37,6 +37,8 @@ _injected_provider = False
 _runs_counter = None
 _run_duration = None
 _tool_counter = None
+_runtime_counter = None
+_runtime_duration = None
 
 
 # ----------------------------------------------------------------------
@@ -188,3 +190,18 @@ def record_tool(*, status: str) -> None:
     _, _, tools = _instruments()
     # 不把工具名放进属性：工具数量会随租户增长，容易变成高基数
     tools.add(1, {"status": status})
+
+
+def record_runtime_event(*, kind: str, status: str, duration_ms: float | None = None) -> None:
+    """Record bounded-cardinality runtime quality/fallback signals."""
+    global _runtime_counter, _runtime_duration
+    if _runtime_counter is None:
+        meter = metrics.get_meter(_TRACER_NAME)
+        _runtime_counter = meter.create_counter("agent.runtime.events", description="运行时降级与质量事件")
+        _runtime_duration = meter.create_histogram(
+            "agent.runtime.duration_ms", unit="ms", description="运行时辅助能力耗时"
+        )
+    attributes = {"kind": kind, "status": status}
+    _runtime_counter.add(1, attributes)
+    if duration_ms is not None:
+        _runtime_duration.record(duration_ms, attributes)

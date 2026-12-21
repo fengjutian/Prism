@@ -273,7 +273,7 @@ async def ensure_access_token(db: Session, instance: ConnectorInstance) -> str:
             status_code=401,
         )
 
-    client = oauth.client_for(instance.kind)
+    client = await oauth.resolve_client(instance.kind)
     tokens = await oauth.refresh_access_token(client, refresh_token=refresh)
     save_tokens(db, instance, tokens)
     return tokens["token"]
