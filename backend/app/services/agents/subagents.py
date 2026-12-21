@@ -165,6 +165,8 @@ def ensure_spawn_batch_tool(db: Session) -> None:
             input_schema=SPAWN_BATCH_TOOL_SCHEMA,
             execution_type="builtin",
             enabled=True,
+            read_only=False,
+            timeout_seconds=settings.subagent_batch_total_timeout_seconds,
         )
     )
     db.flush()
@@ -254,14 +256,18 @@ async def run_subagent_batch(
                 }
 
     started = perf_counter()
-    pending = [worker(index, task) for index, task in enumerate(tasks)]
-    try:
-        results = await asyncio.wait_for(asyncio.gather(*pending), timeout=total_timeout)
-    except TimeoutError:
-        results = [
-            {"index": index, "status": "failed", "error_code": "batch_timeout"}
-            for index in range(len(tasks))
-        ]
+    scheduled = [asyncio.create_task(worker(index, task)) for index, task in enumerate(tasks)]
+    done, pending = await asyncio.wait(scheduled, timeout=total_timeout)
+    for item in pending:
+        item.cancel()
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
+    results = []
+    for index, item in enumerate(scheduled):
+        if item in done:
+            results.append(item.result())
+        else:
+            results.append({"index": index, "status": "failed", "error_code": "batch_timeout"})
     succeeded = sum(item["status"] == "succeeded" for item in results)
     failed = len(results) - succeeded
     parent = db.get(Run, parent_run_id)

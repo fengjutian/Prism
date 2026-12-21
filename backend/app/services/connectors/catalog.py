@@ -71,6 +71,11 @@ class ConnectorEntry:
     # 令牌端点怎么带客户端凭据：post（默认）/ basic（HTTP Basic，Notion / Figma 这类）
     token_auth_style: str = "post"
     default_scopes: str = ""
+    # OAuth metadata discovery (RFC 8414 / RFC 9728). Fixed endpoints above remain
+    # the fallback so an unavailable metadata endpoint does not change existing connectors.
+    oauth_discovery: bool = False
+    oauth_issuer: str = ""
+    oauth_resource: str = ""
     # 少数厂商要求在授权 URL 上额外带参数（如 Atlassian 的 audience / prompt）
     extra_authorize_params: tuple[tuple[str, str], ...] = field(default_factory=tuple)
     credential_fields: tuple[CredentialField, ...] = field(default_factory=tuple)
@@ -206,6 +211,9 @@ def _parse_entry(item: Any) -> ConnectorEntry:
         token_url=token_url,
         token_auth_style=token_auth_style,
         default_scopes=str(item.get("default_scopes") or ""),
+        oauth_discovery=bool(item.get("oauth_discovery", False)),
+        oauth_issuer=str(item.get("oauth_issuer") or "").strip(),
+        oauth_resource=str(item.get("oauth_resource") or "").strip(),
         extra_authorize_params=tuple(
             (str(key), str(value)) for key, value in dict(item.get("extra_authorize_params") or {}).items()
         ),

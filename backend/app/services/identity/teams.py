@@ -214,7 +214,8 @@ def context_block(db: Session, team: Team) -> str:
         lines.append(f"- {agent.name}（agent_id={agent.id}{role}）{detail}")
     lines.extend(
         [
-            "把子任务用 spawn_subagent 派给最合适的成员；agent_id 只能从上面的列表里选。",
+            "把单个子任务用 spawn_subagent 派给成员；多个独立子任务优先用 spawn_subagents 并行派发。",
+            "agent_id 只能从上面的列表里选；批量结果可能部分失败，整合时要明确说明。",
             "每个成员只能看到你写的 task，看不到这段对话，所以 task 必须自包含。",
             "成员的回答会作为工具结果返回；最后请把结果整合成对用户的回复。",
         ]

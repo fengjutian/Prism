@@ -43,6 +43,9 @@
       "authorize_url": "https://slack.com/oauth/v2_user/authorize",
       "token_url": "https://slack.com/api/oauth.v2.user.access",
       "token_auth_style": "post",
+      "oauth_discovery": true,
+      "oauth_issuer": "https://mcp.slack.com",
+      "oauth_resource": "https://mcp.slack.com/mcp",
       "default_scopes": "search:read.public search:read.private search:read.mpim search:read.im search:read.files search:read.users channels:history channels:read groups:history groups:read im:history im:read mpim:history mpim:read files:read users:read"
     },
     {
