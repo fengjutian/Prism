@@ -29,7 +29,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -230,7 +230,11 @@ def _pick(spec: dsl.WorkflowSpec, state: dict[str, Any]) -> tuple[str, Any] | No
 _PARALLEL_SAFE_KINDS = frozenset({"agent", "tool", "branch", "noop", "script", "http", "loop"})
 
 
-def _parallel_candidates(spec: dsl.WorkflowSpec, state: dict[str, Any]) -> list[dsl.Node]:
+def _parallel_candidates(
+    spec: dsl.WorkflowSpec,
+    state: dict[str, Any],
+    approved_nodes: set[str] | None = None,
+) -> list[dsl.Node]:
     candidates: list[dsl.Node] = []
     for node in spec.nodes:
         current = state.get(node.id)
@@ -239,7 +243,11 @@ def _parallel_candidates(spec: dsl.WorkflowSpec, state: dict[str, Any]) -> list[
             continue
         if current or node.kind not in _PARALLEL_SAFE_KINDS:
             continue
-        if node.kind == "script" and settings.workflow_script_require_approval:
+        if (
+            node.kind == "script"
+            and settings.workflow_script_require_approval
+            and node.id not in (approved_nodes or set())
+        ):
             continue
         if node.kind == "agent" and str(node.get("session") or "own") == "shared":
             continue
@@ -289,21 +297,44 @@ def _cancel_join_any_siblings(
                 }
 
 
+def _claim_is_cancelled(execution_id: str, node_id: str, owner: str, fence: int) -> bool:
+    with _session() as session:
+        claim = session.get(WorkflowNodeClaim, (execution_id, node_id))
+        return bool(
+            claim is None
+            or claim.owner != owner
+            or claim.fence != fence
+            or claim.cancel_requested
+        )
+
+
 def _execute_parallel_node(
     execution_id: str,
     node_id: str,
     scope: dict[str, Any],
 ) -> nodes.NodeResult:
+    claim_context = scope.pop("_workflow_claim", {})
+    owner = str(claim_context.get("owner") or "")
+    fence = int(claim_context.get("fence") or 0)
     with _session() as session:
         execution = _load(session, execution_id)
         spec = dsl.load(execution.payload.get("spec") or {})
         node = spec.by_id[node_id]
-        result = _run_with_retry(session, execution, spec, node, scope)
+        result = _run_with_retry(
+            session,
+            execution,
+            spec,
+            node,
+            scope,
+            cancellation_requested=lambda: _claim_is_cancelled(
+                execution_id, node_id, owner, fence
+            ),
+        )
         session.commit()
         return result
 
 
-def _claim_node(execution: WorkflowExecution, node_id: str, owner: str) -> datetime | None:
+def _claim_node(execution: WorkflowExecution, node_id: str, owner: str) -> tuple[datetime, int] | None:
     """Acquire or take over an expired node lease using one database statement."""
     now = now_utc()
     expires = now + timedelta(seconds=max(5.0, settings.workflow_node_lease_seconds))
@@ -318,16 +349,31 @@ def _claim_node(execution: WorkflowExecution, node_id: str, owner: str) -> datet
                     WorkflowNodeClaim.lease_expires_at <= now,
                 ),
             )
-            .values(owner=owner, lease_expires_at=expires, heartbeat_at=now)
+            .values(
+                owner=owner,
+                fence=WorkflowNodeClaim.fence + 1,
+                cancel_requested=False,
+                lease_expires_at=expires,
+                heartbeat_at=now,
+            )
         ).rowcount
         if changed:
+            fence = session.scalar(
+                select(WorkflowNodeClaim.fence).where(
+                    WorkflowNodeClaim.execution_id == execution.id,
+                    WorkflowNodeClaim.node_id == node_id,
+                    WorkflowNodeClaim.owner == owner,
+                )
+            )
             session.commit()
-            return expires
+            return (expires, int(fence or 0))
         session.add(
             WorkflowNodeClaim(
                 execution_id=execution.id,
                 node_id=node_id,
                 owner=owner,
+                fence=1,
+                cancel_requested=False,
                 tenant_id=execution.tenant_id,
                 lease_expires_at=expires,
                 heartbeat_at=now,
@@ -335,7 +381,7 @@ def _claim_node(execution: WorkflowExecution, node_id: str, owner: str) -> datet
         )
         try:
             session.commit()
-            return expires
+            return (expires, 1)
         except IntegrityError:
             session.rollback()
             return None
@@ -360,11 +406,27 @@ def _heartbeat_nodes(execution_id: str, node_ids: list[str], owner: str) -> None
 def _release_nodes(execution_id: str, node_ids: list[str], owner: str) -> None:
     with _session() as session:
         session.execute(
-            delete(WorkflowNodeClaim).where(
+            update(WorkflowNodeClaim).where(
+                WorkflowNodeClaim.execution_id == execution_id,
+                WorkflowNodeClaim.node_id.in_(node_ids),
+                WorkflowNodeClaim.owner == owner,
+            ).values(owner="", lease_expires_at=now_utc(), heartbeat_at=now_utc())
+        )
+        session.commit()
+
+
+def _request_cancel_nodes(execution_id: str, node_ids: list[str], owner: str) -> None:
+    if not node_ids:
+        return
+    with _session() as session:
+        session.execute(
+            update(WorkflowNodeClaim)
+            .where(
                 WorkflowNodeClaim.execution_id == execution_id,
                 WorkflowNodeClaim.node_id.in_(node_ids),
                 WorkflowNodeClaim.owner == owner,
             )
+            .values(cancel_requested=True)
         )
         session.commit()
 
@@ -377,8 +439,12 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
             return _result(execution)
         spec = dsl.load(execution.payload.get("spec") or {})
         state = _node_state(execution)
-        candidates = _parallel_candidates(spec, state)
-        if len(candidates) < 2:
+        candidates = _parallel_candidates(
+            spec,
+            state,
+            set((execution.payload or {}).get("approved_nodes") or []),
+        )
+        if not candidates:
             session.rollback()
             return advance(execution_id)
         _cancel_join_any_siblings(spec, state, candidates)
@@ -390,12 +456,17 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
             return _result(execution)
         owner = f"workflow:{execution_id}:{secrets.token_hex(12)}"
         claimed = [(node, _claim_node(execution, node.id, owner)) for node in candidates]
-        candidates = [node for node, expires in claimed if expires is not None]
+        candidates = [node for node, lease in claimed if lease is not None]
         if not candidates:
             session.rollback()
             return _result(execution)
-        expiries = {node.id: expires for node, expires in claimed if expires is not None}
+        leases = {node.id: lease for node, lease in claimed if lease is not None}
         scopes = {node.id: _scope(execution, spec, state) for node in candidates}
+        for node in candidates:
+            scopes[node.id]["_workflow_claim"] = {
+                "owner": owner,
+                "fence": leases[node.id][1],
+            }
         claimed_at = datetime.now(UTC).isoformat()
         for node in candidates:
             state[node.id] = {
@@ -403,7 +474,8 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
                 "port": "out",
                 "claimed_at": claimed_at,
                 "claim_owner": owner,
-                "claim_expires_at": expiries[node.id].isoformat(),
+                "claim_expires_at": leases[node.id][0].isoformat(),
+                "claim_fence": leases[node.id][1],
             }
         execution.status = STATUS_RUNNING
         execution.current_node = candidates[0].id
@@ -411,46 +483,96 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
         session.commit()
 
     async def run_claimed() -> list[Any]:
-        tasks = [
+        task_nodes = {
             asyncio.create_task(
-                asyncio.to_thread(_execute_parallel_node, execution_id, node.id, scopes[node.id])
-            )
+                asyncio.to_thread(
+                    _execute_parallel_node,
+                    execution_id,
+                    node.id,
+                    scopes[node.id],
+                )
+            ): node
             for node in candidates
-        ]
+        }
         heartbeat_seconds = max(
             1.0,
             min(settings.workflow_node_heartbeat_seconds, settings.workflow_node_lease_seconds / 2),
         )
-        pending = set(tasks)
+        pending = set(task_nodes)
         while pending:
-            _, pending = await asyncio.wait(pending, timeout=heartbeat_seconds)
+            done, pending = await asyncio.wait(
+                pending,
+                timeout=heartbeat_seconds,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            for task in done:
+                node = task_nodes[task]
+                if task.cancelled() or task.exception() is not None:
+                    continue
+                cancel_ids: list[str] = []
+                for join in spec.nodes:
+                    if join.get("join", "all") != "any":
+                        continue
+                    preds = spec.predecessors(join.id)
+                    winner_edges = [edge for edge in preds if edge.source == node.id]
+                    result = task.result()
+                    if not any(edge.matches(result.port) for edge in winner_edges):
+                        continue
+                    for edge in preds:
+                        sibling = spec.by_id[edge.source]
+                        default_cancellable = sibling.kind in {"agent", "branch", "noop", "loop"}
+                        if (
+                            edge.source != node.id
+                            and edge.source in {item.id for item in candidates}
+                            and bool(sibling.get("cancellable", default_cancellable))
+                        ):
+                            cancel_ids.append(edge.source)
+                _request_cancel_nodes(execution_id, sorted(set(cancel_ids)), owner)
             if not pending:
                 break
             await asyncio.to_thread(_heartbeat_nodes, execution_id, [node.id for node in candidates], owner)
         return await asyncio.gather(
-            *tasks,
+            *task_nodes,
             return_exceptions=True,
         )
 
     try:
         results = asyncio.run(run_claimed())
-    finally:
+    except BaseException:
         _release_nodes(execution_id, [node.id for node in candidates], owner)
+        raise
     with _session() as session:
         execution = _load(session, execution_id)
         spec = dsl.load(execution.payload.get("spec") or {})
         state = _node_state(execution)
         failure_policy = spec.failure_policy
         for node, result in zip(candidates, results, strict=True):
+            lease = leases[node.id]
+            claim = session.get(WorkflowNodeClaim, (execution_id, node.id))
+            if claim is None or claim.owner != owner or claim.fence != lease[1]:
+                logger.warning(
+                    "discarding stale workflow node result",
+                    extra={"fields": {"execution_id": execution_id, "node_id": node.id}},
+                )
+                continue
             if state.get(node.id, {}).get("status") == "cancelled":
                 continue
             if isinstance(result, Exception):
                 code = result.code if isinstance(result, nodes.NodeFailure) else "node_error"
-                state[node.id] = {"status": "failed", "port": "out", "error": code}
+                if code == "node_cancelled":
+                    state[node.id] = {
+                        "status": "cancelled",
+                        "port": "out",
+                        "reason": "join_any_short_circuit",
+                    }
+                    continue
+                status = "cancel_failed" if claim.cancel_requested else "failed"
+                state[node.id] = {"status": status, "port": "out", "error": code}
                 if str(node.get("on_error") or failure_policy) == "fail_fast":
                     _store_state(execution, state)
                     _fail(execution, code, f"节点 {node.id}：{result}")
                     session.commit()
+                    _release_nodes(execution_id, [item.id for item in candidates], owner)
                     return _result(execution)
                 continue
             state[node.id] = {"status": "succeeded", "port": result.port}
@@ -459,6 +581,7 @@ def advance_parallel(execution_id: str) -> dict[str, Any]:
         _store_state(execution, state)
         _bump_step(execution, state)
         session.commit()
+        _release_nodes(execution_id, [node.id for node in candidates], owner)
         return _result(execution)
 
 
@@ -468,13 +591,19 @@ def _run_with_retry(
     spec: dsl.WorkflowSpec,
     node: dsl.Node,
     scope: dict[str, Any],
+    cancellation_requested=None,
 ) -> nodes.NodeResult:
     policy = node.get("retry") or {}
     max_attempts = int(policy.get("max") or 1) if isinstance(policy, dict) else 1
     max_attempts = max(1, min(max_attempts, 10))
     backoff = str(policy.get("backoff") or "none") if isinstance(policy, dict) else "none"
 
-    executor = nodes.NodeExecutor(session, execution, spec)
+    executor = nodes.NodeExecutor(
+        session,
+        execution,
+        spec,
+        cancellation_requested=cancellation_requested,
+    )
     last: nodes.NodeFailure | None = None
     for attempt in range(1, max_attempts + 1):
         try:

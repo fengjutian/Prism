@@ -98,6 +98,46 @@ def test_ready_branches_execute_concurrently_and_persist_results(client, monkeyp
     assert detail["node_policies"]["join"]["join"] == "all"
 
 
+def test_join_any_cooperatively_cancels_running_sibling(client, monkeypatch):
+    def fake_execute(execution_id, node_id, scope):
+        claim = scope["_workflow_claim"]
+        if node_id == "left":
+            time.sleep(0.02)
+            return nodes.NodeResult(output={"winner": True})
+        for _ in range(100):
+            if graph._claim_is_cancelled(
+                execution_id,
+                node_id,
+                claim["owner"],
+                claim["fence"],
+            ):
+                raise nodes.NodeCancelled()
+            time.sleep(0.01)
+        return nodes.NodeResult(output={"late": True})
+
+    monkeypatch.setattr(graph, "_execute_parallel_node", fake_execute)
+    workflow = _definition(
+        client,
+        {
+            "name": "join-any-cancel",
+            "nodes": [
+                {"id": "left", "kind": "noop"},
+                {"id": "right", "kind": "noop", "cancellable": True},
+                {"id": "join", "kind": "noop", "join": "any"},
+            ],
+            "edges": [{"from": "left", "to": "join"}, {"from": "right", "to": "join"}],
+        },
+    )
+
+    started = time.perf_counter()
+    execution = _run(client, workflow["id"])
+    detail = _detail(client, execution["id"])
+
+    assert time.perf_counter() - started < 0.8
+    assert detail["status"] == "succeeded"
+    assert detail["node_state"]["right"]["status"] == "cancelled"
+
+
 def _definition(client, spec: dict, *, name: str = "测试工作流", enabled: bool = True) -> dict:
     response = client.post(
         "/api/v1/workflow-definitions",

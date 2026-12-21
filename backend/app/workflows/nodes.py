@@ -13,8 +13,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -45,6 +48,11 @@ class NodeFailure(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+class NodeCancelled(NodeFailure):
+    def __init__(self) -> None:
+        super().__init__("node_cancelled", "workflow branch was cancelled")
 
 
 class ApprovalSuspend(Exception):
@@ -90,17 +98,37 @@ class NodeResult:
 class NodeExecutor:
     """一个有状态（带着 db 与执行记录）的节点运行器。"""
 
-    def __init__(self, db: Session, execution: WorkflowExecution, spec: dsl.WorkflowSpec) -> None:
+    def __init__(
+        self,
+        db: Session,
+        execution: WorkflowExecution,
+        spec: dsl.WorkflowSpec,
+        *,
+        cancellation_requested: Callable[[], bool] | None = None,
+    ) -> None:
         self._db = db
         self._execution = execution
         self._spec = spec
+        self._cancellation_requested = cancellation_requested or (lambda: False)
 
     async def run(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
         # 工作流节点没有可交互的用户：提问类工具走内置兜底，由模型基于假设继续；
         # 需要人的地方由显式的 approval / form 节点来挂起，而不是工具级审批。
         token = headless_run_var.set(True)
         try:
-            return await self._dispatch(node, scope)
+            if self._cancellation_requested():
+                raise NodeCancelled()
+            task = asyncio.create_task(self._dispatch(node, scope))
+            while not task.done():
+                done, _ = await asyncio.wait({task}, timeout=0.2)
+                if done:
+                    break
+                if self._cancellation_requested():
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
+                    raise NodeCancelled()
+            return await task
         finally:
             headless_run_var.reset(token)
 

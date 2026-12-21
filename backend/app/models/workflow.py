@@ -78,5 +78,7 @@ class WorkflowNodeClaim(TenantScoped):
     )
     node_id: Mapped[str] = mapped_column(String(80), primary_key=True)
     owner: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    fence: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     lease_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     heartbeat_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
