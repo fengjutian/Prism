@@ -42,6 +42,10 @@ from app.services.integrations.mcp_servers import TRANSPORT_HTTP, known_server_n
 from app.services.integrations.plugins import find_plugin, run_plugin
 from app.services.tooling.builtin.ask_user import ASK_USER_TOOL, run_ask_user
 from app.services.tooling.builtin.backend_status import backend_status
+from app.services.tooling.builtin.installed_software import (
+    INSTALLED_SOFTWARE_TOOL,
+    run_installed_software,
+)
 from app.services.tooling.isolated_plugin import run_isolated_plugin
 from app.services.tooling.workspace import actions as workspace_actions
 from app.services.tooling.workspace.directory_tree import (
@@ -99,6 +103,7 @@ def _current_time(arguments: dict[str, Any]) -> dict[str, Any]:
 # 内建实现的唯一白名单。名字不在这里，就无法执行。
 BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
     "desktop.backend_status": backend_status,
+    INSTALLED_SOFTWARE_TOOL: run_installed_software,
     LOCAL_READ_TOOL: read_local_file,
     LOCAL_WRITE_TOOL: modify_local_file,
     LOCAL_CREATE_TOOL: create_local_file,

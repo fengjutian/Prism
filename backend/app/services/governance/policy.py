@@ -35,6 +35,7 @@ DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | {
     "echo",
     "current_time",
     "desktop.backend_status",
+    "desktop.installed_software",
     "browser.navigate",
     "browser.dom_tree",
     "browser.screenshot",

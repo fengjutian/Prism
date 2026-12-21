@@ -43,6 +43,7 @@ from app.services.tooling.builtin.cron import ensure_cron_tools
 from app.services.tooling.builtin.current_time import ensure_current_time_tool
 from app.services.tooling.builtin.delivery import ensure_deliver_tool
 from app.services.tooling.builtin.git import ensure_git_tools
+from app.services.tooling.builtin.installed_software import ensure_installed_software_tool
 from app.services.tooling.builtin.media import ensure_media_tools
 from app.services.tooling.builtin.media_audio import ensure_media_audio_tools
 from app.services.tooling.builtin.media_video import ensure_media_video_tools
@@ -246,6 +247,8 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         ensure_video_tools(db)
         # 时间工具：每次都该有，且星期由平台算好（移植自 octop-harness）。
         ensure_current_time_tool(db)
+        # 本机已安装软件清单：只读主机信息，是否可调用仍由策略决定。
+        ensure_installed_software_tool(db)
         # 待办清单与产物交付：两者都不依赖外部配置。
         ensure_todo_tool(db)
         ensure_deliver_tool(db)

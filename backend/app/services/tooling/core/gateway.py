@@ -66,6 +66,7 @@ from app.services.tooling.builtin.cron import CRON_TOOL_NAMES, run_cron_tool
 from app.services.tooling.builtin.current_time import CURRENT_TIME_TOOL
 from app.services.tooling.builtin.delivery import DELIVER_TOOL, FILES_TOOL, run_deliver_tool, run_files_tool
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES, run_git_tool
+from app.services.tooling.builtin.installed_software import INSTALLED_SOFTWARE_TOOL
 from app.services.tooling.builtin.media import MEDIA_IMAGE_TOOL, ensure_media_tools, run_media_image
 from app.services.tooling.builtin.media_audio import (
     MEDIA_AUDIO_TOOL,
@@ -271,6 +272,11 @@ class ToolGateway:
             from app.services.tooling.builtin.current_time import ensure_current_time_tool
 
             ensure_current_time_tool(self._db)
+        # 本机软件清单同理：启动时播种，调用前兜底注册一次。
+        if tool_name == INSTALLED_SOFTWARE_TOOL:
+            from app.services.tooling.builtin.installed_software import ensure_installed_software_tool
+
+            ensure_installed_software_tool(self._db)
         # 待办与产物交付同样是平台能力：按需兜底注册。
         if tool_name == TODO_TOOL:
             from app.services.tooling.builtin.todos import ensure_todo_tool
