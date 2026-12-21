@@ -121,6 +121,25 @@ def test_node_result_is_persisted_before_execution_merge(client):
         assert persisted.status == "succeeded"
 
 
+def test_expired_worker_fence_cannot_write_after_takeover(client):
+    workflow = _definition(
+        client,
+        {"name": "fencing", "nodes": [{"id": "work", "kind": "noop"}], "edges": []},
+    )
+    execution_payload = _run(client, workflow["id"])
+    with SessionLocal() as session:
+        execution = session.get(WorkflowExecution, execution_payload["id"])
+        assert execution is not None
+        first = graph._claim_node(execution, "work", "worker-1")
+        assert first is not None
+        graph._release_nodes(execution.id, ["work"], "worker-1")
+        second = graph._claim_node(execution, "work", "worker-2")
+
+    assert second is not None
+    assert second[1] > first[1]
+    assert graph._claim_is_cancelled(execution_payload["id"], "work", "worker-1", first[1])
+
+
 def test_join_any_cooperatively_cancels_running_sibling(client, monkeypatch):
     cancelled = threading.Event()
 

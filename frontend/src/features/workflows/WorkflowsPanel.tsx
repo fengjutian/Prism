@@ -357,6 +357,19 @@ export function WorkflowsPanel({
     }
   }
 
+  async function replayNode(nodeId: string) {
+    if (!detail) return;
+    setBusy(true);
+    try {
+      setDetail(await api.replayWorkflowNode(detail.id, nodeId));
+      if (current) setExecutions((await api.workflowExecutions(current.id)).items);
+    } catch (err) {
+      onError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submitForm(
     form: {token?: string; fields?: WorkflowFormField[]} | null | undefined = detail?.form,
   ) {
@@ -756,6 +769,22 @@ export function WorkflowsPanel({
                         ) : (
                           "—"
                         ),
+                    },
+                    {
+                      key: "actions",
+                      title: "",
+                      render: (_value, row) =>
+                        ["failed", "cancel_failed", "cancelled"].includes(
+                          String((row as Record<string, unknown>).status),
+                        ) ? (
+                          <Button
+                            size="small"
+                            disabled={busy}
+                            onClick={() => void replayNode(String(row.node_id))}
+                          >
+                            {t("重放")}
+                          </Button>
+                        ) : null,
                     },
                   ]}
                 />

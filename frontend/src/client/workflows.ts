@@ -58,4 +58,9 @@ export const workflowsApi = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+  replayWorkflowNode: (id: string, nodeId: string) =>
+    request<WorkflowExecutionDetail>(
+      `/workflow-executions/${id}/nodes/${encodeURIComponent(nodeId)}/replay`,
+      {method: "POST"},
+    ),
 };
