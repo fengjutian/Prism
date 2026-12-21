@@ -40,7 +40,12 @@
 | `artifact.read` | 读取被旁路的工具结果切片 | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/core/offload.py` |
 | `artifact.list` | 列出本会话被旁路的结果（找回 `invocation_id`） | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | 同上 |
 | `current_time` | 当前时间 + 时区 + 中英文星期（移植自 octop-harness） | builtin | ✅ | ✅ | 自动（启动 / 首次调用） | `services/tooling/builtin/current_time.py` |
+| `desktop.installed_software` | 列运行 Agent Core 的机器上已安装的软件（Windows 注册表 / macOS 应用包 / Linux dpkg・rpm・pacman・flatpak・snap），按名称排序、支持过滤与分页 | builtin | ✅ | ❌ | 自动（启动 / 首次调用） | `services/tooling/builtin/installed_software.py` |
 | `echo` | 回显文本，调试用 | builtin | ❌ | ❌ | **手工注册** | `services/tooling/core/executor.py` |
+
+> `desktop.installed_software` 只注册、不默认放行（软件清单属于用户数据），需要管理员写
+> allow 策略或由 Agent 所有者授权；它枚举的是**运行 Agent Core 的机器**，服务端部署时
+> 不是调用者自己的电脑。
 
 ### 1.2 记忆
 

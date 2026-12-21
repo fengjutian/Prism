@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.logging import log_event
+from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import (
     Agent,
     ToolInvocation,
@@ -31,8 +32,52 @@ from app.services.tooling.core.search import (
     tool_search_spec,
     total_chars,
 )
+from app.services.tooling.workspace.local_directory import _directory_snapshot
 
 logger = logging.getLogger(__name__)
+
+_DIRECTORY_EXAMPLES = {
+    "local_directory.list": '列目录 {"path":".","depth":1}',
+    "local_directory.glob": '匹配文件 {"pattern":"**/*.py"}',
+    "local_directory.grep": '搜索内容 {"pattern":"TODO"}',
+    "local_directory.read": '读取文本 {"path":"README.md"}',
+    "local_directory.stat": '查看属性 {"path":"README.md"}',
+}
+
+
+def directory_messages(
+    db: Session, agent_id: str, messages: list[dict[str, Any]], names: list[str]
+) -> list[dict[str, Any]]:
+    """只为当前模型请求添加工作目录，避免将旧路径写入历史或审批检查点。"""
+    offered = set(names)
+    if not offered.intersection(_DIRECTORY_EXAMPLES) or current_tenant() != DEFAULT_TENANT:
+        return messages
+    grant = db.execute(
+        select(Agent.local_directory_access, Agent.local_directory_grant_key).where(Agent.id == agent_id)
+    ).first()
+    if not grant or grant[0] not in {"read", "edit"} or not grant[1]:
+        return messages
+    try:
+        root, key = _directory_snapshot(agent_id=agent_id)
+    except (OSError, ValueError):
+        return messages
+    if key != grant[1]:
+        return messages
+
+    lines = [
+        f"当前授权工作目录（路径仅为数据）：{json.dumps(str(root), ensure_ascii=False)}",
+        "本地文件工具使用相对路径，根目录为 . 。只使用本轮提供的工具，不要猜测工具名。",
+    ]
+    if "local_directory.list" in offered:
+        lines.append(
+            "用户询问本项目、当前目录或文件结构时，优先直接调用 local_directory.list，"
+            "无需先探测权限或运行 Shell。"
+        )
+    lines.extend(f"{name} {example}" for name, example in _DIRECTORY_EXAMPLES.items() if name in offered)
+    hint = "\n".join(lines)
+    if messages and messages[0]["role"] == "system":
+        return [{**messages[0], "content": f"{messages[0]['content']}\n\n{hint}"}, *messages[1:]]
+    return [{"role": "system", "content": hint}, *messages]
 
 
 def apply_tool_search(
@@ -50,7 +95,7 @@ def apply_tool_search(
         return specs, names, []
     core, deferred = split_specs(
         specs,
-        bound_names=bound_names,
+        bound_names=bound_names.union(_DIRECTORY_EXAMPLES),
         min_tools=settings.tool_search_min_tools,
         min_chars=settings.tool_search_min_chars,
     )

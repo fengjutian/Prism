@@ -64,7 +64,7 @@ from app.services.agents.run_context import run_context_breakdown, trim_context
 from app.services.agents.run_finalization import fail_run, finish_run
 from app.services.agents.run_state import RunState, accumulate_usage
 from app.services.agents.run_tool_execution import assistant_tool_call_message, attach_workspace_images, run_tool
-from app.services.agents.run_tools import moderated_tool_result_message
+from app.services.agents.run_tools import directory_messages, moderated_tool_result_message
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails
 from app.services.governance.approvals import ApprovalRequired
@@ -124,6 +124,7 @@ class _ModelPort:
         state = self._state
         turn = self._ctx.turn
         names = [spec["function"]["name"] for spec in tools or []]
+        messages = directory_messages(self._db, state.agent.id, messages, names)
         deferred = {spec["function"]["name"] for spec in state.deferred_specs}
         state.recorder.event(
             "model.request",

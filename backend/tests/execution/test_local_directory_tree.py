@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 
 import pytest
@@ -12,6 +13,8 @@ import pytest
 from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
+from app.models.entities import Agent
+from app.services.agents.run_tools import apply_tool_search, available_tool_specs, directory_messages
 from app.services.tooling.workspace.directory_tree import (
     GLOB_TOOL_NAME,
     GREP_TOOL_NAME,
@@ -21,6 +24,7 @@ from app.services.tooling.workspace.directory_tree import (
     grep_local_directory,
     list_local_directory,
 )
+from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
 
 @pytest.fixture
@@ -45,6 +49,33 @@ def test_list_root_lists_directories_and_files(folder):
     assert {"src", "docs", "blob.bin"} <= names
     assert result["count"] == len(result["entries"])
     assert result["truncated"] is False
+
+
+def test_directory_hint_tracks_grant_and_offered_tools(agent, folder, monkeypatch):
+    messages = [{"role": "system", "content": "original"}, {"role": "user", "content": "files?"}]
+    with SessionLocal() as db:
+        row = db.get(Agent, agent["id"])
+        ensure_local_directory_tree_tools(db)
+        row.local_directory_access = "read"
+        row.local_directory_grant_key = local_directory_grant_key(row.id)
+        row.tool_names = [LIST_TOOL_NAME, GLOB_TOOL_NAME]
+        db.flush()
+        specs = available_tool_specs(db, agent=row)
+        monkeypatch.setattr(settings, "tool_search_enabled", True)
+        monkeypatch.setattr(settings, "tool_search_min_tools", 1)
+        _, names, deferred = apply_tool_search(specs=specs, bound_names=set())
+        assert set(names) == {LIST_TOOL_NAME, GLOB_TOOL_NAME}
+        assert not deferred
+        prompt = directory_messages(db, row.id, messages, names)[0]["content"]
+        assert json.dumps(str(folder), ensure_ascii=False) in prompt
+        assert 'local_directory.list 列目录 {"path":".","depth":1}' in prompt
+        assert GLOB_TOOL_NAME in prompt and GREP_TOOL_NAME not in prompt
+        assert messages[0]["content"] == "original"
+        assert directory_messages(db, row.id, messages, []) is messages
+        assert LIST_TOOL_NAME not in directory_messages(db, row.id, messages, [GLOB_TOOL_NAME])[0]["content"]
+        row.local_directory_grant_key = "expired"
+        db.flush()
+        assert directory_messages(db, row.id, messages, names) is messages
 
 
 def test_list_depth_walks_into_subdirectories(folder):

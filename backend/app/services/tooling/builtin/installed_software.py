@@ -183,7 +183,7 @@ def _query_argument(arguments: dict[str, Any]) -> str:
 def _flag_is_set(value: Any) -> bool:
     if isinstance(value, bool):
         return value
-    if isinstance(value, (int, float)):
+    if isinstance(value, int | float):
         return value == 1
     return str(value).strip().lower() in {"1", "true", "yes"}
 
