@@ -1884,25 +1884,29 @@ class ProactivePolicy(TenantScoped):
     """主动关怀规则。默认走人工复核，只有显式选择 auto 才直接外发。"""
 
     __tablename__ = "proactive_policies"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "agent_id", "name", name="uq_proactive_policies_agent_name"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "agent_id", "name", name="uq_proactive_policies_agent_name"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
-    channel_id: Mapped[str] = mapped_column(ForeignKey("channels.id", ondelete="CASCADE"), nullable=False, index=True)
+    channel_id: Mapped[str] = mapped_column(
+        ForeignKey("channels.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     event_type: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     external_user_id: Mapped[str] = mapped_column(String(120), nullable=False)
     message_template: Mapped[str] = mapped_column(Text, nullable=False)
     conditions: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default=text("('{}')"))
-    delivery_mode: Mapped[str] = mapped_column(String(16), nullable=False, default="review", server_default="review")
+    delivery_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="review", server_default="review"
+    )
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="UTC", server_default="UTC")
     quiet_start: Mapped[str] = mapped_column(String(5), nullable=False, default="22:00", server_default="22:00")
     quiet_end: Mapped[str] = mapped_column(String(5), nullable=False, default="08:00", server_default="08:00")
     min_interval_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=240, server_default="240")
     daily_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=2, server_default="2")
-    dedupe_window_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=1440, server_default="1440")
+    dedupe_window_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1440, server_default="1440"
+    )
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
@@ -1920,7 +1924,9 @@ class ProactiveEvent(TenantScoped):
     event_type: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     subject_user_id: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default=text("('{}')"))
-    status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued", server_default="queued", index=True)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="queued", server_default="queued", index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -1934,8 +1940,12 @@ class ProactiveDecision(TenantScoped):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
-    policy_id: Mapped[str] = mapped_column(ForeignKey("proactive_policies.id", ondelete="CASCADE"), nullable=False, index=True)
-    event_id: Mapped[str] = mapped_column(ForeignKey("proactive_events.id", ondelete="CASCADE"), nullable=False, index=True)
+    policy_id: Mapped[str] = mapped_column(
+        ForeignKey("proactive_policies.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_id: Mapped[str] = mapped_column(
+        ForeignKey("proactive_events.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     dedupe_key: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     explanation: Mapped[str] = mapped_column(Text, nullable=False)

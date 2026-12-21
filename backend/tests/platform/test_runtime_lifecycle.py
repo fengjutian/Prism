@@ -33,6 +33,7 @@ def test_maintenance_and_session_tasks_follow_process_role(monkeypatch):
             events.append((name, "stopped"))
 
     monkeypatch.setattr(runtime_lifecycle, "scheduler_loop", lambda: run_task("cron"))
+    monkeypatch.setattr(runtime_lifecycle, "proactive_loop", lambda: run_task("proactive"))
     monkeypatch.setattr(runtime_lifecycle, "terminal_session_sweep_loop", lambda: run_task("terminal"))
 
     async def exercise():
@@ -41,7 +42,13 @@ def test_maintenance_and_session_tasks_follow_process_role(monkeypatch):
             assert events == [("terminal", "started")]
         async with runtime_lifecycle.background_tasks(maintenance=True):
             await asyncio.sleep(0)
-            assert events == [("terminal", "started"), ("terminal", "stopped"), ("cron", "started")]
-        assert events[-1] == ("cron", "stopped")
+            assert events == [
+                ("terminal", "started"),
+                ("terminal", "stopped"),
+                ("cron", "started"),
+                ("proactive", "started"),
+            ]
+        assert ("cron", "stopped") in events
+        assert events[-1] == ("proactive", "stopped")
 
     asyncio.run(exercise())

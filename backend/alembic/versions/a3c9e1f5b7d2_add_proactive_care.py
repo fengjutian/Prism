@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision: str = "a3c9e1f5b7d2"
@@ -68,8 +69,12 @@ def upgrade() -> None:
         "proactive_decisions",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column("tenant_id", sa.String(36), nullable=False),
-        sa.Column("policy_id", sa.String(36), sa.ForeignKey("proactive_policies.id", ondelete="CASCADE"), nullable=False),
-        sa.Column("event_id", sa.String(36), sa.ForeignKey("proactive_events.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "policy_id", sa.String(36), sa.ForeignKey("proactive_policies.id", ondelete="CASCADE"), nullable=False
+        ),
+        sa.Column(
+            "event_id", sa.String(36), sa.ForeignKey("proactive_events.id", ondelete="CASCADE"), nullable=False
+        ),
         sa.Column("dedupe_key", sa.String(64), nullable=False),
         sa.Column("status", sa.String(20), nullable=False),
         sa.Column("explanation", sa.Text(), nullable=False),

@@ -33,6 +33,7 @@ from app.services.knowledge_base.graph_worker import graph_worker_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
 from app.services.media.video_jobs import media_job_worker_loop
 from app.services.model_providers.download_jobs import model_download_worker_loop
+from app.services.proactive.service import proactive_loop
 from app.services.scheduling.scheduler import scheduler_loop
 from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
 from app.services.tooling.core.catalog import ensure_builtin_catalogs
@@ -190,6 +191,8 @@ async def background_tasks(*, maintenance: bool, sessions: bool = False):
             tasks.append(asyncio.create_task(retention_loop(), name="retention_loop"))
         if maintenance and settings.model_download_worker_enabled:
             tasks.append(asyncio.create_task(model_download_worker_loop(), name="model_download_worker_loop"))
+        if maintenance:
+            tasks.append(asyncio.create_task(proactive_loop(), name="proactive_loop"))
         if (
             maintenance
             and bool(getattr(settings, "media_video_base_url", ""))

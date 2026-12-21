@@ -75,6 +75,7 @@ from app.api.v1.integrations.model import router as model_router
 from app.api.v1.integrations.model_download import router as model_download_router
 from app.api.v1.integrations.onnx_service import router as onnx_service_router
 from app.api.v1.integrations.openai_compat import router as openai_compat_router
+from app.api.v1.integrations.proactive import router as proactive_router
 from app.api.v1.integrations.voice import router as voice_router
 from app.api.v1.integrations.ws import router as ws_router
 from app.api.v1.knowledge.documents import router as knowledge_documents_router
@@ -271,6 +272,7 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(bot_creator_router)
     app.include_router(channel_webhook_router)
     app.include_router(channel_router)
+    app.include_router(proactive_router)
     # L2 独立网关进程：服务签名鉴权，不进 OpenAPI，默认（无服务凭据）返回 404。
     app.include_router(internal_gateway_router)
     # P4 入站 OpenAI 兼容层：默认关闭，路由本身也不进 OpenAPI。
