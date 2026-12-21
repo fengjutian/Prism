@@ -51,7 +51,7 @@ import {AgentOverview} from "./AgentOverview";
 import {ResumeWork} from "./ResumeWork";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
-import {ChatMessages} from "./messages/ChatMessages";
+import {ChatMessages, ReasoningBlock, StreamLogBlock} from "./messages/ChatMessages";
 import {ReplyActions} from "./messages/ReplyActions";
 import {ReplyFullscreenButton} from "./messages/ReplyFullscreen";
 import {ToolResultView} from "./messages/toolRenderers";
@@ -788,6 +788,22 @@ export function ChatPanel({
                 <div className="chat-approval-note" role="status">
                   <div className="chat-interruption-copy">
                     <div className="chat-interruption-prompt">{interruptedReply.prompt}</div>
+                    {interruptedReply.progress && (
+                      <div className="chat-interruption-message">
+                        {[
+                          interruptedReply.progress.turn > 0 &&
+                            t("第 {0} 轮", interruptedReply.progress.turn),
+                          interruptedReply.progress.tool,
+                          interruptedReply.progress.status,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    )}
+                    {interruptedReply.reasoning?.trim() && (
+                      <ReasoningBlock text={interruptedReply.reasoning} />
+                    )}
+                    {!!interruptedReply.logs?.length && <StreamLogBlock logs={interruptedReply.logs} />}
                     {interruptedReply.partial && (
                       <div className="chat-interruption-partial">{interruptedReply.partial}</div>
                     )}

@@ -187,6 +187,9 @@ interface ChatState {
     conversationId: string;
     prompt: string;
     partial: string;
+    reasoning?: string;
+    logs?: string[];
+    progress?: ChatState["runProgress"];
     message: string;
     logLookup?: string;
     actionLabel?: string;
@@ -680,7 +683,12 @@ export const useChat = create<ChatState>((set, get) => ({
       updateRun({
         ...idleRun(),
         streamToolResults: run.streamToolResults,
-        interruptedReply: run.interruptedReply,
+        interruptedReply: run.interruptedReply && {
+          ...run.interruptedReply,
+          reasoning: run.streamReasoning,
+          logs: run.streamLogs,
+          progress: run.runProgress,
+        },
       });
     }
   },

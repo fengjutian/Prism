@@ -184,6 +184,27 @@ describe("chat store", () => {
     expect(useChat.getState().messages).toEqual([]);
   });
 
+  it("keeps streamed reasoning and progress separate from the partial answer after stopping", async () => {
+    useChat.setState({conversation, input: "hi"});
+    mocks.sendMessageStream.mockImplementation(async (_id, _text, handlers: StreamHandlers) => {
+      handlers.onModelTurn?.(2);
+      handlers.onReasoningDelta?.("检查项目");
+      handlers.onReasoningDelta?.("文件");
+      handlers.onToolCall?.("list_files");
+      handlers.onDelta?.("已找到");
+      handlers.onError?.("run_cancelled", "stopped");
+    });
+    await useChat.getState().send();
+    expect(useChat.getState()).toMatchObject({
+      streamReasoning: "",
+      interruptedReply: {
+        reasoning: "检查项目文件",
+        partial: "已找到",
+        progress: {turn: 2, tool: "list_files"},
+      },
+    });
+  });
+
   it("streams a reply and appends the persisted messages", async () => {
     useChat.setState({conversation, input: "hi"});
     mocks.sendMessageStream.mockImplementation(

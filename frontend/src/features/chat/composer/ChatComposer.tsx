@@ -270,6 +270,23 @@ export function ChatComposer({
           ))}
         </ul>
       )}
+      {workDirectory && (
+        <div className="composer-workdir-path" title={workDirectory}>
+          <FolderOpen size={14} aria-hidden="true" />
+          <span className="composer-workdir-path-text">{workDirectory}</span>
+          {onRemoveWorkDirectory && (
+            <UnstyledButton
+              type="button"
+              className="composer-workdir-remove"
+              aria-label={t("移除工作目录")}
+              title={t("移除工作目录")}
+              onClick={onRemoveWorkDirectory}
+            >
+              <X size={13} aria-hidden="true" />
+            </UnstyledButton>
+          )}
+        </div>
+      )}
       <div
         ref={inputArea}
         onFocus={() => setMenuOpen(true)}
@@ -296,23 +313,6 @@ export function ChatComposer({
           }}
         />
       </div>
-      {workDirectory && (
-        <div className="composer-workdir-path" title={workDirectory}>
-          <FolderOpen size={14} aria-hidden="true" />
-          <span className="composer-workdir-path-text">{workDirectory}</span>
-          {onRemoveWorkDirectory && (
-            <UnstyledButton
-              type="button"
-              className="composer-workdir-remove"
-              aria-label={t("移除工作目录")}
-              title={t("移除工作目录")}
-              onClick={onRemoveWorkDirectory}
-            >
-              <X size={13} aria-hidden="true" />
-            </UnstyledButton>
-          )}
-        </div>
-      )}
       {attachmentError && (
         <p className="no" role="alert">
           {attachmentError}

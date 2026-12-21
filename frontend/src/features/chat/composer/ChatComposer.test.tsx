@@ -145,6 +145,7 @@ describe("ChatComposer 的会话工具栏", () => {
     const path = container.querySelector(".composer-workdir-path");
     expect(trigger.title).toContain("D:/github/example");
     expect(path?.textContent).toBe("D:/github/example");
+    expect(path?.nextElementSibling?.getAttribute("aria-label")).toBe("消息");
     await act(async () => trigger.click());
     expect(choose).toHaveBeenCalledOnce();
     await act(async () =>
