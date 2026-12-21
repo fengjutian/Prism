@@ -279,6 +279,7 @@ export function ChatComposer({
             <UnstyledButton
               type="button"
               className="composer-workdir-remove"
+              disabled={choosingWorkDirectory}
               aria-label={t("移除工作目录")}
               title={t("移除工作目录")}
               onClick={onRemoveWorkDirectory}
