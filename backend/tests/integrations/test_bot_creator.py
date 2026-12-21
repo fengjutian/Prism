@@ -112,3 +112,9 @@ def test_bot_creator_qr_endpoint_returns_png(client, agent, monkeypatch):
     assert response.headers["content-type"].startswith("image/png")
     assert response.content.startswith(b"\x89PNG")
 
+
+def test_qr_png_renders_real_png():
+    data = bot_creators.qr_png("https://accounts.feishu.cn/qr/abc")
+    assert data.startswith(b"\x89PNG")
+    assert len(data) > 100
+
