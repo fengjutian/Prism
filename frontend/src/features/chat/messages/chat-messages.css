@@ -478,6 +478,15 @@
   background: var(--surface);
 }
 
+.chat-transcript .chat-new-messages {
+  position: absolute;
+  inset-inline-end: clamp(44px, 4vw, 64px);
+  bottom: 12px;
+  z-index: 2;
+  border-radius: 999px;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 14%);
+}
+
 .chat-transcript > .messages {
   min-height: 0;
   overflow-x: hidden;

@@ -78,6 +78,62 @@ it("follows streaming reasoning until scrolled away and resumes at the bottom", 
   }
 });
 
+it("上翻后提示新消息，点击后恢复跟随，手动到底或切换会话时清除提示", async () => {
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const show = (streamText: string, conversationId = "c1") =>
+    flushSync(() => {
+      root.render(
+        <PreferencesProvider>
+          <ChatMessages
+            conversationId={conversationId}
+            messages={[]}
+            agent={agent}
+            busy
+            pendingText="question"
+            streamText={streamText}
+            streamLogs={[]}
+          />
+        </PreferencesProvider>,
+      );
+    });
+  const button = () => container.querySelector<HTMLElement>(".chat-new-messages");
+  try {
+    show("a");
+    const list = container.querySelector<HTMLElement>(".chat-message-list")!;
+    let height = 900;
+    Object.defineProperties(list, {scrollHeight: {get: () => height}, clientHeight: {value: 300}});
+    const scroll = (top: number) => {
+      list.scrollTop = top;
+      flushSync(() => list.dispatchEvent(new Event("scroll")));
+    };
+    scroll(120);
+    show("a");
+    expect(button()).toBeNull();
+    show("ab");
+    expect(list.scrollTop).toBe(120);
+    expect(button()?.textContent).toContain("有新消息");
+    flushSync(() => button()?.click());
+    expect(list.scrollTop).toBe(height);
+    expect(button()).toBeNull();
+    height += 500;
+    show("abc");
+    expect(list.scrollTop).toBe(height);
+    scroll(120);
+    show("abcd");
+    expect(button()).toBeTruthy();
+    scroll(height - 300);
+    await vi.waitFor(() => expect(button()).toBeNull());
+    scroll(120);
+    show("abcde");
+    expect(button()).toBeTruthy();
+    show("other", "c2");
+    expect(button()).toBeNull();
+  } finally {
+    flushSync(() => root.unmount());
+  }
+});
+
 it("reuses one transcript while replacing messages and navigation on a conversation switch", () => {
   const container = document.createElement("div");
   const root = createRoot(container);

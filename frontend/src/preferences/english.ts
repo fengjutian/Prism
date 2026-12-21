@@ -636,6 +636,7 @@ export const english = new Map<string, string>([
   ["进入", "Sign in"],
   ["新建会话", "New conversation"],
   ["新会话", "New conversation"],
+  ["有新消息", "New messages"],
   ["提示", "Notice"],
   ["关闭", "Dismiss"],
   ["操作失败", "Action failed"],

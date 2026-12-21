@@ -1,4 +1,5 @@
 import {UnstyledButton} from "@prism/ui";
+import {ArrowDown} from "lucide-react";
 import {
   ChatAvatar as Avatar,
   ChatMessage as CsMessage,
@@ -336,6 +337,8 @@ export function ChatMessages({
   const restoredConversation = useRef<string | undefined>(undefined);
   const anchorPrefix = useId();
   const jumpSpace = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const [hasNewMessages, setHasNewMessages] = useState(false);
   const [activeQuestion, setActiveQuestion] = useState<string>();
   const [activeAnswer, setActiveAnswer] = useState<string>();
 
@@ -385,27 +388,40 @@ export function ChatMessages({
   const questions = useMemo(() => bubbles.filter((bubble) => bubble.role === "user"), [bubbles]);
   const answers = useMemo(() => bubbles.filter((bubble) => bubble.role === "assistant"), [bubbles]);
 
+  const last = bubbles.at(-1);
+  const previousTail = useRef<Bubble | undefined>(undefined);
   useLayoutEffect(() => {
     const element = scroller.current;
-    if (!element || restoredConversation.current === conversationId) return;
-    if (messagesLoading) {
-      element.scrollTop = 0;
+    if (!element) return;
+    const previous = previousTail.current;
+    previousTail.current = last;
+    if (restoredConversation.current !== conversationId) {
+      setHasNewMessages(false);
+      if (messagesLoading) {
+        element.scrollTop = 0;
+        return;
+      }
+      restoredConversation.current = conversationId;
+      element.scrollTop = savedScrollTop === Infinity ? element.scrollHeight : (savedScrollTop ?? 0);
+      following.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 2;
       return;
     }
-    restoredConversation.current = conversationId;
-    element.scrollTop = savedScrollTop === Infinity ? element.scrollHeight : (savedScrollTop ?? 0);
-  }, [conversationId, messagesLoading, savedScrollTop]);
-
-  // 新消息与流式增量都把视图拉到底部；用户往上翻时不抢滚动位置。
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 新消息与流式增量时贴底，bubbles 是触发信号
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element || restoredConversation.current !== conversationId || jumpSpace.current?.style.height)
+    if (messagesLoading) return;
+    // 用内容增长前的滚动状态判断是否跟随，避免长回复把贴底用户误判为上翻。
+    if (following.current && !jumpSpace.current?.style.height) {
+      element.scrollTop = element.scrollHeight;
       return;
-    const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
-    if (distance > 120) return;
-    element.scrollTop = element.scrollHeight;
-  }, [bubbles, conversationId]);
+    }
+    if (!last || element.scrollHeight - element.scrollTop - element.clientHeight <= 2) {
+      setHasNewMessages(false);
+    } else if (
+      last.id !== previous?.id ||
+      last.content !== previous.content ||
+      last.reasoning !== previous.reasoning
+    ) {
+      setHasNewMessages(true);
+    }
+  }, [conversationId, messagesLoading, savedScrollTop, last]);
 
   const agentName = agent?.name ?? t("Agent");
 
@@ -439,7 +455,12 @@ export function ChatMessages({
         onScroll={(event) => {
           if (restoredConversation.current !== conversationId) return;
           const {scrollTop, scrollHeight, clientHeight} = event.currentTarget;
-          onScrollTopChange?.(scrollHeight - scrollTop - clientHeight <= 2 ? Infinity : scrollTop);
+          following.current = scrollHeight - scrollTop - clientHeight <= 2;
+          if (following.current) {
+            setHasNewMessages(false);
+            if (jumpSpace.current) jumpSpace.current.style.height = "";
+          }
+          onScrollTopChange?.(following.current ? Infinity : scrollTop);
           const top = event.currentTarget.getBoundingClientRect().top + 12;
           const current = [...questions].reverse().find((question) => {
             const target = document.getElementById(`${anchorPrefix}-${question.id}`);
@@ -503,6 +524,24 @@ export function ChatMessages({
           aria-hidden="true"
         />
       </div>
+      {hasNewMessages && (
+        <Button
+          type="primary"
+          className="chat-new-messages"
+          onClick={() => {
+            const element = scroller.current;
+            if (!element) return;
+            if (jumpSpace.current) jumpSpace.current.style.height = "";
+            following.current = true;
+            element.scrollTop = element.scrollHeight;
+            onScrollTopChange?.(Infinity);
+            setHasNewMessages(false);
+          }}
+        >
+          <ArrowDown size={15} aria-hidden="true" />
+          {t("有新消息")}
+        </Button>
+      )}
       {answers.length > 0 && (
         <nav className="chat-answer-nav" aria-label={t("回答导航")}>
           {answers.map((answer, index) => {
