@@ -31,36 +31,40 @@ DENY = "deny"
 ANY_TOOL = "*"
 # These browser actions use a managed profile and artifact storage. They
 # still require explicit policy authorization, like other browser tools.
-DIRECTORY_RESTRICTED_BUILTINS = DEFAULT_ALLOWED_TOOLS | TREE_TOOL_NAMES | {
-    "local_directory.read",
-    "local_directory.stat",
-    "echo",
-    "current_time",
-    "desktop.backend_status",
-    "desktop.installed_software",
-    "browser.navigate",
-    "browser.dom_tree",
-    "browser.screenshot",
-    "browser.click",
-    "browser.fill",
-    "browser.type",
-    "browser.press",
-    "browser.select",
-    "browser.scroll",
-    "browser.hover",
-    "browser.wait",
-    "browser.wait_for_stable",
-    "browser.go_back",
-    "browser.go_forward",
-    "browser.reload",
-    "browser.compare_screenshots",
-    "browser.capture_layout",
-    "browser.explain_click",
-    "browser.inspect_assets",
-    "browser.capture_state",
-    "browser.network_summary",
-    "browser.set_viewport",
-}
+DIRECTORY_RESTRICTED_BUILTINS = (
+    DEFAULT_ALLOWED_TOOLS
+    | TREE_TOOL_NAMES
+    | {
+        "local_directory.read",
+        "local_directory.stat",
+        "echo",
+        "current_time",
+        "desktop.backend_status",
+        "desktop.installed_software",
+        "browser.navigate",
+        "browser.dom_tree",
+        "browser.screenshot",
+        "browser.click",
+        "browser.fill",
+        "browser.type",
+        "browser.press",
+        "browser.select",
+        "browser.scroll",
+        "browser.hover",
+        "browser.wait",
+        "browser.wait_for_stable",
+        "browser.go_back",
+        "browser.go_forward",
+        "browser.reload",
+        "browser.compare_screenshots",
+        "browser.capture_layout",
+        "browser.explain_click",
+        "browser.inspect_assets",
+        "browser.capture_state",
+        "browser.network_summary",
+        "browser.set_viewport",
+    }
+)
 
 
 @dataclass(frozen=True)

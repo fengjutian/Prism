@@ -789,9 +789,9 @@ class ToolGateway:
                     ),
                     directory_grant_key=(
                         agent.local_directory_grant_key
-                        if agent_id and agent is not None and (
-                            tool_name in LOCAL_DIRECTORY_TOOLS or tool_name in TREE_TOOL_NAMES
-                        )
+                        if agent_id
+                        and agent is not None
+                        and (tool_name in LOCAL_DIRECTORY_TOOLS or tool_name in TREE_TOOL_NAMES)
                         else None
                     ),
                     tool_config=(

@@ -70,8 +70,7 @@ def directory_messages(
     ]
     if "local_directory.list" in offered:
         lines.append(
-            "用户询问本项目、当前目录或文件结构时，优先直接调用 local_directory.list，"
-            "无需先探测权限或运行 Shell。"
+            "用户询问本项目、当前目录或文件结构时，优先直接调用 local_directory.list，无需先探测权限或运行 Shell。"
         )
     lines.extend(f"{name} {example}" for name, example in _DIRECTORY_EXAMPLES.items() if name in offered)
     hint = "\n".join(lines)
