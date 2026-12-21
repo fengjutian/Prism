@@ -29,10 +29,15 @@ import os
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+QUALITY_GATES_SRC = ROOT / "packages" / "quality-gates" / "src"
+if str(QUALITY_GATES_SRC) not in sys.path:
+    sys.path.insert(0, str(QUALITY_GATES_SRC))
+
+from oaos_quality_gates import Gate, GateResult, GateRunner, write_json_report  # noqa: E402
+
 BACKEND = ROOT / "backend"
 FRONTEND = ROOT / "frontend"
 RUST_EXECUTOR = ROOT / "rust-executor"
@@ -64,24 +69,6 @@ def _npx() -> list[str]:
     if IS_WINDOWS:
         return ["cmd", "/c", "npx"]
     return ["npx"]
-
-
-class Gate:
-    """一道门禁。名字要能一眼看出它挡的是什么。"""
-
-    def __init__(
-        self,
-        name: str,
-        argv: list[str],
-        cwd: Path,
-        slow: bool = False,
-        env: dict[str, str] | None = None,
-    ) -> None:
-        self.name = name
-        self.argv = argv
-        self.cwd = cwd
-        self.slow = slow
-        self.env = env or {}
 
 
 def _temp_env() -> dict[str, str]:
@@ -270,6 +257,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="跑完本地所有门禁")
     parser.add_argument("--fast", action="store_true", help="跳过 pytest / vitest / cargo test")
     parser.add_argument("--fix", action="store_true", help="先自动修格式类问题再检查")
+    parser.add_argument("--json-report", type=Path, help="写出供 CI 和 AI 使用的 JSON 结果")
     args = parser.parse_args(argv)
 
     for tool in ("cargo", "node", "uv"):
@@ -281,26 +269,24 @@ def main(argv: list[str]) -> int:
         apply_fixes()
 
     gates = build_gates(args.fast)
-    failed: list[str] = []
-    for index, gate in enumerate(gates, 1):
-        started = time.monotonic()
-        env = dict(os.environ)
-        env.update(gate.env)
-        result = subprocess.run(gate.argv, cwd=gate.cwd, check=False, env=env)
-        elapsed = time.monotonic() - started
-        status = "PASS" if result.returncode == 0 else "FAIL"
-        print(f"[{status}] {gate.name}  ({elapsed:.1f}s)")
-        if result.returncode != 0:
-            failed.append(gate.name)
+    def print_result(result: GateResult) -> None:
+        status = "PASS" if result.passed else "FAIL"
+        print(f"[{status}] {result.name}  ({result.elapsed_seconds:.1f}s)")
+        if result.error:
+            print(f"  {result.error}")
+
+    summary = GateRunner().run(gates, on_result=print_result)
+    if args.json_report is not None:
+        write_json_report(summary, args.json_report)
 
     print()
-    if failed:
-        print(f"{len(failed)}/{len(gates)} 道门禁没过：")
-        for name in failed:
-            print(f"  - {name}")
+    if summary.failed:
+        print(f"{len(summary.failed)}/{len(gates)} 道门禁没过：")
+        for result in summary.failed:
+            print(f"  - {result.name}")
         print("\n下一道门禁在 CI 里也是 skipped 状态——修好这一道再推，")
         print("否则「CI 红 → 没人看 → 继续提交」会让失败集合越来越大。")
-        return 1
+        return summary.exit_code
     print(f"全部 {len(gates)} 道门禁通过。")
     print("注意：MySQL 那条（真实 MySQL 8 迁移）本地跑不了，只有 CI 的 mysql job 会验。")
     return 0

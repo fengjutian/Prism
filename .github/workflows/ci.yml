@@ -212,6 +212,22 @@ jobs:
       - name: Test package
         run: pytest packages/sqlite-write-queue/tests
 
+  quality-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: packages/quality-gates/pyproject.toml
+      - name: Install package test dependencies
+        run: pip install -e "packages/quality-gates[test]"
+      - name: Lint package and compatibility entrypoint
+        run: ruff check packages/quality-gates scripts/check_all.py
+      - name: Test package
+        run: pytest packages/quality-gates/tests
+
   dependency-audit:
     runs-on: ubuntu-latest
     steps:
