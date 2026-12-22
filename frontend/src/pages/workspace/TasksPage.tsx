@@ -50,19 +50,61 @@ export function agentSelfCheckPrompt(agent: Agent): string {
     capabilityList("技能", agent.skill_names),
     capabilityList("工具", agent.tool_names),
   ].filter(Boolean);
+  const role = description ? `你的角色定位：${description}。` : "按当前配置执行。";
   const representative = quick
-    ? `请实际执行这个代表任务：${quick}`
-    : description
-      ? `请围绕「${description}」完成一个最小、可验证的代表任务。`
-      : "请用当前配置完成一个最小、可验证的代表任务。";
+    ? `代表任务：${quick}`
+    : "代表任务：请围绕你的角色定位，设计并完成一个最小但完整的真实任务。";
   return [
-    `1. 这是一次智能体自检，不要只给计划。${representative}`,
+    `1. 这是一次智能体自检，不要只给计划。${role}`,
+    `2. ${representative}如果缺少输入或材料，请自行构造一个最小示例并先说明假设，然后继续执行，不要停下来等我补充。`,
     capabilities.length
-      ? `2. 用你的已绑定能力完成它（${capabilities.join("；")}）。实际调用工具和技能，逐个记录调用结果；缺失或未授权的能力不要假装调用。`
-      : "2. 用你当前可用的能力完成它。实际调用工具和技能，逐个记录调用结果；缺失或未授权的能力不要假装调用。",
-    "3. 如果遇到缺失技能、工具未授权、凭据缺失、调用报错或结果偏离，记录错误原文和发生环节，不要跳过或伪造结果。",
-    "4. 完成后按「已执行 / 未完成或缺失 / 发现的错误 / 结论（通过、部分通过、失败）」四部分汇报。",
+      ? `3. 执行时用你已绑定的能力完成（${capabilities.join("；")}）。实际调用工具和技能，逐个记录调用结果；缺失、未授权或调用失败时记录原文，不要假装成功。`
+      : "3. 执行时用你当前可用的能力完成。实际调用工具和技能，逐个记录调用结果；缺失、未授权或调用失败时记录原文，不要假装成功。",
+    "4. 结果要可核验：给出具体产物或可复现的步骤（文件、命令、数据表、链接等），区分已执行和仅建议的内容。",
+    "5. 完成后按「已执行 / 未完成或缺失 / 发现的错误 / 结论（通过、部分通过、失败）」汇报，并给出修复或补充配置的建议。",
   ].join("\n");
+}
+
+function agentConfigKey(agent: Agent): string {
+  return JSON.stringify({
+    name: agent.name,
+    description: agent.description ?? "",
+    model: agent.model,
+    system_prompt: agent.system_prompt,
+    skill_names: agent.skill_names,
+    tool_names: agent.tool_names ?? [],
+    secret_names: agent.secret_names ?? [],
+    quick_prompts: agent.quick_prompts ?? [],
+    welcome_message: agent.welcome_message ?? "",
+    default_knowledge_base_ids: agent.default_knowledge_base_ids ?? [],
+    sensitivity_cap: agent.sensitivity_cap ?? "L4",
+    local_directory_access: agent.local_directory_access ?? "deny",
+    directory_guard_enabled: agent.directory_guard_enabled ?? false,
+    semantic_cache_enabled: agent.semantic_cache_enabled ?? false,
+    supports_image_input: agent.supports_image_input,
+  });
+}
+
+/** 工作区里可能有配置完全相同的重复 Agent；任务页只保留其中一张自检卡。 */
+function dedupeAgents(agents: Agent[]): Agent[] {
+  const seen = new Set<string>();
+  return agents.filter((agent) => {
+    const key = agentConfigKey(agent);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** 同名但配置不同的 Agent 仍然分别保留，用短 ID 让它们可以区分。 */
+function duplicateNames(agents: Agent[]): Set<string> {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const agent of agents) {
+    if (seen.has(agent.name)) duplicates.add(agent.name);
+    else seen.add(agent.name);
+  }
+  return duplicates;
 }
 
 type TaskSelection = {kind: "template"; id: string} | {kind: "agent"; id: string};
@@ -203,7 +245,11 @@ function TaskContent({
 
 export function TasksPage() {
   const navigate = useNavigate();
-  const agents = useWorkspace((state) => state.agents);
+  const storedAgents = useWorkspace((state) => state.agents);
+  const agents = dedupeAgents(storedAgents);
+  const duplicateAgentNames = duplicateNames(agents);
+  const agentLabel = (agent: Agent) =>
+    duplicateAgentNames.has(agent.name) ? `${agent.name} · ${agent.id.slice(0, 6)}` : agent.name;
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [checkDrafts, setCheckDrafts] = useState<Record<string, string>>({});
@@ -278,10 +324,10 @@ export function TasksPage() {
                 className="task-agent-check"
                 icon={<AgentAvatar agent={agent} size={32} shape="square" />}
                 iconClass="task-avatar"
-                title={agent.name}
+                title={agentLabel(agent)}
                 description={agent.description || "按当前配置完成一次代表任务，暴露缺失能力或执行问题。"}
                 meta={agentMeta(agent)}
-                ariaLabel={`打开任务：${agent.name} 自检`}
+                ariaLabel={`打开任务：${agentLabel(agent)} 自检`}
                 onOpen={() => setSelection({kind: "agent", id: agent.id})}
               />
             ))}
@@ -323,7 +369,7 @@ export function TasksPage() {
       </section>
       <Drawer
         open={selection !== null}
-        title={selectedAgent?.name ?? selectedTemplate?.title ?? "任务详情"}
+        title={selectedAgent ? agentLabel(selectedAgent) : (selectedTemplate?.title ?? "任务详情")}
         width="min(560px, 100vw)"
         onClose={() => setSelection(null)}
       >
@@ -331,7 +377,7 @@ export function TasksPage() {
           <div className="task-drawer">
             <p>{selectedAgent.description || "按当前配置完成一次代表任务，暴露缺失能力或执行问题。"}</p>
             <TaskContent
-              title={`${selectedAgent.name} 自检`}
+              title={`${agentLabel(selectedAgent)} 自检`}
               prompt={selectedCheckPrompt}
               original={selectedCheckOriginal}
               onChange={(value) => setCheckDrafts((current) => ({...current, [selectedAgent.id]: value}))}
@@ -349,7 +395,7 @@ export function TasksPage() {
             <Button
               type="primary"
               className="task-start"
-              aria-label={`开始：${selectedAgent.name} 自检`}
+              aria-label={`开始：${agentLabel(selectedAgent)} 自检`}
               disabled={!selectedCheckPrompt.trim()}
               onClick={() => start(selectedAgent, selectedCheckPrompt, `agent-check:${selectedAgent.id}`)}
             >

@@ -189,6 +189,9 @@ it("为每个智能体生成自检卡片，在抽屉里查看并开始", async (
     const drawer = document.querySelector<HTMLElement>(".ui-drawer");
     expect(drawer?.textContent).toContain("请写一份本周周报");
     expect(drawer?.textContent).toContain("写作助手");
+    expect(drawer?.textContent).toContain("你的角色定位：写周报和方案");
+    expect(drawer?.textContent).toContain("自行构造一个最小示例");
+    expect(drawer?.textContent).toContain("区分已执行和仅建议的内容");
     expect(drawer?.querySelector<HTMLButtonElement>('[aria-label="开始：写作助手 自检"]')?.disabled).toBe(
       false,
     );
@@ -197,6 +200,53 @@ it("为每个智能体生成自检卡片，在抽屉里查看并开始", async (
     expect(useWorkspace.getState().activeAgentId).toBe("writer");
     expect(useChat.getState().pendingPrompt).toContain("请写一份本周周报");
     expect(useChat.getState().pendingTaskId).toBe("agent-check:writer");
+  } finally {
+    act(() => root.unmount());
+    useChat.setState(previous);
+    useWorkspace.setState(workspace);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("折叠配置相同的重复 Agent，并用短 ID 区分同名 Agent", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  stubBrowserApis();
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const previous = useChat.getState();
+  const workspace = useWorkspace.getState();
+  const base: Agent = {
+    id: "aaaaaa-1111",
+    name: "建筑师",
+    description: "富有想象力的战略家，对一切都有计划",
+    system_prompt: "相同的配置",
+    model: "test",
+    supports_image_input: false,
+    skill_names: [],
+    created_at: "",
+    updated_at: "",
+  };
+  const duplicate = {...base, id: "bbbbbb-2222"};
+  const older = {...base, id: "cccccc-3333", system_prompt: "较早的不同配置"};
+  useWorkspace.setState({agents: [base, duplicate, older], activeAgentId: null});
+  vi.spyOn(api, "taskTemplates").mockResolvedValue({items: []});
+  try {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/tasks"]}>
+          <Routes>
+            <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/chat" element={<div>对话页</div>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+    });
+    const cards = container.querySelectorAll(".task-agent-check");
+    expect(cards).toHaveLength(2);
+    expect(cards[0].textContent).toContain("建筑师 · aaaaaa");
+    expect(cards[1].textContent).toContain("建筑师 · cccccc");
+    expect(container.textContent).not.toContain("bbbbbb");
   } finally {
     act(() => root.unmount());
     useChat.setState(previous);
