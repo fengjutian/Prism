@@ -196,6 +196,25 @@ class Team(TenantScoped):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
+class TeamProfile(TenantScoped):
+    __tablename__ = "team_profiles"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    team_id: Mapped[str] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"))
+    memory: Mapped[str] = mapped_column(Text, default="")
+    workspace: Mapped[str] = mapped_column(String(16), default="managed")
+
+
+class TeamProject(TenantScoped):
+    __tablename__ = "team_projects"
+
+    session_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True)
+    owner: Mapped[str] = mapped_column(String(64))
+    revision: Mapped[int] = mapped_column(Integer, default=0)
+    files: Mapped[dict] = mapped_column(JSON, default=dict, deferred=True)
+    __mapper_args__ = {"version_id_col": revision}
+
+
 class TeamMember(TenantScoped):
     """团队成员：一个 Agent + 一句「它擅长什么」。
 
