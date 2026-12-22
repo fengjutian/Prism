@@ -1,0 +1,78 @@
+import {Button,Disclosure,DisclosureSummary,downloadText} from "@prism/ui";
+import {useEffect,useState} from "react";
+import {request} from "../../api";
+import type {Run,RunEvent,ToolInvocation} from "../../types";
+
+type FileChange={path:string;diff:string;conflict:boolean;rewound:boolean;reason:string|null};
+type Resources={calls:number;tokens:number|null;cost:number|null;currency:string|null;limits:Record<string,number>};
+const reasons:Record<string,string>={
+ unfinished_steps:"待办或检查尚未通过",unverified_artifacts:"存在未验证产物",scope_drift:"写入可能偏离用户限制",project_check:"项目检查未通过",missing_test_evidence:"缺少测试证据",tool_failure:"工具失败待核实",
+ authorization:"需要授权或审批，请核对被拒操作",budget:"预算不足，请检查会话上限",environment:"依赖、执行环境或资源不可用",transient:"网络或服务异常，重试前请确认原操作状态",validation:"检查失败，请核对参数及退出码",unknown:"检查工具返回值及运行轨迹",
+};
+export function deliverySummary(run:Run,events:RunEvent[],calls:ToolInvocation[]){
+ const latest=(kind:string)=>events.filter(e=>e.type===kind).at(-1)?.payload;
+ const final=latest("task.delivery");
+ const pre=latest("task.preflight");
+ const issues=Array.isArray(final?.reasons)?final.reasons.map(r=>reasons[String(r)]??String(r)):[];
+ const verdict=run.status==="running"?"进行中":run.status!=="succeeded"?"运行未成功":final?.status==="verified"?"已有检查通过，待核对交付范围":final?.status==="incomplete"?"未完成":"证据不足，需人工确认";
+ const lines=["验收结论 · "+verdict,...issues];
+ if(pre)lines.push("执行前工具检查 · 读取 "+(pre.read?"可用":"未提供")+" · 写入 "+(pre.write?"可用":"未提供")+(pre.script?" · "+pre.script+(pre.script_available?" 可用":" 不可用"):""));
+ if(final) lines.push("写入 "+final.writes+" 次 · 检查 "+final.checks+" 次 · 修复提示 "+final.repairs+" 次 · 待办 "+final.pending+" 项");
+ const evidence=events.flatMap(e=>{
+ const p=e.payload;
+ switch(e.type){
+ case "task.project_check":return ["#"+e.seq+" npm run "+p.script+" · "+p.status+" · 退出码 "+(p.exit_code??"未知")];
+ case "task.validation":return ["#"+e.seq+" "+p.tool+" · "+(p.passed?"通过":"未通过")];
+ case "artifact.validation":return ["#"+e.seq+" 产物 "+(p.artifact_id??"")+" · "+p.status];
+ case "task.diagnosis":return ["#"+e.seq+" "+p.tool+" · "+(reasons[String(p.category)]??"待检查")+(Array.isArray(p.alternatives)&&p.alternatives.length?" · 可选 "+p.alternatives.join("、"):"")];
+ case "task.drift":return ["#"+e.seq+" 目标偏移预警 · "+(p.reason==="write_despite_restriction"?"检测到限制写入的要求与实际操作冲突":"请核对原始需求")];
+ default:return [];
+ }
+ });
+ for(const call of calls.filter(c=>["failed","denied","error"].includes(c.status)))evidence.push(call.tool_name+" · "+(call.error_code||call.status));
+ if(run.error_code)lines.push("异常 · "+run.error_code);
+ return [...lines,...evidence];
+}
+
+export function RunDelivery({run,events,calls,truncated}:{run:Run;events:RunEvent[];calls:ToolInvocation[];truncated:boolean}){
+ const [files,setFiles]=useState<FileChange[]>();
+ const [note,report]=useState("");
+ const [stats,setStats]=useState<Resources>();
+ const [error,fail]=useState("");
+ const path="/runs/"+encodeURIComponent(run.id);
+ useEffect(()=>{
+ let valid=true;
+ async function update(){
+ try{const result=await request<Resources>(path+"/resources");if(valid){setStats(result);fail("")}}catch(e){if(valid)fail(String(e))}
+ }
+ void update();
+ const timer=run.status==="running"?setInterval(()=>void update(),5000):undefined;
+ return ()=>{valid=false;clearInterval(timer)};
+ },[path,run.status]);
+ async function changes(){
+ report("正在读取检查点…");setFiles(undefined);
+ try{const result=await request<{files:FileChange[];reason:string|null}>(path+"/file-checkpoints");setFiles(result.files);report(result.reason??(result.files.length?"":"没有本地文件检查点"))}catch(e){report(String(e))}
+ }
+ const summary=deliverySummary(run,events,calls);
+ const elapsed=Math.max(0,Math.floor((Date.parse(run.finished_at??"")||Date.now())/1000-Date.parse(run.started_at)/1000));
+ const metrics=[elapsed+" 秒",run.iterations+" 轮",(stats?.calls??run.tool_calls)+" 次工具调用",stats?.tokens!=null?stats.tokens+" Token":"Token 暂无统计",stats?.cost!=null?(stats.cost/1e6).toFixed(6)+" "+stats.currency:"费用待结算或未定价"];
+ const limits=stats?.limits;
+ const text=["# 交付报告",run.id+" · "+run.status+" · "+(run.model??""),metrics.join(" · "),truncated?"部分轨迹，记录不完整":"",...summary,...(files??[]).map(f=>"文件 · "+f.path+(f.conflict?"（冲突）":""))].filter(Boolean).join("\n\n");
+ return <section className="chat-tools-row">
+ <strong>{summary[0]}</strong>
+ <div className="run-resources">{metrics.map(m=><small key={m}>{m}</small>)}</div>
+ {limits&&<small>会话上限 · {limits.seconds||"默认"} 秒 / {limits.turns||"默认"} 轮 / {limits.calls||"默认"} 次工具调用</small>}
+ {error&&<small role="alert">{error}</small>}
+ <Disclosure><DisclosureSummary>验收证据与异常诊断（{summary.length-1}）</DisclosureSummary>
+ {summary.slice(1).map((line,i)=><p key={i}>{line}</p>)}</Disclosure>
+ <div className="chat-tools-nav">
+ <Button size="small" onClick={()=>void changes()}>查看文件修改与差异</Button>
+ <Button size="small" onClick={()=>downloadText(text,"delivery-"+run.id+".md","text/markdown;charset=utf-8")}>导出交付报告</Button></div>
+ <small>文件审查仅覆盖有检查点的授权目录写入。导出报告包含已加载的文件名，不含源码。</small>
+ {note&&<small role="status">{note}</small>}
+ {files?.map(f=><Disclosure key={f.path}><DisclosureSummary>{f.path} · {f.rewound?"已回滚":f.conflict?"冲突":f.diff.startsWith("--- /dev/null")?"新增":"修改"}</DisclosureSummary>
+ {f.reason&&<small>{f.reason}</small>}
+ <pre className="run-diff">{f.diff.split("\n").map((line,i)=><span key={i} className={line.startsWith("@@")?"hunk":i<2?"":line.startsWith("+")?"added":line.startsWith("-")?"removed":""}>{line||" "}</span>)}</pre>
+ </Disclosure>)}
+ </section>
+}

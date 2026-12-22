@@ -44,14 +44,25 @@ def test_autocheck_limits_and_authorization():
 
 
 def test_autocheck_gateway(client,agent,monkeypatch,project):
+    from app.core.config import settings
+    monkeypatch.setattr(settings,"executor_enabled",True)
+    monkeypatch.setattr(settings,"executor_sandbox_backend","docker")
+    monkeypatch.setattr(settings,"executor_network_mode","none")
     root,_=project
     (root/"package.json").write_text('{"scripts":{"test":"node test.js"}}')
     with SessionLocal() as db:
         ensure_local_directory_tool(db)
         db.commit()
     url=f"/api/v1/agents/{agent['id']}"
+    assert client.patch(url,json={"local_directory_access":"edit"}).is_success
+    invoke=url+"/tools/workspace.run_script/invoke"
+    args={"arguments":{"files":["package.json"],"script":"test"}}
+    assert client.post(invoke,json=args).json()["status"]=="denied"
     assert client.post("/api/v1/policy-rules",json={"agent_id":agent["id"],"tool_name":checks.SCRIPT,"effect":"allow","priority":100}).is_success
     assert client.patch(url,json={"local_directory_access":"edit"}).is_success
+    monkeypatch.setattr(settings,"executor_enabled",False)
+    assert client.post(invoke,json=args).json()["status"]=="denied"
+    monkeypatch.setattr(settings,"executor_enabled",True)
     cid=client.post(url+"/conversations",json={"title":"project","mode":"craft"}).json()["id"]
     path="/api/v1/conversations/"+cid
     assert client.put(path+"/controls",json={"test_script":"test","test_files":["../secret","package.json"]}).status_code==422

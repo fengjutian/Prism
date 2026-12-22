@@ -4,9 +4,11 @@ import asyncio
 import base64
 import fnmatch
 import hashlib
+import os
 import re
 import tempfile
 import threading
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path, PureWindowsPath
 
@@ -17,8 +19,6 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, Conversation, Run, Team, ToolDefinition, ToolInvocation
-from contextlib import contextmanager
-import os
 from app.services.identity.teams import member_agent_ids
 from app.services.storage.keys import normalize_key
 from app.services.storage.registry import workspace_storage
@@ -480,7 +480,8 @@ async def managed_action(
         if name in {READ, DELIVER}:
             body = await asyncio.to_thread(workspace.read, args["path"])
             if name == DELIVER:
-                return {**result, **workspace_delivery(db, run_id, invocation_id, args["path"], body)}
+                return {**result,"sha256":hashlib.sha256(body).hexdigest(),
+                        **workspace_delivery(db, run_id, invocation_id, args["path"], body)}
             encoded = args.get("encoding") == "base64"
             return {
                 **result,

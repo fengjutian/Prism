@@ -422,6 +422,9 @@ def preview(name, arguments, owner, grant_key):
 
 
 async def run_script(arguments, grant_key):
+    for name in arguments["files"]:
+        if ":" in name or "\\" in name or any(part.strip() in {"", ".", ".."} for part in name.split("/")):
+            raise invalid("脚本文件必须使用项目内相对路径")
     files = snapshot(arguments["files"], grant_key)
     return await run_snapshot(files, arguments["script"])
 

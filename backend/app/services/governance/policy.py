@@ -115,11 +115,11 @@ class PolicyEngine:
             and tool.read_only
         ):
             return PolicyDecision(allowed=False, reason="写入或执行工具不可标记为只读", effect=DENY)
-        if tool.name == "workspace.managed_run" and not offline_executor_available():
+        if tool.name in {"workspace.managed_run","workspace.run_script"} and not offline_executor_available():
             return PolicyDecision(allowed=False, reason="需要离线 Docker 或 gVisor 执行器", effect=DENY)
         if tool.name in LOCAL_DIRECTORY_TOOLS or tool.name in TREE_TOOL_NAMES:
             agent = self._db.get(Agent, agent_id) if agent_id else None
-            is_write = tool.name in LOCAL_DIRECTORY_WRITE_TOOLS
+            is_write = tool.name in LOCAL_DIRECTORY_WRITE_TOOLS or tool.name=="workspace.run_script"
             if (
                 settings.local_directory_config_file
                 and current_tenant() == DEFAULT_TENANT
@@ -186,6 +186,8 @@ class PolicyEngine:
         executor 工具、以及隔离插件。其余工具（例如未启用执行器时的 ``shell.exec``）
         不应提供给模型，也不应被放行。
         """
+        if tool.execution_type == "builtin" and tool.name=="workspace.run_script":
+            return not tool.read_only and offline_executor_available()
         if tool.execution_type == "builtin" and tool.name in DIRECTORY_RESTRICTED_BUILTINS:
             return True
         config = getattr(tool, "config", None) or {}

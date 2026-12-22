@@ -16,7 +16,7 @@ from app.core.request_context import principal_key_id_var, principal_var, run_id
 from app.core.security import ANONYMOUS_ADMIN, WRITE_AGENTS, principal_for
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
-from app.models.entities import ApiKey, Run, TeamJob, User
+from app.models.entities import ApiKey, PasswordSession, Run, TeamJob, User, now_utc
 from app.schemas.dto import TeamRun
 from app.services.agents.task_recovery import dead_worker, recover, recoverable
 from app.services.agents.team_runtime import jobs, launching
@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 def enqueue(db, session_id, team_id, principal, message):
     old = db.get(TeamJob, session_id)
-    if old and old.status in {"queued","running"}:
+    if old and old.status in {"queued","running","interrupted"}:
         raise AppError(ErrorCode.CONFLICT, "协作任务已在队列中",status_code=409)
     if old:
         db.delete(old)
@@ -59,6 +59,10 @@ def restored_principal(db, job):
     elif job.method == "password":
         user = db.get(User,job.user_id)
         if not user or user.subject != job.key_id or not user.password_hash:
+            return None
+        if not db.scalar(select(PasswordSession.id).where(
+            PasswordSession.user_id==user.id, PasswordSession.created_at<=job.created_at,
+            PasswordSession.expires_at>now_utc()).limit(1)):
             return None
         principal = principal_for(key_id=user.subject,name=user.display_name or user.subject,role="viewer",
             auth_method="password",tenant_id=job.tenant_id,user_id=user.id,platform_admin=user.is_platform_admin)
@@ -125,6 +129,10 @@ async def run_job(tenant, sid, rid, pid, initial=None, ready=None, expected="que
         try:
             if claimed:
                 with SessionLocal() as db:
+                    if outcome in {"failed","uncertain"} and initial is None:
+                        db.execute(update(Run).where(Run.id==rid,Run.status=="running").values(
+                            status="failed",finished_at=now_utc(),error_code="recovery_required",
+                            error_message="无法确认原授权或执行结果，任务已停止。请核实记录后再继续。"))
                     db.execute(update(TeamJob).where(TeamJob.run_id==rid,TeamJob.pid==os.getpid())
                         .values(status=outcome,message=TeamJob.message if outcome=="interrupted" else "",pid=0 if outcome=="interrupted" else os.getpid()))
                     db.commit()

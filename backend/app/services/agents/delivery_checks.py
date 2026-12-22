@@ -128,7 +128,10 @@ def record(ctx, call, outcome, bad, recorder):
     if call.name != d.get("tool",SCRIPT) or not d["script"]:
         return
     args = call.arguments
-    if args.get("script") != d["script"] or sorted(args.get("files") or []) != sorted(d["files"]):
+    files = args.get("files")
+    if not isinstance(files,list) or not all(isinstance(item,str) for item in files):
+        return
+    if args.get("script") != d["script"] or sorted(files) != sorted(d["files"]):
         return
     d["checks"] += 1
     d["dirty"] = False

@@ -532,6 +532,15 @@ class ToolGateway:
         except AppError as exc:
             return self._denied(invocation,audit,exc,run_id=run_id,agent_id=agent_id)
         if original is not None:
+            if tool_name in {managed.WRITE,managed.EDIT,managed.DELIVER}:
+                try:
+                    current=managed.workspace_driver(self._db,run_id,agent_id)
+                    workspace=managed.ManagedWorkspace(current) if isinstance(current,str) else current
+                    digest=await asyncio.to_thread(managed.file_revision,workspace,arguments["path"])
+                    if digest != (original.result or {}).get("sha256"):
+                        raise AppError(ErrorCode.CONFLICT,"文件已更新，不能复用旧结果。请重新读取最新版本。",status_code=409)
+                except AppError as exc:
+                    return self._denied(invocation,audit,exc,run_id=run_id,agent_id=agent_id)
             invocation.status=STATUS_SUCCEEDED
             invocation.finished_at=now_utc()
             invocation.result=original.result

@@ -2,7 +2,7 @@
 import hashlib
 import json
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import AppError, ErrorCode
@@ -13,7 +13,7 @@ FILES = {"workspace.managed_write","workspace.managed_edit","workspace.managed_d
          "local_directory.create","local_directory.modify","local_directory.edit","local_directory.move",
          "local_directory.mkdir","local_directory.download"}
 EFFECTS = FILES | {"spawn_subagent","spawn_subagents","git.commit","git.push","media.generate_image",
-                  "media.generate_video","memory.write","cron.create"}
+                  "media.generate_video","media.generate_audio","memory_save","cronjob.create","cronjob.update","cronjob.delete"}
 
 
 def reserve(db,invocation,tool):
@@ -48,5 +48,5 @@ def finish_receipt(db,receipt,invocation):
     if receipt and receipt.resource and invocation.tool_name!="workspace.managed_deliver":
         db.execute(delete(ToolReceipt).where(ToolReceipt.resource==receipt.resource,
             ToolReceipt.id!=receipt.id,ToolReceipt.invocation_id.in_(
-                db.query(ToolInvocation.id).filter(ToolInvocation.run_id==invocation.run_id,
+                select(ToolInvocation.id).where(ToolInvocation.run_id==invocation.run_id,
                                                    ToolInvocation.status=="succeeded"))))

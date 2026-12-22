@@ -464,9 +464,9 @@ def team_board(
     root = _board_run(db, principal, team_id, session_id)
     job = db.get(TeamJob,session_id)
     if job and job.key_id == principal.key_id:
-        if not root or job.run_id != root.id:
+        if not root or (job.run_id != root.id and job.status in {"queued","running","interrupted"}):
             return {"id":job.run_id,"status":job.status,"members":[],"files":[]}
-        if root.status=="running" and job.status in {"uncertain","failed"}:
+        if root.id==job.run_id and root.status=="running" and job.status in {"uncertain","failed"}:
             return {"id":job.run_id,"status":"failed","error":"中断后无法安全续跑，请先核实已执行的操作。","members":[],"files":[]}
     if not root:
         return {"status": "pending", "members": [], "files": []}
