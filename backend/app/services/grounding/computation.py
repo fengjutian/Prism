@@ -46,10 +46,53 @@ def exact(expression: str) -> Fraction:
     return visit(root.body)
 
 
+PARITY = re.compile(
+    r"(?:因为|已知|由于)([a-z])是([奇偶])数[,，且]([a-z])是([奇偶])数[,，]"
+    r"(?:所以|因此|故)([a-z])([+加减乘×*-])([a-z])是([奇偶])数"
+)
+VALUE = r"-?\d+(?:\.\d+)?%?"
+STEP = re.compile(rf"(?:再|然后|接着)?(加上?|减去?|乘以?|除以)({VALUE})(?:等于|得到|得|为)({VALUE})")
+
+
+def verbal_proof(sentence: str, quote: str) -> str | None:
+    """Verify complete derivations only. Never infer a missing premise."""
+    text = re.sub(r"\s+", "", sentence).rstrip("。")
+    if match := PARITY.fullmatch(text):
+        a, p, b, q, x, op, y, conclusion = match.groups()
+        premises = re.sub(r"\s+", "", quote)
+        facts = re.findall(r"(?:^|[,，。；;且]|已知)([a-z])是([奇偶])数(?=$|[,，。；;且])", premises)
+        if a == b or (x, y) != (a, b) or {(v, k) for v, k in facts if v in (a, b)} != {(a, p), (b, q)}:
+            return None
+        odd = (p == q == "奇") if op in "乘×*" else p != q
+        return "" if odd == (conclusion == "奇") else None
+    if ("是奇数" in text or "是偶数" in text) and re.search("所以|因此|故", text):
+        return None
+    start = re.match(rf"(?:因为|先|已知)?({VALUE})(?=(?:加上?|减去?|乘以?|除以)-?\d)", text)
+    if not start:
+        return sentence
+    if len(text) > 512:
+        return None
+    value = exact(start[1])
+    inputs = [start[1]]
+    for part in re.split("[,，]", text[start.end() :]):
+        step = STEP.fullmatch(part)
+        if not step:
+            return None
+        op = {"加": operator.add, "减": operator.sub, "乘": operator.mul, "除": operator.truediv}[step[1][0]]
+        value = op(value, exact(step[2]))
+        if value != exact(step[3]):
+            return None
+        inputs.append(step[2])
+    return "，".join(inputs)
+
+
 def computation_check(sentence: str, quote: str) -> str | None:
     """Return the uncomputed text to check against the quote, or None for an invalid derivation."""
     if "=" not in sentence and "＝" not in sentence:
-        return sentence
+        try:
+            return verbal_proof(sentence, quote)
+        except (ArithmeticError, SyntaxError, ValueError, RecursionError):
+            return None
     if len(sentence) > 1024:
         return None
 

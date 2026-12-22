@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.core.request_context import principal_var
 from app.core.tenancy import current_tenant
-from app.models.entities import KnowledgeBase, KnowledgeChunk, KnowledgeDocument
+from app.models.entities import KnowledgeBase, KnowledgeChunk, KnowledgeDocument, Run, RunEvent
 from app.models.grounding_records import SourceLink
 
 
@@ -93,6 +93,26 @@ def current_sources(db, refs, agent_id):
     return True
 
 
+def historical_sources(db, citations, event):
+    """Reconstruct only the last accepted round, never trust today's text as yesterday's evidence."""
+    rounds = event.get("rounds")
+    if not isinstance(rounds, list) or not rounds or not isinstance(rounds[-1], list):
+        return []
+    refs = []
+    for claim in rounds[-1]:
+        if not isinstance(claim, dict) or claim.get("verdict") != "supported":
+            return []
+        label = claim.get("label")
+        matches = [c for c in citations or [] if isinstance(c, dict) and c.get("label") == label]
+        if not label or len(matches) != 1 or not all(matches[0].get(k) for k in ("base_id", "document_id")):
+            return []
+        ref = reference(db, matches[0])
+        if not ref or ref.get("chunk_sha256", ref["sha256"]) != claim.get("sha256"):
+            return []
+        refs.append(ref)
+    return refs
+
+
 def blocked_sessions(db, agent_id, sessions):
     # The memory library exposes source sessions, not individual turn IDs.
     invalid = set()
@@ -101,4 +121,26 @@ def blocked_sessions(db, agent_id, sessions):
     for link in db.scalars(select(SourceLink).where(SourceLink.conversation_id.in_(sessions))):
         if link.conversation_id not in invalid and not current_sources(db, link.sources, agent_id):
             invalid.add(link.conversation_id)
+    history = (
+        select(Run.conversation_id, Run.knowledge_citations, RunEvent.payload)
+        .join(RunEvent, RunEvent.run_id == Run.id)
+        .outerjoin(SourceLink, SourceLink.run_id == Run.id)
+        .where(
+            Run.conversation_id.in_(sessions),
+            RunEvent.type == "knowledge.verification",
+            SourceLink.run_id.is_(None),
+        )
+    )
+    for session, citations, event in db.execute(history):
+        if (
+            session in invalid
+            or not isinstance(event, dict)
+            or event.get("outcome") not in {"verified", "corrected"}
+        ):
+            continue
+        if not citations:
+            continue
+        refs = historical_sources(db, citations, event)
+        if not refs or not current_sources(db, refs, agent_id):
+            invalid.add(session)
     return invalid
