@@ -85,6 +85,7 @@ def pack_cmd(source: str, out_path: str | None) -> None:
 
     Example: prism-memory portable pack --from agent:my-agent
     """
+
     def _progress(done: int, total: int, phase: str) -> None:
         if phase == "exporting":
             click.echo("  Exporting memory...", err=True)
@@ -151,6 +152,7 @@ def adopt_cmd(
 
     Example: prism-memory portable adopt my-agent.hmpkg --as openclaw
     """
+
     def _progress(done: int, total: int, phase: str) -> None:
         if phase == "importing":
             click.echo("  Importing memory...", err=True)

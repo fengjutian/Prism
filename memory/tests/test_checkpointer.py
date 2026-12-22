@@ -311,6 +311,7 @@ class TestAsyncCheckpointer:
     @pytest.mark.asyncio
     async def test_async_graph_invocation(self, memory: Memory) -> None:
         """Integration test: Memory as checkpointer with async graph execution."""
+
         class State(TypedDict):
             messages: Annotated[list[str], lambda a, b: a + b]
 
@@ -336,6 +337,7 @@ class TestAsyncCheckpointer:
     @pytest.mark.asyncio
     async def test_async_multiple_invocations_same_thread(self, memory: Memory) -> None:
         """State accumulates across async invocations on the same thread."""
+
         class State(TypedDict):
             messages: Annotated[list[str], lambda a, b: a + b]
 

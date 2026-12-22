@@ -164,5 +164,5 @@ def unsupported(text, d, work, data):
     ):
         return True
     return not (
-        d.get("writes") or d.get("test_evidence") or data.get("validation_passed") or data.get("verified_files")
+        d.get("writes",0)>d.get("goal_writes",0) or d.get("test_evidence") or data.get("validation_passed") or data.get("verified_files")
     )

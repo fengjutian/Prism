@@ -54,7 +54,17 @@ def accept_steering(ctx, state) -> None:
         if item.goal:
             d["goal"] = item.text[:4096]
             d["remaining"] = []
-            d.pop("recovered_steps", None)
+            d["strict"] = True
+            d["goal_writes"] = d.get("writes",0)
+            d["test_evidence"] = False
+            d["result"] = ""
+            d["children"] = []
+            for key in ("visual","root","failed_command","stalled"):
+                d.pop(key,None)
+            work = ctx.data.get("work_check")
+            if work:
+                work.open_steps=0
+                work.corrected=False
             ctx.data.pop("validation_passed", None)
             state.recorder.event("task.goal_changed", iteration=ctx.turn)
         if re.search(r"不要修改|只读|不要执行|do not (?:edit|modify|run)", item.text, re.I):

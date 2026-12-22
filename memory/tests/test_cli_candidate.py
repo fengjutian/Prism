@@ -64,6 +64,7 @@ def _mock_payload(quote_event_id: str, source_refs: list[str]) -> str:
 
 def _patch_dev_llm(monkeypatch, payload: str) -> None:
     """Force the CLI to use a MockLLMClient instead of real Ollama."""
+
     def fake_parser(spec):
         return MockLLMClient(default_response=payload)
 

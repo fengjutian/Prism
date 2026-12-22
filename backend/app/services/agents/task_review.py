@@ -7,8 +7,8 @@ from collections import Counter
 
 from sqlalchemy import select
 
-import app.services.agents.delivery_checks as _delivery_checks_module
 from app.models.entities import Run, RunEvent, ToolArtifact
+from app.services.agents import delivery_checks
 from app.services.artifacts.service import stored_path
 
 INTENTS = (
@@ -71,8 +71,6 @@ def experience(db, run, kind, names):
 
 
 def observe(ctx, call, outcome, recorder):
-    record = _delivery_checks_module.record
-
     result = outcome.result if isinstance(outcome.result, dict) else {}
     exit_code = result.get("exit_code", result.get("returncode"))
     bad = (
@@ -83,7 +81,7 @@ def observe(ctx, call, outcome, recorder):
     )
     if call.name == "write_todos":
         return
-    record(ctx, call, outcome, bad, recorder)
+    delivery_checks.record(ctx, call, outcome, bad, recorder)
     if not bad and (exit_code == 0 or result.get("ok") is True or result.get("matched") is True):
         ctx.data["validation_passed"] = True
     track = ctx.data.setdefault("strategy", {})
@@ -137,9 +135,7 @@ async def review_turn(db, state, ctx, messages, names):
             hints.append(
                 "以往同类任务的以下工具有失败记录，先核对权限与前置条件：" + ", ".join(history["caution"])
             )
-    guidance = _delivery_checks_module.guidance
-
-    hints.extend(guidance(state,ctx,names))
+    hints.extend(delivery_checks.guidance(state, ctx, names))
     if data.get("replan"):
         hints.append(
             "上一步工具失败。保留已成功步骤，更新剩余计划，先排查原因或改用已授权替代方法，不要重复有副作用的调用。"

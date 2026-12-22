@@ -229,6 +229,7 @@ class TestExport:
         """A backend that is neither SQLite nor Postgres must yield nothing
         rather than have a SQLite statement reach its connection.
         """
+
         class _Foreign:
             _conn = object()
             _ns = "whatever"

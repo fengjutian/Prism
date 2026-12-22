@@ -132,7 +132,7 @@ async def steer_message_run(
     conversation_id: str,
     run_id: str,
     text: str = Body(embed=True, min_length=1, max_length=2000, pattern=r"\S"),
-    model: str = Body("", max_length=200),
+    model: str = Body("", max_length=120),
     goal: bool = Body(False),
     document: str = Body("", max_length=32000),
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),

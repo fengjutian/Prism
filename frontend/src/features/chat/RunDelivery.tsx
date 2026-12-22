@@ -1,6 +1,7 @@
 import {Button, Disclosure, DisclosureSummary, downloadText} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {request} from "../../api";
+import {readTodos} from "./messages/toolRenderers";
 import type {Run, RunEvent, ToolInvocation} from "../../types";
 
 type FileChange = {path: string; diff: string; conflict: boolean; rewound: boolean; reason: string | null};
@@ -228,6 +229,21 @@ export function RunDelivery({
     }
   }
   const summary = deliverySummary(run, events, calls);
+  const lastPlan = calls
+    .filter((c) => c.tool_name === "write_todos" && c.status === "succeeded")
+    .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
+  const steps = readTodos(lastPlan?.result) ?? [];
+  const handover = [
+    "# 工作交接",
+    run.id + " · " + run.status,
+    "## 执行计划",
+    ...steps.map((s) => "- [" + (s.status === "completed" ? "x" : " ") + "] " + s.content),
+    "## 验证与待处理项",
+    ...summary,
+    "## 运行记录",
+    ...calls.map((c) => "- " + c.tool_name + " · " + c.status),
+    truncated ? "记录不完整，请核对运行历史。" : "",
+  ].join("\n\n");
   const groups = new Map<string, ToolInvocation[]>();
   for (const call of calls) {
     const name = call.tool_name.split(".")[0];
@@ -307,20 +323,7 @@ export function RunDelivery({
         </Button>
         <Button
           size="small"
-          onClick={() =>
-            downloadText(
-              [
-                "# 工作交接",
-                run.id,
-                ...summary,
-                "## 运行记录",
-                ...calls.map((c) => "- " + c.tool_name + " · " + c.status),
-                truncated ? "记录不完整，请核对运行历史。" : "",
-              ].join("\n\n"),
-              "handoff-" + run.id + ".md",
-              "text/markdown;charset=utf-8",
-            )
-          }
+          onClick={() => downloadText(handover, "handoff-" + run.id + ".md", "text/markdown;charset=utf-8")}
         >
           导出交接文档
         </Button>

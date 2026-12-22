@@ -86,6 +86,7 @@ class TestManualMemoryKind:
     @pytest.mark.parametrize("kind", ["Fact", "Preference", "Decision", "Task"])
     def test_save_preserves_kind_evidence_and_dashboard(self, backend: Any, kind: Any) -> None:
         Memory = _prism_memory_Memory
+
         class NoModel:
             def call_llm(self, *args: Any, **kwargs: Any) -> str:
                 pytest.fail("Explicit classification must not call a model")

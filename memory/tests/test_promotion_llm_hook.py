@@ -269,6 +269,7 @@ def test_hook_uncertain_falls_through_to_new_entity(memory: Memory) -> None:
 
 def test_hook_failure_does_not_block_promotion(memory: Memory) -> None:
     """LLMClientError → hook returns None → worker continues with new entity."""
+
     class _Boom:
         def call_llm(self, *a, **kw) -> str:
             raise LLMClientError("network down")
