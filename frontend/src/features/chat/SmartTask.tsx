@@ -99,7 +99,7 @@ export function SmartTask({
   if (!plan && conversation && !input.trim() && answer?.role === "assistant" && answer.content.trim()) {
     const options = nextSteps(answer.content);
     return (
-      <div className="smart-task">
+      <div className="smart-task chat-suggestions">
         <small>下一步</small>
         {options.map(([label, prompt]) => (
           <Button
@@ -160,7 +160,7 @@ export function SmartTask({
     }
   }
   return (
-    <div className="smart-task">
+    <div className="smart-task chat-suggestions">
       {plan ? (
         <>
           <small>审阅上方计划，确认后可编辑执行指令再发送。</small>
@@ -194,14 +194,19 @@ export function SmartTask({
                 </Button>
               )}
               {model && model !== conversation?.model ? (
-                <Button size="small" disabled={disabled} onClick={() => changeModel(model)}>
+                <Button size="small" title={model} disabled={disabled} onClick={() => changeModel(model)}>
                   使用 {model}
                 </Button>
               ) : (
                 <small>沿用当前模型</small>
               )}
               {expert && expert.id !== active ? (
-                <Button size="small" disabled={disabled || working} onClick={() => void move(expert)}>
+                <Button
+                  size="small"
+                  title={expert.name}
+                  disabled={disabled || working}
+                  onClick={() => void move(expert)}
+                >
                   仅转移草稿至 {expert.name} 的新会话
                 </Button>
               ) : (

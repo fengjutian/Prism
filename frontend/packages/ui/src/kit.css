@@ -1448,6 +1448,7 @@
 
 /* ---------------- Popup / Dropdown / Popconfirm / Tooltip ---------------- */
 .ui-popup,
+.ui-popconfirm,
 .ui-dropdown {
   z-index: 2100;
   border: 1px solid var(--line);
@@ -1480,7 +1481,9 @@
   background: var(--subtle);
 }
 .ui-popconfirm {
-  width: 240px;
+  box-sizing: border-box;
+  width: min(240px, calc(100vw - 24px));
+  overflow-wrap: anywhere;
   padding: 12px;
 }
 .ui-popconfirm-title {

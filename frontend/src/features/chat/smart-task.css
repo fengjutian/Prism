@@ -6,17 +6,21 @@
   padding: 4px 12px;
   color: var(--muted);
 }
-.chat-workspace .chat > .smart-task:has(> small:first-child) {
+.chat-workspace .chat > .chat-suggestions {
   flex: none;
   margin: 6px clamp(20px, 3vw, 48px) 8px;
   padding: 0;
   gap: 8px;
   font-size: 13px;
 }
-.chat-workspace .chat > .smart-task > small:first-child {
+.chat-workspace .chat > .chat-suggestions > small {
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
-.chat-workspace .chat > .smart-task:has(> small:first-child) > .ui-button {
+.chat-workspace .chat > .chat-suggestions > .ui-button {
+  min-width: 0;
+  max-width: min(100%, 260px);
+  font-size: 12px;
   height: 28px;
   padding-inline: 12px;
   border: 1px solid var(--line);
@@ -25,9 +29,15 @@
   color: var(--accent);
   font-weight: 500;
 }
-.chat-workspace .chat > .smart-task > .ui-button:hover:not(:disabled) {
-  background: var(--subtle);
-  border-color: var(--accent);
+.chat-suggestions > .ui-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-workspace .chat > .chat-suggestions > .ui-button[aria-expanded="true"],
+.chat-workspace .chat > .chat-suggestions > .ui-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
 }
 .chat-workspace.with-canvas {
   grid-template-columns: minmax(0, 1fr) minmax(300px, 39%);
