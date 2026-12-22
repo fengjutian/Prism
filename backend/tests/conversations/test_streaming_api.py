@@ -172,6 +172,28 @@ def test_stream_transport_crash_is_searchable_by_request_id(client, conversation
     assert logs["items"][0]["payload"]["exception_type"] == "RuntimeError"
 
 
+def test_continue_interrupted_answer(client, conversation, monkeypatch):
+    from app.core.errors import AppError, ErrorCode
+
+    attempts = []
+
+    class Provider(ModelProvider):
+        async def stream(self, *, messages, tools=None, **kwargs):
+            attempts.append(messages)
+            if len(attempts) == 1:
+                yield TextDelta(text="第一段")
+                raise AppError(ErrorCode.MODEL_TIMEOUT, "interrupted", status_code=504)
+            assert not tools and messages[-2]["content"] == "第一段"
+            yield StreamDone(reply=ModelReply(text="第一段第二段"))
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", Provider)
+    events = stream_events(client, conversation["id"])
+    assert events[-1]["type"] == "completed", events[-1]
+    assert events[-1]["assistant_message"]["content"] == "第一段第二段"
+    assert "".join(e["text"] for e in events if e["type"] == "delta") == "第一段第二段"
+    assert len(attempts) == 2
+
+
 def test_interrupted_stream(client, conversation, monkeypatch):
     from app.core.errors import AppError, ErrorCode
 

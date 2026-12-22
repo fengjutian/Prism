@@ -50,11 +50,13 @@ def snapshot(state, ctx, tool_message=None):
             return
         completed = len(messages) - 1 - next(i for i, m in enumerate(messages) if m is batch)
         for call in batch["tool_calls"][completed:]:
-            messages.append({
-                "role": "tool",
-                "tool_call_id": call["id"],
-                "content": "进程在派发前中断，此调用未执行。请根据已经完成的结果重新规划。",
-            })
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "content": "进程在派发前中断，此调用未执行。请根据已经完成的结果重新规划。",
+                }
+            )
     elif ctx.turn > 1 and messages[-1].get("role") != "tool":
         return
     work = ctx.data["work_check"]
@@ -148,8 +150,14 @@ async def recover(db, run):
         harness._ctx.data["remaining_calls"] = limit - used
     claimed = db.execute(
         update(Run)
-        .where(Run.id == run.id, Run.status == "running", Run.checkpoint_iteration == iteration)
+        .where(
+            Run.id == run.id,
+            Run.status == "running",
+            Run.checkpoint_iteration == iteration,
+            Run.checkpoint[0][MARK]["pid"].as_integer() == info["pid"],
+        )
         .values(checkpoint=None, checkpoint_iteration=None)
+        .execution_options(synchronize_session="fetch")
     )
     if claimed.rowcount != 1:
         db.rollback()

@@ -84,7 +84,11 @@ class WorkCheck:
                     failed |= data.get("output") != call.arguments["output"]
             else:
                 artifact = data.get("artifact_id")
-                failed |= not artifact or data.get("download_url") != f"/api/v1/artifacts/{artifact}/download" or not data.get("size")
+                failed |= (
+                    not artifact
+                    or data.get("download_url") != f"/api/v1/artifacts/{artifact}/download"
+                    or not data.get("size")
+                )
             if failed:
                 self.failed_checks.add(key)
                 self.failed_deliveries.add(key)
@@ -93,11 +97,24 @@ class WorkCheck:
                 self.failed_deliveries.discard(key)
                 if call.name == "workspace.managed_deliver":
                     self.deliveries[key] = data["artifact_id"]
-        if not failed and call.id and call.name in {
-            "workspace.managed_write", "workspace.managed_edit", "workspace.managed_deliver",
-            "workspace.managed_run", "spawn_subagent", "spawn_subagents", "local_directory.modify",
-            "local_directory.edit", "local_directory.create", "local_directory.move", "local_directory.mkdir",
-        }:
+        if (
+            not failed
+            and call.id
+            and call.name
+            in {
+                "workspace.managed_write",
+                "workspace.managed_edit",
+                "workspace.managed_deliver",
+                "workspace.managed_run",
+                "spawn_subagent",
+                "spawn_subagents",
+                "local_directory.modify",
+                "local_directory.edit",
+                "local_directory.create",
+                "local_directory.move",
+                "local_directory.mkdir",
+            }
+        ):
             self.receipts.add(f"{call.id}:{key}")
         if failed:
             self.failures.append(key)

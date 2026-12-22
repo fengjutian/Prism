@@ -183,6 +183,20 @@ class _ModelPort:
                 ),
                 state.recorder,
                 turn,
+                resume=None
+                if buffer_output
+                else lambda prefix: self._gateway.stream(
+                    model=state.agent.model,
+                    messages=[
+                        *messages,
+                        {"role": "assistant", "content": prefix},
+                        {
+                            "role": "user",
+                            "content": "上一段回复因连接中断。只续写未完成的正文，不重复已有内容，不调用工具。",
+                        },
+                    ],
+                    tools=None,
+                ),
             )
             async for event in buffer_for_review(events) if reviewer else events:
                 if isinstance(event, TextDelta):

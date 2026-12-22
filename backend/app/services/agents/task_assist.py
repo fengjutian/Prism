@@ -49,21 +49,56 @@ def guide_task(messages, names, state, work, turn):
     return messages
 
 
-async def retry_stream(factory, recorder, turn):
+async def retry_stream(factory, recorder, turn, *, resume=None):
+    from dataclasses import replace
+
+    from app.services.model_providers.model_gateway import StreamDone, TextDelta
+
     for attempt in range(2):
         started = False
+        parts = []
+        finished = False
         try:
             async for event in factory():
                 started = True
+                if isinstance(event, TextDelta):
+                    parts.append(event.text)
+                if isinstance(event, StreamDone):
+                    finished = True
                 yield event
             return
         except (TimeoutError, ConnectionError, AppError) as exc:
-            if started or attempt:
+            if finished or attempt:
+                raise
+            if (
+                isinstance(exc, AppError)
+                and isinstance(exc.details, dict)
+                and exc.details.get("first_response_timeout")
+            ):
+                # The gateway has already retried or switched providers.
                 raise
             if isinstance(exc, AppError) and not (
                 exc.code == ErrorCode.MODEL_TIMEOUT
                 or (exc.code == ErrorCode.MODEL_PROVIDER_ERROR and exc.status_code in (502, 503, 504))
             ):
+                raise
+            if started:
+                prefix = "".join(parts)
+                if not resume or not prefix.strip():
+                    raise
+                recorder.event("model.continue", iteration=turn, saved_chars=len(prefix))
+                # Keep the original draft intact if the continuation fails too.
+                async for event in resume(prefix):
+                    if not isinstance(event, StreamDone):
+                        continue
+                    if event.reply.tool_calls:
+                        raise exc
+                    suffix = event.reply.text.removeprefix(prefix)
+                    if not suffix.strip():
+                        raise exc
+                    yield TextDelta(text=suffix)
+                    yield StreamDone(reply=replace(event.reply, text=prefix + suffix))
+                    return
                 raise
             recorder.event("model.retry", iteration=turn, attempt=2, reason=type(exc).__name__)
             await asyncio.sleep(0.35)
