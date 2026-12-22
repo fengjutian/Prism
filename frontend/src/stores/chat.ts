@@ -641,13 +641,14 @@ export const useChat = create<ChatState>((set, get) => ({
               : code === "run_cancelled"
                 ? tr("任务已停止")
                 : message || code,
-            retry: timedOut
-              ? undefined
-              : () => {
-                  if (get().conversation?.id === conversationId) {
-                    void get().send(files, {...options, replayText: text});
-                  }
-                },
+            retry:
+              timedOut || code === "replay_failed" || run.streamTools.length > 0
+                ? undefined
+                : () => {
+                    if (get().conversation?.id === conversationId) {
+                      void get().send(files, {...options, replayText: text});
+                    }
+                  },
           },
         });
       },
@@ -668,24 +669,45 @@ export const useChat = create<ChatState>((set, get) => ({
       } else {
         await sendMessageStream(conversationId, text, handlers, files, artifactIds);
       }
+      if (runId && !settled) throw new Error("Incomplete stream");
       return !failed;
     } catch (error) {
       if (runs.get(conversationId) !== run) return false;
       // 网络中断：服务端会把这次运行跑完，用回放接口把最终结果取回来。
-      if (runId && !settled && !(error instanceof ApiError)) {
-        ui.setError(tr("连接中断，正在恢复本次运行的结果…"));
-        try {
-          await resumeRunStream(runId, {
-            onCompleted: applyCompleted,
-            onEnd: (status, reason) => {
-              if (status === "succeeded") ui.clearError();
-              else ui.setError(tr("本次运行未完成：{0}{1}", status, reason ? `（${reason}）` : ""));
-            },
-          });
-          return true;
-        } catch (resumeError) {
-          ui.handle(resumeError);
+      if (settled) return !failed;
+      if (runId && (!(error instanceof ApiError) || error.status === 0)) {
+        // Only replay the existing run. Resending the prompt could repeat a write.
+        let detail = tr("回复中断，已保留收到的内容。");
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (attempt) await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+          if (runs.get(conversationId) !== run || run.stopping) break;
+          let terminal = false;
+          try {
+            await resumeRunStream(runId, {
+              onCompleted: applyCompleted,
+              onApprovalRequired: handlers.onApprovalRequired,
+              onLimitReached: handlers.onLimitReached,
+              onError: (code, message) => {
+                terminal = true;
+                detail = message || code;
+              },
+              onEnd: (status, reason) => {
+                if (status === "running" || status === "succeeded") return;
+                terminal = true;
+                detail = tr("本次运行未完成：{0}{1}", status, reason ? `（${reason}）` : "");
+              },
+            });
+          } catch (cause) {
+            if (cause instanceof ApiError && cause.status > 0 && cause.status < 500) {
+              terminal = true;
+              detail = cause.message;
+            }
+          }
+          if (settled) return !failed;
+          if (terminal) break;
         }
+        handlers.onError?.("replay_failed", detail);
+        return false;
       }
       ui.handle(error);
       if (

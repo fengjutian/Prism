@@ -87,6 +87,35 @@ describe("chat store", () => {
     mocks.conversation.mockResolvedValue(conversation);
   });
 
+  it("replays an incomplete stream without repeating the original request", async () => {
+    useChat.setState({conversation, input: "hi"});
+    mocks.sendMessageStream.mockImplementationOnce(async (_id, _text, h: StreamHandlers) =>
+      h.onStarted?.("r1", "m1"),
+    );
+    mocks.resumeRunStream
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockImplementationOnce(async (_id, h: StreamHandlers) => {
+        h.onCompleted?.({run_id: "r1", user_message: userMessage, assistant_message: assistantMessage});
+      });
+    expect(await useChat.getState().send()).toBe(true);
+    expect(mocks.resumeRunStream).toHaveBeenCalledTimes(2);
+    expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
+    expect(useChat.getState().messages).toEqual([userMessage, assistantMessage]);
+  });
+
+  it("does not treat a failed replay as a successful answer", async () => {
+    useChat.setState({conversation, input: "hi"});
+    mocks.sendMessageStream.mockImplementationOnce(async (_id, _text, h: StreamHandlers) => {
+      h.onStarted?.("r1", "m1");
+      h.onDelta?.("partial");
+      throw new TypeError("disconnected");
+    });
+    mocks.resumeRunStream.mockImplementationOnce(async (_id, h: StreamHandlers) => h.onEnd?.("failed"));
+    expect(await useChat.getState().send()).toBe(false);
+    expect(useChat.getState().interruptedReply).toMatchObject({partial: "partial", retry: undefined});
+    expect(mocks.resumeRunStream).toHaveBeenCalledTimes(1);
+  });
+
   it("loads conversations for an agent and opens the focused one", async () => {
     mocks.conversations.mockResolvedValue({items: [conversation], total: 1, limit: 50, offset: 0});
     mocks.messages.mockResolvedValue({items: [userMessage], total: 1, limit: 50, offset: 0});

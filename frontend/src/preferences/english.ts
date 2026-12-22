@@ -1,4 +1,7 @@
 export const english = new Map<string, string>([
+  ["检查点已变化，请重新核对", "Checkpoints changed. Review them again."],
+  ["文件有变更，请先核对", "Review changed files before continuing."],
+  ["工具记录不完整", "Tool history is incomplete."],
   ["回复中断，已保留收到的内容。", "The reply was interrupted. The text received so far has been kept."],
   ["回复未完成，以上为已生成的内容。", "This reply is incomplete. The text generated so far is shown above."],
   ["索引任务历史", "Index job history"],

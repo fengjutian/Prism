@@ -50,6 +50,7 @@ import {revokeWorkDirectory} from "./revokeWorkDirectory";
 import {ToolPreflight} from "./ToolPreflight";
 import {AgentOverview} from "./AgentOverview";
 import {ResumeWork} from "./ResumeWork";
+import {ConversationActivity} from "./ConversationActivity";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
 import {ChatMessages, ReasoningBlock, StreamLogBlock} from "./messages/ChatMessages";
@@ -591,6 +592,12 @@ export function ChatPanel({
                 </small>
               </div>
               <div className="chat-actions">
+                <ConversationActivity
+                  key={conversation.id}
+                  id={conversation.id}
+                  tools={toolResults}
+                  disabled={preparing || messagesLoading || messagesFailed}
+                />
                 <Button
                   type="primary"
                   size="small"
