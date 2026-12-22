@@ -139,7 +139,7 @@ export function ReasoningBlock({text, streaming = false}: {text: string; streami
   const [open, setOpen] = useState(true);
   useLayoutEffect(() => {
     const el = body.current;
-    if (open && streaming && follow.current && el) el.scrollTop = el.scrollHeight;
+    if (text && open && streaming && follow.current && el) el.scrollTop = el.scrollHeight;
   }, [text, streaming, open]);
 
   return (

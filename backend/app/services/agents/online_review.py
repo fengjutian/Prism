@@ -33,7 +33,7 @@ async def buffer_for_review(events):
 async def verify_response(gateway, state, model: str, draft: str) -> str:
     minimum = settings.grounding_minimum.get(current_tenant(), {}).get(state.agent.id, 0)
     risk = risk_level(state.user_content, draft, minimum)
-    attempts = []
+    attempts: list[list[dict]] = []
 
     def record(outcome):
         checks = attempts[-1] if attempts else []

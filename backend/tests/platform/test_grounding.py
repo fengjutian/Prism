@@ -40,6 +40,18 @@ def test_receipt_and_live_data(monkeypatch):
     for answer, expected in [("已送达", "unsupported"), ("已受理", "supported")]:
         checks, _ = validate_claims(answer, verdict(quote), state.review_evidence, state.tool_receipts, 4)
         assert checks[0]["verdict"] == expected
+    collect_receipt(
+        state,
+        outcome,
+        '{"status":"succeeded","result":{"operation":"send","target":"Alice",'
+        '"receipt_id":"abc","delivery_status":"sent"}}',
+    )
+    receipt = state.review_evidence["T3"]
+    mismatch, _ = validate_claims("已发送给Alice", verdict(receipt), state.review_evidence, state.tool_receipts, 4)
+    assert mismatch[0]["reason"] == "quote"
+    for answer, reason in [("已发送给Alice", ""), ("已发送给Bob", "target"), ("已删除Alice", "receipt")]:
+        checks, _ = validate_claims(answer, verdict(receipt, 1), state.review_evidence, state.tool_receipts, 4)
+        assert checks[0]["reason"] == reason
     checks, _ = validate_claims("余额450", verdict("450"), {"K1": "450"}, [], 3)
     assert checks[0]["reason"] == "live_data"
     assert risk_level("政策", "已发送", 2) == 4

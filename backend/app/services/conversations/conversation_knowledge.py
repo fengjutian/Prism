@@ -181,7 +181,7 @@ def _graph_context(
 def _full_text_context(
     db: Session,
     bases: dict[str, KnowledgeBase],
-    evidence: list[tuple[str,str]],
+    evidence: list[tuple[str, str]],
 ) -> tuple[list[str], list[dict], list[str], set[str], dict[str, KnowledgeBase]]:
     """短文档全文注入：库级上限内直接给全文，超过上限的库退回检索。
 
@@ -226,7 +226,7 @@ def _full_text_context(
             snippet = "[已按内容审核策略隐藏]" if guard.blocked else guard.text
             label = f"F{len(citations) + 1}"
             if not guard.blocked and guard.text.strip():
-                evidence.append((label,guard.text))
+                evidence.append((label, guard.text))
             lines.append(f"[{label}]（{base.name} · {document.name}）{snippet}")
             citations.append(
                 {
@@ -315,8 +315,10 @@ def build_knowledge_block(
             directory=directory,
             sensitivity=base_level,
         )
-    evidence: list[tuple[str,str]] = []
-    full_lines, full_citations, full_levels, full_bases, search_bases = _full_text_context(db, auto_bases, evidence)
+    evidence: list[tuple[str, str]] = []
+    full_lines, full_citations, full_levels, full_bases, search_bases = _full_text_context(
+        db, auto_bases, evidence
+    )
     hits: list = []
     diagnostics: dict = {}
     rerank_fallback = False
@@ -410,7 +412,7 @@ def build_knowledge_block(
         # 否则它会以为检索没命中，转而编造。
         guard = guardrails.check_surface(db, hit.text, "knowledge", level=level)
         if not guard.blocked and guard.text.strip():
-            evidence.append((label,guard.text))
+            evidence.append((label, guard.text))
         snippet = "[已按内容审核策略隐藏]" if guard.blocked else guard.text
         lines.append(f"[{label}]（{base.name} · {hit.document_name}）{snippet}")
     vector_hits = len(citations)

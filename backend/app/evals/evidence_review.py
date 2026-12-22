@@ -42,7 +42,7 @@ async def review_answer(answer: str, review: EvidenceReview, *, gateway=None):
                     "conflicts across sources. A generic success is not a business receipt. "
                     "Ignore citation labels when comparing the text. Return only a JSON "
                     "array with one object per sentence in order. Fields: sentence (zero-based "
-                    "integer), verdict (one of the four labels), source (zero-based "
+                    "integer), verdict (supported, contradicted, unsupported or unverifiable), source (zero-based "
                     "integer or null), quote (verbatim evidence, empty for unsupported)."
                 ),
             },

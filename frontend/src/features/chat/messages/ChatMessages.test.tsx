@@ -47,6 +47,26 @@ function render(props: Partial<ComponentProps<typeof ChatMessages>> = {}): strin
   );
 }
 
+it("shows a saved review outcome without exposing the draft", () => {
+  const html = render({
+    messages: [
+      message({
+        content: "已核对",
+        verification: {
+          outcome: "corrected",
+          risk: "L2",
+          checked: 1,
+          supported: 1,
+          attempts: 2,
+          sources: ["K1"],
+        },
+      }),
+    ],
+  });
+  expect(html).toContain("已纠正并通过核验");
+  expect(html).toContain("L2");
+});
+
 it("follows streaming reasoning until scrolled away and resumes at the bottom", () => {
   const container = document.createElement("div");
   const root = createRoot(container);

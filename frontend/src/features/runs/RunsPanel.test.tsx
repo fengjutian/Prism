@@ -151,6 +151,30 @@ beforeEach(() => {
   (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
+it("loads only visible verification events on demand", async () => {
+  vi.spyOn(api, "runs").mockResolvedValue(page([]));
+  const logs = vi.spyOn(api, "runLogs").mockResolvedValue(
+    page([
+      {
+        id: "check",
+        type: "knowledge.verification",
+        run_id: "run",
+        seq: 1,
+        created_at: "2026-01-01T00:00:00Z",
+        payload: {outcome: "corrected"},
+      },
+    ]),
+  );
+  const container = await renderPanel();
+  expect(logs).not.toHaveBeenCalled();
+  const button = Array.from(container.querySelectorAll("button")).find(
+    (item) => item.textContent === "核验概览",
+  );
+  await act(async () => button?.click());
+  expect(logs).toHaveBeenCalledWith(expect.objectContaining({eventType: "knowledge.verification"}));
+  expect(container.textContent).toContain("纠正后通过 1");
+});
+
 describe("运行页的上下文占用分解", () => {
   it("有 token 估算时给出 token 分项，并标明是估算", async () => {
     const container = await openRun(withTokens());

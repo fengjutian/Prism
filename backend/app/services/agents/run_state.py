@@ -48,9 +48,9 @@ class RunState:
     # 原始用户输入（可能已被 input guardrail 脱敏）。
     user_content: str = ""
     has_images: bool = False
-    review_evidence: dict[str,str] = field(default_factory=dict)
-    verification: dict[str,Any] | None = None
-    tool_receipts: list[dict[str,str]] = field(default_factory=list)
+    review_evidence: dict[str, str] = field(default_factory=dict)
+    verification: dict[str, Any] | None = None
+    tool_receipts: list[dict[str, str]] = field(default_factory=list)
     memory_chars: int = 0
     team_chars: int = 0
     config_hash: str = ""

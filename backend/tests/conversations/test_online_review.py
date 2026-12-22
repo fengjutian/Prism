@@ -63,6 +63,16 @@ def test_online_review(client, agent, conversation, monkeypatch, outcome):
     events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
     expected = "travel allowance 450" if outcome == "correct" else ABSTAIN
     assert events[-1]["assistant_message"]["content"] == expected, events[-1]
+    summary = events[-1]["assistant_message"]["verification"]
+    assert (
+        summary["outcome"]
+        == {"correct": "corrected", "missing": "missing_evidence", "error": "unavailable", "reject": "rejected"}[
+            outcome
+        ]
+    )
+    if outcome == "correct":
+        assert summary["sources"] == ["K1"] and summary["attempts"] == 2
+        assert summary["checked"] == summary["supported"] == 1
     assert len(calls) == {"missing": 0, "error": 1, "reject": 3, "correct": 3}[outcome]
     saved = client.get(url + "/messages").json()
     assert "wrong-draft" not in str(saved) and expected in str(saved)

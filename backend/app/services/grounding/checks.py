@@ -92,8 +92,22 @@ def validate_claims(answer, verdicts, evidence, receipts, risk):
                     required = "accepted"
                 elif re.search(r"发送|sent\b", sentence, re.I):
                     required = "sent"
-                if status != required:
+                result = json.loads(evidence[label]) if receipt else {}
+                operation = result.get("operation", "")
+                expected = {
+                    "send": r"发送|送达|\b(?:sent|delivered)\b",
+                    "delete": r"删除|\bdeleted\b",
+                    "pay": r"付款|支付|\bpaid\b",
+                    "transfer": r"转账|\btransferred\b",
+                    "approve": r"审批|批准|\bapproved\b",
+                }
+                if status != required or any(
+                    re.search(pattern, sentence, re.I) and operation != action
+                    for action, pattern in expected.items()
+                ):
                     reason = "receipt"
+                elif required != "accepted" and result.get("target", "") not in sentence:
+                    reason = "target"
             if reason:
                 v["verdict"] = "unsupported"
         checks.append(
