@@ -78,7 +78,7 @@ def openai_connection(
     if not resolved_key:
         raise AppError(
             ErrorCode.MODEL_NOT_CONFIGURED,
-            "模型未配置：请设置 MODEL_API_KEY，或将 MODEL_PROVIDER 切回 mock",
+            "模型未配置：请设置 MODEL_API_KEY，或配置本地 Ollama 模型",
             status_code=424,
         )
     return ModelConnection(resolved_base_url, resolved_key, resolved_timeout)

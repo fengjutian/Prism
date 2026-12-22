@@ -130,7 +130,7 @@ const sections = [
       <div class="wrap">
         <span class="kicker">DOCUMENTATION</span>
         <h1>从第一次启动，<br />到生产部署</h1>
-        <p>从本地 Mock Provider 跑通第一条消息，到接入自有模型、编写策略、用 SDK 自动化。以下是安装、配置、治理与集成的主干路径。</p>
+        <p>了解如何安装 Prism、接入模型、编写策略和使用 SDK。</p>
         <div class="docs-hero-links">
           <a href="https://github.com/fengjutian/Prism"><GitBranch size={15} /> GitHub 仓库</a>
           <a href="https://github.com/fengjutian/Prism/blob/main/docs/architecture.md"><BookOpen size={15} /> 架构设计</a>
@@ -206,13 +206,13 @@ const sections = [
 
         <section id="models">
           <h2>模型配置</h2>
-          <p>默认的 <code>mock</code> Provider 返回确定性文本，适合本地演示与端到端测试。接真实模型只需改 <code>backend/.env</code>：</p>
+          <p>首次对话前，请在 <code>backend/.env</code> 中配置 OpenAI 兼容接口或本地 Ollama 模型。</p>
 
           <div class="docs-table-wrap">
             <table>
               <thead><tr><th>变量</th><th>默认值</th><th>说明</th></tr></thead>
               <tbody>
-                <tr><td><code>MODEL_PROVIDER</code></td><td><code>mock</code></td><td><code>mock</code> / <code>openai_compatible</code> / <code>ollama</code></td></tr>
+                <tr><td><code>MODEL_PROVIDER</code></td><td><code>openai_compatible</code></td><td><code>openai_compatible</code> / <code>ollama</code></td></tr>
                 <tr><td><code>MODEL_BASE_URL</code></td><td><code>https://api.openai.com/v1</code></td><td>任何 OpenAI 兼容端点</td></tr>
                 <tr><td><code>MODEL_API_KEY</code></td><td>空</td><td>上游密钥，建议只放在服务端</td></tr>
                 <tr><td><code>MODEL_NAME</code></td><td><code>gpt-4o-mini</code></td><td>创建 Agent 未指定模型时的默认值</td></tr>
@@ -295,7 +295,7 @@ const sections = [
 
         <section id="docker">
           <h2>Docker 部署</h2>
-          <p>Compose 会同时拉起前端与后端。<code>backend/.env</code> 在 compose 中是可选挂载，缺失时后端使用代码内默认值并以 Mock Provider 正常启动。</p>
+          <p>Compose 会启动前端和后端。请在启动前配置模型。</p>
           <CodeBlock lang="bash" title="docker compose" code={dockerUp} />
           <p>SQLite 数据落在命名卷 <code>agent-data</code> 的 <code>/app/data/agent_platform.db</code>，重建容器不丢数据。需要 MySQL 时打开 profile：</p>
           <CodeBlock lang="bash" title="MySQL 8.0" code={dockerMysql} />
@@ -325,7 +325,7 @@ const sections = [
           <p>启动脚本会先检查端口，避免健康检查误命中旧进程。可以用 <code>--backend-port</code> 与 <code>--frontend-port</code> 换端口，脚本会同步调整 CORS 与前端 API 地址。</p>
 
           <h3>没有模型密钥能跑吗？</h3>
-          <p>能。默认 Mock Provider 返回确定性文本，Agent、会话、消息、工具与审计的完整链路都能走通，适合验证部署与写测试。</p>
+          <p>可以使用本地 Ollama 模型，无需云端密钥。</p>
 
           <h3>数据存在哪里？</h3>
           <p>默认是 <code>backend/agent_platform.db</code>（SQLite）；Compose 下在命名卷里。改 <code>DATABASE_URL</code> 可以切到 PostgreSQL 或 MySQL，迁移沿用同一套 Alembic 脚本。</p>

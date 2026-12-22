@@ -69,7 +69,7 @@ npm run dev
 
 访问 http://localhost:5173，API 文档 http://localhost:8000/docs。
 
-默认 Mock Provider，不需要模型密钥。配置 backend/.env 的 MODEL_PROVIDER、MODEL_BASE_URL、MODEL_API_KEY 可切换到 OpenAI-compatible API；
+首次对话前，请在 backend/.env 中配置 OpenAI 兼容接口的 MODEL_BASE_URL 和 MODEL_API_KEY，或设置 MODEL_PROVIDER=ollama 并配置本地模型。
 MODEL_NAME 是创建 Agent 时未显式指定模型所使用的默认模型——平台超管也可以在
 「组织 → 模型目录」页直接设置它（优先级高于 MODEL_NAME，见
 [docs/features/models/model-discovery.md](docs/features/models/model-discovery.md)）。
@@ -124,7 +124,7 @@ docker compose up --build
 ```
 
 - 前端 http://localhost:5173，后端 http://localhost:8000/docs。
-- `backend/.env` 在 compose 中是**可选**的（`required: false`）。缺失时后端使用代码内默认值，以 Mock Provider 正常启动。
+- `backend/.env` 在 compose 中是**可选**的（`required: false`）。未配置模型时可以启动服务，但无法对话。
 - SQLite 数据落在命名卷 `agent-data` 的 `/app/data/agent_platform.db`，重建容器不丢数据。
   compose 的 `DATABASE_URL` 默认就是这条 SQLite 路径，但可以用同名环境变量覆盖：
   ```bash

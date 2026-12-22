@@ -606,4 +606,10 @@ def get_model_provider() -> ModelProvider:
         OllamaProvider = _load_ollama_provider().OllamaProvider
 
         return OllamaProvider()
+    if settings.model_provider != "mock":
+        raise AppError(
+            ErrorCode.MODEL_NOT_CONFIGURED,
+            "不支持的 MODEL_PROVIDER，请配置 openai_compatible 或 ollama",
+            status_code=424,
+        )
     return MockProvider()

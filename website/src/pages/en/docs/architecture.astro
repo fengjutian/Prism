@@ -203,7 +203,7 @@ yield RunFinished(result)`;
       <table>
         <thead><tr><th>Stage</th><th>Data &amp; dependencies</th><th>Notes</th></tr></thead>
         <tbody>
-          <tr><td>Local</td><td>SQLite + single FastAPI process</td><td>Default Mock Provider, no model key required</td></tr>
+          <tr><td>Local</td><td>SQLite + single FastAPI process</td><td>Configure an OpenAI-compatible endpoint or Ollama</td></tr>
           <tr><td>Small production</td><td>PostgreSQL + Redis</td><td>Redis handles cache, locks and shared quotas</td></tr>
           <tr><td>Governed execution</td><td>Docker / gVisor / Firecracker</td><td>Executor runs on a controlled host or runner with Docker access</td></tr>
           <tr><td>Target shape</td><td>Temporal + Qdrant + MinIO</td><td>Long-running work, vector search and object storage (not integrated)</td></tr>

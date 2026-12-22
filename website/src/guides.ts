@@ -5,7 +5,7 @@ export const guides = [
     intro: ['在 Agent Studio 配置客服助手，用两条问题检验回答边界，再发布已验证的版本。', 'Configure a support assistant in Agent Studio, test two boundary cases and release the verified version.'],
     steps: [
       { title: ['定义回答范围', 'Define the scope'],
-        body: ['在 Agent 管理中创建「售后助手」，进入 Agent 配置下的 Agent Studio，选中它并设置模型。Mock Provider 适合先验证消息能否送达。要测试回答质量，请接入真实模型，将下面的示例写入系统提示词并保存。', 'Create a Support assistant in Agent management. Open Agent Studio, select the assistant and choose a model. Use the mock provider to test connectivity. For answer quality, connect a real model and save the sample below as the system prompt.'],
+        body: ['在 Agent 管理中创建「售后助手」，进入 Agent 配置下的 Agent Studio，选中它并设置模型。将下面的示例写入系统提示词并保存。', 'Create a Support assistant in Agent management. Open Agent Studio, select the assistant and choose a model. Save the sample below as the system prompt.'],
         sample: ['仅依据以下演示规则回答。先给结论，再列依据。\n规则 A17：未拆封商品可在签收后 7 天内申请退货。\n规则未覆盖的情况，请说明需要人工核实。', 'Use only the demo policy below. Give the decision, then the evidence.\nA17: Unopened items may be returned within 7 days of delivery.\nRefer cases outside this policy to a human.'] },
       { title: ['验证两种情况', 'Test both cases'],
         body: ['在预览里问「签收三天，没拆封，能退吗？」检查结论和 A17 引用。新开会话再问「拆封后还能退吗？」助手应转人工核实。预览会创建真实会话，可在最近运行里查看记录，请使用模拟订单。', 'Ask “Can I return an unopened item delivered three days ago?” Check the decision and A17 reference. In a fresh session ask about an opened item. Expect a referral. Preview creates real conversations, so use fictional orders and inspect Recent runs.'] },

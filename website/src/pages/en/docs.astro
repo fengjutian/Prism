@@ -135,7 +135,7 @@ const sections = [
       <div class="wrap">
         <span class="kicker">DOCUMENTATION</span>
         <h1>From first boot<br />to production</h1>
-        <p>Complete your first conversation with the local Mock Provider, then connect your own models, write policy and automate with the SDK. This page covers install, configuration, governance and integration.</p>
+        <p>Learn how to install Prism, connect models, write policies and use the SDK.</p>
         <div class="docs-hero-links">
           <a href="https://github.com/fengjutian/Prism"><GitBranch size={15} /> GitHub repository</a>
           <a href="https://github.com/fengjutian/Prism/blob/main/docs/architecture.md"><BookOpen size={15} /> Architecture</a>
@@ -162,7 +162,7 @@ const sections = [
       <article class="docs-body">
         <section id="setup">
           <h2>Quickstart</h2>
-          <p>Prism runs entirely on your own machine or infrastructure. The default Mock Provider is deterministic, so <strong>you can complete a first conversation without any model key</strong> and validate the whole loop before wiring a real model.</p>
+          <p>Prism runs entirely on your own machine or infrastructure.</p>
 
           <h3>Prerequisites</h3>
           <ul>
@@ -211,13 +211,13 @@ const sections = [
 
         <section id="models">
           <h2>Model configuration</h2>
-          <p>The default <code>mock</code> provider returns deterministic text, which is ideal for local demos and end-to-end tests. To connect a real model, edit <code>backend/.env</code>:</p>
+          <p>Before chatting, configure an OpenAI-compatible endpoint or a local Ollama model in <code>backend/.env</code>.</p>
 
           <div class="docs-table-wrap">
             <table>
               <thead><tr><th>Variable</th><th>Default</th><th>Notes</th></tr></thead>
               <tbody>
-                <tr><td><code>MODEL_PROVIDER</code></td><td><code>mock</code></td><td><code>mock</code> / <code>openai_compatible</code> / <code>ollama</code></td></tr>
+                <tr><td><code>MODEL_PROVIDER</code></td><td><code>openai_compatible</code></td><td><code>openai_compatible</code> / <code>ollama</code></td></tr>
                 <tr><td><code>MODEL_BASE_URL</code></td><td><code>https://api.openai.com/v1</code></td><td>Any OpenAI-compatible endpoint</td></tr>
                 <tr><td><code>MODEL_API_KEY</code></td><td>empty</td><td>Upstream key; keep it server-side</td></tr>
                 <tr><td><code>MODEL_NAME</code></td><td><code>gpt-4o-mini</code></td><td>Default when an agent does not specify a model</td></tr>
@@ -300,7 +300,7 @@ const sections = [
 
         <section id="docker">
           <h2>Docker deployment</h2>
-          <p>Compose starts the frontend and backend together. <code>backend/.env</code> is an optional mount; without it the backend falls back to code defaults and still boots with the Mock Provider.</p>
+          <p>Compose starts the frontend and backend. Configure a model before starting.</p>
           <CodeBlock lang="bash" title="docker compose" code={dockerUp} />
           <p>SQLite data lives on the <code>agent-data</code> volume at <code>/app/data/agent_platform.db</code>, so recreating containers keeps your data. For MySQL, enable the profile:</p>
           <CodeBlock lang="bash" title="MySQL 8.0" code={dockerMysql} />
@@ -330,7 +330,7 @@ const sections = [
           <p>The launch script checks ports first so a health check never hits a stale process. Use <code>--backend-port</code> and <code>--frontend-port</code> to move them; CORS and the frontend API base are updated accordingly.</p>
 
           <h3>Can I run it without a model key?</h3>
-          <p>Yes. The default Mock Provider returns deterministic text, so agents, conversations, messages, tools and audit all work end to end — useful for validating a deployment and writing tests.</p>
+          <p>Use a local Ollama model to chat without a cloud API key.</p>
 
           <h3>Where is data stored?</h3>
           <p>By default in <code>backend/agent_platform.db</code> (SQLite); under Compose it lives on a named volume. Change <code>DATABASE_URL</code> to use PostgreSQL or MySQL; the same Alembic migrations apply.</p>

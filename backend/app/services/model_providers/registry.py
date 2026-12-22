@@ -271,13 +271,7 @@ def _spec_from_config(provider_id: str, config: ProviderConfig) -> ProviderSpec:
 
 
 def _legacy_spec() -> ProviderSpec:
-    """用旧配置合成一个等价上游。
-
-    **行为与今天逐字节不变**：认不出的 `MODEL_PROVIDER` 仍然落 Mock。
-    但会**记一条警告**——静默落 Mock 的症状是「模型一句话都不说」，
-    与「上游类型写错了」之间没有任何线索。Anthropic 走 `MODEL_PROVIDERS`
-    （legacy 单上游没有 Anthropic 的地址/密钥配置项）。
-    """
+    """根据单上游配置构建模型服务，拒绝未知类型。"""
     kind = settings.model_provider
     if kind == "ollama":
         return ProviderSpec(
@@ -297,10 +291,11 @@ def _legacy_spec() -> ProviderSpec:
             timeout_seconds=settings.model_timeout_seconds,
             legacy=True,
         )
-    if kind not in ("mock", "ollama", "openai_compatible"):
-        logger.warning(
-            "unknown MODEL_PROVIDER falls back to mock",
-            extra={"fields": {"model_provider": kind}},
+    if kind != "mock":
+        raise AppError(
+            ErrorCode.MODEL_NOT_CONFIGURED,
+            "不支持的 MODEL_PROVIDER，请配置 openai_compatible 或 ollama",
+            status_code=424,
         )
     return ProviderSpec(
         id=LEGACY_PROVIDER_ID,

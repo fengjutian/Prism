@@ -203,7 +203,7 @@ yield RunFinished(result)`;
       <table>
         <thead><tr><th>阶段</th><th>数据与依赖</th><th>说明</th></tr></thead>
         <tbody>
-          <tr><td>本地开发</td><td>SQLite + 单 FastAPI 进程</td><td>默认 Mock Provider，无需模型密钥</td></tr>
+          <tr><td>本地开发</td><td>SQLite + 单 FastAPI 进程</td><td>配置 OpenAI 兼容接口或 Ollama</td></tr>
           <tr><td>小规模生产</td><td>PostgreSQL + Redis</td><td>Redis 承担缓存、锁与限流，多副本共享配额</td></tr>
           <tr><td>受控执行</td><td>Docker / gVisor / Firecracker</td><td>执行器运行在能访问 Docker daemon 的受控宿主机或 runner 上</td></tr>
           <tr><td>目标形态</td><td>Temporal + Qdrant + MinIO</td><td>长任务、向量检索与对象存储（尚未接入）</td></tr>
