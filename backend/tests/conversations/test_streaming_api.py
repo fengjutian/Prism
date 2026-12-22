@@ -270,36 +270,38 @@ def test_pause_and_resume_preserve_the_same_tool_run(client, conversation, allow
                 async with asyncio.timeout(5):
                     while not ready.is_set():
                         await asyncio.sleep(0.01)
-                yield StreamDone(reply=ModelReply(
-                    text="", tool_calls=(ToolCall(id="a", name="echo", arguments={"text":"one"}),)
-                ))
+                yield StreamDone(
+                    reply=ModelReply(
+                        text="", tool_calls=(ToolCall(id="a", name="echo", arguments={"text": "one"}),)
+                    )
+                )
                 return
             yield StreamDone(reply=ModelReply(text="done"))
 
-    monkeypatch.setattr(agent_runtime_module,"get_model_provider",PausableProvider)
-    cid=conversation["id"]
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", PausableProvider)
+    cid = conversation["id"]
     with ThreadPoolExecutor(max_workers=1) as executor:
-        response=executor.submit(stream_events,client,cid)
-        rid=started.get(timeout=5)
-        path=f"/api/v1/conversations/{cid}/runs/{rid}/pause"
+        response = executor.submit(stream_events, client, cid)
+        rid = started.get(timeout=5)
+        path = f"/api/v1/conversations/{cid}/runs/{rid}/pause"
         try:
-            assert client.put(path,json={"paused":True}).json()["state"]=="pausing"
+            assert client.put(path, json={"paused": True}).json()["state"] == "pausing"
             ready.set()
             for _ in range(60):
-                if client.get(path).json().get("state")=="paused":
+                if client.get(path).json().get("state") == "paused":
                     break
                 time.sleep(0.02)
-            assert client.get(path).json()["state"]=="paused"
-            assert calls==[rid]
-            assert client.get(path.replace(cid,"wrong")).status_code==404
+            assert client.get(path).json()["state"] == "paused"
+            assert calls == [rid]
+            assert client.get(path.replace(cid, "wrong")).status_code == 404
         finally:
             ready.set()
-            client.put(path,json={"paused":False})
-        events=response.result(timeout=5)
-    assert events[-1]["type"]=="completed"
-    assert calls==[rid,rid]
-    assert len([e for e in events if e["type"]=="tool.result"])==1
-    assert client.get(path).status_code==404
+            client.put(path, json={"paused": False})
+        events = response.result(timeout=5)
+    assert events[-1]["type"] == "completed"
+    assert calls == [rid, rid]
+    assert len([e for e in events if e["type"] == "tool.result"]) == 1
+    assert client.get(path).status_code == 404
 
 
 def test_stream_requires_authentication(client, conversation):

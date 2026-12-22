@@ -1,4 +1,5 @@
 """Cooperative pause for a live chat run. A paused task keeps its loop state in the worker."""
+
 from __future__ import annotations
 
 import asyncio
@@ -44,4 +45,3 @@ async def pause_boundary(db, state, turn: int, boundary: str) -> None:
         await gate.released.wait()
         state.recorder.event("run.resumed", iteration=turn, boundary=boundary)
         db.commit()
-

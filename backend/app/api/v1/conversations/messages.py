@@ -30,7 +30,7 @@ from app.schemas.dto import (
     SendMessageResponse,
 )
 from app.services.agents.chat_control import submit
-from app.services.agents.run_pause import pause_state,set_paused
+from app.services.agents.run_pause import pause_state, set_paused
 from app.services.conversations import attachment_originals
 from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.conversations.dispatcher import conversation_dispatcher
@@ -51,26 +51,41 @@ def _live_task(db: Session, principal: Principal, conversation_id: str, run_id: 
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
     abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     channel = get_run_hub().get(run_id)
-    if (channel is None or channel.closed or channel.conversation_id != conversation_id
-            or channel.principal_key_id != principal.key_id or channel.task is None
-            or channel.task.done() or channel.task.cancelling()):
+    if (
+        channel is None
+        or channel.closed
+        or channel.conversation_id != conversation_id
+        or channel.principal_key_id != principal.key_id
+        or channel.task is None
+        or channel.task.done()
+        or channel.task.cancelling()
+    ):
         raise AppError(ErrorCode.NOT_FOUND, "运行已结束或当前节点不可用", status_code=404)
     return channel.task
 
 
 @router.get("/conversations/{conversation_id}/runs/{run_id}/pause")
-async def read_pause(conversation_id:str,run_id:str,
-                     principal:Principal=Depends(require_permission(READ)),db:Session=Depends(get_db)):
+async def read_pause(
+    conversation_id: str,
+    run_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
     """查询当前运行是否已停在安全边界。"""
-    return {"state":pause_state(_live_task(db,principal,conversation_id,run_id))}
+    return {"state": pause_state(_live_task(db, principal, conversation_id, run_id))}
 
 
 @router.put("/conversations/{conversation_id}/runs/{run_id}/pause")
-async def change_pause(conversation_id:str,run_id:str,paused:bool=Body(embed=True, strict=True),
-                       principal:Principal=Depends(require_permission(WRITE_AGENTS)),db:Session=Depends(get_db)):
+async def change_pause(
+    conversation_id: str,
+    run_id: str,
+    paused: bool = Body(embed=True, strict=True),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
     """在下一个模型或工具边界暂停或继续同一次运行。"""
-    task=_live_task(db,principal,conversation_id,run_id)
-    return {"state":set_paused(task,paused)}
+    task = _live_task(db, principal, conversation_id, run_id)
+    return {"state": set_paused(task, paused)}
 
 
 @router.post("/conversations/{conversation_id}/runs/{run_id}/steer", status_code=204)
