@@ -1,8 +1,6 @@
 import logging
 import time
 from collections.abc import AsyncIterator
-from functools import partial
-from importlib import import_module
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -17,7 +15,7 @@ from app.models.entities import (
     Message,
     Run,
 )
-from app.services.agents import semantic_cache
+from app.services.agents import agent_harness, semantic_cache
 from app.services.agents.online_review import reviewer_for
 from app.services.agents.run_checkpoint import prepare_approval_resume
 from app.services.agents.run_preparation import prepare_run
@@ -34,9 +32,6 @@ from app.services.tooling.core.gateway import (
     ToolCallOutcome,
 )
 from app.services.usage_reporting.quota import QuotaScope
-
-_load_agent_harness = partial(import_module, "app.services.agents.agent_harness")
-
 
 logger = logging.getLogger(__name__)
 
@@ -216,9 +211,7 @@ class AgentRuntime:
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
         # 与流式入口共用同一条循环：差别只在「怎么消费这条流」。
-        HarnessRun = _load_agent_harness().HarnessRun
-
-        return await HarnessRun(self, db, state).run()
+        return await agent_harness.HarnessRun(self, db, state).run()
 
     # ------------------------------------------------------------------
     # 流式
@@ -284,9 +277,7 @@ class AgentRuntime:
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
-        HarnessRun = _load_agent_harness().HarnessRun
-
-        async for frame in HarnessRun(self, db, state).stream():
+        async for frame in agent_harness.HarnessRun(self, db, state).stream():
             yield frame
 
     # ------------------------------------------------------------------
@@ -320,6 +311,4 @@ class AgentRuntime:
         )
 
         # 续跑与非流式对话共用同一条循环：只是起始轮次不同。
-        HarnessRun = _load_agent_harness().HarnessRun
-
-        return await HarnessRun(self, db, state).run()
+        return await agent_harness.HarnessRun(self, db, state).run()

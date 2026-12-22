@@ -31,19 +31,20 @@ from importlib import import_module
 from importlib.util import find_spec
 from io import BytesIO
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import Any, Protocol
 
 _load_pptx = partial(import_module, "pptx")
 _load_shapes = partial(import_module, "pptx.enum.shapes")
-_load_docx = partial(import_module, "docx")
-_load_ns = partial(import_module, "docx.oxml.ns")
-_load_table = partial(import_module, "docx.table")
-_load_paragraph = partial(import_module, "docx.text.paragraph")
 
-
-if TYPE_CHECKING:
+try:
+    from docx import Document
+    from docx.oxml.ns import qn
     from docx.table import Table
     from docx.text.paragraph import Paragraph
+except ImportError as exc:
+    _docx_error: ImportError | None = exc
+else:
+    _docx_error = None
 
 _MONOSPACE_FONTS = frozenset({"consolas", "courier new", "menlo", "monospace"})
 
@@ -338,18 +339,9 @@ class PptxDocConverter:
 
 
 def _load_docx() -> Any:
-    """延迟导入 python-docx。
-
-    单独抽出来是为了让「依赖缺失」和「文件损坏」都收敛成 `DocConversionError`，
-    不让 ImportError 直接冒到 API 层。
-    """
-    try:
-        Document = _load_docx().Document
-        qn = _load_ns().qn
-        Table = _load_table().Table
-        Paragraph = _load_paragraph().Paragraph
-    except ImportError as exc:  # pragma: no cover - 取决于部署环境
-        raise DocConversionError("后端进程未安装 python-docx，无法转换 .docx") from exc
+    """将可选依赖缺失转换为文档转换错误。"""
+    if _docx_error is not None:
+        raise DocConversionError("后端进程未安装 python-docx，无法转换 .docx") from _docx_error
     return SimpleNamespace(Document=Document, qn=qn, Table=Table, Paragraph=Paragraph)
 
 

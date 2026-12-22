@@ -6,7 +6,7 @@ import asyncio
 import json
 import re
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from hashlib import sha256
 
 from app.harness.types import ToolCall, ToolOutcome
@@ -17,16 +17,18 @@ from app.services.conversations.todos import normalize_todos
 class Steering:
     text: str
     accepted: asyncio.Future[bool]
+    model: str = ""
+    goal: bool = False
 
 
 # The run hub and its task live in this worker. Never send an instruction to another run.
 pending: dict[str, Steering] = {}
 
 
-async def submit(run_id: str, text: str, task: asyncio.Task) -> bool:
+async def submit(run_id: str, text: str, task: asyncio.Task, *, model="",goal=False) -> bool:
     if run_id in pending or task.done() or task.cancelling():
         return False
-    item = Steering(text, asyncio.get_running_loop().create_future())
+    item = Steering(text, asyncio.get_running_loop().create_future(),model,goal)
     pending[run_id] = item
     try:
         await asyncio.wait((item.accepted, task), timeout=25, return_when=asyncio.FIRST_COMPLETED)
@@ -40,7 +42,23 @@ def accept_steering(ctx, state) -> None:
     item = pending.pop(state.run_id, None)
     if item is None:
         return
-    note = "用户补充要求：" + item.text
+    note = ("用户更新最终目标，替代原目标，仍遵守已有约束和授权：" if item.goal else "用户补充要求：") + item.text
+    if item.model:
+        state.agent = replace(state.agent,model=item.model)
+        state.run.model = item.model
+        state.recorder.event("task.model_changed",iteration=ctx.turn,model=item.model)
+    d = ctx.data.get("delivery")
+    if d is not None:
+        for key in ("criteria","question","review","missing","gaps","criteria_failed","supplemented"):
+            d.pop(key,None)
+        if item.goal:
+            d["goal"]=item.text[:4096]
+            d["remaining"]=[]
+            d.pop("recovered_steps",None)
+            ctx.data.pop("validation_passed",None)
+            state.recorder.event("task.goal_changed",iteration=ctx.turn)
+        if re.search(r"不要修改|只读|不要执行|do not (?:edit|modify|run)",item.text,re.I):
+            d["restricted"]=True
     ctx.append({"role": "user", "content": note})
     state.user_message.content += "\n\n" + note
     state.user_content += "\n\n" + note

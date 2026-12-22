@@ -46,8 +46,8 @@ async def plan_for_run(gateway, state, ctx, messages):
             "仅当缺少不可推断的关键输入或授权时提出一个必要问题。"
             '格式 {"criteria":["…"],"question":""}。',
             {
-                "goal": state.user_message.content[:8000],
-                "prior": [str(m.get("content", ""))[:800] for m in messages if m["role"] == "user"][-4:-1],
+                "goal": d.get("goal") or state.user_message.content[:8000],
+                "prior": d.get("prior",[]),
             },
         )
         items = result.get("criteria")
@@ -90,7 +90,8 @@ async def check_draft(gateway, state, ctx, reply):
         '"covered":[1],"missing":["缺漏"]}。'
         "权限不足、必须用户决定、可能重复副作用时只能 blocked。仅允许补做原要求内缺漏。",
         {
-            "goal": state.user_message.content[:8000],
+            "goal": d.get("goal") or state.user_message.content[:8000],
+            "prior":d.get("prior",[]),
             "criteria": d.get("criteria", []),
             "evidence": facts,
             "draft": reply.text[:10000],

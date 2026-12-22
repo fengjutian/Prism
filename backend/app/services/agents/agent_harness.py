@@ -56,14 +56,10 @@ from app.harness import (
 )
 from app.models.entities import Message, ToolArtifact
 from app.schemas.dto import MessageRead
-from app.services.agents import semantic_cache
-from app.services.agents.agent_runtime import (
-    AgentRuntime,
-    budget_exhausted_message,
-    max_iterations_message,
-)
+from app.services.agents import agent_runtime, semantic_cache
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.chat_control import WorkCheck, accept_steering, pending, signature
+from app.services.agents.work_handoff import capture,handoff,unsupported,visual_check
 from app.services.agents.chat_limits import ceiling, private_turn, unavailable
 from app.services.agents.continuation import check_draft, plan_for_run, shrink
 from app.services.agents.delivery_checks import complete_plan, delivery_report, needs_repair, next_check
@@ -119,7 +115,7 @@ class _ModelPort:
     def __init__(
         self,
         gateway: Gateway,
-        runtime: AgentRuntime,
+        runtime: agent_runtime.AgentRuntime,
         ctx: RunContext,
         state: RunState,
         db: Session,
@@ -147,6 +143,7 @@ class _ModelPort:
         work = self._ctx.data.setdefault("work_check", WorkCheck())
         messages = guide_task(messages, names, state, work, turn)
         messages = await review_turn(self._db, state, self._ctx, messages, names)
+        messages = handoff(self._ctx,state,messages)
         if plan.phase != "fallback" and self._ctx.run_id not in pending:
             scan = explore(self._ctx, names)
             if scan:
@@ -188,6 +185,7 @@ class _ModelPort:
         delivery = self._ctx.data["delivery"]
         review = review or bool((delivery["script"] or delivery["requested"]) and delivery["writes"])
         buffer_output = (
+            delivery.get("strict") or delivery.get("visual") or delivery.get("failed_command") or delivery.get("children") or
             delivery.get("project")
             or self._check_output
             or bool(reviewer)
@@ -258,7 +256,7 @@ class _ModelPort:
                             state.estimated_tokens += estimate_tokens(messages)
                             yield ModelDone(_to_harness_reply(replace(reply, text="")))
                             continue
-                        check = next_check(self._ctx, names)
+                        check = visual_check(delivery,names) or next_check(self._ctx, names)
                         if check:
                             buffered.clear()
                             buffered_reasoning.clear()
@@ -394,6 +392,13 @@ class _ModelPort:
                             )
                             buffered.append(safe_text)
                         reply = replace(reply, text=safe_text)
+                    if (not reply.tool_calls and buffer_output and not reviewer and
+                        unsupported(reply.text,delivery,work,self._ctx.data)):
+                        delivery["unsupported"]=True
+                        state.recorder.event("task.evidence_gap",iteration=turn)
+                        reply = replace(reply,text="尚不能确认任务完成。执行记录缺少对应的验证结果，或仍有未解决的检查项。请查看交付报告。")
+                        buffered[:]=[reply.text]
+                        buffered_reasoning.clear()
                     if self._check_output and not reply.tool_calls:
                         result = guardrails.check(self._db, reply.text, "output", run_id=state.run_id)
                         if result.blocked:
@@ -444,7 +449,7 @@ class _ModelPort:
 class _ToolPort:
     """工具端口：治理链（Schema/Policy/Audit/审批）原样留在 `_run_tool` 里。"""
 
-    def __init__(self, db: Session, runtime: AgentRuntime, state: RunState) -> None:
+    def __init__(self, db: Session, runtime: agent_runtime.AgentRuntime, state: RunState) -> None:
         self._db = db
         self._runtime = runtime
         self._state = state
@@ -466,7 +471,7 @@ class _ToolPort:
 
 
 class _Hooks(Hooks):
-    def __init__(self, db: Session, runtime: AgentRuntime, ctx: RunContext, state: RunState) -> None:
+    def __init__(self, db: Session, runtime: agent_runtime.AgentRuntime, ctx: RunContext, state: RunState) -> None:
         self._db = db
         self._runtime = runtime
         self._ctx = ctx
@@ -476,6 +481,7 @@ class _Hooks(Hooks):
         await pause_boundary(self._db, self._state, ctx.turn, "model")
         # 流式与非流式共用这一个钩子：不会再出现「只有一条路径记得裁剪」。
         accept_steering(ctx, self._state)
+        capture(self._state,ctx)
         trim_context(self._state)
         ctx.data.setdefault("work_check", WorkCheck())
         plan = ctx.data.setdefault("plan", CapabilityPlan())
@@ -538,6 +544,7 @@ class _Hooks(Hooks):
         if call.name == "write_todos" and outcome.status == "succeeded" and isinstance(outcome.result, dict):
             todos = outcome.result.get("todos")
             if isinstance(todos, list):
+                ctx.data["delivery"]["remaining"]=[str(t.get("content",""))[:160] for t in todos if isinstance(t,dict) and t.get("status")!="completed"][:12]
                 ctx.data["planned"] = True
                 self._state.recorder.event(
                     "task.progress",
@@ -563,10 +570,10 @@ class _Hooks(Hooks):
         used = self._runtime._budget_used_tokens(state)
         limit = runtime_config.get_setting("max_tokens_per_run")
         state.recorder.event("run.budget_exhausted", iteration=ctx.turn, used_tokens=used, limit=limit)
-        return BudgetInfo(used=used, limit=limit, message=budget_exhausted_message(limit))
+        return BudgetInfo(used=used, limit=limit, message=agent_runtime.budget_exhausted_message(limit))
 
     def max_turns_message(self, limit: int) -> str:
-        return max_iterations_message(limit)
+        return agent_runtime.max_iterations_message(limit)
 
     def tool_budget_outcome(self, call: HarnessToolCall, *, limit: int) -> HarnessOutcome:
         """工具调用次数超上限：造一条与 `_ToolPort.invoke` 同形的结果。
@@ -733,7 +740,7 @@ class HarnessRun:
     两条入口跑的是同一个 `agent_loop`；差异只在消费方式与错误的表现形式。
     """
 
-    def __init__(self, runtime: AgentRuntime, db: Session, state: RunState) -> None:
+    def __init__(self, runtime: agent_runtime.AgentRuntime, db: Session, state: RunState) -> None:
         self._runtime = runtime
         self._db = db
         self._state = state

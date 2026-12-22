@@ -4,6 +4,7 @@ import re
 from uuid import uuid4
 
 from app.services.agents.project_watch import project_terms, suggestions, track_project
+from app.services.agents.work_handoff import observe_result
 from app.services.model_providers.model_gateway import ToolCall
 
 SCRIPT = "workspace.run_script"
@@ -43,6 +44,8 @@ def initialize(state, ctx, names):
         re.search(r"仅分析|只读检查|不要修改|暂不修改|不要执行|do not (?:edit|modify|run)", text, re.I)
     )
     data["delivery"] = {
+        "unattended":bool(options.get("unattended")),
+        "strict":bool(options.get("project_mode") or options.get("unattended") or options.get("independent_review") or re.search(r"开发|运行测试|修复|执行命令|部署|修改代码|implement|run tests|fix the",text,re.I)),
         "project": bool(options.get("project_mode"))
         and not re.search("不要读取|不要扫描|不要访问|不访问|do not read", text, re.I),
         "terms": project_terms(text) if options.get("project_mode") else [],
@@ -124,6 +127,7 @@ def record(ctx, call, outcome, bad, recorder):
         return
     result = outcome.result if isinstance(outcome.result, dict) else {}
     track_project(d, call, result, bad, recorder, ctx.turn)
+    observe_result(d,call,result,bad,recorder,ctx.turn)
     if bad:
         d["failures"][call.name] = diagnosis(outcome.error_code or "check_failed")
     else:
@@ -251,6 +255,8 @@ def delivery_report(ctx, state, work):
         reasons.append("missing_test_evidence")
     if d["failures"]:
         reasons.append("tool_failure")
+    if d.get("unsupported") or d.get("failed_command") or d.get("visual") or d.get("children"):
+        reasons.append("evidence_gap")
     evidence = bool(d["result"] == "passed" or ctx.data.get("validation_passed") or ctx.data.get("verified_files"))
     state.recorder.event(
         "task.delivery",

@@ -19,6 +19,7 @@ import type {Agent, Message, MessageCitation} from "../../../types";
 import {VerificationSummary} from "./VerificationSummary";
 import {patchDesk, useTasks} from "../taskState";
 import {ConversationFind} from "./ConversationFind";
+import {VirtualRow,nearestRow} from "./VirtualRow";
 import {MessageMark} from "../ChatShelf";
 import {Markdown} from "./markdown";
 import {ReplySources} from "./ReplySources";
@@ -541,31 +542,25 @@ export function ChatMessages({
           }
           onScrollTopChange?.(following.current ? Infinity : scrollTop);
           const top = event.currentTarget.getBoundingClientRect().top + 12;
-          const current = [...questions].reverse().find((question) => {
-            const target = document.getElementById(`${anchorPrefix}-${question.id}`);
-            return target && target.getBoundingClientRect().top <= top;
-          });
-          setActiveQuestion(current?.id ?? questions[0]?.id);
-          const currentAnswer = [...answers].reverse().find((answer) => {
-            const target = document.getElementById(`${anchorPrefix}-${answer.id}`);
-            return target && target.getBoundingClientRect().top <= top;
-          });
-          setActiveAnswer(currentAnswer?.id ?? answers[0]?.id);
+          setActiveQuestion(nearestRow(questions,anchorPrefix,top));
+          setActiveAnswer(nearestRow(answers,anchorPrefix,top));
         }}
       >
         {bubbles.map((bubble, index) => {
+          const virtual = history.length>80 && index<history.length-6;
           const row = (
             <BubbleRow
               key={bubble.id}
               bubble={bubble}
               position={positions[index] ?? "single"}
               agent={agent}
-              anchorPrefix={anchorPrefix}
+              anchorPrefix={virtual?anchorPrefix+"-inner":anchorPrefix}
               conversationId={conversationId}
               renderActions={renderActions}
               streamLogs={bubble.live ? streamLogs : NO_LOGS}
             />
           );
+          if(virtual)return <VirtualRow key={bubble.id} anchor={anchorPrefix+"-"+bubble.id} initial={index<5}>{row}</VirtualRow>;
           return latestReplyTools && index === bubbles.length - 1 && bubble.role === "assistant" ? (
             <div key={bubble.id} className="chat-reply-with-tools">
               {row}
