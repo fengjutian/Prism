@@ -153,6 +153,7 @@ def unsupported(text, d, work, data):
         return False
     if (
         d.get("failed_command")
+        or (d.get("flow") and not d.get("flow_passed"))
         or d.get("visual")
         or d.get("children")
         or work.outstanding

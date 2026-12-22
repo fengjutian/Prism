@@ -1,6 +1,7 @@
 """Single-host restart recovery; only safe checkpoints can be claimed."""
 
 import asyncio
+from app.api.v1.conversations.outbox import schedule_due
 import logging
 from types import SimpleNamespace
 
@@ -64,6 +65,7 @@ async def resume_loop():
         while True:
             await asyncio.sleep(10)
             try:
+                schedule_due()
                 with SessionLocal() as db:
                     rows = db.execute(
                         select(Run.tenant_id, Run.id, Run.chat_controls["unattended"].as_boolean())

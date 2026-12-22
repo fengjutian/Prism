@@ -51,19 +51,46 @@ def guide_task(messages, names, state, work, turn):
     return messages
 
 
-async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None):
+async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, extend=None):
     for attempt in range(2):
         started = False
         parts = []
         finished = False
         try:
             async for event in factory():
-                started = True
                 if isinstance(event, TextDelta):
                     parts.append(event.text)
+                    started = started or bool(event.text.strip())
                 if isinstance(event, StreamDone):
+                    reply=event.reply
+                    if not reply.tool_calls and not reply.text.strip():
+                        if started:
+                            event=StreamDone(reply=replace(reply,text="".join(parts)))
+                        else:
+                            raise AppError(ErrorCode.MODEL_PROVIDER_ERROR,"模型返回空内容",status_code=502)
                     finished = True
+                    if extend and not reply.tool_calls and reply.finish_reason=="length" and reply.text.strip():
+                        recorder.event("model.truncated",iteration=turn)
+                        async for continuation in extend(reply.text):
+                            if not isinstance(continuation,StreamDone):
+                                continue
+                            tail=continuation.reply
+                            suffix=tail.text.removeprefix(reply.text)
+                            if tail.tool_calls or not suffix.strip():
+                                break
+                            yield TextDelta(text=suffix)
+                            event=StreamDone(reply=replace(tail,text=reply.text+suffix,
+                                prompt_tokens=combined(reply.prompt_tokens,tail.prompt_tokens),
+                                completion_tokens=combined(reply.completion_tokens,tail.completion_tokens)))
+                            recorder.event("model.extended",iteration=turn,chars=len(suffix))
+                            break
+                        if event.reply.finish_reason=="length":
+                            warning="\n\n[输出仍受长度限制，请继续。]"
+                            yield TextDelta(text=warning)
+                            event=StreamDone(reply=replace(event.reply,text=event.reply.text+warning))
                 yield event
+            if not started and not finished and not parts:
+                raise AppError(ErrorCode.MODEL_PROVIDER_ERROR,"模型未返回内容",status_code=502)
             return
         except (TimeoutError, ConnectionError, AppError) as exc:
             if finished or attempt:
@@ -115,6 +142,10 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None):
                 raise
             recorder.event("model.retry", iteration=turn, attempt=2, reason=type(exc).__name__)
             await asyncio.sleep(0.35)
+
+
+def combined(first,second):
+    return first+second if first is not None and second is not None else None
 
 
 def compact_history(messages):

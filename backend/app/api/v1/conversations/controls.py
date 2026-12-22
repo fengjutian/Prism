@@ -1,3 +1,4 @@
+from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
@@ -14,7 +15,15 @@ from app.services.governance import abac
 router = APIRouter(prefix="/conversations/{conversation_id}/controls")
 
 
+class CheckStep(BaseModel):
+    action: Literal["click","observe","escape"]
+    target:str=Field(default="",max_length=160)
+    selector:str=Field(min_length=1,max_length=160)
+    state:Literal["visible","hidden","focused"]
+
+
 class Controls(BaseModel):
+    check_steps:list[CheckStep]=Field(default_factory=list,max_length=8)
     independent_review: bool = False
     project_mode: bool = False
     unattended: bool = False
@@ -29,6 +38,8 @@ class Controls(BaseModel):
 
     @model_validator(mode="after")
     def project_files(self):
+        if any(s.action=="click" and not s.target.strip() for s in self.check_steps):
+            raise ValueError("点击步骤需要指定目标元素")
         if self.test_script and "package.json" not in self.test_files:
             raise ValueError("自动验收需要根目录 package.json")
         for path in self.test_files:

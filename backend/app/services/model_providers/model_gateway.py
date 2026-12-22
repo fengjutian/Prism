@@ -58,6 +58,7 @@ class ModelReply:
     # token 必须能被看出来是估的。
     provider_id: str = ""
     usage_source: str = ""
+    finish_reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -488,6 +489,7 @@ class OpenAICompatibleProvider(ModelProvider):
     ) -> AsyncIterator[StreamEvent]:
         text_parts: list[str] = []
         calls: dict[int, dict[str, str]] = {}
+        finish_reason = ""
         usage: dict[str, Any] | None = None
 
         async for line in response.aiter_lines():
@@ -513,6 +515,7 @@ class OpenAICompatibleProvider(ModelProvider):
             choices = chunk.get("choices") or []
             if not choices:
                 continue
+            finish_reason = choices[0].get("finish_reason") or finish_reason
             delta = choices[0].get("delta") or {}
 
             reasoning = _delta_reasoning_text(delta)
@@ -557,7 +560,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 "模型返回了空回复",
                 status_code=502,
             )
-        yield StreamDone(reply=ModelReply(text=text, tool_calls=tool_calls, **_usage_fields(usage)))
+        yield StreamDone(reply=ModelReply(text=text, tool_calls=tool_calls,finish_reason=finish_reason, **_usage_fields(usage)))
 
     @staticmethod
     def _parse_whole_body(body: bytes, *, upstream_to_canonical: dict[str, str] | None = None) -> ModelReply:
@@ -582,6 +585,7 @@ class OpenAICompatibleProvider(ModelProvider):
             )
         raw_usage = payload.get("usage")
         return ModelReply(
+            finish_reason=payload["choices"][0].get("finish_reason") or "",
             text=text,
             tool_calls=tool_calls,
             **_usage_fields(raw_usage if isinstance(raw_usage, dict) else None),
