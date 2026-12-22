@@ -21,7 +21,9 @@ MAX_QUERY_LENGTH = 100
 @router.get("/agents/{agent_id}/messages/search", response_model=list[SearchHit])
 def search_agent_messages(
     agent_id: str,
-    q: Annotated[str, Query(), StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUERY_LENGTH)],
+    q: Annotated[
+        str, Query(), StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUERY_LENGTH)
+    ],
     offset: int = Query(default=0, ge=0),
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),

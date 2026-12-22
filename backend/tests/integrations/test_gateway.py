@@ -301,16 +301,18 @@ def test_first_response_deadline(monkeypatch, slow_attempts):
 
 def test_stalled_generation_times_out_without_replaying_partial_output(monkeypatch):
     from app.services.model_providers import gateway as module
+
     _configure(
         monkeypatch,
         {"a": _provider("https://a.example/v1"), "b": _provider("https://b.example/v1")},
-        [RouteConfig(match="*",provider="a",fallbacks=[FallbackConfig(provider="b",model="b")])],
+        [RouteConfig(match="*", provider="a", fallbacks=[FallbackConfig(provider="b", model="b")])],
     )
     original = module.runtime_config.get_setting
-    monkeypatch.setattr(module.runtime_config,"get_setting",
-                        lambda k: 0.03 if k=="model_timeout_seconds" else original(k))
-    monkeypatch.setattr(settings,"model_request_deadline_seconds",10)
-    calls=[]
+    monkeypatch.setattr(
+        module.runtime_config, "get_setting", lambda k: 0.03 if k == "model_timeout_seconds" else original(k)
+    )
+    monkeypatch.setattr(settings, "model_request_deadline_seconds", 10)
+    calls = []
 
     class Stalled:
         async def stream(self, **kwargs):
@@ -320,15 +322,18 @@ def test_stalled_generation_times_out_without_replaying_partial_output(monkeypat
             raise AssertionError("idle timeout did not fire")
 
     gateway = Gateway()
-    monkeypatch.setattr(gateway,"_provider_for",lambda candidate:Stalled())
+    monkeypatch.setattr(gateway, "_provider_for", lambda candidate: Stalled())
+
     async def run():
-        async for _ in gateway.stream(model="m-1",messages=[{"role":"user","content":"hi"}],
-                                      failover_on_timeout=True):
+        async for _ in gateway.stream(
+            model="m-1", messages=[{"role": "user", "content": "hi"}], failover_on_timeout=True
+        ):
             pass
+
     with pytest.raises(AppError) as err:
         asyncio.run(run())
-    assert err.value.code==ErrorCode.MODEL_TIMEOUT
-    assert len(calls)==1
+    assert err.value.code == ErrorCode.MODEL_TIMEOUT
+    assert len(calls) == 1
 
 
 def test_generation_can_outlast_first_response_timer(monkeypatch):

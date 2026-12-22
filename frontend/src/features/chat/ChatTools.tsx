@@ -99,7 +99,7 @@ function QuoteSelection({id, en}: {id: string; en: boolean}) {
         setPicked(null);
         return;
       }
-      const rect = range.getBoundingClientRect();
+      const rect = range.getBoundingClientRect?.() ?? el.getBoundingClientRect();
       setPicked({
         text: sel.toString().trim(),
         x: Math.max(8, Math.min(innerWidth - 132, rect.left)),
@@ -157,6 +157,8 @@ export function ChatTools({
   const desk = useTasks((s) => s.byId[id] ?? emptyDesk);
   const messages = useChat((s) => s.messages);
   const busy = useChat((s) => s.busy);
+  const input = useChat((s) => s.input);
+  const command = useChat((s) => s.slashRunning);
   const interrupted = useChat((s) => s.interruptedReply);
   const loading = useChat((s) => s.messagesLoading || s.messagesFailed);
   const [page, show] = useState<Page | null>(null);
@@ -413,19 +415,29 @@ export function ChatTools({
               <Button
                 disabled={!queued.trim() || queue.length >= 20}
                 onClick={() => {
-                  if (enqueue(id, queued, busy)) setQueued("");
+                  if (enqueue(id, queued, busy && !command)) setQueued("");
                 }}
               >
                 {en ? "Add to queue" : "加入队列"}
               </Button>
               {queue.length > 0 && (
                 <Button
-                  disabled={loading}
+                  disabled={loading || !!command}
                   onClick={() => {
                     if (busy) patchDesk(id, {paused: !desk.paused});
                     else {
                       const value = takeNext(id, true);
-                      if (value) void send(value);
+                      if (value)
+                        void send(value).then((ok) => {
+                          if (
+                            !ok &&
+                            useChat.getState().conversation?.id === id &&
+                            !useChat.getState().interruptedReply
+                          ) {
+                            setQueued(value);
+                            patchDesk(id, {paused: true});
+                          }
+                        });
                     }
                   }}
                 >
@@ -571,6 +583,16 @@ export function ChatTools({
                 onChange={(e) => patchDesk(id, {criteriaDraft: e.target.value})}
               />
               <small>{parseCriteria(desk.criteriaDraft).length} / 20</small>
+              {!desk.criteriaDraft && input.trim() && (
+                <Button
+                  onClick={() => {
+                    const items = parseCriteria(input.split(/[。；;\n]/).join("\n")).map((c) => c.label);
+                    patchDesk(id, {criteriaDraft: items.join("\n").slice(0, 3000)});
+                  }}
+                >
+                  {en ? "Use requirements from draft" : "从输入框提取要求"}
+                </Button>
+              )}
               <Button onClick={() => patchDesk(id, {criteriaDraft: ""})}>
                 {en ? "Clear draft" : "清空待发送标准"}
               </Button>

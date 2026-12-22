@@ -3,8 +3,8 @@ from typing import Literal
 from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
-from app.core.security import Principal
 
+from app.core.security import Principal
 from app.models.entities import (
     Agent,
     Conversation,

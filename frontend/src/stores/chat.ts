@@ -319,6 +319,13 @@ export const useChat = create<ChatState>((set, get) => ({
       agentViews.set(previous.loadedAgentId, previous.conversation);
     }
     const target = focus ?? agentViews.get(agentId) ?? null;
+    if (
+      previous.conversation &&
+      previous.conversation.id !== target?.id &&
+      deskFor(previous.conversation.id).queue.length
+    ) {
+      patchDesk(previous.conversation.id, {paused: true});
+    }
     const pending = previous.pendingPrompt;
     set({
       ...(target ? (runs.get(target.id) ?? idleRun()) : idleRun()),
@@ -355,6 +362,13 @@ export const useChat = create<ChatState>((set, get) => ({
   open: async (target) => {
     const previous = get();
     if (previous.loadedAgentId && previous.loadedAgentId !== target.agent_id) return;
+    if (
+      previous.conversation &&
+      previous.conversation.id !== target.id &&
+      deskFor(previous.conversation.id).queue.length
+    ) {
+      patchDesk(previous.conversation.id, {paused: true});
+    }
     rememberDraft(previous);
     const token = ++messageLoad;
     // 换会话就清掉命令结果：上一个会话的卡片留在新会话里只会让人困惑。
