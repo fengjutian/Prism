@@ -1,0 +1,108 @@
+import {Button,Input} from "@prism/ui";
+import {useEffect,useState} from "react";
+import {request} from "../../api";
+import {useChat} from "../../stores/chat";
+import type {Conversation,Message} from "../../types";
+import {patchDesk} from "./taskState";
+type Controls={temporary:boolean;excluded:string[];calls:number;turns:number;seconds:number};
+type Action="conflicts"|"coverage"|"reflect";
+export function reviewInput(kind:Action,rows:Message[],draft:string){
+ const last=rows.findLastIndex(m=>m.role==="assistant");
+ if(kind!=="conflicts"&&last<0)return "";
+ const questions=rows.slice(0,kind==="conflicts"?rows.length:last).filter(m=>m.role==="user").slice(-8).map(m=>m.content.slice(0,700));
+ const target=kind==="conflicts"?draft:rows[last].content;
+ if(!target.trim())return "";
+ return "历次要求："+questions.join("\n---\n")+"\n"+(kind==="conflicts"?"本次草稿":"待检查回答")+"："+target.slice(0,9800);
+}
+export function ConversationDesk({chat,close,owner}:{chat:Conversation;close:()=>void;owner:string}){
+ const rows=useChat(s=>s.messages);
+ const busy=useChat(s=>s.busy);
+ const input=useChat(s=>s.input);
+ const [ids,select]=useState<string[]>([]);
+ const [q,filter]=useState("");
+ const [options,set]=useState<Controls>();
+ const [note,report]=useState("");
+ const [working,wait]=useState(false);
+ const [result,show]=useState("");
+ const [section,open]=useState<"目录"|"上下文"|"检查"|"预算">("目录");
+ const path="/conversations/"+encodeURIComponent(chat.id)+"/controls";
+ useEffect(()=>{
+ let valid=true;
+ void request<Controls>(path).then(c=>{if(valid)set(c)}).catch(e=>{if(valid)report(String(e))});
+ return ()=>{valid=false};
+ },[path]);
+ const visible=rows.filter(m=>["user","assistant"].includes(m.role)&&m.content.toLowerCase().includes(q.trim().toLowerCase()));
+ const selected=rows.filter(m=>ids.includes(m.id));
+ const output=selected.map(m=>(m.role==="user"?"提问":"回答")+"\n"+m.content).join("\n\n");
+ async function action(fn:()=>Promise<void>){
+ wait(true);report("");
+ try{await fn()}catch(e){report(String(e))}finally{wait(false)}
+ }
+ function save(next:Controls){
+ void action(async()=>{
+ const updated=await request<Controls>(path,{method:"PUT",body:JSON.stringify(next)});
+ set(updated);
+ report("已保存，从下次运行生效。");
+ })
+ }
+ function append(value:string){
+ const state=useChat.getState();
+ if(state.conversation?.id!==chat.id||state.busy)return;
+ state.setInput([state.input,value].filter(Boolean).join("\n\n"));close();
+ }
+ async function review(kind:Action){
+ if(!options)return;
+ const source=reviewInput(kind,rows.filter(m=>!options.excluded.includes(m.id)),input);
+ if(!source){report("请先填写草稿或等待回答。");return}
+ show("");
+ const response=await request<{text:string}>("/agents/"+encodeURIComponent(chat.agent_id)+"/text-assist",{method:"POST",body:JSON.stringify({kind,draft:source,conversation_id:chat.id})});
+ show(response.text);
+ }
+ return <>
+ <div className="chat-tools-nav">{(["目录","上下文","检查","预算"] as const).map(k=><Button size="small" type={section===k?"primary":"text"} key={k} onClick={()=>{open(k);report("")}}>{k}</Button>)}</div>
+ {note&&<small role="status">{note}</small>}
+ {section==="预算"&&options&&<Budget key={JSON.stringify(options)} options={options} disabled={busy||working} apply={save}/>}
+ {section==="检查"&&<>
+ <small>每次额外调用一次模型。使用最近 8 条未排除的提问（每条前 700 字）及草稿或最近回答前 9800 字。不会自动修改原回答。</small>
+ <div className="chat-tools-nav">{(["conflicts","coverage","reflect"] as const).map((kind,i)=><Button key={kind} size="small" disabled={working||busy||!options} onClick={()=>void action(()=>review(kind))}>{["草稿冲突检测","回答完整性检查","反思并生成纠正版"][i]}</Button>)}</div>
+ {working&&<small>正在检查…</small>}
+ {result&&<><Input.TextArea value={result} rows={12} onChange={e=>show(e.target.value)}/><Button disabled={busy} onClick={()=>append(result)}>追加到草稿</Button></>}
+ </>}
+ {section==="上下文"&&options&&<>
+ <Button disabled={busy||working} aria-pressed={options.temporary} onClick={()=>save({...options,temporary:!options.temporary})}>临时无记忆 · {options.temporary?"已开启":"已关闭"}</Button>
+ <small>会话设置对后续运行生效。临时模式或存在排除项时，暂停长期记忆读写和摘要注入。仍保存聊天记录，其他消息中的引用及手动锁定内容仍可能发送。</small>
+ <strong>历史消息 {rows.length} · 排除 {options.excluded.length} · 其余按模型预算裁剪</strong>
+ <div className="chat-tools-nav">
+ <Button size="small" disabled={busy||working||!ids.length} onClick={()=>save({...options,excluded:Array.from(new Set([...options.excluded,...ids]))})}>排除所选</Button>
+ <Button size="small" disabled={busy||working||!ids.length} onClick={()=>save({...options,excluded:options.excluded.filter(id=>!ids.includes(id))})}>恢复所选</Button>
+ <Button size="small" disabled={busy||working||!options.excluded.length} onClick={()=>save({...options,excluded:[]})}>清空排除</Button>
+ </div></>}
+ {(section==="目录"||section==="上下文")&&<>
+ <Input value={q} placeholder="搜索提问与回答" onChange={e=>filter(e.target.value)}/>
+ <div className="chat-tools-nav">
+ <Button size="small" onClick={()=>select(visible.map(m=>m.id))}>全选匹配</Button>
+ <Button size="small" onClick={()=>select([])}>清空 ({ids.length})</Button>
+ <Button size="small" disabled={!output} onClick={()=>void action(async()=>{await navigator.clipboard.writeText(output);report("已复制")})}>复制</Button>
+ <Button size="small" disabled={!output||busy} onClick={()=>append(output.split("\n").map(s=>"> "+s).join("\n"))}>引用</Button>
+ <Button size="small" disabled={!owner||!output} onClick={()=>void action(async()=>{
+ const key="prism:marks:"+owner;
+ const marks=JSON.parse(localStorage.getItem(key)??"[]");
+ const next=selected.map(m=>({cid:chat.id,mid:m.id,agent:chat.agent_id,kind:"bookmark",text:m.content.slice(0,240),tag:""})).filter(row=>!marks.some((m:typeof row)=>m.cid===row.cid&&m.mid===row.mid&&m.kind===row.kind));
+ localStorage.setItem(key,JSON.stringify([...next,...marks]));window.dispatchEvent(new Event("chat-shelf"));report("新增书签 "+next.length)
+ })}>加书签</Button>
+ <Button size="small" disabled={!output} onClick={()=>{const url=URL.createObjectURL(new Blob([output],{type:"text/markdown"}));const a=document.createElement("a");a.href=url;a.download="conversation.md";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>导出 Markdown</Button>
+ </div>
+ {visible.map((m,i)=><div className="desk-message" key={m.id}>
+ <Button size="small" aria-pressed={ids.includes(m.id)} onClick={()=>select(ids.includes(m.id)?ids.filter(id=>id!==m.id):[...ids,m.id])}>{ids.includes(m.id)?"已选":"选择"}</Button>
+ <span title={m.content.slice(0,1000)}>{i+1} · {m.role==="user"?"问":"答"} {options?.excluded.includes(m.id)?"[已排除]":""} {m.content.slice(0,95)}</span>
+ <Button size="small" type="text" onClick={()=>{patchDesk(chat.id,{locate:m.id});close()}}>定位</Button>
+ </div>)}
+ </>}
+ </>
+}
+function Budget({options,apply,disabled}:{options:Controls;apply:(c:Controls)=>void;disabled:boolean}){
+ const [value,edit]=useState(options);
+ return <section className="chat-tools-row"><strong>每次运行上限</strong><small>0 沿用服务端设置，不能提高系统上限。运行时间在执行边界检查。</small>
+ {(["seconds","turns","calls"] as const).map((key,i)=><div key={key}>{["秒数","模型轮次","工具调用次数"][i]}<Input type="number" min={0} value={String(value[key])} onChange={e=>edit({...value,[key]:Number(e.target.value)})}/></div>)}
+ <Button disabled={disabled} onClick={()=>apply(value)}>保存预算</Button></section>
+}

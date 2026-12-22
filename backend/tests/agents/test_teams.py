@@ -214,14 +214,32 @@ def test_team_run_records_team_id_on_run_started(client, agent, monkeypatch):
 
 
 def test_async_team(client, agent, monkeypatch):
+    import asyncio
+    import threading
     import time
+
+    from app.services.model_providers.model_gateway import TextDelta
+
+    release = threading.Event()
+
+    class LiveProvider(ScriptedProvider):
+        async def stream(self, *, model, messages, tools=None):
+            reply = await self.generate(model=model, messages=messages, tools=tools)
+            if reply.text == "成员正文":
+                yield TextDelta(text="成员")
+                for _ in range(500):
+                    if release.is_set():
+                        break
+                    await asyncio.sleep(0.02)
+                yield TextDelta(text="正文")
+            yield StreamDone(reply=reply)
 
     writer = _agent(client, "后台作者")
     team = _team(client, agent, _members((writer, "撰写"))).json()
     base = f"/api/v1/teams/{team['id']}"
     _register_spawn_tool(client)
     _allow_spawn(client, agent["id"])
-    provider = ScriptedProvider([_delegate(writer["id"]), ModelReply(text="成员正文"), ModelReply(text="已汇总")])
+    provider = LiveProvider([_delegate(writer["id"]), ModelReply(text="成员正文"), ModelReply(text="已汇总")])
     _use(monkeypatch, provider)
     prefs = {"workspace": "managed", "memory": "采用短句"}
     assert client.put(base + "/preferences", json=prefs).status_code == 200
@@ -230,6 +248,17 @@ def test_async_team(client, agent, monkeypatch):
     path = base + "/sessions/" + session
     response = client.post(path + "/dispatch", json={"message": "团队写作"})
     assert response.status_code == 202, response.text
+    try:
+        for _ in range(100):
+            live = client.get(path).json()
+            if live["members"] and live["members"][0]["answer"]:
+                break
+            time.sleep(0.05)
+        assert live["members"][0]["answer"] == "成员"
+        assert live["status"] == "running"
+        assert client.post(path + "/dispatch", json={"message": "重复任务"}).status_code == 409
+    finally:
+        release.set()
     for _ in range(100):
         board = client.get(path).json()
         if board["status"] != "running":
@@ -240,6 +269,8 @@ def test_async_team(client, agent, monkeypatch):
     assert board["prompt"] == "团队写作"
     assert board["members"][0]["answer"] == "成员正文"
     assert board["answer"] == "已汇总"
+    events = client.get(f"/api/v1/runs/{board['id']}/events").json()["items"]
+    assert any(e["type"] == "team.callback" for e in events)
     assert len(provider.calls) == 3 and all("采用短句" in str(call[0]) for call in provider.calls)
     assert "成员正文" in str(provider.calls[-1])
     other = _team(client, agent, _members((writer, "撰写")), "独立团队").json()
