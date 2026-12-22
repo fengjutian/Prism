@@ -244,6 +244,7 @@ export function TasksPage() {
   }, [handleError]);
 
   const start = (agent: Agent, prompt: string, taskId: string) => {
+    useWorkspace.getState().addToDock(agent.id);
     useWorkspace.getState().setActive(agent.id);
     useChat.getState().setPendingPrompt(prompt);
     useChat.getState().setPendingTaskId(taskId);

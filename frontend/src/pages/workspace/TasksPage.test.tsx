@@ -49,7 +49,7 @@ it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
   };
   const writer = {...psychologist, id: "writer", name: "写作助手"};
   const researcher = {...psychologist, id: "research", name: "分析师", skill_names: ["market-research"]};
-  useWorkspace.setState({agents: [psychologist, writer, researcher], activeAgentId: psychologist.id});
+  useWorkspace.setState({agents: [psychologist, writer, researcher], activeAgentId: psychologist.id, dockAgentIds: [writer.id]});
   vi.spyOn(api, "taskTemplates").mockResolvedValue({
     items: [
       template,
@@ -119,6 +119,7 @@ it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
     await act(async () => drawer?.querySelector<HTMLElement>('[aria-label="开始：市场调研"]')?.click());
     expect(container.textContent).toBe("对话页");
     expect(useWorkspace.getState().activeAgentId).toBe("research");
+    expect(useWorkspace.getState().dockAgentIds).toEqual([writer.id, researcher.id]);
     expect(useChat.getState()).toMatchObject({pendingTaskId: template.id, pendingPrompt: "比较三家竞品"});
   } finally {
     act(() => root.unmount());
@@ -163,7 +164,7 @@ it("为每个智能体生成任务卡片，在抽屉里查看并开始", async (
     skill_names: ["market-research"],
     tool_names: ["web_search"],
   };
-  useWorkspace.setState({agents: [writer, analyst], activeAgentId: null});
+  useWorkspace.setState({agents: [writer, analyst], activeAgentId: null, dockAgentIds: [writer.id, analyst.id]});
   vi.spyOn(api, "taskTemplates").mockResolvedValue({items: []});
   try {
     await act(async () => {
@@ -212,6 +213,7 @@ it("为每个智能体生成任务卡片，在抽屉里查看并开始", async (
     await act(async () => drawer?.querySelector<HTMLElement>('[aria-label="开始：写周报"]')?.click());
     expect(container.textContent).toBe("对话页");
     expect(useWorkspace.getState().activeAgentId).toBe("writer");
+    expect(useWorkspace.getState().dockAgentIds).toEqual([writer.id, analyst.id]);
     expect(useChat.getState().pendingPrompt).toBe(preview);
     expect(useChat.getState().pendingTaskId).toBe("agent-task:writer");
   } finally {

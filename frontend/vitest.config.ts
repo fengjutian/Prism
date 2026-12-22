@@ -17,7 +17,7 @@ export default defineConfig({
     maxWorkers: 2,
     environment: "jsdom",
     // 组件也走测试：SettingsPage 这类页面只有渲染一次才知道 provider/路由接错没有。
-    include: ["src/**/*.test.{ts,tsx}", "packages/ui/src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{js,ts,tsx}", "packages/ui/src/**/*.test.{ts,tsx}"],
     coverage: {
       provider: "v8",
       reporter: ["text", "json-summary"],
