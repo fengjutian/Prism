@@ -1,6 +1,6 @@
 import {create} from "zustand";
 import {ApiError, api, resumeRunStream, sendMessageStream, tokenStore} from "../api";
-import {deskFor, forgetDesk, patchDesk, prepareTask, takeNext} from "../features/chat/taskState";
+import {deskFor, forgetDesk, notifyRun,patchDesk, prepareTask, takeNext} from "../features/chat/taskState";
 import type {StreamHandlers} from "../api";
 import type {
   Conversation,
@@ -268,6 +268,63 @@ function patchRun(id: string, run: RunView, patch: Partial<RunView>) {
 
 function runningAgentIds() {
   return [...new Set(runningAgentsByConversation.values())];
+}
+
+function runNotice(id:string,rid:string,kind:"succeeded"|"failed"|"waiting_approval"|"cancelled"){
+  const text=kind==="succeeded"?tr("任务已完成"):kind==="waiting_approval"?tr("等待人工审批"):
+    kind==="cancelled"?tr("任务已停止"):tr("任务执行失败");
+  if(useChat.getState().conversation?.id!==id){
+    const title=useChat.getState().conversations.find(c=>c.id===id)?.title;
+    useUi.getState().setNotice(title?`${title} · ${text}`:text);
+  }
+  notifyRun(rid,text);
+}
+
+/** Reconnect to the existing server task. Never re-submit the prompt or replay a queued write. */
+export async function reconnectBackground(target:Conversation,keyId:string){
+  const id=target.id;
+  const epoch=messageLoad;
+  if(!keyId||runs.get(id)?.busy||useChat.getState().conversation?.id!==id)return;
+  const page=await api.runs({conversation_id:id,status:"running",limit:10});
+  const active=page.items.find(r=>r.conversation_id===id&&r.key_id===keyId&&r.status==="running");
+  if(!active||epoch!==messageLoad||runs.get(id)?.busy||useChat.getState().conversation?.id!==id)return;
+  const view:RunView={...idleRun(),busy:true,activeRun:{id:active.id,conversationId:id},
+    runStartedAt:Date.parse(active.started_at)||Date.now()};
+  runs.set(id,view);
+  runningAgentsByConversation.set(id,target.agent_id);
+  useChat.setState({...view,runningAgentIds:runningAgentIds()});
+  if(deskFor(id).queue.length)patchDesk(id,{paused:true});
+  let failures=0;
+  while(runs.get(id)===view && view.busy){
+    try{
+      const {items}=await api.runs({conversation_id:id,q:active.id,limit:1});
+      if(runs.get(id)!==view)return;
+      const row=items.find(r=>r.id===active.id);
+      if(!row)throw new Error("Run unavailable");
+      if(row.status!=="running"){
+        const succeeded=row.status==="succeeded";
+        const pending=row.status==="waiting_approval";
+        const terminal=pending?"waiting_approval":succeeded?"succeeded":row.status==="cancelled"?"cancelled":"failed";
+        runNotice(id,row.id,terminal);
+        if(succeeded&&await recoverCompletedRun(row.id))return;
+        if(runs.get(id)!==view)return;
+        patchRun(id,view,{...idleRun(),interruptedReply:succeeded||pending?null:{
+          conversationId:id,prompt:"",partial:"",message:row.error_message||row.status,logLookup:row.id
+        }});
+        if(useChat.getState().conversation?.id===id)await useChat.getState().open(target);
+        return;
+      }
+      patchRun(id,view,{runProgress:{turn:row.iterations}});
+      failures=0;
+    }catch{
+      if(++failures>=3){
+        patchRun(id,view,{...idleRun(),interruptedReply:{conversationId:id,prompt:"",partial:"",
+          logLookup:active.id,message:tr("无法确认后台任务状态，请先查看运行日志。")}});
+        return;
+      }
+    }
+    await new Promise(resolve=>setTimeout(resolve,4000));
+  }
 }
 
 /** Restore only a confirmed final message pair. Ignore late frames from the stalled connection. */
@@ -566,6 +623,7 @@ export const useChat = create<ChatState>((set, get) => ({
       settled = true;
       delivered = true;
       if (runs.get(conversationId) !== run) return;
+      if(!reachedLimit)runNotice(conversationId,runId,"succeeded");
       if (get().conversation?.id === conversationId) {
         set((current) => ({
           messages: [
@@ -653,6 +711,7 @@ export const useChat = create<ChatState>((set, get) => ({
       },
       onCompleted: applyCompleted,
       onApprovalRequired: (approvalId, tool) => {
+        if(!settled&&runs.get(conversationId)===run)runNotice(conversationId,runId,"waiting_approval");
         settled = true;
         // Approval can end the stream without a completed message pair.
         const id = run.activeRun?.userMessageId;
@@ -678,6 +737,7 @@ export const useChat = create<ChatState>((set, get) => ({
         options?.onApprovalRequired?.(tool, approvalId);
       },
       onError: (code, message) => {
+        if(!settled&&runs.get(conversationId)===run)runNotice(conversationId,runId,code==="run_cancelled"?"cancelled":"failed");
         settled = true;
         failed = true;
         const timedOut =

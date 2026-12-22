@@ -63,6 +63,7 @@ from app.services.agents.agent_runtime import (
     max_iterations_message,
 )
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
+from app.services.agents.run_pause import pause_boundary
 from app.services.agents.chat_control import WorkCheck, accept_steering, pending
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.run_checkpoint import pause_for_approval
@@ -336,6 +337,7 @@ class _Hooks(Hooks):
         self._state = state
 
     async def prepare_request(self, ctx: RunContext) -> None:
+        await pause_boundary(self._db,self._state,ctx.turn,"model")
         # 流式与非流式共用这一个钩子：不会再出现「只有一条路径记得裁剪」。
         accept_steering(ctx, self._state)
         trim_context(self._state)
@@ -344,6 +346,7 @@ class _Hooks(Hooks):
         ctx.data["capabilities"] = plan.snapshot(ctx.tools)
 
     async def before_tool_call(self, ctx: RunContext, call: HarnessToolCall) -> HarnessOutcome | None:
+        await pause_boundary(self._db,self._state,ctx.turn,"tool")
         plan = ctx.data["plan"]
         work = ctx.data["work_check"]
         if ctx.run_id in pending:
@@ -385,6 +388,7 @@ class _Hooks(Hooks):
         return outcome
 
     async def finish_turn(self, ctx: RunContext, reply: Reply) -> str:
+        await pause_boundary(self._db,self._state,ctx.turn,"finish")
         if ctx.data.pop("correcting", False) or ctx.run_id in pending:
             return "continue"
         return "end"
