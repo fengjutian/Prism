@@ -69,6 +69,29 @@ def test_tool_only_fallback_fails_run(client, conversation, monkeypatch, reason,
         assert run.error_code == "tool_execution_failed"
 
 
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        (ModelReply(text="原站首页已成功打开；我正在确认现有工程结构与可写入口，随后直接落地首版。"), 422),
+        (ModelReply(text="我会继续处理。", tool_calls=_echo_call("ignored").tool_calls), 422),
+        (ModelReply(text="无法写入文件。可以手动保存以下内容。"), 200),
+    ],
+)
+def test_fallback_progress_and_deliverables(client, conversation, monkeypatch, reply, expected):
+    from app.services.agents import agent_harness
+    from app.services.agents.capability_plan import CapabilityPlan
+
+    plan = CapabilityPlan(phase="fallback", reason="unavailable")
+    monkeypatch.setattr(agent_harness, "CapabilityPlan", lambda: plan)
+    _use(monkeypatch, ScriptedProvider([reply]))
+    response = _send(client, conversation)
+    assert response.status_code == expected, response.text
+    if expected == 422:
+        assert "不会自动继续" in response.text
+    else:
+        assert reply.text in response.text
+
+
 def test_only_allowed_tools_are_advertised_to_the_model(client, conversation, allow_echo, monkeypatch):
     provider = ScriptedProvider([ModelReply(text="好的")])
     _use(monkeypatch, provider)

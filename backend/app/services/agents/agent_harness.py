@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
@@ -153,7 +154,8 @@ class _ModelPort:
         )
         reply = ModelReply()
         reviewer = reviewer_for(state.agent.id)
-        buffer_output = self._check_output or bool(reviewer)
+        fallback = plan.phase == "fallback"
+        buffer_output = self._check_output or bool(reviewer) or fallback
         buffered: list[str] = []
         buffered_reasoning: list[str] = []
         with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
@@ -175,8 +177,16 @@ class _ModelPort:
                         yield ModelReasoningDelta(event.text)
                 elif isinstance(event, StreamDone):
                     reply = event.reply
-                    if plan.phase == "fallback" and reply.tool_calls:
-                        if not reply.text.strip():
+                    if fallback:
+                        # A text-only final turn cannot carry out promised follow-up work.
+                        progress = re.search(
+                            r"(?:我(?:正在|将继续|会继续|马上)|稍后我|随后直接|接下来我会|"
+                            r"\bI(?:'m| am) (?:checking|working|preparing)|\bI'll (?:now|continue))"
+                            r"[^。！？!?\n]*[。！？!?]?\s*$",
+                            reply.text,
+                            re.IGNORECASE,
+                        )
+                        if reply.tool_calls or not reply.text.strip() or progress:
                             message = {
                                 "denied": (
                                     "任务未完成。这次操作没有获得授权。"
@@ -196,10 +206,9 @@ class _ModelPort:
                             )
                             raise AppError(
                                 ErrorCode.TOOL_EXECUTION_FAILED,
-                                message,
+                                message.replace("任务未完成。", "任务未完成，本次运行已停止，不会自动继续。", 1),
                                 status_code=422,
                             )
-                        reply = replace(reply, tool_calls=())
                     if reviewer:
                         buffered_reasoning.clear()
                         buffered.clear()
