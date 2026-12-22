@@ -6,7 +6,8 @@ import {api} from "../../api";
 import {useChat} from "../../stores/chat";
 import {useWorkspace} from "../../stores/workspace";
 import type {Agent} from "../../types";
-import {agentSelfCheckPrompt, TasksPage} from "./TasksPage";
+import {taskForAgent} from "./agentTasks";
+import {TasksPage} from "./TasksPage";
 
 function stubBrowserApis() {
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
@@ -79,9 +80,9 @@ it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
         </MemoryRouter>,
       );
     });
-    const templateCards = ".task-template:not(.task-agent-check)";
+    const templateCards = ".task-template:not(.task-agent)";
     expect(container.querySelectorAll(templateCards)).toHaveLength(3);
-    expect(container.querySelectorAll(".task-agent-check")).toHaveLength(3);
+    expect(container.querySelectorAll(".task-agent")).toHaveLength(3);
     expect(container.textContent).toContain("搜索 12 次");
     expect(container.textContent).toContain("图片 2 张");
     expect(container.textContent).not.toContain("视频 0 秒");
@@ -128,7 +129,7 @@ it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
   }
 });
 
-it("为每个智能体生成自检卡片，在抽屉里查看并开始", async () => {
+it("为每个智能体生成任务卡片，在抽屉里查看并开始", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   stubBrowserApis();
   const container = document.createElement("div");
@@ -175,32 +176,34 @@ it("为每个智能体生成自检卡片，在抽屉里查看并开始", async (
         </MemoryRouter>,
       );
     });
-    const cards = container.querySelectorAll(".task-agent-check");
+    const cards = container.querySelectorAll(".task-agent");
     expect(cards).toHaveLength(2);
     expect(cards[0].textContent).toContain("写作助手");
-    expect(cards[0].textContent).toContain("技能 1 项");
-    expect(cards[1].textContent).toContain("工具 1 项");
+    expect(cards[0].querySelector("h3")?.textContent).toContain("写周报");
+    expect(cards[1].textContent).toContain("策划早餐套餐试卖");
+    expect(cards[1].textContent).toContain("社区咖啡店");
+    expect(container.textContent).not.toContain("自检");
     expect(container.textContent).toContain("暂无可用的任务模板。");
     expect(container.querySelector(".task-prompt")).toBeNull();
 
     await act(async () =>
-      container.querySelector<HTMLElement>('[aria-label="打开任务：写作助手 自检"]')?.click(),
+      container.querySelector<HTMLElement>('[aria-label="打开任务：写周报（写作助手）"]')?.click(),
     );
     const drawer = document.querySelector<HTMLElement>(".ui-drawer");
     expect(drawer?.textContent).toContain("请写一份本周周报");
     expect(drawer?.textContent).toContain("写作助手");
     expect(drawer?.querySelector(".task-prompt p")?.textContent).toBe("请写一份本周周报");
-    expect(agentSelfCheckPrompt({...base, name: "心理学家"})).toContain("散会后");
-    expect(agentSelfCheckPrompt(analyst)).toContain("早餐套餐");
-    expect(agentSelfCheckPrompt(base)).toContain("具体例子");
-    expect(drawer?.querySelector<HTMLButtonElement>('[aria-label="开始：写作助手 自检"]')?.disabled).toBe(
+    expect(taskForAgent({...base, name: "心理学家"}).prompt).toContain("散会后");
+    expect(taskForAgent({...base, name: "Visio 制图专家"}).prompt).toContain(".vsdx");
+    expect(taskForAgent(base).title).toContain("入门指南");
+    expect(drawer?.querySelector<HTMLButtonElement>('[aria-label="开始：写周报"]')?.disabled).toBe(
       false,
     );
-    await act(async () => drawer?.querySelector<HTMLElement>('[aria-label="开始：写作助手 自检"]')?.click());
+    await act(async () => drawer?.querySelector<HTMLElement>('[aria-label="开始：写周报"]')?.click());
     expect(container.textContent).toBe("对话页");
     expect(useWorkspace.getState().activeAgentId).toBe("writer");
     expect(useChat.getState().pendingPrompt).toBe("请写一份本周周报");
-    expect(useChat.getState().pendingTaskId).toBe("agent-check:writer");
+    expect(useChat.getState().pendingTaskId).toBe("agent-task:writer");
   } finally {
     act(() => root.unmount());
     useChat.setState(previous);
@@ -243,7 +246,7 @@ it("折叠配置相同的重复 Agent，并用短 ID 区分同名 Agent", async 
         </MemoryRouter>,
       );
     });
-    const cards = container.querySelectorAll(".task-agent-check");
+    const cards = container.querySelectorAll(".task-agent");
     expect(cards).toHaveLength(2);
     expect(cards[0].textContent).toContain("建筑师 · aaaaaa");
     expect(cards[1].textContent).toContain("建筑师 · cccccc");

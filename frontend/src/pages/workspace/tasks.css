@@ -94,6 +94,20 @@
   gap: 8px;
 }
 
+.task-agent .task-compact-content > p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  block-size: 3em;
+}
+
+.task-agent .task-compact-meta {
+  font-size: 12px;
+}
+
 .task-compact h3 {
   display: flex;
   align-items: center;

@@ -19,6 +19,7 @@ import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import type {Agent} from "../../types";
+import {taskForAgent} from "./agentTasks";
 import "./tasks.css";
 
 const taskIcons: Record<string, LucideIcon> = {
@@ -34,26 +35,6 @@ const taskRoles: Record<string, RegExp> = {
   "visual-and-video": /绘图|制图|图像|视频|视觉设计/,
   "market-research": /市场调研|市场分析|行业研究|商业分析/,
 };
-
-const sampleTasks: [RegExp, string][] = [
-  [/心理学家|心理咨询/, "小林准备了很久，却在会上一直没发言。散会后，他又把建议私发给了同事。他当时可能在想什么？请给出两种可能的解释，再写一句同事可以用来了解他想法的开场白。"],
-  [/人类学家/, "社区聚餐时，老住户总坐在一起，新住户往往吃完就走。如果去现场做田野调查，你会关注哪些互动？请列出三个观察重点和两个访谈问题。"],
-  [/测试工程师/, "登录连续失败 5 次后，账号会锁定 15 分钟。请写出测试步骤和预期结果，重点检查次数和时间的边界。"],
-  [/架构师/, "订单系统在高峰期经常因为发送短信超时而下单失败。请设计一个改进方案，说明如何处理重试和重复通知。"],
-  [/前端|全栈/, "搜索框每次输入都会发请求，偶尔会显示上一次搜索的结果。请解释原因，并用 TypeScript 写一个能避免这个问题的示例。"],
-  [/运维|性能优化/, "新版本上线后，接口响应时间从 200 毫秒涨到 2 秒，CPU 占用却没变。你会先查什么？请说明每一步看哪些指标，如何判断下一步。"],
-  [/小说|写作/, "请用第一人称写一个 300 字左右的悬疑故事开头。城市停电三天后，我收到了一条来自自己手机号码的短信。"],
-  [/英语/, "我想用英语请同事把周五的会议改到下周一。请分别写一条聊天消息和一封简短的正式邮件，并解释两种表达的语气差异。"],
-  [/分析师|市场调研/, "一家社区咖啡店想推出早餐套餐。请设计一个为期一周的低成本试卖方案，说明要记录哪些数据，以及如何判断是否值得长期推出。"],
-];
-
-export function agentSelfCheckPrompt(agent: Agent): string {
-  const quick = agent.quick_prompts?.find((item) => item.prompt?.trim())?.prompt.trim();
-  if (quick) return quick;
-
-  return sampleTasks.find(([pattern]) => pattern.test(agent.name))?.[1] ??
-    "请从你最擅长的领域挑一个初学者常遇到的问题，用一个具体例子演示怎么解决，再指出最容易出错的地方。";
-}
 
 function agentConfigKey(agent: Agent): string {
   return JSON.stringify({
@@ -75,7 +56,7 @@ function agentConfigKey(agent: Agent): string {
   });
 }
 
-/** 工作区里可能有配置完全相同的重复 Agent；任务页只保留其中一张自检卡。 */
+/** 工作区里可能有配置完全相同的重复 Agent；任务页只保留其中一张任务卡。 */
 function dedupeAgents(agents: Agent[]): Agent[] {
   const seen = new Set<string>();
   return agents.filter((agent) => {
@@ -105,14 +86,6 @@ function budgetItems(template: TaskTemplate): string[] {
     searches > 0 ? `搜索 ${searches} 次` : "",
     images > 0 ? `图片 ${images} 张` : "",
     seconds > 0 ? `视频 ${seconds} 秒` : "",
-  ].filter((item) => item !== "");
-}
-
-function agentMeta(agent: Agent): string[] {
-  return [
-    agent.model,
-    agent.skill_names?.length ? `技能 ${agent.skill_names.length} 项` : "未绑定技能",
-    agent.tool_names?.length ? `工具 ${agent.tool_names.length} 项` : "",
   ].filter((item) => item !== "");
 }
 
@@ -290,37 +263,39 @@ export function TasksPage() {
     ? (drafts[selectedTemplate.id] ?? selectedTemplate.prompt)
     : "";
   const selectedTemplateBudget = selectedTemplate ? budgetItems(selectedTemplate) : [];
-  const selectedCheckOriginal = selectedAgent ? agentSelfCheckPrompt(selectedAgent) : "";
+  const selectedTask = selectedAgent ? taskForAgent(selectedAgent) : null;
+  const selectedCheckOriginal = selectedTask?.prompt ?? "";
   const selectedCheckPrompt = selectedAgent ? (checkDrafts[selectedAgent.id] ?? selectedCheckOriginal) : "";
 
   return (
     <div className="workspace-page tasks-page">
       <header>
         <h2>任务</h2>
-        <p>为每个智能体发起自检，或从模板开始一个通用任务。点击卡片查看详情，在抽屉中开始任务。</p>
+        <p>选择任务，按需修改内容，再到对话中确认发送。</p>
       </header>
-      <section className="task-section" aria-labelledby="agent-checks-title">
+      <section className="task-section" aria-labelledby="agent-tasks-title">
         <div className="task-section-head">
-          <h2 id="agent-checks-title">智能体自检</h2>
-          <p>
-            选一个智能体，用示例任务试试它的回答。你也可以把示例改成自己的问题。
-          </p>
+          <h2 id="agent-tasks-title">推荐任务</h2>
         </div>
         {agents.length ? (
           <div className="task-grid">
-            {agents.map((agent) => (
-              <CompactTaskCard
-                key={agent.id}
-                className="task-agent-check"
-                icon={<AgentAvatar agent={agent} size={32} shape="square" />}
-                iconClass="task-avatar"
-                title={agentLabel(agent)}
-                description={agent.description || "按当前配置完成一次代表任务，暴露缺失能力或执行问题。"}
-                meta={agentMeta(agent)}
-                ariaLabel={`打开任务：${agentLabel(agent)} 自检`}
-                onOpen={() => setSelection({kind: "agent", id: agent.id})}
-              />
-            ))}
+            {agents.map((agent) => {
+              const task = taskForAgent(agent);
+              const label = agentLabel(agent);
+              return (
+                <CompactTaskCard
+                  key={agent.id}
+                  className="task-agent"
+                  icon={<AgentAvatar agent={agent} size={32} shape="square" />}
+                  iconClass="task-avatar"
+                  title={task.title}
+                  description={checkDrafts[agent.id] ?? task.prompt}
+                  meta={[label]}
+                  ariaLabel={`打开任务：${task.title}（${label}）`}
+                  onOpen={() => setSelection({kind: "agent", id: agent.id})}
+                />
+              );
+            })}
           </div>
         ) : (
           <p>暂无可用智能体。</p>
@@ -359,15 +334,15 @@ export function TasksPage() {
       </section>
       <Drawer
         open={selection !== null}
-        title={selectedAgent ? agentLabel(selectedAgent) : (selectedTemplate?.title ?? "任务详情")}
+        title={selectedTask?.title ?? selectedTemplate?.title ?? "任务详情"}
         width="min(560px, 100vw)"
         onClose={() => setSelection(null)}
       >
-        {selectedAgent ? (
+        {selectedAgent && selectedTask ? (
           <div className="task-drawer">
-            <p>{selectedAgent.description || "按当前配置完成一次代表任务，暴露缺失能力或执行问题。"}</p>
+            <p>执行智能体：{agentLabel(selectedAgent)}</p>
             <TaskContent
-              title={`${agentLabel(selectedAgent)} 自检`}
+              title={selectedTask.title}
               prompt={selectedCheckPrompt}
               original={selectedCheckOriginal}
               onChange={(value) => setCheckDrafts((current) => ({...current, [selectedAgent.id]: value}))}
@@ -385,9 +360,9 @@ export function TasksPage() {
             <Button
               type="primary"
               className="task-start"
-              aria-label={`开始：${agentLabel(selectedAgent)} 自检`}
+              aria-label={`开始：${selectedTask.title}`}
               disabled={!selectedCheckPrompt.trim()}
-              onClick={() => start(selectedAgent, selectedCheckPrompt, `agent-check:${selectedAgent.id}`)}
+              onClick={() => start(selectedAgent, selectedCheckPrompt, `agent-task:${selectedAgent.id}`)}
             >
               开始任务
               <ArrowRight size={16} aria-hidden="true" />
