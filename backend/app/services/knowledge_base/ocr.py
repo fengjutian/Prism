@@ -45,7 +45,6 @@ _load_pytesseract = partial(import_module, "pytesseract")
 _load_image = partial(import_module, "PIL.Image")
 _load_pypdfium2 = partial(import_module, "pypdfium2")
 
-
 logger = logging.getLogger(__name__)
 
 # OCR 引擎能处理的图片后缀

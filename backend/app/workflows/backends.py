@@ -25,7 +25,6 @@ from app.workflows import execution
 
 _load_client = partial(import_module, "temporalio.client")
 
-
 logger = logging.getLogger(__name__)
 
 BACKEND_IN_PROCESS = "inprocess"

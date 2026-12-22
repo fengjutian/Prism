@@ -30,7 +30,6 @@ from prism_memory.storage.driver_errors import REPORTABLE_ERRORS
 _load__typing = partial(import_module, "langgraph._internal._typing")
 _load_types = partial(import_module, "langgraph.checkpoint.serde.types")
 
-
 if TYPE_CHECKING:
     from langchain_core.runnables import RunnableConfig
     from langgraph.channels.delta import DeltaChannel

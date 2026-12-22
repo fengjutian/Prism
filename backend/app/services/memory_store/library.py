@@ -41,7 +41,6 @@ from app.services.memory_store.vector_index import backfill_memory_vectors, buil
 
 _load_memory = partial(import_module, "app.services.memory_store.memory")
 
-
 logger = logging.getLogger(__name__)
 
 ARCHIVE_FORMAT = "prism.agent-memories"

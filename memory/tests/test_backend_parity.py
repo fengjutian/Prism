@@ -79,7 +79,6 @@ from prism_memory.types import (
 _load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
 _load_psycopg = partial(import_module, "psycopg")
 
-
 PG_DSN = os.environ.get("TEST_POSTGRES_DSN", "postgresql://localhost/prism_memory_test")
 
 

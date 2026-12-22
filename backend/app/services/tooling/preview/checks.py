@@ -15,7 +15,6 @@ from app.services.tooling.workspace.actions import SMOKE, invalid
 _load_sync_api = partial(import_module, "playwright.sync_api")
 
 
-
 def inspect_preview(url, steps=None, *, inspection=None, arguments=None):
     Error = _load_sync_api().Error
     sync_playwright = _load_sync_api().sync_playwright

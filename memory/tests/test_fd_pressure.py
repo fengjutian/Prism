@@ -14,7 +14,6 @@ import pytest
 _load_resource = partial(import_module, "resource")
 
 
-
 @pytest.mark.skipif(os.name != "posix", reason="requires POSIX RLIMIT_NOFILE")
 def test_multi_agent_workers_do_not_exhaust_file_descriptors(tmp_path: Path) -> None:
     resource = _load_resource()

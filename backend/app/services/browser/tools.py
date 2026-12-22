@@ -68,7 +68,6 @@ from app.services.browser.stability import wait_for_stable
 
 _load_octop_browser = partial(import_module, "octop_browser")
 
-
 logger = logging.getLogger(__name__)
 
 BROWSER_NAVIGATE_TOOL = "browser.navigate"

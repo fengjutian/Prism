@@ -47,7 +47,6 @@ from app.services.tooling.workspace.local_directory import (
 _load_msvcrt = partial(import_module, "msvcrt")
 _load_fcntl = partial(import_module, "fcntl")
 
-
 LIST, READ, WRITE, RUN = ("workspace.managed_" + op for op in ("list", "read", "write", "run"))
 SEARCH, EDIT, DELIVER = ("workspace.managed_" + op for op in ("search", "edit", "deliver"))
 NAMES = frozenset({LIST, READ, WRITE, RUN, SEARCH, EDIT, DELIVER})

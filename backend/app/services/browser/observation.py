@@ -8,7 +8,6 @@ from app.services.tooling.preview.checks import save_evidence
 
 _load_tools = partial(import_module, "app.services.browser.tools")
 
-
 NETWORK = """(() => {
   const rows = performance.getEntriesByType('resource');
   const groups = {};

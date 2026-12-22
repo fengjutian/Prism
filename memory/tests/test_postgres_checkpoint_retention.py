@@ -28,7 +28,6 @@ from prism_memory.pipeline.lifecycle.maintenance import run_idle_maintenance
 _load_psycopg = partial(import_module, "psycopg")
 
 
-
 @pytest.fixture
 def store(postgres_dsn):
     pytest.importorskip("langgraph.checkpoint.postgres")

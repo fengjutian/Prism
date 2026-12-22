@@ -18,7 +18,6 @@ from prism_memory.pipeline.lifecycle.vacuum import check_storage, nudge_vacuum
 _load_postgres = partial(import_module, "langgraph.checkpoint.postgres")
 _load_backends_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
 
-
 psycopg = pytest.importorskip("psycopg")
 pytest.importorskip("psycopg_pool")
 pytest.importorskip("langgraph.checkpoint.postgres")

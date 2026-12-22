@@ -22,7 +22,6 @@ from app.services.execution.run_stream import get_run_hub
 _load_agent_harness = partial(import_module, "app.services.agents.agent_harness")
 _load_agent_runtime = partial(import_module, "app.services.agents.agent_runtime")
 
-
 MARK = "_safe_model_boundary"
 
 

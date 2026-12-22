@@ -29,7 +29,6 @@ from prism_memory.storage.driver_errors import REPORTABLE_ERRORS
 
 _load_packer = partial(import_module, "prism_memory.operations.migration.portable.packer")
 
-
 logger = logging.getLogger(__name__)
 
 

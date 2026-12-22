@@ -55,7 +55,6 @@ from app.services.usage_reporting.hard_budget import BudgetAccount, account_snap
 
 _load_agent_runtime = partial(import_module, "app.services.agents.agent_runtime")
 
-
 logger = logging.getLogger(__name__)
 
 SPAWN_TOOL_NAME = "spawn_subagent"
@@ -270,6 +269,7 @@ async def run_subagent_batch(
 
     async def worker(index: int, task: dict[str, Any]) -> dict[str, Any]:
         async with semaphore:
+            dispatched = False
             try:
                 accounts = list(shared_accounts)
                 if task.get("token_budget") or task.get("cost_budget_micros"):
@@ -297,6 +297,7 @@ async def run_subagent_batch(
                 ):
                     with budget_scope(accounts):
                         with SessionLocal() as child_db:
+                            dispatched = True
                             result = await asyncio.wait_for(
                                 run_subagent(child_db, arguments=task, parent_run_id=parent_run_id),
                                 timeout=task_timeout,
@@ -304,6 +305,8 @@ async def run_subagent_batch(
                             child_db.commit()
                 return {"index": index, "status": "succeeded", "result": result}
             except TimeoutError:
+                if not dispatched:
+                    return {"index": index, "status": "failed", "error_code": "slot_timeout"}
                 return {"index": index, "status": "failed", "error_code": "subagent_timeout"}
             except ApprovalRequired as exc:
                 return {
@@ -329,7 +332,14 @@ async def run_subagent_batch(
                 }
 
     started = perf_counter()
-    scheduled = [asyncio.create_task(worker(index, task)) for index, task in enumerate(tasks)]
+    async def resume_waiting(index: int, task: dict[str, Any]) -> dict[str, Any]:
+        result = await worker(index, task)
+        if result.get("error_code") == "slot_timeout" and perf_counter() - started < total_timeout:
+            result = await worker(index, task)
+            result["retried_before_dispatch"] = True
+        return result
+
+    scheduled = [asyncio.create_task(resume_waiting(index, task)) for index, task in enumerate(tasks)]
     done, pending = await asyncio.wait(scheduled, timeout=total_timeout)
     for item in pending:
         item.cancel()

@@ -28,7 +28,6 @@ from app.services.identity.tenants import assert_tenant_active, resolve_membersh
 
 _load_team = partial(import_module, "app.api.v1.identity.team")
 
-
 job_run = ContextVar("team_job_run", default="")
 logger = logging.getLogger(__name__)
 

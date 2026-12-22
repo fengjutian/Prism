@@ -45,7 +45,6 @@ _load_font_manager = partial(import_module, "matplotlib.font_manager")
 _load_matplotlib = partial(import_module, "matplotlib")
 _load_pyplot = partial(import_module, "matplotlib.pyplot")
 
-
 KINDS = ("bar", "line", "area", "stacked_bar", "pie", "scatter")
 FORMATS = {".png": "png", ".svg": "svg"}
 

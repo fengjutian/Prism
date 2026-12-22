@@ -19,7 +19,6 @@ from app.services.usage_reporting.pricing import current_price_table
 
 _load_redis = partial(import_module, "redis")
 
-
 logger = logging.getLogger(__name__)
 
 _RESERVE_LUA = """

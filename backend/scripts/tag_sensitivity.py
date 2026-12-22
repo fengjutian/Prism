@@ -42,7 +42,6 @@ from app.services.governance import sensitivity
 _load_session = partial(import_module, "app.db.session")
 
 
-
 @dataclass(frozen=True)
 class Rule:
     pattern: str

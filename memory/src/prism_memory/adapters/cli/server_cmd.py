@@ -16,7 +16,6 @@ _load_uvicorn = partial(import_module, "uvicorn")
 _load_app = partial(import_module, "prism_memory.server.app")
 
 
-
 def _control() -> ControlStore:
     cfg = load_config()
     _server, control_cfg = load_server_config(cfg)

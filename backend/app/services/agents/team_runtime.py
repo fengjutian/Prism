@@ -15,7 +15,6 @@ from app.models.entities import TeamProfile
 
 _load_managed = partial(import_module, "app.services.tooling.workspace.managed")
 
-
 launching: ContextVar[asyncio.Future | None] = ContextVar("team_launch", default=None)
 jobs: dict[str, asyncio.Task] = {}
 MAX_PROJECT = 32 * 1024 * 1024

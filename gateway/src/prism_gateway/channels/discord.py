@@ -18,7 +18,6 @@ from prism_gateway.models import ChannelCapabilities, InboundMessage, OutboundCo
 _load_transports = partial(import_module, "prism_gateway.transports")
 
 
-
 class DiscordConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 

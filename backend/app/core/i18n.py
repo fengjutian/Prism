@@ -36,7 +36,6 @@ from app.core.tenancy import current_tenant
 
 _load_entities = partial(import_module, "app.models.entities")
 
-
 if TYPE_CHECKING:  # 只在类型检查时需要，运行时避免 core → models 的导入环
     from sqlalchemy.orm import Session
 

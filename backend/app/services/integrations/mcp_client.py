@@ -38,7 +38,6 @@ from app.core.config import settings
 
 _load_hosted = partial(import_module, "app.services.connectors.hosted")
 
-
 logger = logging.getLogger(__name__)
 
 PROTOCOL_VERSION = "2024-11-05"

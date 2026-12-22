@@ -12,6 +12,7 @@ type Resources = {
   limits: Record<string, number>;
 };
 const reasons: Record<string, string> = {
+  evidence_gap: "执行证据不足或复测尚未通过",
   unfinished_steps: "待办或检查尚未通过",
   unverified_artifacts: "存在未验证产物",
   scope_drift: "写入可能偏离用户限制",
@@ -102,6 +103,42 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
   const evidence = events.flatMap((e) => {
     const p = e.payload;
     switch (e.type) {
+      case "task.handoff":
+        return [
+          "第 " +
+            p.iteration +
+            " 轮交接 · 剩余 " +
+            p.remaining +
+            " 步 · 写入 " +
+            p.writes +
+            " 次" +
+            (p.visual ? " · 视觉复测待完成" : "") +
+            (Array.isArray(p.children) && p.children.length
+              ? " · 未完成子任务 " + p.children.map((i) => Number(i) + 1).join("、")
+              : ""),
+        ];
+      case "task.root_cause":
+        return [
+          "故障分析 · " +
+            p.tool +
+            " · " +
+            p.category +
+            " " +
+            (p.location || "") +
+            " · 第 " +
+            p.count +
+            " 次失败",
+        ];
+      case "task.model_changed":
+        return ["运行模型已切换 · " + p.model];
+      case "task.goal_changed":
+        return ["最终目标已更新"];
+      case "task.evidence_gap":
+        return ["已拦截缺少证据的完成声明"];
+      case "task.fix_verified":
+        return ["原命令复测通过 · " + p.tool];
+      case "task.visual_verified":
+        return ["视觉比较通过 · " + p.tool];
       case "task.project_check":
         return [
           "#" + e.seq + " npm run " + p.script + " · " + p.status + " · 退出码 " + (p.exit_code ?? "未知"),
@@ -191,6 +228,13 @@ export function RunDelivery({
     }
   }
   const summary = deliverySummary(run, events, calls);
+  const groups = new Map<string, ToolInvocation[]>();
+  for (const call of calls) {
+    const name = call.tool_name.split(".")[0];
+    const group = groups.get(name) ?? [];
+    group.push(call);
+    groups.set(name, group);
+  }
   const elapsed = Math.max(
     0,
     Math.floor((Date.parse(run.finished_at ?? "") || Date.now()) / 1000 - Date.parse(run.started_at) / 1000),
@@ -228,6 +272,23 @@ export function RunDelivery({
         </small>
       )}
       {error && <small role="alert">{error}</small>}
+      {!!calls.length && (
+        <Disclosure>
+          <DisclosureSummary>执行过程（{calls.length}）</DisclosureSummary>
+          {Array.from(groups, ([name, items]) => (
+            <Disclosure key={name}>
+              <DisclosureSummary>
+                {name} · {items.length} 次
+              </DisclosureSummary>
+              {items.map((item) => (
+                <p key={item.id}>
+                  {item.tool_name} · {item.status} · {item.started_at} {item.error_code}
+                </p>
+              ))}
+            </Disclosure>
+          ))}
+        </Disclosure>
+      )}
       <Disclosure>
         <DisclosureSummary>验收证据与异常诊断（{summary.length - 1}）</DisclosureSummary>
         {summary.slice(1).map((line, i) => (
@@ -243,6 +304,25 @@ export function RunDelivery({
           onClick={() => downloadText(text, "delivery-" + run.id + ".md", "text/markdown;charset=utf-8")}
         >
           导出交付报告
+        </Button>
+        <Button
+          size="small"
+          onClick={() =>
+            downloadText(
+              [
+                "# 工作交接",
+                run.id,
+                ...summary,
+                "## 运行记录",
+                ...calls.map((c) => "- " + c.tool_name + " · " + c.status),
+                truncated ? "记录不完整，请核对运行历史。" : "",
+              ].join("\n\n"),
+              "handoff-" + run.id + ".md",
+              "text/markdown;charset=utf-8",
+            )
+          }
+        >
+          导出交接文档
         </Button>
       </div>
       <small>文件审查仅覆盖有检查点的授权目录写入。导出报告包含已加载的文件名，不含源码。</small>

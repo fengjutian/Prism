@@ -24,7 +24,6 @@ _load_xlrd = partial(import_module, "xlrd")
 _load_pptx = partial(import_module, "pptx")
 _load_olefile = partial(import_module, "olefile")
 
-
 _FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 _MAX_EXPANDED_BYTES = 32 * 1024 * 1024
 _MAX_CELLS = 250_000

@@ -23,7 +23,6 @@ from prism_memory.storage.backends.namespace import normalize_namespace, sqlite_
 _load_psycopg = partial(import_module, "psycopg")
 _load_conninfo = partial(import_module, "psycopg.conninfo")
 
-
 ALL_SPACES = "*"
 
 

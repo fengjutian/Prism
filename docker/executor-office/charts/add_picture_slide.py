@@ -14,7 +14,6 @@ _load_pptx = partial(import_module, "pptx")
 _load_util = partial(import_module, "pptx.util")
 
 
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("deck")

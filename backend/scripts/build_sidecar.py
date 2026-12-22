@@ -22,7 +22,6 @@ from pathlib import Path
 
 _load_PyInstaller = partial(import_module, "PyInstaller")
 
-
 BACKEND = Path(__file__).resolve().parents[1]
 ROOT = BACKEND.parent
 FRONTEND = ROOT / "frontend"

@@ -33,7 +33,6 @@ _load_bundle = partial(import_module, "app.services.tooling.preview.bundle")
 _load_managed = partial(import_module, "app.services.tooling.workspace.managed")
 
 
-
 def schema(properties, required=()):
     return {"type": "object", "properties": properties, "required": list(required), "additionalProperties": False}
 

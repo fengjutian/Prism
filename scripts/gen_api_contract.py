@@ -29,7 +29,6 @@ from check_api_types import load_frontend_interfaces
 
 _load_main = partial(import_module, "app.main")
 
-
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_TS = ROOT / "frontend" / "src" / "api" / "contract.ts"
 BASELINE = ROOT / "scripts" / "api-contract-baseline.json"

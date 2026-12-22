@@ -21,7 +21,6 @@ _load_util = partial(import_module, "pptx.util")
 _load_render_chart = partial(import_module, "render_chart")
 
 
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("deck")

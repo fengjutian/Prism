@@ -59,7 +59,6 @@ from app.services.agents.agent_runtime import AgentRuntime
 
 _load_graph = partial(import_module, "app.workflows.graph")
 
-
 logger = logging.getLogger(__name__)
 
 KIND_AGENT_RUN = "agent_run"

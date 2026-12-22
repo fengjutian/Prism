@@ -1,7 +1,7 @@
-import {Button, Input} from "@prism/ui";
+import {Button, Input, FilePicker, Select, Disclosure, DisclosureSummary} from "@prism/ui";
 import {ChevronDown, ChevronUp} from "lucide-react";
 import {type ReactNode, useState, useRef, useLayoutEffect} from "react";
-import {request} from "../../api";
+import {request, api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import {enqueue} from "./taskState";
@@ -19,6 +19,11 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   const turn = useChat((s) => s.runProgress?.turn);
   const phase = useChat((s) => phaseName(s.runProgress));
   const [text, setText] = useState("");
+  const [models, list] = useState<string[]>([]);
+  const [model, switchTo] = useState("");
+  const [goal, replaceGoal] = useState(false);
+  const [file, attach] = useState<File>();
+  const [trace, inspect] = useState<number>();
   const [expanded, setExpanded] = useState(false);
   const [side, sidebar] = useState(false);
   const [editing, edit] = useState(false);
@@ -38,6 +43,22 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   const current = todos.find((t) => t.status === "in_progress");
   const focus = current ?? todos.find((t) => t.status !== "completed");
   const step = focus ? todos.indexOf(focus) : -1;
+  const done = total > 0 && total === completed;
+  const canSubmit = !!text.trim() || (!goal && (!!file || !!model));
+  const records = new Map<string, ToolResultEntry[]>();
+  let currentStep = "";
+  for (const entry of tools) {
+    if (entry.tool === "write_todos") {
+      const list = readTodos(entry.result) ?? [];
+      currentStep =
+        (list.find((t) => t.status === "in_progress") ?? list.find((t) => t.status !== "completed"))
+          ?.content ?? "";
+    } else if (currentStep) {
+      const group = records.get(currentStep) ?? [];
+      group.push(entry);
+      records.set(currentStep, group);
+    }
+  }
   const details = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = details.current;
@@ -53,15 +74,30 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   const verified = last?.status === "succeeded" && (result?.ok === true || result?.matched === true);
   if (!run && !editing && !plan && !loop && !repeated) return null;
   async function submit() {
-    if (!run || !text.trim() || sending || stopping) return;
+    if (!run || !canSubmit || sending || stopping) return;
     setSending(true);
     setNotice("");
     try {
+      let document = "";
+      if (file) {
+        if (file.size > 31000) throw new Error("请追加 31 KB 以内的 UTF-8 文本文件");
+        document =
+          file.name + "\n" + new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer());
+        if (document.includes("\0")) throw new Error("不支持二进制文件");
+      }
       await request<void>(`/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(run)}/steer`, {
         method: "POST",
-        body: JSON.stringify({text: text.trim()}),
+        body: JSON.stringify({
+          text: text.trim() || (file ? "请结合追加文件继续" : "请使用所选模型继续"),
+          model: model || undefined,
+          goal: goal || undefined,
+          document: document || undefined,
+        }),
       });
       setText("");
+      attach(undefined);
+      switchTo("");
+      replaceGoal(false);
       edit(false);
       setNotice(en ? "Received for the next turn." : "已接收，将按补充要求继续。");
     } catch (error) {
@@ -94,7 +130,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
               </small>
             )}
             {total > 0 && (
-              <div className="chat-run-plan">
+              <div className="chat-run-plan" style={done && !expanded ? {display: "none"} : undefined}>
                 <strong>
                   {en ? "Task plan" : "任务计划"} {completed}/{total}
                 </strong>
@@ -102,7 +138,12 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                   <div style={{width: `${percent}%`}} />
                 </div>
                 <small>{percent}%</small>
-                <span className="chat-run-focus" title={focus?.content} role="status">
+                <span
+                  className="chat-run-focus"
+                  style={{whiteSpace: "nowrap"}}
+                  title={focus?.content}
+                  role="status"
+                >
                   {focus ? (
                     <>
                       <b>
@@ -136,7 +177,15 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                 icon={expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 onClick={() => setExpanded((value) => !value)}
               >
-                {expanded ? (en ? "Collapse plan" : "收起计划") : en ? "Expand plan" : "展开计划"}
+                {expanded
+                  ? en
+                    ? "Collapse plan"
+                    : "收起计划"
+                  : done
+                    ? "查看已完成计划"
+                    : en
+                      ? "Expand plan"
+                      : "展开计划"}
               </Button>
             )}
             {plan && (
@@ -167,6 +216,10 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
             disabled={stopping}
             onClick={() => {
               edit(true);
+              void api
+                .enabledModels()
+                .then((x) => list(x.models))
+                .catch(() => list([]));
               setNotice("");
             }}
           >
@@ -188,7 +241,30 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
               {tools.length}
             </small>
           )}
-          <ToolResultView tool={plan.tool} status={plan.status} result={plan.result} />
+          <div hidden={done && !expanded}>
+            <ToolResultView tool={plan.tool} status={plan.status} result={plan.result} />
+          </div>
+          {todos.map((t, i) => (
+            <div key={i}>
+              <Button
+                size="small"
+                type="text"
+                aria-expanded={trace === i}
+                onClick={() => inspect(trace === i ? undefined : i)}
+              >
+                步骤 {i + 1} · 执行记录（{records.get(t.content)?.length ?? 0}）
+              </Button>
+              {trace === i &&
+                (records.get(t.content) ?? []).map((entry, j) => (
+                  <Disclosure key={j}>
+                    <DisclosureSummary>
+                      {entry.tool} · {entry.status}
+                    </DisclosureSummary>
+                    <ToolResultView tool={entry.tool} status={entry.status} result={entry.result} />
+                  </Disclosure>
+                ))}
+            </div>
+          ))}
           {total > 0 && (
             <div className="smart-task">
               <PlanEditor
@@ -263,6 +339,30 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
       )}
       {editing && (
         <>
+          {run && (
+            <div className="chat-tools-nav">
+              <Button size="small" disabled={sending} aria-pressed={goal} onClick={() => replaceGoal(!goal)}>
+                {goal ? "替换最终目标" : "补充要求模式"}
+              </Button>
+              <Select
+                disabled={sending}
+                value={model}
+                options={[
+                  {value: "", label: "保持当前模型"},
+                  ...models.map((value) => ({value, label: value})),
+                ]}
+                onChange={switchTo}
+              />
+              <FilePicker disabled={sending} onFiles={(files) => attach(files[0])}>
+                <Button size="small">追加文本文件</Button>
+              </FilePicker>
+              {file && (
+                <Button size="small" onClick={() => attach(undefined)}>
+                  移除 {file.name}
+                </Button>
+              )}
+            </div>
+          )}
           <Input.TextArea
             value={text}
             rows={text.includes("\n") ? 4 : 2}
@@ -279,7 +379,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
             {run && (
               <Button
                 size="small"
-                disabled={sending || stopping || !text.trim()}
+                disabled={sending || stopping || !text.trim() || !!model || !!file || goal}
                 onClick={() => {
                   if (!enqueue(id, text, true)) {
                     setNotice("队列已满，最多 20 条。");
@@ -319,7 +419,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
               <Button
                 type="primary"
                 size="small"
-                disabled={!text.trim() || text.length > 2000 || sending || stopping}
+                disabled={!canSubmit || text.length > 2000 || sending || stopping}
                 onClick={() => void submit()}
               >
                 {sending

@@ -41,7 +41,6 @@ from app.services.knowledge_base.remote_embedding import RemoteEmbedding
 _load_onnx_catalog = partial(import_module, "app.services.knowledge_base.onnx_catalog")
 _load_onnx_embedding = partial(import_module, "app.services.knowledge_base.onnx_embedding")
 
-
 # local-hash 的向量维度。**只属于 local-hash 这一种实现**——
 # 别的实现（ONNX）由模型自己报告维度，见 `EmbeddingProvider.dimension`。
 LOCAL_HASH_DIMENSION = 1024

@@ -18,7 +18,6 @@ from app.core.config import settings
 
 _load_redis = partial(import_module, "redis")
 
-
 logger = logging.getLogger(__name__)
 
 KEY_PREFIX = "agent-os:quota:"

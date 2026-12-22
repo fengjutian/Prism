@@ -47,7 +47,6 @@ from app.core.tenancy import current_tenant
 _load_runtime_settings = partial(import_module, "app.services.operations.runtime_settings")
 _load_session = partial(import_module, "app.db.session")
 
-
 # ---------------------------------------------------------------------------
 # 来源标记
 # ---------------------------------------------------------------------------

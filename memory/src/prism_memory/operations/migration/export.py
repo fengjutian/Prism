@@ -40,7 +40,6 @@ from prism_memory.types import ActiveEntity
 
 _load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
 
-
 if TYPE_CHECKING:
     from prism_memory.storage.backends.postgres import PostgresMemoryBackend
 

@@ -17,7 +17,6 @@ from pathlib import Path
 
 _load_main = partial(import_module, "app.main")
 
-
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / "frontend" / ".tmp-openapi.json"
 

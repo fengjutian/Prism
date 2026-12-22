@@ -39,7 +39,6 @@ from app.services.storage.registry import get_storage_backend
 
 _load_image = partial(import_module, "PIL.Image")
 
-
 logger = logging.getLogger(__name__)
 
 # 有头像的两类主体：Agent（机器）与 User（人）。两者的 avatar_* 列语义一致，

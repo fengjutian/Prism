@@ -15,7 +15,6 @@ from prism_memory.types import (
 
 _load_service = partial(import_module, "prism_memory.service")
 
-
 try:
     from prism_memory._version import __version__
 except ImportError:

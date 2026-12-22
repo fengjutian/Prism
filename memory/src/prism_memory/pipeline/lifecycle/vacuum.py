@@ -67,7 +67,6 @@ _load_rows = partial(import_module, "psycopg.rows")
 _load_postgres_pool = partial(import_module, "prism_memory.storage.backends.postgres_pool")
 _load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
 
-
 if TYPE_CHECKING:
     from prism_memory.core import Memory
     from prism_memory.storage.backends.postgres import PostgresMemoryBackend

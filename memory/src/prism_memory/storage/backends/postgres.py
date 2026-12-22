@@ -51,7 +51,6 @@ from prism_memory.types import (
 
 _load_postgres_legacy = partial(import_module, "prism_memory.storage.backends.postgres_legacy")
 
-
 logger = logging.getLogger(__name__)
 
 # All namespaces share one fixed set of tables inside this schema.

@@ -12,10 +12,11 @@ from prism_memory.pipeline.lifecycle.checkpoint_gc import _postgres_backend, pru
 from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
 
 _load_conninfo = partial(import_module, "psycopg.conninfo")
-_load_postgres_checkpoint_retention = partial(import_module, "prism_memory.storage.backends.postgres_checkpoint_retention")
+_load_postgres_checkpoint_retention = partial(
+    import_module, "prism_memory.storage.backends.postgres_checkpoint_retention"
+)
 _load_sqlite_checkpoint_job = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint_job")
 _load_sqlite_checkpoint_live = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint_live")
-
 
 if TYPE_CHECKING:
     from prism_memory.core import Memory

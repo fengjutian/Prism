@@ -34,7 +34,6 @@ from prism_memory.types import Alias, AtomCard, Candidate, Entity, RawEvent
 _load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
 
 
-
 def _now() -> datetime:
     return datetime.now(UTC)
 

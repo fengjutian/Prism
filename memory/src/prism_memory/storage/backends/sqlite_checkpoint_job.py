@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Any
 
 _load_sqlite_checkpoint = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint")
-_load_sqlite_checkpoint_maintenance = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint_maintenance")
-
+_load_sqlite_checkpoint_maintenance = partial(
+    import_module, "prism_memory.storage.backends.sqlite_checkpoint_maintenance"
+)
 
 
 def maintain_checkpoints(

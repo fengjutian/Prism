@@ -35,7 +35,6 @@ from app.services.storage.binary_guard import assert_text_readable
 
 _load_pypdf = partial(import_module, "pypdf")
 
-
 logger = logging.getLogger(__name__)
 
 

@@ -30,7 +30,6 @@ from prism_memory.types import JournalEntry
 
 _load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
 
-
 # ---------------------------------------------------------------------------
 # SQLite
 # ---------------------------------------------------------------------------

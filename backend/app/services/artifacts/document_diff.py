@@ -18,7 +18,6 @@ _load_ns = partial(import_module, "docx.oxml.ns")
 _load_table = partial(import_module, "docx.table")
 _load_paragraph = partial(import_module, "docx.text.paragraph")
 
-
 _MARKDOWN_HEADING = re.compile(r"^(#{1,6})\s+(.+)$")
 _CHAPTER_HEADING = re.compile(r"^第[0-9一二三四五六七八九十百千]+[章节篇部分]\s*.*$")
 _HEADING_STYLE = re.compile(r"^Heading\s+(\d)$", re.IGNORECASE)

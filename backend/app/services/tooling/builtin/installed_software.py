@@ -32,7 +32,6 @@ from app.models.entities import ToolDefinition
 
 _load_winreg = partial(import_module, "winreg")
 
-
 logger = logging.getLogger(__name__)
 
 INSTALLED_SOFTWARE_TOOL = "desktop.installed_software"

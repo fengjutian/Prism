@@ -28,7 +28,6 @@ from app.services.identity.users import UserService
 
 _load_ldap3 = partial(import_module, "ldap3")
 
-
 AUTH_SOURCE_LDAP = "ldap"
 logger = logging.getLogger(__name__)
 LDAP_ATTR_MAIL = "mail"

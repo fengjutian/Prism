@@ -33,7 +33,6 @@ from prism_memory.operations.migration.portable.sources import list_sources
 
 _load_sources = partial(import_module, "prism_memory.operations.migration.portable.sources")
 
-
 try:
     from prism_memory._version import __version__ as _HM_VERSION
 except ImportError:

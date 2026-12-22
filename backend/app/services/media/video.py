@@ -13,7 +13,6 @@ from app.core.errors import AppError, ErrorCode
 
 _load_pymupdf = partial(import_module, "pymupdf")
 
-
 MAX_IMAGES = 60
 MAX_PPTX_PAGES = 200
 

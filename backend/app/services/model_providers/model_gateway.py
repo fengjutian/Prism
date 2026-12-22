@@ -30,7 +30,6 @@ from app.services.model_providers.protocol_adapter import OPENAI_COMPATIBLE_ADAP
 
 _load_ollama_provider = partial(import_module, "app.services.model_providers.ollama_provider")
 
-
 logger = logging.getLogger(__name__)
 
 

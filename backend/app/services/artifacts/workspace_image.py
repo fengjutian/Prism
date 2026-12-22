@@ -32,7 +32,6 @@ from app.services.storage.binary_guard import image_media_type, is_image
 
 _load_image = partial(import_module, "PIL.Image")
 
-
 logger = logging.getLogger(__name__)
 
 

@@ -55,7 +55,9 @@ from prism_memory.types import (
 _load_promotion = partial(import_module, "prism_memory.pipeline.promotion")
 _load_alias = partial(import_module, "prism_memory.domain.alias")
 _load_search_terms = partial(import_module, "prism_memory.domain.search_terms")
-_load_postgres_checkpoint_retention = partial(import_module, "prism_memory.storage.backends.postgres_checkpoint_retention")
+_load_postgres_checkpoint_retention = partial(
+    import_module, "prism_memory.storage.backends.postgres_checkpoint_retention"
+)
 _load_sqlite = partial(import_module, "prism_memory.storage.backends.sqlite")
 _load_namespace = partial(import_module, "prism_memory.storage.backends.namespace")
 _load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
@@ -63,7 +65,6 @@ _load_checkpoint_postgres = partial(import_module, "langgraph.checkpoint.postgre
 _load_postgres_pool = partial(import_module, "prism_memory.storage.backends.postgres_pool")
 _load_sqlite_checkpoint = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint")
 _load_vacuum = partial(import_module, "prism_memory.pipeline.lifecycle.vacuum")
-
 
 if TYPE_CHECKING:
     from prism_memory.pipeline.promotion import PromotionResult

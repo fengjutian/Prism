@@ -44,7 +44,6 @@ from app.services.execution.runs import record_stream_failure
 _load_agent_runtime = partial(import_module, "app.services.agents.agent_runtime")
 _load_asyncio = partial(import_module, "redis.asyncio")
 
-
 logger = logging.getLogger(__name__)
 
 Queue = asyncio.Queue

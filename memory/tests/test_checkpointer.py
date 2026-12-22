@@ -21,7 +21,6 @@ from prism_memory.core import Memory
 _load_postgres = partial(import_module, "langgraph.checkpoint.postgres")
 
 
-
 @pytest.fixture
 def memory(tmp_path: Path) -> Memory:
     return Memory(namespace="test", backend_config={"db_path": str(tmp_path / "test.sqlite")})

@@ -23,7 +23,6 @@ from app.core.tenancy import current_tenant
 
 _load_entities = partial(import_module, "app.models.entities")
 
-
 INCLUDE_ALL_TENANTS = "include_all_tenants"
 
 

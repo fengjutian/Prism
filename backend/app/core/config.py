@@ -27,7 +27,6 @@ from app.core.model_governance import ModelGovernancePolicy
 
 _load_runtime_config = partial(import_module, "app.core.runtime_config")
 
-
 # system prompt 之外至少要给历史消息留的字符数（上下文预算里剩下的部分）。
 SYSTEM_PROMPT_CONTEXT_RESERVE = 16000
 # system prompt 上限的下限：不管预算多小都不低于这个值——

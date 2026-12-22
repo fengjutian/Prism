@@ -26,7 +26,6 @@ from prism_memory.types import ActiveEntity, RawEvent
 
 _load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
 
-
 try:
     import psycopg
     from psycopg.pq import TransactionStatus

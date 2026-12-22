@@ -17,7 +17,6 @@ from app.core.config import settings
 
 _load_tiktoken = partial(import_module, "tiktoken")
 
-
 logger = logging.getLogger(__name__)
 
 CHARS_PER_TOKEN = 3.2

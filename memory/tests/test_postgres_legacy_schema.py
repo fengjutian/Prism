@@ -22,7 +22,6 @@ from click.testing import CliRunner
 _load_conninfo = partial(import_module, "psycopg.conninfo")
 _load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
 
-
 psycopg = pytest.importorskip("psycopg")
 
 from prism_memory import Memory, MemoryService  # noqa: E402

@@ -34,7 +34,6 @@ _load_trace_exporter = partial(import_module, "opentelemetry.exporter.otlp.proto
 _load_metric_exporter = partial(import_module, "opentelemetry.exporter.otlp.proto.http.metric_exporter")
 _load_export = partial(import_module, "opentelemetry.sdk.metrics.export")
 
-
 logger = logging.getLogger(__name__)
 
 SERVICE_VERSION = "0.11.0"

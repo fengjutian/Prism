@@ -28,7 +28,6 @@ import pytest
 
 _load_memory_provider = partial(import_module, "agent.memory_provider")
 
-
 _HERMES_SOURCE = os.environ.get("HERMES_SOURCE", "")
 _HAS_REAL_HERMES = bool(_HERMES_SOURCE) and (Path(_HERMES_SOURCE) / "agent" / "memory_provider.py").is_file()
 

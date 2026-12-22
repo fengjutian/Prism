@@ -18,7 +18,6 @@ from prism_memory.storage.driver_errors import REPORTABLE_ERRORS
 
 _load_config = partial(import_module, "prism_memory.adapters.cli.config")
 
-
 logger = logging.getLogger(__name__)
 
 

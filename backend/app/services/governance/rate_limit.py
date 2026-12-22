@@ -26,7 +26,6 @@ from app.services.execution.runs import runs_in_last_24h
 
 _load_asyncio = partial(import_module, "redis.asyncio")
 
-
 WINDOW_SECONDS = 60
 REDIS_KEY_PREFIX = "agent-os:ratelimit:"
 

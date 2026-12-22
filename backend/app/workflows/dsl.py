@@ -40,7 +40,6 @@ from app.core.errors import AppError, ErrorCode
 
 _load_yaml = partial(import_module, "yaml")
 
-
 NODE_KINDS = (
     "agent",
     "tool",

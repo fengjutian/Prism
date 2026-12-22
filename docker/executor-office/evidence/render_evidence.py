@@ -45,7 +45,6 @@ from openpyxl.utils import get_column_letter
 
 _load_openpyxl = partial(import_module, "openpyxl")
 
-
 COLUMNS = (
     ("id", "证据编号", 10),
     ("question_id", "子问题", 10),

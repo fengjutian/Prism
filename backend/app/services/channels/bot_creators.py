@@ -28,7 +28,6 @@ from app.services.channels import service as channel_service
 _load_lark_oapi = partial(import_module, "lark_oapi")
 _load_qrcode = partial(import_module, "qrcode")
 
-
 SESSION_TTL_SECONDS = 15 * 60
 _FEISHU_SETUP_URL = "https://open.feishu.cn/app"
 _FEISHU_STEPS = (

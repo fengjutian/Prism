@@ -24,7 +24,6 @@ _load_main = partial(import_module, "app.main")
 _load_api_keys = partial(import_module, "app.services.identity.api_keys")
 
 
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="app.evals", description="运行评测套件")
     parser.add_argument(

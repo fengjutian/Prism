@@ -62,7 +62,6 @@ from app.services.tooling.core.registry import assert_valid_schema
 _load_async_api = partial(import_module, "playwright.async_api")
 
 
-
 def _tool_def(name: str, *, timeout: float = 5.0) -> ToolDefinition:
     return ToolDefinition(
         name=name,

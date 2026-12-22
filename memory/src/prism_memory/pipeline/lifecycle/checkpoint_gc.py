@@ -25,10 +25,13 @@ from prism_memory.storage.backends.checkpoint_retention import (
 from prism_memory.storage.driver_errors import REPORTABLE_ERRORS
 
 _load_sqlite_checkpoint = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint")
-_load_sqlite_checkpoint_maintenance = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint_maintenance")
+_load_sqlite_checkpoint_maintenance = partial(
+    import_module, "prism_memory.storage.backends.sqlite_checkpoint_maintenance"
+)
 _load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
-_load_postgres_checkpoint_retention = partial(import_module, "prism_memory.storage.backends.postgres_checkpoint_retention")
-
+_load_postgres_checkpoint_retention = partial(
+    import_module, "prism_memory.storage.backends.postgres_checkpoint_retention"
+)
 
 _LOG = logging.getLogger(__name__)
 

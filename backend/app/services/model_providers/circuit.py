@@ -33,7 +33,6 @@ from app.core.config import settings
 
 _load_redis = partial(import_module, "redis")
 
-
 logger = logging.getLogger(__name__)
 
 STATE_CLOSED = "closed"

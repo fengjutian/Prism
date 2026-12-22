@@ -28,7 +28,6 @@ from render_evidence import EvidenceError, render, validate_evidence
 _load_docx = partial(import_module, "docx")
 _load_openpyxl = partial(import_module, "openpyxl")
 
-
 _NUMBERED = re.compile(r"^\d+\.\s+")
 
 

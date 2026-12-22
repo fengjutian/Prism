@@ -33,7 +33,6 @@ from app.services.bridge.service import instance_id, websocket_url
 
 _load_client = partial(import_module, "websockets.asyncio.client")
 
-
 logger = logging.getLogger(__name__)
 
 # 注入点：测试用它替换成内存里的假 WS，不必真的开端口。

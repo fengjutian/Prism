@@ -54,7 +54,6 @@ _load_onnxruntime = partial(import_module, "onnxruntime")
 _load_tokenizers = partial(import_module, "tokenizers")
 _load_numpy = partial(import_module, "numpy")
 
-
 logger = logging.getLogger(__name__)
 
 BACKEND_NAME = "onnx"

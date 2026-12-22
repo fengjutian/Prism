@@ -25,7 +25,6 @@ _load_pymupdf = partial(import_module, "pymupdf")
 _load_ocr = partial(import_module, "app.services.knowledge_base.ocr")
 
 
-
 def prepare_data_dir() -> None:
     data_dir = os.environ.get("OAOS_DESKTOP_DATA_DIR")
     if not data_dir:

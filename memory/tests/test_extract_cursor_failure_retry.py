@@ -31,7 +31,6 @@ from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
 
 _load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
 
-
 PG_DSN = os.environ.get("TEST_POSTGRES_DSN", "postgresql://localhost/prism_memory_test")
 _CURSOR_PREFIX = "extracted_ids/v1/"
 

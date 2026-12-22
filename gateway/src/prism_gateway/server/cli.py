@@ -17,7 +17,6 @@ from prism_gateway.server.config import ServerSettings
 _load_uvicorn = partial(import_module, "uvicorn")
 
 
-
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="prism-gateway")
     sub = parser.add_subparsers(dest="command", required=True)

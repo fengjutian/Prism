@@ -25,7 +25,6 @@ from typing import Any
 _load_image = partial(import_module, "PIL.Image")
 _load_pypdf = partial(import_module, "pypdf")
 
-
 TEXT_SUFFIXES = {".txt", ".md", ".log"}
 OOXML_SUFFIXES = {".docx", ".xlsx", ".pptx"}
 _MARK = "\u2063\u2063"

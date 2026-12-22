@@ -39,7 +39,6 @@ from app.workflows.http_node import HttpPolicyError, fetch_http
 _load_msvcrt = partial(import_module, "msvcrt")
 _load_windows_relative_create = partial(import_module, "app.services.tooling.workspace.windows_relative_create")
 
-
 logger = logging.getLogger(__name__)
 
 # 视觉通道能吃的图片：登记成产物后由运行时回灌给模型，不在这里做格式转换。

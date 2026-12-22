@@ -42,7 +42,6 @@ from app.services.browser.profiles import profiles_root, screenshots_root
 _load_octop_browser = partial(import_module, "octop_browser")
 
 
-
 def frame_revision(frame: str) -> str:
     return hashlib.sha256(frame.encode("ascii")).hexdigest()
 

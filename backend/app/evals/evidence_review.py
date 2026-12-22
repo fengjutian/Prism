@@ -12,7 +12,6 @@ from app.services.grounding.checks import numeric_error, split_claims
 _load_gateway = partial(import_module, "app.services.model_providers.gateway")
 
 
-
 class EvidenceReview(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model: str = Field(min_length=1)

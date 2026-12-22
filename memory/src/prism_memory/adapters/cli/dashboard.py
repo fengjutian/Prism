@@ -21,7 +21,6 @@ _load_uvicorn = partial(import_module, "uvicorn")
 _load_server = partial(import_module, "prism_memory.adapters.dashboard.server")
 
 
-
 def _find_free_port(start: int = 7860, attempts: int = 10) -> int:
     """Try ports starting from ``start``, return the first free one."""
     for port in range(start, start + attempts):

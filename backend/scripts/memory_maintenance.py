@@ -26,7 +26,6 @@ _load_psycopg = partial(import_module, "psycopg")
 _load_session = partial(import_module, "app.db.session")
 _load_library = partial(import_module, "app.services.memory_store.library")
 
-
 _TABLES = ("raw_events", "candidates", "atoms", "episodes", "entities", "journal")
 
 
