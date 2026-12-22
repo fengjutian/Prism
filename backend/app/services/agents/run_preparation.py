@@ -530,7 +530,10 @@ async def _ensure_summary(
             record_runtime_event(kind="context_summary", status="suppressed")
         return conversation.summary
 
-    total = sum(len(message.content) + _PER_MESSAGE_OVERHEAD for message in history)
+    # Count only the live tail and the summary. Covered history must not trigger paid re-summarization.
+    total = len(conversation.summary or "") + sum(
+        len(message.content) + _PER_MESSAGE_OVERHEAD for message in history[already:]
+    )
     budget = runtime_config.get_setting("context_max_chars")
     trigger_ratio = runtime_config.get_setting("context_summary_trigger_ratio")
     if total + len(system_prompt) <= budget * trigger_ratio:

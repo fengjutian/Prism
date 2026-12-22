@@ -1,0 +1,103 @@
+"""Run-local control state. No tool arguments or unmoderated input go into events."""
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from collections import deque
+from dataclasses import dataclass, field
+from hashlib import sha256
+
+from app.harness.types import ToolCall, ToolOutcome
+from app.services.conversations.todos import normalize_todos
+
+
+@dataclass
+class Steering:
+    text: str
+    accepted: asyncio.Future[bool]
+
+
+# The run hub and its task live in this worker. Never send an instruction to another run.
+pending: dict[str, Steering] = {}
+
+
+async def submit(run_id: str, text: str, task: asyncio.Task) -> bool:
+    if run_id in pending or task.done() or task.cancelling():
+        return False
+    item = Steering(text, asyncio.get_running_loop().create_future())
+    pending[run_id] = item
+    try:
+        await asyncio.wait((item.accepted, task), timeout=25, return_when=asyncio.FIRST_COMPLETED)
+        return item.accepted.done() and item.accepted.result()
+    finally:
+        if pending.get(run_id) is item:
+            pending.pop(run_id, None)
+
+
+def accept_steering(ctx, state) -> None:
+    item = pending.pop(state.run_id, None)
+    if item is None:
+        return
+    note = "用户补充要求：" + item.text
+    ctx.append({"role": "user", "content": note})
+    state.user_message.content += "\n\n" + note
+    state.user_content += "\n\n" + note
+    ctx.data["steered"] = True
+    state.recorder.event("run.steered", iteration=ctx.turn, chars=len(item.text))
+    item.accepted.set_result(True)
+
+
+def signature(call: ToolCall) -> str:
+    payload = json.dumps([call.name, call.arguments], sort_keys=True, ensure_ascii=False, default=str)
+    return sha256(payload.encode()).hexdigest()
+
+
+@dataclass
+class WorkCheck:
+    failures: deque[str] = field(default_factory=lambda: deque(maxlen=12))
+    open_steps: int = 0
+    failed_checks: set[str] = field(default_factory=set)
+    corrected: bool = False
+    blocked: int = 0
+
+    def blocked_reason(self, call: ToolCall) -> str:
+        if self.failures.count(signature(call)) >= 3:
+            self.blocked += 1
+            return "repeated_failure"
+        return ""
+
+    def record(self, call: ToolCall, outcome: ToolOutcome) -> None:
+        if outcome.error_code in {"repeated_failure", "user_steering", "capability_exhausted"}:
+            return
+        data = outcome.result if isinstance(outcome.result, dict) else {}
+        failed = outcome.status != "succeeded" or data.get("ok") is False or data.get("matched") is False
+        key = signature(call)
+        if failed:
+            self.failures.append(key)
+        else:
+            self.failures = deque((s for s in self.failures if s != key), maxlen=12)
+        if call.name == "write_todos" and not failed:
+            self.open_steps = sum(t["status"] != "completed" for t in normalize_todos(data.get("todos")))
+        if call.name in {"workspace.smoke_test","workspace.compare_layout","workspace.compare_interaction"}:
+            if failed:
+                self.failed_checks.add(key)
+            elif data.get("ok") is True or data.get("matched") is True:
+                self.failed_checks.discard(key)
+
+    @property
+    def outstanding(self) -> bool:
+        return bool(self.open_steps or self.failed_checks)
+
+    def conflicts(self, text: str) -> bool:
+        return self.outstanding and bool(re.search(
+            r"全部完成|全部通过|均已完成|所有.*?已完成|all (?:done|tests passed|tasks (?:are )?complete)|everything is complete",
+            text, re.I,
+        ))
+
+    def instruction(self) -> str:
+        if not self.outstanding:
+            return ""
+        return (f"运行自检：计划中仍有 {self.open_steps} 项未完成，{len(self.failed_checks)} 项检查未通过。"
+                "根据实际结果继续处理或说明阻塞，不得笼统宣称全部完成。不得为了更新状态重复写入。")
+

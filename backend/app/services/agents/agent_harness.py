@@ -160,7 +160,10 @@ class _ModelPort:
         buffered: list[str] = []
         buffered_reasoning: list[str] = []
         with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
-            events = self._gateway.stream(model=state.agent.model, messages=messages, tools=tools)
+            events = self._gateway.stream(
+                model=state.agent.model, messages=messages, tools=tools,
+                **({"failover_on_timeout": True} if isinstance(self._gateway, Gateway) else {}),
+            )
             async for event in (buffer_for_review(events) if reviewer else events):
                 if isinstance(event, TextDelta):
                     if buffer_output:

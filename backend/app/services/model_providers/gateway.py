@@ -204,6 +204,7 @@ class Gateway(ModelProvider):
         model: str,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
+        failover_on_timeout: bool = False,
     ) -> AsyncIterator[StreamEvent]:
         candidates = self._candidates(model)
         if not candidates:
@@ -239,7 +240,7 @@ class Gateway(ModelProvider):
         yielded = False
 
         try:
-            for candidate in candidates:
+            for index, candidate in enumerate(candidates):
                 # 能力不满足的候选不是错误：换下一个。若整条链都不满足，
                 # 最后用这次的不满足原因报错，至少告诉调用方为什么没得选。
                 ineligible = self._ineligible(candidate, messages, input_tokens)
@@ -314,10 +315,15 @@ class Gateway(ModelProvider):
                         return
                     except AppError as exc:
                         details = exc.details if isinstance(exc.details, dict) else {}
+                        can_switch = failover_on_timeout and not yielded and index + 1 < len(candidates)
                         if details.get("first_response_timeout") and not yielded:
-                            if attempt == 0:
+                            if attempt == 0 and not can_switch:
                                 continue
                             self._breaker.record_failure(key)
+                            if can_switch:
+                                first_error = first_error or exc
+                                last_error = exc
+                                break
                             raise AppError(
                                 ErrorCode.MODEL_TIMEOUT,
                                 "模型迟迟没有响应。已自动重试一次，仍未收到回复，请稍后再试或切换模型。",
@@ -326,6 +332,10 @@ class Gateway(ModelProvider):
                             ) from exc
                         if exc.status_code in (408, 504) or details.get("provider_status") in (408, 504):
                             self._breaker.record_failure(key)
+                            if can_switch:
+                                first_error = first_error or exc
+                                last_error = exc
+                                break
                             raise AppError(
                                 ErrorCode.MODEL_TIMEOUT,
                                 "模型响应超时，请手动继续",
