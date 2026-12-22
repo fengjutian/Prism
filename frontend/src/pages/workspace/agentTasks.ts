@@ -1,3 +1,4 @@
+import {agentTaskCatalog} from "./agentTaskCatalog";
 import type {Agent} from "../../types";
 
 type AgentTask = {title: string; prompt: string};
@@ -72,25 +73,78 @@ const tasks: [RegExp, string, string][] = [
   [/通用专家|通用助手|通用智能体/i, "整理会议行动清单", "请把会议记录整理成表格，列出负责人、截止时间和待确认事项。小李周三交设计稿，小陈收到后两天内完成开发，周五安排验收，验收人还没定。"],
 ];
 
+const catalog = new Map<string, AgentTask>();
+const detailedRoles = new Set([
+  "心理学家", "人类学家", "软件测试工程师", "Visio 制图专家", "网站复刻专家", "技术调研专家",
+  "出版小说校阅专家", "末世小说家", "历史小说家", "英语专家", "数据分析师", "通用专家",
+]);
+const roleScenarios = new Map([
+  ["生物与基因专家", "解析基因与变异"], ["数据库工程师", "设计数据模型"],
+  ["代码审查专家", "审查代码变更"], ["桌面客户端工程师", "实现桌面功能"],
+  ["全栈工程师", "端到端实现功能"], ["前端工程师", "实现页面"], ["后端工程师", "设计 API"],
+  ["运维工程师 Ops", "K8s Pod 排障"], ["软件架构师", "设计系统架构"],
+  ["性能优化专家", "诊断性能瓶颈"], ["Android 开发专家", "设计 Android 功能"],
+  ["图表专家", "把这组数据画成图"], ["市场调研专家", "调研一个市场"],
+]);
+for (const {context, goal, roles} of agentTaskCatalog) {
+  for (const [name, english, title] of roles) {
+    const scenario = roleScenarios.get(name);
+    const detail = detailedRoles.has(name) && tasks.find(([pattern]) => pattern.test(name));
+    const task = scenario
+      ? {title: scenario, prompt: scenarios.get(scenario)!}
+      : detail
+        ? {title: detail[1], prompt: detail[2]}
+        : {title, prompt: `请帮我${title}。
+
+${context}
+
+${goal}`};
+    catalog.set(name, task);
+    if (english) catalog.set(english, task);
+  }
+}
+
+function withDetails(task: AgentTask, agent: Agent): AgentTask {
+  if (task.prompt.length >= 130) return task;
+  if (/周报/.test(task.title)) {
+    return {...task, prompt: task.prompt + "\n\n按本周进展、未解决的风险、下周计划和需要协调的事项分段。每项进展注明原定目标和实际结果，每个待办写明负责人和截止时间。未提供的数据标记为待补充，避免将计划写成已完成事项。"};
+  }
+  const guidance = /小说|悬疑故事|故事开头|人物对话/.test(task.title + task.prompt)
+    ? "请直接写出完整成稿。让人物通过动作和对话表现动机，检查时间、视角与前后细节是否一致。另附两个备选标题，各用一句话说明它们会让读者期待什么。"
+    : /心理|人类学/.test(agent.name)
+      ? "请把能够直接观察到的行为与推测分开。为每种解释指出一条支持线索、一个可能的反例，并示范怎样用开放式追问核实，避免替当事人下结论。"
+      : /工程|架构|开发|运维|技术|测试/.test(agent.name)
+        ? "请用一个具体输入说明预期结果，并补充一条异常路径的处理方式。列出复现条件、验证步骤和通过标准，标明哪些结果仍需在真实环境中确认。"
+        : "请先给出可直接使用的成果，再用一个具体例子说明关键取舍。缺少的资料请单独标明，示例数据与实际数据分开。最后列出交付前需要核对的三项内容和判断标准。";
+  return {...task, prompt: task.prompt + "\n\n" + guidance};
+}
+
 export function taskForAgent(agent: Agent): AgentTask {
+  const name = agent.name.trim();
   const quick = agent.quick_prompts?.find((item) => item.prompt?.trim());
   if (quick) {
     const original = quick.prompt.trim();
-    const title = quick.title?.trim();
+    const title = quick.title?.trim() || original.split(/[。！？\n]/)[0].slice(0, 20) || name;
     const scenario = scenarios.get(title);
     const needsInput = /[：:]$|\{\{|以下功能|进入容器调试。$|攻击面与缓解措施。$/.test(original);
-    let prompt = original;
     if (scenario && needsInput) {
-      prompt = title === "复刻整个网站" ? original + scenario : scenario;
+      return withDetails({title, prompt: title === "复刻整个网站" ? original + scenario : scenario}, agent);
     }
-    return {title: quick.title?.trim() || prompt.split(/[。！？\n]/)[0].slice(0, 20), prompt};
+    if (!needsInput) return withDetails({title, prompt: original}, agent);
+    const prompt = original.replace(/\{\{([^}]+)\}\}/g, "示例$1").replace(/[：:]$/, "");
+    return withDetails({title, prompt: `${prompt}。请以“${title}”为主题，先给出一份符合${name}工作场景的虚构样例，说明使用的假设，再根据这份材料完成任务。`}, agent);
   }
 
-  const match = tasks.find(([pattern]) => pattern.test(agent.name));
-  if (match) return {title: match[1], prompt: match[2]};
+  const known = catalog.get(name);
+  if (known) return withDetails(known, agent);
+  const match = tasks.find(([pattern]) => pattern.test(name));
+  if (match) return withDetails({title: match[1], prompt: match[2]}, agent);
 
+  const focus = agent.description?.trim() || agent.skill_names?.join("、") || name;
   return {
-    title: `编写${agent.name}入门指南`,
-    prompt: `请为第一次接触${agent.name}工作的新同事写一份一页入门指南，列出常用工具、第一天的操作步骤和三个常见错误，最后附一道有参考答案的练习题。`,
+    title: `制定${name}试点方案`,
+    prompt: `我们想在一周内完成一次小规模试点，只有两名同事参与，不能额外采购工具。请结合你的专长（${focus}），选一个最值得先解决的具体问题，并说明为什么。
+
+请用一份标明为示例的输入演示从准备到交付的完整过程，附上可以直接复用的成果样稿。再按天安排分工，列出最可能拖慢进度的两个因素，以及周五决定继续或暂停的判断标准。`,
   };
 }

@@ -192,10 +192,12 @@ it("为每个智能体生成任务卡片，在抽屉里查看并开始", async (
     const drawer = document.querySelector<HTMLElement>(".ui-drawer");
     expect(drawer?.textContent).toContain("请写一份本周周报");
     expect(drawer?.textContent).toContain("写作助手");
-    expect(drawer?.querySelector(".task-prompt p")?.textContent).toBe("请写一份本周周报");
+    const preview = drawer?.querySelector(".task-prompt p")?.textContent;
+    expect(preview).toContain("下周计划");
+    expect(preview).not.toContain("人物");
     expect(taskForAgent({...base, name: "心理学家"}).prompt).toContain("散会后");
     expect(taskForAgent({...base, name: "Visio 制图专家"}).prompt).toContain(".vsdx");
-    expect(taskForAgent(base).title).toContain("入门指南");
+    expect(taskForAgent(base).title).toContain("试点方案");
     const tester = {...base, name: "软件测试工程师"};
     const prompt = "请为以下功能设计分层测试方案，列出风险、测试用例、数据准备和验收标准：";
     const task = taskForAgent({...tester, quick_prompts: [{title: "设计测试方案", prompt}]});
@@ -203,14 +205,14 @@ it("为每个智能体生成任务卡片，在抽屉里查看并开始", async (
     expect(task.prompt).toContain("至少 8 条用例");
     expect(task.prompt).toBe(taskForAgent(tester).prompt);
     const custom = "请为支付退款流程设计并发测试。";
-    expect(taskForAgent({...tester, quick_prompts: [{title: task.title, prompt: custom}]}).prompt).toBe(custom);
+    expect(taskForAgent({...tester, quick_prompts: [{title: task.title, prompt: custom}]}).prompt).toContain(custom);
     expect(drawer?.querySelector<HTMLButtonElement>('[aria-label="开始：写周报"]')?.disabled).toBe(
       false,
     );
     await act(async () => drawer?.querySelector<HTMLElement>('[aria-label="开始：写周报"]')?.click());
     expect(container.textContent).toBe("对话页");
     expect(useWorkspace.getState().activeAgentId).toBe("writer");
-    expect(useChat.getState().pendingPrompt).toBe("请写一份本周周报");
+    expect(useChat.getState().pendingPrompt).toBe(preview);
     expect(useChat.getState().pendingTaskId).toBe("agent-task:writer");
   } finally {
     act(() => root.unmount());
