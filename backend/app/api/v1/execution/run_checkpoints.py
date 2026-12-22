@@ -92,7 +92,8 @@ def _checkpoint_plan(agent, invocations, finished):
                 "reason": conflict,
                 "rewound": bool(checkpoint.get("rewound")),
                 "diff": "".join(
-                    unified_diff(
+                    line if line.endswith("\n") else line + "\n"
+                    for line in unified_diff(
                         (checkpoint["before"] or "").splitlines(keepends=True),
                         checkpoint["after"].splitlines(keepends=True),
                         fromfile="/dev/null" if checkpoint["before"] is None else f"a/{path}",

@@ -143,6 +143,7 @@ export function TitleBar() {
               <Button
                 type="button"
                 className="window-control is-close"
+                title={t("关闭窗口。Windows 可在 Prism 托盘菜单中开启后台运行")}
                 aria-label={t("关闭")}
                 onClick={() => void closeWindow()}
               >

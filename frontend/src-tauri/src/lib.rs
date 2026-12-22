@@ -623,6 +623,60 @@ async fn show_approval_notification(
     .map_err(|error| error.to_string())
 }
 
+#[cfg(target_os = "windows")]
+fn install_background_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use tauri::menu::{CheckMenuItem, Menu, MenuItem};
+    use tauri::tray::TrayIconBuilder;
+
+    let Some(icon) = app.default_window_icon() else {
+        return Ok(());
+    };
+    let show = MenuItem::with_id(app, "prism-show", "打开 Prism", true, None::<&str>)?;
+    let keep = CheckMenuItem::with_id(
+        app,
+        "prism-keep",
+        "关闭窗口时在后台运行",
+        true,
+        false,
+        None::<&str>,
+    )?;
+    let exit = MenuItem::with_id(
+        app,
+        "prism-exit",
+        "退出 Prism（停止本地服务）",
+        true,
+        None::<&str>,
+    )?;
+    let menu = Menu::with_items(app, &[&show, &keep, &exit])?;
+    TrayIconBuilder::with_id("prism-jobs")
+        .icon(icon.clone())
+        .tooltip("Prism")
+        .menu(&menu)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "prism-show" => {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                    let _ = window.set_focus();
+                }
+            }
+            "prism-exit" => app.exit(0),
+            _ => {}
+        })
+        .build(app)?;
+    if let Some(window) = app.get_webview_window("main") {
+        let target = window.clone();
+        window.on_window_event(move |event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if keep.is_checked().unwrap_or(false) && target.hide().is_ok() {
+                    api.prevent_close();
+                }
+            }
+        });
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -631,6 +685,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .setup(|_app| {
+            #[cfg(target_os = "windows")]
+            if let Err(error) = install_background_menu(_app.handle()) {
+                eprintln!("Prism tray unavailable: {error}");
+            }
             if let Err(error) = artifact_directory(_app.handle()) {
                 eprintln!("failed to initialize the Prism artifact folder: {error}");
             }

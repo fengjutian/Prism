@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import {ConversationApprovals} from "../approvals/ConversationApprovals";
 import {useCallback, useEffect, useRef, useState} from "react";
-import {api} from "../../api";
+import {api, request} from "../../api";
 import {useWordDownload} from "./useWordDownload";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
@@ -184,6 +184,7 @@ export function ChatPanel({
   }, [focusMode]);
   const [toolDrawerConversationId, setToolDrawerConversationId] = useState<string | null>(null);
   const [historyToolResults, setHistoryToolResults] = useState<ToolResultEntry[]>([]);
+  const [storedPlan, savePlan] = useState<{cid: string; entry: ToolResultEntry}>();
   const scrollPositions = useRef(new Map<string, number>());
   const [titleEdit, setTitleEdit] = useState<{id: string; value: string} | null>(null);
   const [savingTitle, setSavingTitle] = useState(false);
@@ -428,6 +429,38 @@ export function ChatPanel({
   }, [busy, conversationId, latestAssistantId, messagesLoading]);
   // 运行中的实时结果优先；没有实时流时用历史记录兜底。
   const toolResults = streamToolResults.length > 0 ? streamToolResults : historyToolResults;
+  const hasPlan = toolResults.some((e) => e.tool === "write_todos" && e.status === "succeeded");
+  useEffect(() => {
+    if (!conversationId || hasPlan || messagesLoading || messagesFailed) return;
+    let current = true;
+    const cid = conversationId;
+    void request<{todos: unknown[]}>(`/conversations/${encodeURIComponent(cid)}/controls/plan`)
+      .then((result) => {
+        if (current)
+          savePlan(
+            result.todos?.length
+              ? {
+                  cid,
+                  entry: {
+                    tool: "write_todos",
+                    status: "succeeded",
+                    completedAt: 0,
+                    renderer: "",
+                    errorCode: "",
+                    errorMessage: "",
+                    result,
+                  },
+                }
+              : undefined,
+          );
+      })
+      .catch(() => {
+        if (current) savePlan(undefined);
+      });
+    return () => {
+      current = false;
+    };
+  }, [conversationId, hasPlan, messagesLoading, messagesFailed]);
   const hasToolActivity = streamTools.length > 0 || toolResults.length > 0;
   const slashResults = useChat((state) => state.slashResults);
   const removeSlashResult = useChat((state) => state.removeSlashResult);
@@ -977,7 +1010,11 @@ export function ChatPanel({
               runBar={
                 <RunControls
                   id={conversation.id}
-                  tools={toolResults}
+                  tools={
+                    !hasPlan && storedPlan?.cid === conversation.id
+                      ? [...toolResults, storedPlan.entry]
+                      : toolResults
+                  }
                   pause={
                     <>
                       {hasToolActivity && (
