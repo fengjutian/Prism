@@ -1,4 +1,5 @@
 import {UnstyledButton} from "@prism/ui";
+import {prepareDirectoryAccess} from "./prepareDirectoryAccess";
 import {Textarea} from "@prism/ui";
 import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {Link, useSearchParams} from "react-router-dom";
@@ -500,6 +501,10 @@ export function AgentStudio() {
     setFormError("");
     setSaving(true);
     try {
+      if (!(await prepareDirectoryAccess(selected.id, selected.local_directory_access, draft.local_directory_access))) {
+        setFormError(t("已取消选择工作目录，配置未保存。"));
+        return false;
+      }
       const saved = await api.updateAgent(selected.id, {
         name: draft.name.trim(),
         description: draft.description.trim() || null,
@@ -1099,7 +1104,7 @@ export function AgentStudio() {
                   label={t("本地目录权限")}
                   extra={
                     <small className="muted">
-                      {t("适用于桌面内置服务。更换目录后，请先保存为禁止访问，再重新授权。")}
+                      {t("适用于桌面内置服务。授予或更改读写权限时，点击保存后请选择工作目录。")}
                     </small>
                   }
                 >

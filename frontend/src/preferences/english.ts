@@ -1501,9 +1501,10 @@ export const english = new Map<string, string>([
   ["禁止访问", "No access"],
   ["允许新建和修改", "Allow creating and editing"],
   [
-    "适用于桌面内置服务。更换目录后，请先保存为禁止访问，再重新授权。",
-    "Available with the embedded desktop service. After changing folders, save No access, then grant access again.",
+    "适用于桌面内置服务。授予或更改读写权限时，点击保存后请选择工作目录。",
+    "For the embedded desktop service. When granting or changing access, choose a working folder after clicking Save.",
   ],
+  ["已取消选择工作目录，配置未保存。", "Folder selection canceled. Changes were not saved."],
   [
     "选择一个文件夹，用来存放文件、代码和资料。目录路径仅保存在当前设备。",
     "Choose a folder for files, code, and reference material. The path is saved on this device.",
