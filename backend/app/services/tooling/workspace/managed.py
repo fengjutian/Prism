@@ -253,9 +253,12 @@ class DesktopWorkspace:
             create = not root.joinpath(*parts).exists()
             fd = _open_file(root,parts,write=True,create=create)
             with os.fdopen(fd,"wb" if create else "r+b") as stream:
-                info = os.fstat(stream.fileno())
-                if not stat.S_ISREG(info.st_mode) or info.st_nlink!=1 or info.st_size>MAX_BYTES:
-                    raise ValueError
+                # The Windows exclusive-create handle is write-only. Existing
+                # files require the same handle checks as local_directory.modify.
+                if not create:
+                    info = os.fstat(stream.fileno())
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink!=1 or info.st_size>MAX_BYTES:
+                        raise ValueError
                 stream.write(data)
                 if not create:
                     stream.truncate()

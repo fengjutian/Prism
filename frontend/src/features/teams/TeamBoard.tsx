@@ -7,6 +7,7 @@ import type {Team} from "../../types";
 
 type Session = {id: string; title: string; updated: string};
 type Board = {
+  desktop?: boolean;
   id?: string;
   status: string;
   answer?: string;
@@ -77,7 +78,7 @@ function TeamCapabilities({team}: {team: Team}) {
 function TeamWorkspace({path, onError}: {path: string; onError: (error: unknown) => void}) {
   const {t} = usePreferences();
   const [listing, setListing] = useState<{backend: string; files: string[]; truncated: boolean}>();
-  const [file, setFile] = useState<{path: string; text: string}>();
+  const [file, setFile] = useState<{path: string; text?: string; binary?: boolean; truncated?: boolean}>();
   const [loading, setLoading] = useState(false);
   async function load(name?: string) {
     setLoading(true);
@@ -117,7 +118,12 @@ function TeamWorkspace({path, onError}: {path: string; onError: (error: unknown)
           {file && (
             <>
               <strong>{file.path}</strong>
-              <pre style={{maxHeight: 260, overflow: "auto", whiteSpace: "pre-wrap"}}>{file.text}</pre>
+              {file.binary ? (
+                <div>{t("二进制文件，请通过产物下载。")}</div>
+              ) : (
+                <pre style={{maxHeight: 260, overflow: "auto", whiteSpace: "pre-wrap"}}>{file.text}</pre>
+              )}
+              {file.truncated && t("仅预览前 256 KiB")}
             </>
           )}
         </Card>
@@ -145,6 +151,7 @@ export function TeamBoard({
   const [busy, setBusy] = useState(false);
   const [revision, refresh] = useState(0);
   const [approval, setApproval] = useState("");
+  const [desktop, setDesktop] = useState(false);
   const path = `${base}/${encodeURIComponent(id)}`;
   useEffect(() => {
     let live = true;
@@ -186,7 +193,8 @@ export function TeamBoard({
     setBusy(true);
     setApproval("");
     try {
-      const session = id || (await request<{id: string}>(base, {method: "POST"})).id;
+      const session =
+        id || (await request<{id: string}>(desktop ? `${base}?desktop=true` : base, {method: "POST"})).id;
       setId(session);
       const result = await api.runTeam(team.id, text.trim(), session);
       if ("approval_id" in result) setApproval(result.tool);
@@ -246,6 +254,24 @@ export function TeamBoard({
         <div>
           {t("协调者")} · {team.supervisor_name}　{t("成员")} · {team.members.map((m) => m.name).join("、")}
         </div>
+        {!id ? (
+          <Inline>
+            <span>{t("共享工作区")}</span>
+            <Select
+              disabled={busy}
+              style={{width: 220}}
+              value={desktop ? "desktop" : "managed"}
+              onChange={(v) => setDesktop(v === "desktop")}
+              options={[
+                {value: "managed", label: t("会话托管空间")},
+                {value: "desktop", label: t("已授权的桌面目录")},
+              ]}
+            />
+            {desktop && <span>{t("所有成员须已授权同一目录，写入会直接修改本机文件。")}</span>}
+          </Inline>
+        ) : (
+          board?.id && <Tag>{board.desktop ? t("已授权的桌面目录") : t("会话托管空间")}</Tag>
+        )}
         <TeamCapabilities team={team} />
         {board?.id && <TeamWorkspace key={board.id} path={path} onError={onError} />}
         {board && (
