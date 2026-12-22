@@ -49,6 +49,7 @@ def finish_run(
         conversation_id=state.run.conversation_id,
         role="assistant",
         content=answer + word_link,
+        verification=state.verification,
         citations=[
             citation for citation in state.run.knowledge_citations or [] if f"[{citation['label']}]" in answer
         ],
@@ -84,7 +85,8 @@ def finish_run(
 
     # 长期记忆捕获：这一轮写成 L0 证据；提炼交给后台线程。
     # 捕获失败只记日志——记忆坏了不能影响回复。
-    if runtime_config.get_setting("memory_capture_enabled") and conversation is not None:
+    memory_allowed = not state.verification or state.verification["outcome"] in {"verified", "corrected"}
+    if memory_allowed and runtime_config.get_setting("memory_capture_enabled") and conversation is not None:
         try:
             from app.services.memory_store import extract_worker
             from app.services.memory_store.library import capture_turn

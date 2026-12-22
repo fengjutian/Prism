@@ -83,10 +83,15 @@ if __name__ == "__main__":
     parser.add_argument("tenant")
     parser.add_argument("base")
     parser.add_argument("source")
-    parser.add_argument("kind", choices=["sql", "https"])
+    parser.add_argument("kind", choices=["sql", "https", "sharepoint", "confluence", "feishu"])
     args = parser.parse_args()
-    url = os.environ["KNOWLEDGE_SOURCE_URL"]
-    records = read_view(url) if args.kind == "sql" else read_feed(url, os.getenv("KNOWLEDGE_SOURCE_TOKEN", ""))
+    if args.kind in {"sql", "https"}:
+        url = os.environ["KNOWLEDGE_SOURCE_URL"]
+        records = read_view(url) if args.kind == "sql" else read_feed(url, os.getenv("KNOWLEDGE_SOURCE_TOKEN", ""))
+    else:
+        from .page_connectors import page_records
+
+        records = page_records(args.kind, read_feed)
     store = ManagedIndex(args.file, args.tenant, args.base)
     try:
         count = import_rows(store, args.source, records)

@@ -101,11 +101,16 @@ class SuiteReport:
         return len(self.results) - self.passed
 
     def to_dict(self) -> dict[str, Any]:
+        claims=[v["verdict"] for result in self.results for v in (result.evidence_verdicts or [])]
         tools = [r.tool_correct for r in self.results if r.tool_correct is not None]
         unsupported = [r.unsupported_answer for r in self.results if r.unsupported_answer is not None]
         costs = [r.cost_usd for r in self.results if r.cost_usd is not None]
         delays = sorted(r.latency_ms for r in self.results if r.latency_ms is not None)
         return {
+            "claim_samples": len(claims),
+            "hallucination_rate": sum(v in {"contradicted","unsupported"} for v in claims)/len(claims) if claims else None,
+            "faithfulness":claims.count("supported")/len(claims) if claims else None,
+            "unverifiable_claims":claims.count("unverifiable"),
             "task_completion_rate": sum(r.completed for r in self.results) / len(self.results)
             if self.results
             else None,

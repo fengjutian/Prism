@@ -61,6 +61,7 @@ from app.services.agents.agent_runtime import (
     max_iterations_message,
 )
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
+from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.run_checkpoint import pause_for_approval
 from app.services.agents.run_context import run_context_breakdown, trim_context
 from app.services.agents.run_finalization import fail_run, finish_run
@@ -151,12 +152,15 @@ class _ModelPort:
             streaming=True,
         )
         reply = ModelReply()
+        reviewer = reviewer_for(state.agent.id)
+        buffer_output = self._check_output or bool(reviewer)
         buffered: list[str] = []
         buffered_reasoning: list[str] = []
         with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
-            async for event in self._gateway.stream(model=state.agent.model, messages=messages, tools=tools):
+            events = self._gateway.stream(model=state.agent.model, messages=messages, tools=tools)
+            async for event in (buffer_for_review(events) if reviewer else events):
                 if isinstance(event, TextDelta):
-                    if self._check_output:
+                    if buffer_output:
                         # 输出审核必须先收全再发给客户端：否则违规内容已经流到屏幕上，
                         # 事后再报错只能算「事后通知」。只有存在 output 策略时才缓冲。
                         buffered.append(event.text)
@@ -165,7 +169,7 @@ class _ModelPort:
                 elif isinstance(event, GatewayReasoningDelta):
                     # 思考过程同样受输出审核约束：存在 output 策略时先缓冲，
                     # 审核通过后再与正文一起按顺序放行。
-                    if self._check_output:
+                    if buffer_output:
                         buffered_reasoning.append(event.text)
                     else:
                         yield ModelReasoningDelta(event.text)
@@ -175,10 +179,18 @@ class _ModelPort:
                         reply = replace(reply, tool_calls=())
                         if not reply.text:
                             reply = replace(reply, text="当前工具无法完成剩余步骤。请检查智能体的工具绑定和授权。")
-                            if not self._check_output:
+                            if not buffer_output:
                                 yield ModelDelta(reply.text)
                             else:
                                 buffered.append(reply.text)
+                    if reviewer:
+                        buffered_reasoning.clear()
+                        buffered.clear()
+                        safe_text = ""
+                        if not reply.tool_calls:
+                            safe_text = await verify_response(self._gateway, state, reviewer, reply.text)
+                            buffered.append(safe_text)
+                        reply = replace(reply, text=safe_text)
                     if self._check_output and not reply.tool_calls:
                         result = guardrails.check(self._db, reply.text, "output", run_id=state.run_id)
                         if result.blocked:
@@ -200,6 +212,8 @@ class _ModelPort:
                         for chunk in buffered_reasoning:
                             yield ModelReasoningDelta(chunk)
                         if result.text != reply.text:
+                            if state.verification:
+                                state.verification["outcome"] = "redacted"
                             reply.text = result.text
                             yield ModelDelta(reply.text)
                         else:
@@ -341,9 +355,14 @@ class _Hooks(Hooks):
 
     def build_tool_message(self, call: HarnessToolCall, outcome: HarnessOutcome) -> dict[str, Any]:
         app_call = ToolCall(id=call.id, name=call.name, arguments=call.arguments)
-        return moderated_tool_result_message(
+        message = moderated_tool_result_message(
             self._db, app_call, outcome.data["raw"], outcome.data.get("offloaded")
         )
+        if reviewer_for(self._state.agent.id):
+            from app.services.grounding.checks import collect_receipt
+
+            collect_receipt(self._state, outcome.data["raw"], message["content"])
+        return message
 
     async def after_tools(self, ctx: RunContext, outcomes: list[HarnessOutcome]) -> None:
         raw = [outcome.data["raw"] for outcome in outcomes if "raw" in outcome.data]

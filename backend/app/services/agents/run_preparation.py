@@ -460,6 +460,7 @@ async def prepare_run(
         recorder=recorder,
         user_message=user_message,
         user_created_at=user_created_at,
+        review_evidence=dict(knowledge.evidence),
         run_id=run_id,
         fallback=fallback,
         context=context,

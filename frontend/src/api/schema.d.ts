@@ -12895,6 +12895,7 @@ export interface components {
         };
         /** MessageRead */
         MessageRead: {
+            verification?: components["schemas"]["VerificationSummary"] | null;
             /** Id */
             id: string;
             /** Conversation Id */
@@ -16030,6 +16031,21 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VerificationSummary */
+        VerificationSummary: {
+            /** Outcome */
+            outcome: string;
+            /** Risk */
+            risk: string;
+            /** Attempts */
+            attempts: number;
+            /** Checked */
+            checked: number;
+            /** Supported */
+            supported: number;
+            /** Sources */
+            sources: string[];
         };
         /**
          * VersionRead

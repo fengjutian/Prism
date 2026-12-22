@@ -533,6 +533,9 @@ class Settings(BaseSettings):
     knowledge_onnx_max_batch: int = 16
     knowledge_onnx_timeout_seconds: float = 10.0
     # lexical：词面覆盖率（默认，可用本地向量时更准）；vector：余弦相似度
+    grounding_minimum: dict[str, dict[str, int]] = Field(default_factory=dict)
+    grounding_tools: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
+    knowledge_review_models: dict[str, dict[str, str]] = Field(default_factory=dict)
     knowledge_workspaces: dict[str, dict[str, str]] = Field(default_factory=dict)
     knowledge_ranking: str = "lexical"
     knowledge_keyword_candidate_limit: int = 100

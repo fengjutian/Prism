@@ -431,6 +431,7 @@ class ToolApprovalDecision(TenantScoped):
 
 class Message(TenantScoped):
     __tablename__ = "messages"
+    verification: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # 消息列表按会话分页并 ORDER BY created_at：单列 conversation_id 索引
     # 能定位分区但排序仍要额外 sort，长会话翻页成本随消息数增长。
     __table_args__ = (Index("ix_messages_conversation_created", "conversation_id", "created_at"),)

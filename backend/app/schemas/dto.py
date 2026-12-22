@@ -316,7 +316,17 @@ class MessageAttachmentRead(BaseModel):
     has_original: bool = False
 
 
+class VerificationSummary(BaseModel):
+    outcome: str
+    risk: str
+    attempts: int
+    checked: int
+    supported: int
+    sources: list[str]
+
+
 class MessageRead(BaseModel):
+    verification: VerificationSummary | None = None
     model_config = ConfigDict(from_attributes=True)
     id: str
     conversation_id: str

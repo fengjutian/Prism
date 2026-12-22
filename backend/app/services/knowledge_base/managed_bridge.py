@@ -27,9 +27,15 @@ def workspace(base_id: str, principal: Principal):
         or principal.is_anonymous
         or not principal.can(READ)
         or principal.tenant_id != tenant
-        or not Path(path).is_file()
+        or (path != "redis" and not Path(path).is_file())
     ):
         raise AppError(ErrorCode.NOT_FOUND, "No bound index", status_code=404)
+    if path == "redis":
+        from .shared_workspace import shared_workspace
+
+        with shared_workspace(tenant, base_id) as shared:
+            yield shared
+        return
     store = ManagedIndex(Path(path), tenant, base_id, existing=True)
     try:
         yield store
