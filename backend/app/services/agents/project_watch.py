@@ -5,7 +5,33 @@ import json
 import re
 from uuid import uuid4
 
+from app.services.agents.chat_control import signature as call_signature
 from app.services.model_providers.model_gateway import ModelReply, ToolCall
+
+ALIASES = {
+    "登录": "login auth session",
+    "注册": "register signup",
+    "对话": "chat conversation",
+    "任务": "task run",
+    "支付": "pay billing",
+    "订单": "order",
+    "用户": "user",
+    "权限": "auth permission",
+    "搜索": "search",
+    "设置": "settings config",
+    "消息": "message",
+    "工具": "tool",
+    "测试": "test",
+}
+
+
+def project_terms(text):
+    terms = re.findall(r"[a-z][a-z0-9_-]{2,}", text.lower())
+    for word, keywords in ALIASES.items():
+        if word in text:
+            terms.extend([word, *keywords.split()])
+    return list(dict.fromkeys(terms))[:48]
+
 
 STACK = {
     "package.json": "Node.js",
@@ -70,7 +96,7 @@ def track_project(d, call, result, bad, recorder, turn):
     del history[:-8]
     d["stalled"] = history.count(signature) >= 3
     if d["stalled"]:
-        d["last_stall"] = call.name
+        d["last_stall"] = call_signature(call)
         recorder.event("task.stalled", tool=call.name, iteration=turn)
 
 

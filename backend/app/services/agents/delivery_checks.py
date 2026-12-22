@@ -3,7 +3,7 @@
 import re
 from uuid import uuid4
 
-from app.services.agents.project_watch import suggestions, track_project
+from app.services.agents.project_watch import project_terms, suggestions, track_project
 from app.services.model_providers.model_gateway import ToolCall
 
 SCRIPT = "workspace.run_script"
@@ -45,7 +45,7 @@ def initialize(state, ctx, names):
     data["delivery"] = {
         "project": bool(options.get("project_mode"))
         and not re.search("不要读取|不要扫描|不要访问|不访问|do not read", text, re.I),
-        "terms": list(dict.fromkeys(re.findall(r"[a-z][a-z0-9_-]{2,}", text.lower())))[:32],
+        "terms": project_terms(text) if options.get("project_mode") else [],
         "tool": MANAGED if MANAGED in names and SCRIPT not in names else SCRIPT,
         "script": script,
         "files": files,

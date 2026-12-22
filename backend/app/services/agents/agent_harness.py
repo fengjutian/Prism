@@ -497,7 +497,9 @@ class _Hooks(Hooks):
             reason = "already_applied"
             message = "该调用已成功执行，已跳过重复操作。请参考先前结果或重新读取当前状态。"
             self._state.recorder.event("tool.duplicate_skipped", tool=call.name, iteration=ctx.turn)
-        elif ctx.data.get("delivery",{}).get("stalled") and call.name == ctx.data["delivery"].get("last_stall"):
+        elif ctx.data.get("delivery", {}).get("stalled") and signature(call) == ctx.data["delivery"].get(
+            "last_stall"
+        ):
             reason = "repeated_failure"
             message = "同一操作多次未提供新证据，已暂停该工具一次，请重新规划。"
             ctx.data["delivery"]["stalled"] = False

@@ -12,10 +12,10 @@ from app.core.security import WRITE_AGENTS
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Run
-from app.services.governance import abac
 from app.services.agents.task_recovery import MARK, recoverable
 from app.services.agents.team_jobs import restored_principal
 from app.services.execution.run_stream import get_run_hub
+from app.services.governance import abac
 
 log = logging.getLogger(__name__)
 
@@ -43,10 +43,10 @@ async def resume_one(tenant, rid):
             p = principal_var.set(principal)
             k = principal_key_id_var.set(principal.key_id)
             try:
-                agent = db.get(Agent,run.agent_id)
+                agent = db.get(Agent, run.agent_id)
                 if not agent:
                     return
-                abac.enforce_agent_use(db,principal,agent=agent)
+                abac.enforce_agent_use(db, principal, agent=agent)
                 await recover_task(run.conversation_id, rid, principal, db)
             finally:
                 principal_key_id_var.reset(k)
