@@ -1,6 +1,6 @@
 import {create} from "zustand";
 import {ApiError, api, resumeRunStream, sendMessageStream, tokenStore} from "../api";
-import {deskFor,forgetDesk,patchDesk,prepareTask,takeNext} from "../features/chat/taskState";
+import {deskFor, forgetDesk, patchDesk, prepareTask, takeNext} from "../features/chat/taskState";
 import type {StreamHandlers} from "../api";
 import type {
   Conversation,
@@ -463,7 +463,7 @@ export const useChat = create<ChatState>((set, get) => ({
       return get().executeSlash(command, slashCommandArgs(text));
     }
     const conversationId = conversation.id;
-    if(replayText===undefined) text=prepareTask(conversationId,text);
+    if (replayText === undefined) text = prepareTask(conversationId, text);
     const ui = useUi.getState();
     const run: RunView = {
       ...idleRun(),
@@ -766,12 +766,18 @@ export const useChat = create<ChatState>((set, get) => ({
           progress: run.runProgress,
         },
       });
-      if(runs.get(conversationId)===run && deskFor(conversationId).queue.length){
-        if(!delivered || failed || reachedLimit || get().conversation?.id!==conversationId || get().messagesLoading){
-          patchDesk(conversationId,{paused:true});
-        }else{
-          const next=takeNext(conversationId);
-          if(next)void get().send([], {replayText:next,onApprovalRequired:options?.onApprovalRequired});
+      if (runs.get(conversationId) === run && deskFor(conversationId).queue.length) {
+        if (
+          !delivered ||
+          failed ||
+          reachedLimit ||
+          get().conversation?.id !== conversationId ||
+          get().messagesLoading
+        ) {
+          patchDesk(conversationId, {paused: true});
+        } else {
+          const next = takeNext(conversationId);
+          if (next) void get().send([], {replayText: next, onApprovalRequired: options?.onApprovalRequired});
         }
       }
     }

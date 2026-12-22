@@ -18,6 +18,20 @@ def _fork(client, conversation_id: str, **body):
 # ---------------------------------------------------------------------------
 
 
+def test_edit_branch_excludes_original_prompt_and_later_messages(client, conversation):
+    messages = _seed(client, conversation)
+    url = f"/api/v1/conversations/{conversation['id']}/fork?before=true"
+    for index in (0, 2):
+        result = client.post(url, json={"up_to_message_id": messages[index]["id"]})
+        assert result.status_code == 201, result.text
+        assert result.json()["messages"] == index
+        target = result.json()["conversation"]["id"]
+        items = client.get(f"/api/v1/conversations/{target}/messages").json()["items"]
+        assert [m["content"] for m in items] == [m["content"] for m in messages[:index]]
+    assert client.post(url, json={}).status_code == 422
+    assert len(client.get(f"/api/v1/conversations/{conversation['id']}/messages").json()["items"]) == 4
+
+
 def test_full_fork_copies_everything(client, agent, conversation):
     messages = _seed(client, conversation)
     assert len(messages) == 4

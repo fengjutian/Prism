@@ -1,0 +1,35 @@
+.chat-tools {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.chat-tools-nav,
+.run-watch {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.chat-tools-row {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.chat-tools-row p,
+.chat-tools blockquote {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+.chat-tools-row mark {
+  background: #ffe48b;
+  color: #352300;
+}
+.chat-tools-row button {
+  margin-inline-end: 4px;
+}
+.run-watch {
+  padding: 8px 16px;
+  justify-content: space-between;
+}

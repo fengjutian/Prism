@@ -17,7 +17,7 @@ import {UserAvatar} from "@shared/app/UserAvatar";
 import {Tooltip} from "@prism/ui";
 import type {Agent, Message, MessageCitation} from "../../../types";
 import {VerificationSummary} from "./VerificationSummary";
-import {patchDesk,useTasks} from "../taskState";
+import {patchDesk, useTasks} from "../taskState";
 import {Markdown} from "./markdown";
 import {ReplySources} from "./ReplySources";
 // 组件库基础样式必须在覆盖样式之前加载：这里自己引入一次，
@@ -329,8 +329,8 @@ export const BubbleRow = memo(function BubbleRow({
       </CsMessage.CustomContent>
       {outgoing && !bubble.live && conversationId && renderActions && (
         <CsMessage.Footer>
-          <Button size="small" type="text" onClick={()=>patchDesk(conversationId,{edit:bubble.id})}>
-            {language==="en"?"Edit and branch":"编辑并分叉"}
+          <Button size="small" type="text" onClick={() => patchDesk(conversationId, {edit: bubble.id})}>
+            {language === "en" ? "Edit and branch" : "编辑并分叉"}
           </Button>
         </CsMessage.Footer>
       )}
@@ -372,15 +372,15 @@ export function ChatMessages({
   const scroller = useRef<HTMLDivElement>(null);
   const restoredConversation = useRef<string | undefined>(undefined);
   const anchorPrefix = useId();
-  const locate=useTasks(s=>conversationId?s.byId[conversationId]?.locate:undefined);
-  useEffect(()=>{
-    if(!locate||!conversationId||messagesLoading)return;
-    const target=document.getElementById(`${anchorPrefix}-${locate}`);
-    if(!target)return;
-    target.scrollIntoView?.({block:"center"});
-    target.animate?.([{outline:"2px solid var(--accent)"},{outline:"2px solid transparent"}],2400);
-    patchDesk(conversationId,{locate:undefined});
-  },[locate,conversationId,messagesLoading,anchorPrefix]);
+  const locate = useTasks((s) => (conversationId ? s.byId[conversationId]?.locate : undefined));
+  useEffect(() => {
+    if (!locate || !conversationId || messagesLoading) return;
+    const target = document.getElementById(`${anchorPrefix}-${locate}`);
+    if (!target) return;
+    target.scrollIntoView?.({block: "center"});
+    target.animate?.([{outline: "2px solid var(--accent)"}, {outline: "2px solid transparent"}], 2400);
+    patchDesk(conversationId, {locate: undefined});
+  }, [locate, conversationId, messagesLoading, anchorPrefix]);
   const jumpSpace = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [hasNewMessages, setHasNewMessages] = useState(false);

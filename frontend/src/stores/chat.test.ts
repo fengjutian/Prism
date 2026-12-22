@@ -50,6 +50,7 @@ vi.mock("../features/chat/transport/wsTransport", () => ({
 import type {Conversation, Message} from "../types";
 import type {StreamHandlers} from "../api";
 import {resetWsTransportCache, useChat} from "./chat";
+import {enqueue, deskFor, patchDesk} from "../features/chat/taskState";
 
 const conversation: Conversation = {
   id: "c1",
@@ -85,6 +86,49 @@ describe("chat store", () => {
     mocks.version.mockResolvedValue({ws_enabled: false});
     mocks.sendMessageOverWs.mockResolvedValue(undefined);
     mocks.conversation.mockResolvedValue(conversation);
+  });
+
+  it("runs queued tasks serially and attaches the acceptance checklist only to the intended message", async () => {
+    useChat.setState({conversation, input: "start"});
+    patchDesk("c1", {criteriaDraft: "verify totals\nverify format"});
+    const seen: string[] = [];
+    mocks.sendMessageStream.mockImplementation(async (_id, text, h: StreamHandlers) => {
+      seen.push(text);
+      if (seen.length === 1) {
+        enqueue("c1", "next", true);
+        enqueue("c1", "last", true);
+        useChat.getState().setInput("draft");
+      }
+      h.onCompleted?.({
+        run_id: "r",
+        user_message: {...userMessage, id: "u" + seen.length},
+        assistant_message: {...assistantMessage, id: "a" + seen.length},
+      });
+    });
+    await useChat.getState().send();
+    await vi.waitFor(() => expect(seen).toHaveLength(3));
+    expect(seen[0]).toContain("verify totals");
+    expect(seen.slice(1)).toEqual(["next", "last"]);
+    expect(useChat.getState().input).toBe("draft");
+    expect(deskFor("c1").queue).toEqual([]);
+    expect(deskFor("c1").criteria).toHaveLength(2);
+  });
+
+  it.each(["approval", "error", "switch"])("pauses queued work on %s", async (reason) => {
+    useChat.setState({conversation, input: "start"});
+    mocks.sendMessageStream.mockImplementationOnce(async (_id, _text, h: StreamHandlers) => {
+      enqueue("c1", "queued", true);
+      if (reason === "approval") h.onApprovalRequired?.("a", "ask_user_question");
+      else if (reason === "error") h.onError?.("model_timeout", "timeout");
+      else {
+        useChat.setState({conversation: {...conversation, id: "other"}});
+        h.onCompleted?.({run_id: "r", user_message: userMessage, assistant_message: assistantMessage});
+      }
+    });
+    await useChat.getState().send();
+    expect(deskFor("c1").paused).toBe(true);
+    expect(deskFor("c1").queue[0].text).toBe("queued");
+    expect(deskFor("other").queue).toHaveLength(0);
   });
 
   it("replays an incomplete stream without repeating the original request", async () => {
@@ -496,7 +540,4 @@ describe("chat store", () => {
 
     await useChat.getState().load("a1");
 
-    expect(useChat.getState().input).toBe("请帮我写一份调研报告");
-    expect(useChat.getState().pendingPrompt).toBe("");
-  });
-});
+    expect(useChat.getState().i

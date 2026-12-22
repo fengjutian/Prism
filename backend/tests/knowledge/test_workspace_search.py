@@ -4,6 +4,20 @@ from app.db.session import SessionLocal
 from app.models.entities import ToolArtifact
 
 
+def test_chat_search_is_agent_and_tenant_scoped(client, agent, conversation, tenant_key):
+    path = f"/api/v1/agents/{agent['id']}/messages/search"
+    client.post(f"/api/v1/conversations/{conversation['id']}/messages",json={"content":"核对 Budget 数据"})
+    hits = client.get(path, params={"q":"核"}).json()
+    assert hits and all(h["conversation_id"]==conversation["id"] for h in hits)
+    assert client.get(path,params={"q":"budget"}).json()
+    assert client.get(path,params={"q":"%"}).json()==[]
+    assert client.get(path,params={"q":"核","offset":25}).json()==[]
+    assert client.get(path,params={"q":"核","offset":-1}).status_code==422
+    assert client.get("/api/v1/agents/other/messages/search",params={"q":"核"}).json()==[]
+    headers = {"Authorization": f"Bearer {tenant_key('chat-search-other')}"}
+    assert client.get(path,params={"q":"核"},headers=headers).json()==[]
+
+
 def test_workspace_search_finds_agents_conversations_and_messages(client, agent, conversation):
     client.patch(f"/api/v1/agents/{agent['id']}", json={"name": "Budget agent"})
     base = f"/api/v1/conversations/{conversation['id']}"
