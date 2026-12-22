@@ -12,25 +12,54 @@
 }
 
 .chat-workspace.chat-focus {
-  position:fixed;
-  inset:0;
-  z-index:90;
-  width:100vw;
-  height:100dvh;
-  grid-template-columns:minmax(0,1fr);
-  background:var(--surface);
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  width: 100vw;
+  height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface);
 }
-.chat-workspace.chat-focus.with-canvas {grid-template-columns:minmax(0,1fr) minmax(300px,39%)}
-.chat-focus>.sessions,.chat-focus>.sessions-expand,
-.chat-reading :is(.run-activity,.stream-log,.reasoning-block,.chat-reply-tools,.chat-run-details,.chat-tab-strip) {display:none}
-.chat-reading .chat-message-list {line-height:1.8}
-.chat-actions [aria-pressed=true]{color:var(--accent)}
-.run-diff {overflow:auto;max-height:45vh;white-space:pre;font:12px/1.7 monospace}
-.run-diff span {display:block;min-width:max-content}
-.run-diff .added {background:rgba(35,180,97,.15)}
-.run-diff .removed {background:rgba(225,75,78,.15)}
-.run-diff .hunk {color:var(--accent)}
-.run-resources {display:flex;gap:8px;flex-wrap:wrap;color:var(--muted)}
+.chat-workspace.chat-focus.with-canvas {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 39%);
+}
+.chat-focus > .sessions,
+.chat-focus > .sessions-expand,
+.chat-reading
+  :is(.run-activity, .stream-log, .reasoning-block, .chat-reply-tools, .chat-run-details, .chat-tab-strip) {
+  display: none;
+}
+.chat-reading .chat-message-list {
+  line-height: 1.8;
+}
+.chat-actions [aria-pressed="true"] {
+  color: var(--accent);
+}
+.run-diff {
+  overflow: auto;
+  max-height: 45vh;
+  white-space: pre;
+  font: 12px / 1.7 monospace;
+}
+.run-diff span {
+  display: block;
+  min-width: max-content;
+}
+.run-diff .added {
+  background: rgba(35, 180, 97, 0.15);
+}
+.run-diff .removed {
+  background: rgba(225, 75, 78, 0.15);
+}
+.run-diff .hunk {
+  color: var(--accent);
+}
+.run-resources {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
 .chat-workspace.has-history {
   grid-template-columns: clamp(168px, 16%, 220px) minmax(0, 1fr);
 }

@@ -167,14 +167,16 @@ export function ChatPanel({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [canvas, setCanvas] = useState<string | null>(null);
   const canvasOpen = !!conversation && canvas === conversation.id;
-  const [focusMode,focusChat]=useState(false);
-  const [reading,readChat]=useState(false);
-  useEffect(()=>{
-    if(!focusMode)return;
-    function escape(event:KeyboardEvent){if(event.key==="Escape"&&!event.defaultPrevented)focusChat(false)}
-    window.addEventListener("keydown",escape);
-    return ()=>window.removeEventListener("keydown",escape);
-  },[focusMode]);
+  const [focusMode, focusChat] = useState(false);
+  const [reading, readChat] = useState(false);
+  useEffect(() => {
+    if (!focusMode) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) focusChat(false);
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [focusMode]);
   const [toolDrawerConversationId, setToolDrawerConversationId] = useState<string | null>(null);
   const [historyToolResults, setHistoryToolResults] = useState<ToolResultEntry[]>([]);
   const scrollPositions = useRef(new Map<string, number>());
@@ -489,7 +491,7 @@ export function ChatPanel({
   );
   return (
     <div
-      className={`chat-workspace${showSessions && !compact ? " has-history" : ""}${canvasOpen ? " with-canvas" : ""}${focusMode&&conversation?" chat-focus":""}${reading?" chat-reading":""}`}
+      className={`chat-workspace${showSessions && !compact ? " has-history" : ""}${canvasOpen ? " with-canvas" : ""}${focusMode && conversation ? " chat-focus" : ""}${reading ? " chat-reading" : ""}`}
     >
       {compact ? (
         <Drawer
@@ -644,8 +646,17 @@ export function ChatPanel({
                 </small>
               </div>
               <div className="chat-actions">
-                <Button size="small" aria-pressed={focusMode} title="Esc 退出专注" onClick={()=>focusChat(!focusMode)}>{focusMode?"退出专注":"专注"}</Button>
-                <Button size="small" aria-pressed={reading} onClick={()=>readChat(!reading)}>{reading?"退出阅读":"阅读"}</Button>
+                <Button
+                  size="small"
+                  aria-pressed={focusMode}
+                  title="Esc 退出专注"
+                  onClick={() => focusChat(!focusMode)}
+                >
+                  {focusMode ? "退出专注" : "专注"}
+                </Button>
+                <Button size="small" aria-pressed={reading} onClick={() => readChat(!reading)}>
+                  {reading ? "退出阅读" : "阅读"}
+                </Button>
                 <Button
                   size="small"
                   aria-pressed={canvasOpen}

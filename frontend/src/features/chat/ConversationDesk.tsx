@@ -4,7 +4,15 @@ import {request} from "../../api";
 import {useChat} from "../../stores/chat";
 import type {Conversation, Message} from "../../types";
 import {patchDesk} from "./taskState";
-type Controls = {temporary: boolean; excluded: string[]; calls: number; turns: number; seconds: number;test_script?:string;test_files?:string[]};
+type Controls = {
+  temporary: boolean;
+  excluded: string[];
+  calls: number;
+  turns: number;
+  seconds: number;
+  test_script?: string;
+  test_files?: string[];
+};
 type Action = "conflicts" | "coverage" | "reflect";
 export function reviewInput(kind: Action, rows: Message[], draft: string) {
   const last = rows.map((m) => m.role).lastIndexOf("assistant");
@@ -325,13 +333,47 @@ function Budget({
         </div>
       ))}
       <strong>修改后自动验收</strong>
-      <small>本会话修改后，使用隔离执行器运行 npm 脚本。检查失败时 AI 可修复再检查，最多自动检查 3 次。本地目录需编辑授权和 workspace.run_script 策略许可。</small>
-      <div className="chat-tools-nav">{["","test","check","build"].map(script=><Button size="small" key={script} type={(value.test_script??"")===script?"primary":"text"} onClick={()=>edit({...value,test_script:script})}>{script||"关闭"}</Button>)}</div>
-      {value.test_script&&<>
-        <small>验收文件，每行一个项目相对路径，必须包含 package.json（最多 128 个）。</small>
-        <Input.TextArea aria-label="验收文件" placeholder={"package.json\nsrc/index.js\ntest/index.js"} rows={5} value={(value.test_files??[]).join("\n")} onChange={e=>edit({...value,test_files:e.target.value.split("\n")})}/>
-      </>}
-      <Button disabled={disabled||!!value.test_script&&!value.test_files?.some(p=>p.trim()==="package.json")} onClick={() => apply({...value,test_files:value.test_script?Array.from(new Set(value.test_files?.map(p=>p.trim()).filter(Boolean))):[]})}>
+      <small>
+        本会话修改后，使用隔离执行器运行 npm 脚本。检查失败时 AI 可修复再检查，最多自动检查 3
+        次。本地目录需编辑授权和 workspace.run_script 策略许可。
+      </small>
+      <div className="chat-tools-nav">
+        {["", "test", "check", "build"].map((script) => (
+          <Button
+            size="small"
+            key={script}
+            type={(value.test_script ?? "") === script ? "primary" : "text"}
+            onClick={() => edit({...value, test_script: script})}
+          >
+            {script || "关闭"}
+          </Button>
+        ))}
+      </div>
+      {value.test_script && (
+        <>
+          <small>验收文件，每行一个项目相对路径，必须包含 package.json（最多 128 个）。</small>
+          <Input.TextArea
+            aria-label="验收文件"
+            placeholder={"package.json\nsrc/index.js\ntest/index.js"}
+            rows={5}
+            value={(value.test_files ?? []).join("\n")}
+            onChange={(e) => edit({...value, test_files: e.target.value.split("\n")})}
+          />
+        </>
+      )}
+      <Button
+        disabled={
+          disabled || (!!value.test_script && !value.test_files?.some((p) => p.trim() === "package.json"))
+        }
+        onClick={() =>
+          apply({
+            ...value,
+            test_files: value.test_script
+              ? Array.from(new Set(value.test_files?.map((p) => p.trim()).filter(Boolean)))
+              : [],
+          })
+        }
+      >
         保存预算
       </Button>
     </section>

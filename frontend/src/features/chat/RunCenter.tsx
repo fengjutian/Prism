@@ -5,6 +5,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import type {Conversation, Run, RunEvent, ToolInvocation} from "../../types";
 import {notificationsKey} from "./taskState";
 import {RunSnapshots} from "./RunSnapshots";
+import {RunDelivery} from "./RunDelivery";
 import {useChat} from "../../stores/chat";
 
 type Gate = {state: "running" | "pausing" | "paused" | "recoverable"};
@@ -289,6 +290,7 @@ function Timeline({run, en}: {run: Run; en: boolean}) {
         <small>{en ? "Loading…" : "加载中…"}</small>
       ) : (
         <>
+          <RunDelivery run={run} events={events} calls={calls} truncated={truncated} />
           {truncated && <small>{en ? "Partial history" : "记录较多，仅展示部分轨迹和工具调用。"}</small>}
           {(files.length > 0 || checks.length > 0 || changes > 0 || reflections > 0) && (
             <section className="chat-tools-row">
@@ -424,6 +426,9 @@ export function RunCenter({
   const [selected, select] = useState("");
   const [error, setError] = useState("");
   const [active, setActive] = useState(false);
+  const [allAgents, scope] = useState(false);
+  const [offset, page] = useState(0);
+  const [total, count] = useState(0);
   const [revision, refresh] = useState(0);
   const [enabled, enable] = useState(() => {
     try {
@@ -444,9 +449,15 @@ export function RunCenter({
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       try {
-        const result = await api.runs({agent_id: agent, limit: 50, ...(active ? {status: "running"} : {})});
+        const result = await api.runs({
+          ...(allAgents ? {} : {agent_id: agent}),
+          offset,
+          limit: 50,
+          ...(active ? {status: "running"} : {}),
+        });
         if (valid) {
-          setItems(result.items.filter((r) => r.conversation_id));
+          setItems(result.items);
+          count(result.total);
           setError("");
         }
       } catch (e) {
@@ -460,7 +471,7 @@ export function RunCenter({
       valid = false;
       clearTimeout(timer);
     };
-  }, [agent, active, revision]);
+  }, [agent, active, revision, allAgents, offset]);
   async function toggle() {
     try {
       if (!enabled && (await Notification.requestPermission()) !== "granted") {
@@ -479,8 +490,21 @@ export function RunCenter({
       <div className="chat-tools-nav">
         <Button
           size="small"
+          aria-pressed={allAgents}
+          onClick={() => {
+            scope(!allAgents);
+            select("");
+            page(0);
+            setItems([]);
+          }}
+        >
+          {allAgents ? "返回当前 Agent" : "全部 Agent"}
+        </Button>
+        <Button
+          size="small"
           onClick={() => {
             setActive(!active);
+            page(0);
             select("");
           }}
         >
@@ -505,7 +529,7 @@ export function RunCenter({
       {run ? (
         <>
           <Button onClick={() => select("")}>{en ? "Back to list" : "返回任务列表"}</Button>
-          {run.conversation_id !== conversation.id && (
+          {run.conversation_id && run.conversation_id !== conversation.id && (
             <Button onClick={() => void navigate(run.conversation_id ?? "")}>
               {en ? "Open conversation" : "打开所属会话"}
             </Button>
@@ -514,11 +538,17 @@ export function RunCenter({
         </>
       ) : (
         <>
-          <small>
-            {en
-              ? "Latest 50 agent runs. Select one to inspect the trace."
-              : "当前 Agent 最近 50 次运行。点击任务查看轨迹与复盘。"}
-          </small>
+          <div className="chat-tools-nav">
+            <strong>
+              {allAgents ? "全部 Agent" : "当前 Agent"} · {total} 次运行
+            </strong>
+            <Button size="small" disabled={!offset} onClick={() => page(Math.max(0, offset - 50))}>
+              上一页
+            </Button>
+            <Button size="small" disabled={offset + 50 >= total} onClick={() => page(offset + 50)}>
+              下一页
+            </Button>
+          </div>
           {!items.length && <small>{en ? "No runs" : "暂无任务"}</small>}
           {items.map((r) => (
             <div key={r.id} className="chat-tools-row">
@@ -526,13 +556,20 @@ export function RunCenter({
                 {(
                   conversations.find((c) => c.id === r.conversation_id)?.title ??
                   r.conversation_id ??
-                  ""
+                  r.id
                 ).slice(0, 35)}
               </Button>
               <p>
                 {r.status} · {new Date(r.started_at).toLocaleString()} · {r.tool_calls}{" "}
                 {en ? "calls" : "次工具调用"}
               </p>
+              <small>
+                {allAgents ? "Agent " + (r.agent_id ?? "系统") + " · " : ""}
+                {r.model} · {r.iterations} 轮 ·{" "}
+                {r.prompt_tokens != null && r.completion_tokens != null
+                  ? r.prompt_tokens + r.completion_tokens + " Token"
+                  : "用量待统计"}
+              </small>
               {r.error_code && <small>{r.error_code}</small>}
             </div>
           ))}

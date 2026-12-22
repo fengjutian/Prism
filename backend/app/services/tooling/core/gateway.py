@@ -893,7 +893,12 @@ class ToolGateway:
             invocation.error_code = exc.code
             invocation.error_message = exc.message
             invocation.finished_at = now_utc()
-            if receipt and exc.code in {ErrorCode.CONFLICT,ErrorCode.VALIDATION_ERROR,ErrorCode.POLICY_DENIED,ErrorCode.NOT_FOUND}:
+            if receipt and exc.code in {
+                ErrorCode.CONFLICT,
+                ErrorCode.VALIDATION_ERROR,
+                ErrorCode.POLICY_DENIED,
+                ErrorCode.NOT_FOUND,
+            }:
                 self._db.delete(receipt)
             audit.record(
                 action="tool.execute.failed",

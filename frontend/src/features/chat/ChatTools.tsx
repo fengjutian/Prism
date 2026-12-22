@@ -288,8 +288,17 @@ export function ChatTools({
       setWorking(false);
     }
   }
-  async function navigate(cid: string, mid?: string) {
+  async function navigate(cid: string, mid?: string, across = false) {
     const target = await api.conversation(cid);
+    if (across && target.agent_id !== conversation.agent_id) {
+      const {useWorkspace} = await import("../../stores/workspace");
+      if (useChat.getState().conversation?.id !== id) return;
+      if (!useWorkspace.getState().agents.some((a) => a.id === target.agent_id))
+        throw new Error("当前工作区不可切换到该 Agent");
+      useWorkspace.getState().setActive(target.agent_id);
+      await useChat.getState().load(target.agent_id, target);
+      return;
+    }
     if (useChat.getState().conversation?.id !== id || target.agent_id !== conversation.agent_id) return;
     if (cid !== id) await useChat.getState().open(target);
     const state = useChat.getState();
@@ -438,7 +447,10 @@ export function ChatTools({
             />
           )}
           {page === "runs" && (
-            <RunCenter conversation={conversation} navigate={(cid) => perform(() => navigate(cid))} />
+            <RunCenter
+              conversation={conversation}
+              navigate={(cid) => perform(() => navigate(cid, undefined, true))}
+            />
           )}
           {page === "search" && (
             <>

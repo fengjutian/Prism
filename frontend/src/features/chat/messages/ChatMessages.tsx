@@ -173,7 +173,7 @@ export function ReasoningBlock({text, streaming = false}: {text: string; streami
 export function StreamLogBlock({logs}: {logs: readonly string[]}) {
   const {t} = usePreferences();
   return (
-    <Collapsible className="stream-log" defaultOpen={logs.length<=2}>
+    <Collapsible className="stream-log" defaultOpen={logs.length <= 2}>
       <CollapsibleTrigger>{t("执行日志")}</CollapsibleTrigger>
       <CollapsibleContent className="stream-log-body">
         {logs.map((entry, index) => {
@@ -204,21 +204,26 @@ function RunActivity({tools, logs}: {tools: readonly string[]; logs: readonly st
   if (!recent.length && !logs.length) return null;
   return (
     <section className="run-activity" aria-label={t("运行过程")}>
-      <Collapsible defaultOpen={recent.some(entry=>/fail|error|denied/i.test(entry.status))}>
-      <CollapsibleTrigger><strong className="run-activity-title">{t("运行过程")} · {tools.length} 条动态 · {logs.length} 条日志 · {recent.at(-1)?.tool} {recent.at(-1)?.status}</strong></CollapsibleTrigger>
-      <CollapsibleContent keepMounted>
-      {recent.length > 0 && (
-        <ol className="run-activity-tools">
-          {recent.map((entry) => (
-            <li key={entry.tool}>
-              <span>{entry.tool}</span>
-              <span className={`run-activity-status status-${entry.status}`}>{entry.status}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      {logs.length > 0 && <StreamLogBlock logs={logs} />}
-      </CollapsibleContent>
+      <Collapsible defaultOpen={recent.some((entry) => /fail|error|denied/i.test(entry.status))}>
+        <CollapsibleTrigger>
+          <strong className="run-activity-title">
+            {t("运行过程")} · {tools.length} 条动态 · {logs.length} 条日志 · {recent.at(-1)?.tool}{" "}
+            {recent.at(-1)?.status}
+          </strong>
+        </CollapsibleTrigger>
+        <CollapsibleContent keepMounted>
+          {recent.length > 0 && (
+            <ol className="run-activity-tools">
+              {recent.map((entry) => (
+                <li key={entry.tool}>
+                  <span>{entry.tool}</span>
+                  <span className={`run-activity-status status-${entry.status}`}>{entry.status}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {logs.length > 0 && <StreamLogBlock logs={logs} />}
+        </CollapsibleContent>
       </Collapsible>
     </section>
   );
