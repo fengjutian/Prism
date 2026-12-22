@@ -3,6 +3,8 @@
 import asyncio
 import json
 
+import pytest
+
 from app.core.config import settings
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.agents.agent_runtime import max_iterations_message
@@ -45,18 +47,22 @@ def _send(client, conversation, text: str = "帮我回显一下"):
     )
 
 
-def test_tool_only_fallback_fails_run(client, conversation, monkeypatch):
+@pytest.mark.parametrize(
+    ("reason", "hint"),
+    [("unavailable", "检查工具"), ("denied", "受限"), ("probe_limit", "先完成哪一步"), ("", "工具状态")],
+)
+def test_tool_only_fallback_fails_run(client, conversation, monkeypatch, reason, hint):
     from app.db.session import SessionLocal
     from app.models.entities import Run
     from app.services.agents import agent_harness
     from app.services.agents.capability_plan import CapabilityPlan
 
-    plan = CapabilityPlan(phase="fallback", reason="unavailable")
+    plan = CapabilityPlan(phase="fallback", reason=reason)
     monkeypatch.setattr(agent_harness, "CapabilityPlan", lambda: plan)
     _use(monkeypatch, ScriptedProvider([_echo_call("ignored")]))
     response = _send(client, conversation)
     assert response.status_code == 422, response.text
-    assert "多次查询的工具不可用" in response.text
+    assert "任务未完成" in response.text and hint in response.text
     with SessionLocal() as db:
         run = db.query(Run).filter_by(conversation_id=conversation["id"]).one()
         assert run.status == "failed"

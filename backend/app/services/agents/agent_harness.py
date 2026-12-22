@@ -177,15 +177,26 @@ class _ModelPort:
                     reply = event.reply
                     if plan.phase == "fallback" and reply.tool_calls:
                         if not reply.text.strip():
-                            reason = {
-                                "denied": "工具调用被拒绝",
-                                "unavailable": "多次查询的工具不可用",
-                                "probe_limit": "工具查询次数已达上限",
-                            }.get(plan.reason, "本轮没有可用工具")
+                            message = {
+                                "denied": (
+                                    "任务未完成。这次操作没有获得授权。"
+                                    "请点击「检查工具」，查看哪些工具受限以及原因。"
+                                ),
+                                "unavailable": (
+                                    "任务未完成。我没找到能完成下一步的工具。"
+                                    "请点击「检查工具」确认所需工具是否可用，或让我先整理已有进展。"
+                                ),
+                                "probe_limit": (
+                                    "任务未完成。我尝试了几次，仍没找到合适的工具。"
+                                    "你可以告诉我想先完成哪一步，我再单独试试。"
+                                ),
+                            }.get(
+                                plan.reason,
+                                "任务未完成。当前没有可用的工具，请点击「检查工具」查看工具状态。",
+                            )
                             raise AppError(
                                 ErrorCode.TOOL_EXECUTION_FAILED,
-                                f"{reason}，已切换到纯文本回复。模型仍请求调用工具，未返回正文，任务未完成。"
-                                "请在「检查工具」中核对可用工具和授权。",
+                                message,
                                 status_code=422,
                             )
                         reply = replace(reply, tool_calls=())
