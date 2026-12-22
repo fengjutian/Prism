@@ -257,6 +257,10 @@ function Timeline({run, en}: {run: Run; en: boolean}) {
   }, [index, playing, events.length]);
   const event = events[index];
   const report = reviewFailure(run, calls, en);
+  const files = events.filter((e) => e.type === "artifact.validation");
+  const checks = events.filter((e) => e.type === "task.validation");
+  const changes = events.filter((e) => e.type === "task.replan").length;
+  const reflections = events.filter((e) => e.type === "task.reflection").length;
   const failed = run.status === "failed" || report.failures > 0;
   return (
     <>
@@ -274,6 +278,35 @@ function Timeline({run, en}: {run: Run; en: boolean}) {
       ) : (
         <>
           {truncated && <small>{en ? "Partial history" : "记录较多，仅展示部分轨迹和工具调用。"}</small>}
+          {(files.length > 0 || checks.length > 0 || changes > 0 || reflections > 0) && (
+            <section className="chat-tools-row">
+              <strong>{en ? "Execution review" : "执行复核"}</strong>
+              <p>
+                {en ? "Replans requested" : "请求重规划"} {changes} ·{" "}
+                {en ? "Claims challenged" : "成功声明复核"} {reflections}
+              </p>
+              {checks.length > 0 && (
+                <p>
+                  {en ? "Tool checks passed" : "工具检查通过"}{" "}
+                  {checks.filter((e) => e.payload.passed === true).length}/{checks.length}
+                </p>
+              )}
+              {files.length > 0 && (
+                <p>
+                  {en ? "File integrity verified" : "文件完整性通过"}{" "}
+                  {files.filter((e) => e.payload.status === "verified").length}/
+                  {files.filter((e) => e.payload.status !== "partial").length}
+                </p>
+              )}
+              {files
+                .filter((e) => e.payload.status !== "verified")
+                .map((e) => (
+                  <small key={e.id}>
+                    {String(e.payload.artifact_id ?? "")} · {String(e.payload.status)}{" "}
+                  </small>
+                ))}
+            </section>
+          )}
           {failed && (
             <section className="chat-tools-row">
               <strong>{en ? "Failure review" : "失败复盘"}</strong>

@@ -80,6 +80,14 @@ class ConnectorEntry:
     hosted: bool = False
     # 少数厂商要求在授权 URL 上额外带参数（如 Atlassian 的 audience / prompt）
     extra_authorize_params: tuple[tuple[str, str], ...] = field(default_factory=tuple)
+    # 固定附加请求头（如部分厂商要求的 X-Skill-Version）
+    extra_headers: tuple[tuple[str, str], ...] = field(default_factory=tuple)
+    # 凭证位置：默认放 header；少数厂商放在 query（如滴滴 key=...）
+    token_query_param: str = ""
+    # 哪个凭证字段作为令牌；空表示优先 token，其次第一个字段
+    token_credential: str = ""
+    # 把其他凭证字段注入 query 参数（query 参数名 -> 凭证字段名，如乐享 company_from）
+    query_params_from_credentials: tuple[tuple[str, str], ...] = field(default_factory=tuple)
     credential_fields: tuple[CredentialField, ...] = field(default_factory=tuple)
 
     def display_name(self, locale: str = "zh") -> str:
@@ -150,6 +158,15 @@ def _parse_credentials(item: dict[str, Any], *, where: str) -> tuple[CredentialF
     return tuple(fields)
 
 
+def _parse_pairs(item: dict[str, Any], key: str, *, where: str) -> tuple[tuple[str, str], ...]:
+    raw = item.get(key)
+    if raw is None:
+        return ()
+    if not isinstance(raw, dict):
+        raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器目录 {where} 的 {key} 不是对象")
+    return tuple((str(name), str(value)) for name, value in raw.items())
+
+
 def _parse_entry(item: Any) -> ConnectorEntry:
     if not isinstance(item, dict):
         raise AppError(ErrorCode.INTERNAL_ERROR, "连接器目录里有一条不是对象")
@@ -177,24 +194,34 @@ def _parse_entry(item: Any) -> ConnectorEntry:
                 f"连接器 {kind} 的 mcp_url 必须是 http(s) 绝对地址（当前 {mcp_url!r}）",
             )
     header_name = str(item.get("header_name") or "").strip()
-    if auth_kind in {AUTH_API_KEY, AUTH_PERSONAL_TOKEN} and not header_name:
-        # 非 OAuth 的授权方式必须说明「凭证放进哪个请求头」，否则凭证无处安放。
+    token_query_param = str(item.get("token_query_param") or "").strip()
+    if auth_kind in {AUTH_API_KEY, AUTH_PERSONAL_TOKEN} and not header_name and not token_query_param:
+        # 非 OAuth 的授权方式必须说明凭证放在请求头还是 query，否则凭证无处安放。
         raise AppError(
             ErrorCode.INTERNAL_ERROR,
-            f"连接器 {kind} 的 auth_kind={auth_kind} 但没有 header_name",
+            f"连接器 {kind} 的 auth_kind={auth_kind} 但没有 header_name 或 token_query_param",
         )
     authorize_url = str(item.get("authorize_url") or "").strip()
     token_url = str(item.get("token_url") or "").strip()
     token_auth_style = str(item.get("token_auth_style") or "post").strip()
+    oauth_discovery = bool(item.get("oauth_discovery", False))
+    oauth_issuer = str(item.get("oauth_issuer") or "").strip()
+    oauth_resource = str(item.get("oauth_resource") or "").strip()
     if auth_kind == AUTH_OAUTH2:
-        # OAuth 连接器没有端点就没法发起授权：在加载期就拒绝，别等到用户点「连接」。
-        for name, value in (("authorize_url", authorize_url), ("token_url", token_url)):
-            parsed_endpoint = urlparse(value)
-            if parsed_endpoint.scheme not in {"http", "https"} or not parsed_endpoint.netloc:
-                raise AppError(
-                    ErrorCode.INTERNAL_ERROR,
-                    f"连接器 {kind} 是 oauth2，但 {name} 不是 http(s) 绝对地址",
-                )
+        # 显式端点要自洽；只开 discovery 的条目可以没有端点，运行时再发现。
+        if authorize_url or token_url:
+            for name, value in (("authorize_url", authorize_url), ("token_url", token_url)):
+                parsed_endpoint = urlparse(value)
+                if parsed_endpoint.scheme not in {"http", "https"} or not parsed_endpoint.netloc:
+                    raise AppError(
+                        ErrorCode.INTERNAL_ERROR,
+                        f"连接器 {kind} 是 oauth2，但 {name} 不是 http(s) 绝对地址",
+                    )
+        elif not oauth_discovery:
+            raise AppError(
+                ErrorCode.INTERNAL_ERROR,
+                f"连接器 {kind} 是 oauth2，既没有 authorize_url / token_url，也没有开启 oauth_discovery",
+            )
         if token_auth_style not in {"post", "basic"}:
             raise AppError(
                 ErrorCode.INTERNAL_ERROR,
@@ -213,17 +240,19 @@ def _parse_entry(item: Any) -> ConnectorEntry:
         icon=str(item.get("icon") or "plug"),
         header_name=header_name,
         header_prefix=str(item.get("header_prefix") or ""),
+        token_query_param=token_query_param,
+        token_credential=str(item.get("token_credential") or "").strip(),
         authorize_url=authorize_url,
         token_url=token_url,
         token_auth_style=token_auth_style,
         default_scopes=str(item.get("default_scopes") or ""),
-        oauth_discovery=bool(item.get("oauth_discovery", False)),
-        oauth_issuer=str(item.get("oauth_issuer") or "").strip(),
-        oauth_resource=str(item.get("oauth_resource") or "").strip(),
+        oauth_discovery=oauth_discovery,
+        oauth_issuer=oauth_issuer,
+        oauth_resource=oauth_resource,
         hosted=hosted,
-        extra_authorize_params=tuple(
-            (str(key), str(value)) for key, value in dict(item.get("extra_authorize_params") or {}).items()
-        ),
+        extra_authorize_params=_parse_pairs(item, "extra_authorize_params", where=kind),
+        extra_headers=_parse_pairs(item, "extra_headers", where=kind),
+        query_params_from_credentials=_parse_pairs(item, "query_params_from_credentials", where=kind),
         credential_fields=_parse_credentials(item, where=kind),
     )
 

@@ -74,6 +74,7 @@ from app.services.agents.run_tool_execution import assistant_tool_call_message, 
 from app.services.agents.run_tools import directory_messages, moderated_tool_result_message
 from app.services.agents.task_assist import assess_criteria, criteria_count, guide_task, retry_stream
 from app.services.agents.task_recovery import invalidate, snapshot
+from app.services.agents.task_review import observe, reflect, review_turn
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails
 from app.services.governance.approvals import ApprovalRequired
@@ -139,6 +140,7 @@ class _ModelPort:
         messages = plan.guide(messages, names)
         work = self._ctx.data.setdefault("work_check", WorkCheck())
         messages = guide_task(messages, names, state, work, turn)
+        messages = await review_turn(self._db, state, self._ctx, messages, names)
         if work.outstanding:
             messages[0]["content"] += "\n" + work.instruction()
         deferred = {spec["function"]["name"] for spec in state.deferred_specs}
@@ -165,7 +167,10 @@ class _ModelPort:
         reviewer = reviewer_for(state.agent.id)
         fallback = plan.phase == "fallback"
         criteria = criteria_count(state.user_message.content)
-        buffer_output = self._check_output or bool(reviewer) or fallback or work.outstanding or bool(criteria)
+        review = bool(self._ctx.data.get("replan") or self._ctx.data.get("unverified"))
+        buffer_output = (
+            self._check_output or bool(reviewer) or fallback or work.outstanding or bool(criteria) or review
+        )
         buffered: list[str] = []
         buffered_reasoning: list[str] = []
         with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
@@ -196,6 +201,9 @@ class _ModelPort:
                         yield ModelReasoningDelta(event.text)
                 elif isinstance(event, StreamDone):
                     reply = event.reply
+                    conflict = not reply.tool_calls and reflect(reply.text, self._ctx.data)
+                    if conflict:
+                        state.recorder.event("task.reflection", iteration=turn, reason="unsupported_success")
                     missing = False
                     if criteria and not reply.tool_calls:
                         assessment = assess_criteria(reply.text, criteria)
@@ -203,6 +211,7 @@ class _ModelPort:
                         missing = assessment["reported"] < criteria
                     if not reply.tool_calls and (
                         work.conflicts(reply.text)
+                        or conflict
                         or (
                             (work.failed_checks or missing)
                             and not work.corrected
@@ -236,6 +245,11 @@ class _ModelPort:
                                 f"尚未通过的检查 {len(work.failed_checks)} 项。"
                             ),
                         )
+                        if conflict:
+                            reply = replace(
+                                reply,
+                                text="执行或文件校验仍有未确认项，无法确认全部完成。请查看任务轨迹中的失败记录和交付文件。",
+                            )
                         buffered.append(reply.text)
                     if fallback:
                         # A text-only final turn cannot carry out promised follow-up work.
@@ -406,6 +420,7 @@ class _Hooks(Hooks):
         self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome
     ) -> HarnessOutcome:
         ctx.data["work_check"].record(call, outcome)
+        observe(ctx, call, outcome, self._state.recorder)
         if call.name == "write_todos" and outcome.status == "succeeded" and isinstance(outcome.result, dict):
             todos = outcome.result.get("todos")
             if isinstance(todos, list):
@@ -498,6 +513,13 @@ class _Hooks(Hooks):
         await attach_workspace_images(self._db, self._state, raw, iteration=ctx.turn)
 
     async def on_finish(self, ctx: RunContext, result: Any) -> None:
+        if strategy := ctx.data.get("strategy"):
+            self._state.recorder.event(
+                "task.strategy",
+                intent=ctx.data["profile"]["intent"],
+                successful=[n for n, passed in strategy.items() if passed],
+                failed=[n for n, passed in strategy.items() if not passed],
+            )
         work = ctx.data.get("work_check")
         if work and (
             work.failed_checks or work.open_steps or work.corrected or work.blocked or ctx.data.get("planned")

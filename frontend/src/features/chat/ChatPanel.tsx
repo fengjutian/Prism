@@ -69,6 +69,8 @@ import "./slash/slash-card.css";
 import "./history/conversation-history.css";
 import "./messages/streamlog.css";
 import "./chat-workspace.css";
+import {ChatCanvas, SmartTask} from "./SmartTask";
+import "./smart-task.css";
 
 interface ChatPanelProps {
   activeAgent: Agent | null;
@@ -159,6 +161,8 @@ export function ChatPanel({
   const [sessionsCollapsed, setSessionsCollapsed] = useState(true);
   const compact = Grid.useBreakpoint().md === false;
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [canvas, setCanvas] = useState<string | null>(null);
+  const canvasOpen = !!conversation && canvas === conversation.id;
   const [toolDrawerConversationId, setToolDrawerConversationId] = useState<string | null>(null);
   const [historyToolResults, setHistoryToolResults] = useState<ToolResultEntry[]>([]);
   const scrollPositions = useRef(new Map<string, number>());
@@ -472,7 +476,9 @@ export function ChatPanel({
     </section>
   );
   return (
-    <div className={`chat-workspace${showSessions && !compact ? " has-history" : ""}`}>
+    <div
+      className={`chat-workspace${showSessions && !compact ? " has-history" : ""}${canvasOpen ? " with-canvas" : ""}`}
+    >
       {compact ? (
         <Drawer
           placement="left"
@@ -546,6 +552,17 @@ export function ChatPanel({
                 </div>
               )}
             </div>
+            {activeAgent && (
+              <SmartTask
+                active={activeAgent.id}
+                input={input}
+                mode={mode}
+                disabled={busy || preparing}
+                changeMode={changeMode}
+                changeModel={changeDraftModel}
+                messages={[]}
+              />
+            )}
             {activeAgent ? (
               <ChatComposer
                 key={activeAgent.id}
@@ -615,6 +632,13 @@ export function ChatPanel({
                 </small>
               </div>
               <div className="chat-actions">
+                <Button
+                  size="small"
+                  aria-pressed={canvasOpen}
+                  onClick={() => setCanvas(canvasOpen ? null : conversation.id)}
+                >
+                  画布
+                </Button>
                 <ChatTools
                   key={conversation.id}
                   conversation={conversation}
@@ -885,6 +909,19 @@ export function ChatPanel({
             </ChatMessages>
             {activeRun && <PauseControl key={activeRun.id} id={conversation.id} runId={activeRun.id} />}
             {!busy && <PromptPreflight conversation={conversation} input={input} />}
+            {!busy && (
+              <SmartTask
+                key={conversation.id}
+                conversation={conversation}
+                active={conversation.agent_id}
+                input={input}
+                mode={mode}
+                disabled={preparing || messagesLoading || messagesFailed}
+                changeMode={changeMode}
+                changeModel={changeModel}
+                messages={messages}
+              />
+            )}
             {activeRun && <RunWatch key={activeRun.id} runId={activeRun.id} />}
             <RunControls key={conversation.id} id={conversation.id} tools={toolResults} />
             <ConversationApprovals
@@ -981,6 +1018,11 @@ export function ChatPanel({
           </>
         )}
       </section>
+      {conversation && (
+        <div className="canvas-slot" hidden={!canvasOpen}>
+          <ChatCanvas key={conversation.id} messages={messages} close={() => setCanvas(null)} />
+        </div>
+      )}
     </div>
   );
 }

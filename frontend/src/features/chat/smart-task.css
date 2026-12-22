@@ -1,0 +1,49 @@
+.smart-task {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 12px;
+  color: var(--muted);
+}
+.chat-workspace.with-canvas {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 39%);
+}
+.chat-workspace.has-history.with-canvas {
+  grid-template-columns: clamp(168px, 16%, 220px) minmax(0, 1fr) minmax(300px, 36%);
+}
+.canvas-slot {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface, Canvas);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.chat-canvas {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+.chat-canvas .smart-task {
+  padding: 0;
+  justify-content: space-between;
+}
+.chat-canvas textarea {
+  line-height: 1.65;
+  min-height: 50vh;
+  resize: vertical;
+}
+@media (max-width: 1000px) {
+  .chat-workspace.with-canvas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chat-workspace.has-history.with-canvas {
+    grid-template-columns: 168px minmax(0, 1fr);
+  }
+  .chat-workspace.with-canvas .canvas-slot {
+    position: absolute;
+    inset: 0;
+    z-index: 12;
+  }
+}
