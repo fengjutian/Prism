@@ -1,0 +1,189 @@
+import {Button, Drawer} from "@prism/ui";
+import {Children, type ReactNode, useEffect, useRef, useState} from "react";
+import {isTauri} from "../../desktop/runtime";
+import {useUi} from "../../stores/ui";
+import "./toolbar.css";
+
+const names = [
+  "专注",
+  "阅读",
+  "画布",
+  "对话工具",
+  "运行状态",
+  "新建会话",
+  "Agent 信息",
+  "检查工具",
+  "建议标题",
+  "产物",
+  "历史",
+  "分叉",
+  "提炼记忆",
+  "全屏",
+];
+const defaultOrder = [5, 3, 4, 2, 0, 1, 13, 9, 10, 6, 7, 8, 11, 12];
+const defaults = {order: defaultOrder, hidden: [] as number[], sessions: 240, canvas: 39, editor: 0};
+function load(key: string) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (
+      saved &&
+      Array.isArray(saved.hidden) &&
+      Array.isArray(saved.order) &&
+      saved.order.length === names.length &&
+      defaultOrder.every((i) => saved.order.includes(i))
+    )
+      return {...defaults, ...saved} as typeof defaults;
+  } catch {}
+  return defaults;
+}
+export function ChatToolbar({owner, children}: {owner?: string; children: ReactNode}) {
+  const key = "prism:layout:" + owner;
+  const [prefs, set] = useState(() => load(key));
+  const [open, settings] = useState(false);
+  const [more, expand] = useState(false);
+  const [width, measure] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const [full, fullscreen] = useState(false);
+  async function toggle() {
+    try {
+      if (isTauri()) {
+        const {getCurrentWindow} = await import("@tauri-apps/api/window");
+        const win = getCurrentWindow();
+        await win.setFullscreen(!(await win.isFullscreen()));
+        fullscreen(await win.isFullscreen());
+      } else if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch (e) {
+      useUi.getState().setError(String(e));
+    }
+  }
+  useEffect(() => {
+    const head = root.current?.parentElement;
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver((entries) => measure(entries[0]?.contentRect.width ?? 0));
+    if (head) observer?.observe(head);
+    function sync() {
+      fullscreen(!!document.fullscreenElement);
+    }
+    document.addEventListener("fullscreenchange", sync);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("fullscreenchange", sync);
+    };
+  }, []);
+  useEffect(() => {
+    const parent = root.current?.closest<HTMLElement>(".chat-workspace");
+    if (!parent) return;
+    parent.style.setProperty("--session-size", prefs.sessions + "px");
+    parent.style.setProperty("--canvas-size", prefs.canvas + "%");
+    if (prefs.editor) parent.style.setProperty("--editor-size", prefs.editor + "px");
+    else parent.style.removeProperty("--editor-size");
+    return () => {
+      for (const name of ["--session-size", "--canvas-size", "--editor-size"])
+        parent.style.removeProperty(name);
+    };
+  }, [prefs]);
+  function save(next: typeof prefs) {
+    set(next);
+    try {
+      if (owner) localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      useUi.getState().setNotice("当前布局仅在本次使用中生效");
+    }
+  }
+  const nodes: ReactNode[] = [];
+  Children.forEach(children, (node) => nodes.push(node));
+  nodes.push(
+    <Button size="small" aria-pressed={full} onClick={() => void toggle()}>
+      {full ? "退出全屏" : "全屏"}
+    </Button>,
+  );
+  const order = prefs.order.filter((i) => !!nodes[i] && !prefs.hidden.includes(i));
+  const count = width ? Math.max(1, Math.floor((width - 340) / 110)) : 6;
+  return (
+    <div ref={root} className="chat-actions flexible-actions">
+      {nodes.map((node, i) => (
+        <div
+          key={names[i]}
+          style={{order: order.indexOf(i)}}
+          hidden={!order.includes(i) || (!more && order.indexOf(i) >= count)}
+        >
+          {node}
+        </div>
+      ))}
+      {order.length > count && (
+        <Button style={{order: 20}} size="small" aria-expanded={more} onClick={() => expand(!more)}>
+          {more ? "收起" : "更多 · " + (order.length - count)}
+        </Button>
+      )}
+      <Button size="small" style={{order: 21}} onClick={() => settings(true)}>
+        布局
+      </Button>
+      <Drawer title="对话布局与工具栏" open={open} onClose={() => settings(false)}>
+        <div className="chat-tools">
+          {(["sessions", "canvas", "editor"] as const).map((k, i) => {
+            const min = [170, 26, 0][i],
+              max = [420, 65, 360][i],
+              step = [20, 3, 40][i];
+            return (
+              <div className="layout-item" key={k}>
+                <strong>{["会话栏宽度", "画布比例", "输入框高度"][i]}</strong>
+                <Button
+                  size="small"
+                  disabled={prefs[k] <= min}
+                  onClick={() => save({...prefs, [k]: Math.max(min, prefs[k] - step)})}
+                >
+                  −
+                </Button>
+                <span>{prefs[k] ? prefs[k] + (i === 1 ? "%" : "px") : "自动"}</span>
+                <Button
+                  size="small"
+                  disabled={prefs[k] >= max}
+                  onClick={() => save({...prefs, [k]: Math.min(max, prefs[k] + step)})}
+                >
+                  ＋
+                </Button>
+              </div>
+            );
+          })}
+          <small>排在前面的工具优先显示，空间不足时其余工具移到“更多”。</small>
+          {prefs.order.map((id, i) => {
+            const hidden = prefs.hidden.includes(id);
+            function move(delta: number) {
+              const list = [...prefs.order];
+              list.splice(i, 1);
+              list.splice(i + delta, 0, id);
+              save({...prefs, order: list});
+            }
+            return (
+              <div key={id} className="layout-item">
+                <span>{names[id]}</span>
+                <Button size="small" disabled={!i} onClick={() => move(-1)}>
+                  上移
+                </Button>
+                <Button size="small" disabled={i === names.length - 1} onClick={() => move(1)}>
+                  下移
+                </Button>
+                <Button
+                  size="small"
+                  aria-pressed={!hidden}
+                  onClick={() =>
+                    save({
+                      ...prefs,
+                      hidden: hidden ? prefs.hidden.filter((n) => n !== id) : [...prefs.hidden, id],
+                    })
+                  }
+                >
+                  {hidden ? "显示" : "隐藏"}
+                </Button>
+              </div>
+            );
+          })}
+          <Button onClick={() => save(defaults)}>恢复默认布局</Button>
+        </div>
+      </Drawer>
+    </div>
+  );
+}

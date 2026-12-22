@@ -64,6 +64,7 @@ from app.services.agents.agent_runtime import (
 )
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.chat_control import WorkCheck, accept_steering, pending, signature
+from app.services.agents.continuation import check_draft, plan_for_run, shrink
 from app.services.agents.delivery_checks import complete_plan, delivery_report, needs_repair, next_check
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.run_checkpoint import pause_for_approval
@@ -166,13 +167,24 @@ class _ModelPort:
         )
         reply = ModelReply()
         reviewer = reviewer_for(state.agent.id)
+        independent = (
+            bool((getattr(state.run, "chat_controls", None) or {}).get("independent_review")) and not reviewer
+        )
+        if independent:
+            messages = await plan_for_run(self._gateway, state, self._ctx, messages)
         fallback = plan.phase == "fallback"
         criteria = criteria_count(state.user_message.content)
         review = bool(self._ctx.data.get("replan") or self._ctx.data.get("unverified"))
         delivery = self._ctx.data["delivery"]
         review = review or bool((delivery["script"] or delivery["requested"]) and delivery["writes"])
         buffer_output = (
-            self._check_output or bool(reviewer) or fallback or work.outstanding or bool(criteria) or review
+            self._check_output
+            or bool(reviewer)
+            or independent
+            or fallback
+            or work.outstanding
+            or bool(criteria)
+            or review
         )
         buffered: list[str] = []
         buffered_reasoning: list[str] = []
@@ -186,6 +198,7 @@ class _ModelPort:
                 ),
                 state.recorder,
                 turn,
+                overflow=lambda: shrink(messages, state.recorder, turn),
                 resume=None
                 if buffer_output
                 else lambda prefix: self._gateway.stream(
@@ -333,6 +346,18 @@ class _ModelPort:
                                 message.replace("任务未完成。", "任务未完成，本次运行已停止，不会自动继续。", 1),
                                 status_code=422,
                             )
+                    if independent and not reply.tool_calls and not fallback and self._ctx.run_id not in pending:
+                        buffered.clear()
+                        buffered_reasoning.clear()
+                        checked = await check_draft(self._gateway, state, self._ctx, reply)
+                        if checked is None:
+                            self._ctx.data["correcting"] = True
+                            accumulate_usage(state, reply)
+                            state.estimated_tokens += estimate_tokens(messages)
+                            yield ModelDone(_to_harness_reply(replace(reply, text="")))
+                            continue
+                        reply = checked
+                        buffered.append(reply.text)
                     if reviewer:
                         buffered_reasoning.clear()
                         buffered.clear()
@@ -646,6 +671,7 @@ class _Hooks(Hooks):
         # `_finish` 已经提交；缓存写失败不该影响这次已经成功的运行。
         if (
             not ctx.data.get("steered")
+            and not (getattr(self._state.run,"chat_controls",None) or {}).get("independent_review")
             and not (getattr(self._state.run, "chat_controls", None) or {}).get("temporary")
             and not (getattr(self._state.run, "chat_controls", None) or {}).get("excluded")
             and "remaining_turns" not in ctx.data
@@ -732,7 +758,9 @@ class HarnessRun:
     def _cache_hit(self):
         from app.services.agents.chat_limits import private_turn
 
-        if private_turn(self._state.run):
+        if private_turn(self._state.run) or (getattr(self._state.run, "chat_controls", None) or {}).get(
+            "independent_review"
+        ):
             return None
         if "remaining_turns" in self._ctx.data:
             return None

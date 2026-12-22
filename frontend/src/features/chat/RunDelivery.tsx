@@ -18,6 +18,7 @@ const reasons: Record<string, string> = {
   project_check: "项目检查未通过",
   missing_test_evidence: "缺少测试证据",
   criteria_gap: "验收标准未全部满足",
+  review_gap: "独立复核存在未完成项",
   tool_failure: "工具失败待核实",
   authorization: "需要授权或审批，请核对被拒操作",
   budget: "预算不足，请检查会话上限",
@@ -44,6 +45,17 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
             ? "未完成"
             : "证据不足，需人工确认";
   const lines = ["验收结论 · " + verdict, ...issues];
+  const criteria = latest("task.acceptance")?.criteria;
+  if (Array.isArray(criteria)) for (const item of criteria) lines.push("验收标准 · " + item);
+  const review = latest("task.independent_review");
+  if (review) {
+    lines.push(
+      "独立复核 · " + (review.continued ? "继续补做" : review.verdict === "pass" ? "通过" : "待核实"),
+    );
+    if (Array.isArray(review.missing)) for (const gap of review.missing) lines.push("缺漏 · " + gap);
+  }
+  const saved = latest("context.continued")?.saved_chars;
+  if (saved) lines.push("上下文接续 · 最近精简 " + saved + " 字符");
   if (pre)
     lines.push(
       "执行前工具检查 · 读取 " +

@@ -4,7 +4,10 @@ import {request} from "../../api";
 import {useChat} from "../../stores/chat";
 import type {Conversation, Message} from "../../types";
 import {patchDesk} from "./taskState";
+import {DiscoverScripts} from "./TaskAutomation";
 type Controls = {
+  independent_review?: boolean;
+  continuations?: number;
   temporary: boolean;
   excluded: string[];
   calls: number;
@@ -132,7 +135,13 @@ export function ConversationDesk({
       </div>
       {note && <small role="status">{note}</small>}
       {section === "预算" && options && (
-        <Budget key={JSON.stringify(options)} options={options} disabled={busy || working} apply={save} />
+        <Budget
+          key={JSON.stringify(options)}
+          agent={chat.agent_id}
+          options={options}
+          disabled={busy || working}
+          apply={save}
+        />
       )}
       {section === "检查" && (
         <>
@@ -308,17 +317,46 @@ export function ConversationDesk({
   );
 }
 function Budget({
+  agent,
   options,
   apply,
   disabled,
 }: {
   options: Controls;
+  agent: string;
   apply: (c: Controls) => void;
   disabled: boolean;
 }) {
   const [value, edit] = useState(options);
   return (
     <section className="chat-tools-row">
+      <strong>持续工作与独立复核</strong>
+      <small>
+        使用当前模型单独生成验收标准并复核草稿，会额外消耗 Token。配置专用知识复核的 Agent
+        优先使用原有规则。遇到审批、阻塞或预算上限时停止。
+      </small>
+      <Button
+        size="small"
+        aria-pressed={!!value.independent_review}
+        onClick={() => edit({...value, independent_review: !value.independent_review})}
+      >
+        {value.independent_review ? "关闭独立复核" : "开启独立复核"}
+      </Button>
+      {value.independent_review && (
+        <div className="chat-tools-nav">
+          <small>遗漏补做上限</small>
+          {[0, 1, 2, 3, 4, 5].map((n) => (
+            <Button
+              size="small"
+              key={n}
+              type={(value.continuations ?? 0) === n ? "primary" : "text"}
+              onClick={() => edit({...value, continuations: n})}
+            >
+              {n ? n + " 轮" : "仅复核"}
+            </Button>
+          ))}
+        </div>
+      )}
       <strong>每次运行上限</strong>
       <small>0 沿用服务端设置，不能提高系统上限。运行时间在执行边界检查。</small>
       {(["seconds", "turns", "calls"] as const).map((key, i) => (
@@ -333,6 +371,16 @@ function Budget({
         </div>
       ))}
       <strong>修改后自动验收</strong>
+      <DiscoverScripts
+        agent={agent}
+        choose={(test_script) =>
+          edit({
+            ...value,
+            test_script,
+            test_files: Array.from(new Set(["package.json", ...(value.test_files ?? [])])),
+          })
+        }
+      />
       <small>
         本会话修改后，使用隔离执行器运行 npm 脚本。检查失败时 AI 可修复再检查，最多自动检查 3
         次。本地目录需编辑授权和 workspace.run_script 策略许可。

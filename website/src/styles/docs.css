@@ -183,7 +183,7 @@
   text-decoration-color: #7df0bc;
 }
 
-.docs-body code {
+.docs-body code:not(pre code) {
   padding: 2px 6px;
   border: 1px solid rgba(149, 208, 180, 0.18);
   border-radius: 5px;
@@ -226,7 +226,7 @@
 }
 
 .code-lang {
-  color: #55796a;
+  color: #94b8a9;
   text-transform: uppercase;
 }
 
@@ -252,7 +252,7 @@
   overflow-x: auto;
   color: #d3e9dd;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.75;
   tab-size: 2;
 }
@@ -510,7 +510,7 @@ html[data-theme="light"] .docs-body a:not(.button):hover {
   text-decoration-color: #0a7a52;
 }
 
-html[data-theme="light"] .docs-body code {
+html[data-theme="light"] .docs-body code:not(pre code) {
   background: rgba(10, 135, 90, 0.08);
   border-color: rgba(10, 135, 90, 0.18);
   color: #0a6b48;

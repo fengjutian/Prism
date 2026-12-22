@@ -221,7 +221,8 @@ def complete_plan(ctx, state, work):
 def delivery_report(ctx, state, work):
     d = ctx.data.get("delivery")
     if not d or not (
-        d["script"]
+        d.get("review")
+        or d["script"]
         or d.get("criteria_failed")
         or d["requested"]
         or ctx.data.get("strategy")
@@ -229,6 +230,8 @@ def delivery_report(ctx, state, work):
     ):
         return
     reasons = []
+    if d.get("review") and d["review"]!="pass":
+        reasons.append("review_gap")
     if d.get("criteria_failed"):
         reasons.append("criteria_gap")
     if work and work.outstanding:

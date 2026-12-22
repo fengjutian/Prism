@@ -49,7 +49,7 @@ def guide_task(messages, names, state, work, turn):
     return messages
 
 
-async def retry_stream(factory, recorder, turn, *, resume=None):
+async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None):
     from dataclasses import replace
 
     from app.services.model_providers.model_gateway import StreamDone, TextDelta
@@ -69,6 +69,15 @@ async def retry_stream(factory, recorder, turn, *, resume=None):
             return
         except (TimeoutError, ConnectionError, AppError) as exc:
             if finished or attempt:
+                raise
+            if (
+                not started
+                and overflow
+                and isinstance(exc, AppError)
+                and (exc.details or {}).get("context_overflow")
+            ):
+                if overflow():
+                    continue
                 raise
             if (
                 isinstance(exc, AppError)

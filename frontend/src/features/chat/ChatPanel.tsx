@@ -53,6 +53,7 @@ import {AgentOverview} from "./AgentOverview";
 import {ResumeWork} from "./ResumeWork";
 import {RunControls} from "./RunControls";
 import {ChatTools, RunWatch} from "./ChatTools";
+import {ChatToolbar} from "./ChatToolbar";
 import {readPosition, storePosition} from "./readingPosition";
 import {patchDesk, restoreDesk} from "./taskState";
 import {canvasKey} from "./projectState";
@@ -649,7 +650,7 @@ export function ChatPanel({
                   {activeAgent?.name} · {conversation.model ?? activeAgent?.model}
                 </small>
               </div>
-              <div className="chat-actions">
+              <ChatToolbar key={owner} owner={owner}>
                 <Button
                   size="small"
                   aria-pressed={focusMode}
@@ -740,8 +741,8 @@ export function ChatPanel({
                 >
                   {t("提炼记忆")}
                 </Button>
-                {distillNote && <small className="muted">{distillNote}</small>}
-              </div>
+              </ChatToolbar>
+              {distillNote && <small className="muted">{distillNote}</small>}
             </div>
             <Modal
               open={titleEdit?.id === conversation.id}

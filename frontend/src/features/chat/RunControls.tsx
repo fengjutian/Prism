@@ -5,6 +5,7 @@ import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import {enqueue} from "./taskState";
+import {PlanEditor, phaseName} from "./TaskAutomation";
 import type {ToolResultEntry} from "../../types";
 import {readTodos, ToolResultView} from "./messages/toolRenderers";
 import {planInstruction, sameResults} from "./conversationHelpers";
@@ -16,6 +17,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   const run = active?.conversationId === id ? active.id : null;
   const stopping = useChat((s) => s.stopping);
   const turn = useChat((s) => s.runProgress?.turn);
+  const phase = useChat((s) => phaseName(s.runProgress));
   const [text, setText] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [editing, edit] = useState(false);
@@ -78,6 +80,11 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
       <div className="chat-run-line">
         {(run || plan) && (
           <div className="chat-run-stats">
+            {run && (
+              <span className="chat-status-chip" role="status" title={phase}>
+                {stopping ? "停止中" : phase}
+              </span>
+            )}
             {run && !total && (
               <small>
                 {en ? "Turn " : "执行轮次 "}
@@ -165,6 +172,14 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
           <ToolResultView tool={plan.tool} status={plan.status} result={plan.result} />
           {total > 0 && (
             <div className="smart-task">
+              <PlanEditor
+                disabled={sending || !!text}
+                todos={todos}
+                apply={(value) => {
+                  setText(value);
+                  edit(true);
+                }}
+              />
               <Button
                 size="small"
                 disabled={sending || completed === total || !!text}

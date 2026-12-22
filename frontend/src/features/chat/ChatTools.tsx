@@ -19,6 +19,7 @@ import {
 } from "./taskState";
 import "./chat-tools.css";
 import {RunCenter} from "./RunCenter";
+import {ServerQueue} from "./TaskAutomation";
 import {ConversationDesk} from "./ConversationDesk";
 import {TaskLibrary} from "./TaskLibrary";
 import {GoalDesk} from "./GoalDesk";
@@ -515,6 +516,8 @@ export function ChatTools({
           )}
           {page === "queue" && (
             <>
+              <ServerQueue key={id} id={id} busy={busy || loading || !!command} />
+              <strong>本机队列</strong>
               <small>
                 {en
                   ? "Text tasks run in order after success. Saved in this browser. Reloads, switching away, interruptions and approvals pause the queue."
