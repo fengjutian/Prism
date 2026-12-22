@@ -29,6 +29,7 @@ def fork_conversation(
     conversation: Conversation,
     *,
     up_to_message_id: str | None = None,
+    before: bool = False,
     title: str | None = None,
 ) -> tuple[Conversation, int]:
     """复制会话，返回 (新会话, 复制的消息条数)。"""
@@ -41,6 +42,8 @@ def fork_conversation(
             status_code=422,
         )
 
+    if before and not up_to_message_id:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "请指定分支起点", status_code=422)
     cut = len(messages)
     if up_to_message_id:
         index = next(
@@ -53,13 +56,14 @@ def fork_conversation(
                 "指定的消息不属于该会话",
                 status_code=404,
             )
-        cut = index + 1
+        cut = index if before else index + 1
 
     full_fork = cut == len(messages)
     fork = Conversation(
         agent_id=conversation.agent_id,
         title=(title or f"{conversation.title} (分支)")[:200],
         mode=conversation.mode,
+        sensitivity=conversation.sensitivity,
         # 分叉是「同一段对话换条路走」，模型与知识库属于会话设置，应当一起带走
         model=conversation.model,
         knowledge_base_ids=list(conversation.knowledge_base_ids or []),

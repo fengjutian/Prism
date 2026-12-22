@@ -281,6 +281,37 @@ async def run_team(
     )
 
 
+@router.get("/teams/{team_id}/readiness", dependencies=[Depends(require_permission(READ))])
+def team_readiness(
+    team_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
+) -> dict:
+    from app.services.governance.policy import PolicyEngine
+    from app.services.tooling.core.registry import ToolRegistry
+    from app.services.tooling.workspace.managed import NAMES
+
+    team = get_or_404(db, Team, team_id, "团队")
+    host = get_or_404(db, Agent, team.supervisor_agent_id, "协调者")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=host)
+    members = abac.visible(
+        db, principal, action="read", resource_type="agent", items=[a for _, a in teams.member_agents(db, team.id)]
+    )
+    tools = [
+        tool
+        for tool in ToolRegistry(db).list_enabled()
+        if tool.execution_type == "builtin" and tool.name in NAMES | {"spawn_subagent", "spawn_subagents"}
+    ]
+    policy = PolicyEngine(db)
+    access = {}
+    for agent in [host, *members]:
+        access[agent.id] = [
+            tool.name
+            for tool in tools
+            if (not agent.tool_names or tool.name in agent.tool_names)
+            and policy.evaluate_tool(agent_id=agent.id, tool=tool).allowed
+        ]
+    return {"access": access}
+
+
 @router.post("/teams/{team_id}/sessions")
 def create_team_session(
     team_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
@@ -422,8 +453,11 @@ class DeliveryReview(BaseModel):
 
 @router.get("/teams/{team_id}/sessions/{session_id}/files", dependencies=[Depends(require_permission(READ))])
 def team_files(
-    team_id: str, session_id: str, path: str | None = None,
-    principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db),
+    team_id: str,
+    session_id: str,
+    path: str | None = None,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
 ) -> dict:
     from app.services.tooling.workspace.managed import ManagedWorkspace, managed_scope
 

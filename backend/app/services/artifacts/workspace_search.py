@@ -37,6 +37,23 @@ def _excerpt(content: str, query: str) -> str:
     return ("…" if start else "") + content[start:end] + ("…" if end < len(content) else "")
 
 
+def search_messages(db: Session, query: str, principal: Principal, agent_id: str, offset: int) -> list[SearchHit]:
+    filters = abac.conversation_read_filter(db, principal, Conversation.id)
+    rows = db.execute(
+        select(Message.id, Message.content, Conversation.id, Conversation.title)
+        .join(Conversation, Message.conversation_id == Conversation.id)
+        .where(Conversation.agent_id == agent_id, Message.content.icontains(query, autoescape=True), *filters)
+        .order_by(Message.created_at.desc(), Message.id)
+        .offset(offset)
+        .limit(25)
+    )
+    return [
+        SearchHit(kind="message", id=mid, agent_id=agent_id, conversation_id=cid,
+                  title=title, excerpt=_excerpt(content, query))
+        for mid, content, cid, title in rows
+    ]
+
+
 def search_workspace(db: Session, query: str, principal: Principal) -> list[SearchHit]:
     conversation_filter = abac.conversation_read_filter(db, principal, Conversation.id)
     agents = db.execute(

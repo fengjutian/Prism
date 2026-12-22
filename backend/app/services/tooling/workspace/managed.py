@@ -112,8 +112,10 @@ class ManagedWorkspace:
         self.prefix = f"workspaces/{scope}/"
         url = settings.workspace_database_url
         self.engine = _database(url) if url else None
-        self.backend = self.engine.dialect.name if self.engine else (
-            settings.workspace_storage_backend.strip() or settings.storage_backend
+        self.backend = (
+            self.engine.dialect.name
+            if self.engine
+            else (settings.workspace_storage_backend.strip() or settings.storage_backend)
         )
         self.store = None if url else workspace_storage(self.backend)
 

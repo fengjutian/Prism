@@ -492,7 +492,13 @@ class Gateway(ModelProvider):
                 yield event
                 if stream is None:
                     return
-                async for event in stream:
+                # Time only the upstream wait. Client backpressure must not count as model inactivity.
+                idle = runtime_config.get_setting("model_timeout_seconds")
+                while True:
+                    async with asyncio.timeout(idle if idle > 0 else None):
+                        event = await anext(stream, None)
+                    if event is None:
+                        break
                     yield event
         except TimeoutError as exc:
             if first.expired():

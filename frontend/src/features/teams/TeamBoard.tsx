@@ -32,6 +32,48 @@ const labels: Record<string, string> = {
   waiting_approval: "等待审批",
 };
 
+function TeamCapabilities({team}: {team: Team}) {
+  const {t} = usePreferences();
+  const [access, setAccess] = useState<Record<string, string[]>>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    request<{access: Record<string, string[]>}>(`/teams/${encodeURIComponent(team.id)}/readiness`)
+      .then((data) => {
+        if (live) setAccess(data.access);
+      })
+      .catch(() => {
+        if (live) setFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [team.id]);
+  if (failed) return <Alert type="warning" message={t("工具检查失败")} />;
+  if (!access) return null;
+  const host = access[team.supervisor_agent_id] ?? [];
+  const people = [{agent_id: team.supervisor_agent_id, name: team.supervisor_name}, ...team.members];
+  const writers = people.filter((m) => access[m.agent_id]?.includes("workspace.managed_write"));
+  return (
+    <div>
+      {!host.includes("spawn_subagent") && !host.includes("spawn_subagents") ? (
+        <Alert
+          type="warning"
+          message={t("协调者没有派工权限，仅能独立回复。请检查派工工具的绑定、授权和目录隔离设置。")}
+        />
+      ) : (
+        <Tag>{host.includes("spawn_subagents") ? t("可并行派工") : t("可单独派工")}</Tag>
+      )}
+      <span>
+        {t("共享文件写入")} · {writers.map((m) => m.name).join("、") || t("未授权")}
+      </span>
+      {writers.length > 0 && !host.includes("workspace.managed_read") && (
+        <Alert type="warning" message={t("协调者缺少共享文件读取权限")} />
+      )}
+    </div>
+  );
+}
+
 function TeamWorkspace({path, onError}: {path: string; onError: (error: unknown) => void}) {
   const {t} = usePreferences();
   const [listing, setListing] = useState<{backend: string; files: string[]; truncated: boolean}>();
@@ -204,6 +246,7 @@ export function TeamBoard({
         <div>
           {t("协调者")} · {team.supervisor_name}　{t("成员")} · {team.members.map((m) => m.name).join("、")}
         </div>
+        <TeamCapabilities team={team} />
         {board?.id && <TeamWorkspace key={board.id} path={path} onError={onError} />}
         {board && (
           <>

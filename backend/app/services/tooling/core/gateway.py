@@ -356,10 +356,10 @@ class ToolGateway:
                 conversation = self._db.get(Conversation, conversation_id)
                 if conversation is not None and conversation.team_id:
                     allowed = team_member_ids(self._db, conversation.team_id)
-                    targets = (
-                        [str(item.get("agent_id") or "") for item in arguments.get("tasks") or []]
-                        if tool_name == SPAWN_BATCH_TOOL_NAME
-                        else [str(arguments.get("agent_id") or "")]
+                    tasks = (arguments.get("tasks") or []) if tool_name == SPAWN_BATCH_TOOL_NAME else [arguments]
+                    targets = [str(item.get("agent_id") or "") for item in tasks]
+                    targets.extend(
+                        str(item["reviewer_agent_id"]) for item in tasks if item.get("reviewer_agent_id")
                     )
                     denied = [target for target in targets if target not in allowed]
                     if denied:

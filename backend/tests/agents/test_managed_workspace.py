@@ -48,10 +48,10 @@ def test_managed_sandbox(tmp_path, monkeypatch):
     async def run(self, **kwargs):
         assert kwargs["require_offline"]
         project = kwargs["workspace_dir"] / "project"
-        assert sorted(p.name for p in project.iterdir()) == ["index.js","package.json"]
+        assert sorted(p.name for p in project.iterdir()) == ["index.js", "package.json"]
         assert kwargs["command"] == "cd /workspace/project && npm run test"
         return SimpleNamespace(status="succeeded", stdout="ok", stderr="", exit_code=0)
 
     monkeypatch.setattr(actions.ExecutorClient, "run", run)
-    args = {"files": ["package.json","index.js"], "script": "test"}
+    args = {"files": ["package.json", "index.js"], "script": "test"}
     assert asyncio.run(managed.managed_action("sandbox", managed.RUN, args))["exit_code"] == 0

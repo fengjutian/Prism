@@ -15,6 +15,7 @@ it("shows member deliveries and shared files and records acceptance for the curr
   const root = createRoot(host);
   let accepted = false;
   mocks.request.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/readiness")) return {access: {}};
     if (url.endsWith("/review")) {
       expect(JSON.parse(String(init?.body))).toEqual({run_id: "run1", accept: true, note: ""});
       accepted = true;

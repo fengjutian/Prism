@@ -28,6 +28,7 @@ router = APIRouter()
 def fork_conversation_route(
     conversation_id: str,
     payload: ConversationForkRequest,
+    before: bool = False,
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
@@ -38,6 +39,7 @@ def fork_conversation_route(
         db,
         conversation,
         up_to_message_id=payload.up_to_message_id,
+        before=before,
         title=payload.title,
     )
     AuditService(db).record(

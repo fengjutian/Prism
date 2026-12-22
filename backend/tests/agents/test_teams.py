@@ -266,34 +266,72 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path):
     _register_spawn_tool(client)
     _allow_spawn(client, agent["id"])
     for name, owner in [(READ, agent), (WRITE, writer)]:
-        assert client.post("/api/v1/policy-rules", json={
-            "agent_id": owner["id"], "tool_name": name, "effect": "allow",
-        }).status_code == 201
-    provider = ScriptedProvider([
-        _delegate(writer["id"]),
-        ModelReply(tool_calls=(ToolCall(id="w", name=WRITE, arguments={"path":"draft.md","text":"协作样本"}),)),
-        ModelReply(text="已写入文件"),
-        ModelReply(tool_calls=(ToolCall(id="r", name=READ, arguments={"path":"draft.md"}),)),
-        ModelReply(text="已读回"),
-        ModelReply(text="新任务"),
-    ])
+        assert (
+            client.post(
+                "/api/v1/policy-rules",
+                json={
+                    "agent_id": owner["id"],
+                    "tool_name": name,
+                    "effect": "allow",
+                },
+            ).status_code
+            == 201
+        )
+    provider = ScriptedProvider(
+        [
+            _delegate(writer["id"]),
+            ModelReply(
+                tool_calls=(ToolCall(id="w", name=WRITE, arguments={"path": "draft.md", "text": "协作样本"}),)
+            ),
+            ModelReply(text="已写入文件"),
+            ModelReply(tool_calls=(ToolCall(id="r", name=READ, arguments={"path": "draft.md"}),)),
+            ModelReply(text="已读回"),
+            ModelReply(text="新任务"),
+        ]
+    )
     _use(monkeypatch, provider)
     base = f"/api/v1/teams/{team['id']}"
+    access = client.get(base + "/readiness").json()["access"]
+    assert "spawn_subagent" in access[agent["id"]]
+    assert READ in access[agent["id"]] and WRITE not in access[agent["id"]]
+    assert WRITE in access[writer["id"]]
     session = client.post(base + "/sessions").json()["id"]
     board = base + "/sessions/" + session
     assert client.get(board).json()["status"] == "pending"
-    result = client.post(base + "/runs", json={"conversation_id":session, "message":"合作"})
+    result = client.post(base + "/runs", json={"conversation_id": session, "message": "合作"})
     assert result.status_code == 200, result.text
     assert "协作样本" in str(provider.calls[-1][-1])
     assert client.get(board).json()["files"] == ["draft.md"]
     assert client.get(board + "/files?path=draft.md").json()["text"] == "协作样本"
     assert client.get(board + "/files?path=../draft.md").status_code == 422
-    assert client.post(board + "/review", json={
-        "run_id":result.json()["run_id"], "accept":False, "note":"补充证据"
-    }).status_code == 200
+    assert (
+        client.post(
+            board + "/review", json={"run_id": result.json()["run_id"], "accept": False, "note": "补充证据"}
+        ).status_code
+        == 200
+    )
     assert client.get(board).json()["review"]["note"] == "补充证据"
-    other = client.post(base + "/runs", json={"message":"新任务"}).json()["user_message"]["conversation_id"]
+    other = client.post(base + "/runs", json={"message": "新任务"}).json()["user_message"]["conversation_id"]
     assert client.get(base + "/sessions/" + other + "/files").json()["files"] == []
+
+
+def test_reviewer_scope(client, agent, monkeypatch):
+    from app.db.session import SessionLocal
+    from app.services.agents.subagents import ensure_spawn_tool
+
+    writer = _agent(client, "执行者")
+    outsider = _agent(client, "外部评审")
+    team = _team(client, agent, _members((writer, "写作"))).json()
+    with SessionLocal() as db:
+        ensure_spawn_tool(db)
+        db.commit()
+    _allow_spawn(client, agent["id"])
+    call = _delegate(writer["id"])
+    call.tool_calls[0].arguments["reviewer_agent_id"] = outsider["id"]
+    _use(monkeypatch, ScriptedProvider([call, ModelReply(text="评审不在团队内")]))
+    result = client.post(f"/api/v1/teams/{team['id']}/runs", json={"message": "评审"})
+    rows = client.get("/api/v1/tool-invocations", params={"run_id": result.json()["run_id"]}).json()["items"]
+    assert rows[0]["error_code"] == "policy_denied"
 
 
 def test_delegation_outside_the_team_is_denied(client, agent, monkeypatch):
