@@ -54,10 +54,12 @@ def guide_task(messages, names, state, work, turn):
 async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, extend=None):
     for attempt in range(2):
         started = False
+        received=False
         parts = []
         finished = False
         try:
             async for event in factory():
+                received=True
                 if isinstance(event, TextDelta):
                     parts.append(event.text)
                     started = started or bool(event.text.strip())
@@ -89,7 +91,7 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, e
                             yield TextDelta(text=warning)
                             event=StreamDone(reply=replace(event.reply,text=event.reply.text+warning))
                 yield event
-            if not started and not finished and not parts:
+            if not received or (parts and not finished and not started):
                 raise AppError(ErrorCode.MODEL_PROVIDER_ERROR,"模型未返回内容",status_code=502)
             return
         except (TimeoutError, ConnectionError, AppError) as exc:

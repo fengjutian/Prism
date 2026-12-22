@@ -4,6 +4,7 @@ import {isTauri} from "../../desktop/runtime";
 import {useUi} from "../../stores/ui";
 import "./toolbar.css";
 import {BrowserMonitor} from "./BrowserMonitor";
+import {ProjectFiles} from "./ProjectFiles";
 
 const names = [
   "专注",
@@ -111,7 +112,7 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
     </Button>,
   );
   const order = prefs.order.filter((i) => !!nodes[i] && !prefs.hidden.includes(i));
-  const count = prefs.minimal ? 1 : width ? Math.max(1, Math.floor((width - 440) / 110)) : 6;
+  const count = prefs.minimal ? 1 : width ? Math.max(1, Math.floor((width - 540) / 110)) : 6;
   return (
     <div ref={root} className="chat-actions flexible-actions">
       {nodes.map((node, i) => (
@@ -126,6 +127,7 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
       {agent && (
         <div style={{order: 18}} hidden={!more && (prefs.minimal || width < 900)}>
           <BrowserMonitor key={agent} agent={agent} />
+          <ProjectFiles key={"files-" + agent} agent={agent} />
         </div>
       )}
       {(order.length > count || (agent && (prefs.minimal || width < 900))) && (
@@ -133,7 +135,7 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
           {more
             ? "收起"
             : "更多 · " +
-              (Math.max(0, order.length - count) + Number(!!agent && (prefs.minimal || width < 900)))}
+              (Math.max(0, order.length - count) + 2 * Number(!!agent && (prefs.minimal || width < 900)))}
         </Button>
       )}
       <Button size="small" style={{order: 21}} onClick={() => settings(true)}>

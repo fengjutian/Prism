@@ -41,6 +41,7 @@ interface Props {
   changeKnowledgeFilters?: (filters: KnowledgeDocumentMetadata) => void | Promise<void>;
   /** 输入框工具带里的额外入口（当前是「润色草稿」）；是否出现由调用方决定。 */
   assist?: ReactNode;
+  runBar?: ReactNode;
   workDirectory?: string;
   choosingWorkDirectory?: boolean;
   onChooseWorkDirectory?: () => void;
@@ -71,6 +72,7 @@ export function ChatComposer({
   knowledgeFilters,
   changeKnowledgeFilters,
   assist,
+  runBar,
   workDirectory,
   choosingWorkDirectory,
   onChooseWorkDirectory,
@@ -236,6 +238,7 @@ export function ChatComposer({
         }
       }}
     >
+      {runBar}
       {!disabled && !help && mention && (
         <div className="smart-task">
           <FilePicker multiple disabled={files.length >= 3} onFiles={(next) => addFilesRef.current?.(next)}>

@@ -958,16 +958,6 @@ export function ChatPanel({
               />
             )}
             {activeRun && <RunWatch key={`watch-${activeRun.id}`} runId={activeRun.id} />}
-            <RunControls
-              key={`controls-${conversation.id}`}
-              id={conversation.id}
-              tools={toolResults}
-              pause={
-                activeRun && (
-                  <PauseControl key={`pause-${activeRun.id}`} id={conversation.id} runId={activeRun.id} />
-                )
-              }
-            />
             <ConversationApprovals
               key={`approvals-${conversation.id}`}
               conversationId={conversation.id}
@@ -984,6 +974,28 @@ export function ChatPanel({
             />
             <ChatComposer
               key={`composer-${conversation.id}`}
+              runBar={
+                <RunControls
+                  id={conversation.id}
+                  tools={toolResults}
+                  pause={
+                    <>
+                      {hasToolActivity && (
+                        <Button size="small" onClick={() => setToolDrawerConversationId(conversation.id)}>
+                          执行详情
+                        </Button>
+                      )}
+                      {activeRun && (
+                        <PauseControl
+                          key={`pause-${activeRun.id}`}
+                          id={conversation.id}
+                          runId={activeRun.id}
+                        />
+                      )}
+                    </>
+                  }
+                />
+              }
               onStop={activeRun?.conversationId === conversation.id ? stop : undefined}
               stopping={stopping}
               workDirectory={workDirectory}

@@ -6,6 +6,7 @@ import type {Conversation, Message} from "../../types";
 import {patchDesk} from "./taskState";
 import {DiscoverScripts} from "./TaskAutomation";
 type Controls = {
+  check_steps?: {action: string; target?: string; selector: string; state: string}[];
   independent_review?: boolean;
   project_mode?: boolean;
   unattended?: boolean;
@@ -393,6 +394,65 @@ function Budget({
         </div>
       ))}
       <strong>修改后自动验收</strong>
+      {value.project_mode && (
+        <>
+          <strong>本地预览交互验收</strong>
+          <small>
+            填写 CSS 选择器，按顺序点击并检查目标元素可见。仅用于已授权的本地预览，避免提交或删除操作。
+          </small>
+          {(value.check_steps ?? []).map((step, i) => (
+            <div key={i}>
+              <Input
+                aria-label={"点击目标 " + (i + 1)}
+                placeholder="点击目标，如 #open"
+                value={step.target ?? ""}
+                onChange={(e) =>
+                  edit({
+                    ...value,
+                    check_steps: value.check_steps?.map((s, j) =>
+                      j === i ? {...s, target: e.target.value} : s,
+                    ),
+                  })
+                }
+              />
+              <Input
+                aria-label={"可见元素 " + (i + 1)}
+                placeholder="预期可见，如 #panel"
+                value={step.selector}
+                onChange={(e) =>
+                  edit({
+                    ...value,
+                    check_steps: value.check_steps?.map((s, j) =>
+                      j === i ? {...s, selector: e.target.value} : s,
+                    ),
+                  })
+                }
+              />
+              <Button
+                size="small"
+                onClick={() => edit({...value, check_steps: value.check_steps?.filter((_, j) => i !== j)})}
+              >
+                移除
+              </Button>
+            </div>
+          ))}
+          <Button
+            size="small"
+            disabled={(value.check_steps?.length ?? 0) >= 8}
+            onClick={() =>
+              edit({
+                ...value,
+                check_steps: [
+                  ...(value.check_steps ?? []),
+                  {action: "click", target: "", selector: "", state: "visible"},
+                ],
+              })
+            }
+          >
+            添加交互步骤
+          </Button>
+        </>
+      )}
       <DiscoverScripts
         agent={agent}
         choose={(test_script) =>
@@ -433,7 +493,9 @@ function Budget({
       )}
       <Button
         disabled={
-          disabled || (!!value.test_script && !value.test_files?.some((p) => p.trim() === "package.json"))
+          disabled ||
+          value.check_steps?.some((s) => !s.selector.trim() || (s.action === "click" && !s.target?.trim())) ||
+          (!!value.test_script && !value.test_files?.some((p) => p.trim() === "package.json"))
         }
         onClick={() =>
           apply({

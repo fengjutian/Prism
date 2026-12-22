@@ -124,6 +124,11 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   }
   return (
     <section className="chat-run-controls">
+      {total > 0 && !done && (
+        <div className="compact-progress" aria-hidden="true">
+          <div style={{width: percent + "%"}} />
+        </div>
+      )}
       <div className="chat-run-line">
         {(run || plan) && (
           <div className="chat-run-stats">

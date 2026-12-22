@@ -517,7 +517,7 @@ class _Hooks(Hooks):
         elif ctx.run_id in pending:
             reason = "user_steering"
             message = "用户已补充要求，旧计划中的本次操作未执行。请按更新后的要求重新规划。"
-        elif call.name in {"local_directory.create","local_directory.edit","local_directory.modify","workspace.managed_edit","workspace.managed_write"} and ctx.data.get("delivery",{}).get("last_write",{}).get(call.arguments.get("path"))==signature(call):
+        elif call.name in {"local_directory.create","local_directory.edit","local_directory.modify","workspace.managed_edit","workspace.managed_write"} and isinstance(call.arguments.get("path"),str) and ctx.data.get("delivery",{}).get("last_write",{}).get(call.arguments.get("path"))==signature(call):
             reason="already_applied"
             message="本轮已写入相同内容，跳过重复写入。请读取当前文件确认状态。"
             self._state.recorder.event("tool.duplicate_skipped",tool=call.name,iteration=ctx.turn)

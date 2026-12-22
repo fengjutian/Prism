@@ -1,4 +1,5 @@
-import {Button, Disclosure, DisclosureSummary, downloadText} from "@prism/ui";
+import {Button, Disclosure, DisclosureSummary, downloadText, Popconfirm} from "@prism/ui";
+import {splitDiff} from "./splitDiff";
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import type {Run, RunEvent, ToolInvocation} from "../../types";
@@ -12,6 +13,11 @@ type Resources = {
   limits: Record<string, number>;
 };
 const reasons: Record<string, string> = {
+  interaction_pending: "未完成配置的交互验收",
+  placeholder: "疑似空实现或占位代码",
+  entry: "未在扫描范围内找到组件入口",
+  api: "未在扫描范围内匹配到后端路由",
+  button: "未发现按钮事件或表单绑定",
   dependency: "找不到依赖",
   syntax: "语法错误",
   type: "类型错误",
@@ -52,6 +58,28 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
             ? "未完成"
             : "证据不足，需人工确认";
   const lines = ["验收结论 · " + verdict, ...issues];
+  const audit = latest("feature.audit");
+  if (audit && Array.isArray(audit.issues)) {
+    lines.push(
+      "静态检查 · " + audit.files + " 个已读写文件，" + audit.issues.length + " 项待核实（仅供排查）",
+    );
+    for (const item of audit.issues)
+      lines.push(
+        (reasons[item.kind] ?? item.kind) +
+          " · " +
+          item.path +
+          (item.line ? " 第 " + item.line + " 行" : "") +
+          (item.endpoint ? " · " + item.endpoint : ""),
+      );
+  }
+  const flow = latest("feature.flow");
+  if (flow && Array.isArray(flow.checks)) {
+    lines.push("本地交互验收 · " + (flow.passed ? "通过" : "未通过"));
+    for (const step of flow.checks)
+      lines.push("步骤 " + step.step + " · " + (step.passed ? "通过" : "未通过"));
+  }
+  if (latest("model.extended")) lines.push("模型输出截断后已续写");
+  if (latest("tool.arguments_normalized")) lines.push("已按工具参数类型校正输入");
   const criteria = latest("task.acceptance")?.criteria;
   const scope = latest("project.scope");
   if (Array.isArray(scope?.stack)) lines.push("技术栈 · " + (scope.stack.join(" / ") || "未识别"));
@@ -198,6 +226,9 @@ export function RunDelivery({
   truncated: boolean;
 }) {
   const [files, setFiles] = useState<FileChange[]>();
+  const [canUndo, allowUndo] = useState(false);
+  const [rolling, rewinding] = useState(false);
+  const [parallel, compare] = useState(true);
   const [note, report] = useState("");
   const [stats, setStats] = useState<Resources>();
   const [error, fail] = useState("");
@@ -223,10 +254,14 @@ export function RunDelivery({
     };
   }, [path, run.status]);
   async function changes() {
+    allowUndo(false);
     report("正在读取检查点…");
     setFiles(undefined);
     try {
-      const result = await request<{files: FileChange[]; reason: string | null}>(path + "/file-checkpoints");
+      const result = await request<{files: FileChange[]; reason: string | null; can_rewind: boolean}>(
+        path + "/file-checkpoints",
+      );
+      allowUndo(result.can_rewind === true);
       setFiles(result.files);
       report(result.reason ?? (result.files.length ? "" : "没有本地文件检查点"));
     } catch (e) {
@@ -336,6 +371,38 @@ export function RunDelivery({
       </div>
       <small>文件审查仅覆盖有检查点的授权目录写入。导出报告包含已加载的文件名，不含源码。</small>
       {note && <small role="status">{note}</small>}
+      {!!files?.length && (
+        <div className="chat-tools-nav">
+          <Button size="small" onClick={() => compare(!parallel)}>
+            {parallel ? "统一差异" : "并排对比"}
+          </Button>
+          {canUndo && (
+            <Popconfirm
+              title="撤销本轮全部有检查点的文件写入？本轮新建的文件将删除。"
+              onConfirm={async () => {
+                if (rolling) return;
+                rewinding(true);
+                try {
+                  const result = await request<{paths: string[]}>(path + "/file-checkpoints/rewind", {
+                    method: "POST",
+                  });
+                  await changes();
+                  report("已撤销 " + result.paths.length + " 个文件的修改");
+                } catch (e) {
+                  allowUndo(false);
+                  report(String(e));
+                } finally {
+                  rewinding(false);
+                }
+              }}
+            >
+              <Button size="small" danger disabled={rolling}>
+                撤销本轮文件修改
+              </Button>
+            </Popconfirm>
+          )}
+        </div>
+      )}
       {files?.map((f) => (
         <Disclosure key={f.path}>
           <DisclosureSummary>
@@ -349,26 +416,41 @@ export function RunDelivery({
                   : "修改"}
           </DisclosureSummary>
           {f.reason && <small>{f.reason}</small>}
-          <pre className="run-diff">
-            {f.diff.split("\n").map((line, i) => (
-              <span
-                key={i}
-                className={
-                  line.startsWith("@@")
-                    ? "hunk"
-                    : i < 2
-                      ? ""
-                      : line.startsWith("+")
-                        ? "added"
-                        : line.startsWith("-")
-                          ? "removed"
-                          : ""
-                }
-              >
-                {line || " "}
-              </span>
-            ))}
-          </pre>
+          {parallel ? (
+            <div className="split-review">
+              <strong>修改前</strong>
+              <strong>修改后</strong>
+              {splitDiff(f.diff).flatMap((r, i) => [
+                <pre key={"l" + i} className={r.kind === "change" ? "removed" : ""}>
+                  {r.left || " "}
+                </pre>,
+                <pre key={"r" + i} className={r.kind === "change" ? "added" : ""}>
+                  {r.right || " "}
+                </pre>,
+              ])}
+            </div>
+          ) : (
+            <pre className="run-diff">
+              {f.diff.split("\n").map((line, i) => (
+                <span
+                  key={i}
+                  className={
+                    line.startsWith("@@")
+                      ? "hunk"
+                      : i < 2
+                        ? ""
+                        : line.startsWith("+")
+                          ? "added"
+                          : line.startsWith("-")
+                            ? "removed"
+                            : ""
+                  }
+                >
+                  {line || " "}
+                </span>
+              ))}
+            </pre>
+          )}
         </Disclosure>
       ))}
     </section>

@@ -95,6 +95,7 @@ export function PlanEditor({
 }
 
 type Queue = {
+  due?: number | null;
   revision: number;
   running: string;
   paused: boolean;
@@ -117,7 +118,7 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
         const result = await request<Queue>(path);
         if (!valid) return;
         set((old) => (!old || result.revision >= old.revision ? result : old));
-        if (result.running) timer = setTimeout(() => void load(), 2500);
+        if (result.running || result.due) timer = setTimeout(() => void load(), 2500);
       } catch (e) {
         if (valid) report(String(e));
       }
@@ -128,14 +129,20 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
       clearTimeout(timer);
     };
   }, [path, revision]);
-  async function change(action: string, item?: string) {
+  async function change(action: string, item?: string, delay?: number) {
     if (!state || working) return;
     wait(true);
     report("");
     try {
       const updated = await request<Queue>(path, {
         method: "POST",
-        body: JSON.stringify({revision: state.revision, action, item, text: action === "add" ? draft : ""}),
+        body: JSON.stringify({
+          revision: state.revision,
+          action,
+          item,
+          delay,
+          text: action === "add" ? draft : "",
+        }),
       });
       set(updated);
       if (action === "add") type("");
@@ -163,18 +170,39 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
       <div className="chat-tools-nav">
         <Button
           size="small"
-          disabled={!draft.trim() || working || !state || state.items.length >= 20}
+          disabled={!draft.trim() || working || !state || !!state.due || state.items.length >= 20}
           onClick={() => void change("add")}
         >
           保存到服务端
         </Button>
         <Button
           size="small"
-          disabled={busy || working || !state?.items.length || !!state.running || !!state.notice}
+          disabled={
+            busy || working || !state?.items.length || !!state.running || !!state.notice || !!state.due
+          }
           onClick={() => void change("start")}
         >
           启动批次
         </Button>
+        {!!state?.items.length &&
+          !state.running &&
+          !state.notice &&
+          (state.due ? (
+            <Button size="small" disabled={working} onClick={() => void change("pause")}>
+              取消定时 · {new Date(state.due * 1000).toLocaleString()}
+            </Button>
+          ) : (
+            [1, 15, 60].map((n) => (
+              <Button
+                key={n}
+                size="small"
+                disabled={working}
+                onClick={() => void change("schedule", undefined, n * 60)}
+              >
+                {n} 分钟后启动
+              </Button>
+            ))
+          ))}
         {state?.running && (
           <Button size="small" disabled={working || state.paused} onClick={() => void change("pause")}>
             {state.paused ? "本条结束后暂停" : "暂停后续"}
@@ -202,7 +230,7 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
             {m.id === state.running ? "执行中 · " : i + 1 + ". "}
             {m.text}
           </p>
-          {!state.running && !state.notice && (
+          {!state.running && !state.notice && !state.due && (
             <Button size="small" disabled={working} onClick={() => void change("remove", m.id)}>
               移除
             </Button>

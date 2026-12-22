@@ -11,7 +11,7 @@ import {Link} from "react-router-dom";
 import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {downloadMessageAttachment} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {decodeStreamLog} from "../../../stores/chat";
+import {decodeStreamLog, useChat} from "../../../stores/chat";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {UserAvatar} from "@shared/app/UserAvatar";
 import {Tooltip} from "@prism/ui";
@@ -392,6 +392,17 @@ export function ChatMessages({
 }: ChatMessagesProps) {
   const {t} = usePreferences();
   const scroller = useRef<HTMLDivElement>(null);
+  const [quote, selectQuote] = useState("");
+  useEffect(() => {
+    function selection() {
+      const s = window.getSelection();
+      const box = scroller.current;
+      const text = s && box?.contains(s.anchorNode) && box.contains(s.focusNode) ? s.toString().trim() : "";
+      selectQuote(text.slice(0, 4000));
+    }
+    document.addEventListener("selectionchange", selection);
+    return () => document.removeEventListener("selectionchange", selection);
+  }, []);
   const restoredConversation = useRef<string | undefined>(undefined);
   const anchorPrefix = useId();
   const locate = useTasks((s) => (conversationId ? s.byId[conversationId]?.locate : undefined));
@@ -520,6 +531,33 @@ export function ChatMessages({
 
   return (
     <div className={transcriptClass} data-chat-id={conversationId}>
+      {quote && (
+        <div className="quote-action">
+          <Button
+            size="small"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const chat = useChat.getState();
+              chat.setInput(
+                (chat.input ? chat.input + "\n" : "") +
+                  quote
+                    .split("\n")
+                    .map((s) => "> " + s)
+                    .join("\n") +
+                  "\n\n",
+              );
+              window.getSelection()?.removeAllRanges();
+              selectQuote("");
+              scroller.current
+                ?.closest(".chat-workspace")
+                ?.querySelector<HTMLElement>(".composer [contenteditable=true]")
+                ?.focus();
+            }}
+          >
+            引用追问{quote.length === 4000 ? "（前 4000 字）" : ""}
+          </Button>
+        </div>
+      )}
       {conversationId && (
         <ConversationFind
           key={conversationId}

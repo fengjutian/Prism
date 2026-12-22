@@ -1,3 +1,71 @@
+.chat-workspace .chat-head:has(.flexible-actions) {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.chat-head .flexible-actions {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.flexible-actions > div:not([hidden]) {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.chat-head .chat-title {
+  min-width: 0;
+  flex: 1 1 160px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.composer .chat-run-controls {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: var(--subtle);
+}
+.composer .compact-progress {
+  height: 3px;
+  border-radius: 9px;
+  background: var(--line);
+  overflow: hidden;
+}
+.compact-progress > div {
+  height: 100%;
+  background: var(--accent);
+}
+.composer .chat-run-meter {
+  display: none;
+}
+.quote-action {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+}
+.split-review {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: auto;
+  max-height: 55vh;
+}
+.split-review pre {
+  margin: 0;
+  padding: 3px 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  border-right: 1px solid var(--line);
+}
+.split-review .removed {
+  background: #ef44441c;
+}
+.split-review .added {
+  background: #16a34a1c;
+}
 .chat-minimal .chat-title,
 .chat-minimal .chat-tab-strip,
 .chat-minimal .reasoning-block:not(:has([aria-expanded="true"])) {

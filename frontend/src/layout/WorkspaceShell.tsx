@@ -74,6 +74,15 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
 
   const view = location.pathname.split("/")[1] || "chat";
   const agentStripRef = useRef<HTMLElement>(null);
+  const [stripWidth, measureStrip] = useState(0);
+  useEffect(() => {
+    if(compact||view!=="chat")return;
+    const el = agentStripRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measureStrip(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [compact, view]);
   // 用指针事件自己实现排序：HTML5 拖放在 WebView 里拖 button 不稳定，
   // 而且指针事件同时能覆盖顶部横向标签和窄屏侧栏两套布局。
   const pointerDragRef = useRef<{
@@ -138,7 +147,11 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     .map((id) => allAgents.find((agent) => agent.id === id))
     .filter((agent): agent is Agent => agent !== undefined);
   // 窄屏没有顶部 Dock，侧栏仍列出全部 Agent，便于直接切换。
-  const visibleStripAgents = compact ? allAgents : dockAgents;
+  const capacity = stripWidth ? Math.max(1, Math.floor((stripWidth - 180) / 145)) : dockAgents.length;
+  const folded = dockAgents.slice(0, capacity);
+  if (activeAgent && dockAgents.length > capacity && !folded.some((a) => a.id === activeAgent.id))
+    folded[capacity - 1] = activeAgent;
+  const visibleStripAgents = compact ? allAgents : folded;
   const allAgentsTitle = t("所有智能体 ({0})", allAgents.length);
 
   /** 根据指针位置算出要插到哪个 Agent 的前面/后面；横向标签条用 X，侧栏用 Y。 */
