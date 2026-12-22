@@ -48,7 +48,7 @@ This project is indexed by GitNexus as **open-agent-os** (50983 symbols, 94630 r
 - Declare imports at module scope in the import section, including in tests, scripts, plugins and nested packages. Never put `import` or `from ... import ...` in a function, method or nested function.
 - Use module-level `if TYPE_CHECKING:` for type-only dependencies. Resolve cycles by separating shared definitions or qualifying references through a module.
 - Keep platform and optional dependencies optional. When a dependency genuinely requires delayed loading, declare the loader at module scope, preserve failure handling and test the unavailable path. Do not hide ordinary imports behind dynamic calls or suppress PLC0415.
-- Run `ruff check --select PLC0415 --ignore-noqa .` from the repository root.
+- Run `ruff check --isolated --target-version py312 --select PLC0415 --ignore-noqa .` from the repository root.
 
 ## Frontend Component Policy
 

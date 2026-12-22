@@ -1,7 +1,6 @@
 import {Button, Disclosure, DisclosureSummary, downloadText} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {request} from "../../api";
-import {readTodos} from "./messages/toolRenderers";
 import type {Run, RunEvent, ToolInvocation} from "../../types";
 
 type FileChange = {path: string; diff: string; conflict: boolean; rewound: boolean; reason: string | null};
@@ -13,6 +12,12 @@ type Resources = {
   limits: Record<string, number>;
 };
 const reasons: Record<string, string> = {
+  dependency: "找不到依赖",
+  syntax: "语法错误",
+  type: "类型错误",
+  port: "端口已被占用",
+  permission: "权限不足",
+  assertion: "断言未通过",
   evidence_gap: "执行证据不足或复测尚未通过",
   unfinished_steps: "待办或检查尚未通过",
   unverified_artifacts: "存在未验证产物",
@@ -123,7 +128,7 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
           "故障分析 · " +
             p.tool +
             " · " +
-            p.category +
+            (reasons[String(p.category)] ?? p.category) +
             " " +
             (p.location || "") +
             " · 第 " +
@@ -232,7 +237,8 @@ export function RunDelivery({
   const lastPlan = calls
     .filter((c) => c.tool_name === "write_todos" && c.status === "succeeded")
     .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
-  const steps = readTodos(lastPlan?.result) ?? [];
+  const todos = (lastPlan?.result as {todos?: unknown})?.todos;
+  const steps = Array.isArray(todos) ? todos.filter((s) => typeof s?.content === "string") : [];
   const handover = [
     "# 工作交接",
     run.id + " · " + run.status,

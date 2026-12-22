@@ -27,7 +27,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Check Python import placement across the repository
         working-directory: .
-        run: ruff check --select PLC0415 --ignore-noqa .
+        run: ruff check --isolated --target-version py312 --select PLC0415 --ignore-noqa .
       - uses: dtolnay/rust-toolchain@stable
       - name: Build Rust executor
         working-directory: .

@@ -306,7 +306,7 @@ async def run_subagent_batch(
                 return {"index": index, "status": "succeeded", "result": result}
             except TimeoutError:
                 if not dispatched:
-                    return {"index": index, "status": "failed", "error_code": "slot_timeout"}
+                    return {"index": index, "status": "failed", "error_code": "slot_timeout", "not_started": True}
                 return {"index": index, "status": "failed", "error_code": "subagent_timeout"}
             except ApprovalRequired as exc:
                 return {
@@ -332,9 +332,10 @@ async def run_subagent_batch(
                 }
 
     started = perf_counter()
+
     async def resume_waiting(index: int, task: dict[str, Any]) -> dict[str, Any]:
         result = await worker(index, task)
-        if result.get("error_code") == "slot_timeout" and perf_counter() - started < total_timeout:
+        if result.get("not_started") and perf_counter() - started < total_timeout:
             result = await worker(index, task)
             result["retried_before_dispatch"] = True
         return result

@@ -29,6 +29,16 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   const [editing, edit] = useState(false);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
+  const lastRun = useRef(run);
+  useLayoutEffect(() => {
+    if (lastRun.current !== run) {
+      lastRun.current = run;
+      attach(undefined);
+      replaceGoal(false);
+      switchTo("");
+      inspect(undefined);
+    }
+  }, [run]);
   const plan = tools
     .slice()
     .reverse()
@@ -342,7 +352,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
           {run && (
             <div className="chat-tools-nav">
               <Button size="small" disabled={sending} aria-pressed={goal} onClick={() => replaceGoal(!goal)}>
-                {goal ? "替换最终目标" : "补充要求模式"}
+                {goal ? "将替换最终目标 · 取消" : "改为替换最终目标"}
               </Button>
               <Select
                 disabled={sending}
@@ -354,7 +364,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                 onChange={switchTo}
               />
               <FilePicker disabled={sending} onFiles={(files) => attach(files[0])}>
-                <Button size="small">追加文本文件</Button>
+                <Button size="small">追加文本文件（31 KB）</Button>
               </FilePicker>
               {file && (
                 <Button size="small" onClick={() => attach(undefined)}>

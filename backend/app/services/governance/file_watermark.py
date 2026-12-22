@@ -20,7 +20,10 @@ import zipfile
 from functools import partial
 from importlib import import_module
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from PIL.Image import Image as PillowImage
 
 _load_image = partial(import_module, "PIL.Image")
 _load_pypdf = partial(import_module, "pypdf")
@@ -105,7 +108,7 @@ def _png_embed(data: bytes, token: str) -> bytes | None:
     except Exception:  # noqa: BLE001 - 可选依赖
         return None
     try:
-        image: Image.Image = Image.open(io.BytesIO(data))
+        image: PillowImage = Image.open(io.BytesIO(data))
         if image.format != "PNG":
             return None
         image = image.convert("RGBA")

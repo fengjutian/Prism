@@ -180,7 +180,7 @@ class _ModelPort:
         if independent:
             messages = await plan_for_run(self._gateway, state, self._ctx, messages)
         fallback = plan.phase == "fallback"
-        criteria = criteria_count(state.user_message.content)
+        criteria = criteria_count(self._ctx.data["delivery"].get("goal") or state.user_message.content)
         review = bool(self._ctx.data.get("replan") or self._ctx.data.get("unverified"))
         delivery = self._ctx.data["delivery"]
         review = review or bool((delivery["script"] or delivery["requested"]) and delivery["writes"])

@@ -49,7 +49,7 @@ def initialize(state, ctx, names):
             options.get("project_mode")
             or options.get("unattended")
             or options.get("independent_review")
-            or re.search(r"开发|运行测试|修复|执行命令|部署|修改代码|implement|run tests|fix the", text, re.I)
+            or re.search(r"开发|测试|修复|执行|部署|修改|创建|实现|implement|run tests|fix the", text, re.I)
         ),
         "project": bool(options.get("project_mode"))
         and not re.search("不要读取|不要扫描|不要访问|不访问|do not read", text, re.I),
