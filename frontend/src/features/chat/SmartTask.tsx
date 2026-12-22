@@ -1,6 +1,7 @@
-import {Button, Input} from "@prism/ui";
+import {Button, Input, Popconfirm} from "@prism/ui";
 import {useState} from "react";
 import {api} from "../../api";
+import {CanvasEdit, type Fragment} from "./CanvasEdit";
 import {useChat} from "../../stores/chat";
 import {useWorkspace} from "../../stores/workspace";
 import type {Agent, Conversation, Message} from "../../types";
@@ -177,7 +178,17 @@ export function SmartTask({
   );
 }
 
-export function ChatCanvas({messages, close}: {messages: Message[]; close: () => void}) {
+export function ChatCanvas({
+  messages,
+  close,
+  storageKey,
+  agent,
+}: {
+  messages: Message[];
+  close: () => void;
+  storageKey?: string;
+  agent?: string;
+}) {
   const stream = useChat((s) => s.streamText);
   const latest =
     stream ||
@@ -186,7 +197,27 @@ export function ChatCanvas({messages, close}: {messages: Message[]; close: () =>
       .reverse()
       .find((m) => m.role === "assistant")?.content ||
     "";
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(() => {
+    try {
+      return storageKey ? localStorage.getItem(storageKey) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [part, select] = useState<Fragment | null>(null);
+  const [failed, fail] = useState(false);
+  function save(value: string | null) {
+    setDraft(value);
+    select(null);
+    if (!storageKey) return;
+    try {
+      if (value === null) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey, value);
+      fail(false);
+    } catch {
+      fail(true);
+    }
+  }
   const text = draft ?? latest;
   const [copy, setCopy] = useState("");
   return (
@@ -198,14 +229,30 @@ export function ChatCanvas({messages, close}: {messages: Message[]; close: () =>
         </Button>
       </div>
       <small>
-        {draft === null ? "跟随最新回答，编辑后停止同步" : "本次会话的临时编辑，切换会话前请复制或引用"}
+        {failed
+          ? "浏览器保存失败，请复制备份"
+          : draft === null
+            ? "跟随最新回答，编辑后停止同步"
+            : storageKey
+              ? "编辑已保存在本机浏览器"
+              : "临时编辑，切换会话前请复制"}
       </small>
       <Input.TextArea
         aria-label="画布内容"
         rows={18}
         value={text}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => save(event.target.value)}
+        onSelect={(event) => {
+          const {selectionStart: start, selectionEnd: end} = event.currentTarget;
+          select(start < end ? {start, end, source: text} : null);
+        }}
       />
+      <CanvasEdit text={text} part={part} agent={agent} apply={save} />
+      {draft !== null && (
+        <Popconfirm title="清除画布编辑并重新跟随最新回答？" onConfirm={() => save(null)}>
+          <Button size="small">恢复跟随</Button>
+        </Popconfirm>
+      )}
       <div className="smart-task">
         <Button
           size="small"

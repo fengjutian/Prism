@@ -54,6 +54,7 @@ import {ResumeWork} from "./ResumeWork";
 import {RunControls} from "./RunControls";
 import {ChatTools, RunWatch} from "./ChatTools";
 import {patchDesk, restoreDesk} from "./taskState";
+import {canvasKey} from "./projectState";
 import {PauseControl, PromptPreflight} from "./RunCenter";
 import {ConversationActivity} from "./ConversationActivity";
 import {TextAssist} from "./composer/TextAssist";
@@ -1020,7 +1021,13 @@ export function ChatPanel({
       </section>
       {conversation && (
         <div className="canvas-slot" hidden={!canvasOpen}>
-          <ChatCanvas key={conversation.id} messages={messages} close={() => setCanvas(null)} />
+          <ChatCanvas
+            key={JSON.stringify([owner, conversation.id])}
+            storageKey={owner ? canvasKey(owner, conversation.id) : undefined}
+            agent={conversation.agent_id}
+            messages={messages}
+            close={() => setCanvas(null)}
+          />
         </div>
       )}
     </div>

@@ -265,7 +265,7 @@ class NodeExecutor:
         if not isinstance(prompt, str) or not prompt.strip():
             raise NodeFailure("node_input_invalid", f"节点 {node.id} 的 prompt 解析后为空")
 
-        run_id = _node_run_id(self._execution.id, node.id)
+        run_id = agent_attempt_id(self._execution,node.id)
         existing = self._db.get(Run, run_id)
         if existing is not None:
             if existing.status == "succeeded" and existing.conversation_id:
@@ -286,6 +286,7 @@ class NodeExecutor:
                             "message_id": assistant.id,
                             "agent_id": agent.id,
                             "recovered": True,
+                            **source_counts(self._db,run_id,node),
                         }
                     )
             # 节点成功会先写 node_state，再写完成；能走到这里说明上一次死在节点中间。
@@ -296,10 +297,13 @@ class NodeExecutor:
             )
 
         conversation = self._shared_conversation(node, agent)
+        if conversation and node.get("read_only") is True and conversation.mode!="ask":
+            raise NodeFailure("session_mode_mismatch","只读步骤不能复用执行会话")
         if conversation is None:
             shared = str(node.get("session") or "own") == "shared"
             conversation = Conversation(
                 agent_id=agent.id,
+                mode="ask" if node.get("read_only") is True else "craft",
                 title=(
                     f"工作流 {self._execution.id[:8]}（共用会话）"
                     if shared
@@ -324,6 +328,7 @@ class NodeExecutor:
                 "conversation_id": conversation.id,
                 "message_id": assistant.id,
                 "agent_id": agent.id,
+                **source_counts(self._db,run_id,node),
             }
         )
 
@@ -475,6 +480,26 @@ class NodeExecutor:
         if not isinstance(times, int) or isinstance(times, bool) or times < 0:
             raise NodeFailure("node_input_invalid", f"节点 {node.id} 的 times 必须是非负整数")
         return list(range(times))
+
+
+def source_counts(db,run_id,node):
+    if node.get("audit_sources") is not True:
+        return {}
+    from app.models.entities import ToolInvocation
+    from sqlalchemy import func
+    counts=dict(db.execute(select(ToolInvocation.tool_name,func.count()).where(
+        ToolInvocation.run_id==run_id,ToolInvocation.status=="succeeded",
+        ToolInvocation.tool_name.in_(["web_search","web_fetch"])
+    ).group_by(ToolInvocation.tool_name)).all())
+    return {"web_searches":counts.get("web_search",0),"web_reads":counts.get("web_fetch",0)}
+
+
+def agent_attempt_id(execution,node_id):
+    import hashlib
+    generation=(execution.payload or {}).get("manual_agent_retries",{}).get(node_id,0)
+    if not generation:
+        return _node_run_id(execution.id,node_id)
+    return "wfx_"+hashlib.sha256(f"{execution.id}:{node_id}:{generation}".encode()).hexdigest()[:32]
 
 
 def _node_run_id(execution_id: str, node_id: str) -> str:

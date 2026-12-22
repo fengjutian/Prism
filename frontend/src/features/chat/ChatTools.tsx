@@ -20,6 +20,8 @@ import {
 import "./chat-tools.css";
 import {RunCenter} from "./RunCenter";
 import {TaskLibrary} from "./TaskLibrary";
+import {GoalDesk} from "./GoalDesk";
+import {useAuth} from "../../stores/auth";
 import {assessmentFor} from "./taskState";
 
 export function RunWatch({runId}: {runId: string}) {
@@ -150,6 +152,7 @@ function QuoteSelection({id, en}: {id: string; en: boolean}) {
 }
 
 type Page =
+  | "projects"
   | "library"
   | "runs"
   | "search"
@@ -170,6 +173,7 @@ export function ChatTools({
 }) {
   const en = usePreferences().language === "en";
   const id = conversation.id;
+  const owner = useAuth((s) => s.me?.key_id) ?? "";
   const desk = useTasks((s) => s.byId[id] ?? emptyDesk);
   const messages = useChat((s) => s.messages);
   const busy = useChat((s) => s.busy);
@@ -189,6 +193,7 @@ export function ChatTools({
     ? {
         search: "Search",
         runs: "Runs",
+        projects: "Projects & goals",
         library: "Memory & workflows",
         queue: "Queue",
         handoff: "Handoff",
@@ -200,6 +205,7 @@ export function ChatTools({
     : {
         search: "搜索",
         runs: "任务",
+        projects: "项目与目标",
         library: "记忆与工作流",
         queue: "队列",
         handoff: "交接",
@@ -355,7 +361,9 @@ export function ChatTools({
       >
         <div className="chat-tools">
           <div className="chat-tools-nav">
-            {(["search", "runs", "library", "queue", "handoff", "criteria", "versions"] as const).map((p) => (
+            {(
+              ["search", "runs", "projects", "library", "queue", "handoff", "criteria", "versions"] as const
+            ).map((p) => (
               <Button
                 key={p}
                 size="small"
@@ -377,6 +385,14 @@ export function ChatTools({
             </small>
           )}
           {page === "library" && <TaskLibrary key={id} conversation={conversation} en={en} />}
+          {page === "projects" && (
+            <GoalDesk
+              key={JSON.stringify([owner, id])}
+              conversation={conversation}
+              owner={owner}
+              navigate={(cid) => perform(() => navigate(cid))}
+            />
+          )}
           {page === "runs" && (
             <RunCenter conversation={conversation} navigate={(cid) => perform(() => navigate(cid))} />
           )}

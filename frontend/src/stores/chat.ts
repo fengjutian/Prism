@@ -1,6 +1,8 @@
 import {create} from "zustand";
 import {ApiError, api, resumeRunStream, sendMessageStream, tokenStore} from "../api";
 import {deskFor, forgetDesk, notifyRun, patchDesk, prepareTask, takeNext} from "../features/chat/taskState";
+import {deskOwner} from "../features/chat/taskState";
+import {instructions} from "../features/chat/projectState";
 import type {StreamHandlers} from "../api";
 import type {
   Conversation,
@@ -608,6 +610,15 @@ export const useChat = create<ChatState>((set, get) => ({
       return get().executeSlash(command, slashCommandArgs(text));
     }
     const conversationId = conversation.id;
+    if (!command) {
+      try {
+        const prefix = instructions(deskOwner(), conversation.agent_id, conversationId);
+        if (prefix && !text.startsWith(prefix)) text = prefix + text;
+      } catch {
+        useUi.getState().setError(tr("无法读取本机项目要求，请检查浏览器存储。"));
+        return false;
+      }
+    }
     if (replayText === undefined) text = prepareTask(conversationId, text);
     const ui = useUi.getState();
     const run: RunView = {

@@ -1,4 +1,5 @@
 import {create} from "zustand";
+import {cleanLocal} from "./projectState";
 import type {Conversation, Message, ToolResultEntry} from "../../types";
 
 export type Task = {id: number; text: string};
@@ -18,6 +19,7 @@ export const emptyDesk: Desk = {queue: [], paused: false, criteria: [], versions
 export const useTasks = create<{byId: Record<string, Desk>}>(() => ({byId: {}}));
 export const deskFor = (id: string) => useTasks.getState().byId[id] ?? emptyDesk;
 let scope = "";
+export const deskOwner = () => scope;
 export const notificationsKey = () => (scope ? `prism:chat:notify:${encodeURIComponent(scope)}` : "");
 export function notifyRun(runId: string, text: string) {
   try {
@@ -98,6 +100,11 @@ export function forgetDesk(id?: string) {
     return;
   }
   const byId = {...useTasks.getState().byId};
+  try {
+    cleanLocal(scope, id);
+  } catch {
+    /* Storage may be disabled. */
+  }
   saveDesk(id, {...emptyDesk});
   delete byId[id];
   for (const [key, value] of Object.entries(byId)) {
