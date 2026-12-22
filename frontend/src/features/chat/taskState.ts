@@ -9,6 +9,7 @@ type Desk = {
   edit?: string;
   correction?: string;
   locate?: string;
+  findQuery?: string;
   queue: Task[];
   paused: boolean;
   criteria: Criteria[];

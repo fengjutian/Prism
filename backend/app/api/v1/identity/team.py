@@ -307,19 +307,25 @@ def team_readiness(
             tool.name
             for tool in tools
             if (not agent.tool_names or tool.name in agent.tool_names)
-            and policy.evaluate_tool(agent_id=agent.id, tool=tool).allowed
+            and policy.evaluate_tool(agent_id=agent.id, tool=tool,team_dispatch=agent.id==host.id).allowed
         ]
     return {"access": access}
 
 
 @router.post("/teams/{team_id}/sessions")
 def create_team_session(
-    team_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
+    team_id: str, desktop: bool=False, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
 ) -> dict:
     team = get_or_404(db, Team, team_id, "团队")
     agent = get_or_404(db, Agent, team.supervisor_agent_id, "协调者")
     abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
     session = Conversation(agent_id=agent.id, title=f"团队：{team.name}", team_id=team.id)
+    if desktop:
+        from app.services.tooling.workspace.managed import desktop_binding
+
+        for _, member in teams.member_agents(db,team.id):
+            abac.enforce(db,principal,action="read",resource_type="agent",resource=member)
+        session.workspace_grants=desktop_binding(db,team)
     db.add(session)
     db.commit()
     return {"id": session.id}
@@ -405,7 +411,7 @@ def team_board(
     files = db.scalars(
         select(ToolInvocation.arguments).where(
             ToolInvocation.run_id.in_(ids),
-            ToolInvocation.tool_name == "workspace.managed_write",
+            ToolInvocation.tool_name.in_(["workspace.managed_write","workspace.managed_edit","workspace.managed_deliver"]),
             ToolInvocation.status == "succeeded",
         )
     ).all()
@@ -417,6 +423,7 @@ def team_board(
     )
     return {
         "id": root.id,
+        "desktop": db.get(Conversation,session_id).workspace_grants is not None,
         "status": root.status,
         "members": rows,
         "answer": _delivery(db, root),
@@ -459,14 +466,19 @@ def team_files(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ) -> dict:
-    from app.services.tooling.workspace.managed import ManagedWorkspace, managed_scope
+    from app.services.tooling.workspace.managed import ManagedWorkspace, workspace_driver
 
     run = _board_run(db, principal, team_id, session_id)
     if not run:
         raise AppError(ErrorCode.NOT_FOUND, "协作尚未开始", status_code=404)
-    workspace = ManagedWorkspace(managed_scope(db, run.id, run.agent_id))
+    scope = workspace_driver(db, run.id, run.agent_id)
+    workspace = ManagedWorkspace(scope) if isinstance(scope,str) else scope
     if path is not None:
-        return {"path": path, "text": workspace.read(path).decode()}
+        body=workspace.read(path)
+        try:
+            return {"path": path, "text": body[:262144].decode(),"truncated":len(body)>262144}
+        except UnicodeError:
+            return {"path":path,"binary":True,"size":len(body)}
     paths = workspace.paths()
     return {"backend": workspace.backend, "files": paths[:500], "truncated": len(paths) > 500}
 

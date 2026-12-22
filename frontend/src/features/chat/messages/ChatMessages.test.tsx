@@ -132,6 +132,11 @@ it("上翻后提示新消息，点击后恢复跟随，手动到底或切换会�
     scroll(120);
     show("a");
     expect(button()).toBeNull();
+    const latest = container.querySelector<HTMLElement>(".chat-jump-latest");
+    expect(latest?.textContent).toContain("回到最新");
+    flushSync(() => latest?.click());
+    expect(list.scrollTop).toBe(height);
+    scroll(120);
     show("ab");
     expect(list.scrollTop).toBe(120);
     expect(button()?.textContent).toContain("有新消息");

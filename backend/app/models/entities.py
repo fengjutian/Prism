@@ -131,6 +131,7 @@ class Conversation(TenantScoped):
     # 团队会话（V0.4）：非空表示这个会话由某个团队协调，运行时注入成员清单，
     # 且 spawn_subagent 只能派给该团队成员。
     team_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    workspace_grants: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # 会话的数据级别（V0.5）：取历史消息附件与本轮检索片段的最严者，**只升不降**。
     # 它决定这次运行的外发上限：会话一旦碰过 L3，后续请求就不能再发给只允许 L2 的供应商。
     sensitivity: Mapped[str] = mapped_column(String(2), nullable=False, default="L1", server_default="L1")

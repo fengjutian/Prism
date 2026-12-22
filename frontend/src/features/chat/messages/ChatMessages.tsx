@@ -18,6 +18,7 @@ import {Tooltip} from "@prism/ui";
 import type {Agent, Message, MessageCitation} from "../../../types";
 import {VerificationSummary} from "./VerificationSummary";
 import {patchDesk, useTasks} from "../taskState";
+import {ConversationFind} from "./ConversationFind";
 import {Markdown} from "./markdown";
 import {ReplySources} from "./ReplySources";
 // 组件库基础样式必须在覆盖样式之前加载：这里自己引入一次，
@@ -384,6 +385,7 @@ export function ChatMessages({
   const jumpSpace = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [hasNewMessages, setHasNewMessages] = useState(false);
+  const [away, setAway] = useState(false);
   const [activeQuestion, setActiveQuestion] = useState<string>();
   const [activeAnswer, setActiveAnswer] = useState<string>();
 
@@ -443,12 +445,14 @@ export function ChatMessages({
     previousTail.current = last;
     if (restoredConversation.current !== conversationId) {
       setHasNewMessages(false);
+      setAway(false);
       if (messagesLoading) {
         element.scrollTop = 0;
         return;
       }
       restoredConversation.current = conversationId;
       element.scrollTop = savedScrollTop === Infinity ? element.scrollHeight : (savedScrollTop ?? 0);
+      setAway(element.scrollHeight - element.scrollTop - element.clientHeight > 120);
       following.current = element.scrollHeight - element.scrollTop - element.clientHeight <= 2;
       return;
     }
@@ -495,6 +499,14 @@ export function ChatMessages({
 
   return (
     <div className={transcriptClass} data-chat-id={conversationId}>
+      {conversationId && (
+        <ConversationFind
+          key={conversationId}
+          id={conversationId}
+          messages={messages}
+          prefix={anchorPrefix}
+        />
+      )}
       <div
         className="messages chat-message-list"
         ref={scroller}
@@ -502,6 +514,7 @@ export function ChatMessages({
           if (restoredConversation.current !== conversationId) return;
           const {scrollTop, scrollHeight, clientHeight} = event.currentTarget;
           following.current = scrollHeight - scrollTop - clientHeight <= 2;
+          setAway(scrollHeight - scrollTop - clientHeight > 120);
           if (following.current) {
             setHasNewMessages(false);
             if (jumpSpace.current) jumpSpace.current.style.height = "";
@@ -570,10 +583,10 @@ export function ChatMessages({
           aria-hidden="true"
         />
       </div>
-      {hasNewMessages && (
+      {(hasNewMessages || away) && (
         <Button
           type="primary"
-          className="chat-new-messages"
+          className={hasNewMessages ? "chat-new-messages" : "chat-jump-latest"}
           onClick={() => {
             const element = scroller.current;
             if (!element) return;
@@ -581,11 +594,12 @@ export function ChatMessages({
             following.current = true;
             element.scrollTop = element.scrollHeight;
             onScrollTopChange?.(Infinity);
+            setAway(false);
             setHasNewMessages(false);
           }}
         >
           <ArrowDown size={15} aria-hidden="true" />
-          {t("有新消息")}
+          {hasNewMessages ? t("有新消息") : t("回到最新")}
         </Button>
       )}
       {answers.length > 0 && (

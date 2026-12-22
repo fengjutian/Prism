@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelReply, StreamDone, ToolCall
 
@@ -250,10 +252,11 @@ def test_delegation_to_a_member_runs_the_child(client, agent, monkeypatch):
     assert client.get(f"/api/v1/teams/{other['id']}/sessions/{session}").status_code == 404
 
 
-def test_managed_team_delivery(client, agent, monkeypatch, tmp_path):
+@pytest.mark.parametrize("desktop", [False, True])
+def test_managed_team_delivery(client, agent, monkeypatch, tmp_path,desktop):
     from app.core.config import settings
     from app.db.session import SessionLocal
-    from app.services.tooling.workspace.managed import READ, WRITE, ensure_managed_tools
+    from app.services.tooling.workspace.managed import READ, WRITE, EDIT,SEARCH,DELIVER, ensure_managed_tools
 
     monkeypatch.setattr(settings, "artifact_dir", str(tmp_path))
     monkeypatch.setattr(settings, "workspace_storage_backend", "local")
@@ -263,9 +266,20 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path):
         db.commit()
     writer = _agent(client, "撰稿人")
     team = _team(client, agent, _members((writer, "写作"))).json()
+    base = f"/api/v1/teams/{team['id']}"
+    if desktop:
+        root = tmp_path / "shared"
+        root.mkdir()
+        config = tmp_path / "directory.txt"
+        config.write_text(str(root),encoding="utf8")
+        monkeypatch.setattr(settings,"local_directory_config_file",str(config))
+        assert client.post(base+"/sessions?desktop=true").status_code == 403
+        for owner in [agent,writer]:
+            grant=client.patch("/api/v1/agents/"+owner["id"],json={"local_directory_access":"edit"})
+            assert grant.status_code==200,grant.text
     _register_spawn_tool(client)
     _allow_spawn(client, agent["id"])
-    for name, owner in [(READ, agent), (WRITE, writer)]:
+    for name, owner in [(READ, agent), (WRITE, writer),(SEARCH,agent),(EDIT,agent),(DELIVER,agent)]:
         assert (
             client.post(
                 "/api/v1/policy-rules",
@@ -284,6 +298,9 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path):
                 tool_calls=(ToolCall(id="w", name=WRITE, arguments={"path": "draft.md", "text": "协作样本"}),)
             ),
             ModelReply(text="已写入文件"),
+            ModelReply(tool_calls=(ToolCall(id="s",name=SEARCH,arguments={"pattern":"*.md","query":"协作"}),)),
+            ModelReply(tool_calls=(ToolCall(id="e",name=EDIT,arguments={"path":"draft.md","old":"样本","new":"完成"}),)),
+            ModelReply(tool_calls=(ToolCall(id="d",name=DELIVER,arguments={"path":"draft.md"}),)),
             ModelReply(tool_calls=(ToolCall(id="r", name=READ, arguments={"path": "draft.md"}),)),
             ModelReply(text="已读回"),
             ModelReply(text="新任务"),
@@ -295,14 +312,16 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path):
     assert "spawn_subagent" in access[agent["id"]]
     assert READ in access[agent["id"]] and WRITE not in access[agent["id"]]
     assert WRITE in access[writer["id"]]
-    session = client.post(base + "/sessions").json()["id"]
+    session = client.post(base + ("/sessions?desktop=true" if desktop else "/sessions")).json()["id"]
     board = base + "/sessions/" + session
     assert client.get(board).json()["status"] == "pending"
     result = client.post(base + "/runs", json={"conversation_id": session, "message": "合作"})
     assert result.status_code == 200, result.text
-    assert "协作样本" in str(provider.calls[-1][-1])
+    assert "协作完成" in str(provider.calls[-1][-1])
+    assert "download_url" in str(provider.calls[-2][-1])
+    assert "协作样本" in str(provider.calls[-4][-1])
     assert client.get(board).json()["files"] == ["draft.md"]
-    assert client.get(board + "/files?path=draft.md").json()["text"] == "协作样本"
+    assert client.get(board + "/files?path=draft.md").json()["text"] == "协作完成"
     assert client.get(board + "/files?path=../draft.md").status_code == 422
     assert (
         client.post(
@@ -313,6 +332,10 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path):
     assert client.get(board).json()["review"]["note"] == "补充证据"
     other = client.post(base + "/runs", json={"message": "新任务"}).json()["user_message"]["conversation_id"]
     assert client.get(base + "/sessions/" + other + "/files").json()["files"] == []
+    if desktop:
+        assert (root/"draft.md").read_text(encoding="utf8")=="协作完成"
+        config.write_text(str(tmp_path),encoding="utf8")
+        assert client.get(board+"/files").status_code==403
 
 
 def test_reviewer_scope(client, agent, monkeypatch):

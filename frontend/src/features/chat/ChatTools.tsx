@@ -398,6 +398,15 @@ export function ChatTools({
           )}
           {page === "search" && (
             <>
+              <Button
+                size="small"
+                onClick={() => {
+                  close();
+                  patchDesk(id, {findQuery: query.trim()});
+                }}
+              >
+                {en ? "Find in this conversation" : "查找当前对话"} · Ctrl / ⌘ F
+              </Button>
               <Input
                 aria-label={labels.search}
                 placeholder={en ? "Search this agent’s conversations" : "搜索当前 Agent 的所有会话正文"}

@@ -353,6 +353,17 @@ async def prepare_run(
     system_prompt, team_chars, mode_chars, team_id = _apply_conversation_prompt(
         db, agent, conversation, system_prompt, resolved_mode, user_content
     )
+    if conversation.team_id or parent_run_id:
+        from app.services.tooling.workspace.managed import workspace_access
+
+        shared = workspace_access(db,run)
+        if shared:
+            location = "授权桌面目录" if shared.workspace_grants is not None else "托管空间"
+            system_prompt += (
+                f"\n团队共享工作区为{location}。协调者和成员共用相对路径。"
+                "仅使用本轮提供的 workspace.managed_* 读写、查找、修改、执行与交付。"
+                "交付时使用 managed_deliver 返回的真实下载链接，缺少权限时报告具体工具。"
+            )
 
     system_prompt, memory_chars, memory_level = _apply_memory_context(
         db, conversation, agent, system_prompt, user_content
@@ -420,7 +431,7 @@ async def prepare_run(
 
     # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
     # ask / plan 模式再收窄到只读工具，被裁掉的工具对模型而言不存在。
-    all_specs = available_tool_specs(db, agent=agent)
+    all_specs = available_tool_specs(db, agent=agent,run=run)
     tool_specs = filter_tool_specs(
         all_specs,
         mode=resolved_mode,

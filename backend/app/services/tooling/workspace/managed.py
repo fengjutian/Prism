@@ -1,25 +1,32 @@
 """Server-owned workspaces. A tool caller cannot supply a tenant, root or team id."""
 
 import asyncio
+import base64
+import fnmatch
 import hashlib
 import re
+import tempfile
+import threading
 from functools import lru_cache
-from pathlib import PureWindowsPath
+from pathlib import Path, PureWindowsPath
 
 from sqlalchemy import Column, LargeBinary, MetaData, String, Table, create_engine, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core.tenancy import current_tenant
-from app.models.entities import Conversation, Run, Team, ToolDefinition
+from app.core.tenancy import DEFAULT_TENANT, current_tenant
+from app.models.entities import Agent, Conversation, Run, Team, ToolDefinition
 from app.services.identity.teams import member_agent_ids
 from app.services.storage.keys import normalize_key
 from app.services.storage.registry import workspace_storage
 from app.services.tooling.isolated_plugin import offline_executor_available
 
 LIST, READ, WRITE, RUN = ("workspace.managed_" + op for op in ("list", "read", "write", "run"))
-NAMES = frozenset({LIST, READ, WRITE, RUN})
+SEARCH, EDIT, DELIVER = ("workspace.managed_" + op for op in ("search", "edit", "deliver"))
+NAMES = frozenset({LIST, READ, WRITE, RUN, SEARCH, EDIT, DELIVER})
+DISPATCH = {"spawn_subagent", "spawn_subagents"}
+_locks = [threading.Lock() for _ in range(64)]
 LIMIT = 256 * 1024
 _FILE = {"type": "string", "maxLength": 240, "minLength": 1}
 _FILES = Table(
@@ -32,9 +39,12 @@ _FILES = Table(
 
 def ensure_managed_tools(db: Session) -> None:
     specs = {
-        LIST: ("列出托管工作区的文件", {}),
-        READ: ("读取托管工作区的 UTF-8 文件", {"path": _FILE}),
-        WRITE: ("创建或覆盖托管工作区的文件", {"path": _FILE, "text": {"type": "string", "maxLength": LIMIT}}),
+        LIST: ("列出当前工作区文件", {}),
+        READ: ("读取工作区文件，二进制可选 base64", {"path": _FILE}),
+        WRITE: ("创建或覆盖工作区文件，二进制可选 base64", {"path": _FILE, "text": {"type": "string", "maxLength": 4*((LIMIT+2)//3)}}),
+        SEARCH: ("按文件名通配符和可选正文片段搜索工作区", {"pattern":{"type":"string","minLength":1,"maxLength":240}}),
+        EDIT: ("将文件中唯一匹配的 old 替换为 new", {"path":_FILE,"old":{"type":"string","minLength":1,"maxLength":LIMIT},"new":{"type":"string","maxLength":LIMIT}}),
+        DELIVER: ("把当前工作区文件登记为产物，返回下载链接", {"path":_FILE}),
         RUN: (
             "在离线沙箱运行托管工作区脚本",
             {
@@ -44,41 +54,61 @@ def ensure_managed_tools(db: Session) -> None:
         ),
     }
     for name, (label, fields) in specs.items():
-        if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == name)):
+        existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
+        required = list(fields)
+        if name in {READ,WRITE}:
+            fields["encoding"] = {"type":"string","enum":["utf-8","base64"]}
+        if name == SEARCH:
+            fields["query"] = {"type":"string","minLength":1,"maxLength":512}
+        schema = {"type":"object","properties":fields,"required":required,"additionalProperties":False}
+        description = label + "。团队会话统一使用同一个授权工作区，路径必须相对。"
+        if existing:
+            if existing.execution_type == "builtin":
+                existing.input_schema = schema
+                existing.description = description
             continue
         db.add(
             ToolDefinition(
                 name=name,
                 execution_type="builtin",
                 enabled=True,
-                read_only=name in {LIST, READ},
+                read_only=name in {LIST, READ, SEARCH},
                 timeout_seconds=90,
-                description=label + "。团队会话中与协调者和成员共享；普通会话使用智能体私有空间。",
-                input_schema={
-                    "type": "object",
-                    "properties": fields,
-                    "required": list(fields),
-                    "additionalProperties": False,
-                },
+                description=description,
+                input_schema=schema,
             )
         )
     db.flush()
 
 
-def managed_scope(db: Session, run_id: str, agent_id: str) -> str:
-    run = db.get(Run, run_id) if run_id else None
-    if not run or not agent_id or run.agent_id != agent_id:
-        raise AppError(ErrorCode.POLICY_DENIED, "托管工作区需要有效的智能体运行", status_code=403)
-    root = db.get(Run, run.parent_run_id) if run.parent_run_id else run
+def workspace_context(db: Session, run: Run):
+    root = run
+    chain = set()
+    while root and root.parent_run_id:
+        if root.id in chain:
+            raise AppError(ErrorCode.POLICY_DENIED,"运行链无效",status_code=403)
+        chain.add(root.id)
+        root = db.get(Run,root.parent_run_id)
     conversation = db.get(Conversation, root.conversation_id) if root and root.conversation_id else None
     if not root or not conversation:
         raise AppError(ErrorCode.POLICY_DENIED, "运行未关联有效会话", status_code=403)
+    if conversation.workspace_grants is not None and not conversation.team_id:
+        raise AppError(ErrorCode.POLICY_DENIED,"团队工作区已解除绑定",status_code=403)
+    return root, conversation
+
+
+def managed_scope(db: Session, run_id: str, agent_id: str) -> str:
+    run = db.get(Run, run_id) if run_id else None
+    if not run or not agent_id or run.agent_id != agent_id:
+        raise AppError(ErrorCode.POLICY_DENIED, "工作区需要有效的智能体运行", status_code=403)
+    root, conversation = workspace_context(db,run)
     scope = f"agent/{agent_id}"
     if conversation and conversation.team_id:
         team = db.get(Team, conversation.team_id)
         if (
             not team
             or team.supervisor_agent_id != root.agent_id
+            or conversation.agent_id != root.agent_id
             or agent_id not in {team.supervisor_agent_id, *member_agent_ids(db, team.id)}
         ):
             raise AppError(ErrorCode.POLICY_DENIED, "当前智能体无权访问团队工作区", status_code=403)
@@ -145,9 +175,9 @@ class ManagedWorkspace:
             raise AppError(ErrorCode.VALIDATION_ERROR, "文件超过 256 KiB", status_code=422)
         return body
 
-    def write(self, path: str, text: str) -> int:
+    def write(self, path: str, text: str | bytes) -> int:
         key = self.prefix + _path(path)
-        body = text.encode()
+        body = text.encode() if isinstance(text,str) else text
         if len(body) > LIMIT:
             raise AppError(ErrorCode.VALIDATION_ERROR, "文件超过 256 KiB", status_code=422)
         if self.engine:
@@ -162,21 +192,204 @@ class ManagedWorkspace:
         return len(body)
 
 
-async def managed_action(scope: str, name: str, args: dict) -> dict:
+def desktop_binding(db: Session, team: Team) -> dict[str,str]:
+    from app.services.tooling.workspace.local_directory import _directory_snapshot
+
+    grants = {}
+    roots = set()
+    try:
+        if current_tenant() != DEFAULT_TENANT:
+            raise ValueError
+        for key in {team.supervisor_agent_id,*member_agent_ids(db,team.id)}:
+            agent = db.get(Agent,key)
+            root, grant = _directory_snapshot(agent_id=key)
+            if not agent or agent.local_directory_access not in {"read","edit"} or agent.local_directory_grant_key != grant:
+                raise ValueError
+            grants[key] = grant
+            roots.add(root.resolve(strict=True))
+        if len(roots)!=1:
+            raise ValueError
+    except (ValueError,OSError) as exc:
+        raise AppError(ErrorCode.POLICY_DENIED,"请先为协调者和所有成员授权同一个桌面目录。",status_code=403) from exc
+    return grants
+
+
+class DesktopWorkspace:
+    backend = "desktop"
+
+    def __init__(self, grant: str, writable: bool):
+        self.grant = grant
+        self.writable = writable
+
+    def paths(self):
+        from itertools import islice
+        from app.services.tooling.workspace.directory_tree import _walk_files, _root
+
+        return sorted(islice(_walk_files(_root(self.grant), [], None), 501))
+
+    def read(self,path):
+        from app.services.tooling.workspace.local_directory import read_local_bytes
+
+        return read_local_bytes(_path(path),grant_key=self.grant)
+
+    def write(self,path,text):
+        import os
+        import stat
+        from app.services.tooling.workspace.local_directory import (
+            MAX_BYTES, _directory_snapshot, _file_parts, _open_file, make_local_directory,
+        )
+
+        if not self.writable:
+            raise AppError(ErrorCode.POLICY_DENIED,"该成员的工作目录为只读",status_code=403)
+        data=text.encode() if isinstance(text,str) else text
+        if len(data)>MAX_BYTES:
+            raise AppError(ErrorCode.VALIDATION_ERROR,"文件超过桌面写入限制",status_code=422)
+        try:
+            root, _ = _directory_snapshot(grant_key=self.grant)
+            parts = _file_parts(_path(path))
+            for n in range(1,len(parts)):
+                if not root.joinpath(*parts[:n]).exists():
+                    make_local_directory({"path":"/".join(parts[:n])},grant_key=self.grant)
+            create = not root.joinpath(*parts).exists()
+            fd = _open_file(root,parts,write=True,create=create)
+            with os.fdopen(fd,"wb" if create else "r+b") as stream:
+                info = os.fstat(stream.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink!=1 or info.st_size>MAX_BYTES:
+                    raise ValueError
+                stream.write(data)
+                if not create:
+                    stream.truncate()
+            return len(data)
+        except (OSError,ValueError) as exc:
+            raise AppError(ErrorCode.TOOL_EXECUTION_FAILED,"无法安全写入授权工作目录",status_code=422) from exc
+
+
+def workspace_access(db:Session,run:Run | None):
+    """Resolve the actual parent chain, never a model-supplied team."""
+    if not run or (not run.parent_run_id and not run.conversation_id):
+        return None
+    root,session=workspace_context(db,run)
+    if not session.team_id:
+        return None
+    managed_scope(db,run.id,run.agent_id)
+    return session
+
+
+def workspace_tools(name:str,session:Conversation|None,run:Run,agent:Agent)->bool:
+    if not session:
+        return True
+    if name in DISPATCH:
+        return run.id is not None and not run.parent_run_id and session.agent_id==agent.id
+    if name in NAMES:
+        if session.workspace_grants is not None and name in {EDIT,WRITE}:
+            return agent.local_directory_access=="edit"
+        return True
+    return not name.startswith(("local_directory.","workspace.","shell.","git."))
+
+
+def workspace_driver(db: Session, run_id:str, agent_id:str):
+    scope=managed_scope(db,run_id,agent_id)
+    _,conversation=workspace_context(db,db.get(Run,run_id))
+    grants=conversation.workspace_grants
+    if grants is None:
+        return scope
+    team=db.get(Team,conversation.team_id)
+    if agent_id not in grants or grants != desktop_binding(db,team):
+        raise AppError(ErrorCode.POLICY_DENIED,"工作目录授权或团队编制已变化，请新建协作会话。",status_code=403)
+    return DesktopWorkspace(grants[agent_id],db.get(Agent,agent_id).local_directory_access=="edit")
+
+
+def workspace_search(workspace,args):
+    matches=[]
+    scanned=0
+    skipped=0
+    paths=workspace.paths()
+    query=args.get("query")
+    pattern=args["pattern"]
+    for path in paths[:500]:
+        if not (fnmatch.fnmatchcase(path,pattern) or
+                (pattern.startswith("**/") and fnmatch.fnmatchcase(path,pattern[3:]))):
+            continue
+        if not query:
+            matches.append({"path":path})
+        else:
+            if scanned>=100:
+                return {"matches":matches,"truncated":True,"skipped":skipped}
+            scanned+=1
+            try:
+                text=workspace.read(path).decode()
+            except (UnicodeError,AppError):
+                skipped+=1
+                continue
+            for number,line in enumerate(text.splitlines(),1):
+                if query in line:
+                    matches.append({"path":path,"line":number,"text":line[:300]})
+                    if len(matches)>=100:
+                        break
+        if len(matches)>=100:
+            break
+    return {"matches":matches,"truncated":len(paths)>500 or len(matches)>=100,"skipped":skipped}
+
+
+def workspace_edit(workspace,name,args):
+    path=_path(args["path"])
+    # Serialise read/modify/write within the worker, including ordinary overwrites.
+    with _locks[hash(path.casefold())%len(_locks)]:
+        if name==EDIT:
+            original=workspace.read(path).decode()
+            if original.count(args["old"])!=1:
+                raise AppError(ErrorCode.CONFLICT,"替换片段必须唯一匹配，请先读取最新文件。",status_code=409)
+            data=original.replace(args["old"],args["new"],1).encode()
+        else:
+            data=base64.b64decode(args["text"],validate=True) if args.get("encoding")=="base64" else args["text"].encode()
+        return workspace.write(path,data)
+
+
+def workspace_delivery(db,run_id,invocation_id,path,body):
+    from app.services.artifacts.service import ArtifactStore, CollectedArtifact
+    from app.services.tooling.builtin.delivery import run_deliver_tool
+
+    with tempfile.TemporaryDirectory() as directory:
+        filename=Path(_path(path)).name
+        source=Path(directory)/filename
+        source.write_bytes(body)
+        rows=ArtifactStore(db).persist(invocation_id=invocation_id,run_id=run_id,tool_name=DELIVER,
+            artifacts=[CollectedArtifact(filename,source,len(body),hashlib.sha256(body).hexdigest())])
+    if not rows:
+        raise AppError(ErrorCode.TOOL_EXECUTION_FAILED,"文件未能保存到产物中心",status_code=422)
+    return run_deliver_tool(db,{"artifact_id":rows[0].id})
+
+
+async def managed_action(scope, name: str, args: dict, *, db=None, run_id=None, invocation_id=None) -> dict:
     from app.services.tooling.workspace.actions import run_snapshot
 
-    workspace = await asyncio.to_thread(ManagedWorkspace, scope)
+    workspace = await asyncio.to_thread(ManagedWorkspace, scope) if isinstance(scope,str) else scope
     result = {"backend": workspace.backend}
     if name == LIST:
         paths = await asyncio.to_thread(workspace.paths)
         return {**result, "files": paths[:500], "truncated": len(paths) > 500}
-    if name == READ:
-        body = await asyncio.to_thread(workspace.read, args["path"])
-        return {**result, "path": args["path"], "text": body.decode()}
-    if name == WRITE:
-        size = await asyncio.to_thread(workspace.write, args["path"], args["text"])
-        return {**result, "path": args["path"], "bytes": size}
+    if name == SEARCH:
+        return {**result, **await asyncio.to_thread(workspace_search,workspace,args)}
+    try:
+        if name in {READ,DELIVER}:
+            body = await asyncio.to_thread(workspace.read, args["path"])
+            if name==DELIVER:
+                return {**result,**workspace_delivery(db,run_id,invocation_id,args["path"],body)}
+            encoded=args.get("encoding")=="base64"
+            return {**result,"path":args["path"],"text":base64.b64encode(body).decode() if encoded else body.decode()}
+        if name in {WRITE,EDIT}:
+            size=await asyncio.to_thread(workspace_edit,workspace,name,args)
+            return {**result,"path":args["path"],"bytes":size}
+    except (UnicodeError,ValueError) as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR,"文件编码不匹配，请检查 UTF-8 或 base64 内容",status_code=422) from exc
     if name != RUN or not offline_executor_available():
         raise AppError(ErrorCode.POLICY_DENIED, "请先启用离线 Docker 或 gVisor 执行器", status_code=403)
-    files = {p: await asyncio.to_thread(workspace.read, p) for p in args["files"]}
+    files={}
+    total=0
+    for path in args["files"]:
+        body=await asyncio.to_thread(workspace.read,path)
+        total+=len(body)
+        if total>32*1024*1024:
+            raise AppError(ErrorCode.VALIDATION_ERROR,"沙箱输入超过 32 MiB",status_code=422)
+        files[path]=body
     return {**result, **await run_snapshot(files, args["script"])}

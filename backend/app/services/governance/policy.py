@@ -46,6 +46,9 @@ DIRECTORY_RESTRICTED_BUILTINS = (
         "local_directory.move",
         "workspace.managed_list",
         "workspace.managed_read",
+        "workspace.managed_search",
+        "workspace.managed_edit",
+        "workspace.managed_deliver",
         "workspace.managed_write",
         "workspace.managed_run",
         "echo",
@@ -92,8 +95,11 @@ class PolicyEngine:
     def __init__(self, db: Session) -> None:
         self._db = db
 
-    def evaluate_tool(self, *, agent_id: str | None, tool: ToolDefinition) -> PolicyDecision:
-        if tool.name in {"workspace.managed_write", "workspace.managed_run"} and tool.read_only:
+    def evaluate_tool(self, *, agent_id: str | None, tool: ToolDefinition, team_dispatch: bool = False) -> PolicyDecision:
+        if team_dispatch and tool.execution_type == "builtin" and tool.name in {"spawn_subagent", "spawn_subagents"}:
+            return self.evaluate(agent_id=agent_id, tool_name=tool.name)
+        if tool.name in {"workspace.managed_write", "workspace.managed_run", "workspace.managed_edit",
+                         "workspace.managed_deliver"} and tool.read_only:
             return PolicyDecision(allowed=False, reason="写入或执行工具不可标记为只读", effect=DENY)
         if tool.name == "workspace.managed_run" and not offline_executor_available():
             return PolicyDecision(allowed=False, reason="需要离线 Docker 或 gVisor 执行器", effect=DENY)

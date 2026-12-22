@@ -157,7 +157,7 @@ def read_only_tool_names(db: Session, *, agent_id: str) -> set[str]:
     }
 
 
-def available_tool_specs(db: Session, *, agent: Agent) -> list[dict[str, Any]]:
+def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[str, Any]]:
     """这个 Agent 能看到的工具。
 
     两道闸：
@@ -170,6 +170,9 @@ def available_tool_specs(db: Session, *, agent: Agent) -> list[dict[str, Any]]:
     把空列表解释成「全禁」等于给老 Agent 加一列就把它们全打瞎了。
     """
     engine = PolicyEngine(db)
+    from app.services.tooling.workspace import managed
+
+    session = managed.workspace_access(db, run)
     bound = set(agent.tool_names or [])
     specs: list[dict[str, Any]] = []
     for tool in ToolRegistry(db).list_enabled():
@@ -180,11 +183,14 @@ def available_tool_specs(db: Session, *, agent: Agent) -> list[dict[str, Any]]:
         if bound and tool.name not in bound:
             # 这个 Agent 没绑这个工具 → 模型连看都看不到它。
             continue
-        if engine.directory_guard_enabled(agent.id) and not engine.tool_has_directory_isolation(tool):
+        if not managed.workspace_tools(tool.name,session,run,agent):
+            continue
+        dispatch = bool(session and tool.name in managed.DISPATCH and tool.execution_type=="builtin")
+        if not dispatch and engine.directory_guard_enabled(agent.id) and not engine.tool_has_directory_isolation(tool):
             # 目录隔离开了，但该工具的执行路径没有接入隔离（例如执行器未启用时的
             # shell.exec）：不提供给模型，避免它把整轮耗在「调用—被拒」上。
             continue
-        if not engine.evaluate_tool(agent_id=agent.id, tool=tool).allowed:
+        if not engine.evaluate_tool(agent_id=agent.id, tool=tool,team_dispatch=dispatch).allowed:
             continue
         specs.append(
             {

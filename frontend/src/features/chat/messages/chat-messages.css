@@ -481,6 +481,41 @@
   background: var(--surface);
 }
 
+.chat-find {
+  flex: none;
+  margin: 4px 28px;
+  padding: 8px 12px;
+  display: grid;
+  gap: 6px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.chat-find-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chat-find-line:first-child > :first-child {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.chat-find-preview {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  max-height: 4.5em;
+  overflow: auto;
+}
+.chat-find-preview mark {
+  background: #ffe48b;
+  color: #352300;
+}
+.chat-find-target {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.chat-transcript .ui-button.chat-jump-latest,
 .chat-transcript .ui-button.chat-new-messages {
   position: absolute;
   inset-inline-end: clamp(44px, 4vw, 64px);
