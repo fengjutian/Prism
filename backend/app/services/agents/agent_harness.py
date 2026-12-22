@@ -176,13 +176,19 @@ class _ModelPort:
                 elif isinstance(event, StreamDone):
                     reply = event.reply
                     if plan.phase == "fallback" and reply.tool_calls:
+                        if not reply.text.strip():
+                            reason = {
+                                "denied": "工具调用被拒绝",
+                                "unavailable": "多次查询的工具不可用",
+                                "probe_limit": "工具查询次数已达上限",
+                            }.get(plan.reason, "本轮没有可用工具")
+                            raise AppError(
+                                ErrorCode.TOOL_EXECUTION_FAILED,
+                                f"{reason}，已切换到纯文本回复。模型仍请求调用工具，未返回正文，任务未完成。"
+                                "请在「检查工具」中核对可用工具和授权。",
+                                status_code=422,
+                            )
                         reply = replace(reply, tool_calls=())
-                        if not reply.text:
-                            reply = replace(reply, text="当前工具无法完成剩余步骤。请检查智能体的工具绑定和授权。")
-                            if not buffer_output:
-                                yield ModelDelta(reply.text)
-                            else:
-                                buffered.append(reply.text)
                     if reviewer:
                         buffered_reasoning.clear()
                         buffered.clear()

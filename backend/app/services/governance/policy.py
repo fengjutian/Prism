@@ -37,6 +37,13 @@ DIRECTORY_RESTRICTED_BUILTINS = (
     | {
         "local_directory.read",
         "local_directory.stat",
+        # These builtins confine paths to the granted root. evaluate_tool still
+        # checks the current edit grant and explicit policy rules.
+        "local_directory.create",
+        "local_directory.modify",
+        "local_directory.edit",
+        "local_directory.mkdir",
+        "local_directory.move",
         "echo",
         "current_time",
         "desktop.backend_status",

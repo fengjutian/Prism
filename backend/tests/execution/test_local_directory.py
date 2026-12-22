@@ -306,8 +306,20 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
     assert created.status_code == 201, created.text
     write_url = f"/api/v1/agents/{agent['id']}/tools/{WRITE_TOOL_NAME}/invoke"
     write_payload = {"arguments": {"path": "note.txt", "text": "updated"}}
+    from app.db.session import SessionLocal
+    from app.models.entities import Agent
+    from app.services.agents.run_tools import available_tool_specs
+
+    def offered_names():
+        with SessionLocal() as db:
+            current = db.get(Agent, agent["id"])
+            assert current.directory_guard_enabled
+            return {spec["function"]["name"] for spec in available_tool_specs(db, agent=current)}
+
+    assert WRITE_TOOL_NAME not in offered_names()
     assert client.post(write_url, json=write_payload).json()["error_code"] == "policy_denied"
     assert client.patch(agent_url, json={"local_directory_access": "edit"}).status_code == 200
+    assert WRITE_TOOL_NAME in offered_names()
     assert client.post(write_url, json=write_payload).json()["status"] == "succeeded"
     assert (folder / "note.txt").read_text(encoding="utf-8") == "updated"
     other = folder.parent / "new-folder"

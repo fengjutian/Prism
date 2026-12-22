@@ -45,6 +45,24 @@ def _send(client, conversation, text: str = "帮我回显一下"):
     )
 
 
+def test_tool_only_fallback_fails_run(client, conversation, monkeypatch):
+    from app.db.session import SessionLocal
+    from app.models.entities import Run
+    from app.services.agents import agent_harness
+    from app.services.agents.capability_plan import CapabilityPlan
+
+    plan = CapabilityPlan(phase="fallback", reason="unavailable")
+    monkeypatch.setattr(agent_harness, "CapabilityPlan", lambda: plan)
+    _use(monkeypatch, ScriptedProvider([_echo_call("ignored")]))
+    response = _send(client, conversation)
+    assert response.status_code == 422, response.text
+    assert "多次查询的工具不可用" in response.text
+    with SessionLocal() as db:
+        run = db.query(Run).filter_by(conversation_id=conversation["id"]).one()
+        assert run.status == "failed"
+        assert run.error_code == "tool_execution_failed"
+
+
 def test_only_allowed_tools_are_advertised_to_the_model(client, conversation, allow_echo, monkeypatch):
     provider = ScriptedProvider([ModelReply(text="好的")])
     _use(monkeypatch, provider)
