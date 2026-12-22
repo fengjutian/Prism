@@ -16,17 +16,25 @@ const pageSize = 200;
 /** 兜底：真到了这个量级，一次性铺开只会把界面拖死。 */
 const maxItems = 1000;
 
-export function artifactVersions(items:Artifact[],query:string,latest:boolean,images:boolean){
-  const counts=new Map<string,number>();
-  const versions=[...items].sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)).map(item=>{
-    const version=(counts.get(item.path)??0)+1;
-    counts.set(item.path,version);
-    return {item,version};
-  });
-  const needle=query.trim().toLowerCase();
-  return versions.reverse().map(row=>({...row,count:counts.get(row.item.path)??1}))
-    .filter(({item,version,count})=>(!latest||version===count)&&(!images||isImageArtifact(item.path))&&
-       [item.path,item.run_id,item.tool_name].some(value=>value?.toLowerCase().includes(needle)));
+export function artifactVersions(items: Artifact[], query: string, latest: boolean, images: boolean) {
+  const counts = new Map<string, number>();
+  const versions = [...items]
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+    .map((item) => {
+      const version = (counts.get(item.path) ?? 0) + 1;
+      counts.set(item.path, version);
+      return {item, version};
+    });
+  const needle = query.trim().toLowerCase();
+  return versions
+    .reverse()
+    .map((row) => ({...row, count: counts.get(row.item.path) ?? 1}))
+    .filter(
+      ({item, version, count}) =>
+        (!latest || version === count) &&
+        (!images || isImageArtifact(item.path)) &&
+        [item.path, item.run_id, item.tool_name].some((value) => value?.toLowerCase().includes(needle)),
+    );
 }
 
 export function ChatArtifacts({
@@ -129,10 +137,10 @@ export function ChatArtifacts({
   }
 
   const truncated = items.length < total;
-  const [query,setQuery]=useState("");
-  const [latest,setLatest]=useState(false);
-  const [images,setImages]=useState(false);
-  const visible=artifactVersions(items,query,latest,images);
+  const [query, setQuery] = useState("");
+  const [latest, setLatest] = useState(false);
+  const [images, setImages] = useState(false);
+  const visible = artifactVersions(items, query, latest, images);
 
   return (
     <>
@@ -244,14 +252,24 @@ export function ChatArtifacts({
                   ) : (
                     <>
                       <Inline wrap>
-                        <Input placeholder={t("搜索路径、工具或运行 ID")} value={query} onChange={event=>setQuery(event.target.value)}/>
-                        <Button size="small" aria-pressed={latest} onClick={()=>setLatest(!latest)}>{latest?t("显示所有版本"):t("仅最新版本")}</Button>
-                        <Button size="small" aria-pressed={images} onClick={()=>setImages(!images)}>{images?t("全部类型"):t("仅图片")}</Button>
-                        <small>{visible.length} / {total}</small>
+                        <Input
+                          placeholder={t("搜索路径、工具或运行 ID")}
+                          value={query}
+                          onChange={(event) => setQuery(event.target.value)}
+                        />
+                        <Button size="small" aria-pressed={latest} onClick={() => setLatest(!latest)}>
+                          {latest ? t("显示所有版本") : t("仅最新版本")}
+                        </Button>
+                        <Button size="small" aria-pressed={images} onClick={() => setImages(!images)}>
+                          {images ? t("全部类型") : t("仅图片")}
+                        </Button>
+                        <small>
+                          {visible.length} / {total}
+                        </small>
                       </Inline>
-                      {!visible.length&&<p>{t("没有匹配的产物。")}</p>}
+                      {!visible.length && <p>{t("没有匹配的产物。")}</p>}
                       <ul className="artifact-drawer-list">
-                        {visible.map(({item,version,count}) => {
+                        {visible.map(({item, version, count}) => {
                           const filename = artifactFilename(item.path);
                           const image = isImageArtifact(item.path);
                           return (
@@ -266,8 +284,9 @@ export function ChatArtifacts({
                               <div className="artifact-drawer-meta">
                                 <span className="artifact-drawer-path">{item.path}</span>
                                 <small className="muted">
-                                  {count>1&&`v${version}/${count} · `}{item.tool_name} · {item.run_id?.slice(0,8)} · {fileSize(item.size_bytes)} ·{" "}
-                                  {time(item.created_at, language)}
+                                  {count > 1 && `v${version}/${count} · `}
+                                  {item.tool_name} · {item.run_id?.slice(0, 8)} · {fileSize(item.size_bytes)}{" "}
+                                  · {time(item.created_at, language)}
                                 </small>
                                 <Inline wrap>
                                   {image && (

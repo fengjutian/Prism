@@ -177,7 +177,7 @@ export function ChatTools({
   const labels: Record<Page, string> = en
     ? {
         search: "Search",
-        runs:"Runs",
+        runs: "Runs",
         queue: "Queue",
         handoff: "Handoff",
         criteria: "Acceptance",
@@ -187,7 +187,7 @@ export function ChatTools({
       }
     : {
         search: "搜索",
-        runs:"任务",
+        runs: "任务",
         queue: "队列",
         handoff: "交接",
         criteria: "验收",
@@ -341,7 +341,7 @@ export function ChatTools({
       >
         <div className="chat-tools">
           <div className="chat-tools-nav">
-            {(["search","runs", "queue", "handoff", "criteria", "versions"] as const).map((p) => (
+            {(["search", "runs", "queue", "handoff", "criteria", "versions"] as const).map((p) => (
               <Button
                 key={p}
                 size="small"
@@ -355,8 +355,16 @@ export function ChatTools({
             ))}
           </div>
           {error && <div role="alert">{error}</div>}
-          {desk.storageFailed&&<small role="alert">{en?"Browser storage unavailable. Changes are temporary.":"浏览器存储不可用，当前更改仅临时保留。"}</small>}
-          {page==="runs"&&<RunCenter conversation={conversation} navigate={cid=>perform(()=>navigate(cid))}/>}
+          {desk.storageFailed && (
+            <small role="alert">
+              {en
+                ? "Browser storage unavailable. Changes are temporary."
+                : "浏览器存储不可用，当前更改仅临时保留。"}
+            </small>
+          )}
+          {page === "runs" && (
+            <RunCenter conversation={conversation} navigate={(cid) => perform(() => navigate(cid))} />
+          )}
           {page === "search" && (
             <>
               <Input

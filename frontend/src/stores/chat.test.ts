@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   forkConversation: vi.fn(),
   sendMessageStream: vi.fn(),
   resumeRunStream: vi.fn(),
+  runs: vi.fn(),
   sendMessageOverWs: vi.fn(),
   version: vi.fn(),
   token: "",
@@ -25,6 +26,7 @@ vi.mock("../api", () => ({
     updateConversation: mocks.updateConversation,
     forkConversation: mocks.forkConversation,
     version: mocks.version,
+    runs: mocks.runs,
   },
   sendMessageStream: mocks.sendMessageStream,
   resumeRunStream: mocks.resumeRunStream,
@@ -49,7 +51,7 @@ vi.mock("../features/chat/transport/wsTransport", () => ({
 
 import type {Conversation, Message} from "../types";
 import type {StreamHandlers} from "../api";
-import {recoverCompletedRun, resetWsTransportCache, useChat} from "./chat";
+import {reconnectBackground, recoverCompletedRun, resetWsTransportCache, useChat} from "./chat";
 import {enqueue, deskFor, patchDesk} from "../features/chat/taskState";
 
 const conversation: Conversation = {
@@ -86,6 +88,21 @@ describe("chat store", () => {
     mocks.version.mockResolvedValue({ws_enabled: false});
     mocks.sendMessageOverWs.mockResolvedValue(undefined);
     mocks.conversation.mockResolvedValue(conversation);
+  });
+
+  it("reattaches after refresh without sending a second prompt", async () => {
+    useChat.setState({conversation});
+    const run = {id: "r1", conversation_id: conversation.id, key_id: "owner", status: "running"};
+    mocks.runs
+      .mockResolvedValueOnce({items: [run]})
+      .mockResolvedValueOnce({items: [{...run, status: "succeeded"}]});
+    mocks.resumeRunStream.mockImplementationOnce(async (_id, h: StreamHandlers) => {
+      h.onCompleted?.({run_id: "r1", user_message: userMessage, assistant_message: assistantMessage});
+    });
+    await reconnectBackground(conversation, "owner");
+    expect(useChat.getState().messages).toEqual([userMessage, assistantMessage]);
+    expect(useChat.getState().busy).toBe(false);
+    expect(mocks.sendMessageStream).not.toHaveBeenCalled();
   });
 
   it("runs queued tasks serially and attaches the acceptance checklist only to the intended message", async () => {

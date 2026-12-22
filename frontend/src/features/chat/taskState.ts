@@ -4,77 +4,106 @@ import type {Conversation, Message, ToolResultEntry} from "../../types";
 export type Task = {id: number; text: string};
 type Criteria = {label: string; passed: boolean};
 type Desk = {
-  storageFailed?:boolean;
+  storageFailed?: boolean;
   edit?: string;
   correction?: string;
   locate?: string;
   queue: Task[];
   paused: boolean;
   criteria: Criteria[];
-  versions: Pick<Conversation,"id"|"title">[];
+  versions: Pick<Conversation, "id" | "title">[];
   criteriaDraft: string;
 };
 export const emptyDesk: Desk = {queue: [], paused: false, criteria: [], versions: [], criteriaDraft: ""};
 export const useTasks = create<{byId: Record<string, Desk>}>(() => ({byId: {}}));
 export const deskFor = (id: string) => useTasks.getState().byId[id] ?? emptyDesk;
-let scope="";
-export const notificationsKey=()=>scope?`prism:chat:notify:${encodeURIComponent(scope)}`:"";
-export function notifyRun(runId:string, text:string){
-  try{
-    if(!scope||document.visibilityState!=="hidden"||typeof Notification==="undefined"||
-      Notification.permission!=="granted"||localStorage.getItem(notificationsKey())!=="yes")return;
-    new Notification("Prism",{body:text,tag:`run-${runId}`});
-  }catch{ /* In-app notices remain available without desktop support. */ }
-}
-const storageKey=(id:string)=>`prism:chat:v1:${encodeURIComponent(scope)}:${encodeURIComponent(id)}`;
-export function restoreDesk(owner:string,id:string){
-  if(!owner)return;
-  if(scope&&scope!==owner)useTasks.setState({byId:{}});
-  scope=owner;
-  if(useTasks.getState().byId[id])return;
-  try{
-    const raw=localStorage.getItem(storageKey(id));
-    if(!raw)return;
-    const data=JSON.parse(raw);
-    const desk:Desk={
-      ...emptyDesk,paused:true,
-      queue:data.queue.slice(0,20).filter((t:Task)=>typeof t?.text==="string"&&t.text.trim()).map((t:Task)=>({id:++next,text:t.text})),
-      criteria:data.criteria.slice(0,20).filter((c:Criteria)=>typeof c?.label==="string"&&typeof c.passed==="boolean"),
-      criteriaDraft:typeof data.criteriaDraft==="string"?data.criteriaDraft:"",
-      versions:data.versions.filter((v:Conversation)=>typeof v?.id==="string"&&typeof v.title==="string")
-    };
-    useTasks.setState(({byId})=>({byId:{...byId,[id]:desk}}));
-  }catch{
-    useTasks.setState(({byId})=>({byId:{...byId,[id]:{...emptyDesk,storageFailed:true}}}));
+let scope = "";
+export const notificationsKey = () => (scope ? `prism:chat:notify:${encodeURIComponent(scope)}` : "");
+export function notifyRun(runId: string, text: string) {
+  try {
+    if (
+      !scope ||
+      document.visibilityState !== "hidden" ||
+      typeof Notification === "undefined" ||
+      Notification.permission !== "granted" ||
+      localStorage.getItem(notificationsKey()) !== "yes"
+    )
+      return;
+    new Notification("Prism", {body: text, tag: `run-${runId}`});
+  } catch {
+    /* In-app notices remain available without desktop support. */
   }
 }
-function saveDesk(id:string,desk:Desk){
-  if(!scope)return;
-  try{
-    const {queue,criteria,criteriaDraft,versions}=desk;
-    if(!queue.length&&!criteria.length&&!criteriaDraft&&!versions.length)localStorage.removeItem(storageKey(id));
-    else localStorage.setItem(storageKey(id),JSON.stringify({queue,criteria,criteriaDraft,versions:versions.map(({id,title})=>({id,title}))}));
-    desk.storageFailed=false;
-  }catch{desk.storageFailed=true}
+const storageKey = (id: string) => `prism:chat:v1:${encodeURIComponent(scope)}:${encodeURIComponent(id)}`;
+export function restoreDesk(owner: string, id: string) {
+  if (!owner) return;
+  if (scope && scope !== owner) useTasks.setState({byId: {}});
+  scope = owner;
+  if (useTasks.getState().byId[id]) return;
+  try {
+    const raw = localStorage.getItem(storageKey(id));
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    const desk: Desk = {
+      ...emptyDesk,
+      paused: true,
+      queue: data.queue
+        .slice(0, 20)
+        .filter((t: Task) => typeof t?.text === "string" && t.text.trim())
+        .map((t: Task) => ({id: ++next, text: t.text})),
+      criteria: data.criteria
+        .slice(0, 20)
+        .filter((c: Criteria) => typeof c?.label === "string" && typeof c.passed === "boolean"),
+      criteriaDraft: typeof data.criteriaDraft === "string" ? data.criteriaDraft : "",
+      versions: data.versions.filter(
+        (v: Conversation) => typeof v?.id === "string" && typeof v.title === "string",
+      ),
+    };
+    useTasks.setState(({byId}) => ({byId: {...byId, [id]: desk}}));
+  } catch {
+    useTasks.setState(({byId}) => ({byId: {...byId, [id]: {...emptyDesk, storageFailed: true}}}));
+  }
+}
+function saveDesk(id: string, desk: Desk) {
+  if (!scope) return;
+  try {
+    const {queue, criteria, criteriaDraft, versions} = desk;
+    if (!queue.length && !criteria.length && !criteriaDraft && !versions.length)
+      localStorage.removeItem(storageKey(id));
+    else
+      localStorage.setItem(
+        storageKey(id),
+        JSON.stringify({
+          queue,
+          criteria,
+          criteriaDraft,
+          versions: versions.map(({id, title}) => ({id, title})),
+        }),
+      );
+    desk.storageFailed = false;
+  } catch {
+    desk.storageFailed = true;
+  }
 }
 export function patchDesk(id: string, patch: Partial<Desk>) {
-  const desk={...deskFor(id),...patch};
-  if(patch.queue||patch.criteria||patch.versions||patch.criteriaDraft!==undefined)saveDesk(id,desk);
-  useTasks.setState(({byId}) => ({byId: {...byId, [id]:desk}}));
+  const desk = {...deskFor(id), ...patch};
+  if (patch.queue || patch.criteria || patch.versions || patch.criteriaDraft !== undefined)
+    saveDesk(id, desk);
+  useTasks.setState(({byId}) => ({byId: {...byId, [id]: desk}}));
 }
 export function forgetDesk(id?: string) {
   if (!id) {
-    scope="";
+    scope = "";
     useTasks.setState({byId: {}});
     return;
   }
   const byId = {...useTasks.getState().byId};
-  saveDesk(id,{...emptyDesk});
+  saveDesk(id, {...emptyDesk});
   delete byId[id];
   for (const [key, value] of Object.entries(byId)) {
-    if (value.versions.some((v) => v.id === id)){
+    if (value.versions.some((v) => v.id === id)) {
       byId[key] = {...value, versions: value.versions.filter((v) => v.id !== id)};
-      saveDesk(key,byId[key]);
+      saveDesk(key, byId[key]);
     }
   }
   useTasks.setState({byId});
