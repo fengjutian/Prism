@@ -345,7 +345,7 @@ describe("chat store", () => {
   it("preserves partial output and prompts the user to continue after a model timeout", async () => {
     useChat.setState({conversation, input: "hi"});
     mocks.sendMessageStream.mockImplementation(async (_id, _text, handlers) => {
-      handlers.onStarted?.("run_failed");
+      handlers.onStarted?.("run_failed", "user_failed");
       handlers.onDelta?.("partial");
       handlers.onError?.("model_timeout", "deadline");
     });
@@ -358,6 +358,10 @@ describe("chat store", () => {
       retry: undefined,
     });
     expect(useChat.getState().interruptedReply?.message).toContain("继续任务");
+    expect(useChat.getState().messages.slice(-2)).toMatchObject([
+      {id: "user_failed", role: "user", content: "hi"},
+      {id: "run_failed", role: "assistant", content: expect.stringContaining("partial")},
+    ]);
     expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
   });
 

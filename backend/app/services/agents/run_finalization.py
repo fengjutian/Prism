@@ -2,6 +2,7 @@ import logging
 from datetime import timedelta
 from uuid import uuid4
 
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.core import runtime_config
@@ -22,6 +23,20 @@ from app.services.execution.runs import (
 logger = logging.getLogger(__name__)
 
 
+def save_stream_draft(db: Session, state: RunState, text: str) -> None:
+    """Checkpoint only public answer deltas, never reasoning or tool data."""
+    if not text.strip() or not state.run.conversation_id:
+        return
+    draft = db.get(Message, state.run_id)
+    if draft is None:
+        draft = Message(id=state.run_id, conversation_id=state.run.conversation_id, role="assistant")
+        db.add(draft)
+    if draft.conversation_id != state.run.conversation_id or draft.role != "assistant":
+        return
+    draft.content = text + "\n\n> 回复未完成，以上为已生成的内容。"
+    db.commit()
+
+
 def finish_run(
     db: Session,
     state: RunState,
@@ -39,6 +54,12 @@ def finish_run(
 
     message_id = str(uuid4())
     conversation_id = state.run.conversation_id
+    # Replace the checkpoint atomically with the final answer, including after approval.
+    db.execute(
+        delete(Message).where(
+            Message.id == state.run_id, Message.conversation_id == conversation_id, Message.role == "assistant"
+        )
+    )
     word_link = (
         word_delivery_link(conversation_id, message_id)
         if conversation_id and answer.strip() and requests_word(state.user_content)

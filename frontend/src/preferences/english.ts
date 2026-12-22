@@ -1,4 +1,6 @@
 export const english = new Map<string, string>([
+  ["回复中断，已保留收到的内容。", "The reply was interrupted. The text received so far has been kept."],
+  ["回复未完成，以上为已生成的内容。", "This reply is incomplete. The text generated so far is shown above."],
   ["索引任务历史", "Index job history"],
   ["无法加载索引任务历史。", "Could not load index job history."],
   ["没有索引任务。", "No index jobs."],

@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
@@ -65,7 +66,7 @@ from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.run_checkpoint import pause_for_approval
 from app.services.agents.run_context import run_context_breakdown, trim_context
-from app.services.agents.run_finalization import fail_run, finish_run
+from app.services.agents.run_finalization import fail_run, finish_run, save_stream_draft
 from app.services.agents.run_state import RunState, accumulate_usage
 from app.services.agents.run_tool_execution import assistant_tool_call_message, attach_workspace_images, run_tool
 from app.services.agents.run_tools import directory_messages, moderated_tool_result_message
@@ -543,11 +544,20 @@ class HarnessRun:
                 "assistant_message": MessageRead.model_validate(assistant_message).model_dump(mode="json"),
             }
             return
+        chunks: list[str] = []
+        next_save = 0.0
         try:
             async for event in agent_loop(self._ctx, self._config()):
                 if isinstance(event, TurnStarted):
                     self._db.commit()
                 frame = self._frame(event)
+                if isinstance(event, RunFinished):
+                    chunks.clear()
+                if frame and frame["type"] == "delta" and frame["text"]:
+                    chunks.append(frame["text"])
+                    if time.monotonic() >= next_save:
+                        save_stream_draft(self._db, self._state, "".join(chunks))
+                        next_save = time.monotonic() + 1
                 if frame is not None:
                     yield frame
         except ToolApprovalInterrupt as exc:
@@ -562,13 +572,16 @@ class HarnessRun:
             }
         except asyncio.CancelledError:
             fail_run(self._db, self._state, "run_cancelled", "任务已停止")
+            save_stream_draft(self._db, self._state, "".join(chunks))
             raise
         except GeneratorExit:
             # 客户端中途断开：把运行标记出来，避免永远停留在 running。
             fail_run(self._db, self._state, "client_disconnected", "客户端在流式中断开了连接")
+            save_stream_draft(self._db, self._state, "".join(chunks))
             raise
         except Exception as exc:
             self._fail(exc)
+            save_stream_draft(self._db, self._state, "".join(chunks))
             code = getattr(exc, "code", "internal_error")
             message = getattr(exc, "message", "服务器内部错误")
             yield {"type": "error", "code": code, "message": message}

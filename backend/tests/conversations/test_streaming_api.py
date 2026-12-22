@@ -172,11 +172,31 @@ def test_stream_transport_crash_is_searchable_by_request_id(client, conversation
     assert logs["items"][0]["payload"]["exception_type"] == "RuntimeError"
 
 
+def test_interrupted_stream(client, conversation, monkeypatch):
+    from app.core.errors import AppError, ErrorCode
+
+    class Interrupted(ModelProvider):
+        async def stream(self, **kwargs):
+            yield ReasoningDelta(text="private")
+            yield TextDelta(text="第一段")
+            yield TextDelta(text="第二段")
+            raise AppError(ErrorCode.MODEL_TIMEOUT, "timeout", status_code=504)
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", Interrupted)
+    events = stream_events(client, conversation["id"])
+    assert events[-1]["type"] == "error"
+    history = client.get(f"/api/v1/conversations/{conversation['id']}/messages").json()
+    assert history["total"] == 2
+    assert history["items"][1]["content"] == "第一段第二段\n\n> 回复未完成，以上为已生成的内容。"
+
+
 def test_cancel_stops_model_wait_and_records_cancelled_run(client, conversation, monkeypatch):
     started = Queue()
 
     class WaitingProvider(ModelProvider):
         async def stream(self, *, model, messages, tools=None):
+            yield TextDelta(text="已写")
+            yield TextDelta(text="半章")
             started.put(run_id_var.get())
             await asyncio.sleep(10)
             yield StreamDone(reply=ModelReply(text="late", tool_calls=[]))
@@ -186,12 +206,16 @@ def test_cancel_stops_model_wait_and_records_cancelled_run(client, conversation,
     with ThreadPoolExecutor(max_workers=1) as executor:
         response = executor.submit(stream_events, client, conversation_id)
         run_id = started.get(timeout=5)
+        history = client.get(f"/api/v1/conversations/{conversation_id}/messages").json()
+        assert history["items"][-1]["content"].startswith("已写")
         cancelled = client.post(f"/api/v1/conversations/{conversation_id}/runs/{run_id}/cancel")
         assert cancelled.status_code == 204
         events = response.result(timeout=5)
 
     assert events[-1]["code"] == "run_cancelled"
     assert client.get(f"/api/v1/runs/{run_id}").json()["status"] == "cancelled"
+    history = client.get(f"/api/v1/conversations/{conversation_id}/messages").json()
+    assert history["items"][-1]["content"].startswith("已写半章")
 
 
 def test_stream_requires_authentication(client, conversation):

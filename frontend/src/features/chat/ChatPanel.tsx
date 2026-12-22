@@ -792,7 +792,9 @@ export function ChatPanel({
               {interruptedReply && interruptedReply.conversationId === conversation.id && (
                 <div className="chat-approval-note" role="status">
                   <div className="chat-interruption-copy">
-                    <div className="chat-interruption-prompt">{interruptedReply.prompt}</div>
+                    {!messages.some((item) => item.id === interruptedReply.draftId) && (
+                      <div className="chat-interruption-prompt">{interruptedReply.prompt}</div>
+                    )}
                     {interruptedReply.progress && (
                       <div className="chat-interruption-message">
                         {[
@@ -809,9 +811,10 @@ export function ChatPanel({
                       <ReasoningBlock text={interruptedReply.reasoning} />
                     )}
                     {!!interruptedReply.logs?.length && <StreamLogBlock logs={interruptedReply.logs} />}
-                    {interruptedReply.partial && (
-                      <div className="chat-interruption-partial">{interruptedReply.partial}</div>
-                    )}
+                    {interruptedReply.partial &&
+                      !messages.some((item) => item.id === interruptedReply.draftId) && (
+                        <div className="chat-interruption-partial">{interruptedReply.partial}</div>
+                      )}
                     <div className="chat-interruption-message">{interruptedReply.message}</div>
                     {interruptedReply.logLookup && (
                       <Link to={`/run-logs?id=${encodeURIComponent(interruptedReply.logLookup)}`}>

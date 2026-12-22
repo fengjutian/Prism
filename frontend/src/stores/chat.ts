@@ -187,6 +187,7 @@ interface ChatState {
     conversationId: string;
     prompt: string;
     partial: string;
+    draftId?: string;
     reasoning?: string;
     logs?: string[];
     progress?: ChatState["runProgress"];
@@ -370,7 +371,9 @@ export const useChat = create<ChatState>((set, get) => ({
       if (token === messageLoad) {
         set((current) => ({
           messages: [
-            ...messages.filter((item) => item.conversation_id === target.id),
+            ...messages.filter(
+              (item) => item.conversation_id === target.id && item.id !== current.activeRun?.id,
+            ),
             ...current.messages.filter((item) => !messages.some((saved) => saved.id === item.id)),
           ],
         }));
@@ -595,6 +598,7 @@ export const useChat = create<ChatState>((set, get) => ({
       },
       onCompleted: applyCompleted,
       onApprovalRequired: (approvalId, tool) => {
+        settled = true;
         // Approval can end the stream without a completed message pair.
         const id = run.activeRun?.userMessageId;
         if (id && runs.get(conversationId) === run && get().conversation?.id === conversationId) {
@@ -630,6 +634,7 @@ export const useChat = create<ChatState>((set, get) => ({
             conversationId,
             prompt: run.pendingText,
             partial: run.streamText,
+            draftId: runId || undefined,
             logLookup: message.match(/\breq_[a-zA-Z0-9_-]+\b/)?.[0] ?? (runId || undefined),
             message: timedOut
               ? tr("模型响应超时。请在输入框发送消息，继续任务。")
@@ -694,6 +699,36 @@ export const useChat = create<ChatState>((set, get) => ({
     } finally {
       // 工具结果**不在这里清空**：运行结束后用户还要能回看结果。
       // 它在下一次 send 起手或 reset 时才清。
+      if (!settled && run.streamText && !run.interruptedReply) {
+        handlers.onError?.("stream_interrupted", tr("回复中断，已保留收到的内容。"));
+      }
+      const userId = run.activeRun?.userMessageId;
+      if (
+        failed &&
+        userId &&
+        runId &&
+        run.streamText &&
+        runs.get(conversationId) === run &&
+        get().conversation?.id === conversationId
+      ) {
+        const created_at = new Date(run.runStartedAt ?? Date.now()).toISOString();
+        const pair: Message[] = [
+          {id: userId, conversation_id: conversationId, role: "user", content: run.pendingText, created_at},
+          {
+            id: runId,
+            conversation_id: conversationId,
+            role: "assistant",
+            content: run.streamText + "\n\n> " + tr("回复未完成，以上为已生成的内容。"),
+            created_at: new Date().toISOString(),
+          },
+        ];
+        set((current) => ({
+          messages: [
+            ...current.messages,
+            ...pair.filter((item) => !current.messages.some((m) => m.id === item.id)),
+          ],
+        }));
+      }
       updateRun({
         ...idleRun(),
         streamToolResults: run.streamToolResults,
