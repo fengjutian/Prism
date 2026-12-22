@@ -444,9 +444,44 @@ fn open_artifact_directory(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-fn agent_directories(
-    app: &tauri::AppHandle,
-) -> Result<std::collections::HashMap<String, String>, String> {
+// The backend reads only string entries. Keep selection metadata separate from grants.
+#[derive(Default, Deserialize, Serialize)]
+struct AgentDirectories {
+    #[serde(default, rename = "__user_selected__")]
+    selected: std::collections::BTreeMap<String, bool>,
+    #[serde(flatten)]
+    paths: std::collections::HashMap<String, String>,
+}
+
+impl AgentDirectories {
+    fn chat_path(&self, id: &str, home: Option<std::path::PathBuf>) -> Option<String> {
+        let path = self.paths.get(id)?;
+        let selected = self.selected.get(id).copied().unwrap_or_else(|| {
+            // Older versions recorded the path without its source.
+            let dir = std::path::Path::new(path);
+            dir != std::path::Path::new(r"C:\.prism")
+                && !home.is_some_and(|root| root.join(".prism") == dir)
+        });
+        selected.then(|| path.clone())
+    }
+}
+
+#[test]
+fn studio_defaults_are_not_chat_selections() {
+    let mut dirs: AgentDirectories =
+        serde_json::from_str(r#"{"a":"C:\\.prism","b":"D:/work"}"#).unwrap();
+    assert_eq!(dirs.chat_path("a", None), None);
+    assert_eq!(dirs.chat_path("b", None).as_deref(), Some("D:/work"));
+    dirs.selected.insert("a".into(), true);
+    dirs.selected.insert("b".into(), false);
+    let saved = serde_json::to_value(dirs).unwrap();
+    assert_eq!(saved["b"], "D:/work");
+    let restored: AgentDirectories = serde_json::from_value(saved).unwrap();
+    assert_eq!(restored.chat_path("a", None).as_deref(), Some(r"C:\.prism"));
+    assert_eq!(restored.chat_path("b", None), None);
+}
+
+fn agent_directories(app: &tauri::AppHandle) -> Result<AgentDirectories, String> {
     let file = app
         .path()
         .app_config_dir()
@@ -462,7 +497,7 @@ fn agent_directories(
 
 fn save_agent_directories(
     app: &tauri::AppHandle,
-    directories: &std::collections::HashMap<String, String>,
+    directories: &AgentDirectories,
 ) -> Result<(), String> {
     let config = app
         .path()
@@ -478,17 +513,18 @@ fn get_agent_work_directory(
     app: tauri::AppHandle,
     agent_id: String,
 ) -> Result<Option<String>, String> {
-    Ok(agent_directories(&app)?.remove(&agent_id))
+    Ok(agent_directories(&app)?.chat_path(&agent_id, app.path().home_dir().ok()))
 }
 
 #[tauri::command]
 fn ensure_agent_work_directory(app: tauri::AppHandle, agent_id: String) -> Result<String, String> {
     let mut directories = agent_directories(&app)?;
-    if let Some(path) = directories.get(&agent_id) {
+    if let Some(path) = directories.paths.get(&agent_id) {
         return Ok(path.clone());
     }
     let path = default_prism_directory(&app)?;
-    directories.insert(agent_id, path.clone());
+    directories.selected.insert(agent_id.clone(), false);
+    directories.paths.insert(agent_id, path.clone());
     save_agent_directories(&app, &directories)?;
     Ok(path)
 }
@@ -517,7 +553,8 @@ async fn choose_agent_work_directory(
         .into_string()
         .map_err(|_| "Invalid folder path")?;
     let mut directories = agent_directories(&app)?;
-    directories.insert(agent_id, path.clone());
+    directories.selected.insert(agent_id.clone(), true);
+    directories.paths.insert(agent_id, path.clone());
     save_agent_directories(&app, &directories)?;
     Ok(Some(path))
 }
@@ -525,7 +562,8 @@ async fn choose_agent_work_directory(
 #[tauri::command]
 fn remove_agent_work_directory(app: tauri::AppHandle, agent_id: String) -> Result<(), String> {
     let mut directories = agent_directories(&app)?;
-    directories.remove(&agent_id);
+    directories.selected.remove(&agent_id);
+    directories.paths.remove(&agent_id);
     save_agent_directories(&app, &directories)
 }
 

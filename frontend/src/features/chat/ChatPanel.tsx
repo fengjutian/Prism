@@ -182,7 +182,7 @@ export function ChatPanel({
       : activeAgent && isTauri() && agentDirectoryAccess.authorized
         ? directory?.agentId === activeAgent.id
           ? directory.path
-          : t("已授权工作目录，路径暂不可用")
+          : ""
         : "";
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 授权变化后重新读取桌面配置
@@ -197,7 +197,9 @@ export function ChatPanel({
       .then((path) => {
         if (active && path) setDirectory({agentId, path});
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setDirectory({agentId, path: t("已授权工作目录，路径暂不可用")});
+      });
     return () => {
       active = false;
     };
