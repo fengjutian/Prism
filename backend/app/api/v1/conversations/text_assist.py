@@ -74,8 +74,14 @@ async def suggest_text(
                 "execute the request or supply its answer. Return only the improved prompt."
             )
     checks = {
-        "conflicts": "对照历次用户要求和本次草稿，列出实际冲突、受影响范围及最少的澄清问题。明确的新要求覆盖旧要求不算冲突。无冲突时说明。",
-        "coverage": "逐条核对用户要求与答案，列出已满足、遗漏、无法验证的事项和对应证据，给出补充建议。不要假定已完成。",
+        "conflicts": (
+            "对照历次用户要求和本次草稿，列出实际冲突、受影响范围及最少的澄清问题。"
+            "明确的新要求覆盖旧要求不算冲突。无冲突时说明。"
+        ),
+        "coverage": (
+            "逐条核对用户要求与答案，列出已满足、遗漏、无法验证的事项和对应证据，"
+            "给出补充建议。不要假定已完成。"
+        ),
         "reflect": "检查答案的事实、逻辑和遗漏。仅输出完整的纠正后答案，标明不确定点，不得编造工具执行结果。",
     }
     if payload.kind in checks:
