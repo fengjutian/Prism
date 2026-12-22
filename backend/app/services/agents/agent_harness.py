@@ -59,7 +59,6 @@ from app.schemas.dto import MessageRead
 from app.services.agents import agent_runtime, semantic_cache
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.chat_control import WorkCheck, accept_steering, pending, signature
-from app.services.agents.work_handoff import capture,handoff,unsupported,visual_check
 from app.services.agents.chat_limits import ceiling, private_turn, unavailable
 from app.services.agents.continuation import check_draft, plan_for_run, shrink
 from app.services.agents.delivery_checks import complete_plan, delivery_report, needs_repair, next_check
@@ -76,6 +75,7 @@ from app.services.agents.task_assist import assess_criteria, criteria_count, gui
 from app.services.agents.task_recovery import invalidate, snapshot
 from app.services.agents.task_review import inspect_file, observe, reflect, review_turn
 from app.services.agents.team_runtime import launching
+from app.services.agents.work_handoff import capture, handoff, unsupported, visual_check
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails
 from app.services.governance.approvals import ApprovalRequired
@@ -185,8 +185,11 @@ class _ModelPort:
         delivery = self._ctx.data["delivery"]
         review = review or bool((delivery["script"] or delivery["requested"]) and delivery["writes"])
         buffer_output = (
-            delivery.get("strict") or delivery.get("visual") or delivery.get("failed_command") or delivery.get("children") or
-            delivery.get("project")
+            delivery.get("strict")
+            or delivery.get("visual")
+            or delivery.get("failed_command")
+            or delivery.get("children")
+            or delivery.get("project")
             or self._check_output
             or bool(reviewer)
             or independent
@@ -392,12 +395,18 @@ class _ModelPort:
                             )
                             buffered.append(safe_text)
                         reply = replace(reply, text=safe_text)
-                    if (not reply.tool_calls and buffer_output and not reviewer and
-                        unsupported(reply.text,delivery,work,self._ctx.data)):
-                        delivery["unsupported"]=True
-                        state.recorder.event("task.evidence_gap",iteration=turn)
-                        reply = replace(reply,text="尚不能确认任务完成。执行记录缺少对应的验证结果，或仍有未解决的检查项。请查看交付报告。")
-                        buffered[:]=[reply.text]
+                    if (
+                        not reply.tool_calls
+                        and buffer_output
+                        and not reviewer
+                        and unsupported(reply.text, delivery, work, self._ctx.data)
+                    ):
+                        delivery["unsupported"] = True
+                        state.recorder.event("task.evidence_gap", iteration=turn)
+                        reply = replace(
+                            reply, text="未能确认任务完成。请在交付报告中核对缺少的验证结果和待处理项。"
+                        )
+                        buffered[:] = [reply.text]
                         buffered_reasoning.clear()
                     if self._check_output and not reply.tool_calls:
                         result = guardrails.check(self._db, reply.text, "output", run_id=state.run_id)
@@ -544,7 +553,11 @@ class _Hooks(Hooks):
         if call.name == "write_todos" and outcome.status == "succeeded" and isinstance(outcome.result, dict):
             todos = outcome.result.get("todos")
             if isinstance(todos, list):
-                ctx.data["delivery"]["remaining"]=[str(t.get("content",""))[:160] for t in todos if isinstance(t,dict) and t.get("status")!="completed"][:12]
+                ctx.data["delivery"]["remaining"] = [
+                    str(t.get("content", ""))[:160]
+                    for t in todos
+                    if isinstance(t, dict) and t.get("status") != "completed"
+                ][:12]
                 ctx.data["planned"] = True
                 self._state.recorder.event(
                     "task.progress",

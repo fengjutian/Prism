@@ -30,11 +30,13 @@ from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolDefinition
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
-from app.services.governance.data_egress import check_destination
-from app.services.knowledge_base.ocr import OcrUnavailable, get_ocr_provider
-from app.services.knowledge_base.parsing import NeedsOcrError, extract_text
+from app.services.governance import data_egress
+from app.services.knowledge_base import ocr, parsing
+from app.services.knowledge_base.ocr import OcrUnavailable
+from app.services.knowledge_base.parsing import NeedsOcrError
 from app.services.tooling.workspace import actions as workspace_actions
-from app.workflows.http_node import HttpPolicyError, fetch_http
+from app.workflows import http_node
+from app.workflows.http_node import HttpPolicyError
 
 _load_msvcrt = partial(import_module, "msvcrt")
 _load_windows_relative_create = partial(import_module, "app.services.tooling.workspace.windows_relative_create")
@@ -639,7 +641,7 @@ def read_local_document(
 
     # 延迟导入：解析依赖 pypdf / python-docx / openpyxl，模块加载时不需要它们。
     try:
-        text = extract_text(relative, data)
+        text = parsing.extract_text(relative, data)
     except NeedsOcrError:
         # 图片在上面的分支已经处理；这里只可能是「命名成文档、实际是图」的怪文件。
         text = ""
@@ -715,7 +717,7 @@ def read_local_bytes(path: str, *, grant_key: str) -> bytes:
 
 def _ocr_text(relative: str, data: bytes) -> tuple[str, str]:
     """OCR 兜底：返回 (文字, 不可用原因)。引擎缺失不是错误，只是没有文字。"""
-    provider = get_ocr_provider()
+    provider = ocr.get_ocr_provider()
     try:
         pages = provider.ocr(relative, data)
     except OcrUnavailable as exc:
@@ -832,8 +834,8 @@ async def download_local_file(arguments: dict, *, grant_key: str) -> dict:
         parts = _file_parts(relative)
         url = arguments["url"]
         origin = urlparse(url)
-        check_destination("web", f"{origin.scheme}://{origin.netloc}")
-        response = await fetch_http(
+        data_egress.check_destination("web", f"{origin.scheme}://{origin.netloc}")
+        response = await http_node.fetch_http(
             url=url,
             timeout_seconds=settings.web_search_timeout_seconds,
             max_response_bytes=settings.web_fetch_max_bytes,

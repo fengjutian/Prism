@@ -67,8 +67,9 @@ _load_sqlite_checkpoint = partial(import_module, "prism_memory.storage.backends.
 _load_vacuum = partial(import_module, "prism_memory.pipeline.lifecycle.vacuum")
 
 if TYPE_CHECKING:
-    from prism_memory.pipeline.promotion import PromotionResult
+    from prism_memory.pipeline.promotion import PromotionResult, PromotionWorker
     from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
     from prism_memory.storage.vector import EmbeddingProvider, VectorIndex
 
 logger = logging.getLogger("prism_memory")
@@ -1589,9 +1590,8 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
         ``object`` typed here to avoid a circular import; the worker
         re-narrows the type internally.
         """
-        PromotionWorker = _load_promotion().PromotionWorker
-
-        worker = PromotionWorker(self, llm_hook=llm_hook)  # type: ignore[arg-type]
+        worker_type: type[PromotionWorker] = _load_promotion().PromotionWorker
+        worker = worker_type(self, llm_hook=llm_hook)  # type: ignore[arg-type]
         n_in = "pending" if candidates is None else len(candidates)
         logger.info("memory.trigger promote start ns=%s candidates=%s limit=%d", self._namespace, n_in, limit)
         result = worker.promote_pending(limit=limit) if candidates is None else worker.promote(candidates)
@@ -2350,21 +2350,20 @@ def _resolve_memory_backend(
     """Resolve a backend type string to a MemoryBackend instance."""
     if backend_type == "sqlite":
         sqlite_database_path = _load_namespace().sqlite_database_path
-        SqliteMemoryBackend = _load_sqlite().SqliteMemoryBackend
-
-        return SqliteMemoryBackend(
+        sqlite_backend: type[SqliteMemoryBackend] = _load_sqlite().SqliteMemoryBackend
+        return sqlite_backend(
             namespace=namespace,
             db_path=sqlite_database_path(config),
         )
     if backend_type == "postgres":
         try:
-            PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
+            postgres_backend: type[PostgresMemoryBackend] = _load_postgres().PostgresMemoryBackend
         except ImportError as exc:
             raise ImportError(
                 "PostgresMemoryBackend requires 'prism-memory[postgres]'. "
                 "Install with: pip install 'prism-memory[postgres]'"
             ) from exc
-        return PostgresMemoryBackend(namespace=namespace, **config)
+        return postgres_backend(namespace=namespace, **config)
     raise ValueError(f"Unknown memory backend type: {backend_type!r}. Supported: 'sqlite', 'postgres'")
 
 

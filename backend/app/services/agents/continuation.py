@@ -47,7 +47,7 @@ async def plan_for_run(gateway, state, ctx, messages):
             '格式 {"criteria":["…"],"question":""}。',
             {
                 "goal": d.get("goal") or state.user_message.content[:8000],
-                "prior": d.get("prior",[]),
+                "prior": d.get("prior", []),
             },
         )
         items = result.get("criteria")
@@ -91,7 +91,7 @@ async def check_draft(gateway, state, ctx, reply):
         "权限不足、必须用户决定、可能重复副作用时只能 blocked。仅允许补做原要求内缺漏。",
         {
             "goal": d.get("goal") or state.user_message.content[:8000],
-            "prior":d.get("prior",[]),
+            "prior": d.get("prior", []),
             "criteria": d.get("criteria", []),
             "evidence": facts,
             "draft": reply.text[:10000],

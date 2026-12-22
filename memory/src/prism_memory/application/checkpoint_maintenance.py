@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from functools import partial
 from importlib import import_module
 from pathlib import Path
@@ -76,7 +77,7 @@ def maintain_checkpoints(db_path: Path, *, backend: str = "sqlite", **options: A
     """
     if backend != "sqlite":
         raise ValueError("Checkpoint field migration is SQLite-only; PostgreSQL keeps its existing saver")
-    run = _load_sqlite_checkpoint_job().maintain_checkpoints
+    run: Callable[..., dict[str, Any]] = _load_sqlite_checkpoint_job().maintain_checkpoints
 
     return run(db_path, **options)
 
@@ -85,6 +86,6 @@ def slim_live_checkpoints(db_path: Path, *, backend: str = "sqlite", **options: 
     """Host-only live maintenance; the host supplies compatible readers and a pause gate."""
     if backend != "sqlite":
         raise ValueError("Live checkpoint maintenance is SQLite-only")
-    run = _load_sqlite_checkpoint_live().slim_live_checkpoints
+    run: Callable[..., dict[str, Any]] = _load_sqlite_checkpoint_live().slim_live_checkpoints
 
     return run(db_path, **options)

@@ -88,7 +88,7 @@ class Space:
         def connection_target(config: dict[str, Any]) -> dict[str, Any]:
             kwargs = dict(config)
             dsn = kwargs.pop("dsn", "postgresql://localhost/prism_memory")
-            params = conninfo_to_dict(dsn, **kwargs)
+            params: dict[str, Any] = conninfo_to_dict(dsn, **kwargs)
             # Authentication secrets, client labels and timeouts do not select a database.
             for key in ("password", "passfile", "application_name", "fallback_application_name", "connect_timeout"):
                 params.pop(key, None)

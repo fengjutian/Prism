@@ -44,8 +44,13 @@ def initialize(state, ctx, names):
         re.search(r"仅分析|只读检查|不要修改|暂不修改|不要执行|do not (?:edit|modify|run)", text, re.I)
     )
     data["delivery"] = {
-        "unattended":bool(options.get("unattended")),
-        "strict":bool(options.get("project_mode") or options.get("unattended") or options.get("independent_review") or re.search(r"开发|运行测试|修复|执行命令|部署|修改代码|implement|run tests|fix the",text,re.I)),
+        "unattended": bool(options.get("unattended")),
+        "strict": bool(
+            options.get("project_mode")
+            or options.get("unattended")
+            or options.get("independent_review")
+            or re.search(r"开发|运行测试|修复|执行命令|部署|修改代码|implement|run tests|fix the", text, re.I)
+        ),
         "project": bool(options.get("project_mode"))
         and not re.search("不要读取|不要扫描|不要访问|不访问|do not read", text, re.I),
         "terms": project_terms(text) if options.get("project_mode") else [],
@@ -127,7 +132,7 @@ def record(ctx, call, outcome, bad, recorder):
         return
     result = outcome.result if isinstance(outcome.result, dict) else {}
     track_project(d, call, result, bad, recorder, ctx.turn)
-    observe_result(d,call,result,bad,recorder,ctx.turn)
+    observe_result(d, call, result, bad, recorder, ctx.turn)
     if bad:
         d["failures"][call.name] = diagnosis(outcome.error_code or "check_failed")
     else:
