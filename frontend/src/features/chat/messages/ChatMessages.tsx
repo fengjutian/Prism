@@ -16,6 +16,7 @@ import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {UserAvatar} from "@shared/app/UserAvatar";
 import {Tooltip} from "@prism/ui";
 import type {Agent, Message, MessageCitation} from "../../../types";
+import {VerificationSummary} from "./VerificationSummary";
 import {Markdown} from "./markdown";
 import {ReplySources} from "./ReplySources";
 // 组件库基础样式必须在覆盖样式之前加载：这里自己引入一次，
@@ -100,6 +101,7 @@ function ThinkingIndicator({
 
 /** 一条待渲染的气泡：历史消息与运行中的临时气泡统一成同一种形状。 */
 interface Bubble {
+  verification?: Message["verification"];
   id: string;
   role: "user" | "assistant";
   content: string;
@@ -299,6 +301,7 @@ export const BubbleRow = memo(function BubbleRow({
             ))}
           </ul>
         )}
+        {!outgoing && bubble.verification && <VerificationSummary value={bubble.verification} />}
         {!outgoing && !!bubble.citations?.length && (
           <ul className="chat-tool-events" aria-label={t("引用来源")}>
             {bubble.citations.map((citation) => (
@@ -379,6 +382,7 @@ export function ChatMessages({
           content: item.content,
           createdAt: item.created_at,
           citations: item.citations,
+          verification: item.verification,
           attachments: item.attachments,
         })),
     [messages, conversationId],

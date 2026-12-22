@@ -299,6 +299,7 @@ export interface MessageAttachmentRead {
   has_original?: boolean;
 }
 export interface Message {
+  verification?: import("./api/schema").components["schemas"]["VerificationSummary"] | null;
   id: string;
   conversation_id: string;
   role: string;
