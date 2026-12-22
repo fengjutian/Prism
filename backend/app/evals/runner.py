@@ -232,7 +232,7 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
         failures.append("Missing run details")
     correct = None
     if case.expect.tool_results is not None:
-        actual = []
+        actual: list[tuple[str, str]] = []
         offset = 0
         while True:
             page = client.get(f"/api/v1/runs/{body['run_id']}/events", params={"offset": offset}).json()
