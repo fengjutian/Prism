@@ -36,7 +36,10 @@ def dead_worker(host, pid):
 def snapshot(state, ctx, tool_message=None):
     from app.services.execution.run_stream import get_run_hub
 
-    if not state.messages or not (get_run_hub().get(state.run_id) or ctx.data.get("recovered")):
+    from app.services.agents.team_runtime import launching
+
+    team = launching.get() is not None and not state.run.parent_run_id
+    if not state.messages or not (team or get_run_hub().get(state.run_id) or ctx.data.get("recovered")):
         return
     if any(m.get("image_urls") or not isinstance(m.get("content", ""), str | None) for m in state.messages):
         return

@@ -195,6 +195,9 @@ async def background_tasks(*, maintenance: bool, sessions: bool = False):
         if maintenance and settings.executor_job_worker_enabled:
             tasks.append(asyncio.create_task(executor_job_worker_loop(), name="executor_job_worker_loop"))
         if maintenance:
+            from app.services.agents.team_jobs import worker_loop
+
+            tasks.append(asyncio.create_task(worker_loop(), name="team_queue"))
             tasks.append(asyncio.create_task(proactive_loop(), name="proactive_loop"))
         if (
             maintenance

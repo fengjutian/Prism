@@ -44,7 +44,12 @@ from app.schemas.dto import (
     TeamUpdate,
 )
 from app.services.agents.agent_runtime import AgentRuntime
-from app.services.agents.team_runtime import jobs, launch_team, team_profile
+from app.services.agents.team_runtime import jobs, team_profile
+from app.services.agents.team_jobs import enqueue, job_run, run_job
+from app.models.entities import TeamJob
+import os
+import json
+from fastapi.responses import StreamingResponse
 from app.services.audit.service import AuditService
 from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.governance import abac
@@ -252,7 +257,7 @@ async def run_team(
     if prepared.image_urls:
         require_vision_route(supervisor.model)
 
-    run_id = f"run_{uuid4().hex}"
+    run_id = job_run.get() or f"run_{uuid4().hex}"
     token = run_id_var.set(run_id)
     try:
         user_message, assistant_message = await AgentRuntime().respond(
@@ -441,11 +446,10 @@ async def dispatch_team(
     previous = _board_run(db, principal, team_id, session_id)
     if session_id in jobs or (previous and previous.status in {"running", "waiting_approval"}):
         raise AppError(ErrorCode.CONFLICT, "当前协作仍在执行或等待审批", status_code=409)
-    db.commit()
+    rid = enqueue(db,session_id,team_id,principal,payload.message)
     ready = asyncio.get_running_loop().create_future()
-    payload.conversation_id = session_id
     jobs[session_id] = asyncio.create_task(
-        launch_team(session_id, ready, run_team, team_id, payload, Response(), principal)
+        run_job(principal.tenant_id,session_id,rid,os.getpid(),principal,ready)
     )
     return {"run_id": await asyncio.shield(ready)}
 
@@ -458,6 +462,12 @@ def team_board(
     db: Session = Depends(get_db),
 ) -> dict:
     root = _board_run(db, principal, team_id, session_id)
+    job = db.get(TeamJob,session_id)
+    if job and job.key_id == principal.key_id:
+        if not root or job.run_id != root.id:
+            return {"id":job.run_id,"status":job.status,"members":[],"files":[]}
+        if root.status=="running" and job.status in {"uncertain","failed"}:
+            return {"id":job.run_id,"status":"failed","error":"中断后无法安全续跑，请先核实已执行的操作。","members":[],"files":[]}
     if not root:
         return {"status": "pending", "members": [], "files": []}
     children = db.scalars(select(Run).where(Run.parent_run_id == root.id).order_by(Run.started_at)).all()
@@ -534,6 +544,33 @@ def team_board(
         "review": review.detail if review else None,
         "error": root.error_code,
     }
+
+
+@router.get("/teams/{team_id}/sessions/{session_id}/events",dependencies=[Depends(require_permission(READ))])
+async def team_stream(team_id:str,session_id:str,principal:Principal=Depends(require_permission(WRITE_AGENTS)),
+                      db:Session=Depends(get_db)):
+    from app.db.session import SessionLocal
+
+    _board_run(db,principal,team_id,session_id)
+    db.commit()
+
+    async def events():
+        previous = ""
+        for tick in range(240):
+            with SessionLocal() as session:
+                board = team_board(team_id,session_id,principal,session)
+            data = json.dumps(board,ensure_ascii=False,default=str)
+            if previous != data:
+                yield f"event: board\ndata: {data}\n\n"
+                previous = data
+            elif tick % 20 == 0:
+                yield ": keepalive\n\n"
+            if board["status"] not in {"running","queued","pending","interrupted"}:
+                return
+            await asyncio.sleep(0.5)
+
+    return StreamingResponse(events(),media_type="text/event-stream",
+        headers={"Cache-Control":"no-store","X-Accel-Buffering":"no"})
 
 
 def _delivery(db: Session, run: Run) -> str:
@@ -618,6 +655,23 @@ def review_delivery(
     ):
         raise AppError(ErrorCode.CONFLICT, "存在未完成的成员任务，请先处理或退回修改", status_code=409)
     detail = {"accept": payload.accept, "note": payload.note.strip()}
+    if payload.accept:
+        board = team_board(team_id,session_id,principal,db)
+        profile = team_profile(db,team_id,principal.key_id)
+        # Only approved, visible work contributes to the notebook. Never copy model prose.
+        roles = list(dict.fromkeys(m["role"] or m["name"] for m in board["members"]))
+        summary = "已验收 · " + "、".join(roles[:8])
+        if board["files"]:
+            summary += " · 交付 " + "、".join(board["files"][:8])
+        if detail["note"]:
+            summary += " · 验收意见 " + detail["note"][:300]
+        summary = " ".join(summary.split())[:600]
+        if (roles or board["files"] or detail["note"]) and summary not in profile.memory.splitlines():
+            updated = (profile.memory + "\n" + summary).strip()
+            if len(updated)<=4000:
+                profile.memory = updated
+                db.add(profile)
+                detail["memory_saved"] = True
     AuditService(db).record(
         action="team.review",
         resource=f"team:{team_id}",
