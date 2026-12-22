@@ -186,7 +186,7 @@ const TODO_STATUS_MARK: Record<string, string> = {
  * 识别 `write_todos` 的载荷：{ todos: [{content, status}] }。
  * 形状不对返回 null，退回 JSON——猜一个清单比显示原始 JSON 更糟。
  */
-function readTodos(result: unknown): {content: string; status: string}[] | null {
+export function readTodos(result: unknown): {content: string; status: string}[] | null {
   if (!isPlainObject(result) || !Array.isArray(result.todos)) return null;
   const todos: {content: string; status: string}[] = [];
   for (const item of result.todos) {

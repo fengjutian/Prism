@@ -1,10 +1,11 @@
-import {Button, Disclosure, DisclosureSummary, Input} from "@prism/ui";
-import {type ReactNode, useState} from "react";
+import {Button, Input} from "@prism/ui";
+import {ChevronDown, ChevronUp} from "lucide-react";
+import {type ReactNode, useState, useRef, useLayoutEffect} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import type {ToolResultEntry} from "../../types";
-import {ToolResultView} from "./messages/toolRenderers";
+import {readTodos, ToolResultView} from "./messages/toolRenderers";
 
 export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEntry[]; pause?: ReactNode}) {
   const {language} = usePreferences();
@@ -14,6 +15,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   const stopping = useChat((s) => s.stopping);
   const turn = useChat((s) => s.runProgress?.turn);
   const [text, setText] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const [editing, edit] = useState(false);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -22,9 +24,20 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
     .reverse()
     .find((entry) => entry.tool === "write_todos" && entry.status === "succeeded");
   const loop = tools.some((entry) => entry.errorCode === "repeated_failure");
-  const todos = (plan?.result as {todos?: {status: string}[]} | null)?.todos;
-  const total = Array.isArray(todos) ? todos.length : 0;
-  const completed = Array.isArray(todos) ? todos.filter((t) => t?.status === "completed").length : 0;
+  const todos = readTodos(plan?.result) ?? [];
+  const total = todos.length;
+  const completed = todos.filter((t) => t.status === "completed").length;
+  const percent = total ? Math.round((100 * completed) / total) : 0;
+  const current = todos.find((t) => t.status === "in_progress");
+  const focus = current ?? todos.find((t) => t.status !== "completed");
+  const step = focus ? todos.indexOf(focus) : -1;
+  const details = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = details.current;
+    if (!expanded || !box || step < 0) return;
+    const row = box.querySelectorAll<HTMLElement>(".tool-todo")[step];
+    if (row) box.scrollTop = Math.max(0, row.offsetTop - (box.clientHeight - row.offsetHeight) / 2);
+  }, [expanded, step]);
   const checks = tools.filter((t) =>
     ["workspace.smoke_test", "workspace.compare_layout", "workspace.compare_interaction"].includes(t.tool),
   );
@@ -59,9 +72,9 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   return (
     <section className="chat-run-controls">
       <div className="chat-run-line">
-        {(run || total > 0) && (
-          <div role="status" className="chat-run-stats">
-            {run && (
+        {(run || plan) && (
+          <div className="chat-run-stats">
+            {run && !total && (
               <small>
                 {en ? "Turn " : "执行轮次 "}
                 {turn || 1} · {en ? "Tool results " : "工具结果 "}
@@ -70,16 +83,51 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
             )}
             {total > 0 && (
               <div className="chat-run-plan">
-                <small>
-                  {en ? "Plan progress " : "计划进度 "}
-                  {completed}/{total} · {Math.round((completed * 100) / total)}%
-                </small>
-                <div className="chat-run-meter">
-                  <div style={{width: `${(100 * completed) / total}%`}} />
+                <strong>
+                  {en ? "Task plan" : "任务计划"} {completed}/{total}
+                </strong>
+                <div className="chat-run-meter" aria-hidden="true">
+                  <div style={{width: `${percent}%`}} />
                 </div>
+                <small>{percent}%</small>
+                <span className="chat-run-focus" title={focus?.content} role="status">
+                  {focus ? (
+                    <>
+                      <b>
+                        {current && run
+                          ? en
+                            ? "Current"
+                            : "当前"
+                          : current
+                            ? en
+                              ? "Unfinished"
+                              : "未完成"
+                            : en
+                              ? "Next"
+                              : "待办"}
+                      </b>
+                      {focus.content}
+                    </>
+                  ) : en ? (
+                    "All steps completed"
+                  ) : (
+                    "全部步骤已完成"
+                  )}
+                </span>
               </div>
             )}
-            {last && (
+            {plan && (
+              <Button
+                size="small"
+                type="text"
+                aria-expanded={expanded}
+                icon={expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                onClick={() => setExpanded((value) => !value)}
+              >
+                {expanded ? (en ? "Collapse plan" : "收起计划") : en ? "Expand plan" : "展开计划"}
+              </Button>
+            )}
+            {last && (!total || expanded) && (
               <small>
                 {en ? "Last check" : "最近一次检查"} ·{" "}
                 {verified ? (en ? "Passed" : "通过") : en ? "Unverified" : "未通过或待确认"}
@@ -101,11 +149,17 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
           </Button>
         )}
       </div>
-      {plan && (
-        <Disclosure>
-          <DisclosureSummary>{en ? "Task plan" : "任务计划"}</DisclosureSummary>
+      {plan && expanded && (
+        <div className="chat-run-details" ref={details}>
+          {run && total > 0 && (
+            <small>
+              {en ? "Turn " : "执行轮次 "}
+              {turn || 1} · {en ? "Tool results " : "工具结果 "}
+              {tools.length}
+            </small>
+          )}
           <ToolResultView tool={plan.tool} status={plan.status} result={plan.result} />
-        </Disclosure>
+        </div>
       )}
       {loop && (
         <small role="status">

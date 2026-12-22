@@ -48,8 +48,43 @@ it("shows the latest plan and keeps unsent instructions after a run closes", asy
         </PreferencesProvider>,
       ),
     );
-    expect(host.textContent).toContain("检查报表");
+    expect(host.querySelector(".chat-run-focus")?.textContent).toContain("检查报表");
+    expect(host.querySelector(".chat-run-details")).toBeNull();
+    await act(async () => click("展开计划"));
+    expect(host.querySelector(".chat-run-details")?.textContent).toContain("检查报表");
     expect(host.textContent).not.toContain("旧步骤");
+    const renderProgress = async (status: string) => {
+      const update = plan("当前任务");
+      update.result.todos = [
+        {content: "准备", status: "completed"},
+        {content: "当前任务", status},
+      ];
+      await act(async () =>
+        root.render(
+          <PreferencesProvider>
+            <RunControls id="c" tools={[update]} />
+          </PreferencesProvider>,
+        ),
+      );
+    };
+    await renderProgress("in_progress");
+    expect(host.querySelector(".chat-run-plan")?.textContent).toContain("1/2");
+    expect(host.querySelector(".chat-run-focus")?.textContent).toContain("当前任务");
+    expect(host.querySelectorAll(".chat-run-details .tool-todo")).toHaveLength(2);
+    await renderProgress("completed");
+    expect(host.querySelector(".chat-run-plan")?.textContent).toContain("100%");
+    expect(host.querySelector(".chat-run-focus")?.textContent).toBe("全部步骤已完成");
+    await act(async () => click("收起计划"));
+    await act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <RunControls id="c" tools={[plan("下一步")]} />
+        </PreferencesProvider>,
+      ),
+    );
+    expect(host.querySelector(".chat-run-focus")?.textContent).toContain("下一步");
+    expect(host.querySelector(".chat-run-details")).toBeNull();
+    expect(host.textContent).toContain("展开计划");
     await act(async () => click("补充要求"));
     const input = host.querySelector("textarea")!;
     await act(async () => {

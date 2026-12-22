@@ -56,6 +56,18 @@
 .chat-run-line:empty {
   display: none;
 }
+.chat-run-line {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--subtle);
+}
+.chat-run-details {
+  position: relative;
+  min-height: 0;
+  max-height: 21vh;
+  overflow-y: auto;
+}
 .chat-run-line .run-watch {
   padding: 0;
   min-width: 0;
@@ -63,11 +75,11 @@
   overflow-wrap: anywhere;
 }
 .chat-run-stats {
+  flex: 1 1 320px;
   margin-inline-end: auto;
   font-variant-numeric: tabular-nums;
 }
-.chat-run-line small,
-.chat-run-controls .ui-disclosure-summary {
+.chat-run-line small {
   color: var(--muted);
   font-size: 13px;
 }
@@ -85,6 +97,58 @@
 .chat-run-meter > div {
   height: 100%;
   background: var(--accent);
+}
+.chat-run-plan {
+  flex: 1 1 180px;
+  flex-wrap: nowrap;
+  font-size: 13px;
+  gap: 8px;
+  white-space: nowrap;
+}
+.chat-run-plan strong {
+  font-weight: 600;
+}
+.chat-run-plan .chat-run-meter {
+  flex: 0 1 72px;
+  min-width: 24px;
+}
+.chat-run-focus {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-run-focus b {
+  color: var(--accent);
+  margin-inline: 4px 6px;
+  font-weight: 500;
+}
+.chat-run-details .tool-todos {
+  min-width: 0;
+}
+.chat-run-details .tool-todos-head {
+  display: none;
+}
+.chat-run-details .tool-todo {
+  border-color: transparent;
+  background: transparent;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.chat-run-details .tool-todo-in_progress {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border-inline-start: 3px solid var(--accent);
+}
+.chat-run-details .tool-todo-completed .tool-todo-text {
+  text-decoration: none;
+}
+@media (max-width: 640px) {
+  .chat-run-plan {
+    flex-wrap: wrap;
+  }
+  .chat-run-focus {
+    flex-basis: 100%;
+  }
 }
 .run-data {
   max-height: 260px;
