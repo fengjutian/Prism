@@ -46,6 +46,29 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
             : "证据不足，需人工确认";
   const lines = ["验收结论 · " + verdict, ...issues];
   const criteria = latest("task.acceptance")?.criteria;
+  const scope = latest("project.scope");
+  if (Array.isArray(scope?.stack)) lines.push("技术栈 · " + (scope.stack.join(" / ") || "未识别"));
+  if (Array.isArray(scope?.paths) && scope.paths.length) lines.push("可能受影响 · " + scope.paths.join("、"));
+  const coverage = latest("task.coverage");
+  if (coverage && Number(coverage.total) > 0)
+    lines.push(
+      "需求覆盖 · " +
+        coverage.covered +
+        "/" +
+        coverage.total +
+        " · " +
+        Math.round((Number(coverage.covered) * 100) / Number(coverage.total)) +
+        "%",
+    );
+  for (const [kind, label] of [
+    ["project.test_written", "已写入单元测试"],
+    ["task.stalled", "检测到重复结果，已要求调整策略"],
+    ["run.recovered", "已从断点恢复"],
+    ["task.checkpoint", "已记录安全断点"],
+    ["model.rate_limit", "模型限流，已等待重试"],
+  ]) {
+    if (latest(kind)) lines.push(label);
+  }
   if (Array.isArray(criteria)) for (const item of criteria) lines.push("验收标准 · " + item);
   const review = latest("task.independent_review");
   if (review) {

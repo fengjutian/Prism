@@ -86,7 +86,8 @@ async def check_draft(gateway, state, ctx, reply):
         gateway,
         state,
         "独立复核草稿是否满足任务及验收标准，检查实际执行证据。不得把自述当证据。"
-        '格式 {"verdict":"pass|repair|blocked","missing":["缺漏"]}。'
+        '逐项返回有证据覆盖的标准编号，从1开始。格式 {"verdict":"pass|repair|blocked",'
+        '"covered":[1],"missing":["缺漏"]}。'
         "权限不足、必须用户决定、可能重复副作用时只能 blocked。仅允许补做原要求内缺漏。",
         {
             "goal": state.user_message.content[:8000],
@@ -100,6 +101,20 @@ async def check_draft(gateway, state, ctx, reply):
     if verdict not in ("pass", "repair", "blocked") or not isinstance(missing, list):
         verdict, missing = "blocked", ["复核返回格式无效"]
     gaps = [s.strip()[:300] for s in missing if isinstance(s, str) and s.strip()][:6]
+    criteria = d.get("criteria", [])
+    covered = result.get("covered")
+    if isinstance(covered, list) or d.get("project"):
+        indexes = {
+            i for i in (covered if isinstance(covered, list) else []) if type(i) is int and 1 <= i <= len(criteria)
+        }
+        absent = [s for i, s in enumerate(criteria, 1) if i not in indexes]
+        state.recorder.event(
+            "task.coverage", iteration=ctx.turn, covered=len(indexes), total=len(criteria), missing=absent
+        )
+        if absent:
+            gaps = list(dict.fromkeys(gaps + absent))[:6]
+            if verdict == "pass":
+                verdict = "repair"
     if verdict == "pass" and (
         gaps or facts["pending"] or d.get("criteria_failed") or d.get("result") in ("failed", "blocked")
     ):

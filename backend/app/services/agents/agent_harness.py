@@ -54,7 +54,7 @@ from app.harness import (
 from app.harness import (
     ToolOutcome as HarnessOutcome,
 )
-from app.models.entities import Message
+from app.models.entities import Message, ToolArtifact
 from app.schemas.dto import MessageRead
 from app.services.agents import semantic_cache
 from app.services.agents.agent_runtime import (
@@ -64,9 +64,11 @@ from app.services.agents.agent_runtime import (
 )
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.chat_control import WorkCheck, accept_steering, pending, signature
+from app.services.agents.chat_limits import ceiling, private_turn, unavailable
 from app.services.agents.continuation import check_draft, plan_for_run, shrink
 from app.services.agents.delivery_checks import complete_plan, delivery_report, needs_repair, next_check
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
+from app.services.agents.project_watch import explore
 from app.services.agents.run_checkpoint import pause_for_approval
 from app.services.agents.run_context import run_context_breakdown, trim_context
 from app.services.agents.run_finalization import fail_run, finish_run, save_stream_draft
@@ -76,10 +78,12 @@ from app.services.agents.run_tool_execution import assistant_tool_call_message, 
 from app.services.agents.run_tools import directory_messages, moderated_tool_result_message
 from app.services.agents.task_assist import assess_criteria, criteria_count, guide_task, retry_stream
 from app.services.agents.task_recovery import invalidate, snapshot
-from app.services.agents.task_review import observe, reflect, review_turn
+from app.services.agents.task_review import inspect_file, observe, reflect, review_turn
+from app.services.agents.team_runtime import launching
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails
 from app.services.governance.approvals import ApprovalRequired
+from app.services.grounding.checks import collect_receipt
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_gateway import (
     ModelReply,
@@ -143,6 +147,12 @@ class _ModelPort:
         work = self._ctx.data.setdefault("work_check", WorkCheck())
         messages = guide_task(messages, names, state, work, turn)
         messages = await review_turn(self._db, state, self._ctx, messages, names)
+        if plan.phase != "fallback" and self._ctx.run_id not in pending:
+            scan = explore(self._ctx, names)
+            if scan:
+                self._ctx.data["app_reply"] = scan
+                yield ModelDone(_to_harness_reply(scan))
+                return
         if work.outstanding:
             messages[0]["content"] += "\n" + work.instruction()
         deferred = {spec["function"]["name"] for spec in state.deferred_specs}
@@ -178,7 +188,8 @@ class _ModelPort:
         delivery = self._ctx.data["delivery"]
         review = review or bool((delivery["script"] or delivery["requested"]) and delivery["writes"])
         buffer_output = (
-            self._check_output
+            delivery.get("project")
+            or self._check_output
             or bool(reviewer)
             or independent
             or fallback
@@ -232,6 +243,21 @@ class _ModelPort:
                 elif isinstance(event, StreamDone):
                     reply = event.reply
                     if not reply.tool_calls and not fallback and self._ctx.run_id not in pending:
+                        if (
+                            delivery.get("project")
+                            and delivery["writes"]
+                            and not delivery["restricted"]
+                            and not delivery.get("test_written")
+                            and not delivery.get("test_prompted")
+                            and not delivery["failures"]
+                        ):
+                            delivery["test_prompted"] = True
+                            delivery["gaps"] = ["生成本次修改的单元测试，若不适用或未获授权请说明原因"]
+                            self._ctx.data["correcting"] = True
+                            accumulate_usage(state, reply)
+                            state.estimated_tokens += estimate_tokens(messages)
+                            yield ModelDone(_to_harness_reply(replace(reply, text="")))
+                            continue
                         check = next_check(self._ctx, names)
                         if check:
                             buffered.clear()
@@ -461,8 +487,6 @@ class _Hooks(Hooks):
         await pause_boundary(self._db, self._state, ctx.turn, "tool")
         plan = ctx.data["plan"]
         work = ctx.data["work_check"]
-        from app.services.agents.chat_limits import unavailable
-
         if unavailable(self._state.run, call.name):
             reason = "memory_disabled"
             message = "当前会话已禁用长期记忆工具。"
@@ -473,6 +497,10 @@ class _Hooks(Hooks):
             reason = "already_applied"
             message = "该调用已成功执行，已跳过重复操作。请参考先前结果或重新读取当前状态。"
             self._state.recorder.event("tool.duplicate_skipped", tool=call.name, iteration=ctx.turn)
+        elif ctx.data.get("delivery",{}).get("stalled") and call.name == ctx.data["delivery"].get("last_stall"):
+            reason = "repeated_failure"
+            message = "同一操作多次未提供新证据，已暂停该工具一次，请重新规划。"
+            ctx.data["delivery"]["stalled"] = False
         elif work.blocked_reason(call):
             reason = "repeated_failure"
             message = "相同参数已失败三次，本次未执行。请核实失败原因并更换方案，不能绕过权限。"
@@ -584,8 +612,6 @@ class _Hooks(Hooks):
             self._db, app_call, outcome.data["raw"], outcome.data.get("offloaded")
         )
         if reviewer_for(self._state.agent.id):
-            from app.services.grounding.checks import collect_receipt
-
             collect_receipt(self._state, outcome.data["raw"], message["content"])
         snapshot(self._state, self._ctx, message)
         if self._ctx.data.get("safe_snapshot"):
@@ -621,9 +647,6 @@ class _Hooks(Hooks):
                 remaining_issues=work.outstanding,
             )
         if work and work.deliveries:
-            from app.models.entities import ToolArtifact
-            from app.services.agents.task_review import inspect_file
-
             for key, artifact_id in work.deliveries.items():
                 item = self._db.get(ToolArtifact, artifact_id, populate_existing=True)
                 status = "missing"
@@ -672,6 +695,7 @@ class _Hooks(Hooks):
         if (
             not ctx.data.get("steered")
             and not (getattr(self._state.run,"chat_controls",None) or {}).get("independent_review")
+            and not (getattr(self._state.run,"chat_controls",None) or {}).get("project_mode")
             and not (getattr(self._state.run, "chat_controls", None) or {}).get("temporary")
             and not (getattr(self._state.run, "chat_controls", None) or {}).get("excluded")
             and "remaining_turns" not in ctx.data
@@ -720,8 +744,6 @@ class HarnessRun:
         self._hooks = _Hooks(db, runtime, self._ctx, state)
 
     def _config(self) -> LoopConfig:
-        from app.services.agents.chat_limits import ceiling
-
         state = self._state
         gateway = self._runtime._build_gateway(
             self._db,
@@ -756,8 +778,8 @@ class HarnessRun:
         )
 
     def _cache_hit(self):
-        from app.services.agents.chat_limits import private_turn
-
+        if (getattr(self._state.run, "chat_controls", None) or {}).get("project_mode"):
+            return None
         if private_turn(self._state.run) or (getattr(self._state.run, "chat_controls", None) or {}).get(
             "independent_review"
         ):
@@ -794,8 +816,6 @@ class HarnessRun:
     # ------------------------------------------------------------------
 
     async def run(self) -> tuple[Message, Message]:
-        from app.services.agents.team_runtime import launching
-
         job = launching.get()
         chunks = []
         next_save = 0.0
@@ -949,8 +969,6 @@ class HarnessRun:
         pause_for_approval(self._db, self._state, approval)
 
     def _fail(self, exc: Exception, *, discard_unconfigured_input: bool = False) -> None:
-        from app.core.errors import AppError, ErrorCode
-
         state = self._state
         if isinstance(exc, AppError):
             logger.warning(

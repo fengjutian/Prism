@@ -20,6 +20,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   const phase = useChat((s) => phaseName(s.runProgress));
   const [text, setText] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [side, sidebar] = useState(false);
   const [editing, edit] = useState(false);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -138,6 +139,19 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                 {expanded ? (en ? "Collapse plan" : "收起计划") : en ? "Expand plan" : "展开计划"}
               </Button>
             )}
+            {plan && (
+              <Button
+                size="small"
+                type="text"
+                aria-pressed={side && expanded}
+                onClick={() => {
+                  sidebar(!(side && expanded));
+                  setExpanded(true);
+                }}
+              >
+                {side && expanded ? "转为内嵌" : "侧栏计划"}
+              </Button>
+            )}
             {last && (!total || expanded) && (
               <small>
                 {en ? "Last check" : "最近一次检查"} ·{" "}
@@ -161,7 +175,12 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
         )}
       </div>
       {plan && expanded && (
-        <div className="chat-run-details" ref={details}>
+        <div className={side ? "chat-run-details plan-sidebar" : "chat-run-details"} ref={details}>
+          {side && (
+            <Button size="small" onClick={() => setExpanded(false)}>
+              收起侧栏
+            </Button>
+          )}
           {run && total > 0 && (
             <small>
               {en ? "Turn " : "执行轮次 "}

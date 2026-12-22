@@ -1,3 +1,28 @@
+.chat-minimal .chat-title,
+.chat-minimal .chat-tab-strip,
+.chat-minimal .reasoning-block:not(:has([aria-expanded="true"])) {
+  display: none;
+}
+.run-activity-title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-run-controls .chat-run-details.plan-sidebar {
+  position: fixed;
+  z-index: 110;
+  inset: 64px 12px 34px auto;
+  width: min(410px, 90vw);
+  max-height: none;
+  overflow: auto;
+  background: var(--surface, Canvas);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 36px #0002;
+}
 .layout-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto;

@@ -193,11 +193,14 @@ export function StreamLogBlock({logs}: {logs: readonly string[]}) {
 function RunActivity({tools, logs}: {tools: readonly string[]; logs: readonly string[]}) {
   const {t} = usePreferences();
   const latestByTool = new Map<string, string>();
+  const groups = new Map<string, number>();
   for (const entry of tools) {
     const separator = entry.lastIndexOf(":");
     const tool = separator > 0 ? entry.slice(0, separator) : entry;
     const status = separator > 0 ? entry.slice(separator + 1) : t("正在运行");
     latestByTool.delete(tool);
+    const group = tool.split(".")[0];
+    groups.set(group, (groups.get(group) ?? 0) + 1);
     latestByTool.set(tool, status);
   }
   const recent = [...latestByTool].slice(-8).map(([tool, status]) => ({tool, status}));
@@ -208,12 +211,13 @@ function RunActivity({tools, logs}: {tools: readonly string[]; logs: readonly st
         <CollapsibleTrigger>
           <strong className="run-activity-title">
             {t("运行过程")} · {tools.length} 条动态 · {logs.length} 条日志 · {recent.at(-1)?.tool}{" "}
-            {recent.at(-1)?.status}
+            {recent.at(-1)?.status} · {groups.size} 类
           </strong>
         </CollapsibleTrigger>
         <CollapsibleContent keepMounted>
           {recent.length > 0 && (
             <ol className="run-activity-tools">
+              <li>{Array.from(groups, ([key, count]) => key + " × " + count).join(" · ")}</li>
               {recent.map((entry) => (
                 <li key={entry.tool}>
                   <span>{entry.tool}</span>

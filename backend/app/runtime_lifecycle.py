@@ -16,6 +16,8 @@ from app.db.sqlite_writer import start_sqlite_writer, stop_sqlite_writer
 from app.models import entities  # noqa: F401  注册 SQLAlchemy 模型
 from app.models.entities import Tenant
 from app.services.agents.semantic_cache import sweep_loop as semantic_cache_sweep_loop
+from app.services.agents.team_jobs import worker_loop
+from app.services.agents.unattended import resume_loop
 from app.services.audit.anchor import anchor_loop
 from app.services.backup.scheduler import scheduler_loop as backup_scheduler_loop
 from app.services.bridge.manager import get_bridge_manager
@@ -195,8 +197,6 @@ async def background_tasks(*, maintenance: bool, sessions: bool = False):
         if maintenance and settings.executor_job_worker_enabled:
             tasks.append(asyncio.create_task(executor_job_worker_loop(), name="executor_job_worker_loop"))
         if maintenance:
-            from app.services.agents.team_jobs import worker_loop
-
             tasks.append(asyncio.create_task(worker_loop(), name="team_queue"))
             tasks.append(asyncio.create_task(proactive_loop(), name="proactive_loop"))
         if (
@@ -205,6 +205,8 @@ async def background_tasks(*, maintenance: bool, sessions: bool = False):
             and bool(getattr(settings, "media_video_api_key", ""))
         ):
             tasks.append(asyncio.create_task(media_job_worker_loop(), name="media_job_worker_loop"))
+        if sessions:
+            tasks.append(asyncio.create_task(resume_loop(), name="chat_recovery"))
         if sessions and settings.terminal_sessions_enabled:
             tasks.append(asyncio.create_task(terminal_session_sweep_loop(), name="terminal_session_sweep_loop"))
         yield

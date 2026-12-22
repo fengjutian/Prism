@@ -3,6 +3,7 @@ import {Children, type ReactNode, useEffect, useRef, useState} from "react";
 import {isTauri} from "../../desktop/runtime";
 import {useUi} from "../../stores/ui";
 import "./toolbar.css";
+import {BrowserMonitor} from "./BrowserMonitor";
 
 const names = [
   "专注",
@@ -21,7 +22,14 @@ const names = [
   "全屏",
 ];
 const defaultOrder = [5, 3, 4, 2, 0, 1, 13, 9, 10, 6, 7, 8, 11, 12];
-const defaults = {order: defaultOrder, hidden: [] as number[], sessions: 240, canvas: 39, editor: 0};
+const defaults = {
+  order: defaultOrder,
+  hidden: [] as number[],
+  sessions: 240,
+  canvas: 39,
+  editor: 0,
+  minimal: false,
+};
 function load(key: string) {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? "null");
@@ -36,7 +44,7 @@ function load(key: string) {
   } catch {}
   return defaults;
 }
-export function ChatToolbar({owner, children}: {owner?: string; children: ReactNode}) {
+export function ChatToolbar({owner, children, agent}: {owner?: string; children: ReactNode; agent?: string}) {
   const key = "prism:layout:" + owner;
   const [prefs, set] = useState(() => load(key));
   const [open, settings] = useState(false);
@@ -76,11 +84,13 @@ export function ChatToolbar({owner, children}: {owner?: string; children: ReactN
   useEffect(() => {
     const parent = root.current?.closest<HTMLElement>(".chat-workspace");
     if (!parent) return;
+    parent.classList.toggle("chat-minimal", prefs.minimal);
     parent.style.setProperty("--session-size", prefs.sessions + "px");
     parent.style.setProperty("--canvas-size", prefs.canvas + "%");
     if (prefs.editor) parent.style.setProperty("--editor-size", prefs.editor + "px");
     else parent.style.removeProperty("--editor-size");
     return () => {
+      parent.classList.remove("chat-minimal");
       for (const name of ["--session-size", "--canvas-size", "--editor-size"])
         parent.style.removeProperty(name);
     };
@@ -101,7 +111,7 @@ export function ChatToolbar({owner, children}: {owner?: string; children: ReactN
     </Button>,
   );
   const order = prefs.order.filter((i) => !!nodes[i] && !prefs.hidden.includes(i));
-  const count = width ? Math.max(1, Math.floor((width - 340) / 110)) : 6;
+  const count = prefs.minimal ? 1 : width ? Math.max(1, Math.floor((width - 440) / 110)) : 6;
   return (
     <div ref={root} className="chat-actions flexible-actions">
       {nodes.map((node, i) => (
@@ -113,9 +123,17 @@ export function ChatToolbar({owner, children}: {owner?: string; children: ReactN
           {node}
         </div>
       ))}
-      {order.length > count && (
+      {agent && (
+        <div style={{order: 18}} hidden={!more && (prefs.minimal || width < 900)}>
+          <BrowserMonitor key={agent} agent={agent} />
+        </div>
+      )}
+      {(order.length > count || (agent && (prefs.minimal || width < 900))) && (
         <Button style={{order: 20}} size="small" aria-expanded={more} onClick={() => expand(!more)}>
-          {more ? "收起" : "更多 · " + (order.length - count)}
+          {more
+            ? "收起"
+            : "更多 · " +
+              (Math.max(0, order.length - count) + Number(!!agent && (prefs.minimal || width < 900)))}
         </Button>
       )}
       <Button size="small" style={{order: 21}} onClick={() => settings(true)}>
@@ -123,6 +141,9 @@ export function ChatToolbar({owner, children}: {owner?: string; children: ReactN
       </Button>
       <Drawer title="对话布局与工具栏" open={open} onClose={() => settings(false)}>
         <div className="chat-tools">
+          <Button aria-pressed={prefs.minimal} onClick={() => save({...prefs, minimal: !prefs.minimal})}>
+            {prefs.minimal ? "退出极简模式" : "极简模式"}
+          </Button>
           {(["sessions", "canvas", "editor"] as const).map((k, i) => {
             const min = [170, 26, 0][i],
               max = [420, 65, 360][i],

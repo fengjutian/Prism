@@ -650,7 +650,7 @@ export function ChatPanel({
                   {activeAgent?.name} · {conversation.model ?? activeAgent?.model}
                 </small>
               </div>
-              <ChatToolbar key={owner} owner={owner}>
+              <ChatToolbar key={owner} owner={owner} agent={conversation.agent_id ?? activeAgent?.id ?? ""}>
                 <Button
                   size="small"
                   aria-pressed={focusMode}

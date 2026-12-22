@@ -3,6 +3,7 @@
 import re
 from uuid import uuid4
 
+from app.services.agents.project_watch import suggestions, track_project
 from app.services.model_providers.model_gateway import ToolCall
 
 SCRIPT = "workspace.run_script"
@@ -42,6 +43,9 @@ def initialize(state, ctx, names):
         re.search(r"仅分析|只读检查|不要修改|暂不修改|不要执行|do not (?:edit|modify|run)", text, re.I)
     )
     data["delivery"] = {
+        "project": bool(options.get("project_mode"))
+        and not re.search("不要读取|不要扫描|不要访问|不访问|do not read", text, re.I),
+        "terms": list(dict.fromkeys(re.findall(r"[a-z][a-z0-9_-]{2,}", text.lower())))[:32],
         "tool": MANAGED if MANAGED in names and SCRIPT not in names else SCRIPT,
         "script": script,
         "files": files,
@@ -75,7 +79,7 @@ def guidance(state, ctx, names):
     initialize(state, ctx, names)
     data = ctx.data
     d = data["delivery"]
-    tips = []
+    tips = suggestions(d)
     if d["script"]:
         tips.append(
             "自动验收已启用。先检查授权目录、package.json、依赖及所需脚本。仅按用户目标修改，"
@@ -119,6 +123,7 @@ def record(ctx, call, outcome, bad, recorder):
     if not d:
         return
     result = outcome.result if isinstance(outcome.result, dict) else {}
+    track_project(d, call, result, bad, recorder, ctx.turn)
     if bad:
         d["failures"][call.name] = diagnosis(outcome.error_code or "check_failed")
     else:
@@ -230,7 +235,7 @@ def delivery_report(ctx, state, work):
     ):
         return
     reasons = []
-    if d.get("review") and d["review"]!="pass":
+    if d.get("review") and d["review"] != "pass":
         reasons.append("review_gap")
     if d.get("criteria_failed"):
         reasons.append("criteria_gap")

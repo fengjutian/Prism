@@ -5,8 +5,12 @@ import socket
 
 from sqlalchemy import update
 
+from app.core.request_context import principal_var
 from app.models.entities import Run
+from app.services.agents.chat_limits import controls, private_turn
 from app.services.agents.run_checkpoint import restore_run
+from app.services.agents.team_runtime import launching
+from app.services.execution.run_stream import get_run_hub
 
 MARK = "_safe_model_boundary"
 
@@ -34,11 +38,19 @@ def dead_worker(host, pid):
 
 
 def snapshot(state, ctx, tool_message=None):
-    from app.services.agents.team_runtime import launching
-    from app.services.execution.run_stream import get_run_hub
-
     team = launching.get() is not None and not state.run.parent_run_id
-    if not state.messages or not (team or get_run_hub().get(state.run_id) or ctx.data.get("recovered")):
+    principal = principal_var.get()
+    unattended = bool(
+        controls(state.run).get("unattended")
+        and not private_turn(state.run)
+        and not team
+        and not state.run.parent_run_id
+        and principal
+        and principal.key_id == state.run.key_id
+    )
+    if not state.messages or not (
+        team or unattended or get_run_hub().get(state.run_id) or ctx.data.get("recovered")
+    ):
         return
     if any(m.get("image_urls") or not isinstance(m.get("content", ""), str | None) for m in state.messages):
         return
@@ -76,6 +88,9 @@ def snapshot(state, ctx, tool_message=None):
         "failed_deliveries": list(work.failed_deliveries),
         "deliveries": work.deliveries.copy(),
     }
+    if unattended:
+        marker["resume_as"] = {"method": principal.auth_method, "user_id": principal.user_id or ""}
+        state.recorder.event("task.checkpoint", iteration=ctx.turn, after_tool=tool_message is not None)
     first = {**state.messages[0], MARK: marker, "_checkpoint_user_message_id": state.user_message.id}
     state.run.checkpoint = [first, *messages[1:]]
     state.run.checkpoint_iteration = ctx.turn if tool_message is not None else ctx.turn - 1

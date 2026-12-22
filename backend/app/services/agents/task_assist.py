@@ -70,6 +70,12 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None):
         except (TimeoutError, ConnectionError, AppError) as exc:
             if finished or attempt:
                 raise
+            if isinstance(exc, AppError) and (exc.details or {}).get("provider_status") == 429:
+                if started:
+                    raise
+                recorder.event("model.rate_limit",iteration=turn,seconds=5)
+                await asyncio.sleep(5)
+                continue
             if (
                 not started
                 and overflow

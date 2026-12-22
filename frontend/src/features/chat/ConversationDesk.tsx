@@ -7,6 +7,8 @@ import {patchDesk} from "./taskState";
 import {DiscoverScripts} from "./TaskAutomation";
 type Controls = {
   independent_review?: boolean;
+  project_mode?: boolean;
+  unattended?: boolean;
   continuations?: number;
   temporary: boolean;
   excluded: string[];
@@ -331,6 +333,26 @@ function Budget({
   return (
     <section className="chat-tools-row">
       <strong>持续工作与独立复核</strong>
+      <Button
+        size="small"
+        aria-pressed={!!value.project_mode}
+        onClick={() => edit({...value, project_mode: !value.project_mode})}
+      >
+        {value.project_mode ? "关闭项目模式" : "开启项目模式"}
+      </Button>
+      <small>
+        项目模式允许自动列出授权目录前两层，分析技术栈和相关路径，并在代码变更后生成单元测试。回归测试使用下方配置的脚本和文件。开启独立复核可检查需求覆盖率。
+      </small>
+      <Button
+        size="small"
+        aria-pressed={!!value.unattended}
+        onClick={() => edit({...value, unattended: !value.unattended})}
+      >
+        {value.unattended ? "关闭无人值守" : "开启无人值守"}
+      </Button>
+      <small>
+        允许服务重启后从同机安全断点继续。临时对话、排除上下文、待审批和写入状态不明时不自动恢复。
+      </small>
       <small>
         使用当前模型单独生成验收标准并复核草稿，会额外消耗 Token。配置专用知识复核的 Agent
         优先使用原有规则。遇到审批、阻塞或预算上限时停止。
