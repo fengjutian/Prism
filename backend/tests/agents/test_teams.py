@@ -235,6 +235,19 @@ def test_delegation_to_a_member_runs_the_child(client, agent, monkeypatch):
     record = invocations["items"][0]
     assert record["status"] == "succeeded"
     assert record["result"]["agent_id"] == writer["id"]
+    session = response.json()["user_message"]["conversation_id"]
+    url = f"/api/v1/teams/{team['id']}/sessions/{session}"
+    board = client.get(url)
+    assert board.status_code == 200, board.text
+    assert board.json()["members"][0]["answer"] == "诗写好了"
+    assert board.json()["answer"] == "已完成"
+    assert client.get(f"/api/v1/teams/{team['id']}/sessions").json()[0]["id"] == session
+    assert client.post(url + "/review", json={"run_id": "stale", "accept": True}).status_code == 409
+    assert client.post(url + "/review", json={"run_id": run_id, "accept": False}).status_code == 422
+    assert client.post(url + "/review", json={"run_id": run_id, "accept": True}).status_code == 200
+    assert client.get(url).json()["review"]["accept"]
+    other = _team(client, agent, [], name="其他团队").json()
+    assert client.get(f"/api/v1/teams/{other['id']}/sessions/{session}").status_code == 404
 
 
 def test_delegation_outside_the_team_is_denied(client, agent, monkeypatch):

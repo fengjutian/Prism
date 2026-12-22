@@ -1,0 +1,30 @@
+import asyncio
+
+import pytest
+
+from app.core.config import settings
+from app.core.errors import AppError
+from app.services.tooling.workspace import managed
+
+
+@pytest.mark.parametrize("database", [False, True])
+def test_managed_workspace(tmp_path, monkeypatch, database):
+    monkeypatch.setattr(settings, "artifact_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "storage_backend", "local")
+    monkeypatch.setattr(settings, "workspace_database_url", f"sqlite:///{tmp_path}/files.db" if database else "")
+    first = managed.ManagedWorkspace("first")
+    second = managed.ManagedWorkspace("second")
+    assert first.write("src/a.txt", "测试") == 6
+    assert first.paths() == ["src/a.txt"]
+    assert first.read("src/a.txt").decode() == "测试"
+    assert second.paths() == []
+    first.write("src/a.txt", "new")
+    assert first.read("src/a.txt") == b"new"
+    for path in ["../a", "/a", "C:/a", "src/../a", "a\\b", "con.txt", "file:a", "a./b"]:
+        with pytest.raises(AppError):
+            first.write(path, "no")
+    with pytest.raises(AppError):
+        first.write("a", "x" * (managed.LIMIT + 1))
+    monkeypatch.setattr(settings, "executor_enabled", False)
+    with pytest.raises(AppError):
+        asyncio.run(managed.managed_action("first", managed.RUN, {}))

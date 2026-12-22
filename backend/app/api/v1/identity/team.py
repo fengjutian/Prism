@@ -8,6 +8,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Response, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -18,7 +19,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import Agent, Conversation, Team, ToolApproval
+from app.models.entities import Agent, AuditLog, Conversation, Message, Run, Team, ToolApproval, ToolInvocation
 from app.schemas.dto import (
     ApprovalPending,
     ErrorEnvelope,
@@ -33,6 +34,7 @@ from app.schemas.dto import (
 from app.services.agents.agent_runtime import AgentRuntime
 from app.services.audit.service import AuditService
 from app.services.conversations.chat_attachments import prepare_message_content
+from app.services.governance import abac
 from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.governance.rate_limit import enforce_run_quota
 from app.services.identity import teams
@@ -276,3 +278,118 @@ async def run_team(
         user_message=user_message,
         assistant_message=assistant_message,
     )
+
+
+@router.post("/teams/{team_id}/sessions")
+def create_team_session(
+    team_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
+) -> dict:
+    team = get_or_404(db, Team, team_id, "团队")
+    agent = get_or_404(db, Agent, team.supervisor_agent_id, "协调者")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
+    session = Conversation(agent_id=agent.id, title=f"团队：{team.name}", team_id=team.id)
+    db.add(session)
+    db.commit()
+    return {"id": session.id}
+
+
+@router.get("/teams/{team_id}/sessions")
+def list_team_sessions(
+    team_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
+) -> list[dict]:
+    team = get_or_404(db, Team, team_id, "团队")
+    agent = get_or_404(db, Agent, team.supervisor_agent_id, "协调者")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
+    sessions = db.scalars(select(Conversation).where(
+        Conversation.team_id == team.id, Conversation.agent_id == agent.id,
+        Conversation.id.in_(select(Run.conversation_id).where(Run.key_id == principal.key_id))
+    ).order_by(Conversation.updated_at.desc()).limit(20))
+    return [{"id": s.id, "title": s.title, "updated": s.updated_at} for s in sessions]
+
+
+def _board_run(db: Session, principal: Principal, team_id: str, session_id: str) -> Run | None:
+    team = get_or_404(db, Team, team_id, "团队")
+    session = get_or_404(db, Conversation, session_id, "协作会话")
+    if session.team_id != team.id or session.agent_id != team.supervisor_agent_id:
+        raise AppError(ErrorCode.NOT_FOUND, "协作会话不存在", status_code=404)
+    agent = get_or_404(db, Agent, session.agent_id, "协调者")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
+    run = db.scalar(select(Run).where(
+        Run.conversation_id == session.id, Run.agent_id == agent.id, Run.parent_run_id.is_(None)
+    ).order_by(Run.started_at.desc()).limit(1))
+    if run and run.key_id != principal.key_id:
+        raise AppError(ErrorCode.POLICY_DENIED, "只能查看自己的协作任务", status_code=403)
+    return run
+
+
+@router.get("/teams/{team_id}/sessions/{session_id}", dependencies=[Depends(require_permission(READ))])
+def team_board(
+    team_id: str, session_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+) -> dict:
+    root = _board_run(db, principal, team_id, session_id)
+    if not root:
+        return {"status": "pending", "members": [], "files": []}
+    children = db.scalars(select(Run).where(Run.parent_run_id == root.id).order_by(Run.started_at)).all()
+    members = {agent.id: (member.role, agent) for member, agent in teams.member_agents(db, team_id)}
+    visible = {agent.id for agent in abac.visible(
+        db, principal, action="read", resource_type="agent", items=[agent for _, agent in members.values()]
+    )}
+    rows = []
+    ids = [root.id]
+    for child in children:
+        if child.agent_id not in visible:
+            continue
+        role, agent = members[child.agent_id]
+        session = db.get(Conversation, child.conversation_id) if child.conversation_id else None
+        if not session or session.agent_id != agent.id:
+            continue
+        ids.append(child.id)
+        rows.append({"id": child.id, "name": agent.name, "role": role, "task": session.title,
+                     "status": child.status, "error": child.error_code, "answer": _delivery(db, child)})
+    files = db.scalars(select(ToolInvocation.arguments).where(
+        ToolInvocation.run_id.in_(ids), ToolInvocation.tool_name == "workspace.managed_write",
+        ToolInvocation.status == "succeeded"
+    )).all()
+    review = db.scalar(select(AuditLog).where(
+        AuditLog.action == "team.review", AuditLog.run_id == root.id
+    ).order_by(AuditLog.seq.desc()).limit(1))
+    return {"id": root.id, "status": root.status, "members": rows, "answer": _delivery(db, root),
+            "files": sorted({f["path"] for f in files if f.get("path")}),
+            "review": review.detail if review else None, "error": root.error_code}
+
+
+def _delivery(db: Session, run: Run) -> str:
+    if run.status != "succeeded" or not run.finished_at:
+        return ""
+    return db.scalar(select(Message.content).where(
+        Message.conversation_id == run.conversation_id, Message.role == "assistant",
+        Message.created_at >= run.started_at, Message.created_at <= run.finished_at
+    ).order_by(Message.created_at.desc()).limit(1)) or ""
+
+
+class DeliveryReview(BaseModel):
+    run_id: str = Field(min_length=1, max_length=40)
+    accept: bool
+    note: str = Field(default="", max_length=2000)
+
+
+@router.post("/teams/{team_id}/sessions/{session_id}/review", dependencies=[Depends(require_permission(READ))])
+def review_delivery(
+    team_id: str, session_id: str, payload: DeliveryReview,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db),
+) -> dict:
+    run = _board_run(db, principal, team_id, session_id)
+    if not run or run.id != payload.run_id or run.status != "succeeded" or not _delivery(db, run).strip():
+        raise AppError(ErrorCode.CONFLICT, "请等待当前轮完成并刷新交付结果", status_code=409)
+    if not payload.accept and not payload.note.strip():
+        raise AppError(ErrorCode.VALIDATION_ERROR, "请填写需要修改的内容", status_code=422)
+    if payload.accept and db.scalar(select(Run.id).where(
+        Run.parent_run_id == run.id, Run.status != "succeeded"
+    ).limit(1)):
+        raise AppError(ErrorCode.CONFLICT, "存在未完成的成员任务，请先处理或退回修改", status_code=409)
+    detail = {"accept": payload.accept, "note": payload.note.strip()}
+    AuditService(db).record(action="team.review", resource=f"team:{team_id}", actor=principal_actor(principal),
+                            run_id=run.id, decision="allow" if payload.accept else "deny", detail=detail)
+    db.commit()
+    return detail

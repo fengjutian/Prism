@@ -83,7 +83,8 @@ class CapabilityPlan:
         elif names:
             hint += "关键信息不明确时先向用户简短提问，不要猜测执行。"
         if names:
-            hint += "交付前逐项核对最新要求、实际工具结果与验证记录。可安全补齐的先补齐，明确区分已验证、未验证和受阻项。"
+            hint += ("交付前逐项核对最新要求、实际工具结果与验证记录。"
+                     "可安全补齐的先补齐，明确区分已验证、未验证和受阻项。")
         if self.phase == "replan":
             hint += "能力探测已结束。重新规划，使用现有授权能力完成可行部分，不得绕过拒绝或扩大操作范围。"
         if self.phase == "fallback" or not names:

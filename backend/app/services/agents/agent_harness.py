@@ -197,7 +197,8 @@ class _ModelPort:
                             state.estimated_tokens += estimate_tokens(messages)
                             yield ModelDone(_to_harness_reply(replace(reply,text="")))
                             continue
-                        reply = replace(reply,text=f"未能确认全部完成。计划未完成 {work.open_steps} 项，尚未通过的检查 {len(work.failed_checks)} 项。")
+                        reply = replace(reply,text=(f"未能确认全部完成。计划未完成 {work.open_steps} 项，"
+                                                   f"尚未通过的检查 {len(work.failed_checks)} 项。"))
                         buffered.append(reply.text)
                     if fallback:
                         # A text-only final turn cannot carry out promised follow-up work.

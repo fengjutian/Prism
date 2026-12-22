@@ -254,8 +254,10 @@ async def _build_history_context(
         run_id=run_id,
         build_gateway=build_gateway,
     )
+    # A covered turn must not consume window space twice. Always keep the current request.
+    covered = min(max(0, conversation.summary_message_count or 0), max(0, len(history)-1)) if summary else 0
     context = build_messages(
-        system_prompt, history, runtime_config.get_setting("context_max_chars"), summary=summary
+        system_prompt, history[covered:], runtime_config.get_setting("context_max_chars"), summary=summary
     )
     if context.dropped_messages or context.truncated_newest:
         log_event(
@@ -515,7 +517,7 @@ async def _ensure_summary(
     if not settings.context_summary_enabled or not history:
         return conversation.summary
 
-    keep = max(0, runtime_config.get_setting("context_summary_keep_messages"))
+    keep = max(1, runtime_config.get_setting("context_summary_keep_messages"))
     already = conversation.summary_message_count or 0
     pending_end = len(history) - keep
     # 还没攒够一批就不摘要：否则每轮都要多调一次模型，得不偿失

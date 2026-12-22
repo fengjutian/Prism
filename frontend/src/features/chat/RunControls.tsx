@@ -58,7 +58,7 @@ export function RunControls({id, tools}: {id: string; tools: ToolResultEntry[]})
       }}
     >
       {plan && (
-        <Disclosure defaultOpen={!!run}>
+        <Disclosure open={!!run}>
           <DisclosureSummary>{en ? "Task plan" : "任务计划"}</DisclosureSummary>
           <ToolResultView tool={plan.tool} status={plan.status} result={plan.result} />
         </Disclosure>

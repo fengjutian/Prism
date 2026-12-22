@@ -90,10 +90,13 @@ class WorkCheck:
         return bool(self.open_steps or self.failed_checks)
 
     def conflicts(self, text: str) -> bool:
-        return self.outstanding and bool(re.search(
-            r"全部完成|全部通过|均已完成|所有.*?已完成|all (?:done|tests passed|tasks (?:are )?complete)|everything is complete",
-            text, re.I,
-        ))
+        if not self.outstanding:
+            return False
+        claim = (r"全部完成|全部通过|均已完成|所有[^。\n]{0,40}已完成|"
+                 r"\ball (?:done|tests passed|tasks (?:are )?complete)|everything is complete")
+        return any(not re.search(r"(?:未|尚未|没有|无法确认|不能确认|not |not yet )$",
+                                 text[max(0,m.start()-12):m.start()],re.I)
+                   for m in re.finditer(claim,text,re.I))
 
     def instruction(self) -> str:
         if not self.outstanding:
