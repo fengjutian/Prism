@@ -18,6 +18,7 @@ import {
   useTasks,
 } from "./taskState";
 import "./chat-tools.css";
+import {RunCenter} from "./RunCenter";
 
 export function RunWatch({runId}: {runId: string}) {
   const en = usePreferences().language === "en";
@@ -146,7 +147,7 @@ function QuoteSelection({id, en}: {id: string; en: boolean}) {
   );
 }
 
-type Page = "search" | "queue" | "handoff" | "criteria" | "versions" | "edit" | "correct";
+type Page = "runs" | "search" | "queue" | "handoff" | "criteria" | "versions" | "edit" | "correct";
 export function ChatTools({
   conversation,
   tools,
@@ -176,6 +177,7 @@ export function ChatTools({
   const labels: Record<Page, string> = en
     ? {
         search: "Search",
+        runs:"Runs",
         queue: "Queue",
         handoff: "Handoff",
         criteria: "Acceptance",
@@ -185,6 +187,7 @@ export function ChatTools({
       }
     : {
         search: "搜索",
+        runs:"任务",
         queue: "队列",
         handoff: "交接",
         criteria: "验收",
@@ -338,7 +341,7 @@ export function ChatTools({
       >
         <div className="chat-tools">
           <div className="chat-tools-nav">
-            {(["search", "queue", "handoff", "criteria", "versions"] as const).map((p) => (
+            {(["search","runs", "queue", "handoff", "criteria", "versions"] as const).map((p) => (
               <Button
                 key={p}
                 size="small"
@@ -352,6 +355,8 @@ export function ChatTools({
             ))}
           </div>
           {error && <div role="alert">{error}</div>}
+          {desk.storageFailed&&<small role="alert">{en?"Browser storage unavailable. Changes are temporary.":"浏览器存储不可用，当前更改仅临时保留。"}</small>}
+          {page==="runs"&&<RunCenter conversation={conversation} navigate={cid=>perform(()=>navigate(cid))}/>}
           {page === "search" && (
             <>
               <Input
@@ -408,8 +413,8 @@ export function ChatTools({
             <>
               <small>
                 {en
-                  ? "Text tasks run in order after success. Switching away, interruptions and approvals pause the queue. Reloading clears it."
-                  : "仅排队文本任务，上一项成功后依次发送。切换会话、审批或中断时暂停，刷新页面后清空。"}
+                  ? "Text tasks run in order after success. Saved in this browser. Reloads, switching away, interruptions and approvals pause the queue."
+                  : "文本任务成功后依次发送，队列保存在本机浏览器。刷新、切换会话、审批或中断后暂停，需手动恢复。"}
               </small>
               <Input.TextArea
                 rows={3}
@@ -559,8 +564,8 @@ export function ChatTools({
             <>
               <small>
                 {en
-                  ? "Branches created in this session. All versions remain separate conversations."
-                  : "这里列出本次使用期间创建的版本。每个版本均保留为独立会话。"}
+                  ? "Branch links are saved in this browser. Versions remain separate conversations."
+                  : "版本关联保存在本机浏览器。每个版本均保留为独立会话。"}
               </small>
               {(desk.versions.length ? desk.versions : [conversation]).map((v, i) => (
                 <Button
@@ -578,8 +583,8 @@ export function ChatTools({
               <strong>{en ? "Acceptance criteria for the next message" : "下一条消息的验收标准"}</strong>
               <small>
                 {en
-                  ? "One item per line. The first 20 are included with your next regular message."
-                  : "每行一项，前 20 项会随下一条普通消息发送。验收勾选仅在本次使用期间保留。"}
+                  ? "The first 20 lines go with your next regular message. This browser saves your checklist."
+                  : "每行一项，前 20 项会随下一条普通消息发送。草稿和勾选保存在本机浏览器。"}
               </small>
               <Input.TextArea
                 aria-label={labels.criteria}

@@ -32,7 +32,8 @@ import {api} from "../../api";
 import {useWordDownload} from "./useWordDownload";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
-import {useChat} from "../../stores/chat";
+import {reconnectBackground,useChat} from "../../stores/chat";
+import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
 import {isTauri} from "../../desktop/runtime";
@@ -52,7 +53,8 @@ import {AgentOverview} from "./AgentOverview";
 import {ResumeWork} from "./ResumeWork";
 import {RunControls} from "./RunControls";
 import {ChatTools, RunWatch} from "./ChatTools";
-import {patchDesk} from "./taskState";
+import {patchDesk,restoreDesk} from "./taskState";
+import {PauseControl,PromptPreflight} from "./RunCenter";
 import {ConversationActivity} from "./ConversationActivity";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
@@ -355,6 +357,15 @@ export function ChatPanel({
   const latestReplyContent = streamText || (lastMessage?.role === "assistant" ? lastMessage.content : "");
   const latestAssistantId = lastMessage?.role === "assistant" ? lastMessage.id : "";
   const conversationId = conversation?.id;
+  const owner=useAuth(s=>s.me?.key_id);
+  useEffect(()=>{
+    if(!owner||!conversationId)return;
+    restoreDesk(owner,conversationId);
+    const target=useChat.getState().conversation;
+    if(target?.id===conversationId&&!messagesLoading&&!messagesFailed){
+      void reconnectBackground(target,owner).catch(()=>{ /* Run list may be unavailable to this role. */ });
+    }
+  },[owner,conversationId,messagesLoading,messagesFailed]);
   // 刷新/切换会话后实时流里已经没有工具记录，按最近一次运行把调用明细补回来。
   useEffect(() => {
     if (!conversationId || busy || messagesLoading || !latestAssistantId) {
@@ -870,6 +881,8 @@ export function ChatPanel({
                   </div>
                 )}
             </ChatMessages>
+            {activeRun && <PauseControl key={activeRun.id} id={conversation.id} runId={activeRun.id}/>}
+            {!busy && <PromptPreflight conversation={conversation} input={input}/>}
             {activeRun && <RunWatch key={activeRun.id} runId={activeRun.id} />}
             <RunControls key={conversation.id} id={conversation.id} tools={toolResults} />
             <ConversationApprovals
