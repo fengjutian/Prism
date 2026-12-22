@@ -73,6 +73,7 @@ def snapshot(state, ctx, tool_message=None):
         "blocked": work.blocked,
         "estimated_tokens": state.estimated_tokens,
         "receipts": list(work.receipts),
+        "delivery": ctx.data.get("delivery"),
         "failed_deliveries": list(work.failed_deliveries),
         "deliveries": work.deliveries.copy(),
     }
@@ -128,6 +129,8 @@ async def recover(db, run):
     work.failed_deliveries.update(info.get("failed_deliveries", []))
     work.deliveries.update(info.get("deliveries", {}))
     harness._ctx.data["recovered"] = True
+    if info.get("delivery"):
+        harness._ctx.data["delivery"] = info["delivery"]
     harness._ctx.data["work_check"] = work
     from app.services.agents.chat_limits import ceiling
 

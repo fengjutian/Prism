@@ -64,6 +64,7 @@ from app.services.agents.agent_runtime import (
 )
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.chat_control import WorkCheck, accept_steering, pending, signature
+from app.services.agents.delivery_checks import delivery_report, needs_repair, next_check
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.run_checkpoint import pause_for_approval
 from app.services.agents.run_context import run_context_breakdown, trim_context
@@ -168,6 +169,8 @@ class _ModelPort:
         fallback = plan.phase == "fallback"
         criteria = criteria_count(state.user_message.content)
         review = bool(self._ctx.data.get("replan") or self._ctx.data.get("unverified"))
+        delivery = self._ctx.data["delivery"]
+        review = review or bool(delivery["script"] and delivery["writes"])
         buffer_output = (
             self._check_output or bool(reviewer) or fallback or work.outstanding or bool(criteria) or review
         )
@@ -215,6 +218,35 @@ class _ModelPort:
                         yield ModelReasoningDelta(event.text)
                 elif isinstance(event, StreamDone):
                     reply = event.reply
+                    if not reply.tool_calls and not fallback and self._ctx.run_id not in pending:
+                        check = next_check(self._ctx, names)
+                        if check:
+                            buffered.clear()
+                            buffered_reasoning.clear()
+                            reply = replace(reply, text="", tool_calls=(check,))
+                        elif needs_repair(self._ctx):
+                            state.recorder.event("task.repair", iteration=turn, attempt=delivery["repairs"])
+                            buffered.clear()
+                            buffered_reasoning.clear()
+                            self._ctx.data["correcting"] = True
+                            accumulate_usage(state, reply)
+                            state.estimated_tokens += estimate_tokens(messages)
+                            yield ModelDone(_to_harness_reply(replace(reply, text="")))
+                            continue
+                    if (
+                        not reply.tool_calls
+                        and delivery["script"]
+                        and delivery["writes"]
+                        and (delivery["dirty"] or delivery["result"] != "passed")
+                    ):
+                        buffered.clear()
+                        buffered_reasoning.clear()
+                        reply = replace(
+                            reply,
+                            text="自动验收未通过或无法运行，不能确认任务完成。请查看运行记录中的检查结果。\n"
+                            + reply.text,
+                        )
+                        buffered.append(reply.text)
                     conflict = not reply.tool_calls and reflect(reply.text, self._ctx.data)
                     if conflict:
                         state.recorder.event("task.reflection", iteration=turn, reason="unsupported_success")
@@ -547,6 +579,7 @@ class _Hooks(Hooks):
                 failed=[n for n, passed in strategy.items() if not passed],
             )
         work = ctx.data.get("work_check")
+        delivery_report(ctx,self._state,work)
         if work and (
             work.failed_checks or work.open_steps or work.corrected or work.blocked or ctx.data.get("planned")
         ):
@@ -570,7 +603,11 @@ class _Hooks(Hooks):
                 self._state.recorder.event("artifact.validation", artifact_id=artifact_id, status=status)
                 if status != "verified":
                     work.failed_deliveries.add(key)
-        if work and work.failed_deliveries:
+        checks = ctx.data.get("delivery") or {}
+        incomplete = checks.get("script") and checks.get("writes") and (
+            checks.get("dirty") or checks.get("result") != "passed"
+        )
+        if (work and work.failed_deliveries) or incomplete:
             message = "工作区验收未通过，请检查脚本退出状态、输出路径及交付文件是否为空。"
             self._db.commit()
             raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, message, status_code=422)

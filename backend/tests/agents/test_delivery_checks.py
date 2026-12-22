@@ -1,0 +1,60 @@
+from types import SimpleNamespace as Obj
+
+from app.db.session import SessionLocal
+from app.services.agents import delivery_checks as checks
+from app.services.model_providers.model_gateway import ModelReply, ToolCall
+from app.services.tooling.workspace import actions
+from app.services.tooling.workspace.local_directory import ensure_local_directory_tool
+from tests.agents.test_agent_tool_loop import ScriptedProvider, _use
+from tests.tooling.test_workspace_actions import project as project
+
+
+def test_autocheck_limits_and_authorization():
+    ctx = Obj(data={},turn=1)
+    recorder = Obj(event=lambda *a,**k: None)
+    state = Obj(run=Obj(chat_controls={"test_script":"test","test_files":["package.json"]}),user_message=Obj(content="开发"),recorder=recorder)
+    checks.initialize(state,ctx,[checks.SCRIPT])
+    for i in range(3):
+        checks.record(ctx,Obj(name="local_directory.create"),Obj(result={}),False,recorder)
+        call=checks.next_check(ctx,[checks.SCRIPT])
+        assert call and call.arguments["script"]=="test"
+        checks.record(ctx,call,Obj(result={"exit_code":1},error_code=None),True,recorder)
+        assert checks.needs_repair(ctx) is (i<2)
+        assert not checks.needs_repair(ctx)
+    checks.record(ctx,Obj(name="local_directory.edit"),Obj(result={}),False,recorder)
+    assert checks.next_check(ctx,[checks.SCRIPT]) is None
+    assert checks.diagnosis("policy_denied")=="authorization"
+
+
+def test_autocheck_gateway(client,agent,monkeypatch,project):
+    root,_=project
+    (root/"package.json").write_text('{"scripts":{"test":"node test.js"}}')
+    with SessionLocal() as db:
+        ensure_local_directory_tool(db)
+        db.commit()
+    url=f"/api/v1/agents/{agent['id']}"
+    assert client.patch(url,json={"local_directory_access":"edit"}).is_success
+    cid=client.post(url+"/conversations",json={"title":"project","mode":"craft"}).json()["id"]
+    path="/api/v1/conversations/"+cid
+    assert client.put(path+"/controls",json={"test_script":"test","test_files":["../secret","package.json"]}).status_code==422
+    assert client.put(path+"/controls",json={"test_script":"test","test_files":["test.js","package.json"]}).is_success
+    seen=[]
+    async def run(self,**kw):
+        assert kw["require_offline"]
+        seen.append((kw["workspace_dir"]/"project/test.js").read_text())
+        return Obj(status="succeeded",stdout="ok",stderr="",exit_code=0)
+    monkeypatch.setattr(actions.ExecutorClient,"run",run)
+    provider=ScriptedProvider([
+        ModelReply(tool_calls=(ToolCall(id="write",name="local_directory.create",arguments={"path":"test.js","text":"ok"}),)),
+        ModelReply(text="finished"),
+        ModelReply(text="tested"),
+    ])
+    _use(monkeypatch,provider)
+    response=client.post(path+"/messages",json={"content":"开发 test.js 并运行测试"})
+    assert response.is_success,response.text
+    assert seen==["ok"],str(provider.calls[-1]["messages"][-2:])[:600]
+    run_id=client.get("/api/v1/runs",params={"conversation_id":cid}).json()["items"][0]["id"]
+    events=client.get("/api/v1/runs/"+run_id+"/events").json()["items"]
+    assert {"task.preflight","task.project_check","task.delivery"} <= {event["type"] for event in events}
+    assert client.get("/api/v1/runs/"+run_id+"/resources").json()["calls"]>=2
+

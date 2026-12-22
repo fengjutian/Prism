@@ -3,6 +3,7 @@ import {Alert, Button, Card, Inline, Input, Modal, Select, Tag} from "@prism/ui"
 import {request} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Team} from "../../types";
+import {watchTeam} from "./teamStream";
 
 type Session = {id: string; title: string; updated: string};
 type Preferences = {workspace: "managed" | "desktop" | "docker"; memory: string; offline: boolean};
@@ -27,6 +28,8 @@ type Board = {
   review?: {accept: boolean; note: string};
 };
 const labels: Record<string, string> = {
+  queued:"排队中",
+  interrupted:"等待恢复",
   pending: "准备中",
   running: "执行中",
   succeeded: "已返回",
@@ -187,13 +190,24 @@ export function TeamBoard({
     if (!id) return;
     let live = true;
     let timer: number | undefined;
+    const controller = new AbortController();
     async function poll() {
       try {
         const snapshot = await request<Board>(`${path}?refresh=${revision}`);
         if (!live) return;
         setBoard(snapshot);
-        if (busy || ["running", "waiting_approval"].includes(snapshot.status)) {
-          timer = window.setTimeout(poll, snapshot.status === "running" ? 650 : 2000);
+        let status = snapshot.status;
+        if (["running","queued","interrupted"].includes(status)) {
+          try {
+            await watchTeam<Board>(path,controller.signal,(current)=>{
+              if(live){ status=current.status; setBoard(current); }
+            });
+          } catch {
+            // Reconnect from a fresh authorized snapshot if the stream breaks.
+          }
+        }
+        if (live && (busy || ["running","queued","interrupted","waiting_approval"].includes(status))) {
+          timer = window.setTimeout(poll, 2000);
         }
       } catch (error) {
         if (live) onError(error);
@@ -203,6 +217,7 @@ export function TeamBoard({
     return () => {
       live = false;
       window.clearTimeout(timer);
+      controller.abort();
     };
   }, [id, path, busy, revision, onError]);
   async function runTeam(text: string) {
@@ -229,10 +244,11 @@ export function TeamBoard({
     if (!board?.id || busy) return;
     setBusy(true);
     try {
-      await request(`${path}/review`, {
+      const review = await request<{memory_saved?:boolean}>(`${path}/review`, {
         method: "POST",
         body: JSON.stringify({run_id: board.id, accept, note}),
       });
+      if (review.memory_saved) setPrefs(await request<Preferences>(settingsPath));
       if (!accept) setPrompt(`${t("请根据以下验收意见修改，并重新交付。")}\n${note}`);
       setNote("");
     } catch (error) {
@@ -242,7 +258,7 @@ export function TeamBoard({
       refresh((v) => v + 1);
     }
   }
-  const locked = busy || board?.status === "running" || board?.status === "waiting_approval";
+  const locked = busy || ["queued","running","interrupted","waiting_approval"].includes(board?.status ?? "");
   const options = sessions.map((s) => ({
     value: s.id,
     label: `${s.title} · ${new Date(s.updated).toLocaleString()}`,

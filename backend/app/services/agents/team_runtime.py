@@ -3,14 +3,12 @@
 import asyncio
 import base64
 import hashlib
-import logging
 import os
 import stat
 from contextvars import ContextVar
 
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
-from app.db.session import SessionLocal
 from app.models.entities import TeamProfile
 
 launching: ContextVar[asyncio.Future | None] = ContextVar("team_launch", default=None)
@@ -21,25 +19,6 @@ MAX_PROJECT = 32 * 1024 * 1024
 def team_profile(db, team_id, key_id):
     owner = hashlib.sha256(f"{current_tenant()}:{team_id}:{key_id}".encode()).hexdigest()
     return db.get(TeamProfile, owner) or TeamProfile(id=owner, team_id=team_id, memory="", workspace="managed")
-
-
-async def launch_team(session_id, ready, invoke, *args):
-    token = launching.set(ready)
-    try:
-        with SessionLocal() as db:
-            result = await invoke(*args, db=db)
-            if not ready.done():
-                ready.set_result(result.run_id)
-    except Exception as exc:
-        if not ready.done():
-            ready.set_exception(exc)
-        else:
-            logging.getLogger(__name__).exception("Team run failed for %s", session_id)
-    finally:
-        launching.reset(token)
-        jobs.pop(session_id, None)
-        if not ready.done():
-            ready.cancel()
 
 
 def project_snapshot(root):

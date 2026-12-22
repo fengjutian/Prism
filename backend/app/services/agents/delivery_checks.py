@@ -1,0 +1,195 @@
+"""Task-level evidence and bounded checks. Executions go through the normal tool gateway."""
+
+import re
+from uuid import uuid4
+
+from app.services.model_providers.model_gateway import ToolCall
+
+SCRIPT = "workspace.run_script"
+MANAGED = "workspace.managed_run"
+WRITES = {"local_directory.modify", "local_directory.create", "local_directory.edit", "local_directory.move"}
+ALTERNATIVES = (
+    {"local_directory.read", "local_directory.read_many", "local_directory.read_document"},
+    {"workspace.smoke_test", "workspace.check_links", "workspace.preview.diagnose"},
+    {"browser.navigate", "web.fetch", "web.search"},
+    {"workspace.run_script", "workspace.managed_run"},
+)
+
+
+def diagnosis(code):
+    code = str(code or "").lower()
+    for group, terms in (
+        ("authorization", ("denied", "approval", "forbidden", "unauthorized", "permission", "guardrail")),
+        ("budget", ("quota", "limit", "budget")),
+        ("environment", ("not_found", "missing", "unavailable", "executor", "dependency")),
+        ("transient", ("timeout", "network", "connection", "busy")),
+        ("validation", ("invalid", "check_failed", "validation")),
+    ):
+        if any(token in code for token in terms):
+            return group
+    return "unknown"
+
+
+def initialize(state, ctx, names):
+    data = ctx.data
+    if "delivery" in data:
+        return
+    options = getattr(state.run, "chat_controls", None) or {}
+    files = options.get("test_files") or []
+    script = options.get("test_script") if files else None
+    text = state.user_message.content
+    restricted = bool(
+        re.search(r"仅分析|只读检查|不要修改|暂不修改|不要执行|do not (?:edit|modify|run)", text, re.I)
+    )
+    data["delivery"] = {
+        "tool": MANAGED if MANAGED in names and SCRIPT not in names else SCRIPT,
+        "script": script,
+        "files": files,
+        "dirty": False,
+        "checks": 0,
+        "result": "",
+        "restricted": restricted,
+        "failures": {},
+        "repairs": 0,
+        "writes": 0,
+        "requested": bool(re.search(r"运行测试|跑测试|执行测试|运行构建|run (?:the )?tests", text, re.I)),
+    }
+    if script or data.get("profile", {}).get("complexity") == "complex":
+        state.recorder.event(
+            "task.preflight",
+            iteration=ctx.turn,
+            read="local_directory.read" in names,
+            write=bool(WRITES.intersection(names)),
+            script=script,
+            script_available=data["delivery"]["tool"] in names,
+            file_count=len(files),
+            restricted=restricted,
+        )
+
+
+def guidance(state, ctx, names):
+    initialize(state, ctx, names)
+    data = ctx.data
+    d = data["delivery"]
+    tips = []
+    if d["script"]:
+        tips.append(
+            "自动验收已启用。先检查授权目录、package.json、依赖及所需脚本。仅按用户目标修改，"
+            "提交最终答案前系统将对本轮本地修改调用隔离的 npm run " + d["script"] + "。不要改变测试以伪造通过。"
+        )
+    if d["restricted"]:
+        tips.append("用户限制了修改或执行。先遵守限制，若任务需要变更请先澄清。")
+    failed = data.get("replan")
+    if failed:
+        reason = d["failures"].get(failed, "unknown")
+        alternatives = sorted(
+            {n for group in ALTERNATIVES if failed in group for n in group if n != failed and n in names}
+        )
+        if reason in {"authorization", "budget"}:
+            tips.append("遇到权限、审批或预算阻塞，停止相关操作，列出需用户解决的条件，不得通过替代工具绕过。")
+            alternatives = []
+        elif alternatives:
+            tips.append("仅在操作范围、目标和数据边界不变时，评估可用替代工具：" + ", ".join(alternatives))
+        state.recorder.event(
+            "task.diagnosis", iteration=ctx.turn, tool=failed, category=reason, alternatives=alternatives
+        )
+    if d["result"] == "failed" and not d["dirty"] and d["checks"] < 3:
+        tips.append(
+            "上次项目检查未通过。依据编译或测试错误仅修正相关源码，补充未完成的步骤后再验收；"
+            "缺少依赖、权限或需外部输入时报告阻塞，不要盲重试。"
+        )
+    if data.get("profile", {}).get("complexity") == "complex":
+        tips.append(
+            "逐项对照原始要求和最新补充，发现遗漏时用 write_todos 补齐步骤并执行。"
+            "发现偏离目标时回到原范围，交付时区分已验证、未通过与待确认。"
+        )
+    return tips
+
+
+def record(ctx, call, outcome, bad, recorder):
+    d = ctx.data.get("delivery")
+    if not d:
+        return
+    result = outcome.result if isinstance(outcome.result, dict) else {}
+    if bad:
+        d["failures"][call.name] = diagnosis(outcome.error_code or "check_failed")
+    else:
+        d["failures"].pop(call.name, None)
+    if call.name in WRITES | {"workspace.managed_write","workspace.managed_edit"} and not bad:
+        if call.name.startswith("workspace.managed_") and d["script"] and not d["checks"]:
+            d["tool"] = MANAGED
+        d["writes"] += 1
+        d["dirty"] = True
+        if d["restricted"]:
+            recorder.event("task.drift", iteration=ctx.turn, reason="write_despite_restriction")
+    if (call.name==MANAGED and not d["script"] and result.get("exit_code") is not None
+            and not call.arguments.get("output") and call.arguments.get("files")):
+        d.update(tool=MANAGED,script=call.arguments.get("script"),files=call.arguments["files"])
+    if call.name != d.get("tool",SCRIPT) or not d["script"]:
+        return
+    args = call.arguments
+    if args.get("script") != d["script"] or sorted(args.get("files") or []) != sorted(d["files"]):
+        return
+    d["checks"] += 1
+    d["dirty"] = False
+    passed = not bad and result.get("exit_code") == 0 and result.get("status", "succeeded") == "succeeded"
+    d["result"] = "passed" if passed else "failed" if not bad or result.get("exit_code") is not None else "blocked"
+    recorder.event(
+        "task.project_check",
+        iteration=ctx.turn,
+        script=d["script"],
+        attempt=d["checks"],
+        status=d["result"],
+        exit_code=result.get("exit_code"),
+    )
+
+
+def next_check(ctx, names):
+    d = ctx.data["delivery"]
+    if not d["script"] or not d["dirty"] or d["restricted"] or d["result"] == "blocked":
+        return None
+    tool = d.get("tool",SCRIPT)
+    if tool not in names or d["checks"] >= 3:
+        d["result"] = "blocked"
+        return None
+    return ToolCall(
+        id="check_" + uuid4().hex[:20], name=tool, arguments={"files": d["files"], "script": d["script"]}
+    )
+
+
+def needs_repair(ctx):
+    d = ctx.data["delivery"]
+    if d["result"] != "failed" or d["checks"] >= 3 or d["repairs"] >= d["checks"] or d["dirty"]:
+        return False
+    d["repairs"] += 1
+    return True
+
+
+def delivery_report(ctx, state, work):
+    d = ctx.data.get("delivery")
+    if not d or not (d["script"] or ctx.data.get("strategy") or ctx.data.get("planned")):
+        return
+    reasons = []
+    if work and work.outstanding:
+        reasons.append("unfinished_steps")
+    if ctx.data.get("unverified"):
+        reasons.append("unverified_artifacts")
+    if d["restricted"] and d["writes"]:
+        reasons.append("scope_drift")
+    if d["script"] and d["writes"] and (d["dirty"] or d["result"] != "passed"):
+        reasons.append("project_check")
+    if d["requested"] and not d["result"] and not ctx.data.get("validation_passed"):
+        reasons.append("missing_test_evidence")
+    if d["failures"]:
+        reasons.append("tool_failure")
+    evidence = bool(d["result"] == "passed" or ctx.data.get("validation_passed") or ctx.data.get("verified_files"))
+    state.recorder.event(
+        "task.delivery",
+        status="incomplete" if reasons else "verified" if evidence else "unconfirmed",
+        reasons=reasons,
+        checks=d["checks"],
+        repairs=d["repairs"],
+        writes=d["writes"],
+        artifacts=len(ctx.data.get("verified_files", {})),
+        pending=work.open_steps if work else 0,
+    )

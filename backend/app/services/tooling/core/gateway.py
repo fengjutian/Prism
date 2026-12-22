@@ -226,6 +226,8 @@ class ToolGateway:
         audit = AuditService(self._db)
         # 审批通过的重放会带上原 invocation id：复用那条记录，避免一次逻辑调用留两行
         invocation = self._db.get(ToolInvocation, invocation_id) if invocation_id else None
+        if invocation and invocation.status in {"running", STATUS_SUCCEEDED}:
+            raise AppError(ErrorCode.CONFLICT, "此工具请求已执行或正在执行，请查看原调用结果。", status_code=409)
         if invocation is None:
             invocation = ToolInvocation(
                 run_id=run_id,
@@ -523,6 +525,21 @@ class ToolGateway:
                     )
 
         # ---- 第 5 步：执行 ----
+        from app.services.tooling.core.receipts import finish_receipt, reserve
+
+        try:
+            receipt, original = reserve(self._db,invocation,tool)
+        except AppError as exc:
+            return self._denied(invocation,audit,exc,run_id=run_id,agent_id=agent_id)
+        if original is not None:
+            invocation.status=STATUS_SUCCEEDED
+            invocation.finished_at=now_utc()
+            invocation.result=original.result
+            audit.record(action="tool.reused",actor=agent_actor(agent_id),resource=f"tool:{tool_name}",
+                decision="allow",reason="同一运行已成功执行",detail={"source":original.id,"run_id":run_id})
+            self._db.commit()
+            return ToolCallOutcome(invocation_id=invocation.id,tool_name=tool_name,status=STATUS_SUCCEEDED,
+                allowed=True,reason="已复用成功结果",result=original.result,renderer=_renderer_of(tool))
         try:
             if tool.execution_type == "builtin" and tool.name in MEMORY_TOOL_NAMES:
                 from app.services.memory_store.tools import run_memory_tool
@@ -852,6 +869,8 @@ class ToolGateway:
             invocation.error_code = exc.code
             invocation.error_message = exc.message
             invocation.finished_at = now_utc()
+            if receipt and exc.code in {ErrorCode.CONFLICT,ErrorCode.VALIDATION_ERROR,ErrorCode.POLICY_DENIED,ErrorCode.NOT_FOUND}:
+                self._db.delete(receipt)
             audit.record(
                 action="tool.execute.failed",
                 actor=agent_actor(agent_id),
@@ -882,6 +901,7 @@ class ToolGateway:
         invocation.status = STATUS_SUCCEEDED
         invocation.result = result
         invocation.finished_at = now_utc()
+        finish_receipt(self._db,receipt,invocation)
         self._db.commit()
 
         logger.info(

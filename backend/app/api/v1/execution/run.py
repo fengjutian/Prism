@@ -48,6 +48,26 @@ def _read_run(db: Session, principal: Principal, run_id: str) -> Run:
     return run
 
 
+@router.get("/runs/{run_id}/resources", responses=_ERRORS)
+def run_resources(
+    run_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)
+):
+    from app.models.entities import RunCost
+
+    run = _read_run(db, principal, run_id)
+    cost = db.scalar(select(RunCost).where(RunCost.run_id == run.id))
+    calls = count_rows(db, ToolInvocation, ToolInvocation.run_id == run.id)
+    return {
+        "calls": max(calls, run.tool_calls or 0),
+        "tokens": run.prompt_tokens + run.completion_tokens
+        if run.prompt_tokens is not None and run.completion_tokens is not None
+        else None,
+        "cost": cost.total_cost_micros if cost and cost.priced else None,
+        "currency": cost.currency if cost and cost.priced else None,
+        "limits": {k: (run.chat_controls or {}).get(k, 0) for k in ("turns", "seconds", "calls")},
+    }
+
+
 @router.get("/me", response_model=MeRead)
 def whoami(principal: Principal = Depends(get_principal)):
     return MeRead(

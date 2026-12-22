@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,23 @@ class Controls(BaseModel):
     seconds: int = Field(default=0, ge=0, le=86400)
     calls: int = Field(default=0, ge=0, le=1000)
     turns: int = Field(default=0, ge=0, le=500)
+    test_script: str = Field(default="", pattern="^(test|check|build)?$")
+    test_files: list[str] = Field(default_factory=list, max_length=128)
+
+    @model_validator(mode="after")
+    def project_files(self):
+        if self.test_script and "package.json" not in self.test_files:
+            raise ValueError("自动验收需要根目录 package.json")
+        for path in self.test_files:
+            if (
+                len(path) > 320
+                or ":" in path
+                or "\\" in path
+                or any(ord(c) < 32 for c in path)
+                or any(p.strip() in {"", ".", ".."} for p in path.split("/"))
+            ):
+                raise ValueError("请使用项目内相对路径")
+        return self
 
 
 @router.get("", response_model=Controls)

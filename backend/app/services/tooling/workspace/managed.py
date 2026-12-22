@@ -16,7 +16,9 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
-from app.models.entities import Agent, Conversation, Run, Team, ToolDefinition
+from app.models.entities import Agent, Conversation, Run, Team, ToolDefinition, ToolInvocation
+from contextlib import contextmanager
+import os
 from app.services.identity.teams import member_agent_ids
 from app.services.storage.keys import normalize_key
 from app.services.storage.registry import workspace_storage
@@ -71,6 +73,11 @@ def ensure_managed_tools(db: Session) -> None:
         required = list(fields)
         if name in {READ, WRITE}:
             fields["encoding"] = {"type": "string", "enum": ["utf-8", "base64"]}
+        if name in {WRITE, EDIT}:
+            fields["expected_sha256"] = {
+                "type":"string","pattern":"^(missing|[a-f0-9]{64})$",
+                "description":"填写最近读取的 sha256，或用 missing 只创建新文件。版本冲突时重新读取并合并。",
+            }
         if name == SEARCH:
             fields["query"] = {"type": "string", "minLength": 1, "maxLength": 512}
         if name == RUN:
@@ -363,10 +370,46 @@ def workspace_search(workspace, args):
     return {"matches": matches, "truncated": len(paths) > 500 or len(matches) >= 100, "skipped": skipped}
 
 
+@contextmanager
+def file_lock(path):
+    # A fixed lock pool bounds the number of files. Stable across processes.
+    slot = int(hashlib.sha256(path.casefold().encode()).hexdigest(),16) % len(_locks)
+    folder = Path(settings.artifact_dir) / ".workspace-locks"
+    folder.mkdir(parents=True,exist_ok=True)
+    with _locks[slot], (folder / str(slot)).open("a+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(),msvcrt.LK_LOCK,1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle,fcntl.LOCK_EX)
+        yield
+
+
+def file_revision(workspace,path):
+    if isinstance(workspace, DesktopWorkspace):
+        from app.services.tooling.workspace.local_directory import _directory_snapshot, _file_parts
+
+        root,_ = _directory_snapshot(grant_key=workspace.grant)
+        if not root.joinpath(*_file_parts(_path(path))).exists():
+            return "missing"
+    try:
+        return hashlib.sha256(workspace.read(path)).hexdigest()
+    except AppError as exc:
+        if exc.code == ErrorCode.NOT_FOUND:
+            return "missing"
+        raise
+
+
 def workspace_edit(workspace, name, args):
     path = _path(args["path"])
-    # Serialise read/modify/write within the worker, including ordinary overwrites.
-    with _locks[hash(path.casefold()) % len(_locks)]:
+    with file_lock(path):
+        expected = args.get("expected_sha256")
+        if expected and file_revision(workspace,path)!=expected:
+            raise AppError(ErrorCode.CONFLICT,"文件已由其他成员修改。请重新读取最新内容、合并修改后再保存。",status_code=409)
         if name == EDIT:
             original = workspace.read(path).decode()
             if original.count(args["old"]) != 1:
@@ -378,7 +421,7 @@ def workspace_edit(workspace, name, args):
                 if args.get("encoding") == "base64"
                 else args["text"].encode()
             )
-        return workspace.write(path, data)
+        return workspace.write(path, data), hashlib.sha256(data).hexdigest()
 
 
 def workspace_delivery(db, run_id, invocation_id, path, body):
@@ -441,12 +484,23 @@ async def managed_action(
             encoded = args.get("encoding") == "base64"
             return {
                 **result,
+                "sha256": hashlib.sha256(body).hexdigest(),
                 "path": args["path"],
                 "text": base64.b64encode(body).decode() if encoded else body.decode(),
             }
         if name in {WRITE, EDIT}:
-            size = await asyncio.to_thread(workspace_edit, workspace, name, args)
-            return {**result, "path": args["path"], "bytes": size}
+            if db is not None and run_id and "expected_sha256" not in args:
+                previous = db.scalar(select(ToolInvocation.result).where(
+                    ToolInvocation.run_id==run_id,ToolInvocation.status=="succeeded",
+                    ToolInvocation.tool_name.in_([READ,WRITE,EDIT]),
+                    ToolInvocation.arguments["path"].as_string()==args["path"]
+                ).order_by(ToolInvocation.started_at.desc()).limit(1))
+                expected = (previous or {}).get("sha256")
+                if not expected and name==WRITE and workspace_access(db,db.get(Run,run_id)):
+                    expected="missing"
+                args={**args,"expected_sha256":expected}
+            size, digest = await asyncio.to_thread(workspace_edit, workspace, name, args)
+            return {**result, "path": args["path"], "bytes": size,"sha256":digest}
     except (UnicodeError, ValueError) as exc:
         raise AppError(
             ErrorCode.VALIDATION_ERROR, "文件编码不匹配，请检查 UTF-8 或 base64 内容", status_code=422
@@ -456,6 +510,7 @@ async def managed_action(
     output = _path(args["output"]) if args.get("output") else None
     if output:
         check_output_access(db, run_id, offered)
+        output_version = await asyncio.to_thread(file_revision,workspace,output)
     files = {}
     total = 0
     for path in args["files"]:
@@ -508,7 +563,8 @@ async def managed_action(
             workspace_edit,
             workspace,
             WRITE,
-            {"path": output, "text": base64.b64encode(body).decode(), "encoding": "base64"},
+            {"path": output, "text": base64.b64encode(body).decode(), "encoding": "base64",
+             "expected_sha256":output_version},
         )
         execution["output"] = output
     return {**result, **execution}
