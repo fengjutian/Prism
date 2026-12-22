@@ -20,6 +20,7 @@ from app.core.integration_config import (
     RouteConfig as RouteConfig,
 )
 from app.core.model_capabilities import ModelCapabilities
+from app.core.model_governance import ModelGovernancePolicy
 
 # system prompt 之外至少要给历史消息留的字符数（上下文预算里剩下的部分）。
 SYSTEM_PROMPT_CONTEXT_RESERVE = 16000
@@ -123,6 +124,7 @@ class Settings(BaseSettings):
     # **仓库里不放价格**：价格随供应商变动，写死在代码里必然过期。
     model_prices: str = ""
     model_price_currency: str = "USD"
+    model_governance: dict[str, ModelGovernancePolicy] = Field(default_factory=dict)
     # Secret 加密密钥（base64 的 32 字节）。**必须由运维注入**，不在仓库里。
     # 留空时 Secret 功能拒绝写入（503），也不会降级成明文。
     secrets_key: str = ""
@@ -531,6 +533,7 @@ class Settings(BaseSettings):
     knowledge_onnx_max_batch: int = 16
     knowledge_onnx_timeout_seconds: float = 10.0
     # lexical：词面覆盖率（默认，可用本地向量时更准）；vector：余弦相似度
+    knowledge_workspaces: dict[str, dict[str, str]] = Field(default_factory=dict)
     knowledge_ranking: str = "lexical"
     knowledge_keyword_candidate_limit: int = 100
     knowledge_vector_candidate_limit: int = 100

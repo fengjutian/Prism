@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import re
@@ -23,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from app.evals import eval_agent_name
+from app.evals.evidence_review import review_answer
 from app.evals.schema import EvalCase, EvalSuite
 from app.services.agents import agent_runtime
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
@@ -65,6 +67,7 @@ class CaseResult:
     cost_usd: float | None = None
     latency_ms: float | None = None
     completed: bool = False
+    evidence_verdicts: list[dict[str, Any]] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -79,6 +82,7 @@ class CaseResult:
             "cost_usd": self.cost_usd,
             "latency_ms": self.latency_ms,
             "completed": self.completed,
+            "evidence_verdicts": self.evidence_verdicts,
         }
 
 
@@ -251,6 +255,15 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
         unsupported = answer.strip() not in {a.strip() for a in case.expect.reference_answers}
         if unsupported:
             failures.append("Answer outside closed reference set")
+    verdicts = None
+    if case.expect.evidence_review is not None:
+        try:
+            verdicts = asyncio.run(review_answer(answer, case.expect.evidence_review))
+        except Exception as exc:
+            failures.append(f"Evidence verification unavailable: {type(exc).__name__}")
+        else:
+            if any(row["verdict"] != "supported" for row in verdicts):
+                failures.append("Answer contains unsupported or contradicted claims")
     cost = None
     usage = (run.get("prompt_tokens"), run.get("completion_tokens"))
     if case.usd_per_million and None not in usage:
@@ -263,6 +276,7 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
     return CaseResult(
         name=case.name,
         completed=run.get("status") == "succeeded" and not failures,
+        evidence_verdicts=verdicts,
         tool_correct=correct,
         unsupported_answer=unsupported,
         cost_usd=cost,

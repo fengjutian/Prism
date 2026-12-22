@@ -40,6 +40,7 @@ import {KnowledgeOriginal} from "./documents/KnowledgeOriginal";
 import {KnowledgeTextEditor} from "./documents/KnowledgeTextEditor";
 import {KnowledgeFolderSync} from "./sync/KnowledgeFolderSync";
 import {KnowledgeIndexHistory} from "./history/KnowledgeIndexHistory";
+import {ManagedIndexPanel} from "./ManagedIndexPanel";
 import {KnowledgeChunksDialog} from "./documents/KnowledgeChunksDialog";
 import {KnowledgeGraphPanel} from "./knowledgeGraph/KnowledgeGraphPanel";
 
@@ -1183,6 +1184,9 @@ export function KnowledgePanel({
                 </small>
               )}
             </section>
+            {canWrite && (
+              <ManagedIndexPanel key={`index-${selected.id}`} baseId={selected.id} onError={onError} />
+            )}
             <KnowledgeSearchPanel
               key={selected.id}
               baseId={selected.id}

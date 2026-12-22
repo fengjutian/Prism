@@ -28,6 +28,7 @@ from app.services.knowledge_base.knowledge import (
     agent_allowed,
     search_chunks,
 )
+from app.services.knowledge_base.managed_bridge import interleave_hits, managed_hits
 
 logger = logging.getLogger(__name__)
 
@@ -350,6 +351,11 @@ def build_knowledge_block(
             base_level=base_level,
             principal=principal,
         )
+    if settings.knowledge_workspaces and not any((filters or {}).values()):
+        extra = [
+            hit for base_id in auto_bases for hit in managed_hits(base_id, principal, query, MAX_INJECTED_HITS)
+        ]
+        hits = interleave_hits(hits, extra, MAX_INJECTED_HITS)
     if not hits and not graph_lines and not full_lines:
         return KnowledgeBlock(
             text="",
@@ -363,7 +369,7 @@ def build_knowledge_block(
     # 只有真正注入的文档才算进本轮级别：库级是上限，文档可以更严。
     # 一次查询取回，避免按片段逐条查（命中最多 6 条，但 N+1 没有意义）。
     # 级别必须在注入**之前**算出来——数据面审核要用它决定「log 还是 redact」。
-    doc_ids = {hit.document_id for hit in hits}
+    doc_ids = {hit.document_id for hit in hits if not hit.document_id.startswith("managed:")}
     doc_levels = (
         list(db.scalars(select(KnowledgeDocument.sensitivity).where(KnowledgeDocument.id.in_(doc_ids))))
         if doc_ids

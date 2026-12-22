@@ -9,11 +9,14 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.evals.evidence_review import EvidenceReview
+
 
 class Expect(BaseModel):
     """对一次运行的断言。全部满足才算通过。"""
 
     model_config = ConfigDict(extra="forbid")
+    evidence_review: EvidenceReview | None = None
     tool_results: list[tuple[str, str]] | None = None
     reference_answers: list[str] | None = Field(default=None, min_length=1)
     max_cost_usd: float | None = Field(default=None, ge=0, allow_inf_nan=False)

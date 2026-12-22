@@ -29,6 +29,17 @@ async function uploadKnowledgeFile<T>(path: string, file: File, fields?: Record<
 }
 
 export const knowledgeApi = {
+  managedVersions: (baseId: string) =>
+    request<{generation: number; model: string; active: boolean}[]>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/managed-index`,
+    ),
+  activateManagedVersion: (baseId: string, generation: number) =>
+    request<{generation: number}>(
+      `/knowledge-bases/${encodeURIComponent(baseId)}/managed-index/${generation}`,
+      {
+        method: "POST",
+      },
+    ),
   knowledgeBases: () => request<Page<KnowledgeBase>>("/knowledge-bases"),
   knowledgeBase: (id: string) => request<KnowledgeBase>(`/knowledge-bases/${encodeURIComponent(id)}`),
   createKnowledgeBase: (data: {name: string; description?: string; allowed_agent_ids?: string[]}) =>

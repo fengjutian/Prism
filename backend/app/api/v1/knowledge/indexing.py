@@ -36,6 +36,7 @@ from app.services.knowledge_base.knowledge import (
     rebuild_base_embeddings,
     search_chunks,
 )
+from app.services.knowledge_base.managed_bridge import interleave_hits, managed_hits, workspace
 from app.services.knowledge_base.ocr import ocr_status
 
 DEFAULT_PAGE_SIZE = 50
@@ -85,6 +86,56 @@ def list_index_jobs(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get("/knowledge-bases/{base_id}/managed-index", responses=_ERRORS)
+def managed_versions(
+    base_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
+) -> list[dict[str, int | str | bool]]:
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    if base.is_system or base_id not in settings.knowledge_workspaces.get(principal.tenant_id, {}):
+        return []
+    with workspace(base_id, principal) as store:
+        return [
+            {"generation": g, "model": m, "active": g == active}
+            for g, m, active in store.db.execute(
+                "SELECT generation,model,active FROM generations CROSS JOIN scope ORDER BY generation DESC"
+            )
+        ]
+
+
+@router.post("/knowledge-bases/{base_id}/managed-index/{generation}", responses=_ERRORS)
+def activate_managed_version(
+    base_id: str,
+    generation: int,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+) -> dict[str, int]:
+    from app.services.knowledge_base.embeddings import get_embedding_provider
+
+    base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
+    abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
+    if base.is_system:
+        raise AppError(ErrorCode.NOT_FOUND, "No bound index", status_code=404)
+    with workspace(base_id, principal) as store:
+        provider = get_embedding_provider()
+        row = store.db.execute(
+            "SELECT model,dimension FROM generations WHERE generation=?", (generation,)
+        ).fetchone()
+        if not row or row != (provider.name, provider.dimension):
+            raise AppError(ErrorCode.CONFLICT, "Missing generation or incompatible embedding", status_code=409)
+        store.activate(generation)
+    AuditService(db).record(
+        action="knowledge.index.activate",
+        actor=principal_actor(principal),
+        resource=f"knowledge_base:{base_id}",
+        decision="allow",
+        reason="Activate managed index",
+        detail={"generation": generation},
+    )
+    db.commit()
+    return {"generation": generation}
 
 
 @router.post("/knowledge-bases/{base_id}/reindex", responses=_ERRORS)
@@ -193,6 +244,9 @@ def search(
         tags=tuple(payload.filters.tags) if payload.filters else (),
         name_contains=payload.filters.name_contains if payload.filters else "",
     )
+    if not base.is_system and (not payload.filters or not any(payload.filters.model_dump().values())):
+        cap = min(payload.limit, settings.knowledge_top_k * 4, 20)
+        hits = interleave_hits(hits, managed_hits(base_id, principal, payload.query, cap), cap)
     return KnowledgeSearchResponse(
         hits=[KnowledgeSearchHit(document_id=hit.document_id, **hit.to_dict()) for hit in hits],
         count=len(hits),

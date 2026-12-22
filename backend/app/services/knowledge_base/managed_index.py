@@ -12,9 +12,18 @@ from .rerank import rerank_chunks
 
 
 class ManagedIndex:
-    def __init__(self, path: Path, tenant: str, base: str):
+    def __init__(self, path: Path, tenant: str, base: str, *, existing: bool = False):
         if not tenant or not base:
             raise ValueError("Missing scope")
+        if existing:
+            self.db = sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True)
+            try:
+                if self.db.execute("SELECT tenant,base FROM scope").fetchall() != [(tenant, base)]:
+                    raise ValueError("Scope mismatch")
+            except Exception:
+                self.db.close()
+                raise
+            return
         self.db = sqlite3.connect(path)
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS scope(id INTEGER PRIMARY KEY, tenant TEXT, base TEXT, active INTEGER);
@@ -181,7 +190,7 @@ class ManagedIndex:
         q = provider.embed([query])[0]
         kw = bm25_scores(query, [h["text"] for h in hits])
         ranked = fuse_scores(kw, positive_ranks(kw), positive_ranks([cosine(q, v) for v in vectors]))
-        candidates = [hits[i] for i, _ in ranked[: max(20, limit)]]
+        candidates = [{**hits[i], "score": score} for i, score in ranked[: max(20, limit)]]
         if rerank and candidates:
             order = rerank_chunks(query, [h["text"] for h in candidates])
             if order is not None:

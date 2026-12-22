@@ -22,6 +22,8 @@ import type {
   ArtifactPreview,
   AuditLog,
   AuditVerifyResult,
+  BotCreatorProvider,
+  BotCreatorSession,
   BridgeAgent,
   BridgeAgentGroup,
   BridgeApprovalGroup,
@@ -177,6 +179,8 @@ type _ApprovalFlowStep = Expect<Extends<DeepDefined<S["ApprovalFlowStepRead"]>, 
 type _ArtifactPreview = Expect<Extends<DeepDefined<S["ArtifactPreviewRead"]>, ArtifactPreview>>;
 type _AuditLog = Expect<Extends<DeepDefined<S["AuditLogRead"]>, AuditLog>>;
 type _AuditVerifyResult = Expect<Extends<DeepDefined<S["AuditVerifyResult"]>, AuditVerifyResult>>;
+type _BotCreatorProvider = Expect<Extends<DeepDefined<S["BotCreatorProviderRead"]>, BotCreatorProvider>>;
+type _BotCreatorSession = Expect<Extends<DeepDefined<S["BotCreatorSessionRead"]>, BotCreatorSession>>;
 type _BridgeAgent = Expect<Extends<DeepDefined<S["BridgeAgentRead"]>, BridgeAgent>>;
 type _BridgeAgentGroup = Expect<Extends<DeepDefined<S["BridgeAgentGroup"]>, BridgeAgentGroup>>;
 type _BridgeApprovalGroup = Expect<Extends<DeepDefined<S["BridgeApprovalGroup"]>, BridgeApprovalGroup>>;

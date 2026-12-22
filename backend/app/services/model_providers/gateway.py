@@ -56,6 +56,7 @@ from app.services.model_providers.registry import (
     get_registry,
 )
 from app.services.usage_reporting.hard_budget import BudgetReservation, reserve_hard_budget
+from app.services.usage_reporting.model_governance import Governance
 from app.services.usage_reporting.pricing import current_price_table
 from app.services.usage_reporting.quota import (
     QuotaScope,
@@ -217,6 +218,8 @@ class Gateway(ModelProvider):
 
         est = estimate_tokens(messages)
         input_tokens = estimate_input_tokens(messages)
+        governance = Governance(self._scope, input_tokens, max(0, est - input_tokens))
+        candidates = governance.rank(candidates)
         hard_reservation = reserve_hard_budget(
             model=model,
             input_tokens=input_tokens,
@@ -266,27 +269,44 @@ class Gateway(ModelProvider):
                             status_code=504,
                             details={"model": model},
                         )
+                    charge = None
+                    if governance.policy:
+                        try:
+                            charge = await governance.admit(candidate)
+                        except AppError as exc:
+                            if exc.code != ErrorCode.QUOTA_EXCEEDED:
+                                raise
+                            last_error = exc
+                            break
                     try:
                         reply = None
-                        async for event in self._attempt(
-                            provider,
-                            candidate,
-                            model=model,
-                            messages=messages,
-                            tools=tools,
-                            remaining=remaining,
-                        ):
-                            if isinstance(event, StreamDone):
-                                reply = event.reply
-                                event = StreamDone(
-                                    reply=dataclasses.replace(
-                                        reply,
-                                        provider_id=candidate.provider_id,
-                                        usage_source=self._usage_source(reply),
+                        try:
+                            async for event in self._attempt(
+                                provider,
+                                candidate,
+                                model=model,
+                                messages=messages,
+                                tools=tools,
+                                remaining=remaining,
+                            ):
+                                if isinstance(event, StreamDone):
+                                    reply = event.reply
+                                    event = StreamDone(
+                                        reply=dataclasses.replace(
+                                            reply,
+                                            provider_id=candidate.provider_id,
+                                            usage_source=self._usage_source(reply),
+                                        )
                                     )
-                                )
-                            yielded = True
-                            yield event
+                                yielded = True
+                                if charge is not None and isinstance(event, StreamDone):
+                                    # A consumer may stop reading as soon as it sees the final event.
+                                    await asyncio.to_thread(charge.finish, reply, True)
+                                    charge = None
+                                yield event
+                        finally:
+                            if charge is not None:
+                                await asyncio.to_thread(charge.finish, reply, yielded)
                         self._breaker.record_success(key)
                         self._settle(reservation_id, reply)
                         self._settle_hard(hard_reservation, model, reply)
@@ -304,8 +324,6 @@ class Gateway(ModelProvider):
                         if yielded:
                             # 已经吐过内容：不能重试、不能换上游。
                             # 也不知道到底用了多少 token，按预留额结算。
-                            self._settle(reservation_id, None)
-                            self._settle_hard(hard_reservation, model, None)
                             raise
                         if not is_retryable(exc):
                             # 配置错，重试没用——但**换上游**可能有用，
@@ -323,10 +341,8 @@ class Gateway(ModelProvider):
 
             # 候选链走完：要么全被熔断跳过，要么每条路都失败了。
             if skipped_all and last_error is not None:
-                self._release(reservation_id)
                 raise last_error
             error = first_error or last_error
-            self._release(reservation_id)
             if error is None:
                 raise AppError(
                     ErrorCode.MODEL_UNAVAILABLE,
