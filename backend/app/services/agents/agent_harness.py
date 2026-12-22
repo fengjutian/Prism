@@ -708,6 +708,11 @@ class HarnessRun:
     # ------------------------------------------------------------------
 
     async def run(self) -> tuple[Message, Message]:
+        from app.services.agents.team_runtime import launching
+
+        job = launching.get()
+        chunks = []
+        next_save = 0.0
         hit = self._cache_hit()
         if hit is not None:
             return self._finish_cache(hit)
@@ -716,6 +721,19 @@ class HarnessRun:
                 if isinstance(event, TurnStarted):
                     # Release writes from preparation and the previous tool turn before model I/O.
                     self._db.commit()
+                    if job is not None and not job.done():
+                        job.set_result(self._state.run_id)
+                elif job is not None and isinstance(event, HarnessDelta) and event.text:
+                    chunks.append(event.text)
+                    if time.monotonic() >= next_save:
+                        save_stream_draft(self._db, self._state, "".join(chunks))
+                        next_save = time.monotonic() + 0.5
+                elif job is not None and isinstance(event, ToolFinished) and event.call.name in {
+                    "spawn_subagent", "spawn_subagents"
+                }:
+                    self._state.recorder.event(
+                        "team.callback", tool=event.call.name, status=event.outcome.status, turn=self._ctx.turn
+                    )
         except ToolApprovalInterrupt as exc:
             self._pause(exc)
             if exc.payload is None:
@@ -723,6 +741,8 @@ class HarnessRun:
             raise exc.payload from exc
         except Exception as exc:
             self._fail(exc, discard_unconfigured_input=True)
+            if chunks:
+                save_stream_draft(self._db, self._state, "".join(chunks))
             raise
         return self._ctx.data["messages"]
 

@@ -464,7 +464,36 @@ async def managed_action(
         if total > 32 * 1024 * 1024:
             raise AppError(ErrorCode.VALIDATION_ERROR, "沙箱输入超过 32 MiB", status_code=422)
         files[path] = body
-    execution = await run_snapshot(files, args["script"], output=output)
+    project = None
+    if db is not None and run_id and isinstance(scope, str):
+        from app.models.entities import TeamProject
+        from app.services.agents.team_runtime import restore_project, team_profile
+
+        root, conversation = workspace_context(db, db.get(Run, run_id))
+        project = db.get(TeamProject, conversation.id)
+        if project:
+            if project.owner != team_profile(db, conversation.team_id, root.key_id).id:
+                raise AppError(ErrorCode.POLICY_DENIED, "项目凭据不匹配", status_code=403)
+            check_output_access(db, run_id, offered)
+            files = {**await asyncio.to_thread(restore_project, project.files), **files}
+            if sum(map(len, files.values())) > 32 * 1024 * 1024:
+                raise AppError(ErrorCode.VALIDATION_ERROR, "合并后的项目超过 32 MiB", status_code=422)
+    execution = await run_snapshot(files, args["script"], output=output, persistent=project is not None)
+    if project and "_project" in execution:
+        from sqlalchemy.orm.exc import StaleDataError
+
+        version = project.revision
+        db.expire_all()
+        check_output_access(db, run_id, offered)
+        if workspace_driver(db, run_id, db.get(Run, run_id).agent_id) != scope or project.revision != version:
+            raise AppError(ErrorCode.CONFLICT, "项目已变化，未覆盖其他成员的修改", status_code=409)
+        project.files = execution.pop("_project")
+        try:
+            db.flush()
+        except StaleDataError as exc:
+            db.rollback()
+            raise AppError(ErrorCode.CONFLICT, "项目已由其他成员更新，请重新读取", status_code=409) from exc
+        execution["project_revision"] = project.revision
     if output and "_output_bytes" in execution:
         body = execution.pop("_output_bytes")
         db.flush()

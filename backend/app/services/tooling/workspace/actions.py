@@ -425,7 +425,7 @@ async def run_script(arguments, grant_key):
     return await run_snapshot(files, arguments["script"])
 
 
-async def run_snapshot(files: dict[str, bytes], script: str, *, output: str | None = None):
+async def run_snapshot(files: dict[str, bytes], script: str, *, output: str | None = None, persistent=False):
     import json
 
     if script not in {"build", "check", "test"}:
@@ -452,6 +452,10 @@ async def run_snapshot(files: dict[str, bytes], script: str, *, output: str | No
             require_offline=True,
         )
         result = {"status": run.status, "exit_code": run.exit_code, "stdout": run.stdout, "stderr": run.stderr}
+        if persistent and run.status == "succeeded" and run.exit_code == 0:
+            from app.services.agents.team_runtime import project_snapshot
+
+            result["_project"] = await asyncio.to_thread(project_snapshot, root / "project")
         if output and run.status == "succeeded" and run.exit_code == 0:
             from app.services.artifacts.service import collect_from_workspace
             from app.services.tooling.workspace.managed import LIMIT, _path

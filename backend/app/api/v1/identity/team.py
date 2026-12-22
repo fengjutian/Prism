@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Response, status
@@ -20,6 +22,9 @@ from app.core.request_context import run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, AuditLog, Conversation, Message, Run, Team, ToolApproval, ToolInvocation
+from app.models.entities import TeamProject
+from app.services.agents.team_runtime import jobs, launch_team, team_profile
+from app.services.tooling.isolated_plugin import offline_executor_available
 from app.schemas.dto import (
     ApprovalPending,
     ErrorEnvelope,
@@ -316,6 +321,7 @@ def team_readiness(
 def create_team_session(
     team_id: str,
     desktop: bool = False,
+    docker: bool = False,
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -323,6 +329,8 @@ def create_team_session(
     agent = get_or_404(db, Agent, team.supervisor_agent_id, "协调者")
     abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
     session = Conversation(agent_id=agent.id, title=f"团队：{team.name}", team_id=team.id)
+    if docker and (desktop or not offline_executor_available()):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "请选择单一工作区并启用离线 Docker 或 gVisor 执行器", status_code=422)
     if desktop:
         from app.services.tooling.workspace.managed import desktop_binding
 
@@ -330,6 +338,10 @@ def create_team_session(
             abac.enforce(db, principal, action="read", resource_type="agent", resource=member)
         session.workspace_grants = desktop_binding(db, team)
     db.add(session)
+    if docker:
+        db.flush()
+        owner = team_profile(db, team_id, principal.key_id).id
+        db.add(TeamProject(session_id=session.id, owner=owner))
     db.commit()
     return {"id": session.id}
 
@@ -359,6 +371,9 @@ def _board_run(db: Session, principal: Principal, team_id: str, session_id: str)
     session = get_or_404(db, Conversation, session_id, "协作会话")
     if session.team_id != team.id or session.agent_id != team.supervisor_agent_id:
         raise AppError(ErrorCode.NOT_FOUND, "协作会话不存在", status_code=404)
+    project = db.get(TeamProject, session_id)
+    if project and project.owner != team_profile(db, team_id, principal.key_id).id:
+        raise AppError(ErrorCode.POLICY_DENIED, "不能访问其他凭据的项目", status_code=403)
     agent = get_or_404(db, Agent, session.agent_id, "协调者")
     abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
     run = db.scalar(
@@ -370,6 +385,50 @@ def _board_run(db: Session, principal: Principal, team_id: str, session_id: str)
     if run and run.key_id != principal.key_id:
         raise AppError(ErrorCode.POLICY_DENIED, "只能查看自己的协作任务", status_code=403)
     return run
+
+
+class TeamPreferences(BaseModel):
+    workspace: Literal["managed", "desktop", "docker"] = "managed"
+    memory: str = Field(default="", max_length=4000)
+
+
+@router.get("/teams/{team_id}/preferences")
+def team_settings(team_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+                  db: Session = Depends(get_db)):
+    team = get_or_404(db, Team, team_id, "团队")
+    agent = get_or_404(db, Agent, team.supervisor_agent_id, "协调者")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
+    profile = team_profile(db, team_id, principal.key_id)
+    return {"memory": profile.memory, "workspace": profile.workspace, "offline": offline_executor_available()}
+
+
+@router.put("/teams/{team_id}/preferences")
+def save_team_settings(team_id: str, payload: TeamPreferences,
+                       principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+                       db: Session = Depends(get_db)):
+    team_settings(team_id, principal, db)
+    profile = team_profile(db, team_id, principal.key_id)
+    profile.memory = payload.memory.strip()
+    profile.workspace = payload.workspace
+    db.add(profile)
+    db.commit()
+    return team_settings(team_id, principal, db)
+
+
+@router.post("/teams/{team_id}/sessions/{session_id}/dispatch", status_code=202)
+async def dispatch_team(team_id: str, session_id: str, payload: TeamRun,
+                        principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+                        db: Session = Depends(get_db)):
+    previous = _board_run(db, principal, team_id, session_id)
+    if session_id in jobs or (previous and previous.status in {"running", "waiting_approval"}):
+        raise AppError(ErrorCode.CONFLICT, "当前协作仍在执行或等待审批", status_code=409)
+    db.commit()
+    ready = asyncio.get_running_loop().create_future()
+    payload.conversation_id = session_id
+    jobs[session_id] = asyncio.create_task(
+        launch_team(session_id, ready, run_team, team_id, payload, Response(), principal)
+    )
+    return {"run_id": await asyncio.shield(ready)}
 
 
 @router.get("/teams/{team_id}/sessions/{session_id}", dependencies=[Depends(require_permission(READ))])
@@ -393,7 +452,7 @@ def team_board(
     rows = []
     ids = [root.id]
     for child in children:
-        if child.agent_id not in visible:
+        if child.agent_id not in visible or child.key_id != root.key_id:
             continue
         role, agent = members[child.agent_id]
         session = db.get(Conversation, child.conversation_id) if child.conversation_id else None
@@ -438,6 +497,10 @@ def team_board(
     return {
         "id": root.id,
         "desktop": db.get(Conversation, session_id).workspace_grants is not None,
+        "docker": db.get(TeamProject, session_id) is not None,
+        "prompt": db.scalar(select(Message.content).where(
+            Message.conversation_id == session_id, Message.role == "user", Message.created_at >= root.started_at
+        ).order_by(Message.created_at).limit(1)),
         "status": root.status,
         "members": rows,
         "answer": _delivery(db, root),
@@ -448,6 +511,10 @@ def team_board(
 
 
 def _delivery(db: Session, run: Run) -> str:
+    if run.status in {"running", "failed", "cancelled"}:
+        draft = db.get(Message, run.id)
+        if draft and draft.role == "assistant" and draft.conversation_id == run.conversation_id:
+            return draft.content.removesuffix("\n\n> 回复未完成，以上为已生成的内容。") if run.status == "running" else draft.content
     if run.status != "succeeded" or not run.finished_at:
         return ""
     return (
