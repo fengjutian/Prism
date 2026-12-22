@@ -54,6 +54,7 @@ async def steer_message_run(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ) -> Response:
+    """向当前流式运行补充要求。下一轮接收后返回 204，未接收时返回 409。"""
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
     abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     channel = get_run_hub().get(run_id)

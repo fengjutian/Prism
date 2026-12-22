@@ -12,113 +12,267 @@ type Board = {
   answer?: string;
   error?: string;
   files: string[];
-  members: {id: string; name: string; role: string; status: string; task: string; answer: string; error?: string}[];
+  members: {
+    id: string;
+    name: string;
+    role: string;
+    status: string;
+    task: string;
+    answer: string;
+    error?: string;
+  }[];
   review?: {accept: boolean; note: string};
 };
-const labels: Record<string,string> = {
-  pending: "准备中", running: "执行中", succeeded: "已返回", failed: "失败", cancelled: "已停止",
+const labels: Record<string, string> = {
+  pending: "准备中",
+  running: "执行中",
+  succeeded: "已返回",
+  failed: "失败",
+  cancelled: "已停止",
   waiting_approval: "等待审批",
 };
 
-export function TeamBoard({team,close,onError}: {team: Team;close:()=>void;onError:(error:unknown)=>void}) {
+function TeamWorkspace({path,onError}: {path:string;onError:(error:unknown)=>void}) {
+  const {t}=usePreferences();
+  const [listing,setListing]=useState<{backend:string;files:string[];truncated:boolean}>();
+  const [file,setFile]=useState<{path:string;text:string}>();
+  const [loading,setLoading]=useState(false);
+  async function load(name?:string) {
+    setLoading(true);
+    try {
+      if(name) setFile(await request<{path:string;text:string}>(`${path}/files?path=${encodeURIComponent(name)}`));
+      else {
+        setFile(undefined);
+        setListing(await request<{backend:string;files:string[];truncated:boolean}>(`${path}/files`));
+      }
+    } catch(error){onError(error)} finally {setLoading(false)}
+  }
+  return <div>
+    <Button size="small" loading={loading} onClick={()=>void load()}>{listing?t("刷新共享文件"):t("查看共享工作区")}</Button>
+    {listing&&<Card size="small" title={`${t("共享工作区")} · ${listing.backend}`}>
+      {!listing.files.length&&t("暂无共享文件")}
+      <div style={{maxHeight:160,overflow:"auto"}}>
+        {listing.files.map(name=><div key={name}><Button disabled={loading} size="small" onClick={()=>void load(name)}>{name}</Button></div>)}
+      </div>
+      {listing.truncated&&t("仅显示前 500 个文件")}
+      {file&&<><strong>{file.path}</strong><pre style={{maxHeight:260,overflow:"auto",whiteSpace:"pre-wrap"}}>{file.text}</pre></>}
+    </Card>}
+  </div>
+}
+
+export function TeamBoard({
+  team,
+  close,
+  onError,
+}: {
+  team: Team;
+  close: () => void;
+  onError: (error: unknown) => void;
+}) {
   const {t} = usePreferences();
   const base = `/teams/${encodeURIComponent(team.id)}/sessions`;
-  const [sessions,setSessions] = useState<Session[]>([]);
-  const [id,setId] = useState("");
-  const [board,setBoard] = useState<Board>();
-  const [prompt,setPrompt] = useState("");
-  const [note,setNote] = useState("");
-  const [busy,setBusy] = useState(false);
-  const [revision,refresh] = useState(0);
-  const [approval,setApproval] = useState("");
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [id, setId] = useState("");
+  const [board, setBoard] = useState<Board>();
+  const [prompt, setPrompt] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [revision, refresh] = useState(0);
+  const [approval, setApproval] = useState("");
   const path = base + "/" + encodeURIComponent(id);
-  useEffect(()=>{
+  useEffect(() => {
     let live = true;
-    request<Session[]>(base).then(items=>{if(live)setSessions(items)}).catch(error=>{if(live)onError(error)});
-    return ()=>{live=false};
-  },[base,revision,onError]);
-  useEffect(()=>{
-    if(!id)return;
-    let live=true;
-    let timer:number|undefined;
-    async function poll(){
-      try{
-        const snapshot=await request<Board>(path);
-        if(!live)return;
+    request<Session[]>(`${base}?refresh=${revision}`)
+      .then((items) => {
+        if (live) setSessions(items);
+      })
+      .catch((error) => {
+        if (live) onError(error);
+      });
+    return () => {
+      live = false;
+    };
+  }, [base, revision, onError]);
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    let timer: number | undefined;
+    async function poll() {
+      try {
+        const snapshot = await request<Board>(`${path}?refresh=${revision}`);
+        if (!live) return;
         setBoard(snapshot);
-        if(busy || ["running","waiting_approval"].includes(snapshot.status)){
-          timer=window.setTimeout(poll,2000);
+        if (busy || ["running", "waiting_approval"].includes(snapshot.status)) {
+          timer = window.setTimeout(poll, 2000);
         }
-      }catch(error){if(live)onError(error)}
+      } catch (error) {
+        if (live) onError(error);
+      }
     }
     void poll();
-    return ()=>{live=false;window.clearTimeout(timer)};
-  },[id,path,busy,revision,onError]);
-  async function runTeam(text:string){
-    if(!text.trim()||busy)return;
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [id, path, busy, revision, onError]);
+  async function runTeam(text: string) {
+    if (!text.trim() || busy) return;
     setBusy(true);
     setApproval("");
-    try{
-      const session=id || (await request<{id:string}>(base,{method:"POST"})).id;
+    try {
+      const session = id || (await request<{id: string}>(base, {method: "POST"})).id;
       setId(session);
-      const result=await api.runTeam(team.id,text.trim(),session);
-      if("approval_id" in result)setApproval(result.tool);
+      const result = await api.runTeam(team.id, text.trim(), session);
+      if ("approval_id" in result) setApproval(result.tool);
       setPrompt("");
       setNote("");
-    }catch(error){onError(error)}
-    finally{setBusy(false);refresh(v=>v+1)}
+    } catch (error) {
+      onError(error);
+    } finally {
+      setBusy(false);
+      refresh((v) => v + 1);
+    }
   }
-  async function review(accept:boolean){
-    if(!board?.id || busy)return;
+  async function review(accept: boolean) {
+    if (!board?.id || busy) return;
     setBusy(true);
-    try{
-      await request(path+"/review",{method:"POST",body:JSON.stringify({run_id:board.id,accept,note})});
-      if(!accept)setPrompt(t("请根据以下验收意见修改，并重新交付。")+"\n"+note);
+    try {
+      await request(path + "/review", {
+        method: "POST",
+        body: JSON.stringify({run_id: board.id, accept, note}),
+      });
+      if (!accept) setPrompt(t("请根据以下验收意见修改，并重新交付。") + "\n" + note);
       setNote("");
-    }catch(error){onError(error)}
-    finally{setBusy(false);refresh(v=>v+1)}
+    } catch (error) {
+      onError(error);
+    } finally {
+      setBusy(false);
+      refresh((v) => v + 1);
+    }
   }
-  const locked=busy||board?.status==="running"||board?.status==="waiting_approval";
-  const options=sessions.map(s=>({value:s.id,label:s.title+" · "+new Date(s.updated).toLocaleString()}));
-  if(id&&!sessions.some(s=>s.id===id))options.unshift({value:id,label:t("当前协作")});
-  return <Modal open title={t("与「{0}」协作",team.name)} onCancel={close} width={760} footer={null}>
-    <div style={{display:"grid",gap:12}}>
-      <Inline>
-        <Select style={{width:340}} disabled={busy} value={id||"new"} options={[{value:"new",label:t("新建协作")},...options]}
-          onChange={value=>{setId(value==="new"?"":String(value));setBoard(undefined);setPrompt("");setNote("");setApproval("")}}/>
-        <Button disabled={!id||busy} onClick={()=>refresh(v=>v+1)}>{t("刷新")}</Button>
-      </Inline>
-      <div>{t("协调者")} · {team.supervisor_name}　{t("成员")} · {team.members.map(m=>m.name).join("、")}</div>
-      {board && <>
-        <Inline><Tag>{t(labels[board.status]??board.status)}</Tag>
-          {board.error}
-          {board.status==="succeeded"&&!board.members.length&&t("本轮没有成员执行记录")}
-          {board.review?<Tag>{board.review.accept?t("已验收"):t("已退回")}</Tag>:board.status==="succeeded"&&t("等待验收")}
+  const locked = busy || board?.status === "running" || board?.status === "waiting_approval";
+  const options = sessions.map((s) => ({
+    value: s.id,
+    label: s.title + " · " + new Date(s.updated).toLocaleString(),
+  }));
+  if (id && !sessions.some((s) => s.id === id)) options.unshift({value: id, label: t("当前协作")});
+  return (
+    <Modal open title={t("与「{0}」协作", team.name)} onCancel={close} width={760} footer={null}>
+      <div style={{display: "grid", gap: 12}}>
+        <Inline>
+          <Select
+            style={{width: 340}}
+            disabled={busy}
+            value={id || "new"}
+            options={[{value: "new", label: t("新建协作")}, ...options]}
+            onChange={(value) => {
+              setId(value === "new" ? "" : String(value));
+              setBoard(undefined);
+              setPrompt("");
+              setNote("");
+              setApproval("");
+            }}
+          />
+          <Button disabled={!id || busy} onClick={() => refresh((v) => v + 1)}>
+            {t("刷新")}
+          </Button>
         </Inline>
-        {board.members.map(m=><Card size="small" key={m.id} title={m.name+" · "+(m.role||t("成员"))}>
-          <Tag>{t(labels[m.status]??m.status)}</Tag> {m.task} {m.error}
-          {m.answer&&<div style={{whiteSpace:"pre-wrap",maxHeight:180,overflow:"auto"}}>{m.answer}</div>}
-        </Card>)}
-        {board.files.length>0&&<Card size="small" title={t("本轮共享文件")}>{board.files.map(f=><div key={f}>{f}</div>)}</Card>}
-        {board.answer&&<Card size="small" title={t("协调者回复")}>
-          <div style={{whiteSpace:"pre-wrap",maxHeight:280,overflow:"auto"}}>{board.answer}</div>
-        </Card>}
-        {board.review?.note&&<div>{t("验收意见")} · {board.review.note}</div>}
-        {board.answer&&!board.review&&!locked&&<>
-          <Input.TextArea rows={2} maxLength={2000} value={note} onChange={e=>setNote(e.target.value)} placeholder={t("验收意见")}/>
-          <Inline>
-            <Button disabled={board.members.some(m=>m.status!=="succeeded")} onClick={()=>void review(true)}>{t("通过验收")}</Button>
-            <Button disabled={!note.trim()} onClick={()=>void review(false)}>{t("退回修改")}</Button>
-          </Inline>
-        </>}
-        {board.review&&!board.review.accept&&!prompt&&<Button onClick={()=>setPrompt(t("请根据以下验收意见修改，并重新交付。")+"\n"+board.review?.note)}>{t("载入修改意见")}</Button>}
-      </>}
-      {approval&&board?.status==="waiting_approval"&&<Alert type="info" message={t("等待审批")+" · "+approval}/>}
-      <Input.TextArea rows={4} value={prompt} disabled={busy} maxLength={20000} onChange={e=>setPrompt(e.target.value)}
-        placeholder={t("描述任务、成员分工和验收条件")}/>
-      <Inline>
-        <Button type="primary" loading={busy} disabled={locked||!prompt.trim()} onClick={()=>void runTeam(prompt)}>{id?t("继续协作"):t("发起协作")}</Button>
-      </Inline>
-    </div>
-  </Modal>
+        <div>
+          {t("协调者")} · {team.supervisor_name}　{t("成员")} · {team.members.map((m) => m.name).join("、")}
+        </div>
+        {board?.id && <TeamWorkspace key={board.id} path={path} onError={onError}/>}
+        {board && (
+          <>
+            <Inline>
+              <Tag>{t(labels[board.status] ?? board.status)}</Tag>
+              {board.error}
+              {board.status === "succeeded" && !board.members.length && t("本轮没有成员执行记录")}
+              {board.review ? (
+                <Tag>{board.review.accept ? t("已验收") : t("已退回")}</Tag>
+              ) : (
+                board.status === "succeeded" && t("等待验收")
+              )}
+            </Inline>
+            {board.members.map((m) => (
+              <Card size="small" key={m.id} title={m.name + " · " + (m.role || t("成员"))}>
+                <Tag>{t(labels[m.status] ?? m.status)}</Tag> {m.task} {m.error}
+                {m.answer && (
+                  <div style={{whiteSpace: "pre-wrap", maxHeight: 180, overflow: "auto"}}>{m.answer}</div>
+                )}
+              </Card>
+            ))}
+            {board.files.length > 0 && (
+              <Card size="small" title={t("本轮共享文件")}>
+                {board.files.map((f) => (
+                  <div key={f}>{f}</div>
+                ))}
+              </Card>
+            )}
+            {board.answer && (
+              <Card size="small" title={t("协调者回复")}>
+                <div style={{whiteSpace: "pre-wrap", maxHeight: 280, overflow: "auto"}}>{board.answer}</div>
+              </Card>
+            )}
+            {board.review?.note && (
+              <div>
+                {t("验收意见")} · {board.review.note}
+              </div>
+            )}
+            {board.answer && !board.review && !locked && (
+              <>
+                <Input.TextArea
+                  rows={2}
+                  maxLength={2000}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t("验收意见")}
+                />
+                <Inline>
+                  <Button
+                    disabled={board.members.some((m) => m.status !== "succeeded")}
+                    onClick={() => void review(true)}
+                  >
+                    {t("通过验收")}
+                  </Button>
+                  <Button disabled={!note.trim()} onClick={() => void review(false)}>
+                    {t("退回修改")}
+                  </Button>
+                </Inline>
+              </>
+            )}
+            {board.review && !board.review.accept && !prompt && (
+              <Button
+                onClick={() =>
+                  setPrompt(t("请根据以下验收意见修改，并重新交付。") + "\n" + board.review?.note)
+                }
+              >
+                {t("载入修改意见")}
+              </Button>
+            )}
+          </>
+        )}
+        {approval && board?.status === "waiting_approval" && (
+          <Alert type="info" message={t("等待审批") + " · " + approval} />
+        )}
+        <Input.TextArea
+          rows={4}
+          value={prompt}
+          disabled={busy}
+          maxLength={20000}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder={t("描述任务、成员分工和验收条件")}
+        />
+        <Inline>
+          <Button
+            type="primary"
+            loading={busy}
+            disabled={locked || !prompt.trim()}
+            onClick={() => void runTeam(prompt)}
+          >
+            {id ? t("继续协作") : t("发起协作")}
+          </Button>
+        </Inline>
+      </div>
+    </Modal>
+  );
 }

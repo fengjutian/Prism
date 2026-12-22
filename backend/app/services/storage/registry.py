@@ -38,6 +38,13 @@ def available_storage_backends() -> list[str]:
     return sorted(_FACTORIES)
 
 
+def workspace_storage(name: str) -> StorageBackend:
+    """Resolve a workspace store without changing the artifact backend."""
+    if name not in _FACTORIES:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "未注册的工作区存储后端", status_code=422)
+    return _FACTORIES[name]()
+
+
 def get_storage_backend() -> StorageBackend:
     """按配置取当前生效的存储后端。
 

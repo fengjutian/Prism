@@ -520,8 +520,23 @@ async def _ensure_summary(
     keep = max(1, runtime_config.get_setting("context_summary_keep_messages"))
     already = conversation.summary_message_count or 0
     pending_end = len(history) - keep
+    budget = runtime_config.get_setting("context_max_chars")
+    trigger_ratio = runtime_config.get_setting("context_summary_trigger_ratio")
+    # A few large turns can overflow before a full summary batch accumulates.
+    fixed = len(system_prompt) + len(conversation.summary or "")
+    live = sum(len(message.content) + _PER_MESSAGE_OVERHEAD for message in history[already:])
+    if fixed + live > budget and len(history) - already > 1:
+        retained = fixed + len(history[-1].content) + _PER_MESSAGE_OVERHEAD
+        cut = len(history) - 1
+        while cut > already:
+            cost = len(history[cut - 1].content) + _PER_MESSAGE_OVERHEAD
+            if retained + cost > budget * trigger_ratio:
+                break
+            retained += cost
+            cut -= 1
+        pending_end = max(pending_end, cut)
     # 还没攒够一批就不摘要：否则每轮都要多调一次模型，得不偿失
-    if pending_end - already < max(1, keep):
+    if pending_end <= already or (pending_end - already < keep and fixed + live <= budget):
         if already > 0:
             recorder.event(
                 "history.summarize_suppressed",
@@ -533,12 +548,7 @@ async def _ensure_summary(
         return conversation.summary
 
     # Count only the live tail and the summary. Covered history must not trigger paid re-summarization.
-    total = len(conversation.summary or "") + sum(
-        len(message.content) + _PER_MESSAGE_OVERHEAD for message in history[already:]
-    )
-    budget = runtime_config.get_setting("context_max_chars")
-    trigger_ratio = runtime_config.get_setting("context_summary_trigger_ratio")
-    if total + len(system_prompt) <= budget * trigger_ratio:
+    if fixed + live <= budget * trigger_ratio:
         return conversation.summary
 
     # 摘要压缩也是一次模型调用：必须走网关。

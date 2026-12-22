@@ -194,7 +194,6 @@ export function TeamsPanel({
     }
   }
 
-
   const agentOptions = agents.map((agent) => ({value: agent.id, label: agent.name}));
 
   const columns: TableColumnsType<Team> = [

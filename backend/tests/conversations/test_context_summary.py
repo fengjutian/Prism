@@ -95,6 +95,19 @@ def _send(client, conversation_id: str, text: str = "继续"):
     return client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"content": text})
 
 
+def test_oversized_short_history_keeps_latest_request(client, conversation, monkeypatch):
+    with SessionLocal() as db:
+        db.add(Message(conversation_id=conversation["id"], role="user", content="旧背景" * 30000))
+        db.commit()
+    provider = SummaryAwareProvider()
+    _use(monkeypatch, provider)
+    response = _send(client, conversation["id"], "只看本季度")
+    assert response.status_code == 200, response.text
+    assert provider.summary_calls == 1
+    assert provider.calls[-1][-1]["content"] == "只看本季度"
+    assert all("旧背景" not in str(m["content"]) for m in provider.calls[-1])
+
+
 def test_long_history_is_summarized(client, agent, conversation, monkeypatch):
     _seed_history(conversation["id"])
     provider = SummaryAwareProvider()
