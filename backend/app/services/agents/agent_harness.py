@@ -186,7 +186,8 @@ class _ModelPort:
         delivery = self._ctx.data["delivery"]
         review = review or bool((delivery["script"] or delivery["requested"]) and delivery["writes"])
         buffer_output = (
-            delivery.get("strict")
+            # Only the coordinator applies the final evidence check below.
+            (delivery.get("strict") and not state.run.parent_run_id)
             or delivery.get("visual")
             or delivery.get("failed_command")
             or delivery.get("children")
