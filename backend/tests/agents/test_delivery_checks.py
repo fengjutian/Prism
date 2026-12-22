@@ -1,5 +1,7 @@
 from types import SimpleNamespace as Obj
 
+import pytest
+
 from app.db.session import SessionLocal
 from app.services.agents import delivery_checks as checks
 from app.services.model_providers.model_gateway import ModelReply, ToolCall
@@ -10,82 +12,129 @@ from tests.tooling.test_workspace_actions import project as project
 
 
 def test_managed_repair():
-    ctx = Obj(data={},turn=1)
-    recorder = Obj(event=lambda *a,**k: None)
-    state = Obj(run=Obj(chat_controls={}),user_message=Obj(content="运行测试"),recorder=recorder)
-    checks.initialize(state,ctx,[checks.MANAGED])
-    original = ToolCall(id="initial", name=checks.MANAGED,arguments={"script":"test","files":["package.json","a.js"]})
-    checks.record(ctx,original,Obj(result={"exit_code":1},error_code=None),True,recorder)
+    ctx = Obj(data={}, turn=1)
+    recorder = Obj(event=lambda *a, **k: None)
+    state = Obj(run=Obj(chat_controls={}), user_message=Obj(content="运行测试"), recorder=recorder)
+    checks.initialize(state, ctx, [checks.MANAGED])
+    original = ToolCall(
+        id="initial", name=checks.MANAGED, arguments={"script": "test", "files": ["package.json", "a.js"]}
+    )
+    checks.record(ctx, original, Obj(result={"exit_code": 1}, error_code=None), True, recorder)
     assert checks.needs_repair(ctx)
-    checks.record(ctx,Obj(name="workspace.managed_edit"),Obj(result={}),False,recorder)
-    retry = checks.next_check(ctx,[checks.MANAGED])
-    assert retry.name==checks.MANAGED and retry.arguments==original.arguments
-    checks.record(ctx,retry,Obj(result={"exit_code":0}),False,recorder)
-    assert ctx.data["delivery"]["result"]=="passed"
+    checks.record(ctx, Obj(name="workspace.managed_edit"), Obj(result={}), False, recorder)
+    retry = checks.next_check(ctx, [checks.MANAGED])
+    assert retry.name == checks.MANAGED and retry.arguments == original.arguments
+    checks.record(ctx, retry, Obj(result={"exit_code": 0}), False, recorder)
+    assert ctx.data["delivery"]["result"] == "passed"
     assert not checks.needs_repair(ctx)
-    assert checks.next_check(ctx,[checks.MANAGED]) is None
+    assert checks.next_check(ctx, [checks.MANAGED]) is None
 
 
 def test_autocheck_limits_and_authorization():
-    ctx = Obj(data={},turn=1)
-    recorder = Obj(event=lambda *a,**k: None)
-    state = Obj(run=Obj(chat_controls={"test_script":"test","test_files":["package.json"]}),user_message=Obj(content="开发"),recorder=recorder)
-    checks.initialize(state,ctx,[checks.SCRIPT])
+    ctx = Obj(data={}, turn=1)
+    recorder = Obj(event=lambda *a, **k: None)
+    state = Obj(
+        run=Obj(chat_controls={"test_script": "test", "test_files": ["package.json"]}),
+        user_message=Obj(content="开发"),
+        recorder=recorder,
+    )
+    checks.initialize(state, ctx, [checks.SCRIPT])
     for i in range(3):
-        checks.record(ctx,Obj(name="local_directory.create"),Obj(result={}),False,recorder)
-        call=checks.next_check(ctx,[checks.SCRIPT])
-        assert call and call.arguments["script"]=="test"
-        checks.record(ctx,call,Obj(result={"exit_code":1},error_code=None),True,recorder)
-        assert checks.needs_repair(ctx) is (i<2)
+        checks.record(ctx, Obj(name="local_directory.create"), Obj(result={}), False, recorder)
+        call = checks.next_check(ctx, [checks.SCRIPT])
+        assert call and call.arguments["script"] == "test"
+        checks.record(ctx, call, Obj(result={"exit_code": 1}, error_code=None), True, recorder)
+        assert checks.needs_repair(ctx) is (i < 2)
         assert not checks.needs_repair(ctx)
-    checks.record(ctx,Obj(name="local_directory.edit"),Obj(result={}),False,recorder)
-    assert checks.next_check(ctx,[checks.SCRIPT]) is None
-    assert checks.diagnosis("policy_denied")=="authorization"
+    checks.record(ctx, Obj(name="local_directory.edit"), Obj(result={}), False, recorder)
+    assert checks.next_check(ctx, [checks.SCRIPT]) is None
+    assert checks.diagnosis("policy_denied") == "authorization"
 
 
-def test_autocheck_gateway(client,agent,monkeypatch,project):
+@pytest.mark.parametrize("broken", [False, True])
+def test_autocheck_gateway(client, agent, monkeypatch, project, broken):
     from app.core.config import settings
-    monkeypatch.setattr(settings,"executor_enabled",True)
-    monkeypatch.setattr(settings,"executor_sandbox_backend","docker")
-    monkeypatch.setattr(settings,"executor_network_mode","none")
-    root,_=project
-    (root/"package.json").write_text('{"scripts":{"test":"node test.js"}}')
+
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
+    monkeypatch.setattr(settings, "executor_network_mode", "none")
+    root, _ = project
+    (root / "package.json").write_text('{"scripts":{"test":"node test.js"}}')
     with SessionLocal() as db:
         ensure_local_directory_tool(db)
         db.commit()
-    url=f"/api/v1/agents/{agent['id']}"
-    assert client.patch(url,json={"local_directory_access":"edit"}).is_success
-    invoke=url+"/tools/workspace.run_script/invoke"
-    args={"arguments":{"files":["package.json"],"script":"test"}}
-    assert client.post(invoke,json=args).json()["status"]=="denied"
-    assert client.post("/api/v1/policy-rules",json={"agent_id":agent["id"],"tool_name":checks.SCRIPT,"effect":"allow","priority":100}).is_success
-    assert client.patch(url,json={"local_directory_access":"edit"}).is_success
-    monkeypatch.setattr(settings,"executor_enabled",False)
-    assert client.post(invoke,json=args).json()["status"]=="denied"
-    monkeypatch.setattr(settings,"executor_enabled",True)
-    cid=client.post(url+"/conversations",json={"title":"project","mode":"craft"}).json()["id"]
-    path="/api/v1/conversations/"+cid
-    assert client.put(path+"/controls",json={"test_script":"test","test_files":["../secret","package.json"]}).status_code==422
-    assert client.put(path+"/controls",json={"test_script":"test","test_files":["test.js","package.json"]}).is_success
-    seen=[]
-    async def run(self,**kw):
-        assert kw["require_offline"]
-        seen.append((kw["workspace_dir"]/"project/test.js").read_text())
-        return Obj(status="succeeded",stdout="ok",stderr="",exit_code=0)
-    monkeypatch.setattr(actions.ExecutorClient,"run",run)
-    provider=ScriptedProvider([
-        ModelReply(tool_calls=(ToolCall(id="write",name="local_directory.create",arguments={"path":"test.js","text":"ok"}),)),
-        ModelReply(text="finished"),
-        ModelReply(text="tested"),
-    ])
-    _use(monkeypatch,provider)
-    response=client.post(path+"/messages",json={"content":"开发 test.js 并运行测试"})
-    if not response.is_success:
-        details=[(any(t["function"]["name"]==checks.SCRIPT for t in (row["tools"] or [])), str(row["messages"][-1])[:360]) for row in provider.calls]
-        raise AssertionError((seen,details))
-    assert seen==["ok"],str(provider.calls[-1]["messages"][-2:])[:600]
-    run_id=client.get("/api/v1/runs",params={"conversation_id":cid}).json()["items"][0]["id"]
-    events=client.get("/api/v1/runs/"+run_id+"/events").json()["items"]
-    assert {"task.preflight","task.project_check","task.delivery"} <= {event["type"] for event in events}
-    assert client.get("/api/v1/runs/"+run_id+"/resources").json()["calls"]>=2
+    url = f"/api/v1/agents/{agent['id']}"
+    assert client.patch(url, json={"local_directory_access": "edit"}).is_success
+    invoke = url + "/tools/workspace.run_script/invoke"
+    args = {"arguments": {"files": ["package.json"], "script": "test"}}
+    assert client.post(invoke, json=args).json()["status"] == "denied"
+    assert client.post(
+        "/api/v1/policy-rules",
+        json={"agent_id": agent["id"], "tool_name": checks.SCRIPT, "effect": "allow", "priority": 100},
+    ).is_success
+    assert client.patch(url, json={"local_directory_access": "edit"}).is_success
+    monkeypatch.setattr(settings, "executor_enabled", False)
+    assert client.post(invoke, json=args).json()["status"] == "denied"
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    cid = client.post(url + "/conversations", json={"title": "project", "mode": "craft"}).json()["id"]
+    path = "/api/v1/conversations/" + cid
+    assert (
+        client.put(
+            path + "/controls", json={"test_script": "test", "test_files": ["../secret", "package.json"]}
+        ).status_code
+        == 422
+    )
+    assert client.put(
+        path + "/controls", json={"test_script": "test", "test_files": ["test.js", "package.json"]}
+    ).is_success
+    seen = []
 
+    async def run(self, **kw):
+        assert kw["require_offline"]
+        seen.append((kw["workspace_dir"] / "project/test.js").read_text())
+        return Obj(status="succeeded", stdout="ok", stderr="", exit_code=int(seen[-1] == "bad"))
+
+    monkeypatch.setattr(actions.ExecutorClient, "run", run)
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                tool_calls=(
+                    ToolCall(
+                        id="write",
+                        name="local_directory.create",
+                        arguments={"path": "test.js", "text": "bad" if broken else "ok"},
+                    ),
+                )
+            ),
+            ModelReply(text="finished"),
+            *(
+                [
+                    ModelReply(text="review"),
+                    ModelReply(
+                        tool_calls=(
+                            ToolCall(
+                                id="repair",
+                                name="local_directory.edit",
+                                arguments={"path": "test.js", "old": "bad", "new": "ok"},
+                            ),
+                        )
+                    ),
+                    ModelReply(text="fixed"),
+                ]
+                if broken
+                else []
+            ),
+            ModelReply(text="tested"),
+        ]
+    )
+    _use(monkeypatch, provider)
+    response = client.post(path + "/messages", json={"content": "开发 test.js 并运行测试"})
+    assert response.is_success, response.text
+    assert seen == (["bad", "ok"] if broken else ["ok"])
+    run_id = client.get("/api/v1/runs", params={"conversation_id": cid}).json()["items"][0]["id"]
+    events = client.get("/api/v1/runs/" + run_id + "/events?limit=200").json()["items"]
+    if broken:
+        assert any(event["type"] == "task.repair" for event in events)
+    assert next(event["payload"]["status"] for event in events if event["type"] == "task.delivery") == "verified"
+    assert {"task.preflight", "task.project_check", "task.delivery"} <= {event["type"] for event in events}
+    assert client.get("/api/v1/runs/" + run_id + "/resources").json()["calls"] >= 2

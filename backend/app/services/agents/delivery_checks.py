@@ -115,21 +115,26 @@ def record(ctx, call, outcome, bad, recorder):
         d["failures"][call.name] = diagnosis(outcome.error_code or "check_failed")
     else:
         d["failures"].pop(call.name, None)
-    if call.name in WRITES | {"workspace.managed_write","workspace.managed_edit"} and not bad:
+    if call.name in WRITES | {"workspace.managed_write", "workspace.managed_edit"} and not bad:
         if call.name.startswith("workspace.managed_") and d["script"] and not d["checks"]:
             d["tool"] = MANAGED
         d["writes"] += 1
         d["dirty"] = True
         if d["restricted"]:
             recorder.event("task.drift", iteration=ctx.turn, reason="write_despite_restriction")
-    if (call.name==MANAGED and not d["script"] and result.get("exit_code") is not None
-            and not call.arguments.get("output") and call.arguments.get("files")):
-        d.update(tool=MANAGED,script=call.arguments.get("script"),files=call.arguments["files"])
-    if call.name != d.get("tool",SCRIPT) or not d["script"]:
+    if (
+        call.name == MANAGED
+        and not d["script"]
+        and result.get("exit_code") is not None
+        and not call.arguments.get("output")
+        and call.arguments.get("files")
+    ):
+        d.update(tool=MANAGED, script=call.arguments.get("script"), files=call.arguments["files"])
+    if call.name != d.get("tool", SCRIPT) or not d["script"]:
         return
     args = call.arguments
     files = args.get("files")
-    if not isinstance(files,list) or not all(isinstance(item,str) for item in files):
+    if not isinstance(files, list) or not all(isinstance(item, str) for item in files):
         return
     if args.get("script") != d["script"] or sorted(files) != sorted(d["files"]):
         return
@@ -151,7 +156,7 @@ def next_check(ctx, names):
     d = ctx.data["delivery"]
     if not d["script"] or not d["dirty"] or d["restricted"] or d["result"] == "blocked":
         return None
-    tool = d.get("tool",SCRIPT)
+    tool = d.get("tool", SCRIPT)
     if tool not in names or d["checks"] >= 3:
         d["result"] = "blocked"
         return None

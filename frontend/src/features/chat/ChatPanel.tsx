@@ -171,11 +171,11 @@ export function ChatPanel({
   const [reading, readChat] = useState(false);
   useEffect(() => {
     if (!focusMode) return;
-    function escape(event: KeyboardEvent) {
+    const controller=new AbortController();
+    window.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && !event.defaultPrevented) focusChat(false);
-    }
-    window.addEventListener("keydown", escape);
-    return () => window.removeEventListener("keydown", escape);
+    },{signal:controller.signal});
+    return () => controller.abort();
   }, [focusMode]);
   const [toolDrawerConversationId, setToolDrawerConversationId] = useState<string | null>(null);
   const [historyToolResults, setHistoryToolResults] = useState<ToolResultEntry[]>([]);
