@@ -33,8 +33,19 @@ export function instructions(owner: string, agent: string, id: string) {
 export function cleanLocal(owner: string, id: string) {
   if (!owner) return;
   localStorage.removeItem(canvasKey(owner, id));
+  localStorage.removeItem(canvasKey(owner, id) + ":pending");
   localStorage.removeItem(jobsKey(owner, id));
   assignProject(owner, "", id, "", "");
+  const key = "prism:marks:" + owner;
+  try {
+    const marks = JSON.parse(localStorage.getItem(key) ?? "[]");
+    if (Array.isArray(marks) && marks.some((m) => m?.cid === id)) {
+      localStorage.setItem(key, JSON.stringify(marks.filter((m) => m?.cid !== id)));
+      window.dispatchEvent(new Event("chat-shelf"));
+    }
+  } catch {
+    // Leave unreadable local data intact.
+  }
 }
 export type Mode = "研究" | "核查" | "目标";
 const research = [
@@ -55,6 +66,7 @@ export function goalSpec(
   steps: string,
   rules: string,
   execute: boolean,
+  repairLimit = 1,
 ) {
   const tasks =
     mode === "研究"
@@ -84,6 +96,9 @@ export function goalSpec(
       agent,
       read_only: mode !== "目标" || !execute || i === names.length - 1,
       audit_sources: mode !== "目标",
+      ...(mode === "目标"
+        ? {stage_review: true, repair_limit: repairLimit, goal_final: i === names.length - 1}
+        : {}),
       prompt:
         "项目要求：{{input.rules}}\n原始目标：{{input.goal}}\n本步只处理：{{input." +
         id +

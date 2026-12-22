@@ -322,6 +322,57 @@ def test_unreported_acceptance_gets_one_review(client, conversation, monkeypatch
     assert "全部完成" not in str(events)
 
 
+def test_partial_batch_recovery(client, conversation, monkeypatch):
+    from app.db.session import SessionLocal
+    from app.models.entities import Run
+    from app.services.agents import agent_harness, task_recovery
+
+    saved, writes = [], []
+    invalidate = agent_harness.invalidate
+    write = ToolCall(id="write-1", name="workspace.managed_write", arguments={"path": "a", "text": "test"})
+
+    def interrupt(db, state, ctx):
+        if writes and not saved:
+            with SessionLocal() as other:
+                row = other.get(Run, state.run_id)
+                saved.append((row.id, row.checkpoint, row.checkpoint_iteration))
+            raise ValueError("worker exited between tools")
+        invalidate(db, state, ctx)
+
+    async def invoke(self, **kwargs):
+        writes.append(kwargs["tool_name"])
+        return ToolCallOutcome("one", write.name, "succeeded", True, "allowed", {"bytes": 4})
+
+    class Provider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            if not saved:
+                calls = (write, ToolCall(id="next", name="echo", arguments={"text": "next"}))
+                yield StreamDone(reply=ModelReply(tool_calls=calls))
+            elif not any("已跳过重复操作" in str(m) for m in messages):
+                assert "未执行" in messages[-1]["content"]
+                yield StreamDone(reply=ModelReply(tool_calls=(write,)))
+            else:
+                yield StreamDone(reply=ModelReply(text="ok"))
+
+    monkeypatch.setattr(agent_harness, "invalidate", interrupt)
+    monkeypatch.setattr(ToolGateway, "invoke", invoke)
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", Provider)
+    cid = conversation["id"]
+    stream_events(client, cid)
+    rid, checkpoint, iteration = saved[0]
+    assert iteration == 1
+    assert [m["tool_call_id"] for m in checkpoint[-2:]] == ["write-1", "next"]
+    with SessionLocal() as db:
+        row = db.get(Run, rid)
+        row.status, row.finished_at = "running", None
+        row.checkpoint, row.checkpoint_iteration = checkpoint, iteration
+        db.commit()
+    monkeypatch.setattr(task_recovery, "dead_worker", lambda *_: True)
+    result = client.post(f"/api/v1/conversations/{cid}/runs/{rid}/recover")
+    assert result.json() == {"state": "succeeded"}, result.text
+    assert writes == [write.name]
+
+
 def test_recover_after_completed_batch(client, conversation, allow_echo, monkeypatch):
     from app.db.session import SessionLocal
     from app.models.entities import Run

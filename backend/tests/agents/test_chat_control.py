@@ -31,6 +31,23 @@ def test_failed_check_cannot_be_cleared_by_unrelated_success():
     assert not work.outstanding
 
 
+def test_workspace_acceptance():
+    work = WorkCheck()
+    build = ToolCall("a", "workspace.managed_run", {"script": "build", "output": "index.html"})
+    deliver = ToolCall("b", "workspace.managed_deliver", {"path": "index.html"})
+    run = {"status": "succeeded", "exit_code": 0}
+    artifact = {"artifact_id": "id", "download_url": "/api/v1/artifacts/id/download"}
+    work.record(build, ToolOutcome("succeeded", run))
+    work.record(deliver, ToolOutcome("succeeded", {**artifact, "size": 0}))
+    assert len(work.failed_deliveries) == 2
+    work.record(build, ToolOutcome("succeeded", {**run, "output": "index.html", "exit_code": 1}))
+    assert len(work.failed_deliveries) == 2
+    work.record(build, ToolOutcome("succeeded", {**run, "output": "index.html"}))
+    work.record(deliver, ToolOutcome("succeeded", {**artifact, "size": 52}))
+    assert not work.failed_deliveries and not work.outstanding
+    assert list(work.deliveries.values()) == ["id"]
+
+
 def test_planning_and_question_guidance_tracks_offered_tools():
     plan = CapabilityPlan()
     for names in ([], ["echo"], ["ask_user_question"], ["write_todos", "ask_user_question"]):

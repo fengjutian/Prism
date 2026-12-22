@@ -71,6 +71,8 @@ import "./history/conversation-history.css";
 import "./messages/streamlog.css";
 import "./chat-workspace.css";
 import {ChatCanvas, SmartTask} from "./SmartTask";
+import {CanvasFiles} from "./CanvasFiles";
+import {ChatShelf} from "./ChatShelf";
 import "./smart-task.css";
 
 interface ChatPanelProps {
@@ -735,6 +737,7 @@ export function ChatPanel({
                 onPressEnter={() => void saveTitle()}
               />
             </Modal>
+            <ChatShelf chat={conversation} items={conversations} open={openConversation} />
             <ChatMessages
               conversationId={conversation.id}
               messagesLoading={messagesLoading}
@@ -1029,13 +1032,25 @@ export function ChatPanel({
       </section>
       {conversation && (
         <div className="canvas-slot" hidden={!canvasOpen}>
-          <ChatCanvas
-            key={JSON.stringify([owner, conversation.id])}
-            storageKey={owner ? canvasKey(owner, conversation.id) : undefined}
-            agent={conversation.agent_id}
-            messages={messages}
-            close={() => setCanvas(null)}
-          />
+          {owner ? (
+            canvasOpen && (
+              <CanvasFiles
+                key={JSON.stringify([owner, conversation.id])}
+                id={conversation.id}
+                storageKey={canvasKey(owner, conversation.id)}
+                agent={conversation.agent_id}
+                messages={messages}
+                close={() => setCanvas(null)}
+              />
+            )
+          ) : (
+            <ChatCanvas
+              key={JSON.stringify([owner, conversation.id])}
+              agent={conversation.agent_id}
+              messages={messages}
+              close={() => setCanvas(null)}
+            />
+          )}
         </div>
       )}
     </div>

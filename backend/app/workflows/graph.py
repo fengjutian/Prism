@@ -1735,6 +1735,10 @@ def replay_failed_node(execution_id: str, node_id: str) -> dict[str, Any]:
                 retries = dict(execution.payload.get("manual_agent_retries", {}))
                 retries[node_id] = retries.get(node_id, 0) + 1
                 execution.payload = {**execution.payload, "manual_agent_retries": retries}
+            if spec.by_id[node_id].get("stage_review") is True:
+                epochs = dict(execution.payload.get("review_epochs", {}))
+                epochs[node_id] = epochs.get(node_id, 0) + 1
+                execution.payload = {**execution.payload, "review_epochs": epochs}
         state.pop(node_id, None)
         outputs = dict(execution.node_outputs or {})
         outputs.pop(node_id, None)

@@ -19,6 +19,7 @@ import type {Agent, Message, MessageCitation} from "../../../types";
 import {VerificationSummary} from "./VerificationSummary";
 import {patchDesk, useTasks} from "../taskState";
 import {ConversationFind} from "./ConversationFind";
+import {MessageMark} from "../ChatShelf";
 import {Markdown} from "./markdown";
 import {ReplySources} from "./ReplySources";
 // 组件库基础样式必须在覆盖样式之前加载：这里自己引入一次，
@@ -333,10 +334,16 @@ export const BubbleRow = memo(function BubbleRow({
           <Button size="small" type="text" onClick={() => patchDesk(conversationId, {edit: bubble.id})}>
             {language === "en" ? "Edit and branch" : "编辑并分叉"}
           </Button>
+          <MessageMark cid={conversationId} mid={bubble.id} text={bubble.content} answer={false} />
         </CsMessage.Footer>
       )}
       {!outgoing && !bubble.live && renderActions && (
-        <CsMessage.Footer>{renderActions(bubble.id, bubble.content)}</CsMessage.Footer>
+        <CsMessage.Footer>
+          {renderActions(bubble.id, bubble.content)}
+          {conversationId && (
+            <MessageMark cid={conversationId} mid={bubble.id} text={bubble.content} answer />
+          )}
+        </CsMessage.Footer>
       )}
     </CsMessage>
   );

@@ -157,3 +157,85 @@
   overflow-wrap: anywhere;
   font-size: 12px;
 }
+.chat-tab-strip,
+.chat-tab-strip > div,
+.chat-pin,
+.mark-menu,
+.mark-trigger {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.chat-tab-strip,
+.chat-pin {
+  padding: 4px 16px;
+  background: var(--subtle);
+  overflow-x: auto;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.chat-tab-strip > div {
+  flex: none;
+  white-space: nowrap;
+  border-radius: 8px;
+}
+.chat-tab-strip .chosen,
+.chat-pin {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+.chat-pin > .ui-button:first-of-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-inline-end: auto;
+}
+.mark-trigger {
+  background: transparent;
+  color: var(--accent);
+  border: 0;
+  cursor: pointer;
+  padding: 5px;
+}
+.mark-float {
+  z-index: 1250;
+}
+.mark-menu {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 5px;
+  box-shadow: 0 6px 20px #0002;
+}
+.model-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+  gap: 12px;
+}
+.model-comparison > section {
+  min-width: 0;
+  overflow: auto;
+  max-height: 55vh;
+}
+.canvas-files {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.canvas-files .ui-button {
+  max-width: 100%;
+  overflow: hidden;
+}
+.canvas-markdown {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 48vh;
+}
+.chat-canvas:has(.canvas-markdown) textarea {
+  min-height: 18vh;
+  max-height: 26vh;
+}

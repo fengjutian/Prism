@@ -21,6 +21,8 @@ import "./chat-tools.css";
 import {RunCenter} from "./RunCenter";
 import {TaskLibrary} from "./TaskLibrary";
 import {GoalDesk} from "./GoalDesk";
+import {ModelCompare} from "./ModelCompare";
+import {SavedMessages} from "./ChatShelf";
 import {useAuth} from "../../stores/auth";
 import {assessmentFor} from "./taskState";
 
@@ -152,6 +154,8 @@ function QuoteSelection({id, en}: {id: string; en: boolean}) {
 }
 
 type Page =
+  | "saved"
+  | "compare"
   | "projects"
   | "library"
   | "runs"
@@ -194,6 +198,8 @@ export function ChatTools({
         search: "Search",
         runs: "Runs",
         projects: "Projects & goals",
+        saved: "Saved",
+        compare: "Compare models",
         library: "Memory & workflows",
         queue: "Queue",
         handoff: "Handoff",
@@ -206,6 +212,8 @@ export function ChatTools({
         search: "搜索",
         runs: "任务",
         projects: "项目与目标",
+        saved: "书签与收藏",
+        compare: "模型对比",
         library: "记忆与工作流",
         queue: "队列",
         handoff: "交接",
@@ -352,6 +360,7 @@ export function ChatTools({
         {queue.length || null}
       </Button>
       <Drawer
+        width={page === "compare" ? "min(1240px, 98vw)" : undefined}
         title={title}
         placement="right"
         open={!!page}
@@ -362,7 +371,18 @@ export function ChatTools({
         <div className="chat-tools">
           <div className="chat-tools-nav">
             {(
-              ["search", "runs", "projects", "library", "queue", "handoff", "criteria", "versions"] as const
+              [
+                "search",
+                "saved",
+                "compare",
+                "runs",
+                "projects",
+                "library",
+                "queue",
+                "handoff",
+                "criteria",
+                "versions",
+              ] as const
             ).map((p) => (
               <Button
                 key={p}
@@ -385,6 +405,20 @@ export function ChatTools({
             </small>
           )}
           {page === "library" && <TaskLibrary key={id} conversation={conversation} en={en} />}
+          {page === "saved" && (
+            <SavedMessages
+              agent={conversation.agent_id}
+              navigate={(cid, mid) => void perform(() => navigate(cid, mid))}
+            />
+          )}
+          {page === "compare" && (
+            <ModelCompare
+              key={id}
+              chat={conversation}
+              owner={owner}
+              navigate={(cid) => void perform(() => navigate(cid))}
+            />
+          )}
           {page === "projects" && (
             <GoalDesk
               key={JSON.stringify([owner, id])}

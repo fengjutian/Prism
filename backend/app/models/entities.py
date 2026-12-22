@@ -102,6 +102,17 @@ class Secret(TenantScoped):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
+class CanvasWorkspace(TenantScoped):
+    __tablename__ = "canvas_workspaces"
+    tenant_id: Mapped[str] = mapped_column(String(36), primary_key=True, default=current_tenant)
+    owner: Mapped[str] = mapped_column(String(160), primary_key=True)
+    conversation_id: Mapped[str] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[int] = mapped_column(Integer)
+    files: Mapped[list] = mapped_column(JSON)
+
+
 class Conversation(TenantScoped):
     __tablename__ = "conversations"
     # 会话列表是「租户内按 updated_at 倒序」的热查询，靠单列 tenant_id 索引

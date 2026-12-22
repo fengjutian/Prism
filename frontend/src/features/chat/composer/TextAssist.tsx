@@ -54,7 +54,7 @@ export function TextAssist({
     return cause instanceof Error ? cause.message : String(cause);
   }
 
-  async function generate() {
+  async function generate(optimize = false) {
     if (busy) return;
     setOriginal(source);
     setOpen(true);
@@ -65,7 +65,7 @@ export function TextAssist({
       const result = await request<{text: string}>(`/agents/${agentId}/text-assist`, {
         method: "POST",
         body: JSON.stringify({
-          kind,
+          kind: optimize ? "optimize" : kind,
           conversation_id: conversationId,
           ...(kind === "draft" ? {draft: source} : {}),
         }),
@@ -137,6 +137,11 @@ export function TextAssist({
         )}
         {!busy && !error && !preview && <p className="muted">{t("还没有建议，点「重新生成」再试一次。")}</p>}
         <div className="text-assist-actions">
+          {kind === "draft" && (
+            <Button disabled={busy || disabled || stale} onClick={() => void generate(true)}>
+              {t("优化目标与验收要求")}
+            </Button>
+          )}
           <Button disabled={busy} onClick={() => void generate()}>
             {t("重新生成")}
           </Button>

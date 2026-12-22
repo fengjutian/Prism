@@ -63,7 +63,7 @@ from app.services.agents.agent_runtime import (
     max_iterations_message,
 )
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
-from app.services.agents.chat_control import WorkCheck, accept_steering, pending
+from app.services.agents.chat_control import WorkCheck, accept_steering, pending, signature
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.run_checkpoint import pause_for_approval
 from app.services.agents.run_context import run_context_breakdown, trim_context
@@ -389,6 +389,10 @@ class _Hooks(Hooks):
         if ctx.run_id in pending:
             reason = "user_steering"
             message = "用户已补充要求，旧计划中的本次操作未执行。请按更新后的要求重新规划。"
+        elif work.receipts and f"{call.id}:{signature(call)}" in work.receipts:
+            reason = "already_applied"
+            message = "该调用已成功执行，已跳过重复操作。请参考先前结果或重新读取当前状态。"
+            self._state.recorder.event("tool.duplicate_skipped", tool=call.name, iteration=ctx.turn)
         elif work.blocked_reason(call):
             reason = "repeated_failure"
             message = "相同参数已失败三次，本次未执行。请核实失败原因并更换方案，不能绕过权限。"
@@ -431,7 +435,7 @@ class _Hooks(Hooks):
                     pending=ctx.data["work_check"].open_steps,
                     iteration=ctx.turn,
                 )
-        if outcome.error_code not in {"user_steering", "repeated_failure"}:
+        if outcome.error_code not in {"user_steering", "repeated_failure", "already_applied"}:
             ctx.data["plan"].observe(ctx.turn, call.name, outcome)
         return outcome
 
@@ -503,6 +507,9 @@ class _Hooks(Hooks):
             from app.services.grounding.checks import collect_receipt
 
             collect_receipt(self._state, outcome.data["raw"], message["content"])
+        snapshot(self._state, self._ctx, message)
+        if self._ctx.data.get("safe_snapshot"):
+            self._db.commit()
         return message
 
     async def after_tools(self, ctx: RunContext, outcomes: list[HarnessOutcome]) -> None:
@@ -532,6 +539,24 @@ class _Hooks(Hooks):
                 blocked_calls=work.blocked,
                 remaining_issues=work.outstanding,
             )
+        if work and work.deliveries:
+            from app.models.entities import ToolArtifact
+            from app.services.agents.task_review import inspect_file
+
+            for key, artifact_id in work.deliveries.items():
+                item = self._db.get(ToolArtifact, artifact_id, populate_existing=True)
+                status = "missing"
+                if item and item.run_id == self._state.run_id:
+                    status = await asyncio.to_thread(inspect_file, item)
+                self._state.recorder.event("artifact.validation", artifact_id=artifact_id, status=status)
+                if status != "verified":
+                    work.failed_deliveries.add(key)
+        if work and work.failed_deliveries:
+            message = "工作区验收未通过，请检查脚本退出状态、输出路径及交付文件是否为空。"
+            self._db.commit()
+            raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, message, status_code=422)
+        self._state.run.checkpoint = None
+        self._state.run.checkpoint_iteration = None
         self._ctx.data["messages"] = finish_run(
             self._db,
             self._state,

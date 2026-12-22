@@ -33,14 +33,29 @@ def dead_worker(host, pid):
     return False
 
 
-def snapshot(state, ctx):
+def snapshot(state, ctx, tool_message=None):
     from app.services.execution.run_stream import get_run_hub
 
-    if ctx.turn < 2 or not get_run_hub().get(state.run_id) or not state.messages:
+    if not state.messages or not (get_run_hub().get(state.run_id) or ctx.data.get("recovered")):
         return
     if any(m.get("image_urls") or not isinstance(m.get("content", ""), str | None) for m in state.messages):
         return
-    if state.messages[-1].get("role") != "tool":
+    messages = list(state.messages)
+    if tool_message is not None:
+        messages.append(tool_message)
+        # Close only the checkpoint copy of a partial batch. The live loop
+        # continues normally and invalidates this snapshot before dispatch.
+        batch = next((m for m in reversed(messages) if m.get("tool_calls")), None)
+        if not batch:
+            return
+        completed = len(messages) - 1 - next(i for i, m in enumerate(messages) if m is batch)
+        for call in batch["tool_calls"][completed:]:
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call["id"],
+                "content": "进程在派发前中断，此调用未执行。请根据已经完成的结果重新规划。",
+            })
+    elif ctx.turn > 1 and messages[-1].get("role") != "tool":
         return
     work = ctx.data["work_check"]
     marker = {
@@ -52,10 +67,13 @@ def snapshot(state, ctx):
         "corrected": work.corrected,
         "blocked": work.blocked,
         "estimated_tokens": state.estimated_tokens,
+        "receipts": list(work.receipts),
+        "failed_deliveries": list(work.failed_deliveries),
+        "deliveries": work.deliveries.copy(),
     }
     first = {**state.messages[0], MARK: marker, "_checkpoint_user_message_id": state.user_message.id}
-    state.run.checkpoint = [first, *state.messages[1:]]
-    state.run.checkpoint_iteration = ctx.turn - 1
+    state.run.checkpoint = [first, *messages[1:]]
+    state.run.checkpoint_iteration = ctx.turn if tool_message is not None else ctx.turn - 1
     state.run.prompt_tokens = state.prompt_tokens if state.tokens_complete else None
     state.run.completion_tokens = state.completion_tokens if state.tokens_complete else None
     ctx.data["safe_snapshot"] = True
@@ -69,7 +87,9 @@ def invalidate(db, state, ctx):
 
 
 def recoverable(run):
-    if not run or run.status != "running" or not run.checkpoint or not run.checkpoint_iteration:
+    if not run or run.status != "running" or not run.checkpoint or run.checkpoint_iteration is None:
+        return False
+    if run.checkpoint[0].get("_user_paused"):
         return False
     marker = run.checkpoint[0].get(MARK, {})
     return dead_worker(marker.get("host"), marker.get("pid"))
@@ -99,6 +119,10 @@ async def recover(db, run):
         blocked=info["blocked"],
     )
     work.failures.extend(info["failures"])
+    work.receipts.update(info.get("receipts", []))
+    work.failed_deliveries.update(info.get("failed_deliveries", []))
+    work.deliveries.update(info.get("deliveries", {}))
+    harness._ctx.data["recovered"] = True
     harness._ctx.data["work_check"] = work
     remaining = runtime_config.get_setting("max_tool_iterations") - iteration
     if remaining <= 0:

@@ -330,18 +330,24 @@ class ToolGateway:
                 )
             registry.validate_arguments(tool, arguments)
             dispatch = False
-            if agent_id and tool_name.startswith(("local_directory.", "workspace.", "git.", "shell.", "spawn_subagent")):
+            if agent_id and tool_name.startswith(
+                ("local_directory.", "workspace.", "git.", "shell.", "spawn_subagent")
+            ):
                 active = self._db.get(Run, run_id)
                 session = managed.workspace_access(self._db, active)
                 if session:
-                    actor = self._db.get(Agent,agent_id)
-                    if (not actor or active.agent_id!=agent_id or active.conversation_id!=conversation_id
-                            or not managed.workspace_tools(tool_name,session,active,actor)):
-                        raise AppError(ErrorCode.POLICY_DENIED,"该操作不属于当前团队授权工作区",status_code=403)
+                    actor = self._db.get(Agent, agent_id)
+                    if (
+                        not actor
+                        or active.agent_id != agent_id
+                        or active.conversation_id != conversation_id
+                        or not managed.workspace_tools(tool_name, session, active, actor)
+                    ):
+                        raise AppError(ErrorCode.POLICY_DENIED, "该操作不属于当前团队授权工作区", status_code=403)
                     dispatch = tool_name in managed.DISPATCH
                     if dispatch and session.workspace_grants is not None:
-                        managed.workspace_driver(self._db,run_id,agent_id)
-            decision = PolicyEngine(self._db).evaluate_tool(agent_id=agent_id, tool=tool,team_dispatch=dispatch)
+                        managed.workspace_driver(self._db, run_id, agent_id)
+            decision = PolicyEngine(self._db).evaluate_tool(agent_id=agent_id, tool=tool, team_dispatch=dispatch)
             if not decision.allowed:
                 raise AppError(
                     ErrorCode.POLICY_DENIED,
@@ -683,8 +689,15 @@ class ToolGateway:
                             result["graph"] = graph_payload
             elif tool.execution_type == "builtin" and tool.name in managed.NAMES:
                 scope = managed.workspace_driver(self._db, run_id, agent_id)
-                result = await managed.managed_action(scope, tool.name, arguments, db=self._db,
-                                                      run_id=run_id, invocation_id=invocation.id)
+                result = await managed.managed_action(
+                    scope,
+                    tool.name,
+                    arguments,
+                    db=self._db,
+                    run_id=run_id,
+                    invocation_id=invocation.id,
+                    offered=offered_tools,
+                )
             elif tool.execution_type == "builtin" and tool.name == SPAWN_TOOL_NAME:
                 # 子代理不是普通工具实现：它要派生一次完整运行（自己的会话与 Run）
                 result = await run_subagent(self._db, arguments=arguments, parent_run_id=run_id)

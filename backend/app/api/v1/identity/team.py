@@ -307,14 +307,17 @@ def team_readiness(
             tool.name
             for tool in tools
             if (not agent.tool_names or tool.name in agent.tool_names)
-            and policy.evaluate_tool(agent_id=agent.id, tool=tool,team_dispatch=agent.id==host.id).allowed
+            and policy.evaluate_tool(agent_id=agent.id, tool=tool, team_dispatch=agent.id == host.id).allowed
         ]
     return {"access": access}
 
 
 @router.post("/teams/{team_id}/sessions")
 def create_team_session(
-    team_id: str, desktop: bool=False, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
+    team_id: str,
+    desktop: bool = False,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
 ) -> dict:
     team = get_or_404(db, Team, team_id, "团队")
     agent = get_or_404(db, Agent, team.supervisor_agent_id, "协调者")
@@ -323,9 +326,9 @@ def create_team_session(
     if desktop:
         from app.services.tooling.workspace.managed import desktop_binding
 
-        for _, member in teams.member_agents(db,team.id):
-            abac.enforce(db,principal,action="read",resource_type="agent",resource=member)
-        session.workspace_grants=desktop_binding(db,team)
+        for _, member in teams.member_agents(db, team.id):
+            abac.enforce(db, principal, action="read", resource_type="agent", resource=member)
+        session.workspace_grants = desktop_binding(db, team)
     db.add(session)
     db.commit()
     return {"id": session.id}
@@ -411,10 +414,21 @@ def team_board(
     files = db.scalars(
         select(ToolInvocation.arguments).where(
             ToolInvocation.run_id.in_(ids),
-            ToolInvocation.tool_name.in_(["workspace.managed_write","workspace.managed_edit","workspace.managed_deliver"]),
+            ToolInvocation.tool_name.in_(
+                ["workspace.managed_write", "workspace.managed_edit", "workspace.managed_deliver"]
+            ),
             ToolInvocation.status == "succeeded",
         )
     ).all()
+    outputs = db.scalars(
+        select(ToolInvocation.result).where(
+            ToolInvocation.run_id.in_(ids),
+            ToolInvocation.tool_name == "workspace.managed_run",
+            ToolInvocation.status == "succeeded",
+        )
+    )
+    paths = {f["path"] for f in files if f.get("path")}
+    paths.update(r["output"] for r in outputs if isinstance(r, dict) and isinstance(r.get("output"), str))
     review = db.scalar(
         select(AuditLog)
         .where(AuditLog.action == "team.review", AuditLog.run_id == root.id)
@@ -423,11 +437,11 @@ def team_board(
     )
     return {
         "id": root.id,
-        "desktop": db.get(Conversation,session_id).workspace_grants is not None,
+        "desktop": db.get(Conversation, session_id).workspace_grants is not None,
         "status": root.status,
         "members": rows,
         "answer": _delivery(db, root),
-        "files": sorted({f["path"] for f in files if f.get("path")}),
+        "files": sorted(paths),
         "review": review.detail if review else None,
         "error": root.error_code,
     }
@@ -472,13 +486,17 @@ def team_files(
     if not run:
         raise AppError(ErrorCode.NOT_FOUND, "协作尚未开始", status_code=404)
     scope = workspace_driver(db, run.id, run.agent_id)
-    workspace = ManagedWorkspace(scope) if isinstance(scope,str) else scope
+    workspace = ManagedWorkspace(scope) if isinstance(scope, str) else scope
     if path is not None:
-        body=workspace.read(path)
+        body = workspace.read(path)
         try:
-            return {"path": path, "text": body[:262144].decode(),"truncated":len(body)>262144}
+            truncated = len(body) > 262144
+            content = body.decode()
+            if truncated:
+                content = body[:262144].decode(errors="ignore")
+            return {"path": path, "text": content, "truncated": truncated}
         except UnicodeError:
-            return {"path":path,"binary":True,"size":len(body)}
+            return {"path": path, "binary": True, "size": len(body)}
     paths = workspace.paths()
     return {"backend": workspace.backend, "files": paths[:500], "truncated": len(paths) > 500}
 

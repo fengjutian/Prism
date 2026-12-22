@@ -11,6 +11,13 @@ from tests.knowledge.test_memory import CapturingProvider
 URL = "/api/v1/agents/{agent_id}/text-assist"
 
 
+def test_optimize_draft(client, agent, monkeypatch):
+    provider = CapturingProvider([ModelReply(text="optimized")])
+    monkeypatch.setattr(text_assist, "get_model_provider", lambda: provider)
+    response = client.post(_url(agent["id"]), json={"kind": "optimize", "draft": "build todo"})
+    assert response.json() == {"text": "optimized"}
+
+
 def _url(agent_id: str) -> str:
     return URL.format(agent_id=agent_id)
 

@@ -61,6 +61,9 @@ class WorkCheck:
     failed_checks: set[str] = field(default_factory=set)
     corrected: bool = False
     blocked: int = 0
+    receipts: set[str] = field(default_factory=set)
+    failed_deliveries: set[str] = field(default_factory=set)
+    deliveries: dict[str, str] = field(default_factory=dict)
 
     def blocked_reason(self, call: ToolCall) -> str:
         if self.failures.count(signature(call)) >= 3:
@@ -69,11 +72,33 @@ class WorkCheck:
         return ""
 
     def record(self, call: ToolCall, outcome: ToolOutcome) -> None:
-        if outcome.error_code in {"repeated_failure", "user_steering", "capability_exhausted"}:
+        if outcome.error_code in {"repeated_failure", "user_steering", "capability_exhausted", "already_applied"}:
             return
         data = outcome.result if isinstance(outcome.result, dict) else {}
         failed = outcome.status != "succeeded" or data.get("ok") is False or data.get("matched") is False
         key = signature(call)
+        if call.name in {"workspace.managed_run", "workspace.managed_deliver"}:
+            if call.name == "workspace.managed_run":
+                failed |= data.get("status") != "succeeded" or data.get("exit_code") != 0
+                if call.arguments.get("output"):
+                    failed |= data.get("output") != call.arguments["output"]
+            else:
+                artifact = data.get("artifact_id")
+                failed |= not artifact or data.get("download_url") != f"/api/v1/artifacts/{artifact}/download" or not data.get("size")
+            if failed:
+                self.failed_checks.add(key)
+                self.failed_deliveries.add(key)
+            else:
+                self.failed_checks.discard(key)
+                self.failed_deliveries.discard(key)
+                if call.name == "workspace.managed_deliver":
+                    self.deliveries[key] = data["artifact_id"]
+        if not failed and call.id and call.name in {
+            "workspace.managed_write", "workspace.managed_edit", "workspace.managed_deliver",
+            "workspace.managed_run", "spawn_subagent", "spawn_subagents", "local_directory.modify",
+            "local_directory.edit", "local_directory.create", "local_directory.move", "local_directory.mkdir",
+        }:
+            self.receipts.add(f"{call.id}:{key}")
         if failed:
             self.failures.append(key)
         else:

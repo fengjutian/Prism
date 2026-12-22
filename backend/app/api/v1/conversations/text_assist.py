@@ -25,7 +25,7 @@ router = APIRouter(tags=["text-assist"])
 
 
 class TextAssistRequest(BaseModel):
-    kind: Literal["draft", "title"]
+    kind: Literal["draft", "title", "optimize"]
     conversation_id: str | None = None
     draft: str = Field(default="", max_length=16000)
 
@@ -66,6 +66,13 @@ async def suggest_text(
     else:
         source = payload.draft
         task = "Polish the draft in the same language. Preserve intent and facts. Return only the rewritten draft."
+        if payload.kind == "optimize":
+            task = (
+                "Rewrite the user's prompt in their language for an AI assistant. Preserve intent, constraints, "
+                "names and numbers. Organize objectives, inputs, deliverables and testable acceptance criteria. "
+                "Mark missing details as questions instead of inventing requirements. Never expand authority, "
+                "execute the request or supply its answer. Return only the improved prompt."
+            )
     if not source.strip():
         raise AppError(ErrorCode.VALIDATION_ERROR, "Text is required", status_code=422)
     enforce_run_quota(db, principal.key_id)

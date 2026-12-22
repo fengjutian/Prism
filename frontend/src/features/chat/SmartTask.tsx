@@ -2,6 +2,7 @@ import {Button, Input} from "@prism/ui";
 import {useState} from "react";
 import {api} from "../../api";
 import {CanvasEdit, type Fragment} from "./CanvasEdit";
+import {Markdown} from "./messages/markdown";
 import {useChat} from "../../stores/chat";
 import {useWorkspace} from "../../stores/workspace";
 import type {Agent, Conversation, Message} from "../../types";
@@ -220,11 +221,13 @@ export function ChatCanvas({
   close,
   storageKey,
   agent,
+  remote,
 }: {
   messages: Message[];
   close: () => void;
   storageKey?: string;
   agent?: string;
+  remote?: {text: string | null; save: (value: string | null) => void};
 }) {
   const stream = useChat((s) => s.streamText);
   const latest =
@@ -234,7 +237,7 @@ export function ChatCanvas({
       .reverse()
       .find((m) => m.role === "assistant")?.content ||
     "";
-  const [draft, setDraft] = useState<string | null>(() => {
+  const [local, setDraft] = useState<string | null>(() => {
     try {
       return storageKey ? localStorage.getItem(storageKey) : null;
     } catch {
@@ -242,10 +245,16 @@ export function ChatCanvas({
     }
   });
   const [part, select] = useState<Fragment | null>(null);
+  const draft = remote ? remote.text : local;
+  const [markdown, preview] = useState(false);
   const [failed, fail] = useState(false);
   function save(value: string | null) {
     setDraft(value);
     select(null);
+    if (remote) {
+      remote.save(value);
+      return;
+    }
     if (!storageKey) return;
     try {
       if (value === null) localStorage.removeItem(storageKey);
@@ -271,10 +280,15 @@ export function ChatCanvas({
           ? "浏览器保存失败，请复制备份"
           : draft === null
             ? "跟随最新回答，编辑后停止同步"
-            : storageKey
-              ? "编辑已保存在本机浏览器"
-              : "临时编辑，切换会话前请复制"}
+            : remote
+              ? "编辑将自动同步至服务端"
+              : storageKey
+                ? "编辑已保存在本机浏览器"
+                : "临时编辑，切换会话前请复制"}
       </small>
+      <Button size="small" aria-pressed={markdown} onClick={() => preview(!markdown)}>
+        {markdown ? "关闭 Markdown 预览" : "Markdown 实时预览"}
+      </Button>
       <Input.TextArea
         aria-label="画布内容"
         rows={18}
@@ -285,8 +299,19 @@ export function ChatCanvas({
           select(start < end ? {start, end, source: text} : null);
         }}
       />
+      {markdown && (
+        <div className="canvas-markdown">
+          <Markdown content={text} />
+        </div>
+      )}
       <CanvasEdit text={text} part={part} agent={agent} apply={save} />
-      {draft !== null &&
+      {remote && draft !== null && (
+        <Button size="small" onClick={() => save(null)}>
+          跟随最新回答（保留文件）
+        </Button>
+      )}
+      {!remote &&
+        draft !== null &&
         (clearing ? (
           <div className="smart-task">
             <small>清除画布编辑？</small>

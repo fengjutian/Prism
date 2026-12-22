@@ -425,8 +425,9 @@ async def run_script(arguments, grant_key):
     return await run_snapshot(files, arguments["script"])
 
 
-async def run_snapshot(files: dict[str, bytes], script: str):
+async def run_snapshot(files: dict[str, bytes], script: str, *, output: str | None = None):
     import json
+
     if script not in {"build", "check", "test"}:
         raise invalid("不支持的脚本")
     try:
@@ -436,7 +437,7 @@ async def run_snapshot(files: dict[str, bytes], script: str):
     except (ValueError, KeyError, TypeError) as exc:
         raise invalid("所选 package.json 中没有该脚本") from exc
     with tempfile.TemporaryDirectory(dir=settings.executor_workdir or None) as temp:
-        root = Path(temp)
+        root = Path(temp).resolve(strict=True)
         for name, data in files.items():
             dest = root / "project" / name
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -450,7 +451,27 @@ async def run_snapshot(files: dict[str, bytes], script: str):
             workspace_dir=root,
             require_offline=True,
         )
-        return {"status": run.status, "exit_code": run.exit_code, "stdout": run.stdout, "stderr": run.stderr}
+        result = {"status": run.status, "exit_code": run.exit_code, "stdout": run.stdout, "stderr": run.stderr}
+        if output and run.status == "succeeded" and run.exit_code == 0:
+            from app.services.artifacts.service import collect_from_workspace
+            from app.services.tooling.workspace.managed import LIMIT, _path
+
+            expected = root / "output" / _path(output)
+            manifest = [item for item in run.artifacts if item.path == output and 0 <= item.size <= LIMIT]
+            try:
+                if (
+                    not manifest
+                    or expected.resolve(strict=True) != expected.absolute()
+                    or expected.stat().st_nlink != 1
+                ):
+                    raise ValueError
+                collected = collect_from_workspace(root, manifest)
+                if not collected:
+                    raise ValueError
+                result["_output_bytes"] = collected[0].source.read_bytes()
+            except (OSError, ValueError, RuntimeError) as exc:
+                raise invalid("没有找到可安全回写的指定输出文件，请检查 /workspace/output 和文件大小") from exc
+        return result
 
 
 def compare(arguments, store, invocation_id, run_id):

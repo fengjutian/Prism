@@ -100,9 +100,7 @@ def test_ready_branches_execute_concurrently_and_persist_results(client, monkeyp
     with SessionLocal() as session:
         events = list(
             session.scalars(
-                select(WorkflowOutboxEvent).where(
-                    WorkflowOutboxEvent.execution_id == execution["id"]
-                )
+                select(WorkflowOutboxEvent).where(WorkflowOutboxEvent.execution_id == execution["id"])
             ).all()
         )
         assert any(event.event_type == "workflow.node.succeeded" for event in events)
@@ -238,9 +236,7 @@ def test_failed_node_can_be_manually_replayed(client, monkeypatch):
     execution = _run(client, workflow["id"])
     assert _detail(client, execution["id"])["status"] == "failed"
 
-    replay = client.post(
-        f"/api/v1/workflow-executions/{execution['id']}/nodes/work/replay"
-    )
+    replay = client.post(f"/api/v1/workflow-executions/{execution['id']}/nodes/work/replay")
     assert replay.status_code == 200, replay.text
     assert replay.json()["status"] == "succeeded"
     assert replay.json()["node_outputs"]["work"] == {"recovered": True}
@@ -556,6 +552,49 @@ def test_readonly_goal_replays_only_failed_agent(client, agent, monkeypatch):
     assert result.json()["status"] == "succeeded", result.text
     assert calls == ["first", "second", "second"]
     assert client.post(f"/api/v1/workflow-executions/{eid}/nodes/first/replay").status_code == 409
+
+
+def test_goal_repairs_and_checks_before_next_step(client, agent, monkeypatch):
+    from app.services.model_providers.model_gateway import StreamDone
+
+    answers = iter(["first", "REPAIR\nmissing data", "corrected", "PASS\nchecked data", "finished"])
+    calls = []
+
+    class Provider:
+        async def stream(self, *, model, messages, tools=None):
+            calls.append(messages[-1]["content"])
+            yield StreamDone(reply=ModelReply(text=next(answers)))
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", Provider)
+    spec = {
+        "nodes": [
+            {
+                "id": "s1",
+                "kind": "agent",
+                "agent": agent["id"],
+                "prompt": "first step",
+                "stage_review": True,
+                "read_only": True,
+            },
+            {"id": "s2", "kind": "agent", "agent": agent["id"], "prompt": "use {{s1.text}}", "read_only": True},
+        ],
+        "edges": [{"from": "s1", "to": "s2"}],
+    }
+    workflow = _definition(client, spec)
+    detail = _detail(client, _run(client, workflow["id"])["id"])
+    assert detail["status"] == "succeeded", detail
+    assert calls[-1] == "use corrected" and len(calls) == 5
+    assert len(detail["node_outputs"]["s1"]["reviews"]) == 2
+    answers = iter(["first", "BLOCKED\nrequires approval"])
+    calls.clear()
+    detail = _detail(client, _run(client, workflow["id"])["id"])
+    assert detail["status"] == "failed" and len(calls) == 2
+    spec["nodes"][0]["goal_final"] = True
+    workflow = _definition(client, spec)
+    answers = iter(["目标判定：部分达标\nmissing data", "PASS\nlooks good"])
+    calls.clear()
+    detail = _detail(client, _run(client, workflow["id"])["id"])
+    assert detail["status"] == "failed" and len(calls) == 2
 
 
 def test_agent_node_runs_through_the_same_runtime(client, agent, monkeypatch):

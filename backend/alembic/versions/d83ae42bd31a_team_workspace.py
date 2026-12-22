@@ -1,4 +1,5 @@
 """Pin desktop grants to a team conversation."""
+
 import sqlalchemy as sa
 from alembic import op
 

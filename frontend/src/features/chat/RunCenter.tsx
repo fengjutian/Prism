@@ -1,5 +1,5 @@
 import {Button, Disclosure, DisclosureSummary, Tag} from "@prism/ui";
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {api, request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Conversation, Run, RunEvent, ToolInvocation} from "../../types";
@@ -10,6 +10,7 @@ type Gate = {state: "running" | "pausing" | "paused" | "recoverable"};
 export function PauseControl({id, runId}: {id: string; runId: string}) {
   const en = usePreferences().language === "en";
   const [gate, setGate] = useState<Gate["state"]>("running");
+  const attempted = useRef("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const path = `/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}/pause`;
@@ -35,6 +36,15 @@ export function PauseControl({id, runId}: {id: string; runId: string}) {
       abort.abort();
     };
   }, [path, saving, gate, en]);
+  useEffect(() => {
+    if (gate !== "recoverable" || saving || attempted.current === path) return;
+    attempted.current = path;
+    setSaving(true);
+    void request(path.replace(/pause$/, "recover"), {method: "POST"})
+      .then(() => setGate("running"))
+      .catch((e) => setError(String(e)))
+      .finally(() => setSaving(false));
+  }, [gate, path, saving]);
   async function toggle() {
     setSaving(true);
     setError("");
@@ -59,6 +69,7 @@ export function PauseControl({id, runId}: {id: string; runId: string}) {
     <div className="run-watch">
       <small role="status">
         {error ||
+          (saving && gate === "recoverable" && (en ? "Resuming saved work…" : "正在从已保存的步骤恢复…")) ||
           (gate === "recoverable"
             ? en
               ? "Worker stopped after a saved step."

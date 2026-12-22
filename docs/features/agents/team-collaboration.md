@@ -129,13 +129,17 @@ curl -X POST .../policy-rules -d '{"agent_id":"<supervisor>","tool_name":"spawn_
 - 从「发起协作」进入协作面板，可新建或打开最近 20 个会话。面板显示最新一轮的成员回复、共享文件与协调者交付；
 - 没有 `write:agents` 时只读。
 
-## 6. 配置托管工作区
+## 6. 配置团队共享工作区
+
+新建团队会话时选择工作区。默认使用会话托管空间。选择「已授权的桌面目录」时，协调者和所有成员必须已获同一目录的授权。写入会直接修改本机文件，多个会话选择同一目录时能看到彼此的文件。目录授权发生变化后，访问时会重新核验。
+
+两种空间都用相对路径和同一套工具。使用 `workspace.managed_list` 列目录、`workspace.managed_search` 搜索、`workspace.managed_read` 读取、`workspace.managed_write` 写入、`workspace.managed_edit` 替换唯一匹配的文本、`workspace.managed_run` 执行脚本、`workspace.managed_deliver` 生成可下载的产物。二进制文件可使用 Base64 传输。
 
 在工具策略中按职责授权。协调者通常需要派工工具及 `workspace.managed_list`、`workspace.managed_read`。
 撰稿成员可使用 `workspace.managed_write` 创建或覆盖 UTF-8 文件。若智能体绑定了工具白名单，还要在其中加入所需工具。
 发起协作前请查看面板中的派工和写入权限。目录隔离、审批、模型工具绑定仍然有效。
 
-普通会话按租户、调用凭据和智能体隔离。团队按租户、调用凭据、团队及会话隔离，协调者和直属成员共用同一个空间。
+托管模式下，普通会话按租户、调用凭据和智能体隔离。团队按租户、调用凭据、团队及会话隔离，协调者和直属成员共用同一个空间。
 继续同一协作会话可以复用文件。新建会话将得到独立空间。每个文件最多 256 KiB，列举最多返回 500 项。
 建议并行任务各自写入不同路径。同名文件以最后一次写入为准。桌面工作目录不会自动同步到托管存储。
 
@@ -150,7 +154,7 @@ curl -X POST .../policy-rules -d '{"agent_id":"<supervisor>","tool_name":"spawn_
 
 `workspace.managed_run` 需要单独授权，并要求执行器已启用、后端为 Docker 或 gVisor、网络为 none。
 仅复制明确列出的文件到一次性离线沙箱，最多 64 个文件。列表须含 package.json。
-只运行 build、check、test 三种 npm 脚本，沙箱文件不会自动回写。
+只运行 build、check、test 三种 npm 脚本。默认丢弃沙箱文件。需要回写时，例如脚本生成 `/workspace/output/dist/index.html`，传入 `output: "dist/index.html"`。执行成功后仅回写该文件到工作区同名路径。执行前后均核验写权限，需要单独审批的写入不能通过此方式完成。
 
 ## 7. 验收与修改
 

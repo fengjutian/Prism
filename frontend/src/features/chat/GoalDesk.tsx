@@ -57,6 +57,7 @@ export function GoalDesk({
       "",
   );
   const [steps, setSteps] = useState("");
+  const [limit, setLimit] = useState(1);
   const storage = jobsKey(owner, id);
   const [jobs, setJobs] = useState<Job[]>(() => {
     try {
@@ -134,7 +135,7 @@ export function GoalDesk({
     note("已加入草稿，尚未发送");
   }
   async function launch() {
-    const packet = goalSpec(mode, agent, goal, steps, instructions(owner, agent, id), execute);
+    const packet = goalSpec(mode, agent, goal, steps, instructions(owner, agent, id), execute, limit);
     const title = mode + " · " + new Date().toLocaleString();
     const flow = await api.createWorkflowDefinition({
       name: title,
@@ -286,6 +287,24 @@ export function GoalDesk({
           <Button aria-pressed={execute} onClick={() => allow(!execute)}>
             {execute ? "已允许执行，切回只读" : "当前只读，允许执行工具操作"}
           </Button>
+          <div className="chat-tools-nav">
+            <small>每阶段最多修正</small>
+            {[0, 1, 2, 3].map((n) => (
+              <Button
+                key={n}
+                size="small"
+                type={limit === n ? "primary" : "text"}
+                aria-pressed={limit === n}
+                onClick={() => setLimit(n)}
+              >
+                {n} 次
+              </Button>
+            ))}
+          </div>
+          <small>
+            每步由独立只读会话验收。未通过时只修正缺口并复核，遇到阻塞或达到上限即停止。每步最多{" "}
+            {2 + limit * 2} 次智能体运行，工具执行沿用上方权限。
+          </small>
         </>
       )}
       <small>
@@ -337,7 +356,11 @@ export function GoalDesk({
             const state = active?.node_state?.[node];
             const status = String(state?.status ?? (active?.current_node === node ? "running" : "pending"));
             const item = active?.node_outputs?.[node] as
-              | {text?: string; conversation_id?: string}
+              | {
+                  text?: string;
+                  conversation_id?: string;
+                  reviews?: {verdict: string; reason: string; conversation_id: string}[];
+                }
               | undefined;
             return (
               <section key={node} className="chat-tools-row">
@@ -353,6 +376,11 @@ export function GoalDesk({
                     <pre className="run-data">{item.text}</pre>
                   </Disclosure>
                 )}
+                {item?.reviews?.map((r) => (
+                  <p key={r.conversation_id}>
+                    <strong>{r.verdict}</strong> · {r.reason}
+                  </p>
+                ))}
                 {item?.conversation_id && (
                   <Button
                     size="small"

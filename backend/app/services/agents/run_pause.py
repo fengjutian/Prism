@@ -39,6 +39,9 @@ async def pause_boundary(db, state, turn: int, boundary: str) -> None:
         return
     while gate := _pauses.get(channel.task):
         gate.waiting = True
+        if state.run.checkpoint:
+            first, *rest = state.run.checkpoint
+            state.run.checkpoint = [{**first, "_user_paused": True}, *rest]
         state.recorder.event("run.paused", iteration=turn, boundary=boundary)
         # Never hold an open transaction while waiting for the user.
         db.commit()
