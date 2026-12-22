@@ -143,7 +143,7 @@
 .agent-more-card.active .agent-more-item {
   color: var(--accent);
 }
-.agent-more-item > span {
+.agent-more-item > span:has(> strong) {
   display: flex;
   flex: 1;
   flex-direction: column;
