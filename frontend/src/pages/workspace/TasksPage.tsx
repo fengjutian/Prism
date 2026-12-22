@@ -35,34 +35,24 @@ const taskRoles: Record<string, RegExp> = {
   "market-research": /市场调研|市场分析|行业研究|商业分析/,
 };
 
-function capabilityList(label: string, names: string[] | undefined): string {
-  const unique = [...new Set((names ?? []).map((name) => name.trim()).filter(Boolean))];
-  if (!unique.length) return "";
-  const shown = unique.slice(0, 12).join("、");
-  return `${label}：${shown}${unique.length > 12 ? ` 等 ${unique.length} 项` : ""}`;
-}
+const sampleTasks: [RegExp, string][] = [
+  [/心理学家|心理咨询/, "小林准备了很久，却在会上一直没发言。散会后，他又把建议私发给了同事。他当时可能在想什么？请给出两种可能的解释，再写一句同事可以用来了解他想法的开场白。"],
+  [/人类学家/, "社区聚餐时，老住户总坐在一起，新住户往往吃完就走。如果去现场做田野调查，你会关注哪些互动？请列出三个观察重点和两个访谈问题。"],
+  [/测试工程师/, "登录连续失败 5 次后，账号会锁定 15 分钟。请写出测试步骤和预期结果，重点检查次数和时间的边界。"],
+  [/架构师/, "订单系统在高峰期经常因为发送短信超时而下单失败。请设计一个改进方案，说明如何处理重试和重复通知。"],
+  [/前端|全栈/, "搜索框每次输入都会发请求，偶尔会显示上一次搜索的结果。请解释原因，并用 TypeScript 写一个能避免这个问题的示例。"],
+  [/运维|性能优化/, "新版本上线后，接口响应时间从 200 毫秒涨到 2 秒，CPU 占用却没变。你会先查什么？请说明每一步看哪些指标，如何判断下一步。"],
+  [/小说|写作/, "请用第一人称写一个 300 字左右的悬疑故事开头。城市停电三天后，我收到了一条来自自己手机号码的短信。"],
+  [/英语/, "我想用英语请同事把周五的会议改到下周一。请分别写一条聊天消息和一封简短的正式邮件，并解释两种表达的语气差异。"],
+  [/分析师|市场调研/, "一家社区咖啡店想推出早餐套餐。请设计一个为期一周的低成本试卖方案，说明要记录哪些数据，以及如何判断是否值得长期推出。"],
+];
 
-/** 生成每个智能体的自检任务：尽量走它自己的快捷提示与绑定能力，产出可定位的失败信息。 */
 export function agentSelfCheckPrompt(agent: Agent): string {
   const quick = agent.quick_prompts?.find((item) => item.prompt?.trim())?.prompt.trim();
-  const description = agent.description?.trim().replace(/[。.!！?？]+$/, "");
-  const capabilities = [
-    capabilityList("技能", agent.skill_names),
-    capabilityList("工具", agent.tool_names),
-  ].filter(Boolean);
-  const role = description ? `你的角色定位：${description}。` : "按当前配置执行。";
-  const representative = quick
-    ? `代表任务：${quick}`
-    : "代表任务：请围绕你的角色定位，设计并完成一个最小但完整的真实任务。";
-  return [
-    `1. 这是一次智能体自检，不要只给计划。${role}`,
-    `2. ${representative}如果缺少输入或材料，请自行构造一个最小示例并先说明假设，然后继续执行，不要停下来等我补充。`,
-    capabilities.length
-      ? `3. 执行时用你已绑定的能力完成（${capabilities.join("；")}）。实际调用工具和技能，逐个记录调用结果；缺失、未授权或调用失败时记录原文，不要假装成功。`
-      : "3. 执行时用你当前可用的能力完成。实际调用工具和技能，逐个记录调用结果；缺失、未授权或调用失败时记录原文，不要假装成功。",
-    "4. 结果要可核验：给出具体产物或可复现的步骤（文件、命令、数据表、链接等），区分已执行和仅建议的内容。",
-    "5. 完成后按「已执行 / 未完成或缺失 / 发现的错误 / 结论（通过、部分通过、失败）」汇报，并给出修复或补充配置的建议。",
-  ].join("\n");
+  if (quick) return quick;
+
+  return sampleTasks.find(([pattern]) => pattern.test(agent.name))?.[1] ??
+    "请从你最擅长的领域挑一个初学者常遇到的问题，用一个具体例子演示怎么解决，再指出最容易出错的地方。";
 }
 
 function agentConfigKey(agent: Agent): string {
@@ -313,7 +303,7 @@ export function TasksPage() {
         <div className="task-section-head">
           <h2 id="agent-checks-title">智能体自检</h2>
           <p>
-            每个智能体一张自检任务卡：任务按它的技能和快捷提示生成，用于暴露配置缺失、工具调用失败或回答偏离。
+            选一个智能体，用示例任务试试它的回答。你也可以把示例改成自己的问题。
           </p>
         </div>
         {agents.length ? (

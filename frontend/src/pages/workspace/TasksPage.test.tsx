@@ -6,7 +6,7 @@ import {api} from "../../api";
 import {useChat} from "../../stores/chat";
 import {useWorkspace} from "../../stores/workspace";
 import type {Agent} from "../../types";
-import {TasksPage} from "./TasksPage";
+import {agentSelfCheckPrompt, TasksPage} from "./TasksPage";
 
 function stubBrowserApis() {
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
@@ -189,16 +189,17 @@ it("为每个智能体生成自检卡片，在抽屉里查看并开始", async (
     const drawer = document.querySelector<HTMLElement>(".ui-drawer");
     expect(drawer?.textContent).toContain("请写一份本周周报");
     expect(drawer?.textContent).toContain("写作助手");
-    expect(drawer?.textContent).toContain("你的角色定位：写周报和方案");
-    expect(drawer?.textContent).toContain("自行构造一个最小示例");
-    expect(drawer?.textContent).toContain("区分已执行和仅建议的内容");
+    expect(drawer?.querySelector(".task-prompt p")?.textContent).toBe("请写一份本周周报");
+    expect(agentSelfCheckPrompt({...base, name: "心理学家"})).toContain("散会后");
+    expect(agentSelfCheckPrompt(analyst)).toContain("早餐套餐");
+    expect(agentSelfCheckPrompt(base)).toContain("具体例子");
     expect(drawer?.querySelector<HTMLButtonElement>('[aria-label="开始：写作助手 自检"]')?.disabled).toBe(
       false,
     );
     await act(async () => drawer?.querySelector<HTMLElement>('[aria-label="开始：写作助手 自检"]')?.click());
     expect(container.textContent).toBe("对话页");
     expect(useWorkspace.getState().activeAgentId).toBe("writer");
-    expect(useChat.getState().pendingPrompt).toContain("请写一份本周周报");
+    expect(useChat.getState().pendingPrompt).toBe("请写一份本周周报");
     expect(useChat.getState().pendingTaskId).toBe("agent-check:writer");
   } finally {
     act(() => root.unmount());
