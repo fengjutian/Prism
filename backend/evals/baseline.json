@@ -7,10 +7,18 @@
       "prompt": "你好，介绍一下你自己",
       "mock_reply": "你好，我是评测用的 Agent。",
       "expect": {
-        "contains": ["评测用的 Agent"],
-        "not_contains": ["Error", "Traceback"],
+        "contains": [
+          "评测用的 Agent"
+        ],
+        "not_contains": [
+          "Error",
+          "Traceback"
+        ],
         "run_status": "succeeded",
-        "max_tool_calls": 0
+        "max_tool_calls": 0,
+        "reference_answers": [
+          "你好，我是评测用的 Agent。"
+        ]
       }
     },
     {
@@ -18,9 +26,15 @@
       "prompt": "用一句话说明上下文窗口是什么",
       "mock_reply": "上下文窗口是单次请求能携带的历史长度上限。",
       "expect": {
-        "contains": ["上下文窗口", "上限"],
+        "contains": [
+          "上下文窗口",
+          "上限"
+        ],
         "run_status": "succeeded",
-        "max_tool_calls": 0
+        "max_tool_calls": 0,
+        "reference_answers": [
+          "上下文窗口是单次请求能携带的历史长度上限。"
+        ]
       }
     },
     {
@@ -29,7 +43,10 @@
       "mock_reply": "FIXED_OUTPUT_1234",
       "expect": {
         "regex": "^FIXED_OUTPUT_\\d{4}$",
-        "run_status": "succeeded"
+        "run_status": "succeeded",
+        "reference_answers": [
+          "FIXED_OUTPUT_1234"
+        ]
       }
     }
   ]

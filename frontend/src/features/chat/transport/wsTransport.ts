@@ -1,3 +1,4 @@
+import {readCapabilities} from "../../../client/runProgress";
 import {encodeAttachment} from "../../../api";
 import type {StreamHandlers} from "../../../api";
 import {notifyPendingApproval} from "../../../desktop/approvalNotifications";
@@ -46,7 +47,7 @@ export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void 
     if (typeof event.user_message_id === "string") handlers.onStarted?.(runId, event.user_message_id);
     else handlers.onStarted?.(runId);
   } else if (type === "model.turn_started" && typeof event.turn === "number")
-    handlers.onModelTurn?.(event.turn);
+    handlers.onModelTurn?.(event.turn, readCapabilities(event.capabilities));
   else if (type === "delta") handlers.onDelta?.(String(event.text ?? ""));
   else if (type === "reasoning.delta") handlers.onReasoningDelta?.(String(event.text ?? ""));
   else if (type === "tool.call") handlers.onToolCall?.(String(event.tool ?? ""));

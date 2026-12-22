@@ -49,12 +49,52 @@ def test_stream_emits_deltas_then_completed(client, conversation):
 
     assert events[0]["type"] == "run.started"
     assert events[0]["run_id"].startswith("run_")
-    assert events[1] == {"type": "model.turn_started", "turn": 1}
+    assert events[1]["type"] == "model.turn_started" and events[1]["turn"] == 1
+    assert events[1]["capabilities"]["phase"] == "execute"
+    assert events[1]["capabilities"]["calls"] == 0
     assert events[-1]["type"] == "completed"
 
     deltas = [e for e in events if e["type"] == "delta"]
     assert len(deltas) >= 2  # Mock 是分片输出的
     assert "Mock Agent" in "".join(e["text"] for e in deltas)
+
+
+def test_discovery_replans_then_closes_tools(client, conversation, allow_echo, monkeypatch):
+    requests = []
+    invoked = []
+
+    class ProbeProvider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            requests.append((messages[0]["content"], tools))
+            turn = len(requests)
+            if turn <= 2:
+                calls = tuple(
+                    ToolCall(id=f"probe{turn}_{i}", name="agent.explain_tool_access", arguments={"tool_name": f"missing{turn}_{i}"})
+                    for i in range(5 if turn == 1 else 1)
+                )
+                yield StreamDone(reply=ModelReply(tool_calls=calls))
+            else:
+                yield TextDelta(text="可交付大纲")
+                yield StreamDone(reply=ModelReply(text="可交付大纲"))
+
+    async def diagnose(self, **kwargs):
+        invoked.append(kwargs["arguments"]["tool_name"])
+        return ToolCallOutcome(
+            invocation_id="diagnosis", tool_name=kwargs["tool_name"], status="succeeded",
+            allowed=True, reason="", result={"registered": False},
+        )
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", ProbeProvider)
+    monkeypatch.setattr(ToolGateway, "invoke", diagnose)
+    events = stream_events(client, conversation["id"])
+    assert events[-1]["type"] == "completed"
+    assert events[-1]["assistant_message"]["content"] == "可交付大纲"
+    phases = [e["capabilities"]["phase"] for e in events if e["type"] == "model.turn_started"]
+    assert phases == ["execute", "replan", "fallback"]
+    assert len(invoked) == 3
+    assert "echo" in requests[0][0]
+    assert "重新规划" in requests[1][0]
+    assert requests[2][1] is None
 
 
 def test_stream_completed_carries_persisted_messages(client, conversation):

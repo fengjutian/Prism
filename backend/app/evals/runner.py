@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from dataclasses import dataclass, field
@@ -59,6 +60,11 @@ class CaseResult:
     failures: list[str] = field(default_factory=list)
     answer: str = ""
     run_id: str | None = None
+    tool_correct: bool | None = None
+    unsupported_answer: bool | None = None
+    cost_usd: float | None = None
+    latency_ms: float | None = None
+    completed: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -68,6 +74,11 @@ class CaseResult:
             "failures": self.failures,
             "answer": self.answer,
             "run_id": self.run_id,
+            "tool_correct": self.tool_correct,
+            "unsupported_answer": self.unsupported_answer,
+            "cost_usd": self.cost_usd,
+            "latency_ms": self.latency_ms,
+            "completed": self.completed,
         }
 
 
@@ -86,7 +97,21 @@ class SuiteReport:
         return len(self.results) - self.passed
 
     def to_dict(self) -> dict[str, Any]:
+        tools = [r.tool_correct for r in self.results if r.tool_correct is not None]
+        unsupported = [r.unsupported_answer for r in self.results if r.unsupported_answer is not None]
+        costs = [r.cost_usd for r in self.results if r.cost_usd is not None]
+        delays = sorted(r.latency_ms for r in self.results if r.latency_ms is not None)
         return {
+            "task_completion_rate": sum(r.completed for r in self.results) / len(self.results)
+            if self.results
+            else None,
+            "tool_accuracy": sum(tools) / len(tools) if tools else None,
+            "tool_samples": len(tools),
+            "unsupported_answer_rate": sum(unsupported) / len(unsupported) if unsupported else None,
+            "reference_samples": len(unsupported),
+            "known_cost_usd": sum(costs) if costs else None,
+            "priced_samples": len(costs),
+            "p95_latency_ms": delays[math.ceil(0.95 * len(delays)) - 1] if delays else None,
             "suite": self.suite,
             "total": len(self.results),
             "passed": self.passed,
@@ -203,8 +228,45 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
     answer = body["assistant_message"]["content"]
     run = client.get(f"/api/v1/runs/{body['run_id']}").json()
     failures = _evaluate(case, answer=answer, run=run, duration_ms=send_duration_ms)
+    if "status" not in run:
+        failures.append("Missing run details")
+    correct = None
+    if case.expect.tool_results is not None:
+        actual = []
+        offset = 0
+        while True:
+            page = client.get(f"/api/v1/runs/{body['run_id']}/events", params={"offset": offset}).json()
+            events = page["items"]
+            actual.extend(
+                (e["payload"]["tool"], e["payload"]["status"]) for e in events if e["type"] == "tool.result"
+            )
+            offset += len(events)
+            if offset >= page["total"] or not events:
+                break
+        correct = actual == case.expect.tool_results and len(actual) == run.get("tool_calls")
+        if not correct:
+            failures.append(f"Unexpected tool outcomes: {actual}")
+    unsupported = None
+    if case.expect.reference_answers is not None:
+        unsupported = answer.strip() not in {a.strip() for a in case.expect.reference_answers}
+        if unsupported:
+            failures.append("Answer outside closed reference set")
+    cost = None
+    usage = (run.get("prompt_tokens"), run.get("completion_tokens"))
+    if case.usd_per_million and None not in usage:
+        if not all(math.isfinite(x) and x >= 0 for x in case.usd_per_million):
+            raise ValueError("Invalid token prices")
+        cost = sum(n * price for n, price in zip(usage, case.usd_per_million, strict=True)) / 1_000_000
+    cap = case.expect.max_cost_usd
+    if cap is not None and (cost is None or cost > cap):
+        failures.append("Missing usage/pricing or cost exceeds budget")
     return CaseResult(
         name=case.name,
+        completed=run.get("status") == "succeeded" and not failures,
+        tool_correct=correct,
+        unsupported_answer=unsupported,
+        cost_usd=cost,
+        latency_ms=send_duration_ms,
         passed=not failures,
         duration_ms=duration_ms,
         failures=failures,

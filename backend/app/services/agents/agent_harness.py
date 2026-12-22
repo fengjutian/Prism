@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -59,6 +60,7 @@ from app.services.agents.agent_runtime import (
     budget_exhausted_message,
     max_iterations_message,
 )
+from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.run_checkpoint import pause_for_approval
 from app.services.agents.run_context import run_context_breakdown, trim_context
 from app.services.agents.run_finalization import fail_run, finish_run
@@ -123,8 +125,11 @@ class _ModelPort:
     async def _stream(self, *, messages, tools):
         state = self._state
         turn = self._ctx.turn
+        plan = self._ctx.data["plan"]
+        tools = plan.offered(tools) or None
         names = [spec["function"]["name"] for spec in tools or []]
         messages = directory_messages(self._db, state.agent.id, messages, names)
+        messages = plan.guide(messages, names)
         deferred = {spec["function"]["name"] for spec in state.deferred_specs}
         state.recorder.event(
             "model.request",
@@ -141,7 +146,8 @@ class _ModelPort:
             # 事件而保留——token 口径不挂在它上面（多一个字段就会破坏
             # `backend/tests/execution/test_runs.py` 里「各字段之和 == total_chars」的断言）。
             context=run_context_breakdown(state).to_dict(),
-            context_breakdown=context_breakdown(messages, state.tool_specs),
+            context_breakdown=context_breakdown(messages, tools or []),
+            capabilities=self._ctx.data["capabilities"],
             streaming=True,
         )
         reply = ModelReply()
@@ -165,6 +171,14 @@ class _ModelPort:
                         yield ModelReasoningDelta(event.text)
                 elif isinstance(event, StreamDone):
                     reply = event.reply
+                    if plan.phase == "fallback" and reply.tool_calls:
+                        reply = replace(reply, tool_calls=())
+                        if not reply.text:
+                            reply = replace(reply, text="当前工具无法完成剩余步骤。请检查智能体的工具绑定和授权。")
+                            if not self._check_output:
+                                yield ModelDelta(reply.text)
+                            else:
+                                buffered.append(reply.text)
                     if self._check_output and not reply.tool_calls:
                         result = guardrails.check(self._db, reply.text, "output", run_id=state.run_id)
                         if result.blocked:
@@ -244,6 +258,26 @@ class _Hooks(Hooks):
     async def prepare_request(self, ctx: RunContext) -> None:
         # 流式与非流式共用这一个钩子：不会再出现「只有一条路径记得裁剪」。
         trim_context(self._state)
+        plan = ctx.data.setdefault("plan", CapabilityPlan())
+        ctx.data["capabilities"] = plan.snapshot(ctx.tools)
+
+    async def before_tool_call(self, ctx: RunContext, call: HarnessToolCall) -> HarnessOutcome | None:
+        plan = ctx.data["plan"]
+        if not plan.replan_turn or call.name not in DISCOVERY:
+            return None
+        raw = ToolCallOutcome(
+            invocation_id="", tool_name=call.name, status="error", allowed=False,
+            reason="capability_exhausted", error_code="capability_exhausted",
+            error_message="本次能力探测已结束，请使用已提供的工具或直接交付可行部分。",
+        )
+        return HarnessOutcome(
+            status=raw.status, error_code=raw.error_code, error_message=raw.error_message,
+            data={"raw": raw},
+        )
+
+    async def after_tool_call(self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome) -> HarnessOutcome:
+        ctx.data["plan"].observe(ctx.turn, call.name, outcome)
+        return outcome
 
     def budget_exhausted(self, ctx: RunContext) -> BudgetInfo | None:
         state = self._state
@@ -489,7 +523,7 @@ class HarnessRun:
         if isinstance(event, RunStarted):
             return {"type": "run.started", "run_id": event.run_id, "user_message_id": state.user_message.id}
         if isinstance(event, TurnStarted):
-            return {"type": "model.turn_started", "turn": event.turn}
+            return {"type": "model.turn_started", "turn": event.turn, "capabilities": self._ctx.data["capabilities"]}
         if isinstance(event, HarnessDelta):
             return {"type": "delta", "text": event.text}
         if isinstance(event, ReasoningDelta):

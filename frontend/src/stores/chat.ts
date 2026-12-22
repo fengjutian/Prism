@@ -155,7 +155,7 @@ interface ChatState {
   runningAgentIds: string[];
   pendingText: string;
   runStartedAt: number | null;
-  runProgress: {turn: number; tool?: string; status?: string} | null;
+  runProgress: import("../client/runProgress").RunProgress | null;
   streamText: string;
   /** 运行中模型的思考增量：只用于实时展示，运行结束即清空。 */
   streamReasoning: string;
@@ -548,18 +548,24 @@ export const useChat = create<ChatState>((set, get) => ({
         runId = id;
         updateRun({activeRun: {conversationId, id, userMessageId}});
       },
-      onDelta: (chunk) => updateRun({streamText: run.streamText + chunk}),
-      onReasoningDelta: (chunk) => updateRun({streamReasoning: run.streamReasoning + chunk}),
-      onModelTurn: (turn) => updateRun({runProgress: {turn}}),
+      onDelta: (chunk) => updateRun({
+        streamText: run.streamText + chunk,
+        runProgress: run.runProgress && {...run.runProgress, output: "answer"},
+      }),
+      onReasoningDelta: (chunk) => updateRun({
+        streamReasoning: run.streamReasoning + chunk,
+        runProgress: run.runProgress && {...run.runProgress, output: "reasoning"},
+      }),
+      onModelTurn: (turn, capabilities) => updateRun({runProgress: {turn, capabilities}}),
       onToolCall: (tool) =>
         updateRun({
-          runProgress: {turn: run.runProgress?.turn ?? 0, tool},
+          runProgress: {turn: run.runProgress?.turn ?? 0, capabilities: run.runProgress?.capabilities, tool},
           streamTools: [...run.streamTools, tool],
         }),
       onToolResult: (tool, status, result, renderer, error) => {
         updateRun({
           streamTools: [...run.streamTools, `${tool}:${status}`],
-          runProgress: {turn: run.runProgress?.turn ?? 0, tool, status},
+          runProgress: {turn: run.runProgress?.turn ?? 0, capabilities: run.runProgress?.capabilities, tool, status},
           streamToolResults: [
             ...run.streamToolResults,
             {

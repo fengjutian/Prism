@@ -10,6 +10,13 @@ import type {WsSocket} from "./wsClient";
  *    连接异常关闭则**抛错**，交给上层用 SSE 回放把最终结果取回来。
  */
 
+it("forwards the capability snapshot with each turn", () => {
+  const onModelTurn = vi.fn();
+  const capabilities = {phase: "fallback", reason: "denied", offered: 0, calls: 2, probes: 1};
+  dispatchWsEvent({type: "model.turn_started", turn: 3, capabilities}, {onModelTurn});
+  expect(onModelTurn).toHaveBeenCalledWith(3, capabilities);
+});
+
 class FakeSocket implements WsSocket {
   sent: string[] = [];
   closed = false;

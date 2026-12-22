@@ -37,7 +37,7 @@ export interface ChatMessagesProps {
   busy: boolean;
   pendingText: string;
   runStartedAt?: number | null;
-  runProgress?: {turn: number; tool?: string; status?: string} | null;
+  runProgress?: import("../../../client/runProgress").RunProgress | null;
   streamText: string;
   /** 运行中模型的思考增量；有内容时在实时气泡里单独显示。 */
   streamReasoning?: string;
@@ -70,10 +70,28 @@ function ThinkingIndicator({
     activity = progress.status
       ? t("工具 {0} 已返回 · {1}", progress.tool, progress.status)
       : t("正在调用工具 {0}", progress.tool);
+  } else if (progress?.output) {
+    activity = progress.output === "answer" ? t("正在生成回答") : t("正在思考…");
   } else if (progress?.turn) {
     activity = t("第 {0} 轮 · 等待模型响应", progress.turn);
   }
-  return <TypingIndicator content={t("{0} · 已等待 {1}", activity, elapsed)} />;
+  const info = progress?.capabilities;
+  if (!info) return <TypingIndicator content={t("{0} · 已等待 {1}", activity, elapsed)} />;
+  const reason = info.reason === "denied" ? t("工具调用被拒绝")
+    : info.reason === "probe_limit" ? t("已达到探测上限") : t("未找到所需工具");
+  return (
+    <div>
+      <TypingIndicator content={t("{0} · 已运行 {1}", activity, elapsed)} />
+      {info.phase !== "execute" && (
+        <div role="status">
+          {reason} · {info.phase === "replan" ? t("正在重新规划") : t("正在整理可交付内容")}
+        </div>
+      )}
+      <div className="text-muted">
+        {t("本轮提供 {0} 个工具 · 此前调用 {1} 次 · 其中探测 {2} 次", info.offered, info.calls, info.probes)}
+      </div>
+    </div>
+  );
 }
 
 /** 一条待渲染的气泡：历史消息与运行中的临时气泡统一成同一种形状。 */

@@ -279,6 +279,17 @@ describe("对话消息区", () => {
     expect(html).toContain("已等待 1:05");
   });
 
+  it("显示能力探测和重新规划的实际原因", () => {
+    const html = render({
+      busy: true,
+      runStartedAt: Date.now(),
+      runProgress: {turn: 3, capabilities: {phase: "replan", reason: "unavailable", offered: 6, calls: 5, probes: 3}},
+    });
+    expect(html).toContain("正在重新规划");
+    expect(html).toContain("未找到所需工具");
+    expect(html).toContain("本轮提供 6 个工具 · 此前调用 5 次 · 其中探测 3 次");
+  });
+
   it("直接显示运行中的工具和实时日志", () => {
     const html = render({
       busy: true,

@@ -13,6 +13,10 @@ from pydantic import BaseModel, ConfigDict, Field
 class Expect(BaseModel):
     """对一次运行的断言。全部满足才算通过。"""
 
+    model_config = ConfigDict(extra="forbid")
+    tool_results: list[tuple[str, str]] | None = None
+    reference_answers: list[str] | None = Field(default=None, min_length=1)
+    max_cost_usd: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     contains: list[str] = Field(default_factory=list)
     not_contains: list[str] = Field(default_factory=list)
     regex: str | None = None
@@ -50,6 +54,7 @@ class EvalCase(BaseModel):
     # 每个用例独占一个 Agent，可通过策略规则预置授权
     allow_tools: list[str] = Field(default_factory=list)
 
+    usd_per_million: tuple[float, float] | None = None
     expect: Expect = Field(default_factory=Expect)
 
 
@@ -59,4 +64,4 @@ class EvalSuite(BaseModel):
     name: str
     description: str = ""
     tools: list[EvalTool] = Field(default_factory=list)
-    cases: list[EvalCase]
+    cases: list[EvalCase] = Field(min_length=1)

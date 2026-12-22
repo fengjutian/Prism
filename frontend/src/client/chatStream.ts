@@ -1,3 +1,4 @@
+import {readCapabilities, type RunCapabilities} from "./runProgress";
 import {notifyPendingApproval} from "../desktop/approvalNotifications";
 import type {Message} from "../types";
 import {getApiBase} from "./config";
@@ -5,7 +6,7 @@ import {ApiError, authedInit, describeError, tokenStore} from "./transport";
 
 export interface StreamHandlers {
   onStarted?(runId: string, userMessageId?: string): void;
-  onModelTurn?(turn: number): void;
+  onModelTurn?(turn: number, capabilities?: RunCapabilities): void;
   onDelta?(text: string): void;
   /** 模型的增量思考文本；与正文分开显示，不进入最终回答。 */
   onReasoningDelta?(text: string): void;
@@ -47,7 +48,7 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
     if (typeof payload.user_message_id === "string") handlers.onStarted?.(runId, payload.user_message_id);
     else handlers.onStarted?.(runId);
   } else if (event === "model.turn_started" && typeof payload.turn === "number")
-    handlers.onModelTurn?.(payload.turn);
+    handlers.onModelTurn?.(payload.turn, readCapabilities(payload.capabilities));
   else if (event === "delta") handlers.onDelta?.(String(payload.text ?? ""));
   else if (event === "reasoning.delta") handlers.onReasoningDelta?.(String(payload.text ?? ""));
   else if (event === "tool.call") handlers.onToolCall?.(String(payload.tool ?? ""));
