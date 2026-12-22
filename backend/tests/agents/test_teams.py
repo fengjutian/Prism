@@ -246,7 +246,7 @@ def test_delegation_to_a_member_runs_the_child(client, agent, monkeypatch):
     assert client.post(url + "/review", json={"run_id": run_id, "accept": False}).status_code == 422
     assert client.post(url + "/review", json={"run_id": run_id, "accept": True}).status_code == 200
     assert client.get(url).json()["review"]["accept"]
-    other = _team(client, agent, [], name="其他团队").json()
+    other = _team(client, agent, _members((writer, "写")), name="其他团队").json()
     assert client.get(f"/api/v1/teams/{other['id']}/sessions/{session}").status_code == 404
 
 

@@ -255,7 +255,7 @@ async def _build_history_context(
         build_gateway=build_gateway,
     )
     # A covered turn must not consume window space twice. Always keep the current request.
-    covered = min(max(0, conversation.summary_message_count or 0), max(0, len(history)-1)) if summary else 0
+    covered = min(max(0, conversation.summary_message_count or 0), max(0, len(history) - 1)) if summary else 0
     context = build_messages(
         system_prompt, history[covered:], runtime_config.get_setting("context_max_chars"), summary=summary
     )

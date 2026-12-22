@@ -29,13 +29,13 @@ from app.schemas.dto import (
     MessageCreate,
     SendMessageResponse,
 )
+from app.services.agents.chat_control import submit
 from app.services.conversations import attachment_originals
 from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.conversations.dispatcher import conversation_dispatcher
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.runs import record_stream_failure
 from app.services.governance import abac, guardrails
-from app.services.agents.chat_control import submit
 from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.governance.rate_limit import enforce_run_quota
 from app.services.model_providers.model_connection import require_vision_route
@@ -57,8 +57,13 @@ async def steer_message_run(
     conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
     abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
     channel = get_run_hub().get(run_id)
-    if (channel is None or channel.conversation_id != conversation_id
-            or channel.principal_key_id != principal.key_id or channel.task is None or channel.closed):
+    if (
+        channel is None
+        or channel.conversation_id != conversation_id
+        or channel.principal_key_id != principal.key_id
+        or channel.task is None
+        or channel.closed
+    ):
         raise AppError(ErrorCode.NOT_FOUND, "运行已结束或不可用", status_code=404)
     agent = get_or_404(db, Agent, conversation.agent_id, "Agent")
     abac.enforce_agent_use(db, principal, agent=agent)

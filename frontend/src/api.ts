@@ -614,7 +614,7 @@ export const api = {
   ) => request<Team>(`/teams/${encodeURIComponent(id)}`, {method: "PATCH", body: JSON.stringify(data)}),
   deleteTeam: (id: string) => request<void>(`/teams/${encodeURIComponent(id)}`, {method: "DELETE"}),
   runTeam: (id: string, message: string, conversationId?: string) =>
-    request<SendMessageResponse>(`/teams/${encodeURIComponent(id)}/runs`, {
+    request<SendMessageResponse | {approval_id: string; tool: string}>(`/teams/${encodeURIComponent(id)}/runs`, {
       method: "POST",
       body: JSON.stringify({message, conversation_id: conversationId}),
     }),

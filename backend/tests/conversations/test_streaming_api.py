@@ -233,9 +233,9 @@ def test_steer_run_pauses_old_tool_and_delivers_new_instruction(client, conversa
             async with asyncio.timeout(4):
                 while run_id_var.get() not in pending:
                     await asyncio.sleep(0.01)
-            yield StreamDone(reply=ModelReply(
-                text="", tool_calls=(ToolCall(id="old", name="echo", arguments={"text":"old"}),)
-            ))
+            yield StreamDone(
+                reply=ModelReply(text="", tool_calls=(ToolCall(id="old", name="echo", arguments={"text": "old"}),))
+            )
 
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", SteeringProvider)
     cid = conversation["id"]
@@ -243,14 +243,14 @@ def test_steer_run_pauses_old_tool_and_delivers_new_instruction(client, conversa
         response = executor.submit(stream_events, client, cid)
         run_id = started.get(timeout=5)
         path = f"/api/v1/conversations/{cid}/runs/{run_id}/steer"
-        assert client.post(path, json={"text":" "}).status_code == 422
-        result = client.post(path, json={"text":"只列清单"})
+        assert client.post(path, json={"text": " "}).status_code == 422
+        result = client.post(path, json={"text": "只列清单"})
         assert result.status_code == 204, result.text
         events = response.result(timeout=5)
     assert any(e.get("error_code") == "user_steering" for e in events)
     assert events[-1]["assistant_message"]["content"] == "已调整"
     assert "只列清单" in events[-1]["user_message"]["content"]
-    assert client.post(path, json={"text":"迟到"}).status_code == 404
+    assert client.post(path, json={"text": "迟到"}).status_code == 404
     assert run_id not in pending
 
 

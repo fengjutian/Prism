@@ -165,10 +165,12 @@ class _ModelPort:
         buffered_reasoning: list[str] = []
         with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
             events = self._gateway.stream(
-                model=state.agent.model, messages=messages, tools=tools,
+                model=state.agent.model,
+                messages=messages,
+                tools=tools,
                 **({"failover_on_timeout": True} if isinstance(self._gateway, Gateway) else {}),
             )
-            async for event in (buffer_for_review(events) if reviewer else events):
+            async for event in buffer_for_review(events) if reviewer else events:
                 if isinstance(event, TextDelta):
                     if buffer_output:
                         # 输出审核必须先收全再发给客户端：否则违规内容已经流到屏幕上，
@@ -188,17 +190,30 @@ class _ModelPort:
                     if not reply.tool_calls and work.conflicts(reply.text):
                         buffered.clear()
                         buffered_reasoning.clear()
-                        state.recorder.event("run.self_check", iteration=turn, pending_steps=work.open_steps,
-                                             failed_checks=len(work.failed_checks))
-                        if not work.corrected and not fallback and turn < runtime_config.get_setting("max_tool_iterations"):
+                        state.recorder.event(
+                            "run.self_check",
+                            iteration=turn,
+                            pending_steps=work.open_steps,
+                            failed_checks=len(work.failed_checks),
+                        )
+                        if (
+                            not work.corrected
+                            and not fallback
+                            and turn < runtime_config.get_setting("max_tool_iterations")
+                        ):
                             work.corrected = True
                             self._ctx.data["correcting"] = True
                             accumulate_usage(state, reply)
                             state.estimated_tokens += estimate_tokens(messages)
-                            yield ModelDone(_to_harness_reply(replace(reply,text="")))
+                            yield ModelDone(_to_harness_reply(replace(reply, text="")))
                             continue
-                        reply = replace(reply,text=(f"未能确认全部完成。计划未完成 {work.open_steps} 项，"
-                                                   f"尚未通过的检查 {len(work.failed_checks)} 项。"))
+                        reply = replace(
+                            reply,
+                            text=(
+                                f"未能确认全部完成。计划未完成 {work.open_steps} 项，"
+                                f"尚未通过的检查 {len(work.failed_checks)} 项。"
+                            ),
+                        )
                         buffered.append(reply.text)
                     if fallback:
                         # A text-only final turn cannot carry out promised follow-up work.
@@ -365,7 +380,7 @@ class _Hooks(Hooks):
         self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome
     ) -> HarnessOutcome:
         ctx.data["work_check"].record(call, outcome)
-        if outcome.error_code not in {"user_steering","repeated_failure"}:
+        if outcome.error_code not in {"user_steering", "repeated_failure"}:
             ctx.data["plan"].observe(ctx.turn, call.name, outcome)
         return outcome
 
@@ -454,7 +469,11 @@ class _Hooks(Hooks):
         )
         # 只缓存「本轮无工具调用、回答来自模型」的确定性结果。
         # `_finish` 已经提交；缓存写失败不该影响这次已经成功的运行。
-        if not ctx.data.get("steered") and result.tool_calls == 0 and self._runtime._cache_eligible(self._db, self._state):
+        if (
+            not ctx.data.get("steered")
+            and result.tool_calls == 0
+            and self._runtime._cache_eligible(self._db, self._state)
+        ):
             try:
                 semantic_cache.store(
                     self._db,

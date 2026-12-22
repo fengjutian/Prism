@@ -1,4 +1,5 @@
 """Run-local control state. No tool arguments or unmoderated input go into events."""
+
 from __future__ import annotations
 
 import asyncio
@@ -79,7 +80,7 @@ class WorkCheck:
             self.failures = deque((s for s in self.failures if s != key), maxlen=12)
         if call.name == "write_todos" and not failed:
             self.open_steps = sum(t["status"] != "completed" for t in normalize_todos(data.get("todos")))
-        if call.name in {"workspace.smoke_test","workspace.compare_layout","workspace.compare_interaction"}:
+        if call.name in {"workspace.smoke_test", "workspace.compare_layout", "workspace.compare_interaction"}:
             if failed:
                 self.failed_checks.add(key)
             elif data.get("ok") is True or data.get("matched") is True:
@@ -92,15 +93,23 @@ class WorkCheck:
     def conflicts(self, text: str) -> bool:
         if not self.outstanding:
             return False
-        claim = (r"全部完成|全部通过|均已完成|所有[^。\n]{0,40}已完成|"
-                 r"\ball (?:done|tests passed|tasks (?:are )?complete)|everything is complete")
-        return any(not re.search(r"(?:未|尚未|没有|无法确认|不能确认|not |not yet )$",
-                                 text[max(0,m.start()-12):m.start()],re.I)
-                   for m in re.finditer(claim,text,re.I))
+        claim = (
+            r"全部完成|全部通过|均已完成|所有[^。\n]{0,40}已完成|"
+            r"\ball (?:done|tests passed|tasks (?:are )?complete)|everything is complete"
+        )
+        return any(
+            not re.search(
+                r"(?:未|尚未|没有|无法确认|不能确认|not |not yet )$",
+                text[max(0, m.start() - 12) : m.start()],
+                re.I,
+            )
+            for m in re.finditer(claim, text, re.I)
+        )
 
     def instruction(self) -> str:
         if not self.outstanding:
             return ""
-        return (f"运行自检：计划中仍有 {self.open_steps} 项未完成，{len(self.failed_checks)} 项检查未通过。"
-                "根据实际结果继续处理或说明阻塞，不得笼统宣称全部完成。不得为了更新状态重复写入。")
-
+        return (
+            f"运行自检：计划中仍有 {self.open_steps} 项未完成，{len(self.failed_checks)} 项检查未通过。"
+            "根据实际结果继续处理或说明阻塞，不得笼统宣称全部完成。不得为了更新状态重复写入。"
+        )

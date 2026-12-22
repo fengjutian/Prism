@@ -17,6 +17,7 @@ import {
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
+import {TeamBoard} from "./TeamBoard";
 import type {Agent, Team} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
@@ -55,9 +56,6 @@ export function TeamsPanel({
   const [editing, setEditing] = useState<Team | null>(null);
   const [saving, setSaving] = useState(false);
   const [runTarget, setRunTarget] = useState<Team | null>(null);
-  const [runText, setRunText] = useState("");
-  const [running, setRunning] = useState(false);
-  const [answer, setAnswer] = useState<string | null>(null);
   const [draft, setDraft] = useState<TeamForm>({
     name: "",
     description: "",
@@ -196,21 +194,6 @@ export function TeamsPanel({
     }
   }
 
-  async function runTeam() {
-    if (!runTarget) return;
-    setRunning(true);
-    setAnswer(null);
-    try {
-      const result = await api.runTeam(runTarget.id, runText.trim());
-      setAnswer(result.assistant_message.content);
-      setRunText("");
-      message.success(t("协作运行完成。"));
-    } catch (error) {
-      onError(error);
-    } finally {
-      setRunning(false);
-    }
-  }
 
   const agentOptions = agents.map((agent) => ({value: agent.id, label: agent.name}));
 
@@ -257,8 +240,6 @@ export function TeamsPanel({
             disabled={!canManage}
             onClick={() => {
               setRunTarget(team);
-              setAnswer(null);
-              setRunText("");
             }}
           >
             {t("发起协作")}
@@ -465,43 +446,7 @@ export function TeamsPanel({
         </div>
       </Modal>
 
-      <Modal
-        title={t("与「{0}」协作", runTarget?.name ?? "")}
-        open={!!runTarget}
-        onCancel={() => {
-          setRunTarget(null);
-          setAnswer(null);
-        }}
-        footer={null}
-        width={680}
-        destroyOnHidden
-      >
-        <Text as="p" type="secondary">
-          {t(
-            "消息发给协调者 {0}；它会把子任务派给团队成员，再把结果整合回来。",
-            runTarget?.supervisor_name ?? "",
-          )}
-        </Text>
-        <Input.TextArea
-          rows={4}
-          value={runText}
-          onChange={(event) => setRunText(event.target.value)}
-          maxLength={20000}
-          placeholder={t("描述你要完成的任务")}
-        />
-        <Inline style={{marginTop: 12}}>
-          <Button type="primary" loading={running} disabled={!runText.trim()} onClick={() => void runTeam()}>
-            {t("发送")}
-          </Button>
-        </Inline>
-        {answer && (
-          <Card size="small" title={t("协调者回复")} style={{marginTop: 12}}>
-            <Text as="p" style={{whiteSpace: "pre-wrap", marginBottom: 0}}>
-              {answer}
-            </Text>
-          </Card>
-        )}
-      </Modal>
+      {runTarget && <TeamBoard team={runTarget} close={() => setRunTarget(null)} onError={onError} />}
     </div>
   );
 }

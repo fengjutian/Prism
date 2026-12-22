@@ -324,13 +324,18 @@ def test_chat_timeout_switches_to_configured_candidate_before_output(monkeypatch
         {"a": _provider("https://a.example/v1"), "b": _provider("https://b.example/v1")},
         [RouteConfig(match="*", provider="a", fallbacks=[FallbackConfig(provider="b", model="b-model")])],
     )
-    recorder = Recorder(lambda request, index: _status(504) if request.url.host == "a.example" else _ok("recovered"))
+    recorder = Recorder(
+        lambda request, index: _status(504) if request.url.host == "a.example" else _ok("recovered")
+    )
     gateway = Gateway(transport=recorder.transport())
 
     async def collect():
-        return [event async for event in gateway.stream(
-            model="m-1", messages=[{"role": "user", "content": "hi"}], failover_on_timeout=True
-        )]
+        return [
+            event
+            async for event in gateway.stream(
+                model="m-1", messages=[{"role": "user", "content": "hi"}], failover_on_timeout=True
+            )
+        ]
 
     assert _text_of(asyncio.run(collect())) == "recovered"
     assert len(recorder.requests) == 2
