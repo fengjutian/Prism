@@ -1,0 +1,35 @@
+---
+import { ArrowUpRight, Bot, Library, Users, ListChecks, Plug, Database } from 'lucide-react';
+import { guides } from '../guides';
+
+const { en = false, home = false } = Astro.props;
+const i = en ? 1 : 0;
+const icons = { agents: Bot, knowledge: Library, teams: Users, workflows: ListChecks, extensions: Plug, backup: Database };
+---
+<section class:list={['wrap', 'guides', { home }]} id="guides">
+  <span class="kicker">PRISM / GUIDES</span>
+  <h2>{en ? 'Practical guides' : '实战指南'}</h2>
+  <div class="topics">
+    {guides.map(g => {
+      const Icon = icons[g.slug];
+      return (
+        <a href={`${en ? '/en' : ''}/docs/${g.slug}`}>
+          <Icon size={21} aria-hidden="true" />
+          <strong>{g.title[i]}</strong>
+          <ArrowUpRight size={17} aria-hidden="true" />
+          <span>{g.intro[i]}</span>
+        </a>
+      );
+    })}
+  </div>
+</section>
+<style>
+  .guides { padding-top: 42px; scroll-margin-top: 76px; }
+  .home { padding-block: 80px; }
+  h2 { margin: 8px 0 22px; font-size: clamp(26px, 3vw, 36px); }
+  .topics { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); }
+  a { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 22px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--green) 3%, transparent); }
+  a:hover, a:focus-visible { border-color: var(--green); background: color-mix(in srgb, var(--green) 7%, transparent); }
+  a :global(svg) { color: var(--green); }
+  a span { grid-column: 1 / -1; color: var(--muted); font-size: 14px; line-height: 1.7; }
+</style>

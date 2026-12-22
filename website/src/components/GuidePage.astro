@@ -1,0 +1,44 @@
+---
+import DocPageLayout from './DocPageLayout.astro';
+import CodeBlock from './CodeBlock.astro';
+import { guides } from '../guides';
+
+interface Props {
+  guide: typeof guides[number];
+  en?: boolean;
+}
+const { guide, en = false } = Astro.props;
+const i = en ? 1 : 0;
+const sections = guide.steps.map((step, n) => ({ id: `step-${n+1}`, label: step.title[i] }));
+const next = guides[guides.findIndex(g => g.slug === guide.slug) + 1];
+const root = en ? '/en/docs' : '/docs';
+---
+<DocPageLayout
+  lang={en ? 'en' : 'zh'}
+  title={`${guide.title[i]} — Prism`}
+  heading={guide.title[i]}
+  description={guide.intro[i]}
+  intro={guide.intro[i]}
+  active={guide.slug}
+  kicker={`GUIDES / ${guide.slug.toUpperCase()}`}
+  alternate={`${en ? '' : '/en'}/docs/${guide.slug}`}
+  source={`https://github.com/fengjutian/open-agent-os/blob/main/docs/features/${guide.source}.md`}
+  sections={sections}
+>
+  {guide.steps.map((step, n) => (
+    <section id={sections[n].id}>
+      <h2>{step.title[i]}</h2>
+      <p>{step.body[i]}</p>
+      {'sample' in step && <CodeBlock title={step.title[i]} lang={'lang' in step ? step.lang : 'text'} code={step.sample[i] ?? step.sample[0]} />}
+      {n === 0 && 'image' in guide &&
+        <a href={`/screenshots/${guide.image}.png`}>
+          <img src={`/screenshots/${guide.image}.png`} alt={(en ? `Prism ${guide.image} screen` : `Prism ${({ chat:'对话', knowledge:'知识库', approval:'审批' })[guide.image]}界面`)} loading="lazy" />
+        </a>}
+    </section>
+  ))}
+  <p><a href={next ? `${root}/${next.slug}` : `${root}#guides`}>{next ? next.title[i] : (en ? 'All guides' : '全部指南')} →</a></p>
+</DocPageLayout>
+<style>
+  img { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--line); margin: 22px 0; cursor: zoom-in; }
+  section { overflow-wrap: anywhere; }
+</style>

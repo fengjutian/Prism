@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SiteHeader from './SiteHeader.astro';
 import SiteFooter from './SiteFooter.astro';
 import '../styles/docs.css';
+import { guides } from '../guides';
 
 interface SectionLink {
   id: string;
@@ -17,7 +18,7 @@ interface Props {
   intro: string;
   lang?: 'zh' | 'en';
   alternate: string;
-  active: 'architecture' | 'security';
+  active: 'architecture' | 'security' | typeof guides[number]['slug'];
   sections: SectionLink[];
   /** GitHub 上的源文档，作为“权威版本”入口 */
   source?: string;
@@ -88,6 +89,12 @@ const labels = en
         <strong>{labels.onThisPage}</strong>
         {sections.map((section) => (
           <a href={`#${section.id}`} data-section={section.id}>{section.label}</a>
+        ))}
+
+        <strong>{en ? 'Practical guides' : '实战指南'}</strong>
+        {guides.map(g => (
+          <a href={`${docsHref}/${g.slug}`} class:list={[{ 'is-active-page': active === g.slug }]}
+             aria-current={active === g.slug ? 'page' : undefined}>{g.title[en ? 1 : 0]}</a>
         ))}
 
         <strong>{labels.reference}</strong>
