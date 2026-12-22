@@ -1,9 +1,9 @@
-import {useEffect, useState} from "react";
-import {Alert, Button, Card, Select, Spin, Textarea} from "@prism/ui";
+import {type ReactNode, useEffect, useState} from "react";
+import {Alert, Button, Card, Drawer, Select, Spin, Textarea, UnstyledButton} from "@prism/ui";
 import {
-  Activity,
   ArrowRight,
   ChartNoAxesCombined,
+  ChevronRight,
   FileText,
   Images,
   Layers,
@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {useNavigate} from "react-router-dom";
+import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {api} from "../../api";
 import type {TaskTemplate} from "../../api";
 import {useChat} from "../../stores/chat";
@@ -62,6 +63,64 @@ export function agentSelfCheckPrompt(agent: Agent): string {
     "3. 如果遇到缺失技能、工具未授权、凭据缺失、调用报错或结果偏离，记录错误原文和发生环节，不要跳过或伪造结果。",
     "4. 完成后按「已执行 / 未完成或缺失 / 发现的错误 / 结论（通过、部分通过、失败）」四部分汇报。",
   ].join("\n");
+}
+
+type TaskSelection = {kind: "template"; id: string} | {kind: "agent"; id: string};
+
+function budgetItems(template: TaskTemplate): string[] {
+  const {searches, images, video_seconds: seconds} = template.budget;
+  return [
+    searches > 0 ? `搜索 ${searches} 次` : "",
+    images > 0 ? `图片 ${images} 张` : "",
+    seconds > 0 ? `视频 ${seconds} 秒` : "",
+  ].filter((item) => item !== "");
+}
+
+function agentMeta(agent: Agent): string[] {
+  return [
+    agent.model,
+    agent.skill_names?.length ? `技能 ${agent.skill_names.length} 项` : "未绑定技能",
+    agent.tool_names?.length ? `工具 ${agent.tool_names.length} 项` : "",
+  ].filter((item) => item !== "");
+}
+
+function CompactTaskCard({
+  className,
+  icon,
+  iconTask,
+  iconClass,
+  title,
+  description,
+  meta,
+  ariaLabel,
+  onOpen,
+}: {
+  className?: string;
+  icon: ReactNode;
+  iconTask?: string;
+  iconClass?: string;
+  title: string;
+  description: string;
+  meta: string[];
+  ariaLabel: string;
+  onOpen: () => void;
+}) {
+  return (
+    <Card className={`task-template task-compact${className ? ` ${className}` : ""}`}>
+      <div className="task-compact-content">
+        <h3>
+          <span className={`task-icon${iconClass ? ` ${iconClass}` : ""}`} data-task={iconTask}>
+            {icon}
+          </span>
+          <span className="task-compact-title">{title}</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </h3>
+        <p>{description}</p>
+        {!!meta.length && <div className="task-compact-meta">{meta.join(" · ")}</div>}
+      </div>
+      <UnstyledButton className="task-compact-hit" aria-label={ariaLabel} onClick={onOpen} />
+    </Card>
+  );
 }
 
 function recommendAgent(template: TaskTemplate, agents: Agent[]) {
@@ -148,6 +207,7 @@ export function TasksPage() {
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [checkDrafts, setCheckDrafts] = useState<Record<string, string>>({});
+  const [selection, setSelection] = useState<TaskSelection | null>(null);
   const options = agents.map(({id, name}) => ({value: id, label: name}));
   const handleError = useUi((state) => state.handle);
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
@@ -181,11 +241,27 @@ export function TasksPage() {
     navigate("/chat");
   };
 
+  const selectedTemplate =
+    selection?.kind === "template" ? templates.find((item) => item.id === selection.id) : undefined;
+  const selectedAgent =
+    selection?.kind === "agent" ? agents.find((item) => item.id === selection.id) : undefined;
+  const selectedTemplateAgent = selectedTemplate
+    ? choices[selectedTemplate.id]
+      ? agents.find((item) => item.id === choices[selectedTemplate.id])
+      : recommendAgent(selectedTemplate, agents)
+    : undefined;
+  const selectedTemplatePrompt = selectedTemplate
+    ? (drafts[selectedTemplate.id] ?? selectedTemplate.prompt)
+    : "";
+  const selectedTemplateBudget = selectedTemplate ? budgetItems(selectedTemplate) : [];
+  const selectedCheckOriginal = selectedAgent ? agentSelfCheckPrompt(selectedAgent) : "";
+  const selectedCheckPrompt = selectedAgent ? (checkDrafts[selectedAgent.id] ?? selectedCheckOriginal) : "";
+
   return (
     <div className="workspace-page tasks-page">
       <header>
         <h2>任务</h2>
-        <p>为每个智能体发起自检，或从模板开始一个通用任务。点击「开始任务」后，在对话框确认并发送。</p>
+        <p>为每个智能体发起自检，或从模板开始一个通用任务。点击卡片查看详情，在抽屉中开始任务。</p>
       </header>
       <section className="task-section" aria-labelledby="agent-checks-title">
         <div className="task-section-head">
@@ -196,46 +272,19 @@ export function TasksPage() {
         </div>
         {agents.length ? (
           <div className="task-grid">
-            {agents.map((agent) => {
-              const original = agentSelfCheckPrompt(agent);
-              const prompt = checkDrafts[agent.id] ?? original;
-              const title = `${agent.name} 自检`;
-              return (
-                <Card key={agent.id} className="task-template task-agent-check">
-                  <h3>
-                    <span className="task-icon task-check-icon">
-                      <Activity size={21} aria-hidden="true" />
-                    </span>
-                    {agent.name}
-                  </h3>
-                  <p>{agent.description || "按当前配置完成一次代表任务，暴露缺失能力或执行问题。"}</p>
-                  <TaskContent
-                    title={title}
-                    prompt={prompt}
-                    original={original}
-                    onChange={(value) => setCheckDrafts((current) => ({...current, [agent.id]: value}))}
-                  />
-                  <div className="task-meta">
-                    <span>模型</span>
-                    <span>{agent.model}</span>
-                    <span>
-                      {agent.skill_names?.length ? `技能 ${agent.skill_names.length} 项` : "未绑定技能"}
-                    </span>
-                    {!!agent.tool_names?.length && <span>工具 {agent.tool_names.length} 项</span>}
-                  </div>
-                  <Button
-                    type="primary"
-                    className="task-start"
-                    aria-label={`开始：${title}`}
-                    disabled={!prompt.trim()}
-                    onClick={() => start(agent, prompt, `agent-check:${agent.id}`)}
-                  >
-                    开始任务
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </Button>
-                </Card>
-              );
-            })}
+            {agents.map((agent) => (
+              <CompactTaskCard
+                key={agent.id}
+                className="task-agent-check"
+                icon={<AgentAvatar agent={agent} size={32} shape="square" />}
+                iconClass="task-avatar"
+                title={agent.name}
+                description={agent.description || "按当前配置完成一次代表任务，暴露缺失能力或执行问题。"}
+                meta={agentMeta(agent)}
+                ariaLabel={`打开任务：${agent.name} 自检`}
+                onOpen={() => setSelection({kind: "agent", id: agent.id})}
+              />
+            ))}
           </div>
         ) : (
           <p>暂无可用智能体。</p>
@@ -256,67 +305,102 @@ export function TasksPage() {
           <div className="task-grid">
             {templates.map((template) => {
               const Icon = taskIcons[template.id] ?? Layers;
-              const prompt = drafts[template.id] ?? template.prompt;
-              const selected = choices[template.id];
-              const agent = selected
-                ? agents.find((item) => item.id === selected)
-                : recommendAgent(template, agents);
-              const {searches, images, video_seconds: seconds} = template.budget;
-              const budget = [
-                searches > 0 && `搜索 ${searches} 次`,
-                images > 0 && `图片 ${images} 张`,
-                seconds > 0 && `视频 ${seconds} 秒`,
-              ].filter((item) => item !== false);
               return (
-                <Card key={template.id} className="task-template">
-                  <h3>
-                    <span className="task-icon" data-task={template.id}>
-                      <Icon size={21} aria-hidden="true" />
-                    </span>
-                    {template.title}
-                  </h3>
-                  <p>{template.description}</p>
-                  <TaskContent
-                    title={template.title}
-                    prompt={prompt}
-                    original={template.prompt}
-                    onChange={(value) => setDrafts((current) => ({...current, [template.id]: value}))}
-                  />
-                  <div className="task-budget">
-                    <span>建议预算</span>
-                    {budget.length ? (
-                      budget.map((item) => <span key={item}>{item}</span>)
-                    ) : (
-                      <span>无需搜索或生成图像、视频</span>
-                    )}
-                  </div>
-                  <div className="task-assignee">
-                    <span>执行智能体</span>
-                    <Select
-                      label={`${template.title}的执行智能体`}
-                      options={options}
-                      value={agent?.id ?? ""}
-                      placeholder={agents.length ? "请选择智能体" : "暂无可用智能体"}
-                      disabled={!agents.length}
-                      onChange={(id: string) => setChoices((current) => ({...current, [template.id]: id}))}
-                    />
-                  </div>
-                  <Button
-                    type="primary"
-                    className="task-start"
-                    aria-label={`开始：${template.title}`}
-                    disabled={!agent || !prompt.trim()}
-                    onClick={() => agent && start(agent, prompt, template.id)}
-                  >
-                    开始任务
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </Button>
-                </Card>
+                <CompactTaskCard
+                  key={template.id}
+                  icon={<Icon size={18} aria-hidden="true" />}
+                  iconTask={template.id}
+                  title={template.title}
+                  description={template.description}
+                  meta={budgetItems(template)}
+                  ariaLabel={`打开任务：${template.title}`}
+                  onOpen={() => setSelection({kind: "template", id: template.id})}
+                />
               );
             })}
           </div>
         )}
       </section>
+      <Drawer
+        open={selection !== null}
+        title={selectedAgent?.name ?? selectedTemplate?.title ?? "任务详情"}
+        width="min(560px, 100vw)"
+        onClose={() => setSelection(null)}
+      >
+        {selectedAgent ? (
+          <div className="task-drawer">
+            <p>{selectedAgent.description || "按当前配置完成一次代表任务，暴露缺失能力或执行问题。"}</p>
+            <TaskContent
+              title={`${selectedAgent.name} 自检`}
+              prompt={selectedCheckPrompt}
+              original={selectedCheckOriginal}
+              onChange={(value) => setCheckDrafts((current) => ({...current, [selectedAgent.id]: value}))}
+            />
+            <div className="task-meta">
+              <span>模型</span>
+              <span>{selectedAgent.model}</span>
+              <span>
+                {selectedAgent.skill_names?.length
+                  ? `技能 ${selectedAgent.skill_names.length} 项`
+                  : "未绑定技能"}
+              </span>
+              {!!selectedAgent.tool_names?.length && <span>工具 {selectedAgent.tool_names.length} 项</span>}
+            </div>
+            <Button
+              type="primary"
+              className="task-start"
+              aria-label={`开始：${selectedAgent.name} 自检`}
+              disabled={!selectedCheckPrompt.trim()}
+              onClick={() => start(selectedAgent, selectedCheckPrompt, `agent-check:${selectedAgent.id}`)}
+            >
+              开始任务
+              <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+          </div>
+        ) : selectedTemplate ? (
+          <div className="task-drawer">
+            <p>{selectedTemplate.description}</p>
+            <TaskContent
+              title={selectedTemplate.title}
+              prompt={selectedTemplatePrompt}
+              original={selectedTemplate.prompt}
+              onChange={(value) => setDrafts((current) => ({...current, [selectedTemplate.id]: value}))}
+            />
+            <div className="task-budget">
+              <span>建议预算</span>
+              {selectedTemplateBudget.length ? (
+                selectedTemplateBudget.map((item) => <span key={item}>{item}</span>)
+              ) : (
+                <span>无需搜索或生成图像、视频</span>
+              )}
+            </div>
+            <div className="task-assignee">
+              <span>执行智能体</span>
+              <Select
+                label={`${selectedTemplate.title}的执行智能体`}
+                options={options}
+                value={selectedTemplateAgent?.id ?? ""}
+                placeholder={agents.length ? "请选择智能体" : "暂无可用智能体"}
+                disabled={!agents.length}
+                onChange={(id: string) => setChoices((current) => ({...current, [selectedTemplate.id]: id}))}
+              />
+            </div>
+            <Button
+              type="primary"
+              className="task-start"
+              aria-label={`开始：${selectedTemplate.title}`}
+              disabled={!selectedTemplateAgent || !selectedTemplatePrompt.trim()}
+              onClick={() =>
+                selectedTemplateAgent &&
+                start(selectedTemplateAgent, selectedTemplatePrompt, selectedTemplate.id)
+              }
+            >
+              开始任务
+              <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+          </div>
+        ) : null}
+      </Drawer>
     </div>
   );
 }

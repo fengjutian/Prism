@@ -8,8 +8,21 @@ import {useWorkspace} from "../../stores/workspace";
 import type {Agent} from "../../types";
 import {TasksPage} from "./TasksPage";
 
-it("仅显示非零预算并将所选任务带入对话", async () => {
+function stubBrowserApis() {
+  vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+}
+
+it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  stubBrowserApis();
   const container = document.createElement("div");
   const root = createRoot(container);
   const template = {
@@ -39,7 +52,13 @@ it("仅显示非零预算并将所选任务带入对话", async () => {
   vi.spyOn(api, "taskTemplates").mockResolvedValue({
     items: [
       template,
-      {...template, id: "write-document", title: "写文档", skills: ["document-authoring"]},
+      {
+        ...template,
+        id: "write-document",
+        title: "写文档",
+        skills: ["document-authoring"],
+        budget: {searches: 0, images: 0, video_seconds: 0},
+      },
       {
         ...template,
         id: "make-deck",
@@ -61,32 +80,42 @@ it("仅显示非零预算并将所选任务带入对话", async () => {
       );
     });
     const templateCards = ".task-template:not(.task-agent-check)";
-    expect(container.querySelector(`${templateCards} .task-prompt p`)?.textContent).toBe(template.prompt);
-    expect(container.querySelectorAll(`${templateCards} .task-prompt`)).toHaveLength(3);
+    expect(container.querySelectorAll(templateCards)).toHaveLength(3);
+    expect(container.querySelectorAll(".task-agent-check")).toHaveLength(3);
     expect(container.textContent).toContain("搜索 12 次");
     expect(container.textContent).toContain("图片 2 张");
     expect(container.textContent).not.toContain("视频 0 秒");
-    expect(container.querySelector('[aria-label="写文档的执行智能体"]')?.textContent).toContain("写作助手");
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="开始：做 PPT"]')?.disabled).toBe(true);
-    expect(useWorkspace.getState().activeAgentId).toBe("psych");
-    expect(container.querySelectorAll(`${templateCards} .task-prompt li`)).toHaveLength(3);
+    expect(container.querySelector(".task-prompt")).toBeNull();
+    expect(container.querySelector('[aria-label="开始：做 PPT"]')).toBeNull();
+
+    await act(async () => container.querySelector<HTMLElement>('[aria-label="打开任务：市场调研"]')?.click());
+    const drawer = document.querySelector<HTMLElement>(".ui-drawer");
+    expect(drawer).not.toBeNull();
+    expect(drawer?.textContent).toContain("请调研市场");
+    expect(drawer?.textContent).toContain("搜索 12 次");
+    expect(drawer?.textContent).toContain("图片 2 张");
+    expect(drawer?.textContent).not.toContain("视频 0 秒");
+    expect(drawer?.querySelector('[aria-label="市场调研的执行智能体"]')?.textContent).toContain("分析师");
+    expect(drawer?.querySelector<HTMLButtonElement>('[aria-label="开始：市场调研"]')?.disabled).toBe(false);
+
     await act(async () =>
-      container.querySelector<HTMLElement>('[aria-label="编辑任务内容：市场调研"]')?.click(),
+      drawer?.querySelector<HTMLElement>('[aria-label="编辑任务内容：市场调研"]')?.click(),
     );
-    const editor = container.querySelector<HTMLTextAreaElement>("textarea")!;
+    const editor = drawer?.querySelector<HTMLTextAreaElement>("textarea");
+    if (!editor) throw new Error("任务编辑器未打开");
     const edit = (value: string) =>
       act(() => {
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(editor, value);
         editor.dispatchEvent(new Event("input", {bubbles: true}));
       });
     await edit(" ");
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="开始：市场调研"]')?.disabled).toBe(true);
-    await act(async () => container.querySelector<HTMLElement>('[aria-label="恢复模板：市场调研"]')?.click());
+    expect(drawer?.querySelector<HTMLButtonElement>('[aria-label="开始：市场调研"]')?.disabled).toBe(true);
+    await act(async () => drawer?.querySelector<HTMLElement>('[aria-label="恢复模板：市场调研"]')?.click());
     expect(editor.value).toBe(template.prompt);
     await edit("比较三家竞品");
-    await act(async () => container.querySelector<HTMLElement>('[aria-label="完成编辑：市场调研"]')?.click());
-    expect(container.querySelector(".task-prompt p")?.textContent).toBe("比较三家竞品");
-    await act(async () => container.querySelector<HTMLElement>('[aria-label="开始：市场调研"]')?.click());
+    await act(async () => drawer?.querySelector<HTMLElement>('[aria-label="完成编辑：市场调研"]')?.click());
+    expect(drawer?.querySelector(".task-prompt p")?.textContent).toBe("比较三家竞品");
+    await act(async () => drawer?.querySelector<HTMLElement>('[aria-label="开始：市场调研"]')?.click());
     expect(container.textContent).toBe("对话页");
     expect(useWorkspace.getState().activeAgentId).toBe("research");
     expect(useChat.getState()).toMatchObject({pendingTaskId: template.id, pendingPrompt: "比较三家竞品"});
@@ -99,8 +128,9 @@ it("仅显示非零预算并将所选任务带入对话", async () => {
   }
 });
 
-it("为每个智能体生成自检任务并可一键开始", async () => {
+it("为每个智能体生成自检卡片，在抽屉里查看并开始", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  stubBrowserApis();
   const container = document.createElement("div");
   const root = createRoot(container);
   const previous = useChat.getState();
@@ -147,16 +177,22 @@ it("为每个智能体生成自检任务并可一键开始", async () => {
     });
     const cards = container.querySelectorAll(".task-agent-check");
     expect(cards).toHaveLength(2);
-    expect(cards[0].textContent).toContain("请写一份本周周报");
-    expect(cards[1].textContent).toContain("技能：market-research");
-    expect(cards[1].textContent).toContain("工具：web_search");
+    expect(cards[0].textContent).toContain("写作助手");
+    expect(cards[0].textContent).toContain("技能 1 项");
+    expect(cards[1].textContent).toContain("工具 1 项");
     expect(container.textContent).toContain("暂无可用的任务模板。");
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="开始：分析师 自检"]')?.disabled).toBe(
+    expect(container.querySelector(".task-prompt")).toBeNull();
+
+    await act(async () =>
+      container.querySelector<HTMLElement>('[aria-label="打开任务：写作助手 自检"]')?.click(),
+    );
+    const drawer = document.querySelector<HTMLElement>(".ui-drawer");
+    expect(drawer?.textContent).toContain("请写一份本周周报");
+    expect(drawer?.textContent).toContain("写作助手");
+    expect(drawer?.querySelector<HTMLButtonElement>('[aria-label="开始：写作助手 自检"]')?.disabled).toBe(
       false,
     );
-    await act(async () =>
-      container.querySelector<HTMLElement>('[aria-label="开始：写作助手 自检"]')?.click(),
-    );
+    await act(async () => drawer?.querySelector<HTMLElement>('[aria-label="开始：写作助手 自检"]')?.click());
     expect(container.textContent).toBe("对话页");
     expect(useWorkspace.getState().activeAgentId).toBe("writer");
     expect(useChat.getState().pendingPrompt).toContain("请写一份本周周报");
