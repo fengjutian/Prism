@@ -6,8 +6,8 @@ import logging
 
 from app.core.config import settings
 from app.core.tenancy import current_tenant
-from app.services.grounding.checks import risk_level,validate_claims
 from app.evals.evidence_review import EvidenceReview, review_answer
+from app.services.grounding.checks import risk_level, validate_claims
 
 logger = logging.getLogger(__name__)
 ABSTAIN = "现有资料不足以核实回答，请补充可靠来源或联系人工确认。"
@@ -31,28 +31,39 @@ async def buffer_for_review(events):
 
 
 async def verify_response(gateway, state, model: str, draft: str) -> str:
-    minimum=settings.grounding_minimum.get(current_tenant(),{}).get(state.agent.id,0)
-    risk=risk_level(state.user_content,draft,minimum)
-    attempts=[]
+    minimum = settings.grounding_minimum.get(current_tenant(), {}).get(state.agent.id, 0)
+    risk = risk_level(state.user_content, draft, minimum)
+    attempts = []
+
     def record(outcome):
-        checks=attempts[-1] if attempts else []
-        supported=[c for c in checks if c["verdict"]=="supported"]
-        state.verification={"outcome":outcome,"risk":f"L{risk}","attempts":len(attempts),
-            "checked":len(checks),"supported":len(supported),
-            "sources":sorted({c["label"] for c in supported})}
-        state.recorder.event("knowledge.verification",**state.verification,model=model,
-            rounds=attempts,tools=state.tool_receipts)
+        checks = attempts[-1] if attempts else []
+        supported = [c for c in checks if c["verdict"] == "supported"]
+        state.verification = {
+            "outcome": outcome,
+            "risk": f"L{risk}",
+            "attempts": len(attempts),
+            "checked": len(checks),
+            "supported": len(supported),
+            "sources": sorted({c["label"] for c in supported}),
+        }
+        state.recorder.event(
+            "knowledge.verification", **state.verification, model=model, rounds=attempts, tools=state.tool_receipts
+        )
 
     if not state.review_evidence or not draft.strip():
         record("missing_evidence")
         return ABSTAIN
     try:
-        review = EvidenceReview(model=model, sources=list(state.review_evidence.values()),question=state.user_content)
+        review = EvidenceReview(
+            model=model, sources=list(state.review_evidence.values()), question=state.user_content
+        )
         async with asyncio.timeout(60):
             for attempt in range(2):
-                risk=max(risk,risk_level(state.user_content,draft,minimum))
+                risk = max(risk, risk_level(state.user_content, draft, minimum))
                 verdicts = await review_answer(draft, review, gateway=gateway)
-                checks,rendered=validate_claims(draft,verdicts,state.review_evidence,state.tool_receipts,risk)
+                checks, rendered = validate_claims(
+                    draft, verdicts, state.review_evidence, state.tool_receipts, risk
+                )
                 attempts.append(checks)
                 if checks and all(v["verdict"] == "supported" for v in checks):
                     record("corrected" if attempt else "verified")
@@ -76,7 +87,8 @@ async def verify_response(gateway, state, model: str, draft: str) -> str:
                                         "question": state.user_content,
                                         "draft": draft,
                                         "evidence": state.review_evidence,
-                                        "verdicts": verdicts,"checks":checks,
+                                        "verdicts": verdicts,
+                                        "checks": checks,
                                     },
                                     ensure_ascii=False,
                                 ),

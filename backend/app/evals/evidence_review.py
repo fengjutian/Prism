@@ -5,20 +5,20 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from app.services.grounding.checks import numbers, split_claims
 
-from app.services.grounding.checks import split_claims,numbers
 
 class EvidenceReview(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model: str = Field(min_length=1)
-    question: str=""
+    question: str = ""
     sources: list[str] = Field(min_length=1, max_length=30)
 
 
 class Verdict(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     sentence: int
-    verdict: Literal["supported", "contradicted", "unsupported","unverifiable"]
+    verdict: Literal["supported", "contradicted", "unsupported", "unverifiable"]
     source: int | None
     quote: str
 
@@ -48,7 +48,10 @@ async def review_answer(answer: str, review: EvidenceReview, *, gateway=None):
             },
             {
                 "role": "user",
-                "content": json.dumps({"sentences": sentences, "sources": review.sources,"question":review.question}, ensure_ascii=False),
+                "content": json.dumps(
+                    {"sentences": sentences, "sources": review.sources, "question": review.question},
+                    ensure_ascii=False,
+                ),
             },
         ],
     )
@@ -56,13 +59,13 @@ async def review_answer(answer: str, review: EvidenceReview, *, gateway=None):
     if [r.sentence for r in results] != list(range(len(sentences))):
         raise ValueError("Incomplete evidence review")
     for r in results:
-        if r.verdict in {"supported","contradicted"} and (
+        if r.verdict in {"supported", "contradicted"} and (
             r.source is None
             or not 0 <= r.source < len(review.sources)
             or not r.quote.strip()
             or r.quote not in review.sources[r.source]
         ):
             raise ValueError("Unverified quote")
-        if r.verdict=="supported" and numbers(sentences[r.sentence])-numbers(r.quote):
-            r.verdict="unsupported"
+        if r.verdict == "supported" and numbers(sentences[r.sentence]) - numbers(r.quote):
+            r.verdict = "unsupported"
     return [r.model_dump() for r in results]
