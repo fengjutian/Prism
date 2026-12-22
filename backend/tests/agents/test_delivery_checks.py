@@ -9,6 +9,23 @@ from tests.agents.test_agent_tool_loop import ScriptedProvider, _use
 from tests.tooling.test_workspace_actions import project as project
 
 
+def test_managed_repair():
+    ctx = Obj(data={},turn=1)
+    recorder = Obj(event=lambda *a,**k: None)
+    state = Obj(run=Obj(chat_controls={}),user_message=Obj(content="运行测试"),recorder=recorder)
+    checks.initialize(state,ctx,[checks.MANAGED])
+    original = ToolCall(id="initial", name=checks.MANAGED,arguments={"script":"test","files":["package.json","a.js"]})
+    checks.record(ctx,original,Obj(result={"exit_code":1},error_code=None),True,recorder)
+    assert checks.needs_repair(ctx)
+    checks.record(ctx,Obj(name="workspace.managed_edit"),Obj(result={}),False,recorder)
+    retry = checks.next_check(ctx,[checks.MANAGED])
+    assert retry.name==checks.MANAGED and retry.arguments==original.arguments
+    checks.record(ctx,retry,Obj(result={"exit_code":0}),False,recorder)
+    assert ctx.data["delivery"]["result"]=="passed"
+    assert not checks.needs_repair(ctx)
+    assert checks.next_check(ctx,[checks.MANAGED]) is None
+
+
 def test_autocheck_limits_and_authorization():
     ctx = Obj(data={},turn=1)
     recorder = Obj(event=lambda *a,**k: None)
@@ -33,6 +50,7 @@ def test_autocheck_gateway(client,agent,monkeypatch,project):
         ensure_local_directory_tool(db)
         db.commit()
     url=f"/api/v1/agents/{agent['id']}"
+    assert client.post("/api/v1/policy-rules",json={"agent_id":agent["id"],"tool_name":checks.SCRIPT,"effect":"allow","priority":100}).is_success
     assert client.patch(url,json={"local_directory_access":"edit"}).is_success
     cid=client.post(url+"/conversations",json={"title":"project","mode":"craft"}).json()["id"]
     path="/api/v1/conversations/"+cid
@@ -51,7 +69,9 @@ def test_autocheck_gateway(client,agent,monkeypatch,project):
     ])
     _use(monkeypatch,provider)
     response=client.post(path+"/messages",json={"content":"开发 test.js 并运行测试"})
-    assert response.is_success,response.text
+    if not response.is_success:
+        details=[(any(t["function"]["name"]==checks.SCRIPT for t in (row["tools"] or [])), str(row["messages"][-1])[:360]) for row in provider.calls]
+        raise AssertionError((seen,details))
     assert seen==["ok"],str(provider.calls[-1]["messages"][-2:])[:600]
     run_id=client.get("/api/v1/runs",params={"conversation_id":cid}).json()["items"][0]["id"]
     events=client.get("/api/v1/runs/"+run_id+"/events").json()["items"]

@@ -273,9 +273,75 @@ def test_async_team(client, agent, monkeypatch):
     assert any(e["type"] == "team.callback" for e in events)
     assert len(provider.calls) == 3 and all("采用短句" in str(call[0]) for call in provider.calls)
     assert "成员正文" in str(provider.calls[-1])
+    stream = client.get(path+"/events")
+    assert stream.headers["content-type"].startswith("text/event-stream")
+    assert "event: board" in stream.text and "成员正文" in stream.text
+    review=client.post(path+"/review",json={"run_id":board["id"],"accept":True,"note":"保持短句"})
+    assert review.json()["memory_saved"]
+    memory=client.get(base+"/preferences").json()["memory"]
+    assert "采用短句" in memory and "保持短句" in memory and "成员正文" not in memory
     other = _team(client, agent, _members((writer, "撰写")), "独立团队").json()
     assert not client.get(f"/api/v1/teams/{other['id']}/preferences").json()["memory"]
     assert not client.put(base + "/preferences", json={"memory": ""}).json()["memory"]
+
+
+def test_changed_call_id(client,agent,monkeypatch):
+    writer = _agent(client, "只派一次")
+    team = _team(client, agent, _members((writer, "写"))).json()
+    _register_spawn_tool(client)
+    _allow_spawn(client, agent["id"])
+    provider=ScriptedProvider([_delegate(writer["id"]),ModelReply(text="作品"),
+                               _delegate(writer["id"],call_id="changed"),ModelReply(text="收尾")])
+    _use(monkeypatch,provider)
+    base=f"/api/v1/teams/{team['id']}"
+    sid=client.post(base+"/sessions").json()["id"]
+    result=client.post(base+"/runs",json={"conversation_id":sid,"message":"开始"})
+    assert result.status_code==200,result.text
+    board=client.get(base+"/sessions/"+sid).json()
+    assert len(board["members"])==1
+    assert board["answer"]=="收尾"
+    assert "作品" in str(provider.calls[-1][-1])
+
+
+def test_queue_resume(client,agent,monkeypatch):
+    import asyncio
+    from app.db.session import SessionLocal
+    from app.models.entities import TeamJob
+    from app.services.agents import team_jobs
+
+    writer=_agent(client,"后台成员")
+    team=_team(client,agent,_members((writer,"写"))).json()
+    base=f"/api/v1/teams/{team['id']}/sessions"
+    provider=ScriptedProvider([ModelReply(text="第一轮"),ModelReply(text="恢复成功")])
+    _use(monkeypatch,provider)
+    sid=client.post(base).json()["id"]
+    path=base+"/"+sid
+    assert client.post(path+"/dispatch",json={"message":"测试"}).status_code==202
+    import time
+    for _ in range(100):
+        if sid not in team_jobs.jobs:
+            break
+        time.sleep(0.02)
+    with SessionLocal() as db:
+        row=db.get(TeamJob,sid)
+        assert row.status=="succeeded"
+        row.run_id="run_queue_test"
+        row.status="queued"
+        row.pid=9876543
+        row.message="第二轮"
+        db.commit()
+    monkeypatch.setattr(team_jobs,"dead_worker",lambda host,pid:pid==9876543)
+
+    async def restart():
+        await team_jobs.resume_jobs()
+        await asyncio.gather(*team_jobs.jobs.values())
+        await team_jobs.resume_jobs()
+        assert not team_jobs.jobs
+
+    asyncio.run(restart())
+    board=client.get(path).json()
+    assert board["answer"]=="恢复成功",board
+    assert len(provider.calls)==2
 
 
 def test_delegation_to_a_member_runs_the_child(client, agent, monkeypatch):

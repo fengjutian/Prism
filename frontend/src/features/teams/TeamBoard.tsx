@@ -28,8 +28,8 @@ type Board = {
   review?: {accept: boolean; note: string};
 };
 const labels: Record<string, string> = {
-  queued:"排队中",
-  interrupted:"等待恢复",
+  queued: "排队中",
+  interrupted: "等待恢复",
   pending: "准备中",
   running: "执行中",
   succeeded: "已返回",
@@ -197,16 +197,19 @@ export function TeamBoard({
         if (!live) return;
         setBoard(snapshot);
         let status = snapshot.status;
-        if (["running","queued","interrupted"].includes(status)) {
+        if (["running", "queued", "interrupted"].includes(status)) {
           try {
-            await watchTeam<Board>(path,controller.signal,(current)=>{
-              if(live){ status=current.status; setBoard(current); }
+            await watchTeam<Board>(path, controller.signal, (current) => {
+              if (live) {
+                status = current.status;
+                setBoard(current);
+              }
             });
           } catch {
             // Reconnect from a fresh authorized snapshot if the stream breaks.
           }
         }
-        if (live && (busy || ["running","queued","interrupted","waiting_approval"].includes(status))) {
+        if (live && (busy || ["running", "queued", "interrupted", "waiting_approval"].includes(status))) {
           timer = window.setTimeout(poll, 2000);
         }
       } catch (error) {
@@ -244,7 +247,7 @@ export function TeamBoard({
     if (!board?.id || busy) return;
     setBusy(true);
     try {
-      const review = await request<{memory_saved?:boolean}>(`${path}/review`, {
+      const review = await request<{memory_saved?: boolean}>(`${path}/review`, {
         method: "POST",
         body: JSON.stringify({run_id: board.id, accept, note}),
       });
@@ -258,7 +261,8 @@ export function TeamBoard({
       refresh((v) => v + 1);
     }
   }
-  const locked = busy || ["queued","running","interrupted","waiting_approval"].includes(board?.status ?? "");
+  const locked =
+    busy || ["queued", "running", "interrupted", "waiting_approval"].includes(board?.status ?? "");
   const options = sessions.map((s) => ({
     value: s.id,
     label: `${s.title} · ${new Date(s.updated).toLocaleString()}`,
