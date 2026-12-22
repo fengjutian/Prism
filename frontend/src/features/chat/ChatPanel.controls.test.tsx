@@ -7,7 +7,11 @@ import {useChat} from "../../stores/chat";
 import {api} from "../../api";
 import {ChatPanel} from "./ChatPanel";
 
-vi.mock("./composer/ChatComposer", () => ({ChatComposer: () => <div data-testid="composer" />}));
+vi.mock("./composer/ChatComposer", () => ({
+  ChatComposer: ({runBar}: {runBar?: import("react").ReactNode}) => (
+    <div data-testid="composer">{runBar}</div>
+  ),
+}));
 vi.mock("./messages/ChatMessages", () => ({ChatMessages: () => <div data-testid="messages" />}));
 vi.mock("./RunCenter", () => ({PauseControl: () => <span>暂停任务</span>, PromptPreflight: () => null}));
 vi.mock("./ChatTools", () => ({ChatTools: () => null, RunWatch: () => null}));
@@ -64,6 +68,7 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     expect(host.textContent?.match(/智能路由/g) ?? []).toHaveLength(busy ? 0 : 1);
     expect(host.textContent?.match(/补充要求/g) ?? []).toHaveLength(busy ? 1 : 0);
     expect(host.querySelectorAll(".chat-run-controls")).toHaveLength(busy ? 1 : 0);
+    expect(host.querySelectorAll('[data-testid="composer"] .chat-run-controls')).toHaveLength(busy ? 1 : 0);
     if (busy) expect(host.textContent).toContain("执行轮次 " + turn);
   };
   try {

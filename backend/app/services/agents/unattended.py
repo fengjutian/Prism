@@ -1,13 +1,13 @@
 """Single-host restart recovery; only safe checkpoints can be claimed."""
 
 import asyncio
-from app.api.v1.conversations.outbox import schedule_due
 import logging
 from types import SimpleNamespace
 
 from sqlalchemy import select
 
 from app.api.v1.conversations.messages import recover_task
+from app.api.v1.conversations.outbox import schedule_due
 from app.core.request_context import principal_key_id_var, principal_var
 from app.core.security import WRITE_AGENTS
 from app.core.tenancy import reset_tenant, set_tenant

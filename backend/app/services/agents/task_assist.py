@@ -54,45 +54,50 @@ def guide_task(messages, names, state, work, turn):
 async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, extend=None):
     for attempt in range(2):
         started = False
-        received=False
+        received = False
         parts = []
         finished = False
         try:
             async for event in factory():
-                received=True
+                received = True
                 if isinstance(event, TextDelta):
                     parts.append(event.text)
                     started = started or bool(event.text.strip())
                 if isinstance(event, StreamDone):
-                    reply=event.reply
+                    reply = event.reply
                     if not reply.tool_calls and not reply.text.strip():
                         if started:
-                            event=StreamDone(reply=replace(reply,text="".join(parts)))
+                            event = StreamDone(reply=replace(reply, text="".join(parts)))
                         else:
-                            raise AppError(ErrorCode.MODEL_PROVIDER_ERROR,"模型返回空内容",status_code=502)
+                            raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "模型返回空内容", status_code=502)
                     finished = True
-                    if extend and not reply.tool_calls and reply.finish_reason=="length" and reply.text.strip():
-                        recorder.event("model.truncated",iteration=turn)
+                    if extend and not reply.tool_calls and reply.finish_reason == "length" and reply.text.strip():
+                        recorder.event("model.truncated", iteration=turn)
                         async for continuation in extend(reply.text):
-                            if not isinstance(continuation,StreamDone):
+                            if not isinstance(continuation, StreamDone):
                                 continue
-                            tail=continuation.reply
-                            suffix=tail.text.removeprefix(reply.text)
+                            tail = continuation.reply
+                            suffix = tail.text.removeprefix(reply.text)
                             if tail.tool_calls or not suffix.strip():
                                 break
                             yield TextDelta(text=suffix)
-                            event=StreamDone(reply=replace(tail,text=reply.text+suffix,
-                                prompt_tokens=combined(reply.prompt_tokens,tail.prompt_tokens),
-                                completion_tokens=combined(reply.completion_tokens,tail.completion_tokens)))
-                            recorder.event("model.extended",iteration=turn,chars=len(suffix))
+                            event = StreamDone(
+                                reply=replace(
+                                    tail,
+                                    text=reply.text + suffix,
+                                    prompt_tokens=combined(reply.prompt_tokens, tail.prompt_tokens),
+                                    completion_tokens=combined(reply.completion_tokens, tail.completion_tokens),
+                                )
+                            )
+                            recorder.event("model.extended", iteration=turn, chars=len(suffix))
                             break
-                        if event.reply.finish_reason=="length":
-                            warning="\n\n[输出仍受长度限制，请继续。]"
+                        if event.reply.finish_reason == "length":
+                            warning = "\n\n[输出仍受长度限制，请继续。]"
                             yield TextDelta(text=warning)
-                            event=StreamDone(reply=replace(event.reply,text=event.reply.text+warning))
+                            event = StreamDone(reply=replace(event.reply, text=event.reply.text + warning))
                 yield event
             if not received or (parts and not finished and not started):
-                raise AppError(ErrorCode.MODEL_PROVIDER_ERROR,"模型未返回内容",status_code=502)
+                raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "模型未返回内容", status_code=502)
             return
         except (TimeoutError, ConnectionError, AppError) as exc:
             if finished or attempt:
@@ -100,7 +105,7 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, e
             if isinstance(exc, AppError) and (exc.details or {}).get("provider_status") == 429:
                 if started:
                     raise
-                recorder.event("model.rate_limit",iteration=turn,seconds=5)
+                recorder.event("model.rate_limit", iteration=turn, seconds=5)
                 await asyncio.sleep(5)
                 continue
             if (
@@ -146,8 +151,8 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, e
             await asyncio.sleep(0.35)
 
 
-def combined(first,second):
-    return first+second if first is not None and second is not None else None
+def combined(first, second):
+    return first + second if first is not None and second is not None else None
 
 
 def compact_history(messages):

@@ -1,11 +1,8 @@
 """A bounded server queue. Never replay a claimed item on crash, error or approval."""
 
 import asyncio
-from datetime import datetime,UTC
+from datetime import UTC, datetime
 from types import SimpleNamespace
-from app.core.tenancy import set_tenant, reset_tenant
-from app.core.request_context import principal_var,principal_key_id_var
-from app.services.agents.team_jobs import restored_principal
 from typing import Literal
 from uuid import uuid4
 
@@ -19,10 +16,13 @@ from app.api.deps import require_permission
 from app.api.helpers import get_or_404
 from app.api.v1.conversations.messages import send_message
 from app.core.errors import AppError, ErrorCode
+from app.core.request_context import principal_key_id_var, principal_var
 from app.core.security import READ, WRITE_AGENTS, Principal
+from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal, get_db
 from app.models.entities import ChatOutbox, Conversation, Run
 from app.schemas.dto import MessageCreate
+from app.services.agents.team_jobs import restored_principal
 from app.services.governance import abac
 
 router = APIRouter(prefix="/conversations/{conversation_id}/outbox")
@@ -31,8 +31,8 @@ _workers: set[asyncio.Task] = set()
 
 class Change(BaseModel):
     revision: int = Field(ge=0)
-    action: Literal["add", "remove", "start", "pause", "acknowledge","schedule"]
-    delay: int = Field(default=60,ge=10,le=86400)
+    action: Literal["add", "remove", "start", "pause", "acknowledge", "schedule"]
+    delay: int = Field(default=60, ge=10, le=86400)
     text: str = Field(default="", max_length=12000)
     item: str = ""
 
@@ -50,8 +50,13 @@ def view(row):
 
 
 def public_queue(data):
-    return {**data,"items":[{"id":i["id"],"text":i["text"]} for i in data["items"]],
-            "due":(data["items"][0].get("_schedule",{}).get("due") if data["items"] and not data["paused"] else None)}
+    return {
+        **data,
+        "items": [{"id": i["id"], "text": i["text"]} for i in data["items"]],
+        "due": (
+            data["items"][0].get("_schedule", {}).get("due") if data["items"] and not data["paused"] else None
+        ),
+    }
 
 
 def conflict():
@@ -154,7 +159,7 @@ async def edit_queue(
         raise conflict()
     items = list(data["items"])
     action = payload.action
-    if items and items[0].get("_schedule") and not data["paused"] and action!="pause":
+    if items and items[0].get("_schedule") and not data["paused"] and action != "pause":
         raise conflict()
     if action == "add":
         if len(items) >= 20 or not payload.text.strip():
@@ -167,16 +172,23 @@ async def edit_queue(
     elif action == "pause":
         data["paused"] = True
         if items and not data["running"]:
-            items[0]={k:v for k,v in items[0].items() if k!="_schedule"}
-    elif action=="schedule":
+            items[0] = {k: v for k, v in items[0].items() if k != "_schedule"}
+    elif action == "schedule":
         if not items or data["running"] or data["notice"]:
             raise conflict()
-        if principal.auth_method not in ("none","password","api_key"):
-            raise AppError(ErrorCode.VALIDATION_ERROR,"当前登录方式不支持定时执行",status_code=422)
-        now=datetime.now(UTC)
-        items[0]={**items[0],"_schedule":{"due":now.timestamp()+payload.delay,"created":now.isoformat(),
-            "method":principal.auth_method,"user_id":principal.user_id or ""}}
-        data["paused"]=False
+        if principal.auth_method not in ("none", "password", "api_key"):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "当前登录方式不支持定时执行", status_code=422)
+        now = datetime.now(UTC)
+        items[0] = {
+            **items[0],
+            "_schedule": {
+                "due": now.timestamp() + payload.delay,
+                "created": now.isoformat(),
+                "method": principal.auth_method,
+                "user_id": principal.user_id or "",
+            },
+        }
+        data["paused"] = False
     elif action == "acknowledge":
         if (
             active(db, key)
@@ -202,31 +214,40 @@ async def edit_queue(
 
 
 async def dispatch_due(key):
-    token=set_tenant(key["tenant_id"])
+    token = set_tenant(key["tenant_id"])
     try:
         with SessionLocal() as db:
-            row=db.get(ChatOutbox,key)
+            row = db.get(ChatOutbox, key)
             if not row or row.running or row.paused or row.notice or not row.items:
                 return
-            schedule=row.items[0].get("_schedule")
-            if not schedule or schedule["due"]>datetime.now(UTC).timestamp() or active(db,key):
+            schedule = row.items[0].get("_schedule")
+            if not schedule or schedule["due"] > datetime.now(UTC).timestamp() or active(db, key):
                 return
-            batch=list(row.items)
-            batch[0]={k:v for k,v in batch[0].items() if k!="_schedule"}
-            owner=SimpleNamespace(tenant_id=row.tenant_id,key_id=row.owner,created_at=datetime.fromisoformat(schedule["created"]),
-                method=schedule["method"],user_id=schedule["user_id"])
+            batch = list(row.items)
+            batch[0] = {k: v for k, v in batch[0].items() if k != "_schedule"}
+            owner = SimpleNamespace(
+                tenant_id=row.tenant_id,
+                key_id=row.owner,
+                created_at=datetime.fromisoformat(schedule["created"]),
+                method=schedule["method"],
+                user_id=schedule["user_id"],
+            )
             try:
-                principal=restored_principal(db,owner)
-                if not principal or not principal.can(WRITE_AGENTS) or identity(db,principal,row.conversation_id)!=key:
+                principal = restored_principal(db, owner)
+                if (
+                    not principal
+                    or not principal.can(WRITE_AGENTS)
+                    or identity(db, principal, row.conversation_id) != key
+                ):
                     raise conflict()
             except AppError:
-                commit(db,key,row.revision,paused=True,items=batch)
+                commit(db, key, row.revision, paused=True, items=batch)
                 return
-            commit(db,key,row.revision,running=batch[0]["id"],items=batch)
-        p=principal_var.set(principal)
-        k=principal_key_id_var.set(principal.key_id)
+            commit(db, key, row.revision, running=batch[0]["id"], items=batch)
+        p = principal_var.set(principal)
+        k = principal_key_id_var.set(principal.key_id)
         try:
-            await drain(key,principal,batch)
+            await drain(key, principal, batch)
         finally:
             principal_var.reset(p)
             principal_key_id_var.reset(k)
@@ -238,12 +259,19 @@ async def dispatch_due(key):
 
 def schedule_due():
     with SessionLocal() as db:
-        rows=db.execute(select(ChatOutbox.tenant_id, ChatOutbox.owner,ChatOutbox.conversation_id)
-            .where(ChatOutbox.paused.is_(False),ChatOutbox.running=="",ChatOutbox.notice=="",
-                   ChatOutbox.items[0]["_schedule"]["due"].as_float()<=datetime.now(UTC).timestamp())
-            .execution_options(include_all_tenants=True).limit(32)).all()
-    for tenant,owner,cid in rows:
-        key={"tenant_id":tenant,"owner":owner,"conversation_id":cid}
-        task=asyncio.create_task(dispatch_due(key),name=str(key))
+        rows = db.execute(
+            select(ChatOutbox.tenant_id, ChatOutbox.owner, ChatOutbox.conversation_id)
+            .where(
+                ChatOutbox.paused.is_(False),
+                ChatOutbox.running == "",
+                ChatOutbox.notice == "",
+                ChatOutbox.items[0]["_schedule"]["due"].as_float() <= datetime.now(UTC).timestamp(),
+            )
+            .execution_options(include_all_tenants=True)
+            .limit(32)
+        ).all()
+    for tenant, owner, cid in rows:
+        key = {"tenant_id": tenant, "owner": owner, "conversation_id": cid}
+        task = asyncio.create_task(dispatch_due(key), name=str(key))
         _workers.add(task)
         task.add_done_callback(_workers.discard)

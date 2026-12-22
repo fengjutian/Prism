@@ -62,7 +62,7 @@ from app.services.agents.chat_control import WorkCheck, accept_steering, pending
 from app.services.agents.chat_limits import ceiling, private_turn, unavailable
 from app.services.agents.continuation import check_draft, plan_for_run, shrink
 from app.services.agents.delivery_checks import complete_plan, delivery_report, needs_repair, next_check
-from app.services.agents.feature_audit import repair_arguments,next_flow
+from app.services.agents.feature_audit import next_flow, repair_arguments
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.project_watch import explore
 from app.services.agents.run_checkpoint import pause_for_approval
@@ -214,8 +214,11 @@ class _ModelPort:
                 overflow=lambda: shrink(messages, state.recorder, turn),
                 extend=lambda prefix: self._gateway.stream(
                     model=state.agent.model,
-                    messages=[*messages,{"role":"assistant","content":prefix},
-                              {"role":"user","content":"输出因长度限制截断。只续写正文，不重复前文，不调用工具。"}],
+                    messages=[
+                        *messages,
+                        {"role": "assistant", "content": prefix},
+                        {"role": "user", "content": "输出因长度限制截断。只续写正文，不重复前文，不调用工具。"},
+                    ],
                     tools=None,
                 ),
                 resume=None
@@ -249,7 +252,7 @@ class _ModelPort:
                     else:
                         yield ModelReasoningDelta(event.text)
                 elif isinstance(event, StreamDone):
-                    reply = repair_arguments(event.reply,tools,state.recorder,turn)
+                    reply = repair_arguments(event.reply, tools, state.recorder, turn)
                     if not reply.tool_calls and not fallback and self._ctx.run_id not in pending:
                         if (
                             delivery.get("project")
@@ -266,7 +269,11 @@ class _ModelPort:
                             state.estimated_tokens += estimate_tokens(messages)
                             yield ModelDone(_to_harness_reply(replace(reply, text="")))
                             continue
-                        check = visual_check(delivery,names) or next_check(self._ctx, names) or next_flow(delivery,names)
+                        check = (
+                            visual_check(delivery, names)
+                            or next_check(self._ctx, names)
+                            or next_flow(delivery, names)
+                        )
                         if check:
                             buffered.clear()
                             buffered_reasoning.clear()
@@ -517,13 +524,25 @@ class _Hooks(Hooks):
         elif ctx.run_id in pending:
             reason = "user_steering"
             message = "用户已补充要求，旧计划中的本次操作未执行。请按更新后的要求重新规划。"
-        elif call.name in {"local_directory.create","local_directory.edit","local_directory.modify","workspace.managed_edit","workspace.managed_write"} and isinstance(call.arguments.get("path"),str) and ctx.data.get("delivery",{}).get("last_write",{}).get(call.arguments.get("path"))==signature(call):
-            reason="already_applied"
-            message="本轮已写入相同内容，跳过重复写入。请读取当前文件确认状态。"
-            self._state.recorder.event("tool.duplicate_skipped",tool=call.name,iteration=ctx.turn)
         elif work.receipts and f"{call.id}:{signature(call)}" in work.receipts:
             reason = "already_applied"
             message = "该调用已成功执行，已跳过重复操作。请参考先前结果或重新读取当前状态。"
+            self._state.recorder.event("tool.duplicate_skipped", tool=call.name, iteration=ctx.turn)
+        elif (
+            call.name
+            in {
+                "local_directory.create",
+                "local_directory.edit",
+                "local_directory.modify",
+                "workspace.managed_edit",
+                "workspace.managed_write",
+            }
+            and isinstance(call.arguments.get("path"), str)
+            and ctx.data.get("delivery", {}).get("last_write", {}).get(call.arguments.get("path"))
+            == signature(call)
+        ):
+            reason = "already_applied"
+            message = "本轮已写入相同内容，跳过重复写入。请读取当前文件确认状态。"
             self._state.recorder.event("tool.duplicate_skipped", tool=call.name, iteration=ctx.turn)
         elif ctx.data.get("delivery", {}).get("stalled") and signature(call) == ctx.data["delivery"].get(
             "last_stall"
@@ -562,10 +581,21 @@ class _Hooks(Hooks):
         self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome
     ) -> HarnessOutcome:
         ctx.data["work_check"].record(call, outcome)
-        observe(ctx, call, outcome, self._state.recorder)
-        if (outcome.status=="succeeded" and isinstance(call.arguments.get("path"),str)
-            and call.name in {"local_directory.create","local_directory.edit","local_directory.modify","workspace.managed_edit","workspace.managed_write"}):
-            ctx.data["delivery"].setdefault("last_write",{})[call.arguments["path"]]=signature(call)
+        if outcome.error_code != "already_applied":
+            observe(ctx, call, outcome, self._state.recorder)
+        if (
+            outcome.status == "succeeded"
+            and isinstance(call.arguments.get("path"), str)
+            and call.name
+            in {
+                "local_directory.create",
+                "local_directory.edit",
+                "local_directory.modify",
+                "workspace.managed_edit",
+                "workspace.managed_write",
+            }
+        ):
+            ctx.data["delivery"].setdefault("last_write", {})[call.arguments["path"]] = signature(call)
         if call.name == "write_todos" and outcome.status == "succeeded" and isinstance(outcome.result, dict):
             todos = outcome.result.get("todos")
             if isinstance(todos, list):

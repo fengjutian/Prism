@@ -3,9 +3,9 @@
 import re
 from uuid import uuid4
 
+from app.services.agents.feature_audit import findings, observe_audit
 from app.services.agents.project_watch import project_terms, suggestions, track_project
 from app.services.agents.work_handoff import observe_result
-from app.services.agents.feature_audit import findings,observe_audit
 from app.services.model_providers.model_gateway import ToolCall
 
 SCRIPT = "workspace.run_script"
@@ -45,7 +45,9 @@ def initialize(state, ctx, names):
         re.search(r"仅分析|只读检查|不要修改|暂不修改|不要执行|do not (?:edit|modify|run)", text, re.I)
     )
     data["delivery"] = {
-        "flow":[{k:v for k,v in step.items() if v} for step in options.get("check_steps",[])] if options.get("project_mode") else [],
+        "flow": [{k: v for k, v in step.items() if v} for step in options.get("check_steps", [])]
+        if options.get("project_mode")
+        else [],
         "unattended": bool(options.get("unattended")),
         "strict": bool(
             options.get("project_mode")
@@ -93,7 +95,9 @@ def guidance(state, ctx, names):
     if d.get("flow"):
         tips.append("用户已配置本地交互验收流程。先启动授权工作区的本地预览，交付前系统将按步骤检查。")
     if d.get("sources") and findings(d):
-        tips.append("静态扫描发现疑似入口缺失、空实现、未绑定按钮或接口未匹配。请检查相关引用及前后端路由，不要直接视为缺陷。")
+        tips.append(
+            "静态扫描发现疑似入口缺失、空实现、未绑定按钮或接口未匹配。请检查相关引用及前后端路由，不要直接视为缺陷。"
+        )
     if d["script"]:
         tips.append(
             "自动验收已启用。先检查授权目录、package.json、依赖及所需脚本。仅按用户目标修改，"
@@ -139,7 +143,7 @@ def record(ctx, call, outcome, bad, recorder):
     result = outcome.result if isinstance(outcome.result, dict) else {}
     track_project(d, call, result, bad, recorder, ctx.turn)
     observe_result(d, call, result, bad, recorder, ctx.turn)
-    observe_audit(d,call,result,bad,recorder,ctx.turn)
+    observe_audit(d, call, result, bad, recorder, ctx.turn)
     if bad:
         d["failures"][call.name] = diagnosis(outcome.error_code or "check_failed")
     else:
@@ -151,8 +155,8 @@ def record(ctx, call, outcome, bad, recorder):
             d["tool"] = MANAGED
         d["writes"] += 1
         if d.get("flow_passed"):
-            d["flow_passed"]=False
-            d["flow_started"]=False
+            d["flow_passed"] = False
+            d["flow_started"] = False
         d["dirty"] = True
         if d["restricted"]:
             recorder.event("task.drift", iteration=ctx.turn, reason="write_despite_restriction")
@@ -245,8 +249,8 @@ def complete_plan(ctx, state, work):
 def delivery_report(ctx, state, work):
     d = ctx.data.get("delivery")
     if not d or not (
-        d.get("flow") or
-        d.get("review")
+        d.get("flow")
+        or d.get("review")
         or d["script"]
         or d.get("criteria_failed")
         or d["requested"]

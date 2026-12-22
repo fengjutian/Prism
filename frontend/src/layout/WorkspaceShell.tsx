@@ -76,7 +76,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   const agentStripRef = useRef<HTMLElement>(null);
   const [stripWidth, measureStrip] = useState(0);
   useEffect(() => {
-    if(compact||view!=="chat")return;
+    if (compact || view !== "chat") return;
     const el = agentStripRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => measureStrip(el.clientWidth));

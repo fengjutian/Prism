@@ -560,7 +560,9 @@ class OpenAICompatibleProvider(ModelProvider):
                 "模型返回了空回复",
                 status_code=502,
             )
-        yield StreamDone(reply=ModelReply(text=text, tool_calls=tool_calls,finish_reason=finish_reason, **_usage_fields(usage)))
+        yield StreamDone(
+            reply=ModelReply(text=text, tool_calls=tool_calls, finish_reason=finish_reason, **_usage_fields(usage))
+        )
 
     @staticmethod
     def _parse_whole_body(body: bytes, *, upstream_to_canonical: dict[str, str] | None = None) -> ModelReply:
