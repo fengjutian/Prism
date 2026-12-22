@@ -87,7 +87,7 @@ class Settings(BaseSettings):
     # 本地开发常用任意端口/主机名（localhost 与 127.0.0.1）。
     # 生产部署请用 CORS_ORIGINS 明确列出来源。
     cors_origin_regex: str = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
-    model_provider: str = "mock"
+    model_provider: str = "openai_compatible"
     model_base_url: str = "https://api.openai.com/v1"
     model_api_key: str = ""
     # 创建 Agent 时未显式指定 model 的默认模型（原先该配置从未被使用）。

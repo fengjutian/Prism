@@ -399,6 +399,8 @@ class _ModelPort:
                         not reply.tool_calls
                         and buffer_output
                         and not reviewer
+                        # Child JSON is evaluated by the coordinator's structured quality checks.
+                        and not state.run.parent_run_id
                         and unsupported(reply.text, delivery, work, self._ctx.data)
                     ):
                         delivery["unsupported"] = True
