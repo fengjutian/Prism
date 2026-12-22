@@ -1,0 +1,98 @@
+"""Bounded model recovery and task guidance. Never retry a tool invocation."""
+
+import asyncio
+import re
+
+from app.core.errors import AppError, ErrorCode
+
+
+def steps(text):
+    parts = re.split(r"(?:\n\s*(?:[-*]|\d+[、.)])\s*|[；;]|[，,。]\s*(?:然后|再|最后)|\bthen\b)", text, flags=re.I)
+    return [s.strip()[:160] for s in parts if s.strip()][:12]
+
+
+def criteria_count(text):
+    _, marker, tail = text.rpartition("验收标准（逐项验证并提供依据）\n")
+    return min(20, sum(line.startswith("- ") for line in tail.splitlines())) if marker else 0
+
+
+def assess_criteria(text, total):
+    rows = {}
+    for number, status, evidence in re.findall(
+        r"(?m)^\s*验收\s*(\d{1,2})[：:]\s*(通过|未通过|待确认)[，,、：: \t]+([^\n]+)", text
+    ):
+        index = int(number)
+        if 1 <= index <= total and evidence.strip():
+            rows[index] = status
+    return {"total": total, "reported": len(rows), "passed": sum(s == "通过" for s in rows.values())}
+
+
+def guide_task(messages, names, state, work, turn):
+    tasks = steps(state.user_message.content)
+    hints = []
+    if criteria_count(state.user_message.content):
+        hints.append(
+            "按用户验收标准顺序，结尾逐项单独一行写‘验收1：通过，具体依据’。状态限通过、未通过、待确认。没有证据用待确认，勿重复已执行的写入。"
+        )
+    if len(tasks) > 1:
+        hints.append(
+            "用户请求包含多个步骤。按依赖关系拆解、逐项执行并依据结果验收。仅在有证据时标记完成，最后说明未完成项。"
+        )
+        if "write_todos" in names:
+            hints.append("先用 write_todos 建立任务清单，关键步骤完成后更新状态。")
+    if work.failed_checks:
+        hints.append("根据检查失败的具体原因做最小必要修复，再运行原检查。不得扩大授权或重复已成功的写操作。")
+    if work.blocked:
+        hints.append("已检测到重复失败。停止相同尝试，改用安全的不同方法，无法继续时明确报告阻塞。")
+    if hints and messages and messages[0].get("role") == "system":
+        messages = [{**messages[0], "content": messages[0]["content"] + "\n" + "\n".join(hints)}, *messages[1:]]
+    return messages
+
+
+async def retry_stream(factory, recorder, turn):
+    for attempt in range(2):
+        started = False
+        try:
+            async for event in factory():
+                started = True
+                yield event
+            return
+        except (TimeoutError, ConnectionError, AppError) as exc:
+            if started or attempt:
+                raise
+            if isinstance(exc, AppError) and not (
+                exc.code == ErrorCode.MODEL_TIMEOUT
+                or (exc.code == ErrorCode.MODEL_PROVIDER_ERROR and exc.status_code in (502, 503, 504))
+            ):
+                raise
+            recorder.event("model.retry", iteration=turn, attempt=2, reason=type(exc).__name__)
+            await asyncio.sleep(0.35)
+
+
+def compact_history(messages):
+    # Preserve earlier user constraints as quoted history, never elevate them to system instructions.
+    users = [m for m in messages if m.get("role") == "user"]
+    if len(users) < 4:
+        return messages, 0
+    saved = 0
+    result = []
+    for m in messages:
+        text = m.get("content")
+        if (
+            m.get("role") == "user"
+            and m is not users[-1]
+            and m is not users[-2]
+            and isinstance(text, str)
+            and len(text) > 1200
+            and not m.get("image_urls")
+        ):
+            key = [
+                s.strip()[:100]
+                for s in text.splitlines()
+                if re.search(r"必须|禁止|不要|要求|验收|must|never|avoid", s, re.I)
+            ]
+            brief = text[:240] + "\n[历史节选，部分内容已省略]\n" + "\n".join(key[:4]) + "\n" + text[-200:]
+            saved += len(text) - len(brief)
+            m = {**m, "content": brief}
+        result.append(m)
+    return result, saved

@@ -23,7 +23,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var, request_id_var, run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import SessionLocal, get_db
-from app.models.entities import Agent, Conversation, Message, MessageAttachment, RunEvent, ToolApproval
+from app.models.entities import Agent, Conversation, Message, MessageAttachment, Run, RunEvent, ToolApproval
 from app.schemas.dto import (
     ApprovalPending,
     MessageCreate,
@@ -31,6 +31,7 @@ from app.schemas.dto import (
 )
 from app.services.agents.chat_control import submit
 from app.services.agents.run_pause import pause_state, set_paused
+from app.services.agents.task_recovery import recover, recoverable
 from app.services.conversations import attachment_originals
 from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.conversations.dispatcher import conversation_dispatcher
@@ -64,6 +65,41 @@ def _live_task(db: Session, principal: Principal, conversation_id: str, run_id: 
     return channel.task
 
 
+def _owned_run(db, principal, conversation_id, run_id):
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
+    run = db.get(Run, run_id)
+    if (
+        not run
+        or run.conversation_id != conversation_id
+        or run.agent_id != conversation.agent_id
+        or not principal.key_id
+        or run.key_id != principal.key_id
+    ):
+        raise AppError(ErrorCode.NOT_FOUND, "未找到运行", status_code=404)
+    return run
+
+
+@router.post("/conversations/{conversation_id}/runs/{run_id}/recover")
+async def recover_task(
+    conversation_id: str,
+    run_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    run = _owned_run(db, principal, conversation_id, run_id)
+    enforce_run_quota(db, principal.key_id)
+    token = run_id_var.set(run_id)
+    try:
+        try:
+            await recover(db, run)
+        except ApprovalRequired:
+            return {"state": "waiting_approval"}
+        return {"state": run.status}
+    finally:
+        run_id_var.reset(token)
+
+
 @router.get("/conversations/{conversation_id}/runs/{run_id}/pause")
 async def read_pause(
     conversation_id: str,
@@ -72,6 +108,8 @@ async def read_pause(
     db: Session = Depends(get_db),
 ):
     """查询当前运行是否已停在安全边界。"""
+    if not get_run_hub().get(run_id) and recoverable(_owned_run(db, principal, conversation_id, run_id)):
+        return {"state": "recoverable"}
     return {"state": pause_state(_live_task(db, principal, conversation_id, run_id))}
 
 

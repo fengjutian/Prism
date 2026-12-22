@@ -72,6 +72,8 @@ from app.services.agents.run_pause import pause_boundary
 from app.services.agents.run_state import RunState, accumulate_usage
 from app.services.agents.run_tool_execution import assistant_tool_call_message, attach_workspace_images, run_tool
 from app.services.agents.run_tools import directory_messages, moderated_tool_result_message
+from app.services.agents.task_assist import assess_criteria, criteria_count, guide_task, retry_stream
+from app.services.agents.task_recovery import invalidate, snapshot
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails
 from app.services.governance.approvals import ApprovalRequired
@@ -136,6 +138,7 @@ class _ModelPort:
         messages = directory_messages(self._db, state.agent.id, messages, names)
         messages = plan.guide(messages, names)
         work = self._ctx.data.setdefault("work_check", WorkCheck())
+        messages = guide_task(messages, names, state, work, turn)
         if work.outstanding:
             messages[0]["content"] += "\n" + work.instruction()
         deferred = {spec["function"]["name"] for spec in state.deferred_specs}
@@ -161,15 +164,20 @@ class _ModelPort:
         reply = ModelReply()
         reviewer = reviewer_for(state.agent.id)
         fallback = plan.phase == "fallback"
-        buffer_output = self._check_output or bool(reviewer) or fallback or work.outstanding
+        criteria = criteria_count(state.user_message.content)
+        buffer_output = self._check_output or bool(reviewer) or fallback or work.outstanding or bool(criteria)
         buffered: list[str] = []
         buffered_reasoning: list[str] = []
         with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
-            events = self._gateway.stream(
-                model=state.agent.model,
-                messages=messages,
-                tools=tools,
-                **({"failover_on_timeout": True} if isinstance(self._gateway, Gateway) else {}),
+            events = retry_stream(
+                lambda: self._gateway.stream(
+                    model=state.agent.model,
+                    messages=messages,
+                    tools=tools,
+                    **({"failover_on_timeout": True} if isinstance(self._gateway, Gateway) else {}),
+                ),
+                state.recorder,
+                turn,
             )
             async for event in buffer_for_review(events) if reviewer else events:
                 if isinstance(event, TextDelta):
@@ -188,7 +196,20 @@ class _ModelPort:
                         yield ModelReasoningDelta(event.text)
                 elif isinstance(event, StreamDone):
                     reply = event.reply
-                    if not reply.tool_calls and work.conflicts(reply.text):
+                    missing = False
+                    if criteria and not reply.tool_calls:
+                        assessment = assess_criteria(reply.text, criteria)
+                        state.recorder.event("task.criteria", iteration=turn, **assessment)
+                        missing = assessment["reported"] < criteria
+                    if not reply.tool_calls and (
+                        work.conflicts(reply.text)
+                        or (
+                            (work.failed_checks or missing)
+                            and not work.corrected
+                            and not fallback
+                            and turn < runtime_config.get_setting("max_tool_iterations")
+                        )
+                    ):
                         buffered.clear()
                         buffered_reasoning.clear()
                         state.recorder.event(
@@ -344,8 +365,10 @@ class _Hooks(Hooks):
         ctx.data.setdefault("work_check", WorkCheck())
         plan = ctx.data.setdefault("plan", CapabilityPlan())
         ctx.data["capabilities"] = plan.snapshot(ctx.tools)
+        snapshot(self._state, ctx)
 
     async def before_tool_call(self, ctx: RunContext, call: HarnessToolCall) -> HarnessOutcome | None:
+        invalidate(self._db, self._state, ctx)
         await pause_boundary(self._db, self._state, ctx.turn, "tool")
         plan = ctx.data["plan"]
         work = ctx.data["work_check"]
@@ -383,11 +406,22 @@ class _Hooks(Hooks):
         self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome
     ) -> HarnessOutcome:
         ctx.data["work_check"].record(call, outcome)
+        if call.name == "write_todos" and outcome.status == "succeeded" and isinstance(outcome.result, dict):
+            todos = outcome.result.get("todos")
+            if isinstance(todos, list):
+                ctx.data["planned"] = True
+                self._state.recorder.event(
+                    "task.progress",
+                    total=len(todos),
+                    pending=ctx.data["work_check"].open_steps,
+                    iteration=ctx.turn,
+                )
         if outcome.error_code not in {"user_steering", "repeated_failure"}:
             ctx.data["plan"].observe(ctx.turn, call.name, outcome)
         return outcome
 
     async def finish_turn(self, ctx: RunContext, reply: Reply) -> str:
+        invalidate(self._db, self._state, ctx)
         await pause_boundary(self._db, self._state, ctx.turn, "finish")
         if ctx.data.pop("correcting", False) or ctx.run_id in pending:
             return "continue"
@@ -464,17 +498,30 @@ class _Hooks(Hooks):
         await attach_workspace_images(self._db, self._state, raw, iteration=ctx.turn)
 
     async def on_finish(self, ctx: RunContext, result: Any) -> None:
+        work = ctx.data.get("work_check")
+        if work and (
+            work.failed_checks or work.open_steps or work.corrected or work.blocked or ctx.data.get("planned")
+        ):
+            self._state.recorder.event(
+                "task.assessment",
+                pending_steps=work.open_steps,
+                failed_checks=len(work.failed_checks),
+                repair_attempted=work.corrected,
+                blocked_calls=work.blocked,
+                remaining_issues=work.outstanding,
+            )
         self._ctx.data["messages"] = finish_run(
             self._db,
             self._state,
             answer=result.answer,
             iterations=result.turns,
-            tool_calls=result.tool_calls,
+            tool_calls=result.tool_calls + ctx.data.get("prior_calls", 0),
         )
         # 只缓存「本轮无工具调用、回答来自模型」的确定性结果。
         # `_finish` 已经提交；缓存写失败不该影响这次已经成功的运行。
         if (
             not ctx.data.get("steered")
+            and "remaining_turns" not in ctx.data
             and result.tool_calls == 0
             and self._runtime._cache_eligible(self._db, self._state)
         ):
@@ -538,14 +585,20 @@ class HarnessRun:
             ),
             tools=_ToolPort(self._db, self._runtime, state),
             hooks=self._hooks,
-            max_turns=runtime_config.get_setting("max_tool_iterations"),
+            max_turns=self._ctx.data.get("remaining_turns", runtime_config.get_setting("max_tool_iterations")),
             # 0 / 负数 = 关闭（循环里再兜一次），所以老部署行为零变化。
-            max_duration_seconds=float(runtime_config.get_setting("max_run_seconds")),
-            max_tool_calls=int(runtime_config.get_setting("max_tool_calls_per_run")),
+            max_duration_seconds=self._ctx.data.get(
+                "remaining_seconds", float(runtime_config.get_setting("max_run_seconds"))
+            ),
+            max_tool_calls=self._ctx.data.get(
+                "remaining_calls", int(runtime_config.get_setting("max_tool_calls_per_run"))
+            ),
             repeated_tool_call_limit=int(runtime_config.get_setting("max_repeated_tool_calls")),
         )
 
     def _cache_hit(self):
+        if "remaining_turns" in self._ctx.data:
+            return None
         if not self._runtime._cache_eligible(self._db, self._state):
             return None
         return semantic_cache.lookup(

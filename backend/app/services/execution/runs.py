@@ -149,6 +149,9 @@ def finalize_failure(
 
     cancelled = error_code == "run_cancelled"
     run.status = STATUS_CANCELLED if cancelled else STATUS_FAILED
+    if run.checkpoint and "_safe_model_boundary" in run.checkpoint[0]:
+        run.checkpoint = None
+        run.checkpoint_iteration = None
     run.error_code = error_code
     run.error_message = error_message
     run.finished_at = now_utc()

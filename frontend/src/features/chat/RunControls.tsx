@@ -12,6 +12,7 @@ export function RunControls({id, tools}: {id: string; tools: ToolResultEntry[]})
   const active = useChat((s) => s.activeRun);
   const run = active?.conversationId === id ? active.id : null;
   const stopping = useChat((s) => s.stopping);
+  const turn = useChat((s) => s.runProgress?.turn);
   const [text, setText] = useState("");
   const [editing, edit] = useState(false);
   const [sending, setSending] = useState(false);
@@ -21,6 +22,15 @@ export function RunControls({id, tools}: {id: string; tools: ToolResultEntry[]})
     .reverse()
     .find((entry) => entry.tool === "write_todos" && entry.status === "succeeded");
   const loop = tools.some((entry) => entry.errorCode === "repeated_failure");
+  const todos = (plan?.result as {todos?: {status: string}[]} | null)?.todos;
+  const total = Array.isArray(todos) ? todos.length : 0;
+  const completed = Array.isArray(todos) ? todos.filter((t) => t?.status === "completed").length : 0;
+  const checks = tools.filter((t) =>
+    ["workspace.smoke_test", "workspace.compare_layout", "workspace.compare_interaction"].includes(t.tool),
+  );
+  const last = checks.at(-1);
+  const result = last?.result as {ok?: boolean; matched?: boolean} | undefined;
+  const verified = last?.status === "succeeded" && (result?.ok === true || result?.matched === true);
   if (!run && !editing && !plan && !loop) return null;
   async function submit() {
     if (!run || !text.trim() || sending || stopping) return;
@@ -57,6 +67,40 @@ export function RunControls({id, tools}: {id: string; tools: ToolResultEntry[]})
         gap: 6,
       }}
     >
+      {(run || total > 0) && (
+        <div role="status">
+          {run && (
+            <small>
+              {en ? "Turn " : "执行轮次 "}
+              {turn || 1} · {en ? "Tool results " : "工具结果 "}
+              {tools.length}
+            </small>
+          )}
+          {total > 0 && (
+            <div>
+              <strong>
+                {en ? "Plan progress " : "计划进度 "}
+                {completed}/{total} · {Math.round((completed * 100) / total)}%
+              </strong>
+              <div style={{background: "var(--border, #ddd)", height: 4, borderRadius: 4}}>
+                <div
+                  style={{
+                    background: "var(--primary, #23876c)",
+                    height: 4,
+                    width: `${(100 * completed) / total}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          {last && (
+            <small>
+              {en ? "Last check" : "最近一次检查"} ·{" "}
+              {verified ? (en ? "Passed" : "通过") : en ? "Unverified" : "未通过或待确认"}
+            </small>
+          )}
+        </div>
+      )}
       {plan && (
         <Disclosure open={!!run}>
           <DisclosureSummary>{en ? "Task plan" : "任务计划"}</DisclosureSummary>

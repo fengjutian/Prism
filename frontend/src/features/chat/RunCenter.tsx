@@ -6,7 +6,7 @@ import type {Conversation, Run, RunEvent, ToolInvocation} from "../../types";
 import {notificationsKey} from "./taskState";
 import {useChat} from "../../stores/chat";
 
-type Gate = {state: "running" | "pausing" | "paused"};
+type Gate = {state: "running" | "pausing" | "paused" | "recoverable"};
 export function PauseControl({id, runId}: {id: string; runId: string}) {
   const en = usePreferences().language === "en";
   const [gate, setGate] = useState<Gate["state"]>("running");
@@ -39,6 +39,11 @@ export function PauseControl({id, runId}: {id: string; runId: string}) {
     setSaving(true);
     setError("");
     try {
+      if (gate === "recoverable") {
+        await request(path.replace(/pause$/, "recover"), {method: "POST"});
+        setGate("running");
+        return;
+      }
       const result = await request<Gate>(path, {
         method: "PUT",
         body: JSON.stringify({paused: gate === "running"}),
@@ -54,30 +59,38 @@ export function PauseControl({id, runId}: {id: string; runId: string}) {
     <div className="run-watch">
       <small role="status">
         {error ||
-          (gate === "paused"
+          (gate === "recoverable"
             ? en
-              ? "Paused on server. Keep the worker running."
-              : "已在服务端暂停，重启服务会丢失暂停现场。"
-            : gate === "pausing"
+              ? "Worker stopped after a saved step."
+              : "执行进程已退出，可从已保存的工具结果继续。"
+            : gate === "paused"
               ? en
-                ? "Waiting for the current step…"
-                : "等待当前步骤结束后暂停…"
-              : en
-                ? "Running in background"
-                : "后台执行中")}
+                ? "Paused on server. Keep the worker running."
+                : "已在服务端暂停，重启服务会丢失暂停现场。"
+              : gate === "pausing"
+                ? en
+                  ? "Waiting for the current step…"
+                  : "等待当前步骤结束后暂停…"
+                : en
+                  ? "Running in background"
+                  : "后台执行中")}
       </small>
       <Button size="small" disabled={saving} onClick={() => void toggle()}>
-        {gate === "running"
+        {gate === "recoverable"
           ? en
-            ? "Pause"
-            : "暂停任务"
-          : gate === "pausing"
+            ? "Recover"
+            : "断点续跑"
+          : gate === "running"
             ? en
-              ? "Cancel pause"
-              : "取消暂停"
-            : en
-              ? "Resume"
-              : "继续任务"}
+              ? "Pause"
+              : "暂停任务"
+            : gate === "pausing"
+              ? en
+                ? "Cancel pause"
+                : "取消暂停"
+              : en
+                ? "Resume"
+                : "继续任务"}
       </Button>
     </div>
   );

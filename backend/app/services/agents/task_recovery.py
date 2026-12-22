@@ -1,0 +1,135 @@
+"""Crash recovery for completed tool batches on a single host."""
+
+import os
+import socket
+
+from sqlalchemy import update
+
+from app.models.entities import Run
+from app.services.agents.run_checkpoint import restore_run
+
+MARK = "_safe_model_boundary"
+
+
+def dead_worker(host, pid):
+    if host != socket.gethostname() or not isinstance(pid, int) or pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(0x1000, False, pid)
+        if handle:
+            kernel.CloseHandle(ctypes.c_void_p(handle))
+            return False
+        return ctypes.get_last_error() == 87
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except OSError:
+        pass
+    return False
+
+
+def snapshot(state, ctx):
+    from app.services.execution.run_stream import get_run_hub
+
+    if ctx.turn < 2 or not get_run_hub().get(state.run_id) or not state.messages:
+        return
+    if any(m.get("image_urls") or not isinstance(m.get("content", ""), str | None) for m in state.messages):
+        return
+    if state.messages[-1].get("role") != "tool":
+        return
+    work = ctx.data["work_check"]
+    marker = {
+        "host": socket.gethostname(),
+        "pid": os.getpid(),
+        "open": work.open_steps,
+        "checks": list(work.failed_checks),
+        "failures": list(work.failures),
+        "corrected": work.corrected,
+        "blocked": work.blocked,
+        "estimated_tokens": state.estimated_tokens,
+    }
+    first = {**state.messages[0], MARK: marker, "_checkpoint_user_message_id": state.user_message.id}
+    state.run.checkpoint = [first, *state.messages[1:]]
+    state.run.checkpoint_iteration = ctx.turn - 1
+    state.run.prompt_tokens = state.prompt_tokens if state.tokens_complete else None
+    state.run.completion_tokens = state.completion_tokens if state.tokens_complete else None
+    ctx.data["safe_snapshot"] = True
+
+
+def invalidate(db, state, ctx):
+    if ctx.data.pop("safe_snapshot", False):
+        state.run.checkpoint = None
+        state.run.checkpoint_iteration = None
+        db.commit()
+
+
+def recoverable(run):
+    if not run or run.status != "running" or not run.checkpoint or not run.checkpoint_iteration:
+        return False
+    marker = run.checkpoint[0].get(MARK, {})
+    return dead_worker(marker.get("host"), marker.get("pid"))
+
+
+async def recover(db, run):
+    from sqlalchemy import func, select
+
+    from app.core import runtime_config
+    from app.core.errors import AppError, ErrorCode
+    from app.models.entities import ToolInvocation
+    from app.services.agents.agent_harness import HarnessRun
+    from app.services.agents.agent_runtime import AgentRuntime
+    from app.services.agents.chat_control import WorkCheck
+
+    if not recoverable(run):
+        raise AppError(ErrorCode.CONFLICT, "没有可恢复的安全断点", status_code=409)
+    iteration = run.checkpoint_iteration
+    state = restore_run(db, run)
+    info = state.messages[0].pop(MARK)
+    state.estimated_tokens = info.get("estimated_tokens", 0)
+    harness = HarnessRun(AgentRuntime(), db, state)
+    work = WorkCheck(
+        open_steps=info["open"],
+        failed_checks=set(info["checks"]),
+        corrected=info["corrected"],
+        blocked=info["blocked"],
+    )
+    work.failures.extend(info["failures"])
+    harness._ctx.data["work_check"] = work
+    remaining = runtime_config.get_setting("max_tool_iterations") - iteration
+    if remaining <= 0:
+        raise AppError(ErrorCode.CONFLICT, "运行轮次已耗尽", status_code=409)
+    harness._ctx.data["remaining_turns"] = remaining
+    from datetime import UTC, datetime
+
+    duration = float(runtime_config.get_setting("max_run_seconds"))
+    if duration > 0:
+        started = run.started_at
+        elapsed = (
+            datetime.now(UTC) - (started if started.tzinfo else started.replace(tzinfo=UTC))
+        ).total_seconds()
+        if elapsed >= duration:
+            raise AppError(ErrorCode.CONFLICT, "运行时间预算已耗尽", status_code=409)
+        harness._ctx.data["remaining_seconds"] = duration - max(0, elapsed)
+    limit = int(runtime_config.get_setting("max_tool_calls_per_run"))
+    used = db.scalar(select(func.count()).select_from(ToolInvocation).where(ToolInvocation.run_id == run.id))
+    harness._ctx.data["prior_calls"] = used
+    if limit > 0:
+        if used >= limit:
+            raise AppError(ErrorCode.CONFLICT, "工具预算已耗尽", status_code=409)
+        harness._ctx.data["remaining_calls"] = limit - used
+    claimed = db.execute(
+        update(Run)
+        .where(Run.id == run.id, Run.status == "running", Run.checkpoint_iteration == iteration)
+        .values(checkpoint=None, checkpoint_iteration=None)
+    )
+    if claimed.rowcount != 1:
+        db.rollback()
+        raise AppError(ErrorCode.CONFLICT, "断点已被领取", status_code=409)
+    state.recorder.event("run.recovered", iteration=iteration)
+    db.commit()
+    await harness.run()

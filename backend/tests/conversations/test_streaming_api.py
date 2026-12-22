@@ -304,6 +304,73 @@ def test_pause_and_resume_preserve_the_same_tool_run(client, conversation, allow
     assert client.get(path).status_code == 404
 
 
+def test_unreported_acceptance_gets_one_review(client, conversation, monkeypatch):
+    calls = []
+
+    class ReviewProvider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            calls.append(1)
+            answer = "全部完成" if len(calls) == 1 else "验收1：待确认，缺少源文件"
+            yield TextDelta(answer)
+            yield StreamDone(reply=ModelReply(text=answer))
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", ReviewProvider)
+    events = stream_events(client, conversation["id"], "检查文件\n\n验收标准（逐项验证并提供依据）\n- 文件可读")
+    assert len(calls) == 2
+    assert events[-1]["type"] == "completed"
+    assert "待确认" in str(events[-1])
+    assert "全部完成" not in str(events)
+
+
+def test_recover_after_completed_batch(client, conversation, allow_echo, monkeypatch):
+    from app.db.session import SessionLocal
+    from app.models.entities import Run
+    from app.services.agents import task_recovery
+
+    calls = []
+    snapshots = []
+
+    class RecoveryProvider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            calls.append(run_id_var.get())
+            if len(calls) == 1:
+                yield StreamDone(
+                    reply=ModelReply(
+                        text="", tool_calls=(ToolCall(id="a", name="echo", arguments={"text": "once"}),)
+                    )
+                )
+                return
+            if len(calls) == 2:
+                with SessionLocal() as session:
+                    row = session.get(Run, calls[0])
+                    snapshots.append((row.checkpoint, row.checkpoint_iteration))
+                raise ValueError("simulated interruption")
+            assert any(m["role"] == "tool" for m in messages)
+            assert task_recovery.MARK not in messages[0]
+            yield StreamDone(reply=ModelReply(text="restored"))
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", RecoveryProvider)
+    cid = conversation["id"]
+    stream_events(client, cid)
+    rid = calls[0]
+    with SessionLocal() as db:
+        run = db.get(Run, rid)
+        assert run.checkpoint is None
+        run.checkpoint, run.checkpoint_iteration = snapshots[0]
+        assert run.checkpoint and run.checkpoint_iteration == 1
+        run.status = "running"
+        run.finished_at = None
+        db.commit()
+    path = f"/api/v1/conversations/{cid}/runs/{rid}/recover"
+    assert client.post(path).status_code == 409
+    monkeypatch.setattr(task_recovery, "dead_worker", lambda *_: True)
+    result = client.post(path)
+    assert result.status_code == 200, result.text
+    assert result.json()["state"] == "succeeded"
+    assert client.post(path).status_code == 409
+    assert calls == [rid, rid, rid]
+
+
 def test_stream_requires_authentication(client, conversation):
     from fastapi.testclient import TestClient
 

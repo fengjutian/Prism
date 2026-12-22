@@ -60,7 +60,15 @@ def trim_context(state: RunState) -> None:
     """
     if not settings.context_tool_loop_trim_enabled:
         return
-    outcome = trim_to_budget(state.messages, budget_chars=runtime_config.get_setting("context_max_chars"))
+    from app.services.agents.task_assist import compact_history
+
+    budget = runtime_config.get_setting("context_max_chars")
+    if budget > 0 and sum(len(str(m.get("content") or "")) for m in state.messages) > budget:
+        compact, saved = compact_history(state.messages)
+        if saved:
+            state.messages[:] = compact
+            state.recorder.event("context.compressed", saved_chars=saved)
+    outcome = trim_to_budget(state.messages, budget_chars=budget)
     if not outcome.changed:
         return
     # 就地替换：检查点（state.run.checkpoint）引用的是同一个列表，

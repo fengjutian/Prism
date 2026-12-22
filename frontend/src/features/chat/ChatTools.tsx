@@ -19,6 +19,7 @@ import {
 } from "./taskState";
 import "./chat-tools.css";
 import {RunCenter} from "./RunCenter";
+import {TaskLibrary} from "./TaskLibrary";
 
 export function RunWatch({runId}: {runId: string}) {
   const en = usePreferences().language === "en";
@@ -147,7 +148,16 @@ function QuoteSelection({id, en}: {id: string; en: boolean}) {
   );
 }
 
-type Page = "runs" | "search" | "queue" | "handoff" | "criteria" | "versions" | "edit" | "correct";
+type Page =
+  | "library"
+  | "runs"
+  | "search"
+  | "queue"
+  | "handoff"
+  | "criteria"
+  | "versions"
+  | "edit"
+  | "correct";
 export function ChatTools({
   conversation,
   tools,
@@ -178,6 +188,7 @@ export function ChatTools({
     ? {
         search: "Search",
         runs: "Runs",
+        library: "Memory & workflows",
         queue: "Queue",
         handoff: "Handoff",
         criteria: "Acceptance",
@@ -188,6 +199,7 @@ export function ChatTools({
     : {
         search: "搜索",
         runs: "任务",
+        library: "记忆与工作流",
         queue: "队列",
         handoff: "交接",
         criteria: "验收",
@@ -341,7 +353,7 @@ export function ChatTools({
       >
         <div className="chat-tools">
           <div className="chat-tools-nav">
-            {(["search", "runs", "queue", "handoff", "criteria", "versions"] as const).map((p) => (
+            {(["search", "runs", "library", "queue", "handoff", "criteria", "versions"] as const).map((p) => (
               <Button
                 key={p}
                 size="small"
@@ -362,6 +374,7 @@ export function ChatTools({
                 : "浏览器存储不可用，当前更改仅临时保留。"}
             </small>
           )}
+          {page === "library" && <TaskLibrary key={id} conversation={conversation} en={en} />}
           {page === "runs" && (
             <RunCenter conversation={conversation} navigate={(cid) => perform(() => navigate(cid))} />
           )}

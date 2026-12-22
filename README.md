@@ -1164,3 +1164,11 @@ Windows 上 Docker Desktop 的 uid 映射不可靠，容器默认以 root 运行
 - **已立项、尚未实现**：专家市场发布、通用流程引擎（HTTP/form/delay/subflow）、
   跨租户 impersonation、语义缓存、Prompt 防火墙。目标、设计与验收见
   [docs/features/planning/planned-backlog.md](docs/features/planning/planned-backlog.md)。
+
+## 许可证
+
+本项目采用 **Apache License 2.0**，全文见 [LICENSE](LICENSE)。可商用、修改和再分发，
+需保留许可证与版权声明。
+
+仓库内随附的第三方组件（如 `Octop/`、`memory/`、`backend/app/agent_templates/`）
+保留各自的 MIT 许可证与版权声明，见各目录下的 `LICENSE`。
