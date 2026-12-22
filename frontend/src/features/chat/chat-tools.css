@@ -33,6 +33,59 @@
   padding: 8px 16px;
   justify-content: space-between;
 }
+.chat-run-controls {
+  flex: none;
+  max-height: 30vh;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--subtle);
+}
+.chat-run-line,
+.chat-run-stats,
+.chat-run-plan {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.chat-run-line:empty {
+  display: none;
+}
+.chat-run-line .run-watch {
+  padding: 0;
+  min-width: 0;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.chat-run-stats {
+  margin-inline-end: auto;
+  font-variant-numeric: tabular-nums;
+}
+.chat-run-line small,
+.chat-run-controls .ui-disclosure-summary {
+  color: var(--muted);
+  font-size: 13px;
+}
+.chat-run-line .ui-button {
+  width: auto;
+  flex: none;
+}
+.chat-run-meter {
+  width: 80px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
+}
+.chat-run-meter > div {
+  height: 100%;
+  background: var(--accent);
+}
 .run-data {
   max-height: 260px;
   overflow: auto;

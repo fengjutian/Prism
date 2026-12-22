@@ -1,12 +1,12 @@
 import {Button, Disclosure, DisclosureSummary, Input} from "@prism/ui";
-import {useState} from "react";
+import {type ReactNode, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import type {ToolResultEntry} from "../../types";
 import {ToolResultView} from "./messages/toolRenderers";
 
-export function RunControls({id, tools}: {id: string; tools: ToolResultEntry[]}) {
+export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEntry[]; pause?: ReactNode}) {
   const {language} = usePreferences();
   const en = language === "en";
   const active = useChat((s) => s.activeRun);
@@ -57,52 +57,52 @@ export function RunControls({id, tools}: {id: string; tools: ToolResultEntry[]})
     }
   }
   return (
-    <section
-      style={{
-        flex: "none",
-        maxHeight: "30vh",
-        overflowY: "auto",
-        padding: "6px 16px",
-        display: "grid",
-        gap: 6,
-      }}
-    >
-      {(run || total > 0) && (
-        <div role="status">
-          {run && (
-            <small>
-              {en ? "Turn " : "执行轮次 "}
-              {turn || 1} · {en ? "Tool results " : "工具结果 "}
-              {tools.length}
-            </small>
-          )}
-          {total > 0 && (
-            <div>
-              <strong>
-                {en ? "Plan progress " : "计划进度 "}
-                {completed}/{total} · {Math.round((completed * 100) / total)}%
-              </strong>
-              <div style={{background: "var(--border, #ddd)", height: 4, borderRadius: 4}}>
-                <div
-                  style={{
-                    background: "var(--primary, #23876c)",
-                    height: 4,
-                    width: `${(100 * completed) / total}%`,
-                  }}
-                />
+    <section className="chat-run-controls">
+      <div className="chat-run-line">
+        {(run || total > 0) && (
+          <div role="status" className="chat-run-stats">
+            {run && (
+              <small>
+                {en ? "Turn " : "执行轮次 "}
+                {turn || 1} · {en ? "Tool results " : "工具结果 "}
+                {tools.length}
+              </small>
+            )}
+            {total > 0 && (
+              <div className="chat-run-plan">
+                <small>
+                  {en ? "Plan progress " : "计划进度 "}
+                  {completed}/{total} · {Math.round((completed * 100) / total)}%
+                </small>
+                <div className="chat-run-meter">
+                  <div style={{width: `${(100 * completed) / total}%`}} />
+                </div>
               </div>
-            </div>
-          )}
-          {last && (
-            <small>
-              {en ? "Last check" : "最近一次检查"} ·{" "}
-              {verified ? (en ? "Passed" : "通过") : en ? "Unverified" : "未通过或待确认"}
-            </small>
-          )}
-        </div>
-      )}
+            )}
+            {last && (
+              <small>
+                {en ? "Last check" : "最近一次检查"} ·{" "}
+                {verified ? (en ? "Passed" : "通过") : en ? "Unverified" : "未通过或待确认"}
+              </small>
+            )}
+          </div>
+        )}
+        {run && pause}
+        {run && !editing && (
+          <Button
+            size="small"
+            disabled={stopping}
+            onClick={() => {
+              edit(true);
+              setNotice("");
+            }}
+          >
+            {en ? "Add instructions" : "补充要求"}
+          </Button>
+        )}
+      </div>
       {plan && (
-        <Disclosure open={!!run}>
+        <Disclosure>
           <DisclosureSummary>{en ? "Task plan" : "任务计划"}</DisclosureSummary>
           <ToolResultView tool={plan.tool} status={plan.status} result={plan.result} />
         </Disclosure>
@@ -111,18 +111,6 @@ export function RunControls({id, tools}: {id: string; tools: ToolResultEntry[]})
         <small role="status">
           {en ? "Repeated failed calls were blocked." : "已拦截连续失败的相同工具调用。"}
         </small>
-      )}
-      {run && !editing && (
-        <Button
-          size="small"
-          disabled={stopping}
-          onClick={() => {
-            edit(true);
-            setNotice("");
-          }}
-        >
-          {en ? "Add instructions" : "补充要求"}
-        </Button>
       )}
       {editing && (
         <>

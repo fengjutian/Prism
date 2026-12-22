@@ -641,13 +641,13 @@ export function ChatPanel({
                   画布
                 </Button>
                 <ChatTools
-                  key={conversation.id}
+                  key={`tools-${conversation.id}`}
                   conversation={conversation}
                   tools={toolResults}
                   send={(text) => send(undefined, undefined, text)}
                 />
                 <ConversationActivity
-                  key={conversation.id}
+                  key={`activity-${conversation.id}`}
                   id={conversation.id}
                   tools={toolResults}
                   disabled={preparing || messagesLoading || messagesFailed}
@@ -678,7 +678,7 @@ export function ChatPanel({
                   />
                 )}
                 <ChatArtifacts
-                  key={conversation.id}
+                  key={`artifacts-${conversation.id}`}
                   agentId={conversation.agent_id ?? activeAgent?.id ?? ""}
                   conversationId={conversation.id}
                   busy={busy || preparing || selected.length >= 5}
@@ -908,11 +908,10 @@ export function ChatPanel({
                   </div>
                 )}
             </ChatMessages>
-            {activeRun && <PauseControl key={activeRun.id} id={conversation.id} runId={activeRun.id} />}
             {!busy && <PromptPreflight conversation={conversation} input={input} />}
             {!busy && (
               <SmartTask
-                key={conversation.id}
+                key={`routing-${conversation.id}`}
                 conversation={conversation}
                 active={conversation.agent_id}
                 input={input}
@@ -923,10 +922,19 @@ export function ChatPanel({
                 messages={messages}
               />
             )}
-            {activeRun && <RunWatch key={activeRun.id} runId={activeRun.id} />}
-            <RunControls key={conversation.id} id={conversation.id} tools={toolResults} />
+            {activeRun && <RunWatch key={`watch-${activeRun.id}`} runId={activeRun.id} />}
+            <RunControls
+              key={`controls-${conversation.id}`}
+              id={conversation.id}
+              tools={toolResults}
+              pause={
+                activeRun && (
+                  <PauseControl key={`pause-${activeRun.id}`} id={conversation.id} runId={activeRun.id} />
+                )
+              }
+            />
             <ConversationApprovals
-              key={conversation.id}
+              key={`approvals-${conversation.id}`}
               conversationId={conversation.id}
               approvalId={approvalId}
             />
@@ -940,7 +948,7 @@ export function ChatPanel({
               onError={(error) => useUi.getState().handle(error)}
             />
             <ChatComposer
-              key={conversation.id}
+              key={`composer-${conversation.id}`}
               onStop={activeRun?.conversationId === conversation.id ? stop : undefined}
               stopping={stopping}
               workDirectory={workDirectory}

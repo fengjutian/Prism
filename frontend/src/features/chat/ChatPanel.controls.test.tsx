@@ -1,0 +1,83 @@
+import {act, type ComponentProps} from "react";
+import {createRoot} from "react-dom/client";
+import {MemoryRouter} from "react-router-dom";
+import {it, expect, vi} from "vitest";
+import {PreferencesProvider} from "../../preferences/Preferences";
+import {useChat} from "../../stores/chat";
+import {api} from "../../api";
+import {ChatPanel} from "./ChatPanel";
+
+vi.mock("./composer/ChatComposer", () => ({ChatComposer: () => <div data-testid="composer" />}));
+vi.mock("./messages/ChatMessages", () => ({ChatMessages: () => <div data-testid="messages" />}));
+vi.mock("./RunCenter", () => ({PauseControl: () => <span>暂停任务</span>, PromptPreflight: () => null}));
+vi.mock("./ChatTools", () => ({ChatTools: () => null, RunWatch: () => null}));
+vi.mock("./ConversationActivity", () => ({ConversationActivity: () => null}));
+vi.mock("../approvals/ConversationApprovals", () => ({ConversationApprovals: () => null}));
+vi.mock("./ToolPreflight", () => ({ToolPreflight: () => null}));
+vi.mock("./slash/slashCommands", async (original) => ({
+  ...(await original<typeof import("./slash/slashCommands")>()),
+  loadSlashCatalog: vi.fn(),
+}));
+
+it("keeps exactly one toolbar and composer across draft, running and idle transitions", async () => {
+  (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  vi.spyOn(api, "runs").mockResolvedValue({items: [], total: 0, limit: 1, offset: 0});
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const base = {
+    activeAgent: {id: "a", name: "A", tool_names: [], skill_names: []},
+    conversation: {id: "c", agent_id: "a", title: "Test", mode: "craft"},
+    conversations: [],
+    messages: [],
+    mode: "craft",
+    pendingText: "",
+    streamText: "",
+    streamReasoning: "",
+    streamLogs: [],
+    streamTools: [],
+    draftKnowledgeBaseIds: [],
+    preparing: false,
+  } as unknown as ComponentProps<typeof ChatPanel>;
+  const render = async (busy: boolean, turn: number) => {
+    await act(async () => {
+      useChat.setState({
+        busy,
+        conversation: base.conversation,
+        activeRun: busy ? {id: "r", conversationId: "c"} : null,
+        runProgress: busy ? {turn} : null,
+      });
+      root.render(
+        <MemoryRouter>
+          <PreferencesProvider>
+            <ChatPanel {...base} busy={busy} input={busy ? "" : "开发代码"} />
+          </PreferencesProvider>
+        </MemoryRouter>,
+      );
+    });
+    expect(host.querySelectorAll('[data-testid="composer"]')).toHaveLength(1);
+    expect(host.querySelectorAll('[data-testid="messages"]')).toHaveLength(1);
+    expect(host.textContent?.match(/智能路由/g) ?? []).toHaveLength(busy ? 0 : 1);
+    expect(host.textContent?.match(/补充要求/g) ?? []).toHaveLength(busy ? 1 : 0);
+    expect(host.querySelectorAll(".chat-run-controls")).toHaveLength(busy ? 1 : 0);
+    if (busy) expect(host.textContent).toContain("执行轮次 " + turn);
+  };
+  try {
+    for (let i = 0; i < 4; i++) {
+      await render(false, 0);
+      await render(true, 1);
+      await render(true, 2);
+    }
+    await render(false, 0);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    useChat.getState().reset();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
