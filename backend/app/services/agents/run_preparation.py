@@ -59,6 +59,7 @@ from app.services.execution.runs import (
 from app.services.governance import guardrails, sensitivity
 from app.services.identity.teams import context_block as team_context_block
 from app.services.memory_store.memory import retrieve_block
+from app.services.agents.chat_limits import controls, private_turn, unavailable
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_connection import require_vision_route
 from app.services.persona.loader import render_runtime_persona
@@ -156,7 +157,7 @@ def _apply_memory_context(
     user_content: str,
 ) -> tuple[str, int, str | None]:
     """Append relevant memories and preserve their sensitivity for the run."""
-    if not settings.memory_enabled:
+    if private_turn(conversation) or not settings.memory_enabled:
         return system_prompt, 0, None
 
     memory_block = retrieve_block(
@@ -232,8 +233,9 @@ async def _build_history_context(
     history_rows = db.scalars(
         select(Message).where(Message.conversation_id == conversation.id).order_by(Message.created_at.asc())
     ).all()
+    excluded = set(controls(conversation).get("excluded", []))
     history = [
-        ChatMessage(role=m.role, content=m.content) for m in history_rows if m.role in {"user", "assistant"}
+        ChatMessage(role=m.role, content=m.content) for m in history_rows if m.role in {"user", "assistant"} and m.id not in excluded
     ]
     if conversation.title == "New conversation":
         first_prompt = next((m.content for m in history if m.role == "user" and m.content.strip()), "")
@@ -244,7 +246,7 @@ async def _build_history_context(
                 .values(title=title)
             )
 
-    summary = await _ensure_summary(
+    summary = None if private_turn(conversation) else await _ensure_summary(
         db,
         conversation,
         agent,
@@ -336,6 +338,7 @@ async def prepare_run(
         status=STATUS_RUNNING,
         started_at=now_utc(),
         knowledge_filters=dict(conversation.knowledge_filters or {}),
+        chat_controls=controls(conversation) or None,
         parent_run_id=parent_run_id,
         **fallback,
     )
@@ -447,6 +450,7 @@ async def prepare_run(
         mode=resolved_mode,
         read_only_names=read_only_tool_names(db, agent_id=agent.id),
     )
+    tool_specs = [s for s in tool_specs if not unavailable(run, s["function"]["name"])]
     tool_names = [spec["function"]["name"] for spec in tool_specs]
     # 之前有旁路结果时，把 artifact.read / artifact.list 一起暴露给模型，
     # 这样它能在新一轮对话里把细节读回来（或先找回 invocation_id）。

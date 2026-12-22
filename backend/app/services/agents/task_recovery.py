@@ -126,13 +126,15 @@ async def recover(db, run):
     work.deliveries.update(info.get("deliveries", {}))
     harness._ctx.data["recovered"] = True
     harness._ctx.data["work_check"] = work
-    remaining = runtime_config.get_setting("max_tool_iterations") - iteration
+    from app.services.agents.chat_limits import ceiling
+
+    remaining = ceiling(run, "turns", runtime_config.get_setting("max_tool_iterations")) - iteration
     if remaining <= 0:
         raise AppError(ErrorCode.CONFLICT, "运行轮次已耗尽", status_code=409)
     harness._ctx.data["remaining_turns"] = remaining
     from datetime import UTC, datetime
 
-    duration = float(runtime_config.get_setting("max_run_seconds"))
+    duration = ceiling(run, "seconds", float(runtime_config.get_setting("max_run_seconds")))
     if duration > 0:
         started = run.started_at
         elapsed = (
@@ -141,7 +143,7 @@ async def recover(db, run):
         if elapsed >= duration:
             raise AppError(ErrorCode.CONFLICT, "运行时间预算已耗尽", status_code=409)
         harness._ctx.data["remaining_seconds"] = duration - max(0, elapsed)
-    limit = int(runtime_config.get_setting("max_tool_calls_per_run"))
+    limit = ceiling(run, "calls", int(runtime_config.get_setting("max_tool_calls_per_run")))
     used = db.scalar(select(func.count()).select_from(ToolInvocation).where(ToolInvocation.run_id == run.id))
     harness._ctx.data["prior_calls"] = used
     if limit > 0:

@@ -116,7 +116,9 @@ def finish_run(
 
     # 长期记忆捕获：这一轮写成 L0 证据；提炼交给后台线程。
     # 捕获失败只记日志——记忆坏了不能影响回复。
-    memory_allowed = not state.verification or state.verification["outcome"] in {"verified", "corrected"}
+    from app.services.agents.chat_limits import private_turn
+
+    memory_allowed = not private_turn(state.run) and (not state.verification or state.verification["outcome"] in {"verified", "corrected"})
     if state.verification and any(k not in state.source_links for k in state.verification["sources"]):
         memory_allowed=False
     if memory_allowed and runtime_config.get_setting("memory_capture_enabled") and conversation is not None:

@@ -126,6 +126,7 @@ class CanvasWorkspace(TenantScoped):
 
 class Conversation(TenantScoped):
     __tablename__ = "conversations"
+    chat_controls: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # 会话列表是「租户内按 updated_at 倒序」的热查询，靠单列 tenant_id 索引
     # 只能过滤不能排序，数据量一大就是 filesort。
     __table_args__ = (Index("ix_conversations_tenant_updated", "tenant_id", "updated_at"),)
@@ -525,6 +526,7 @@ class Run(TenantScoped):
     """
 
     __tablename__ = "runs"
+    chat_controls: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # 运行列表既按 status 过滤、又按 started_at 排序，两者都带租户前缀。
     __table_args__ = (
         Index("ix_runs_tenant_started", "tenant_id", "started_at"),

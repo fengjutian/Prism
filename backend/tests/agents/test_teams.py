@@ -213,6 +213,40 @@ def test_team_run_records_team_id_on_run_started(client, agent, monkeypatch):
     assert started["payload"]["team_id"] == team["id"]
 
 
+def test_async_team(client, agent, monkeypatch):
+    import time
+
+    writer = _agent(client, "后台作者")
+    team = _team(client, agent, _members((writer, "撰写"))).json()
+    base = f"/api/v1/teams/{team['id']}"
+    _register_spawn_tool(client)
+    _allow_spawn(client, agent["id"])
+    provider = ScriptedProvider([_delegate(writer["id"]), ModelReply(text="成员正文"), ModelReply(text="已汇总")])
+    _use(monkeypatch, provider)
+    prefs = {"workspace": "managed", "memory": "采用短句"}
+    assert client.put(base + "/preferences", json=prefs).status_code == 200
+    assert client.get(base + "/preferences").json()["memory"] == "采用短句"
+    session = client.post(base + "/sessions").json()["id"]
+    path = base + "/sessions/" + session
+    response = client.post(path + "/dispatch", json={"message": "团队写作"})
+    assert response.status_code == 202, response.text
+    for _ in range(100):
+        board = client.get(path).json()
+        if board["status"] != "running":
+            break
+        time.sleep(0.05)
+    assert board["status"] == "succeeded", board
+    assert board["id"] == response.json()["run_id"]
+    assert board["prompt"] == "团队写作"
+    assert board["members"][0]["answer"] == "成员正文"
+    assert board["answer"] == "已汇总"
+    assert len(provider.calls) == 3 and all("采用短句" in str(call[0]) for call in provider.calls)
+    assert "成员正文" in str(provider.calls[-1])
+    other = _team(client, agent, _members((writer, "撰写")), "独立团队").json()
+    assert not client.get(f"/api/v1/teams/{other['id']}/preferences").json()["memory"]
+    assert not client.put(base + "/preferences", json={"memory": ""}).json()["memory"]
+
+
 def test_delegation_to_a_member_runs_the_child(client, agent, monkeypatch):
     writer = _agent(client, "写手")
     provider = ScriptedProvider(
@@ -318,7 +352,10 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop):
     assert "spawn_subagent" in access[agent["id"]]
     assert READ in access[agent["id"]] and WRITE not in access[agent["id"]]
     assert WRITE in access[writer["id"]]
-    session = client.post(base + ("/sessions?desktop=true" if desktop else "/sessions")).json()["id"]
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    monkeypatch.setattr(settings, "executor_network_mode", "none")
+    monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
+    session = client.post(base + ("/sessions?desktop=true" if desktop else "/sessions?docker=true")).json()["id"]
     board = base + "/sessions/" + session
     assert client.get(board).json()["status"] == "pending"
     result = client.post(base + "/runs", json={"conversation_id": session, "message": "合作"})
@@ -339,9 +376,16 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop):
     monkeypatch.setattr(settings, "executor_network_mode", "none")
     monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
 
+    builds = []
+
     async def build(self, **kwargs):
         assert kwargs["require_offline"]
         folder = kwargs["workspace_dir"]
+        cache = folder / "project" / "build.cache"
+        if builds:
+            assert cache.read_bytes() == b"first"
+        cache.write_bytes(b"first")
+        builds.append(True)
         assert (folder / "project" / "draft.md").read_text(encoding="utf8") == "协作完成"
         (folder / "output").mkdir()
         (folder / "output" / "report.bin").write_bytes(b"\xff\x00")
@@ -369,6 +413,13 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop):
             managed.managed_action(driver, managed.RUN, args, db=db, run_id=child_id, offered=[WRITE, managed.RUN])
         )
         assert build_result["output"] == "report.bin"
+        if not desktop:
+            db.commit()
+            assert build_result["project_revision"] >= 2
+            asyncio.run(
+                managed.managed_action(driver, managed.RUN, args, db=db, run_id=child_id, offered=[WRITE, managed.RUN])
+            )
+            assert len(builds) == 2
         host = managed.workspace_driver(db, result.json()["run_id"], agent["id"])
         assert (
             asyncio.run(managed.managed_action(host, READ, {"path": "report.bin", "encoding": "base64"}))["text"]

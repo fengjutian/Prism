@@ -400,7 +400,12 @@ class _Hooks(Hooks):
         await pause_boundary(self._db, self._state, ctx.turn, "tool")
         plan = ctx.data["plan"]
         work = ctx.data["work_check"]
-        if ctx.run_id in pending:
+        from app.services.agents.chat_limits import unavailable
+
+        if unavailable(self._state.run, call.name):
+            reason = "memory_disabled"
+            message = "当前会话已禁用长期记忆工具。"
+        elif ctx.run_id in pending:
             reason = "user_steering"
             message = "用户已补充要求，旧计划中的本次操作未执行。请按更新后的要求重新规划。"
         elif work.receipts and f"{call.id}:{signature(call)}" in work.receipts:
@@ -600,6 +605,8 @@ class _Hooks(Hooks):
         # `_finish` 已经提交；缓存写失败不该影响这次已经成功的运行。
         if (
             not ctx.data.get("steered")
+            and not (getattr(self._state.run, "chat_controls", None) or {}).get("temporary")
+            and not (getattr(self._state.run, "chat_controls", None) or {}).get("excluded")
             and "remaining_turns" not in ctx.data
             and result.tool_calls == 0
             and self._runtime._cache_eligible(self._db, self._state)
@@ -646,6 +653,8 @@ class HarnessRun:
         self._hooks = _Hooks(db, runtime, self._ctx, state)
 
     def _config(self) -> LoopConfig:
+        from app.services.agents.chat_limits import ceiling
+
         state = self._state
         gateway = self._runtime._build_gateway(
             self._db,
@@ -664,18 +673,22 @@ class HarnessRun:
             ),
             tools=_ToolPort(self._db, self._runtime, state),
             hooks=self._hooks,
-            max_turns=self._ctx.data.get("remaining_turns", runtime_config.get_setting("max_tool_iterations")),
+            max_turns=self._ctx.data.get("remaining_turns", ceiling(state.run,"turns",runtime_config.get_setting("max_tool_iterations"))),
             # 0 / 负数 = 关闭（循环里再兜一次），所以老部署行为零变化。
             max_duration_seconds=self._ctx.data.get(
-                "remaining_seconds", float(runtime_config.get_setting("max_run_seconds"))
+                "remaining_seconds", ceiling(state.run,"seconds",float(runtime_config.get_setting("max_run_seconds")))
             ),
             max_tool_calls=self._ctx.data.get(
-                "remaining_calls", int(runtime_config.get_setting("max_tool_calls_per_run"))
+                "remaining_calls", ceiling(state.run,"calls",int(runtime_config.get_setting("max_tool_calls_per_run")))
             ),
             repeated_tool_call_limit=int(runtime_config.get_setting("max_repeated_tool_calls")),
         )
 
     def _cache_hit(self):
+        from app.services.agents.chat_limits import private_turn
+
+        if private_turn(self._state.run):
+            return None
         if "remaining_turns" in self._ctx.data:
             return None
         if not self._runtime._cache_eligible(self._db, self._state):
