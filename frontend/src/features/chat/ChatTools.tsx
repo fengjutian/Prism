@@ -3,7 +3,7 @@ import {ListChecks, Quote} from "lucide-react";
 import {useEffect, useState} from "react";
 import {api, request, type SearchHit} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {useChat} from "../../stores/chat";
+import {recoverCompletedRun, useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import type {Conversation, Run, ToolResultEntry} from "../../types";
 import {
@@ -46,7 +46,11 @@ export function RunWatch({runId}: {runId: string}) {
       const mark = last;
       setStatus(en ? "Checking progress…" : "一分钟未收到进展，正在检查运行状态…");
       try {
-        const run = await request<Run>(`/runs/${encodeURIComponent(runId)}`);
+        const run = await request<Run>(`/runs/${encodeURIComponent(runId)}`, {
+          signal: AbortSignal.timeout(15000),
+        });
+        if (alive && mark === last && run.status === "succeeded" && (await recoverCompletedRun(runId)))
+          return;
         if (alive && mark === last)
           setStatus(
             run.status === "running"
@@ -363,6 +367,8 @@ export function ChatTools({
               {query.trim() && !error && !hits && <small>{en ? "Searching…" : "搜索中…"}</small>}
               {hits?.length === 0 && <small>{en ? "No matches" : "没有匹配的消息"}</small>}
               {hits?.map((h) => {
+                const cid = h.conversation_id;
+                if (!cid) return null;
                 const at = h.excerpt.toLowerCase().indexOf(query.trim().toLowerCase());
                 const end = at + query.trim().length;
                 return (
@@ -370,7 +376,7 @@ export function ChatTools({
                     <Button
                       type="link"
                       disabled={working}
-                      onClick={() => void perform(() => navigate(h.conversation_id!, h.id))}
+                      onClick={() => void perform(() => navigate(cid, h.id))}
                     >
                       {h.title.slice(0, 36)}
                     </Button>

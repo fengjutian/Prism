@@ -270,6 +270,42 @@ function runningAgentIds() {
   return [...new Set(runningAgentsByConversation.values())];
 }
 
+/** Restore only a confirmed final message pair. Ignore late frames from the stalled connection. */
+export async function recoverCompletedRun(runId: string) {
+  const current = useChat.getState();
+  const id = current.conversation?.id;
+  if (!id || current.activeRun?.id !== runId) return false;
+  const run = runs.get(id);
+  if (!run || run.activeRun?.id !== runId) return false;
+  let restored = false;
+  await resumeRunStream(runId, {
+    onCompleted: ({run_id, user_message, assistant_message}) => {
+      const state = useChat.getState();
+      if (
+        run_id !== runId ||
+        state.conversation?.id !== id ||
+        state.activeRun?.id !== runId ||
+        runs.get(id) !== run ||
+        user_message.conversation_id !== id ||
+        assistant_message.conversation_id !== id
+      )
+        return;
+      const replace = new Set([runId, user_message.id, assistant_message.id]);
+      runs.delete(id);
+      runningAgentsByConversation.delete(id);
+      if (deskFor(id).queue.length) patchDesk(id, {paused: true});
+      useChat.setState({
+        ...idleRun(),
+        runningAgentIds: runningAgentIds(),
+        messages: [...state.messages.filter((m) => !replace.has(m.id)), user_message, assistant_message],
+        streamToolResults: run.streamToolResults,
+      });
+      restored = true;
+    },
+  });
+  return restored;
+}
+
 export const useChat = create<ChatState>((set, get) => ({
   runningAgentIds: [],
   activeRun: null,

@@ -137,7 +137,7 @@ export function ChatPanel({
   mode,
   approvalId,
 }: ChatPanelProps) {
-  const {t} = usePreferences();
+  const {t, language} = usePreferences();
   const downloadWord = useWordDownload();
   const agentsLoading = useAgentsLoading();
   const agentsFailed = useWorkspace((state) => state.loadFailed);
@@ -302,13 +302,13 @@ export function ChatPanel({
           />
           {conversation && (
             <Button size="small" type="text" onClick={() => patchDesk(conversation.id, {correction: id})}>
-              {t("纠错")}
+              {language === "en" ? "Correct" : "纠错"}
             </Button>
           )}
         </>
       );
     },
-    [messages, conversation?.id, busy, preparing],
+    [messages, conversation, busy, preparing, language],
   );
   const firstPrompt = (
     messages.find((message) => message.role === "user" && message.content.trim())?.content ?? pendingText

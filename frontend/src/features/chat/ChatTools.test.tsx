@@ -136,6 +136,7 @@ it("quotes the selected lines while preserving the draft", async () => {
   const range = document.createRange();
   range.selectNodeContents(bubble);
   await act(async () => {
+    window.getSelection()?.removeAllRanges();
     window.getSelection()!.addRange(range);
     document.dispatchEvent(new Event("selectionchange"));
   });
@@ -153,7 +154,7 @@ it("checks an idle run and clears the notice on fresh output", async () => {
     ),
   );
   await act(async () => vi.advanceTimersByTimeAsync(60000));
-  expect(mocks.request).toHaveBeenCalledWith("/runs/r");
+  expect(mocks.request).toHaveBeenCalledWith("/runs/r", expect.objectContaining({signal: expect.anything()}));
   expect(document.body.textContent).toContain("服务端仍在执行");
   act(() => useChat.setState({streamText: "new"}));
   expect(document.body.textContent).not.toContain("服务端仍在执行");

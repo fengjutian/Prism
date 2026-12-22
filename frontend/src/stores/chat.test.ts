@@ -49,7 +49,7 @@ vi.mock("../features/chat/transport/wsTransport", () => ({
 
 import type {Conversation, Message} from "../types";
 import type {StreamHandlers} from "../api";
-import {resetWsTransportCache, useChat} from "./chat";
+import {recoverCompletedRun, resetWsTransportCache, useChat} from "./chat";
 import {enqueue, deskFor, patchDesk} from "../features/chat/taskState";
 
 const conversation: Conversation = {
@@ -129,6 +129,34 @@ describe("chat store", () => {
     expect(deskFor("c1").paused).toBe(true);
     expect(deskFor("c1").queue[0].text).toBe("queued");
     expect(deskFor("other").queue).toHaveLength(0);
+  });
+
+  it("restores a confirmed final response without replaying queued writes on a stale connection", async () => {
+    useChat.setState({conversation, input: "task"});
+    let release = () => {};
+    mocks.sendMessageStream.mockImplementationOnce(
+      (_id, _text, h: StreamHandlers) =>
+        new Promise<void>((resolve) => {
+          h.onStarted?.("r1", "m1");
+          release = () => {
+            h.onDelta?.("stale");
+            resolve();
+          };
+        }),
+    );
+    const original = useChat.getState().send();
+    await vi.waitFor(() => expect(useChat.getState().activeRun?.id).toBe("r1"));
+    enqueue("c1", "later", true);
+    mocks.resumeRunStream.mockImplementationOnce(async (_id, h: StreamHandlers) => {
+      h.onCompleted?.({run_id: "r1", user_message: userMessage, assistant_message: assistantMessage});
+    });
+    expect(await recoverCompletedRun("r1")).toBe(true);
+    release();
+    await original;
+    expect(useChat.getState().busy).toBe(false);
+    expect(useChat.getState().messages).toEqual([userMessage, assistantMessage]);
+    expect(deskFor("c1").paused).toBe(true);
+    expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
   });
 
   it("replays an incomplete stream without repeating the original request", async () => {
