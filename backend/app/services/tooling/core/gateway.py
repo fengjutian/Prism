@@ -528,27 +528,42 @@ class ToolGateway:
         from app.services.tooling.core.receipts import finish_receipt, reserve
 
         try:
-            receipt, original = reserve(self._db,invocation,tool)
+            receipt, original = reserve(self._db, invocation, tool)
         except AppError as exc:
-            return self._denied(invocation,audit,exc,run_id=run_id,agent_id=agent_id)
+            return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
         if original is not None:
-            if tool_name in {managed.WRITE,managed.EDIT,managed.DELIVER}:
+            if tool_name in {managed.WRITE, managed.EDIT, managed.DELIVER}:
                 try:
-                    current=managed.workspace_driver(self._db,run_id,agent_id)
-                    workspace=managed.ManagedWorkspace(current) if isinstance(current,str) else current
-                    digest=await asyncio.to_thread(managed.file_revision,workspace,arguments["path"])
+                    current = managed.workspace_driver(self._db, run_id, agent_id)
+                    workspace = managed.ManagedWorkspace(current) if isinstance(current, str) else current
+                    digest = await asyncio.to_thread(managed.file_revision, workspace, arguments["path"])
                     if digest != (original.result or {}).get("sha256"):
-                        raise AppError(ErrorCode.CONFLICT,"文件已更新，不能复用旧结果。请重新读取最新版本。",status_code=409)
+                        raise AppError(
+                            ErrorCode.CONFLICT, "文件已更新，不能复用旧结果。请重新读取最新版本。", status_code=409
+                        )
                 except AppError as exc:
-                    return self._denied(invocation,audit,exc,run_id=run_id,agent_id=agent_id)
-            invocation.status=STATUS_SUCCEEDED
-            invocation.finished_at=now_utc()
-            invocation.result=original.result
-            audit.record(action="tool.reused",actor=agent_actor(agent_id),resource=f"tool:{tool_name}",
-                decision="allow",reason="同一运行已成功执行",detail={"source":original.id,"run_id":run_id})
+                    return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
+            invocation.status = STATUS_SUCCEEDED
+            invocation.finished_at = now_utc()
+            invocation.result = original.result
+            audit.record(
+                action="tool.reused",
+                actor=agent_actor(agent_id),
+                resource=f"tool:{tool_name}",
+                decision="allow",
+                reason="同一运行已成功执行",
+                detail={"source": original.id, "run_id": run_id},
+            )
             self._db.commit()
-            return ToolCallOutcome(invocation_id=invocation.id,tool_name=tool_name,status=STATUS_SUCCEEDED,
-                allowed=True,reason="已复用成功结果",result=original.result,renderer=_renderer_of(tool))
+            return ToolCallOutcome(
+                invocation_id=invocation.id,
+                tool_name=tool_name,
+                status=STATUS_SUCCEEDED,
+                allowed=True,
+                reason="已复用成功结果",
+                result=original.result,
+                renderer=_renderer_of(tool),
+            )
         try:
             if tool.execution_type == "builtin" and tool.name in MEMORY_TOOL_NAMES:
                 from app.services.memory_store.tools import run_memory_tool

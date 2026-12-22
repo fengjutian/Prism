@@ -36,15 +36,17 @@ def test_stale_revision(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "storage_backend", "local")
     monkeypatch.setattr(settings, "workspace_database_url", "")
     path = {"path": "notes.txt"}
-    initial = asyncio.run(managed.managed_action("shared",managed.WRITE,{**path,"text":"start","expected_sha256":"missing"}))
-    read = asyncio.run(managed.managed_action("shared",managed.READ,path))
+    initial = asyncio.run(
+        managed.managed_action("shared", managed.WRITE, {**path, "text": "start", "expected_sha256": "missing"})
+    )
+    read = asyncio.run(managed.managed_action("shared", managed.READ, path))
     assert read["sha256"] == initial["sha256"]
     expected = {**path, "expected_sha256": read["sha256"]}
-    asyncio.run(managed.managed_action("shared",managed.EDIT,{**expected,"old":"start","new":"first"}))
+    asyncio.run(managed.managed_action("shared", managed.EDIT, {**expected, "old": "start", "new": "first"}))
     with pytest.raises(AppError) as exc:
-        asyncio.run(managed.managed_action("shared",managed.WRITE,{**expected,"text":"second"}))
+        asyncio.run(managed.managed_action("shared", managed.WRITE, {**expected, "text": "second"}))
     assert exc.value.status_code == 409
-    assert managed.ManagedWorkspace("shared").read("notes.txt")==b"first"
+    assert managed.ManagedWorkspace("shared").read("notes.txt") == b"first"
 
 
 def test_managed_sandbox(tmp_path, monkeypatch):
