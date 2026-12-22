@@ -5,21 +5,24 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 from app.db.session import SessionLocal
+from app.models.entities import Agent, Run, RunEvent, ToolInvocation
+from app.services.execution.run_analysis import analyze
+from app.services.execution.runs import explain_stop
 from app.services.tooling.builtin.agents import (
+    ACCESS_TOOL,
     AGENT_LIST_TOOL,
+    ensure_access_tool,
     ensure_agent_list_tool,
+    explain_access,
     run_agent_list,
 )
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 
 
 def test_timeline_and_comparison(client, agent):
-    from datetime import datetime, timedelta
-
-    from app.models.entities import Run, ToolInvocation
-    from app.services.execution.run_analysis import analyze
-
     start = datetime(2025, 1, 1)
 
     def at(seconds):
@@ -47,8 +50,6 @@ def test_timeline_and_comparison(client, agent):
         diff = analyze(db, "run.compare", {"before": "first", "after": "retry"}, "now", owner, "here")
         assert diff["first_different_call"]["step"] == 2
         assert not analyze(db, "run.timeline", {"run_id": "other"}, "now", owner, "here")["found"]
-        from app.models.entities import RunEvent
-
         pair = {"before": "first", "after": "retry"}
         assert analyze(db, "run.compare_tools", pair, "now", owner, "here")["changes"] is None
         for key, deferred in [("first", ["shell.exec"]), ("retry", [])]:
@@ -67,9 +68,6 @@ def test_timeline_and_comparison(client, agent):
 
 
 def test_stop_report_is_scoped_to_conversation(client, agent):
-    from app.models.entities import Run, RunEvent, ToolInvocation
-    from app.services.execution.runs import explain_stop
-
     with SessionLocal() as db:
         owner = agent["id"]
         for key, conversation in [("old", "here"), ("current", "here"), ("foreign", "elsewhere")]:
@@ -84,9 +82,6 @@ def test_stop_report_is_scoped_to_conversation(client, agent):
 
 
 def test_access_diagnostic_distinguishes_registration_policy_and_turn(client, agent):
-    from app.models.entities import Agent
-    from app.services.tooling.builtin.agents import ACCESS_TOOL, ensure_access_tool, explain_access
-
     with SessionLocal() as db:
         ensure_access_tool(db)
         ensure_access_tool(db)

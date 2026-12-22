@@ -1,6 +1,8 @@
 import logging
 import time
 from collections.abc import AsyncIterator
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -16,6 +18,7 @@ from app.models.entities import (
     Run,
 )
 from app.services.agents import semantic_cache
+from app.services.agents.online_review import reviewer_for
 from app.services.agents.run_checkpoint import prepare_approval_resume
 from app.services.agents.run_preparation import prepare_run
 from app.services.agents.run_state import RunState
@@ -31,6 +34,9 @@ from app.services.tooling.core.gateway import (
     ToolCallOutcome,
 )
 from app.services.usage_reporting.quota import QuotaScope
+
+_load_agent_harness = partial(import_module, "app.services.agents.agent_harness")
+
 
 logger = logging.getLogger(__name__)
 
@@ -133,8 +139,6 @@ class AgentRuntime:
 
     def _cache_eligible(self, db: Session, state: RunState) -> bool:
         """语义缓存是否适用：无工具、无记忆/团队、无图片/附件、Agent 显式开启。"""
-        from app.services.agents.online_review import reviewer_for
-
         if reviewer_for(state.agent.id):
             return False
         if state.start_iteration != 1 or state.run.knowledge_citations or state.run.knowledge_filters:
@@ -212,7 +216,7 @@ class AgentRuntime:
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
         # 与流式入口共用同一条循环：差别只在「怎么消费这条流」。
-        from app.services.agents.agent_harness import HarnessRun
+        HarnessRun = _load_agent_harness().HarnessRun
 
         return await HarnessRun(self, db, state).run()
 
@@ -280,7 +284,7 @@ class AgentRuntime:
         current.set_attribute("agent.id", state.agent.id)
         current.set_attribute("run.id", state.run_id)
         current.set_attribute("model", state.agent.model)
-        from app.services.agents.agent_harness import HarnessRun
+        HarnessRun = _load_agent_harness().HarnessRun
 
         async for frame in HarnessRun(self, db, state).stream():
             yield frame
@@ -316,6 +320,6 @@ class AgentRuntime:
         )
 
         # 续跑与非流式对话共用同一条循环：只是起始轮次不同。
-        from app.services.agents.agent_harness import HarnessRun
+        HarnessRun = _load_agent_harness().HarnessRun
 
         return await HarnessRun(self, db, state).run()

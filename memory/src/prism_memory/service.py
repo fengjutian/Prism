@@ -24,11 +24,13 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from pathlib import Path as _Path
 from typing import Any
 
 from prism_memory.application.config import MemoryRuntimeConfig
 from prism_memory.application.runtime import MemoryRuntime
 from prism_memory.core import Memory
+from prism_memory.pipeline.episode.digest import generate_digest as _generate
 from prism_memory.pipeline.recall import DEFAULT_RECALL_LIMIT, RecallResult, recall_for_prompt
 from prism_memory.ports.llm import LLMClient
 from prism_memory.types import CandidateType, MemoryNode
@@ -317,10 +319,6 @@ class MemoryService:
         Returns a JSON-friendly summary; the raw ``DigestRecord`` is
         always available via ``memory.get_digest``.
         """
-        from pathlib import Path as _Path
-
-        from prism_memory.pipeline.episode.digest import generate_digest as _generate
-
         if period_kind not in ("daily", "weekly", "monthly"):
             raise ValueError(f"period_kind must be 'daily', 'weekly', or 'monthly'; got {period_kind!r}")
 

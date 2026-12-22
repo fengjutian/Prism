@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 
 from prism_memory.pipeline.recall.names import resolve_mentions
 from prism_memory.pipeline.recall.parser import ParsedQuery
+from prism_memory.pipeline.recall.thread_state import top_active_entity
 from prism_memory.storage.driver_errors import DRIVER_ERRORS
 
 _log = logging.getLogger(__name__)
@@ -83,8 +84,6 @@ def route(
     if parsed.has_coreference and thread_id and not resolved:
         # Only consult the stack when no explicit entity hint resolved;
         # otherwise the explicit name wins.
-        from prism_memory.pipeline.recall.thread_state import top_active_entity
-
         top = top_active_entity(memory, thread_id)
         if top is not None:
             coref_eid = top.entity_id

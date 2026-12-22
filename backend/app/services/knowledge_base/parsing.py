@@ -26,10 +26,15 @@ import html
 import io
 import logging
 import re
+from functools import partial
+from importlib import import_module
 
 from app.core.errors import AppError, ErrorCode
 from app.services.knowledge_base.office_parsing import OfficeSizeLimitExceeded, extract_office
 from app.services.storage.binary_guard import assert_text_readable
+
+_load_pypdf = partial(import_module, "pypdf")
+
 
 logger = logging.getLogger(__name__)
 
@@ -106,7 +111,7 @@ def _strip_html(text: str) -> str:
 
 def extract_pdf_pages(data: bytes) -> dict[int, str]:
     try:
-        from pypdf import PdfReader
+        PdfReader = _load_pypdf().PdfReader
     except ImportError as exc:  # pragma: no cover - 依赖缺失时给出可读错误
         raise AppError(
             ErrorCode.VALIDATION_ERROR,

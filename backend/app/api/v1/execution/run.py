@@ -19,9 +19,11 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
 from app.db.session import SessionLocal, get_db
-from app.models.entities import AuditLog, Conversation, Run, RunEvent, ToolInvocation
+from app.models.entities import AuditLog, Conversation, Run, RunCost, RunEvent, ToolInvocation
 from app.schemas.dto import ErrorEnvelope, MeRead, Page, RunEventRead, RunRead, as_read
 from app.services.audit.service import prefix_condition
+from app.services.execution.delivery_facts import delivery_facts
+from app.services.execution.run_analysis import timeline
 from app.services.governance import abac
 
 DEFAULT_PAGE_SIZE = 50
@@ -52,8 +54,6 @@ def _read_run(db: Session, principal: Principal, run_id: str) -> Run:
 def run_resources(
     run_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)
 ):
-    from app.models.entities import RunCost
-
     run = _read_run(db, principal, run_id)
     cost = db.scalar(select(RunCost).where(RunCost.run_id == run.id))
     calls = count_rows(db, ToolInvocation, ToolInvocation.run_id == run.id)
@@ -172,8 +172,6 @@ def list_run_logs(
 def read_timeline(
     run_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)
 ):
-    from app.services.execution.run_analysis import timeline
-
     summary, steps, repeats, _ = timeline(db, _read_run(db, principal, run_id))
     return {**summary, "steps": steps, "repeat_groups": repeats}
 
@@ -218,8 +216,6 @@ def read_delivery_facts(
     run_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)
 ):
     """由事件推导的交付事实：视觉核对是否真的发生、本次运行有哪些产物。"""
-    from app.services.execution.delivery_facts import delivery_facts
-
     _read_run(db, principal, run_id)
     return delivery_facts(db, run_id)
 

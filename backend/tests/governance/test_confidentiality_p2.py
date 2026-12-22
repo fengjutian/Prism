@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.services.backup import crypto as backup_crypto
 from app.services.backup.store import read_backup, write_backup
-from app.services.governance import sensitivity, watermark
+from app.services.governance import classifier, sensitivity, watermark
 from app.services.governance.secrets import decrypt_for_aad, decrypt_value, encrypt_for_aad, encrypt_value
 from app.services.model_providers.model_gateway import ModelReply, StreamDone, TextDelta
 from app.services.storage.local import LocalStorageBackend
@@ -121,8 +121,6 @@ def test_suggestion_endpoint_is_hidden_but_callable(client):
 
 
 def test_llm_classifier_uses_model_and_falls_back(monkeypatch, client):
-    from app.services.governance import classifier
-
     class FakeGateway:
         def __init__(self, *args, **kwargs):  # noqa: ARG002
             pass

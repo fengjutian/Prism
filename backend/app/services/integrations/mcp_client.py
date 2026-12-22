@@ -28,11 +28,16 @@ import logging
 import os
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 from typing import Any, Protocol
 
 import httpx
 
 from app.core.config import settings
+
+_load_hosted = partial(import_module, "app.services.connectors.hosted")
+
 
 logger = logging.getLogger(__name__)
 
@@ -588,7 +593,8 @@ def build_client(config: McpTransportConfig, *, timeout: float) -> McpClient:
 
     调用方只管把配置丢进来，不用自己判断传输。
     """
-    from app.services.connectors.hosted import HostedConnectorClient, hosted_kind_from_command
+    HostedConnectorClient = _load_hosted().HostedConnectorClient
+    hosted_kind_from_command = _load_hosted().hosted_kind_from_command
 
     hosted_kind = hosted_kind_from_command(str(config.command or ""))
     if hosted_kind:

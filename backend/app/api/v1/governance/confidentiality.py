@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.core import runtime_config
+from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_POLICY, Principal
 from app.core.tenancy import current_tenant
 from app.db.session import get_db
@@ -121,8 +122,6 @@ def update_confidentiality_settings(
     `default_sensitivity` 只接受 L1–L4），非法值 422 并留 deny 审计。
     """
     if not runtime_config.enabled():
-        from app.core.errors import AppError, ErrorCode
-
         raise AppError(
             ErrorCode.NOT_FOUND,
             "运行时配置管理未启用（需要 RUNTIME_SETTINGS_ENABLED=true），无法保存分级配置",

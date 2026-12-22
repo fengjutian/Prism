@@ -2,6 +2,12 @@
 
 import pytest
 
+from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models.entities import ApiKey, AuditLog, Run
+from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.model_providers.model_gateway import ModelReply, ToolCall
+
 
 def _send(client, conversation, text="你好"):
     return client.post(
@@ -31,9 +37,6 @@ def test_run_is_persisted_with_metrics(client, conversation):
 
 
 def test_run_records_the_api_key(client, conversation):
-    from app.db.session import SessionLocal
-    from app.models.entities import ApiKey, Run
-
     run_id = _send(client, conversation).json()["run_id"]
 
     with SessionLocal() as db:
@@ -74,9 +77,6 @@ def test_run_logs_list_events_across_runs_and_filter(client, conversation):
     assert filtered["items"]
     assert {event["run_id"] for event in filtered["items"]} == {first}
 
-    from app.db.session import SessionLocal
-    from app.models.entities import AuditLog
-
     with SessionLocal() as db:
         db.add(AuditLog(run_id=second, request_id="req_run_logs", actor="test", action="test", resource="run"))
         db.add(
@@ -99,9 +99,6 @@ def test_run_logs_list_events_across_runs_and_filter(client, conversation):
 
 
 def test_tool_calls_appear_in_run_and_events(client, agent, conversation, allow_echo, monkeypatch):
-    from app.services.agents import agent_runtime as agent_runtime_module
-    from app.services.model_providers.model_gateway import ModelReply, ToolCall
-
     class Scripted:
         def __init__(self):
             self._replies = [
@@ -139,8 +136,6 @@ def test_tool_calls_appear_in_run_and_events(client, agent, conversation, allow_
 
 
 def test_failed_run_is_recorded(client, conversation, monkeypatch):
-    from app.core.config import settings
-
     monkeypatch.setattr(settings, "model_provider", "openai_compatible")
     monkeypatch.setattr(settings, "model_api_key", "")
 

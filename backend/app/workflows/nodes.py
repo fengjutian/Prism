@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 from collections.abc import Callable
@@ -22,17 +23,20 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.request_context import headless_run_var, run_id_var
 from app.models.base import now_utc
-from app.models.entities import Agent, Conversation, Message, Run
+from app.models.entities import Agent, Conversation, Message, Run, ToolInvocation
 from app.models.workflow import WorkflowExecution
+from app.services.agents.agent_runtime import AgentRuntime
 from app.services.execution.executor_client import ExecutorClient
+from app.services.tooling.core.gateway import ToolGateway
 from app.workflows import dsl
+from app.workflows.http_node import HttpPolicyError, fetch_http
 
 logger = logging.getLogger(__name__)
 
@@ -184,8 +188,6 @@ class NodeExecutor:
 
     async def _run_http(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
         """HTTP 节点：URL / headers / body 都过一遍模板，然后交给 SSRF 防护层。"""
-        from app.workflows.http_node import HttpPolicyError, fetch_http
-
         method = str(node.get("method") or "GET").upper()
         url = dsl.resolve(node.get("url"), scope)
         if not isinstance(url, str) or not url.strip():
@@ -259,9 +261,6 @@ class NodeExecutor:
 
     async def _reviewed_stage(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
         """Review each stage in a separate read-only conversation. Reuse completed runs on recovery."""
-        import hashlib
-        import json
-
         limit = node.get("repair_limit", 1)
         if type(limit) is not int or not 0 <= limit <= 3:
             raise NodeFailure("invalid_repair_limit", "修正上限必须为 0 至 3")
@@ -320,8 +319,6 @@ class NodeExecutor:
         raise NodeFailure("stage_not_accepted", "未通过验收")
 
     async def _run_agent(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
-        from app.services.agents.agent_runtime import AgentRuntime
-
         if node.get("stage_review") is True:
             return await self._reviewed_stage(node, scope)
 
@@ -402,8 +399,6 @@ class NodeExecutor:
     # ------------------------------------------------------------------
 
     async def _run_tool(self, node: dsl.Node, scope: dict[str, Any]) -> NodeResult:
-        from app.services.tooling.core.gateway import ToolGateway
-
         tool_name = str(node.get("tool"))
         arguments = dsl.resolve(node.get("input") or {}, scope)
         if not isinstance(arguments, dict):
@@ -550,10 +545,6 @@ class NodeExecutor:
 def source_counts(db, run_id, node):
     if node.get("audit_sources") is not True:
         return {}
-    from sqlalchemy import func
-
-    from app.models.entities import ToolInvocation
-
     counts = dict(
         db.execute(
             select(ToolInvocation.tool_name, func.count())
@@ -569,8 +560,6 @@ def source_counts(db, run_id, node):
 
 
 def agent_attempt_id(execution, node_id):
-    import hashlib
-
     generation = (execution.payload or {}).get("manual_agent_retries", {}).get(node_id, 0)
     if not generation:
         return _node_run_id(execution.id, node_id)

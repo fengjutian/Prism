@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
 
 import click
@@ -36,6 +37,7 @@ from click.testing import CliRunner
 
 from prism_memory.adapters.cli import main
 from prism_memory.core import Memory
+from prism_memory.types import MemoryNode
 
 
 @pytest.fixture
@@ -219,10 +221,6 @@ def test_leaf_content_is_projected_from_atom(memory: Memory) -> None:
 
 
 def test_backend_rejects_leaf_without_atom(memory: Memory) -> None:
-    from datetime import UTC, datetime
-
-    from prism_memory.types import MemoryNode
-
     now = datetime.now(UTC)
     with pytest.raises(ValueError, match="must reference an AtomCard"):
         memory.backend.save_node(
@@ -351,10 +349,6 @@ def test_delete_returns_false_for_missing(memory: Memory) -> None:
 
 
 def test_strict_insert_rejects_duplicate_id(memory: Memory) -> None:
-    from datetime import UTC, datetime
-
-    from prism_memory.types import MemoryNode
-
     node = MemoryNode(
         id="fixed-id",
         parent_id=None,

@@ -36,6 +36,7 @@ from prism_memory.pipeline.lifecycle.vacuum import (
     compact_vacuum,
     nudge_vacuum,
 )
+from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
 from prism_memory.storage.driver_errors import REPORTABLE_ERRORS
 
 if TYPE_CHECKING:
@@ -202,8 +203,6 @@ def maybe_bootstrap_incremental(
             raise ValueError("soft_limit_bytes must be <= hard_limit_bytes")
 
     stats = BootstrapStats(window=window)
-    from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
-
     backend = getattr(memory, "_backend", None)
     if not isinstance(backend, SqliteMemoryBackend):
         stats.skipped_reason = "not_sqlite"
@@ -295,8 +294,6 @@ def maybe_truncate_wal(
         raise ValueError("min_wal_bytes must be >= 1")
 
     stats = WalTruncateStats()
-    from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
-
     backend = getattr(memory, "_backend", None)
     if not isinstance(backend, SqliteMemoryBackend):
         stats.skipped_reason = "not_sqlite"

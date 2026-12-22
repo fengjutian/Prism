@@ -30,6 +30,7 @@ from app.schemas.dto import (
 from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.knowledge_base.chunking import chunk_text_sections
+from app.services.knowledge_base.embeddings import get_embedding_provider
 from app.services.knowledge_base.index_jobs import list_jobs, requeue_document
 from app.services.knowledge_base.knowledge import (
     effective_chunk_settings,
@@ -112,8 +113,6 @@ def activate_managed_version(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ) -> dict[str, int]:
-    from app.services.knowledge_base.embeddings import get_embedding_provider
-
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
     abac.enforce(db, principal, action="write", resource_type="knowledge_base", resource=base)
     if base.is_system:

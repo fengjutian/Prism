@@ -1,4 +1,6 @@
 import logging
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 from pydantic import Field, model_validator
@@ -22,6 +24,9 @@ from app.core.integration_config import (
 )
 from app.core.model_capabilities import ModelCapabilities
 from app.core.model_governance import ModelGovernancePolicy
+
+_load_runtime_config = partial(import_module, "app.core.runtime_config")
+
 
 # system prompt 之外至少要给历史消息留的字符数（上下文预算里剩下的部分）。
 SYSTEM_PROMPT_CONTEXT_RESERVE = 16000
@@ -1090,7 +1095,7 @@ class _TenantAwareSettings:
                 self.agent_system_prompt_max_chars,  # type: ignore[attr-defined]
             )
         try:
-            from app.core import runtime_config
+            runtime_config = _load_runtime_config()
         except Exception:
             return getattr(inner, name)
         get_setting = getattr(runtime_config, "get_setting", None)

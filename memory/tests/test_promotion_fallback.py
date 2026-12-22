@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -243,7 +244,5 @@ class TestFallbackCLI:
             ["--db", db, "-n", "fb", "--json", "candidate", "fallback"],
         )
         assert result.exit_code == 0, result.output
-        import json
-
         payload = json.loads(result.output)
         assert "stale_promoted" in payload and "re_escalated" in payload

@@ -33,6 +33,7 @@ from app.services.tooling.core.search import (
     tool_search_spec,
     total_chars,
 )
+from app.services.tooling.workspace import managed
 from app.services.tooling.workspace.local_directory import _directory_snapshot
 
 logger = logging.getLogger(__name__)
@@ -170,8 +171,6 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
     把空列表解释成「全禁」等于给老 Agent 加一列就把它们全打瞎了。
     """
     engine = PolicyEngine(db)
-    from app.services.tooling.workspace import managed
-
     session = managed.workspace_access(db, run)
     bound = set(agent.tool_names or [])
     specs: list[dict[str, Any]] = []

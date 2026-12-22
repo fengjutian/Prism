@@ -30,10 +30,17 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+from functools import partial
+from importlib import import_module
 from typing import Any, Protocol
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.knowledge_base.remote_embedding import RemoteEmbedding
+
+_load_onnx_catalog = partial(import_module, "app.services.knowledge_base.onnx_catalog")
+_load_onnx_embedding = partial(import_module, "app.services.knowledge_base.onnx_embedding")
+
 
 # local-hash 的向量维度。**只属于 local-hash 这一种实现**——
 # 别的实现（ONNX）由模型自己报告维度，见 `EmbeddingProvider.dimension`。
@@ -155,14 +162,13 @@ def get_embedding_provider() -> EmbeddingProvider:
     """
     backend = configured_backend()
     if backend == "remote":
-        from app.services.knowledge_base.remote_embedding import RemoteEmbedding
-
         return RemoteEmbedding()
     if backend in _LOCAL_HASH_ALIASES:
         return LocalHashEmbedding()
     if backend == "onnx":
         # 延迟 import：默认路径不碰这两个可选依赖。
-        from app.services.knowledge_base import onnx_catalog, onnx_embedding
+        onnx_catalog = _load_onnx_catalog()
+        onnx_embedding = _load_onnx_embedding()
 
         # 名字优先：走目录解析会顺带校验「两个文件都在、都非空」，
         # 配错的话在这一步就 424，而不是等第一次检索。

@@ -12,6 +12,8 @@ import os
 import sqlite3
 import uuid
 from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -25,6 +27,9 @@ from prism_memory.pipeline.lifecycle.vacuum import (
 )
 from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
 from prism_memory.types import JournalEntry
+
+_load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+
 
 # ---------------------------------------------------------------------------
 # SQLite
@@ -341,7 +346,7 @@ PG_DSN = os.environ.get("TEST_POSTGRES_DSN", "postgresql://localhost/prism_memor
 
 
 def _pg_memory(ns: str) -> Memory:
-    from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
     backend = PostgresMemoryBackend(namespace=ns, dsn=PG_DSN)
     return Memory(namespace=ns, backend=backend)

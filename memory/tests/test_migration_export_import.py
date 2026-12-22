@@ -12,10 +12,10 @@ import pytest
 
 from prism_memory.core import Memory
 from prism_memory.operations.migration import EXPORT_VERSION
-from prism_memory.operations.migration.export import export_namespace
+from prism_memory.operations.migration.export import _iter_active_entities, export_namespace
 from prism_memory.operations.migration.import_ import import_namespace
 from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
-from prism_memory.types import Alias, AtomCard, Candidate, Entity, EntityPage, JournalEntry, RawEvent
+from prism_memory.types import ActiveEntity, Alias, AtomCard, Candidate, Entity, EntityPage, JournalEntry, RawEvent
 
 
 def _now() -> datetime:
@@ -212,8 +212,6 @@ class TestExport:
         assert len(lines) == 2
 
     def test_active_entities_are_exported(self, src: Memory, tmp_path: Path) -> None:
-        from prism_memory.types import ActiveEntity
-
         src._backend.upsert_active_entity(
             ActiveEntity(thread_id="t1", entity_id="ent-1", last_seen_at=_now(), source="query_mention")
         )
@@ -231,8 +229,6 @@ class TestExport:
         """A backend that is neither SQLite nor Postgres must yield nothing
         rather than have a SQLite statement reach its connection.
         """
-        from prism_memory.operations.migration.export import _iter_active_entities
-
         class _Foreign:
             _conn = object()
             _ns = "whatever"
@@ -455,13 +451,9 @@ class TestOnConflictPolicy:
 
     def test_entity_page_replace_actually_upserts(self, mem: Memory, tmp_path: Path) -> None:
         """entity_pages is an exception: always upserts (overwrites) regardless of on_conflict."""
-        from prism_memory.types import EntityPage
-
         entity_id = "ent-page-test"
         when = _now()
         # Write an entity first (page requires the entity to exist)
-        from prism_memory.types import Entity
-
         mem.add_entity(
             Entity(
                 id=entity_id,

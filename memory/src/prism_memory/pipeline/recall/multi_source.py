@@ -18,8 +18,10 @@ import logging
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from prism_memory.domain.alias import normalize_alias
 from prism_memory.domain.retention import is_runtime_error
 from prism_memory.pipeline.recall.fields import FieldLookup, field_lookup
+from prism_memory.pipeline.recall.names import mention_owners, mentions
 from prism_memory.pipeline.recall.parser import ParsedQuery, tokenize_text, topic_terms
 from prism_memory.pipeline.recall.rerank import (
     RerankCandidate,
@@ -293,9 +295,6 @@ def _scoped_atom_ids(
     anchor_ids: Sequence[str],
     lookup: FieldLookup | None,
 ) -> set[str]:
-    from prism_memory.domain.alias import normalize_alias
-    from prism_memory.pipeline.recall.names import mention_owners, mentions
-
     allowed: set[str] = set()
     inspect: dict[str, tuple[bool, list[str]]] = {}
     for aid, atom in {a.id: a for a in hits}.items():

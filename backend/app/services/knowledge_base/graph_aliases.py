@@ -23,6 +23,7 @@ from app.models.knowledge import (
     KnowledgeGraphRelation,
 )
 from app.services.governance import abac, sensitivity
+from app.services.knowledge_base.embeddings import cosine, get_embedding_provider
 
 logger = logging.getLogger(__name__)
 
@@ -217,8 +218,6 @@ def suggest_aliases(
             scored[row.name_key] = (ratio, "lexical", row)
     if include_vector and rows:
         try:
-            from app.services.knowledge_base.embeddings import cosine, get_embedding_provider
-
             candidates = rows[:200]
             provider = get_embedding_provider()
             vectors = provider.embed([query, *[row.name or row.name_key for row in candidates]])

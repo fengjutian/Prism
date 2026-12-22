@@ -9,8 +9,18 @@ from PIL import Image
 
 from app.core.config import settings
 from app.core.errors import AppError
+from app.db.session import SessionLocal
+from app.services.tooling.preview.bundle import bundle
+from app.services.tooling.preview.checks import inspect_preview
+from app.services.tooling.preview.styles import check_responsive, trace_style
+from app.services.tooling.preview.validation import (
+    check_accessibility,
+    compare_interaction,
+    compare_layout,
+    verify_links,
+)
 from app.services.tooling.workspace import actions as actions
-from app.services.tooling.workspace.local_directory import local_directory_grant_key
+from app.services.tooling.workspace.local_directory import ensure_local_directory_tool, local_directory_grant_key
 
 
 @pytest.fixture
@@ -69,9 +79,6 @@ def test_refresh_preserves_url_and_previous_good_snapshot(project, monkeypatch):
 
 
 def test_accessibility_keyboard_and_names(project, monkeypatch):
-    from app.services.tooling.preview.checks import inspect_preview
-    from app.services.tooling.preview.validation import check_accessibility
-
     root, grant = project
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
     (root / "index.html").write_text(
@@ -114,9 +121,6 @@ def test_snapshot_freshness(project, monkeypatch):
 
 
 def test_style_winners_and_responsive_overflow(project, monkeypatch):
-    from app.services.tooling.preview.checks import inspect_preview
-    from app.services.tooling.preview.styles import check_responsive, trace_style
-
     root, grant = project
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
     (root / "index.html").write_text(
@@ -144,8 +148,6 @@ def test_style_winners_and_responsive_overflow(project, monkeypatch):
 
 
 def test_preview_bundle_recursive_and_missing(project):
-    from app.services.tooling.preview.bundle import bundle
-
     root, grant = project
     (root / "style.css").write_text("@import 'more.css'; body{background:url(/missing.png)}")
     (root / "more.css").write_text("@import 'style.css';")
@@ -155,9 +157,6 @@ def test_preview_bundle_recursive_and_missing(project):
 
 
 def test_layout_difference_and_link_targets(project, monkeypatch):
-    from app.services.tooling.preview.checks import inspect_preview
-    from app.services.tooling.preview.validation import compare_layout, verify_links
-
     root, grant = project
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
     (root / "index.html").write_text(
@@ -194,8 +193,6 @@ def test_layout_difference_and_link_targets(project, monkeypatch):
 
 
 def test_render_diagnostics_and_steps(project, monkeypatch):
-    from app.services.tooling.preview.checks import inspect_preview
-
     root, grant = project
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
     (root / "index.html").write_text(
@@ -226,9 +223,6 @@ def test_render_diagnostics_and_steps(project, monkeypatch):
 
 
 def test_preview_gateway_and_revocation(project, client, agent):
-    from app.db.session import SessionLocal
-    from app.services.tooling.workspace.local_directory import ensure_local_directory_tool
-
     with SessionLocal() as db:
         ensure_local_directory_tool(db)
         db.commit()
@@ -253,9 +247,6 @@ def test_preview_gateway_and_revocation(project, client, agent):
 
 
 def test_compare_interaction_drawer(project, monkeypatch):
-    from app.services.tooling.preview.checks import inspect_preview
-    from app.services.tooling.preview.validation import compare_interaction
-
     root, grant = project
     monkeypatch.setattr(actions, "preview_authorized", lambda owner, key: key == grant)
     (root / "index.html").write_text(

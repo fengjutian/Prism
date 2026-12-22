@@ -7,6 +7,7 @@ import base64
 import pytest
 
 from app.core.config import settings
+from app.db.session import SessionLocal
 from app.services.governance import guardrails
 
 
@@ -84,8 +85,6 @@ def test_l3_escalates_log_to_redact(client, monkeypatch):
     _enable(monkeypatch)
     _policy(client, direction="knowledge", action="log", pattern="机密", name="知识只记录")
 
-    from app.db.session import SessionLocal
-
     with SessionLocal() as db:
         result = guardrails.check_surface(db, "这是一段机密内容", "knowledge", level="L3")
     assert result.action == "redact"
@@ -96,8 +95,6 @@ def test_l3_escalates_log_to_redact(client, monkeypatch):
 def test_l2_keeps_log_action(client, monkeypatch):
     _enable(monkeypatch)
     _policy(client, direction="knowledge", action="log", pattern="机密", name="知识只记录")
-
-    from app.db.session import SessionLocal
 
     with SessionLocal() as db:
         result = guardrails.check_surface(db, "这是一段机密内容", "knowledge", level="L2")
@@ -115,8 +112,6 @@ def test_l4_fails_closed_on_engine_error(client, monkeypatch):
         raise RuntimeError("boom")
 
     monkeypatch.setattr(guardrails, "_compile", broken)
-
-    from app.db.session import SessionLocal
 
     with SessionLocal() as db:
         l4 = guardrails.check_surface(db, "任意内容", "tool_result", level="L4")

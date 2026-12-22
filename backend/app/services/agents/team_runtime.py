@@ -6,10 +6,15 @@ import hashlib
 import os
 import stat
 from contextvars import ContextVar
+from functools import partial
+from importlib import import_module
 
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import TeamProfile
+
+_load_managed = partial(import_module, "app.services.tooling.workspace.managed")
+
 
 launching: ContextVar[asyncio.Future | None] = ContextVar("team_launch", default=None)
 jobs: dict[str, asyncio.Task] = {}
@@ -23,7 +28,7 @@ def team_profile(db, team_id, key_id):
 
 def project_snapshot(root):
     """Capture regular files after the offline container has stopped. Never follow links."""
-    from app.services.tooling.workspace.managed import _path
+    _path = _load_managed()._path
 
     files = {}
     total = 0
@@ -60,6 +65,6 @@ def project_snapshot(root):
 
 
 def restore_project(files):
-    from app.services.tooling.workspace.managed import _path
+    _path = _load_managed()._path
 
     return {_path(name): base64.b64decode(data, validate=True) for name, data in files.items()}

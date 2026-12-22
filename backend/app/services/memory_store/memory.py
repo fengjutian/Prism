@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from dataclasses import dataclass
@@ -149,8 +150,6 @@ async def distill_conversation(
         if text.lower().startswith("json"):
             text = text[4:]
     try:
-        import json
-
         parsed = json.loads(text)
     except json.JSONDecodeError:
         logger.warning("memory distill returned non-JSON", extra={"fields": {"preview": text[:200]}})

@@ -7,10 +7,10 @@ from contextlib import contextmanager
 from ctypes import wintypes
 from pathlib import Path
 
+from app.services.tooling.workspace.local_directory import _windows_final_path
+
 
 def delete_verified_file(path: Path, verify) -> None:
-    from app.services.tooling.workspace.local_directory import _windows_final_path
-
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     open_file = kernel.CreateFileW
     open_file.argtypes = [

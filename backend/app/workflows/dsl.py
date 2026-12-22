@@ -32,9 +32,14 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 from app.core.errors import AppError, ErrorCode
+
+_load_yaml = partial(import_module, "yaml")
+
 
 NODE_KINDS = (
     "agent",
@@ -225,7 +230,7 @@ def parse_text(text: str) -> dict[str, Any]:
             raise WorkflowSpecError(f"JSON 解析失败：{exc}") from exc
     else:
         try:
-            import yaml
+            yaml = _load_yaml()
         except ImportError as exc:  # pragma: no cover - requirements 里已固定 PyYAML
             raise WorkflowSpecError("YAML 写法需要安装 PyYAML") from exc
         try:

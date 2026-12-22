@@ -8,9 +8,14 @@ from __future__ import annotations
 
 import argparse
 import os
+from functools import partial
+from importlib import import_module
 
 from prism_gateway.server.app import create_app
 from prism_gateway.server.config import ServerSettings
+
+_load_uvicorn = partial(import_module, "uvicorn")
+
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -49,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         listen=args.listen,
     )
     host, port = settings.address()
-    import uvicorn
+    uvicorn = _load_uvicorn()
 
     uvicorn.run(create_app(settings), host=host, port=port, log_level=args.log_level)
     return 0

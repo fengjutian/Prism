@@ -11,7 +11,12 @@ Imports a .hmpkg file into a target host. Supports:
 
 from __future__ import annotations
 
+import gzip
+import gzip as _gzip
+import json
+import json as _json
 import logging
+import os
 import shutil
 import sys
 import zipfile
@@ -39,6 +44,7 @@ from prism_memory.operations.migration.portable.sources import (
     configured_openclaw_namespace,
 )
 from prism_memory.storage.driver_errors import DRIVER_ERRORS, REPORTABLE_ERRORS
+from prism_memory.types import JournalEntry
 
 _PKG_ERRORS: tuple[type[BaseException], ...] = (*REPORTABLE_ERRORS, zipfile.BadZipFile)
 
@@ -52,8 +58,6 @@ _BACKUP_RETAIN_SECONDS = 24 * 3600
 
 def _resolve_target_db_path(host_kind: str, target_namespace: str) -> Path:
     """Resolve the target db path based on the host type and namespace."""
-    import os
-
     if host_kind == HOST_KIND_HERMES:
         hermes_home = os.environ.get("HERMES_HOME", "~/.hermes")
         return Path(hermes_home).expanduser() / "prismmemory" / "memory.sqlite"
@@ -119,9 +123,6 @@ def _rewrite_host_in_data(
 
     Returns the path of the rewritten temp file.
     """
-    import gzip
-    import json
-
     out_path = tmp_path.with_suffix(".rewritten.jsonl.gz")
     with gzip.open(out_path, "wt", encoding="utf-8") as out_fp:
         for raw_line in data_stream:
@@ -152,8 +153,6 @@ def _write_migration_journal(
     if dry_run:
         return
     try:
-        from prism_memory.types import JournalEntry
-
         entry = JournalEntry(
             id=f"migration_in_{datetime.now(UTC).strftime('%Y%m%d%H%M%S%f')}",
             timestamp=datetime.now(UTC),
@@ -321,8 +320,6 @@ def adopt(
     if dry_run or host_rewrite == "target":
         try:
             stream = extract_data_stream(pkg_path)
-            import json as _json
-
             for raw_line in stream:
                 line = raw_line.strip()
                 if not line:
@@ -388,8 +385,6 @@ def adopt(
             # Use the raw data as-is, decompressing to a temp file first
             stream = extract_data_stream(pkg_path)
             tmp_rewritten = pkg_path.with_suffix(".tmp_import.jsonl.gz")
-            import gzip as _gzip
-
             with _gzip.open(tmp_rewritten, "wt", encoding="utf-8") as out_fp:
                 for line in stream:
                     out_fp.write(line)  # type: ignore[arg-type]

@@ -28,6 +28,8 @@ import argparse
 import fnmatch
 import sys
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -36,6 +38,9 @@ from app.core.errors import AppError
 from app.core.tenancy import set_tenant, tenant_id_var
 from app.models.entities import KnowledgeBase, KnowledgeDocument
 from app.services.governance import sensitivity
+
+_load_session = partial(import_module, "app.db.session")
+
 
 
 @dataclass(frozen=True)
@@ -169,7 +174,7 @@ def main() -> int:
         print("至少给一个 --rule 或 --default，否则没有任何可做的事", file=sys.stderr)
         return 2
 
-    from app.db.session import SessionLocal
+    SessionLocal = _load_session().SessionLocal
 
     token = set_tenant(args.tenant)
     try:

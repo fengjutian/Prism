@@ -13,7 +13,9 @@ from app.core.model_capabilities import ModelCapabilities
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, MessageAttachment, Run, ToolArtifact
 from app.services.agents import agent_runtime
+from app.services.artifacts.service import artifact_storage_key
 from app.services.model_providers.model_gateway import OpenAICompatibleProvider
+from app.services.storage import get_storage_backend
 
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII="
 
@@ -83,9 +85,6 @@ def test_attachment_only_is_processed_and_persisted(client, conversation, suffix
 
 
 def test_attachment_is_registered_as_upload_artifact(client, conversation):
-    from app.services.artifacts.service import artifact_storage_key
-    from app.services.storage import get_storage_backend
-
     path = f"/api/v1/conversations/{conversation['id']}/messages"
     data = b"<p>Budget</p>"
     response = client.post(

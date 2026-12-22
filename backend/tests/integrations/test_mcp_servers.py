@@ -22,12 +22,14 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
+from app.api.v1.tools.mcp_servers import router as mcp_router
 from app.core.config import McpServerConfig, settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
+from app.main import app as fastapi_app
 from app.models.entities import ApiKey
 from app.services.identity.api_keys import ApiKeyService
-from app.services.integrations.mcp_client import build_subprocess_env
+from app.services.integrations.mcp_client import McpStdioClient, build_subprocess_env
 from app.services.integrations.mcp_market import discover_market, find_market_entry, install, uninstall
 from app.services.integrations.mcp_pool import McpPool
 from app.services.integrations.mcp_servers import (
@@ -46,9 +48,6 @@ def _mount_mcp_router() -> None:
     集成时 ``app/main.py`` 会统一注册这个 router；在那之前测试也得能打到
     这些端点，所以在测试模块里挂一次。已经挂过就跳过，避免重复注册。
     """
-    from app.api.v1.tools.mcp_servers import router as mcp_router
-    from app.main import app as fastapi_app
-
     paths = {getattr(route, "path", "") for route in fastapi_app.routes}
     if "/api/v1/mcp/market" in paths:
         return
@@ -492,8 +491,6 @@ def test_child_process_only_sees_whitelisted_env(monkeypatch):
 
 def test_mcp_client_passes_restricted_env_to_the_child():
     """客户端起进程时用的就是隔离后的环境，而不是 os.environ。"""
-    from app.services.integrations.mcp_client import McpStdioClient
-
     client = McpStdioClient(command="python", env={"A": "1"})
 
     assert client._env == {"A": "1"}

@@ -12,10 +12,14 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.core import oidc
 from app.core.config import settings
+from app.db.session import SessionLocal
 from app.main import app
+from app.models.entities import User
+from app.services.identity.tenants import create_membership
 
 ISSUER = "https://idp.example.com"
 AUDIENCE = "agent-platform"
@@ -259,9 +263,6 @@ def test_api_key_still_works_when_oidc_enabled(client, oidc_env):
 
 def test_membership_overrides_oidc_claimed_role(oidc_env, private_pem):
     """IdP 说 admin，但平台按成员关系把它降成 viewer。"""
-    from app.db.session import SessionLocal
-    from app.services.identity.tenants import create_membership
-
     with SessionLocal() as db:
         create_membership(db, subject="oidc:user-1", role="viewer")
         db.commit()
@@ -281,11 +282,6 @@ def test_membership_overrides_oidc_claimed_role(oidc_env, private_pem):
 
 def test_same_oidc_subject_maps_to_one_user(oidc_env, private_pem):
     """同一个 OIDC subject 两次登录 → 同一个 user、同一套偏好。"""
-    from sqlalchemy import select
-
-    from app.db.session import SessionLocal
-    from app.models.entities import User
-
     with _client(_token(private_pem, subject="user-42")) as client:
         response = client.put("/api/v1/preferences", json={"preferences": {"theme": "dark"}})
         assert response.status_code == 200, response.text
@@ -316,9 +312,6 @@ def test_membership_does_not_strip_the_user(oidc_env, private_pem):
 
     丢了 user_id，偏好就会落到空 user 上——同一个人的两把「视角」就对不上了。
     """
-    from app.db.session import SessionLocal
-    from app.services.identity.tenants import create_membership
-
     with SessionLocal() as db:
         create_membership(db, subject="oidc:user-1", role="viewer")
         db.commit()

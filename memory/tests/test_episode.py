@@ -16,6 +16,8 @@ from prism_memory.pipeline.episode.digest import (
     iso_week_key,
 )
 from prism_memory.pipeline.recall import recall_for_prompt
+from prism_memory.pipeline.recall.multi_source import gather_candidates
+from prism_memory.pipeline.recall.parser import parse_query
 from prism_memory.ports.llm import MockLLMClient
 from prism_memory.types import Episode, RawEvent
 
@@ -544,9 +546,6 @@ class TestEpisodeRecall:
         memory.add_episodes([ep])
 
         # Recall via multi-source pipeline including the episode source.
-        from prism_memory.pipeline.recall.multi_source import gather_candidates
-        from prism_memory.pipeline.recall.parser import parse_query
-
         parsed = parse_query("老婆")
         candidates = gather_candidates(
             memory,

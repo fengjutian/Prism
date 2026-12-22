@@ -13,7 +13,10 @@ from __future__ import annotations
 
 import io
 
+import docx
 import pytest
+from pptx import Presentation
+from pptx.util import Inches
 
 from app.services.artifacts import doc_edit
 from app.services.artifacts.doc_edit import (
@@ -138,8 +141,6 @@ def test_unsupported_format_returns_none():
 
 @requires_docx
 def test_docx_round_trip_keeps_heading_and_table():
-    import docx
-
     document = docx.Document()
     document.add_heading("季度报告", level=1)
     document.add_paragraph("正文段落。")
@@ -205,8 +206,6 @@ def test_quote_and_code_block_are_preserved():
 
 @requires_docx
 def test_code_block_is_written_as_monospace_paragraphs():
-    import docx
-
     payload = markdown_to_document("```\ncode()\n```", "snippet.docx")
     assert payload is not None
 
@@ -235,9 +234,6 @@ requires_pptx = pytest.mark.skipif(not doc_edit.pptx_available(), reason="python
 
 @requires_pptx
 def test_pptx_preview_renders_titles_tables_and_bullets():
-    from pptx import Presentation
-    from pptx.util import Inches
-
     presentation = Presentation()
     slide = presentation.slides.add_slide(presentation.slide_layouts[1])
     slide.shapes.title.text = "季度汇报"

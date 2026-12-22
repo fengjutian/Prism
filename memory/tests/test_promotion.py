@@ -6,11 +6,14 @@ import os
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 
 import pytest
 
 from prism_memory.core import Memory
+from prism_memory.domain.alias import normalize_alias
 from prism_memory.pipeline.promotion import (
     CandidateDecision,
     PromotionResult,
@@ -26,7 +29,10 @@ from prism_memory.pipeline.promotion.checks import (
     check_value,
 )
 from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
-from prism_memory.types import AtomCard, Candidate, RawEvent
+from prism_memory.types import Alias, AtomCard, Candidate, Entity, RawEvent
+
+_load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+
 
 
 def _now() -> datetime:
@@ -128,8 +134,6 @@ class TestCheckEvidence:
 class TestCheckEntity:
     def test_alias_hit_returns_existing_id(self, memory: Memory) -> None:
         # Pre-seed entity + alias
-        from prism_memory.types import Alias, Entity
-
         memory.add_entity(
             Entity(
                 id="ent-1",
@@ -155,8 +159,6 @@ class TestCheckEntity:
         assert out.entity_id == "ent-1"
 
     def test_canonical_name_hit_returns_existing_id(self, memory: Memory) -> None:
-        from prism_memory.types import Entity
-
         memory.add_entity(
             Entity(
                 id="ent-2",
@@ -256,8 +258,6 @@ class TestCheckDuplicateCrossEntity:
     def test_cross_entity_exact_duplicate_detected(self, memory: Memory) -> None:
         """A cross-entity exact duplicate is detected as merge, with entity_id
         pointing at the entity that already has the atom."""
-        from prism_memory.types import Entity
-
         memory.add_entity(Entity("ent-A", "User", "old user", [], 1, _now()))
         atom = AtomCard(
             id="atom-cross",
@@ -440,8 +440,6 @@ class TestPromotionWorker:
         assert ent is not None and ent.canonical_name == "陈立"
         assert ent.atom_count == 1
         # Alias inserted
-        from prism_memory.domain.alias import normalize_alias
-
         assert memory.find_entity_by_alias(normalize_alias("陈立")) is not None
         # Atom searchable
         atoms = memory.list_atoms(entity_id=ent.id, limit=10)
@@ -747,7 +745,7 @@ def memory_both(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Memo
         return
 
     request.getfixturevalue("postgres_dsn")
-    from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
     ns = f"promo_{uuid.uuid4().hex[:12]}"
     backend = PostgresMemoryBackend(namespace=ns, dsn=_PG_DSN)

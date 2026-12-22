@@ -8,6 +8,7 @@ from sqlalchemy import select
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import AuditLog, KnowledgeDocument
+from app.services.artifacts.index import ensure_system_base
 from scripts.tag_sensitivity import Rule, apply_rules, parse_rule, target_level
 
 
@@ -100,8 +101,6 @@ def test_dry_run_does_not_write(client):
 
 def test_system_knowledge_base_is_skipped(client):
     """产物索引用的系统库不该被批量脚本改。"""
-    from app.services.artifacts.index import ensure_system_base
-
     _create(client, "用户库", docs=("合同A",))
     with SessionLocal() as db:
         ensure_system_base(db)

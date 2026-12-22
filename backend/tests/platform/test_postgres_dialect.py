@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from app.core.config import settings
+
 pytest.importorskip("psycopg", reason="需要 psycopg 才能渲染 PostgreSQL 方言")
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -59,8 +61,6 @@ def test_migrations_render_for_postgres():
 
 def test_postgres_url_does_not_use_sqlite_batch_mode(monkeypatch):
     """render_as_batch 必须只在 SQLite 下开启。"""
-    from app.core.config import settings
-
     monkeypatch.setattr(settings, "database_url", "postgresql+psycopg://u:p@localhost/db")
     assert settings.is_sqlite is False
 

@@ -15,7 +15,8 @@ from unittest.mock import MagicMock
 
 from prism_memory.core import Memory
 from prism_memory.pipeline.recall.multi_source import gather_candidates
-from prism_memory.pipeline.recall.parser import ParsedQuery
+from prism_memory.pipeline.recall.parser import ParsedQuery, parse_query
+from prism_memory.pipeline.recall.router import route
 from prism_memory.storage.vector import EmbeddingProvider, VectorIndex
 
 # ---------------------------------------------------------------------------
@@ -323,9 +324,6 @@ def test_index_atom_vector_upsert_updates_existing_vector(tmp_path: Path) -> Non
 
 def test_router_auto_adds_vector_source_when_vector_index_configured(tmp_path: Path) -> None:
     """For a Memory with vector_index configured, the router should automatically add 'vector' to sources."""
-    from prism_memory.pipeline.recall.parser import parse_query
-    from prism_memory.pipeline.recall.router import route
-
     idx = FakeVectorIndex()
     ep = FakeEmbeddingProvider()
     idx.ensure_collection(ep.vector_size)
@@ -341,9 +339,6 @@ def test_router_auto_adds_vector_source_when_vector_index_configured(tmp_path: P
 
 def test_router_does_not_add_vector_source_without_vector_index(tmp_path: Path) -> None:
     """For a Memory without vector_index configured, the router should not add the 'vector' source."""
-    from prism_memory.pipeline.recall.parser import parse_query
-    from prism_memory.pipeline.recall.router import route
-
     mem = Memory("test-ns", backend_config={"db_path": str(tmp_path / "memory.sqlite")})
     parsed = parse_query("项目进展")
     decision = route(mem, parsed)

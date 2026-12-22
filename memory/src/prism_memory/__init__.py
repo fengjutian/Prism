@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+from importlib import import_module
 from typing import TYPE_CHECKING
 
 from prism_memory.core import Memory
@@ -10,6 +12,9 @@ from prism_memory.types import (
     ThreadState,
     ThreadSummary,
 )
+
+_load_service = partial(import_module, "prism_memory.service")
+
 
 try:
     from prism_memory._version import __version__
@@ -38,7 +43,7 @@ def __getattr__(name: str) -> object:
     Loading it on first attribute access keeps the top-level package light.
     """
     if name == "MemoryService":
-        from prism_memory.service import MemoryService
+        MemoryService = _load_service().MemoryService
 
         return MemoryService
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

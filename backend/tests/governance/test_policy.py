@@ -1,7 +1,9 @@
 """策略引擎单元测试：deny-by-default、优先级、作用域与通配。"""
 
+from types import SimpleNamespace
+
 from app.db.session import SessionLocal
-from app.models.entities import PolicyRule
+from app.models.entities import Agent, PolicyRule
 from app.services.governance.policy import PolicyEngine
 
 
@@ -108,10 +110,6 @@ def test_rule_for_other_agent_does_not_apply(client, agent):
 
 
 def test_directory_isolation_denials_are_distinct_and_actionable(client, agent):
-    from types import SimpleNamespace
-
-    from app.models.entities import Agent
-
     with SessionLocal() as db:
         current = db.get(Agent, agent["id"])
         current.directory_guard_enabled = True

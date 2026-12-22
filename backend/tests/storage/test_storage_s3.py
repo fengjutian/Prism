@@ -31,8 +31,10 @@ from app.services.storage import (
     StorageKeyError,
     available_storage_backends,
     get_storage_backend,
+    registry,
 )
 from app.services.storage.s3 import sign_v4
+from app.services.tooling.workspace.managed import ManagedWorkspace
 
 # ---------------------------------------------------------------------------
 # 假 S3（内存对象 + 分页）
@@ -148,9 +150,6 @@ def test_sig_v4_matches_the_aws_documented_example():
 
 
 def test_managed_s3(backend, monkeypatch):
-    from app.services.storage import registry
-    from app.services.tooling.workspace.managed import ManagedWorkspace
-
     monkeypatch.setattr(settings, "workspace_storage_backend", "s3")
     monkeypatch.setattr(settings, "workspace_database_url", "")
     monkeypatch.setitem(registry._FACTORIES, "s3", lambda: backend)

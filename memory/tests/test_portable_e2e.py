@@ -10,6 +10,7 @@ Covers:
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,10 +24,12 @@ from prism_memory.operations.migration.portable import (
     PackSummary,
     SourceInfo,
     adopt,
+    configured_openclaw_namespace,
     doctor,
     pack,
     read_manifest,
 )
+from prism_memory.operations.migration.portable import sources as portable_sources
 from prism_memory.types import AtomCard, Candidate, Entity, RawEvent
 
 
@@ -328,8 +331,6 @@ def test_doctor_after_adopt(src_info: SourceInfo, tmp_path: Path) -> None:
 def test_doctor_passes_on_legacy_store_without_schema_version(src_info: SourceInfo, tmp_path: Path) -> None:
     """Stores created before 0.9.2 have no schema_version row in meta —
     doctor must treat that as an older store, not corruption."""
-    import sqlite3
-
     pkg_path = tmp_path / "legacy.hmpkg"
     pack(src_info, out=pkg_path)
     target_db = tmp_path / "legacy_target" / "memory.sqlite"
@@ -417,8 +418,6 @@ def test_adopt_progress_callback(src_info: SourceInfo, tmp_path: Path) -> None:
 
 
 def _write_openclaw_config(tmp_path: Path, namespace: str | None, db_path: str | None = None) -> Path:
-    import json
-
     cfg_path = tmp_path / "openclaw.json"
     entry: dict = {"enabled": True}
     config: dict = {}
@@ -436,8 +435,6 @@ def _write_openclaw_config(tmp_path: Path, namespace: str | None, db_path: str |
 
 
 def test_configured_openclaw_namespace_parses_config(tmp_path: Path) -> None:
-    from prism_memory.operations.migration.portable import configured_openclaw_namespace
-
     cfg_path = _write_openclaw_config(tmp_path, "openclaw__live")
     assert configured_openclaw_namespace(cfg_path) == "openclaw__live"
     # Missing namespace key / missing file both fall back to None.
@@ -450,8 +447,6 @@ def test_adopt_defaults_to_configured_openclaw_namespace(
 ) -> None:
     """adopt(..., "openclaw") without a namespace must target the namespace the
     installed plugin actually reads, not a generated openclaw__<source-name>."""
-    from prism_memory.operations.migration.portable import sources as portable_sources
-
     monkeypatch.setattr(portable_sources, "DEFAULT_OPENCLAW_CONFIG", _write_openclaw_config(tmp_path, "openclaw__live"))
     pkg_path = tmp_path / "cfg_ns.hmpkg"
     pack(src_info, out=pkg_path)
@@ -466,8 +461,6 @@ def test_adopt_defaults_to_configured_openclaw_namespace(
 def test_adopt_explicit_namespace_beats_configured(
     src_info: SourceInfo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from prism_memory.operations.migration.portable import sources as portable_sources
-
     monkeypatch.setattr(portable_sources, "DEFAULT_OPENCLAW_CONFIG", _write_openclaw_config(tmp_path, "openclaw__live"))
     pkg_path = tmp_path / "explicit_ns.hmpkg"
     pack(src_info, out=pkg_path)
@@ -481,8 +474,6 @@ def test_adopt_explicit_namespace_beats_configured(
 def test_adopt_falls_back_to_generated_namespace_without_config(
     src_info: SourceInfo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from prism_memory.operations.migration.portable import sources as portable_sources
-
     monkeypatch.setattr(portable_sources, "DEFAULT_OPENCLAW_CONFIG", tmp_path / "missing.json")
     pkg_path = tmp_path / "fallback_ns.hmpkg"
     pack(src_info, out=pkg_path)
@@ -495,8 +486,6 @@ def test_adopt_falls_back_to_generated_namespace_without_config(
 
 
 def test_doctor_defaults_to_configured_openclaw_namespace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from prism_memory.operations.migration.portable import sources as portable_sources
-
     monkeypatch.setattr(portable_sources, "DEFAULT_OPENCLAW_CONFIG", _write_openclaw_config(tmp_path, "openclaw__live"))
     report = doctor("openclaw", db_path=str(tmp_path / "nonexistent.sqlite"))
     assert report.namespace == "openclaw__live"
@@ -508,8 +497,6 @@ def test_adopt_uses_configured_db_path_for_matching_namespace(
     """When adopting into the plugin's own namespace, the plugin's configured
     db_path (e.g. relocated under ~/.openclaw for sandboxed hosts) wins over
     the ~/.prismmemory default."""
-    from prism_memory.operations.migration.portable import sources as portable_sources
-
     configured_db = tmp_path / "openclaw_home" / "prismmemory" / "openclaw__live" / "memory.sqlite"
     monkeypatch.setattr(
         portable_sources,
@@ -529,8 +516,6 @@ def test_adopt_ignores_configured_db_path_for_other_namespace(
     src_info: SourceInfo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An explicit different namespace must not inherit the plugin's db_path."""
-    from prism_memory.operations.migration.portable import sources as portable_sources
-
     configured_db = tmp_path / "openclaw_home" / "live.sqlite"
     monkeypatch.setattr(
         portable_sources,
@@ -548,8 +533,6 @@ def test_adopt_ignores_configured_db_path_for_other_namespace(
 
 
 def test_doctor_uses_configured_db_path_for_matching_namespace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from prism_memory.operations.migration.portable import sources as portable_sources
-
     configured_db = tmp_path / "openclaw_home" / "memory.sqlite"
     monkeypatch.setattr(
         portable_sources,

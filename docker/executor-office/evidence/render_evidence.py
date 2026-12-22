@@ -35,7 +35,16 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+
+_load_openpyxl = partial(import_module, "openpyxl")
+
 
 COLUMNS = (
     ("id", "证据编号", 10),
@@ -71,7 +80,7 @@ class EvidenceError(ValueError):
 
 def openpyxl_available() -> tuple[bool, str]:
     try:
-        import openpyxl  # noqa: F401
+        _load_openpyxl()
     except ImportError:
         return False, "openpyxl 未安装（pip install openpyxl）"
     return True, "openpyxl 可用"
@@ -157,10 +166,6 @@ def render(evidence: dict, output_path: Path) -> Path:
     ok, detail = openpyxl_available()
     if not ok:
         raise RuntimeError(detail)
-
-    from openpyxl import Workbook
-    from openpyxl.styles import Alignment, Font, PatternFill
-    from openpyxl.utils import get_column_letter
 
     data = validate_evidence(evidence)
     book = Workbook()

@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -42,8 +43,10 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
+from app.db.session import SessionLocal
 from app.models.entities import AuditAnchor, AuditLog, now_utc
 from app.services.audit.chain import VerifyReport, verify_chain
+from app.services.audit.service import AuditService
 from app.services.operations.leader_lease import leader_lease
 
 logger = logging.getLogger(__name__)
@@ -237,8 +240,6 @@ def anchor_once(db: Session, *, actor: str = "system") -> AuditAnchor | None:
         _publish(anchor)
 
     # 锚定本身也留审计痕迹。它会让链头前进一步，下一次锚定覆盖它。
-    from app.services.audit.service import AuditService
-
     AuditService(db).record(
         action="audit.anchor",
         actor=actor,
@@ -370,10 +371,6 @@ def verify_with_anchors(db: Session) -> AnchorVerifyReport:
 
 async def anchor_loop() -> None:
     """后台循环：定期锚定 + 补发失败锚点。"""
-    import asyncio
-
-    from app.db.session import SessionLocal
-
     interval = max(5.0, settings.audit_anchor_interval_seconds)
     while True:
         try:

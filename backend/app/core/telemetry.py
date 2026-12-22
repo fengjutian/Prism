@@ -15,6 +15,8 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 from opentelemetry import metrics, trace
@@ -26,6 +28,12 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcess
 
 from app.core.config import settings
 from app.core.trace_context import current_trace_ids as current_trace_ids
+
+_load_sampling = partial(import_module, "opentelemetry.sdk.trace.sampling")
+_load_trace_exporter = partial(import_module, "opentelemetry.exporter.otlp.proto.http.trace_exporter")
+_load_metric_exporter = partial(import_module, "opentelemetry.exporter.otlp.proto.http.metric_exporter")
+_load_export = partial(import_module, "opentelemetry.sdk.metrics.export")
+
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +55,9 @@ _runtime_duration = None
 
 
 def _sampler():
-    from opentelemetry.sdk.trace.sampling import ALWAYS_ON, ParentBased, TraceIdRatioBased
+    ALWAYS_ON = _load_sampling().ALWAYS_ON
+    ParentBased = _load_sampling().ParentBased
+    TraceIdRatioBased = _load_sampling().TraceIdRatioBased
 
     ratio = max(0.0, min(1.0, settings.otel_sample_ratio))
     if ratio >= 1.0:
@@ -60,7 +70,7 @@ def _build_otlp_span_exporter() -> SpanExporter | None:
     if not endpoint:
         return None
     try:
-        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+        OTLPSpanExporter = _load_trace_exporter().OTLPSpanExporter
     except ImportError:  # pragma: no cover - 依赖缺失时降级
         logger.warning("OTLP exporter not installed, spans will be dropped")
         return None
@@ -72,8 +82,8 @@ def _build_otlp_metric_reader() -> MetricReader | None:
     if not endpoint:
         return None
     try:
-        from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
-        from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+        OTLPMetricExporter = _load_metric_exporter().OTLPMetricExporter
+        PeriodicExportingMetricReader = _load_export().PeriodicExportingMetricReader
     except ImportError:  # pragma: no cover - 依赖缺失时降级
         logger.warning("OTLP metric exporter not installed, metrics will be dropped")
         return None

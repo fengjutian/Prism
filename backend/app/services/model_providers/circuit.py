@@ -25,9 +25,14 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 from typing import NamedTuple, Protocol
 
 from app.core.config import settings
+
+_load_redis = partial(import_module, "redis")
+
 
 logger = logging.getLogger(__name__)
 
@@ -297,7 +302,7 @@ _tool_search_signature: _CircuitSignature | None = None
 
 def _build_redis_breaker(signature: _CircuitSignature) -> CircuitBreaker | None:
     try:
-        import redis  # type: ignore[import-not-found]
+        redis = _load_redis()
     except Exception:  # noqa: BLE001 - 可选依赖
         logger.warning("GATEWAY_CIRCUIT_BACKEND=redis 但未安装 redis，回退进程内熔断")
         return None

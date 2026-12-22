@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
 from app.core.config import settings
-from app.workflows import dsl, graph
+from app.workflows import dsl, graph, http_node
 from app.workflows.dsl import WorkflowSpecError, load
 from app.workflows.http_node import HttpPolicyError, fetch_http
 
@@ -125,10 +126,6 @@ def test_http_blocks_cgnat_addresses():
 
 def test_connected_peer_is_rechecked_after_connect():
     """DNS rebinding 的最后一道：连接建立后复核 socket 的真实对端地址。"""
-    from types import SimpleNamespace
-
-    from app.workflows import http_node
-
     class _Stream:
         def get_extra_info(self, name):
             assert name == "server_addr"
@@ -149,8 +146,6 @@ def test_egress_proxy_skips_local_dns_and_peer_recheck(monkeypatch):
     代理既可能来自环境变量，也可能来自系统配置（Windows 注册表 / macOS），
     httpx 两者都读；这里跟着 `urllib.request.getproxies()` 走。
     """
-    from app.workflows import http_node
-
     monkeypatch.setattr(http_node.urllib.request, "getproxies", lambda: {})
     assert http_node._proxy_in_use("example.com", "https") is False
 
@@ -188,8 +183,6 @@ def test_egress_proxy_skips_local_dns_and_peer_recheck(monkeypatch):
 
 def test_literal_private_host_is_blocked_even_behind_proxy():
     """代理不能成为访问字面量内网地址的后门。"""
-    from app.workflows import http_node
-
     for host in ("127.0.0.1", "10.0.0.1", "100.64.0.1", "169.254.169.254", "localhost", "a.localhost"):
         assert http_node._is_literal_private_host(host) is True
     for host in ("example.com", "2001:4860:4860::8888"):

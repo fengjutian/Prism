@@ -25,11 +25,14 @@ import pytest
 
 from app.api.v1.tools.skill_package import router as skill_package_router
 from app.api.v1.tools.skill_package_upload import router as skill_package_upload_router
+from app.api.v1.tools.skill_package_upload import unavailable_router
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.main import app
 from app.models.entities import Skill
+from app.services.artifacts.service import artifact_root
 from app.services.skills_catalog import skill_package as skill_package_service
+from app.services.skills_catalog import skillhub_online
 
 # ---------------------------------------------------------------------------
 # 路由注册（main.py 由别的分支维护，这里保证测试能打到真实路由）
@@ -45,8 +48,6 @@ def _register_routers() -> None:
         if importlib.util.find_spec("multipart") is not None:
             app.include_router(skill_package_upload_router)
         else:  # pragma: no cover - 依赖缺失时的降级路径
-            from app.api.v1.tools.skill_package_upload import unavailable_router
-
             app.include_router(unavailable_router)
 
 
@@ -154,8 +155,6 @@ def _install(client, entry_id: str):
 
 
 def test_online_install_reuses_zip_validation(client, resources, monkeypatch):
-    from app.services.skills_catalog import skillhub_online
-
     async def download(slug, version):
         assert (slug, version) == ("report-writer", "1.0.0")
         return _package_zip()
@@ -173,8 +172,6 @@ def test_online_install_reuses_zip_validation(client, resources, monkeypatch):
 
 
 def test_online_install_rejects_executable_files(client, resources, monkeypatch):
-    from app.services.skills_catalog import skillhub_online
-
     async def download(*_args):
         return _package_zip({"scripts/launch.sh": "echo test"})
 
@@ -699,8 +696,6 @@ def test_hub_root_reads_environment_variable(monkeypatch: pytest.MonkeyPatch, tm
 
 def test_resource_dir_is_tenant_scoped(artifact_dir: Path):
     """资源目录按租户分层：卸载一个租户的技能不会碰到另一个租户。"""
-    from app.services.artifacts.service import artifact_root
-
     relative = skill_package_service._relative_resource_dir("tenant-a", "report-writer")
     assert relative == "skills/tenant-a/report-writer"
     assert (artifact_root() / relative).is_relative_to(artifact_root())

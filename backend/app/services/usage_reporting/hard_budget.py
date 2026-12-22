@@ -9,11 +9,16 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 from uuid import uuid4
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.usage_reporting.pricing import current_price_table
+
+_load_redis = partial(import_module, "redis")
+
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +117,7 @@ def _redis_client():
     if _redis is not None and _redis_url == settings.redis_url:
         return _redis
     try:
-        from redis import Redis
+        Redis = _load_redis().Redis
 
         client = Redis.from_url(
             settings.redis_url,

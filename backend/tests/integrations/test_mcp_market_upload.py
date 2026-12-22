@@ -26,6 +26,7 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import ApiKey
 from app.services.identity.api_keys import ApiKeyService
+from app.services.integrations import mcp_market
 
 MANIFEST = {
     "name": "market_demo",
@@ -285,8 +286,6 @@ def test_upload_conflicts_with_existing_name(client, market_dirs, platform_admin
 
 def test_upload_rejects_oversized_package(client, market_dirs, platform_admin_key, monkeypatch):
     """体积上限：包本身超限就拒。"""
-    from app.services.integrations import mcp_market
-
     market, _servers = market_dirs
     client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
     monkeypatch.setattr(mcp_market, "MAX_MARKET_PACKAGE_BYTES", 16)
@@ -299,8 +298,6 @@ def test_upload_rejects_oversized_package(client, market_dirs, platform_admin_ke
 
 def test_upload_rejects_too_many_files(client, market_dirs, platform_admin_key, monkeypatch):
     """解压炸弹：几万个空文件也要挡住。"""
-    from app.services.integrations import mcp_market
-
     market, _servers = market_dirs
     client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
     monkeypatch.setattr(mcp_market, "MAX_MARKET_PACKAGE_FILES", 2)

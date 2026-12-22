@@ -11,11 +11,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models.entities import Agent
+from app.models.entities import Agent, ToolDefinition
 from app.services.git import git_available
+from app.services.governance.policy import PolicyEngine
 from app.services.tooling.builtin import git as git_tools
 from app.services.tooling.builtin import skills as skill_tools
 from app.services.tooling.workspace.local_directory import local_directory_grant_key
@@ -316,11 +318,6 @@ def test_read_only_agent_cannot_run_git_writes(client, agent, allowed_repo: Path
     assert body["error_code"] == "policy_denied"
 
     # 网关对外只回统一的拒绝文案，具体原因在策略裁决里。
-    from sqlalchemy import select
-
-    from app.models.entities import ToolDefinition
-    from app.services.governance.policy import PolicyEngine
-
     with SessionLocal() as db:
         tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == git_tools.GIT_COMMIT_TOOL))
         assert tool is not None

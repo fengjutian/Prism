@@ -11,6 +11,7 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError
+from app.core.model_capabilities import ModelCapabilities
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.services.model_providers.anthropic_provider import AnthropicProvider
 from app.services.model_providers.model_gateway import ReasoningDelta, StreamDone, TextDelta
@@ -159,8 +160,6 @@ def test_request_shape_is_anthropic():
         captured["body"] = json.loads(request.content)
         return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
 
-    import asyncio
-
     asyncio.run(
         _collect(
             _provider(handler),
@@ -195,8 +194,6 @@ def test_tool_definitions_are_converted_to_input_schema():
         captured["body"] = json.loads(request.content)
         return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
 
-    import asyncio
-
     asyncio.run(
         _collect(
             _provider(handler),
@@ -226,8 +223,6 @@ def test_tool_results_become_user_tool_result_blocks():
     def handler(request: httpx.Request) -> httpx.Response:
         captured["body"] = json.loads(request.content)
         return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
-
-    import asyncio
 
     asyncio.run(
         _collect(
@@ -271,8 +266,6 @@ def test_images_become_image_blocks():
         captured["body"] = json.loads(request.content)
         return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
 
-    import asyncio
-
     asyncio.run(
         _collect(
             _provider(handler, validate_vision=False),
@@ -305,8 +298,6 @@ def test_images_become_image_blocks():
 def test_text_stream_is_parsed():
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
-
-    import asyncio
 
     text, calls, reply = asyncio.run(_collect(_provider(handler)))
     assert text == "你好"
@@ -343,8 +334,6 @@ def test_tool_use_block_becomes_tool_call():
         )
         return httpx.Response(200, content=stream, headers={"content-type": "text/event-stream"})
 
-    import asyncio
-
     text, calls, reply = asyncio.run(_collect(_provider(handler)))
     assert text == ""
     assert len(calls) == 1
@@ -370,8 +359,6 @@ def test_non_stream_json_body_is_accepted():
             },
         )
 
-    import asyncio
-
     text, calls, reply = asyncio.run(_collect(_provider(handler)))
     assert text == "你好"
     assert calls[0].id == "toolu_9"
@@ -392,8 +379,6 @@ def test_missing_usage_stays_unknown():
         )
         return httpx.Response(200, content=stream, headers={"content-type": "text/event-stream"})
 
-    import asyncio
-
     _text, _calls, reply = asyncio.run(_collect(_provider(handler)))
     assert reply.prompt_tokens is None
     assert reply.completion_tokens is None
@@ -410,8 +395,6 @@ def test_http_error_is_mapped():
             401, json={"error": {"type": "authentication_error", "message": "invalid x-api-key"}}
         )
 
-    import asyncio
-
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(_provider(handler)))
     assert excinfo.value.status_code == 502
@@ -424,8 +407,6 @@ def test_error_event_is_mapped():
         stream = _sse({"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}})
         return httpx.Response(200, content=stream, headers={"content-type": "text/event-stream"})
 
-    import asyncio
-
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(_provider(handler)))
     assert excinfo.value.status_code == 502
@@ -436,8 +417,6 @@ def test_timeout_is_mapped():
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("slow", request=request)
 
-    import asyncio
-
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(_provider(handler)))
     assert excinfo.value.status_code == 504
@@ -446,8 +425,6 @@ def test_timeout_is_mapped():
 def test_transport_error_is_mapped():
     def handler(_request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")
-
-    import asyncio
 
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(_provider(handler)))
@@ -462,16 +439,12 @@ def test_empty_reply_is_rejected():
             headers={"content-type": "text/event-stream"},
         )
 
-    import asyncio
-
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(_provider(handler)))
     assert "空回复" in excinfo.value.message
 
 
 def test_missing_base_url_is_rejected():
-    import asyncio
-
     provider = AnthropicProvider(transport=httpx.MockTransport(lambda _r: httpx.Response(200)))
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(provider))
@@ -479,14 +452,10 @@ def test_missing_base_url_is_rejected():
 
 
 def test_embedding_model_cannot_enter_chat(monkeypatch):
-    from app.core.model_capabilities import ModelCapabilities
-
     monkeypatch.setattr(settings, "model_capabilities", {MODEL: ModelCapabilities(embedding=True)})
 
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=_text_stream(), headers={"content-type": "text/event-stream"})
-
-    import asyncio
 
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(_provider(handler)))

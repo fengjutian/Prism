@@ -48,6 +48,7 @@ from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import ToolDefinition, now_utc
+from app.services.governance import secrets
 from app.services.governance.data_egress import check_destination
 from app.workflows.http_node import HttpPolicyError, fetch_http
 
@@ -225,8 +226,6 @@ def search_key(db: Session | None) -> str:
     """
     if db is not None:
         try:
-            from app.services.governance import secrets
-
             record = secrets.get_by_name(db, SEARCH_KEY_SECRET)
             if record is not None:
                 return secrets.decrypt_value(record.name, record.ciphertext).strip()

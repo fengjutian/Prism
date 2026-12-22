@@ -5,14 +5,19 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 
 import pytest
 
+_load_resource = partial(import_module, "resource")
+
+
 
 @pytest.mark.skipif(os.name != "posix", reason="requires POSIX RLIMIT_NOFILE")
 def test_multi_agent_workers_do_not_exhaust_file_descriptors(tmp_path: Path) -> None:
-    import resource
+    resource = _load_resource()
 
     hard = resource.getrlimit(resource.RLIMIT_NOFILE)[1]
     if hard != resource.RLIM_INFINITY and hard < 1024:

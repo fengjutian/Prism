@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+import app.api.deps as deps
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.i18n import (
@@ -33,6 +34,11 @@ from app.core.i18n import (
 )
 from app.core.request_context import locale_var, preference_locale_var
 from app.db.session import SessionLocal
+from app.models.entities import AuditLog, now_utc
+from app.services.audit.chain import compute_entry_hash
+from app.services.audit.service import AuditService
+from app.services.identity.api_keys import ApiKeyService
+from app.services.identity.preferences import PreferenceService
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 APP_DIR = BACKEND_DIR / "app"
@@ -195,9 +201,6 @@ def test_locale_precedence_default_is_chinese():
 
 def test_preference_locale_is_read_from_the_server_side_preference():
     """偏好按「人」存：读的是 Preference["language"]。"""
-    from app.services.identity.api_keys import ApiKeyService
-    from app.services.identity.preferences import PreferenceService
-
     with SessionLocal() as db:
         record, _raw = ApiKeyService(db).create(name="i18n-pref", role="viewer")
         user_id = record.user_id
@@ -330,8 +333,6 @@ def test_locale_does_not_leak_into_the_next_request(client, i18n_enabled):
 
 
 def test_audit_reason_is_translated(i18n_enabled):
-    from app.services.audit.service import AuditService
-
     reason = "密码登录"
     table = load_table("en")
     if reason not in table:
@@ -344,8 +345,6 @@ def test_audit_reason_is_translated(i18n_enabled):
 
 
 def test_audit_reason_stays_chinese_when_the_switch_is_off():
-    from app.services.audit.service import AuditService
-
     with SessionLocal() as db:
         entry = AuditService(db).record(action="test", actor="tester", resource="test:2", reason="密码登录")
         db.commit()
@@ -357,9 +356,6 @@ def test_audit_hash_depends_on_the_reason_language(i18n_enabled):
 
     这里固定 id / seq / 时间戳，只让 reason 不同，才能说明差异**确实**来自文案。
     """
-    from app.models.entities import AuditLog, now_utc
-    from app.services.audit.chain import compute_entry_hash
-
     reason = "密码登录"
     table = load_table("en")
     if reason not in table:
@@ -550,8 +546,6 @@ def _preference_wiring_present() -> bool:
     （见 docs/features/operations/server-i18n.md 的「接线说明」）。没接之前，端到端的
     「偏好 > 头」优先级还建立不起来，用例先跳过并说明。
     """
-    import app.api.deps as deps
-
     return "apply_preference_locale" in inspect.getsource(deps)
 
 
@@ -564,9 +558,6 @@ def test_server_preference_wins_over_accept_language(client, i18n_enabled):
 
     故意用一个非法的偏好键名，触发一条**模板**中文文案（偏好键名非法：…）。
     """
-    from app.services.identity.api_keys import ApiKeyService
-    from app.services.identity.preferences import PreferenceService
-
     with SessionLocal() as db:
         record, raw = ApiKeyService(db).create(name="i18n-e2e", role="viewer")
         user_id = record.user_id

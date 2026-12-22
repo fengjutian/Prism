@@ -2,6 +2,8 @@
 
 import hashlib
 import tempfile
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -10,9 +12,13 @@ from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import CollectedArtifact
 from app.services.tooling.workspace.actions import SMOKE, invalid
 
+_load_sync_api = partial(import_module, "playwright.sync_api")
+
+
 
 def inspect_preview(url, steps=None, *, inspection=None, arguments=None):
-    from playwright.sync_api import Error, sync_playwright
+    Error = _load_sync_api().Error
+    sync_playwright = _load_sync_api().sync_playwright
 
     origin = urlsplit(url)
     report = {"entry_http_status": None, "page_errors": [], "failed_requests": [], "steps": []}

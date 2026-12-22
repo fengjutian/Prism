@@ -2,6 +2,9 @@
 
 import pytest
 
+from app.db.session import SessionLocal
+from app.models.entities import Run, RunEvent
+
 
 def test_create_tool_persists_schema(client, echo_tool):
     assert echo_tool["name"] == "echo"
@@ -139,9 +142,6 @@ def test_replication_preflight_reports_missing_and_policy(client, agent):
 
 
 def test_preflight_uses_latest_conversation_snapshot(client, agent, conversation):
-    from app.db.session import SessionLocal
-    from app.models.entities import Run, RunEvent
-
     url = f"/api/v1/agents/{agent['id']}/replication-preflight?conversation_id={conversation['id']}"
     assert all(row["visibility"] == "unknown" for row in client.get(url).json()["checks"])
     with SessionLocal() as db:

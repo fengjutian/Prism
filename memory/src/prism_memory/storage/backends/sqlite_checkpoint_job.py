@@ -6,8 +6,14 @@ import os
 import sqlite3
 from contextlib import closing
 from dataclasses import asdict
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
+
+_load_sqlite_checkpoint = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint")
+_load_sqlite_checkpoint_maintenance = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint_maintenance")
+
 
 
 def maintain_checkpoints(
@@ -44,12 +50,10 @@ def maintain_checkpoints(
         raise ValueError("batch_size must be between 1 and 1000")
     path = db_path.expanduser().resolve(strict=True)
     before = _file_sizes(path)
-    from prism_memory.storage.backends.sqlite_checkpoint import CompactSqliteSaver
-    from prism_memory.storage.backends.sqlite_checkpoint_maintenance import (
-        collect_unused_blobs,
-        migrate_checkpoints,
-        prune_completed_threads,
-    )
+    CompactSqliteSaver = _load_sqlite_checkpoint().CompactSqliteSaver
+    collect_unused_blobs = _load_sqlite_checkpoint_maintenance().collect_unused_blobs
+    migrate_checkpoints = _load_sqlite_checkpoint_maintenance().migrate_checkpoints
+    prune_completed_threads = _load_sqlite_checkpoint_maintenance().prune_completed_threads
 
     with closing(sqlite3.connect(path.as_uri() + ("?mode=rw" if apply else "?mode=ro"), uri=True)) as conn:
         if not apply:

@@ -15,6 +15,8 @@ import sys
 import zipfile
 from collections.abc import Callable
 from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +30,9 @@ from prism_memory.operations.migration.portable.models import (
     SourceInfo,
 )
 from prism_memory.operations.migration.portable.sources import list_sources
+
+_load_sources = partial(import_module, "prism_memory.operations.migration.portable.sources")
+
 
 try:
     from prism_memory._version import __version__ as _HM_VERSION
@@ -149,7 +154,7 @@ def pack(
     # Verify the source is not empty
     if src.raw_event_count == 0:
         # Recount (SourceInfo may have been constructed manually)
-        from prism_memory.operations.migration.portable.sources import _count_table
+        _count_table = _load_sources()._count_table
 
         uri = f"file:{src.db_path}?mode=ro"
         try:

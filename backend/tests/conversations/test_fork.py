@@ -1,5 +1,8 @@
 """会话分叉：整段复制、按消息切分、边界。"""
 
+from app.db.session import SessionLocal
+from app.models.entities import Conversation
+
 
 def _seed(client, conversation) -> list[dict]:
     """造 4 条消息（2 轮），返回消息列表。"""
@@ -97,9 +100,6 @@ def test_fork_up_to_middle_message(client, conversation):
 
 def test_partial_fork_drops_summary(client, conversation):
     """切点落在摘要覆盖范围中间时，不能沿用旧摘要。"""
-    from app.db.session import SessionLocal
-    from app.models.entities import Conversation
-
     _seed(client, conversation)
     with SessionLocal() as db:
         row = db.get(Conversation, conversation["id"])
@@ -118,9 +118,6 @@ def test_partial_fork_drops_summary(client, conversation):
 
 
 def test_full_fork_keeps_summary(client, conversation):
-    from app.db.session import SessionLocal
-    from app.models.entities import Conversation
-
     _seed(client, conversation)
     with SessionLocal() as db:
         row = db.get(Conversation, conversation["id"])

@@ -12,11 +12,12 @@ import time
 import pytest
 from sqlalchemy import select
 
+from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
-from app.models.entities import WorkflowExecution, WorkflowNodeResult, WorkflowOutboxEvent
+from app.models.entities import Conversation, WorkflowExecution, WorkflowNodeResult, WorkflowOutboxEvent
 from app.services.agents import agent_runtime as agent_runtime_module
-from app.services.model_providers.model_gateway import ModelReply, ToolCall
+from app.services.model_providers.model_gateway import ModelReply, StreamDone, ToolCall
 from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
 from app.workflows import dsl, graph, nodes
 
@@ -519,10 +520,6 @@ def test_denied_tool_fails_the_node(client, agent, echo_tool):
 
 
 def test_readonly_goal_replays_only_failed_agent(client, agent, monkeypatch):
-    from app.db.session import SessionLocal
-    from app.models.entities import Conversation
-    from app.services.model_providers.model_gateway import StreamDone
-
     calls = []
 
     class Provider:
@@ -555,8 +552,6 @@ def test_readonly_goal_replays_only_failed_agent(client, agent, monkeypatch):
 
 
 def test_goal_repairs_and_checks_before_next_step(client, agent, monkeypatch):
-    from app.services.model_providers.model_gateway import StreamDone
-
     answers = iter(["first", "REPAIR\nmissing data", "corrected", "PASS\nchecked data", "finished"])
     calls = []
 
@@ -607,8 +602,6 @@ def test_agent_node_runs_through_the_same_runtime(client, agent, monkeypatch):
             return ModelReply(text="工作流里的 Agent")
 
         async def stream(self, *, model, messages, tools=None):
-            from app.services.model_providers.model_gateway import StreamDone
-
             yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
 
     provider = ScriptedProvider()
@@ -662,8 +655,6 @@ def test_agent_node_degrades_ask_user_question_to_headless_fallback(client, agen
             return ModelReply(text="已按默认假设继续")
 
         async def stream(self, *, model, messages, tools=None):
-            from app.services.model_providers.model_gateway import StreamDone
-
             yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
 
     provider = AskThenContinueProvider()
@@ -694,8 +685,6 @@ class RecordingProvider:
         return ModelReply(text=self._replies.pop(0))
 
     async def stream(self, *, model, messages, tools=None):
-        from app.services.model_providers.model_gateway import StreamDone
-
         yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
 
 
@@ -799,8 +788,6 @@ def test_loop_respects_max(client):
 
 def test_retry_is_bounded_and_reported(client, monkeypatch):
     """节点失败按 retry.max 重试，用尽后整体失败——不无限重试。"""
-    from app.workflows import nodes
-
     calls = {"count": 0}
 
     async def boom(self, node, scope):
@@ -1036,8 +1023,6 @@ def test_viewer_cannot_create_definitions(client, make_key):
 
 
 def test_unknown_workflow_backend_does_not_leave_orphan_executions(client, monkeypatch):
-    from app.core.config import settings
-
     workflow = _definition(client, BRANCH_SPEC)
     monkeypatch.setattr(settings, "workflow_backend", "nope")
     response = client.post(f"/api/v1/workflow-definitions/{workflow['id']}/runs", json={"input": {}})

@@ -17,8 +17,6 @@ _TMP_DIR = Path(tempfile.mkdtemp(prefix="agent-platform-tests-"))
 def _cleanup_tmp_dir() -> None:
     """退出时清理临时库。必须先关掉连接池，否则 Windows 上文件句柄未释放会删不掉。"""
     try:
-        from app.db.session import engine
-
         engine.dispose()
     except Exception:  # 清理失败不该影响测试结果
         pass

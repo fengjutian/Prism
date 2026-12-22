@@ -37,7 +37,14 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+
+_load_font_manager = partial(import_module, "matplotlib.font_manager")
+_load_matplotlib = partial(import_module, "matplotlib")
+_load_pyplot = partial(import_module, "matplotlib.pyplot")
+
 
 KINDS = ("bar", "line", "area", "stacked_bar", "pie", "scatter")
 FORMATS = {".png": "png", ".svg": "svg"}
@@ -166,7 +173,7 @@ def validate_spec(spec: dict) -> dict:
 def matplotlib_available() -> tuple[bool, str]:
     """返回 (是否可用, 说明)。缺依赖时说明里写清装什么。"""
     try:
-        import matplotlib  # noqa: F401
+        _load_matplotlib()
     except ImportError:
         return False, "matplotlib 未安装（镜像里加 --build-arg CHARTS=on，或 pip install matplotlib）"
     return True, "matplotlib 可用"
@@ -174,7 +181,7 @@ def matplotlib_available() -> tuple[bool, str]:
 
 def font_available() -> tuple[bool, str]:
     try:
-        from matplotlib import font_manager
+        font_manager = _load_font_manager()
     except ImportError:  # pragma: no cover - 与上一条同源
         return False, "matplotlib 未安装"
     names = {font.name for font in font_manager.fontManager.ttflist}
@@ -204,7 +211,7 @@ def check() -> int:
 
 def _configure_style(plt, theme: str) -> str:
     """设置中文字体与配色，返回实际用到的字体名。"""
-    from matplotlib import font_manager
+    font_manager = _load_font_manager()
 
     names = {font.name for font in font_manager.fontManager.ttflist}
     chosen = next((name for name in CJK_FONTS if name in names), "DejaVu Sans")
@@ -232,10 +239,10 @@ def render(spec: dict, output_path: Path) -> Path:
     if not ok:
         raise RuntimeError(detail)
 
-    import matplotlib
+    matplotlib = _load_matplotlib()
 
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = _load_pyplot()
 
     spec = validate_spec(spec)
     _configure_style(plt, spec["theme"])

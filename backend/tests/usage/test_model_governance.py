@@ -12,6 +12,7 @@ from app.core.errors import AppError
 from app.core.model_governance import ModelGovernancePolicy
 from app.services.model_providers.circuit import InProcessCircuitBreaker
 from app.services.model_providers.gateway import Gateway
+from app.services.model_providers.model_gateway import ModelReply
 from app.services.model_providers.registry import build_registry
 from app.services.usage_reporting import model_governance as mg
 from app.services.usage_reporting.quota import QuotaScope
@@ -168,8 +169,6 @@ def test_price_comparison(routes):
 
 
 def test_spike_detection(routes):
-    from app.services.model_providers.model_gateway import ModelReply
-
     settings.model_governance["*"].min_samples = 2
     settings.model_governance["*"].alert_cost_micros = None
     gov = mg.Governance(QuotaScope(tenant_id="t"), 100, 200)

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 
 import pytest
@@ -19,7 +20,7 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import KnowledgeDocument
 from app.services.knowledge_base import originals
-from app.services.knowledge_base.index_jobs import latest_job_for_document
+from app.services.knowledge_base.index_jobs import latest_job_for_document, stage_source
 from app.services.knowledge_base.index_worker import drain_index_jobs
 from app.services.storage import get_storage_backend
 
@@ -40,8 +41,6 @@ def _upload(client, base_id: str, filename: str, data: bytes, content_type: str 
 
 
 def _drain() -> None:
-    import asyncio
-
     asyncio.run(drain_index_jobs())
 
 
@@ -137,8 +136,6 @@ def test_download_prefers_the_retained_original(client, keep_originals):
 
 def test_download_falls_back_to_a_legacy_staging_file(client):
     """老文档（保留开关关闭、但索引任务还挂着暂存文件）照旧能下载。"""
-    from app.services.knowledge_base.index_jobs import stage_source
-
     base = _create_base(client)
     data = TEXT.encode("utf-8")
     document_id = _upload(client, base["id"], "a.txt", data).json()["id"]

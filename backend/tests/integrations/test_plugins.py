@@ -10,11 +10,14 @@ import asyncio
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.models.entities import ToolDefinition
+from app.services.execution.executor_client import ExecutorClient
 from app.services.integrations import plugins
 from app.services.tooling.core import executor as tool_executor
 
@@ -268,8 +271,6 @@ def test_plugin_env_keeps_path(plugin_root, monkeypatch):
 
 
 def test_execute_tool_runs_plugin(echo_plugin):
-    from app.models.entities import ToolDefinition
-
     tool = ToolDefinition(
         name="demo",
         execution_type="plugin",
@@ -280,8 +281,6 @@ def test_execute_tool_runs_plugin(echo_plugin):
 
 
 def test_execute_tool_rejects_unknown_plugin(echo_plugin):
-    from app.models.entities import ToolDefinition
-
     tool = ToolDefinition(
         name="demo",
         execution_type="plugin",
@@ -294,8 +293,6 @@ def test_execute_tool_rejects_unknown_plugin(echo_plugin):
 
 
 def test_execute_tool_requires_plugin_name(echo_plugin):
-    from app.models.entities import ToolDefinition
-
     tool = ToolDefinition(name="demo", execution_type="plugin", timeout_seconds=5, config={})
     with pytest.raises(AppError) as excinfo:
         _run(tool_executor.execute_tool(tool, {}))
@@ -406,11 +403,6 @@ def test_plugin_tool_is_denied_by_default(client, agent, echo_plugin):
 
 
 def test_restricted_agent_runs_compatible_plugin_only_in_executor(client, agent, plugin_root, monkeypatch):
-    from types import SimpleNamespace
-
-    from app.services.execution.executor_client import ExecutorClient
-    from app.services.tooling.core import executor as tool_executor
-
     _write_plugin(plugin_root, "demo", ECHO_PLUGIN, {"command": ["python", "main.py"]})
     monkeypatch.setattr(settings, "executor_enabled", True)
     monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")

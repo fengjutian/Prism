@@ -19,6 +19,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
 from app.core.config import settings
 from app.core.errors import AppError
@@ -71,8 +72,6 @@ def _legacy_decode(data: bytes) -> str:
 
 def _noise_png(width: int, height: int) -> bytes:
     """一张**不可压缩**的 PNG：噪声图，压不下去才好测上限。"""
-    from PIL import Image
-
     rng = random.Random(20261202)
     image = Image.new("RGB", (width, height))
     image.putdata([(rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(width * height)])
@@ -350,8 +349,6 @@ def test_fit_image_scales_down_to_fit():
     fitted = fit_image(big, max_bytes=8192, max_edge=64)
     assert fitted is not None
     assert len(fitted) <= 8192
-    from PIL import Image
-
     with Image.open(io.BytesIO(fitted)) as image:
         width, height = image.size
     assert max(width, height) < 400

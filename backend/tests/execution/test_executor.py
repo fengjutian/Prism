@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
+from app.services.execution.executor_client import _default_user, _executor_command
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "fake_executor.py"
 EXECUTOR_COMMAND = f'"{Path(sys.executable).as_posix()}" "{FIXTURE.as_posix()}"'
@@ -342,8 +343,6 @@ def test_artifacts_are_tenant_isolated(client, agent, monkeypatch, tenant_key):
 
 
 def test_default_container_user_matches_backend_process():
-    from app.services.execution.executor_client import _default_user
-
     if os.name == "posix":
         assert _default_user() == f"{os.getuid()}:{os.getgid()}"
     else:
@@ -352,8 +351,6 @@ def test_default_container_user_matches_backend_process():
 
 def test_executor_command_accepts_plain_windows_path(monkeypatch):
     """Windows 路径里的反斜杠不能被 shlex 吃掉。"""
-    from app.services.execution.executor_client import _executor_command
-
     monkeypatch.setattr(settings, "executor_command", sys.executable)
     assert _executor_command() == [sys.executable]
 

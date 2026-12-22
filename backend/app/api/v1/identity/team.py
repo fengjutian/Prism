@@ -23,7 +23,7 @@ from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
-from app.db.session import get_db
+from app.db.session import SessionLocal, get_db
 from app.models.entities import (
     Agent,
     AuditLog,
@@ -54,10 +54,13 @@ from app.services.audit.service import AuditService
 from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.governance import abac
 from app.services.governance.approvals import ApprovalRequired, pending_info
+from app.services.governance.policy import PolicyEngine
 from app.services.governance.rate_limit import enforce_run_quota
 from app.services.identity import teams
 from app.services.model_providers.model_connection import require_vision_route
+from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.isolated_plugin import offline_executor_available
+from app.services.tooling.workspace.managed import NAMES, ManagedWorkspace, desktop_binding, workspace_driver
 
 _ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -304,10 +307,6 @@ async def run_team(
 def team_readiness(
     team_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
 ) -> dict:
-    from app.services.governance.policy import PolicyEngine
-    from app.services.tooling.core.registry import ToolRegistry
-    from app.services.tooling.workspace.managed import NAMES
-
     team = get_or_404(db, Team, team_id, "团队")
     host = get_or_404(db, Agent, team.supervisor_agent_id, "协调者")
     abac.enforce(db, principal, action="read", resource_type="agent", resource=host)
@@ -348,8 +347,6 @@ def create_team_session(
             ErrorCode.VALIDATION_ERROR, "请选择单一工作区并启用离线 Docker 或 gVisor 执行器", status_code=422
         )
     if desktop:
-        from app.services.tooling.workspace.managed import desktop_binding
-
         for _, member in teams.member_agents(db, team.id):
             abac.enforce(db, principal, action="read", resource_type="agent", resource=member)
         session.workspace_grants = desktop_binding(db, team)
@@ -559,8 +556,6 @@ async def team_stream(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
-    from app.db.session import SessionLocal
-
     _board_run(db, principal, team_id, session_id)
     db.commit()
 
@@ -625,8 +620,6 @@ def team_files(
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ) -> dict:
-    from app.services.tooling.workspace.managed import ManagedWorkspace, workspace_driver
-
     run = _board_run(db, principal, team_id, session_id)
     if not run:
         raise AppError(ErrorCode.NOT_FOUND, "协作尚未开始", status_code=404)

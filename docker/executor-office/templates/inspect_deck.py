@@ -8,6 +8,9 @@ import json
 import sys
 from pathlib import Path
 
+from pptx import Presentation
+from pptx.enum.shapes import PP_PLACEHOLDER
+
 MAX_TITLE_CHARS = 20
 MAX_BULLETS = 5
 MAX_BULLET_CHARS = 25
@@ -16,9 +19,6 @@ DEFAULT_MAX_SLIDES = 12
 
 
 def inspect_deck(path: Path) -> dict:
-    from pptx import Presentation
-    from pptx.enum.shapes import PP_PLACEHOLDER
-
     presentation = Presentation(path)
     pages: list[dict] = []
     for index, slide in enumerate(presentation.slides, start=1):

@@ -24,8 +24,14 @@ from uuid import uuid4
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import runtime_config
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.request_context import principal_key_id_var
 from app.models.entities import Agent, Conversation, Message, Run
+from app.services.agents.agent_runtime import build_run_gateway
+from app.services.conversations.context import ChatMessage
+from app.services.conversations.summarizer import summarize_history
 from app.services.memory_store.library import LibraryStore
 
 
@@ -299,13 +305,6 @@ async def _execute_compact(db: Session, conversation: Conversation) -> tuple[str
     与自动摘要的区别只有触发方式：这里不看预算比例，用户打命令就要压。
     仍然走网关（配额、熔断、兜底都生效），不会绕开计量。
     """
-    from app.core import runtime_config
-    from app.core.config import settings
-    from app.core.request_context import principal_key_id_var
-    from app.services.agents.agent_runtime import build_run_gateway
-    from app.services.conversations.context import ChatMessage
-    from app.services.conversations.summarizer import summarize_history
-
     agent = db.get(Agent, conversation.agent_id)
     if agent is None:
         raise AppError(

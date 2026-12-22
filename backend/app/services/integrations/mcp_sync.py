@@ -14,6 +14,7 @@ from typing import Any, Protocol
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
+from app.models.entities import ToolDefinition
 from app.schemas.dto import McpSyncResult, ToolRead
 from app.services.audit.service import AuditService
 from app.services.tooling.core.registry import ToolRegistry, assert_valid_schema
@@ -66,8 +67,6 @@ def sync_server_tools(
         tool = registry.get_by_name(name)
         action = "tool.update" if tool is not None else "tool.register"
         if tool is None:
-            from app.models.entities import ToolDefinition
-
             tool = ToolDefinition(name=name)
             db.add(tool)
 

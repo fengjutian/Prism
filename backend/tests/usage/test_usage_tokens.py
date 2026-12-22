@@ -16,6 +16,7 @@ import httpx
 import pytest
 
 from app.core.config import settings
+from app.core.errors import AppError
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import (
     MockProvider,
@@ -171,8 +172,6 @@ def test_other_bad_request_costs_one_extra_attempt(monkeypatch):
         attempts += 1
         return httpx.Response(400, json={"error": "model not found"})
 
-    from app.core.errors import AppError
-
     with pytest.raises(AppError):
         run(_openai(handler).generate(model="m", messages=MESSAGES))
     # 两次都失败，错误照常抛出
@@ -188,8 +187,6 @@ def test_disabling_stream_usage_avoids_the_extra_attempt(monkeypatch):
         nonlocal attempts
         attempts += 1
         return httpx.Response(400, json={"error": "model not found"})
-
-    from app.core.errors import AppError
 
     with pytest.raises(AppError):
         run(_openai(handler).generate(model="m", messages=MESSAGES))

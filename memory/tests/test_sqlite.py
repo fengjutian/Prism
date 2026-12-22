@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -299,8 +300,6 @@ class TestSharedConnectionLifecycle:
     """Live pool workers must not retain a SQLite connection each (Octop#2060)."""
 
     def test_live_workers_reuse_a_bounded_number_of_connections(self, tmp_path: Path, monkeypatch) -> None:
-        from concurrent.futures import ThreadPoolExecutor
-
         connect = sqlite3.connect
         connections = []
 
@@ -344,8 +343,6 @@ class TestSharedConnectionLifecycle:
             backend.close()
             closed.set()
 
-        from concurrent.futures import ThreadPoolExecutor
-
         with ThreadPoolExecutor(max_workers=2) as pool:
             pending = pool.submit(transaction)
             assert entered.wait(timeout=5)
@@ -363,8 +360,6 @@ class TestSharedConnectionLifecycle:
 
 class TestConcurrentPageRevisionMigration:
     def test_independent_backends_can_open_the_same_legacy_store(self, tmp_path: Path, monkeypatch) -> None:
-        from concurrent.futures import ThreadPoolExecutor
-
         db_path = tmp_path / "legacy_page.sqlite"
         original = SqliteMemoryBackend(namespace="legacy", db_path=db_path)
         try:

@@ -13,8 +13,9 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from prism_memory.adapters.cli import main
+from prism_memory.adapters.cli import candidate_cmd, main
 from prism_memory.core import Memory
+from prism_memory.ports.llm import MockLLMClient
 
 
 def _seed_raw_events(db_path: str) -> tuple[list[str], str]:
@@ -63,9 +64,6 @@ def _mock_payload(quote_event_id: str, source_refs: list[str]) -> str:
 
 def _patch_dev_llm(monkeypatch, payload: str) -> None:
     """Force the CLI to use a MockLLMClient instead of real Ollama."""
-    from prism_memory.adapters.cli import candidate_cmd
-    from prism_memory.ports.llm import MockLLMClient
-
     def fake_parser(spec):
         return MockLLMClient(default_response=payload)
 

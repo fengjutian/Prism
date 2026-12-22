@@ -21,9 +21,10 @@ from sqlalchemy import select
 from app.api.v1.integrations.model_download import router as model_download_router
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.main import app
-from app.models.entities import ModelDownloadJob
+from app.models.entities import ModelDownloadJob, now_utc
 from app.services.identity.api_keys import ApiKeyService
 from app.services.knowledge_base import onnx_download
 from app.services.model_providers import download_jobs, ollama_manager
@@ -270,8 +271,6 @@ def test_progress_writes_are_throttled_during_a_pull(monkeypatch):
 
 
 def test_jobs_are_isolated_between_tenants():
-    from app.core.tenancy import reset_tenant, set_tenant
-
     token = set_tenant("tenant-a")
     try:
         with SessionLocal() as db:
@@ -299,8 +298,6 @@ def test_jobs_are_isolated_between_tenants():
 
 
 def test_worker_processes_jobs_of_every_tenant():
-    from app.core.tenancy import reset_tenant, set_tenant
-
     ids: list[str] = []
     for tenant in ("tenant-a", "tenant-b"):
         token = set_tenant(tenant)
@@ -332,8 +329,6 @@ def test_worker_loop_does_nothing_when_disabled(monkeypatch):
 
 def test_stale_running_jobs_are_requeued():
     """上次进程中断时卡在 running 的任务，启动时要重新排队。"""
-    from app.models.entities import now_utc
-
     with SessionLocal() as db:
         job = enqueue_download_job(db, model_name="qwen2.5:7b")
         db.commit()
@@ -352,8 +347,6 @@ def test_stale_running_jobs_are_requeued():
 
 
 def test_recent_running_job_is_not_stolen_by_another_replica():
-    from app.models.entities import now_utc
-
     with SessionLocal() as db:
         job = enqueue_download_job(db, model_name="qwen2.5:7b")
         db.commit()
@@ -371,8 +364,6 @@ def test_recent_running_job_is_not_stolen_by_another_replica():
 
 
 def test_recent_heartbeat_protects_a_long_running_job():
-    from app.models.entities import now_utc
-
     with SessionLocal() as db:
         job = enqueue_download_job(db, model_name="qwen2.5:7b")
         db.commit()

@@ -37,6 +37,7 @@ from typing import Any
 from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.model_providers.anthropic_provider import AnthropicProvider
 from app.services.model_providers.circuit import CircuitBreaker, get_circuit_breaker
 from app.services.model_providers.model_connection import ModelConnection
 from app.services.model_providers.model_gateway import (
@@ -48,6 +49,7 @@ from app.services.model_providers.model_gateway import (
     StreamEvent,
     get_model_provider,
 )
+from app.services.model_providers.ollama_provider import OllamaProvider
 from app.services.model_providers.presets import PROVIDER_KINDS
 from app.services.model_providers.registry import (
     Candidate,
@@ -128,12 +130,8 @@ def build_provider(spec, transport: Any | None = None) -> ModelProvider:
             validate_vision=False,
         )
     if spec.kind == "ollama":
-        from app.services.model_providers.ollama_provider import OllamaProvider
-
         return OllamaProvider(base_url=spec.base_url, timeout=spec.timeout_seconds, transport=transport)
     if spec.kind == "anthropic":
-        from app.services.model_providers.anthropic_provider import AnthropicProvider
-
         return AnthropicProvider(
             base_url=spec.base_url,
             api_key=spec.api_key,

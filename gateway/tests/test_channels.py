@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -11,7 +12,17 @@ import time
 import pytest
 from pydantic import BaseModel
 
-from prism_gateway import ConfigError, Forbidden, Unauthorized, registry, signing
+from prism_gateway import (
+    BaseChannel,
+    ConfigError,
+    ContentPart,
+    Forbidden,
+    Unauthorized,
+    register_channel_kind,
+    registry,
+    signing,
+    transports,
+)
 
 DING_SECRET = "ding-app-secret"
 WECOM_AES_KEY = base64.b64encode(b"w" * 32).decode()[:43]
@@ -54,8 +65,6 @@ def test_unknown_kind_is_a_config_error():
 
 
 def test_duplicate_kind_registration_is_rejected():
-    from prism_gateway import BaseChannel
-
     class CloneDingTalk(BaseChannel):
         kind = "dingtalk"
         label = "Clone"
@@ -66,8 +75,6 @@ def test_duplicate_kind_registration_is_rejected():
 
 
 def test_register_channel_kind_aliases_register():
-    from prism_gateway import BaseChannel, register_channel_kind
-
     class ThirdParty(BaseChannel):
         kind = "third_party"
         label = "第三方"
@@ -120,10 +127,6 @@ def test_dingtalk_marks_picture_as_unsupported():
 
 
 def test_dingtalk_downloads_picture(monkeypatch):
-    import asyncio
-
-    from prism_gateway import ContentPart, transports
-
     channel = _dingtalk()
 
     async def fake_token(**kwargs):
@@ -254,10 +257,6 @@ def test_wecom_marks_image_as_unsupported():
 
 
 def test_wecom_downloads_image(monkeypatch):
-    import asyncio
-
-    from prism_gateway import transports
-
     async def fake_get_bytes(url, *, headers=None, params=None):
         assert params["media_id"] == "media-1"
         return b"\xff\xd8\xffdata", "image/jpeg"
@@ -268,8 +267,6 @@ def test_wecom_downloads_image(monkeypatch):
     channel = _wecom()
     monkeypatch.setattr(transports, "get_bytes", fake_get_bytes)
     monkeypatch.setattr(channel, "_token", fake_token)
-    from prism_gateway import ContentPart
-
     media = asyncio.run(channel.download_media(ContentPart(kind="image", ref="media-1")))
     assert media is not None
     assert media.media_type == "image/jpeg"
@@ -340,10 +337,6 @@ def test_wechat_marks_voice_as_unsupported():
 
 
 def test_wechat_parses_image_and_downloads_pic_url(monkeypatch):
-    import asyncio
-
-    from prism_gateway import ContentPart, transports
-
     channel = _wechat(aes=False)
     ts, nonce = str(int(time.time())), "n"
     body = (

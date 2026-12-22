@@ -7,11 +7,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from app.core import oidc
 from app.core.security import hash_password
 from app.core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Membership, MembershipInvitation, User
 from app.services.identity.membership_invitations import hash_token
+from app.services.identity.users import resolve_principal_user
 
 
 def _create_local_user(client, *, username: str, email: str, password: str = "correct-horse-1"):
@@ -345,8 +347,6 @@ def test_identity_is_claimed_by_email_across_tenants(client, tenant_key):
 
 def test_oidc_login_records_the_email_for_invitation_matching(client):
     """OIDC 登录时记下 email claim，之后就能按邮箱邀请这个人。"""
-    from app.core import oidc
-
     principal = oidc._principal_from_claims(
         {"sub": "user-1", "email": "einstein@example.com", "preferred_username": "einstein"}
     )
@@ -356,8 +356,6 @@ def test_oidc_login_records_the_email_for_invitation_matching(client):
     token = set_tenant(DEFAULT_TENANT)
     try:
         with SessionLocal() as db:
-            from app.services.identity.users import resolve_principal_user
-
             resolved = resolve_principal_user(db, principal)
             db.commit()
             assert resolved.email == "einstein@example.com"

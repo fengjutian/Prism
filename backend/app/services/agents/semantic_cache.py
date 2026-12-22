@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import re
@@ -28,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.result import affected_rows
+from app.db.session import SessionLocal
 from app.models.entities import Agent, SemanticCacheEntry, now_utc
 from app.services.knowledge_base.embeddings import (
     cosine,
@@ -236,10 +238,6 @@ def stats(db: Session, agent_id: str) -> dict[str, int]:
 
 async def sweep_loop() -> None:
     """后台清理过期条目。查询本身也会过滤过期，这里只是不让表无限增长。"""
-    import asyncio
-
-    from app.db.session import SessionLocal
-
     interval = max(60.0, settings.semantic_cache_sweep_tick_seconds)
     while True:
         try:

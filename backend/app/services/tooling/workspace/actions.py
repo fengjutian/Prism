@@ -3,11 +3,14 @@
 import asyncio
 import hashlib
 import http.client
+import json
 import mimetypes
 import secrets
 import tempfile
 import threading
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
@@ -18,9 +21,17 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal
 from app.models.entities import Agent, ToolDefinition
-from app.services.artifacts.service import CollectedArtifact
+from app.services.agents.team_runtime import project_snapshot
+from app.services.artifacts.service import CollectedArtifact, collect_from_workspace
 from app.services.execution.executor_client import ExecutorClient
 from app.services.execution.executor_policy import validate_image
+
+_load_local_directory = partial(import_module, "app.services.tooling.workspace.local_directory")
+_load_image = partial(import_module, "PIL.Image")
+_load_imagechops = partial(import_module, "PIL.ImageChops")
+_load_bundle = partial(import_module, "app.services.tooling.preview.bundle")
+_load_managed = partial(import_module, "app.services.tooling.workspace.managed")
+
 
 
 def schema(properties, required=()):
@@ -246,7 +257,7 @@ def invalid(message):
 
 
 def snapshot(files, grant_key):
-    from app.services.tooling.workspace.local_directory import _read_local_bytes
+    _read_local_bytes = _load_local_directory()._read_local_bytes
 
     result = {}
     total = 0
@@ -260,7 +271,7 @@ def snapshot(files, grant_key):
 
 
 def read_many(arguments, grant_key):
-    from app.services.tooling.workspace.local_directory import read_local_file
+    read_local_file = _load_local_directory().read_local_file
 
     remaining = 24000
     result = []
@@ -280,7 +291,7 @@ _previews: dict[str, tuple[Any, ...]] = {}
 
 
 def preview_authorized(owner, grant_key):
-    from app.services.tooling.workspace.local_directory import local_directory_grant_key
+    local_directory_grant_key = _load_local_directory().local_directory_grant_key
 
     if local_directory_grant_key(owner) != grant_key:
         return False
@@ -295,8 +306,8 @@ def preview_authorized(owner, grant_key):
 
 def preview(name, arguments, owner, grant_key):
     if name == FRESHNESS:
-        from app.services.tooling.preview.bundle import bundle
-        from app.services.tooling.workspace.local_directory import _read_local_bytes
+        bundle = _load_bundle().bundle
+        _read_local_bytes = _load_local_directory()._read_local_bytes
 
         with _lock:
             active = _previews.get(owner)
@@ -327,7 +338,7 @@ def preview(name, arguments, owner, grant_key):
     with _lock:
         old = _previews.get(owner)
         if name == REFRESH:
-            from app.services.tooling.preview.bundle import bundle
+            bundle = _load_bundle().bundle
 
             if not old or old[3] != grant_key or not preview_authorized(owner, grant_key):
                 raise invalid("请先在当前授权目录启动预览")
@@ -354,7 +365,7 @@ def preview(name, arguments, owner, grant_key):
                 conn.close()
         if name == START:
             entry = arguments["entry"]
-            from app.services.tooling.preview.bundle import bundle
+            bundle = _load_bundle().bundle
 
             paths = arguments.get("files") or bundle(entry, grant_key)["files"]
             files = snapshot(paths, grant_key)
@@ -430,8 +441,6 @@ async def run_script(arguments, grant_key):
 
 
 async def run_snapshot(files: dict[str, bytes], script: str, *, output: str | None = None, persistent=False):
-    import json
-
     if script not in {"build", "check", "test"}:
         raise invalid("不支持的脚本")
     try:
@@ -457,12 +466,10 @@ async def run_snapshot(files: dict[str, bytes], script: str, *, output: str | No
         )
         result = {"status": run.status, "exit_code": run.exit_code, "stdout": run.stdout, "stderr": run.stderr}
         if persistent and run.status == "succeeded" and run.exit_code == 0:
-            from app.services.agents.team_runtime import project_snapshot
-
             result["_project"] = await asyncio.to_thread(project_snapshot, root / "project")
         if output and run.status == "succeeded" and run.exit_code == 0:
-            from app.services.artifacts.service import collect_from_workspace
-            from app.services.tooling.workspace.managed import LIMIT, _path
+            LIMIT = _load_managed().LIMIT
+            _path = _load_managed()._path
 
             expected = root / "output" / _path(output)
             manifest = [item for item in run.artifacts if item.path == output and 0 <= item.size <= LIMIT]
@@ -483,7 +490,8 @@ async def run_snapshot(files: dict[str, bytes], script: str, *, output: str | No
 
 
 def compare(arguments, store, invocation_id, run_id):
-    from PIL import Image, ImageChops
+    Image = _load_image()
+    ImageChops = _load_imagechops()
 
     images = []
     for key in ("before", "after"):

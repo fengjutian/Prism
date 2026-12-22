@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta
 
@@ -28,6 +29,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import Principal
 from app.db.result import affected_rows
+from app.db.session import SessionLocal
 from app.models.entities import (
     ApprovalFlow,
     ApprovalFlowStep,
@@ -393,10 +395,6 @@ def expire_overdue(db: Session, limit: int = 50) -> int:
 
 async def approval_sweep_loop() -> None:
     """后台循环：定期回收超时审批。"""
-    import asyncio
-
-    from app.db.session import SessionLocal
-
     interval = max(1.0, settings.approval_sweep_tick_seconds)
     while True:
         try:

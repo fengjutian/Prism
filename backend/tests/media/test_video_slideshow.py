@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from pathlib import Path
 
 import pytest
+from PIL import Image
+from pptx import Presentation
 
 from app.core.errors import AppError
+from app.db.session import SessionLocal
+from app.services.artifacts.service import ArtifactStore, CollectedArtifact
 from app.services.media import video
+from app.services.tooling.builtin.video import run_video_slideshow
 
 pytestmark = pytest.mark.skipif(not video.ffmpeg_available(), reason="需要 ffmpeg 才能跑真实视频合成")
 
 
 def _png(path: Path, color: tuple[int, int, int]) -> None:
-    from PIL import Image
-
     Image.new("RGB", (64, 36), color).save(path)
 
 
@@ -46,8 +50,6 @@ def test_missing_ffmpeg_returns_explicit_error(tmp_path: Path, monkeypatch):
 @pytest.mark.skipif(not video.pptx_rendering_available(), reason="需要 LibreOffice + PyMuPDF")
 def test_pptx_pages_are_rendered_to_png(tmp_path: Path):
     pytest.importorskip("pptx")
-    from pptx import Presentation
-
     deck = Presentation()
     for index in range(2):
         slide = deck.slides.add_slide(deck.slide_layouts[1])
@@ -67,15 +69,7 @@ def test_pptx_pages_are_rendered_to_png(tmp_path: Path):
     reason="需要 ffmpeg + LibreOffice + PyMuPDF",
 )
 def test_video_slideshow_tool_accepts_pptx_artifact(tmp_path: Path):
-    import asyncio
-
     pytest.importorskip("pptx")
-    from pptx import Presentation
-
-    from app.db.session import SessionLocal
-    from app.services.artifacts.service import ArtifactStore, CollectedArtifact
-    from app.services.tooling.builtin.video import run_video_slideshow
-
     deck = Presentation()
     for index in range(2):
         slide = deck.slides.add_slide(deck.slide_layouts[1])

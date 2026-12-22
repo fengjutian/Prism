@@ -7,10 +7,13 @@ import builtins
 import json
 import logging
 import os
+import sqlite3
 import threading
 import uuid
 from collections.abc import AsyncIterator, Iterator, Sequence
 from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 from typing import TYPE_CHECKING, Any, Literal
 
 from prism_memory.domain import codex_review
@@ -48,6 +51,19 @@ from prism_memory.types import (
     ThreadState,
     ThreadSummary,
 )
+
+_load_promotion = partial(import_module, "prism_memory.pipeline.promotion")
+_load_alias = partial(import_module, "prism_memory.domain.alias")
+_load_search_terms = partial(import_module, "prism_memory.domain.search_terms")
+_load_postgres_checkpoint_retention = partial(import_module, "prism_memory.storage.backends.postgres_checkpoint_retention")
+_load_sqlite = partial(import_module, "prism_memory.storage.backends.sqlite")
+_load_namespace = partial(import_module, "prism_memory.storage.backends.namespace")
+_load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+_load_checkpoint_postgres = partial(import_module, "langgraph.checkpoint.postgres")
+_load_postgres_pool = partial(import_module, "prism_memory.storage.backends.postgres_pool")
+_load_sqlite_checkpoint = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint")
+_load_vacuum = partial(import_module, "prism_memory.pipeline.lifecycle.vacuum")
+
 
 if TYPE_CHECKING:
     from prism_memory.pipeline.promotion import PromotionResult
@@ -581,7 +597,7 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
     def _apply_codex_fact(
         self, fact: CodexFact, event: RawEvent, slot: str, caller: str, review_model: str | None, explicit: bool
     ) -> Candidate:
-        from prism_memory.pipeline.promotion import PromotionWorker
+        PromotionWorker = _load_promotion().PromotionWorker
 
         labels = {k: getattr(fact, k).strip() for k in ("scope", "aspect", "value")}
         if any(len(label) > 160 for label in labels.values()):
@@ -862,7 +878,7 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
 
         Returns ``(atom, entity, created_entity)``.
         """
-        from prism_memory.domain.alias import normalize_alias
+        normalize_alias = _load_alias().normalize_alias
 
         text = assertion.strip()
         if not text:
@@ -996,8 +1012,8 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
         is identical, or ``None`` when ``atom_id`` is unknown / already
         deprecated.
         """
-        from prism_memory.domain.alias import normalize_alias
-        from prism_memory.domain.search_terms import search_phrases
+        normalize_alias = _load_alias().normalize_alias
+        search_phrases = _load_search_terms().search_phrases
 
         text = assertion.strip()
         if not text:
@@ -1572,7 +1588,7 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
         ``object`` typed here to avoid a circular import; the worker
         re-narrows the type internally.
         """
-        from prism_memory.pipeline.promotion import PromotionWorker
+        PromotionWorker = _load_promotion().PromotionWorker
 
         worker = PromotionWorker(self, llm_hook=llm_hook)  # type: ignore[arg-type]
         n_in = "pending" if candidates is None else len(candidates)
@@ -1671,7 +1687,7 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
         if self._checkpointer_pool is None:
             return super().get_delta_channel_history(config=config, channels=channels)
 
-        from prism_memory.storage.backends.postgres_checkpoint_retention import read_delta_history
+        read_delta_history = _load_postgres_checkpoint_retention().read_delta_history
 
         return read_delta_history(self._checkpointer, config, channels)
 
@@ -1842,7 +1858,7 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
         All writes are wrapped in a single backend transaction so that a
         mid-flight exception leaves no partial rows (RISK-013).
         """
-        from prism_memory.domain.alias import normalize_alias
+        normalize_alias = _load_alias().normalize_alias
 
         now = datetime.now(UTC)
 
@@ -2014,7 +2030,7 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
         *,
         exclude_id: str | None = None,
     ) -> AtomCard | None:
-        from prism_memory.domain.alias import normalize_alias
+        normalize_alias = _load_alias().normalize_alias
 
         sig = normalize_alias(assertion)
         if not sig:
@@ -2038,7 +2054,7 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
         ``entity_id`` wins when provided. Otherwise resolve by User singleton,
         alias, then canonical name; create a new entity when nothing matches.
         """
-        from prism_memory.domain.alias import normalize_alias
+        normalize_alias = _load_alias().normalize_alias
 
         if entity_id:
             entity = self.get_entity(entity_id)
@@ -2182,14 +2198,14 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
 
     def _is_postgres_backend(self) -> bool:
         try:
-            from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+            PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
         except ImportError:
             return False
         return isinstance(self._backend, PostgresMemoryBackend)
 
     def _postgres_backend(self) -> PostgresMemoryBackend | None:
         try:
-            from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+            PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
         except ImportError:
             return None
         return self._backend if isinstance(self._backend, PostgresMemoryBackend) else None
@@ -2209,7 +2225,7 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
         if self._checkpointer is not None:
             return
 
-        from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
+        SqliteMemoryBackend = _load_sqlite().SqliteMemoryBackend
 
         # Give a precise extras hint based on the backend type.
         if self._is_postgres_backend():
@@ -2243,13 +2259,11 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
         if not _LANGGRAPH_AVAILABLE:
             return None
 
-        from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
+        SqliteMemoryBackend = _load_sqlite().SqliteMemoryBackend
 
         if isinstance(self._backend, SqliteMemoryBackend):
-            import sqlite3
-
             try:
-                from prism_memory.storage.backends.sqlite_checkpoint import CompactSqliteSaver
+                CompactSqliteSaver = _load_sqlite_checkpoint().CompactSqliteSaver
             except ImportError:
                 # Base `langgraph` is installed but the SQLite checkpoint
                 # extra isn't — degrade gracefully like the `_LANGGRAPH_AVAILABLE`
@@ -2265,7 +2279,7 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
             # different threads).
             conn = sqlite3.connect(str(self._backend._db_path), check_same_thread=False)
             conn.execute("PRAGMA journal_mode=WAL")
-            from prism_memory.storage.backends.sqlite import SQLITE_BUSY_TIMEOUT_MS
+            SQLITE_BUSY_TIMEOUT_MS = _load_sqlite().SQLITE_BUSY_TIMEOUT_MS
 
             conn.execute(f"PRAGMA busy_timeout={SQLITE_BUSY_TIMEOUT_MS}")
             # The switch changes new writes only; both formats remain readable.
@@ -2287,10 +2301,10 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
             return None
 
         try:
-            from langgraph.checkpoint.postgres import PostgresSaver
+            PostgresSaver = _load_checkpoint_postgres().PostgresSaver
 
-            from prism_memory.storage.backends.postgres import PostgresMemoryBackend
-            from prism_memory.storage.backends.postgres_pool import acquire_pool
+            PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
+            acquire_pool = _load_postgres_pool().acquire_pool
         except ImportError:
             return None
 
@@ -2307,7 +2321,7 @@ class Memory(_CheckpointerBase):  # type: ignore[misc]
             def initialize() -> None:
                 saver.setup()
                 try:
-                    from prism_memory.pipeline.lifecycle.vacuum import tune_checkpoint_autovacuum
+                    tune_checkpoint_autovacuum = _load_vacuum().tune_checkpoint_autovacuum
 
                     with pool.connection() as conn:
                         tune_checkpoint_autovacuum(backend._dsn, connection=conn)
@@ -2334,8 +2348,8 @@ def _resolve_memory_backend(
 ) -> MemoryBackend:
     """Resolve a backend type string to a MemoryBackend instance."""
     if backend_type == "sqlite":
-        from prism_memory.storage.backends.namespace import sqlite_database_path
-        from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
+        sqlite_database_path = _load_namespace().sqlite_database_path
+        SqliteMemoryBackend = _load_sqlite().SqliteMemoryBackend
 
         return SqliteMemoryBackend(
             namespace=namespace,
@@ -2343,7 +2357,7 @@ def _resolve_memory_backend(
         )
     if backend_type == "postgres":
         try:
-            from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+            PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
         except ImportError as exc:
             raise ImportError(
                 "PostgresMemoryBackend requires 'prism-memory[postgres]'. "

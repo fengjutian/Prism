@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from uuid import uuid4
 
@@ -26,6 +28,9 @@ from prism_memory import Memory
 from prism_memory.application.runtime import MemoryRuntime
 from prism_memory.ports.llm import MockLLMClient
 from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
+
+_load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+
 
 PG_DSN = os.environ.get("TEST_POSTGRES_DSN", "postgresql://localhost/prism_memory_test")
 _CURSOR_PREFIX = "extracted_ids/v1/"
@@ -102,7 +107,7 @@ def memory(request: pytest.FixtureRequest, tmp_path: Path) -> Memory:
         be.close()
         return
     request.getfixturevalue("postgres_dsn")
-    from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
     ns = f"curfail_{uuid4().hex[:12]}"
     be = PostgresMemoryBackend(namespace=ns, dsn=PG_DSN)
@@ -128,7 +133,7 @@ def _reopen(memory: Memory) -> Memory:
         ns = be._ns
         be.close()
         return Memory(namespace=ns, backend=SqliteMemoryBackend(namespace=ns, db_path=db_path))
-    from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
     ns = be._ns
     dsn = be._dsn

@@ -15,10 +15,17 @@ import argparse
 import sqlite3
 import sys
 import time
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
 from app.services.memory_store.library import backend_spec, namespace_for
+
+_load_psycopg = partial(import_module, "psycopg")
+_load_session = partial(import_module, "app.db.session")
+_load_library = partial(import_module, "app.services.memory_store.library")
+
 
 _TABLES = ("raw_events", "candidates", "atoms", "episodes", "entities", "journal")
 
@@ -80,7 +87,7 @@ def vacuum(path: Path) -> dict[str, Any]:
 
 
 def _pg_connect(tenant_id: str) -> tuple[Any, str]:
-    import psycopg
+    psycopg = _load_psycopg()
 
     _kind, config = backend_spec(tenant_id)
     conn = psycopg.connect(str(config["dsn"]), autocommit=True)
@@ -130,8 +137,8 @@ def pg_vacuum(tenant_id: str) -> dict[str, Any]:
 
 def consolidate(tenant_id: str, agent_id: str | None = None, *, dry_run: bool = True) -> dict[str, Any]:
     """去重压缩（上游 consolidate 的高相似规则判定，不调用模型）。"""
-    from app.db.session import SessionLocal
-    from app.services.memory_store.library import LibraryStore
+    SessionLocal = _load_session().SessionLocal
+    LibraryStore = _load_library().LibraryStore
 
     with SessionLocal() as db:
         return LibraryStore(db, tenant_id).consolidate(agent_id=agent_id, dry_run=dry_run)
@@ -139,8 +146,8 @@ def consolidate(tenant_id: str, agent_id: str | None = None, *, dry_run: bool = 
 
 def backfill_vectors(tenant_id: str, agent_id: str | None = None) -> int:
     """把已有记忆原子写入向量索引；未开启 MEMORY_VECTOR_ENABLED 时返回 0。"""
-    from app.db.session import SessionLocal
-    from app.services.memory_store.library import LibraryStore
+    SessionLocal = _load_session().SessionLocal
+    LibraryStore = _load_library().LibraryStore
 
     with SessionLocal() as db:
         return LibraryStore(db, tenant_id).backfill_vectors(agent_id=agent_id)

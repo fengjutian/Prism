@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hmac
 from collections.abc import Mapping
+from functools import partial
+from importlib import import_module
 from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -12,6 +14,9 @@ from prism_gateway import transports
 from prism_gateway.channel import BaseChannel, ConfigField, clip
 from prism_gateway.errors import BadRequest, Unauthorized
 from prism_gateway.models import ChannelCapabilities, InboundMessage, OutboundContent, Subject
+
+_load_transports = partial(import_module, "prism_gateway.transports")
+
 
 
 class DiscordConfig(BaseModel):
@@ -72,7 +77,7 @@ class DiscordChannel(BaseChannel):
         )
 
     async def probe(self) -> str:
-        from prism_gateway.transports import _request_json
+        _request_json = _load_transports()._request_json
 
         await _request_json(
             "GET",

@@ -26,10 +26,20 @@ import re
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
+from functools import partial
+from importlib import import_module
 from importlib.util import find_spec
 from io import BytesIO
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Protocol
+
+_load_pptx = partial(import_module, "pptx")
+_load_shapes = partial(import_module, "pptx.enum.shapes")
+_load_docx = partial(import_module, "docx")
+_load_ns = partial(import_module, "docx.oxml.ns")
+_load_table = partial(import_module, "docx.table")
+_load_paragraph = partial(import_module, "docx.text.paragraph")
+
 
 if TYPE_CHECKING:
     from docx.table import Table
@@ -286,8 +296,8 @@ class PptxDocConverter:
     def to_markdown(data: bytes) -> str:
         if not data.strip():
             return ""
-        from pptx import Presentation
-        from pptx.enum.shapes import MSO_SHAPE_TYPE
+        Presentation = _load_pptx().Presentation
+        MSO_SHAPE_TYPE = _load_shapes().MSO_SHAPE_TYPE
 
         presentation = Presentation(BytesIO(data))
         slides: list[str] = []
@@ -306,7 +316,7 @@ class PptxDocConverter:
                         if getattr(shape, "is_placeholder", False) and paragraph.level == 0:
                             is_title = False
                             with suppress(Exception):
-                                from pptx.enum.shapes import PP_PLACEHOLDER
+                                PP_PLACEHOLDER = _load_shapes().PP_PLACEHOLDER
 
                                 is_title = shape.placeholder_format.type in {
                                     PP_PLACEHOLDER.TITLE,
@@ -334,10 +344,10 @@ def _load_docx() -> Any:
     不让 ImportError 直接冒到 API 层。
     """
     try:
-        from docx import Document
-        from docx.oxml.ns import qn
-        from docx.table import Table
-        from docx.text.paragraph import Paragraph
+        Document = _load_docx().Document
+        qn = _load_ns().qn
+        Table = _load_table().Table
+        Paragraph = _load_paragraph().Paragraph
     except ImportError as exc:  # pragma: no cover - 取决于部署环境
         raise DocConversionError("后端进程未安装 python-docx，无法转换 .docx") from exc
     return SimpleNamespace(Document=Document, qn=qn, Table=Table, Paragraph=Paragraph)

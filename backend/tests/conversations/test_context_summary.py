@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, Message
 from app.services.agents import agent_runtime as agent_runtime_module
@@ -173,8 +174,6 @@ def test_summary_failure_falls_back_to_truncation(client, agent, conversation, m
 
 @pytest.mark.parametrize("disabled", [True])
 def test_summary_can_be_disabled(client, agent, conversation, monkeypatch, disabled):
-    from app.core.config import settings
-
     _seed_history(conversation["id"])
     monkeypatch.setattr(settings, "context_summary_enabled", not disabled)
     provider = SummaryAwareProvider()

@@ -14,6 +14,10 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+from docx import Document
+from docx.oxml.ns import qn
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+from pptx.util import Inches
 
 from app.services.tooling.office import templates as office_templates
 
@@ -81,8 +85,6 @@ def test_dockerfile_builds_templates_at_image_build_time():
 
 
 def test_every_docx_template_reopens_with_expected_styles(built):
-    from docx import Document
-
     for template_id in office_templates.DOCX_TEMPLATE_FILES:
         path = built / "docx" / f"{template_id}.docx"
         assert path.is_file(), template_id
@@ -97,9 +99,6 @@ def test_every_docx_template_reopens_with_expected_styles(built):
 
 def test_chinese_font_is_set_on_east_asian_attribute(built):
     """`font.name` 只写西文；中文必须落在 w:eastAsia 上，否则会静默回落。"""
-    from docx import Document
-    from docx.oxml.ns import qn
-
     doc = Document(str(built / "docx" / "report.docx"))
     rpr = doc.styles["Heading 1"].element.find(qn("w:rPr"))
     rfonts = rpr.find(qn("w:rFonts"))
@@ -107,8 +106,6 @@ def test_chinese_font_is_set_on_east_asian_attribute(built):
 
 
 def test_report_and_proposal_have_cover_placeholders(built):
-    from docx import Document
-
     for template_id in ("report", "proposal"):
         doc = Document(str(built / "docx" / f"{template_id}.docx"))
         text = "\n".join(p.text for p in doc.paragraphs)
@@ -119,9 +116,6 @@ def test_report_and_proposal_have_cover_placeholders(built):
 
 
 def test_header_and_footer_placeholders(built):
-    from docx import Document
-    from docx.oxml.ns import qn
-
     doc = Document(str(built / "docx" / "report.docx"))
     section = doc.sections[0]
     assert "{{header}}" in section.header.paragraphs[0].text
@@ -133,16 +127,12 @@ def test_header_and_footer_placeholders(built):
 
 
 def test_weekly_has_the_four_ready_made_sections(built):
-    from docx import Document
-
     doc = Document(str(built / "docx" / "weekly.docx"))
     headings = [p.text for p in doc.paragraphs if p.style.name == "Heading 1"]
     assert headings == ["本周完成", "关键数据", "问题与风险", "下周计划"]
 
 
 def test_minutes_ships_a_todo_table_with_header_row(built):
-    from docx import Document
-
     doc = Document(str(built / "docx" / "minutes.docx"))
     headings = [p.text for p in doc.paragraphs if p.style.name == "Heading 1"]
     assert headings == ["议题", "结论", "待办", "下次议程"]
@@ -159,8 +149,6 @@ def test_minutes_ships_a_todo_table_with_header_row(built):
 
 def test_pptx_master_is_16x9_with_allowed_layouts(built):
     pptx = pytest.importorskip("pptx", reason="python-pptx 只在执行器镜像 / 可选依赖里")
-    from pptx.util import Inches
-
     deck = pptx.Presentation(str(built / "pptx" / "corp-16x9.pptx"))
     assert deck.slide_width == Inches(13.333)
     assert deck.slide_height == Inches(7.5)
@@ -177,8 +165,6 @@ def test_pptx_master_is_16x9_with_allowed_layouts(built):
 def test_pptx_layout_placeholders_are_scaled_not_left_at_4x3(built):
     """只改 slide_width 会让占位符停在 10 英寸版面上——这里挡住那种实现。"""
     pptx = pytest.importorskip("pptx", reason="python-pptx 只在执行器镜像 / 可选依赖里")
-    from pptx.util import Inches
-
     deck = pptx.Presentation(str(built / "pptx" / "corp-16x9.pptx"))
     content = deck.slide_layouts[1]
     widest = max(shape.width for shape in content.placeholders if shape.width)
@@ -188,8 +174,6 @@ def test_pptx_layout_placeholders_are_scaled_not_left_at_4x3(built):
 
 def test_pptx_theme_carries_cjk_font(built):
     pptx = pytest.importorskip("pptx", reason="python-pptx 只在执行器镜像 / 可选依赖里")
-    from pptx.opc.constants import RELATIONSHIP_TYPE as RT
-
     deck = pptx.Presentation(str(built / "pptx" / "corp-16x9.pptx"))
     theme = deck.slide_masters[0].part.part_related_by(RT.THEME)
     xml = theme.blob.decode("utf-8")

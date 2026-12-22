@@ -32,7 +32,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from prism_memory.domain.raw_search import raw_search_text
-from prism_memory.types import AtomCard, ConfidenceLevel, ImportanceLevel, RawEvent
+from prism_memory.types import AtomCard, ConfidenceLevel, EntityPage, Episode, ImportanceLevel, RawEvent
 
 # ---------------------------------------------------------------------------
 # Default factor weights (D38-A)
@@ -234,8 +234,6 @@ def from_page_headline(page: object, *, rank_index: int = 0) -> RerankCandidate:
     (0.50) but lower than atom (1.00), reflecting that headlines are
     pre-digested summaries rather than primary facts.
     """
-    from prism_memory.types import EntityPage  # lazy to avoid circular import
-
     assert isinstance(page, EntityPage)
     return RerankCandidate(
         source_id=page.id,
@@ -263,8 +261,6 @@ def from_episode(episode: object, *, rank_index: int = 0) -> RerankCandidate:
     significant episodes ("fought with my spouse") above the
     daily-routine ones ("worked overtime today").
     """
-    from prism_memory.types import Episode  # lazy to avoid circular import
-
     assert isinstance(episode, Episode)
     if episode.intensity >= INTENSITY_HIGH:
         importance: ImportanceLevel = "high"

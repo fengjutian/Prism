@@ -7,6 +7,7 @@ fields, plus FTS, supersession, alias resolution, and journal append-only.
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -118,8 +119,6 @@ class TestCandidates:
         assert backend.get_candidate("nope") is None
 
     def test_duplicate_id_raises(self, backend: SqliteMemoryBackend) -> None:
-        import sqlite3
-
         backend.save_candidate(_make_candidate())
         with pytest.raises(sqlite3.IntegrityError):
             backend.save_candidate(_make_candidate())

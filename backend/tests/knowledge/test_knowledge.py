@@ -1,9 +1,18 @@
 """知识库：切块、向量化、检索、工具接入。"""
 
 import pytest
+from sqlalchemy import func, select
 
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.db.session import SessionLocal
+from app.models.entities import KnowledgeChunkTerm, KnowledgeChunkVectorBucket, ToolDefinition
+from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.knowledge_base import knowledge
 from app.services.knowledge_base.chunking import chunk_text
 from app.services.knowledge_base.embeddings import LocalHashEmbedding, cosine
+from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME, ensure_knowledge_tool
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
 DOC = """
 预算管理的第一条原则是先冻结非必要支出。任何超过五万元的采购都需要财务复核。
@@ -107,11 +116,6 @@ def test_search_returns_relevant_chunk_first(client):
 
 
 def test_vector_index_recalls_without_keywords_beyond_scan_limit(client, monkeypatch):
-    from app.core.config import settings
-    from app.db.session import SessionLocal
-    from app.models.entities import KnowledgeChunkVectorBucket
-    from app.services.knowledge_base import knowledge
-
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
     docs = [(_add_doc(client, base["id"], content=text), text) for text in ("出差报销手册", "服务器部署指南")]
@@ -166,10 +170,6 @@ def test_vector_index_recalls_without_keywords_beyond_scan_limit(client, monkeyp
 
 
 def test_keyword_index_recalls_beyond_scan_and_tracks_chunk_corrections(client, monkeypatch):
-    from app.core.config import settings
-    from app.db.session import SessionLocal
-    from app.models.entities import KnowledgeChunkTerm
-
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
     docs = [(_add_doc(client, base["id"], content=content), content) for content in ("接入手册", "部署说明")]
@@ -202,8 +202,6 @@ def test_keyword_index_recalls_beyond_scan_and_tracks_chunk_corrections(client, 
 
 
 def test_document_metadata_filters_before_scan_and_keeps_existing_chunks(client, monkeypatch):
-    from app.core.config import settings
-
     base = _create_base(client)
     other = _create_base(client, name="Other base")
     root = f"/api/v1/knowledge-bases/{base['id']}"
@@ -250,8 +248,6 @@ def test_document_metadata_filters_before_scan_and_keeps_existing_chunks(client,
 
 
 def test_chunk_preview_and_correction_reembed_only_the_changed_chunk(client, monkeypatch):
-    from app.core.errors import AppError, ErrorCode
-
     base = _create_base(client)
     other = _create_base(client, name="Other")
     document = _add_doc(client, base["id"], content="Original budget recommendation.\n\n" * 55)
@@ -425,9 +421,6 @@ def test_knowledge_search_tool(client, agent, monkeypatch):
     ).json()
     assert conversation["knowledge_filters"] == {"category": "财务", "source": "手册", "tags": []}
 
-    from app.services.agents import agent_runtime as agent_runtime_module
-    from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
-
     class Scripted(ModelProvider):
         def __init__(self):
             self.replies = [
@@ -505,9 +498,6 @@ def test_knowledge_tool_without_base_returns_zero_hits(client, agent, monkeypatc
         json={"agent_id": agent["id"], "tool_name": "knowledge_search", "effect": "allow"},
     )
     conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
-
-    from app.services.agents import agent_runtime as agent_runtime_module
-    from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
     class Scripted(ModelProvider):
         def __init__(self):
@@ -607,9 +597,6 @@ def test_patch_gate(client, agent):
 
 def _tool_can_search(client, agent, base_id: str, monkeypatch) -> bool:
     """跑一次工具调用，返回模型是否拿到了知识库内容。"""
-    from app.services.agents import agent_runtime as agent_runtime_module
-    from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
-
     client.post(
         "/api/v1/tools",
         json={
@@ -684,12 +671,6 @@ def test_knowledge_search_works_once_the_tenant_has_a_base(client, agent):
 
 
 def test_knowledge_tool_registration_is_idempotent(client):
-    from sqlalchemy import func, select
-
-    from app.db.session import SessionLocal
-    from app.models.entities import ToolDefinition
-    from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME, ensure_knowledge_tool
-
     _create_base(client)
 
     with SessionLocal() as db:

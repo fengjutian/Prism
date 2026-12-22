@@ -8,11 +8,16 @@ Reservation TTLs keep leaked counters bounded if a process crashes before settle
 from __future__ import annotations
 
 import logging
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 from redis.exceptions import WatchError
 
 from app.core.config import settings
+
+_load_redis = partial(import_module, "redis")
+
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +49,7 @@ def _get_client() -> Any:
     if not url:
         raise RuntimeError("GATEWAY_QUOTA_BACKEND=redis 但未配置 REDIS_URL")
     if _client is None or _client_signature != url:
-        import redis
+        redis = _load_redis()
 
         _client = redis.Redis.from_url(url, decode_responses=True)
         _client_signature = url

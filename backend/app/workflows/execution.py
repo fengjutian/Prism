@@ -40,6 +40,8 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 from typing import Any
 from uuid import uuid4
 
@@ -53,6 +55,10 @@ from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.base import now_utc
 from app.models.entities import Conversation, Message, Run
 from app.models.workflow import WorkflowExecution
+from app.services.agents.agent_runtime import AgentRuntime
+
+_load_graph = partial(import_module, "app.workflows.graph")
+
 
 logger = logging.getLogger(__name__)
 
@@ -153,8 +159,6 @@ def _assistant_message_after(db: Session, conversation_id: str, since) -> Messag
 
 def _step_respond(db: Session, execution: WorkflowExecution) -> None:
     """调一次 Agent 运行。幂等：Run 已存在时不再重复执行。"""
-    from app.services.agents.agent_runtime import AgentRuntime
-
     conversation_id = str(execution.payload.get("conversation_id") or "")
     content = str(execution.payload.get("content") or "")
     run_id = str(execution.payload.get("run_id") or f"run_{uuid4().hex}")
@@ -221,7 +225,7 @@ def advance(execution_id: str) -> dict[str, Any]:
             return {"status": execution.status, "step": execution.step}
         if execution.kind == KIND_WORKFLOW_RUN:
             # 节点图有自己的提交节奏（一个节点一次提交），交给 graph 推进
-            from app.workflows import graph
+            graph = _load_graph()
 
             session.rollback()
             return graph.advance(execution_id)
@@ -254,7 +258,7 @@ def run_to_completion(execution_id: str, *, max_steps: int = 8) -> dict[str, Any
     with SessionLocal() as session:
         execution = _load(session, execution_id)
         if execution.kind == KIND_WORKFLOW_RUN:
-            from app.workflows import graph
+            graph = _load_graph()
 
             return graph.run_to_completion(execution_id)
 

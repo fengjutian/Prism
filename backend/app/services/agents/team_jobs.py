@@ -5,6 +5,8 @@ import logging
 import os
 import socket
 from contextvars import ContextVar
+from functools import partial
+from importlib import import_module
 from uuid import uuid4
 
 from fastapi import Response
@@ -23,6 +25,9 @@ from app.services.agents.task_recovery import dead_worker, recover, recoverable
 from app.services.agents.team_runtime import jobs, launching
 from app.services.governance.approvals import ApprovalRequired
 from app.services.identity.tenants import assert_tenant_active, resolve_membership
+
+_load_team = partial(import_module, "app.api.v1.identity.team")
+
 
 job_run = ContextVar("team_job_run", default="")
 logger = logging.getLogger(__name__)
@@ -103,7 +108,8 @@ def restored_principal(db, job):
 
 
 async def run_job(tenant, sid, rid, pid, initial=None, ready=None, expected="queued"):
-    from app.api.v1.identity.team import _board_run, run_team
+    _board_run = _load_team()._board_run
+    run_team = _load_team().run_team
 
     tenant_token = set_tenant(tenant)
     ready = ready or asyncio.get_running_loop().create_future()

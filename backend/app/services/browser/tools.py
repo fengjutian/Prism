@@ -41,6 +41,8 @@ from __future__ import annotations
 import hashlib
 import logging
 from dataclasses import dataclass
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -55,11 +57,17 @@ from app.core.tenancy import current_tenant
 from app.models.entities import ToolDefinition
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
 from app.services.browser import sessions
+from app.services.browser.layout import measure
+from app.services.browser.observation import observe
 from app.services.browser.profiles import (
     allowed_hosts,
     browser_enabled,
     profile_name,
 )
+from app.services.browser.stability import wait_for_stable
+
+_load_octop_browser = partial(import_module, "octop_browser")
+
 
 logger = logging.getLogger(__name__)
 
@@ -495,7 +503,7 @@ def ensure_browser_tools(db: Session) -> list[str]:
     if not browser_enabled():
         return []
     try:
-        import octop_browser  # noqa: F401
+        _load_octop_browser()
     except ImportError:
         logger.warning("BROWSER_ENABLED=true 但 octop-browser 未安装，已跳过浏览器工具注册")
         return []
@@ -580,15 +588,11 @@ async def run_browser_tool(
     async with sessions.action_guard(profile):
         session = await sessions.get_session(profile, tenant_id=tenant, agent_id=agent_id)
         if tool_name == "browser.wait_for_stable":
-            from app.services.browser.stability import wait_for_stable
-
             await _after_action(session, profile, tool_name)
             data = await wait_for_stable(session._internal.client, **kwargs)
             await _after_action(session, profile, tool_name)
             return {"success": True, "content": data}
         if tool_name in {"browser.capture_state", "browser.network_summary"}:
-            from app.services.browser.observation import observe
-
             return await observe(session, profile, tool_name, artifact_store, invocation_id, run_id)
         if tool_name in {
             "browser.capture_layout",
@@ -596,8 +600,6 @@ async def run_browser_tool(
             "browser.explain_click",
             "browser.inspect_assets",
         }:
-            from app.services.browser.layout import measure
-
             data = await measure(session, tool_name, kwargs)
             await _after_action(session, profile, tool_name)
             return {"success": True, "content": data}
@@ -622,7 +624,7 @@ async def run_browser_tool(
 
 def _require_dependency() -> None:
     try:
-        import octop_browser  # noqa: F401
+        _load_octop_browser()
     except ImportError as exc:
         raise AppError(
             ErrorCode.TOOL_EXECUTION_FAILED,

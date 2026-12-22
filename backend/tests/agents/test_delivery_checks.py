@@ -2,6 +2,7 @@ from types import SimpleNamespace as Obj
 
 import pytest
 
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.services.agents import delivery_checks as checks
 from app.services.model_providers.model_gateway import ModelReply, ToolCall
@@ -75,8 +76,6 @@ def test_autocheck_limits_and_authorization():
 
 @pytest.mark.parametrize("broken", [False, True])
 def test_autocheck_gateway(client, agent, monkeypatch, project, broken):  # noqa: F811
-    from app.core.config import settings
-
     monkeypatch.setattr(settings, "executor_enabled", True)
     monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
     monkeypatch.setattr(settings, "executor_network_mode", "none")

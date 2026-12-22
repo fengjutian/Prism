@@ -2,6 +2,9 @@
 
 from uuid import uuid4
 
+from app.db.session import SessionLocal
+from app.services.identity.api_keys import ApiKeyService
+
 
 def _h(raw: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {raw}"}
@@ -174,9 +177,6 @@ def test_key_created_for_tenant_lands_in_that_tenant(client, tenant_key):
 
 def _platform_key(tenant: str = "default") -> str:
     """平台超管密钥：`platform_admin` 只能由引导流程/运维改库授予，测试里直接置位。"""
-    from app.db.session import SessionLocal
-    from app.services.identity.api_keys import ApiKeyService
-
     with SessionLocal() as db:
         key, raw = ApiKeyService(db).create(name=f"platform-{uuid4().hex[:8]}", role="admin", tenant_id=tenant)
         key.is_platform_admin = True

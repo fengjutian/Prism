@@ -10,14 +10,14 @@ from unittest.mock import patch
 
 import pytest
 
+from prism_memory.core import Memory
+
 
 class TestWithoutLanggraph:
     """Test that Memory works for non-checkpointer features when langgraph is unavailable."""
 
     def test_memory_core_features_work_without_checkpointer(self, tmp_path: Path) -> None:
         """Even if _checkpointer is None, memory features still work."""
-        from prism_memory.core import Memory
-
         memory = Memory(namespace="test", backend_config={"db_path": str(tmp_path / "test.sqlite")})
         # Forcibly set checkpointer to None (simulating no-langgraph scenario)
         memory._checkpointer = None
@@ -31,8 +31,6 @@ class TestWithoutLanggraph:
 
     def test_checkpointer_methods_raise_import_error(self, tmp_path: Path) -> None:
         """Checkpointer methods raise clear ImportError when langgraph unavailable."""
-        from prism_memory.core import Memory
-
         memory = Memory(namespace="test", backend_config={"db_path": str(tmp_path / "test.sqlite")})
         # Simulate langgraph not available
         memory._checkpointer = None
@@ -52,8 +50,6 @@ class TestWithoutLanggraph:
 
     def test_sqlite_backend_suggests_langgraph_extra(self, tmp_path: Path) -> None:
         """SQLite backend should suggest installing prism-memory[langgraph]."""
-        from prism_memory.core import Memory
-
         memory = Memory(namespace="test", backend_config={"db_path": str(tmp_path / "test.sqlite")})
         memory._checkpointer = None
 

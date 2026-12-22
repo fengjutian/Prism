@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import uuid
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Annotated, TypedDict
 
@@ -12,8 +14,12 @@ from langgraph.checkpoint.base import (
     create_checkpoint,
     empty_checkpoint,
 )
+from langgraph.graph import END, START, StateGraph
 
 from prism_memory.core import Memory
+
+_load_postgres = partial(import_module, "langgraph.checkpoint.postgres")
+
 
 
 @pytest.fixture
@@ -87,7 +93,7 @@ class TestPostgresCheckpointerReallyBuilds:
         assert getattr(pg_memory, "_checkpointer_pool", None) is None
 
     def test_first_use_builds_a_real_saver(self, pg_memory: Memory) -> None:
-        from langgraph.checkpoint.postgres import PostgresSaver
+        PostgresSaver = _load_postgres().PostgresSaver
 
         pg_memory._ensure_checkpointer()
 
@@ -204,8 +210,6 @@ class TestEndToEndWithGraph:
     """Integration test: Memory used as checkpointer in a real LangGraph graph."""
 
     def test_memory_as_graph_checkpointer(self, memory: Memory) -> None:
-        from langgraph.graph import END, START, StateGraph
-
         class State(TypedDict):
             messages: Annotated[list[str], lambda a, b: a + b]
 
@@ -235,8 +239,6 @@ class TestEndToEndWithGraph:
         assert state.thread_id == "e2e-test"
 
     def test_multiple_invocations_same_thread(self, memory: Memory) -> None:
-        from langgraph.graph import END, START, StateGraph
-
         class State(TypedDict):
             messages: Annotated[list[str], lambda a, b: a + b]
 
@@ -310,8 +312,6 @@ class TestAsyncCheckpointer:
     @pytest.mark.asyncio
     async def test_async_graph_invocation(self, memory: Memory) -> None:
         """Integration test: Memory as checkpointer with async graph execution."""
-        from langgraph.graph import END, START, StateGraph
-
         class State(TypedDict):
             messages: Annotated[list[str], lambda a, b: a + b]
 
@@ -337,8 +337,6 @@ class TestAsyncCheckpointer:
     @pytest.mark.asyncio
     async def test_async_multiple_invocations_same_thread(self, memory: Memory) -> None:
         """State accumulates across async invocations on the same thread."""
-        from langgraph.graph import END, START, StateGraph
-
         class State(TypedDict):
             messages: Annotated[list[str], lambda a, b: a + b]
 

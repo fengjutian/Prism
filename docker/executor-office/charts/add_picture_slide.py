@@ -6,7 +6,13 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+
+_load_pptx = partial(import_module, "pptx")
+_load_util = partial(import_module, "pptx.util")
+
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -20,8 +26,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        from pptx import Presentation
-        from pptx.util import Inches
+        Presentation = _load_pptx().Presentation
+        Inches = _load_util().Inches
     except ImportError as exc:  # pragma: no cover
         print(f"missing dependency: {exc}", file=sys.stderr)
         return 1

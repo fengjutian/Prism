@@ -56,6 +56,7 @@ from app.services.tooling.office.execution import ensure_office_exec_tool, offic
 from app.services.tooling.workspace import actions as workspace_actions
 from app.services.tooling.workspace.directory_tree import ensure_local_directory_tree_tools
 from app.services.tooling.workspace.local_directory import ensure_local_directory_tool
+from app.services.tooling.workspace.managed import ensure_managed_tools
 
 logger = logging.getLogger(__name__)
 
@@ -230,8 +231,6 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         # 浏览器工具按 BROWSER_ENABLED 门控；注册了也不等于能用（策略仍 deny-by-default）。
         ensure_browser_tools(db)
         ensure_local_directory_tool(db)
-        from app.services.tooling.workspace.managed import ensure_managed_tools
-
         ensure_managed_tools(db)
         # 只读树工具（ls / glob / grep）与本地目录同一道门控。
         ensure_local_directory_tree_tools(db)

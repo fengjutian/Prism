@@ -39,6 +39,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from prism_memory.types import RawEvent
+
 if TYPE_CHECKING:
     from prism_memory.types import RawEventType
 
@@ -931,8 +933,6 @@ def _persist(
     Accounting: ``parsed = imported + skipped_existing + skipped_echo + skipped_tools``
     plus the ``skipped_own_results`` the parser already dropped.
     """
-    from prism_memory.types import RawEvent  # noqa: PLC0415
-
     resolved_session = session_id or f"{session_prefix}{parsed.session_id or fallback_session}"
     stats = ImportStats(
         session_id=resolved_session,

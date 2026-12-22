@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import set_tenant, tenant_id_var
+from app.db.session import SessionLocal
 from app.models.entities import (
     Conversation,
     KnowledgeDocument,
@@ -297,6 +298,4 @@ async def retention_loop() -> None:
 
 def _session():
     """延迟导入会话工厂：core 层不反向依赖 db 模块的导入顺序。"""
-    from app.db.session import SessionLocal
-
     return SessionLocal()

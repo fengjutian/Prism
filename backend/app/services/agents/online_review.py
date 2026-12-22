@@ -7,7 +7,9 @@ import logging
 from app.core.config import settings
 from app.core.tenancy import current_tenant
 from app.evals.evidence_review import EvidenceReview, review_answer
+from app.services.grounding.authority import current_sources
 from app.services.grounding.checks import risk_level, validate_claims
+from app.services.model_providers.model_gateway import StreamDone
 
 logger = logging.getLogger(__name__)
 ABSTAIN = "现有资料不足以核实回答，请补充可靠来源或联系人工确认。"
@@ -19,8 +21,6 @@ def reviewer_for(agent_id: str) -> str:
 
 async def buffer_for_review(events):
     """Drain the original gateway request before opening the independent review calls."""
-    from app.services.model_providers.model_gateway import StreamDone
-
     done = None
     async for event in events:
         if isinstance(event, StreamDone):
@@ -66,8 +66,6 @@ async def verify_response(gateway, state, model: str, draft: str, *, db) -> str:
                 )
                 attempts.append(checks)
                 if checks and all(v["verdict"] == "supported" for v in checks):
-                    from app.services.grounding.authority import current_sources
-
                     refs=[state.source_links[c["label"]] for c in checks if c["label"] in state.source_links]
                     if refs and not current_sources(db,refs,state.agent.id):
                         record("stale")

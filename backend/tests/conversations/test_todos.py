@@ -13,7 +13,7 @@ from app.db.session import SessionLocal
 from app.models.entities import Conversation
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.conversations.todos import normalize_todos, todos_block
-from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, TextDelta, ToolCall
 from app.services.tooling.builtin.todos import ensure_todo_tool
 
 
@@ -55,8 +55,6 @@ def test_write_todos_persists_to_conversation(client, conversation, write_todos_
 def test_unfinished_plan_gets_one_correction_before_delivery(
     client, conversation, write_todos_registered, monkeypatch
 ):
-    from app.services.model_providers.model_gateway import TextDelta, ToolCall
-
     calls = []
 
     class PlanProvider(ModelProvider):

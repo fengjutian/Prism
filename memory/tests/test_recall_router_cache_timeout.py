@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from prism_memory.core import Memory
+from prism_memory.pipeline.recall import RecallResult, RecallSnippet
 from prism_memory.pipeline.recall.cache import RecallCache
 from prism_memory.pipeline.recall.parser import parse_query
 from prism_memory.pipeline.recall.router import route
@@ -114,8 +115,6 @@ class TestRecallCache:
 
     def test_set_then_get(self) -> None:
         cache = RecallCache()
-        from prism_memory.pipeline.recall import RecallResult, RecallSnippet
-
         result = RecallResult(
             snippets=[RecallSnippet(source_id="s1", timestamp_iso="t", role_hint="r", text="x")],
             rendered="hello",
@@ -128,8 +127,6 @@ class TestRecallCache:
     def test_ttl_expiry(self) -> None:
         clock = [0.0]
         cache = RecallCache(ttl_seconds=10.0, _now_fn=lambda: clock[0])
-        from prism_memory.pipeline.recall import RecallResult
-
         cache.set(thread_id="t", query="q", value=RecallResult(snippets=[], rendered="x"))
         clock[0] = 5.0
         assert cache.get(thread_id="t", query="q") is not None
@@ -138,8 +135,6 @@ class TestRecallCache:
 
     def test_eviction(self) -> None:
         cache = RecallCache(max_entries=2)
-        from prism_memory.pipeline.recall import RecallResult
-
         cache.set(thread_id="t", query="a", value=RecallResult(snippets=[], rendered="A"))
         cache.set(thread_id="t", query="b", value=RecallResult(snippets=[], rendered="B"))
         cache.set(thread_id="t", query="c", value=RecallResult(snippets=[], rendered="C"))

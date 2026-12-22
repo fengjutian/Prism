@@ -19,7 +19,9 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
-from app.services.integrations import plugin_hooks
+from app.models.entities import ToolApproval
+from app.services.integrations import plugin_hooks, plugins
+from app.services.tooling.core.gateway import ToolGateway
 
 DENIER = """
 import json, sys
@@ -98,8 +100,6 @@ def _run_after(db, result: dict):
 
 
 def test_hook_manifest_can_declare_events(plugin_dir):
-    from app.services.integrations import plugins
-
     _write_hook(plugin_dir, "denier", DENIER, hooks=["before_tool"])
     spec = plugins.find_plugin("denier")
     assert spec is not None
@@ -107,8 +107,6 @@ def test_hook_manifest_can_declare_events(plugin_dir):
 
 
 def test_hook_defaults_to_all_events(plugin_dir):
-    from app.services.integrations import plugins
-
     _write_hook(plugin_dir, "denier", DENIER)
     spec = plugins.find_plugin("denier")
     assert spec is not None
@@ -116,15 +114,11 @@ def test_hook_defaults_to_all_events(plugin_dir):
 
 
 def test_unknown_event_rejects_manifest(plugin_dir):
-    from app.services.integrations import plugins
-
     path = _write_hook(plugin_dir, "weird", DENIER, hooks=["before_llm"])
     assert plugins.load_plugin_spec(path) is None
 
 
 def test_bind_rejects_tool_plugin(plugin_dir):
-    from app.services.integrations import plugins
-
     directory = plugin_dir / "plain"
     directory.mkdir()
     (directory / "main.py").write_text("print('{}')\n", encoding="utf-8")
@@ -176,9 +170,6 @@ def test_before_tool_can_rewrite_arguments(plugin_dir):
 
 def test_approval_snapshots_hook_rewritten_arguments(client, plugin_dir):
     """审批快照必须在 before_tool 之后：否则钩子能改掉人工批准过的参数。"""
-    from app.models.entities import ToolApproval
-    from app.services.tooling.core.gateway import ToolGateway
-
     agent = client.post("/api/v1/agents", json={"name": "hook-approval-agent"}).json()
     created = client.post(
         "/api/v1/tools",

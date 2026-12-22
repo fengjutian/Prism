@@ -50,6 +50,7 @@ import yaml
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.skills_catalog.skill_package import find_hub_entry
 
 logger = logging.getLogger(__name__)
 
@@ -490,8 +491,6 @@ def collect_candidates(
 
     if raw.startswith("skillhub:"):
         slug = raw.removeprefix("skillhub:").strip()
-        from app.services.skills_catalog.skill_package import find_hub_entry
-
         entry = find_hub_entry(slug)
         if entry is None:
             raise SkillSourceError(f"市场里没有技能包 {slug}", status_code=404)

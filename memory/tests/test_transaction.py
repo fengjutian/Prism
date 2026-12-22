@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -123,8 +124,6 @@ class TestTransactionRollback:
 
     def test_rollback_on_constraint_violation(self, tmp_path: Path) -> None:
         """Inserting a duplicate id triggers IntegrityError, rolling back the whole transaction."""
-        import sqlite3
-
         backend = _make_backend(tmp_path)
         now = datetime.now(UTC)
         entity_id = str(uuid.uuid4())

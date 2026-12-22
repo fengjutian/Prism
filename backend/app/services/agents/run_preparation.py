@@ -19,6 +19,7 @@ from app.models.entities import (
     Message,
     Run,
     Team,
+    TeamProject,
     User,
     now_utc,
 )
@@ -33,6 +34,7 @@ from app.services.agents.run_tools import (
     conversation_has_offloaded,
     read_only_tool_names,
 )
+from app.services.agents.team_runtime import team_profile
 from app.services.conversations.chat_attachments import (
     PreparedAttachment,
     persist_message_attachments,
@@ -58,6 +60,7 @@ from app.services.execution.runs import (
     RunRecorder,
 )
 from app.services.governance import guardrails, sensitivity
+from app.services.grounding.authority import bind_sources
 from app.services.identity.teams import context_block as team_context_block
 from app.services.memory_store.memory import retrieve_block
 from app.services.model_providers.gateway import Gateway
@@ -67,6 +70,7 @@ from app.services.skills_catalog.skills import compose_system_prompt_parts
 from app.services.tooling.core.offload import (
     with_artifact_tools,
 )
+from app.services.tooling.workspace.managed import workspace_access
 
 logger = logging.getLogger(__name__)
 
@@ -363,13 +367,8 @@ async def prepare_run(
         db, agent, conversation, system_prompt, resolved_mode, user_content
     )
     if conversation.team_id or parent_run_id:
-        from app.services.tooling.workspace.managed import workspace_access
-
         shared = workspace_access(db,run)
         if shared:
-            from app.models.entities import TeamProject
-            from app.services.agents.team_runtime import team_profile
-
             original_length = len(system_prompt)
             profile = team_profile(db, shared.team_id, key_id)
             if profile.memory:
@@ -512,8 +511,6 @@ async def prepare_run(
         config_hash=semantic_cache.config_fingerprint(effective.model, system_prompt),
     )
     if state.review_evidence and settings.knowledge_review_models:
-        from app.services.grounding.authority import bind_sources
-
         bind_sources(db, state)
 
     # run.started 放在上下文建好之后记录，这样它能带上占用分解；

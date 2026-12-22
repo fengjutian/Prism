@@ -8,8 +8,8 @@ import pytest
 from sqlalchemy import select
 
 from app.core.tenancy import reset_tenant, set_tenant
-from app.db.session import SessionLocal
-from app.models.entities import Agent
+from app.db.session import Base, SessionLocal
+from app.models.entities import Agent, Tenant, TenantScoped
 
 
 def test_orm_filter_applies_to_select_and_get():
@@ -82,9 +82,6 @@ def test_every_mapped_class_has_tenant_id():
 
     `Tenant` 是隔离边界本身，不需要（也不该有）tenant_id。
     """
-    from app.db.session import Base
-    from app.models.entities import Tenant, TenantScoped
-
     global_models = {Tenant}
     missing: list[str] = []
     not_scoped: list[str] = []

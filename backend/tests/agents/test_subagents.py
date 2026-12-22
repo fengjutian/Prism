@@ -6,6 +6,7 @@ import json
 import pytest
 from sqlalchemy import select
 
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, Run, ToolDefinition
 from app.services.agents import agent_runtime as agent_runtime_module
@@ -14,6 +15,7 @@ from app.services.agents.subagents import (
     SPAWN_BATCH_TOOL_NAME,
     SPAWN_BATCH_TOOL_SCHEMA,
     SPAWN_TOOL_SCHEMA,
+    _task_with_parent_context,
     ensure_spawn_batch_tool,
     ensure_spawn_tool,
 )
@@ -446,8 +448,6 @@ def test_subagent_respects_expert_run_budget(client, agent, conversation, monkey
 
 
 def test_subagent_without_parent_conversation_keeps_plain_task(agent):
-    from app.services.agents.subagents import _task_with_parent_context
-
     with SessionLocal() as db:
         parent = Run(id="run_without_conversation", status="running", agent_id=agent["id"])
         db.add(parent)
@@ -512,16 +512,12 @@ def test_depth_limit_stops_recursion(client, agent, monkeypatch):
     response = _send(client, conversation["id"])
     assert response.status_code == 200, response.text
 
-    from app.core.config import settings
-
     # 默认上限 2：主(0) → 子(1) → 子(2) 被拒
     assert settings.subagent_max_depth == 2
 
 
 @pytest.mark.parametrize("depth", [1])
 def test_configurable_depth(client, agent, monkeypatch, depth):
-    from app.core.config import settings
-
     monkeypatch.setattr(settings, "subagent_max_depth", depth)
     child = _spawn_agent(client, "子代理")
     _register_spawn_tool(client)

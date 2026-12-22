@@ -1,8 +1,13 @@
 """Capture observations while the caller holds the browser profile's action guard."""
 
 import json
+from functools import partial
+from importlib import import_module
 
 from app.services.tooling.preview.checks import save_evidence
+
+_load_tools = partial(import_module, "app.services.browser.tools")
+
 
 NETWORK = """(() => {
   const rows = performance.getEntriesByType('resource');
@@ -23,7 +28,9 @@ NETWORK = """(() => {
 
 
 async def observe(session, profile, name, store, invocation_id, run_id):
-    from app.services.browser.tools import _after_action, _payload, _persist_screenshot
+    _after_action = _load_tools()._after_action
+    _payload = _load_tools()._payload
+    _persist_screenshot = _load_tools()._persist_screenshot
 
     await _after_action(session, profile, name)
     client = session._internal.client

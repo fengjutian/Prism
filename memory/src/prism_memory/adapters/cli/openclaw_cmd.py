@@ -22,13 +22,18 @@ themselves, per its README).
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
+import sqlite3
 import sys
 from pathlib import Path
 from typing import Any
 
 import click
+
+from prism_memory import __version__
+from prism_memory.adapters.bridge import PROTOCOL_VERSION
 
 DEFAULT_OPENCLAW_HOME = Path("~/.openclaw").expanduser()
 DEFAULT_OPENCLAW_CONFIG = DEFAULT_OPENCLAW_HOME / "openclaw.json"
@@ -466,11 +471,6 @@ def doctor_cmd(openclaw_config: Path, extensions_dir: Path) -> None:
         # importlib.import_module (rather than a plain `import` statement)
         # purely for the ImportError side effect, so there's no unused
         # binding for ruff to flag.
-        import importlib
-
-        from prism_memory import __version__
-        from prism_memory.adapters.bridge import PROTOCOL_VERSION
-
         importlib.import_module("prism_memory.adapters.bridge.server")
 
         ok(f"prism_memory {__version__} importable (bridge protocol {PROTOCOL_VERSION})")
@@ -481,8 +481,6 @@ def doctor_cmd(openclaw_config: Path, extensions_dir: Path) -> None:
     # bridge's whole recall path is FTS5-backed, so a Python whose
     # bundled SQLite lacks it cannot run at all. Detect it explicitly
     # rather than letting capture/recall crash at runtime.
-    import sqlite3
-
     try:
         conn = sqlite3.connect(":memory:")
         try:

@@ -13,6 +13,14 @@ import sys
 from pathlib import Path
 
 import pytest
+from sqlalchemy import JSON, Text, create_engine, select
+from sqlalchemy.orm import Session
+
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from app.core.config import settings
+from app.db.session import Base as _session_Base
+from app.models.entities import Agent, Base
 
 pytest.importorskip("pymysql", reason="需要 pymysql 才能渲染 MySQL 方言")
 
@@ -80,8 +88,6 @@ def test_text_and_json_defaults_are_rendered_as_expressions():
 
 def test_mysql_url_does_not_use_sqlite_batch_mode(monkeypatch):
     """render_as_batch 必须只在 SQLite 下开启。"""
-    from app.core.config import settings
-
     monkeypatch.setattr(settings, "database_url", "mysql+pymysql://u:p@localhost/db")
     assert settings.is_mysql is True
     assert settings.is_postgres is False
@@ -98,10 +104,6 @@ def test_model_text_and_json_defaults_are_portable():
     迁移与模型是两份手写 schema；只改一边的话，MySQL 上 `create_all` /
     测试库与迁移出来的库会不一致。
     """
-    from sqlalchemy import JSON, Text
-
-    from app.models.entities import Base
-
     offenders = []
     for table in Base.metadata.sorted_tables:
         for column in table.columns:
@@ -122,14 +124,7 @@ TEST_MYSQL_DSN = os.environ.get("TEST_MYSQL_DSN", "").strip()
 )
 def test_migrations_apply_and_match_models_on_mysql():
     """真实 MySQL：升级到 head，然后确认库结构与 ORM 模型完全一致。"""
-    from sqlalchemy import create_engine, select
-    from sqlalchemy.orm import Session
-
-    from alembic.autogenerate import compare_metadata
-    from alembic.migration import MigrationContext
-    from app.db.session import Base
-    from app.models.entities import Agent
-
+    Base = _session_Base
     env = {**os.environ, "DATABASE_URL": TEST_MYSQL_DSN, "LOG_LEVEL": "WARNING"}
     result = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],

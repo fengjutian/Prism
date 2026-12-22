@@ -13,6 +13,8 @@ from __future__ import annotations
 import threading
 import time
 from collections import deque
+from functools import partial
+from importlib import import_module
 from typing import Protocol
 from uuid import uuid4
 
@@ -21,6 +23,9 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.execution.runs import runs_in_last_24h
+
+_load_asyncio = partial(import_module, "redis.asyncio")
+
 
 WINDOW_SECONDS = 60
 REDIS_KEY_PREFIX = "agent-os:ratelimit:"
@@ -137,7 +142,7 @@ def _build_backend() -> RateLimiterBackend:
                 "RATE_LIMIT_BACKEND=redis 但未配置 REDIS_URL",
                 status_code=500,
             )
-        from redis.asyncio import Redis
+        Redis = _load_asyncio().Redis
 
         _backend = RedisLimiter(Redis.from_url(settings.redis_url, decode_responses=True))
     elif settings.rate_limit_backend == "memory":

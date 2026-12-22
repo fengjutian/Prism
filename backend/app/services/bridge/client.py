@@ -21,12 +21,18 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
+from functools import partial
+from importlib import import_module
 from typing import Any
 from uuid import uuid4
 
 from app.core.config import settings
 from app.services.bridge import protocol
 from app.services.bridge.ratelimit import TokenBucket
+from app.services.bridge.service import instance_id, websocket_url
+
+_load_client = partial(import_module, "websockets.asyncio.client")
+
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +41,7 @@ Connector = Callable[[str], Awaitable[Any]]
 
 
 async def _default_connector(url: str) -> Any:
-    from websockets.asyncio.client import connect
+    connect = _load_client().connect
 
     return await connect(
         url,
@@ -110,8 +116,6 @@ class BridgeClient:
 
     async def connect(self) -> None:
         url = f"{self.base_url}"
-        from app.services.bridge.service import websocket_url
-
         ws_url = websocket_url(url, self.token)
         self._ws = await self._connector(ws_url)
         self._hello = asyncio.get_running_loop().create_future()
@@ -186,8 +190,6 @@ class BridgeClient:
             self._hello.set_exception(exc)
 
     def _instance_id(self) -> str:
-        from app.services.bridge.service import instance_id
-
         return instance_id()
 
     # ------------------------------------------------------------------

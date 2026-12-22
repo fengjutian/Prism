@@ -1,5 +1,9 @@
 """M5：记忆 MCP 的终端令牌（只读/读写、可吊销）。"""
 
+from fastapi.testclient import TestClient
+
+from app.memory_mcp_server import app
+
 
 def _create(client, *, label="cursor", read_only=True) -> dict:
     response = client.post("/api/v1/memories/tokens", json={"label": label, "read_only": read_only})
@@ -58,10 +62,6 @@ def test_revoked_token_is_rejected(client):
 
 
 def test_dedicated_workers_share_only_tenant_memory(client, agent):
-    from fastapi.testclient import TestClient
-
-    from app.memory_mcp_server import app
-
     token = _create(client, read_only=False)
     reader = _create(client, label="second-client")
     private = client.post(

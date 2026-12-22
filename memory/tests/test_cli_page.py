@@ -12,7 +12,7 @@ from click.testing import CliRunner
 from prism_memory.adapters.cli import main
 from prism_memory.core import Memory
 from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
-from prism_memory.types import Entity, EntityPage
+from prism_memory.types import AtomCard, Entity, EntityPage
 
 
 def _now() -> datetime:
@@ -145,8 +145,6 @@ class TestRegenWithoutLLM:
         memory = _seed_page(db, dirty=True)
         # The seeded page already has a summary; need to also have an atom
         # so the regen path doesn't take the "empty entity" early-out.
-        from prism_memory.types import AtomCard
-
         memory.add_atom(
             AtomCard(
                 id=str(uuid.uuid4()),

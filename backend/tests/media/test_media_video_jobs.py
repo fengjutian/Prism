@@ -8,8 +8,10 @@ import httpx
 
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.services.governance.task_budget import charge_task_budget, ensure_task_budget
 from app.services.media import video_provider
 from app.services.media.video_jobs import create_job, tick_media_jobs
+from app.services.tooling.builtin.media_video import run_media_video_status
 
 
 def _configure(monkeypatch) -> None:
@@ -58,8 +60,6 @@ def test_video_job_worker_submits_polls_and_persists_artifact(monkeypatch):
             "duration_seconds": 12.0,
         },
     )
-    from app.services.governance.task_budget import charge_task_budget, ensure_task_budget
-
     with SessionLocal() as db:
         budget = ensure_task_budget(db, "conv-video-budget", "visual-and-video")
         assert budget is not None
@@ -89,8 +89,6 @@ def test_video_job_worker_submits_polls_and_persists_artifact(monkeypatch):
 
     # 状态查询走同一个表，不需要 provider。
     with SessionLocal() as db:
-        from app.services.tooling.builtin.media_video import run_media_video_status
-
         status = run_media_video_status(db, {"job_id": job_id})
         assert status["status"] == "succeeded"
         assert status["artifact_id"]

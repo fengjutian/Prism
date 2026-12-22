@@ -6,9 +6,15 @@ import json
 import pytest
 
 from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models.entities import Agent, PolicyRule, Run
+from app.services.agents import agent_harness
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.agents.agent_runtime import max_iterations_message
+from app.services.agents.capability_plan import CapabilityPlan
+from app.services.agents.run_tools import available_tool_specs
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+from app.services.skills_catalog.builtin_skills import ensure_shell_exec_tool
 
 
 class ScriptedProvider(ModelProvider):
@@ -52,11 +58,6 @@ def _send(client, conversation, text: str = "帮我回显一下"):
     [("unavailable", "检查工具"), ("denied", "受限"), ("probe_limit", "先完成哪一步"), ("", "工具状态")],
 )
 def test_tool_only_fallback_fails_run(client, conversation, monkeypatch, reason, hint):
-    from app.db.session import SessionLocal
-    from app.models.entities import Run
-    from app.services.agents import agent_harness
-    from app.services.agents.capability_plan import CapabilityPlan
-
     plan = CapabilityPlan(phase="fallback", reason=reason)
     monkeypatch.setattr(agent_harness, "CapabilityPlan", lambda: plan)
     _use(monkeypatch, ScriptedProvider([_echo_call("ignored")]))
@@ -78,9 +79,6 @@ def test_tool_only_fallback_fails_run(client, conversation, monkeypatch, reason,
     ],
 )
 def test_fallback_progress_and_deliverables(client, conversation, monkeypatch, reply, expected):
-    from app.services.agents import agent_harness
-    from app.services.agents.capability_plan import CapabilityPlan
-
     plan = CapabilityPlan(phase="fallback", reason="unavailable")
     monkeypatch.setattr(agent_harness, "CapabilityPlan", lambda: plan)
     _use(monkeypatch, ScriptedProvider([reply]))
@@ -292,12 +290,6 @@ def test_unoffered_tool_call_is_denied(client, agent, conversation, allow_echo, 
 
 def test_shell_exec_is_not_offered_when_isolation_is_unavailable(client, agent, monkeypatch):
     """目录隔离开启、执行器未启用时，shell.exec 连 offered 列表都不能进。"""
-    from app.core.config import settings
-    from app.db.session import SessionLocal
-    from app.models.entities import Agent, PolicyRule
-    from app.services.agents.run_tools import available_tool_specs
-    from app.services.skills_catalog.builtin_skills import ensure_shell_exec_tool
-
     monkeypatch.setattr(settings, "executor_enabled", False)
     with SessionLocal() as db:
         ensure_shell_exec_tool(db)

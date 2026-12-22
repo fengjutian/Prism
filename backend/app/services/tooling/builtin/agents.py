@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import Agent, ToolDefinition
+from app.services.governance.policy import PolicyEngine
 
 logger = logging.getLogger(__name__)
 
@@ -124,8 +125,6 @@ def ensure_access_tool(db: Session) -> None:
 
 
 def explain_access(db: Session, name: str, agent_id: str | None, offered: list[str] | None):
-    from app.services.governance.policy import PolicyEngine
-
     tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
     result = {
         "tool_name": name,

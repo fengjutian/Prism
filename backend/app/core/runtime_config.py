@@ -36,11 +36,17 @@ import os
 import threading
 import time
 from dataclasses import dataclass
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
+
+_load_runtime_settings = partial(import_module, "app.services.operations.runtime_settings")
+_load_session = partial(import_module, "app.db.session")
+
 
 # ---------------------------------------------------------------------------
 # 来源标记
@@ -526,11 +532,11 @@ def _read_tenant_values(tenant_id: str, keys: list[str], db: Any) -> dict[str, A
     if tenant_id != current_tenant() or not keys:
         return {}
     # 延迟导入：core 层不直接依赖 models / services，避免循环导入。
-    from app.services.operations.runtime_settings import read_tenant_values
+    read_tenant_values = _load_runtime_settings().read_tenant_values
 
     if db is not None:
         return read_tenant_values(db, keys)
-    from app.db.session import SessionLocal
+    SessionLocal = _load_session().SessionLocal
 
     with SessionLocal() as session:
         return read_tenant_values(session, keys)

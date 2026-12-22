@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 from prism_gateway import transports as delivery
 
+from app.api.v1.integrations import internal_gateway
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import ChannelEvent
@@ -150,8 +151,6 @@ def test_internal_rejects_oversized_body(client, channel, monkeypatch):
 
 
 def test_internal_message_accepts_images_and_passes_urls(client, channel, monkeypatch):
-    from app.api.v1.integrations import internal_gateway
-
     monkeypatch.setattr(settings, "channel_media_enabled", True, raising=False)
     seen: dict[str, tuple[str, ...]] = {}
 

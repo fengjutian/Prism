@@ -7,9 +7,12 @@ import json
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
 from app.api.v1.execution.terminal import _stream_execution
 from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models.entities import AuditLog
 from app.services.execution import terminal
 from app.services.execution.executor_client import ExecutorLogLine, ExecutorRun
 
@@ -223,11 +226,6 @@ def test_exec_audit_is_written_before_the_command_runs(client, monkeypatch):
 
     class _CheckingClient(_FakeClient):
         async def run(self, **kwargs):
-            from sqlalchemy import select
-
-            from app.db.session import SessionLocal
-            from app.models.entities import AuditLog
-
             with SessionLocal() as db:
                 rows = db.scalars(select(AuditLog).where(AuditLog.action == "terminal.exec")).all()
             seen["decisions"] = [row.decision for row in rows]

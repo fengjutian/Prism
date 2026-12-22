@@ -27,6 +27,7 @@ import click
 from prism_memory.adapters.cli.config import get_memory
 from prism_memory.domain.alias import normalize_alias
 from prism_memory.pipeline.extractor import CandidateExtractor, extract_session
+from prism_memory.pipeline.promotion import PromotionWorker
 from prism_memory.pipeline.promotion.fallback import (
     DEFAULT_REJECTION_THRESHOLD,
     DEFAULT_STALE_DAYS,
@@ -590,8 +591,6 @@ def review_cmd(
 
         now = datetime.now(UTC)
         if choice == "a":
-            from prism_memory.pipeline.promotion import PromotionWorker
-
             name = normalize_alias(cand.subject_name)
             owners = [
                 e for e in memory.match_entity_names([name]).get(name, []) if e.entity_type == cand.subject_entity_type

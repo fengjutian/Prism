@@ -20,6 +20,8 @@ import plistlib
 import shutil
 import subprocess
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +29,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import ToolDefinition
+
+_load_winreg = partial(import_module, "winreg")
+
 
 logger = logging.getLogger(__name__)
 
@@ -224,7 +229,7 @@ def _windows_entries(winreg_module: Any | None = None) -> list[dict[str, Any]]:
     if winreg_module is None:
         if sys.platform != "win32":
             return []
-        import winreg as winreg_module  # type: ignore[no-redef]
+        winreg_module = _load_winreg()
 
     entries: list[dict[str, Any]] = []
     uninstall = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"

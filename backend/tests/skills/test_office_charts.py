@@ -15,6 +15,8 @@ import json
 from pathlib import Path
 
 import pytest
+from PIL import Image
+from pptx import Presentation
 
 from app.services.tooling.office import charts as office_charts
 
@@ -247,8 +249,6 @@ def test_add_chart_slide_script_path_is_consistent():
 
 def test_add_chart_slide_creates_a_native_chart(tmp_path):
     pytest.importorskip("pptx", reason="python-pptx 只在镜像 / 可选依赖里")
-    from pptx import Presentation
-
     deck_path = tmp_path / "deck.pptx"
     Presentation().save(deck_path)
     spec_path = tmp_path / "spec.json"
@@ -292,9 +292,6 @@ def test_add_picture_slide_script_path_is_consistent():
 
 def test_add_picture_slide_creates_a_picture_slide(tmp_path):
     pytest.importorskip("pptx", reason="python-pptx 只在镜像 / 可选依赖里")
-    from PIL import Image
-    from pptx import Presentation
-
     deck_path = tmp_path / "deck.pptx"
     Presentation().save(deck_path)
     image_path = tmp_path / "chart.png"

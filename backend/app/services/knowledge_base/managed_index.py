@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import tempfile
 from hashlib import sha256
 from pathlib import Path
 
@@ -82,8 +83,6 @@ class ManagedIndex:
                     self._append(doc, remote, source, row[2] if row else "null")
                     result = "pulled"
                 elif prior and prior[0] == remote:
-                    import tempfile
-
                     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
                         tmp = Path(f.name)
                     try:

@@ -9,9 +9,14 @@ from __future__ import annotations
 
 import logging
 import math
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 from app.core.config import settings
+
+_load_tiktoken = partial(import_module, "tiktoken")
+
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +26,7 @@ _TIKTOKEN_ENCODING = "cl100k_base"
 
 def _encoding():
     try:
-        import tiktoken  # type: ignore[import-not-found]
+        tiktoken = _load_tiktoken()
     except Exception:  # noqa: BLE001 - 可选依赖，缺了就走字符口径
         return None
     try:

@@ -7,9 +7,13 @@ counts against a .hmpkg manifest.
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 
+from prism_memory.core import Memory
 from prism_memory.operations.migration.portable.models import (
     HOST_KIND_AGENT,
     HOST_KIND_HERMES,
@@ -23,13 +27,14 @@ from prism_memory.operations.migration.portable.sources import (
 )
 from prism_memory.storage.driver_errors import REPORTABLE_ERRORS
 
+_load_packer = partial(import_module, "prism_memory.operations.migration.portable.packer")
+
+
 logger = logging.getLogger(__name__)
 
 
 def _resolve_db_path(host_kind: str, namespace: str) -> Path:
     """Resolve the db path from host kind and namespace (kept in sync with adopter)."""
-    import os
-
     if host_kind == HOST_KIND_HERMES:
         hermes_home = os.environ.get("HERMES_HOME", "~/.hermes")
         return Path(hermes_home).expanduser() / "prismmemory" / "memory.sqlite"
@@ -186,8 +191,6 @@ def _check_journal_sequence(conn: sqlite3.Connection, ns: str) -> DoctorCheckRes
 def _check_recall_smoke(db_path: str, namespace: str) -> DoctorCheckResult:
     """Run a single recall smoke test to verify Memory can recall normally."""
     try:
-        from prism_memory.core import Memory
-
         memory = Memory(
             namespace=namespace,
             backend="sqlite",
@@ -328,7 +331,7 @@ def doctor(
     # Optional: compare row counts against a .hmpkg manifest
     if compare_with:
         try:
-            from prism_memory.operations.migration.portable.packer import read_manifest
+            read_manifest = _load_packer().read_manifest
 
             manifest = read_manifest(compare_with)
             row_counts = manifest.get("row_counts", {})

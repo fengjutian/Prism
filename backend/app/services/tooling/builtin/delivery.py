@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
-from app.models.entities import ToolArtifact, ToolDefinition
+from app.models.entities import Run, ToolArtifact, ToolDefinition
 from app.services.artifacts.service import can_read_artifact
 
 logger = logging.getLogger(__name__)
@@ -93,8 +93,6 @@ def run_files_tool(db: Session, arguments: dict[str, Any], *, conversation_id: s
             "artifacts": [],
             "hint": "当前运行没有会话，产物按会话归档，因此列不出来。",
         }
-
-    from app.models.entities import Run
 
     try:
         limit = int(arguments.get("limit") or FILES_DEFAULT_LIMIT)

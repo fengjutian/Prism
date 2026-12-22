@@ -7,6 +7,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import AuditLog, KnowledgeDocument, now_utc
 from app.services.governance import retention
@@ -134,8 +135,6 @@ def test_purge_is_idempotent(client):
 
 
 def test_purge_respects_batch_limit(client, monkeypatch):
-    from app.core.config import settings
-
     base = _create_base(client)
     for index in range(3):
         document = _create_document(client, base["id"], f"旧文档{index}")

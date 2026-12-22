@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
+from app.services.knowledge_base.embeddings import get_embedding_provider
 
 logger = logging.getLogger(__name__)
 
@@ -167,8 +168,6 @@ class KnowledgeEmbeddingAdapter:
     """把知识库的批量 EmbeddingProvider 适配成上游的单文本协议。"""
 
     def __init__(self) -> None:
-        from app.services.knowledge_base.embeddings import get_embedding_provider
-
         self._provider = get_embedding_provider()
 
     def embed(self, text: str) -> list[float]:

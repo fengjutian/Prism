@@ -5,9 +5,14 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tempfile
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 
 from app.core.errors import AppError, ErrorCode
+
+_load_pymupdf = partial(import_module, "pymupdf")
+
 
 MAX_IMAGES = 60
 MAX_PPTX_PAGES = 200
@@ -29,7 +34,7 @@ def pptx_rendering_available() -> bool:
     if _soffice_path() is None:
         return False
     try:
-        import pymupdf  # noqa: F401
+        _load_pymupdf()
     except ImportError:
         return False
     return True
@@ -47,7 +52,7 @@ def render_pptx_pages(pptx_path: Path, output_dir: Path) -> list[Path]:
     if not pptx_path.is_file():
         raise AppError(ErrorCode.NOT_FOUND, "pptx 产物文件不存在", status_code=404)
     try:
-        import pymupdf
+        pymupdf = _load_pymupdf()
     except ImportError:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,

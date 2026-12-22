@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import json
+from functools import partial
+from importlib import import_module
 
 import click
 
 from prism_memory._config_io import load_config
 from prism_memory.server.config import load_server_config
 from prism_memory.server.control import ALL_SPACES, ControlStore
+
+_load_uvicorn = partial(import_module, "uvicorn")
+_load_app = partial(import_module, "prism_memory.server.app")
+
 
 
 def _control() -> ControlStore:
@@ -166,9 +172,9 @@ def cleanup_groups(dry_run: bool) -> None:
 def serve(host: str | None, port: int | None) -> None:
     """Run the MCP + admin HTTP service."""
     try:
-        import uvicorn
+        uvicorn = _load_uvicorn()
 
-        from prism_memory.server.app import build_app
+        build_app = _load_app().build_app
     except ImportError as exc:
         missing = exc.name or "a server dependency"
         raise click.ClickException(

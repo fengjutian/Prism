@@ -5,11 +5,15 @@
 
 import sqlite3
 from contextlib import closing
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
 from app.core.config import settings
 from app.db.session import engine
+from app.services.browser.tools import BROWSER_TOOLS
+from app.services.governance.policy import PolicyEngine
 from app.services.tooling.core import gateway as tool_gateway
 
 
@@ -122,18 +126,11 @@ def test_explicit_deny_rule_wins(client, agent, allow_echo):
 
 
 def test_directory_isolation_defers_supported_browser_tools_to_policy(monkeypatch):
-    from types import SimpleNamespace
-    from unittest.mock import Mock
-
-    from app.services.governance.policy import PolicyEngine
-
     db = Mock()
     db.get.return_value = SimpleNamespace(directory_guard_enabled=False, local_directory_access="edit")
     engine = PolicyEngine(db)
     decision = Mock()
     monkeypatch.setattr(engine, "evaluate", decision)
-
-    from app.services.browser.tools import BROWSER_TOOLS
 
     for spec in BROWSER_TOOLS:
         name = spec.name
@@ -152,8 +149,6 @@ def test_directory_isolation_defers_supported_browser_tools_to_policy(monkeypatc
 @pytest.mark.parametrize("source", ["off", "deployment", "agent"])
 def test_executor_tool_fails_explicitly_when_disabled(client, agent, monkeypatch, source):
     """executor 工具默认不可用；失败要显式报 executor_not_available，而不是假装成功。"""
-    from app.core.config import settings
-
     monkeypatch.setattr(settings, "executor_enabled", False)
     restricted = source != "off"
     monkeypatch.setattr(

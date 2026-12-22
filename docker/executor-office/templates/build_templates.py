@@ -22,6 +22,19 @@ import argparse
 import sys
 from pathlib import Path
 
+from docx import Document
+from docx.enum.style import WD_STYLE_TYPE
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Pt, RGBColor
+from lxml import etree
+from pptx import Presentation
+from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+from pptx.oxml.ns import qn as _ns_qn
+from pptx.oxml.ns import qn as pptx_qn
+from pptx.util import Inches
+
 # 与后端常量保持一致的默认值（测试会断言两边相同）。
 TEMPLATES_ROOT = "/opt/oaos/templates"
 
@@ -57,14 +70,10 @@ def _style_rpr(style):
 
 
 def _qn(tag: str):
-    from docx.oxml.ns import qn
-
     return qn(tag)
 
 
 def _oxml(tag: str):
-    from docx.oxml import OxmlElement
-
     return OxmlElement(tag)
 
 
@@ -86,8 +95,6 @@ def _set_style_fonts(
     if bold is not None:
         style.font.bold = bold
     if color_hex:
-        from docx.shared import RGBColor
-
         style.font.color.rgb = RGBColor.from_string(color_hex)
     rpr = _style_rpr(style)
     rfonts = rpr.find(_qn("w:rFonts"))
@@ -101,15 +108,11 @@ def _set_style_fonts(
 
 
 def _pt(value: float):
-    from docx.shared import Pt
-
     return Pt(value)
 
 
 def _paragraph_style(doc, name: str):
     """取段落样式；不存在就建一个（不同 python-docx 版本的默认模板略有差异）。"""
-    from docx.enum.style import WD_STYLE_TYPE
-
     try:
         return doc.styles[name]
     except KeyError:
@@ -162,8 +165,6 @@ def _add_page_field(paragraph) -> None:
 
 def _configure_header_footer(doc) -> None:
     """页眉放标题占位符，页脚放居中页码。"""
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
-
     section = doc.sections[0]
     header = section.header.paragraphs[0]
     header.text = "{{header}}"
@@ -180,8 +181,6 @@ def _configure_header_footer(doc) -> None:
 
 def _add_cover(doc) -> None:
     """封面：标题 / 副标题 / 署名行，全部是占位符。"""
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
-
     doc.add_paragraph("{{title}}", style="Title")
     subtitle = doc.add_paragraph("{{subtitle}}", style="Cover Meta")
     subtitle.alignment = WD_ALIGN_PARAGRAPH.LEFT
@@ -216,8 +215,6 @@ def _build_minutes(doc) -> None:
 
 
 def build_docx(template_id: str, destination: Path) -> Path:
-    from docx import Document
-
     doc = Document()
     _configure_docx_styles(doc)
     _configure_header_footer(doc)
@@ -247,7 +244,7 @@ def _has_own_xfrm(shape) -> bool:
     `shape.width` 会**继承**母版上的值。若对没有自己 xfrm 的版式占位符也乘一遍比例，
     继承来的宽度会被二次放大（实测正文占位符放大到 16 英寸，超出 13.333 的画布）。
     """
-    from pptx.oxml.ns import qn
+    qn = _ns_qn
 
     sp_pr = shape._element.find(qn("p:spPr"))
     return sp_pr is not None and sp_pr.find(qn("a:xfrm")) is not None
@@ -260,8 +257,6 @@ def _scale_to_16x9(presentation) -> None:
     所以母版与每个版式的形状都要按 13.333/10 缩放左边距与宽度，高度不变。
     只处理**自己有 xfrm** 的形状，继承母版几何的版式占位符会跟着母版一起动。
     """
-    from pptx.util import Inches
-
     ratio = 13.333 / 10.0
     presentation.slide_width = Inches(13.333)
     presentation.slide_height = Inches(7.5)
@@ -283,10 +278,6 @@ def _scale_to_16x9(presentation) -> None:
 
 def _set_theme(presentation) -> None:
     """主题字体与配色：中文字体必须写进 `a:ea`，否则渲染回落。"""
-    from lxml import etree
-    from pptx.opc.constants import RELATIONSHIP_TYPE as RT
-    from pptx.oxml.ns import qn as pptx_qn
-
     master_part = presentation.slide_masters[0].part
     theme_part = master_part.part_related_by(RT.THEME)
     root = etree.fromstring(theme_part.blob)
@@ -343,8 +334,6 @@ ALLOWED_LAYOUT_INDEXES = (0, 1, 2, 5, 6)
 def build_pptx(template_id: str, destination: Path) -> Path:
     if template_id != "corp-16x9":  # pragma: no cover - 由调用方枚举保证
         raise ValueError(f"unknown pptx template: {template_id}")
-
-    from pptx import Presentation
 
     presentation = Presentation()
     _scale_to_16x9(presentation)

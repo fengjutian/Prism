@@ -13,6 +13,8 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 from io import BytesIO
 from typing import Any
 
@@ -22,6 +24,10 @@ from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import Channel
 from app.services.channels import service as channel_service
+
+_load_lark_oapi = partial(import_module, "lark_oapi")
+_load_qrcode = partial(import_module, "qrcode")
+
 
 SESSION_TTL_SECONDS = 15 * 60
 _FEISHU_SETUP_URL = "https://open.feishu.cn/app"
@@ -107,7 +113,7 @@ def _set_status(session: BotCreatorSession, status: str, message: str = "") -> N
 
 def _start_qr_session(session: BotCreatorSession, platform: str) -> None:
     try:
-        import lark_oapi as lark
+        lark = _load_lark_oapi()
     except ImportError:
         _set_status(session, "manual_required", "lark-oapi 未安装，改为手动创建")
         return
@@ -206,7 +212,7 @@ def qr_png(text: str) -> bytes:
     if not text.strip():
         raise AppError(ErrorCode.VALIDATION_ERROR, "二维码内容不能为空", status_code=422)
     try:
-        import qrcode
+        qrcode = _load_qrcode()
     except ImportError:
         raise AppError(
             ErrorCode.INTERNAL_ERROR,

@@ -32,10 +32,14 @@ import argparse
 import json
 import logging
 import os
+import platform
+import sqlite3
 import sys
 from pathlib import Path
 from typing import IO, Any
 
+from prism_memory import __version__
+from prism_memory.adapters.bridge import PROTOCOL_VERSION
 from prism_memory.adapters.bridge.handlers import ERR_PARSE, Bridge, _error
 from prism_memory.application.config import MemoryRuntimeConfig
 from prism_memory.application.host_files import DEFAULT_HOST_FILE_GLOBS, HostFilesIndex
@@ -197,12 +201,6 @@ def _run_probe() -> int:
     bare ``prism-memory`` install (no extras). Exits non-zero when
     FTS5 is unavailable, so callers can branch on the exit code alone.
     """
-    import platform
-    import sqlite3
-
-    from prism_memory import __version__
-    from prism_memory.adapters.bridge import PROTOCOL_VERSION
-
     fts5 = False
     fts5_error: str | None = None
     try:

@@ -25,7 +25,12 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+
+_load_main = partial(import_module, "app.main")
+
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
@@ -109,7 +114,7 @@ def documented_endpoints() -> set[tuple[str, str]]:
 
 def actual_endpoints() -> set[tuple[str, str]]:
     sys.path.insert(0, str(BACKEND))
-    from app.main import app  # noqa: PLC0415 - 延迟导入，避免脚本被文档工具误触发
+    app = _load_main().app
 
     routes: set[tuple[str, str]] = set()
     for route in app.routes:

@@ -32,7 +32,7 @@ from app.services.artifacts.service import (
     collect_from_workspace,
     resolve_input_mounts,
 )
-from app.services.browser.tools import BROWSER_TOOL_NAMES, run_browser_tool
+from app.services.browser.tools import BROWSER_TOOL_NAMES, browser_enabled, run_browser_tool
 from app.services.execution.executor_client import ExecutorClient, ExecutorLogLine, ExecutorRun
 from app.services.execution.executor_policy import validate_image
 from app.services.governance.data_egress import check_destination
@@ -42,11 +42,21 @@ from app.services.integrations.mcp_servers import TRANSPORT_HTTP, known_server_n
 from app.services.integrations.plugins import find_plugin, run_plugin
 from app.services.tooling.builtin.ask_user import ASK_USER_TOOL, run_ask_user
 from app.services.tooling.builtin.backend_status import backend_status
+from app.services.tooling.builtin.current_time import run_current_time
 from app.services.tooling.builtin.installed_software import (
     INSTALLED_SOFTWARE_TOOL,
     run_installed_software,
 )
 from app.services.tooling.isolated_plugin import run_isolated_plugin
+from app.services.tooling.preview.bundle import bundle
+from app.services.tooling.preview.checks import inspect_preview, save_evidence
+from app.services.tooling.preview.styles import check_responsive, trace_style
+from app.services.tooling.preview.validation import (
+    check_accessibility,
+    compare_interaction,
+    compare_layout,
+    verify_links,
+)
 from app.services.tooling.workspace import actions as workspace_actions
 from app.services.tooling.workspace.directory_tree import (
     GLOB_TOOL_NAME,
@@ -95,8 +105,6 @@ def _echo(arguments: dict[str, Any]) -> dict[str, Any]:
 def _current_time(arguments: dict[str, Any]) -> dict[str, Any]:
     # 移植自 octop-harness：带时区与中英文星期。模型自己算星期是稳定出错的一类，
     # 所以这里把结论直接算好（实现见 `services/tooling/builtin/current_time.py`）。
-    from app.services.tooling.builtin.current_time import run_current_time
-
     return run_current_time(arguments)
 
 
@@ -217,8 +225,6 @@ async def _execute_builtin(
         if not directory_grant_key or not agent_id:
             raise AppError(ErrorCode.POLICY_DENIED, "缺少项目目录授权", status_code=403)
         if tool.name == workspace_actions.BUNDLE:
-            from app.services.tooling.preview.bundle import bundle
-
             return await asyncio.to_thread(bundle, arguments["entry"], directory_grant_key)
         if tool.name in {
             workspace_actions.DIAGNOSE,
@@ -230,9 +236,6 @@ async def _execute_builtin(
             workspace_actions.INTERACTION,
             workspace_actions.A11Y,
         }:
-            from app.services.browser.tools import browser_enabled
-            from app.services.tooling.preview.checks import inspect_preview, save_evidence
-
             if not browser_enabled():
                 raise AppError(ErrorCode.POLICY_DENIED, "浏览器工具未启用", status_code=403)
             status = await asyncio.to_thread(
@@ -241,14 +244,6 @@ async def _execute_builtin(
             if not status.get("ready"):
                 raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "请先启动可访问的项目预览", status_code=422)
             if tool.name not in {workspace_actions.DIAGNOSE, workspace_actions.SMOKE}:
-                from app.services.tooling.preview.styles import check_responsive, trace_style
-                from app.services.tooling.preview.validation import (
-                    check_accessibility,
-                    compare_interaction,
-                    compare_layout,
-                    verify_links,
-                )
-
                 inspection = {
                     workspace_actions.TRACE: trace_style,
                     workspace_actions.RESPONSIVE: check_responsive,

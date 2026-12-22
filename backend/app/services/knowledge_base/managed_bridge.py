@@ -14,6 +14,7 @@ from app.core.tenancy import current_tenant
 from .embeddings import get_embedding_provider
 from .knowledge import RetrievalHit
 from .managed_index import ManagedIndex
+from .shared_workspace import shared_workspace
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +32,6 @@ def workspace(base_id: str, principal: Principal):
     ):
         raise AppError(ErrorCode.NOT_FOUND, "No bound index", status_code=404)
     if path == "redis":
-        from .shared_workspace import shared_workspace
-
         with shared_workspace(tenant, base_id) as shared:
             yield shared
         return

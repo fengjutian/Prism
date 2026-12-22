@@ -6,6 +6,8 @@ import logging
 import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from functools import partial
+from importlib import import_module
 from typing import TYPE_CHECKING, Any, BinaryIO
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -24,6 +26,10 @@ from prism_memory.storage.backends.checkpoint_retention import (
 )
 from prism_memory.storage.backends.postgres_pool import acquire_pool
 from prism_memory.storage.driver_errors import REPORTABLE_ERRORS
+
+_load__typing = partial(import_module, "langgraph._internal._typing")
+_load_types = partial(import_module, "langgraph.checkpoint.serde.types")
+
 
 if TYPE_CHECKING:
     from langchain_core.runnables import RunnableConfig
@@ -148,8 +154,8 @@ def _plan(cur: _Cursor, thread: str, candidates: list[str], *, snapshot_messages
 
 
 def _replay_messages(reader: PostgresSaver, thread: str, cid: str, channel: DeltaChannel[list[Any]]) -> Any:
-    from langgraph._internal._typing import MISSING
-    from langgraph.checkpoint.serde.types import _DeltaSnapshot
+    MISSING = _load__typing().MISSING
+    _DeltaSnapshot = _load_types()._DeltaSnapshot
 
     history = _history(reader, _config(thread, cid), ["messages"])["messages"]
     messages = channel.from_checkpoint(history.get("seed", MISSING))

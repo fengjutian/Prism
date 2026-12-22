@@ -42,11 +42,18 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
 from app.core.errors import AppError, ErrorCode
 from app.services.knowledge_base.embeddings import normalize
+
+_load_onnxruntime = partial(import_module, "onnxruntime")
+_load_tokenizers = partial(import_module, "tokenizers")
+_load_numpy = partial(import_module, "numpy")
+
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +93,7 @@ def _load_session(model_path: str) -> Any:
             status_code=424,
         )
     try:
-        import onnxruntime
+        onnxruntime = _load_onnxruntime()
     except ImportError as exc:
         raise AppError(
             ErrorCode.MODEL_NOT_CONFIGURED,
@@ -126,7 +133,7 @@ def _load_tokenizer(tokenizer_path: str) -> Any:
             status_code=424,
         )
     try:
-        from tokenizers import Tokenizer
+        Tokenizer = _load_tokenizers().Tokenizer
     except ImportError as exc:
         raise AppError(
             ErrorCode.MODEL_NOT_CONFIGURED,
@@ -198,7 +205,7 @@ def _as_array(values: list[list[int]]) -> Any:
     没有 numpy，普通 list 也够用。
     """
     try:
-        import numpy as np
+        np = _load_numpy()
     except ImportError:
         return values
     return np.asarray(values, dtype=np.int64)

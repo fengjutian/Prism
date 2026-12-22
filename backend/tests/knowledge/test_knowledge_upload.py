@@ -12,7 +12,12 @@ from docx import Document
 from openpyxl import Workbook
 from pptx import Presentation
 
+import app.services.knowledge_base.parsing as parsing
+from app.api.v1.knowledge.knowledge_upload import upload_document_file_unavailable
 from app.core.config import settings
+from app.core.errors import AppError
+from app.main import app
+from app.services.knowledge_base import index_worker
 from app.services.knowledge_base.index_worker import drain_index_jobs
 from app.services.knowledge_base.parsing import extract_text
 
@@ -65,16 +70,12 @@ def test_extract_html_strips_tags():
 
 
 def test_extract_unsupported_type():
-    from app.core.errors import AppError
-
     with pytest.raises(AppError) as excinfo:
         extract_text("a.doc", b"whatever")
     assert excinfo.value.status_code == 415
 
 
 def test_extract_empty_file():
-    from app.core.errors import AppError
-
     with pytest.raises(AppError):
         extract_text("a.txt", b"")
 
@@ -93,8 +94,6 @@ def test_extract_pdf_uses_pypdf(monkeypatch):
         def __init__(self, _data):
             self.pages = [FakePage("第一页内容"), FakePage("第二页内容")]
 
-    import app.services.knowledge_base.parsing as parsing
-
     monkeypatch.setattr("pypdf.PdfReader", FakeReader)
     text = parsing.extract_text("doc.pdf", b"%PDF-1.4 fake")
     assert "第一页内容" in text
@@ -110,9 +109,6 @@ def test_extract_pdf_without_text_raises(monkeypatch):
         def __init__(self, _data):
             self.pages = [FakePage()]
 
-    import app.services.knowledge_base.parsing as parsing
-    from app.core.errors import AppError
-
     monkeypatch.setattr("pypdf.PdfReader", FakeReader)
     with pytest.raises(AppError) as excinfo:
         parsing.extract_text("scan.pdf", b"%PDF-1.4 fake")
@@ -125,8 +121,6 @@ def test_extract_pdf_without_text_raises(monkeypatch):
 
 
 def test_folder_sync_reuses_document_and_removes_only_matching_source_entries(client, monkeypatch):
-    from app.services.knowledge_base import index_worker
-
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
     source = root + "/folder-sync/" + "a" * 64
@@ -183,8 +177,6 @@ def test_folder_sync_reuses_document_and_removes_only_matching_source_entries(cl
 
 
 def test_folder_import_browsing_and_rename_keep_index_and_original(client, monkeypatch):
-    from app.core.config import settings
-
     monkeypatch.setattr(settings, "knowledge_retain_originals", True)
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
@@ -420,13 +412,6 @@ def test_upload_is_tenant_scoped(client, tenant_key):
 
 def test_unavailable_router_returns_501():
     """没装 python-multipart 时，上传端点退化为 501，而不是导入期崩溃。"""
-    import asyncio
-
-    import pytest
-
-    from app.api.v1.knowledge.knowledge_upload import upload_document_file_unavailable
-    from app.core.errors import AppError
-
     with pytest.raises(AppError) as excinfo:
         asyncio.run(upload_document_file_unavailable("kb", None))
 
@@ -436,7 +421,5 @@ def test_unavailable_router_returns_501():
 
 def test_app_registers_exactly_one_upload_route():
     """两个路由（真实/降级）只能注册一个，否则同路径会撞车。"""
-    from app.main import app
-
     uploads = [route for route in app.routes if getattr(route, "path", "").endswith("/documents/upload")]
     assert len(uploads) == 1

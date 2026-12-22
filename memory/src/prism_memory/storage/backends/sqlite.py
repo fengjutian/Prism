@@ -13,6 +13,7 @@ from functools import wraps
 from pathlib import Path
 from typing import Any, Concatenate
 
+from prism_memory.domain.alias import normalize_alias
 from prism_memory.domain.datetime import as_utc, parse_datetime_utc
 from prism_memory.storage.backends import _UNSET, CodexReviewEvidence, SearchIndexUpgradeRequired, _Unset
 from prism_memory.storage.backends.fts_text import (
@@ -1503,8 +1504,6 @@ class SqliteMemoryBackend:
         # Compare signatures at the Python level, consistent with
         # check_duplicate's logic, to avoid false mismatches caused by
         # database-level charset/collation differences.
-        from prism_memory.domain.alias import normalize_alias
-
         for r in row:
             atom = self._row_to_atom(r)
             if normalize_alias(atom.assertion) == sig:
@@ -1528,8 +1527,6 @@ class SqliteMemoryBackend:
 
         Returns the number of atoms actually migrated (entity_id updated).
         """
-        from prism_memory.domain.alias import normalize_alias
-
         ns = self._ns
         now = datetime.now(UTC)
 

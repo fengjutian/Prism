@@ -11,12 +11,18 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
 from prism_memory._config_io import load_config
 from prism_memory.server.config import SpaceConfig, resolve_space
 from prism_memory.storage.backends.namespace import normalize_namespace, sqlite_database_path
+
+_load_psycopg = partial(import_module, "psycopg")
+_load_conninfo = partial(import_module, "psycopg.conninfo")
+
 
 ALL_SPACES = "*"
 
@@ -75,8 +81,8 @@ class Space:
         if self.backend_config == space.backend_config:
             return True
         try:
-            from psycopg import ProgrammingError
-            from psycopg.conninfo import conninfo_to_dict
+            ProgrammingError = _load_psycopg().ProgrammingError
+            conninfo_to_dict = _load_conninfo().conninfo_to_dict
         except ImportError:
             return False
 

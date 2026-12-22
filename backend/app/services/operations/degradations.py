@@ -32,13 +32,24 @@ from __future__ import annotations
 import importlib.util
 import logging
 import shutil
+import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from app.api.uploads import multipart_available
 from app.core.config import settings
 from app.models.entities import now_utc
+from app.services.artifacts import index
+from app.services.artifacts.doc_edit import docx_available
+from app.services.browser.profiles import browser_enabled
+from app.services.git.repo import git_available
+from app.services.governance import secrets
+from app.services.identity import ldap_auth, oauth_login
+from app.services.knowledge_base import embeddings
+from app.services.knowledge_base.ocr import DisabledOcrProvider, get_ocr_provider
+from app.services.tooling.builtin.web import web_search_available
 
 logger = logging.getLogger(__name__)
 
@@ -82,8 +93,6 @@ def _module_available(name: str) -> bool:
 
 
 def _probe_multipart() -> ProbeResult:
-    from app.api.uploads import multipart_available
-
     if multipart_available():
         return ProbeResult(AVAILABLE)
     return ProbeResult(
@@ -93,11 +102,6 @@ def _probe_multipart() -> ProbeResult:
 
 
 def _probe_ocr() -> ProbeResult:
-    from app.services.knowledge_base.ocr import (
-        DisabledOcrProvider,
-        get_ocr_provider,
-    )
-
     provider = get_ocr_provider()
     if isinstance(provider, DisabledOcrProvider):
         return ProbeResult(DEGRADED, provider.reason)
@@ -123,8 +127,6 @@ def _probe_ocr() -> ProbeResult:
 
 
 def _probe_embedding() -> ProbeResult:
-    from app.services.knowledge_base import embeddings
-
     backend = embeddings.configured_backend()
     if backend in {"local-hash", "local_hash", "hash", "local"}:
         return ProbeResult(AVAILABLE, "local-hash（零依赖）")
@@ -189,8 +191,6 @@ def _probe_remote_embedding() -> ProbeResult:
 
 
 def _probe_git() -> ProbeResult:
-    from app.services.git.repo import git_available
-
     if git_available():
         return ProbeResult(AVAILABLE)
     return ProbeResult(
@@ -201,8 +201,6 @@ def _probe_git() -> ProbeResult:
 
 def _sqlite_has_fts5() -> bool:
     """当前 Python 的 sqlite3 有没有编 FTS5。用内存库试建一张虚表，不落盘。"""
-    import sqlite3
-
     try:
         with sqlite3.connect(":memory:") as connection:
             connection.execute("CREATE VIRTUAL TABLE probe_fts USING fts5(x)")
@@ -212,8 +210,6 @@ def _sqlite_has_fts5() -> bool:
 
 
 def _probe_artifact_fts() -> ProbeResult:
-    from app.services.artifacts import index
-
     if not index.index_enabled():
         return ProbeResult(DISABLED, "ARTIFACT_INDEX_ENABLED=false（产物内容索引整体关闭）")
     if not index.fts_enabled():
@@ -250,8 +246,6 @@ def _probe_office_parse() -> ProbeResult:
 
 
 def _probe_doc_preview() -> ProbeResult:
-    from app.services.artifacts.doc_edit import docx_available
-
     if docx_available():
         return ProbeResult(AVAILABLE)
     return ProbeResult(
@@ -261,8 +255,6 @@ def _probe_doc_preview() -> ProbeResult:
 
 
 def _probe_ldap() -> ProbeResult:
-    from app.services.identity import ldap_auth
-
     if not ldap_auth.enabled():
         return ProbeResult(DISABLED, "LDAP_ENABLED=false（默认关闭，不是故障）")
     missing = [
@@ -308,8 +300,6 @@ def _probe_otlp() -> ProbeResult:
 
 
 def _probe_oauth() -> ProbeResult:
-    from app.services.identity import oauth_login
-
     if not oauth_login.enabled():
         return ProbeResult(DISABLED, "OAUTH_LOGIN_ENABLED=false（默认关闭，不是故障）")
     missing = [
@@ -355,8 +345,6 @@ def _probe_pillow() -> ProbeResult:
 
 
 def _probe_browser() -> ProbeResult:
-    from app.services.browser.profiles import browser_enabled
-
     if not browser_enabled():
         return ProbeResult(DISABLED, "BROWSER_ENABLED=false（默认关闭，不是故障）")
     if not _module_available("octop_browser"):
@@ -368,8 +356,6 @@ def _probe_browser() -> ProbeResult:
 
 
 def _probe_web() -> ProbeResult:
-    from app.services.tooling.builtin.web import web_search_available
-
     search = web_search_available()
     fetch = settings.web_fetch_enabled
     provider = (settings.web_search_provider or "").strip().lower()
@@ -390,8 +376,6 @@ def _probe_web() -> ProbeResult:
 
 
 def _probe_secrets() -> ProbeResult:
-    from app.services.governance import secrets
-
     if secrets.configured():
         return ProbeResult(AVAILABLE)
     return ProbeResult(

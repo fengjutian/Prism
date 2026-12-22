@@ -1,13 +1,13 @@
 """M2：提炼候选的列举与裁决（前端候选页的后端）。"""
 
+from datetime import UTC, datetime
+
 from prism_memory.types import Candidate
 
 from app.services.memory_store.library import open_memory
 
 
 def _seed(agent_id: str, candidate_id: str = "cand-1") -> None:
-    from datetime import UTC, datetime
-
     now = datetime.now(UTC)
     with open_memory("default", agent_id) as memory:
         event = memory.add_raw(

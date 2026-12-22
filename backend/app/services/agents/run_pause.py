@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 from weakref import WeakKeyDictionary
+
+_load_run_stream = partial(import_module, "app.services.execution.run_stream")
+
 
 
 @dataclass
@@ -32,7 +37,7 @@ def set_paused(task: asyncio.Task, paused: bool) -> str:
 
 
 async def pause_boundary(db, state, turn: int, boundary: str) -> None:
-    from app.services.execution.run_stream import get_run_hub
+    get_run_hub = _load_run_stream().get_run_hub
 
     channel = get_run_hub().get(state.run_id)
     if not channel or not channel.task:

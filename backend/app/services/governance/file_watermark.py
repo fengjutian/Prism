@@ -17,8 +17,14 @@ import io
 import json
 import struct
 import zipfile
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
+
+_load_image = partial(import_module, "PIL.Image")
+_load_pypdf = partial(import_module, "pypdf")
+
 
 TEXT_SUFFIXES = {".txt", ".md", ".log"}
 OOXML_SUFFIXES = {".docx", ".xlsx", ".pptx"}
@@ -96,7 +102,7 @@ def _zip_extract(data: bytes) -> str | None:
 
 def _png_embed(data: bytes, token: str) -> bytes | None:
     try:
-        from PIL import Image
+        Image = _load_image()
     except Exception:  # noqa: BLE001 - 可选依赖
         return None
     try:
@@ -126,7 +132,7 @@ def _png_embed(data: bytes, token: str) -> bytes | None:
 
 def _png_extract(data: bytes) -> str | None:
     try:
-        from PIL import Image
+        Image = _load_image()
     except Exception:  # noqa: BLE001
         return None
     try:
@@ -150,7 +156,8 @@ def _png_extract(data: bytes) -> str | None:
 
 def _pdf_embed(data: bytes, token: str) -> bytes | None:
     try:
-        from pypdf import PdfReader, PdfWriter
+        PdfReader = _load_pypdf().PdfReader
+        PdfWriter = _load_pypdf().PdfWriter
     except Exception:  # noqa: BLE001 - 可选依赖
         return None
     try:
@@ -170,7 +177,7 @@ def _pdf_embed(data: bytes, token: str) -> bytes | None:
 
 def _pdf_extract(data: bytes) -> str | None:
     try:
-        from pypdf import PdfReader
+        PdfReader = _load_pypdf().PdfReader
     except Exception:  # noqa: BLE001
         return None
     try:

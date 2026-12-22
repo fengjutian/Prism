@@ -6,6 +6,7 @@ migratable memory stores.
 
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
 import sys
@@ -34,8 +35,6 @@ DEFAULT_OPENCLAW_CONFIG = Path("~/.openclaw/openclaw.json")
 
 def _openclaw_plugin_config(config_path: Path | None = None) -> dict[str, Any]:
     """The ``plugins.entries.prismmemory.config`` block from openclaw.json, or {}."""
-    import json
-
     path = (config_path or DEFAULT_OPENCLAW_CONFIG).expanduser()
     try:
         cfg = json.loads(path.read_text(encoding="utf-8"))

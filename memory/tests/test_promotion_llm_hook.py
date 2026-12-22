@@ -12,10 +12,12 @@ from pathlib import Path
 import pytest
 
 from prism_memory.core import Memory
+from prism_memory.pipeline.promotion import PromotionWorker
 from prism_memory.pipeline.promotion.llm_hook import ModelEscalationHook
 from prism_memory.ports.llm import MockLLMClient
 from prism_memory.ports.llm._protocol import LLMClientError
 from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
+from prism_memory.types import Candidate
 
 # ---------------------------------------------------------------------------
 # resolve_entity_match
@@ -177,8 +179,6 @@ def _make_candidate(
     raw_event_id: str,
     assertion: str = "我们项目用 PostgreSQL 16",
 ) -> object:
-    from prism_memory.types import Candidate
-
     return Candidate(
         id=cid,
         raw_event_ids=[raw_event_id],
@@ -202,8 +202,6 @@ def _make_candidate(
 
 def test_model_suggestion_requires_explicit_approval(memory: Memory) -> None:
     """A shared name prefix alone cannot move a fact or merge its entities."""
-    from prism_memory.pipeline.promotion import PromotionWorker
-
     ev = memory.add_raw(content="raw", event_type="user_message")
 
     # First candidate: subject = "Project" — creates entity "Project"
@@ -232,8 +230,6 @@ def test_model_suggestion_requires_explicit_approval(memory: Memory) -> None:
 
     # Now hook says: yes, "Project database" is the same as Project.
     llm = MockLLMClient(default_response=f'{{"entity_id": "{seeded_id}"}}')
-    from prism_memory.pipeline.promotion.llm_hook import ModelEscalationHook
-
     hook = ModelEscalationHook(llm)
     worker_with_hook = PromotionWorker(memory, llm_hook=hook)
     result = worker_with_hook.promote([c2])  # type: ignore[arg-type]
@@ -253,8 +249,6 @@ def test_model_suggestion_requires_explicit_approval(memory: Memory) -> None:
 
 def test_hook_uncertain_falls_through_to_new_entity(memory: Memory) -> None:
     """Hook returns None → rule path keeps its tentative answer (new entity)."""
-    from prism_memory.pipeline.promotion import PromotionWorker
-
     ev = memory.add_raw(content="raw", event_type="user_message")
     c1 = _make_candidate("c1", subject_name="Apollo navigation", raw_event_id=ev.id)
     c2 = _make_candidate("c2", subject_name="Apollo cms", raw_event_id=ev.id)
@@ -275,8 +269,6 @@ def test_hook_uncertain_falls_through_to_new_entity(memory: Memory) -> None:
 
 def test_hook_failure_does_not_block_promotion(memory: Memory) -> None:
     """LLMClientError → hook returns None → worker continues with new entity."""
-    from prism_memory.pipeline.promotion import PromotionWorker
-
     class _Boom:
         def call_llm(self, *a, **kw) -> str:
             raise LLMClientError("network down")

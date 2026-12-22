@@ -8,13 +8,20 @@ role needs ``CREATEDB``.
 from __future__ import annotations
 
 import contextlib
+import time
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 import pytest
 from click.testing import CliRunner
+
+_load_conninfo = partial(import_module, "psycopg.conninfo")
+_load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+
 
 psycopg = pytest.importorskip("psycopg")
 
@@ -29,7 +36,7 @@ from prism_memory.types import MemoryNode  # noqa: E402
 
 @pytest.fixture
 def dsn(postgres_dsn: str) -> Iterator[str]:
-    from psycopg.conninfo import make_conninfo
+    make_conninfo = _load_conninfo().make_conninfo
 
     name = f"prism_memory_legacy_{uuid.uuid4().hex[:12]}"
     with psycopg.connect(postgres_dsn, autocommit=True) as conn:
@@ -102,7 +109,7 @@ def _meta(dsn: str, key: str) -> str | None:
 def test_raw_search_index_upgrade_keeps_original_events(
     dsn: str, without_btree_gin: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
     image = '{"type":"input_image","file_id":"legacyimagepayload"}'
     memory = _open(dsn, "legacy_raw_search")
@@ -589,8 +596,6 @@ def test_marker_records_what_the_copy_saw(dsn: str) -> None:
 
 
 def test_locked_legacy_table_does_not_hang_startup(dsn: str) -> None:
-    import time
-
     _write(dsn, "agent_a", tag="a")
     _rename_to_legacy(dsn)
     with psycopg.connect(dsn) as holder:

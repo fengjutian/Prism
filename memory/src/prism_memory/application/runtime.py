@@ -32,8 +32,10 @@ from prism_memory.application.path_projection import (
     slice_lines,
 )
 from prism_memory.domain.retention import is_runtime_error
+from prism_memory.operations.retention import manual_document_review_status, reconcile_manual_documents
 from prism_memory.pipeline.episode import EpisodeExtractor
 from prism_memory.pipeline.extractor import CandidateExtractor
+from prism_memory.pipeline.lifecycle.dreaming import run_entity_dreaming
 from prism_memory.pipeline.page.regenerator import regenerate_dirty
 from prism_memory.pipeline.promotion import PromotionWorker
 from prism_memory.pipeline.promotion.llm_hook import ModelEscalationHook
@@ -142,8 +144,6 @@ class MemoryRuntime:
         self, params: dict[str, Any], *, is_current: Callable[[], bool] | None = None
     ) -> dict[str, Any]:
         """Shared in-process/RPC manual-document governance operation."""
-        from prism_memory.operations.retention import reconcile_manual_documents
-
         documents = params.get("documents")
         if not isinstance(documents, dict) or any(
             not isinstance(k, str) or not isinstance(v, str) for k, v in documents.items()
@@ -162,8 +162,6 @@ class MemoryRuntime:
 
     def manual_document_review_status(self, params: dict[str, Any]) -> dict[str, Any]:
         """Read audit status without changing memory or calling a model."""
-        from prism_memory.operations.retention import manual_document_review_status
-
         documents = params.get("documents")
         if documents is not None and (
             not isinstance(documents, dict) or any(not isinstance(v, str) for v in documents.values())
@@ -178,8 +176,6 @@ class MemoryRuntime:
         bounded batch after the save returns. An explicit
         ``reconcile_manual_documents`` call still uses its own limit.
         """
-        from prism_memory.pipeline.lifecycle.dreaming import run_entity_dreaming
-
         try:
             run_entity_dreaming(self._memory, limit=max_atoms)
         except REPORTABLE_ERRORS:

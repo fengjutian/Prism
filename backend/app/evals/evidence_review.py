@@ -1,11 +1,16 @@
 """Opt-in semantic evaluation of an answer against a closed evidence packet."""
 
 import json
+from functools import partial
+from importlib import import_module
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from app.services.grounding.checks import numeric_error, split_claims
+
+_load_gateway = partial(import_module, "app.services.model_providers.gateway")
+
 
 
 class EvidenceReview(BaseModel):
@@ -24,7 +29,7 @@ class Verdict(BaseModel):
 
 
 async def review_answer(answer: str, review: EvidenceReview, *, gateway=None):
-    from app.services.model_providers.gateway import Gateway
+    Gateway = _load_gateway().Gateway
 
     sentences = split_claims(answer)
     if not sentences or any(not s.strip() for s in review.sources):

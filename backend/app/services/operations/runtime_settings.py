@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import logging
+from importlib import import_module
 from typing import Any
 from uuid import uuid4
 
@@ -210,8 +211,6 @@ class RuntimeSettingService:
             return
         module_name, func_name = target
         try:
-            from importlib import import_module
-
             ensure = getattr(import_module(module_name), func_name)
             ensure(self._db)
             self._db.commit()

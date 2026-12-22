@@ -26,6 +26,8 @@ from __future__ import annotations
 import hashlib
 import io
 import logging
+from functools import partial
+from importlib import import_module
 
 from sqlalchemy.orm import Session
 
@@ -34,6 +36,9 @@ from app.core.errors import AppError, ErrorCode
 from app.models.entities import Agent, User, now_utc
 from app.services.storage.base import StorageError
 from app.services.storage.registry import get_storage_backend
+
+_load_image = partial(import_module, "PIL.Image")
+
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +71,7 @@ def sniff_image(data: bytes) -> tuple[str, str]:
 
 def _check_dimensions(data: bytes) -> None:
     try:
-        from PIL import Image
+        Image = _load_image()
     except ImportError:  # pragma: no cover - 依赖缺失时的兜底
         logger.warning("Pillow 不可用，跳过头像尺寸校验")
         return

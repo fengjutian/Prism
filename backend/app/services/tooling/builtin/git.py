@@ -43,6 +43,7 @@ from app.services.git import (
     stage_paths,
     unstage_paths,
 )
+from app.services.git.repo import show_commit
 
 logger = logging.getLogger(__name__)
 
@@ -297,8 +298,6 @@ def run_git_tool(
         return resolve_target(str(arguments.get("repo") or ""), within=directory_root)
 
     if tool_name == GIT_SHOW_TOOL:
-        from app.services.git.repo import show_commit
-
         target = _target_of(arguments)
         return {"text": show_commit(target, arguments["revision"], arguments.get("path"))}
     if tool_name == GIT_STATUS_TOOL:

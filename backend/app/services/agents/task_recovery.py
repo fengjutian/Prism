@@ -1,16 +1,27 @@
 """Crash recovery for completed tool batches on a single host."""
 
+import ctypes
 import os
 import socket
+from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 
-from sqlalchemy import update
+from sqlalchemy import func, select, update
 
+from app.core import runtime_config
+from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_var
-from app.models.entities import Run
-from app.services.agents.chat_limits import controls, private_turn
+from app.models.entities import Run, ToolInvocation
+from app.services.agents.chat_control import WorkCheck
+from app.services.agents.chat_limits import ceiling, controls, private_turn
 from app.services.agents.run_checkpoint import restore_run
 from app.services.agents.team_runtime import launching
 from app.services.execution.run_stream import get_run_hub
+
+_load_agent_harness = partial(import_module, "app.services.agents.agent_harness")
+_load_agent_runtime = partial(import_module, "app.services.agents.agent_runtime")
+
 
 MARK = "_safe_model_boundary"
 
@@ -19,8 +30,6 @@ def dead_worker(host, pid):
     if host != socket.gethostname() or not isinstance(pid, int) or pid <= 0:
         return False
     if os.name == "nt":
-        import ctypes
-
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.OpenProcess.restype = ctypes.c_void_p
         handle = kernel.OpenProcess(0x1000, False, pid)
@@ -116,15 +125,8 @@ def recoverable(run):
 
 
 async def recover(db, run):
-    from sqlalchemy import func, select
-
-    from app.core import runtime_config
-    from app.core.errors import AppError, ErrorCode
-    from app.models.entities import ToolInvocation
-    from app.services.agents.agent_harness import HarnessRun
-    from app.services.agents.agent_runtime import AgentRuntime
-    from app.services.agents.chat_control import WorkCheck
-
+    HarnessRun = _load_agent_harness().HarnessRun
+    AgentRuntime = _load_agent_runtime().AgentRuntime
     if not recoverable(run):
         raise AppError(ErrorCode.CONFLICT, "没有可恢复的安全断点", status_code=409)
     iteration = run.checkpoint_iteration
@@ -146,14 +148,10 @@ async def recover(db, run):
     if info.get("delivery"):
         harness._ctx.data["delivery"] = info["delivery"]
     harness._ctx.data["work_check"] = work
-    from app.services.agents.chat_limits import ceiling
-
     remaining = ceiling(run, "turns", runtime_config.get_setting("max_tool_iterations")) - iteration
     if remaining <= 0:
         raise AppError(ErrorCode.CONFLICT, "运行轮次已耗尽", status_code=409)
     harness._ctx.data["remaining_turns"] = remaining
-    from datetime import UTC, datetime
-
     duration = ceiling(run, "seconds", float(runtime_config.get_setting("max_run_seconds")))
     if duration > 0:
         started = run.started_at

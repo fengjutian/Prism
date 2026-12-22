@@ -13,6 +13,8 @@ import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
+from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 from prism_memory.storage.backends.checkpoint_retention import (
@@ -21,6 +23,12 @@ from prism_memory.storage.backends.checkpoint_retention import (
     select_victim_ids,
 )
 from prism_memory.storage.driver_errors import REPORTABLE_ERRORS
+
+_load_sqlite_checkpoint = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint")
+_load_sqlite_checkpoint_maintenance = partial(import_module, "prism_memory.storage.backends.sqlite_checkpoint_maintenance")
+_load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+_load_postgres_checkpoint_retention = partial(import_module, "prism_memory.storage.backends.postgres_checkpoint_retention")
+
 
 _LOG = logging.getLogger(__name__)
 
@@ -119,7 +127,7 @@ def prune_checkpoints(
         if thread_id:
             if not dry_run and not offline:
                 raise ValueError("PostgreSQL checkpoint pruning requires offline=True")
-            from prism_memory.storage.backends.postgres_checkpoint_retention import prune_postgres
+            prune_postgres = _load_postgres_checkpoint_retention().prune_postgres
 
             result = prune_postgres(backend, thread_id=thread_id, **options)
             if result is not None:
@@ -162,13 +170,11 @@ def _prune_sqlite(
     dry_run: bool,
     messages_channel: DeltaChannel[list[Any]] | None,
 ) -> None:
-    from prism_memory.storage.backends.sqlite_checkpoint import CompactSqliteSaver
-    from prism_memory.storage.backends.sqlite_checkpoint_maintenance import (
-        delete_checkpoint_candidates,
-        plan_checkpoint_pruning,
-        prepare_checkpoint_message_snapshots,
-        write_checkpoint_message_snapshots,
-    )
+    CompactSqliteSaver = _load_sqlite_checkpoint().CompactSqliteSaver
+    delete_checkpoint_candidates = _load_sqlite_checkpoint_maintenance().delete_checkpoint_candidates
+    plan_checkpoint_pruning = _load_sqlite_checkpoint_maintenance().plan_checkpoint_pruning
+    prepare_checkpoint_message_snapshots = _load_sqlite_checkpoint_maintenance().prepare_checkpoint_message_snapshots
+    write_checkpoint_message_snapshots = _load_sqlite_checkpoint_maintenance().write_checkpoint_message_snapshots
 
     conn = _get_checkpointer_conn(memory)
     saver = memory._checkpointer
@@ -322,7 +328,7 @@ def _postgres_backend(memory: Memory) -> PostgresMemoryBackend | None:
     if backend is None:
         return None
     try:
-        from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+        PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
     except ImportError:
         return None
 

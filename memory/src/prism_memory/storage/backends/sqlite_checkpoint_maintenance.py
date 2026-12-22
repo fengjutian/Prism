@@ -10,6 +10,8 @@ import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import closing
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 from itertools import batched, islice
 from typing import TYPE_CHECKING, Any
 
@@ -22,6 +24,10 @@ from prism_memory.storage.backends.checkpoint_retention import (
     plan_checkpoint_dependencies,
 )
 from prism_memory.storage.backends.sqlite_checkpoint import FORMAT, CompactSqliteSaver, unpack_envelope
+
+_load__typing = partial(import_module, "langgraph._internal._typing")
+_load_types = partial(import_module, "langgraph.checkpoint.serde.types")
+
 
 if TYPE_CHECKING:
     from langchain_core.runnables import RunnableConfig
@@ -91,8 +97,8 @@ def prepare_checkpoint_message_snapshots(
     channel: DeltaChannel[list[Any]],
 ) -> list[CheckpointMessageSnapshot]:
     """Replay through a reader on the caller's locked SQLite transaction."""
-    from langgraph._internal._typing import MISSING
-    from langgraph.checkpoint.serde.types import _DeltaSnapshot
+    MISSING = _load__typing().MISSING
+    _DeltaSnapshot = _load_types()._DeltaSnapshot
 
     # A separate saver lock avoids reentering the writer. Its read cursors
     # neither start nor commit a transaction and can see the same snapshot.

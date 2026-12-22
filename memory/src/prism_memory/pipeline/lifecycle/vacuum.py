@@ -56,10 +56,17 @@ from __future__ import annotations
 import logging
 from contextlib import nullcontext
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from prism_memory.storage.backends.sqlite import locked_sqlite_operation
+from prism_memory.storage.backends.sqlite import SqliteMemoryBackend, locked_sqlite_operation
+
+_load_rows = partial(import_module, "psycopg.rows")
+_load_postgres_pool = partial(import_module, "prism_memory.storage.backends.postgres_pool")
+_load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+
 
 if TYPE_CHECKING:
     from prism_memory.core import Memory
@@ -221,14 +228,12 @@ def nudge_vacuum(
     :func:`check_storage` for user-facing inspection — it reports this
     plus file/WAL sizes and actionable recommendations.
     """
-    from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
-
     backend = memory._backend
     if isinstance(backend, SqliteMemoryBackend):
         return _sqlite_nudge_vacuum(backend, pages=pages, dry_run=dry_run)
 
     try:
-        from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+        PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
     except ImportError:
         # psycopg isn't installed, so `backend` can't possibly be a real
         # PostgresMemoryBackend either (it can't construct without
@@ -260,14 +265,12 @@ def compact_vacuum(memory: Memory, *, dry_run: bool = False) -> CompactStats:
     point, since ``reclaimable_bytes`` there at least quantifies the
     known-wasted space.
     """
-    from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
-
     backend = memory._backend
     if isinstance(backend, SqliteMemoryBackend):
         return _sqlite_compact_vacuum(backend, dry_run=dry_run)
 
     try:
-        from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+        PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
     except ImportError:
         pass
     else:
@@ -285,14 +288,12 @@ def check_storage(memory: Memory) -> StorageCheck:
     invoke a mutating command in a fake mode just to look. Surfaced as
     ``prism-memory db check``.
     """
-    from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
-
     backend = memory._backend
     if isinstance(backend, SqliteMemoryBackend):
         return _sqlite_check(backend)
 
     try:
-        from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+        PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
     except ImportError:
         pass
     else:
@@ -526,9 +527,9 @@ def _postgres_nudge_vacuum(backend: PostgresMemoryBackend, *, dry_run: bool) -> 
 
 
 def _postgres_database_bytes(dsn: str) -> int:
-    from psycopg.rows import tuple_row
+    tuple_row = _load_rows().tuple_row
 
-    from prism_memory.storage.backends.postgres_pool import maintenance_connection
+    maintenance_connection = _load_postgres_pool().maintenance_connection
 
     with maintenance_connection(dsn) as conn, conn.cursor(row_factory=tuple_row) as cur:
         cur.execute("SELECT pg_database_size(current_database())")
@@ -558,9 +559,9 @@ def _postgres_check(backend: PostgresMemoryBackend) -> StorageCheck:
     autovacuum ships enabled — so the recommendations here are about
     whether it is keeping *up*, not whether it exists.
     """
-    from psycopg.rows import tuple_row
+    tuple_row = _load_rows().tuple_row
 
-    from prism_memory.storage.backends.postgres_pool import maintenance_connection
+    maintenance_connection = _load_postgres_pool().maintenance_connection
 
     check = StorageCheck(backend="postgres")
     with maintenance_connection(backend._dsn) as conn, conn.cursor(row_factory=tuple_row) as cur:
@@ -612,9 +613,9 @@ def _postgres_vacuum_tables(dsn: str, tables: tuple[str, ...], *, full: bool, dr
     of ``PostgresMemoryBackend`` is concurrently using (same rationale as
     ``core.py`` giving the checkpointer its own connection).
     """
-    from psycopg.rows import tuple_row
+    tuple_row = _load_rows().tuple_row
 
-    from prism_memory.storage.backends.postgres_pool import maintenance_connection
+    maintenance_connection = _load_postgres_pool().maintenance_connection
 
     results: list[TableVacuumResult] = []
     with maintenance_connection(dsn) as conn, conn.cursor(row_factory=tuple_row) as cur:
@@ -649,9 +650,9 @@ def tune_checkpoint_autovacuum(dsn: str, *, connection: Any = None) -> None:
     the table set). Idempotent: re-running with the same values is a
     cheap no-op ALTER, safe to call on every checkpointer construction.
     """
-    from psycopg.rows import tuple_row
+    tuple_row = _load_rows().tuple_row
 
-    from prism_memory.storage.backends.postgres_pool import maintenance_connection
+    maintenance_connection = _load_postgres_pool().maintenance_connection
 
     connection_scope = nullcontext(connection) if connection is not None else maintenance_connection(dsn)
     with connection_scope as conn, conn.cursor(row_factory=tuple_row) as cur:

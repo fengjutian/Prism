@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from click.testing import CliRunner
@@ -42,8 +43,6 @@ class TestSetup:
     def test_bridge_defaults_to_running_environment(self, tmp_path: Path) -> None:
         """Without --bridge-python, setup must point the bridge at the env
         running this command (console script preferred), never bare python3."""
-        import sys
-
         cfg_path = tmp_path / "openclaw.json"
         runner = CliRunner()
         result = runner.invoke(openclaw_group, ["setup", "--openclaw-config", str(cfg_path)])

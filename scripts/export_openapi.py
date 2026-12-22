@@ -11,7 +11,12 @@ from __future__ import annotations
 
 import json
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+
+_load_main = partial(import_module, "app.main")
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / "frontend" / ".tmp-openapi.json"
@@ -20,7 +25,7 @@ DEFAULT_OUT = ROOT / "frontend" / ".tmp-openapi.json"
 def main() -> int:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_OUT
     sys.path.insert(0, str(ROOT / "backend"))
-    from app.main import app
+    app = _load_main().app
 
     out.write_text(json.dumps(app.openapi(), ensure_ascii=False), encoding="utf-8")
     print(f"wrote {out} ({out.stat().st_size} bytes)")

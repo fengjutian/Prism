@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from sqlalchemy import inspect
 from sqlalchemy.engine import make_url
 
 from alembic.autogenerate import compare_metadata
@@ -111,8 +112,6 @@ def _alembic(db_path: Path, *args: str) -> subprocess.CompletedProcess:
 
 def test_migrations_are_up_to_date_and_match_models(client):
     """迁移执行后的库结构必须与 ORM 模型完全一致（防止迁移与模型漂移）。"""
-    from app.models import entities  # noqa: F401
-
     with engine.connect() as connection:
         context = MigrationContext.configure(connection)
         diff = compare_metadata(context, Base.metadata)
@@ -122,8 +121,6 @@ def test_migrations_are_up_to_date_and_match_models(client):
 
 
 def test_expected_tables_exist(client):
-    from sqlalchemy import inspect
-
     tables = set(inspect(engine).get_table_names())
     assert {"agents", "conversations", "messages"} <= tables
 

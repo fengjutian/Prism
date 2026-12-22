@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
+from click.testing import CliRunner
+
 
 def _load_provider_module() -> ModuleType:
     path = Path(__file__).resolve().parents[1] / "plugins" / "hermes" / "prismmemory" / "__init__.py"
@@ -461,8 +463,6 @@ def test_provider_cli_search_and_show_use_active_store(tmp_path: Path, capsys) -
 
 
 def test_installer_copies_provider_and_activates_config(tmp_path: Path) -> None:
-    from click.testing import CliRunner
-
     hermes_home = tmp_path / "home"
     hermes_source = tmp_path / "hermes-agent"
     runner = CliRunner()

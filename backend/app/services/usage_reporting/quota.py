@@ -47,6 +47,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from dataclasses import dataclass
@@ -64,7 +65,7 @@ from app.core.tenancy import current_tenant
 from app.db.result import affected_rows
 from app.db.session import SessionLocal
 from app.models.entities import QuotaLedger, QuotaLimit, QuotaReservation, now_utc
-from app.services.usage_reporting import tokenizer
+from app.services.usage_reporting import quota_redis, tokenizer
 
 logger = logging.getLogger(__name__)
 
@@ -185,8 +186,6 @@ def _redis_enabled() -> bool:
 
 
 def _redis_key(ledger: QuotaLedger) -> str:
-    from app.services.usage_reporting import quota_redis
-
     start = ledger.window_start
     if start.tzinfo is not None:
         start = start.astimezone(UTC).replace(tzinfo=None)
@@ -223,8 +222,6 @@ def _quota_exceeded(quota: EffectiveQuota, used: int) -> AppError:
 def _redis_used(key: str | None, db: Session, ledger: QuotaLedger) -> int:
     if key is not None:
         try:
-            from app.services.usage_reporting import quota_redis
-
             data = quota_redis.read(key)
             return data["consumed_tokens"] + data["reserved_tokens"]
         except Exception:  # noqa: BLE001 - status fallback only
@@ -352,8 +349,6 @@ def reserve(
     redis_key: str | None = None
     redis_allowed: bool | None = None
     if _redis_enabled():
-        from app.services.usage_reporting import quota_redis
-
         try:
             redis_key = _redis_key(ledger)
             redis_allowed = quota_redis.reserve(
@@ -458,8 +453,6 @@ def settle(
         reservation.run_counted = False
     db.flush()
     if _redis_enabled():
-        from app.services.usage_reporting import quota_redis
-
         try:
             quota_redis.settle(
                 _redis_key(ledger),
@@ -498,8 +491,6 @@ def release(db: Session, reservation_id: str, *, expired: bool = False) -> None:
         reservation.run_counted = False
     db.flush()
     if _redis_enabled():
-        from app.services.usage_reporting import quota_redis
-
         try:
             quota_redis.release(
                 _redis_key(ledger),
@@ -546,8 +537,6 @@ def _drain(db: Session) -> int:
                 ledger.consumed_runs += 1
                 ledger.reserved_runs = max(0, ledger.reserved_runs - 1)
             if _redis_enabled():
-                from app.services.usage_reporting import quota_redis
-
                 try:
                     quota_redis.release(
                         _redis_key(ledger),
@@ -582,8 +571,6 @@ def current_status(db: Session, scope: QuotaScope, window_kind: str = "day") -> 
     reserved = ledger.reserved_tokens if ledger is not None else 0
     consumed_runs = ledger.consumed_runs if ledger is not None else 0
     if ledger is not None and _redis_enabled():
-        from app.services.usage_reporting import quota_redis
-
         try:
             data = quota_redis.read(_redis_key(ledger))
             consumed = data["consumed_tokens"]
@@ -609,8 +596,6 @@ def current_status(db: Session, scope: QuotaScope, window_kind: str = "day") -> 
 
 async def reclaim_loop() -> None:
     """后台回收循环：定期释放过期预留。"""
-    import asyncio
-
     interval = max(1.0, settings.quota_reclaim_tick_seconds)
     while True:
         try:

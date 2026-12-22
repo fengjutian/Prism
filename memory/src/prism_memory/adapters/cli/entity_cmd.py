@@ -14,6 +14,7 @@ from typing import Any, get_args
 import click
 
 from prism_memory.adapters.cli.config import get_memory
+from prism_memory.pipeline.lifecycle.dreaming import run_entity_dreaming
 from prism_memory.types import Entity, EntityType
 
 
@@ -126,7 +127,5 @@ def show_cmd(ctx: click.Context, entity_id: str) -> None:
 @click.pass_context
 def dream_cmd(ctx: click.Context, limit: int) -> None:
     """Audit a batch of live atoms. Inspect findings with journal list --action entity_review."""
-    from prism_memory.pipeline.lifecycle.dreaming import run_entity_dreaming
-
     scanned = run_entity_dreaming(get_memory(ctx), limit=limit)
     click.echo(json.dumps({"atoms_scanned": scanned}) if ctx.obj.get("output_json") else f"Reviewed {scanned} atoms.")

@@ -6,6 +6,7 @@ from app.core.security import hash_password
 from app.core.tenancy import DEFAULT_TENANT, reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Membership, User
+from app.services.identity import password_auth
 
 
 def _create_local_admin(username: str = "alice", password: str = "correct-horse-1") -> str:
@@ -59,8 +60,6 @@ def test_password_auth_uses_sqlite_writer_for_stale_heartbeat(client, monkeypatc
     )
     token = login.json()["access_token"]
 
-    from app.services.identity import password_auth
-
     touched: list[str] = []
     monkeypatch.setattr(
         password_auth,
@@ -81,8 +80,6 @@ def test_password_auth_does_not_fail_when_heartbeat_fails(client, monkeypatch):
         json={"username": "alice", "password": "correct-horse-1"},
     )
     token = login.json()["access_token"]
-
-    from app.services.identity import password_auth
 
     def fail_heartbeat(_session_id, _used_at):
         raise RuntimeError("queue unavailable")

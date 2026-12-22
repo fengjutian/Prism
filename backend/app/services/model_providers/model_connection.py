@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.model_providers.registry import get_registry
 
 # 鉴权方式。写死 Bearer 的话 Anthropic 直接 401：
 # 它要的是 `x-api-key` + `anthropic-version`，不是 `Authorization: Bearer`。
@@ -95,8 +96,6 @@ def require_vision_model(model: str, provider_id: str | None = None) -> None:
     """
     supported: bool
     if provider_id:
-        from app.services.model_providers.registry import get_registry
-
         registry = get_registry()
         spec = registry.provider_spec(provider_id)
         if spec is not None and not spec.legacy:
@@ -116,8 +115,6 @@ def require_vision_route(model: str) -> None:
     主模型看不了图、但 fallback 能看时，请求应当放行到网关，由网关挑出
     符合条件的候选；否则网关的候选过滤永远没有机会生效。
     """
-    from app.services.model_providers.registry import get_registry
-
     try:
         registry = get_registry()
         candidates = registry.candidates(model)

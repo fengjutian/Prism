@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from app.db.session import SessionLocal
+from app.models.entities import ToolArtifact
+
 
 def _dev_headers(raw: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {raw}"}
@@ -134,9 +137,6 @@ def test_tool_invocation_results_follow_agent_read_rules(client, make_key, echo_
 
 
 def test_conversation_read_rule_filters_same_agent(client, agent, make_key, allow_echo):
-    from app.db.session import SessionLocal
-    from app.models.entities import ToolArtifact
-
     base = f"/api/v1/agents/{agent['id']}"
     reader = _dev_headers(make_key("developer"))
     allowed, denied = [

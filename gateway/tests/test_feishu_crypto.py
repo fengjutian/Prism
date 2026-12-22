@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 
@@ -27,8 +28,6 @@ def test_encrypt_round_trip_and_decrypt_json():
 
 
 def test_decrypt_rejects_tampered_ciphertext():
-    import base64
-
     sealed = feishu_crypto.encrypt("{}", "encrypt-key")
     raw = bytearray(base64.b64decode(sealed))
     raw[-1] ^= 0xFF

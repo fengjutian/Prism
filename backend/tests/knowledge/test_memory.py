@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+import app.api.v1.knowledge.memory as memory_routes_module
+from app.core.config import settings
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.memory_store.memory import format_memory_block, score, tokens
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
@@ -35,8 +37,6 @@ def _use(monkeypatch, provider) -> None:
 
 def _use_for_distill(monkeypatch, provider) -> None:
     """提炼走的是 memory_routes 里导入的 provider，需要单独打桩。"""
-    import app.api.v1.knowledge.memory as memory_routes_module
-
     monkeypatch.setattr(memory_routes_module, "get_model_provider", lambda: provider)
 
 
@@ -246,8 +246,6 @@ def test_distill_respects_limit(client, agent, conversation, monkeypatch, limit)
     _use_for_distill(monkeypatch, provider)
 
     settings_limit = limit
-    from app.core.config import settings
-
     monkeypatch.setattr(settings, "memory_distill_limit", settings_limit)
 
     body = client.post(f"/api/v1/conversations/{conversation['id']}/memories/distill").json()

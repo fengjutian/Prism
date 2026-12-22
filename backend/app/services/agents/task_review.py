@@ -7,6 +7,7 @@ from collections import Counter
 
 from sqlalchemy import select
 
+import app.services.agents.delivery_checks as _delivery_checks_module
 from app.models.entities import Run, RunEvent, ToolArtifact
 from app.services.artifacts.service import stored_path
 
@@ -70,7 +71,7 @@ def experience(db, run, kind, names):
 
 
 def observe(ctx, call, outcome, recorder):
-    from app.services.agents.delivery_checks import record
+    record = _delivery_checks_module.record
 
     result = outcome.result if isinstance(outcome.result, dict) else {}
     exit_code = result.get("exit_code", result.get("returncode"))
@@ -136,7 +137,7 @@ async def review_turn(db, state, ctx, messages, names):
             hints.append(
                 "以往同类任务的以下工具有失败记录，先核对权限与前置条件：" + ", ".join(history["caution"])
             )
-    from app.services.agents.delivery_checks import guidance
+    guidance = _delivery_checks_module.guidance
 
     hints.extend(guidance(state,ctx,names))
     if data.get("replan"):

@@ -10,12 +10,22 @@ Set TEST_POSTGRES_DSN to override the default connection string:
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import uuid
 from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 import pytest
+
+from prism_memory.core import Memory
+from prism_memory.operations.migration.export import export_namespace
+from prism_memory.types import ActiveEntity, RawEvent
+
+_load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+
 
 try:
     import psycopg
@@ -34,7 +44,7 @@ DSN = os.environ.get("TEST_POSTGRES_DSN", "postgresql://localhost/prism_memory_t
 
 
 def _open_backend(ns: str):
-    from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
     return PostgresMemoryBackend(namespace=ns, dsn=DSN)
 
@@ -329,7 +339,7 @@ class TestLegacySchemaMigration:
     """Old one-schema-per-namespace layouts are auto-copied into shared tables."""
 
     def test_legacy_rows_migrated_and_schema_renamed(self) -> None:
-        from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+        PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
         ns = f"test_{uuid.uuid4().hex[:12]}"
         try:
@@ -406,10 +416,6 @@ class TestAbortedConnectionRecovery:
         assert backend.count_stats()["raw_events"] == 0
 
     def test_writes_recover(self, backend: Any) -> None:
-        from datetime import UTC, datetime
-
-        from prism_memory.types import RawEvent
-
         self._poison(backend)
         backend.save_raw(
             RawEvent(
@@ -429,10 +435,6 @@ class TestAbortedConnectionRecovery:
         """The recovery must not paper over a failure inside a caller's
         transaction block — that block has to see the error and roll back.
         """
-        from datetime import UTC, datetime
-
-        from prism_memory.types import RawEvent
-
         with pytest.raises(psycopg.Error), backend.transaction():
             backend.save_raw(
                 RawEvent(
@@ -461,12 +463,6 @@ class TestExportDoesNotPoisonTheConnection:
     """
 
     def test_writes_still_work_after_an_export(self, backend: Any, tmp_path: Any) -> None:
-        from datetime import UTC, datetime
-
-        from prism_memory.core import Memory
-        from prism_memory.operations.migration.export import export_namespace
-        from prism_memory.types import ActiveEntity, RawEvent
-
         memory = Memory(namespace=backend._ns, backend=backend)
         now = datetime.now(UTC)
         backend.upsert_active_entity(
@@ -491,13 +487,6 @@ class TestExportDoesNotPoisonTheConnection:
         assert backend.get_raw("after-export") is not None
 
     def test_active_entities_reach_the_dump(self, backend: Any, tmp_path: Any) -> None:
-        import json
-        from datetime import UTC, datetime
-
-        from prism_memory.core import Memory
-        from prism_memory.operations.migration.export import export_namespace
-        from prism_memory.types import ActiveEntity
-
         backend.upsert_active_entity(
             ActiveEntity(thread_id="t1", entity_id="e1", last_seen_at=datetime.now(UTC), source="query_mention")
         )
@@ -555,7 +544,7 @@ class TestDeadConnectionRecovery:
 
     def test_search_path_is_restored(self, backend: Any) -> None:
         """Unqualified table names must still resolve on the new connection."""
-        from prism_memory.storage.backends.postgres import SHARED_SCHEMA
+        SHARED_SCHEMA = _load_postgres().SHARED_SCHEMA
 
         self._kill(backend)
         with backend._cursor() as cur:

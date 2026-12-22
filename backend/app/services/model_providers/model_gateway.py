@@ -12,6 +12,8 @@ import logging
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from functools import partial
+from importlib import import_module
 from typing import Any, TypedDict
 
 import httpx
@@ -25,6 +27,9 @@ from app.services.model_providers.model_connection import (
     require_vision_model,
 )
 from app.services.model_providers.protocol_adapter import OPENAI_COMPATIBLE_ADAPTER, ModelProtocolAdapter
+
+_load_ollama_provider = partial(import_module, "app.services.model_providers.ollama_provider")
+
 
 logger = logging.getLogger(__name__)
 
@@ -599,7 +604,7 @@ def get_model_provider() -> ModelProvider:
         return OpenAICompatibleProvider()
     if settings.model_provider == "ollama":
         # 延迟导入：ollama_provider 依赖本模块的消息类型，顶层导入会成环
-        from app.services.model_providers.ollama_provider import OllamaProvider
+        OllamaProvider = _load_ollama_provider().OllamaProvider
 
         return OllamaProvider()
     return MockProvider()

@@ -27,9 +27,10 @@ from prism_memory.adapters.bridge.handlers import (
     ERR_PATH_NOT_FOUND,
     Bridge,
 )
-from prism_memory.adapters.bridge.server import serve
+from prism_memory.adapters.bridge.server import main, serve
 from prism_memory.application.config import MemoryRuntimeConfig
 from prism_memory.application.host_files import HostFilesIndex
+from prism_memory.application.runtime import _strip_think_tags
 from prism_memory.core import Memory
 from prism_memory.types import RawEvent
 
@@ -855,8 +856,6 @@ class TestCapture:
         Regression for RISK-019: real raw_events captured both shapes,
         and the previous paired-only regex let them through.
         """
-        from prism_memory.application.runtime import _strip_think_tags
-
         # Shape 1: streaming dropped the opening <think>, only </think> remains.
         assert _strip_think_tags("</think>\n\n哦，听起来不错 ☕") == "哦，听起来不错 ☕"
         # Shape 2: streaming dropped the closing </think>, opening tag and the
@@ -904,8 +903,6 @@ class TestProbe:
     """`--probe` is the pre-flight check used by setup/doctor."""
 
     def test_probe_reports_env_and_exits_zero_with_fts5(self, capsys: pytest.CaptureFixture[str]) -> None:
-        from prism_memory.adapters.bridge.server import main
-
         # --probe must run without --namespace and without touching a store.
         rc = main(["--probe"])
         out = json.loads(capsys.readouterr().out.strip())

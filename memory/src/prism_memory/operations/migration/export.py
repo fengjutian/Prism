@@ -28,11 +28,18 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO, TypeGuard
 
 from prism_memory.core import Memory
 from prism_memory.operations.migration import EXPORT_TABLES, EXPORT_VERSION
+from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
+from prism_memory.types import ActiveEntity
+
+_load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+
 
 if TYPE_CHECKING:
     from prism_memory.storage.backends.postgres import PostgresMemoryBackend
@@ -144,9 +151,6 @@ def _iter_active_entities(memory: Memory) -> Iterator[Any]:
     every later write in the process failed with ``InFailedSqlTransaction``.
     That also made the dump silently lose this table on Postgres.
     """
-    from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
-    from prism_memory.types import ActiveEntity
-
     backend = memory._backend
     rows: list[Any]
     if isinstance(backend, SqliteMemoryBackend):
@@ -181,7 +185,7 @@ def _iter_active_entities(memory: Memory) -> Iterator[Any]:
 def _is_postgres_backend(backend: Any) -> TypeGuard[PostgresMemoryBackend]:
     """True for ``PostgresMemoryBackend``. False when the extra isn't installed."""
     try:
-        from prism_memory.storage.backends.postgres import PostgresMemoryBackend as _Pg
+        _Pg = _load_postgres().PostgresMemoryBackend
     except ImportError:
         return False
     return isinstance(backend, _Pg)

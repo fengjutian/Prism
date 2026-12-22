@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
-from app.models.entities import Agent, ChannelLink, Conversation
+from app.models.entities import Agent, ChannelLink, Conversation, Run
 from app.services.audit.service import AuditService
 from app.services.conversations import slash as slash_service
 from app.services.conversations.dispatcher import conversation_dispatcher
@@ -191,8 +191,6 @@ async def handle_inbound(
 
 
 def _latest_run_id(db: Session, conversation_id: str) -> str:
-    from app.models.entities import Run
-
     run = db.scalars(
         select(Run).where(Run.conversation_id == conversation_id).order_by(Run.started_at.desc()).limit(1)
     ).first()

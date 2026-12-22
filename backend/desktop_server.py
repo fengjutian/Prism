@@ -15,7 +15,15 @@ import multiprocessing
 import os
 import sys
 import threading
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+
+_load_uvicorn = partial(import_module, "uvicorn")
+_load_main = partial(import_module, "app.main")
+_load_pymupdf = partial(import_module, "pymupdf")
+_load_ocr = partial(import_module, "app.services.knowledge_base.ocr")
+
 
 
 def prepare_data_dir() -> None:
@@ -39,9 +47,9 @@ def prepare_data_dir() -> None:
 def main() -> None:
     multiprocessing.freeze_support()
     if sys.argv[1:] == ["--check-ocr"]:
-        import pymupdf
+        pymupdf = _load_pymupdf()
 
-        from app.services.knowledge_base.ocr import LocalOcrProvider
+        LocalOcrProvider = _load_ocr().LocalOcrProvider
 
         with pymupdf.open() as document:
             document.new_page().insert_text((72, 110), "PRISM DESKTOP", fontsize=30)
@@ -51,9 +59,9 @@ def main() -> None:
         return
     prepare_data_dir()
 
-    import uvicorn
+    uvicorn = _load_uvicorn()
 
-    from app.main import app
+    app = _load_main().app
 
     host = os.environ.get("OAOS_DESKTOP_HOST", "127.0.0.1")
     port = int(os.environ.get("OAOS_DESKTOP_PORT", "18765"))

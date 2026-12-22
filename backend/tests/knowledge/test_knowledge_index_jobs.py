@@ -14,14 +14,17 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import os
 from datetime import timedelta
 
+import httpx
 import pytest
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models.entities import KnowledgeChunk
-from app.services.knowledge_base import index_jobs
+from app.models.entities import IndexJob, KnowledgeChunk, now_utc
+from app.services.knowledge_base import index_jobs, index_worker, parsing, remote_embedding
 from app.services.knowledge_base.index_worker import (
     _requeue_stale_running_jobs,
     drain_index_jobs,
@@ -152,9 +155,6 @@ def test_pending_job_survives_in_the_database(client):
 
 
 def test_worker_startup_recovers_interrupted_job(client):
-    from app.db.session import SessionLocal
-    from app.models.entities import IndexJob, now_utc
-
     base = _create_base(client)
     upload = _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8"))
     assert upload.status_code == 201, upload.text
@@ -191,9 +191,6 @@ def test_worker_startup_recovers_interrupted_job(client):
 
 
 def test_recent_running_job_is_not_stolen_by_another_replica(client):
-    from app.db.session import SessionLocal
-    from app.models.entities import IndexJob, now_utc
-
     base = _create_base(client)
     _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8"))
     job_id = client.get(f"/api/v1/knowledge-bases/{base['id']}/index-jobs").json()["items"][0]["id"]
@@ -216,9 +213,6 @@ def test_already_claimed_job_is_skipped(client):
 
     没有这道闸，两个 worker 会各写一遍块，而知识库的 chunk_count 会被加成两倍。
     """
-    from app.db.session import SessionLocal
-    from app.models.entities import IndexJob
-
     base = _create_base(client)
     document = _upload(client, base["id"], "手册.txt", TEXT.encode("utf-8")).json()
 
@@ -335,8 +329,6 @@ def test_retry_keeps_attempt_count(client, monkeypatch):
 
 
 def test_text_update_keeps_published_index_and_recovers_failed_draft(client, monkeypatch):
-    from app.services.knowledge_base import index_worker
-
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
     old = "Alphaold budget policy."
@@ -385,8 +377,6 @@ def test_text_update_keeps_published_index_and_recovers_failed_draft(client, mon
 
 
 def test_replacement_keeps_published_chunks_until_success_and_retries_same_file(client, monkeypatch):
-    from app.services.knowledge_base import index_worker
-
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
     document = client.post(
@@ -472,8 +462,6 @@ def test_retained_original_tracks_successful_document_version(client, monkeypatc
 
 
 def test_pdf_passages_preserve_page_numbers_after_ocr(client, monkeypatch):
-    from app.services.knowledge_base import index_worker, parsing
-
     def extract(_data):
         raise parsing.NeedsOcrError("missing text", pages=[1, 2], page_texts={0: "Cover text"})
 
@@ -490,8 +478,6 @@ def test_pdf_passages_preserve_page_numbers_after_ocr(client, monkeypatch):
 
 
 def test_pdf_original_preview_preserves_attachment_and_mime_type(client, monkeypatch):
-    from app.services.knowledge_base import index_worker
-
     monkeypatch.setattr(settings, "knowledge_retain_originals", True)
     monkeypatch.setattr(index_worker, "_extract_job_text", lambda *_: "Extracted PDF text.")
     base = _create_base(client)
@@ -506,10 +492,6 @@ def test_pdf_original_preview_preserves_attachment_and_mime_type(client, monkeyp
 
 
 def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monkeypatch):
-    import httpx
-
-    from app.services.knowledge_base import remote_embedding
-
     base = _create_base(client)
     root = f"/api/v1/knowledge-bases/{base['id']}"
     for name, content in [("first", "旧版运维手册"), ("second", "另一份制度")]:
@@ -527,8 +509,6 @@ def test_remote_embedding_search_retrieves_without_lexical_overlap(client, monke
     fail = True
 
     def respond(request):
-        import json
-
         assert request.url.path == "/v1/embeddings"
         assert request.headers["Authorization"] == "Bearer test-key"
         body = json.loads(request.content)
@@ -641,8 +621,6 @@ def test_staging_path_traversal_is_rejected():
 
 def test_referenced_source_is_not_cleaned_up(client):
     """还在队列里等重试的任务，原件不能被「清理孤儿」清掉。"""
-    from app.db.session import SessionLocal
-
     base = _create_base(client)
     _upload(client, base["id"], "broken.xlsx", b"binary")
     _drain()
@@ -656,8 +634,6 @@ def test_referenced_source_is_not_cleaned_up(client):
 
 def test_unreferenced_source_is_cleaned_up(client):
     """任务已经不在库里的原件没有价值，清掉。"""
-    from app.db.session import SessionLocal
-
     index_jobs.stage_source("orphan.txt", b"x")
     root = index_jobs.staging_root()
     assert len(list(root.iterdir())) == 1
@@ -666,8 +642,6 @@ def test_unreferenced_source_is_cleaned_up(client):
         # 直接改文件时间，模拟「放了很久」
         path = next(root.iterdir())
         path.touch()
-        import os
-
         old = path.stat().st_mtime - index_jobs.ORPHAN_SOURCE_TTL_SECONDS - 60
         os.utime(path, (old, old))
         removed = index_jobs.cleanup_orphan_sources(db)

@@ -7,12 +7,17 @@
 
 from __future__ import annotations
 
+import asyncio
+import dataclasses
 import json
 import os
+import subprocess
 import sys
+from datetime import datetime
 
 import pytest
 
+from app.core.errors import AppError
 from app.services.integrations import plugin_market, plugins
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 
@@ -141,8 +146,6 @@ SMOKE_ARGS = {
 
 def _runnable(entry):
     """把清单里的 `python` 换成当前解释器——测试机的 PATH 不保证有 python。"""
-    import dataclasses
-
     spec = plugins.load_plugin_spec(entry.directory)
     assert spec is not None, entry.id
     argv = [sys.executable, *spec.command[1:]] if spec.command[0] == "python" else spec.command
@@ -150,8 +153,6 @@ def _runnable(entry):
 
 
 def _run(entry, arguments, config=None):
-    import asyncio
-
     return asyncio.run(plugins.run_plugin(_runnable(entry), arguments, config=config, timeout=20))
 
 
@@ -190,24 +191,18 @@ def test_http_request_dry_run_does_not_touch_network(entries):
 
 
 def test_http_request_denies_without_allowlist(entries):
-    from app.core.errors import AppError
-
     with pytest.raises(AppError) as excinfo:
         _run(_entry(entries, "http_request"), {"url": "https://example.com"})
     assert "allowed_hosts" in str(excinfo.value)
 
 
 def test_http_request_denies_non_http_scheme(entries):
-    from app.core.errors import AppError
-
     with pytest.raises(AppError) as excinfo:
         _run(_entry(entries, "http_request"), {"url": "file:///etc/passwd"})
     assert "http/https" in str(excinfo.value)
 
 
 def test_http_request_denies_private_network(entries):
-    from app.core.errors import AppError
-
     # 主机在白名单里，但解析到回环地址且没开 allow_private_networks。
     with pytest.raises(AppError) as excinfo:
         _run(
@@ -219,8 +214,6 @@ def test_http_request_denies_private_network(entries):
 
 
 def test_http_request_write_method_needs_switch(entries):
-    from app.core.errors import AppError
-
     with pytest.raises(AppError) as excinfo:
         _run(
             _entry(entries, "http_request"),
@@ -231,8 +224,6 @@ def test_http_request_write_method_needs_switch(entries):
 
 
 def test_chart_card_rejects_mismatched_series(entries):
-    from app.core.errors import AppError
-
     with pytest.raises(AppError) as excinfo:
         _run(
             _entry(entries, "chart_card"),
@@ -257,8 +248,6 @@ def test_chart_card_normalises_payload(entries):
 
 
 def _run_hook(entry, payload):
-    import subprocess
-
     script = entry.directory / "hook.py"
     completed = subprocess.run(
         [sys.executable, str(script)],
@@ -327,8 +316,6 @@ def test_csv_sql_infers_numbers_and_orders(entries):
 
 
 def test_csv_sql_rejects_writes(entries):
-    from app.core.errors import AppError
-
     with pytest.raises(AppError) as excinfo:
         _run(
             _entry(entries, "csv_sql"),
@@ -368,8 +355,6 @@ def test_text_diff_identical(entries):
 
 
 def test_cron_describe_next_runs_are_weekdays_at_nine(entries):
-    from datetime import datetime
-
     result = _run(
         _entry(entries, "cron_describe"),
         {"expression": "0 9 * * 1-5", "count": 3},
@@ -384,8 +369,6 @@ def test_cron_describe_next_runs_are_weekdays_at_nine(entries):
 
 
 def test_cron_describe_rejects_bad_expression(entries):
-    from app.core.errors import AppError
-
     with pytest.raises(AppError) as excinfo:
         _run(_entry(entries, "cron_describe"), {"expression": "0 99 * * *"})
     assert "范围" in str(excinfo.value)
@@ -402,8 +385,6 @@ def test_webhook_send_dry_run_builds_format_payload(entries):
 
 
 def test_webhook_send_rejects_non_http_url(entries):
-    from app.core.errors import AppError
-
     with pytest.raises(AppError) as excinfo:
         _run(
             _entry(entries, "webhook_send"),
@@ -414,8 +395,6 @@ def test_webhook_send_rejects_non_http_url(entries):
 
 
 def test_webhook_send_denies_private_network(entries):
-    from app.core.errors import AppError
-
     with pytest.raises(AppError) as excinfo:
         _run(
             _entry(entries, "webhook_send"),

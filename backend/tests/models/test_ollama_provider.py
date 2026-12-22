@@ -1,5 +1,6 @@
 """Ollama 本地模型适配：NDJSON 流、工具调用、错误映射。"""
 
+import asyncio
 import json
 
 import httpx
@@ -49,8 +50,6 @@ def test_streams_ndjson_text(monkeypatch):
         ]
         return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines).encode())
 
-    import asyncio
-
     text, calls = asyncio.run(_collect(_provider(handler)))
     assert text == "你好，世界"
     assert calls == []
@@ -65,8 +64,6 @@ def test_streams_reasoning_separately_from_text(monkeypatch):
             {"message": {"role": "assistant", "content": "答案"}, "done": True},
         ]
         return httpx.Response(200, content="\n".join(json.dumps(line) for line in lines).encode())
-
-    import asyncio
 
     async def collect_events():
         return [
@@ -95,8 +92,6 @@ def test_parses_tool_calls_with_object_arguments(monkeypatch):
         }
         return httpx.Response(200, content=json.dumps(line).encode())
 
-    import asyncio
-
     text, calls = asyncio.run(_collect(_provider(handler)))
     assert text == ""
     assert len(calls) == 1
@@ -114,8 +109,6 @@ def test_tolerates_non_json_lines(monkeypatch):
         ]
         return httpx.Response(200, content="\n".join(lines).encode())
 
-    import asyncio
-
     text, _ = asyncio.run(_collect(_provider(handler)))
     assert text == "ok"
 
@@ -125,8 +118,6 @@ def test_http_error_is_mapped(monkeypatch):
 
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(404, content=b'{"error":"model not found"}')
-
-    import asyncio
 
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(_provider(handler)))
@@ -140,8 +131,6 @@ def test_connection_error_is_mapped(monkeypatch):
     def handler(_request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")
 
-    import asyncio
-
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(_provider(handler)))
     assert excinfo.value.status_code == 502
@@ -153,8 +142,6 @@ def test_empty_reply_is_rejected(monkeypatch):
 
     def handler(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=json.dumps({"done": True}).encode())
-
-    import asyncio
 
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(_provider(handler)))
@@ -169,8 +156,6 @@ def test_factory_selects_ollama(monkeypatch):
 
 def test_missing_base_url_is_rejected(monkeypatch):
     monkeypatch.setattr(settings, "ollama_base_url", "")
-
-    import asyncio
 
     with pytest.raises(AppError) as excinfo:
         asyncio.run(_collect(_provider(lambda _r: httpx.Response(200))))

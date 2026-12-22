@@ -14,7 +14,10 @@
 
 from __future__ import annotations
 
+import io
+
 import pytest
+from pypdf import PdfReader
 
 from app.core.config import settings
 from app.services.knowledge_base import ocr as ocr_module
@@ -77,10 +80,6 @@ def _mixed_pdf() -> bytes:
 
 
 def test_scanned_pdf_has_no_text_layer():
-    import io
-
-    from pypdf import PdfReader
-
     reader = PdfReader(io.BytesIO(_scanned_pdf()))
     assert reader.pages
     assert "".join(page.extract_text() or "" for page in reader.pages).strip() == ""

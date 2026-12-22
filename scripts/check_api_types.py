@@ -20,7 +20,12 @@ from __future__ import annotations
 
 import re
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+
+_load_main = partial(import_module, "app.main")
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TYPES_TS = ROOT / "frontend" / "src" / "types.ts"
@@ -43,7 +48,7 @@ def load_frontend_interfaces() -> dict[str, list[str]]:
 
 def load_schemas() -> dict:
     sys.path.insert(0, str(ROOT / "backend"))
-    from app.main import app  # 延迟导入：只有本脚本需要后端依赖
+    app = _load_main().app
 
     return app.openapi()["components"]["schemas"]
 

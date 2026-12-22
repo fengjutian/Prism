@@ -33,9 +33,18 @@ import contextlib
 import io
 import logging
 import threading
+from functools import partial
+from importlib import import_module
 from typing import Protocol, runtime_checkable
 
 from app.core.config import settings
+
+_load_pymupdf = partial(import_module, "pymupdf")
+_load_rapidocr = partial(import_module, "rapidocr")
+_load_pytesseract = partial(import_module, "pytesseract")
+_load_image = partial(import_module, "PIL.Image")
+_load_pypdfium2 = partial(import_module, "pypdfium2")
+
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +116,7 @@ class PytesseractOcrProvider:
 
     def ocr(self, filename: str, data: bytes, pages: list[int] | None = None) -> dict[int, str]:
         try:
-            import pytesseract
+            pytesseract = _load_pytesseract()
         except ImportError as exc:  # pragma: no cover - 取决于部署环境
             raise OcrUnavailable(
                 "配置了 pytesseract OCR，但服务端未安装 pytesseract（pip install pytesseract）"
@@ -122,7 +131,7 @@ class PytesseractOcrProvider:
 
     def _ocr_image(self, pytesseract, data: bytes) -> str:
         try:
-            from PIL import Image
+            Image = _load_image()
         except ImportError as exc:  # pragma: no cover - 依赖取决于部署环境
             raise OcrUnavailable("OCR 需要 Pillow（pip install pillow）") from exc
 
@@ -138,7 +147,7 @@ class PytesseractOcrProvider:
 
     def _ocr_pdf(self, pytesseract, data: bytes, pages: list[int] | None) -> dict[int, str]:
         try:
-            import pypdfium2
+            pypdfium2 = _load_pypdfium2()
         except ImportError as exc:
             raise OcrUnavailable(
                 "PDF 识别需要 pypdfium2 渲染页面（pip install pypdfium2）；不装它则只能识别图片"
@@ -196,7 +205,7 @@ class LocalOcrProvider:
 
     def _get_engine(self):
         if self._engine is None:
-            from rapidocr import RapidOCR
+            RapidOCR = _load_rapidocr().RapidOCR
 
             self._engine = RapidOCR()
         return self._engine
@@ -224,7 +233,7 @@ class LocalOcrProvider:
 
     def _ocr_pdf(self, data: bytes, pages: list[int] | None) -> dict[int, str]:
         try:
-            import pymupdf
+            pymupdf = _load_pymupdf()
         except ImportError as exc:
             raise OcrUnavailable("PDF 识别需要 pymupdf 渲染页面（pip install pymupdf）") from exc
 
@@ -264,8 +273,8 @@ class LocalOcrProvider:
 def local_ocr_available() -> bool:
     """本地引擎的依赖是否齐全。"""
     try:
-        import pymupdf  # noqa: F401
-        import rapidocr  # noqa: F401
+        _load_pymupdf()
+        _load_rapidocr()
     except ImportError:
         return False
     return True
@@ -293,7 +302,7 @@ def get_ocr_provider() -> OcrProvider:
         return LocalOcrProvider(max_pages=max_pages)
     if name == "pytesseract":
         try:
-            import pytesseract  # noqa: F401
+            _load_pytesseract()
         except ImportError:
             return DisabledOcrProvider(
                 "配置了 pytesseract OCR，但服务端未安装 pytesseract（pip install pytesseract）"

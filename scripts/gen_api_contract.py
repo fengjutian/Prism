@@ -21,9 +21,14 @@ import json
 import re
 import subprocess
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 
 from check_api_types import load_frontend_interfaces
+
+_load_main = partial(import_module, "app.main")
+
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_TS = ROOT / "frontend" / "src" / "api" / "contract.ts"
@@ -38,7 +43,7 @@ BASELINE_PLACEHOLDER = "TODO: 补充与后端 schema 不一致的原因"
 
 def load_schemas() -> set[str]:
     sys.path.insert(0, str(ROOT / "backend"))
-    from app.main import app
+    app = _load_main().app
 
     return set(app.openapi()["components"]["schemas"])
 

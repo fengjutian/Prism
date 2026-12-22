@@ -18,6 +18,7 @@ from prism_memory.pipeline.promotion import PromotionWorker
 from prism_memory.types import (
     Candidate,
     Entity,
+    RawEvent,
 )
 
 
@@ -27,8 +28,6 @@ def _make_memory() -> Memory:
 
 def _seed_raw(mem: Memory, raw_id: str = "raw-1") -> str:
     """Write a raw event and return its id, for use by the candidate's evidence check."""
-    from prism_memory.types import RawEvent
-
     raw = RawEvent(
         id=raw_id,
         host="test",

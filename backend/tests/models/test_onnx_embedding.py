@@ -28,6 +28,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal
 from app.models.entities import KnowledgeBase
+from app.services.knowledge_base import embeddings as embeddings_module
 from app.services.knowledge_base import onnx_embedding
 from app.services.knowledge_base.embeddings import (
     LocalHashEmbedding,
@@ -240,8 +241,6 @@ def test_unknown_backend_is_reported(monkeypatch):
 
 def test_backend_name_is_read_with_a_fallback():
     """配置字段还没落地时用兜底值，不炸。"""
-    from app.services.knowledge_base import embeddings as embeddings_module
-
     assert embeddings_module.configured_backend() == "local-hash"
 
 

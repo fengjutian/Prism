@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import json
 import logging
 import mimetypes
@@ -12,8 +13,11 @@ import stat
 import zipfile
 from collections.abc import Callable
 from contextlib import ExitStack
+from ctypes import wintypes
+from functools import partial
 from hashlib import sha256
 from html.parser import HTMLParser
+from importlib import import_module
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -25,7 +29,16 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolDefinition
+from app.services.artifacts.service import ArtifactStore, CollectedArtifact
+from app.services.governance.data_egress import check_destination
+from app.services.knowledge_base.ocr import OcrUnavailable, get_ocr_provider
+from app.services.knowledge_base.parsing import NeedsOcrError, extract_text
 from app.services.tooling.workspace import actions as workspace_actions
+from app.workflows.http_node import HttpPolicyError, fetch_http
+
+_load_msvcrt = partial(import_module, "msvcrt")
+_load_windows_relative_create = partial(import_module, "app.services.tooling.workspace.windows_relative_create")
+
 
 logger = logging.getLogger(__name__)
 
@@ -324,10 +337,7 @@ def ensure_local_directory_tool(db: Session) -> None:
 
 
 def _windows_final_path(fd: int) -> str:
-    import ctypes
-    import msvcrt
-    from ctypes import wintypes
-
+    msvcrt = _load_msvcrt()
     # WinDLL / get_osfhandle 只在 Windows 存在；CI 在 linux 上跑 mypy，
     # typeshed 里没有这两个符号，所以就地收窄一次。
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
@@ -359,7 +369,7 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
     access = os.O_RDWR if write else os.O_RDONLY
     if os.name == "nt":
         if create:
-            from app.services.tooling.workspace.windows_relative_create import create_relative_file
+            create_relative_file = _load_windows_relative_create().create_relative_file
 
             return create_relative_file(root.joinpath(*parts[:-1]), parts[-1])
         # Read only after the OS resolves the opened handle. Reject junctions,
@@ -496,7 +506,7 @@ def check_workspace_links(arguments: dict, *, grant_key: str) -> dict:
 def move_local_file(arguments: dict, *, grant_key: str) -> dict:
     if os.name != "nt":
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "此工具当前仅支持 Windows", status_code=422)
-    from app.services.tooling.workspace.windows_relative_create import verified_directory
+    verified_directory = _load_windows_relative_create().verified_directory
 
     source = arguments["path"]
     destination = arguments["destination"]
@@ -629,8 +639,6 @@ def read_local_document(
         )
 
     # 延迟导入：解析依赖 pypdf / python-docx / openpyxl，模块加载时不需要它们。
-    from app.services.knowledge_base.parsing import NeedsOcrError, extract_text
-
     try:
         text = extract_text(relative, data)
     except NeedsOcrError:
@@ -708,8 +716,6 @@ def read_local_bytes(path: str, *, grant_key: str) -> bytes:
 
 def _ocr_text(relative: str, data: bytes) -> tuple[str, str]:
     """OCR 兜底：返回 (文字, 不可用原因)。引擎缺失不是错误，只是没有文字。"""
-    from app.services.knowledge_base.ocr import OcrUnavailable, get_ocr_provider
-
     provider = get_ocr_provider()
     try:
         pages = provider.ocr(relative, data)
@@ -772,8 +778,6 @@ def _persist_local_image(
     invocation_id: str,
 ) -> list[dict]:
     """把本地图片登记成产物，供运行时在下一轮回灌给视觉模型。"""
-    from app.services.artifacts.service import ArtifactStore, CollectedArtifact
-
     try:
         rows = ArtifactStore(db).persist(
             invocation_id=invocation_id,
@@ -819,9 +823,6 @@ def modify_local_file(
 
 
 async def download_local_file(arguments: dict, *, grant_key: str) -> dict:
-    from app.services.governance.data_egress import check_destination
-    from app.workflows.http_node import HttpPolicyError, fetch_http
-
     if not settings.web_fetch_enabled:
         raise AppError(ErrorCode.POLICY_DENIED, "Web fetch is disabled", status_code=403)
     try:
@@ -865,7 +866,7 @@ def make_local_directory(arguments: dict, *, grant_key: str | None = None) -> di
         relative = arguments["path"]
         parts = _file_parts(relative)
         if os.name == "nt":
-            from app.services.tooling.workspace.windows_relative_create import create_relative_file
+            create_relative_file = _load_windows_relative_create().create_relative_file
 
             create_relative_file(root.joinpath(*parts[:-1]), parts[-1], create_directory=True)
         else:
@@ -960,7 +961,7 @@ def remove_checkpoint_file(path: str, *, grant_key: str, expected_text: str) -> 
         return info
 
     if os.name == "nt":
-        from app.services.tooling.workspace.windows_relative_create import delete_verified_file
+        delete_verified_file = _load_windows_relative_create().delete_verified_file
 
         delete_verified_file(root.joinpath(*parts), verify)
         return

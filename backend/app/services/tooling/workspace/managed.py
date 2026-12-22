@@ -6,23 +6,47 @@ import fnmatch
 import hashlib
 import os
 import re
+import stat
 import tempfile
 import threading
 from contextlib import contextmanager
-from functools import lru_cache
+from functools import lru_cache, partial
+from importlib import import_module
+from itertools import islice
 from pathlib import Path, PureWindowsPath
 
 from sqlalchemy import Column, LargeBinary, MetaData, String, Table, create_engine, select
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
-from app.models.entities import Agent, Conversation, Run, Team, ToolDefinition, ToolInvocation
+from app.models.entities import Agent, Conversation, Run, Team, TeamProject, ToolDefinition, ToolInvocation
+from app.services.agents.team_runtime import restore_project, team_profile
+from app.services.artifacts.service import ArtifactStore, CollectedArtifact
+from app.services.governance.policy import PolicyEngine
 from app.services.identity.teams import member_agent_ids
 from app.services.storage.keys import normalize_key
 from app.services.storage.registry import workspace_storage
+from app.services.tooling.builtin.delivery import run_deliver_tool
+from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.isolated_plugin import offline_executor_available
+from app.services.tooling.workspace.actions import run_snapshot
+from app.services.tooling.workspace.directory_tree import _root, _walk_files
+from app.services.tooling.workspace.local_directory import (
+    MAX_BYTES,
+    _directory_snapshot,
+    _file_parts,
+    _open_file,
+    make_local_directory,
+    read_local_bytes,
+)
+
+_load_msvcrt = partial(import_module, "msvcrt")
+_load_fcntl = partial(import_module, "fcntl")
+
 
 LIST, READ, WRITE, RUN = ("workspace.managed_" + op for op in ("list", "read", "write", "run"))
 SEARCH, EDIT, DELIVER = ("workspace.managed_" + op for op in ("search", "edit", "deliver"))
@@ -203,8 +227,6 @@ class ManagedWorkspace:
         if len(body) > LIMIT:
             raise AppError(ErrorCode.VALIDATION_ERROR, "文件超过 256 KiB", status_code=422)
         if self.engine:
-            from sqlalchemy.dialects import postgresql, sqlite
-
             dialect = postgresql if self.backend == "postgresql" else sqlite
             stmt = dialect.insert(_FILES).values(key=key, body=body)
             with self.engine.begin() as conn:
@@ -215,8 +237,6 @@ class ManagedWorkspace:
 
 
 def desktop_binding(db: Session, team: Team) -> dict[str, str]:
-    from app.services.tooling.workspace.local_directory import _directory_snapshot
-
     grants = {}
     roots = set()
     try:
@@ -250,29 +270,12 @@ class DesktopWorkspace:
         self.writable = writable
 
     def paths(self):
-        from itertools import islice
-
-        from app.services.tooling.workspace.directory_tree import _root, _walk_files
-
         return sorted(islice(_walk_files(_root(self.grant), [], None), 501))
 
     def read(self, path):
-        from app.services.tooling.workspace.local_directory import read_local_bytes
-
         return read_local_bytes(_path(path), grant_key=self.grant)
 
     def write(self, path, text):
-        import os
-        import stat
-
-        from app.services.tooling.workspace.local_directory import (
-            MAX_BYTES,
-            _directory_snapshot,
-            _file_parts,
-            _open_file,
-            make_local_directory,
-        )
-
         if not self.writable:
             raise AppError(ErrorCode.POLICY_DENIED, "该成员的工作目录为只读", status_code=403)
         data = text.encode() if isinstance(text, str) else text
@@ -378,12 +381,12 @@ def file_lock(path):
     folder.mkdir(parents=True, exist_ok=True)
     with _locks[slot], (folder / str(slot)).open("a+b") as handle:
         if os.name == "nt":
-            import msvcrt
+            msvcrt = _load_msvcrt()
 
             handle.seek(0)
             msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
         else:
-            import fcntl
+            fcntl = _load_fcntl()
 
             fcntl.flock(handle, fcntl.LOCK_EX)
         yield
@@ -391,8 +394,6 @@ def file_lock(path):
 
 def file_revision(workspace, path):
     if isinstance(workspace, DesktopWorkspace):
-        from app.services.tooling.workspace.local_directory import _directory_snapshot, _file_parts
-
         root, _ = _directory_snapshot(grant_key=workspace.grant)
         if not root.joinpath(*_file_parts(_path(path))).exists():
             return "missing"
@@ -427,9 +428,6 @@ def workspace_edit(workspace, name, args):
 
 
 def workspace_delivery(db, run_id, invocation_id, path, body):
-    from app.services.artifacts.service import ArtifactStore, CollectedArtifact
-    from app.services.tooling.builtin.delivery import run_deliver_tool
-
     with tempfile.TemporaryDirectory() as directory:
         filename = Path(_path(path)).name
         source = Path(directory) / filename
@@ -446,9 +444,6 @@ def workspace_delivery(db, run_id, invocation_id, path, body):
 
 
 def check_output_access(db, run_id, offered):
-    from app.services.governance.policy import PolicyEngine
-    from app.services.tooling.core.registry import ToolRegistry
-
     run = db.get(Run, run_id)
     agent = db.get(Agent, run.agent_id)
     tool = ToolRegistry(db).get_enabled(WRITE)
@@ -469,8 +464,6 @@ def check_output_access(db, run_id, offered):
 async def managed_action(
     scope, name: str, args: dict, *, db=None, run_id=None, invocation_id=None, offered=None
 ) -> dict:
-    from app.services.tooling.workspace.actions import run_snapshot
-
     workspace = await asyncio.to_thread(ManagedWorkspace, scope) if isinstance(scope, str) else scope
     result = {"backend": workspace.backend}
     if name == LIST:
@@ -533,9 +526,6 @@ async def managed_action(
         files[path] = body
     project = None
     if db is not None and run_id and isinstance(scope, str):
-        from app.models.entities import TeamProject
-        from app.services.agents.team_runtime import restore_project, team_profile
-
         root, conversation = workspace_context(db, db.get(Run, run_id))
         project = db.get(TeamProject, conversation.id)
         if project:
@@ -547,8 +537,6 @@ async def managed_action(
                 raise AppError(ErrorCode.VALIDATION_ERROR, "合并后的项目超过 32 MiB", status_code=422)
     execution = await run_snapshot(files, args["script"], output=output, persistent=project is not None)
     if project and "_project" in execution:
-        from sqlalchemy.orm.exc import StaleDataError
-
         version = project.revision
         db.expire_all()
         check_output_access(db, run_id, offered)

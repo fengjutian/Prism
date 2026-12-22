@@ -10,6 +10,8 @@ from app.core.request_context import principal_var
 from app.core.tenancy import current_tenant
 from app.models.entities import KnowledgeBase, KnowledgeChunk, KnowledgeDocument, Run, RunEvent
 from app.models.grounding_records import SourceLink
+from app.services.governance import abac
+from app.services.knowledge_base.knowledge import agent_allowed
 
 
 def digest(text):
@@ -78,9 +80,6 @@ def bind_sources(db, state):
 
 
 def current_sources(db, refs, agent_id):
-    from app.services.governance import abac
-    from app.services.knowledge_base.knowledge import agent_allowed
-
     principal = principal_var.get()
     for ref in refs:
         if reference(db, ref) != ref:

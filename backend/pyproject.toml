@@ -5,7 +5,7 @@ src = ["."]
 extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "C4", "SIM"]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM", "PLC0415"]
 ignore = [
     "B008", # FastAPI 的 Depends()/Query() 就是要在默认值里调用
 ]

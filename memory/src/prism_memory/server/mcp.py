@@ -20,6 +20,7 @@ from prism_memory.domain.capture import capture_event_key
 from prism_memory.domain.codex_review import POLICY as CODEX_REVIEW_POLICY
 from prism_memory.domain.raw_search import raw_search_text
 from prism_memory.server.registry import SpaceRegistry
+from prism_memory.service import MemoryService
 from prism_memory.types import CodexFact
 
 _current_space: ContextVar[str] = ContextVar("prism_memory_space", default="")
@@ -123,8 +124,6 @@ def build_mcp(registry: SpaceRegistry) -> FastMCP:
             metadata["supersedes"] = supersedes
 
         def _run(memory: Any) -> dict[str, Any]:
-            from prism_memory.service import MemoryService
-
             node = MemoryService(memory).save(content, topic=topic, metadata=metadata)
             return {"node_id": node.id, "content": node.content, "source": source}
 

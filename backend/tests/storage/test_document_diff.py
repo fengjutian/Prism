@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+from zipfile import BadZipFile
 
 import docx
 import pytest
@@ -68,7 +69,5 @@ def test_section_diff_reports_added_and_removed_sections():
 
 
 def test_section_diff_rejects_broken_document():
-    from zipfile import BadZipFile
-
     with pytest.raises(BadZipFile):
         section_diff(b"not a docx", b"also not a docx")

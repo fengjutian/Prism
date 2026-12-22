@@ -23,10 +23,12 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from app.core.security import hash_api_key
 from app.core.tenancy import reset_tenant, set_tenant
-from app.db.session import SessionLocal
-from app.models.entities import ApiKey, Preference, User
+from app.db.session import Base, SessionLocal
+from app.models.entities import ApiKey, Preference, TenantScoped, User
 from app.services.identity.api_keys import ApiKeyService
 from app.services.identity.preferences import PreferenceService
 from app.services.identity.tenants import ensure_tenant_exists
@@ -349,9 +351,6 @@ def test_admin_can_rebind_key_cross_tenant(client, platform_admin_key, tenant_ke
 
 def test_user_model_is_tenant_scoped():
     """`User` 必须继承 TenantScoped——否则 ORM 的租户过滤管不到它。"""
-    from app.db.session import Base
-    from app.models.entities import TenantScoped
-
     assert issubclass(User, TenantScoped)
     assert "tenant_id" in User.__table__.columns
     # 所有映射类都得有 tenant_id（除 Tenant）
@@ -503,8 +502,5 @@ def test_migration_is_idempotent_on_repeated_upgrade(tmp_path):
         version = conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
         # head 从 alembic 脚本目录动态取，不写死 revision——
         # 写死的话每加一个迁移这条用例就红一次。
-        from alembic.config import Config
-        from alembic.script import ScriptDirectory
-
         script = ScriptDirectory.from_config(Config(str(Path(__file__).resolve().parents[2] / "alembic.ini")))
         assert version in script.get_heads()

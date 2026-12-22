@@ -11,8 +11,18 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+_load_session = partial(import_module, "app.db.session")
+_load_runner = partial(import_module, "app.evals.runner")
+_load_main = partial(import_module, "app.main")
+_load_api_keys = partial(import_module, "app.services.identity.api_keys")
+
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,12 +38,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--quiet", action="store_true", help="只输出结论")
     args = parser.parse_args(argv)
 
-    from fastapi.testclient import TestClient
-
-    from app.db.session import SessionLocal
-    from app.evals.runner import load_suite, run_suite
-    from app.main import app
-    from app.services.identity.api_keys import ApiKeyService
+    SessionLocal = _load_session().SessionLocal
+    load_suite = _load_runner().load_suite
+    run_suite = _load_runner().run_suite
+    app = _load_main().app
+    ApiKeyService = _load_api_keys().ApiKeyService
 
     suites = [load_suite(path) for path in args.suite]
 

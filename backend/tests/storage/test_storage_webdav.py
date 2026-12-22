@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+import app.services.storage.webdav as webdav_module
 from app.core.config import settings
 from app.core.errors import AppError
 from app.services.storage import (
@@ -312,8 +313,6 @@ def test_default_cache_dir_follows_artifact_dir(
 
 def test_timeout_constant_is_not_shared_with_mcp():
     """超时是模块自己的常量：不能偷偷复用 MCP 的调用预算。"""
-    import app.services.storage.webdav as webdav_module
-
     source = Path(webdav_module.__file__).read_text(encoding="utf-8")
     assert "settings.mcp_timeout_seconds" not in source
     assert webdav_module._WEBDAV_TIMEOUT_SECONDS == 30.0

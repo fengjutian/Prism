@@ -19,10 +19,15 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, cast
 
 from prism_memory import Memory, MemoryService
+from prism_memory.operations.migration.portable import SourceInfo, adopt, pack
+from prism_memory.pipeline.lifecycle.consolidate import run_consolidation
 from prism_memory.types import AtomCard
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -30,6 +35,12 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.entities import Agent, MemoryAnnotation
 from app.services.governance import sensitivity
+from app.services.grounding.authority import blocked_sessions
+from app.services.memory_store.llm import GatewayLLMClient
+from app.services.memory_store.vector_index import backfill_memory_vectors, build_memory_vector
+
+_load_memory = partial(import_module, "app.services.memory_store.memory")
+
 
 logger = logging.getLogger(__name__)
 
@@ -105,8 +116,6 @@ def backend_spec(tenant_id: str) -> tuple[str, dict[str, Any]]:
 def _memory_vector(tenant_id: str, namespace: str):
     if not getattr(settings, "memory_vector_enabled", False):
         return None, None
-    from app.services.memory_store.vector_index import build_memory_vector
-
     built = build_memory_vector(tenant_id=tenant_id, namespace=namespace)
     return built if built is not None else (None, None)
 
@@ -295,8 +304,6 @@ class LibraryStore:
                 result = MemoryService(memory).recall(query, limit=max(limit * 2, 8))
                 snippets = [s for s in result.snippets if getattr(s, "layer", "atom") == "atom"]
                 annotations = self._annotations([s.source_id for s in snippets])
-                from app.services.grounding.authority import blocked_sessions
-
                 provenance: dict[str,set[str]]={}
                 for snippet in snippets:
                     annotation=annotations.get(snippet.source_id)
@@ -408,8 +415,6 @@ class LibraryStore:
 
         默认只跑规则判定（高 Jaccard），不调用模型；LLM 灰区确认留给上游 CLI。
         """
-        from prism_memory.pipeline.lifecycle.consolidate import run_consolidation
-
         totals = {
             "dry_run": dry_run,
             "entities_scanned": 0,
@@ -430,8 +435,6 @@ class LibraryStore:
 
     def backfill_vectors(self, *, agent_id: str | None = None) -> int:
         """把已有原子补写进向量索引（开启 MEMORY_VECTOR_ENABLED 后的一次性回填）。"""
-        from app.services.memory_store.vector_index import backfill_memory_vectors
-
         total = 0
         for scope in self._scopes(agent_id):
             with open_memory(self.tenant_id, scope) as memory:
@@ -547,8 +550,6 @@ class LibraryStore:
 
     def reconcile(self, *, agent_id: str, documents: dict[str, str], model: str) -> dict[str, Any]:
         """语义对账：冲突的旧原子软失效并生成替换候选；不确定就不动。"""
-        from app.services.memory_store.llm import GatewayLLMClient
-
         client = GatewayLLMClient(self.db, tenant_id=self.tenant_id, agent_id=agent_id, model=model)
         with open_memory(self.tenant_id, agent_id) as memory:
             service = MemoryService(memory, llm=client)
@@ -622,10 +623,6 @@ class LibraryStore:
 
     def pack_agent(self, agent_id: str) -> bytes:
         """把一个 Agent 命名空间打成 .hmpkg；SQLite 后端才有文件可打。"""
-        from tempfile import TemporaryDirectory
-
-        from prism_memory.operations.migration.portable import SourceInfo, pack
-
         kind, config = backend_spec(self.tenant_id)
         if kind != "sqlite":
             raise NotImplementedError("hmpkg 迁移目前只支持 SQLite 后端")
@@ -641,10 +638,6 @@ class LibraryStore:
 
     def adopt_package(self, agent_id: str, data: bytes, *, on_conflict: str = "skip") -> dict[str, Any]:
         """把 .hmpkg 导入到目标 Agent 的命名空间；冲突条目默认跳过。"""
-        from tempfile import TemporaryDirectory
-
-        from prism_memory.operations.migration.portable import adopt
-
         kind, config = backend_spec(self.tenant_id)
         if kind != "sqlite":
             raise NotImplementedError("hmpkg 迁移目前只支持 SQLite 后端")
@@ -672,7 +665,9 @@ class LibraryStore:
         判定用宿主自己的分词/打分（``memory.py``），因为「该不该拦住」是产品规则，
         不是库的召回算法。
         """
-        from app.services.memory_store.memory import MEMORY_REVIEW_THRESHOLD, score, tokens
+        MEMORY_REVIEW_THRESHOLD = _load_memory().MEMORY_REVIEW_THRESHOLD
+        score = _load_memory().score
+        tokens = _load_memory().tokens
 
         manual = tokens(str(policy.get("profile") or "") + "\n" + str(policy.get("instructions") or ""))
         if not manual:

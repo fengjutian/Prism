@@ -7,12 +7,13 @@
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
-from app.models.entities import Run, ToolArtifact, ToolInvocation, now_utc
+from app.models.entities import Run, ToolArtifact, ToolDefinition, ToolInvocation, now_utc
 from app.services.tooling.builtin.delivery import (
     DELIVER_TOOL,
     FILES_TOOL,
@@ -128,10 +129,6 @@ def test_deliver_rejects_unknown_artifact(client):
 
 
 def test_deliver_tool_registers_once(client):
-    from sqlalchemy import select
-
-    from app.models.entities import ToolDefinition
-
     with SessionLocal() as db:
         ensure_deliver_tool(db)
         db.commit()

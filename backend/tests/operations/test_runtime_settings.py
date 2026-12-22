@@ -448,8 +448,6 @@ def test_settings_proxy_recomputes_derived_values(client, runtime_settings_enabl
 
 def test_settings_proxy_survives_a_broken_read_layer(client, runtime_settings_enabled, monkeypatch):
     """读取层不可用时退回默认值：配置读不到不该把请求带崩。"""
-    from app.core import runtime_config
-
     def boom(*args, **kwargs):
         raise RuntimeError("db is gone")
 

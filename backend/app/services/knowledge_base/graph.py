@@ -28,7 +28,8 @@ from app.models.knowledge import (
     KnowledgeGraphRelation,
 )
 from app.services.governance import abac, sensitivity
-from app.services.knowledge_base import graph_aliases
+from app.services.knowledge_base import graph_aliases, graph_reports
+from app.services.knowledge_base.embeddings import cosine, get_embedding_provider
 
 logger = logging.getLogger(__name__)
 
@@ -128,8 +129,6 @@ def _vector_seed_keys(
     if not settings.knowledge_graph_vector_linking_enabled:
         return []
     try:
-        from app.services.knowledge_base.embeddings import cosine, get_embedding_provider
-
         candidates = [
             (row.name_key, row.name or row.name_key)
             for row in rows
@@ -617,8 +616,6 @@ def graph_search(
 
     communities: list[dict[str, Any]] = []
     if include_communities:
-        from app.services.knowledge_base import graph_reports
-
         communities = graph_reports.search_communities(
             db,
             base_id,

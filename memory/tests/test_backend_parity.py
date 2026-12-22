@@ -19,24 +19,54 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sqlite3
 import threading
 import uuid
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import Any
 
 import pytest
+from langgraph.checkpoint.base import empty_checkpoint
+from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.types import Command, interrupt
 
+from prism_memory import Memory as _prism_memory_Memory
+from prism_memory import MemoryService
+from prism_memory.adapters.bridge.handlers import Bridge
+from prism_memory.application.dashboard_data import get_atom, list_atoms, promote_candidate, stats_atom_kinds
+from prism_memory.application.host_files import HostFilesIndex
+from prism_memory.application.runtime import MemoryRuntime
 from prism_memory.core import Memory
 from prism_memory.domain.alias import normalize_alias
+from prism_memory.domain.retention import MANUAL_DOCUMENTS_META_KEY, manual_documents_revision
+from prism_memory.operations.retention import audit_runtime_errors, manual_document_review_status
+from prism_memory.pipeline.extractor import CandidateExtractor
+from prism_memory.pipeline.lifecycle import run_gc
+from prism_memory.pipeline.lifecycle.dreaming import run_entity_dreaming
+from prism_memory.pipeline.lifecycle.maintenance import run_idle_maintenance
+from prism_memory.pipeline.page import regenerate_page
+from prism_memory.pipeline.promotion import PromotionWorker
+from prism_memory.pipeline.promotion.checks import check_entity
+from prism_memory.pipeline.promotion.fallback import run_fallback_pass
+from prism_memory.pipeline.recall import multi_source, recall_for_prompt
+from prism_memory.pipeline.recall.cache import RecallCache
+from prism_memory.pipeline.recall.timeout import Stopwatch
+from prism_memory.ports.llm._protocol import LLMClientError
+from prism_memory.ports.llm.mock import MockLLMClient
+from prism_memory.storage.backends import MemoryBackend
 from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
 from prism_memory.types import (
     ActiveEntity,
     Alias,
     AtomCard,
     Candidate,
+    CodexFact,
     DigestRecord,
     Entity,
     EntityPage,
@@ -46,15 +76,17 @@ from prism_memory.types import (
     RawEvent,
 )
 
+_load_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+_load_psycopg = partial(import_module, "psycopg")
+
+
 PG_DSN = os.environ.get("TEST_POSTGRES_DSN", "postgresql://localhost/prism_memory_test")
 
 
 class TestManualMemoryKind:
     @pytest.mark.parametrize("kind", ["Fact", "Preference", "Decision", "Task"])
     def test_save_preserves_kind_evidence_and_dashboard(self, backend: Any, kind: Any) -> None:
-        from prism_memory import Memory, MemoryService
-        from prism_memory.application.dashboard_data import get_atom, list_atoms, stats_atom_kinds
-
+        Memory = _prism_memory_Memory
         class NoModel:
             def call_llm(self, *args: Any, **kwargs: Any) -> str:
                 pytest.fail("Explicit classification must not call a model")
@@ -87,7 +119,7 @@ class TestManualMemoryKind:
 
     @pytest.mark.parametrize("kind", ["unknown", "ConflictCandidate", "User", ""])
     def test_invalid_kind_leaves_no_partial_writes(self, backend: Any, kind: Any) -> None:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="manual_kind", backend=backend)
         scheduled: list[bool] = []
@@ -102,7 +134,7 @@ class TestManualMemoryKind:
         assert scheduled == []
 
     def test_legacy_store_and_save_default_to_fact(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="manual_kind", backend=backend)
         memory.store("An existing caller uses store")
@@ -110,7 +142,7 @@ class TestManualMemoryKind:
         assert [c.candidate_type for c in memory.list_candidates()] == ["Fact", "Fact"]
 
     def test_new_kind_does_not_reclassify_existing_manual_facts(self, backend: Any) -> None:
-        from prism_memory import Memory
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="manual_kind", backend=backend)
         old = memory.store("The user prefers Chinese replies", topic="preferences")
@@ -122,7 +154,7 @@ class TestManualMemoryKind:
         assert new_atom.entity_id == old_atom.entity_id
 
     def test_failed_classified_write_rolls_back_evidence(self, backend: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-        from prism_memory import Memory
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="manual_kind", backend=backend)
 
@@ -141,7 +173,7 @@ class TestAtomOnlyRecall:
     """Automatic injection is atom-only; explicit search retains evidence."""
 
     def test_raw_is_searchable_but_never_automatically_injected(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="atom_only", backend=backend)
         raw = memory.add_raw(
@@ -158,7 +190,7 @@ class TestAtomOnlyRecall:
         assert hits[0]["layer"] == "raw"
 
     def test_automatic_recall_keeps_atom_without_raw_topup(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="atom_only", backend=backend)
         memory.store("The user prefers darkmode for the editor.", topic="preferences")
@@ -168,7 +200,7 @@ class TestAtomOnlyRecall:
         assert all(snippet.layer == "atom" for snippet in result.snippets)
 
     def test_page_without_atom_is_not_an_automatic_fallback(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="atom_only", backend=backend)
         entity = _make_entity(canonical_name="Atlas")
@@ -188,10 +220,7 @@ class TestAtomOnlyRecall:
 
     @pytest.mark.parametrize("tool_first", [True, False])
     def test_cache_separates_automatic_and_explicit_sources(self, backend: Any, tool_first: bool) -> None:
-        from prism_memory import Memory
-        from prism_memory.pipeline.recall import recall_for_prompt
-        from prism_memory.pipeline.recall.cache import RecallCache
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="atom_only", backend=backend)
         memory.store("The user prefers darkmode for the editor.", topic="preferences")
         memory.add_raw("A casual darkmode chat ended with thanks.", event_type="user_message", session_id="old")
@@ -205,10 +234,7 @@ class TestAtomOnlyRecall:
         assert cache.stats()["size"] == 2
 
     def test_bridge_auto_mode_preserves_explicit_tool_search(self, backend: Any, tmp_path: Path) -> None:
-        from prism_memory import Memory
-        from prism_memory.adapters.bridge.handlers import Bridge
-        from prism_memory.application.host_files import HostFilesIndex
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="atom_only", backend=backend)
         memory.add_raw("A casual darkmode chat ended with thanks.", event_type="user_message")
         (tmp_path / "MEMORY.md").write_text("A darkmode host-file discussion.", encoding="utf-8")
@@ -273,7 +299,7 @@ class TestHarnessManualReview:
 
     @pytest.fixture
     def stack(self, backend: Any) -> Iterator[Any]:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         harness = pytest.importorskip("octop_harness.middleware.memory")
         memory = Memory(namespace="harness_review", backend=backend)
@@ -362,8 +388,6 @@ class TestManualDocumentAuditUpgradeParity:
 
     @staticmethod
     def legacy_record(memory: Any, documents: dict[str, str], status: str) -> str:
-        from prism_memory.domain.retention import MANUAL_DOCUMENTS_META_KEY, manual_documents_revision
-
         checked = {atom.id: hashlib.sha256(atom.assertion.encode()).hexdigest() for atom in memory.list_atoms()}
         record = json.dumps(
             {
@@ -378,10 +402,7 @@ class TestManualDocumentAuditUpgradeParity:
 
     @pytest.mark.parametrize("status", ["uncertain", "complete"])
     def test_legacy_progress_is_read_as_pending_without_modifying_metadata(self, backend: Any, status: str) -> None:
-        from prism_memory import Memory
-        from prism_memory.domain.retention import MANUAL_DOCUMENTS_META_KEY
-        from prism_memory.operations.retention import manual_document_review_status
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="audit_upgrade", backend=backend)
         memory.store("Project Delta keeps daily backups.")
         documents = {"USER.md": "Owner notes.", "MEMORY.md": ""}
@@ -395,9 +416,7 @@ class TestManualDocumentAuditUpgradeParity:
 
     @pytest.mark.parametrize("status", ["uncertain", "complete"])
     def test_legacy_progress_is_reaudited_once_in_bounded_batches(self, backend: Any, status: str) -> None:
-        from prism_memory import Memory, MemoryService
-        from prism_memory.operations.retention import manual_document_review_status
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="audit_upgrade", backend=backend)
         for number in range(3):
             memory.store(f"Project {number} keeps daily backups.")
@@ -420,7 +439,7 @@ class TestManualDocumentAuditUpgradeParity:
         assert manual_document_review_status(memory, documents)["uncertain"] == 3
 
     def test_reaudited_confirmed_state_does_not_repeat_the_model_call(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="audit_upgrade", backend=backend)
         memory.store("Project Delta keeps daily backups.")
@@ -437,9 +456,7 @@ class TestManualDocumentAuditUpgradeParity:
         assert model.calls == 1
 
     def test_empty_legacy_store_does_not_require_a_model(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
-        from prism_memory.operations.retention import manual_document_review_status
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="audit_upgrade", backend=backend)
         memory.store("Project Delta keeps daily backups.")
         documents = {"USER.md": "Owner notes.", "MEMORY.md": ""}
@@ -473,10 +490,7 @@ class TestManualDocumentGovernanceParity:
             )
 
     def test_conflict_candidate_deprecation_evidence_and_recall(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
-        from prism_memory.application.dashboard_data import promote_candidate
-        from prism_memory.pipeline.recall import recall_for_prompt
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="manual_parity", backend=backend)
         memory.store("The user prefers English replies.")
         old = memory.list_atoms()[0]
@@ -495,7 +509,7 @@ class TestManualDocumentGovernanceParity:
 
     @pytest.mark.parametrize("filename", ["USER.md", "MEMORY.md"])
     def test_duplicate_uses_session_snapshot_without_deleting_atom(self, backend: Any, filename: str) -> None:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="manual_parity", backend=backend)
         memory.store("Aurora uses PostgreSQL.")
@@ -507,9 +521,7 @@ class TestManualDocumentGovernanceParity:
         assert len(memory.list_atoms()) == 1
 
     def test_quarantine_rolls_back_on_failure(self, backend: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-        from prism_memory import Memory, MemoryService
-        from prism_memory.domain.retention import MANUAL_DOCUMENTS_META_KEY
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="manual_parity", backend=backend)
         memory.store("The user prefers English replies.")
         raw_ids = {event.id for event in memory.list_raw()}
@@ -533,9 +545,7 @@ class TestRuntimeErrorRetentionParity:
 
     @pytest.mark.parametrize("origin", ["unmarked", "missing", "mixed"])
     def test_unknown_origin_is_review_only_and_never_retired(self, backend: Any, origin: str) -> None:
-        from prism_memory import Memory
-        from prism_memory.operations.retention import audit_runtime_errors
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="retention", backend=backend)
         marker = {"octop_runtime_error": True} if origin == "mixed" else {}
         backend.save_raw(_make_raw(event_type="assistant_message", payload=marker, content=self.FAILURE))
@@ -559,10 +569,7 @@ class TestRuntimeErrorRetentionParity:
             assert not memory.list_journal(action="deprecate")
 
     def test_capture_and_marked_raw_recall(self, backend: Any) -> None:
-        from prism_memory import Memory
-        from prism_memory.application.runtime import MemoryRuntime
-        from prism_memory.pipeline.recall import recall_for_prompt
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="retention", backend=backend)
         runtime = MemoryRuntime(memory, config={"capture": {"min_message_chars": 0}})
         result = runtime.capture(
@@ -591,10 +598,7 @@ class TestRuntimeErrorRetentionParity:
 
     @pytest.mark.parametrize("protection", ["none", "user_source", "manual", "approved", "lesson", "edited", "missing"])
     def test_audit_preview_soft_retirement_and_protections(self, backend: Any, protection: str) -> None:
-        from prism_memory import Memory
-        from prism_memory.operations.retention import audit_runtime_errors
-        from prism_memory.pipeline.recall import recall_for_prompt
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="retention", backend=backend)
         backend.save_raw(
             _make_raw(
@@ -663,9 +667,7 @@ class TestRuntimeErrorRetentionParity:
             assert memory.list_journal(action="deprecate")[0].actor == "rule"
 
     def test_pending_error_rejected_but_manual_save_stays(self, backend: Any) -> None:
-        from prism_memory import Memory
-        from prism_memory.operations.retention import audit_runtime_errors
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="retention", backend=backend)
         backend.save_raw(
             _make_raw(
@@ -682,7 +684,7 @@ class TestRuntimeErrorRetentionParity:
         assert memory.get_atom(manual.atom_id).deprecated_at is None
 
     def test_promotion_cannot_bypass_runtime_error_gate(self, backend: Any) -> None:
-        from prism_memory import Memory
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="retention", backend=backend)
         backend.save_raw(
@@ -697,9 +699,7 @@ class TestRuntimeErrorRetentionParity:
         assert not memory.list_atoms()
 
     def test_audit_rolls_back_if_a_decision_cannot_be_journaled(self, backend: Any, monkeypatch: Any) -> None:
-        from prism_memory import Memory
-        from prism_memory.operations.retention import audit_runtime_errors
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="retention", backend=backend)
         backend.save_raw(
             _make_raw(
@@ -735,10 +735,6 @@ def _now() -> datetime:
 
 def test_checkpoint_stable_fields_keep_historical_values(backend: Any) -> None:
     """SQLite's new encoding and the unchanged Postgres saver expose the same state."""
-    from langgraph.checkpoint.base import empty_checkpoint
-
-    from prism_memory.core import Memory
-
     memory = Memory(namespace="checkpoint_parity", backend=backend)
     thread = f"parity-stable-{uuid.uuid4().hex}"
     config: Any = {"configurable": {"thread_id": thread, "checkpoint_ns": ""}}
@@ -774,11 +770,6 @@ def test_checkpoint_stable_fields_keep_historical_values(backend: Any) -> None:
 
 @pytest.mark.asyncio
 async def test_checkpoint_resume_after_reopen_keeps_completed_work(backend: Any) -> None:
-    from langgraph.graph import END, START, MessagesState, StateGraph
-    from langgraph.types import Command, interrupt
-
-    from prism_memory.core import Memory
-
     memory = Memory(namespace="resume_parity", backend=backend)
     reopened = None
     completed: list[str] = []
@@ -836,7 +827,7 @@ def backend(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Any]:
         return
 
     request.getfixturevalue("postgres_dsn")
-    from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
     ns = f"parity_{uuid.uuid4().hex[:12]}"
     be = PostgresMemoryBackend(namespace=ns, dsn=PG_DSN)
@@ -849,8 +840,6 @@ def backend(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Any]:
 
 
 def test_capture_receipts_bootstrap_legacy_and_roll_back(backend: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    from dataclasses import replace
-
     memory = Memory(namespace=backend._ns, backend=backend)
     legacy = memory.add_raw(
         "An existing source message.",
@@ -886,8 +875,7 @@ def test_capture_receipts_bootstrap_legacy_and_roll_back(backend: Any, monkeypat
 
 
 def test_capture_receipts_race_across_connections(backend: Any) -> None:
-    from prism_memory.application.runtime import MemoryRuntime
-    from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
     peer = (
         SqliteMemoryBackend(backend._ns, backend._db_path)
@@ -923,10 +911,8 @@ def test_capture_receipts_race_across_connections(backend: Any) -> None:
 def _expect_duplicate(backend: Any) -> type[BaseException]:
     """The error a strict re-insert raises on this backend."""
     if isinstance(backend, SqliteMemoryBackend):
-        import sqlite3
-
         return sqlite3.IntegrityError
-    import psycopg
+    psycopg = _load_psycopg()
 
     return psycopg.errors.UniqueViolation
 
@@ -962,8 +948,6 @@ def _make_raw(**overrides: Any) -> RawEvent:
 @pytest.mark.parametrize("rollback", [False, True])
 def test_threaded_writes_keep_independent_transaction_boundaries(backend: Any, rollback: bool) -> None:
     """A second thread must not commit or roll back the first thread's writes."""
-    from concurrent.futures import ThreadPoolExecutor
-
     entered, release, other_started, other_done = (threading.Event() for _ in range(4))
 
     class Rollback(Exception):
@@ -1002,8 +986,6 @@ def test_threaded_writes_keep_independent_transaction_boundaries(backend: Any, r
 
 
 def test_failed_standalone_write_does_not_pin_an_aborted_transaction(backend: Any) -> None:
-    from concurrent.futures import ThreadPoolExecutor
-
     backend.save_raw(_make_raw(id="existing"))
     with pytest.raises(_expect_duplicate(backend)):
         backend.save_raw(_make_raw(id="existing"))
@@ -1213,7 +1195,7 @@ class TestRawEventParity:
         assert {e.id for e in backend.search_raw("kubernetes")} == {"hit"}
 
     def test_raw_image_search_indexes_and_ranks_only_caption_text(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         image = json.dumps(
             {
@@ -1590,14 +1572,12 @@ class TestPageRegenerationConcurrencyParity:
         assert backend.get_entity_page(page.entity_id) == current
 
     def test_only_one_connection_can_commit_the_same_revision(self, backend: Any) -> None:
-        from concurrent.futures import ThreadPoolExecutor
-
         backend.upsert_entity_page(_make_page())
         before = backend.get_entity_page("ent-1")
         if isinstance(backend, SqliteMemoryBackend):
             peer = SqliteMemoryBackend(namespace=backend._ns, db_path=backend._db_path)
         else:
-            from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+            PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
             peer = PostgresMemoryBackend(namespace=backend._ns, dsn=PG_DSN)
         barrier = threading.Barrier(2)
@@ -1656,10 +1636,7 @@ class TestPageRegenerationConcurrencyParity:
 
     @pytest.mark.parametrize("change", ["user_edit", "atom", "regeneration", "upsert"])
     def test_stale_output_cannot_replace_a_changed_page(self, backend: Any, change: str) -> None:
-        from prism_memory import Memory
-        from prism_memory.pipeline.page import regenerate_page
-        from prism_memory.ports.llm.mock import MockLLMClient
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="page_race", backend=backend)
         _, entity, _ = memory.create_atom("Atlas uses SQLite", entity_name="Atlas", entity_type="Project")
         memory.apply_entity_page_user_edit(entity.id, summary_markdown="old body\n\n## My Notes\nOLD NOTE")
@@ -1702,10 +1679,7 @@ class TestPageRegenerationConcurrencyParity:
 
     @pytest.mark.parametrize("failure_response", ["invalid json", None])
     def test_earlier_failure_does_not_invalidate_good_output(self, backend: Any, failure_response: str | None) -> None:
-        from prism_memory import Memory
-        from prism_memory.pipeline.page import regenerate_page
-        from prism_memory.ports.llm.mock import MockLLMClient
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="page_race", backend=backend)
         _, entity, _ = memory.create_atom("Atlas uses SQLite", entity_name="Atlas", entity_type="Project")
         memory.apply_entity_page_user_edit(entity.id, summary_markdown="old body\n\n## My Notes\nKEEP ME")
@@ -1740,11 +1714,7 @@ class TestPageRegenerationConcurrencyParity:
 
     @pytest.mark.parametrize("response", ["invalid json", None])
     def test_late_failure_does_not_dirty_a_newer_success(self, backend: Any, response: str | None) -> None:
-        from prism_memory import Memory
-        from prism_memory.pipeline.page import regenerate_page
-        from prism_memory.ports.llm._protocol import LLMClientError
-        from prism_memory.ports.llm.mock import MockLLMClient
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="page_race", backend=backend)
         _, entity, _ = memory.create_atom("Atlas uses SQLite", entity_name="Atlas", entity_type="Project")
         good = json.dumps({"headline": "newer", "summary_markdown": "newer body", "topics": []})
@@ -2049,8 +2019,6 @@ class TestProtocolConformance:
         backend and forgotten on the other would otherwise only surface at
         runtime, on whichever install used the other backend.
         """
-        from prism_memory.storage.backends import MemoryBackend
-
         assert isinstance(backend, MemoryBackend)
 
         declared = sorted(
@@ -2166,13 +2134,7 @@ class TestMemoryNodeParity:
 
 class TestEntityIdentityAndRecall:
     def test_typed_writes_and_ambiguous_legacy_owners(self, backend: Any) -> None:
-        from dataclasses import replace
-
-        from prism_memory import Memory
-        from prism_memory.pipeline.promotion import PromotionWorker
-        from prism_memory.pipeline.promotion.checks import check_entity
-        from prism_memory.pipeline.promotion.fallback import run_fallback_pass
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="entities", backend=backend)
         project_atom, project, _ = memory.create_atom("发布在下周", entity_name="青禾", entity_type="Project")
         _, person, _ = memory.create_atom("下周入职", entity_name="青禾", entity_type="Person")
@@ -2205,9 +2167,7 @@ class TestEntityIdentityAndRecall:
         assert memory.get_atom(project_atom.id).entity_id == project.id
 
     def test_longest_known_name_and_cross_entity_evidence(self, backend: Any) -> None:
-        from prism_memory import Memory
-        from prism_memory.pipeline.recall import recall_for_prompt
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="entities", backend=backend)
         base, _, _ = memory.create_atom("采购预算为三万元", entity_name="星河", entity_type="Project")
         plus, project, _ = memory.create_atom("采购预算为五万元", entity_name="星河二期", entity_type="Project")
@@ -2242,11 +2202,7 @@ class TestEntityIdentityAndRecall:
         assert {entity.canonical_name for entity in candidates} == {"_Hermes2", "_\U0010ffff"}
 
     def test_background_entity_review_has_durable_evidence(self, backend: Any) -> None:
-        from dataclasses import replace
-
-        from prism_memory import Memory, MemoryService
-        from prism_memory.pipeline.lifecycle.dreaming import run_entity_dreaming
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="entities", backend=backend)
         atom, project, _ = memory.create_atom("我们内部把Hermes叫信使。", entity_name="Hermes", entity_type="Project")
         memory.create_atom("测试发布", entity_name="Hermes2", entity_type="Project")
@@ -2269,9 +2225,6 @@ class TestEntityIdentityAndRecall:
 def deterministic_recall(monkeypatch: pytest.MonkeyPatch) -> None:
     # These are storage/lexical assertions. Exercise the real database reads
     # even if a scheduled worker or database takes longer than an interactive turn.
-    from prism_memory.pipeline.recall import multi_source
-    from prism_memory.pipeline.recall.timeout import Stopwatch
-
     monkeypatch.setattr(Stopwatch, "elapsed_ms", property(lambda _: 0))
     monkeypatch.setattr(multi_source, "with_deadline", lambda search, **_: search())
 
@@ -2283,8 +2236,6 @@ class TestRecallAdmission:
         return Memory(namespace="admission", backend=backend)
 
     def test_rejected_atoms_do_not_take_entity_slots(self, memory: Memory) -> None:
-        from prism_memory.pipeline.recall import recall_for_prompt
-
         good, owner, _ = memory.create_atom("Amber zinnia signoff.", entity_name="Atlas", importance="low")
         for text in ("Amber paperwork.", "Amber weekly check.", "Amber status."):
             memory.create_atom(text, entity_id=owner.id, importance="high")
@@ -2292,8 +2243,6 @@ class TestRecallAdmission:
         assert [s.source_id for s in result.snippets] == [good.id]
 
     def test_rejected_near_duplicate_does_not_suppress_eligible_atom(self, memory: Memory) -> None:
-        from prism_memory.pipeline.recall import recall_for_prompt
-
         text = "Amber launch requires signoff by every owner before official release"
         _, owner, _ = memory.create_atom(text, entity_name="Atlas", importance="high")
         good, _, _ = memory.create_atom(text + " zinnia", entity_id=owner.id, importance="low")
@@ -2302,8 +2251,6 @@ class TestRecallAdmission:
 
     @pytest.mark.parametrize("quoted", [False, True])
     def test_only_eligible_atoms_block_raw_fallback(self, memory: Memory, quoted: bool) -> None:
-        from prism_memory.pipeline.recall import recall_for_prompt
-
         raw = memory.add_raw("Amber zinnia signoff is Friday.", session_id="history", event_type="user_message")
         if quoted:
             memory.add_entity(_make_entity())
@@ -2320,8 +2267,6 @@ class TestRecallAdmission:
         assert [s.source_id for s in recall_for_prompt(memory, "amber", **args).snippets] == [atom.id]
 
     def test_resolved_project_name_and_alias_supply_scope(self, memory: Memory) -> None:
-        from prism_memory import MemoryService
-
         atom, owner, _ = memory.create_atom("Invoices require approval.", entity_name="Fjord", entity_type="Project")
         memory.add_alias(Alias("fjord-team", owner.id, "Project", "user", owner.created_at))
         memory.create_atom("Invoices require a receipt.", entity_name="Beacon", entity_type="Project")
@@ -2332,8 +2277,6 @@ class TestRecallAdmission:
 
     @pytest.mark.parametrize("query", ["port 8088", "端口8088", "8088"])
     def test_exact_coverage_counts_numeric_ports(self, memory: Memory, query: str) -> None:
-        from prism_memory import MemoryService
-
         good, _, _ = memory.create_atom("Service port 8088 / 端口8088.", entity_name="Web")
         memory.create_atom("Service port 5432 / 端口5432.", entity_name="Storage")
         hits = MemoryService(memory).recall(query, min_token_coverage=1).snippets
@@ -2341,9 +2284,6 @@ class TestRecallAdmission:
 
     @pytest.mark.parametrize(("first", "second"), [(1, 5), (5, 1)])
     def test_cached_limit_agrees_with_fresh_recall(self, memory: Memory, first: int, second: int) -> None:
-        from prism_memory.pipeline.recall import recall_for_prompt
-        from prism_memory.pipeline.recall.cache import RecallCache
-
         memory.create_atom("Amber invoice approval.", entity_name="Finance")
         memory.create_atom("Amber deploy freeze.", entity_name="Engineering")
         cache = RecallCache()
@@ -2358,9 +2298,7 @@ class TestRecallAdmission:
 @pytest.mark.usefixtures("deterministic_recall")
 class TestLexicalFieldRecall:
     def test_only_returns_numbers_for_the_queried_project_and_role(self, backend: Any) -> None:
-        from dataclasses import replace
-
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="contacts", backend=backend)
         service = MemoryService(memory)
@@ -2390,7 +2328,7 @@ class TestLexicalFieldRecall:
         assert not hits("青杉的负责人邮箱是什么")
 
     def test_paraphrases_retain_subject_units_and_document_type(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="fields", backend=backend)
         service = MemoryService(memory)
@@ -2413,7 +2351,7 @@ class TestLexicalFieldRecall:
         assert count.id in hits("雨燕一次最多上传几个文件")
 
     def test_log_compound_survives_more_than_one_candidate_pool(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
+        Memory = _prism_memory_Memory
 
         memory = Memory(namespace="retention", backend=backend)
         fact, project, _ = memory.create_atom("服务日志保留四十天。", entity_name="银杏", entity_type="Project")
@@ -2423,11 +2361,7 @@ class TestLexicalFieldRecall:
         assert [s.source_id for s in result.snippets] == [fact.id]
 
     def test_extracted_paraphrase_is_an_index_key_only(self, backend: Any) -> None:
-        from prism_memory import Memory, MemoryService
-        from prism_memory.pipeline.extractor import CandidateExtractor
-        from prism_memory.pipeline.promotion import PromotionWorker
-        from prism_memory.ports.llm.mock import MockLLMClient
-
+        Memory = _prism_memory_Memory
         memory = Memory(namespace="phrases", backend=backend)
         service = MemoryService(memory)
         raw = memory.add_raw("红色标签的工单先处理。", event_type="user_message")
@@ -2461,12 +2395,7 @@ class TestLexicalFieldRecall:
 
 
 def test_codex_reconciles_only_durable_evidence(backend: Any) -> None:
-    from dataclasses import replace
-
-    from prism_memory import Memory
-    from prism_memory.pipeline.promotion import PromotionWorker
-    from prism_memory.types import CodexFact
-
+    Memory = _prism_memory_Memory
     memory = Memory(namespace="review", backend=backend)
 
     def fact(text: str, assertion: str, *, quote: str | None = None, **kwargs: Any) -> CodexFact:
@@ -2556,8 +2485,6 @@ class TestLifecycleGcParity:
     """Lifecycle GC runs identically on SQLite and PostgreSQL."""
 
     def test_episode_evidence_survives_orphan_gc(self, backend: Any) -> None:
-        from prism_memory.pipeline.lifecycle import run_gc
-
         memory = Memory(namespace=backend._ns, backend=backend)
         old = _now() - timedelta(days=200)
         ids = ("quote-only", "list-only", "also-listed", "orphan")
@@ -2591,10 +2518,6 @@ class TestLifecycleGcParity:
         assert {n.id for n in memory.get_tree() if n.level == "leaf"} == {live.id}
 
     def test_gc_repairs_legacy_leaves_in_batches(self, backend: Any) -> None:
-        from dataclasses import replace
-
-        from prism_memory.pipeline.lifecycle import run_gc
-
         memory = Memory(namespace=backend._ns, backend=backend)
         live = memory.store("still active")
         old = _now() - timedelta(days=200)
@@ -2622,8 +2545,6 @@ class TestLifecycleGcParity:
         assert run_gc(memory).total_deleted == 0
 
     def test_gc_deletes_expired_and_keeps_recent_and_referenced(self, backend: Any) -> None:
-        from prism_memory.pipeline.lifecycle import run_gc
-
         memory = Memory(namespace=backend._ns, backend=backend)
         now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
         old_cand = now - timedelta(days=60)
@@ -2768,8 +2689,6 @@ class TestLifecycleGcParity:
         assert second.total_deleted == 0
 
     def test_gc_does_not_starve_old_rows_behind_newer_entries(self, backend: Any) -> None:
-        from prism_memory.pipeline.lifecycle import run_gc
-
         memory = Memory(namespace=backend._ns, backend=backend)
         now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
         old_cand = now - timedelta(days=60)
@@ -2823,8 +2742,6 @@ class TestLifecycleGcParity:
             assert memory.get_atom(f"a-live-{i}") is not None
 
     def test_gc_respects_max_rows_cap_and_include_orphan_raw_flag(self, backend: Any) -> None:
-        from prism_memory.pipeline.lifecycle import run_gc
-
         memory = Memory(namespace=backend._ns, backend=backend)
         now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
         old = now - timedelta(days=200)
@@ -2869,8 +2786,6 @@ class TestLifecycleGcParity:
         assert second.journal_rows_deleted == 2
 
     def test_gc_orphan_raw_short_circuits_when_no_expired_rows(self, backend: Any) -> None:
-        from prism_memory.pipeline.lifecycle import run_gc
-
         memory = Memory(namespace=backend._ns, backend=backend)
         now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
         recent = now - timedelta(days=1)
@@ -2890,8 +2805,6 @@ class TestLifecycleGcParity:
         assert memory.get_raw("r-recent-only") is not None
 
     def test_gc_orphan_raw_does_not_hydrate_rows(self, backend: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-        from prism_memory.pipeline.lifecycle import run_gc
-
         memory = Memory(namespace=backend._ns, backend=backend)
         now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
         old = now - timedelta(days=200)
@@ -2906,8 +2819,6 @@ class TestLifecycleGcParity:
         assert memory.get_raw("r-blob") is None
 
     def test_gc_rolls_back_inside_explicit_transaction(self, backend: Any) -> None:
-        from prism_memory.pipeline.lifecycle import run_gc
-
         memory = Memory(namespace=backend._ns, backend=backend)
         now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
         old = now - timedelta(days=200)
@@ -2936,8 +2847,6 @@ class TestLifecycleGcParity:
         assert memory.get_raw(follow_up.id) is not None
 
     def test_idle_maintenance_runs_gc_on_backend(self, backend: Any) -> None:
-        from prism_memory.pipeline.lifecycle.maintenance import run_idle_maintenance
-
         memory = Memory(namespace=backend._ns, backend=backend)
         old = datetime(2020, 1, 1, tzinfo=UTC)
         memory.add_candidate(
@@ -2964,8 +2873,7 @@ class TestLifecycleGcParity:
 
 def test_postgres_gc_isolates_namespaces(postgres_dsn: str) -> None:
     """GC in one PostgreSQL namespace never deletes or reads references from another."""
-    from prism_memory.pipeline.lifecycle import run_gc
-    from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    PostgresMemoryBackend = _load_postgres().PostgresMemoryBackend
 
     ns_a = f"gc_iso_a_{uuid.uuid4().hex[:10]}"
     ns_b = f"gc_iso_b_{uuid.uuid4().hex[:10]}"

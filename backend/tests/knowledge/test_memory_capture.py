@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.core import runtime_config
 from app.core.config import settings
 from app.services.memory_store import extract_worker
 from app.services.memory_store.library import open_memory
@@ -75,8 +76,6 @@ def test_enqueue_drains_without_blocking(client, agent, conversation, monkeypatc
 
 def test_memory_flags_are_runtime_configurable():
     """捕获/提炼开关必须能按租户热改，而不是只能改环境变量重启。"""
-    from app.core import runtime_config
-
     keys = {"memory_capture_enabled", "memory_extract_enabled", "memory_extract_model"}
     assert keys <= set(runtime_config.WHITELIST)
     assert runtime_config.WHITELIST["memory_capture_enabled"].value_type == "bool"

@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from prism_gateway import ChannelManager
 from prism_gateway.server.app import create_app
-from prism_gateway.server.backend import BackendClient
+from prism_gateway.server.backend import BackendClient, BackendError
 from prism_gateway.server.config import ServerSettings
 
 DING_SECRET = "ding-app-secret"
@@ -190,8 +190,6 @@ def test_server_rejects_missing_channel():
     backend = FakeBackend()
 
     async def missing(channel_id: str) -> dict:
-        from prism_gateway.server.backend import BackendError
-
         raise BackendError(404, "not found")
 
     backend.channel = missing  # type: ignore[method-assign]

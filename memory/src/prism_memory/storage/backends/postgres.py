@@ -9,15 +9,24 @@ import threading
 from collections.abc import Generator, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from prism_memory.domain.alias import normalize_alias
 from prism_memory.domain.datetime import as_utc
 from prism_memory.domain.raw_search import IMAGE_BLOCK_TYPES, IMAGE_PAYLOAD_FIELDS, IMAGE_PLACEHOLDERS
-from prism_memory.storage.backends import _UNSET, CodexReviewEvidence, SearchIndexUpgradeRequired, _Unset
+from prism_memory.storage.backends import (
+    _UNSET,
+    CodexReviewEvidence,
+    SearchIndexUpgradeRequired,
+    _Unset,
+    postgres_legacy,
+)
 from prism_memory.storage.backends.namespace import normalize_namespace
 from prism_memory.storage.backends.postgres_pool import acquire_pool
 from prism_memory.types import (
@@ -39,6 +48,9 @@ from prism_memory.types import (
     RawEvent,
     RawEventType,
 )
+
+_load_postgres_legacy = partial(import_module, "prism_memory.storage.backends.postgres_legacy")
+
 
 logger = logging.getLogger(__name__)
 
@@ -843,7 +855,7 @@ class PostgresMemoryBackend:
         the legacy schema is renamed to ``{ns}__old`` as a backup — data is
         never dropped here.
         """
-        from prism_memory.storage.backends.postgres_legacy import LEGACY_SCHEMA
+        LEGACY_SCHEMA = _load_postgres_legacy().LEGACY_SCHEMA
 
         ns = self._ns
         if ns in {SHARED_SCHEMA, LEGACY_SCHEMA}:
@@ -912,8 +924,6 @@ class PostgresMemoryBackend:
         is retried on the next open. A failure is logged and rolled back rather than raised: the
         rows stay in the old schema, and the store must still open.
         """
-        from prism_memory.storage.backends import postgres_legacy
-
         with self._cursor() as cur:
             # Rows are filtered by ``namespace``, so namespaces named like either
             # schema are safe here (unlike the per-namespace-schema migration).
@@ -935,8 +945,6 @@ class PostgresMemoryBackend:
 
     def legacy_schema_status(self) -> dict[str, Any]:
         """Rows of this namespace in the pre-1.0 schema. See :mod:`postgres_legacy`."""
-        from prism_memory.storage.backends import postgres_legacy
-
         with self._cursor() as cur:
             return postgres_legacy.status(cur, self._ns, _TABLES)
 
@@ -945,8 +953,6 @@ class PostgresMemoryBackend:
 
         A dry run only reads and takes no lock.
         """
-        from prism_memory.storage.backends import postgres_legacy
-
         with self.transaction(), self._cursor() as cur:
             if not dry_run:
                 postgres_legacy.lock_namespace(cur, self._ns)
@@ -975,8 +981,6 @@ class PostgresMemoryBackend:
         Returns the total number of rows deleted. The shared tables and
         other namespaces are untouched.
         """
-        from prism_memory.storage.backends import postgres_legacy
-
         total = 0
         with self.transaction(), self._cursor() as cur:
             # Purging is a decision to discard this namespace's memory, including
@@ -1822,8 +1826,6 @@ class PostgresMemoryBackend:
         in SQL, mirroring the SQLite backend, so collation differences can't
         cause false mismatches. LIMIT 200 bounds the scan.
         """
-        from prism_memory.domain.alias import normalize_alias
-
         with self._cursor() as cur:
             cur.execute(
                 """SELECT * FROM atoms
@@ -1850,8 +1852,6 @@ class PostgresMemoryBackend:
         under the target entity is deprecated (``superseded_by`` -> keeper)
         instead of migrated. Returns the number of atoms actually migrated.
         """
-        from prism_memory.domain.alias import normalize_alias
-
         now = datetime.now(UTC)
         with self._cursor() as cur:
             cur.execute(

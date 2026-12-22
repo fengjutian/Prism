@@ -20,6 +20,8 @@ import io
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import partial
+from importlib import import_module
 
 from sqlalchemy.orm import Session
 
@@ -27,6 +29,9 @@ from app.core.config import settings
 from app.models.entities import ToolArtifact
 from app.services.artifacts.service import can_read_artifact, stored_path
 from app.services.storage.binary_guard import image_media_type, is_image
+
+_load_image = partial(import_module, "PIL.Image")
+
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +54,7 @@ class WorkspaceImage:
 def _dimensions(data: bytes) -> tuple[int | None, int | None]:
     """图片尺寸；取不到就留空（Pillow 不可用时降级）。"""
     try:
-        from PIL import Image
+        Image = _load_image()
     except ImportError:
         return None, None
     try:
@@ -99,7 +104,7 @@ def _shrink(data: bytes, *, max_bytes: int, max_edge: int) -> bytes | None:
     超限的图片这一轮就不回灌。
     """
     try:
-        from PIL import Image
+        Image = _load_image()
     except ImportError:  # pragma: no cover - 依赖缺失时的降级路径
         logger.warning("Pillow 未安装，工作区图片无法缩放")
         return None

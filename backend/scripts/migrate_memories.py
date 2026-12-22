@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
@@ -47,8 +47,6 @@ def _migrate_tenant(db: Session, tenant_id: str, *, dry_run: bool) -> tuple[int,
 
 
 def select_memories():
-    from sqlalchemy import select
-
     return select(Memory)
 
 

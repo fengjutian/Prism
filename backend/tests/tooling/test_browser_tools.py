@@ -14,6 +14,8 @@ import json
 import os
 import threading
 import time
+from functools import partial
+from importlib import import_module
 from types import SimpleNamespace
 
 import pytest
@@ -22,9 +24,11 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
-from app.models.entities import ToolDefinition
+from app.models.entities import PolicyRule, ToolDefinition
 from app.services.browser import sessions as browser_sessions
+from app.services.browser.layout import measure
 from app.services.browser.profiles import allowed_hosts, profile_name, profiles_root
+from app.services.browser.stability import wait_for_stable
 from app.services.browser.tools import (
     BROWSER_BACK_TOOL,
     BROWSER_CLICK_TOOL,
@@ -54,6 +58,9 @@ from app.services.governance.policy import PolicyEngine
 from app.services.tooling.core import executor as tool_executor
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.core.registry import assert_valid_schema
+
+_load_async_api = partial(import_module, "playwright.async_api")
+
 
 
 def _tool_def(name: str, *, timeout: float = 5.0) -> ToolDefinition:
@@ -182,8 +189,6 @@ def test_policy_denies_browser_tool_without_rule(client):
 
 
 def test_policy_allows_browser_tool_only_with_explicit_rule(client, monkeypatch):
-    from app.models.entities import PolicyRule
-
     monkeypatch.setattr(settings, "browser_enabled", True)
     with SessionLocal() as db:
         db.add(PolicyRule(agent_id=None, tool_name=BROWSER_NAVIGATE_TOOL, effect="allow", priority=100))
@@ -758,12 +763,7 @@ def test_real_browser_smoke(client, monkeypatch, tmp_path):
 
 @pytest.mark.skipif(not os.environ.get("BROWSER_E2E"), reason="需要真实 Chrome")
 def test_wait_for_stable_reports_pending_selector():
-    import asyncio
-
-    from playwright.async_api import async_playwright
-
-    from app.core.config import settings
-    from app.services.browser.stability import wait_for_stable
+    async_playwright = _load_async_api().async_playwright
 
     async def run():
         async with async_playwright() as playwright:
@@ -782,11 +782,7 @@ def test_wait_for_stable_reports_pending_selector():
 
 @pytest.mark.skipif(not os.environ.get("BROWSER_E2E"), reason="需要真实 Chrome")
 def test_explain_click_hit_testing():
-    from types import SimpleNamespace
-
-    from playwright.async_api import async_playwright
-
-    from app.services.browser.layout import measure
+    async_playwright = _load_async_api().async_playwright
 
     async def run():
         async with async_playwright() as playwright:

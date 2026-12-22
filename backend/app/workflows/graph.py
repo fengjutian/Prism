@@ -37,8 +37,10 @@ from sqlalchemy.orm import Session, object_session
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.telemetry import record_runtime_event
+from app.db.session import SessionLocal
 from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.base import now_utc
+from app.models.entities import Run
 from app.models.workflow import (
     Workflow,
     WorkflowCancellationRequest,
@@ -49,6 +51,7 @@ from app.models.workflow import (
 )
 from app.services.operations.leader_lease import leader_lease
 from app.workflows import dsl, nodes
+from app.workflows import execution as execution_mod
 from app.workflows.execution import (
     KIND_AGENT_RUN,
     STATUS_PENDING,
@@ -1488,10 +1491,6 @@ def expire_cancellation_requests(limit: int = 100) -> int:
 
 async def maintenance_loop() -> None:
     """到期 delay + 等待子流程的周期回收。"""
-    import asyncio
-
-    from app.core.config import settings
-
     interval = max(1.0, settings.workflow_delay_sweep_tick_seconds)
     while True:
         try:
@@ -1522,8 +1521,6 @@ def _resolve_subflow(db: Session, reference: str) -> Workflow:
 
 def drive_subflow(execution_id: str) -> dict[str, Any]:
     """推进一个 waiting_subflow 的父执行：创建/检查子执行并合并输出。"""
-    from app.workflows import execution as execution_mod
-
     with _session() as session:
         parent = _load(session, execution_id)
         if parent.status not in {STATUS_WAITING_SUBFLOW, STATUS_WAITING_INTERACTION}:
@@ -1715,8 +1712,6 @@ def replay_failed_node(execution_id: str, node_id: str) -> dict[str, Any]:
         if node_id not in spec.by_id:
             raise AppError(ErrorCode.NOT_FOUND, f"node {node_id} not found", status_code=404)
         if spec.by_id[node_id].kind == "agent":
-            from app.models.entities import Run
-
             prior = session.get(Run, nodes.agent_attempt_id(execution, node_id))
             if prior and prior.status not in {"failed", "cancelled", "succeeded"}:
                 raise AppError(ErrorCode.CONFLICT, "原运行仍在执行或等待审批", status_code=409)
@@ -1764,8 +1759,6 @@ def replay_failed_node(execution_id: str, node_id: str) -> dict[str, Any]:
 
 def _session():
     # 独立导入，避免 graph → execution → graph 的模块级环
-    from app.db.session import SessionLocal
-
     return SessionLocal()
 
 

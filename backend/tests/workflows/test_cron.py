@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import update
 
 from app.db.session import SessionLocal
-from app.models.entities import CronJob, now_utc
+from app.models.entities import Agent, CronJob, now_utc
 from app.services.scheduling.cron import CronError, next_run, parse_schedule
 from app.services.scheduling.scheduler import run_due_jobs
 
@@ -231,8 +231,6 @@ def test_failed_job_records_error(client, agent):
     job = _create(client, agent["id"])
     # 直接删掉 Agent，模拟"任务还在但 Agent 没了"
     with SessionLocal() as db:
-        from app.models.entities import Agent
-
         db.delete(db.get(Agent, agent["id"]))
         db.commit()
     _make_due(job["id"])

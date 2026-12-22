@@ -25,6 +25,8 @@ import asyncio
 import json
 import logging
 from contextvars import ContextVar
+from functools import partial
+from importlib import import_module
 from time import perf_counter
 from typing import Any
 from uuid import uuid4
@@ -38,6 +40,7 @@ from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Conversation, Message, Run, RunCost, RunEvent, ToolDefinition
 from app.services.agents.distributed_slots import DistributedSlot
+from app.services.agents.expert_intelligence import record_performance
 from app.services.agents.subagent_quality import (
     assess_subagent_delivery,
     build_independent_review_task,
@@ -49,6 +52,9 @@ from app.services.agents.subagent_quality import (
 )
 from app.services.governance.approvals import ApprovalRequired
 from app.services.usage_reporting.hard_budget import BudgetAccount, account_snapshot, budget_scope
+
+_load_agent_runtime = partial(import_module, "app.services.agents.agent_runtime")
+
 
 logger = logging.getLogger(__name__)
 
@@ -599,7 +605,7 @@ async def run_subagent(
     db.flush()
 
     # 延迟导入：agent_runtime 也依赖网关，顶层导入会形成循环
-    from app.services.agents.agent_runtime import AgentRuntime
+    AgentRuntime = _load_agent_runtime().AgentRuntime
 
     # 子运行必须有自己的 run_id，否则会和父运行撞主键
     child_run_id = f"run_{uuid4().hex}"
@@ -749,8 +755,6 @@ async def run_subagent(
 
     failures = classify_delivery_failures(quality, review)
     metrics = execution_metrics(started_at=started_at, run_count=run_count, quality=quality)
-    from app.services.agents.expert_intelligence import record_performance
-
     performance_event = record_performance(
         db,
         agent_id=agent.id,

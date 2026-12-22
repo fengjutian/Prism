@@ -15,6 +15,7 @@ from prism_memory import Memory, MemoryService
 from prism_memory.application.dashboard_data import promote_candidate
 from prism_memory.operations.retention import manual_document_review_status
 from prism_memory.pipeline.recall import multi_source, recall_for_prompt
+from prism_memory.pipeline.recall.cache import RecallCache
 from prism_memory.pipeline.recall.timeout import Stopwatch
 
 
@@ -312,8 +313,6 @@ def test_unverified_classification_never_quarantines(memory: Memory, mutation: s
 
 
 def test_audit_invalidates_previously_cached_raw_recall(memory: Memory) -> None:
-    from prism_memory.pipeline.recall.cache import RecallCache
-
     memory.store("The user prefers English replies.")
     cache = RecallCache()
     assert recall_for_prompt(
@@ -326,8 +325,6 @@ def test_audit_invalidates_previously_cached_raw_recall(memory: Memory) -> None:
 
 
 def test_recall_cache_distinguishes_context_even_before_the_first_audit(memory: Memory) -> None:
-    from prism_memory.pipeline.recall.cache import RecallCache
-
     memory.store("Aurora uses PostgreSQL.")
     cache = RecallCache()
     assert not recall_for_prompt(

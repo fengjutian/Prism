@@ -2,12 +2,23 @@
 
 import asyncio
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from queue import Queue
+from threading import Event
+
+from fastapi.testclient import TestClient
 
 from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
+from app.db.session import SessionLocal
+from app.main import app
+from app.models.entities import Run
+from app.services.agents import agent_harness, task_recovery
 from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.chat_control import pending
+from app.services.execution.runs import RunRecorder
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
@@ -141,9 +152,6 @@ def test_stream_run_is_persisted(client, conversation):
 
 
 def test_stream_transport_crash_is_searchable_by_request_id(client, conversation, monkeypatch):
-    from app.models.entities import Run
-    from app.services.execution.runs import RunRecorder
-
     async def crash(self, db, target, *_args, **_kwargs):
         run = Run(id=run_id_var.get(), agent_id=target.agent_id, conversation_id=target.id, status="running")
         db.add(run)
@@ -173,8 +181,6 @@ def test_stream_transport_crash_is_searchable_by_request_id(client, conversation
 
 
 def test_continue_interrupted_answer(client, conversation, monkeypatch):
-    from app.core.errors import AppError, ErrorCode
-
     attempts = []
 
     class Provider(ModelProvider):
@@ -195,8 +201,6 @@ def test_continue_interrupted_answer(client, conversation, monkeypatch):
 
 
 def test_interrupted_stream(client, conversation, monkeypatch):
-    from app.core.errors import AppError, ErrorCode
-
     class Interrupted(ModelProvider):
         async def stream(self, **kwargs):
             yield ReasoningDelta(text="private")
@@ -241,8 +245,6 @@ def test_cancel_stops_model_wait_and_records_cancelled_run(client, conversation,
 
 
 def test_steer_run_pauses_old_tool_and_delivers_new_instruction(client, conversation, allow_echo, monkeypatch):
-    from app.services.agents.chat_control import pending
-
     started = Queue()
 
     class SteeringProvider(ModelProvider):
@@ -277,9 +279,6 @@ def test_steer_run_pauses_old_tool_and_delivers_new_instruction(client, conversa
 
 
 def test_pause_and_resume_preserve_the_same_tool_run(client, conversation, allow_echo, monkeypatch):
-    import time
-    from threading import Event
-
     started = Queue()
     ready = Event()
     calls = []
@@ -345,10 +344,6 @@ def test_unreported_acceptance_gets_one_review(client, conversation, monkeypatch
 
 
 def test_first_turn_recovery_keeps_draft(client, conversation, monkeypatch):
-    from app.db.session import SessionLocal
-    from app.models.entities import Run
-    from app.services.agents import task_recovery
-
     saved = []
 
     class Provider(ModelProvider):
@@ -380,10 +375,6 @@ def test_first_turn_recovery_keeps_draft(client, conversation, monkeypatch):
 
 
 def test_partial_batch_recovery(client, conversation, monkeypatch):
-    from app.db.session import SessionLocal
-    from app.models.entities import Run
-    from app.services.agents import agent_harness, task_recovery
-
     saved, writes = [], []
     invalidate = agent_harness.invalidate
     write = ToolCall(id="write-1", name="workspace.managed_write", arguments={"path": "a", "text": "test"})
@@ -431,10 +422,6 @@ def test_partial_batch_recovery(client, conversation, monkeypatch):
 
 
 def test_recover_after_completed_batch(client, conversation, allow_echo, monkeypatch):
-    from app.db.session import SessionLocal
-    from app.models.entities import Run
-    from app.services.agents import task_recovery
-
     calls = []
     snapshots = []
 
@@ -480,10 +467,6 @@ def test_recover_after_completed_batch(client, conversation, allow_echo, monkeyp
 
 
 def test_stream_requires_authentication(client, conversation):
-    from fastapi.testclient import TestClient
-
-    from app.main import app
-
     with TestClient(app) as anon:
         response = anon.post(
             f"/api/v1/conversations/{conversation['id']}/messages/stream",

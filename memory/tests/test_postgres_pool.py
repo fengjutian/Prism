@@ -7,9 +7,17 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 import pytest
+
+from prism_memory.pipeline.lifecycle.vacuum import check_storage, nudge_vacuum
+
+_load_postgres = partial(import_module, "langgraph.checkpoint.postgres")
+_load_backends_postgres = partial(import_module, "prism_memory.storage.backends.postgres")
+
 
 psycopg = pytest.importorskip("psycopg")
 pytest.importorskip("psycopg_pool")
@@ -186,7 +194,7 @@ def test_idle_pool_releases_and_reconnects(pool_dsn: str, postgres_dsn: str, mon
 def test_checkpoint_setup_failure_releases_lease_and_can_retry(
     pool_dsn: str, postgres_dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from langgraph.checkpoint.postgres import PostgresSaver
+    PostgresSaver = _load_postgres().PostgresSaver
 
     original = PostgresSaver.setup
     calls = 0
@@ -242,8 +250,6 @@ def test_server_dropped_idle_connections_are_probed_before_use(pool_dsn: str, po
 
 
 def test_maintenance_uses_checkpoint_budget(pool_dsn: str, postgres_dsn: str) -> None:
-    from prism_memory.pipeline.lifecycle.vacuum import check_storage, nudge_vacuum
-
     with psycopg.connect(postgres_dsn, autocommit=True) as admin, ExitStack() as stack:
         memory = _memory(stack, pool_dsn)
         memory._ensure_checkpointer()
@@ -268,7 +274,7 @@ def test_equivalent_dsn_spellings_share_pool(pool_dsn: str) -> None:
 def test_business_bootstrap_failure_releases_pool(
     pool_dsn: str, postgres_dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from prism_memory.storage.backends.postgres import PostgresMemoryBackend
+    PostgresMemoryBackend = _load_backends_postgres().PostgresMemoryBackend
 
     original = PostgresMemoryBackend._init_schema
 

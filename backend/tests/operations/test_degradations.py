@@ -15,6 +15,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from app.core.config import settings
+from app.services.knowledge_base import ocr as ocr_module
 from app.services.operations import degradations
 
 
@@ -188,8 +189,6 @@ def test_missing_office_parsers_degrade_office_parse(client, monkeypatch):
 
 def test_pytesseract_without_pdf_renderer_is_degraded(client, monkeypatch):
     """只装 pytesseract 能认图片，扫描版 PDF 仍不行——不能报 available。"""
-    from app.services.knowledge_base import ocr as ocr_module
-
     class _FakeProvider:
         name = "pytesseract"
 
@@ -288,8 +287,6 @@ def test_missing_git_degrades_repository_tools(client, monkeypatch):
 
 def test_pytesseract_without_tesseract_binary_is_degraded(client, monkeypatch):
     """pytesseract 只是胶水，系统没有 tesseract 时所有 OCR 都会失败。"""
-    from app.services.knowledge_base import ocr as ocr_module
-
     class _FakeProvider:
         name = "pytesseract"
 

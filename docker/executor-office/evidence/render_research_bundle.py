@@ -18,7 +18,16 @@ import argparse
 import json
 import re
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+
+from docx import Document
+from render_evidence import EvidenceError, render, validate_evidence
+
+_load_docx = partial(import_module, "docx")
+_load_openpyxl = partial(import_module, "openpyxl")
+
 
 _NUMBERED = re.compile(r"^\d+\.\s+")
 
@@ -41,8 +50,6 @@ def _add_markdown(document, text: str) -> None:
 
 
 def _write_docx(source: Path, target: Path) -> None:
-    from docx import Document
-
     document = Document()
     _add_markdown(document, source.read_text(encoding="utf-8-sig"))
     document.save(target)
@@ -69,15 +76,13 @@ def main(argv: list[str] | None = None) -> int:
     output.mkdir(parents=True, exist_ok=True)
 
     try:
-        from docx import Document  # noqa: F401
-        from openpyxl import Workbook  # noqa: F401
+        _load_docx().Document
+        _load_openpyxl().Workbook
     except ImportError as exc:  # pragma: no cover
         print(f"missing dependency: {exc}", file=sys.stderr)
         return 1
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from render_evidence import EvidenceError, render, validate_evidence
-
     try:
         evidence_data = validate_evidence(json.loads(evidence.read_text(encoding="utf-8-sig")))
     except (OSError, ValueError, EvidenceError) as exc:

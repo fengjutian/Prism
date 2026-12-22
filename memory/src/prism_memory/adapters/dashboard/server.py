@@ -16,6 +16,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from prism_memory.storage.backends.fts_text import register_fts_functions
+
 # FastAPI is optional and only available when the dashboard extra is installed.
 try:
     from fastapi import Body, FastAPI, HTTPException, Query
@@ -147,8 +149,6 @@ def _open_db(db_path: str, readonly: bool = True) -> sqlite3.Connection:
         conn = sqlite3.connect(expanded, check_same_thread=False)
         # FTS sync triggers call hm_cjk_seg(), so write connections must register it.
         try:
-            from prism_memory.storage.backends.fts_text import register_fts_functions
-
             register_fts_functions(conn)
         except (sqlite3.Error, ImportError, OSError):
             # Fall back to a passthrough function so triggers do not fail.

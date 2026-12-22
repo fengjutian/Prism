@@ -10,7 +10,16 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+
+_load_pptx = partial(import_module, "pptx")
+_load_data = partial(import_module, "pptx.chart.data")
+_load_chart = partial(import_module, "pptx.enum.chart")
+_load_util = partial(import_module, "pptx.util")
+_load_render_chart = partial(import_module, "render_chart")
+
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -23,13 +32,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        from pptx import Presentation
-        from pptx.chart.data import CategoryChartData
-        from pptx.enum.chart import XL_CHART_TYPE
-        from pptx.util import Inches
+        Presentation = _load_pptx().Presentation
+        CategoryChartData = _load_data().CategoryChartData
+        XL_CHART_TYPE = _load_chart().XL_CHART_TYPE
+        Inches = _load_util().Inches
 
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from render_chart import SpecError, validate_spec
+        SpecError = _load_render_chart().SpecError
+        validate_spec = _load_render_chart().validate_spec
     except ImportError as exc:  # pragma: no cover - depends on image contents
         print(f"missing dependency: {exc}", file=sys.stderr)
         return 1

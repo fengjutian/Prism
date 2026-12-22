@@ -8,8 +8,16 @@ from __future__ import annotations
 
 import re
 from difflib import SequenceMatcher
+from functools import partial
+from importlib import import_module
 from io import BytesIO
 from typing import Any
+
+_load_docx = partial(import_module, "docx")
+_load_ns = partial(import_module, "docx.oxml.ns")
+_load_table = partial(import_module, "docx.table")
+_load_paragraph = partial(import_module, "docx.text.paragraph")
+
 
 _MARKDOWN_HEADING = re.compile(r"^(#{1,6})\s+(.+)$")
 _CHAPTER_HEADING = re.compile(r"^第[0-9一二三四五六七八九十百千]+[章节篇部分]\s*.*$")
@@ -35,10 +43,10 @@ def _heading_level(style_name: str, text: str) -> tuple[int, str] | None:
 
 def _docx_sections(data: bytes) -> dict[str, list[tuple[str, str]]]:
     try:
-        from docx import Document
-        from docx.oxml.ns import qn
-        from docx.table import Table
-        from docx.text.paragraph import Paragraph
+        Document = _load_docx().Document
+        qn = _load_ns().qn
+        Table = _load_table().Table
+        Paragraph = _load_paragraph().Paragraph
     except ImportError as exc:  # pragma: no cover - 取决于部署环境
         raise RuntimeError("服务端未安装 python-docx，无法比较 .docx") from exc
 

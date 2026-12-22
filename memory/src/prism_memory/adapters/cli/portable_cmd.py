@@ -15,6 +15,8 @@ from pathlib import Path
 
 import click
 
+from prism_memory.operations.migration.portable import adopt, doctor, list_sources, pack
+
 
 @click.group(name="portable")
 def portable_group() -> None:
@@ -35,8 +37,6 @@ def list_sources_cmd(output_json: bool) -> None:
     Scans ~/.octop/agents/*/memory.sqlite, ~/.octop-harness/*/memory.sqlite,
     ~/.hermes/prismmemory/memory.sqlite, ~/.prismmemory/*/memory.sqlite.
     """
-    from prism_memory.operations.migration.portable import list_sources
-
     sources = list_sources()
 
     if output_json:
@@ -85,8 +85,6 @@ def pack_cmd(source: str, out_path: str | None) -> None:
 
     Example: prism-memory portable pack --from agent:my-agent
     """
-    from prism_memory.operations.migration.portable import pack
-
     def _progress(done: int, total: int, phase: str) -> None:
         if phase == "exporting":
             click.echo("  Exporting memory...", err=True)
@@ -153,8 +151,6 @@ def adopt_cmd(
 
     Example: prism-memory portable adopt my-agent.hmpkg --as openclaw
     """
-    from prism_memory.operations.migration.portable import adopt
-
     def _progress(done: int, total: int, phase: str) -> None:
         if phase == "importing":
             click.echo("  Importing memory...", err=True)
@@ -236,8 +232,6 @@ def doctor_cmd(
 
     Example: prism-memory portable doctor --host openclaw:myns --compare-with my-agent.hmpkg
     """
-    from prism_memory.operations.migration.portable import doctor
-
     report = doctor(
         host_spec,
         compare_with=Path(compare_with) if compare_with else None,

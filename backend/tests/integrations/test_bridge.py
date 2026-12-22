@@ -19,7 +19,7 @@ from fastapi import WebSocketDisconnect
 from app.core.config import settings
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
-from app.models.entities import ApiKey, AuditLog
+from app.models.entities import ApiKey, AuditLog, BridgeConnection
 from app.services.bridge import policy, protocol
 from app.services.bridge.client import BridgeClient, BridgeError, BridgeRateLimited
 from app.services.bridge.identity import connection_key_name
@@ -219,8 +219,6 @@ def test_create_connection_persists_encrypted_secret(client, bridge_on, monkeypa
     assert body["agent_prefix"].startswith("bridge:")
 
     with SessionLocal() as db:
-        from app.models.entities import BridgeConnection
-
         record = db.query(BridgeConnection).filter(BridgeConnection.id == body["id"]).one()
         assert record.secret_ct and "oak_secret_value" not in record.secret_ct
 

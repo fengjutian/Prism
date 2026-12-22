@@ -24,6 +24,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -155,8 +157,6 @@ def _fetch_latest_version(url: str) -> str:
 
     支持两种形状：GitHub Releases（`tag_name`）与通用的 `{"version": ...}`。
     """
-    import httpx
-
     response = httpx.get(
         url,
         timeout=settings.update_check_timeout_seconds,

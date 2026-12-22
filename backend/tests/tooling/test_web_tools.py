@@ -7,7 +7,10 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import json
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -15,14 +18,17 @@ import pytest
 from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
+from app.services.governance import secrets
 from app.services.memory_store.tools import MEMORY_SEARCH_TOOL, run_memory_tool
 from app.services.tooling.builtin.web import (
+    _FETCH_SCHEMA,
     SEARCH_KEY_SECRET,
     WEB_FETCH_TOOL,
     WEB_SEARCH_TOOL,
     ensure_web_tools,
     html_to_text,
     run_web_tool,
+    search_key,
     web_search_available,
 )
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
@@ -192,15 +198,11 @@ def test_fetch_returns_evidence_fields_for_research():
     assert result["final_url"] == result["url"]
 
     # fetched_at 是带时区的 ISO 时间，且就在刚才
-    from datetime import UTC, datetime
-
     fetched = datetime.fromisoformat(result["fetched_at"])
     assert fetched.tzinfo is not None
     assert abs((datetime.now(UTC) - fetched).total_seconds()) < 60
 
     # 指纹对**返回的正文**取，可复算
-    import hashlib
-
     assert result["content_sha256"] == hashlib.sha256(result["text"].encode("utf-8")).hexdigest()
 
 
@@ -217,8 +219,6 @@ def test_fetch_fingerprint_follows_the_returned_text_not_the_html():
 
 def test_fetch_accepts_no_client_supplied_timestamp_or_hash():
     """模型不能把时间/指纹塞进参数——schema 只有 url 与 max_chars。"""
-    from app.services.tooling.builtin.web import _FETCH_SCHEMA
-
     assert set(_FETCH_SCHEMA["properties"]) == {"url", "max_chars"}
     assert _FETCH_SCHEMA.get("additionalProperties") is False
 
@@ -299,10 +299,6 @@ def test_search_result_payload_is_json_serializable(monkeypatch):
 @pytest.fixture
 def search_secret(client, monkeypatch):
     """配一把可用的 SECRETS_KEY，并把搜索密钥写进本租户的 Secret。"""
-    import base64
-
-    from app.services.governance import secrets
-
     monkeypatch.setattr(settings, "secrets_key", base64.b64encode(b"k" * 32).decode())
     with SessionLocal() as db:
         secrets.upsert_secret(db, name=SEARCH_KEY_SECRET, value="secret-key")
@@ -310,8 +306,6 @@ def search_secret(client, monkeypatch):
 
 
 def test_search_key_prefers_the_tenant_secret(search_secret, monkeypatch):
-    from app.services.tooling.builtin.web import search_key
-
     monkeypatch.setattr(settings, "web_search_api_key", "env-key")
     with SessionLocal() as db:
         assert search_key(db) == "secret-key"

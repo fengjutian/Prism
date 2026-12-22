@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 
 from prism_memory.core import Memory
+from prism_memory.pipeline.lifecycle.checkpoint_gc import CheckpointGcStats
 from prism_memory.pipeline.lifecycle.maintenance import maybe_truncate_wal, run_idle_maintenance
 from prism_memory.storage.backends.sqlite import SqliteMemoryBackend
 from prism_memory.types import JournalEntry
@@ -26,8 +27,6 @@ class TestRunIdleMaintenance:
 
         def _capture(_memory: object, **kwargs: object) -> object:
             seen.update(kwargs)
-            from prism_memory.pipeline.lifecycle.checkpoint_gc import CheckpointGcStats
-
             return CheckpointGcStats()
 
         monkeypatch.setattr(

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from langgraph.checkpoint.base import create_checkpoint, empty_checkpoint
 
 from prism_memory.core import Memory
 from prism_memory.types import ThreadState, ThreadSummary
@@ -17,8 +18,6 @@ def memory(tmp_path: Path) -> Memory:
 
 def _store_checkpoint(memory: Memory, thread_id: str, step: int = 0) -> None:
     """Helper to store a checkpoint for a given thread."""
-    from langgraph.checkpoint.base import create_checkpoint, empty_checkpoint
-
     config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
     cp = create_checkpoint(empty_checkpoint(), None, step + 1)
     memory.put(config, cp, {"source": "input", "step": step}, {})

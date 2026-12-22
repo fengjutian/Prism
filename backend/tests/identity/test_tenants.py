@@ -5,6 +5,7 @@ import pytest
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import principal_for
+from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Tenant
 from app.services.identity.tenants import create_membership, ensure_tenant_exists, resolve_membership
@@ -193,8 +194,6 @@ def test_require_membership_does_not_affect_api_keys(client, monkeypatch):
 
 
 def test_membership_of_other_tenant_does_not_apply(client):
-    from app.core.tenancy import reset_tenant, set_tenant
-
     with SessionLocal() as db:
         ensure_tenant_exists(db, "other", name="Other")
         token = set_tenant("other")

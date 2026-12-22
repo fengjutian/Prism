@@ -12,6 +12,7 @@ from app.services.agents.task_assist import retry_stream
 from app.services.agents.unattended import resume_one
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 from app.services.tooling.workspace.directory_tree import ensure_local_directory_tree_tools
+from app.services.tooling.workspace.local_directory import ensure_local_directory_tool
 from tests.agents.test_agent_tool_loop import ScriptedProvider, _use
 from tests.conversations.test_streaming_api import stream_events
 from tests.tooling.test_workspace_actions import project as project  # noqa: F401
@@ -23,6 +24,7 @@ def test_project_scan(client, agent, monkeypatch, project):  # noqa: F811
     (root / "billing.py").write_text("")
     with SessionLocal() as db:
         ensure_local_directory_tree_tools(db)
+        ensure_local_directory_tool(db)
         db.commit()
     url = f"/api/v1/agents/{agent['id']}"
     assert client.patch(url, json={"local_directory_access": "edit"}).is_success
@@ -69,7 +71,7 @@ def test_project_scan(client, agent, monkeypatch, project):  # noqa: F811
     )
     result = client.post(path + "/messages", json={"content": "开发加法函数"})
     assert result.is_success, result.text
-    assert (root / "test_add.py").exists()
+    assert (root / "test_add.py").exists(), result.json()["assistant_message"]["content"]
 
 
 def test_stall():

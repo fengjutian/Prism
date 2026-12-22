@@ -17,7 +17,11 @@ from app.core.errors import AppError
 from app.core.security import Principal
 from app.db.session import SessionLocal
 from app.models.entities import AuditLog
+from app.services.conversations.conversation_knowledge import build_knowledge_block
 from app.services.governance import abac, data_egress, sensitivity
+from app.services.identity.api_keys import ApiKeyService
+from app.services.identity.tenants import create_membership
+from app.services.memory_store.memory import retrieve_block
 
 
 @pytest.fixture
@@ -211,8 +215,6 @@ def test_egress_unknown_destination_still_denied(monkeypatch):
 
 def test_knowledge_block_reports_strictest_level(client):
     """会话注入的知识片段要带上级别，否则运行级别永远是 L1。"""
-    from app.services.conversations.conversation_knowledge import build_knowledge_block
-
     base = _create_base(client, "L3")
     _add_document(client, base["id"], name="预算说明")
 
@@ -223,8 +225,6 @@ def test_knowledge_block_reports_strictest_level(client):
 
 def test_memory_block_carries_level(client, agent):
     """长期记忆会被注入每一次运行，级别必须跟着一起回来。"""
-    from app.services.memory_store.memory import retrieve_block
-
     response = client.post(
         "/api/v1/memories",
         json={"content": "并购项目代号是蓝鲸", "agent_id": agent["id"], "sensitivity": "L3"},
@@ -325,9 +325,6 @@ def test_settings_write_requires_runtime_settings(client, monkeypatch):
 
 def _capped_member_key(level: str) -> str:
     """建一把 developer 密钥，并把它的可读上限压到 `level`。"""
-    from app.services.identity.api_keys import ApiKeyService
-    from app.services.identity.tenants import create_membership
-
     with SessionLocal() as db:
         record, raw = ApiKeyService(db).create(name="capped", role="developer")
         create_membership(db, subject=record.id, role="developer", max_sensitivity=level)

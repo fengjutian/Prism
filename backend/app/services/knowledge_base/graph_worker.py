@@ -27,7 +27,7 @@ from app.models.knowledge import (
     KnowledgeGraphJob,
     KnowledgeGraphRelation,
 )
-from app.services.knowledge_base import graph, graph_aliases, graph_cache, graph_extract
+from app.services.knowledge_base import graph, graph_aliases, graph_cache, graph_extract, graph_reports
 from app.services.knowledge_base.graph_extract import ChunkGraph
 
 logger = logging.getLogger(__name__)
@@ -90,8 +90,6 @@ async def process_graph_job(
             job = db.get(KnowledgeGraphJob, job_id)
             assert job is not None
             if job.kind == "communities":
-                from app.services.knowledge_base import graph_reports
-
                 return await graph_reports.process_community_job(db, job)
             base_id = job.knowledge_base_id
             documents = list(

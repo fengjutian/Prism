@@ -22,6 +22,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import logging
 import shutil
@@ -414,8 +415,6 @@ def publish_package(data: bytes, filename: str = "") -> MarketPlugin:
 
 
 def _as_stream(data: bytes):
-    import io
-
     return io.BytesIO(data)
 
 

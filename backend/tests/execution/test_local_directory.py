@@ -1,18 +1,36 @@
+import asyncio
+import io
 import json
 import os
+from pathlib import Path
 from uuid import uuid4
+from zipfile import ZipFile
 
 import pytest
+from docx import Document
 
 from app.core.config import settings
 from app.core.errors import AppError
+from app.core.errors import AppError as AppErrorType
 from app.db.session import SessionLocal
-from app.models.entities import Agent, Run, ToolInvocation, now_utc
+from app.models.entities import Agent, Run, ToolArtifact, ToolInvocation, now_utc
+from app.services.agents.run_tools import available_tool_specs
+from app.services.artifacts.workspace_image import collect_workspace_images
+from app.services.knowledge_base import ocr as ocr_module
+from app.services.knowledge_base import parsing
+from app.services.tooling.workspace import local_directory
 from app.services.tooling.workspace.local_directory import (
+    DOCUMENT_TOOL_NAME,
+    TOOL_NAME,
+    WRITE_TOOL_NAME,
+    check_workspace_links,
     create_local_file,
     edit_local_file,
+    export_workspace_zip,
     local_directory_grant_key,
+    make_local_directory,
     modify_local_file,
+    move_local_file,
     read_local_document,
     read_local_file,
 )
@@ -174,10 +192,6 @@ def test_create_new_text_without_overwriting(folder):
 
 
 def test_download_saves_binary_without_overwriting(folder, monkeypatch):
-    import asyncio
-
-    from app.services.tooling.workspace import local_directory
-
     async def fetch(**kwargs):
         assert kwargs["binary"]
         return {"status": 200, "truncated": False, "content": b"\x00\xff"}
@@ -194,14 +208,6 @@ def test_download_saves_binary_without_overwriting(folder, monkeypatch):
 
 
 def test_workspace_checks_links_and_exports_files(folder):
-    from zipfile import ZipFile
-
-    from app.services.tooling.workspace.local_directory import (
-        check_workspace_links,
-        export_workspace_zip,
-        local_directory_grant_key,
-    )
-
     (folder / "assets").mkdir()
     (folder / "assets/style.css").write_text("", encoding="utf-8")
     (folder / "index.html").write_text('<link href="assets/style.css"><img src="missing.png">', encoding="utf-8")
@@ -217,10 +223,6 @@ def test_workspace_checks_links_and_exports_files(folder):
 
 
 def test_move_keeps_existing_destination(folder):
-    import os
-
-    from app.services.tooling.workspace.local_directory import local_directory_grant_key, move_local_file
-
     if os.name != "nt":
         pytest.skip("Windows desktop tool")
     (folder / "src.txt").write_text("source", encoding="utf-8")
@@ -236,8 +238,6 @@ def test_move_keeps_existing_destination(folder):
 
 
 def test_mkdir_confines_creation_to_authorized_directory(folder):
-    from app.services.tooling.workspace.local_directory import make_local_directory
-
     assert make_local_directory({"path": "assets"})["created"]
     assert make_local_directory({"path": "assets/css"})["created"]
     assert (folder / "assets/css").is_dir()
@@ -260,8 +260,6 @@ def test_create_refuses_external_parent(folder):
 
 
 def test_gateway_enforces_directory_access_modes(client, agent, folder):
-    from app.services.tooling.workspace.local_directory import TOOL_NAME
-
     (folder / "note.txt").write_text("workspace", encoding="utf-8")
     created = client.post(
         "/api/v1/tools",
@@ -287,8 +285,6 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
     assert outcome["status"] == "succeeded", outcome
     assert outcome["result"]["text"] == "workspace"
 
-    from app.services.tooling.workspace.local_directory import WRITE_TOOL_NAME
-
     created = client.post(
         "/api/v1/tools",
         json={
@@ -306,10 +302,6 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
     assert created.status_code == 201, created.text
     write_url = f"/api/v1/agents/{agent['id']}/tools/{WRITE_TOOL_NAME}/invoke"
     write_payload = {"arguments": {"path": "note.txt", "text": "updated"}}
-    from app.db.session import SessionLocal
-    from app.models.entities import Agent
-    from app.services.agents.run_tools import available_tool_specs
-
     def offered_names():
         with SessionLocal() as db:
             current = db.get(Agent, agent["id"])
@@ -325,8 +317,6 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
     other = folder.parent / "new-folder"
     other.mkdir()
     (other / "note.txt").write_text("not authorized", encoding="utf-8")
-    from pathlib import Path
-
     Path(settings.local_directory_config_file).write_text(str(other), encoding="utf-8")
     assert client.post(endpoint, json=payload).json()["error_code"] == "policy_denied"
     # 普通保存（哪怕回传了同一个 access）不能把旧授权自动续到新目录上。
@@ -417,10 +407,6 @@ def test_edit_records_checkpoint(folder):
 
 
 def _docx_bytes(paragraphs: list[str]) -> bytes:
-    import io
-
-    from docx import Document
-
     document = Document()
     for line in paragraphs:
         document.add_paragraph(line)
@@ -472,8 +458,6 @@ def test_document_read_is_confined_and_read_only(folder):
     other = folder.parent / "other"
     other.mkdir()
     (other / "note.md").write_text("elsewhere", encoding="utf-8")
-    from pathlib import Path
-
     Path(settings.local_directory_config_file).write_text(str(other), encoding="utf-8")
     with pytest.raises(AppError):
         read_local_document({"path": "note.md"}, grant_key=key)
@@ -499,8 +483,6 @@ def test_image_document_is_attached_instead_of_failing(folder):
 
 
 def test_image_document_returns_ocr_text_when_available(folder, monkeypatch):
-    from app.services.knowledge_base import ocr as ocr_module
-
     class FakeOcr:
         name = "fake"
 
@@ -517,10 +499,6 @@ def test_image_document_returns_ocr_text_when_available(folder, monkeypatch):
 
 
 def test_scanned_pdf_falls_back_to_ocr(folder, monkeypatch):
-    from app.core.errors import AppError as AppErrorType
-    from app.services.knowledge_base import ocr as ocr_module
-    from app.services.knowledge_base import parsing
-
     class FakeOcr:
         name = "fake"
 
@@ -542,8 +520,6 @@ def test_scanned_pdf_falls_back_to_ocr(folder, monkeypatch):
 
 def _ensure_document_tool(client) -> None:
     """注册读文档工具；平台可能已经按租户播种过（重复注册是 409）。"""
-    from app.services.tooling.workspace.local_directory import DOCUMENT_TOOL_NAME
-
     response = client.post(
         "/api/v1/tools",
         json={
@@ -563,8 +539,6 @@ def _ensure_document_tool(client) -> None:
 
 def test_document_tool_goes_through_the_directory_gate(client, agent, folder):
     """注册上去还不够，必须过 PolicyEngine 的目录授权门。"""
-    from app.services.tooling.workspace.local_directory import DOCUMENT_TOOL_NAME
-
     (folder / "brief.docx").write_bytes(_docx_bytes(["投标截止 3 月 1 日"]))
     _ensure_document_tool(client)
 
@@ -581,10 +555,6 @@ def test_document_tool_goes_through_the_directory_gate(client, agent, folder):
 
 def test_image_document_is_registered_as_an_artifact(client, agent, folder):
     """图片不能只给 OCR 文字：必须落成产物，运行时下一轮才看得见它。"""
-    from app.db.session import SessionLocal
-    from app.models.entities import ToolArtifact
-    from app.services.tooling.workspace.local_directory import DOCUMENT_TOOL_NAME
-
     (folder / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\nfake-image-body")
     _ensure_document_tool(client)
     agent_url = f"/api/v1/agents/{agent['id']}"
@@ -609,10 +579,6 @@ def test_image_document_is_registered_as_an_artifact(client, agent, folder):
 
 def test_local_image_reaches_the_vision_channel(client, agent, folder):
     """闭环：本地图片 → 产物 → `collect_workspace_images` 能读出图片。"""
-    from app.db.session import SessionLocal
-    from app.services.artifacts.workspace_image import collect_workspace_images
-    from app.services.tooling.workspace.local_directory import DOCUMENT_TOOL_NAME
-
     # 真的 1x1 PNG（视觉通道按魔数校验，假字节会被拒）
     (folder / "pixel.png").write_bytes(
         bytes.fromhex(

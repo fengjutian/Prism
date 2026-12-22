@@ -13,12 +13,16 @@ from app.models.entities import (
     Message,
     now_utc,
 )
+from app.models.grounding_records import GroundingIncident, SourceLink
+from app.services.agents.chat_limits import private_turn
 from app.services.agents.run_state import RunState
 from app.services.conversations import conversation_history
 from app.services.conversations.word_export import requests_word, word_delivery_link
 from app.services.execution.runs import (
     finalize_failure,
 )
+from app.services.memory_store import extract_worker
+from app.services.memory_store.library import capture_turn
 
 logger = logging.getLogger(__name__)
 
@@ -78,8 +82,6 @@ def finish_run(
     )
     db.add(assistant_message)
     if state.verification:
-        from app.models.grounding_records import GroundingIncident, SourceLink
-
         outcome = state.verification["outcome"]
         if outcome in {"rejected","corrected","unavailable","stale"}:
             db.add(GroundingIncident(run_id=state.run_id,outcome=outcome))
@@ -116,8 +118,6 @@ def finish_run(
 
     # 长期记忆捕获：这一轮写成 L0 证据；提炼交给后台线程。
     # 捕获失败只记日志——记忆坏了不能影响回复。
-    from app.services.agents.chat_limits import private_turn
-
     memory_allowed = not private_turn(state.run) and (
         not state.verification or state.verification["outcome"] in {"verified", "corrected"}
     )
@@ -125,9 +125,6 @@ def finish_run(
         memory_allowed=False
     if memory_allowed and runtime_config.get_setting("memory_capture_enabled") and conversation is not None:
         try:
-            from app.services.memory_store import extract_worker
-            from app.services.memory_store.library import capture_turn
-
             captured = capture_turn(
                 tenant_id=conversation.tenant_id,
                 agent_id=conversation.agent_id,

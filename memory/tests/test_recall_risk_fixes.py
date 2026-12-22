@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -9,9 +10,11 @@ from unittest.mock import patch
 import pytest
 
 from prism_memory.core import Memory
+from prism_memory.pipeline.recall import recall_for_prompt
 from prism_memory.pipeline.recall.multi_source import gather_candidates
 from prism_memory.pipeline.recall.parser import ParsedQuery
-from prism_memory.pipeline.recall.router import route
+from prism_memory.pipeline.recall.router import RoutingDecision, route
+from prism_memory.types import EntityPage
 
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -84,8 +87,6 @@ class TestPageHeadlineGather:
         self, mem: Memory, headline: str = "项目A进展顺利", dirty: bool = False
     ) -> tuple[Memory, str]:
         """Create a Memory that has an EntityPage, return (mem, entity_id)."""
-        from prism_memory.types import EntityPage
-
         mem.store("项目A完成了第一阶段", topic="项目A")
         entities = mem.list_entities()
         assert len(entities) >= 1
@@ -184,8 +185,6 @@ class TestPageHeadlineGather:
 
         # Build a RoutingDecision directly with entity_id, bypassing alias lookup.
         # Verifies: as long as resolved is non-empty, sources should include page_headline.
-        from prism_memory.pipeline.recall.router import RoutingDecision
-
         decision = RoutingDecision(
             sources=("atom", "page_headline", "raw"),
             resolved_entity_ids=(entity_id,),
@@ -202,9 +201,6 @@ class TestPageHeadlineGather:
         aliases = mem.list_aliases(entity_id=entity_id)
         assert len(aliases) >= 1
         alias_text = aliases[0].alias
-
-        from prism_memory.pipeline.recall.parser import ParsedQuery
-        from prism_memory.pipeline.recall.router import route
 
         parsed = ParsedQuery(
             text=alias_text,
@@ -223,10 +219,6 @@ class TestPageHeadlineGather:
 
 
 def test_failed_entity_lookup_does_not_inject_global_atoms(mem: Memory, monkeypatch: pytest.MonkeyPatch) -> None:
-    import sqlite3
-
-    from prism_memory.pipeline.recall import recall_for_prompt
-
     mem.create_atom("采购预算是三万元", entity_name="星河", entity_type="Project")
 
     def fail_lookup(*args: object) -> None:

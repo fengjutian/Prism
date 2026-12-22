@@ -14,7 +14,7 @@ from app.db.session import SessionLocal
 from app.models.entities import Skill, ToolDefinition
 from app.services.governance.policy import PolicyEngine
 from app.services.skills_catalog import skill_source
-from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
+from app.services.skills_catalog.builtin_skills import discover_builtin_skills, ensure_builtin_capabilities
 from app.services.tooling.builtin import skills as skill_tools
 
 SKILL_MD = """---
@@ -341,8 +341,6 @@ def test_unknown_tool_name_is_rejected(client, db_session):
 
 
 def test_skill_manager_builtin_is_discoverable():
-    from app.services.skills_catalog.builtin_skills import discover_builtin_skills
-
     names = {item.name for item in discover_builtin_skills()}
     assert "skill-manager" in names
     assert "office-documents" in names

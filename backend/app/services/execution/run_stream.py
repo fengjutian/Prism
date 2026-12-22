@@ -25,6 +25,8 @@ import json
 import logging
 import time
 from collections.abc import AsyncGenerator
+from functools import partial
+from importlib import import_module
 from typing import Any
 from uuid import uuid4
 
@@ -38,6 +40,10 @@ from app.db.session import SessionLocal
 from app.models.entities import Conversation, Run, RunEvent
 from app.services.conversations.chat_attachments import PreparedAttachment
 from app.services.execution.runs import record_stream_failure
+
+_load_agent_runtime = partial(import_module, "app.services.agents.agent_runtime")
+_load_asyncio = partial(import_module, "redis.asyncio")
+
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +80,7 @@ class _RedisRunBus:
         if self._started:
             return
         if self._redis is None:
-            from redis.asyncio import Redis
+            Redis = _load_asyncio().Redis
 
             self._redis = Redis.from_url(self._redis_url, decode_responses=True)
         self._pubsub = self._redis.pubsub()
@@ -310,7 +316,7 @@ async def start_run_stream(
     运行会继续跑完并落库，之后可用 `/runs/{id}/events/stream` 回放。
     """
     # 延迟导入：agent_runtime 依赖本模块（取事件总线），顶层互相 import 会成环。
-    from app.services.agents.agent_runtime import AgentRuntime
+    AgentRuntime = _load_agent_runtime().AgentRuntime
 
     hub = get_run_hub()
     run_id = run_id or new_run_id()

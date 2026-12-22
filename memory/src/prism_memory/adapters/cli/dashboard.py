@@ -9,9 +9,17 @@ Usage:
 from __future__ import annotations
 
 import socket
+import threading
+import time
 import webbrowser
+from functools import partial
+from importlib import import_module
 
 import click
+
+_load_uvicorn = partial(import_module, "uvicorn")
+_load_server = partial(import_module, "prism_memory.adapters.dashboard.server")
+
 
 
 def _find_free_port(start: int = 7860, attempts: int = 10) -> int:
@@ -72,12 +80,12 @@ def dashboard_cmd(
     covering five views: Raw Events, Candidates, Atoms, Journal, and Episodes.
     """
     try:
-        import uvicorn
+        uvicorn = _load_uvicorn()
     except ImportError as e:
         raise click.ClickException("Missing dependency uvicorn. Run: pip install 'prism-memory[dashboard]'") from e
 
     try:
-        from prism_memory.adapters.dashboard.server import app
+        app = _load_server().app
     except ImportError as e:
         raise click.ClickException(
             f"Missing dependency fastapi. Run: pip install 'prism-memory[dashboard]'\nDetails: {e}"
@@ -112,11 +120,7 @@ def dashboard_cmd(
 
     if not no_browser:
         # Open the browser after a short delay, waiting for the server to start.
-        import threading
-
         def _open_browser() -> None:
-            import time
-
             time.sleep(1.2)
             webbrowser.open(url)
 

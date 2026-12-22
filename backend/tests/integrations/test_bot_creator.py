@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import sys
+import types
+
 from app.services.channels import bot_creators
 
 
@@ -62,9 +65,6 @@ def test_bot_creator_completion_requires_credentials(client, agent, monkeypatch)
 
 
 def test_qr_session_calls_real_lark_register_app_without_unsupported_args(monkeypatch):
-    import sys
-    import types
-
     calls: dict[str, object] = {}
     fake = types.ModuleType("lark_oapi")
 

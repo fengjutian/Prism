@@ -147,16 +147,6 @@ select = ["E", "F", "W", "I", "UP", "B", "SIM", "PLC", "PLE", "PLW", "RUF"]
 # CJK ideographs are never flagged by these rules in the first place; only
 # full-width punctuation is.
 allowed-confusables = ["\uFF0C", "\uFF08", "\uFF09", "\uFF1A", "\uFF1F"]
-# Note: several modules (core.py, service.py, storage/backends/sqlite.py, the
-# adapters/bridge/server.py entrypoint, adapters/cli/portable_cmd.py, etc.) keep
-# heavy or optional imports lazy inside functions to avoid circular imports
-# and import-time cost. PLC0415 (function-level import) became a stable rule
-# in newer ruff releases and would flag every one of those intentional lazy
-# imports, so it is ignored globally. All previously-ignored per-file issues
-# (E402 import ordering, an intentionally unused probe import, a `global`
-# statement, and a reused loop variable) have been fixed at the source
-# instead of ignored.
-ignore = ["PLC0415"]
 
 [tool.ruff.lint.per-file-ignores]
 # The extractor few-shot examples embed long English `promotion_reason`

@@ -29,11 +29,13 @@ from app.core.config import FallbackConfig, ProviderConfig, RouteConfig, setting
 from app.core.errors import AppError, ErrorCode
 from app.core.model_capabilities import ModelCapabilities
 from app.db.session import SessionLocal
-from app.models.entities import QuotaLedger, QuotaLimit, QuotaReservation, now_utc
+from app.models.entities import QuotaLedger, QuotaLimit, QuotaReservation, Run, now_utc
+from app.services.model_providers import gateway as gateway_module
+from app.services.model_providers import gateway as module
 from app.services.model_providers.circuit import InProcessCircuitBreaker
 from app.services.model_providers.gateway import Gateway, _backoff_seconds
 from app.services.model_providers.model_connection import require_vision_route
-from app.services.model_providers.model_gateway import StreamDone, TextDelta
+from app.services.model_providers.model_gateway import ModelReply, ReasoningDelta, StreamDone, TextDelta
 from app.services.model_providers.registry import build_registry, get_registry, reset_registry
 from app.services.usage_reporting.quota import (
     QuotaScope,
@@ -275,8 +277,6 @@ def test_retries_before_the_first_token_and_the_client_sees_one_copy(monkeypatch
 
 @pytest.mark.parametrize("slow_attempts", [0, 1, 2])
 def test_first_response_deadline(monkeypatch, slow_attempts):
-    from app.services.model_providers import gateway as gateway_module
-
     _configure(monkeypatch, {"a": _provider("https://a.example/v1")}, [RouteConfig(match="*", provider="a")])
     monkeypatch.setattr(gateway_module, "FIRST_RESPONSE_SECONDS", 0.02)
     monkeypatch.setattr(settings, "model_retry_max_attempts", 4)
@@ -300,8 +300,6 @@ def test_first_response_deadline(monkeypatch, slow_attempts):
 
 
 def test_stalled_generation_times_out_without_replaying_partial_output(monkeypatch):
-    from app.services.model_providers import gateway as module
-
     _configure(
         monkeypatch,
         {"a": _provider("https://a.example/v1"), "b": _provider("https://b.example/v1")},
@@ -337,9 +335,6 @@ def test_stalled_generation_times_out_without_replaying_partial_output(monkeypat
 
 
 def test_generation_can_outlast_first_response_timer(monkeypatch):
-    from app.services.model_providers import gateway as gateway_module
-    from app.services.model_providers.model_gateway import ModelReply, ReasoningDelta
-
     _configure(monkeypatch, {"a": _provider("https://a.example/v1")}, [RouteConfig(match="*", provider="a")])
     monkeypatch.setattr(gateway_module, "FIRST_RESPONSE_SECONDS", 0.02)
 
@@ -898,8 +893,6 @@ def test_memory_distillation_is_counted_against_the_quota(client, conversation):
 
 
 def test_runs_record_the_upstream_and_the_usage_source(client, conversation):
-    from app.models.entities import Run
-
     _set_limit(scope_type="tenant", scope_id="default", limit_tokens=100000)
     client.post(
         f"/api/v1/conversations/{conversation['id']}/messages",

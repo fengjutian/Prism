@@ -45,6 +45,8 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_var, run_id_var
 from app.core.tenancy import current_tenant
+from app.db.session import SessionLocal
+from app.services.audit.service import AuditService
 from app.services.governance import sensitivity
 
 logger = logging.getLogger(__name__)
@@ -97,9 +99,6 @@ def _audit(*, action: str, entry: str, level: str, reason: str | None, decision:
     审计失败绝不遮蔽真正的拒绝：拒绝必须照常抛出。
     """
     try:
-        from app.db.session import SessionLocal
-        from app.services.audit.service import AuditService
-
         with SessionLocal() as session:
             AuditService(session).record(
                 action=action,

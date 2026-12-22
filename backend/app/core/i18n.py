@@ -25,11 +25,17 @@ from __future__ import annotations
 import json
 import logging
 import re
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from app.core.config import settings
 from app.core.request_context import locale_var, preference_locale_var
+from app.core.tenancy import current_tenant
+
+_load_entities = partial(import_module, "app.models.entities")
+
 
 if TYPE_CHECKING:  # 只在类型检查时需要，运行时避免 core → models 的导入环
     from sqlalchemy.orm import Session
@@ -270,8 +276,7 @@ def preference_locale(db: Session, user_id: str) -> str | None:
     """
     if not user_id:
         return None
-    from app.core.tenancy import current_tenant
-    from app.models.entities import Preference
+    Preference = _load_entities().Preference
 
     try:
         row = db.get(Preference, (current_tenant(), user_id, LOCALE_PREFERENCE_KEY))

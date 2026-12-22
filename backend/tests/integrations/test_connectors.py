@@ -5,19 +5,23 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import time
 
+import httpx
 import pytest
 from sqlalchemy import select
 
-from app.core.config import settings
+from app.core.config import ConnectorOAuthClient, settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_var
 from app.core.security import Principal
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
-from app.models.entities import ConnectorInstance
+from app.models.entities import Agent, ConnectorInstance
 from app.services.connectors import catalog as catalog_mod
 from app.services.connectors import instances as instances_mod
+from app.services.connectors import oauth
+from app.services.connectors.instances import ConnectorService, resolve_connector_server
 
 KEY = base64.b64encode(b"c" * 32).decode()
 BASE = "/api/v1/connector-instances"
@@ -310,8 +314,6 @@ def test_resolve_personal_requires_the_owner():
 
 def test_resolve_personal_falls_back_to_agent_owner(client, enabled):
     """cron / 团队运行没有当前人：按 Agent 所有者解析。"""
-    from app.services.connectors.instances import ConnectorService, resolve_connector_server
-
     # 用「人」创建 Agent 与连接，两者 owner 都是同一个人
     with SessionLocal() as db:
         service = ConnectorService(db)
@@ -321,8 +323,6 @@ def test_resolve_personal_falls_back_to_agent_owner(client, enabled):
 
     agent = client.post("/api/v1/agents", json={"name": "定时任务 Agent"}).json()
     with SessionLocal() as db:
-        from app.models.entities import Agent
-
         row = db.get(Agent, agent["id"])
         row.owner_id = "user-1"
         db.commit()
@@ -358,8 +358,6 @@ NOTION_CLIENT = {"notion": {"client_id": "cid", "client_secret": "sec"}}
 
 
 def _enable_notion(monkeypatch):
-    from app.core.config import ConnectorOAuthClient
-
     monkeypatch.setattr(
         settings,
         "connector_oauth_clients",
@@ -369,8 +367,6 @@ def _enable_notion(monkeypatch):
 
 
 def _enable_slack(monkeypatch):
-    from app.core.config import ConnectorOAuthClient
-
     monkeypatch.setattr(
         settings,
         "connector_oauth_clients",
@@ -400,10 +396,6 @@ def test_oauth_start_redirects_to_provider(client, enabled, monkeypatch):
 
 
 def test_slack_oauth_discovers_metadata_and_resource(monkeypatch):
-    import httpx
-
-    from app.services.connectors import oauth
-
     _enable_slack(monkeypatch)
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -437,10 +429,6 @@ def test_slack_oauth_discovers_metadata_and_resource(monkeypatch):
 
 
 def test_slack_oauth_falls_back_to_catalog_when_metadata_is_unavailable(monkeypatch):
-    import httpx
-
-    from app.services.connectors import oauth
-
     _enable_slack(monkeypatch)
     transport = httpx.MockTransport(lambda request: httpx.Response(503))
     client = asyncio.run(oauth.resolve_client("slack", transport=transport))
@@ -449,10 +437,6 @@ def test_slack_oauth_falls_back_to_catalog_when_metadata_is_unavailable(monkeypa
 
 
 def test_oauth_callback_stores_tokens(client, enabled, monkeypatch):
-    import httpx
-
-    from app.services.connectors import oauth
-
     _enable_notion(monkeypatch)
     created = _create(client, kind="notion", name="Notion", credentials={})
     url = _start_url(client, created.json()["id"])
@@ -497,13 +481,6 @@ def test_oauth_callback_rejects_tampered_state(client, enabled, monkeypatch):
 
 
 def test_expired_token_is_refreshed_on_use(monkeypatch):
-    import asyncio
-    import time
-
-    import httpx
-
-    from app.services.connectors import oauth
-
     _enable_notion(monkeypatch)
     with SessionLocal() as db:
         service = instances_mod.ConnectorService(db)
@@ -529,9 +506,6 @@ def test_expired_token_is_refreshed_on_use(monkeypatch):
 
 
 def test_missing_refresh_token_marks_needs_auth(monkeypatch):
-    import asyncio
-    import time
-
     _enable_notion(monkeypatch)
     with SessionLocal() as db:
         service = instances_mod.ConnectorService(db)
@@ -600,8 +574,6 @@ def test_allowed_tools_filter_sync():
 
 
 def test_agent_allowlist_denies_other_agents(client, enabled):
-    import asyncio
-
     with SessionLocal() as db:
         service = instances_mod.ConnectorService(db)
         instance = service.create(

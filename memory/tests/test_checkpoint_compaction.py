@@ -6,23 +6,30 @@ import asyncio
 import copy
 import json
 import sqlite3
+import threading
 import tracemalloc
 from concurrent.futures import ThreadPoolExecutor
 from typing import Annotated, TypedDict
 
 import pytest
 from click.testing import CliRunner
+from langchain_core.messages import AIMessage
 from langgraph.checkpoint.base import empty_checkpoint
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.types import Command, interrupt
 
+import prism_memory.storage.backends.sqlite_checkpoint as module
 from prism_memory.adapters.cli import main
 from prism_memory.application.checkpoint_maintenance import maintain_checkpoints, slim_live_checkpoints
 from prism_memory.core import Memory
 from prism_memory.storage.backends.sqlite_checkpoint import FORMAT, CompactSqliteSaver
-from prism_memory.storage.backends.sqlite_checkpoint_maintenance import migrate_checkpoints
+from prism_memory.storage.backends.sqlite_checkpoint_maintenance import (
+    MigrationStats,
+    migrate_checkpoints,
+    prune_completed_threads,
+)
 
 
 def checkpoint(index=1, text="original"):
@@ -235,8 +242,6 @@ async def test_memory_async_interrupt_resume_and_restart(tmp_path):
 
 @pytest.mark.asyncio
 async def test_cancelled_async_write_finishes_atomically(tmp_path, monkeypatch):
-    import threading
-
     memory = Memory(namespace="cancel", backend_config={"db_path": str(tmp_path / "cancel.sqlite")})
     entered, release, finished = threading.Event(), threading.Event(), threading.Event()
     put = memory._checkpointer.put
@@ -326,8 +331,6 @@ def test_prune_preserves_protected_snapshot_and_resume_boundary(tmp_path):
 
 
 def test_prune_memory_does_not_scale_with_repeated_body_bytes(tmp_path):
-    from prism_memory.storage.backends.sqlite_checkpoint_maintenance import MigrationStats, prune_completed_threads
-
     with sqlite3.connect(tmp_path / "large.sqlite") as conn:
         saver = CompactSqliteSaver(conn)
         cfg = config()
@@ -541,8 +544,6 @@ def test_memory_switch_preserves_compatible_reader(tmp_path, monkeypatch):
 
 
 def test_parallel_subgraph_round_trip(saver):
-    from langchain_core.messages import AIMessage
-
     def left(state):
         return {"messages": [AIMessage(content="left", id="left")]}
 
@@ -573,8 +574,6 @@ def test_parallel_subgraph_round_trip(saver):
 
 
 def test_large_fields_cannot_evict_another_required_field(saver, monkeypatch):
-    import prism_memory.storage.backends.sqlite_checkpoint as module
-
     monkeypatch.setattr(module, "CACHE_BYTES", 15000)
     cfg = saver.put(config(), checkpoint(), {}, {})
     for _ in range(3):

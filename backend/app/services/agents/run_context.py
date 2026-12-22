@@ -4,6 +4,7 @@ from app.core import runtime_config
 from app.core.config import settings
 from app.core.logging import log_event
 from app.services.agents.run_state import RunState
+from app.services.agents.task_assist import compact_history
 from app.services.conversations.context import (
     ContextBreakdown,
     build_breakdown,
@@ -60,8 +61,6 @@ def trim_context(state: RunState) -> None:
     """
     if not settings.context_tool_loop_trim_enabled:
         return
-    from app.services.agents.task_assist import compact_history
-
     budget = runtime_config.get_setting("context_max_chars")
     if budget > 0 and sum(len(str(m.get("content") or "")) for m in state.messages) > budget:
         compact, saved = compact_history(state.messages)

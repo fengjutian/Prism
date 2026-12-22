@@ -5,12 +5,19 @@ from __future__ import annotations
 import json
 import logging
 from datetime import UTC
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 
 import click
 
 from prism_memory.adapters.cli.config import get_memory
+from prism_memory.application.runtime import _build_llm_client as build_llm_client
+from prism_memory.pipeline.episode.digest import generate_digest
 from prism_memory.storage.driver_errors import REPORTABLE_ERRORS
+
+_load_config = partial(import_module, "prism_memory.adapters.cli.config")
+
 
 logger = logging.getLogger(__name__)
 
@@ -150,16 +157,12 @@ def digest_generate(
 ) -> None:
     """Generate (or regenerate) a daily/weekly/monthly digest."""
     memory = get_memory(ctx)
-    from prism_memory.pipeline.episode.digest import generate_digest
-
     llm = None
     if use_llm:
         # Try to find a configured LLM via the same config helper the
         # extractor uses; if missing, fall back to deterministic.
         try:
-            from prism_memory.adapters.cli.config import load_config
-            from prism_memory.application.runtime import _build_llm_client as build_llm_client
-
+            load_config = _load_config().load_config
             cfg = load_config()
             llm_cfg = cfg.get("llm")
             if llm_cfg:

@@ -2,8 +2,10 @@
 
 import asyncio
 import re
+from dataclasses import replace
 
 from app.core.errors import AppError, ErrorCode
+from app.services.model_providers.model_gateway import StreamDone, TextDelta
 
 
 def steps(text):
@@ -50,10 +52,6 @@ def guide_task(messages, names, state, work, turn):
 
 
 async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None):
-    from dataclasses import replace
-
-    from app.services.model_providers.model_gateway import StreamDone, TextDelta
-
     for attempt in range(2):
         started = False
         parts = []

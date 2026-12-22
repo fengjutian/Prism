@@ -5,9 +5,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from functools import partial
+from importlib import import_module
 from uuid import uuid4
 
 from app.core.config import settings
+
+_load_redis = partial(import_module, "redis")
+
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +34,7 @@ def _redis_client():
     if _client is not None and _client_url == settings.redis_url:
         return _client
     try:
-        from redis import Redis
+        Redis = _load_redis().Redis
 
         candidate = Redis.from_url(
             settings.redis_url,

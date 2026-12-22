@@ -19,6 +19,8 @@ from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Skill, ToolDefinition
 from app.services.skills_catalog.builtin_skills import (
+    BUILTIN_REQUIREMENTS,
+    builtin_requirement_met,
     discover_builtin_skills,
     ensure_builtin_capabilities,
     ensure_builtin_skills,
@@ -29,6 +31,7 @@ from app.services.tooling.office.execution import (
     OFFICE_RENDER_SCRIPT,
     ensure_office_exec_tool,
 )
+from app.services.tooling.office.templates import OFFICE_TEMPLATES_ROOT
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SKILLS_ROOT = REPO_ROOT / "backend" / "app" / "builtin_skills"
@@ -263,11 +266,6 @@ def test_task_skills_are_seeded_disabled_and_gated_on_office_image(monkeypatch):
     """两份任务技能与 office-documents 同门控：没有镜像就不该被启用。"""
     monkeypatch.setattr(settings, "executor_office_image", "")
 
-    from app.services.skills_catalog.builtin_skills import (
-        BUILTIN_REQUIREMENTS,
-        builtin_requirement_met,
-    )
-
     for name in TASK_SKILLS:
         assert BUILTIN_REQUIREMENTS[name] == "executor_office_image"
         assert builtin_requirement_met(name) is False
@@ -285,8 +283,6 @@ def test_task_skills_are_seeded_disabled_and_gated_on_office_image(monkeypatch):
 
 def test_task_skill_texts_stay_within_their_layer(monkeypatch):
     """平台契约（模板路径、校验纪律）写进技能正文；工具细节留在 office-documents。"""
-    from app.services.tooling.office.templates import OFFICE_TEMPLATES_ROOT
-
     document = (SKILLS_ROOT / "document-authoring" / "SKILL.md").read_text(encoding="utf-8")
     deck = (SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8")
 
@@ -306,8 +302,6 @@ def test_task_skill_texts_stay_within_their_layer(monkeypatch):
 
 
 def test_task_skill_names_are_declared_in_frontmatter():
-    from app.services.skills_catalog.skill_import import parse_skill_markdown
-
     for name in TASK_SKILLS:
         create = parse_skill_markdown((SKILLS_ROOT / name / "SKILL.md").read_text(encoding="utf-8"))
         assert create.name == name

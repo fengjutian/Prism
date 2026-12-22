@@ -29,6 +29,8 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal
 
 from prism_memory.domain.alias import normalize_alias
+from prism_memory.domain.retention import MANUAL_DOCUMENTS_META_KEY
+from prism_memory.pipeline.page.trigger import mark_entity_dirty_after_promote
 from prism_memory.pipeline.promotion.checks import (
     LLMEscalationHook,
     PromotionOutcome,
@@ -178,8 +180,6 @@ class PromotionWorker:
         if candidate.status in ("promoted", "rejected"):
             raise ValueError(f"candidate {candidate.id!r} is already {candidate.status}")
         if candidate.payload.get("manual_revision"):
-            from prism_memory.domain.retention import MANUAL_DOCUMENTS_META_KEY
-
             with self._memory.backend.transaction():
                 record = json.loads(self._memory.get_meta(MANUAL_DOCUMENTS_META_KEY) or "{}")
                 if record.get("revision") != candidate.payload["manual_revision"]:
@@ -504,8 +504,6 @@ class PromotionWorker:
             # picks it up. Imported lazily to keep the promotion module
             # importable without the page subpackage on the path (and to
             # avoid pulling page deps into M2-only test setups).
-            from prism_memory.pipeline.page.trigger import mark_entity_dirty_after_promote
-
             mark_entity_dirty_after_promote(self._memory, entity_id, when=now)
 
             # Always materialize the candidate's subject_name as an alias.

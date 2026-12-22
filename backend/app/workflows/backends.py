@@ -15,11 +15,16 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from functools import partial
+from importlib import import_module
 from typing import Protocol
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.workflows import execution
+
+_load_client = partial(import_module, "temporalio.client")
+
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +59,7 @@ class TemporalBackend:
 
     async def start(self, execution_id: str) -> None:
         try:
-            from temporalio.client import Client
+            Client = _load_client().Client
         except ImportError as exc:  # pragma: no cover - 取决于部署环境
             raise AppError(
                 ErrorCode.INTERNAL_ERROR,

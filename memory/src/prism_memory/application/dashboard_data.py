@@ -33,6 +33,8 @@ from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from prism_memory.domain.datetime import as_utc
+from prism_memory.domain.retention import manual_documents_revision
+from prism_memory.pipeline.promotion import PromotionResult, PromotionWorker
 from prism_memory.types import (
     AtomCard,
     JournalEntry,
@@ -879,8 +881,6 @@ def promote_candidate(memory: Memory, params: dict[str, Any]) -> dict[str, Any]:
     write the atom, and on conflict supersede the live contradictory
     atom so both sides are not recalled.
     """
-    from prism_memory.pipeline.promotion import PromotionResult, PromotionWorker
-
     cand_id = _opt_str(params, "candidate_id") or _opt_str(params, "id")
     if cand_id is None:
         raise ValueError("'candidate_id': required")
@@ -890,8 +890,6 @@ def promote_candidate(memory: Memory, params: dict[str, Any]) -> dict[str, Any]:
     if cand.status not in {"pending", "needs_review", "conflict"}:
         raise ValueError(f"candidate {cand_id!r} cannot be promoted (current status={cand.status!r})")
     if cand.payload.get("manual_revision") and "manual_documents" in params:
-        from prism_memory.domain.retention import manual_documents_revision
-
         documents = params["manual_documents"]
         if not isinstance(documents, dict) or any(not isinstance(v, str) for v in documents.values()):
             raise ValueError("manual_documents must map filenames to text")

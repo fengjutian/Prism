@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.config import settings
+from app.services.governance import file_watermark, sensitivity
 
 PREFIX = "prism-wm.v1"
 HEADER = "X-Content-Watermark"
@@ -68,8 +69,6 @@ def verify_token(token: str) -> dict[str, Any] | None:
 
 def embed_file(data: bytes, filename: str, token: str) -> bytes | None:
     """按开关把 token 写进文件；不满足条件返回 None（调用方回退原文件）。"""
-    from app.services.governance import file_watermark, sensitivity
-
     if not settings.watermark_embed_enabled or not sensitivity.enabled():
         return None
     if len(data) > settings.watermark_embed_max_bytes:

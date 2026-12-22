@@ -5,14 +5,28 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from functools import partial
+from importlib import import_module
 from threading import Event
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
 import pytest
+from click.testing import CliRunner
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
+from langgraph.checkpoint.base import create_checkpoint, empty_checkpoint
+from langgraph.checkpoint.serde.types import _DeltaSnapshot
+from langgraph.graph import END, START, StateGraph
+from langgraph.pregel._checkpoint import channels_from_checkpoint
 
+from prism_memory.adapters.cli.thread_cmd import thread_group
+from prism_memory.application.checkpoint_maintenance import run_checkpoint_retention
 from prism_memory.core import Memory
 from prism_memory.pipeline.lifecycle.checkpoint_gc import _cutoff_checkpoint_id, prune_checkpoints
+from prism_memory.pipeline.lifecycle.maintenance import run_idle_maintenance
+
+_load_psycopg = partial(import_module, "psycopg")
+
 
 
 @pytest.fixture
@@ -36,11 +50,6 @@ def _config(thread: str, ns: str = "") -> dict[str, Any]:
 
 
 def test_snapshots_messages_without_changing_native_versions(store):
-    from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
-    from langgraph.checkpoint.serde.types import _DeltaSnapshot
-    from langgraph.graph import END, START, StateGraph
-    from langgraph.pregel._checkpoint import channels_from_checkpoint
-
     memory, thread = store
     delta = pytest.importorskip("langgraph.channels.delta").DeltaChannel
     reducer = pytest.importorskip("langgraph.graph.message")._messages_delta_reducer
@@ -95,9 +104,6 @@ def test_snapshots_messages_without_changing_native_versions(store):
 
 
 def test_age_window_pending_and_subgraph_policy(store):
-    from langchain_core.messages import AIMessage
-    from langgraph.checkpoint.base import empty_checkpoint
-
     memory, thread = store
     now = datetime.now(UTC)
 
@@ -135,9 +141,7 @@ def test_age_window_pending_and_subgraph_policy(store):
 
 
 def test_defers_when_a_writer_holds_a_checkpoint_table(store, postgres_dsn):
-    import psycopg
-    from langgraph.checkpoint.base import create_checkpoint, empty_checkpoint
-
+    psycopg = _load_psycopg()
     memory, thread = store
     config = _config(thread)
     for step in range(3):
@@ -151,11 +155,6 @@ def test_defers_when_a_writer_holds_a_checkpoint_table(store, postgres_dsn):
 
 
 def test_pruning_leaves_shared_integer_versions_available_to_a_retained_branch(store):
-    from langchain_core.messages import HumanMessage
-    from langgraph.checkpoint.base import empty_checkpoint
-    from langgraph.checkpoint.serde.types import _DeltaSnapshot
-    from langgraph.pregel._checkpoint import channels_from_checkpoint
-
     memory, thread = store
     delta = pytest.importorskip("langgraph.channels.delta").DeltaChannel
     reducer = pytest.importorskip("langgraph.graph.message")._messages_delta_reducer
@@ -186,14 +185,7 @@ def test_pruning_leaves_shared_integer_versions_available_to_a_retained_branch(s
 
 
 def test_shared_store_requires_an_explicit_thread_and_leaves_other_agent_untouched(store, postgres_dsn):
-    import psycopg
-    from click.testing import CliRunner
-    from langgraph.checkpoint.base import empty_checkpoint
-
-    from prism_memory.adapters.cli.thread_cmd import thread_group
-    from prism_memory.application.checkpoint_maintenance import run_checkpoint_retention
-    from prism_memory.pipeline.lifecycle.maintenance import run_idle_maintenance
-
+    psycopg = _load_psycopg()
     memory, thread = store
     other = Memory(f"other_agent_{uuid4().hex}", backend="postgres", backend_config={"dsn": postgres_dsn})
     other_thread = uuid4().hex
@@ -248,8 +240,6 @@ def test_shared_store_requires_an_explicit_thread_and_leaves_other_agent_untouch
 
 
 def test_live_fork_keeps_its_parent_chain(store):
-    from langgraph.graph import END, START, StateGraph
-
     memory, thread = store
     started = Event()
     resume = Event()
@@ -292,9 +282,6 @@ def test_live_fork_keeps_its_parent_chain(store):
 
 
 def test_persistent_subgraph_keeps_state_across_turns(store):
-    from langchain_core.messages import AIMessage
-    from langgraph.graph import END, START, StateGraph
-
     memory, thread = store
 
     class State(TypedDict, total=False):
@@ -330,9 +317,6 @@ def test_persistent_subgraph_keeps_state_across_turns(store):
 
 
 def test_completed_task_subgraphs_prune_with_delta_messages(store):
-    from langchain_core.messages import AIMessage, HumanMessage
-    from langgraph.graph import END, START, StateGraph
-
     memory, thread = store
     delta = pytest.importorskip("langgraph.channels.delta").DeltaChannel
     reducer = pytest.importorskip("langgraph.graph.message")._messages_delta_reducer

@@ -20,9 +20,14 @@ import importlib.util
 import json
 import os
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
 
 import pytest
+
+_load_memory_provider = partial(import_module, "agent.memory_provider")
+
 
 _HERMES_SOURCE = os.environ.get("HERMES_SOURCE", "")
 _HAS_REAL_HERMES = bool(_HERMES_SOURCE) and (Path(_HERMES_SOURCE) / "agent" / "memory_provider.py").is_file()
@@ -50,7 +55,7 @@ def _load_provider_against_real_hermes():
 
 
 def test_provider_subclasses_real_memory_provider() -> None:
-    from agent.memory_provider import MemoryProvider as RealBase
+    RealBase = _load_memory_provider().MemoryProvider
 
     module = _load_provider_against_real_hermes()
     assert issubclass(module.OctopMemoryProvider, RealBase)

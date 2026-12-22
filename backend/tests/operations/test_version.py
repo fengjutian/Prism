@@ -10,10 +10,15 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
+from fastapi.routing import APIRoute
 
 from app.core import version as version_module
 from app.core.version import API_VERSION, check_update, clear_update_cache, current_version
+from app.main import app
+from app.services.tooling.core.executor import BUILTIN_IMPLEMENTATIONS
 
 
 @pytest.fixture(autouse=True)
@@ -41,10 +46,6 @@ def test_version_endpoint_returns_version_info(client):
 
 
 def test_backend_status_tracks_current_worker_and_directory(client, monkeypatch, tmp_path):
-    import os
-
-    from app.services.tooling.core.executor import BUILTIN_IMPLEMENTATIONS
-
     config = tmp_path / "directory.txt"
     monkeypatch.setattr(version_module.settings, "local_directory_config_file", str(config))
     status = client.get("/api/v1/desktop/backend-status").json()
@@ -59,10 +60,6 @@ def test_backend_status_tracks_current_worker_and_directory(client, monkeypatch,
 
 def test_version_endpoint_requires_authentication(client):
     """版本信息属于部署信息，不该匿名可读。"""
-    from fastapi.routing import APIRoute
-
-    from app.main import app
-
     routes = [route for route in app.routes if isinstance(route, APIRoute) and route.path == "/api/v1/version"]
     assert routes, "版本端点没挂上"
 

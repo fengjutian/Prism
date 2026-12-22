@@ -5,6 +5,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from app.main import app
+
 API = Path(__file__).resolve().parents[2] / "app" / "api"
 V1 = API / "v1"
 
@@ -83,8 +85,6 @@ def test_include_router_only_in_registry_or_package_init() -> None:
 
 def test_every_v1_endpoint_module_is_registered() -> None:
     """域可以聚合路由，也可以由全局注册表按匹配顺序逐个挂载。"""
-    from app.main import app
-
     mounted = {route.endpoint.__module__ for route in app.routes if hasattr(route, "endpoint")}
     missing = [
         path.relative_to(V1).as_posix()

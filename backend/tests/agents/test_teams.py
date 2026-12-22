@@ -9,10 +9,23 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
+import time
+from types import SimpleNamespace
+
 import pytest
 
+from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models.entities import TeamJob
 from app.services.agents import agent_runtime as agent_runtime_module
-from app.services.model_providers.model_gateway import ModelReply, StreamDone, ToolCall
+from app.services.agents import team_jobs
+from app.services.agents.subagents import ensure_spawn_tool
+from app.services.execution.executor_client import ExecutorArtifact
+from app.services.model_providers.model_gateway import ModelReply, StreamDone, TextDelta, ToolCall
+from app.services.tooling.workspace import actions, managed
+from app.services.tooling.workspace.managed import DELIVER, EDIT, READ, SEARCH, WRITE, ensure_managed_tools
 
 SPAWN_SCHEMA = {
     "type": "object",
@@ -214,12 +227,6 @@ def test_team_run_records_team_id_on_run_started(client, agent, monkeypatch):
 
 
 def test_async_team(client, agent, monkeypatch):
-    import asyncio
-    import threading
-    import time
-
-    from app.services.model_providers.model_gateway import TextDelta
-
     release = threading.Event()
 
     class LiveProvider(ScriptedProvider):
@@ -310,12 +317,6 @@ def test_changed_call_id(client, agent, monkeypatch):
 
 
 def test_queue_resume(client, agent, monkeypatch):
-    import asyncio
-
-    from app.db.session import SessionLocal
-    from app.models.entities import TeamJob
-    from app.services.agents import team_jobs
-
     writer = _agent(client, "后台成员")
     team = _team(client, agent, _members((writer, "写"))).json()
     base = f"/api/v1/teams/{team['id']}/sessions"
@@ -324,8 +325,6 @@ def test_queue_resume(client, agent, monkeypatch):
     sid = client.post(base).json()["id"]
     path = base + "/" + sid
     assert client.post(path + "/dispatch", json={"message": "测试"}).status_code == 202
-    import time
-
     for _ in range(100):
         if sid not in team_jobs.jobs:
             break
@@ -393,10 +392,6 @@ def test_delegation_to_a_member_runs_the_child(client, agent, monkeypatch):
 
 @pytest.mark.parametrize(("desktop", "docker"), [(False, False), (False, True), (True, False)])
 def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop, docker):
-    from app.core.config import settings
-    from app.db.session import SessionLocal
-    from app.services.tooling.workspace.managed import DELIVER, EDIT, READ, SEARCH, WRITE, ensure_managed_tools
-
     monkeypatch.setattr(settings, "artifact_dir", str(tmp_path))
     monkeypatch.setattr(settings, "workspace_storage_backend", "local")
     monkeypatch.setattr(settings, "workspace_database_url", "")
@@ -472,12 +467,6 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop, do
     assert client.get(board).json()["files"] == ["draft.md"]
     assert client.get(board + "/files?path=draft.md").json()["text"] == "协作完成"
     assert client.get(board + "/files?path=../draft.md").status_code == 422
-    import asyncio
-    from types import SimpleNamespace
-
-    from app.services.execution.executor_client import ExecutorArtifact
-    from app.services.tooling.workspace import actions, managed
-
     monkeypatch.setattr(settings, "executor_enabled", True)
     monkeypatch.setattr(settings, "executor_network_mode", "none")
     monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
@@ -560,9 +549,6 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop, do
 
 
 def test_reviewer_scope(client, agent, monkeypatch):
-    from app.db.session import SessionLocal
-    from app.services.agents.subagents import ensure_spawn_tool
-
     writer = _agent(client, "执行者")
     outsider = _agent(client, "外部评审")
     team = _team(client, agent, _members((writer, "写作"))).json()

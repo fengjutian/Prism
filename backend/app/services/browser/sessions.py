@@ -32,10 +32,15 @@ import hashlib
 import logging
 import time
 from dataclasses import dataclass
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 from app.core.config import settings
 from app.services.browser.profiles import profiles_root, screenshots_root
+
+_load_octop_browser = partial(import_module, "octop_browser")
+
 
 
 def frame_revision(frame: str) -> str:
@@ -149,7 +154,7 @@ def _lock() -> asyncio.Lock:
 
 def _require_octop_browser() -> None:
     try:
-        import octop_browser  # noqa: F401
+        _load_octop_browser()
     except ImportError as exc:  # pragma: no cover - 依赖缺失时装不出来
         raise RuntimeError("octop-browser 未安装，无法启动浏览器会话") from exc
 
@@ -172,7 +177,7 @@ def _settings_for(profile: str) -> Any:
 
     `idle_timeout_minutes` 显式置 0：回收由本模块做，两套计时器同时跑会互相踩。
     """
-    from octop_browser import OctopSettings
+    OctopSettings = _load_octop_browser().OctopSettings
 
     shots = screenshots_root() / profile
     shots.mkdir(parents=True, exist_ok=True)
@@ -187,7 +192,7 @@ def _settings_for(profile: str) -> Any:
 
 
 async def _create(profile: str) -> Any:
-    from octop_browser import BrowserSession
+    BrowserSession = _load_octop_browser().BrowserSession
 
     cfg = _settings_for(profile)
     logger.info(

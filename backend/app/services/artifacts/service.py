@@ -28,7 +28,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_var
 from app.core.security import Principal
 from app.core.tenancy import current_tenant
-from app.models.entities import Conversation, Run, ToolArtifact, ToolInvocation, now_utc
+from app.models.entities import Agent, Conversation, Run, Skill, ToolArtifact, ToolInvocation, now_utc
 from app.services.artifacts import index as artifact_index
 from app.services.execution.executor_client import ExecutorArtifact
 from app.services.governance import abac, sensitivity
@@ -345,8 +345,6 @@ def _resolve_skill_mount(
     agent_id: str | None,
 ) -> Path:
     """解析 `skill_name:relative/path` 形式的技能包模板挂载。"""
-    from app.models.entities import Agent, Skill
-
     if db is None or not agent_id:
         raise AppError(ErrorCode.TOOL_ARGUMENTS_INVALID, "技能包模板挂载需要 Agent 上下文", status_code=422)
     skill_name, separator, relative = value.partition(":")

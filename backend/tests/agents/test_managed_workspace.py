@@ -5,7 +5,7 @@ import pytest
 
 from app.core.config import settings
 from app.core.errors import AppError
-from app.services.tooling.workspace import managed
+from app.services.tooling.workspace import actions, managed
 
 
 @pytest.mark.parametrize("database", [False, True])
@@ -50,8 +50,6 @@ def test_stale_revision(tmp_path, monkeypatch):
 
 
 def test_managed_sandbox(tmp_path, monkeypatch):
-    from app.services.tooling.workspace import actions
-
     monkeypatch.setattr(settings, "workspace_database_url", "")
     monkeypatch.setattr(settings, "workspace_storage_backend", "local")
     monkeypatch.setattr(settings, "artifact_dir", str(tmp_path))

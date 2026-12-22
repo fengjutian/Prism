@@ -18,6 +18,7 @@ from sqlalchemy import select
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Skill
 from app.services.agents import agent_templates, default_agent, expert_meta
+from app.services.skills_catalog.builtin_skills import discover_builtin_skills
 
 # ---------------------------------------------------------------------------
 # 元数据解析
@@ -86,8 +87,6 @@ def test_expert_packages_only_bind_existing_builtin_skills():
     代价是"专家装上了、技能没带上"会被静默吞掉。所以这里把清单钉死：
     experts.json 里出现的技能名，必须真的有一份内置技能。
     """
-    from app.services.skills_catalog.builtin_skills import discover_builtin_skills
-
     builtin = {item.name for item in discover_builtin_skills()}
     catalog = agent_templates.load_catalog()
 

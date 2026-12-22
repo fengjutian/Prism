@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import sqlite3
@@ -15,6 +16,8 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 from starlette.routing import Mount
+
+from prism_memory.adapters.cli import main
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -107,8 +110,6 @@ def test_space_admin_cannot_manage_other_spaces(control, tmp_path):
 
 
 def test_api_and_cli_register_from_config(tmp_path, monkeypatch):
-    from prism_memory.adapters.cli import main
-
     base = tmp_path / "memory.db"
     local = tmp_path / "existing.db"
     config = {
@@ -359,8 +360,6 @@ def test_registered_spaces_keep_separate_memory(backend, control, tmp_path, requ
         assert control.get_space(alternate_id) is None
 
         if dsn:
-            from prism_memory.adapters.cli import main
-
             config_path.write_text(json.dumps(config))
             monkeypatch.setattr("prism_memory._config_io.get_config_path", lambda: config_path)
             result = CliRunner().invoke(main, ["space", "create", alternate_id, "--backend", "postgres"])
@@ -792,8 +791,6 @@ def test_tool_scope_is_enforced(tmp_path):
     space_token = mcp_module._current_space.set("alpha")
     scope_token = mcp_module._current_scopes.set(("read",))
     try:
-        import asyncio
-
         with pytest.raises(PermissionError):
             asyncio.run(tool(content="只读 token 不应写入", source="codex"))
     finally:
@@ -814,8 +811,6 @@ def test_capture_retry_is_idempotent(tmp_path):
     client_token = mcp_module._current_token.set("test-codex-token-id")
     events = [{"event_type": "user_message", "content": "幂等测试", "payload": {"src_key": "f1:1"}}]
     try:
-        import asyncio
-
         first = asyncio.run(capture(events=events, source="codex", session_id="s1"))
         second = asyncio.run(capture(events=events, source="codex", session_id="s1"))
         assert first["accepted"] == 1
@@ -949,8 +944,6 @@ def test_review_tools_require_review_scope(tmp_path):
     space_token = mcp_module._current_space.set("alpha")
     scope_token = mcp_module._current_scopes.set(("read", "write"))
     try:
-        import asyncio
-
         with pytest.raises(PermissionError):
             asyncio.run(reject(candidate_ids=["c1"]))
     finally:

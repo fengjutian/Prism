@@ -24,14 +24,26 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import headless_run_var, principal_key_id_var, principal_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
-from app.models.entities import Agent, Conversation, Run, Team, ToolApproval, ToolInvocation, now_utc
+from app.models.entities import (
+    Agent,
+    Conversation,
+    KnowledgeBase,
+    Run,
+    Team,
+    ToolApproval,
+    ToolInvocation,
+    now_utc,
+)
 from app.services.agents.subagents import (
     SPAWN_BATCH_TOOL_NAME,
     SPAWN_TOOL_NAME,
+    ensure_spawn_batch_tool,
+    ensure_spawn_tool,
     run_subagent,
     run_subagent_batch,
 )
@@ -39,6 +51,9 @@ from app.services.artifacts.service import ArtifactStore
 from app.services.audit.service import AuditService, agent_actor
 from app.services.connectors.instances import resolve_connector_server
 from app.services.execution.executor_client import ExecutorLogLine
+from app.services.execution.run_analysis import analyze
+from app.services.execution.runs import explain_stop
+from app.services.governance import abac
 from app.services.governance.approvals import (
     APPROVAL_PENDING,
     default_steps,
@@ -52,21 +67,34 @@ from app.services.governance.tool_quota import charge as charge_tool_quota
 from app.services.identity.teams import member_agent_ids as team_member_ids
 from app.services.integrations.plugin_config import resolve_config as resolve_plugin_config
 from app.services.integrations.plugin_hooks import apply_after_tool, apply_before_tool
-from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME
-from app.services.memory_store.tools import MEMORY_TOOL_NAMES
+from app.services.knowledge_base import graph
+from app.services.knowledge_base.knowledge import (
+    KNOWLEDGE_TOOL_NAME,
+    agent_allowed,
+    ensure_knowledge_tool,
+    search_chunks,
+)
+from app.services.memory_store.tools import MEMORY_TOOL_NAMES, ensure_memory_tools, run_memory_tool
 from app.services.tooling.builtin.agents import (
     ACCESS_TOOL,
     AGENT_LIST_TOOL,
     ensure_access_tool,
+    ensure_agent_list_tool,
     explain_access,
     run_agent_list,
 )
-from app.services.tooling.builtin.ask_user import ASK_USER_TOOL
-from app.services.tooling.builtin.cron import CRON_TOOL_NAMES, run_cron_tool
-from app.services.tooling.builtin.current_time import CURRENT_TIME_TOOL
-from app.services.tooling.builtin.delivery import DELIVER_TOOL, FILES_TOOL, run_deliver_tool, run_files_tool
+from app.services.tooling.builtin.ask_user import ASK_USER_TOOL, ensure_ask_user_tool
+from app.services.tooling.builtin.cron import CRON_TOOL_NAMES, ensure_cron_tools, run_cron_tool
+from app.services.tooling.builtin.current_time import CURRENT_TIME_TOOL, ensure_current_time_tool
+from app.services.tooling.builtin.delivery import (
+    DELIVER_TOOL,
+    FILES_TOOL,
+    ensure_deliver_tool,
+    run_deliver_tool,
+    run_files_tool,
+)
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES, run_git_tool
-from app.services.tooling.builtin.installed_software import INSTALLED_SOFTWARE_TOOL
+from app.services.tooling.builtin.installed_software import INSTALLED_SOFTWARE_TOOL, ensure_installed_software_tool
 from app.services.tooling.builtin.media import MEDIA_IMAGE_TOOL, ensure_media_tools, run_media_image
 from app.services.tooling.builtin.media_audio import (
     MEDIA_AUDIO_TOOL,
@@ -81,14 +109,14 @@ from app.services.tooling.builtin.media_video import (
     run_media_video_status,
 )
 from app.services.tooling.builtin.skills import SKILL_TOOL_NAMES, run_skill_tool
-from app.services.tooling.builtin.todos import TODO_TOOL
+from app.services.tooling.builtin.todos import TODO_TOOL, ensure_todo_tool, run_write_todos
 from app.services.tooling.builtin.video import VIDEO_SLIDESHOW_TOOL, ensure_video_tools, run_video_slideshow
 from app.services.tooling.builtin.voice import (
     VOICE_TRANSCRIBE_TOOL,
     ensure_voice_tools,
     run_voice_transcribe,
 )
-from app.services.tooling.builtin.web import WEB_TOOL_NAMES, run_web_tool
+from app.services.tooling.builtin.web import WEB_TOOL_NAMES, ensure_web_tools, run_web_tool
 from app.services.tooling.core.executor import execute_tool
 from app.services.tooling.core.offload import (
     ARTIFACT_LIST_TOOL_NAME,
@@ -98,6 +126,7 @@ from app.services.tooling.core.offload import (
     list_offloaded,
     read_slice,
 )
+from app.services.tooling.core.receipts import finish_receipt, reserve
 from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.workspace import managed
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
@@ -253,13 +282,9 @@ class ToolGateway:
             ensure_artifact_tools(self._db)
         # 记忆工具同样是平台能力：启动时按租户播种，这里兜底一次按需注册。
         if tool_name in MEMORY_TOOL_NAMES:
-            from app.services.memory_store.tools import ensure_memory_tools
-
             ensure_memory_tools(self._db)
         # 联网工具同理：按 WEB_* 配置决定注册哪几个（web_search 需要搜索服务）。
         if tool_name in WEB_TOOL_NAMES:
-            from app.services.tooling.builtin.web import ensure_web_tools
-
             ensure_web_tools(self._db)
         if tool_name == MEDIA_IMAGE_TOOL:
             ensure_media_tools(self._db)
@@ -273,49 +298,29 @@ class ToolGateway:
             ensure_video_tools(self._db)
         # 时间工具是平台能力：被清理/迁移掉也要能自愈。
         if tool_name == CURRENT_TIME_TOOL:
-            from app.services.tooling.builtin.current_time import ensure_current_time_tool
-
             ensure_current_time_tool(self._db)
         # 本机软件清单同理：启动时播种，调用前兜底注册一次。
         if tool_name == INSTALLED_SOFTWARE_TOOL:
-            from app.services.tooling.builtin.installed_software import ensure_installed_software_tool
-
             ensure_installed_software_tool(self._db)
         # 待办与产物交付同样是平台能力：按需兜底注册。
         if tool_name == TODO_TOOL:
-            from app.services.tooling.builtin.todos import ensure_todo_tool
-
             ensure_todo_tool(self._db)
         if tool_name in {DELIVER_TOOL, FILES_TOOL}:
-            from app.services.tooling.builtin.delivery import ensure_deliver_tool
-
             ensure_deliver_tool(self._db)
         if tool_name == ACCESS_TOOL:
             ensure_access_tool(self._db)
         if tool_name == AGENT_LIST_TOOL:
-            from app.services.tooling.builtin.agents import ensure_agent_list_tool
-
             ensure_agent_list_tool(self._db)
         if tool_name in CRON_TOOL_NAMES:
-            from app.services.tooling.builtin.cron import ensure_cron_tools
-
             ensure_cron_tools(self._db)
         if tool_name == ASK_USER_TOOL:
-            from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
-
             ensure_ask_user_tool(self._db)
         # 这两类工具在启动时按租户播种；新租户 / 首次调用时兜底一次。
         if tool_name == SPAWN_TOOL_NAME:
-            from app.services.agents.subagents import ensure_spawn_tool
-
             ensure_spawn_tool(self._db)
         if tool_name == SPAWN_BATCH_TOOL_NAME:
-            from app.services.agents.subagents import ensure_spawn_batch_tool
-
             ensure_spawn_batch_tool(self._db)
         if tool_name == KNOWLEDGE_TOOL_NAME:
-            from app.services.knowledge_base.knowledge import ensure_knowledge_tool
-
             ensure_knowledge_tool(self._db)
 
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
@@ -525,8 +530,6 @@ class ToolGateway:
                     )
 
         # ---- 第 5 步：执行 ----
-        from app.services.tooling.core.receipts import finish_receipt, reserve
-
         try:
             receipt, original = reserve(self._db, invocation, tool)
         except AppError as exc:
@@ -566,8 +569,6 @@ class ToolGateway:
             )
         try:
             if tool.execution_type == "builtin" and tool.name in MEMORY_TOOL_NAMES:
-                from app.services.memory_store.tools import run_memory_tool
-
                 result = await run_memory_tool(tool.name, arguments, db=self._db, agent_id=agent_id)
             elif tool.execution_type == "builtin" and tool.name in WEB_TOOL_NAMES:
                 # Persist the invocation before HTTP so SQLite can serve other sessions.
@@ -631,12 +632,8 @@ class ToolGateway:
                 "run.compare",
                 "run.compare_tools",
             }:
-                from app.services.execution.run_analysis import analyze
-
                 result = analyze(self._db, tool.name, arguments, run_id, agent_id, conversation_id)
             elif tool.execution_type == "builtin" and tool.name == "run.explain_stop":
-                from app.services.execution.runs import explain_stop
-
                 result = explain_stop(self._db, arguments.get("run_id"), run_id, agent_id, conversation_id)
             elif tool.execution_type == "builtin" and tool.name == ACCESS_TOOL:
                 result = explain_access(self._db, arguments["tool_name"], agent_id, offered_tools)
@@ -645,8 +642,6 @@ class ToolGateway:
                 result = run_agent_list(self._db, arguments, current_agent_id=agent_id)
             elif tool.execution_type == "builtin" and tool.name == TODO_TOOL:
                 # 待办落到会话上（跨运行保留），所以需要 db + conversation_id。
-                from app.services.tooling.builtin.todos import run_write_todos
-
                 result = run_write_todos(arguments, db=self._db, conversation_id=conversation_id)
             elif tool.execution_type == "builtin" and tool.name in CRON_TOOL_NAMES:
                 # 定时任务只能看/改当前 Agent 自己的任务（见 cron_tools）。
@@ -659,9 +654,6 @@ class ToolGateway:
                 )
             elif tool.execution_type == "builtin" and tool.name == KNOWLEDGE_TOOL_NAME:
                 # 知识库检索要读 DB，和子代理一样走网关分支
-                from app.models.entities import KnowledgeBase
-                from app.services.knowledge_base.knowledge import agent_allowed, search_chunks
-
                 base_id = str(arguments.get("knowledge_base_id") or "")
                 query = str(arguments.get("query") or "")
 
@@ -681,8 +673,6 @@ class ToolGateway:
                 else:
                     principal = principal_var.get()
                     if principal is not None:
-                        from app.services.governance import abac
-
                         abac.enforce(
                             self._db, principal, action="read", resource_type="knowledge_base", resource=base
                         )
@@ -714,11 +704,7 @@ class ToolGateway:
                             "hits 非空时仍按 citation 标注来源。"
                         ),
                     }
-                    from app.core.config import settings
-
                     if settings.knowledge_graph_enabled:
-                        from app.services.knowledge_base import graph
-
                         graph_payload = graph.graph_search(
                             self._db,
                             base_id,

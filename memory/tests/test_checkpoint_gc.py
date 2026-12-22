@@ -6,16 +6,21 @@ import sqlite3
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, TypedDict
 
 import pytest
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, ToolMessage
+from langgraph.checkpoint.base import create_checkpoint, empty_checkpoint
+from langgraph.graph import END, START, StateGraph
 
+from prism_memory.application.checkpoint_maintenance import run_checkpoint_retention
 from prism_memory.core import Memory
 from prism_memory.pipeline.lifecycle.checkpoint_gc import (
     DEFAULT_KEEP_LAST_CHECKPOINTS,
     _cutoff_checkpoint_id,
     prune_checkpoints,
 )
+from prism_memory.pipeline.lifecycle.vacuum import nudge_vacuum
 
 
 @pytest.fixture
@@ -25,8 +30,6 @@ def memory(tmp_path: Path) -> Memory:
 
 def _store_checkpoint(memory: Memory, thread_id: str, step: int = 0) -> None:
     """Helper to store a real checkpoint for a given thread via the public API."""
-    from langgraph.checkpoint.base import create_checkpoint, empty_checkpoint
-
     config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
     cp = create_checkpoint(empty_checkpoint(), None, step + 1)
     memory.put(config, cp, {"source": "input", "step": step}, {})
@@ -50,9 +53,6 @@ def _checkpoint_ids(memory: Memory, thread_id: str, checkpoint_ns: str | None = 
 
 def _store_parent_with_messages(memory: Memory, thread_id: str, *, tool_calls: bool = False) -> None:
     """Write a parent checkpoint whose channel_values look like a real turn."""
-    from langchain_core.messages import AIMessage
-    from langgraph.checkpoint.base import create_checkpoint, empty_checkpoint
-
     config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
     calls = [{"id": "call-1", "name": "bash", "args": {"command": "ls"}}] if tool_calls else []
     base = empty_checkpoint()
@@ -68,8 +68,6 @@ def _insert_raw_checkpoint(memory: Memory, thread_id: str, checkpoint_id: str, c
     tests, where we need rows that look like they were created at a specific
     past instant without waiting in real time.
     """
-    from langgraph.checkpoint.base import empty_checkpoint
-
     saver = memory._checkpointer
     conn = saver.conn
     cp = empty_checkpoint()
@@ -94,11 +92,6 @@ class TestKeepLast:
     def test_retained_graph_checkpoints_restore_all_delta_channels(
         self, memory: Memory, snapshot_messages: bool
     ) -> None:
-        from typing import Annotated, TypedDict
-
-        from langchain_core.messages import HumanMessage
-        from langgraph.graph import END, START, StateGraph
-
         delta_channel = pytest.importorskip("langgraph.channels.delta").DeltaChannel
         message_reducer = pytest.importorskip("langgraph.graph.message")._messages_delta_reducer
         messages = delta_channel(message_reducer, list, snapshot_frequency=3)
@@ -407,9 +400,6 @@ def _store_delta_parent_chain(
     thread_id: str,
 ) -> list[Any]:
     """Parent row 0 holds (or omits) messages; row 1 is a delta omit of messages."""
-    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-    from langgraph.checkpoint.base import create_checkpoint, empty_checkpoint
-
     messages = [
         HumanMessage(content="hi", id="u1"),
         AIMessage(
@@ -445,11 +435,6 @@ def _store_delta_parent_chain(
 
 class TestRetentionDependencies:
     def test_materializes_messages_at_oldest_retained_checkpoint(self, memory: Memory) -> None:
-        from typing import Annotated, TypedDict
-
-        from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage
-        from langgraph.graph import END, START, StateGraph
-
         delta_channel = pytest.importorskip("langgraph.channels.delta").DeltaChannel
         reducer = pytest.importorskip("langgraph.graph.message")._messages_delta_reducer
         snapshot_type = pytest.importorskip("langgraph.checkpoint.serde.types")._DeltaSnapshot
@@ -512,8 +497,6 @@ class TestRetentionDependencies:
     def test_scheduled_sqlite_retention_does_not_require_postgres(
         self, memory: Memory, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from prism_memory.application.checkpoint_maintenance import run_checkpoint_retention
-
         monkeypatch.setitem(sys.modules, "prism_memory.storage.backends.postgres", None)
         for step in range(3):
             _store_checkpoint(memory, "sqlite-only", step)
@@ -547,8 +530,6 @@ class TestRetentionDependencies:
         assert _checkpoint_ids(memory, "thr-broken", "") == before
 
     def test_prune_rolls_back_boundary_and_writes_together(self, memory: Memory) -> None:
-        from langgraph.checkpoint.base import create_checkpoint, empty_checkpoint
-
         config = {"configurable": {"thread_id": "rollback"}}
         first = create_checkpoint(empty_checkpoint(), None, 0)
         first["channel_values"]["counter"] = 1
@@ -583,10 +564,6 @@ class TestRetentionDependencies:
         assert _parent_messages(memory, "thr-tools") == expected
 
     def test_prune_then_vacuum_keeps_tools_and_thinking(self, memory: Memory) -> None:
-        from langgraph.checkpoint.base import empty_checkpoint
-
-        from prism_memory.pipeline.lifecycle.vacuum import nudge_vacuum
-
         cp = empty_checkpoint()
         cp["channel_values"] = {"large_value": b"x" * 80_000}
         memory.put({"configurable": {"thread_id": "thr-vac"}}, cp, {"source": "input", "step": -1}, {})

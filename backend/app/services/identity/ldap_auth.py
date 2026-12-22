@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import contextlib
 import logging
+from functools import partial
+from importlib import import_module
 from typing import Any
 
 from sqlalchemy import select
@@ -23,6 +25,9 @@ from app.core.security import ROLES
 from app.models.entities import Membership, PasswordSession, User
 from app.services.identity.password_auth import issue_session
 from app.services.identity.users import UserService
+
+_load_ldap3 = partial(import_module, "ldap3")
+
 
 AUTH_SOURCE_LDAP = "ldap"
 logger = logging.getLogger(__name__)
@@ -62,7 +67,7 @@ def require_enabled() -> None:
 def _import_ldap():
     """单独一层，测试可以替换它注入假客户端。"""
     try:
-        import ldap3  # type: ignore[import-not-found]
+        ldap3 = _load_ldap3()
     except ImportError as exc:  # pragma: no cover - 依赖缺失路径
         raise AppError(
             ErrorCode.VALIDATION_ERROR,

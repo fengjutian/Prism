@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
+from app.services.integrations import plugins
 
 SCHEMA = {
     "type": "object",
@@ -112,8 +113,6 @@ def test_unknown_plugin_is_404(client, plugin_dir):
 
 def test_ui_entry_outside_ui_dir_is_rejected_at_manifest(tmp_path, monkeypatch):
     """清单把入口指到 ui/ 外面 → 插件根本不合法，而不是「能装、打不开」。"""
-    from app.services.integrations import plugins
-
     root = tmp_path / "plugins"
     root.mkdir()
     monkeypatch.setattr(settings, "plugin_dir", str(root))

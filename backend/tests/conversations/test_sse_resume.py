@@ -4,6 +4,9 @@ import json
 import time
 
 import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
 
 
 def parse_sse(lines) -> list[dict]:
@@ -160,10 +163,6 @@ def test_replay_of_unknown_run_returns_404(client):
 
 
 def test_replay_requires_authentication(client, conversation):
-    from fastapi.testclient import TestClient
-
-    from app.main import app
-
     run_id, _ = start_stream(client, conversation["id"])
     wait_for_run(client, run_id)
 

@@ -3,12 +3,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.agents.task_assist import compact_history, retry_stream, steps
+from app.services.agents.task_assist import assess_criteria, compact_history, criteria_count, retry_stream, steps
 
 
 def test_criteria_only_count_numbered_verdicts_with_evidence():
-    from app.services.agents.task_assist import assess_criteria, criteria_count
-
     total = criteria_count("task\n\n验收标准（逐项验证并提供依据）\n- a\n- b\n- c")
     assert assess_criteria("验收1：通过，检查成功\n验收2：待确认，权限不足\n验收3：通过", total) == {
         "total": 3,

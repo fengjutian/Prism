@@ -1,9 +1,11 @@
 """认证与 RBAC。"""
 
 import pytest
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_principal
+from app.api.v1.integrations.internal_gateway import require_gateway_service
 from app.core.config import settings
 from app.core.security import hash_api_key
 from app.db.session import SessionLocal
@@ -222,8 +224,6 @@ def test_audit_records_the_principal(client):
 def _route_requires_auth(route) -> bool:
     # 内部网关接口不走「人」的身份，而是服务凭据 + HMAC（require_gateway_service）。
     # 它们同样必须有鉴权依赖，不能因为不认 get_principal 就被当成漏鉴权。
-    from app.api.v1.integrations.internal_gateway import require_gateway_service
-
     stack = [route.dependant]
     while stack:
         dependant = stack.pop()
@@ -234,8 +234,6 @@ def _route_requires_auth(route) -> bool:
 
 
 def test_every_api_route_requires_authentication():
-    from fastapi.routing import APIRoute
-
     # 登录/登出天然不能要求已登录（OAuth / LDAP 同样在登录前调用）；渠道 webhook 靠平台签名自证身份，
     # 也不走 API Key（见 services/channels/webhook.py）；首启向导的两个端点
     # 必须在「系统里还没有任何凭据」时也能走通——它们的鉴权由端点自己

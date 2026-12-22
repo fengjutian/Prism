@@ -5,6 +5,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from prismmemory_harness import cli
+
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN_ROOT))
 
@@ -26,6 +28,4 @@ def test_rendered_powershell_script_has_no_embedded_token() -> None:
 
 
 def test_cli_exposes_install_and_uninstall() -> None:
-    from prismmemory_harness import cli
-
     assert callable(cli.main)

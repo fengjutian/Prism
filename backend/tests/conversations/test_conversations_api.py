@@ -1,12 +1,19 @@
 """会话创建、分页与「最近活动」排序。"""
 
+import json
 import time
 
+import httpx
+
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, Run, ToolArtifact, now_utc
 from app.services.artifacts.service import artifact_storage_key
 from app.services.conversations.conversation_knowledge import build_knowledge_block
+from app.services.knowledge_base import rerank
+from app.services.model_providers.model_gateway import ModelReply
 from app.services.storage.registry import get_storage_backend
+from tests.knowledge.test_memory import CapturingProvider, _use
 
 # 时间戳精度在 Windows 上约 15ms，留出余量再比较先后。
 _STEP = 0.05
@@ -226,13 +233,6 @@ def test_bound_knowledge_base_without_hits_injects_nothing(client, conversation)
 
 
 def test_default_and_explicit_bases_share_ranking_and_respect_agent_gate(client, agent, monkeypatch):
-    import json
-
-    import httpx
-
-    from app.core.config import settings
-    from app.services.knowledge_base import rerank
-
     def create_base(name, **extra):
         response = client.post("/api/v1/knowledge-bases", json={"name": name, **extra})
         assert response.status_code == 201, response.text
@@ -306,8 +306,6 @@ def test_default_and_explicit_bases_share_ranking_and_respect_agent_gate(client,
     assert block.directory.count(explicit) == 1
     assert blocked not in block.directory and "Restricted" not in block.text
 
-    from tests.knowledge.test_memory import CapturingProvider, _use
-
     provider = CapturingProvider()
     _use(monkeypatch, provider)
     conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
@@ -343,9 +341,6 @@ def test_default_and_explicit_bases_share_ranking_and_respect_agent_gate(client,
 
 
 def test_bound_knowledge_citation_survives_reload_and_opens_original_chunk(client, agent, monkeypatch):
-    from app.services.model_providers.model_gateway import ModelReply
-    from tests.knowledge.test_memory import CapturingProvider, _use
-
     _use(monkeypatch, CapturingProvider([ModelReply(text="北极项目冻结支出 [K1]。")]))
     base = client.post("/api/v1/knowledge-bases", json={"name": "会议纪要"}).json()
     path = f"/api/v1/knowledge-bases/{base['id']}"

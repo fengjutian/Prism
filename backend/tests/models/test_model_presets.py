@@ -17,6 +17,7 @@ from app.core.model_capabilities import (
     ModelCapabilities,
     parse_capabilities,
 )
+from app.services.model_providers.anthropic_provider import AnthropicProvider
 from app.services.model_providers.gateway import build_provider
 from app.services.model_providers.local_catalog import (
     CapabilityBlock,
@@ -382,8 +383,6 @@ def test_unknown_kind_is_not_silently_mock():
 
 
 def test_known_kinds_build_their_provider():
-    from app.services.model_providers.anthropic_provider import AnthropicProvider
-
     assert isinstance(
         build_provider(ProviderSpec(id="a", kind="anthropic", base_url="https://x.test")), AnthropicProvider
     )

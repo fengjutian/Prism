@@ -16,7 +16,12 @@ import os
 import shutil
 import subprocess
 import sys
+from functools import partial
+from importlib import import_module
 from pathlib import Path
+
+_load_PyInstaller = partial(import_module, "PyInstaller")
+
 
 BACKEND = Path(__file__).resolve().parents[1]
 ROOT = BACKEND.parent
@@ -40,7 +45,7 @@ def add_data_arg(source: Path, dest: str) -> str:
 
 def main() -> int:
     try:
-        import PyInstaller  # noqa: F401
+        _load_PyInstaller()
     except ImportError:
         print(
             "PyInstaller is not installed. Run:\n"

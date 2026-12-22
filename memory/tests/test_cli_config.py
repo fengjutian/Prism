@@ -8,13 +8,11 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from prism_memory.adapters.cli import main
-from prism_memory.adapters.cli.config import DEFAULTS, load_config, save_config
+from prism_memory.adapters.cli.config import DEFAULTS, load_config, save_config, set_config_path
 
 
 class TestLoadConfig:
     def test_returns_defaults_when_no_file(self, tmp_path: Path) -> None:
-        from prism_memory.adapters.cli.config import set_config_path
-
         set_config_path(tmp_path / "nonexistent.json")
         try:
             config = load_config()
@@ -24,8 +22,6 @@ class TestLoadConfig:
         assert config["namespace"] == "default"
 
     def test_reads_from_file(self, tmp_path: Path) -> None:
-        from prism_memory.adapters.cli.config import set_config_path
-
         config_file = tmp_path / "config.json"
         config_file.write_text(json.dumps({"backend": "postgres", "postgres": {"dsn": "postgresql://myhost/db"}}))
         set_config_path(config_file)
@@ -39,8 +35,6 @@ class TestLoadConfig:
         assert config["sqlite"]["db_path"] == "~/.prism-memory/memory.db"
 
     def test_handles_malformed_file(self, tmp_path: Path) -> None:
-        from prism_memory.adapters.cli.config import set_config_path
-
         config_file = tmp_path / "config.json"
         config_file.write_text("not json!!!")
         set_config_path(config_file)
@@ -53,8 +47,6 @@ class TestLoadConfig:
 
 class TestSaveConfig:
     def test_creates_file(self, tmp_path: Path) -> None:
-        from prism_memory.adapters.cli.config import set_config_path
-
         config_file = tmp_path / "subdir" / "config.json"
         set_config_path(config_file)
         try:

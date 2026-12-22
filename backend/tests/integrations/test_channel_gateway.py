@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Channel, ChannelEvent, ChannelLink
 from app.services.channels import runtime
+from app.services.channels import webhook as webhook_module
 
 SECRETS_KEY = base64.b64encode(b"c" * 32).decode()
 DING_SECRET = "ding-app-secret"
@@ -709,8 +710,6 @@ def test_inbound_is_rejected_when_inflight_is_full(client, agent, monkeypatch):
 
 def test_inbound_timeout_marks_event_failed(client, agent, monkeypatch):
     """超时不能让它无声停在 received：事件必须落 failed 并带上原因。"""
-    from app.services.channels import webhook as webhook_module
-
     monkeypatch.setattr(settings, "channel_gateway_timeout_seconds", 0.05, raising=False)
     runtime.reset_manager()
     channel = _create(client, agent["id"]).json()

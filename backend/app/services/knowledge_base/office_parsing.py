@@ -9,11 +9,21 @@ import posixpath
 import re
 import struct
 from collections.abc import Iterable, Iterator
+from functools import partial
+from importlib import import_module
 from io import BytesIO
 from zipfile import ZipFile
 
 from lxml.etree import _Element
 from lxml.etree import fromstring as xml_fromstring
+
+_load_ns = partial(import_module, "docx.oxml.ns")
+_load_docx = partial(import_module, "docx")
+_load_openpyxl = partial(import_module, "openpyxl")
+_load_xlrd = partial(import_module, "xlrd")
+_load_pptx = partial(import_module, "pptx")
+_load_olefile = partial(import_module, "olefile")
+
 
 _FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 _MAX_EXPANDED_BYTES = 32 * 1024 * 1024
@@ -56,7 +66,7 @@ def _paragraph_text(element: _Element) -> str:
     `mc:Fallback` 里的文字要跳过：AlternateContent 会同时带上 Choice 与
     Fallback 两份**同样的**内容，不去重就会在抽取结果里出现两次。
     """
-    from docx.oxml.ns import qn
+    qn = _load_ns().qn
 
     parts: list[str] = []
     for node in element.iter(qn("w:t")):
@@ -144,8 +154,8 @@ def _docx_alt_chunk_parts(payload: bytes) -> dict[str, tuple[str, bytes]]:
 
 
 def _parse_docx(stream: BytesIO, *, depth: int = 0) -> str:
-    from docx import Document
-    from docx.oxml.ns import qn
+    Document = _load_docx().Document
+    qn = _load_ns().qn
 
     stream.seek(0)
     payload = stream.read()
@@ -207,7 +217,7 @@ def _sheet_text(title: str, rows: Iterable[Iterable[object]]) -> str:
 
 
 def _parse_xlsx(stream: BytesIO) -> str:
-    from openpyxl import load_workbook
+    load_workbook = _load_openpyxl().load_workbook
 
     workbook = load_workbook(stream, read_only=True, data_only=True, keep_links=False)
     remaining_cells = _MAX_CELLS
@@ -235,7 +245,7 @@ def _parse_xlsx(stream: BytesIO) -> str:
 
 def _parse_xls(data: bytes) -> str:
     """旧版 Excel（BIFF/OLE）。只读单元格文本，不计算公式。"""
-    import xlrd
+    xlrd = _load_xlrd()
 
     workbook = xlrd.open_workbook(file_contents=data, on_demand=True)
     remaining_cells = _MAX_CELLS
@@ -260,7 +270,7 @@ def _parse_xls(data: bytes) -> str:
 
 
 def _parse_pptx(stream: BytesIO) -> str:
-    from pptx import Presentation
+    Presentation = _load_pptx().Presentation
 
     presentation = Presentation(stream)
     slides: list[str] = []
@@ -339,7 +349,7 @@ def _ppt_record_text(data: bytes, *, depth: int = 0) -> list[str]:
 
 
 def _parse_ppt(data: bytes) -> str:
-    import olefile
+    olefile = _load_olefile()
 
     with olefile.OleFileIO(BytesIO(data)) as document:
         stream_name = "PowerPoint Document"

@@ -38,6 +38,7 @@ from app.services.connectors.instances import (
     STATUS_CONNECTED,
     STATUS_ERROR,
     ConnectorService,
+    filter_tools,
     server_name,
 )
 from app.services.integrations.mcp_client import McpError, build_client
@@ -274,8 +275,6 @@ async def sync_instance_tools(
     finally:
         with contextlib.suppress(Exception):
             await asyncio.shield(client.close())
-
-    from app.services.connectors.instances import filter_tools
 
     listed = filter_tools(instance, remote_tools)
     result = sync_server_tools(

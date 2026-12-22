@@ -26,14 +26,22 @@ import json
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 
 from prism_memory.core import Memory
 from prism_memory.domain.raw_search import raw_search_text
 from prism_memory.domain.retention import MANUAL_DOCUMENTS_RECALL_KEY, is_runtime_error
-from prism_memory.pipeline.recall.rerank import RerankCandidate
-from prism_memory.pipeline.recall.suppress import manual_recall_policy
+from prism_memory.pipeline.recall.budget import DEFAULT_TOTAL_TOKENS, estimate_tokens, make_budget_state
+from prism_memory.pipeline.recall.cache import RecallCache
+from prism_memory.pipeline.recall.diversify import diversify
+from prism_memory.pipeline.recall.multi_source import gather_candidates
+from prism_memory.pipeline.recall.parser import parse_query
+from prism_memory.pipeline.recall.rerank import DEFAULT_WEIGHTS, RerankCandidate, rerank
+from prism_memory.pipeline.recall.router import route
+from prism_memory.pipeline.recall.suppress import manual_recall_policy, suppress_duplicates
+from prism_memory.pipeline.recall.thread_state import push_query_mentions, push_recall_hits
+from prism_memory.pipeline.recall.timeout import Stopwatch
 from prism_memory.storage.driver_errors import DRIVER_ERRORS
 from prism_memory.types import AtomCard, RawEvent
 
@@ -174,8 +182,6 @@ def recall_multi_source(
     # of phrase-match (FTS5 phrase mode misses any natural-language
     # query, so the M2 baseline was effectively useless on real queries
     # — we share the tokenizer with the M4 parser for consistency).
-    from prism_memory.pipeline.recall.parser import parse_query
-
     parsed_for_baseline = parse_query(query)
     or_tokens = parsed_for_baseline.raw_tokens or (query,)
 
@@ -415,23 +421,6 @@ def _recall_for_prompt_impl(
     atom_only: bool,
     manual_context: dict[str, str] | None,
 ) -> RecallResult:
-    from datetime import UTC
-
-    from prism_memory.pipeline.recall.budget import (
-        DEFAULT_TOTAL_TOKENS,
-        estimate_tokens,
-        make_budget_state,
-    )
-    from prism_memory.pipeline.recall.cache import RecallCache
-    from prism_memory.pipeline.recall.diversify import diversify
-    from prism_memory.pipeline.recall.multi_source import gather_candidates
-    from prism_memory.pipeline.recall.parser import parse_query
-    from prism_memory.pipeline.recall.rerank import DEFAULT_WEIGHTS, rerank
-    from prism_memory.pipeline.recall.router import route
-    from prism_memory.pipeline.recall.suppress import suppress_duplicates
-    from prism_memory.pipeline.recall.thread_state import push_query_mentions, push_recall_hits
-    from prism_memory.pipeline.recall.timeout import Stopwatch
-
     pin = now or datetime.now(UTC)
 
     # 1. Cache lookup --------------------------------------------------

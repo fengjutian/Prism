@@ -1,9 +1,13 @@
 """执行器镜像策略：格式、摘要固定、白名单。"""
 
+import asyncio
+
 import pytest
 
 from app.core.errors import AppError, ErrorCode
+from app.models.entities import ToolDefinition
 from app.services.execution.executor_policy import is_digest_pinned, validate_image
+from app.services.tooling.core import executor as tool_executor
 
 DIGEST = "sha256:" + "a" * 64
 PINNED = f"python@3.12-slim@{DIGEST}".replace("@3.12-slim", ":3.12-slim")
@@ -119,11 +123,6 @@ def test_empty_allowlist_means_no_restriction():
 
 def test_executor_tool_rejects_bad_image_before_invoking(monkeypatch):
     """镜像校验必须发生在起容器之前，否则会白起一次进程。"""
-
-    import asyncio
-
-    from app.models.entities import ToolDefinition
-    from app.services.tooling.core import executor as tool_executor
 
     called = {"count": 0}
 
