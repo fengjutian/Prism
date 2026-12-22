@@ -500,6 +500,46 @@ def test_stream_and_run_event_keep_safe_tool_error_message(client, conversation,
     assert persisted["payload"]["error_message"] == "专家执行环境不可用"
 
 
+def test_replan_challenges_false_success_without_repeating_tool(client, conversation, allow_echo, monkeypatch):
+    calls = []
+
+    class ReviewProvider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            calls.append(1)
+            if len(calls) == 1:
+                yield StreamDone(
+                    reply=ModelReply(
+                        text="", tool_calls=(ToolCall(id="c", name="echo", arguments={"text": "hello"}),)
+                    )
+                )
+                return
+            answer = "全部完成" if len(calls) == 2 else "工具失败，未完成"
+            yield TextDelta(text=answer)
+            yield StreamDone(reply=ModelReply(text=answer))
+
+    async def fail_tool(self, **kwargs):
+        return ToolCallOutcome(
+            invocation_id="inv_failed",
+            tool_name="echo",
+            status=STATUS_FAILED,
+            allowed=True,
+            reason="",
+            error_code="tool_execution_failed",
+            error_message="Unavailable",
+        )
+
+    monkeypatch.setattr(ToolGateway, "invoke", fail_tool)
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", ReviewProvider)
+    events = stream_events(client, conversation["id"], "测试代码")
+    assert len(calls) == 3
+    assert sum(e["type"] == "tool.result" for e in events) == 1
+    assert "全部完成" not in str(events)
+    assert events[-1]["assistant_message"]["content"] == "工具失败，未完成"
+    rid = events[-1]["run_id"]
+    types = {e["type"] for e in client.get(f"/api/v1/runs/{rid}/events").json()["items"]}
+    assert {"task.intent", "task.replan", "task.reflection", "task.strategy"} <= types
+
+
 def test_stream_delta_text_matches_final_message(client, conversation):
     events = stream_events(client, conversation["id"])
     streamed = "".join(e["text"] for e in events if e["type"] == "delta")
