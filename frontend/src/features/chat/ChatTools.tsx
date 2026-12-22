@@ -123,10 +123,10 @@ function QuoteSelection({id, en}: {id: string; en: boolean}) {
           state.setInput(
             [
               state.input,
-              picked.text
+              `${picked.text
                 .split("\n")
-                .map((line) => "> " + line)
-                .join("\n") + "\n\n",
+                .map((line) => `> ${line}`)
+                .join("\n")}\n\n`,
             ]
               .filter(Boolean)
               .join("\n"),
@@ -341,7 +341,7 @@ export function ChatTools({
                 onClick={() => openTab(p)}
               >
                 {labels[p]}
-                {p === "queue" && queue.length ? " (" + queue.length + ")" : ""}
+                {p === "queue" && queue.length ? ` (${queue.length})` : ""}
               </Button>
             ))}
           </div>

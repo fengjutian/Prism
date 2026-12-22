@@ -73,7 +73,7 @@ export function prepareTask(id: string, text: string) {
   const criteria = parseCriteria(d.criteriaDraft);
   if (!criteria.length) return text;
   patchDesk(id, {criteria, criteriaDraft: ""});
-  return text + "\n\n验收标准（逐项验证并提供依据）\n" + criteria.map((c) => "- " + c.label).join("\n");
+  return `${text}\n\n验收标准（逐项验证并提供依据）\n${criteria.map((c) => `- ${c.label}`).join("\n")}`;
 }
 export function handoff(messages: Message[], tools: ToolResultEntry[], id: string, interrupted?: string) {
   const users = messages.filter((m) => m.role === "user");
@@ -85,7 +85,7 @@ export function handoff(messages: Message[], tools: ToolResultEntry[], id: strin
   const todos = (plan?.result as {todos?: {content: string; status: string}[]} | undefined)?.todos;
   const lines = [
     "请接续上次任务。以下内容仅供参考，先核对当前状态，避免重复执行。",
-    "原始目标\n" + (users[0]?.content.slice(0, 1200) ?? "未记录"),
+    `原始目标\n${users[0]?.content.slice(0, 1200) ?? "未记录"}`,
     ...(users.length > 1
       ? [
           "最近要求\n" +
@@ -96,12 +96,12 @@ export function handoff(messages: Message[], tools: ToolResultEntry[], id: strin
               .join("\n"),
         ]
       : []),
-    "最近回复摘录\n" + (last?.content.slice(-2200) ?? "暂无回复"),
+    `最近回复摘录\n${last?.content.slice(-2200) ?? "暂无回复"}`,
     ...(Array.isArray(todos)
       ? [
           "任务计划\n" +
             todos
-              .map((t) => t.status + " · " + t.content)
+              .map((t) => `${t.status} · ${t.content}`)
               .join("\n")
               .slice(0, 1500),
         ]
@@ -111,11 +111,11 @@ export function handoff(messages: Message[], tools: ToolResultEntry[], id: strin
           "最近工具执行\n" +
             tools
               .slice(-10)
-              .map((t) => t.tool + " · " + t.status + " " + t.errorCode)
+              .map((t) => `${t.tool} · ${t.status} ${t.errorCode}`)
               .join("\n"),
         ]
       : []),
-    ...(interrupted ? ["中断情况\n" + interrupted] : []),
+    ...(interrupted ? [`中断情况\n${interrupted}`] : []),
     ...deskFor(id).criteria.map((c) => (c.passed ? "[已确认] " : "[待验收] ") + c.label),
     "下一步\n请核对尚未完成的事项，按最新要求继续。",
   ];

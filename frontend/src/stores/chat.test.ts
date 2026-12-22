@@ -540,4 +540,7 @@ describe("chat store", () => {
 
     await useChat.getState().load("a1");
 
-    expect(useChat.getState().i
+    expect(useChat.getState().input).toBe("请帮我写一份调研报告");
+    expect(useChat.getState().pendingPrompt).toBe("");
+  });
+});
