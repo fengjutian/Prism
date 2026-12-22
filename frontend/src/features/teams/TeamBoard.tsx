@@ -154,6 +154,7 @@ export function TeamBoard({
   const [revision, refresh] = useState(0);
   const [prefs, setPrefs] = useState<Preferences>({workspace: "managed", memory: "", offline: false});
   const [editing, setEditing] = useState(false);
+  const [memoryDraft, setMemoryDraft] = useState("");
   const settingsPath = `/teams/${encodeURIComponent(team.id)}/preferences`;
   useEffect(() => {
     let live = true;
@@ -271,7 +272,13 @@ export function TeamBoard({
           {t("协调者")} · {team.supervisor_name}　{t("成员")} · {team.members.map((m) => m.name).join("、")}
         </div>
         <Inline>
-          <Button disabled={busy} onClick={() => setEditing(!editing)}>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              setMemoryDraft(prefs.memory);
+              setEditing(!editing);
+            }}
+          >
             {t("工作区设置与团队记忆")}
           </Button>
           {prefs.memory && <Tag>{t("已启用团队记忆")}</Tag>}
@@ -280,10 +287,11 @@ export function TeamBoard({
           <Card size="small" title={t("团队记忆 · 仅当前凭据和团队共享")}>
             <Input.TextArea
               rows={3}
-              value={prefs.memory}
+              value={memoryDraft}
+              disabled={busy}
               maxLength={4000}
               placeholder={t("记录项目约定和协作经验。请勿填写密钥。清空并保存可删除记忆。")}
-              onChange={(e) => setPrefs({...prefs, memory: e.target.value})}
+              onChange={(e) => setMemoryDraft(e.target.value)}
             />
             <Button
               disabled={busy}
@@ -293,7 +301,7 @@ export function TeamBoard({
                   setPrefs(
                     await request<Preferences>(settingsPath, {
                       method: "PUT",
-                      body: JSON.stringify({workspace: prefs.workspace, memory: prefs.memory}),
+                      body: JSON.stringify({workspace: prefs.workspace, memory: memoryDraft}),
                     }),
                   );
                   setEditing(false);

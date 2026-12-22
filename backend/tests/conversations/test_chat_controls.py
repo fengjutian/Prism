@@ -42,6 +42,7 @@ def test_review_actions(client, agent, monkeypatch):
     provider = CapturingProvider([ModelReply(text="checked") for _ in range(3)])
     monkeypatch.setattr(text_assist, "get_model_provider", lambda: provider)
     for kind in ("conflicts", "coverage", "reflect"):
-        response = client.post("/api/v1/agents/" + agent["id"] + "/text-assist", json={"kind": kind, "draft": "test"})
+        response = client.post(
+            "/api/v1/agents/" + agent["id"] + "/text-assist", json={"kind": kind, "draft": "test"}
+        )
         assert response.json() == {"text": "checked"}
-

@@ -4,6 +4,7 @@ import {api, request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Conversation, Run, RunEvent, ToolInvocation} from "../../types";
 import {notificationsKey} from "./taskState";
+import {RunSnapshots} from "./RunSnapshots";
 import {useChat} from "../../stores/chat";
 
 type Gate = {state: "running" | "pausing" | "paused" | "recoverable"};
@@ -338,6 +339,15 @@ function Timeline({run, en}: {run: Run; en: boolean}) {
           )}
           {event ? (
             <section className="chat-tools-row">
+              <RunSnapshots
+                run={run}
+                events={events}
+                index={index}
+                jump={(i) => {
+                  play(false);
+                  seek(i);
+                }}
+              />
               <small>
                 {index + 1} / {events.length} · {new Date(event.created_at).toLocaleTimeString()}
               </small>

@@ -215,6 +215,29 @@
   color: var(--muted);
   white-space: normal;
 }
+.desk-message {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+}
+.desk-message span {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.chat-reference-list {
+  display: grid;
+  min-width: 0;
+  max-height: 180px;
+  overflow: auto;
+  gap: 4px;
+}
+.composer > .smart-task {
+  max-height: 24vh;
+  overflow: auto;
+}
 .model-comparison {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));

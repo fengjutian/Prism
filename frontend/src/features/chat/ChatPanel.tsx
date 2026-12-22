@@ -53,7 +53,7 @@ import {AgentOverview} from "./AgentOverview";
 import {ResumeWork} from "./ResumeWork";
 import {RunControls} from "./RunControls";
 import {ChatTools, RunWatch} from "./ChatTools";
-import {readPosition,storePosition} from "./readingPosition";
+import {readPosition, storePosition} from "./readingPosition";
 import {patchDesk, restoreDesk} from "./taskState";
 import {canvasKey} from "./projectState";
 import {PauseControl, PromptPreflight} from "./RunCenter";
@@ -742,8 +742,13 @@ export function ChatPanel({
             <ChatMessages
               conversationId={conversation.id}
               messagesLoading={messagesLoading}
-              savedScrollTop={scrollPositions.current.get(conversation.id)??readPosition(owner,conversation.id)}
-              onScrollTopChange={(top) => {scrollPositions.current.set(conversation.id, top);storePosition(owner,conversation.id,top)}}
+              savedScrollTop={
+                scrollPositions.current.get(conversation.id) ?? readPosition(owner, conversation.id)
+              }
+              onScrollTopChange={(top) => {
+                scrollPositions.current.set(conversation.id, top);
+                storePosition(owner, conversation.id, top);
+              }}
               messages={messages}
               agent={activeAgent}
               busy={busy}

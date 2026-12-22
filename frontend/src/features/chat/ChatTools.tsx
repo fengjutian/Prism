@@ -19,6 +19,7 @@ import {
 } from "./taskState";
 import "./chat-tools.css";
 import {RunCenter} from "./RunCenter";
+import {ConversationDesk} from "./ConversationDesk";
 import {TaskLibrary} from "./TaskLibrary";
 import {GoalDesk} from "./GoalDesk";
 import {ModelCompare} from "./ModelCompare";
@@ -158,6 +159,7 @@ function QuoteSelection({id, en}: {id: string; en: boolean}) {
 }
 
 type Page =
+  | "desk"
   | "saved"
   | "compare"
   | "projects"
@@ -200,6 +202,7 @@ export function ChatTools({
   const labels: Record<Page, string> = en
     ? {
         search: "Search",
+        desk: "Messages & context",
         runs: "Runs",
         projects: "Projects & goals",
         saved: "Saved",
@@ -214,6 +217,7 @@ export function ChatTools({
       }
     : {
         search: "搜索",
+        desk: "目录与上下文",
         runs: "任务",
         projects: "项目与目标",
         saved: "书签与收藏",
@@ -377,6 +381,7 @@ export function ChatTools({
             {(
               [
                 "search",
+                "desk",
                 "saved",
                 "compare",
                 "runs",
@@ -409,6 +414,7 @@ export function ChatTools({
             </small>
           )}
           {page === "library" && <TaskLibrary key={id} conversation={conversation} en={en} />}
+          {page === "desk" && <ConversationDesk key={id} chat={conversation} close={close} owner={owner} />}
           {page === "saved" && (
             <SavedMessages
               agent={conversation.agent_id}

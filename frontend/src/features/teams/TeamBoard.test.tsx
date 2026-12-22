@@ -4,9 +4,8 @@ import {expect, it, vi} from "vitest";
 import type {Team} from "../../types";
 import {TeamBoard} from "./TeamBoard";
 
-const mocks = vi.hoisted(() => ({request: vi.fn(), run: vi.fn()}));
+const mocks = vi.hoisted(() => ({request: vi.fn()}));
 vi.mock("../../client/transport", () => ({request: mocks.request}));
-vi.mock("../../api", () => ({api: {runTeam: mocks.run}}));
 vi.mock("../../preferences/Preferences", () => ({usePreferences: () => ({t: (s: string) => s})}));
 
 it("shows member deliveries and shared files and records acceptance for the current run", async () => {
@@ -15,6 +14,10 @@ it("shows member deliveries and shared files and records acceptance for the curr
   const root = createRoot(host);
   let accepted = false;
   mocks.request.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/preferences")) {
+      if (init?.method === "PUT") return JSON.parse(String(init.body));
+      return {workspace: "managed", memory: "", offline: true};
+    }
     if (url.endsWith("/readiness")) return {access: {}};
     if (url.endsWith("/review")) {
       expect(JSON.parse(String(init?.body))).toEqual({run_id: "run1", accept: true, note: ""});
@@ -35,7 +38,6 @@ it("shows member deliveries and shared files and records acceptance for the curr
     if (init?.method === "POST") return {id: "s1"};
     return [];
   });
-  mocks.run.mockResolvedValue({run_id: "run1"});
   const click = async (label: string) =>
     act(async () => {
       const button = Array.from(document.querySelectorAll("button")).find(
@@ -48,6 +50,18 @@ it("shows member deliveries and shared files and records acceptance for the curr
     const team = {id: "t", name: "测试", supervisor_name: "主持人", members: []} as unknown as Team;
     const error = vi.fn();
     await act(async () => root.render(<TeamBoard team={team} close={() => {}} onError={error} />));
+    await click("工作区设置与团队记忆");
+    const memory = document.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(memory, "团队笔记");
+      memory.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    await click("保存记忆和默认工作区");
+    expect(mocks.request).toHaveBeenCalledWith("/teams/t/preferences", {
+      method: "PUT",
+      body: JSON.stringify({workspace: "managed", memory: "团队笔记"}),
+    });
+    expect(document.body.textContent).toContain("已启用团队记忆");
     const input = document.querySelector("textarea")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(input, "协作任务");

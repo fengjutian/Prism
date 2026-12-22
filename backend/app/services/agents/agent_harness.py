@@ -673,13 +673,17 @@ class HarnessRun:
             ),
             tools=_ToolPort(self._db, self._runtime, state),
             hooks=self._hooks,
-            max_turns=self._ctx.data.get("remaining_turns", ceiling(state.run,"turns",runtime_config.get_setting("max_tool_iterations"))),
+            max_turns=self._ctx.data.get(
+                "remaining_turns", ceiling(state.run, "turns", runtime_config.get_setting("max_tool_iterations"))
+            ),
             # 0 / 负数 = 关闭（循环里再兜一次），所以老部署行为零变化。
             max_duration_seconds=self._ctx.data.get(
-                "remaining_seconds", ceiling(state.run,"seconds",float(runtime_config.get_setting("max_run_seconds")))
+                "remaining_seconds",
+                ceiling(state.run, "seconds", float(runtime_config.get_setting("max_run_seconds"))),
             ),
             max_tool_calls=self._ctx.data.get(
-                "remaining_calls", ceiling(state.run,"calls",int(runtime_config.get_setting("max_tool_calls_per_run")))
+                "remaining_calls",
+                ceiling(state.run, "calls", int(runtime_config.get_setting("max_tool_calls_per_run"))),
             ),
             repeated_tool_call_limit=int(runtime_config.get_setting("max_repeated_tool_calls")),
         )

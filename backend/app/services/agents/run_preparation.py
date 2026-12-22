@@ -24,6 +24,7 @@ from app.models.entities import (
 )
 from app.services.agents import agent_releases, semantic_cache
 from app.services.agents.capability_readiness import capability_warning, inspect_capability_readiness
+from app.services.agents.chat_limits import controls, private_turn, unavailable
 from app.services.agents.run_context import run_context_breakdown
 from app.services.agents.run_state import RunState
 from app.services.agents.run_tools import (
@@ -59,7 +60,6 @@ from app.services.execution.runs import (
 from app.services.governance import guardrails, sensitivity
 from app.services.identity.teams import context_block as team_context_block
 from app.services.memory_store.memory import retrieve_block
-from app.services.agents.chat_limits import controls, private_turn, unavailable
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_connection import require_vision_route
 from app.services.persona.loader import render_runtime_persona
@@ -235,7 +235,9 @@ async def _build_history_context(
     ).all()
     excluded = set(controls(conversation).get("excluded", []))
     history = [
-        ChatMessage(role=m.role, content=m.content) for m in history_rows if m.role in {"user", "assistant"} and m.id not in excluded
+        ChatMessage(role=m.role, content=m.content)
+        for m in history_rows
+        if m.role in {"user", "assistant"} and m.id not in excluded
     ]
     if conversation.title == "New conversation":
         first_prompt = next((m.content for m in history if m.role == "user" and m.content.strip()), "")
@@ -246,15 +248,19 @@ async def _build_history_context(
                 .values(title=title)
             )
 
-    summary = None if private_turn(conversation) else await _ensure_summary(
-        db,
-        conversation,
-        agent,
-        history,
-        system_prompt,
-        recorder=recorder,
-        run_id=run_id,
-        build_gateway=build_gateway,
+    summary = (
+        None
+        if private_turn(conversation)
+        else await _ensure_summary(
+            db,
+            conversation,
+            agent,
+            history,
+            system_prompt,
+            recorder=recorder,
+            run_id=run_id,
+            build_gateway=build_gateway,
+        )
     )
     # A covered turn must not consume window space twice. Always keep the current request.
     covered = min(max(0, conversation.summary_message_count or 0), max(0, len(history) - 1)) if summary else 0
@@ -364,6 +370,7 @@ async def prepare_run(
             from app.models.entities import TeamProject
             from app.services.agents.team_runtime import team_profile
 
+            original_length = len(system_prompt)
             profile = team_profile(db, shared.team_id, key_id)
             if profile.memory:
                 system_prompt += (
@@ -377,6 +384,8 @@ async def prepare_run(
                 "仅使用本轮提供的 workspace.managed_* 读写、查找、修改、执行与交付。"
                 "交付时使用 managed_deliver 返回的真实下载链接，缺少权限时报告具体工具。"
             )
+            # Child conversations have no team_id, but their prompt is private too.
+            team_chars += len(system_prompt) - original_length
 
     system_prompt, memory_chars, memory_level = _apply_memory_context(
         db, conversation, agent, system_prompt, user_content

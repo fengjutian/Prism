@@ -241,7 +241,17 @@ export function ChatComposer({
           <FilePicker multiple disabled={files.length >= 3} onFiles={(next) => addFilesRef.current?.(next)}>
             @ 选择文件
           </FilePicker>
-          <ChatReferences key={mention[1]} input={input} blocked={hasAttachments} bases={changeKnowledgeBases&&selectedBases.length<MAX_KNOWLEDGE_BASES?bases.filter(b=>!selectedBases.includes(b.id)):[]} attach={id=>toggleBase(id,true)}/>
+          <ChatReferences
+            key={mention[1]}
+            input={input}
+            blocked={hasAttachments}
+            bases={
+              changeKnowledgeBases && selectedBases.length < MAX_KNOWLEDGE_BASES
+                ? bases.filter((b) => !selectedBases.includes(b.id))
+                : []
+            }
+            attach={(id) => toggleBase(id, true)}
+          />
           {files
             .filter((f) => f.name.toLowerCase().includes(mention[1].toLowerCase()))
             .map((f, i) => (

@@ -1337,6 +1337,18 @@ export const english = new Map<string, string>([
   ["编辑团队", "Edit team"],
   ["协调者", "Supervisor"],
   ["会话托管空间", "Managed session workspace"],
+  ["工作区设置与团队记忆", "Workspace settings and team memory"],
+  ["已启用团队记忆", "Team memory enabled"],
+  ["团队记忆 · 仅当前凭据和团队共享", "Team memory · Private to this credential and team"],
+  [
+    "记录项目约定和协作经验。请勿填写密钥。清空并保存可删除记忆。",
+    "Save project conventions and lessons here. Keep secrets out. Clear and save to delete.",
+  ],
+  ["保存记忆和默认工作区", "Save memory and default workspace"],
+  ["持久化 Docker 项目", "Persistent Docker project"],
+  ["成功执行后保存项目文件，最多 32 MiB。", "Save up to 32 MiB of project files after each successful run."],
+  ["请先启用离线 Docker 或 gVisor 执行器。", "Enable the offline Docker or gVisor executor first."],
+  ["工作区修改仅用于新会话", "Workspace changes apply to new sessions only"],
   ["已授权的桌面目录", "Authorized desktop folder"],
   [
     "所有成员须已授权同一目录，写入会直接修改本机文件。",
