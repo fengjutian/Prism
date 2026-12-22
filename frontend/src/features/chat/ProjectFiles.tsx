@@ -4,6 +4,7 @@ import {api} from "../../api";
 import {useChat} from "../../stores/chat";
 import type {WorkspaceListing} from "../../types";
 
+import {FolderTree} from "lucide-react";
 export function ProjectFiles({agent}: {agent: string}) {
   const [open, toggle] = useState(false);
   const [path, go] = useState("");
@@ -28,7 +29,7 @@ export function ProjectFiles({agent}: {agent: string}) {
   }, [agent, open, path]);
   return (
     <>
-      <Button size="small" onClick={() => toggle(true)}>
+      <Button size="small" icon={<FolderTree size={16} />} onClick={() => toggle(true)}>
         文件树
       </Button>
       <Drawer title="项目文件" open={open} placement="right" onClose={() => toggle(false)}>

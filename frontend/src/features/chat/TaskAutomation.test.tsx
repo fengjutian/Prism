@@ -1,3 +1,4 @@
+import {Button} from "@prism/ui";
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {expect, it} from "vitest";
@@ -5,6 +6,30 @@ import type {Run, RunEvent} from "../../types";
 import {phaseName, scriptsOf} from "./TaskAutomation";
 import {ChatToolbar} from "./ChatToolbar";
 import {deliverySummary} from "./RunDelivery";
+
+it("shows the layout label on hover over its toolbar icon", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <ChatToolbar>
+          <Button>专注</Button>
+        </ChatToolbar>,
+      ),
+    );
+    const trigger = host.querySelector<HTMLElement>('.toolbar-icon[aria-label="布局"]');
+    expect(trigger?.querySelector("button svg")).toBeTruthy();
+    await act(async () => {
+      trigger?.querySelector("button")?.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    });
+    expect(document.querySelector(".ui-tooltip")?.textContent).toBe("布局");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
 
 it("omits placeholder and unsupported scripts", () => {
   expect(

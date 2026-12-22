@@ -6,6 +6,29 @@
   padding: 4px 12px;
   color: var(--muted);
 }
+.chat-workspace .chat > .smart-task:has(> small:first-child) {
+  flex: none;
+  margin: 6px clamp(20px, 3vw, 48px) 8px;
+  padding: 0;
+  gap: 8px;
+  font-size: 13px;
+}
+.chat-workspace .chat > .smart-task > small:first-child {
+  font-size: 12px;
+}
+.chat-workspace .chat > .smart-task:has(> small:first-child) > .ui-button {
+  height: 28px;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 500;
+}
+.chat-workspace .chat > .smart-task > .ui-button:hover:not(:disabled) {
+  background: var(--subtle);
+  border-color: var(--accent);
+}
 .chat-workspace.with-canvas {
   grid-template-columns: minmax(0, 1fr) minmax(300px, 39%);
 }

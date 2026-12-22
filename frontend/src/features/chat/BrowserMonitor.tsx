@@ -5,6 +5,7 @@ import {getApiBase} from "../../client/config";
 import {authedInit, tokenStore} from "../../client/transport";
 import type {BrowserSession} from "../../types";
 
+import {Monitor} from "lucide-react";
 export function BrowserMonitor({agent}: {agent: string}) {
   const [open, set] = useState(false);
   const [profiles, list] = useState<BrowserSession[]>([]);
@@ -71,7 +72,7 @@ export function BrowserMonitor({agent}: {agent: string}) {
   }
   return (
     <>
-      <Button size="small" onClick={() => set(true)}>
+      <Button size="small" icon={<Monitor size={16} />} onClick={() => set(true)}>
         浏览器画面
       </Button>
       <Drawer

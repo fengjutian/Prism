@@ -388,6 +388,9 @@
   min-width: 0;
 }
 .workspace-agent-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex: none;
   min-width: 0;
   padding: 6px var(--workspace-padding);
@@ -395,6 +398,8 @@
   border-bottom: 1px solid var(--line);
 }
 .workspace-agent-strip > .agent-list {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;

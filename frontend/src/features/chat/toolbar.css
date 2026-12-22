@@ -1,19 +1,50 @@
+.flexible-actions .toolbar-icon {
+  display: inline-flex;
+}
+.flexible-actions .toolbar-icon > .ui-button {
+  position: relative;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border-color: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+.flexible-actions
+  .toolbar-icon
+  > .ui-button:is(:hover, :focus-visible, [aria-pressed="true"], [aria-expanded="true"]):not(:disabled) {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.toolbar-icon > .ui-button > svg {
+  width: 17px;
+  height: 17px;
+}
+.toolbar-icon > .ui-button > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .chat-workspace .chat-head:has(.flexible-actions) {
   flex-wrap: nowrap;
   min-width: 0;
 }
 .chat-head .flexible-actions {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .flexible-actions > div:not([hidden]) {
   display: flex;
   gap: 4px;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 .chat-head .chat-title {
-  min-width: 0;
+  min-width: min(180px, 26%);
   flex: 1 1 160px;
   white-space: nowrap;
   overflow: hidden;

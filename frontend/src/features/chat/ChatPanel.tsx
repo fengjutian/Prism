@@ -15,6 +15,9 @@ import {
 } from "@prism/ui";
 import {
   Bot,
+  BookOpen,
+  Focus,
+  PanelsTopLeft,
   GitFork,
   History,
   PanelLeftClose,
@@ -687,17 +690,23 @@ export function ChatPanel({
                 <Button
                   size="small"
                   aria-pressed={focusMode}
-                  title="Esc 退出专注"
+                  icon={<Focus size={16} />}
                   onClick={() => focusChat(!focusMode)}
                 >
                   {focusMode ? "退出专注" : "专注"}
                 </Button>
-                <Button size="small" aria-pressed={reading} onClick={() => readChat(!reading)}>
+                <Button
+                  size="small"
+                  icon={<BookOpen size={16} />}
+                  aria-pressed={reading}
+                  onClick={() => readChat(!reading)}
+                >
                   {reading ? "退出阅读" : "阅读"}
                 </Button>
                 <Button
                   size="small"
                   aria-pressed={canvasOpen}
+                  icon={<PanelsTopLeft size={16} />}
                   onClick={() => setCanvas(canvasOpen ? null : conversation.id)}
                 >
                   画布

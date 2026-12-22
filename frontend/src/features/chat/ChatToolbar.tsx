@@ -1,11 +1,19 @@
-import {Button, Drawer} from "@prism/ui";
-import {Children, type ReactNode, useEffect, useRef, useState} from "react";
+import {Button, Drawer, Tooltip} from "@prism/ui";
+import {ChevronUp, Ellipsis, Maximize, Minimize, SlidersHorizontal} from "lucide-react";
+import {Children, isValidElement, type ReactNode, useEffect, useRef, useState} from "react";
 import {isTauri} from "../../desktop/runtime";
 import {useUi} from "../../stores/ui";
 import "./toolbar.css";
 import {BrowserMonitor} from "./BrowserMonitor";
 import {ProjectFiles} from "./ProjectFiles";
 
+function iconAction(label: string, node: ReactNode) {
+  return (
+    <Tooltip title={label} openDelay={180}>
+      <span className="toolbar-icon">{node}</span>
+    </Tooltip>
+  );
+}
 const names = [
   "专注",
   "阅读",
@@ -107,12 +115,18 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
   const nodes: ReactNode[] = [];
   Children.forEach(children, (node) => nodes.push(node));
   nodes.push(
-    <Button size="small" aria-pressed={full} onClick={() => void toggle()}>
+    <Button
+      size="small"
+      icon={full ? <Minimize /> : <Maximize />}
+      aria-pressed={full}
+      onClick={() => void toggle()}
+    >
       {full ? "退出全屏" : "全屏"}
     </Button>,
   );
   const order = prefs.order.filter((i) => !!nodes[i] && !prefs.hidden.includes(i));
-  const count = prefs.minimal ? 1 : width ? Math.max(1, Math.floor((width - 540) / 110)) : 6;
+  const reserved = agent && width >= 900 ? 480 : 408;
+  const count = prefs.minimal ? 1 : width ? Math.max(1, Math.floor((width - reserved) / 38)) : 4;
   return (
     <div ref={root} className="chat-actions flexible-actions">
       {nodes.map((node, i) => (
@@ -121,26 +135,48 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
           style={{order: order.indexOf(i)}}
           hidden={!order.includes(i) || (!more && order.indexOf(i) >= count)}
         >
-          {node}
+          {!node || (i >= 3 && i <= 5)
+            ? node
+            : iconAction(
+                isValidElement<{children?: ReactNode}>(node) && typeof node.props.children === "string"
+                  ? node.props.children
+                  : names[i],
+                node,
+              )}
         </div>
       ))}
       {agent && (
         <div style={{order: 18}} hidden={!more && (prefs.minimal || width < 900)}>
-          <BrowserMonitor key={agent} agent={agent} />
-          <ProjectFiles key={"files-" + agent} agent={agent} />
+          {iconAction("浏览器画面", <BrowserMonitor key={agent} agent={agent} />)}
+          {iconAction("文件树", <ProjectFiles key={"files-" + agent} agent={agent} />)}
         </div>
       )}
       {(order.length > count || (agent && (prefs.minimal || width < 900))) && (
-        <Button style={{order: 20}} size="small" aria-expanded={more} onClick={() => expand(!more)}>
-          {more
-            ? "收起"
-            : "更多 · " +
-              (Math.max(0, order.length - count) + 2 * Number(!!agent && (prefs.minimal || width < 900)))}
-        </Button>
+        <div style={{order: 20}}>
+          {iconAction(
+            more ? "收起" : "更多",
+            <Button
+              icon={more ? <ChevronUp /> : <Ellipsis />}
+              size="small"
+              aria-expanded={more}
+              onClick={() => expand(!more)}
+            >
+              {more
+                ? "收起"
+                : "更多 · " +
+                  (Math.max(0, order.length - count) + 2 * Number(!!agent && (prefs.minimal || width < 900)))}
+            </Button>,
+          )}
+        </div>
       )}
-      <Button size="small" style={{order: 21}} onClick={() => settings(true)}>
-        布局
-      </Button>
+      <div style={{order: 21}}>
+        {iconAction(
+          "布局",
+          <Button icon={<SlidersHorizontal />} size="small" onClick={() => settings(true)}>
+            布局
+          </Button>,
+        )}
+      </div>
       <Drawer title="对话布局与工具栏" open={open} onClose={() => settings(false)}>
         <div className="chat-tools">
           <Button aria-pressed={prefs.minimal} onClick={() => save({...prefs, minimal: !prefs.minimal})}>

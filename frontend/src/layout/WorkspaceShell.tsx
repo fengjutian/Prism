@@ -413,8 +413,8 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       <Drawer placement="left" width={280} open={compact && drawerOpen} onClose={closeMobile}>
         <div className="drawer-sidebar">{sidebar}</div>
       </Drawer>
-      <main className="workspace-main" data-view={view}>
-        <header className="workspace-header">
+      <main className="workspace-main" data-view={view} aria-label={view === "chat" ? title : undefined}>
+        <header className={view === "chat" ? "workspace-agent-strip" : "workspace-header"}>
           {!compact && sidebarCollapsed && (
             <Button
               type="text"
@@ -434,19 +434,23 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
               onClick={() => setDrawerOpen(true)}
             />
           )}
-          <div className="workspace-heading">
-            <div className="workspace-crumb">
-              <span>Prism</span>
-              <span aria-hidden="true">/</span>
-              <span>{currentGroup ? t(currentGroup) : t("工作区")}</span>
+          {view === "chat" ? (
+            !compact && agentList
+          ) : (
+            <div className="workspace-heading">
+              <div className="workspace-crumb">
+                <span>Prism</span>
+                <span aria-hidden="true">/</span>
+                <span>{currentGroup ? t(currentGroup) : t("工作区")}</span>
+              </div>
+              <h1>
+                <span className="workspace-title-icon" aria-hidden="true">
+                  {navItems.find((item) => item.id === view)?.icon}
+                </span>
+                {t(title)}
+              </h1>
             </div>
-            <h1>
-              <span className="workspace-title-icon" aria-hidden="true">
-                {navItems.find((item) => item.id === view)?.icon}
-              </span>
-              {view === "chat" ? title : t(title)}
-            </h1>
-          </div>
+          )}
         </header>
         {me?.impersonator && (
           <div className="impersonation-banner" role="status">
@@ -463,34 +467,29 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
             </Button>
           </div>
         )}
-        {view === "chat" ? (
-          <>
-            {!compact && <div className="workspace-agent-strip">{agentList}</div>}
-            <div className="workspace-chat-body">{children}</div>
-          </>
-        ) : (
-          children
+        {view === "chat" ? <div className="workspace-chat-body">{children}</div> : children}
+        {view !== "chat" && (
+          <footer className="workspace-statusbar">
+            <span className={`status-chip is-${server.status}`}>
+              <span className={`status-dot is-${server.status}`} aria-hidden="true" />
+              {server.status === "online"
+                ? t("服务已连接")
+                : server.status === "checking"
+                  ? t("正在连接…")
+                  : t("服务未连接")}
+            </span>
+            <span className="status-divider" aria-hidden="true">
+              ·
+            </span>
+            <Button type="button" className="status-server" onClick={() => setServerOpen(true)}>
+              <Server size={12} aria-hidden="true" />
+              {server.address}
+            </Button>
+            <span className="status-spacer" />
+            <span className="status-meta">{server.version ? `v${server.version}` : ""}</span>
+            <span className="status-meta status-desktop">Desktop</span>
+          </footer>
         )}
-        <footer className="workspace-statusbar">
-          <span className={`status-chip is-${server.status}`}>
-            <span className={`status-dot is-${server.status}`} aria-hidden="true" />
-            {server.status === "online"
-              ? t("服务已连接")
-              : server.status === "checking"
-                ? t("正在连接…")
-                : t("服务未连接")}
-          </span>
-          <span className="status-divider" aria-hidden="true">
-            ·
-          </span>
-          <Button type="button" className="status-server" onClick={() => setServerOpen(true)}>
-            <Server size={12} aria-hidden="true" />
-            {server.address}
-          </Button>
-          <span className="status-spacer" />
-          <span className="status-meta">{server.version ? `v${server.version}` : ""}</span>
-          <span className="status-meta status-desktop">Desktop</span>
-        </footer>
       </main>
       <Drawer
         open={moreAgentsOpen}
