@@ -47,7 +47,7 @@ GitNexus 结构检查还发现两个循环依赖组件，共 17 条循环路径�
 - `oaos_quality_gates.reporting`：稳定的 JSON 报告，供 CI artifact 和 AI 分析消费。
 - `scripts/check_all.py`：本项目适配层，只负责声明仓库路径、命令与平台差异。
 
-该拆分保证执行内核可以独立安装、测试和复用，同时不把 open-agent-os 特有的目录结构
+该拆分保证执行内核可以独立安装、测试和复用，同时不把 Prism 特有的目录结构
 硬编码进通用包。现有 `python scripts/check_all.py` 命令保持兼容；迁移阶段由兼容入口加载
 工作区内的独立包，CI 以 editable package 安装并在独立 job 中验证。兼容入口支持
 `--json-report <path>`，报告使用带 `schema_version` 的稳定结构。

@@ -34,7 +34,7 @@ cat > "$scratch/root/init" <<'INIT'
 #!/bin/sh
 /bin/busybox mount -t devtmpfs devtmpfs /dev || exit 1
 exec >/dev/console 2>&1
-echo OPEN_AGENT_OS_FIRECRACKER_GUEST_READY
+echo PRISM_FIRECRACKER_GUEST_READY
 exec /bin/busybox poweroff -f
 INIT
 chmod +x "$scratch/root/init"
@@ -64,7 +64,7 @@ JSON
 
 if (cd "$scratch" && timeout --kill-after=5s 30s firecracker --no-api --config-file vm.json) \
     > "$scratch/guest.log" 2>&1 \
-    && grep -Fxq OPEN_AGENT_OS_FIRECRACKER_GUEST_READY < <(tr -d '\r' < "$scratch/guest.log"); then
+    && grep -Fxq PRISM_FIRECRACKER_GUEST_READY < <(tr -d '\r' < "$scratch/guest.log"); then
     echo 'Firecracker microVM booted and ran guest init.'
 else
     cat "$scratch/guest.log" >&2

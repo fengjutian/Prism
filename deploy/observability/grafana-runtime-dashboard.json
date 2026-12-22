@@ -1,6 +1,6 @@
 {
-  "title": "Open Agent OS — Runtime Quality",
-  "uid": "open-agent-os-runtime",
+  "title": "Prism — Runtime Quality",
+  "uid": "prism-runtime",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "30s",

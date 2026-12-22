@@ -5,10 +5,10 @@
 #   LibreOffice（soffice）+ Poppler        把文档渲染成页面图片做预览
 #
 # 构建（**仓库根目录**作为构建上下文）：
-#   docker build -f docker/executor-office/Dockerfile -t open-agent-os/executor-office:1 .
+#   docker build -f docker/executor-office/Dockerfile -t prism/executor-office:1 .
 #
 # 启用（backend/.env）：
-#   EXECUTOR_OFFICE_IMAGE=open-agent-os/executor-office:1
+#   EXECUTOR_OFFICE_IMAGE=prism/executor-office:1
 #   EXECUTOR_TIMEOUT_SECONDS=300
 #
 # 体积提示：装完 LibreOffice 未压缩约 600 MB。用不到这套能力就别构建、也别配这个镜像。

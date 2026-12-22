@@ -1,5 +1,5 @@
 groups:
-  - name: open-agent-os-runtime
+  - name: prism-runtime
     rules:
       - alert: AgentRuntimeFallbackSpike
         expr: sum(rate(agent_runtime_events_total{status=~"failed|fallback|degraded|placeholder|low_quality|circuit_open"}[10m])) by (kind) > 0.1

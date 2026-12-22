@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "oaos-quality-gates"
 version = "0.1.0"
-description = "Reusable quality-gate execution and reporting for Open Agent OS"
+description = "Reusable quality-gate execution and reporting for Prism"
 readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}

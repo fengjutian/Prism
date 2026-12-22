@@ -24,7 +24,7 @@
 1. **`.env`（运维）**：`GIT_REPOSITORY_ROOTS`，逗号分隔的**绝对路径**：
 
 ```bash
-GIT_REPOSITORY_ROOTS="D:/github/open-agent-os,D:/github/other-repo"
+GIT_REPOSITORY_ROOTS="D:/github/Prism,D:/github/other-repo"
 ```
 
 2. **界面（平台超管）**：`组织与权限 → 仓库目录`，保存到

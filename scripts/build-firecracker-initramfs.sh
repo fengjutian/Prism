@@ -76,7 +76,7 @@ cat > "$root/init" <<'INIT'
 /bin/busybox mount -t sysfs sysfs /sys
 /bin/busybox mkdir -p /workspace/output /tmp
 exec >/dev/console 2>&1
-echo OPEN_AGENT_OS_FIRECRACKER_GUEST_READY
+echo PRISM_FIRECRACKER_GUEST_READY
 /agent --guest-agent
 # agent 正常路径会自己 poweroff；走到这里说明它异常退出，别让宿主白等。
 /bin/busybox poweroff -f

@@ -4,13 +4,13 @@
 replicaCount: 1
 
 image:
-  repository: open-agent-os/backend
+  repository: prism/backend
   tag: latest
   pullPolicy: IfNotPresent
 
 frontend:
   image:
-    repository: open-agent-os/frontend
+    repository: prism/frontend
     tag: latest
     pullPolicy: IfNotPresent
   service:

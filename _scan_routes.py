@@ -1,6 +1,6 @@
 import ast, os, sys
 
-ROOT = r"D:\github\open-agent-os\backend\app\api"
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend", "app", "api")
 
 AUTH_NAMES = {"get_principal", "require_permission", "require_platform_admin",
               "require_admin", "require_scope", "authenticate", "get_current_principal"}

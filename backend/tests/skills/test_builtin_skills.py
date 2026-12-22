@@ -39,7 +39,7 @@ SKILL_DIR = SKILLS_ROOT / "office-documents"
 RENDER_SCRIPT = SKILL_DIR / "scripts" / "render.py"
 DOCKERFILE = REPO_ROOT / "docker" / "executor-office" / "Dockerfile"
 
-OFFICE_IMAGE = "open-agent-os/executor-office:test"
+OFFICE_IMAGE = "prism/executor-office:test"
 
 
 @pytest.fixture

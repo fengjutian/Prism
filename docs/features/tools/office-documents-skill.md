@@ -19,10 +19,10 @@ Word / Excel / PowerPoint 文件，并把成品作为**产物**交付给用户�
 
 ```bash
 # 1. 构建镜像（构建上下文是仓库根目录）
-docker build -f docker/executor-office/Dockerfile -t open-agent-os/executor-office:1 .
+docker build -f docker/executor-office/Dockerfile -t prism/executor-office:1 .
 
 # 2. backend/.env
-EXECUTOR_OFFICE_IMAGE=open-agent-os/executor-office:1
+EXECUTOR_OFFICE_IMAGE=prism/executor-office:1
 EXECUTOR_ENABLED=true
 EXECUTOR_TIMEOUT_SECONDS=300
 ```

@@ -1,6 +1,6 @@
 import ast, os
 
-ROOT = r"D:\github\open-agent-os\backend\app\api"
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend", "app", "api")
 WRITE_METHODS = {"post", "put", "patch", "delete"}
 
 for dirpath, _, files in os.walk(ROOT):

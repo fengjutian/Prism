@@ -7,7 +7,7 @@ import SiteFooter from '../components/SiteFooter.astro';
 import CodeBlock from '../components/CodeBlock.astro';
 import '../styles/docs.css';
 
-const quickstart = `git clone https://github.com/fengjutian/open-agent-os.git prism
+const quickstart = `git clone https://github.com/fengjutian/Prism.git prism
 cd prism
 
 # Windows
@@ -132,10 +132,10 @@ const sections = [
         <h1>从第一次启动，<br />到生产部署</h1>
         <p>从本地 Mock Provider 跑通第一条消息，到接入自有模型、编写策略、用 SDK 自动化。以下是安装、配置、治理与集成的主干路径。</p>
         <div class="docs-hero-links">
-          <a href="https://github.com/fengjutian/open-agent-os"><GitBranch size={15} /> GitHub 仓库</a>
-          <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/architecture.md"><BookOpen size={15} /> 架构设计</a>
-          <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/api-contract.md"><FileText size={15} /> API 契约</a>
-          <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md"><ShieldCheck size={15} /> 安全基线</a>
+          <a href="https://github.com/fengjutian/Prism"><GitBranch size={15} /> GitHub 仓库</a>
+          <a href="https://github.com/fengjutian/Prism/blob/main/docs/architecture.md"><BookOpen size={15} /> 架构设计</a>
+          <a href="https://github.com/fengjutian/Prism/blob/main/docs/api-contract.md"><FileText size={15} /> API 契约</a>
+          <a href="https://github.com/fengjutian/Prism/blob/main/docs/security.md"><ShieldCheck size={15} /> 安全基线</a>
         </div>
       </div>
     </section>
@@ -290,7 +290,7 @@ const sections = [
             <li>每个响应都带 <code>X-Request-ID</code>；发消息的响应额外返回 <code>run_id</code>，用于订阅事件流。</li>
           </ul>
           <CodeBlock lang="bash" title="发送一条消息" code={apiExample} />
-          <p>完整字段、状态码与事件格式见 <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/api-contract.md">API 契约</a>。</p>
+          <p>完整字段、状态码与事件格式见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/api-contract.md">API 契约</a>。</p>
         </section>
 
         <section id="docker">
@@ -315,7 +315,7 @@ const sections = [
             <li><code>task_completion_rate</code> 要求运行成功且全部断言通过。若工具调用被拒，先看用例是否预期拒绝，再查<a href="/docs/security#tools">工具策略</a>。</li>
             <li><code>tool_accuracy</code> 按顺序比较工具名和结果状态，参数含义需要另行核对。未标注的指标显示为 <code>null</code>。</li>
           </ul>
-          <p>断言失败时命令返回非零退出码。可将检查设为发布前的必需步骤。详见<a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/rag-quality.md">评测口径与索引管理</a>。</p>
+          <p>断言失败时命令返回非零退出码。可将检查设为发布前的必需步骤。详见<a href="https://github.com/fengjutian/Prism/blob/main/docs/rag-quality.md">评测口径与索引管理</a>。</p>
         </section>
 
         <section id="faq">
@@ -331,7 +331,7 @@ const sections = [
           <p>默认是 <code>backend/agent_platform.db</code>（SQLite）；Compose 下在命名卷里。改 <code>DATABASE_URL</code> 可以切到 PostgreSQL 或 MySQL，迁移沿用同一套 Alembic 脚本。</p>
 
           <h3>如何接入企业 SSO？</h3>
-          <p>前端配置 <code>VITE_OIDC_ISSUER</code>、<code>VITE_OIDC_CLIENT_ID</code>、<code>VITE_OIDC_SCOPE</code> 后，登录页会出现单点登录入口；后端用 <code>OIDC_ISSUER</code>、<code>OIDC_AUDIENCE</code>、<code>OIDC_JWKS_URL</code> 校验令牌。LDAP 走独立的 <code>/auth/ldap/login</code> 流程。细节见<a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/security.md">安全基线</a>。</p>
+          <p>前端配置 <code>VITE_OIDC_ISSUER</code>、<code>VITE_OIDC_CLIENT_ID</code>、<code>VITE_OIDC_SCOPE</code> 后，登录页会出现单点登录入口；后端用 <code>OIDC_ISSUER</code>、<code>OIDC_AUDIENCE</code>、<code>OIDC_JWKS_URL</code> 校验令牌。LDAP 走独立的 <code>/auth/ldap/login</code> 流程。细节见<a href="https://github.com/fengjutian/Prism/blob/main/docs/security.md">安全基线</a>。</p>
 
           <div class="callout warn">
             <TriangleAlert size={18} />

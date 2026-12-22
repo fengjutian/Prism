@@ -959,7 +959,7 @@ class Settings(BaseSettings):
     update_check_enabled: bool = False
     # 发布源地址：GitHub Releases 的 `latest` 接口，或任何返回
     # {"version": "..."} / {"tag_name": "..."} 的 JSON。
-    update_check_url: str = "https://api.github.com/repos/fengjutian/open-agent-os/releases/latest"
+    update_check_url: str = "https://api.github.com/repos/fengjutian/Prism/releases/latest"
     update_check_timeout_seconds: float = 5.0
     # ---- 产物内容索引（见 docs/features/execution/artifact-search.md）----
     # 落盘时把可解析的文本类产物解析成正文并建索引。

@@ -25,7 +25,7 @@ export function MobileMenu({ home = false, lang = 'zh', altHref }: Props) {
       <a href={`${prefix}/docs/security`} onClick={() => setOpen(false)}>{labels.security}</a>
       <a href={`${prefix}/docs`} onClick={() => setOpen(false)}>{labels.docs}</a>
       <a href={link('#start')} onClick={() => setOpen(false)}>{labels.start}</a>
-      <a href="https://github.com/fengjutian/open-agent-os">GitHub</a>
+      <a href="https://github.com/fengjutian/Prism">GitHub</a>
       <a href={altHref ?? (en ? '/' : '/en')}>{en ? '中文' : 'English'}</a>
     </div>}
   </div>;
