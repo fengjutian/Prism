@@ -196,6 +196,14 @@ it("为每个智能体生成任务卡片，在抽屉里查看并开始", async (
     expect(taskForAgent({...base, name: "心理学家"}).prompt).toContain("散会后");
     expect(taskForAgent({...base, name: "Visio 制图专家"}).prompt).toContain(".vsdx");
     expect(taskForAgent(base).title).toContain("入门指南");
+    const tester = {...base, name: "软件测试工程师"};
+    const prompt = "请为以下功能设计分层测试方案，列出风险、测试用例、数据准备和验收标准：";
+    const task = taskForAgent({...tester, quick_prompts: [{title: "设计测试方案", prompt}]});
+    expect(task.prompt).toContain("14 分 59 秒");
+    expect(task.prompt).toContain("至少 8 条用例");
+    expect(task.prompt).toBe(taskForAgent(tester).prompt);
+    const custom = "请为支付退款流程设计并发测试。";
+    expect(taskForAgent({...tester, quick_prompts: [{title: task.title, prompt: custom}]}).prompt).toBe(custom);
     expect(drawer?.querySelector<HTMLButtonElement>('[aria-label="开始：写周报"]')?.disabled).toBe(
       false,
     );
