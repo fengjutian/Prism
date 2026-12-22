@@ -314,7 +314,7 @@ export async function reconnectBackground(target:Conversation,keyId:string){
         if(useChat.getState().conversation?.id===id)await useChat.getState().open(target);
         return;
       }
-      patchRun(id,view,{runProgress:{turn:row.iterations}});
+      if(view.runProgress?.turn!==row.iterations)patchRun(id,view,{runProgress:{turn:row.iterations}});
       failures=0;
     }catch{
       if(++failures>=3){

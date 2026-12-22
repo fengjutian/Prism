@@ -5,7 +5,7 @@ import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
 import {ArtifactImage, ArtifactThumbnail} from "@shared/app/ArtifactImage";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
-import {Button, Drawer, Modal, Inline, Spin, Tabs} from "@prism/ui";
+import {Button, Drawer, Modal, Inline, Spin, Tabs, Input} from "@prism/ui";
 import {useUi} from "../../../stores/ui";
 import type {Artifact, ArtifactPreview, WorkspaceChanges} from "../../../types";
 import {WorkspaceBrowser} from "./WorkspaceBrowser";
@@ -15,6 +15,19 @@ import {CompareScreenshots} from "./CompareScreenshots";
 const pageSize = 200;
 /** 兜底：真到了这个量级，一次性铺开只会把界面拖死。 */
 const maxItems = 1000;
+
+export function artifactVersions(items:Artifact[],query:string,latest:boolean,images:boolean){
+  const counts=new Map<string,number>();
+  const versions=[...items].sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)).map(item=>{
+    const version=(counts.get(item.path)??0)+1;
+    counts.set(item.path,version);
+    return {item,version};
+  });
+  const needle=query.trim().toLowerCase();
+  return versions.reverse().map(row=>({...row,count:counts.get(row.item.path)??1}))
+    .filter(({item,version,count})=>(!latest||version===count)&&(!images||isImageArtifact(item.path))&&
+       [item.path,item.run_id,item.tool_name].some(value=>value?.toLowerCase().includes(needle)));
+}
 
 export function ChatArtifacts({
   agentId,
@@ -116,6 +129,10 @@ export function ChatArtifacts({
   }
 
   const truncated = items.length < total;
+  const [query,setQuery]=useState("");
+  const [latest,setLatest]=useState(false);
+  const [images,setImages]=useState(false);
+  const visible=artifactVersions(items,query,latest,images);
 
   return (
     <>
@@ -124,7 +141,7 @@ export function ChatArtifacts({
       </Button>
       <Drawer
         open={open}
-        title={t("产物")}
+        title={t("成果工作台")}
         width="min(1180px, 100vw)"
         className="artifact-drawer"
         styles={{body: {padding: 0, overflow: "hidden"}}}
@@ -136,7 +153,7 @@ export function ChatArtifacts({
       >
         <Tabs
           className="artifact-drawer-tabs"
-          defaultActiveKey="files"
+          defaultActiveKey="artifacts"
           items={[
             {
               key: "compare",
@@ -197,7 +214,7 @@ export function ChatArtifacts({
                   )}
                   <div className="artifact-pane-head">
                     <p className="muted artifact-drawer-hint">
-                      {t("这里是该智能体的全部产物，跨会话按生成时间倒序。图片点缩略图即可预览。")}
+                      {t("当前对话的产物按生成时间倒序排列，同一路径按已加载记录编号。")}
                     </p>
                     <Button
                       variant="text"
@@ -226,8 +243,15 @@ export function ChatArtifacts({
                     </div>
                   ) : (
                     <>
+                      <Inline wrap>
+                        <Input placeholder={t("搜索路径、工具或运行 ID")} value={query} onChange={event=>setQuery(event.target.value)}/>
+                        <Button size="small" aria-pressed={latest} onClick={()=>setLatest(!latest)}>{latest?t("显示所有版本"):t("仅最新版本")}</Button>
+                        <Button size="small" aria-pressed={images} onClick={()=>setImages(!images)}>{images?t("全部类型"):t("仅图片")}</Button>
+                        <small>{visible.length} / {total}</small>
+                      </Inline>
+                      {!visible.length&&<p>{t("没有匹配的产物。")}</p>}
                       <ul className="artifact-drawer-list">
-                        {items.map((item) => {
+                        {visible.map(({item,version,count}) => {
                           const filename = artifactFilename(item.path);
                           const image = isImageArtifact(item.path);
                           return (
@@ -242,7 +266,7 @@ export function ChatArtifacts({
                               <div className="artifact-drawer-meta">
                                 <span className="artifact-drawer-path">{item.path}</span>
                                 <small className="muted">
-                                  {item.tool_name} · {fileSize(item.size_bytes)} ·{" "}
+                                  {count>1&&`v${version}/${count} · `}{item.tool_name} · {item.run_id?.slice(0,8)} · {fileSize(item.size_bytes)} ·{" "}
                                   {time(item.created_at, language)}
                                 </small>
                                 <Inline wrap>
