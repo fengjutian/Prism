@@ -201,11 +201,19 @@
   z-index: 1250;
 }
 .mark-menu {
+  flex-direction: column;
+  align-items: stretch;
+  width: min(220px, 90vw);
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
   padding: 5px;
   box-shadow: 0 6px 20px #0002;
+}
+.mark-menu small {
+  padding: 4px 8px;
+  color: var(--muted);
+  white-space: normal;
 }
 .model-comparison {
   display: grid;

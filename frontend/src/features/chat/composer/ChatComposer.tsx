@@ -1,4 +1,5 @@
-import {Tooltip} from "@prism/ui";
+import {Tooltip, FilePicker} from "@prism/ui";
+import {clarify} from "../conversationHelpers";
 import {Button, UnstyledButton} from "@prism/ui";
 import {useEffect, useId, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
@@ -104,6 +105,8 @@ export function ChatComposer({
   const [basesLoading, setBasesLoading] = useState(false);
   const disabled = busy || creating;
   const hasAttachments = files.length > 0 || artifacts.length > 0;
+  const mention = input.match(/(?:^|\s)@([^\s@]*)$/u);
+  const hint = clarify(input);
   const suggestions = menuOpen && !disabled && !hasAttachments ? suggestSlashCommands(input) : [];
   const selectedBases = knowledgeBaseIds.filter((id) => bases.some((base) => base.id === id));
   const baseName = (id: string) => bases.find((base) => base.id === id)?.name ?? id;
@@ -232,6 +235,51 @@ export function ChatComposer({
         }
       }}
     >
+      {!disabled && !help && mention && (
+        <div className="smart-task">
+          <FilePicker multiple disabled={files.length >= 3} onFiles={(next) => addFilesRef.current?.(next)}>
+            @ 选择文件
+          </FilePicker>
+          {files
+            .filter((f) => f.name.toLowerCase().includes(mention[1].toLowerCase()))
+            .map((f, i) => (
+              <Button
+                key={i}
+                size="small"
+                onClick={() =>
+                  setInput(input.slice(0, input.lastIndexOf("@")) + "@" + JSON.stringify(f.name) + " ")
+                }
+              >
+                {f.name}
+              </Button>
+            ))}
+          {workDirectory && mention[1] && (
+            <Button
+              size="small"
+              onClick={() =>
+                setInput(
+                  input.slice(0, input.lastIndexOf("@")) +
+                    "请在授权工作目录内读取文件 " +
+                    JSON.stringify(mention[1]) +
+                    " ",
+                )
+              }
+            >
+              引用工作目录路径
+            </Button>
+          )}
+        </div>
+      )}
+      {!disabled && !help && !mention && hint && (
+        <div className="smart-task">
+          <small>{hint.question}</small>
+          {hint.choices.map((choice) => (
+            <Button size="small" key={choice} onClick={() => setInput(input.trimEnd() + "\n" + choice)}>
+              {choice}
+            </Button>
+          ))}
+        </div>
+      )}
       {(help || suggestions.length > 0) && (
         <section className="slash-menu" id={menuId} aria-label={t("斜杠命令")}>
           <ul>
@@ -367,6 +415,15 @@ export function ChatComposer({
             disabled={disabled}
             supportsImages={supportsImages}
             onChange={(next) => {
+              if (mention && next.length > files.length)
+                setInput(
+                  input.slice(0, input.lastIndexOf("@")) +
+                    next
+                      .slice(files.length)
+                      .map((f) => "@" + JSON.stringify(f.name))
+                      .join(" ") +
+                    " ",
+                );
               setFiles(next);
               setHelp(false);
               setSelection(null);

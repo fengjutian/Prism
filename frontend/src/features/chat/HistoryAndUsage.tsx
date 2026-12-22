@@ -1,0 +1,167 @@
+import {Button, Drawer, Popconfirm} from "@prism/ui";
+import {useEffect, useState} from "react";
+import {api, request} from "../../api";
+import type {ContextBreakdown} from "../../types";
+
+type Files = {name: string; text: string}[];
+export function CanvasHistory({
+  path,
+  restore,
+  disabled,
+}: {
+  path: string;
+  restore: (files: Files) => void;
+  disabled: boolean;
+}) {
+  const [open, toggle] = useState(false);
+  const [versions, list] = useState<number[]>([]);
+  const [revision, choose] = useState<number>();
+  const [files, show] = useState<Files>();
+  const [error, report] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const signal = controller.signal;
+    report("");
+    show(undefined);
+    if (revision === undefined) {
+      list([]);
+      void request<number[]>(path + "/history", {signal})
+        .then((v) => {
+          if (!signal.aborted) {
+            list(v);
+            choose(v[0]);
+            if (!v.length) report("尚无历史版本");
+          }
+        })
+        .catch((e) => {
+          if (!signal.aborted) report(String(e));
+        });
+    } else {
+      void request<{files: Files}>(path + "/history/" + revision, {signal})
+        .then((v) => {
+          if (!signal.aborted) show(v.files);
+        })
+        .catch((e) => {
+          if (!signal.aborted) report(String(e));
+        });
+    }
+    return () => controller.abort();
+  }, [path, open, revision]);
+  return (
+    <>
+      <Button
+        size="small"
+        onClick={() => {
+          choose(undefined);
+          show(undefined);
+          toggle(true);
+        }}
+      >
+        历史版本
+      </Button>
+      <Drawer title="画布历史版本" open={open} onClose={() => toggle(false)}>
+        <p>保留最近 20 个历史快照。恢复会替换全部画布文件，并保存为新版本。</p>
+        <div className="smart-task">
+          {versions.map((v) => (
+            <Button
+              size="small"
+              key={v}
+              type={v === revision ? "primary" : "text"}
+              onClick={() => {
+                if (v !== revision) {
+                  show(undefined);
+                  choose(v);
+                }
+              }}
+            >
+              v{v}
+            </Button>
+          ))}
+        </div>
+        {error ||
+          (!files ? (
+            "正在加载…"
+          ) : (
+            <>
+              <Popconfirm
+                title={"恢复 v" + revision + " 的全部文件？"}
+                onConfirm={() => {
+                  if (!disabled) {
+                    restore(files);
+                    toggle(false);
+                  }
+                }}
+              >
+                <Button disabled={disabled}>恢复此版本</Button>
+              </Popconfirm>
+              {files.length === 0 && <p>空画布</p>}
+              {files.map((f) => (
+                <section key={f.name}>
+                  <strong>{f.name}</strong>
+                  <pre
+                    style={{
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                      maxHeight: 300,
+                      overflow: "auto",
+                    }}
+                  >
+                    {f.text}
+                  </pre>
+                </section>
+              ))}
+            </>
+          ))}
+      </Drawer>
+    </>
+  );
+}
+
+export function ContextUsage({runId}: {runId: string}) {
+  const [data, set] = useState<Partial<ContextBreakdown> | null>();
+  useEffect(() => {
+    let valid = true;
+    async function load() {
+      try {
+        let page = await api.runEvents(runId, {limit: 100});
+        let offset = Math.max(0, page.total - 100);
+        if (offset) page = await api.runEvents(runId, {limit: 100, offset});
+        while (valid) {
+          const latest = page.items
+            .filter((e) => e.type === "model.request" && e.payload.context)
+            .sort((a, b) => b.seq - a.seq)[0];
+          if (latest || !offset) {
+            set((latest?.payload.context as Partial<ContextBreakdown>) ?? null);
+            return;
+          }
+          offset = Math.max(0, offset - 100);
+          page = await api.runEvents(runId, {limit: 100, offset});
+        }
+      } catch {
+        if (valid) set(null);
+      }
+    }
+    void load();
+    return () => {
+      valid = false;
+    };
+  }, [runId]);
+  const tokens = !!data?.budget_tokens && typeof data.used_tokens === "number";
+  const used = tokens ? data?.used_tokens : data?.used_chars;
+  const total = tokens ? data?.budget_tokens : data?.budget_chars;
+  if (!total || typeof used !== "number")
+    return <small>{data === undefined ? "读取用量…" : "暂无上下文预算数据"}</small>;
+  return (
+    <div>
+      <strong>最近请求 · 消息预算 {Math.round((100 * used) / total)}%</strong>
+      <div className="chat-run-meter">
+        <div style={{width: Math.min(100, (100 * used) / total) + "%"}} />
+      </div>
+      <small>
+        {used.toLocaleString()} / {total.toLocaleString()} · 剩余 {Math.max(0, total - used).toLocaleString()}{" "}
+        {tokens ? "Token（估算）" : "字符"}，不含工具定义
+      </small>
+    </div>
+  );
+}

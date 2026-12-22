@@ -6,6 +6,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import type {ToolResultEntry} from "../../types";
 import {VerificationSummary} from "./messages/VerificationSummary";
+import {ContextUsage} from "./HistoryAndUsage";
 import {findSlashCommand, loadSlashCatalog} from "./slash/slashCommands";
 
 type Snapshot = {
@@ -201,6 +202,7 @@ export function ConversationActivity({
       >
         <section style={{display: "grid", gap: 12, overflowWrap: "anywhere"}}>
           <strong>{en ? "Context" : "上下文"}</strong>
+          {open && run?.run_id && <ContextUsage key={run.run_id} runId={run.run_id} />}
           <div>
             {messages.length} {en ? "messages" : "条消息"} · {totals.chars.toLocaleString()}{" "}
             {en ? "text characters" : "正文字符"} · {totals.files} {en ? "attachments" : "个附件"}

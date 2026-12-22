@@ -2,6 +2,7 @@ import {create} from "zustand";
 import {ApiError, api, resumeRunStream, sendMessageStream, tokenStore} from "../api";
 import {deskFor, forgetDesk, notifyRun, patchDesk, prepareTask, takeNext} from "../features/chat/taskState";
 import {deskOwner} from "../features/chat/taskState";
+import {withLocks} from "../features/chat/conversationHelpers";
 import {instructions} from "../features/chat/projectState";
 import type {StreamHandlers} from "../api";
 import type {
@@ -614,6 +615,7 @@ export const useChat = create<ChatState>((set, get) => ({
       try {
         const prefix = instructions(deskOwner(), conversation.agent_id, conversationId);
         if (prefix && !text.startsWith(prefix)) text = prefix + text;
+        text = withLocks(deskOwner(), conversationId, text);
       } catch {
         useUi.getState().setError(tr("无法读取本机项目要求，请检查浏览器存储。"));
         return false;

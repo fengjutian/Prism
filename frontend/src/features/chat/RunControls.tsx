@@ -4,8 +4,10 @@ import {type ReactNode, useState, useRef, useLayoutEffect} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
+import {enqueue} from "./taskState";
 import type {ToolResultEntry} from "../../types";
 import {readTodos, ToolResultView} from "./messages/toolRenderers";
+import {planInstruction, sameResults} from "./conversationHelpers";
 
 export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEntry[]; pause?: ReactNode}) {
   const {language} = usePreferences();
@@ -24,6 +26,8 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
     .reverse()
     .find((entry) => entry.tool === "write_todos" && entry.status === "succeeded");
   const loop = tools.some((entry) => entry.errorCode === "repeated_failure");
+  const repeated = !loop && sameResults(tools);
+  const [from, choose] = useState(0);
   const todos = readTodos(plan?.result) ?? [];
   const total = todos.length;
   const completed = todos.filter((t) => t.status === "completed").length;
@@ -44,7 +48,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   const last = checks.at(-1);
   const result = last?.result as {ok?: boolean; matched?: boolean} | undefined;
   const verified = last?.status === "succeeded" && (result?.ok === true || result?.matched === true);
-  if (!run && !editing && !plan && !loop) return null;
+  if (!run && !editing && !plan && !loop && !repeated) return null;
   async function submit() {
     if (!run || !text.trim() || sending || stopping) return;
     setSending(true);
@@ -159,7 +163,47 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
             </small>
           )}
           <ToolResultView tool={plan.tool} status={plan.status} result={plan.result} />
+          {total > 0 && (
+            <div className="smart-task">
+              <Button
+                size="small"
+                disabled={sending || completed === total || !!text}
+                onClick={() => {
+                  setText(planInstruction(todos, 0, false));
+                  edit(true);
+                }}
+              >
+                修改未完成计划
+              </Button>
+              <span>选择起点</span>
+              {todos.map((_, i) => (
+                <Button
+                  size="small"
+                  type={i === Math.min(from, total - 1) ? "primary" : "text"}
+                  key={i}
+                  title={todos[i].content}
+                  aria-pressed={i === Math.min(from, total - 1)}
+                  onClick={() => choose(i)}
+                >
+                  {i + 1}
+                </Button>
+              ))}
+              <Button
+                size="small"
+                disabled={sending || !!text}
+                onClick={() => {
+                  setText(planInstruction(todos, Math.min(from, total - 1), true));
+                  edit(true);
+                }}
+              >
+                从第 {Math.min(from, total - 1) + 1} 步重新执行…
+              </Button>
+            </div>
+          )}
         </div>
+      )}
+      {repeated && (
+        <small role="status">同一工具连续三次返回相同结果，可能未取得进展。请检查后暂停或补充要求。</small>
       )}
       {loop && (
         <small role="status">
@@ -170,7 +214,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
         <>
           <Input.TextArea
             value={text}
-            rows={2}
+            rows={text.includes("\n") ? 4 : 2}
             disabled={sending}
             maxLength={2000}
             aria-label={en ? "Additional instructions" : "补充要求内容"}
@@ -179,12 +223,52 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
             }
             onChange={(e) => setText(e.target.value)}
           />
+          {run && text.length > 2000 && <small>补充要求超过 2000 字，请缩短后提交。</small>}
           <div>
+            {run && (
+              <Button
+                size="small"
+                disabled={sending || stopping || !text.trim()}
+                onClick={() => {
+                  if (!enqueue(id, text, true)) {
+                    setNotice("队列已满，最多 20 条。");
+                    return;
+                  }
+                  setText("");
+                  edit(false);
+                  setNotice("已加入发送队列，可在对话工具中管理。");
+                }}
+              >
+                加入队列
+              </Button>
+            )}
+            {!run && (
+              <Button
+                type="primary"
+                size="small"
+                disabled={sending || !text.trim()}
+                onClick={async () => {
+                  const state = useChat.getState();
+                  if (state.busy || state.conversation?.id !== id) return;
+                  setSending(true);
+                  try {
+                    if (await state.send([], {replayText: text.trim()})) {
+                      setText("");
+                      edit(false);
+                    }
+                  } finally {
+                    setSending(false);
+                  }
+                }}
+              >
+                确认发送
+              </Button>
+            )}
             {run ? (
               <Button
                 type="primary"
                 size="small"
-                disabled={!text.trim() || sending || stopping}
+                disabled={!text.trim() || text.length > 2000 || sending || stopping}
                 onClick={() => void submit()}
               >
                 {sending

@@ -3,6 +3,7 @@ import {useEffect, useRef, useState} from "react";
 import {request} from "../../api";
 import type {Message} from "../../types";
 import {ChatCanvas} from "./SmartTask";
+import {CanvasHistory} from "./HistoryAndUsage";
 type FileDraft = {name: string; text: string};
 type Snapshot = {revision: number; files: FileDraft[]};
 
@@ -161,6 +162,16 @@ export function CanvasFiles({
     <>
       <div className="canvas-files">
         <div className="smart-task">
+          <CanvasHistory
+            path={path}
+            disabled={blocked || saving.current || dirty.current}
+            restore={(next) => {
+              if (blocked || saving.current || dirty.current) return;
+              select(0);
+              bump((n) => n + 1);
+              update(next);
+            }}
+          />
           {files.map((f, i) => (
             <Button
               key={f.name}

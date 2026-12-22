@@ -61,9 +61,13 @@ export function RunWatch({runId}: {runId: string}) {
         if (alive && mark === last)
           setStatus(
             run.status === "running"
-              ? en
-                ? "Still running. Waiting for output."
-                : "服务端仍在执行，暂未收到新输出。"
+              ? Date.now() - last >= 180000
+                ? en
+                  ? "No progress for over three minutes. Check the running tool before stopping."
+                  : "超过三分钟没有进展，任务可能卡住。请检查正在运行的工具，确认后再停止。"
+                : en
+                  ? "Still running. Waiting for output."
+                  : "服务端仍在执行，暂未收到新输出。"
               : (en ? "Server status: " : "服务端状态为 ") + run.status,
           );
       } catch {

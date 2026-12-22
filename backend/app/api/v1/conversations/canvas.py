@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,7 +11,7 @@ from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import CanvasWorkspace, Conversation
+from app.models.entities import CanvasRevision, CanvasWorkspace, Conversation
 from app.services.governance import abac
 
 router = APIRouter(prefix="/conversations/{conversation_id}/canvas")
@@ -53,6 +53,28 @@ def read_canvas(
     return Snapshot(revision=row.revision, files=row.files) if row else Snapshot(revision=0, files=[])
 
 
+@router.get("/history", response_model=list[int])
+def canvas_history(
+    conversation_id: str, principal: Principal = Depends(require_permission(READ)), db: Session = Depends(get_db)
+):
+    keys = identity(db, principal, conversation_id)
+    return list(
+        db.scalars(select(CanvasRevision.revision).filter_by(**keys).order_by(CanvasRevision.revision.desc()))
+    )
+
+
+@router.get("/history/{revision}", response_model=Snapshot)
+def canvas_revision(
+    conversation_id: str,
+    revision: int,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    keys = identity(db, principal, conversation_id)
+    row = get_or_404(db, CanvasRevision, {**keys, "revision": revision}, "Canvas revision")
+    return Snapshot(revision=row.revision, files=row.files)
+
+
 @router.put("", response_model=Snapshot)
 def save_canvas(
     conversation_id: str,
@@ -67,6 +89,9 @@ def save_canvas(
         if payload.revision == 0:
             db.add(CanvasWorkspace(**keys, files=files, revision=1))
         else:
+            previous = db.scalar(select(CanvasWorkspace.files).filter_by(**keys, revision=payload.revision))
+            if previous is None:
+                raise conflict
             changed = db.execute(
                 update(CanvasWorkspace)
                 .filter_by(**keys, revision=payload.revision)
@@ -74,6 +99,10 @@ def save_canvas(
             )
             if changed.rowcount != 1:
                 raise conflict
+            db.add(CanvasRevision(**keys, revision=payload.revision, files=previous))
+            db.execute(
+                delete(CanvasRevision).filter_by(**keys).where(CanvasRevision.revision <= payload.revision - 20)
+            )
         db.commit()
     except IntegrityError as exc:
         db.rollback()
