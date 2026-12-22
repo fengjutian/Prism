@@ -569,6 +569,24 @@ class _Hooks(Hooks):
             message = "工作区验收未通过，请检查脚本退出状态、输出路径及交付文件是否为空。"
             self._db.commit()
             raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, message, status_code=422)
+        if ctx.data.get("recovered"):
+            draft = self._db.get(Message, self._state.run_id)
+            if (
+                draft
+                and draft.role == "assistant"
+                and draft.conversation_id == self._state.run.conversation_id
+                and draft.content.removesuffix("\n\n> 回复未完成，以上为已生成的内容。") not in result.answer
+            ):
+                # finish_run replaces the live draft. Keep interrupted prose
+                # that the replacement answer did not reproduce.
+                self._db.add(
+                    Message(
+                        conversation_id=draft.conversation_id,
+                        role="assistant",
+                        content=draft.content,
+                        created_at=draft.created_at,
+                    )
+                )
         self._state.run.checkpoint = None
         self._state.run.checkpoint_iteration = None
         self._ctx.data["messages"] = finish_run(

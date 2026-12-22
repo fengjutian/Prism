@@ -344,6 +344,41 @@ def test_unreported_acceptance_gets_one_review(client, conversation, monkeypatch
     assert "全部完成" not in str(events)
 
 
+def test_first_turn_recovery_keeps_draft(client, conversation, monkeypatch):
+    from app.db.session import SessionLocal
+    from app.models.entities import Run
+    from app.services.agents import task_recovery
+
+    saved = []
+
+    class Provider(ModelProvider):
+        async def stream(self, **kwargs):
+            if not saved:
+                yield TextDelta(text="旧草稿")
+                with SessionLocal() as db:
+                    row = db.get(Run, run_id_var.get())
+                    saved.append((row.id, row.checkpoint, row.checkpoint_iteration))
+                raise ValueError("worker exited")
+            yield StreamDone(reply=ModelReply(text="恢复后的正文"))
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", Provider)
+    cid = conversation["id"]
+    stream_events(client, cid)
+    rid, checkpoint, iteration = saved[0]
+    assert iteration == 0
+    with SessionLocal() as db:
+        row = db.get(Run, rid)
+        row.status, row.finished_at = "running", None
+        row.checkpoint, row.checkpoint_iteration = checkpoint, iteration
+        db.commit()
+    monkeypatch.setattr(task_recovery, "dead_worker", lambda *_: True)
+    result = client.post(f"/api/v1/conversations/{cid}/runs/{rid}/recover")
+    assert result.json() == {"state": "succeeded"}, result.text
+    messages = client.get(f"/api/v1/conversations/{cid}/messages").json()["items"]
+    assert "旧草稿" in messages[-2]["content"]
+    assert messages[-1]["content"] == "恢复后的正文"
+
+
 def test_partial_batch_recovery(client, conversation, monkeypatch):
     from app.db.session import SessionLocal
     from app.models.entities import Run
