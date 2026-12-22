@@ -77,8 +77,12 @@ function ThinkingIndicator({
   }
   const info = progress?.capabilities;
   if (!info) return <TypingIndicator content={t("{0} · 已等待 {1}", activity, elapsed)} />;
-  const reason = info.reason === "denied" ? t("工具调用被拒绝")
-    : info.reason === "probe_limit" ? t("已达到探测上限") : t("未找到所需工具");
+  const reason =
+    info.reason === "denied"
+      ? t("工具调用被拒绝")
+      : info.reason === "probe_limit"
+        ? t("已达到探测上限")
+        : t("未找到所需工具");
   return (
     <div>
       <TypingIndicator content={t("{0} · 已运行 {1}", activity, elapsed)} />

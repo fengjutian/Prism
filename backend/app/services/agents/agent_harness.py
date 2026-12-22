@@ -266,16 +266,24 @@ class _Hooks(Hooks):
         if not plan.replan_turn or call.name not in DISCOVERY:
             return None
         raw = ToolCallOutcome(
-            invocation_id="", tool_name=call.name, status="error", allowed=False,
-            reason="capability_exhausted", error_code="capability_exhausted",
+            invocation_id="",
+            tool_name=call.name,
+            status="error",
+            allowed=False,
+            reason="capability_exhausted",
+            error_code="capability_exhausted",
             error_message="本次能力探测已结束，请使用已提供的工具或直接交付可行部分。",
         )
         return HarnessOutcome(
-            status=raw.status, error_code=raw.error_code, error_message=raw.error_message,
+            status=raw.status,
+            error_code=raw.error_code,
+            error_message=raw.error_message,
             data={"raw": raw},
         )
 
-    async def after_tool_call(self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome) -> HarnessOutcome:
+    async def after_tool_call(
+        self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome
+    ) -> HarnessOutcome:
         ctx.data["plan"].observe(ctx.turn, call.name, outcome)
         return outcome
 
@@ -523,7 +531,11 @@ class HarnessRun:
         if isinstance(event, RunStarted):
             return {"type": "run.started", "run_id": event.run_id, "user_message_id": state.user_message.id}
         if isinstance(event, TurnStarted):
-            return {"type": "model.turn_started", "turn": event.turn, "capabilities": self._ctx.data["capabilities"]}
+            return {
+                "type": "model.turn_started",
+                "turn": event.turn,
+                "capabilities": self._ctx.data["capabilities"],
+            }
         if isinstance(event, HarnessDelta):
             return {"type": "delta", "text": event.text}
         if isinstance(event, ReasoningDelta):

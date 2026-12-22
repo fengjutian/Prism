@@ -69,7 +69,11 @@ def test_discovery_replans_then_closes_tools(client, conversation, allow_echo, m
             turn = len(requests)
             if turn <= 2:
                 calls = tuple(
-                    ToolCall(id=f"probe{turn}_{i}", name="agent.explain_tool_access", arguments={"tool_name": f"missing{turn}_{i}"})
+                    ToolCall(
+                        id=f"probe{turn}_{i}",
+                        name="agent.explain_tool_access",
+                        arguments={"tool_name": f"missing{turn}_{i}"},
+                    )
                     for i in range(5 if turn == 1 else 1)
                 )
                 yield StreamDone(reply=ModelReply(tool_calls=calls))
@@ -80,8 +84,12 @@ def test_discovery_replans_then_closes_tools(client, conversation, allow_echo, m
     async def diagnose(self, **kwargs):
         invoked.append(kwargs["arguments"]["tool_name"])
         return ToolCallOutcome(
-            invocation_id="diagnosis", tool_name=kwargs["tool_name"], status="succeeded",
-            allowed=True, reason="", result={"registered": False},
+            invocation_id="diagnosis",
+            tool_name=kwargs["tool_name"],
+            status="succeeded",
+            allowed=True,
+            reason="",
+            result={"registered": False},
         )
 
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", ProbeProvider)

@@ -283,7 +283,10 @@ describe("对话消息区", () => {
     const html = render({
       busy: true,
       runStartedAt: Date.now(),
-      runProgress: {turn: 3, capabilities: {phase: "replan", reason: "unavailable", offered: 6, calls: 5, probes: 3}},
+      runProgress: {
+        turn: 3,
+        capabilities: {phase: "replan", reason: "unavailable", offered: 6, calls: 5, probes: 3},
+      },
     });
     expect(html).toContain("正在重新规划");
     expect(html).toContain("未找到所需工具");

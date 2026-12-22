@@ -548,14 +548,16 @@ export const useChat = create<ChatState>((set, get) => ({
         runId = id;
         updateRun({activeRun: {conversationId, id, userMessageId}});
       },
-      onDelta: (chunk) => updateRun({
-        streamText: run.streamText + chunk,
-        runProgress: run.runProgress && {...run.runProgress, output: "answer"},
-      }),
-      onReasoningDelta: (chunk) => updateRun({
-        streamReasoning: run.streamReasoning + chunk,
-        runProgress: run.runProgress && {...run.runProgress, output: "reasoning"},
-      }),
+      onDelta: (chunk) =>
+        updateRun({
+          streamText: run.streamText + chunk,
+          runProgress: run.runProgress && {...run.runProgress, output: "answer"},
+        }),
+      onReasoningDelta: (chunk) =>
+        updateRun({
+          streamReasoning: run.streamReasoning + chunk,
+          runProgress: run.runProgress && {...run.runProgress, output: "reasoning"},
+        }),
       onModelTurn: (turn, capabilities) => updateRun({runProgress: {turn, capabilities}}),
       onToolCall: (tool) =>
         updateRun({
@@ -565,7 +567,12 @@ export const useChat = create<ChatState>((set, get) => ({
       onToolResult: (tool, status, result, renderer, error) => {
         updateRun({
           streamTools: [...run.streamTools, `${tool}:${status}`],
-          runProgress: {turn: run.runProgress?.turn ?? 0, capabilities: run.runProgress?.capabilities, tool, status},
+          runProgress: {
+            turn: run.runProgress?.turn ?? 0,
+            capabilities: run.runProgress?.capabilities,
+            tool,
+            status,
+          },
           streamToolResults: [
             ...run.streamToolResults,
             {

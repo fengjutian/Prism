@@ -75,7 +75,10 @@ export const english = new Map<string, string>([
   ["正在重新规划", "Replanning"],
   ["正在整理可交付内容", "Preparing partial results"],
   ["{0} · 已运行 {1}", "{0} · Elapsed {1}"],
-  ["本轮提供 {0} 个工具 · 此前调用 {1} 次 · 其中探测 {2} 次", "{0} tools offered · {1} prior calls · {2} discovery calls"],
+  [
+    "本轮提供 {0} 个工具 · 此前调用 {1} 次 · 其中探测 {2} 次",
+    "{0} tools offered · {1} prior calls · {2} discovery calls",
+  ],
   ["第 {0} 轮 · 等待模型响应", "Round {0} · Waiting for the model"],
   ["Word 文档已开始下载", "Word document download started"],
   ["Word 文档下载失败", "Word document download failed"],

@@ -18,6 +18,12 @@ export function readCapabilities(value: unknown): RunCapabilities | undefined {
   if (!value || typeof value !== "object") return;
   const {phase, reason, offered, calls, probes} = value as Record<string, unknown>;
   if (phase !== "execute" && phase !== "replan" && phase !== "fallback") return;
-  if (typeof reason !== "string" || typeof offered !== "number" || typeof calls !== "number" || typeof probes !== "number") return;
+  if (
+    typeof reason !== "string" ||
+    typeof offered !== "number" ||
+    typeof calls !== "number" ||
+    typeof probes !== "number"
+  )
+    return;
   return {phase, reason, offered, calls, probes};
 }
