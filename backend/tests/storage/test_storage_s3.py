@@ -147,6 +147,20 @@ def test_sig_v4_matches_the_aws_documented_example():
 # ---------------------------------------------------------------------------
 
 
+def test_managed_s3(backend, monkeypatch):
+    from app.services.storage import registry
+    from app.services.tooling.workspace.managed import ManagedWorkspace
+
+    monkeypatch.setattr(settings, "workspace_storage_backend", "s3")
+    monkeypatch.setattr(settings, "workspace_database_url", "")
+    monkeypatch.setitem(registry._FACTORIES, "s3", lambda: backend)
+    workspace = ManagedWorkspace("session-a")
+    workspace.write("docs/plan.md", "shared")
+    assert workspace.paths() == ["docs/plan.md"]
+    assert workspace.read("docs/plan.md") == b"shared"
+    assert ManagedWorkspace("session-b").paths() == []
+
+
 def test_backend_satisfies_the_protocol(backend: S3StorageBackend):
     assert isinstance(backend, StorageBackend)
 

@@ -1,4 +1,5 @@
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
@@ -28,3 +29,29 @@ def test_managed_workspace(tmp_path, monkeypatch, database):
     monkeypatch.setattr(settings, "executor_enabled", False)
     with pytest.raises(AppError):
         asyncio.run(managed.managed_action("first", managed.RUN, {}))
+
+
+def test_managed_sandbox(tmp_path, monkeypatch):
+    from app.services.tooling.workspace import actions
+
+    monkeypatch.setattr(settings, "workspace_database_url", "")
+    monkeypatch.setattr(settings, "workspace_storage_backend", "local")
+    monkeypatch.setattr(settings, "artifact_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
+    monkeypatch.setattr(settings, "executor_network_mode", "none")
+    store = managed.ManagedWorkspace("sandbox")
+    store.write("package.json", '{"scripts":{"test":"node index.js"}}')
+    store.write("index.js", "test")
+    store.write("private.txt", "exclude")
+
+    async def run(self, **kwargs):
+        assert kwargs["require_offline"]
+        project = kwargs["workspace_dir"] / "project"
+        assert sorted(p.name for p in project.iterdir()) == ["index.js","package.json"]
+        assert kwargs["command"] == "cd /workspace/project && npm run test"
+        return SimpleNamespace(status="succeeded", stdout="ok", stderr="", exit_code=0)
+
+    monkeypatch.setattr(actions.ExecutorClient, "run", run)
+    args = {"files": ["package.json","index.js"], "script": "test"}
+    assert asyncio.run(managed.managed_action("sandbox", managed.RUN, args))["exit_code"] == 0

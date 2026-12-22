@@ -32,32 +32,56 @@ const labels: Record<string, string> = {
   waiting_approval: "等待审批",
 };
 
-function TeamWorkspace({path,onError}: {path:string;onError:(error:unknown)=>void}) {
-  const {t}=usePreferences();
-  const [listing,setListing]=useState<{backend:string;files:string[];truncated:boolean}>();
-  const [file,setFile]=useState<{path:string;text:string}>();
-  const [loading,setLoading]=useState(false);
-  async function load(name?:string) {
+function TeamWorkspace({path, onError}: {path: string; onError: (error: unknown) => void}) {
+  const {t} = usePreferences();
+  const [listing, setListing] = useState<{backend: string; files: string[]; truncated: boolean}>();
+  const [file, setFile] = useState<{path: string; text: string}>();
+  const [loading, setLoading] = useState(false);
+  async function load(name?: string) {
     setLoading(true);
     try {
-      if(name) setFile(await request<{path:string;text:string}>(`${path}/files?path=${encodeURIComponent(name)}`));
+      if (name)
+        setFile(
+          await request<{path: string; text: string}>(`${path}/files?path=${encodeURIComponent(name)}`),
+        );
       else {
         setFile(undefined);
-        setListing(await request<{backend:string;files:string[];truncated:boolean}>(`${path}/files`));
+        setListing(await request<{backend: string; files: string[]; truncated: boolean}>(`${path}/files`));
       }
-    } catch(error){onError(error)} finally {setLoading(false)}
+    } catch (error) {
+      onError(error);
+    } finally {
+      setLoading(false);
+    }
   }
-  return <div>
-    <Button size="small" loading={loading} onClick={()=>void load()}>{listing?t("刷新共享文件"):t("查看共享工作区")}</Button>
-    {listing&&<Card size="small" title={`${t("共享工作区")} · ${listing.backend}`}>
-      {!listing.files.length&&t("暂无共享文件")}
-      <div style={{maxHeight:160,overflow:"auto"}}>
-        {listing.files.map(name=><div key={name}><Button disabled={loading} size="small" onClick={()=>void load(name)}>{name}</Button></div>)}
-      </div>
-      {listing.truncated&&t("仅显示前 500 个文件")}
-      {file&&<><strong>{file.path}</strong><pre style={{maxHeight:260,overflow:"auto",whiteSpace:"pre-wrap"}}>{file.text}</pre></>}
-    </Card>}
-  </div>
+  return (
+    <div>
+      <Button size="small" loading={loading} onClick={() => void load()}>
+        {listing ? t("刷新共享文件") : t("查看共享工作区")}
+      </Button>
+      {listing && (
+        <Card size="small" title={`${t("共享工作区")} · ${listing.backend}`}>
+          {!listing.files.length && t("暂无共享文件")}
+          <div style={{maxHeight: 160, overflow: "auto"}}>
+            {listing.files.map((name) => (
+              <div key={name}>
+                <Button disabled={loading} size="small" onClick={() => void load(name)}>
+                  {name}
+                </Button>
+              </div>
+            ))}
+          </div>
+          {listing.truncated && t("仅显示前 500 个文件")}
+          {file && (
+            <>
+              <strong>{file.path}</strong>
+              <pre style={{maxHeight: 260, overflow: "auto", whiteSpace: "pre-wrap"}}>{file.text}</pre>
+            </>
+          )}
+        </Card>
+      )}
+    </div>
+  );
 }
 
 export function TeamBoard({
@@ -79,7 +103,7 @@ export function TeamBoard({
   const [busy, setBusy] = useState(false);
   const [revision, refresh] = useState(0);
   const [approval, setApproval] = useState("");
-  const path = base + "/" + encodeURIComponent(id);
+  const path = `${base}/${encodeURIComponent(id)}`;
   useEffect(() => {
     let live = true;
     request<Session[]>(`${base}?refresh=${revision}`)
@@ -137,11 +161,11 @@ export function TeamBoard({
     if (!board?.id || busy) return;
     setBusy(true);
     try {
-      await request(path + "/review", {
+      await request(`${path}/review`, {
         method: "POST",
         body: JSON.stringify({run_id: board.id, accept, note}),
       });
-      if (!accept) setPrompt(t("请根据以下验收意见修改，并重新交付。") + "\n" + note);
+      if (!accept) setPrompt(`${t("请根据以下验收意见修改，并重新交付。")}\n${note}`);
       setNote("");
     } catch (error) {
       onError(error);
@@ -153,7 +177,7 @@ export function TeamBoard({
   const locked = busy || board?.status === "running" || board?.status === "waiting_approval";
   const options = sessions.map((s) => ({
     value: s.id,
-    label: s.title + " · " + new Date(s.updated).toLocaleString(),
+    label: `${s.title} · ${new Date(s.updated).toLocaleString()}`,
   }));
   if (id && !sessions.some((s) => s.id === id)) options.unshift({value: id, label: t("当前协作")});
   return (
@@ -180,7 +204,7 @@ export function TeamBoard({
         <div>
           {t("协调者")} · {team.supervisor_name}　{t("成员")} · {team.members.map((m) => m.name).join("、")}
         </div>
-        {board?.id && <TeamWorkspace key={board.id} path={path} onError={onError}/>}
+        {board?.id && <TeamWorkspace key={board.id} path={path} onError={onError} />}
         {board && (
           <>
             <Inline>
@@ -194,7 +218,7 @@ export function TeamBoard({
               )}
             </Inline>
             {board.members.map((m) => (
-              <Card size="small" key={m.id} title={m.name + " · " + (m.role || t("成员"))}>
+              <Card size="small" key={m.id} title={`${m.name} · ${m.role || t("成员")}`}>
                 <Tag>{t(labels[m.status] ?? m.status)}</Tag> {m.task} {m.error}
                 {m.answer && (
                   <div style={{whiteSpace: "pre-wrap", maxHeight: 180, overflow: "auto"}}>{m.answer}</div>
@@ -243,7 +267,7 @@ export function TeamBoard({
             {board.review && !board.review.accept && !prompt && (
               <Button
                 onClick={() =>
-                  setPrompt(t("请根据以下验收意见修改，并重新交付。") + "\n" + board.review?.note)
+                  setPrompt(`${t("请根据以下验收意见修改，并重新交付。")}\n${board.review?.note}`)
                 }
               >
                 {t("载入修改意见")}
@@ -252,7 +276,7 @@ export function TeamBoard({
           </>
         )}
         {approval && board?.status === "waiting_approval" && (
-          <Alert type="info" message={t("等待审批") + " · " + approval} />
+          <Alert type="info" message={`${t("等待审批")} · ${approval}`} />
         )}
         <Input.TextArea
           rows={4}

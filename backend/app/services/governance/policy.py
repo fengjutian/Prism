@@ -93,6 +93,8 @@ class PolicyEngine:
         self._db = db
 
     def evaluate_tool(self, *, agent_id: str | None, tool: ToolDefinition) -> PolicyDecision:
+        if tool.name in {"workspace.managed_write", "workspace.managed_run"} and tool.read_only:
+            return PolicyDecision(allowed=False, reason="写入或执行工具不可标记为只读", effect=DENY)
         if tool.name == "workspace.managed_run" and not offline_executor_available():
             return PolicyDecision(allowed=False, reason="需要离线 Docker 或 gVisor 执行器", effect=DENY)
         if tool.name in LOCAL_DIRECTORY_TOOLS or tool.name in TREE_TOOL_NAMES:
