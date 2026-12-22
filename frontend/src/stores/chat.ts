@@ -1,5 +1,6 @@
 import {create} from "zustand";
 import {ApiError, api, resumeRunStream, sendMessageStream, tokenStore} from "../api";
+import {deskFor,forgetDesk,patchDesk,prepareTask,takeNext} from "../features/chat/taskState";
 import type {StreamHandlers} from "../api";
 import type {
   Conversation,
@@ -416,6 +417,7 @@ export const useChat = create<ChatState>((set, get) => ({
     if (runs.get(target.id)?.busy) return;
     try {
       await api.deleteConversation(target.id);
+      forgetDesk(target.id);
       runs.delete(target.id);
       drafts.delete(draftKey(target.agent_id, target));
       const state = get();
@@ -449,7 +451,7 @@ export const useChat = create<ChatState>((set, get) => ({
   send: async (files = [], options) => {
     const state = get();
     const replayText = options?.replayText;
-    const text = (replayText ?? state.input).trim();
+    let text = (replayText ?? state.input).trim();
     const conversation = state.conversation;
     const artifactIds = options?.artifactIds;
     if (!conversation || (!text && !files.length && !artifactIds?.length) || state.busy) return false;
@@ -461,6 +463,7 @@ export const useChat = create<ChatState>((set, get) => ({
       return get().executeSlash(command, slashCommandArgs(text));
     }
     const conversationId = conversation.id;
+    if(replayText===undefined) text=prepareTask(conversationId,text);
     const ui = useUi.getState();
     const run: RunView = {
       ...idleRun(),
@@ -482,6 +485,7 @@ export const useChat = create<ChatState>((set, get) => ({
 
     let runId = "";
     let settled = false;
+    let delivered = false;
     let failed = false;
     let reachedLimit: {reason: string; limit: number} | null = null;
     const refreshConversation = async () => {
@@ -510,6 +514,7 @@ export const useChat = create<ChatState>((set, get) => ({
       )
         return;
       settled = true;
+      delivered = true;
       if (runs.get(conversationId) !== run) return;
       if (get().conversation?.id === conversationId) {
         set((current) => ({
@@ -761,6 +766,14 @@ export const useChat = create<ChatState>((set, get) => ({
           progress: run.runProgress,
         },
       });
+      if(runs.get(conversationId)===run && deskFor(conversationId).queue.length){
+        if(!delivered || failed || reachedLimit || get().conversation?.id!==conversationId || get().messagesLoading){
+          patchDesk(conversationId,{paused:true});
+        }else{
+          const next=takeNext(conversationId);
+          if(next)void get().send([], {replayText:next,onApprovalRequired:options?.onApprovalRequired});
+        }
+      }
     }
   },
 
@@ -908,6 +921,7 @@ export const useChat = create<ChatState>((set, get) => ({
   setPendingTaskId: (value) => set({pendingTaskId: value}),
 
   reset: () => {
+    forgetDesk();
     ++messageLoad;
     runs.clear();
     runningAgentsByConversation.clear();

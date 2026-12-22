@@ -51,6 +51,8 @@ import {ToolPreflight} from "./ToolPreflight";
 import {AgentOverview} from "./AgentOverview";
 import {ResumeWork} from "./ResumeWork";
 import {RunControls} from "./RunControls";
+import {ChatTools,RunWatch} from "./ChatTools";
+import {patchDesk} from "./taskState";
 import {ConversationActivity} from "./ConversationActivity";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
@@ -290,6 +292,7 @@ export function ChatPanel({
         .reverse()
         .find((message) => message.role === "user");
       return (
+        <>
         <ReplyActions
           conversationId={conversation?.id ?? ""}
           id={id}
@@ -297,6 +300,8 @@ export function ChatPanel({
           prompt={prompt?.content}
           busy={busy || preparing}
         />
+        {conversation && <Button size="small" type="text" onClick={()=>patchDesk(conversation.id,{correction:id})}>{t("纠错")}</Button>}
+        </>
       );
     },
     [messages, conversation?.id, busy, preparing],
@@ -593,6 +598,7 @@ export function ChatPanel({
                 </small>
               </div>
               <div className="chat-actions">
+                <ChatTools key={conversation.id} conversation={conversation} tools={toolResults} send={text=>send(undefined,undefined,text)}/>
                 <ConversationActivity
                   key={conversation.id}
                   id={conversation.id}
@@ -855,6 +861,7 @@ export function ChatPanel({
                   </div>
                 )}
             </ChatMessages>
+            {activeRun && <RunWatch key={activeRun.id} runId={activeRun.id}/>}
             <RunControls key={conversation.id} id={conversation.id} tools={toolResults} />
             <ConversationApprovals
               key={conversation.id}
