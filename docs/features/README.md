@@ -99,6 +99,7 @@
 | 产物内容检索 + 全文索引 | ✅ 已实现（产物落盘时建索引；子串召回 + FTS5 召回并存） | [artifact-search.md](execution/artifact-search.md) | 本次改动 |
 | 聊天附件 | ✅ 已实现（默认保留原件，支持任意二进制原件，可按会话权限下载） | [chat-attachments.md](conversations/chat-attachments.md) | `94d7d09` + 本次改动 |
 | 对话消息区（ChatScope 气泡 + Markdown 渲染 + 头像/时间/生成中状态） | ✅ 已实现 | [chat-messages.md](conversations/chat-messages.md) | 本次改动 |
+| Canvas 对话画布（本机保存、选区改写、修改对比、HTML 静态预览） | ✅ 已实现 | [使用指南](conversations/chat-canvas.md) | — |
 | 聊天页斜杠命令 | ✅ 已实现 | [chat-slash-commands.md](conversations/chat-slash-commands.md) | `f280186` |
 | Office 文档解析 | ✅ 已实现 | [office-knowledge-import.md](knowledge/office-knowledge-import.md) | `48c7bdf` |
 | 内置 Office 文档技能（成品技能） | ✅ 已实现（需配 `EXECUTOR_OFFICE_IMAGE`，默认不开） | [office-documents-skill.md](tools/office-documents-skill.md) | 本次改动 |
@@ -137,6 +138,7 @@
 | WebSocket 网关 | ✅ 已实现（默认关；鉴权与 Origin 校验；前端已接入，SSE 仍是主通道） | [ws-gateway.md](integrations/ws-gateway.md) | 本次改动 |
 | 偏好设置（服务端持久化，按人） | ✅ 已实现（`users` 表 + 按人存 + 前端远端同步与设置页） | [preferences.md](client/preferences.md) | 见文档 §6 |
 | 二进制读取守卫、图片工作区中间件 | ✅ 已实现（字节入口 + **执行器 stdout** + 图片中间件） | [binary-guard.md](execution/binary-guard.md) | 见文档 §6 |
+| AI 对话增强候选清单（223–300 号及早期候选项） | 📚 暂缓开发 | [ai-chat-backlog.md](planning/ai-chat-backlog.md) | — |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](planning/octop-feature-inventory.md) | `414db2d` |
 | Octop 平铺路由映射 | 📚 参考 | [octop-flat-route-map.md](planning/octop-flat-route-map.md) | — |
 | 已立项待开发清单（脚本节点、专家市场、通用流程引擎、impersonation、语义缓存、Prompt 防火墙） | 📋 计划（审批与头像已完成） | [planned-backlog.md](planning/planned-backlog.md) | — |
