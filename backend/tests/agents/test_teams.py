@@ -286,8 +286,8 @@ def test_delegation_to_a_member_runs_the_child(client, agent, monkeypatch):
     assert client.get(f"/api/v1/teams/{other['id']}/sessions/{session}").status_code == 404
 
 
-@pytest.mark.parametrize("desktop", [False, True])
-def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop):
+@pytest.mark.parametrize(("desktop", "docker"), [(False, False), (False, True), (True, False)])
+def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop, docker):
     from app.core.config import settings
     from app.db.session import SessionLocal
     from app.services.tooling.workspace.managed import DELIVER, EDIT, READ, SEARCH, WRITE, ensure_managed_tools
@@ -355,7 +355,8 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop):
     monkeypatch.setattr(settings, "executor_enabled", True)
     monkeypatch.setattr(settings, "executor_network_mode", "none")
     monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
-    session = client.post(base + ("/sessions?desktop=true" if desktop else "/sessions?docker=true")).json()["id"]
+    mode = "?desktop=true" if desktop else "?docker=true" if docker else ""
+    session = client.post(base + "/sessions" + mode).json()["id"]
     board = base + "/sessions/" + session
     assert client.get(board).json()["status"] == "pending"
     result = client.post(base + "/runs", json={"conversation_id": session, "message": "合作"})
@@ -413,11 +414,13 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop):
             managed.managed_action(driver, managed.RUN, args, db=db, run_id=child_id, offered=[WRITE, managed.RUN])
         )
         assert build_result["output"] == "report.bin"
-        if not desktop:
+        if docker:
             db.commit()
             assert build_result["project_revision"] >= 2
             asyncio.run(
-                managed.managed_action(driver, managed.RUN, args, db=db, run_id=child_id, offered=[WRITE, managed.RUN])
+                managed.managed_action(
+                    driver, managed.RUN, args, db=db, run_id=child_id, offered=[WRITE, managed.RUN]
+                )
             )
             assert len(builds) == 2
         host = managed.workspace_driver(db, result.json()["run_id"], agent["id"])

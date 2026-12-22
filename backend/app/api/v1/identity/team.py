@@ -21,10 +21,17 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
-from app.models.entities import Agent, AuditLog, Conversation, Message, Run, Team, ToolApproval, ToolInvocation
-from app.models.entities import TeamProject
-from app.services.agents.team_runtime import jobs, launch_team, team_profile
-from app.services.tooling.isolated_plugin import offline_executor_available
+from app.models.entities import (
+    Agent,
+    AuditLog,
+    Conversation,
+    Message,
+    Run,
+    Team,
+    TeamProject,
+    ToolApproval,
+    ToolInvocation,
+)
 from app.schemas.dto import (
     ApprovalPending,
     ErrorEnvelope,
@@ -37,6 +44,7 @@ from app.schemas.dto import (
     TeamUpdate,
 )
 from app.services.agents.agent_runtime import AgentRuntime
+from app.services.agents.team_runtime import jobs, launch_team, team_profile
 from app.services.audit.service import AuditService
 from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.governance import abac
@@ -44,6 +52,7 @@ from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.governance.rate_limit import enforce_run_quota
 from app.services.identity import teams
 from app.services.model_providers.model_connection import require_vision_route
+from app.services.tooling.isolated_plugin import offline_executor_available
 
 _ERRORS: ResponsesSpec = {
     401: {"model": ErrorEnvelope, "description": "未认证"},
@@ -330,7 +339,9 @@ def create_team_session(
     abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
     session = Conversation(agent_id=agent.id, title=f"团队：{team.name}", team_id=team.id)
     if docker and (desktop or not offline_executor_available()):
-        raise AppError(ErrorCode.VALIDATION_ERROR, "请选择单一工作区并启用离线 Docker 或 gVisor 执行器", status_code=422)
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR, "请选择单一工作区并启用离线 Docker 或 gVisor 执行器", status_code=422
+        )
     if desktop:
         from app.services.tooling.workspace.managed import desktop_binding
 
@@ -393,8 +404,9 @@ class TeamPreferences(BaseModel):
 
 
 @router.get("/teams/{team_id}/preferences")
-def team_settings(team_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)),
-                  db: Session = Depends(get_db)):
+def team_settings(
+    team_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
+):
     team = get_or_404(db, Team, team_id, "团队")
     agent = get_or_404(db, Agent, team.supervisor_agent_id, "协调者")
     abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
@@ -403,9 +415,12 @@ def team_settings(team_id: str, principal: Principal = Depends(require_permissio
 
 
 @router.put("/teams/{team_id}/preferences")
-def save_team_settings(team_id: str, payload: TeamPreferences,
-                       principal: Principal = Depends(require_permission(WRITE_AGENTS)),
-                       db: Session = Depends(get_db)):
+def save_team_settings(
+    team_id: str,
+    payload: TeamPreferences,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
     team_settings(team_id, principal, db)
     profile = team_profile(db, team_id, principal.key_id)
     profile.memory = payload.memory.strip()
@@ -416,9 +431,13 @@ def save_team_settings(team_id: str, payload: TeamPreferences,
 
 
 @router.post("/teams/{team_id}/sessions/{session_id}/dispatch", status_code=202)
-async def dispatch_team(team_id: str, session_id: str, payload: TeamRun,
-                        principal: Principal = Depends(require_permission(WRITE_AGENTS)),
-                        db: Session = Depends(get_db)):
+async def dispatch_team(
+    team_id: str,
+    session_id: str,
+    payload: TeamRun,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
     previous = _board_run(db, principal, team_id, session_id)
     if session_id in jobs or (previous and previous.status in {"running", "waiting_approval"}):
         raise AppError(ErrorCode.CONFLICT, "当前协作仍在执行或等待审批", status_code=409)
@@ -498,9 +517,16 @@ def team_board(
         "id": root.id,
         "desktop": db.get(Conversation, session_id).workspace_grants is not None,
         "docker": db.get(TeamProject, session_id) is not None,
-        "prompt": db.scalar(select(Message.content).where(
-            Message.conversation_id == session_id, Message.role == "user", Message.created_at >= root.started_at
-        ).order_by(Message.created_at).limit(1)),
+        "prompt": db.scalar(
+            select(Message.content)
+            .where(
+                Message.conversation_id == session_id,
+                Message.role == "user",
+                Message.created_at >= root.started_at,
+            )
+            .order_by(Message.created_at)
+            .limit(1)
+        ),
         "status": root.status,
         "members": rows,
         "answer": _delivery(db, root),
@@ -514,7 +540,11 @@ def _delivery(db: Session, run: Run) -> str:
     if run.status in {"running", "failed", "cancelled"}:
         draft = db.get(Message, run.id)
         if draft and draft.role == "assistant" and draft.conversation_id == run.conversation_id:
-            return draft.content.removesuffix("\n\n> 回复未完成，以上为已生成的内容。") if run.status == "running" else draft.content
+            return (
+                draft.content.removesuffix("\n\n> 回复未完成，以上为已生成的内容。")
+                if run.status == "running"
+                else draft.content
+            )
     if run.status != "succeeded" or not run.finished_at:
         return ""
     return (

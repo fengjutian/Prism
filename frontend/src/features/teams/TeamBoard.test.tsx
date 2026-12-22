@@ -54,7 +54,10 @@ it("shows member deliveries and shared files and records acceptance for the curr
       input.dispatchEvent(new Event("input", {bubbles: true}));
     });
     await click("发起协作");
-    expect(mocks.run).toHaveBeenCalledWith("t", "协作任务", "s1");
+    expect(mocks.request).toHaveBeenCalledWith("/teams/t/sessions/s1/dispatch", {
+      method: "POST",
+      body: JSON.stringify({message: "协作任务"}),
+    });
     expect(document.body.textContent).toContain("报告已完成");
     await click("查看共享工作区");
     await click("notes.md");

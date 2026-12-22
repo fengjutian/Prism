@@ -1,4 +1,5 @@
 """Team jobs on the existing agent loop, and private project checkpoints."""
+
 import asyncio
 import base64
 import hashlib
@@ -60,14 +61,17 @@ def project_snapshot(root):
                 if entries > 4096:
                     raise AppError(ErrorCode.VALIDATION_ERROR, "项目超过 4096 项，未保存快照", status_code=422)
                 path = folder / item.name
-                info = item.stat(follow_symlinks=False)
+                # Windows DirEntry.stat() does not populate st_nlink.
+                info = path.lstat()
                 if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
                     raise AppError(ErrorCode.VALIDATION_ERROR, "项目包含重解析点，未保存快照", status_code=422)
                 if stat.S_ISDIR(info.st_mode):
                     pending.append(path)
                     continue
                 if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                    raise AppError(ErrorCode.VALIDATION_ERROR, "项目包含链接或特殊文件，未保存快照", status_code=422)
+                    raise AppError(
+                        ErrorCode.VALIDATION_ERROR, "项目包含链接或特殊文件，未保存快照", status_code=422
+                    )
                 total += info.st_size
                 if total > MAX_PROJECT:
                     raise AppError(ErrorCode.VALIDATION_ERROR, "项目超过 32 MiB，未保存快照", status_code=422)

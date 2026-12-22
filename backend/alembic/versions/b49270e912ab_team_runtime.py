@@ -1,5 +1,7 @@
 """Credential-scoped team preferences and session projects."""
+
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "b49270e912ab"
@@ -19,7 +21,9 @@ def upgrade():
     )
     op.create_table(
         "team_projects",
-        sa.Column("session_id", sa.String(36), sa.ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True),
+        sa.Column(
+            "session_id", sa.String(36), sa.ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True
+        ),
         sa.Column("tenant_id", sa.String(36), nullable=False, index=True),
         sa.Column("owner", sa.String(64), nullable=False),
         sa.Column("revision", sa.Integer(), nullable=False),

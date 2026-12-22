@@ -1,13 +1,15 @@
 import {useEffect, useState} from "react";
 import {Alert, Button, Card, Inline, Input, Modal, Select, Tag} from "@prism/ui";
-import {api} from "../../api";
 import {request} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Team} from "../../types";
 
 type Session = {id: string; title: string; updated: string};
+type Preferences = {workspace: "managed" | "desktop" | "docker"; memory: string; offline: boolean};
 type Board = {
   desktop?: boolean;
+  docker?: boolean;
+  prompt?: string;
   id?: string;
   status: string;
   answer?: string;
@@ -150,8 +152,22 @@ export function TeamBoard({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [revision, refresh] = useState(0);
-  const [approval, setApproval] = useState("");
-  const [desktop, setDesktop] = useState(false);
+  const [prefs, setPrefs] = useState<Preferences>({workspace: "managed", memory: "", offline: false});
+  const [editing, setEditing] = useState(false);
+  const settingsPath = `/teams/${encodeURIComponent(team.id)}/preferences`;
+  useEffect(() => {
+    let live = true;
+    request<Preferences>(settingsPath)
+      .then((data) => {
+        if (live && data.workspace) setPrefs(data);
+      })
+      .catch((e) => {
+        if (live) onError(e);
+      });
+    return () => {
+      live = false;
+    };
+  }, [settingsPath, onError]);
   const path = `${base}/${encodeURIComponent(id)}`;
   useEffect(() => {
     let live = true;
@@ -176,7 +192,7 @@ export function TeamBoard({
         if (!live) return;
         setBoard(snapshot);
         if (busy || ["running", "waiting_approval"].includes(snapshot.status)) {
-          timer = window.setTimeout(poll, 2000);
+          timer = window.setTimeout(poll, snapshot.status === "running" ? 650 : 2000);
         }
       } catch (error) {
         if (live) onError(error);
@@ -191,13 +207,14 @@ export function TeamBoard({
   async function runTeam(text: string) {
     if (!text.trim() || busy) return;
     setBusy(true);
-    setApproval("");
     try {
-      const session =
-        id || (await request<{id: string}>(desktop ? `${base}?desktop=true` : base, {method: "POST"})).id;
+      const suffix = prefs.workspace === "managed" ? "" : `?${prefs.workspace}=true`;
+      const session = id || (await request<{id: string}>(base + suffix, {method: "POST"})).id;
       setId(session);
-      const result = await api.runTeam(team.id, text.trim(), session);
-      if ("approval_id" in result) setApproval(result.tool);
+      await request(`${base}/${encodeURIComponent(session)}/dispatch`, {
+        method: "POST",
+        body: JSON.stringify({message: text.trim()}),
+      });
       setPrompt("");
       setNote("");
     } catch (error) {
@@ -244,7 +261,6 @@ export function TeamBoard({
               setBoard(undefined);
               setPrompt("");
               setNote("");
-              setApproval("");
             }}
           />
           <Button disabled={!id || busy} onClick={() => refresh((v) => v + 1)}>
@@ -254,23 +270,79 @@ export function TeamBoard({
         <div>
           {t("协调者")} · {team.supervisor_name}　{t("成员")} · {team.members.map((m) => m.name).join("、")}
         </div>
-        {!id ? (
+        <Inline>
+          <Button disabled={busy} onClick={() => setEditing(!editing)}>
+            {t("工作区设置与团队记忆")}
+          </Button>
+          {prefs.memory && <Tag>{t("已启用团队记忆")}</Tag>}
+        </Inline>
+        {editing && (
+          <Card size="small" title={t("团队记忆 · 仅当前凭据和团队共享")}>
+            <Input.TextArea
+              rows={3}
+              value={prefs.memory}
+              maxLength={4000}
+              placeholder={t("记录项目约定和协作经验。请勿填写密钥。清空并保存可删除记忆。")}
+              onChange={(e) => setPrefs({...prefs, memory: e.target.value})}
+            />
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  setPrefs(
+                    await request<Preferences>(settingsPath, {
+                      method: "PUT",
+                      body: JSON.stringify({workspace: prefs.workspace, memory: prefs.memory}),
+                    }),
+                  );
+                  setEditing(false);
+                } catch (e) {
+                  onError(e);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {t("保存记忆和默认工作区")}
+            </Button>
+          </Card>
+        )}
+        {(!id || editing) && (
           <Inline>
             <span>{t("共享工作区")}</span>
             <Select
               disabled={busy}
               style={{width: 220}}
-              value={desktop ? "desktop" : "managed"}
-              onChange={(v) => setDesktop(v === "desktop")}
+              value={prefs.workspace}
+              onChange={(v) => setPrefs({...prefs, workspace: v as Preferences["workspace"]})}
               options={[
                 {value: "managed", label: t("会话托管空间")},
                 {value: "desktop", label: t("已授权的桌面目录")},
+                {value: "docker", label: t("持久化 Docker 项目")},
               ]}
             />
-            {desktop && <span>{t("所有成员须已授权同一目录，写入会直接修改本机文件。")}</span>}
+            {prefs.workspace === "desktop" && (
+              <span>{t("所有成员须已授权同一目录，写入会直接修改本机文件。")}</span>
+            )}
+            {prefs.workspace === "docker" && (
+              <span>
+                {prefs.offline
+                  ? t("成功执行后保存项目文件，最多 32 MiB。")
+                  : t("请先启用离线 Docker 或 gVisor 执行器。")}
+              </span>
+            )}
+            {id && <span>{t("工作区修改仅用于新会话")}</span>}
           </Inline>
-        ) : (
-          board?.id && <Tag>{board.desktop ? t("已授权的桌面目录") : t("会话托管空间")}</Tag>
+        )}
+        {board?.id && (
+          <Tag>
+            {board.docker
+              ? t("持久化 Docker 项目")
+              : board.desktop
+                ? t("已授权的桌面目录")
+                : t("会话托管空间")}
+          </Tag>
         )}
         <TeamCapabilities team={team} />
         {board?.id && <TeamWorkspace key={board.id} path={path} onError={onError} />}
@@ -286,13 +358,42 @@ export function TeamBoard({
                 board.status === "succeeded" && t("等待验收")
               )}
             </Inline>
+            {board.prompt && (
+              <div
+                style={{
+                  justifySelf: "end",
+                  background: "rgba(0,130,210,.11)",
+                  maxWidth: "85%",
+                  padding: 12,
+                  borderRadius: 12,
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {board.prompt}
+              </div>
+            )}
             {board.members.map((m) => (
-              <Card size="small" key={m.id} title={`${m.name} · ${m.role || t("成员")}`}>
+              <div
+                key={m.id}
+                style={{
+                  justifySelf: "start",
+                  maxWidth: "90%",
+                  minWidth: 220,
+                  padding: 12,
+                  borderRadius: 12,
+                  background: "rgba(130,145,160,.12)",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                <strong>
+                  {m.name} · {m.role || t("成员")}
+                </strong>{" "}
                 <Tag>{t(labels[m.status] ?? m.status)}</Tag> {m.task} {m.error}
                 {m.answer && (
                   <div style={{whiteSpace: "pre-wrap", maxHeight: 180, overflow: "auto"}}>{m.answer}</div>
                 )}
-              </Card>
+              </div>
             ))}
             {board.files.length > 0 && (
               <Card size="small" title={t("本轮共享文件")}>
@@ -311,7 +412,7 @@ export function TeamBoard({
                 {t("验收意见")} · {board.review.note}
               </div>
             )}
-            {board.answer && !board.review && !locked && (
+            {board.status === "succeeded" && board.answer && !board.review && !locked && (
               <>
                 <Input.TextArea
                   rows={2}
@@ -344,9 +445,7 @@ export function TeamBoard({
             )}
           </>
         )}
-        {approval && board?.status === "waiting_approval" && (
-          <Alert type="info" message={`${t("等待审批")} · ${approval}`} />
-        )}
+        {board?.status === "waiting_approval" && <Alert type="info" message={t("等待审批")} />}
         <Input.TextArea
           rows={4}
           value={prompt}
@@ -359,7 +458,7 @@ export function TeamBoard({
           <Button
             type="primary"
             loading={busy}
-            disabled={locked || !prompt.trim()}
+            disabled={locked || !prompt.trim() || (!id && prefs.workspace === "docker" && !prefs.offline)}
             onClick={() => void runTeam(prompt)}
           >
             {id ? t("继续协作") : t("发起协作")}

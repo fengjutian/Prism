@@ -198,6 +198,11 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
               >
                 从第 {Math.min(from, total - 1) + 1} 步重新执行…
               </Button>
+              <Button size="small" disabled={sending||!!text||todos[Math.min(from,total-1)].status==="completed"} onClick={()=>{
+                const index=Math.min(from,total-1);
+                setText("请跳过第 "+(index+1)+" 步「"+todos[index].content+"」，更新待办。先检查后续依赖，若无法安全跳过则暂停并说明，不得跳过审批或必要验证。");
+                edit(true);
+              }}>跳过所选步骤…</Button>
             </div>
           )}
         </div>
