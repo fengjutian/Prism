@@ -188,7 +188,9 @@ class _ModelPort:
                         buffered.clear()
                         safe_text = ""
                         if not reply.tool_calls:
-                            safe_text = await verify_response(self._gateway, state, reviewer, reply.text)
+                            safe_text = await verify_response(
+                                self._gateway, state, reviewer, reply.text, db=self._db
+                            )
                             buffered.append(safe_text)
                         reply = replace(reply, text=safe_text)
                     if self._check_output and not reply.tool_calls:

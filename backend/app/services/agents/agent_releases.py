@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Agent, AgentRelease, AgentVersion, now_utc
+from app.services.grounding.quality import enforce_release
 
 CHANNEL_STABLE = "stable"
 CHANNEL_CANARY = "canary"
@@ -165,6 +166,7 @@ def publish(
         raise AppError(ErrorCode.VALIDATION_ERROR, f"未知通道 {channel}", status_code=422)
 
     version = _find_version(db, agent.id, version_id)
+    enforce_release(db, agent.id, version_id)
     snapshot = dict(version.snapshot or {})
 
     current_stable = active_release(db, agent.id, CHANNEL_STABLE)
@@ -226,6 +228,8 @@ def set_traffic(db: Session, release: AgentRelease, percent: int) -> AgentReleas
             f"灰度比例必须在 0..{MAX_CANARY_PERCENT} 之间",
             status_code=422,
         )
+    if percent > release.traffic_percent:
+        enforce_release(db, release.agent_id, release.version_id)
     release.traffic_percent = percent
     release.updated_at = now_utc()
     db.flush()
@@ -237,6 +241,7 @@ def promote(db: Session, release: AgentRelease) -> AgentRelease:
     if release.status != STATUS_ACTIVE or release.channel != CHANNEL_CANARY:
         raise AppError(ErrorCode.CONFLICT, "只有生效中的灰度发布可以转正", status_code=409)
 
+    enforce_release(db, release.agent_id, release.version_id)
     now = now_utc()
     stable = active_release(db, release.agent_id, CHANNEL_STABLE)
     if stable is not None:

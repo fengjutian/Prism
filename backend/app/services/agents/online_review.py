@@ -30,7 +30,7 @@ async def buffer_for_review(events):
     yield done
 
 
-async def verify_response(gateway, state, model: str, draft: str) -> str:
+async def verify_response(gateway, state, model: str, draft: str, *, db) -> str:
     minimum = settings.grounding_minimum.get(current_tenant(), {}).get(state.agent.id, 0)
     risk = risk_level(state.user_content, draft, minimum)
     attempts: list[list[dict]] = []
@@ -66,6 +66,12 @@ async def verify_response(gateway, state, model: str, draft: str) -> str:
                 )
                 attempts.append(checks)
                 if checks and all(v["verdict"] == "supported" for v in checks):
+                    from app.services.grounding.authority import current_sources
+
+                    refs=[state.source_links[c["label"]] for c in checks if c["label"] in state.source_links]
+                    if refs and not current_sources(db,refs,state.agent.id):
+                        record("stale")
+                        return ABSTAIN
                     record("corrected" if attempt else "verified")
                     return rendered
                 if not attempt:

@@ -4,6 +4,7 @@ from typing import Any
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.authority_manifest import AuthorityEntry
 from app.core.integration_config import (
     ConnectorOAuthClient as ConnectorOAuthClient,
 )
@@ -533,6 +534,8 @@ class Settings(BaseSettings):
     knowledge_onnx_max_batch: int = 16
     knowledge_onnx_timeout_seconds: float = 10.0
     # lexical：词面覆盖率（默认，可用本地向量时更准）；vector：余弦相似度
+    grounding_authority: dict[str, dict[str, list[AuthorityEntry]]] = Field(default_factory=dict)
+    grounding_release_agents: dict[str, list[str]] = Field(default_factory=dict)
     grounding_minimum: dict[str, dict[str, int]] = Field(default_factory=dict)
     grounding_tools: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
     knowledge_review_models: dict[str, dict[str, str]] = Field(default_factory=dict)

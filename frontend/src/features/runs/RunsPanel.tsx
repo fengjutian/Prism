@@ -17,6 +17,7 @@ import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import {FileCheckpoints} from "./FileCheckpoints";
 import {VerificationOverview} from "./VerificationOverview";
+import {GroundingConsole} from "./GroundingConsole";
 import type {Agent, ContextBreakdown, Run, RunEvent} from "../../types";
 import {shortId, time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
@@ -259,6 +260,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
         }
       >
         <VerificationOverview onError={onError} />
+        <GroundingConsole agents={agents} onError={onError} />
         <div className="run-filters">
           <Select
             value={agentId || ALL}

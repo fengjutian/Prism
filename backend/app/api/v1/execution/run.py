@@ -14,6 +14,7 @@ from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.sse import sse_event
+from app.api.v1.execution import grounding_console
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
@@ -33,6 +34,7 @@ _ERRORS: ResponsesSpec = {
 }
 
 router = APIRouter(prefix="/api/v1", tags=["runs"], dependencies=[Depends(get_principal)])
+router.include_router(grounding_console.router)
 
 
 def _read_run(db: Session, principal: Principal, run_id: str) -> Run:

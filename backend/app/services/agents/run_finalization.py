@@ -56,6 +56,16 @@ def finish_run(
         created_at=assistant_created_at,
     )
     db.add(assistant_message)
+    if state.verification:
+        from app.models.grounding_records import GroundingIncident, SourceLink
+
+        outcome = state.verification["outcome"]
+        if outcome in {"rejected","corrected","unavailable","stale"}:
+            db.add(GroundingIncident(run_id=state.run_id,outcome=outcome))
+        if outcome in {"verified","corrected"} and conversation_id:
+            links=[state.source_links[k] for k in state.verification["sources"] if k in state.source_links]
+            if links:
+                db.add(SourceLink(run_id=state.run_id,conversation_id=conversation_id,sources=links))
     # onupdate 只在 conversations 行本身被 UPDATE 时触发，而发消息只写 messages 表，
     # 因此必须显式推进 updated_at，否则会话列表按 updated_at 的排序永远反映不出新活动。
     conversation = db.get(Conversation, state.run.conversation_id)
@@ -86,6 +96,8 @@ def finish_run(
     # 长期记忆捕获：这一轮写成 L0 证据；提炼交给后台线程。
     # 捕获失败只记日志——记忆坏了不能影响回复。
     memory_allowed = not state.verification or state.verification["outcome"] in {"verified", "corrected"}
+    if state.verification and any(k not in state.source_links for k in state.verification["sources"]):
+        memory_allowed=False
     if memory_allowed and runtime_config.get_setting("memory_capture_enabled") and conversation is not None:
         try:
             from app.services.memory_store import extract_worker

@@ -475,6 +475,10 @@ async def prepare_run(
         team_chars=team_chars,
         config_hash=semantic_cache.config_fingerprint(effective.model, system_prompt),
     )
+    if state.review_evidence and settings.knowledge_review_models:
+        from app.services.grounding.authority import bind_sources
+
+        bind_sources(db, state)
 
     # run.started 放在上下文建好之后记录，这样它能带上占用分解；
     # 相对顺序不变（它仍然排在 context.trimmed 与 model.request 之前）。
