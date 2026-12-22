@@ -90,13 +90,50 @@
   background: var(--subtle);
 }
 
+.task-prompt-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.task-prompt-header .ui-button {
+  padding-inline: 5px;
+  height: 26px;
+  gap: 4px;
+}
+
 .task-prompt h4 {
-  margin: 0 0 6px;
+  margin: 0 auto 0 0;
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
 }
 
+.task-prompt .ui-textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.task-prompt ol {
+  margin: 0;
+  padding-inline-start: 1.5em;
+  overflow-wrap: anywhere;
+}
+
+.task-prompt li::marker {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.task-prompt li + li {
+  margin-top: 8px;
+}
+
+.task-prompt ol,
 .tasks-page .task-prompt p {
   color: var(--ink);
   font-size: 13px;

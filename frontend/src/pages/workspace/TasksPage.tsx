@@ -1,11 +1,12 @@
 import {useEffect, useState} from "react";
-import {Alert, Button, Card, Select, Spin} from "@prism/ui";
+import {Alert, Button, Card, Select, Spin, Textarea} from "@prism/ui";
 import {
   ArrowRight,
   ChartNoAxesCombined,
   FileText,
   Images,
   Layers,
+  Pencil,
   Presentation,
   type LucideIcon,
 } from "lucide-react";
@@ -46,10 +47,70 @@ function recommendAgent(template: TaskTemplate, agents: Agent[]) {
   );
 }
 
+function TaskContent({
+  title,
+  prompt,
+  original,
+  onChange,
+}: {
+  title: string;
+  prompt: string;
+  original: string;
+  onChange: (value: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const lines = prompt.trim().split(/\r?\n/);
+  const numbered =
+    lines.length > 1 && lines.every((line, index) => line.startsWith(`${String(index + 1)}. `));
+  const empty = !prompt.trim();
+  return (
+    <div className="task-prompt">
+      <div className="task-prompt-header">
+        <h4>任务内容</h4>
+        {prompt !== original && (
+          <Button type="link" size="small" onClick={() => onChange(original)}>
+            恢复模板
+          </Button>
+        )}
+        <Button
+          type="link"
+          size="small"
+          disabled={editing && empty}
+          icon={editing ? undefined : <Pencil size={13} aria-hidden="true" />}
+          aria-label={(editing ? "完成编辑：" : "编辑任务内容：") + title}
+          onClick={() => setEditing(!editing)}
+        >
+          {editing ? "完成" : "编辑"}
+        </Button>
+      </div>
+      {editing ? (
+        <>
+          <Textarea
+            rows={9}
+            aria-label={`${title}的任务内容`}
+            value={prompt}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          {empty && <p role="alert">请填写任务内容或恢复模板。</p>}
+        </>
+      ) : numbered ? (
+        <ol>
+          {lines.map((line) => (
+            <li key={line}>{line.slice(line.indexOf(". ") + 2)}</li>
+          ))}
+        </ol>
+      ) : (
+        <p>{prompt}</p>
+      )}
+    </div>
+  );
+}
+
 export function TasksPage() {
   const navigate = useNavigate();
   const agents = useWorkspace((state) => state.agents);
   const [choices, setChoices] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const options = agents.map(({id, name}) => ({value: id, label: name}));
   const handleError = useUi((state) => state.handle);
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
@@ -87,7 +148,7 @@ export function TasksPage() {
     <div className="workspace-page tasks-page">
       <header>
         <h2>选择任务模板</h2>
-        <p>选择后会将提示词填入对话框，你可以补充要求再发送。</p>
+        <p>编辑任务内容，选择执行智能体。点击「开始任务」后，在对话框确认并发送。</p>
       </header>
       {loading ? (
         <Spin />
@@ -99,6 +160,7 @@ export function TasksPage() {
         <div className="task-grid">
           {templates.map((template) => {
             const Icon = taskIcons[template.id] ?? Layers;
+            const prompt = drafts[template.id] ?? template.prompt;
             const selected = choices[template.id];
             const agent = selected
               ? agents.find((item) => item.id === selected)
@@ -118,10 +180,12 @@ export function TasksPage() {
                   {template.title}
                 </h3>
                 <p>{template.description}</p>
-                <div className="task-prompt">
-                  <h4>任务内容</h4>
-                  <p>{template.prompt}</p>
-                </div>
+                <TaskContent
+                  title={template.title}
+                  prompt={prompt}
+                  original={template.prompt}
+                  onChange={(value) => setDrafts((current) => ({...current, [template.id]: value}))}
+                />
                 <div className="task-budget">
                   <span>建议预算</span>
                   {budget.length ? (
@@ -145,8 +209,8 @@ export function TasksPage() {
                   type="primary"
                   className="task-start"
                   aria-label={`开始：${template.title}`}
-                  disabled={!agent}
-                  onClick={() => agent && start(template, agent)}
+                  disabled={!agent || !prompt.trim()}
+                  onClick={() => agent && start({...template, prompt}, agent)}
                 >
                   开始任务
                   <ArrowRight size={16} aria-hidden="true" />

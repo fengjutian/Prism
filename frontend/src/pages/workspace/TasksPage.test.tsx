@@ -40,7 +40,13 @@ it("仅显示非零预算并将所选任务带入对话", async () => {
     items: [
       template,
       {...template, id: "write-document", title: "写文档", skills: ["document-authoring"]},
-      {...template, id: "make-deck", title: "做 PPT", skills: ["deck-authoring"]},
+      {
+        ...template,
+        id: "make-deck",
+        title: "做 PPT",
+        skills: ["deck-authoring"],
+        prompt: "1. 确认主题\n2. 制作大纲\n3. 交付",
+      },
     ],
   });
   try {
@@ -62,10 +68,27 @@ it("仅显示非零预算并将所选任务带入对话", async () => {
     expect(container.querySelector('[aria-label="写文档的执行智能体"]')?.textContent).toContain("写作助手");
     expect(container.querySelector<HTMLButtonElement>('[aria-label="开始：做 PPT"]')?.disabled).toBe(true);
     expect(useWorkspace.getState().activeAgentId).toBe("psych");
+    expect(container.querySelectorAll(".task-prompt li")).toHaveLength(3);
+    await act(async () =>
+      container.querySelector<HTMLElement>('[aria-label="编辑任务内容：市场调研"]')?.click(),
+    );
+    const editor = container.querySelector<HTMLTextAreaElement>("textarea")!;
+    const edit = (value: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(editor, value);
+        editor.dispatchEvent(new Event("input", {bubbles: true}));
+      });
+    await edit(" ");
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="开始：市场调研"]')?.disabled).toBe(true);
+    await act(async () => container.querySelector<HTMLElement>(".task-prompt-header button")?.click());
+    expect(editor.value).toBe(template.prompt);
+    await edit("比较三家竞品");
+    await act(async () => container.querySelector<HTMLElement>('[aria-label="完成编辑：市场调研"]')?.click());
+    expect(container.querySelector(".task-prompt p")?.textContent).toBe("比较三家竞品");
     await act(async () => container.querySelector<HTMLElement>('[aria-label="开始：市场调研"]')?.click());
     expect(container.textContent).toBe("对话页");
     expect(useWorkspace.getState().activeAgentId).toBe("research");
-    expect(useChat.getState()).toMatchObject({pendingTaskId: template.id, pendingPrompt: template.prompt});
+    expect(useChat.getState()).toMatchObject({pendingTaskId: template.id, pendingPrompt: "比较三家竞品"});
   } finally {
     act(() => root.unmount());
     useChat.setState(previous);
