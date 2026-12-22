@@ -9,6 +9,7 @@ const sections = [
   { id: 'tenancy', label: '多租户隔离' },
   { id: 'tools', label: '工具治理链' },
   { id: 'executor', label: '隔离执行' },
+  { id: 'artifact-inputs', label: '文件挂载排错' },
   { id: 'secrets', label: '凭据管理' },
   { id: 'abac', label: '资源级授权' },
   { id: 'audit', label: '审计防篡改' },
@@ -141,6 +142,23 @@ const verify = `curl -H "Authorization: Bearer $API_KEY" \\
       <Info size={18} />
       <p>边界：Docker 容器共享宿主机内核，隔离强度取决于 Docker 与内核配置，不是 microVM 级别。需要独立内核时使用 Firecracker 后端；执行器进程被攻破时，攻击面是宿主机账号与 Docker 权限。</p>
     </div>
+  </section>
+
+  <section id="artifact-inputs">
+    <h2>文件挂载排错</h2>
+    <p>假设上一步生成了销售明细，下一步要在沙箱里汇总。用已登记的 <code>ToolArtifact</code> ID 指定来源，将目标设为 <code>input/orders.csv</code>。命令读取只读明细，将新报表写入 <code>output/summary.csv</code>。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>检查位置</th><th>处理方法</th></tr></thead>
+        <tbody>
+          <tr><td>找不到文件</td><td>产物记录与会话权限</td><td>核对当前租户、来源会话和产物 ID。跨租户查询与记录不存在时的提示相同。</td></tr>
+          <tr><td>目标路径被拒</td><td>Python 与 Rust 路径校验</td><td>使用相对路径，去掉盘符、空路径段和 <code>..</code>。保留 <code>output/</code> 用于收集结果。</td></tr>
+          <tr><td>原地修改失败</td><td>只读挂载</td><td>保留原文件，将结果另存到输出目录。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout"><strong>升级后出现 executor_error</strong><p>如果只有带文件的请求失败，先核对后端与 Rust 执行器版本。旧版执行器会拒绝不认识的 <code>inputs</code> 字段。</p></div>
+    <p>回到<a href="/docs#tools">工具治理示例</a>检查策略。调用若已被策略拒绝，执行器还没有挂载文件。</p>
   </section>
 
   <section id="secrets">

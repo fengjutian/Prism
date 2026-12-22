@@ -117,7 +117,7 @@ const sections = [
   { group: 'Getting started', items: [['setup', 'Quickstart'], ['manual', 'Manual setup']] },
   { group: 'Configuration', items: [['models', 'Models'], ['auth', 'Auth & permissions'], ['tools', 'Tool governance']] },
   { group: 'Development', items: [['sdk', 'Python SDK'], ['api', 'HTTP API']] },
-  { group: 'Deployment', items: [['docker', 'Docker'], ['faq', 'Troubleshooting']] },
+  { group: 'Deployment', items: [['docker', 'Docker'], ['evals', 'Regression tests'], ['faq', 'Troubleshooting']] },
 ];
 ---
 
@@ -304,6 +304,21 @@ const sections = [
           <CodeBlock lang="bash" title="MySQL 8.0" code={dockerMysql} />
           <p>Alembic is the single owner of schema changes and runs <code>upgrade head</code> on startup. To migrate manually:</p>
           <CodeBlock lang="bash" title="Migrations" code={migrate} />
+        </section>
+
+        <section id="evals">
+          <h2>Regression tests</h2>
+          <p>Run the same checks before and after changing models or updating an index. Save the first report separately so you can compare individual cases.</p>
+          <div class="callout warn"><strong>Use an isolated test database.</strong> Evaluation creates keys, agents and sessions. Run these commands from <code>backend</code>.</div>
+          <CodeBlock lang="bash" title="backend" code={`python -m pytest tests/platform/test_quality_gate.py tests/platform/test_managed_index.py tests/platform/test_evals.py
+        python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json report.json`} />
+          <h3>Read the results</h3>
+          <ul>
+            <li>The retrieval tests require Recall@3 and MRR@3 of 1 plus citations on three fixed samples. Validate with your own documents and questions before rollout.</li>
+            <li><code>task_completion_rate</code> requires a successful run and all assertions to pass. For a denied tool call, check whether the case expected denial before reviewing <a href="/en/docs/security#tools">tool policy</a>.</li>
+            <li><code>tool_accuracy</code> compares tool names and result statuses in order. Review argument semantics separately. Unlabeled metrics appear as <code>null</code>.</li>
+          </ul>
+          <p>Failed assertions return a nonzero exit code. You can require these checks before release. See <a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/rag-quality.md">evaluation criteria and index management</a>.</p>
         </section>
 
         <section id="faq">

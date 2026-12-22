@@ -40,7 +40,9 @@ it("fetches checkpoints only when requested and shows resource data", async () =
     .mockResolvedValueOnce({files: [{path: "app.js", diff: "--- a/app.js\n+++ b/app.js\n@@\n-old\n+new"}]});
   async function click(label: string) {
     await act(async () => {
-      const button = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes(label));
+      const button = Array.from(host.querySelectorAll<HTMLElement>("button,summary")).find((b) =>
+        b.textContent?.includes(label),
+      );
       expect(button).toBeDefined();
       button?.click();
     });

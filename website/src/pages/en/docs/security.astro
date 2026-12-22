@@ -9,6 +9,7 @@ const sections = [
   { id: 'tenancy', label: 'Tenant isolation' },
   { id: 'tools', label: 'Tool governance' },
   { id: 'executor', label: 'Isolated execution' },
+  { id: 'artifact-inputs', label: 'File mount checks' },
   { id: 'secrets', label: 'Secrets' },
   { id: 'abac', label: 'Resource authorization' },
   { id: 'audit', label: 'Tamper-evident audit' },
@@ -141,6 +142,23 @@ const verify = `curl -H "Authorization: Bearer $API_KEY" \\
       <Info size={18} />
       <p>Boundary: Docker containers share the host kernel, so isolation strength depends on Docker and kernel configuration — it is not microVM-grade. Use the Firecracker backend when a separate kernel is required. If the executor process is compromised, the attack surface is the host account and Docker permissions running it.</p>
     </div>
+  </section>
+
+  <section id="artifact-inputs">
+    <h2>File mount checks</h2>
+    <p>Suppose one step produces sales records and the next aggregates them in a sandbox. Pass the registered <code>ToolArtifact</code> ID as the source and set the target to <code>input/orders.csv</code>. Read the mounted file and write the report to <code>output/summary.csv</code>.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>Check</th><th>Action</th></tr></thead>
+        <tbody>
+          <tr><td>File missing</td><td>Artifact and session access</td><td>Verify the tenant, source session and artifact ID. Cross-tenant and missing records produce the same message.</td></tr>
+          <tr><td>Target rejected</td><td>Python and Rust path checks</td><td>Use a relative path without drive letters, empty segments or <code>..</code>. Reserve <code>output/</code> for results.</td></tr>
+          <tr><td>In-place edit fails</td><td>Read-only mount</td><td>Keep the original and save a new file in the output directory.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout"><strong>executor_error after an upgrade</strong><p>If only requests with files fail, compare the backend and Rust executor versions. Older executors reject the unfamiliar <code>inputs</code> field.</p></div>
+    <p>Check the <a href="/en/docs#tools">tool governance example</a> first. A policy denial stops the call before any files are mounted.</p>
   </section>
 
   <section id="secrets">

@@ -9,6 +9,7 @@ const sections = [
   { id: 'modules', label: '模块边界' },
   { id: 'runtime', label: '运行时流程' },
   { id: 'harness', label: 'Agent Harness' },
+  { id: 'gateway', label: '模型路由与预算' },
   { id: 'protocols', label: '协议' },
   { id: 'deployment', label: '部署演进' },
   { id: 'status', label: '实现状态' },
@@ -162,6 +163,22 @@ yield RunFinished(result)`;
       <li><strong>审批挂起</strong>通过 <code>ToolApprovalInterrupt</code> 中断循环、保存检查点；恢复时从 <code>start_turn</code> 续跑。</li>
     </ul>
     <p>需要改变行为时，优先覆盖对应的钩子（裁剪 / 预算 / 工具拦截 / 结果改写 / 收尾），而不是复制整条循环。内核没有平台 import，也可以整体搬到独立包。</p>
+  </section>
+
+  <section id="gateway">
+    <h2>模型路由与预算</h2>
+    <p>同一个 <code>chat</code> 请求可以有多个候选模型。对经过 <code>Gateway.stream</code> 的调用，网关先查 <code>MODEL_GOVERNANCE</code> 中的租户策略，未命中时才使用完整的 <code>*</code> 策略。两者不会合并。</p>
+    <h3>一次请求如何计费</h3>
+    <ol>
+      <li><strong>排序。</strong><code>ordered</code> 保留配置顺序，<code>cost</code> 优先预计总价低的模型，<code>quality</code> 优先人工配置评分高的模型。可用<a href="/docs#evals">同一套回归用例</a>比较候选。</li>
+      <li><strong>预占。</strong>每次尝试前，网关按预计输入和输出上限预占额度。租户的 UTC 日预算同时计入已用量和预占量。</li>
+      <li><strong>结算。</strong>无输出的失败尝试释放预占。首段输出后不再切换供应商，若随后中断或缺少用量，按预占结算。</li>
+    </ol>
+    <p>例如，日限额为 100 万 token，已用 90 万，另有 8 万在途。此时可用 2 万。若所有候选都需要预占 3 万，网关返回 <code>429</code>。若 Redis 账本不可用，则返回 <code>503</code>。</p>
+    <h3>核对租户账单</h3>
+    <p>在已配置治理策略的 <code>backend</code> 环境运行下方命令，查看租户 default 当天的分组用量和 chat 的候选顺序。<code>estimated</code> 表示估算次数，<code>unpriced</code> 表示未计价次数。不要把这份报表与按逻辑模型统计的 RunCost 相加。</p>
+    <CodeBlock lang="bash" title="backend" code="python -m app.services.usage_reporting.model_governance default --model chat" />
+    <p><a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/gateway-governance.md">配置示例与费用告警</a></p>
   </section>
 
   <section id="protocols">

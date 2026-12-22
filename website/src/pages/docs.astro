@@ -117,7 +117,7 @@ const sections = [
   { group: '入门', items: [['setup', '快速开始'], ['manual', '手动安装']] },
   { group: '配置', items: [['models', '模型配置'], ['auth', '认证与权限'], ['tools', '工具治理']] },
   { group: '开发', items: [['sdk', 'Python SDK'], ['api', 'HTTP API']] },
-  { group: '部署', items: [['docker', 'Docker 部署'], ['faq', '常见问题']] },
+  { group: '部署', items: [['docker', 'Docker 部署'], ['evals', '回归评测'], ['faq', '常见问题']] },
 ];
 ---
 
@@ -299,6 +299,21 @@ const sections = [
           <CodeBlock lang="bash" title="MySQL 8.0" code={dockerMysql} />
           <p>数据库结构由 Alembic 唯一负责，应用启动时会自动 <code>upgrade head</code>。手动升级用：</p>
           <CodeBlock lang="bash" title="迁移" code={migrate} />
+        </section>
+
+        <section id="evals">
+          <h2>回归评测</h2>
+          <p>更换模型或调整知识库索引前后，各跑一次相同的测试。先保存第一份报告，方便对照哪些用例发生了变化。</p>
+          <div class="callout warn"><strong>请使用隔离测试数据库。</strong> 评测会创建密钥、Agent 和会话。以下命令在 <code>backend</code> 目录执行。</div>
+          <CodeBlock lang="bash" title="backend" code={`python -m pytest tests/platform/test_quality_gate.py tests/platform/test_managed_index.py tests/platform/test_evals.py
+        python -m app.evals --suite evals/baseline.json --suite evals/tools.json --json report.json`} />
+          <h3>如何读报告</h3>
+          <ul>
+            <li>检索测试要求三组固定样本的 Recall@3 和 MRR@3 均为 1，并返回引用。上线前还需用自己的文档和问题验证。</li>
+            <li><code>task_completion_rate</code> 要求运行成功且全部断言通过。若工具调用被拒，先看用例是否预期拒绝，再查<a href="/docs/security#tools">工具策略</a>。</li>
+            <li><code>tool_accuracy</code> 按顺序比较工具名和结果状态，参数含义需要另行核对。未标注的指标显示为 <code>null</code>。</li>
+          </ul>
+          <p>断言失败时命令返回非零退出码。可将检查设为发布前的必需步骤。详见<a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/rag-quality.md">评测口径与索引管理</a>。</p>
         </section>
 
         <section id="faq">

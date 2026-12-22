@@ -9,6 +9,7 @@ const sections = [
   { id: 'modules', label: 'Module boundaries' },
   { id: 'runtime', label: 'Runtime flow' },
   { id: 'harness', label: 'Agent Harness' },
+  { id: 'gateway', label: 'Routing and budgets' },
   { id: 'protocols', label: 'Protocols' },
   { id: 'deployment', label: 'Deployment path' },
   { id: 'status', label: 'Implementation status' },
@@ -162,6 +163,22 @@ yield RunFinished(result)`;
       <li><strong>Approval suspension</strong> raises <code>ToolApprovalInterrupt</code>, saves a checkpoint and resumes from <code>start_turn</code>.</li>
     </ul>
     <p>To change behavior, override the matching hook (trim / budget / tool interception / result rewriting / finalization) instead of copying the loop. With no platform imports, the kernel can also be moved into a standalone package.</p>
+  </section>
+
+  <section id="gateway">
+    <h2>Routing and budgets</h2>
+    <p>A request for <code>chat</code> can have several candidate models. For calls through <code>Gateway.stream</code>, the gateway looks up the tenant in <code>MODEL_GOVERNANCE</code>. It uses the entire <code>*</code> policy only if there is no exact match. The policies never merge.</p>
+    <h3>How a request uses the budget</h3>
+    <ol>
+      <li><strong>Rank candidates.</strong> <code>ordered</code> keeps the configured order, <code>cost</code> favors the lowest estimated total and <code>quality</code> favors the highest configured score. Compare candidates with the <a href="/en/docs#evals">same regression suite</a>.</li>
+      <li><strong>Reserve capacity.</strong> Before each attempt, the gateway reserves estimated input and maximum output. Both usage and outstanding reservations count toward the tenant?s UTC daily limit.</li>
+      <li><strong>Settle usage.</strong> Failed attempts with no output release their reservation. After the first chunk, the provider stays fixed. Interrupted streams or missing usage then consume the reservation.</li>
+    </ol>
+    <p>With a daily limit of 1 million tokens, 900,000 used and 80,000 reserved, only 20,000 remain. If every candidate needs 30,000, the gateway returns <code>429</code>. An unavailable Redis ledger returns <code>503</code>.</p>
+    <h3>Reconcile tenant usage</h3>
+    <p>Run this from <code>backend</code> with governance configured to see today?s groups for tenant default and candidate ranking for chat. Check <code>estimated</code> and <code>unpriced</code> for counts of estimated and unpriced calls. Adding this report to logical-model RunCost would double count usage.</p>
+    <CodeBlock lang="bash" title="backend" code="python -m app.services.usage_reporting.model_governance default --model chat" />
+    <p><a href="https://github.com/fengjutian/open-agent-os/blob/main/docs/gateway-governance.md">Configuration and cost alerts</a></p>
   </section>
 
   <section id="protocols">
