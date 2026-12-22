@@ -74,7 +74,10 @@ function ThinkingIndicator({
   } else if (progress?.output) {
     activity = progress.output === "answer" ? t("正在生成回答") : t("正在思考…");
   } else if (progress?.turn) {
-    activity = t("第 {0} 轮 · 等待模型响应", progress.turn);
+    activity =
+      now - (progress.turnStartedAt ?? startedAt) >= 30_000
+        ? t("第 {0} 轮 · 模型响应较慢，请稍候", progress.turn)
+        : t("第 {0} 轮 · 等待模型响应", progress.turn);
   }
   const info = progress?.capabilities;
   if (!info) return <TypingIndicator content={t("{0} · 已等待 {1}", activity, elapsed)} />;

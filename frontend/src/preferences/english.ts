@@ -80,6 +80,7 @@ export const english = new Map<string, string>([
     "{0} tools offered · {1} prior calls · {2} discovery calls",
   ],
   ["第 {0} 轮 · 等待模型响应", "Round {0} · Waiting for the model"],
+  ["第 {0} 轮 · 模型响应较慢，请稍候", "Round {0} · The model is taking longer than usual"],
   ["Word 文档已开始下载", "Word document download started"],
   ["Word 文档下载失败", "Word document download failed"],
   ["编辑会话标题", "Edit conversation title"],

@@ -8,6 +8,7 @@ export interface RunCapabilities {
 
 export interface RunProgress {
   turn: number;
+  turnStartedAt?: number;
   tool?: string;
   status?: string;
   capabilities?: RunCapabilities;

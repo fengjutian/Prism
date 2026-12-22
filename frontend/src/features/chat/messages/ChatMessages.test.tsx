@@ -294,9 +294,20 @@ describe("对话消息区", () => {
   });
 
   it("从本次发送时间起算等待时长", () => {
-    const html = render({busy: true, runStartedAt: Date.now() - 65_000, runProgress: {turn: 2}});
+    const html = render({
+      busy: true,
+      runStartedAt: Date.now() - 65_000,
+      runProgress: {turn: 2, turnStartedAt: Date.now()},
+    });
     expect(html).toContain("第 2 轮 · 等待模型响应");
     expect(html).toContain("已等待 1:05");
+  });
+
+  it("本轮等待满 30 秒提示响应较慢，开始生成后移除提示", () => {
+    const props = {busy: true, runStartedAt: Date.now() - 65_000};
+    const progress = {turn: 2, turnStartedAt: Date.now() - 30_000};
+    expect(render({...props, runProgress: progress})).toContain("模型响应较慢");
+    expect(render({...props, runProgress: {...progress, output: "answer"}})).not.toContain("模型响应较慢");
   });
 
   it("显示能力探测和重新规划的实际原因", () => {

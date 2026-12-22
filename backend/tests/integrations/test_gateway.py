@@ -273,6 +273,51 @@ def test_retries_before_the_first_token_and_the_client_sees_one_copy(monkeypatch
     assert len(recorder.requests) == 2
 
 
+@pytest.mark.parametrize("slow_attempts", [0, 1, 2])
+def test_first_response_deadline(monkeypatch, slow_attempts):
+    from app.services.model_providers import gateway as gateway_module
+
+    _configure(monkeypatch, {"a": _provider("https://a.example/v1")}, [RouteConfig(match="*", provider="a")])
+    monkeypatch.setattr(gateway_module, "FIRST_RESPONSE_SECONDS", 0.02)
+    monkeypatch.setattr(settings, "model_retry_max_attempts", 4)
+    calls = []
+
+    async def respond(request):
+        calls.append(request)
+        if len(calls) <= slow_attempts:
+            await asyncio.sleep(1)
+        return _ok("hello")
+
+    gateway = Gateway(transport=httpx.MockTransport(respond))
+    if slow_attempts == 2:
+        with pytest.raises(AppError) as error:
+            asyncio.run(_collect(gateway))
+        assert error.value.code == ErrorCode.MODEL_TIMEOUT
+        assert "自动重试一次" in error.value.message
+    else:
+        assert _text_of(asyncio.run(_collect(gateway))) == "hello"
+    assert len(calls) == min(2, slow_attempts + 1)
+
+
+def test_generation_can_outlast_first_response_timer(monkeypatch):
+    from app.services.model_providers import gateway as gateway_module
+    from app.services.model_providers.model_gateway import ModelReply, ReasoningDelta
+
+    _configure(monkeypatch, {"a": _provider("https://a.example/v1")}, [RouteConfig(match="*", provider="a")])
+    monkeypatch.setattr(gateway_module, "FIRST_RESPONSE_SECONDS", 0.02)
+
+    class SlowGeneration:
+        async def stream(self, **kwargs):
+            yield ReasoningDelta("thinking")
+            await asyncio.sleep(0.06)
+            yield TextDelta("hello")
+            yield StreamDone(ModelReply(text="hello"))
+
+    gateway = Gateway()
+    monkeypatch.setattr(gateway, "_provider_for", lambda candidate: SlowGeneration())
+    assert _text_of(asyncio.run(_collect(gateway))) == "hello"
+
+
 def test_timeout_does_not_retry_or_fall_back(monkeypatch):
     _configure(
         monkeypatch,

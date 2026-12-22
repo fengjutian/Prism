@@ -75,6 +75,7 @@ RETRYABLE_STATUS = frozenset({429, 500, 502, 503})
 
 # 剩余预算不足这么多秒就不再发起新尝试——发出去大概率也来不及。
 MIN_REMAINING_SECONDS = 5.0
+FIRST_RESPONSE_SECONDS = 60.0
 
 # 退避上限（秒）
 MAX_BACKOFF_SECONDS = 2.0
@@ -260,7 +261,7 @@ class Gateway(ModelProvider):
                 provider = self._provider_for(candidate)
 
                 attempts = max(1, settings.model_retry_max_attempts)
-                for attempt in range(attempts):
+                for attempt in range(max(2, attempts)):
                     remaining = self._remaining()
                     if remaining is not None and remaining < MIN_REMAINING_SECONDS:
                         raise AppError(
@@ -313,6 +314,16 @@ class Gateway(ModelProvider):
                         return
                     except AppError as exc:
                         details = exc.details if isinstance(exc.details, dict) else {}
+                        if details.get("first_response_timeout") and not yielded:
+                            if attempt == 0:
+                                continue
+                            self._breaker.record_failure(key)
+                            raise AppError(
+                                ErrorCode.MODEL_TIMEOUT,
+                                "模型迟迟没有响应。已自动重试一次，仍未收到回复，请稍后再试或切换模型。",
+                                status_code=504,
+                                details=details,
+                            ) from exc
                         if exc.status_code in (408, 504) or details.get("provider_status") in (408, 504):
                             self._breaker.record_failure(key)
                             raise AppError(
@@ -453,21 +464,34 @@ class Gateway(ModelProvider):
         # 网关自己也是一个 ModelProvider，所以 generate() 会绕回 stream()——
         # 这里必须绕开，否则注入的假件会因为没有 stream() 而炸。
         stream_fn = getattr(provider, "stream", None)
-        if stream_fn is None:
-            reply = await provider.generate(model=candidate.upstream_model, messages=messages, tools=tools)
-            yield StreamDone(reply=reply)
-            return
-
-        stream = stream_fn(model=candidate.upstream_model, messages=messages, tools=tools)
-        if remaining is None:
-            async for event in stream:
-                yield event
-            return
+        first = asyncio.timeout(FIRST_RESPONSE_SECONDS)
         try:
             async with asyncio.timeout(remaining):
+                async with first:
+                    if stream_fn is None:
+                        reply = await provider.generate(
+                            model=candidate.upstream_model, messages=messages, tools=tools
+                        )
+                        event = StreamDone(reply=reply)
+                        stream = None
+                    else:
+                        stream = aiter(stream_fn(model=candidate.upstream_model, messages=messages, tools=tools))
+                        event = await anext(stream, None)
+                if event is None:
+                    return
+                yield event
+                if stream is None:
+                    return
                 async for event in stream:
                     yield event
         except TimeoutError as exc:
+            if first.expired():
+                raise AppError(
+                    ErrorCode.MODEL_TIMEOUT,
+                    "等待模型首次响应超时",
+                    status_code=504,
+                    details={"provider_id": candidate.provider_id, "first_response_timeout": True},
+                ) from exc
             raise AppError(
                 ErrorCode.MODEL_PROVIDER_ERROR,
                 "模型服务响应超时，请稍后重试",
