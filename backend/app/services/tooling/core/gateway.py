@@ -99,6 +99,7 @@ from app.services.tooling.core.offload import (
     read_slice,
 )
 from app.services.tooling.core.registry import ToolRegistry
+from app.services.tooling.workspace import managed
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
     CREATE_TOOL_NAME,
@@ -668,6 +669,9 @@ class ToolGateway:
                         )
                         if graph_payload["facts"] or graph_payload["chunks"] or graph_payload["communities"]:
                             result["graph"] = graph_payload
+            elif tool.execution_type == "builtin" and tool.name in managed.NAMES:
+                scope = managed.managed_scope(self._db, run_id, agent_id)
+                result = await managed.managed_action(scope, tool.name, arguments)
             elif tool.execution_type == "builtin" and tool.name == SPAWN_TOOL_NAME:
                 # 子代理不是普通工具实现：它要派生一次完整运行（自己的会话与 Run）
                 result = await run_subagent(self._db, arguments=arguments, parent_run_id=run_id)

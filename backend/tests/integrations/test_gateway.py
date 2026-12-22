@@ -318,6 +318,25 @@ def test_generation_can_outlast_first_response_timer(monkeypatch):
     assert _text_of(asyncio.run(_collect(gateway))) == "hello"
 
 
+def test_chat_timeout_switches_to_configured_candidate_before_output(monkeypatch):
+    _configure(
+        monkeypatch,
+        {"a": _provider("https://a.example/v1"), "b": _provider("https://b.example/v1")},
+        [RouteConfig(match="*", provider="a", fallbacks=[FallbackConfig(provider="b", model="b-model")])],
+    )
+    recorder = Recorder(lambda request, index: _status(504) if index == 0 else _ok("recovered"))
+    gateway = Gateway(transport=recorder.transport())
+
+    async def collect():
+        return [event async for event in gateway.stream(
+            model="m-1", messages=[{"role": "user", "content": "hi"}], failover_on_timeout=True
+        )]
+
+    assert _text_of(asyncio.run(collect())) == "recovered"
+    assert len(recorder.requests) == 2
+    assert recorder.urls[1].startswith("https://b.example/")
+
+
 def test_timeout_does_not_retry_or_fall_back(monkeypatch):
     _configure(
         monkeypatch,

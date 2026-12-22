@@ -230,6 +230,9 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         # 浏览器工具按 BROWSER_ENABLED 门控；注册了也不等于能用（策略仍 deny-by-default）。
         ensure_browser_tools(db)
         ensure_local_directory_tool(db)
+        from app.services.tooling.workspace.managed import ensure_managed_tools
+
+        ensure_managed_tools(db)
         # 只读树工具（ls / glob / grep）与本地目录同一道门控。
         ensure_local_directory_tree_tools(db)
         ensure_memory_tools(db)

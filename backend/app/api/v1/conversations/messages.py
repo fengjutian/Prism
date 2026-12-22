@@ -10,7 +10,7 @@ import asyncio
 import logging
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Body, Depends, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -34,7 +34,8 @@ from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.conversations.dispatcher import conversation_dispatcher
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.runs import record_stream_failure
-from app.services.governance import abac
+from app.services.governance import abac, guardrails
+from app.services.agents.chat_control import submit
 from app.services.governance.approvals import ApprovalRequired, pending_info
 from app.services.governance.rate_limit import enforce_run_quota
 from app.services.model_providers.model_connection import require_vision_route
@@ -43,6 +44,31 @@ from app.services.storage import StorageError
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+
+@router.post("/conversations/{conversation_id}/runs/{run_id}/steer", status_code=204)
+async def steer_message_run(
+    conversation_id: str,
+    run_id: str,
+    text: str = Body(embed=True, min_length=1, max_length=2000, pattern=r"\S"),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+) -> Response:
+    conversation = get_or_404(db, Conversation, conversation_id, "Conversation")
+    abac.enforce(db, principal, action="read", resource_type="conversation", resource=conversation)
+    channel = get_run_hub().get(run_id)
+    if (channel is None or channel.conversation_id != conversation_id
+            or channel.principal_key_id != principal.key_id or channel.task is None or channel.closed):
+        raise AppError(ErrorCode.NOT_FOUND, "运行已结束或不可用", status_code=404)
+    agent = get_or_404(db, Agent, conversation.agent_id, "Agent")
+    abac.enforce_agent_use(db, principal, agent=agent)
+    guard = guardrails.check(db, text.strip(), "input", run_id=run_id)
+    db.commit()
+    if guard.blocked:
+        raise AppError(ErrorCode.GUARDRAIL_BLOCKED, "输入被内容审核拦截", status_code=400)
+    if not await submit(run_id, guard.text, channel.task):
+        raise AppError(ErrorCode.CONFLICT, "未送达下一轮，补充内容仍保留在输入框。", status_code=409)
+    return Response(status_code=204)
 
 
 @router.post("/conversations/{conversation_id}/runs/{run_id}/cancel", status_code=204)

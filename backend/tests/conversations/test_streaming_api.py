@@ -218,6 +218,42 @@ def test_cancel_stops_model_wait_and_records_cancelled_run(client, conversation,
     assert history["items"][-1]["content"].startswith("已写半章")
 
 
+def test_steer_run_pauses_old_tool_and_delivers_new_instruction(client, conversation, allow_echo, monkeypatch):
+    from app.services.agents.chat_control import pending
+
+    started = Queue()
+
+    class SteeringProvider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            if messages[-1]["content"].endswith("只列清单"):
+                yield TextDelta(text="已调整")
+                yield StreamDone(reply=ModelReply(text="已调整"))
+                return
+            started.put(run_id_var.get())
+            async with asyncio.timeout(4):
+                while run_id_var.get() not in pending:
+                    await asyncio.sleep(0.01)
+            yield StreamDone(reply=ModelReply(
+                text="", tool_calls=(ToolCall(id="old", name="echo", arguments={"text":"old"}),)
+            ))
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", SteeringProvider)
+    cid = conversation["id"]
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        response = executor.submit(stream_events, client, cid)
+        run_id = started.get(timeout=5)
+        path = f"/api/v1/conversations/{cid}/runs/{run_id}/steer"
+        assert client.post(path, json={"text":" "}).status_code == 422
+        result = client.post(path, json={"text":"只列清单"})
+        assert result.status_code == 204, result.text
+        events = response.result(timeout=5)
+    assert any(e.get("error_code") == "user_steering" for e in events)
+    assert events[-1]["assistant_message"]["content"] == "已调整"
+    assert "只列清单" in events[-1]["user_message"]["content"]
+    assert client.post(path, json={"text":"迟到"}).status_code == 404
+    assert run_id not in pending
+
+
 def test_stream_requires_authentication(client, conversation):
     from fastapi.testclient import TestClient
 

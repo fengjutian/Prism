@@ -63,6 +63,7 @@ from app.services.agents.agent_runtime import (
     max_iterations_message,
 )
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
+from app.services.agents.chat_control import WorkCheck, accept_steering, pending
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.run_checkpoint import pause_for_approval
 from app.services.agents.run_context import run_context_breakdown, trim_context
@@ -133,6 +134,9 @@ class _ModelPort:
         names = [spec["function"]["name"] for spec in tools or []]
         messages = directory_messages(self._db, state.agent.id, messages, names)
         messages = plan.guide(messages, names)
+        work = self._ctx.data.setdefault("work_check", WorkCheck())
+        if work.outstanding:
+            messages[0]["content"] += "\n" + work.instruction()
         deferred = {spec["function"]["name"] for spec in state.deferred_specs}
         state.recorder.event(
             "model.request",
@@ -156,7 +160,7 @@ class _ModelPort:
         reply = ModelReply()
         reviewer = reviewer_for(state.agent.id)
         fallback = plan.phase == "fallback"
-        buffer_output = self._check_output or bool(reviewer) or fallback
+        buffer_output = self._check_output or bool(reviewer) or fallback or work.outstanding
         buffered: list[str] = []
         buffered_reasoning: list[str] = []
         with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
@@ -181,6 +185,20 @@ class _ModelPort:
                         yield ModelReasoningDelta(event.text)
                 elif isinstance(event, StreamDone):
                     reply = event.reply
+                    if not reply.tool_calls and work.conflicts(reply.text):
+                        buffered.clear()
+                        buffered_reasoning.clear()
+                        state.recorder.event("run.self_check", iteration=turn, pending_steps=work.open_steps,
+                                             failed_checks=len(work.failed_checks))
+                        if not work.corrected and not fallback and turn < runtime_config.get_setting("max_tool_iterations"):
+                            work.corrected = True
+                            self._ctx.data["correcting"] = True
+                            accumulate_usage(state, reply)
+                            state.estimated_tokens += estimate_tokens(messages)
+                            yield ModelDone(_to_harness_reply(replace(reply,text="")))
+                            continue
+                        reply = replace(reply,text=f"未能确认全部完成。计划未完成 {work.open_steps} 项，尚未通过的检查 {len(work.failed_checks)} 项。")
+                        buffered.append(reply.text)
                     if fallback:
                         # A text-only final turn cannot carry out promised follow-up work.
                         progress = re.search(
@@ -303,22 +321,37 @@ class _Hooks(Hooks):
 
     async def prepare_request(self, ctx: RunContext) -> None:
         # 流式与非流式共用这一个钩子：不会再出现「只有一条路径记得裁剪」。
+        accept_steering(ctx, self._state)
         trim_context(self._state)
+        ctx.data.setdefault("work_check", WorkCheck())
         plan = ctx.data.setdefault("plan", CapabilityPlan())
         ctx.data["capabilities"] = plan.snapshot(ctx.tools)
 
     async def before_tool_call(self, ctx: RunContext, call: HarnessToolCall) -> HarnessOutcome | None:
         plan = ctx.data["plan"]
-        if not plan.replan_turn or call.name not in DISCOVERY:
+        work = ctx.data["work_check"]
+        if ctx.run_id in pending:
+            reason = "user_steering"
+            message = "用户已补充要求，旧计划中的本次操作未执行。请按更新后的要求重新规划。"
+        elif work.blocked_reason(call):
+            reason = "repeated_failure"
+            message = "相同参数已失败三次，本次未执行。请核实失败原因并更换方案，不能绕过权限。"
+            if work.blocked >= 2:
+                plan.phase = "fallback"
+                plan.reason = reason
+        elif plan.replan_turn and call.name in DISCOVERY:
+            reason = "capability_exhausted"
+            message = "本次能力探测已结束，请使用已提供的工具或直接交付可行部分。"
+        else:
             return None
         raw = ToolCallOutcome(
             invocation_id="",
             tool_name=call.name,
             status="error",
             allowed=False,
-            reason="capability_exhausted",
-            error_code="capability_exhausted",
-            error_message="本次能力探测已结束，请使用已提供的工具或直接交付可行部分。",
+            reason=reason,
+            error_code=reason,
+            error_message=message,
         )
         return HarnessOutcome(
             status=raw.status,
@@ -330,8 +363,15 @@ class _Hooks(Hooks):
     async def after_tool_call(
         self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome
     ) -> HarnessOutcome:
-        ctx.data["plan"].observe(ctx.turn, call.name, outcome)
+        ctx.data["work_check"].record(call, outcome)
+        if outcome.error_code not in {"user_steering","repeated_failure"}:
+            ctx.data["plan"].observe(ctx.turn, call.name, outcome)
         return outcome
+
+    async def finish_turn(self, ctx: RunContext, reply: Reply) -> str:
+        if ctx.data.pop("correcting", False) or ctx.run_id in pending:
+            return "continue"
+        return "end"
 
     def budget_exhausted(self, ctx: RunContext) -> BudgetInfo | None:
         state = self._state
@@ -413,7 +453,7 @@ class _Hooks(Hooks):
         )
         # 只缓存「本轮无工具调用、回答来自模型」的确定性结果。
         # `_finish` 已经提交；缓存写失败不该影响这次已经成功的运行。
-        if result.tool_calls == 0 and self._runtime._cache_eligible(self._db, self._state):
+        if not ctx.data.get("steered") and result.tool_calls == 0 and self._runtime._cache_eligible(self._db, self._state):
             try:
                 semantic_cache.store(
                     self._db,

@@ -421,10 +421,12 @@ def preview(name, arguments, owner, grant_key):
 
 
 async def run_script(arguments, grant_key):
-    import json
-
     files = snapshot(arguments["files"], grant_key)
-    script = arguments["script"]
+    return await run_snapshot(files, arguments["script"])
+
+
+async def run_snapshot(files: dict[str, bytes], script: str):
+    import json
     if script not in {"build", "check", "test"}:
         raise invalid("不支持的脚本")
     try:

@@ -74,6 +74,16 @@ class CapabilityPlan:
         )
         if SEARCH in names:
             hint += "缺少能力时先用 tool_search 按任务检索延迟加载的工具。"
+        if "write_todos" in names:
+            hint += ("多步骤任务先用 write_todos 建立可核验的完整计划，每次只推进一个进行中步骤。"
+                     "完成步骤、失败或收到补充要求后更新清单，保留已完成工作，最终核对每个交付项。简单问答跳过计划。")
+        if "ask_user_question" in names:
+            hint += ("仅在缺失信息会影响执行结果且无法自行核实时，先调用 ask_user_question。"
+                     "将相关问题一次问清，提供具体可选项，收到答案前不执行有歧义的操作。不要重复已回答的问题。")
+        elif names:
+            hint += "关键信息不明确时先向用户简短提问，不要猜测执行。"
+        if names:
+            hint += "交付前逐项核对最新要求、实际工具结果与验证记录。可安全补齐的先补齐，明确区分已验证、未验证和受阻项。"
         if self.phase == "replan":
             hint += "能力探测已结束。重新规划，使用现有授权能力完成可行部分，不得绕过拒绝或扩大操作范围。"
         if self.phase == "fallback" or not names:

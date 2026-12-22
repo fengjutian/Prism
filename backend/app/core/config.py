@@ -794,6 +794,7 @@ class Settings(BaseSettings):
     # 存储后端名：local（默认，行为与抽象化之前逐字节一致）
     # 或启动时注册过的其它实现。协议见 app/services/storage/base.py。
     storage_backend: str = "local"
+    workspace_database_url: str = Field(default="", repr=False)
     # ---- 远端存储后端（WebDAV）----
     # URL 与凭据**只来自运维环境变量**，没有任何 API 能写入——与上游连接串、
     # MCP 的 command 同一信任级别。留空则 WebDAV 后端不可用。

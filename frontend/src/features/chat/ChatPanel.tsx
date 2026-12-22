@@ -50,6 +50,7 @@ import {revokeWorkDirectory} from "./revokeWorkDirectory";
 import {ToolPreflight} from "./ToolPreflight";
 import {AgentOverview} from "./AgentOverview";
 import {ResumeWork} from "./ResumeWork";
+import {RunControls} from "./RunControls";
 import {ConversationActivity} from "./ConversationActivity";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
@@ -854,6 +855,7 @@ export function ChatPanel({
                   </div>
                 )}
             </ChatMessages>
+            <RunControls key={conversation.id} id={conversation.id} tools={toolResults}/>
             <ConversationApprovals
               key={conversation.id}
               conversationId={conversation.id}

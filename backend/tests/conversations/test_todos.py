@@ -52,6 +52,30 @@ def test_write_todos_persists_to_conversation(client, conversation, write_todos_
         assert row.todos[0]["status"] == "in_progress"
 
 
+def test_unfinished_plan_gets_one_correction_before_delivery(client, conversation, write_todos_registered, monkeypatch):
+    from app.services.model_providers.model_gateway import TextDelta, ToolCall
+
+    calls = []
+
+    class PlanProvider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            calls.append(messages[0]["content"])
+            if len(calls) == 1:
+                yield StreamDone(reply=ModelReply(text="",tool_calls=(ToolCall(
+                    id="t",name="write_todos",arguments={"todos":[{"content":"核对","status":"pending"}]}
+                ),)))
+                return
+            yield TextDelta(text="全部完成")
+            yield StreamDone(reply=ModelReply(text="全部完成"))
+
+    monkeypatch.setattr(agent_runtime_module,"get_model_provider",PlanProvider)
+    result = client.post(f"/api/v1/conversations/{conversation['id']}/messages",json={"content":"执行并核对"})
+    assert result.status_code == 200, result.text
+    assert len(calls) == 3
+    assert "运行自检" in calls[-1]
+    assert "未能确认" in result.text
+
+
 def test_normalize_drops_bad_entries():
     todos = normalize_todos(
         [
