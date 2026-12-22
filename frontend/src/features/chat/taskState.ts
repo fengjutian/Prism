@@ -143,6 +143,27 @@ export function parseCriteria(text: string) {
     .slice(0, 20)
     .map((label) => ({label, passed: false}));
 }
+export function assessmentFor(messages: Pick<Message, "role" | "content">[], criteria: {label: string}[]) {
+  const rows = new Map<number, string>();
+  if (!criteria.length) return rows;
+  const suffix = "验收标准（逐项验证并提供依据）\n" + criteria.map((c) => "- " + c.label).join("\n");
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role !== "user" || !messages[i].content.endsWith(suffix)) continue;
+    const reply = messages[i + 1];
+    if (reply?.role === "assistant") {
+      for (const match of reply.content.matchAll(
+        /^\s*验收\s*(\d{1,2})[：:]\s*(通过|未通过|待确认)[，,、：: \t]+([^\n]+)/gm,
+      )) {
+        const index = Number(match[1]) - 1;
+        if (index >= 0 && index < criteria.length && match[3].trim())
+          rows.set(index, match[2] + " · " + match[3].trim());
+      }
+    }
+    break;
+  }
+  return rows;
+}
+
 export function prepareTask(id: string, text: string) {
   const d = deskFor(id);
   if (!d.criteriaDraft.trim()) return text;

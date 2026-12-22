@@ -20,6 +20,7 @@ import {
 import "./chat-tools.css";
 import {RunCenter} from "./RunCenter";
 import {TaskLibrary} from "./TaskLibrary";
+import {assessmentFor} from "./taskState";
 
 export function RunWatch({runId}: {runId: string}) {
   const en = usePreferences().language === "en";
@@ -330,6 +331,7 @@ export function ChatTools({
   const queue = desk.queue;
   const criteria = desk.criteria;
   const summary = criteria.filter((c) => c.passed).length;
+  const assessments = page === "criteria" ? assessmentFor(messages, criteria) : new Map<number, string>();
   return (
     <>
       <QuoteSelection id={id} en={en} />
@@ -635,7 +637,16 @@ export function ChatTools({
               )}
               {criteria.map((c, i) => (
                 <div className="chat-tools-row" key={c.label}>
-                  {c.label}
+                  <div>
+                    {c.label}
+                    {assessments.has(i) && (
+                      <div>
+                        <small>
+                          {en ? "Model report" : "模型自评"} · {assessments.get(i)}
+                        </small>
+                      </div>
+                    )}
+                  </div>
                   <Button
                     size="small"
                     aria-pressed={c.passed}
