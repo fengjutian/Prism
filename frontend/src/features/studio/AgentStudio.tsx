@@ -502,7 +502,7 @@ export function AgentStudio() {
     setSaving(true);
     try {
       if (!(await prepareDirectoryAccess(selected.id, selected.local_directory_access, draft.local_directory_access))) {
-        setFormError(t("已取消选择工作目录，配置未保存。"));
+        setFormError(t("工作目录不可用，配置未保存。"));
         return false;
       }
       const saved = await api.updateAgent(selected.id, {
@@ -1104,7 +1104,7 @@ export function AgentStudio() {
                   label={t("本地目录权限")}
                   extra={
                     <small className="muted">
-                      {t("适用于桌面内置服务。授予或更改读写权限时，点击保存后请选择工作目录。")}
+                      {t("适用于桌面内置服务。未指定工作目录时，默认使用 .prism。")}
                     </small>
                   }
                 >

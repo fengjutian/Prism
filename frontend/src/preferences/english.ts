@@ -1501,10 +1501,10 @@ export const english = new Map<string, string>([
   ["禁止访问", "No access"],
   ["允许新建和修改", "Allow creating and editing"],
   [
-    "适用于桌面内置服务。授予或更改读写权限时，点击保存后请选择工作目录。",
-    "For the embedded desktop service. When granting or changing access, choose a working folder after clicking Save.",
+    "适用于桌面内置服务。未指定工作目录时，默认使用 .prism。",
+    "The embedded desktop service uses .prism when no working folder is set.",
   ],
-  ["已取消选择工作目录，配置未保存。", "Folder selection canceled. Changes were not saved."],
+  ["工作目录不可用，配置未保存。", "Working folder unavailable. Changes were not saved."],
   [
     "选择一个文件夹，用来存放文件、代码和资料。目录路径仅保存在当前设备。",
     "Choose a folder for files, code, and reference material. The path is saved on this device.",

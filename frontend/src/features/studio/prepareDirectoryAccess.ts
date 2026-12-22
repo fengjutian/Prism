@@ -7,6 +7,6 @@ export async function prepareDirectoryAccess(
 ) {
   if (next === "deny" || current === next || !isTauri()) return true;
   const {invoke} = await import("@tauri-apps/api/core");
-  const path = await invoke<string | null>("choose_agent_work_directory", {agentId});
+  const path = await invoke<string>("ensure_agent_work_directory", {agentId});
   return Boolean(path);
 }

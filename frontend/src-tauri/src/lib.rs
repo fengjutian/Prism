@@ -356,6 +356,15 @@ fn artifact_directory(app: &tauri::AppHandle) -> Result<String, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.to_string()),
     }
+    let path = default_prism_directory(app)?;
+    if let Some(config) = file.parent() {
+        std::fs::create_dir_all(config).map_err(|error| error.to_string())?;
+    }
+    std::fs::write(file, &path).map_err(|error| error.to_string())?;
+    Ok(path)
+}
+
+fn default_prism_directory(app: &tauri::AppHandle) -> Result<String, String> {
     let home = || {
         app.path()
             .home_dir()
@@ -379,15 +388,10 @@ fn artifact_directory(app: &tauri::AppHandle) -> Result<String, String> {
         prepare_default_directory(&path).map_err(|error| error.to_string())?;
         path
     };
-    let path = default
+    default
         .into_os_string()
         .into_string()
-        .map_err(|_| "Invalid folder path")?;
-    if let Some(config) = file.parent() {
-        std::fs::create_dir_all(config).map_err(|error| error.to_string())?;
-    }
-    std::fs::write(file, &path).map_err(|error| error.to_string())?;
-    Ok(path)
+        .map_err(|_| "Invalid folder path".to_string())
 }
 
 #[tauri::command]
@@ -475,6 +479,18 @@ fn get_agent_work_directory(
     agent_id: String,
 ) -> Result<Option<String>, String> {
     Ok(agent_directories(&app)?.remove(&agent_id))
+}
+
+#[tauri::command]
+fn ensure_agent_work_directory(app: tauri::AppHandle, agent_id: String) -> Result<String, String> {
+    let mut directories = agent_directories(&app)?;
+    if let Some(path) = directories.get(&agent_id) {
+        return Ok(path.clone());
+    }
+    let path = default_prism_directory(&app)?;
+    directories.insert(agent_id, path.clone());
+    save_agent_directories(&app, &directories)?;
+    Ok(path)
 }
 
 #[tauri::command]
@@ -593,6 +609,7 @@ pub fn run() {
             choose_artifact_directory,
             open_artifact_directory,
             get_agent_work_directory,
+            ensure_agent_work_directory,
             choose_agent_work_directory,
             remove_agent_work_directory,
             choose_knowledge_directory,
