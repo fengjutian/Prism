@@ -334,8 +334,14 @@ describe("chat store", () => {
     expect(useChat.getState().runningAgentIds).toEqual(["a1"]);
     expect(useChat.getState().busy).toBe(true);
     expect(useChat.getState().messages).toEqual([]);
+    streams.get(conversation.id)?.handlers.onCompleted?.({
+      run_id: "run-c1",
+      user_message: userMessage,
+      assistant_message: assistantMessage,
+    });
     streams.get(conversation.id)?.finish();
     expect(await first).toBe(true);
+    expect(useChat.getState().messages).toEqual([userMessage, assistantMessage]);
     expect(useChat.getState().runningAgentIds).toEqual([]);
   });
 

@@ -27,12 +27,13 @@ async function inspect(id: string) {
       calls?.items
         .slice()
         .reverse()
-        .map(({tool_name, status, error_code}) => ({
+        .map(({id, tool_name, status, error_code}) => ({
+          id,
           tool: tool_name,
           status,
           error: error_code,
         })) ?? [],
-    incomplete: !calls || calls.total > calls.items.length,
+    incomplete: !calls || Math.max(run.tool_calls, calls.total) > calls.items.length,
     conflict: files.files.some((f) => f.conflict && !f.rewound),
     files: files.files.map(
       (f) => `${f.path}（${f.rewound ? "已撤回" : f.conflict ? "有变更或无法读取" : "与检查点一致"}）`,
@@ -108,8 +109,8 @@ export function ResumeWork({
               {data.conflict && <p>{t("文件有变更，请先核对")}</p>}
               {data.incomplete && <p>{t("工具记录不完整")}</p>}
               <ol>
-                {data.steps.map((step, i) => (
-                  <li key={`${step.tool}-${i}`}>
+                {data.steps.map((step) => (
+                  <li key={step.id}>
                     {step.tool} · {step.status} {step.error}
                   </li>
                 ))}

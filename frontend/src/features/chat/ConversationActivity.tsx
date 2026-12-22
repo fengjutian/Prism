@@ -1,7 +1,7 @@
-import {Button, Drawer, Popconfirm, Tag} from "@prism/ui";
+import {Button, Drawer, Tag} from "@prism/ui";
 import {Activity} from "lucide-react";
 import {useEffect, useMemo, useState} from "react";
-import {api} from "../../api";
+import {api, request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import type {ToolResultEntry} from "../../types";
@@ -12,6 +12,7 @@ type Snapshot = {
   message_count: number;
   summary_message_count: number;
   run?: {
+    run_id: string;
     status: string;
     duration_ms: number | null;
     prompt_tokens: number | null;
@@ -19,6 +20,86 @@ type Snapshot = {
     error_code?: string;
   };
 };
+
+type Facts = {artifacts: {id: string; path: string}[]; images_attached: number; images_skipped: number};
+type Check = {tool: string; status: string; ok?: boolean; matched?: boolean};
+
+function Delivery({runId, en}: {runId: string; en: boolean}) {
+  const [facts, setFacts] = useState<Facts | null>();
+  const [checks, setChecks] = useState<Check[] | null>();
+  useEffect(() => {
+    let active = true;
+    const base = `/runs/${encodeURIComponent(runId)}`;
+    void request<Facts>(`${base}/delivery-facts`)
+      .then((value) => {
+        if (active) setFacts(value);
+      })
+      .catch(() => {
+        if (active) setFacts(null);
+      });
+    void request<{items: Check[]}>(`${base}/preview-checks`)
+      .then((value) => {
+        if (active) setChecks(value.items);
+      })
+      .catch(() => {
+        if (active) setChecks(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [runId]);
+  const failed =
+    checks?.filter(
+      (c) => c.ok === false || c.matched === false || ["failed", "denied", "error"].includes(c.status),
+    ) ?? [];
+  const passed =
+    checks?.filter(
+      (c) => c.status === "succeeded" && !failed.includes(c) && (c.ok === true || c.matched === true),
+    ) ?? [];
+  return (
+    <>
+      {facts && (
+        <div>
+          {en ? "Artifacts" : "交付产物"} · {facts.artifacts.length}
+          {facts.artifacts.length > 0 && (
+            <ul>
+              {facts.artifacts.map((a) => (
+                <li key={a.id}>{a.path}</li>
+              ))}
+            </ul>
+          )}
+          {facts.images_attached + facts.images_skipped > 0 && (
+            <div>
+              {en ? "Images sent to model" : "已送入模型的图片"} {facts.images_attached} ·{" "}
+              {en ? "Skipped" : "跳过"} {facts.images_skipped}
+            </div>
+          )}
+        </div>
+      )}
+      {checks && (
+        <div>
+          {en ? "Preview checks" : "预览检查"} ·{" "}
+          {checks.length === 0 ? (
+            en ? (
+              "No records"
+            ) : (
+              "暂无记录"
+            )
+          ) : (
+            <>
+              {en ? "Passed" : "通过"} {passed.length} · {en ? "Failed" : "未通过"} {failed.length} ·{" "}
+              {en ? "Inconclusive" : "未判定"} {checks.length - passed.length - failed.length}
+              {failed.length > 0 && <p>{[...new Set(failed.map((c) => c.tool))].join(", ")}</p>}
+            </>
+          )}
+        </div>
+      )}
+      {(facts === null || checks === null) && (
+        <small>{en ? "Some run records are unavailable." : "部分运行记录无法读取。"}</small>
+      )}
+    </>
+  );
+}
 
 export function ConversationActivity({
   id,
@@ -36,6 +117,7 @@ export function ConversationActivity({
   const [revision, refresh] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [commandError, setCommandError] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const messages = useChat((s) => s.messages);
   const progress = useChat((s) => s.runProgress);
   const started = useChat((s) => s.runStartedAt);
@@ -79,6 +161,7 @@ export function ConversationActivity({
     };
   }, [open, id, busy, revision]);
   async function compact() {
+    setConfirming(false);
     setCommandError(false);
     if (!findSlashCommand("compact")) await loadSlashCatalog();
     const spec = findSlashCommand("compact");
@@ -107,7 +190,15 @@ export function ConversationActivity({
       >
         {busy && progress ? (en ? "Turn " : "第 ") + progress.turn + (en ? "" : " 轮") : null}
       </Button>
-      <Drawer open={open} title={title} placement="right" onClose={() => setOpen(false)}>
+      <Drawer
+        open={open}
+        title={title}
+        placement="right"
+        onClose={() => {
+          setConfirming(false);
+          setOpen(false);
+        }}
+      >
         <section style={{display: "grid", gap: 12, overflowWrap: "anywhere"}}>
           <strong>{en ? "Context" : "上下文"}</strong>
           <div>
@@ -126,19 +217,31 @@ export function ConversationActivity({
               {en ? "Reload status" : "重新读取状态"}
             </Button>
           )}
-          <Popconfirm
-            title={en ? "Summarize older messages?" : "压缩较早的消息？"}
-            description={
-              en
-                ? "May call the model once. Original messages are retained."
-                : "可能调用一次模型，原始消息会保留。"
-            }
-            onConfirm={() => void compact()}
-          >
-            <Button disabled={disabled || busy || !messages.length}>
+          {confirming ? (
+            <>
+              <small>
+                {en
+                  ? "May call the model once. Original messages are retained."
+                  : "可能调用一次模型，原始消息会保留。"}
+              </small>
+              <div>
+                <Button
+                  type="primary"
+                  disabled={disabled || busy || !messages.length}
+                  onClick={() => void compact()}
+                >
+                  {en ? "Confirm compaction" : "确认压缩"}
+                </Button>
+                <Button type="text" onClick={() => setConfirming(false)}>
+                  {en ? "Cancel" : "取消"}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Button disabled={disabled || busy || !messages.length} onClick={() => setConfirming(true)}>
               {en ? "Compact context" : "压缩上下文"}
             </Button>
-          </Popconfirm>
+          )}
           {commandError && <small role="alert">{en ? "Command unavailable" : "压缩命令不可用"}</small>}
           <strong>{busy ? (en ? "Live progress" : "实时进度") : en ? "Latest run" : "最近运行"}</strong>
           {busy && started && (
@@ -158,12 +261,13 @@ export function ConversationActivity({
             <>
               <div>
                 {run.status} {run.error_code}{" "}
-                {run.duration_ms != null && " · " + (run.duration_ms / 1000).toFixed(1) + "s"}
+                {run.duration_ms != null && ` · ${(run.duration_ms / 1000).toFixed(1)}s`}
               </div>
               <div>
                 {en ? "Reported tokens · input" : "已上报 Token · 输入"} {run.prompt_tokens ?? "—"} /{" "}
                 {en ? "output" : "输出"} {run.completion_tokens ?? "—"}
               </div>
+              {run.run_id && <Delivery key={run.run_id} runId={run.run_id} en={en} />}
             </>
           )}
           {interrupted && <div>{interrupted.message}</div>}
@@ -175,7 +279,8 @@ export function ConversationActivity({
               </div>
               <ol style={{margin: 0, paddingInlineStart: 24, maxHeight: "32vh", overflowY: "auto"}}>
                 {tools.map((tool, i) => (
-                  <li key={tool.completedAt + "-" + i}>
+                  // biome-ignore lint/suspicious/noArrayIndexKey: append-only events may share a timestamp
+                  <li key={`${tool.completedAt}-${i}`}>
                     {tool.tool}{" "}
                     <Tag
                       color={
