@@ -64,7 +64,7 @@ from app.services.agents.agent_runtime import (
 )
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.chat_control import WorkCheck, accept_steering, pending, signature
-from app.services.agents.delivery_checks import delivery_report, needs_repair, next_check
+from app.services.agents.delivery_checks import complete_plan, delivery_report, needs_repair, next_check
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.run_checkpoint import pause_for_approval
 from app.services.agents.run_context import run_context_breakdown, trim_context
@@ -170,7 +170,7 @@ class _ModelPort:
         criteria = criteria_count(state.user_message.content)
         review = bool(self._ctx.data.get("replan") or self._ctx.data.get("unverified"))
         delivery = self._ctx.data["delivery"]
-        review = review or bool(delivery["script"] and delivery["writes"])
+        review = review or bool((delivery["script"] or delivery["requested"]) and delivery["writes"])
         buffer_output = (
             self._check_output or bool(reviewer) or fallback or work.outstanding or bool(criteria) or review
         )
@@ -224,8 +224,9 @@ class _ModelPort:
                             buffered.clear()
                             buffered_reasoning.clear()
                             reply = replace(reply, text="", tool_calls=(check,))
-                        elif needs_repair(self._ctx):
-                            state.recorder.event("task.repair", iteration=turn, attempt=delivery["repairs"])
+                        elif (repair := needs_repair(self._ctx)) or complete_plan(self._ctx, state, work):
+                            if repair:
+                                state.recorder.event("task.repair", iteration=turn, attempt=delivery["repairs"])
                             buffered.clear()
                             buffered_reasoning.clear()
                             self._ctx.data["correcting"] = True
@@ -253,6 +254,9 @@ class _ModelPort:
                     missing = False
                     if criteria and not reply.tool_calls:
                         assessment = assess_criteria(reply.text, criteria)
+                        delivery["criteria_failed"] = assessment["passed"] < criteria
+                        if delivery["criteria_failed"]:
+                            state.recorder.event("task.drift", iteration=turn, reason="criteria_gap")
                         state.recorder.event("task.criteria", iteration=turn, **assessment)
                         missing = assessment["reported"] < criteria
                     if not reply.tool_calls and (

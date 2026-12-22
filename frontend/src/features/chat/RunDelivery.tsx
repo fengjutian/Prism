@@ -17,6 +17,7 @@ const reasons: Record<string, string> = {
   scope_drift: "写入可能偏离用户限制",
   project_check: "项目检查未通过",
   missing_test_evidence: "缺少测试证据",
+  criteria_gap: "验收标准未全部满足",
   tool_failure: "工具失败待核实",
   authorization: "需要授权或审批，请核对被拒操作",
   budget: "预算不足，请检查会话上限",
@@ -86,6 +87,8 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
               ? " · 可选 " + p.alternatives.join("、")
               : ""),
         ];
+      case "task.supplement":
+        return ["#" + e.seq + " 补充步骤 · " + (Array.isArray(p.steps) ? p.steps.join("、") : "复查遗漏")];
       case "task.drift":
         return [
           "#" +

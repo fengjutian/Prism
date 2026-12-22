@@ -8,7 +8,29 @@ from app.services.model_providers.model_gateway import ModelReply, ToolCall
 from app.services.tooling.workspace import actions
 from app.services.tooling.workspace.local_directory import ensure_local_directory_tool
 from tests.agents.test_agent_tool_loop import ScriptedProvider, _use
-from tests.tooling.test_workspace_actions import project as project
+from tests.tooling.test_workspace_actions import project as project  # noqa: F401
+
+
+def test_missing_step_and_permission_block():
+    events = []
+    recorder = Obj(event=lambda name, **kwargs: events.append((name, kwargs)))
+    state = Obj(run=Obj(chat_controls={}), user_message=Obj(content="开发并运行测试"), recorder=recorder)
+    ctx = Obj(data={"strategy": {"local_directory.edit": True}}, turn=2)
+    work = Obj(open_steps=0, outstanding=False)
+    checks.initialize(state, ctx, [])
+    checks.record(ctx, Obj(name="local_directory.edit"), Obj(result={}), False, recorder)
+    ctx.data["validation_passed"] = True
+    assert checks.complete_plan(ctx, state, work)
+    assert not checks.complete_plan(ctx, state, work)
+    checks.delivery_report(ctx, state, work)
+    assert "missing_test_evidence" in events[-1][1]["reasons"]
+    ctx.data["replan"] = "local_directory.read"
+    ctx.data["delivery"]["failures"]["local_directory.read"] = "authorization"
+    checks.guidance(state, ctx, ["local_directory.read_many"])
+    assert events[-1][1]["alternatives"] == []
+    ctx.data["delivery"]["failures"]["local_directory.read"] = "transient"
+    checks.guidance(state, ctx, ["local_directory.read_many"])
+    assert events[-1][1]["alternatives"] == ["local_directory.read_many"]
 
 
 def test_managed_repair():
@@ -52,7 +74,7 @@ def test_autocheck_limits_and_authorization():
 
 
 @pytest.mark.parametrize("broken", [False, True])
-def test_autocheck_gateway(client, agent, monkeypatch, project, broken):
+def test_autocheck_gateway(client, agent, monkeypatch, project, broken):  # noqa: F811
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "executor_enabled", True)

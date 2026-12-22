@@ -1338,6 +1338,11 @@ export const english = new Map<string, string>([
   ["协调者", "Supervisor"],
   ["会话托管空间", "Managed session workspace"],
   ["工作区设置与团队记忆", "Workspace settings and team memory"],
+  ["等待恢复", "Waiting to resume"],
+  [
+    "通过验收后，参与角色、交付路径和验收意见摘要将写入团队记忆。请勿填写敏感信息。",
+    "Approval saves team roles, file paths and a summary of your feedback to team memory. Omit sensitive information.",
+  ],
   ["已启用团队记忆", "Team memory enabled"],
   ["团队记忆 · 仅当前凭据和团队共享", "Team memory · Private to this credential and team"],
   [

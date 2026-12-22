@@ -529,6 +529,16 @@ def test_managed_team_delivery(client, agent, monkeypatch, tmp_path, desktop, do
             )
             assert len(builds) == 2
         host = managed.workspace_driver(db, result.json()["run_id"], agent["id"])
+        initial = asyncio.run(managed.managed_action(host, READ, {"path": "draft.md"}))
+        stale = {"path": "draft.md", "text": "旧版本覆盖", "expected_sha256": initial["sha256"]}
+        asyncio.run(managed.managed_action(driver, WRITE, {"path": "draft.md", "text": "新版本"}))
+        with pytest.raises(managed.AppError) as conflict:
+            asyncio.run(managed.managed_action(driver, WRITE, stale))
+        assert conflict.value.status_code == 409
+        current = asyncio.run(managed.managed_action(host, READ, {"path": "draft.md"}))
+        assert current["text"] == "新版本"
+        merged = {**stale, "text": "协作完成", "expected_sha256": current["sha256"]}
+        asyncio.run(managed.managed_action(driver, WRITE, merged))
         assert (
             asyncio.run(managed.managed_action(host, READ, {"path": "report.bin", "encoding": "base64"}))["text"]
             == "/wA="

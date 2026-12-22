@@ -54,12 +54,16 @@ def initialize(state, ctx, names):
         "writes": 0,
         "requested": bool(re.search(r"运行测试|跑测试|执行测试|运行构建|run (?:the )?tests", text, re.I)),
     }
-    if script or data.get("profile", {}).get("complexity") == "complex":
+    if (
+        script
+        or data.get("profile", {}).get("intent") in {"code", "action"}
+        or data.get("profile", {}).get("complexity") == "complex"
+    ):
         state.recorder.event(
             "task.preflight",
             iteration=ctx.turn,
-            read="local_directory.read" in names,
-            write=bool(WRITES.intersection(names)),
+            read=bool({"local_directory.read", "workspace.managed_read"}.intersection(names)),
+            write=bool((WRITES | {"workspace.managed_write", "workspace.managed_edit"}).intersection(names)),
             script=script,
             script_available=data["delivery"]["tool"] in names,
             file_count=len(files),
@@ -79,6 +83,10 @@ def guidance(state, ctx, names):
         )
     if d["restricted"]:
         tips.append("用户限制了修改或执行。先遵守限制，若任务需要变更请先澄清。")
+    if d.get("gaps"):
+        tips.append(
+            "补齐尚未落实的步骤：" + "、".join(d["gaps"]) + "。先更新未完成的计划，不能执行时明确说明原因。"
+        )
     failed = data.get("replan")
     if failed:
         reason = d["failures"].get(failed, "unknown")
@@ -116,12 +124,30 @@ def record(ctx, call, outcome, bad, recorder):
     else:
         d["failures"].pop(call.name, None)
     if call.name in WRITES | {"workspace.managed_write", "workspace.managed_edit"} and not bad:
+        ctx.data.pop("validation_passed", None)
+        d["test_evidence"] = False
         if call.name.startswith("workspace.managed_") and d["script"] and not d["checks"]:
             d["tool"] = MANAGED
         d["writes"] += 1
         d["dirty"] = True
         if d["restricted"]:
             recorder.event("task.drift", iteration=ctx.turn, reason="write_despite_restriction")
+    if call.name in {SCRIPT, MANAGED, "workspace.smoke_test", "shell.exec"}:
+        d["test_evidence"] = not bad and (
+            (call.name == "workspace.smoke_test" and result.get("ok") is True)
+            or (
+                result.get("exit_code") == 0
+                and result.get("status", "succeeded") == "succeeded"
+                and (
+                    call.name != "shell.exec"
+                    or re.search(
+                        r"\b(?:pytest|test|check|build|vitest|jest)\b",
+                        str(getattr(call, "arguments", {}).get("command", "")),
+                    )
+                    is not None
+                )
+            )
+        )
     if (
         call.name == MANAGED
         and not d["script"]
@@ -173,11 +199,38 @@ def needs_repair(ctx):
     return True
 
 
+def complete_plan(ctx, state, work):
+    """Request one additional planning turn for actionable gaps, never replay a write."""
+    d = ctx.data["delivery"]
+    if d.get("supplemented") or d["restricted"] or not d["writes"] or d["result"] in {"failed", "blocked"}:
+        return False
+    if any(reason in {"authorization", "budget"} for reason in d["failures"].values()):
+        return False
+    gaps = []
+    if work.open_steps:
+        gaps.append("复查并处理未完成的待办")
+    if d["requested"] and not d["result"] and not d.get("test_evidence"):
+        gaps.append("执行用户要求的测试并提供结果")
+    if not gaps:
+        return False
+    d.update(supplemented=True, gaps=gaps)
+    state.recorder.event("task.supplement", iteration=ctx.turn, steps=gaps)
+    return True
+
+
 def delivery_report(ctx, state, work):
     d = ctx.data.get("delivery")
-    if not d or not (d["script"] or ctx.data.get("strategy") or ctx.data.get("planned")):
+    if not d or not (
+        d["script"]
+        or d.get("criteria_failed")
+        or d["requested"]
+        or ctx.data.get("strategy")
+        or ctx.data.get("planned")
+    ):
         return
     reasons = []
+    if d.get("criteria_failed"):
+        reasons.append("criteria_gap")
     if work and work.outstanding:
         reasons.append("unfinished_steps")
     if ctx.data.get("unverified"):
@@ -186,7 +239,7 @@ def delivery_report(ctx, state, work):
         reasons.append("scope_drift")
     if d["script"] and d["writes"] and (d["dirty"] or d["result"] != "passed"):
         reasons.append("project_check")
-    if d["requested"] and not d["result"] and not ctx.data.get("validation_passed"):
+    if d["requested"] and not d["result"] and not d.get("test_evidence"):
         reasons.append("missing_test_evidence")
     if d["failures"]:
         reasons.append("tool_failure")

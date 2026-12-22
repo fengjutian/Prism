@@ -442,6 +442,9 @@ export function TeamBoard({
             )}
             {board.status === "succeeded" && board.answer && !board.review && !locked && (
               <>
+                <small>
+                  {t("通过验收后，参与角色、交付路径和验收意见摘要将写入团队记忆。请勿填写敏感信息。")}
+                </small>
                 <Input.TextArea
                   rows={2}
                   maxLength={2000}
