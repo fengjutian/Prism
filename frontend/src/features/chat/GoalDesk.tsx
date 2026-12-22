@@ -60,7 +60,16 @@ export function GoalDesk({
   const storage = jobsKey(owner, id);
   const [jobs, setJobs] = useState<Job[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem(storage) ?? "[]");
+      const rows = JSON.parse(localStorage.getItem(storage) ?? "[]");
+      return Array.isArray(rows)
+        ? rows.filter(
+            (j) =>
+              typeof j?.id === "string" &&
+              typeof j.goal === "string" &&
+              Array.isArray(j.names) &&
+              j.names.every((s: unknown) => typeof s === "string"),
+          )
+        : [];
     } catch {
       return [];
     }
@@ -134,6 +143,7 @@ export function GoalDesk({
     });
     const run = await api.runWorkflow(flow.id, packet.input);
     const updated = [{id: run.id, mode, names: packet.names, goal}, ...jobs];
+    allow(false);
     setJobs(updated);
     select(0);
     try {
@@ -145,6 +155,7 @@ export function GoalDesk({
   const active = detail?.id === job?.id ? detail : null;
   const done = active?.status === "succeeded";
   const output = job && (active?.node_outputs?.["s" + job.names.length] as {text?: string} | undefined);
+  const verdict = output?.text?.match(/目标判定[：:]\s*(部分达标|达标|阻塞)/)?.[1];
   const suggestions = goal
     .split(/[\n；;]|然后|最后/)
     .map((s) => s.trim())
@@ -319,6 +330,7 @@ export function GoalDesk({
           </div>
           {pollError && <small role="alert">{pollError}</small>}
           {active?.error_message && <small role="alert">{active.error_message}</small>}
+          {done && <strong>目标复核 · {verdict ?? "模型未提供明确判定，请人工验收"}</strong>}
           {active && job.mode !== "目标" && <Evidence outputs={active.node_outputs} />}
           {job.names.map((title, i) => {
             const node = "s" + (i + 1);

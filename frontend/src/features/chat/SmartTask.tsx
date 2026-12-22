@@ -1,10 +1,25 @@
-import {Button, Input, Popconfirm} from "@prism/ui";
+import {Button, Input} from "@prism/ui";
 import {useState} from "react";
 import {api} from "../../api";
 import {CanvasEdit, type Fragment} from "./CanvasEdit";
 import {useChat} from "../../stores/chat";
 import {useWorkspace} from "../../stores/workspace";
 import type {Agent, Conversation, Message} from "../../types";
+
+export function nextSteps(text: string) {
+  const options: string[][] = [];
+  if (/未完成|失败|报错|阻塞|error|failed/i.test(text))
+    options.push(["排查阻塞", "列出上一步失败的原因、已生效操作和安全的恢复步骤，先不要重复执行。"]);
+  if (/\x60\x60\x60|代码|函数|测试/.test(text))
+    options.push(["补充测试", "针对上面的实现给出边界用例、测试代码和预期结果。"]);
+  if (/https?:|数据|调研|报告|来源/.test(text))
+    options.push(["复核证据", "逐项核对关键断言与原始来源，区分已验证、冲突和证据不足。"]);
+  options.push(
+    ["检查遗漏", "对照最初需求逐项核对上面的结果，列出遗漏和下一步。"],
+    ["整理行动项", "将上面的建议整理成有依赖顺序和验收标准的行动清单。"],
+  );
+  return options.slice(0, 2);
+}
 
 const intents = [
   [
@@ -80,6 +95,28 @@ export function SmartTask({
   const answer = messages.at(-1);
   const plan =
     mode === "plan" && answer?.role === "assistant" && answer.content.trim() && !input.trim() ? answer : null;
+  if (!plan && conversation && !input.trim() && answer?.role === "assistant" && answer.content.trim()) {
+    const options = nextSteps(answer.content);
+    return (
+      <div className="smart-task">
+        <small>下一步</small>
+        {options.map(([label, prompt]) => (
+          <Button
+            key={label}
+            size="small"
+            variant="text"
+            disabled={disabled}
+            onClick={() => {
+              const state = useChat.getState();
+              if (!state.input && state.conversation?.id === conversation.id) state.setInput(prompt);
+            }}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+    );
+  }
   if (!plan && (!input.trim() || input.startsWith("/"))) return null;
   const {label, depth, expert, model} = routeDraft(input, agents, models, active);
   async function move(target: Agent) {
@@ -220,6 +257,7 @@ export function ChatCanvas({
   }
   const text = draft ?? latest;
   const [copy, setCopy] = useState("");
+  const [clearing, confirmClear] = useState(false);
   return (
     <aside className="chat-canvas" aria-label="对话画布">
       <div className="smart-task">
@@ -248,11 +286,28 @@ export function ChatCanvas({
         }}
       />
       <CanvasEdit text={text} part={part} agent={agent} apply={save} />
-      {draft !== null && (
-        <Popconfirm title="清除画布编辑并重新跟随最新回答？" onConfirm={() => save(null)}>
-          <Button size="small">恢复跟随</Button>
-        </Popconfirm>
-      )}
+      {draft !== null &&
+        (clearing ? (
+          <div className="smart-task">
+            <small>清除画布编辑？</small>
+            <Button
+              size="small"
+              onClick={() => {
+                save(null);
+                confirmClear(false);
+              }}
+            >
+              确认恢复
+            </Button>
+            <Button size="small" onClick={() => confirmClear(false)}>
+              取消
+            </Button>
+          </div>
+        ) : (
+          <Button size="small" onClick={() => confirmClear(true)}>
+            恢复跟随
+          </Button>
+        ))}
       <div className="smart-task">
         <Button
           size="small"

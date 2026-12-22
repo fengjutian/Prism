@@ -522,32 +522,40 @@ def test_denied_tool_fails_the_node(client, agent, echo_tool):
     assert "echo" in detail["error_message"]
 
 
-def test_readonly_goal_replays_only_failed_agent(client,agent,monkeypatch):
-    from app.services.model_providers.model_gateway import StreamDone
+def test_readonly_goal_replays_only_failed_agent(client, agent, monkeypatch):
     from app.db.session import SessionLocal
     from app.models.entities import Conversation
-    calls=[]
+    from app.services.model_providers.model_gateway import StreamDone
+
+    calls = []
+
     class Provider:
-        async def stream(self,*,model,messages,tools=None):
+        async def stream(self, *, model, messages, tools=None):
             calls.append(messages[-1]["content"])
-            if len(calls)==2:
+            if len(calls) == 2:
                 raise ValueError("failed stage")
             yield StreamDone(reply=ModelReply(text="ok"))
-    monkeypatch.setattr(agent_runtime_module,"get_model_provider",Provider)
-    spec={"nodes":[{"id":n,"kind":"agent","agent":agent["id"],"prompt":n,"read_only":True,"audit_sources":True} for n in ("first","second")],
-          "edges":[{"from":"first","to":"second"}]}
-    flow=_definition(client,spec)
-    eid=_run(client,flow["id"])["id"]
-    detail=_detail(client,eid)
-    assert detail["status"]=="failed",detail
-    assert detail["node_outputs"]["first"]["web_reads"]==0
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", Provider)
+    spec = {
+        "nodes": [
+            {"id": n, "kind": "agent", "agent": agent["id"], "prompt": n, "read_only": True, "audit_sources": True}
+            for n in ("first", "second")
+        ],
+        "edges": [{"from": "first", "to": "second"}],
+    }
+    flow = _definition(client, spec)
+    eid = _run(client, flow["id"])["id"]
+    detail = _detail(client, eid)
+    assert detail["status"] == "failed", detail
+    assert detail["node_outputs"]["first"]["web_reads"] == 0
     with SessionLocal() as db:
-        assert db.get(Conversation,detail["node_outputs"]["first"]["conversation_id"]).mode=="ask"
-    result=client.post(f"/api/v1/workflow-executions/{eid}/nodes/second/replay")
-    assert result.status_code==200,result.text
-    assert result.json()["status"]=="succeeded",result.text
-    assert calls==["first","second","second"]
-    assert client.post(f"/api/v1/workflow-executions/{eid}/nodes/first/replay").status_code==409
+        assert db.get(Conversation, detail["node_outputs"]["first"]["conversation_id"]).mode == "ask"
+    result = client.post(f"/api/v1/workflow-executions/{eid}/nodes/second/replay")
+    assert result.status_code == 200, result.text
+    assert result.json()["status"] == "succeeded", result.text
+    assert calls == ["first", "second", "second"]
+    assert client.post(f"/api/v1/workflow-executions/{eid}/nodes/first/replay").status_code == 409
 
 
 def test_agent_node_runs_through_the_same_runtime(client, agent, monkeypatch):

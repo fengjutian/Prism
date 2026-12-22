@@ -68,7 +68,7 @@ export function goalSpec(
   if (!goal.trim() || !tasks.length || tasks.length > 12) throw new Error("请填写目标及 1 至 12 个步骤");
   const names = [
     ...tasks,
-    "核对原始目标与每条要求，列出已完成、有证据的结论、未达成项及阻塞。交付完整最终答案，区分运行结束和实际达标。",
+    "核对原始目标与每条要求。首行必须写「目标判定：达标」「目标判定：部分达标」或「目标判定：阻塞」。列出每项要求的证据、未达成项及阻塞，缺少依据不得判定达标。交付完整最终答案。",
   ];
   const input: Record<string, string> = {goal, rules};
   const nodes = names.map((name, i) => {

@@ -1714,21 +1714,27 @@ def replay_failed_node(execution_id: str, node_id: str) -> dict[str, Any]:
         spec = dsl.load(execution.payload.get("spec") or {})
         if node_id not in spec.by_id:
             raise AppError(ErrorCode.NOT_FOUND, f"node {node_id} not found", status_code=404)
-        if spec.by_id[node_id].kind=="agent":
+        if spec.by_id[node_id].kind == "agent":
             from app.models.entities import Run
-            prior=session.get(Run,nodes.agent_attempt_id(execution,node_id))
-            if prior and prior.status not in {"failed","cancelled","succeeded"}:
-                raise AppError(ErrorCode.CONFLICT,"原运行仍在执行或等待审批",status_code=409)
-            claimed=session.execute(update(WorkflowExecution).where(
-                WorkflowExecution.id==execution_id,WorkflowExecution.status=="failed",
-                WorkflowExecution.attempts==execution.attempts
-            ).values(status=STATUS_RUNNING))
-            if claimed.rowcount!=1:
-                raise AppError(ErrorCode.CONFLICT,"请等待工作流结束后重试失败节点",status_code=409)
-            if prior and prior.status in {"failed","cancelled"}:
-                retries=dict(execution.payload.get("manual_agent_retries",{}))
-                retries[node_id]=retries.get(node_id,0)+1
-                execution.payload={**execution.payload,"manual_agent_retries":retries}
+
+            prior = session.get(Run, nodes.agent_attempt_id(execution, node_id))
+            if prior and prior.status not in {"failed", "cancelled", "succeeded"}:
+                raise AppError(ErrorCode.CONFLICT, "原运行仍在执行或等待审批", status_code=409)
+            claimed = session.execute(
+                update(WorkflowExecution)
+                .where(
+                    WorkflowExecution.id == execution_id,
+                    WorkflowExecution.status == "failed",
+                    WorkflowExecution.attempts == execution.attempts,
+                )
+                .values(status=STATUS_RUNNING)
+            )
+            if claimed.rowcount != 1:
+                raise AppError(ErrorCode.CONFLICT, "请等待工作流结束后重试失败节点", status_code=409)
+            if prior and prior.status in {"failed", "cancelled"}:
+                retries = dict(execution.payload.get("manual_agent_retries", {}))
+                retries[node_id] = retries.get(node_id, 0) + 1
+                execution.payload = {**execution.payload, "manual_agent_retries": retries}
         state.pop(node_id, None)
         outputs = dict(execution.node_outputs or {})
         outputs.pop(node_id, None)
