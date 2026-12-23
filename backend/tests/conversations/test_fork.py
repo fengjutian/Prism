@@ -46,7 +46,7 @@ def test_full_fork_copies_everything(client, agent, conversation):
     assert body["messages"] == 4
     assert body["conversation"]["id"] != conversation["id"]
     assert body["conversation"]["agent_id"] == agent["id"]
-    assert body["conversation"]["title"].endswith("(分支)")
+    assert body["conversation"]["title"].startswith("【分支】")
 
     copied = client.get(f"/api/v1/conversations/{body['conversation']['id']}/messages").json()
     assert copied["total"] == 4
@@ -59,6 +59,14 @@ def test_fork_copies_mode(client, agent, conversation):
     client.patch(f"/api/v1/conversations/{conversation['id']}", json={"mode": "plan"})
     body = _fork(client, conversation["id"]).json()
     assert body["conversation"]["mode"] == "plan"
+
+
+def test_nested_forks_keep_one_leading_marker(client, conversation):
+    url = f"/api/v1/conversations/{conversation['id']}"
+    client.patch(url, json={"title": "网站复刻 (分支) (分支)"})
+    first = _fork(client, conversation["id"]).json()["conversation"]
+    second = _fork(client, first["id"]).json()["conversation"]
+    assert first["title"] == second["title"] == "【分支】网站复刻"
 
 
 def test_fork_accepts_custom_title(client, conversation):

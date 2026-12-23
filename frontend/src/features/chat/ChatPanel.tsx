@@ -117,6 +117,11 @@ interface ChatPanelProps {
   send: (files?: readonly File[], artifactIds?: readonly string[], replayText?: string) => Promise<boolean>;
 }
 
+function displaySessionTitle(title: string) {
+  if (!title.endsWith(" (分支)")) return title;
+  return "【分支】" + title.replace(/^(?:【分支】)+/, "").replace(/(?: \(分支\))+$/, "");
+}
+
 /** 对话工作区：会话列表 + 消息区 + 输入框。 */
 export function ChatPanel({
   activeAgent,
@@ -348,7 +353,9 @@ export function ChatPanel({
   const currentModel = conversation?.model || activeAgent?.model || "";
   const modelName = currentModel.replace(/^local:[^:]+:(?=.)/, "");
   const currentTitle =
-    conversation?.title === "New conversation" ? defaultTitle || t("新会话") : conversation?.title;
+    conversation?.title === "New conversation"
+      ? defaultTitle || t("新会话")
+      : conversation && displaySessionTitle(conversation.title);
 
   async function saveTitle() {
     if (!titleEdit || titleEdit.id !== conversation?.id || savingTitle || !titleEdit.value.trim()) return;
@@ -516,7 +523,7 @@ export function ChatPanel({
               ? currentTitle
               : item.title === "New conversation"
                 ? t("新会话")
-                : item.title;
+                : displaySessionTitle(item.title);
           return (
             <div key={item.id} className={`session ${conversation?.id === item.id ? "active" : ""}`}>
               <Tooltip

@@ -38,7 +38,10 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
   const base = {
     activeAgent: {id: "a", name: "A", model: "agent-default", tool_names: [], skill_names: []},
     conversation: {id: "c", agent_id: "a", title: longTitle, mode: "craft"},
-    conversations: [{id: "c", agent_id: "a", title: longTitle, mode: "craft"}],
+    conversations: [
+      {id: "c", agent_id: "a", title: longTitle, mode: "craft"},
+      {id: "branch", agent_id: "a", title: longTitle + " (分支) (分支)", mode: "craft"},
+    ],
     addConversation: vi.fn(),
     messages: [],
     mode: "craft",
@@ -93,6 +96,7 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     expect(host.querySelector(".chat-head " + create)).toBeTruthy();
     await act(async () => host.querySelector<HTMLButtonElement>(".sessions-expand")!.click());
     const session = host.querySelector<HTMLElement>(".session-open")!;
+    expect(host.querySelectorAll(".session-open")[1].textContent).toBe("【分支】" + longTitle);
     await act(async () => {
       session.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
       await new Promise((resolve) => setTimeout(resolve, 320));

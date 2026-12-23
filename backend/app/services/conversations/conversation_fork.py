@@ -24,6 +24,13 @@ from app.services.conversations import conversation_history
 MAX_FORK_MESSAGES = 5000
 
 
+def _branch_title(source: str) -> str:
+    # Older forks appended a suffix on every generation.
+    while source.endswith(" (分支)"):
+        source = source.removesuffix(" (分支)")
+    return "【分支】" + source.removeprefix("【分支】")
+
+
 def fork_conversation(
     db: Session,
     conversation: Conversation,
@@ -61,7 +68,7 @@ def fork_conversation(
     full_fork = cut == len(messages)
     fork = Conversation(
         agent_id=conversation.agent_id,
-        title=(title or f"{conversation.title} (分支)")[:200],
+        title=(title or _branch_title(conversation.title))[:200],
         mode=conversation.mode,
         sensitivity=conversation.sensitivity,
         # 分叉是「同一段对话换条路走」，模型与知识库属于会话设置，应当一起带走
