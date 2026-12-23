@@ -1,5 +1,5 @@
 import type {TagColor} from "@prism/ui";
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {
   Alert,
   App,
@@ -23,16 +23,12 @@ import {api} from "../../api";
 import type {GuardrailEvent, GuardrailPolicy} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
+import {DIRECTION_LABEL, SecurityOverview} from "./SecurityOverview";
+import {TaskScopePanel} from "./TaskScopePanel";
+
 const SAMPLE_RULES = JSON.stringify([{name: "手机号", pattern: "(?<!\\d)1[3-9]\\d{9}(?!\\d)"}], null, 2);
 
 const ACTION_LABEL: Record<string, string> = {block: "拦截", redact: "脱敏", log: "只记录"};
-const DIRECTION_LABEL: Record<string, string> = {
-  input: "输入",
-  output: "输出",
-  tool_result: "工具结果",
-  knowledge: "知识片段",
-  attachment: "附件",
-};
 function actionColor(action: string): TagColor {
   return action === "block" ? "error" : action === "redact" ? "warning" : "default";
 }
@@ -45,17 +41,21 @@ function actionColor(action: string): TagColor {
  */
 export function GuardrailsPanel({
   canManage,
+  canScope = false,
   onError,
 }: {
   canManage: boolean;
+  canScope?: boolean;
   onError: (error: unknown) => void;
 }) {
   const {t} = usePreferences();
   const {message} = App.useApp();
   const [policies, setPolicies] = useState<GuardrailPolicy[]>([]);
   const [events, setEvents] = useState<GuardrailEvent[]>([]);
-  const [activeTab, setActiveTab] = useState("policies");
+  const [activeTab, setActiveTab] = useState("overview");
   const [loading, setLoading] = useState(true);
+  const [eventSource, setEventSource] = useState("");
+  const eventRequest = useRef(0);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<GuardrailPolicy | null>(null);
@@ -79,20 +79,28 @@ export function GuardrailsPanel({
   }, [onError]);
 
   const reloadEvents = useCallback(async () => {
+    const id = ++eventRequest.current;
     setEventsLoading(true);
+    setEvents([]);
     try {
-      setEvents((await api.guardrailEvents(100)).items);
+      const page = await api.guardrailEvents(100, eventSource || undefined);
+      if (id === eventRequest.current) setEvents(page.items);
     } catch (error) {
-      onError(error);
+      if (id === eventRequest.current) onError(error);
     } finally {
-      setEventsLoading(false);
+      if (id === eventRequest.current) setEventsLoading(false);
     }
-  }, [onError]);
+  }, [onError, eventSource]);
 
   useEffect(() => {
     void reload();
-    void reloadEvents();
-  }, [reload, reloadEvents]);
+  }, [reload]);
+  useEffect(() => {
+    if (activeTab === "events") void reloadEvents();
+    return () => {
+      eventRequest.current++;
+    };
+  }, [activeTab, reloadEvents]);
 
   function startCreate() {
     setEditing(null);
@@ -116,7 +124,7 @@ export function GuardrailsPanel({
     setOpen(true);
   }
 
-  async function fillPreset(kind: "pii" | "secrets") {
+  async function fillPreset(kind: "pii" | "secrets" | "prompt_injection") {
     try {
       const result = await api.guardrailPresets();
       setRulesText(JSON.stringify(result.presets[kind] ?? [], null, 2));
@@ -188,7 +196,6 @@ export function GuardrailsPanel({
       await api.deleteGuardrailPolicy(policy.id);
       message.success(t("已删除策略「{0}」。", policy.name));
       await reload();
-      await reloadEvents();
     } catch (error) {
       onError(error);
     }
@@ -206,14 +213,14 @@ export function GuardrailsPanel({
       dataIndex: "direction",
       key: "direction",
       width: 90,
-      render: (value: string) => <Tag>{DIRECTION_LABEL[value] ?? value}</Tag>,
+      render: (value: string) => <Tag>{t(DIRECTION_LABEL[value] ?? value)}</Tag>,
     },
     {
       title: t("动作"),
       dataIndex: "action",
       key: "action",
       width: 90,
-      render: (value: string) => <Tag color={actionColor(value)}>{ACTION_LABEL[value] ?? value}</Tag>,
+      render: (value: string) => <Tag color={actionColor(value)}>{t(ACTION_LABEL[value] ?? value)}</Tag>,
     },
     {
       title: t("规则"),
@@ -273,14 +280,14 @@ export function GuardrailsPanel({
       dataIndex: "direction",
       key: "direction",
       width: 80,
-      render: (value: string) => <Tag>{DIRECTION_LABEL[value] ?? value}</Tag>,
+      render: (value: string) => <Tag>{t(DIRECTION_LABEL[value] ?? value)}</Tag>,
     },
     {
       title: t("动作"),
       dataIndex: "action",
       key: "action",
       width: 90,
-      render: (value: string) => <Tag color={actionColor(value)}>{ACTION_LABEL[value] ?? value}</Tag>,
+      render: (value: string) => <Tag color={actionColor(value)}>{t(ACTION_LABEL[value] ?? value)}</Tag>,
     },
     {title: t("规则"), dataIndex: "rule", key: "rule"},
     {
@@ -314,6 +321,19 @@ export function GuardrailsPanel({
         onChange={setActiveTab}
         items={[
           {
+            key: "overview",
+            label: t("安全概览"),
+            children: (
+              <SecurityOverview
+                active={activeTab === "overview"}
+                showEvents={(source) => {
+                  setEventSource(source);
+                  setActiveTab("events");
+                }}
+              />
+            ),
+          },
+          {
             key: "policies",
             label: t("审核策略"),
             children: (
@@ -331,7 +351,7 @@ export function GuardrailsPanel({
                   showIcon
                   style={{marginBottom: 12}}
                   message={t(
-                    "默认关闭。策略只在 GUARDRAIL_ENABLED=true 时生效；输入在调模型前检查，输出在落库前检查；工具结果、知识片段与附件走同一套策略（数据面）。机密（L3）起「只记录」自动升级为脱敏，绝密（L4）在引擎出错时强制拦截。",
+                    "自定义策略需启用 GUARDRAIL_ENABLED。机密（L3）起只记录升级为脱敏，绝密（L4）在引擎出错时拦截。记忆写入命中脱敏规则时拒绝写入。",
                   )}
                 />
                 <Card
@@ -366,6 +386,11 @@ export function GuardrailsPanel({
             ),
           },
           {
+            key: "scope",
+            label: t("任务授权"),
+            children: activeTab === "scope" ? <TaskScopePanel canEdit={canScope} onError={onError} /> : null,
+          },
+          {
             key: "events",
             label: t("命中事件"),
             children: (
@@ -379,6 +404,20 @@ export function GuardrailsPanel({
                     </Button>
                   }
                 >
+                  <Inline wrap>
+                    <Select
+                      value={eventSource || "all"}
+                      onChange={(v) => setEventSource(v === "all" ? "" : String(v))}
+                      options={[
+                        {value: "all", label: t("全部来源")},
+                        ...Object.entries(DIRECTION_LABEL).map(([value, label]) => ({
+                          value,
+                          label: t(label),
+                        })),
+                      ]}
+                    />
+                    <Text type="secondary">{t("按来源显示最近 100 条事件，不限概览时段。")}</Text>
+                  </Inline>
                   <Text as="p" type="secondary">
                     {t("只记录规则名、方向、动作、内容哈希与长度；不存原文，事件表不是第二份内容库。")}
                   </Text>
@@ -436,6 +475,9 @@ export function GuardrailsPanel({
                 {value: "tool_result", label: t("工具结果")},
                 {value: "knowledge", label: t("知识片段")},
                 {value: "attachment", label: t("附件")},
+                {value: "mem_write", label: t("记忆写入")},
+                {value: "memory", label: t("记忆召回")},
+                {value: "summary", label: t("历史摘要")},
               ]}
             />
           </FormItem>
@@ -465,6 +507,9 @@ export function GuardrailsPanel({
               <Inline wrap>
                 <Button size="small" onClick={() => void fillPreset("pii")}>
                   {t("填入 PII 预设")}
+                </Button>
+                <Button size="small" onClick={() => void fillPreset("prompt_injection")}>
+                  {t("填入注入检测预设")}
                 </Button>
                 <Button size="small" onClick={() => void fillPreset("secrets")}>
                   {t("填入密钥预设")}

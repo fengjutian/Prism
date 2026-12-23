@@ -1,4 +1,4 @@
-﻿.chat-workspace {
+.chat-workspace {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -531,9 +531,13 @@
   padding: clamp(28px, 7vh, 68px) 0 clamp(20px, 4vh, 40px);
 }
 .chat-welcome-hero {
+  padding-inline: 16px;
+  overflow-wrap: anywhere;
   flex: none;
 }
 .chat-welcome-actions {
+  margin-bottom: 22px;
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: center;

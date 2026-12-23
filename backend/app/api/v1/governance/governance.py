@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import principal_actor, require_permission
 from app.api.helpers import get_or_404
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
@@ -210,4 +211,13 @@ def guardrail_stats(
         directions[direction] = directions.get(direction, 0) + count
         actions[action] = actions.get(action, 0) + count
         risk[{"block": "high", "redact": "medium"}.get(action, "low")] += count
-    return {"days": days, "total": sum(risk.values()), "directions": directions, "actions": actions, "risk": risk}
+    return {
+        "days": days,
+        "total": sum(risk.values()),
+        "directions": directions,
+        "actions": actions,
+        "risk": risk,
+        "injection_mode": settings.prompt_injection_mode,
+        "policies_enabled": settings.guardrail_enabled,
+        "audit_enabled": settings.guardrail_audit_enabled,
+    }

@@ -1,7 +1,12 @@
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {act} from "react";
+import {createRoot} from "react-dom/client";
+import {api} from "../../api";
+import * as transport from "../../client/transport";
 import {renderToStaticMarkup} from "react-dom/server";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import {GuardrailsPanel} from "./GuardrailsPanel";
+import {ScopeEditor} from "./TaskScopePanel";
 
 function render(canManage = false): string {
   return renderToStaticMarkup(
@@ -21,12 +26,109 @@ beforeEach(() => {
   }));
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
 describe("内容审核面板", () => {
-  it("渲染策略与事件两个页签", () => {
+  it.each(["readonly", "changed", "save"])("会话授权 %s", async (scenario) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const request = vi
+      .spyOn(transport, "request")
+      .mockResolvedValueOnce({task_scope: null, turns: 1})
+      .mockResolvedValueOnce({task_scope: scenario === "changed" ? {} : null, turns: 4})
+      .mockResolvedValueOnce({task_scope: {}, turns: 4});
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(
+          <PreferencesProvider>
+            <ScopeEditor id="chat" canEdit={scenario !== "readonly"} onError={vi.fn()} />
+          </PreferencesProvider>,
+        );
+      });
+      const field = container.querySelector("textarea");
+      expect(field?.value).toBe("null");
+      if (scenario === "readonly") {
+        expect(field?.readOnly).toBe(true);
+        expect(container.textContent).not.toContain("保存授权");
+        return;
+      }
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(field, "{}");
+        field?.dispatchEvent(new Event("input", {bubbles: true}));
+      });
+      await act(async () => {
+        container.querySelector("button")?.click();
+      });
+      if (scenario === "changed") {
+        expect(container.textContent).toContain("已被其他人修改");
+        expect(request).toHaveBeenCalledTimes(2);
+      } else {
+        expect(request).toHaveBeenLastCalledWith("/conversations/chat/controls", {
+          method: "PUT",
+          body: JSON.stringify({task_scope: {}, turns: 4}),
+        });
+        expect(container.textContent).toContain("已保存");
+      }
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
+  it("渲染安全概览、策略与事件", () => {
     const html = render();
+    expect(html).toContain("安全概览");
     expect(html).toContain("审核策略");
     expect(html).toContain("命中事件");
     expect(html).toContain("只记录规则名");
+  });
+
+  it("统计请求失败后可刷新，点击来源只加载对应事件", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.spyOn(api, "guardrailPolicies").mockResolvedValue([]);
+    const events = vi.spyOn(api, "guardrailEvents").mockResolvedValue({items: []});
+    const stats = vi
+      .spyOn(transport, "request")
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({
+        days: 7,
+        total: 8,
+        risk: {high: 7, medium: 1, low: 0},
+        directions: {mem_write: 8},
+        injection_mode: "enforce",
+        policies_enabled: false,
+        audit_enabled: true,
+      });
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(
+          <PreferencesProvider>
+            <GuardrailsPanel canManage={false} onError={vi.fn()} />
+          </PreferencesProvider>,
+        );
+      });
+      expect(container.textContent).toContain("安全统计加载失败");
+      expect(stats).toHaveBeenCalledWith("/guardrails/stats?days=7");
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>(".security-toolbar button:last-child")?.click();
+      });
+      expect(container.textContent).toContain("执行拦截");
+      expect(container.querySelector('[data-level="high"] strong')?.textContent).toBe("7");
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>(".security-source button")?.click();
+      });
+      expect(events).toHaveBeenCalledWith(100, "mem_write");
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
   });
 
   it("只读角色看到权限说明，且没有新建按钮", () => {

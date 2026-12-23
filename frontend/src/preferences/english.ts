@@ -1,4 +1,65 @@
 export const english = new Map<string, string>([
+  ["探索内在动机", "Explore motivation"],
+  [
+    "我想弄清楚自己真正想要什么，可以从几个问题开始吗？",
+    "Can you ask me a few questions to help me understand what I really want?",
+  ],
+  ["应对压力", "Manage stress"],
+  [
+    "最近事情很多，我想找一个今天就能尝试的减压方法。",
+    "I have a lot going on. Help me find a way to unwind today.",
+  ],
+  ["改善人际关系", "Improve relationships"],
+  [
+    "我和一个重要的人总是因为同一件事争执，能帮我梳理一下吗？",
+    "Someone close to me and I keep arguing about the same thing. Can we unpack it?",
+  ],
+  ["寻找灵感", "Find inspiration"],
+  [
+    "请围绕我的主题提出三个不同方向的想法，并各举一个例子。",
+    "Suggest three different ideas for my topic with an example for each.",
+  ],
+  ["复盘经历", "Reflect on an experience"],
+  [
+    "我想回顾最近的一次经历，请帮我总结收获和下次可以改进的地方。",
+    "Help me reflect on a recent experience and identify what to improve next time.",
+  ],
+  ["学习新知识", "Learn something new"],
+  [
+    "请先问我想学什么，再用日常生活中的例子解释核心概念。",
+    "Ask what I want to learn, then explain the key ideas with everyday examples.",
+  ],
+  ["梳理情绪", "Explore my feelings"],
+  [
+    "最近有件事让我心烦，能陪我理清自己的感受吗？",
+    "Something has been bothering me lately. Can you help me sort out how I feel?",
+  ],
+  ["理解行为", "Understand my behavior"],
+  [
+    "明明很想做好一件事，为什么我总是拖到最后？",
+    "Why do I keep putting things off when I really want to do them well?",
+  ],
+  ["练习沟通", "Practice a conversation"],
+  [
+    "我想拒绝别人的请求，又怕伤感情。可以陪我练习一下吗？",
+    "I want to say no without hurting someone's feelings. Can we practice?",
+  ],
+  ["理清思路", "Clarify an idea"],
+  [
+    "我有个想法还不太清晰，请一次问我一个问题，帮我理清思路。",
+    "I have a rough idea. Ask me one question at a time to help me clarify it.",
+  ],
+  ["比较选择", "Compare options"],
+  [
+    "我在几个选项之间犹豫，请帮我找出最值得考虑的因素。",
+    "I'm torn between a few options. Help me identify what matters most.",
+  ],
+  ["制定计划", "Make a plan"],
+  [
+    "我想把一个目标拆成具体步骤，请先问我目标和时间安排。",
+    "Help me break a goal into steps. Start by asking about my goal and timeline.",
+  ],
+  ["说说你想解决的问题，或选一个话题开始。", "Describe what you want to solve or choose a topic to start."],
   ["检查点已变化，请重新核对", "Checkpoints changed. Review them again."],
   ["文件有变更，请先核对", "Review changed files before continuing."],
   ["工具记录不完整", "Tool history is incomplete."],

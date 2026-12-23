@@ -52,6 +52,7 @@ import {ChatComposer} from "./composer/ChatComposer";
 import {directoryToolAccess, NO_DIRECTORY_TOOL_ACCESS, type DirectoryToolAccess} from "./directoryTools";
 import {revokeWorkDirectory} from "./revokeWorkDirectory";
 import {ToolPreflight} from "./ToolPreflight";
+import {WelcomeStarters} from "./WelcomeStarters";
 import {AgentOverview} from "./AgentOverview";
 import {ResumeWork} from "./ResumeWork";
 import {RunControls} from "./RunControls";
@@ -590,33 +591,19 @@ export function ChatPanel({
               </span>
               <h2>{activeAgent?.name ?? t("还没有 Agent")}</h2>
               {activeAgent && (
+                <p className="chat-welcome-message">
+                  {activeAgent.welcome_message?.trim() ||
+                    activeAgent.description?.trim() ||
+                    t("说说你想解决的问题，或选一个话题开始。")}
+                </p>
+              )}
+              {activeAgent && (
                 <div className="chat-welcome-actions">
                   <AgentOverview agent={activeAgent} />
                   <ToolPreflight agentId={activeAgent.id} mode={mode} />
                 </div>
               )}
-              {/* 专家的欢迎语与快捷提示：新工作区的默认 Agent 就是专家，
-                这两块内容随模板落库（见 expert_meta），这里只负责呈现。 */}
-              {activeAgent?.welcome_message && (
-                <p className="chat-welcome-message">{activeAgent.welcome_message}</p>
-              )}
-              {(activeAgent?.quick_prompts?.length ?? 0) > 0 && (
-                <div className="chat-quick-prompts" role="group" aria-label={t("快捷提示")}>
-                  {activeAgent?.quick_prompts?.map((item) => (
-                    <Button
-                      key={`${item.title}-${item.prompt}`}
-                      type="button"
-                      className="chat-quick-prompt"
-                      style={item.color ? {background: item.color} : undefined}
-                      title={item.prompt}
-                      onClick={() => setInput(item.prompt)}
-                    >
-                      <Sparkles size={13} aria-hidden="true" />
-                      <span>{item.title}</span>
-                    </Button>
-                  ))}
-                </div>
-              )}
+              {activeAgent && <WelcomeStarters agent={activeAgent} input={input} setInput={setInput} />}
             </div>
             {activeAgent && (
               <SmartTask
