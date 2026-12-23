@@ -1,5 +1,5 @@
 import {Button, Input, Popconfirm} from "@prism/ui";
-import {FileText, Plus} from "lucide-react";
+import {FileText, PanelRightClose, Plus} from "lucide-react";
 import {useEffect, useRef, useState} from "react";
 import {request} from "../../api";
 import type {Message} from "../../types";
@@ -146,10 +146,18 @@ export function CanvasFiles({
       if (dirty.current && !saving.current) void flush();
     };
   }, [path, cache, storageKey, reload]);
+  const collapse = (
+    <Button size="small" type="text" icon={<PanelRightClose size={15} />} onClick={close}>
+      收起
+    </Button>
+  );
   if (!files)
     return (
-      <div className="smart-task">
-        加载画布…<Button onClick={close}>收起</Button>
+      <div className="canvas-files">
+        <div className="canvas-file-tabs">
+          {collapse}
+          <small role="status">加载画布…</small>
+        </div>
       </div>
     );
   const file = files[index];
@@ -163,6 +171,7 @@ export function CanvasFiles({
     <>
       <div className="canvas-files">
         <div className="canvas-file-tabs">
+          {collapse}
           <CanvasHistory
             path={path}
             disabled={blocked || saving.current || dirty.current}

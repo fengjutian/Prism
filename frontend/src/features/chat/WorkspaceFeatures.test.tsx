@@ -42,7 +42,11 @@ it("preserves both files on a conflicting canvas save", async () => {
       });
     await click("Markdown 实时预览");
     expect(host.querySelector(".canvas-markdown")?.textContent).toContain("Hello");
+    expect(host.querySelector("textarea")?.closest("[hidden]")).toBeTruthy();
+    await click("返回编辑");
+    expect(host.querySelector(".canvas-markdown")).toBeNull();
     const area = host.querySelector("textarea");
+    expect(area?.closest("[hidden]")).toBeNull();
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, "changed");
       area?.dispatchEvent(new Event("input", {bubbles: true}));

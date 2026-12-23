@@ -283,6 +283,11 @@ export function ChatCanvas({
   return (
     <aside className="chat-canvas" aria-label="对话画布">
       <header className="canvas-heading">
+        {!remote && (
+          <Button size="small" type="text" icon={<PanelRightClose size={15} />} onClick={close}>
+            收起
+          </Button>
+        )}
         <strong>
           <PanelsTopLeft size={16} aria-hidden="true" />
           对话画布
@@ -294,10 +299,7 @@ export function ChatCanvas({
           aria-pressed={markdown}
           onClick={() => preview(!markdown)}
         >
-          {markdown ? "关闭 Markdown 预览" : "Markdown 实时预览"}
-        </Button>
-        <Button size="small" type="text" icon={<PanelRightClose size={15} />} onClick={close}>
-          收起
+          {markdown ? "返回编辑" : "Markdown 实时预览"}
         </Button>
       </header>
       <small className="canvas-hint" role={failed ? "alert" : undefined}>
@@ -311,20 +313,22 @@ export function ChatCanvas({
                 ? "编辑已保存在本机浏览器"
                 : "临时编辑，切换会话前请复制"}
       </small>
-      <Input.TextArea
-        aria-label="画布内容"
-        rows={18}
-        value={text}
-        onChange={(event) => save(event.target.value)}
-        onSelect={(event) => {
-          const {selectionStart: start, selectionEnd: end} = event.currentTarget;
-          select(start < end ? {start, end, source: text} : null);
-        }}
-      />
+      <div className="canvas-editor" hidden={markdown}>
+        <Input.TextArea
+          aria-label="画布内容"
+          rows={18}
+          value={text}
+          onChange={(event) => save(event.target.value)}
+          onSelect={(event) => {
+            const {selectionStart: start, selectionEnd: end} = event.currentTarget;
+            select(start < end ? {start, end, source: text} : null);
+          }}
+        />
+      </div>
       {markdown && (
-        <div className="canvas-markdown">
-          <Markdown content={text} />
-        </div>
+        <section className="canvas-markdown" aria-label="Markdown 预览">
+          {text.trim() ? <Markdown content={text} /> : <small className="canvas-hint">暂无内容可预览</small>}
+        </section>
       )}
       <CanvasEdit text={text} part={part} agent={agent} apply={save} />
       {remote && draft !== null && (

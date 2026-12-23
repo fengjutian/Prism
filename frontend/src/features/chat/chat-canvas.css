@@ -1,3 +1,13 @@
+.chat-workspace .canvas-slot {
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  border-radius: 0;
+}
+.canvas-slot > .canvas-files {
+  flex: none;
+}
 .canvas-slot .canvas-files {
   grid-template-columns: minmax(0, 1fr);
   padding: 10px 14px 12px;
@@ -35,7 +45,9 @@
   text-overflow: ellipsis;
 }
 .canvas-slot .chat-canvas {
-  grid-template-columns: minmax(0, 1fr);
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   padding-top: 10px;
 }
@@ -63,7 +75,27 @@
 .canvas-hint[role="alert"] {
   color: var(--danger, var(--ink));
 }
-.canvas-slot .chat-canvas textarea {
+.chat-canvas > .canvas-editor,
+.chat-canvas > .canvas-markdown {
+  flex: 1 0 220px;
+  min-height: 0;
+  max-height: none;
+}
+.canvas-editor:not([hidden]),
+.canvas-editor .ui-textarea-wrap {
+  display: flex;
+  flex-direction: column;
+}
+.canvas-editor .ui-textarea-wrap,
+.canvas-slot .canvas-editor textarea {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.chat-canvas > .canvas-markdown,
+.canvas-slot .canvas-editor textarea {
+  box-sizing: border-box;
+  overflow: auto;
+  overflow-wrap: anywhere;
   padding: 14px 16px;
   font-size: 14px;
   line-height: 1.8;
