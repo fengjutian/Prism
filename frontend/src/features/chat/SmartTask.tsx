@@ -1,4 +1,5 @@
 import {Button, Input} from "@prism/ui";
+import {ChevronDown, ChevronUp, Sparkles} from "lucide-react";
 import {useState} from "react";
 import {api} from "../../api";
 import {CanvasEdit, type Fragment} from "./CanvasEdit";
@@ -173,6 +174,8 @@ export function SmartTask({
           <Button
             size="small"
             variant="text"
+            className="route-toggle"
+            icon={<Sparkles size={13} aria-hidden="true" />}
             aria-expanded={expanded}
             onClick={() => {
               show(!expanded);
@@ -184,7 +187,13 @@ export function SmartTask({
                   .catch(() => setNote("无法读取可用模型"));
             }}
           >
-            {label} · {depth} · {expanded ? "收起" : "智能路由"}
+            智能路由 · {depth}
+            {label}{" "}
+            {expanded ? (
+              <ChevronUp size={14} aria-hidden="true" />
+            ) : (
+              <ChevronDown size={14} aria-hidden="true" />
+            )}
           </Button>
           {expanded && (
             <>
@@ -216,7 +225,7 @@ export function SmartTask({
           )}
         </>
       )}
-      {note && <small role="status">{note}</small>}
+      {expanded && note && <small role="status">{note}</small>}
     </div>
   );
 }
