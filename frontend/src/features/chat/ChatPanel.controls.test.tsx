@@ -33,10 +33,11 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
   vi.spyOn(api, "runs").mockResolvedValue({items: [], total: 0, limit: 1, offset: 0});
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
+  const longTitle = "复刻下面的网站，并在当前工作区交付一个可运行的新网站，保留桌面和移动端页面";
   const base = {
     activeAgent: {id: "a", name: "A", model: "agent-default", tool_names: [], skill_names: []},
-    conversation: {id: "c", agent_id: "a", title: "Test", mode: "craft"},
-    conversations: [{id: "c", agent_id: "a", title: "Test", mode: "craft"}],
+    conversation: {id: "c", agent_id: "a", title: longTitle, mode: "craft"},
+    conversations: [{id: "c", agent_id: "a", title: longTitle, mode: "craft"}],
     addConversation: vi.fn(),
     messages: [],
     mode: "craft",
@@ -90,6 +91,15 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     expect(host.querySelectorAll(create)).toHaveLength(1);
     expect(host.querySelector(".chat-head " + create)).toBeTruthy();
     await act(async () => host.querySelector<HTMLButtonElement>(".sessions-expand")!.click());
+    const session = host.querySelector<HTMLElement>(".session-open")!;
+    await act(async () => {
+      session.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
+      await new Promise((resolve) => setTimeout(resolve, 320));
+    });
+    expect(document.querySelector(".ui-tooltip")?.textContent).toBe(longTitle);
+    await act(async () => {
+      session.dispatchEvent(new MouseEvent("mouseout", {bubbles: true}));
+    });
     expect(host.querySelectorAll(create)).toHaveLength(1);
     await act(async () => host.querySelector<HTMLButtonElement>(".sessions-head " + create)!.click());
     expect(base.addConversation).toHaveBeenCalledTimes(1);
