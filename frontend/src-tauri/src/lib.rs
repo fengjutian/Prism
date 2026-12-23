@@ -678,7 +678,10 @@ fn install_background_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
 }
 
 #[tauri::command]
-async fn save_word_document(app: tauri::AppHandle, bytes: Vec<u8>) -> Result<Option<String>, String> {
+async fn save_word_document(
+    app: tauri::AppHandle,
+    bytes: Vec<u8>,
+) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
 
     tauri::async_runtime::spawn_blocking(move || {
@@ -692,7 +695,10 @@ async fn save_word_document(app: tauri::AppHandle, bytes: Vec<u8>) -> Result<Opt
             return Ok(None);
         };
         let path = file.into_path().map_err(|error| error.to_string())?;
-        if !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("docx")) {
+        if !path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("docx"))
+        {
             return Err("Expected a .docx file".to_string());
         }
         std::fs::write(&path, bytes).map_err(|error| error.to_string())?;

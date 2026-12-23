@@ -27,7 +27,7 @@ it("skips generation when the browser picker is cancelled", async () => {
 it("waits for the browser to finish writing and propagates close errors", async () => {
   vi.stubGlobal("showSaveFilePicker", async () => ({
     name: "reply.docx",
-    createWritable: async () => new WritableStream({close: () => Promise.reject(new Error("disk full"))}),
+    createWritable: async () => ({write: vi.fn(), close: () => Promise.reject(new Error("disk full"))}),
   }));
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("docx")));
   await expect(downloadMessageWord("c", "m")).rejects.toThrow("disk full");

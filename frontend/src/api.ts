@@ -615,10 +615,13 @@ export const api = {
   ) => request<Team>(`/teams/${encodeURIComponent(id)}`, {method: "PATCH", body: JSON.stringify(data)}),
   deleteTeam: (id: string) => request<void>(`/teams/${encodeURIComponent(id)}`, {method: "DELETE"}),
   runTeam: (id: string, message: string, conversationId?: string) =>
-    request<SendMessageResponse | {approval_id: string; tool: string}>(`/teams/${encodeURIComponent(id)}/runs`, {
-      method: "POST",
-      body: JSON.stringify({message, conversation_id: conversationId}),
-    }),
+    request<SendMessageResponse | {approval_id: string; tool: string}>(
+      `/teams/${encodeURIComponent(id)}/runs`,
+      {
+        method: "POST",
+        body: JSON.stringify({message, conversation_id: conversationId}),
+      },
+    ),
   userGroups: () => request<UserGroup[]>("/user-groups"),
   createUserGroup: (data: {name: string; description?: string}) =>
     request<UserGroupDetail>("/user-groups", {method: "POST", body: JSON.stringify(data)}),
@@ -1198,19 +1201,25 @@ export function downloadWorkspaceFile(agentId: string, path: string, filename: s
 }
 
 // A saved filename, null on cancel, or undefined for a browser-managed download.
-export async function downloadMessageWord(conversationId: string, messageId: string): Promise<string | null | void> {
+export async function downloadMessageWord(
+  conversationId: string,
+  messageId: string,
+): Promise<string | null | undefined> {
   const path = `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/word`;
   const desktop = isTauri();
   const browser = window as Window & {
     showSaveFilePicker?: (options: {suggestedName: string}) => Promise<FileSystemFileHandle>;
   };
-  if (!desktop && !browser.showSaveFilePicker) return downloadFile(path, "reply.docx");
 
   // Open the picker before fetch consumes the browser's transient user activation.
   let handle: FileSystemFileHandle | undefined;
   if (!desktop) {
     try {
-      handle = await browser.showSaveFilePicker!({suggestedName: "reply.docx"});
+      if (!browser.showSaveFilePicker) {
+        await downloadFile(path, "reply.docx");
+        return undefined;
+      }
+      handle = await browser.showSaveFilePicker({suggestedName: "reply.docx"});
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return null;
       throw error;
@@ -1221,11 +1230,14 @@ export async function downloadMessageWord(conversationId: string, messageId: str
   const blob = await res.blob();
   if (handle) {
     const stream = await handle.createWritable();
-    await blob.stream().pipeTo(stream);
+    await stream.write(blob);
+    await stream.close();
     return handle.name;
   }
   const {invoke} = await import("@tauri-apps/api/core");
-  return invoke<string | null>("save_word_document", {bytes: Array.from(new Uint8Array(await blob.arrayBuffer()))});
+  return invoke<string | null>("save_word_document", {
+    bytes: Array.from(new Uint8Array(await blob.arrayBuffer())),
+  });
 }
 
 export function downloadMessageAttachment(
