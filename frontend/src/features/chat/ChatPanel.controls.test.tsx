@@ -125,8 +125,12 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     )!;
     await act(async () => shortcut.click());
     expect(canvas.getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector<HTMLTextAreaElement>(".chat-canvas-drawer textarea")?.value).toBe("画布草稿");
-    await act(async () => document.querySelector<HTMLButtonElement>(".chat-canvas-drawer .ui-drawer-close")!.click());
+    expect(document.querySelector<HTMLTextAreaElement>(".chat-canvas-drawer textarea")?.value).toBe(
+      "画布草稿",
+    );
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>(".chat-canvas-drawer .ui-drawer-close")!.click(),
+    );
     expect(host.querySelectorAll(create)).toHaveLength(1);
     expect(host.querySelector(".chat-head " + create)).toBeTruthy();
     await act(async () => host.querySelector<HTMLButtonElement>(".sessions-expand")!.click());
