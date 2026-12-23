@@ -24,6 +24,8 @@ interface UiState {
 }
 
 const NOTICE_DURATION_MS = 4000;
+const ERROR_DURATION_MS = 6000;
+let errorTimer: ReturnType<typeof setTimeout> | undefined;
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useUi = create<UiState>((set, get) => ({
@@ -32,13 +34,17 @@ export const useUi = create<UiState>((set, get) => ({
   notice: "",
   onUnauthorized: null,
   setUnauthorizedHandler: (handler) => set({onUnauthorized: handler}),
-  setError: (message) => set({error: message, errorKind: "other"}),
+  setError: (message) => {
+    clearTimeout(errorTimer);
+    errorTimer = message ? setTimeout(get().clearError, ERROR_DURATION_MS) : undefined;
+    set({error: message, errorKind: message ? "other" : ""});
+  },
   setNotice: (message) => {
     clearTimeout(noticeTimer);
     noticeTimer = message ? setTimeout(get().clearNotice, NOTICE_DURATION_MS) : undefined;
     set({notice: message});
   },
-  clearError: () => set({error: "", errorKind: ""}),
+  clearError: () => get().setError(""),
   clearNotice: () => get().setNotice(""),
   handle: (error) => {
     if (error instanceof ApiError && error.status === 401) {
@@ -47,9 +53,11 @@ export const useUi = create<UiState>((set, get) => ({
     }
     // 取消是正常路径（组件卸载、切换页面、流式回复被中断），不是需要用户处理的失败。
     if (error instanceof ApiError && error.failure === "aborted") return;
-    set({
-      error: error instanceof Error ? error.message : String(error),
-      errorKind: error instanceof ApiError && error.status === 0 ? "network" : "other",
-    });
+    if (error instanceof ApiError && error.status === 0) {
+      clearTimeout(errorTimer);
+      set({error: error.message, errorKind: "network"});
+      return;
+    }
+    get().setError(error instanceof Error ? error.message : String(error));
   },
 }));

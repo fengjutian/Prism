@@ -146,11 +146,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.session-list .session-delete {
+.session-list .session > .ui-popconfirm-anchor {
   position: absolute;
   inset-inline-end: 4px;
   top: 50%;
   transform: translateY(-50%);
+}
+.session-list .session-delete {
   width: 30px;
   min-width: 30px;
   height: 30px;
@@ -158,6 +160,7 @@
   opacity: 0;
 }
 .session-list .session:hover .session-delete,
+.session-list .ui-popconfirm-anchor[data-popup-open] .session-delete,
 .session-list .session:focus-within .session-delete {
   opacity: 1;
 }

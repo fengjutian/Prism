@@ -29,8 +29,9 @@ export function Popconfirm({
         {children}
       </BasePopover.Trigger>
       <BasePopover.Portal>
-        <BasePopover.Positioner sideOffset={6}>
+        <BasePopover.Positioner sideOffset={10} arrowPadding={12}>
           <BasePopover.Popup className="ui-popconfirm">
+            <BasePopover.Arrow className="ui-popconfirm-arrow" />
             {title && <div className="ui-popconfirm-title">{title}</div>}
             {description && <div className="ui-popconfirm-description">{description}</div>}
             <div className="ui-popconfirm-actions">

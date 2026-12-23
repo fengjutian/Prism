@@ -1481,10 +1481,36 @@
   background: var(--subtle);
 }
 .ui-popconfirm {
+  position: relative;
   box-sizing: border-box;
   width: min(240px, calc(100vw - 24px));
   overflow-wrap: anywhere;
   padding: 12px;
+}
+.ui-popconfirm-arrow {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  pointer-events: none;
+}
+.ui-popconfirm-arrow[data-side="bottom"] {
+  top: -6px;
+  transform: rotate(45deg);
+}
+.ui-popconfirm-arrow[data-side="top"] {
+  bottom: -6px;
+  transform: rotate(225deg);
+}
+.ui-popconfirm-arrow[data-side="right"] {
+  left: -6px;
+  transform: rotate(-45deg);
+}
+.ui-popconfirm-arrow[data-side="left"] {
+  right: -6px;
+  transform: rotate(135deg);
 }
 .ui-popconfirm-title {
   font-size: 14px;

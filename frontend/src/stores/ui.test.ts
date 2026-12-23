@@ -16,22 +16,47 @@ import {ApiError} from "../api";
 import {useUi} from "./ui";
 
 describe("ui store", () => {
-  it("普通提示 4 秒后关闭，重复提示重新计时，错误保留", () => {
+  it("普通提示 4 秒后关闭，重复提示重新计时，不影响错误计时", () => {
     vi.useFakeTimers();
     try {
       const ui = useUi.getState();
-      ui.setError("failed");
       ui.setNotice("saved");
       vi.advanceTimersByTime(3000);
+      ui.setError("failed");
       ui.setNotice("saved");
       vi.advanceTimersByTime(3999);
       expect(useUi.getState().notice).toBe("saved");
       vi.advanceTimersByTime(1);
       expect(useUi.getState().notice).toBe("");
       expect(useUi.getState().error).toBe("failed");
+      vi.advanceTimersByTime(2000);
+      expect(useUi.getState()).toMatchObject({error: "", errorKind: ""});
       ui.setNotice("done");
       ui.clearNotice();
       expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("restarts the error timeout and cancels it on dismissal or network failure", () => {
+    vi.useFakeTimers();
+    try {
+      const ui = useUi.getState();
+      ui.setError("first");
+      vi.advanceTimersByTime(5000);
+      ui.handle(new ApiError("unavailable", 404));
+      vi.advanceTimersByTime(5999);
+      expect(useUi.getState().error).toBe("unavailable");
+      vi.advanceTimersByTime(1);
+      expect(useUi.getState()).toMatchObject({error: "", errorKind: ""});
+      ui.setError("dismiss");
+      ui.clearError();
+      expect(vi.getTimerCount()).toBe(0);
+      ui.setError("failed");
+      ui.handle(new ApiError("offline", 0));
+      vi.advanceTimersByTime(10000);
+      expect(useUi.getState()).toMatchObject({error: "offline", errorKind: "network"});
     } finally {
       vi.useRealTimers();
     }
