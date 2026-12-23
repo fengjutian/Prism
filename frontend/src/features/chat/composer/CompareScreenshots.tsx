@@ -1,11 +1,12 @@
-import {Disclosure, DisclosureSummary} from "@prism/ui";
+import {ArrowLeftRight, Globe, Monitor, Image as ImageIcon, CircleAlert, LoaderCircle} from "lucide-react";
+import {Disclosure, DisclosureSummary, Select} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../../api";
 import {ArtifactImage} from "@shared/app/ArtifactImage";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {Artifact} from "../../../types";
-import {Select} from "@prism/ui";
+import "./compareScreenshots.css";
 
 type Evidence = {
   selector?: string;
@@ -16,7 +17,7 @@ type Evidence = {
 };
 
 export function CompareScreenshots({conversationId, agentId}: {conversationId: string; agentId: string}) {
-  const {t} = usePreferences();
+  const {t, language} = usePreferences();
   const [images, setImages] = useState<Artifact[]>([]);
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
@@ -33,7 +34,7 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
         if (!active) return;
         const rows = page.items.filter((item) => isImageArtifact(item.path));
         setImages(rows);
-        setStatus(rows.length < 2 ? "需要两张会话图片才能对照" : "");
+        setStatus("");
       })
       .catch(() => {
         if (active) setStatus("读取产物失败");
@@ -83,21 +84,63 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
       active = false;
     };
   }, [agentId, declaration]);
+  const en = language === "en";
+  if (!images.length)
+    return (
+      <div className="artifact-pane shot-compare">
+        <div className="shot-empty" role="status">
+          <div className="shot-symbol" aria-hidden="true">
+            {status === "加载中…" ? (
+              <LoaderCircle size={26} />
+            ) : status ? (
+              <CircleAlert size={26} />
+            ) : (
+              <>
+                <Globe />
+                <ArrowLeftRight size={18} />
+                <Monitor />
+              </>
+            )}
+          </div>
+          <strong>{status ? t(status) : en ? "No screenshots to compare" : "暂无可对比的截图"}</strong>
+          {!status && (
+            <p>
+              {en
+                ? "Ask the agent to capture the original site and local preview at the same viewport size, then return here."
+                : "请让 Agent 在相同窗口尺寸下分别截取原站和本地预览，再回到这里对比。"}
+            </p>
+          )}
+        </div>
+      </div>
+    );
   return (
-    <div className="artifact-pane">
-      {status && <p role="status">{t(status)}</p>}
-      <div style={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12}}>
+    <div className="artifact-pane shot-compare">
+      <div className="shot-heading">
+        <ArrowLeftRight size={18} aria-hidden="true" />
+        <strong>{en ? "Screenshot comparison" : "截图对比"}</strong>
+        <span>{en ? `${images.length} available` : `${images.length} 张可选`}</span>
+      </div>
+      {images.length === 1 && (
+        <div role="status">
+          {en ? "One more image is needed for comparison." : "当前只有一张图片，再生成一张即可对比。"}
+        </div>
+      )}
+      <div className="shot-pair">
         {(
           [
             ["原站", left, setLeft],
             ["本地预览", right, setRight],
           ] as const
         ).map(([label, value, set]) => {
+          const Icon = label === "原站" ? Globe : Monitor;
           const img = images.find((i) => i.id === value);
           return (
-            <section key={label} style={{minWidth: 0}}>
-              <label>
-                {t(label)}{" "}
+            <section key={label}>
+              <div className="shot-picker">
+                <strong>
+                  <Icon size={16} aria-hidden="true" />
+                  {t(label)}
+                </strong>
                 <Select
                   value={value}
                   label={t(label)}
@@ -110,9 +153,15 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
                     })),
                   ]}
                 />
-              </label>
-              {img && (
+              </div>
+              {!img ? (
+                <div className="shot-placeholder">
+                  <ImageIcon size={28} aria-hidden="true" />
+                  {t("选择截图")}
+                </div>
+              ) : (
                 <div
+                  className="shot-view"
                   onLoadCapture={(event) => {
                     const element = event.target;
                     if (element instanceof HTMLImageElement)
@@ -134,7 +183,7 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
         <p role="status">{t("截图尺寸不同，请核对视口后再比较。")}</p>
       )}
       {preview && (
-        <>
+        <section className="shot-checks">
           <h4>{t("本地预览运行的布局记录")}</h4>
           {!checks.length ? (
             <p>{t("暂无已记录的元素对比")}</p>
@@ -176,7 +225,7 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
               <pre>{code}</pre>
             </Disclosure>
           )}
-        </>
+        </section>
       )}
     </div>
   );

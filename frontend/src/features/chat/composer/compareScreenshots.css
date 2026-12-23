@@ -1,0 +1,117 @@
+.artifact-drawer .shot-compare {
+  container-type: inline-size;
+  padding: 20px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.shot-compare > * {
+  flex-shrink: 0;
+}
+.shot-empty,
+.shot-pair section,
+.shot-checks {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  min-width: 0;
+}
+.shot-empty,
+.shot-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  gap: 12px;
+  color: var(--muted);
+  background: linear-gradient(var(--subtle), var(--surface));
+}
+.shot-empty {
+  min-height: clamp(240px, 40vh, 380px);
+  padding: 24px;
+}
+.shot-symbol,
+.shot-heading,
+.shot-picker strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.shot-symbol {
+  gap: 14px;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.shot-symbol svg:not(:nth-child(2)) {
+  box-sizing: content-box;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: 0 4px 10px #132b4b0a;
+}
+.shot-empty strong,
+.shot-heading strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.shot-empty p {
+  max-width: 34em;
+  line-height: 1.75;
+  margin: 0;
+  text-wrap: balance;
+}
+.shot-heading svg,
+.shot-picker svg:first-child {
+  color: var(--accent);
+}
+.shot-heading span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.shot-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.shot-picker,
+.shot-checks {
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.shot-placeholder,
+.shot-view {
+  border-top: 1px solid var(--line);
+  padding: 12px;
+}
+.shot-placeholder {
+  min-height: 200px;
+}
+.shot-view {
+  text-align: center;
+}
+.shot-view img {
+  max-width: 100%;
+  height: auto;
+}
+.shot-view small {
+  display: block;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.shot-checks h4,
+.shot-checks p {
+  margin: 0;
+}
+.shot-checks pre {
+  overflow: auto;
+}
+@container (max-width: 620px) {
+  .shot-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

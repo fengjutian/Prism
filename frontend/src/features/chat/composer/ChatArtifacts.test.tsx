@@ -125,6 +125,24 @@ describe("产物抽屉", () => {
       await act(async () => useChat.getState().setInput(before));
     }
   });
+  it.each([0, 1, 2])("并排验收展示 %i 张图片对应的提示与选择器", async (count) => {
+    vi.spyOn(api, "artifacts").mockResolvedValue({
+      items: Array.from({length: count}, (_, i) => ({...artifact(i), path: `shot-${i}.png`})),
+      total: count,
+      offset: 0,
+      limit: 200,
+    });
+    const container = await renderDrawer();
+    await act(async () => container.querySelector("button")!.click());
+    const tab = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]')).find(
+      (el) => el.textContent === "并排验收",
+    )!;
+    await act(async () => tab.click());
+    const pane = document.querySelector(".shot-compare")!;
+    expect(pane.querySelectorAll(".shot-picker")).toHaveLength(count ? 2 : 0);
+    expect(pane.textContent).toContain(count ? `${count} 张可选` : "暂无可对比的截图");
+    expect(pane.textContent?.includes("再生成一张")).toBe(count === 1);
+  });
   it("按 Agent 拉取并把分页结果全部列出来", async () => {
     // 205 条 = 一页 200 + 一页 5，正好验证「拉完所有页」而不是只渲染第一页。
     const all = Array.from({length: 205}, (_, index) => artifact(index));
