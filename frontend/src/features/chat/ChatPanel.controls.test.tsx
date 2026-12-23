@@ -4,7 +4,8 @@ import {MemoryRouter} from "react-router-dom";
 import {it, expect, vi} from "vitest";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
-import {api} from "../../api";
+import {api, ApiError} from "../../api";
+import {useUi} from "../../stores/ui";
 import {ChatPanel} from "./ChatPanel";
 
 vi.mock("./composer/ChatComposer", () => ({
@@ -105,6 +106,26 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     expect(base.addConversation).toHaveBeenCalledTimes(1);
     await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="收起会话列表"]')!.click());
     expect(host.querySelector(".chat-head " + create)).toBeTruthy();
+    base.messages = ["user", "assistant"].map((role) => ({
+      id: role,
+      role,
+      conversation_id: "c",
+      content: "深色主题",
+      created_at: "2026-12-01",
+    }));
+    await render(false, 0);
+    const extract = vi
+      .spyOn(api, "distillMemories")
+      .mockRejectedValueOnce(new ApiError("模型限流（429）", 429))
+      .mockResolvedValueOnce([]);
+    const trigger = host.querySelector<HTMLButtonElement>('[title="把这段会话提炼成长期记忆"]')!;
+    await act(async () => trigger.click());
+    expect(extract).toHaveBeenCalledWith("c");
+    expect(useUi.getState().error).toContain("模型限流（429）");
+    useUi.getState().clearError();
+    await act(async () => trigger.click());
+    expect(useUi.getState().notice).toBe("本次未新增长期记忆。");
+    useUi.getState().clearNotice();
   } finally {
     await act(async () => root.unmount());
     host.remove();

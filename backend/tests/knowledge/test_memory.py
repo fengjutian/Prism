@@ -204,6 +204,21 @@ _ORIGINAL = agent_runtime_module.get_model_provider
 # ---------------------------------------------------------------------------
 
 
+def test_distill_uses_conversation_model(client, conversation, monkeypatch):
+    url = f"/api/v1/conversations/{conversation['id']}"
+    client.post(f"{url}/messages", json={"content": "使用深色主题"})
+    assert client.patch(url, json={"model": "mock-override"}).status_code == 200
+    models = []
+
+    async def extract(gateway, *, model, transcript, limit):
+        models.append(model)
+        return []
+
+    monkeypatch.setattr(memory_routes_module, "distill_conversation", extract)
+    assert client.post(f"{url}/memories/distill").json() == []
+    assert models == ["mock-override"]
+
+
 def test_distill_creates_memories(client, agent, conversation, monkeypatch):
     client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "我们用深色主题"})
     payload = json.dumps([{"content": "项目统一使用深色主题", "tags": ["偏好"]}], ensure_ascii=False)

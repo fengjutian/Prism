@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import {ConversationApprovals} from "../approvals/ConversationApprovals";
 import {useCallback, useEffect, useRef, useState} from "react";
-import {api, request} from "../../api";
+import {api, ApiError, request} from "../../api";
 import {useWordDownload} from "./useWordDownload";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
@@ -193,7 +193,6 @@ export function ChatPanel({
   const [titleEdit, setTitleEdit] = useState<{id: string; value: string} | null>(null);
   const [savingTitle, setSavingTitle] = useState(false);
   const [distilling, setDistilling] = useState(false);
-  const [distillNote, setDistillNote] = useState("");
   const [directory, setDirectory] = useState<{agentId: string; path: string} | null>(null);
   const [failedRevocations, setFailedRevocations] = useState<ReadonlySet<string>>(new Set());
   const workDirectoryAgentId = useRef(activeAgent?.id ?? null);
@@ -367,12 +366,20 @@ export function ChatPanel({
   async function distillMemory() {
     if (!conversation || distilling) return;
     setDistilling(true);
-    setDistillNote("");
     try {
       const created = await api.distillMemories(conversation.id);
-      setDistillNote(t("已提炼 {0} 条", created.length));
-    } catch {
-      setDistillNote(t("提炼失败"));
+      setNotice(created.length ? t("已保存 {0} 条长期记忆", created.length) : t("本次未新增长期记忆。"));
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 0)) {
+        handleUiError(error);
+        return;
+      }
+      const reason = error instanceof Error ? error.message.trim() : "";
+      useUi
+        .getState()
+        .setError(
+          reason ? t("记忆提炼失败：{0}", reason) : t("记忆提炼失败，服务未返回具体原因，请稍后重试。"),
+        );
     } finally {
       setDistilling(false);
     }
@@ -775,14 +782,21 @@ export function ChatPanel({
                 <Button
                   size="small"
                   icon={<Sparkles size={15} />}
-                  disabled={busy || distilling || !messages.some((item) => item.role === "user")}
+                  loading={distilling}
+                  disabled={
+                    busy ||
+                    distilling ||
+                    messages.length < 2 ||
+                    !messages.some((item) => item.role === "user")
+                  }
                   onClick={() => void distillMemory()}
-                  title={t("把这段会话提炼成长期记忆")}
+                  title={
+                    messages.length < 2 ? t("至少需要两条消息才能提炼记忆") : t("把这段会话提炼成长期记忆")
+                  }
                 >
                   {t("提炼记忆")}
                 </Button>
               </ChatToolbar>
-              {distillNote && <small className="muted">{distillNote}</small>}
             </div>
             <Modal
               open={titleEdit?.id === conversation.id}

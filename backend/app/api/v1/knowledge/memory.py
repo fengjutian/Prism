@@ -355,12 +355,13 @@ async def distill(
     try:
         extracted = await distill_conversation(
             gateway,
-            model=agent.model,
+            model=conversation.model or agent.model,
             transcript=transcript,
             limit=settings.memory_distill_limit,
         )
     except AppError as exc:
-        raise AppError(exc.code, exc.message, status_code=502) from exc
+        logger.warning("memory distill rejected: code=%s status=%s", exc.code, exc.status_code)
+        raise
     except Exception as exc:
         logger.exception("memory distill failed")
         raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "提炼记忆失败", status_code=502) from exc
