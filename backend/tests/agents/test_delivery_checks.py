@@ -5,11 +5,60 @@ import pytest
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.services.agents import delivery_checks as checks
+from app.services.agents.work_handoff import evidence_notice, replica_gaps, unsupported
 from app.services.model_providers.model_gateway import ModelReply, ToolCall
 from app.services.tooling.workspace import actions
 from app.services.tooling.workspace.local_directory import ensure_local_directory_tool
 from tests.agents.test_agent_tool_loop import ScriptedProvider, _use
 from tests.tooling.test_workspace_actions import project as project  # noqa: F401
+
+
+@pytest.fixture
+def replica():
+    events = []
+    state = Obj(
+        run=Obj(chat_controls={}),
+        user_message=Obj(content="复刻下面的网站，并在当前工作区交付一个可运行的新网站"),
+        recorder=Obj(event=lambda name, **kw: events.append((name, kw))),
+    )
+    return state, Obj(data={}, turn=1), Obj(open_steps=0, outstanding=False, failed_checks=[]), events
+
+
+def test_replica_corrects_once_and_invalidates_old_evidence(replica):
+    state, ctx, work, events = replica
+    names = ["local_directory.create", "workspace.smoke_test", "browser.compare_screenshots"]
+    checks.guidance(state, ctx, names)
+    d = ctx.data["delivery"]
+    assert d["strict"] and checks.complete_plan(ctx, state, work)
+    assert not checks.complete_plan(ctx, state, work)
+    assert unsupported("已完成复刻", d, work, ctx.data)
+    assert "缺少工具证据" in evidence_notice("已完成复刻", d, work, ctx.data)
+    for name, result in zip(names, [{}, {"ok": True}, {"changed_ratio": 0.0}], strict=True):
+        checks.record(ctx, Obj(name=name, arguments={}), Obj(result=result), False, state.recorder)
+    assert not replica_gaps(d)
+    assert not any("smoke_test" in tip for tip in checks.guidance(state, ctx, names))
+    checks.record(ctx, Obj(name=names[0], arguments={}), Obj(result={}), False, state.recorder)
+    assert len(replica_gaps(d)) == 2
+    checks.delivery_report(ctx, state, work)
+    assert "missing_replica_evidence" in events[-1][1]["reasons"]
+
+
+@pytest.mark.parametrize("prefix", ["仅分析", "只给方案，", "不要执行，", "如何"])
+def test_replica_preserves_analysis_scope(replica, prefix):
+    state, ctx, work, _ = replica
+    state.user_message.content = prefix + state.user_message.content
+    checks.guidance(state, ctx, ["local_directory.create"])
+    assert not ctx.data["delivery"]["replica"]
+    assert not checks.complete_plan(ctx, state, work)
+
+
+def test_replica_requires_actionable_tools_and_permission(replica):
+    state, ctx, work, _ = replica
+    checks.guidance(state, ctx, [])
+    assert not checks.complete_plan(ctx, state, work)
+    checks.guidance(state, ctx, ["local_directory.create"])
+    ctx.data["delivery"]["failures"]["local_directory.edit"] = "authorization"
+    assert not checks.complete_plan(ctx, state, work)
 
 
 def test_missing_step_and_permission_block():

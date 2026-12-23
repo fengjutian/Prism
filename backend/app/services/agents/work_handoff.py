@@ -143,6 +143,19 @@ def handoff(ctx, state, messages):
     return output
 
 
+def replica_gaps(d):
+    if not d.get("replica"):
+        return []
+    gaps = []
+    if not d["writes"]:
+        gaps.append("在授权工作区交付网站文件")
+    if not d.get("site_runtime"):
+        gaps.append("在本地预览中运行 workspace.smoke_test 验证页面")
+    if not d.get("site_comparison"):
+        gaps.append("用 workspace.compare_layout 或 browser.compare_screenshots 对比原站与本地页面并说明差异")
+    return gaps
+
+
 def evidence_notice(text, d, work, data):
     """Separate recorded gaps from the model's unverified delivery claims."""
     lines = ["**未能确认任务完成**", ""]
@@ -155,7 +168,7 @@ def evidence_notice(text, d, work, data):
             lines.append(f"还有 {work.open_steps} 项待处理。")
             pending = d.get("remaining", [])
         lines.extend(f"- {item}" for item in pending)
-    gaps = []
+    gaps = ["缺少工具证据：" + step for step in replica_gaps(d)]
     if d.get("failed_command"):
         gaps.append("命令执行失败，尚未确认重新运行成功。")
     if d.get("visual"):
@@ -189,7 +202,8 @@ def unsupported(text, d, work, data):
     ):
         return False
     if (
-        d.get("failed_command")
+        replica_gaps(d)
+        or d.get("failed_command")
         or (d.get("flow") and not d.get("flow_passed"))
         or d.get("visual")
         or d.get("children")

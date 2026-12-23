@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from app.services.agents.feature_audit import findings, observe_audit
 from app.services.agents.project_watch import project_terms, suggestions, track_project
-from app.services.agents.work_handoff import observe_result
+from app.services.agents.work_handoff import observe_result, replica_gaps
 from app.services.model_providers.model_gateway import ToolCall
 
 SCRIPT = "workspace.run_script"
@@ -44,13 +44,25 @@ def initialize(state, ctx, names):
     restricted = bool(
         re.search(r"仅分析|只读检查|不要修改|暂不修改|不要执行|do not (?:edit|modify|run)", text, re.I)
     )
+    replica = bool(
+        not restricted
+        and not getattr(state.run, "parent_run_id", None)
+        and re.search(r"(?:复刻|仿制|克隆).{0,40}(?:网站|网页|站点|https?://)", text, re.S)
+        and not re.search(
+            r"只读|(?:仅|只|先)(?:做|给|需|要)?(?:分析|检查|建议|方案|评估|说明)|"
+            r"不(?:要|用|需|必|能)|禁止|暂不|如何|怎么|能否|是否|[?？]\s*$",
+            text,
+        )
+    )
     data["delivery"] = {
+        "replica": replica,
         "flow": [{k: v for k, v in step.items() if v} for step in options.get("check_steps", [])]
         if options.get("project_mode")
         else [],
         "unattended": bool(options.get("unattended")),
         "strict": bool(
-            options.get("project_mode")
+            replica
+            or options.get("project_mode")
             or options.get("unattended")
             or options.get("independent_review")
             or re.search(r"开发|测试|修复|执行|部署|修改|创建|实现|implement|run tests|fix the", text, re.I)
@@ -92,6 +104,25 @@ def guidance(state, ctx, names):
     data = ctx.data
     d = data["delivery"]
     tips = suggestions(d)
+    if d.get("replica"):
+        available = set(names) | {spec["function"]["name"] for spec in getattr(state, "deferred_specs", ())}
+        d["site_tools"] = sorted(
+            available
+            & (
+                WRITES
+                | {
+                    "workspace.managed_write",
+                    "workspace.managed_edit",
+                    "workspace.smoke_test",
+                    "workspace.compare_layout",
+                    "browser.compare_screenshots",
+                }
+            )
+        )
+        if missing := replica_gaps(d):
+            tips.append(
+                "在授权范围内主动完成：" + "、".join(missing) + "。已有成果不要重复写入，受阻时说明缺少的验证。"
+            )
     if d.get("flow"):
         tips.append("用户已配置本地交互验收流程。先启动授权工作区的本地预览，交付前系统将按步骤检查。")
     if d.get("sources") and findings(d):
@@ -143,6 +174,13 @@ def record(ctx, call, outcome, bad, recorder):
     result = outcome.result if isinstance(outcome.result, dict) else {}
     track_project(d, call, result, bad, recorder, ctx.turn)
     observe_result(d, call, result, bad, recorder, ctx.turn)
+    if d.get("replica") and d["writes"]:
+        if call.name == "workspace.smoke_test":
+            d["site_runtime"] = not bad and result.get("ok") is True
+        elif call.name == "workspace.compare_layout":
+            d["site_comparison"] = not bad and result.get("matched") is True
+        elif call.name == "browser.compare_screenshots":
+            d["site_comparison"] = not bad and result.get("changed_ratio") is not None
     observe_audit(d, call, result, bad, recorder, ctx.turn)
     if bad:
         d["failures"][call.name] = diagnosis(outcome.error_code or "check_failed")
@@ -154,6 +192,8 @@ def record(ctx, call, outcome, bad, recorder):
         if call.name.startswith("workspace.managed_") and d["script"] and not d["checks"]:
             d["tool"] = MANAGED
         d["writes"] += 1
+        d.pop("site_runtime", None)
+        d.pop("site_comparison", None)
         if d.get("flow_passed"):
             d["flow_passed"] = False
             d["flow_started"] = False
@@ -230,26 +270,42 @@ def needs_repair(ctx):
 def complete_plan(ctx, state, work):
     """Request one additional planning turn for actionable gaps, never replay a write."""
     d = ctx.data["delivery"]
-    if d.get("supplemented") or d["restricted"] or not d["writes"] or d["result"] in {"failed", "blocked"}:
+    if d.get("supplemented") or d["restricted"] or d["result"] in {"failed", "blocked"}:
         return False
     if any(reason in {"authorization", "budget"} for reason in d["failures"].values()):
         return False
     gaps = []
+    available = set(d.get("site_tools", ())) - d["failures"].keys()
+    if not d["writes"] and not (
+        d.get("replica") and available & (WRITES | {"workspace.managed_write", "workspace.managed_edit"})
+    ):
+        return False
+    site_steps = []
+    if d.get("replica") and (
+        not d["writes"]
+        or (not d.get("site_runtime") and "workspace.smoke_test" in available)
+        or (
+            not d.get("site_comparison")
+            and available & {"workspace.compare_layout", "browser.compare_screenshots"}
+        )
+    ):
+        site_steps = replica_gaps(d)
     if work.open_steps:
         gaps.append("复查并处理未完成的待办")
     if d["requested"] and not d["result"] and not d.get("test_evidence"):
         gaps.append("执行用户要求的测试并提供结果")
-    if not gaps:
+    if not gaps and not site_steps:
         return False
     d.update(supplemented=True, gaps=gaps)
-    state.recorder.event("task.supplement", iteration=ctx.turn, steps=gaps)
+    state.recorder.event("task.supplement", iteration=ctx.turn, steps=gaps + site_steps)
     return True
 
 
 def delivery_report(ctx, state, work):
     d = ctx.data.get("delivery")
     if not d or not (
-        d.get("flow")
+        d.get("replica")
+        or d.get("flow")
         or d.get("review")
         or d["script"]
         or d.get("criteria_failed")
@@ -259,6 +315,8 @@ def delivery_report(ctx, state, work):
     ):
         return
     reasons = []
+    if replica_gaps(d):
+        reasons.append("missing_replica_evidence")
     if d.get("flow") and not d.get("flow_passed"):
         reasons.append("interaction_pending")
     if d.get("review") and d["review"] != "pass":
