@@ -530,10 +530,10 @@ export function WorkspaceBrowser({
                 {onReferencePath && (
                   <Button
                     size="small"
-                    title={t("将文件相对路径插入对话草稿")}
+                    title={t("将文件路径插入聊天输入框")}
                     onClick={() => onReferencePath(selected.path)}
                   >
-                    {t("引用路径")}
+                    {t("引用到对话")}
                   </Button>
                 )}
                 {htmlFile && file?.kind === "text" && (

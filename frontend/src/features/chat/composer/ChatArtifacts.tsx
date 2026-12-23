@@ -9,7 +9,7 @@ import {
   PackageOpen,
   RefreshCw,
 } from "lucide-react";
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {api, downloadArtifact, downloadWorkspaceFile} from "../../../api";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
 import {ArtifactImage, ArtifactThumbnail} from "@shared/app/ArtifactImage";
@@ -159,8 +159,11 @@ export function ChatArtifacts({
   const [query, setQuery] = useState("");
   const [latest, setLatest] = useState(false);
   const [images, setImages] = useState(false);
+  const focusDraft = useRef(false);
   function referencePath(path: string) {
     const chat = useChat.getState();
+    focusDraft.current = true;
+    useUi.getState().setNotice(language === "en" ? "Added to draft: @" + path : "已插入聊天输入框 @" + path);
     chat.setInput((chat.input ? chat.input + "\n" : "") + "@" + path + " ");
     setOpen(false);
   }
@@ -177,6 +180,20 @@ export function ChatArtifacts({
         title={t("成果工作台")}
         width="min(1180px, 100vw)"
         className="artifact-drawer"
+        finalFocus={() => {
+          if (!focusDraft.current) return true;
+          focusDraft.current = false;
+          const editor = document.querySelector<HTMLElement>(
+            '.chat-workspace .composer [contenteditable="true"]',
+          );
+          if (!editor) return true;
+          editor.focus();
+          const selection = window.getSelection();
+          selection?.selectAllChildren(editor);
+          selection?.collapseToEnd();
+          editor.scrollTop = editor.scrollHeight;
+          return editor;
+        }}
         styles={{body: {padding: 0, overflow: "hidden"}}}
         onClose={() => {
           setOpen(false);
@@ -222,7 +239,7 @@ export function ChatArtifacts({
                         </span>
                       </header>
                       <p className="delivery-caption">
-                        {t("按修改时间排序。引用路径会将 @相对路径 插入草稿。")}
+                        {t("按修改时间排序。点击「引用到对话」将文件路径插入聊天输入框。")}
                       </p>
                       <ul className="run-files-list">
                         {changes.entries.slice(0, showAllFiles ? undefined : 5).map((entry) => {
@@ -252,8 +269,13 @@ export function ChatArtifacts({
                                 {fileSize(entry.size)} · {time(entry.modified_at, language)}
                               </small>
                               <Inline size={4} className="run-file-actions">
-                                <Button variant="text" size="small" onClick={() => referencePath(entry.path)}>
-                                  {t("引用路径")}
+                                <Button
+                                  title={t("将文件路径插入聊天输入框")}
+                                  variant="text"
+                                  size="small"
+                                  onClick={() => referencePath(entry.path)}
+                                >
+                                  {t("引用到对话")}
                                 </Button>
                                 {isImageArtifact(entry.path) && (
                                   <Button size="small" onClick={() => void previewLocal(entry.path, name)}>

@@ -1,3 +1,5 @@
+import {ChatMessageInput} from "@prism/ui";
+import {useUi} from "../../../stores/ui";
 import {act} from "react";
 import {createRoot, type Root} from "react-dom/client";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
@@ -51,6 +53,17 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+function Draft() {
+  const input = useChat((state) => state.input);
+  return (
+    <div className="chat-workspace">
+      <div className="composer">
+        <ChatMessageInput value={input.replaceAll("\n", "<br>")} />
+      </div>
+    </div>
+  );
+}
+
 async function renderDrawer() {
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -60,6 +73,7 @@ async function renderDrawer() {
     root.render(
       <PreferencesProvider>
         <ChatArtifacts agentId="agent-1" conversationId="conv-1" busy={false} onReference={() => undefined} />
+        <Draft />
       </PreferencesProvider>,
     );
   });
@@ -99,11 +113,16 @@ describe("产物抽屉", () => {
       await act(async () => row.click());
       const button = Array.from(
         document.querySelectorAll<HTMLButtonElement>(".ws-editor-actions button"),
-      ).find((el) => el.textContent === "引用路径");
+      ).find((el) => el.textContent === "引用到对话");
       await act(async () => button!.click());
+      const editor = container.querySelector<HTMLElement>('[contenteditable="true"]')!;
+      await vi.waitFor(() => expect(document.activeElement).toBe(editor));
+      expect(editor.textContent).toContain("@assets/base.css");
+      expect(useUi.getState().notice).toContain("@assets/base.css");
       expect(useChat.getState().input).toBe("检查样式\n@assets/base.css ");
     } finally {
-      useChat.getState().setInput(before);
+      useUi.getState().clearNotice();
+      await act(async () => useChat.getState().setInput(before));
     }
   });
   it("按 Agent 拉取并把分页结果全部列出来", async () => {
