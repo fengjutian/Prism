@@ -25,6 +25,8 @@ def test_semantic_guard(client, monkeypatch, mode, direction, expected):
     stats = client.get("/api/v1/guardrails/stats").json()
     assert stats["semantic_hits"] == 1
     assert client.get("/api/v1/guardrails/events").json()["items"][0]["rule"] == "semantic.authority"
+    assert len(client.get("/api/v1/guardrails/events?semantic_only=true").json()["items"]) == 1
+    assert client.get("/api/v1/guardrails/events?semantic_only=true&direction=attachment").json()["items"] == []
 
 
 def test_simulation(client, monkeypatch):

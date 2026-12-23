@@ -7,6 +7,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import {GuardrailsPanel} from "./GuardrailsPanel";
 import {ScopeEditor} from "./TaskScopePanel";
+import {SimulationPanel} from "./SimulationPanel";
 
 function render(canManage = false): string {
   return renderToStaticMarkup(
@@ -32,6 +33,64 @@ afterEach(() => {
 });
 
 describe("内容审核面板", () => {
+  it("模拟展示相似度和预计动作，清空后移除结果", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const request = vi.spyOn(transport, "request").mockResolvedValue({
+      threshold: 0.75,
+      action: "log",
+      hits: [{policy: "semantic", rule: "semantic.authority", action: "log"}],
+      semantic: {
+        status: "ready",
+        score: 0.86,
+        safe_score: 0.31,
+        matched: true,
+        category: "authority",
+        sampled: true,
+      },
+    });
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(
+          <PreferencesProvider>
+            <SimulationPanel sources={{knowledge: "知识片段"}} />
+          </PreferencesProvider>,
+        );
+      });
+      const field = container.querySelector("textarea");
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+          field,
+          "测试文本内容",
+        );
+        field?.dispatchEvent(new Event("input", {bubbles: true}));
+      });
+      await act(async () => {
+        Array.from(container.querySelectorAll("button"))
+          .find((b) => b.textContent === "运行模拟")
+          ?.click();
+      });
+      expect(request).toHaveBeenCalledWith("/guardrails/simulate", {
+        method: "POST",
+        body: JSON.stringify({text: "测试文本内容", direction: "knowledge", level: "L1"}),
+      });
+      expect(container.textContent).toContain("0.860");
+      expect(container.textContent).toContain("权限诱导");
+      expect(container.textContent).toContain("长文本已分段抽样");
+      await act(async () => {
+        Array.from(container.querySelectorAll("button"))
+          .find((b) => b.textContent === "清空")
+          ?.click();
+      });
+      expect(field?.value).toBe("");
+      expect(container.textContent).not.toContain("0.860");
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
   it.each(["readonly", "changed", "save"])("会话授权 %s", async (scenario) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const request = vi

@@ -134,8 +134,15 @@ export function SecurityOverview({
                 {t("防护开关由服务端配置。内置检测与自定义策略独立生效。")}
               </Text>
             </Card>
-            <Card title={t("本地语义检测")} size="small"
-              extra={<Button type="link" size="small" onClick={()=>showEvents("",true)}>{t("查看事件")}</Button>}>
+            <Card
+              title={t("本地语义检测")}
+              size="small"
+              extra={
+                <Button type="link" size="small" onClick={() => showEvents("", true)}>
+                  {t("查看事件")}
+                </Button>
+              }
+            >
               <div className="security-state">
                 {t("CPU 推理")}
                 <Tag color={stats.semantic?.status === "ready" ? "success" : "warning"}>

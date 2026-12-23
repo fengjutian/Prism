@@ -468,7 +468,7 @@ class Settings(BaseSettings):
     prompt_injection_mode: Literal["off", "audit", "enforce"] = "enforce"
     prompt_semantic_mode: Literal["off", "audit", "enforce"] = "audit"
     prompt_semantic_dir: str = ".local/injection-model"
-    prompt_semantic_threshold: float = Field(default=0.78, ge=0, le=1)
+    prompt_semantic_threshold: float = Field(default=0.75, ge=0, le=1)
     # 规则引擎内部错误时的默认动作：true=放行并记事件，false=拒绝。
     guardrail_fail_open: bool = True
     # 命中后是否额外写审计（事件表始终写；审计用于跨系统追溯）。

@@ -87,7 +87,9 @@ export function GuardrailsPanel({
     setEvents([]);
     try {
       const page = semanticOnly
-        ? await request<{items:GuardrailEvent[]}>(`/guardrails/events?limit=100&semantic_only=true&direction=${encodeURIComponent(eventSource)}`)
+        ? await request<{items: GuardrailEvent[]}>(
+            `/guardrails/events?limit=100&semantic_only=true&direction=${encodeURIComponent(eventSource)}`,
+          )
         : await api.guardrailEvents(100, eventSource || undefined);
       if (id === eventRequest.current) setEvents(page.items);
     } catch (error) {
@@ -427,8 +429,14 @@ export function GuardrailsPanel({
                         })),
                       ]}
                     />
-                    <Select value={semanticOnly?"semantic":"all"} onChange={v=>setSemanticOnly(v==="semantic")}
-                      options={[{value:"all",label:t("全部检测方式")},{value:"semantic",label:t("仅语义命中")}]} />
+                    <Select
+                      value={semanticOnly ? "semantic" : "all"}
+                      onChange={(v) => setSemanticOnly(v === "semantic")}
+                      options={[
+                        {value: "all", label: t("全部检测方式")},
+                        {value: "semantic", label: t("仅语义命中")},
+                      ]}
+                    />
                     <Text type="secondary">{t("按来源显示最近 100 条事件，不限概览时段。")}</Text>
                   </Inline>
                   <Text as="p" type="secondary">
