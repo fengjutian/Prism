@@ -20,9 +20,6 @@
   grid-template-columns: minmax(0, 1fr);
   background: var(--surface);
 }
-.chat-workspace.chat-focus.with-canvas {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 39%);
-}
 .chat-focus > .sessions,
 .chat-focus > .sessions-expand,
 .chat-reading :is(.run-activity, .stream-log, .reasoning-block, .chat-reply-tools, .chat-run-details) {

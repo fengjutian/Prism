@@ -288,10 +288,12 @@ export function ChatCanvas({
             收起
           </Button>
         )}
-        {close && <strong>
-          <PanelsTopLeft size={16} aria-hidden="true" />
-          对话画布
-        </strong>}
+        {close && (
+          <strong>
+            <PanelsTopLeft size={16} aria-hidden="true" />
+            对话画布
+          </strong>
+        )}
         <Button
           size="small"
           type="text"

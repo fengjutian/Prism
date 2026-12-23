@@ -733,7 +733,12 @@ export function ChatPanel({
                 </small>
               </div>
               {(!showSessions || compact || focusMode) && newConversationButton}
-              <ChatToolbar key={owner} owner={owner} agent={conversation.agent_id ?? activeAgent?.id ?? ""} onCanvasWidth={setCanvasWidth}>
+              <ChatToolbar
+                key={owner}
+                owner={owner}
+                agent={conversation.agent_id ?? activeAgent?.id ?? ""}
+                onCanvasWidth={setCanvasWidth}
+              >
                 <Button
                   size="small"
                   aria-pressed={focusMode}
@@ -1200,25 +1205,25 @@ export function ChatPanel({
           destroyOnHidden={!!owner}
           onClose={() => setCanvas(null)}
         >
-        <div className="canvas-slot">
-          {owner ? (
-            canvasOpen && (
-              <CanvasFiles
+          <div className="canvas-slot">
+            {owner ? (
+              canvasOpen && (
+                <CanvasFiles
+                  key={JSON.stringify([owner, conversation.id])}
+                  id={conversation.id}
+                  storageKey={canvasKey(owner, conversation.id)}
+                  agent={conversation.agent_id}
+                  messages={messages}
+                />
+              )
+            ) : (
+              <ChatCanvas
                 key={JSON.stringify([owner, conversation.id])}
-                id={conversation.id}
-                storageKey={canvasKey(owner, conversation.id)}
                 agent={conversation.agent_id}
                 messages={messages}
               />
-            )
-          ) : (
-            <ChatCanvas
-              key={JSON.stringify([owner, conversation.id])}
-              agent={conversation.agent_id}
-              messages={messages}
-            />
-          )}
-        </div>
+            )}
+          </div>
         </Drawer>
       )}
     </div>

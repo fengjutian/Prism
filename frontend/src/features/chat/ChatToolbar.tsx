@@ -57,7 +57,17 @@ function load(key: string) {
   } catch {}
   return defaults;
 }
-export function ChatToolbar({owner, children, agent, onCanvasWidth}: {owner?: string; children: ReactNode; agent?: string; onCanvasWidth?: (width:number)=>void}) {
+export function ChatToolbar({
+  owner,
+  children,
+  agent,
+  onCanvasWidth,
+}: {
+  owner?: string;
+  children: ReactNode;
+  agent?: string;
+  onCanvasWidth?: (width: number) => void;
+}) {
   const key = "prism:layout:" + owner;
   const [prefs, set] = useState(() => load(key));
   useEffect(() => {
@@ -106,8 +116,7 @@ export function ChatToolbar({owner, children, agent, onCanvasWidth}: {owner?: st
     else parent.style.removeProperty("--editor-size");
     return () => {
       parent.classList.remove("chat-minimal");
-      for (const name of ["--session-size", "--editor-size"])
-        parent.style.removeProperty(name);
+      for (const name of ["--session-size", "--editor-size"]) parent.style.removeProperty(name);
     };
   }, [prefs]);
   function save(next: typeof prefs) {

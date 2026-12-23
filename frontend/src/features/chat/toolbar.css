@@ -197,18 +197,8 @@
   min-height: min(var(--editor-size), 35vh);
 }
 @media (min-width: 960px) {
-  .chat-workspace.has-history:not(.with-canvas):not(.chat-focus) {
+  .chat-workspace.has-history:not(.chat-focus) {
     grid-template-columns: minmax(0, min(var(--session-size, 240px), 32%)) minmax(0, 1fr);
-  }
-  .chat-workspace.with-canvas:not(.has-history),
-  .chat-workspace.chat-focus.with-canvas {
-    grid-template-columns: minmax(0, 1fr) minmax(300px, var(--canvas-size, 39%));
-  }
-  .chat-workspace.has-history.with-canvas:not(.chat-focus) {
-    grid-template-columns: min(var(--session-size, 240px), 22%) minmax(0, 1fr) min(
-        48%,
-        var(--canvas-size, 39%)
-      );
   }
 }
 .chat-status-chip {

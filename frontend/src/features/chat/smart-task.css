@@ -39,12 +39,6 @@
   background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
 }
-.chat-workspace.with-canvas {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 39%);
-}
-.chat-workspace.has-history.with-canvas {
-  grid-template-columns: clamp(168px, 16%, 220px) minmax(0, 1fr) minmax(300px, 36%);
-}
 .canvas-slot {
   min-width: 0;
   min-height: 0;
@@ -67,20 +61,6 @@
   min-height: 50vh;
   resize: vertical;
 }
-@media (max-width: 1000px) {
-  .chat-workspace.with-canvas {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .chat-workspace.has-history.with-canvas {
-    grid-template-columns: 168px minmax(0, 1fr);
-  }
-  .chat-workspace.with-canvas .canvas-slot {
-    position: absolute;
-    inset: 0;
-    z-index: 12;
-  }
-}
-
 .chat-workspace .welcome > .chat-suggestions {
   margin-block: auto 8px;
   text-align: start;

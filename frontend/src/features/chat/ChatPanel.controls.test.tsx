@@ -104,6 +104,29 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     const reading = document.querySelector<HTMLButtonElement>('.chat-quick-grid [aria-pressed="true"]')!;
     expect(reading.textContent).toBe("阅读");
     await act(async () => reading.click());
+    const canvas = Array.from(host.querySelectorAll<HTMLButtonElement>(".chat-actions button")).find(
+      (button) => button.textContent === "画布",
+    )!;
+    await act(async () => canvas.click());
+    const drawer = document.querySelector<HTMLElement>(".chat-canvas-drawer.ui-drawer-right")!;
+    expect(drawer.querySelector(".ui-drawer-title")?.textContent).toBe("对话画布");
+    expect(host.querySelector(".chat-workspace .canvas-slot")).toBeNull();
+    expect(host.querySelector(".with-canvas")).toBeNull();
+    const editor = drawer.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(editor, "画布草稿");
+      editor.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    await act(async () => drawer.querySelector<HTMLButtonElement>(".ui-drawer-close")!.click());
+    expect(canvas.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => quick.click());
+    const shortcut = Array.from(document.querySelectorAll<HTMLButtonElement>(".chat-quick-grid button")).find(
+      (button) => button.textContent === "画布",
+    )!;
+    await act(async () => shortcut.click());
+    expect(canvas.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector<HTMLTextAreaElement>(".chat-canvas-drawer textarea")?.value).toBe("画布草稿");
+    await act(async () => document.querySelector<HTMLButtonElement>(".chat-canvas-drawer .ui-drawer-close")!.click());
     expect(host.querySelectorAll(create)).toHaveLength(1);
     expect(host.querySelector(".chat-head " + create)).toBeTruthy();
     await act(async () => host.querySelector<HTMLButtonElement>(".sessions-expand")!.click());
