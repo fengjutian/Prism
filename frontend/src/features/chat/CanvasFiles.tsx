@@ -1,4 +1,5 @@
 import {Button, Input, Popconfirm} from "@prism/ui";
+import {FileText, Plus} from "lucide-react";
 import {useEffect, useRef, useState} from "react";
 import {request} from "../../api";
 import type {Message} from "../../types";
@@ -161,7 +162,7 @@ export function CanvasFiles({
   return (
     <>
       <div className="canvas-files">
-        <div className="smart-task">
+        <div className="canvas-file-tabs">
           <CanvasHistory
             path={path}
             disabled={blocked || saving.current || dirty.current}
@@ -183,9 +184,16 @@ export function CanvasFiles({
               {f.name}
             </Button>
           ))}
+          <small role="status">
+            {notice}
+            {fallback ? " · 本地存储不可用，请及时复制" : ""}
+          </small>
         </div>
-        <div className="smart-task">
+        <div className="canvas-file-actions">
           <Input
+            size="small"
+            aria-label="文件名"
+            prefix={<FileText size={15} aria-hidden="true" />}
             value={name}
             maxLength={100}
             placeholder="文件名，如 notes.md"
@@ -193,6 +201,7 @@ export function CanvasFiles({
           />
           <Button
             size="small"
+            icon={<Plus size={14} aria-hidden="true" />}
             disabled={!validName || files.length >= 20}
             onClick={() => {
               update([...files, {name: name.trim(), text: ""}]);
@@ -227,10 +236,6 @@ export function CanvasFiles({
             </>
           )}
         </div>
-        <small role="status">
-          {notice}
-          {fallback ? " · 本地存储不可用，请及时复制" : ""}
-        </small>
         {blocked && (
           <div className="smart-task">
             <Button

@@ -1,5 +1,6 @@
 import {Button, Input} from "@prism/ui";
-import {ChevronDown, ChevronUp, Sparkles} from "lucide-react";
+import {ChevronDown, ChevronUp, Eye, EyeOff, PanelRightClose, PanelsTopLeft, Sparkles} from "lucide-react";
+import "./chat-canvas.css";
 import {useState} from "react";
 import {api} from "../../api";
 import {CanvasEdit, type Fragment} from "./CanvasEdit";
@@ -281,13 +282,25 @@ export function ChatCanvas({
   const [clearing, confirmClear] = useState(false);
   return (
     <aside className="chat-canvas" aria-label="对话画布">
-      <div className="smart-task">
-        <strong>对话画布</strong>
-        <Button size="small" onClick={close}>
+      <header className="canvas-heading">
+        <strong>
+          <PanelsTopLeft size={16} aria-hidden="true" />
+          对话画布
+        </strong>
+        <Button
+          size="small"
+          type="text"
+          icon={markdown ? <EyeOff size={15} /> : <Eye size={15} />}
+          aria-pressed={markdown}
+          onClick={() => preview(!markdown)}
+        >
+          {markdown ? "关闭 Markdown 预览" : "Markdown 实时预览"}
+        </Button>
+        <Button size="small" type="text" icon={<PanelRightClose size={15} />} onClick={close}>
           收起
         </Button>
-      </div>
-      <small>
+      </header>
+      <small className="canvas-hint" role={failed ? "alert" : undefined}>
         {failed
           ? "浏览器保存失败，请复制备份"
           : draft === null
@@ -298,9 +311,6 @@ export function ChatCanvas({
                 ? "编辑已保存在本机浏览器"
                 : "临时编辑，切换会话前请复制"}
       </small>
-      <Button size="small" aria-pressed={markdown} onClick={() => preview(!markdown)}>
-        {markdown ? "关闭 Markdown 预览" : "Markdown 实时预览"}
-      </Button>
       <Input.TextArea
         aria-label="画布内容"
         rows={18}

@@ -5,6 +5,43 @@
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
 }
+.chat-tool-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: 4px;
+  padding: 6px;
+  background: var(--subtle);
+  border-radius: 12px;
+}
+.chat-tool-picker .chat-tool-choice {
+  justify-content: flex-start;
+  min-width: 0;
+  height: auto;
+  min-height: 34px;
+  padding: 6px 7px;
+  gap: 6px;
+  white-space: normal;
+  text-align: start;
+  line-height: 1.4;
+  font-size: 12px;
+  font-weight: 500;
+}
+.chat-tool-picker .chat-tool-choice svg {
+  flex: none;
+  color: var(--muted);
+}
+.chat-tool-picker .chat-tool-choice:hover:not(:disabled) {
+  background: var(--surface);
+}
+.chat-tool-picker .chat-tool-choice[aria-pressed="true"],
+.chat-tool-picker .chat-tool-choice[aria-pressed="true"]:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.chat-tool-picker .chat-tool-choice[aria-pressed="true"] svg {
+  color: currentColor;
+}
 .chat-tools-nav,
 .run-watch {
   display: flex;

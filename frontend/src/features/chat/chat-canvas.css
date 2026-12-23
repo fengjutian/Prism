@@ -1,0 +1,72 @@
+.canvas-slot .canvas-files {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 10px 14px 12px;
+  background: var(--subtle);
+}
+.canvas-file-tabs,
+.canvas-file-actions,
+.canvas-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.canvas-file-tabs small {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.canvas-file-actions .ui-input-wrap {
+  flex: 1 1 140px;
+  min-width: 0;
+  background: var(--surface);
+}
+.canvas-file-tabs .ui-button,
+.canvas-file-actions .ui-button,
+.canvas-heading .ui-button {
+  gap: 5px;
+  padding-inline: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.canvas-file-tabs .ui-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.canvas-slot .chat-canvas {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-top: 10px;
+}
+.canvas-heading strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-inline-end: auto;
+  font-size: 15px;
+}
+.canvas-heading strong svg {
+  color: var(--accent);
+}
+.canvas-heading .ui-button[aria-pressed="true"],
+.canvas-file-actions .ui-button:first-of-type:not(:disabled):not(:hover) {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.canvas-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.canvas-hint[role="alert"] {
+  color: var(--danger, var(--ink));
+}
+.canvas-slot .chat-canvas textarea {
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.8;
+  border-radius: 10px;
+  scrollbar-width: thin;
+}

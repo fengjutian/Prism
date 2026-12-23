@@ -1,5 +1,19 @@
 import {Button, Drawer, Input} from "@prism/ui";
-import {ListChecks, Quote} from "lucide-react";
+import {
+  ArrowRightLeft,
+  Bookmark,
+  Brain,
+  Columns2,
+  FolderGit2,
+  History,
+  ListChecks,
+  ListOrdered,
+  ListTree,
+  Quote,
+  Search,
+  ShieldCheck,
+  SquareCheck,
+} from "lucide-react";
 import {useEffect, useState} from "react";
 import {api, request, type SearchHit} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -387,26 +401,29 @@ export function ChatTools({
         }}
       >
         <div className="chat-tools">
-          <div className="chat-tools-nav">
+          <nav className="chat-tool-picker" aria-label={title}>
             {(
               [
-                "search",
-                "desk",
-                "saved",
-                "compare",
-                "runs",
-                "projects",
-                "library",
-                "queue",
-                "handoff",
-                "criteria",
-                "versions",
+                ["search", Search],
+                ["desk", ListTree],
+                ["saved", Bookmark],
+                ["compare", Columns2],
+                ["runs", SquareCheck],
+                ["projects", FolderGit2],
+                ["library", Brain],
+                ["queue", ListOrdered],
+                ["handoff", ArrowRightLeft],
+                ["criteria", ShieldCheck],
+                ["versions", History],
               ] as const
-            ).map((p) => (
+            ).map(([p, Icon]) => (
               <Button
                 key={p}
                 size="small"
-                type={page === p ? "primary" : "text"}
+                type="text"
+                aria-pressed={page === p}
+                className="chat-tool-choice"
+                icon={<Icon size={15} aria-hidden="true" />}
                 disabled={working}
                 onClick={() => openTab(p)}
               >
@@ -414,7 +431,7 @@ export function ChatTools({
                 {p === "queue" && queue.length ? ` (${queue.length})` : ""}
               </Button>
             ))}
-          </div>
+          </nav>
           {error && <div role="alert">{error}</div>}
           {desk.storageFailed && (
             <small role="alert">
