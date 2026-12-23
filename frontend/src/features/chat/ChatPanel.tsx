@@ -1061,8 +1061,16 @@ export function ChatPanel({
             )}
             {!busy && recoverableRunId && (
               <div className="run-watch">
-                <small role="status">{language === "en" ? "Task interrupted. Resume from the saved step?" : "任务已中断，可从已保存的步骤继续。"}</small>
-                <Button size="small" disabled={preparing || messagesLoading} onClick={() => void resumeCheckpoint(conversation, recoverableRunId)}>
+                <small role="status">
+                  {language === "en"
+                    ? "Task interrupted. Resume from the saved step?"
+                    : "任务已中断，可从已保存的步骤继续。"}
+                </small>
+                <Button
+                  size="small"
+                  disabled={preparing || messagesLoading}
+                  onClick={() => void resumeCheckpoint(conversation, recoverableRunId)}
+                >
                   {language === "en" ? "Recover" : "断点续跑"}
                 </Button>
               </div>

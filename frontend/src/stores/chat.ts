@@ -346,21 +346,29 @@ export async function resumeCheckpoint(target: Conversation, runId: string) {
 export async function reconnectBackground(target: Conversation, keyId: string) {
   const id = target.id;
   const epoch = messageLoad;
-  if (!keyId || runs.get(id)?.busy || useChat.getState().conversation?.id !== id) return;
+  const prior = runs.get(id);
+  if (!keyId || prior?.busy || useChat.getState().conversation?.id !== id) return;
+  const stale = () =>
+    epoch !== messageLoad || runs.get(id) !== prior || useChat.getState().conversation?.id !== id;
   const page = await api.runs({conversation_id: id, status: "running", limit: 10});
   const active = page.items.find(
     (r) => r.conversation_id === id && r.key_id === keyId && r.status === "running",
   );
-  if (!active || epoch !== messageLoad || runs.get(id)?.busy || useChat.getState().conversation?.id !== id)
+  if (stale()) return;
+  if (!active) {
+    if (prior?.recoverableRunId) patchRun(id, prior, {recoverableRunId: null});
+    else if (useChat.getState().recoverableRunId) useChat.setState({recoverableRunId: null});
     return;
+  }
+  if (deskFor(id).queue.length) patchDesk(id, {paused: true});
   const pausePath = `/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(active.id)}/pause`;
-  let gate;
+  let gate: {state: string} | undefined;
   try {
     gate = await request<{state: string}>(pausePath);
   } catch {
     // The background monitor retries transient failures and confirms missing workers.
   }
-  if (epoch !== messageLoad || runs.get(id)?.busy || useChat.getState().conversation?.id !== id) return;
+  if (stale()) return;
   if (gate?.state === "recoverable") {
     useChat.setState({recoverableRunId: active.id});
     return;
@@ -374,7 +382,6 @@ export async function reconnectBackground(target: Conversation, keyId: string) {
   runs.set(id, view);
   runningAgentsByConversation.set(id, target.agent_id);
   useChat.setState({...view, runningAgentIds: runningAgentIds()});
-  if (deskFor(id).queue.length) patchDesk(id, {paused: true});
   let failures = 0;
   let unavailable = false;
   while (runs.get(id) === view && view.busy) {
@@ -414,7 +421,8 @@ export async function reconnectBackground(target: Conversation, keyId: string) {
       }
       // A persisted running row can outlive its worker. The pause probe also recognizes recoverable runs.
       try {
-        const status = await request<{state: string}>(pausePath);
+        const status = gate ?? (await request<{state: string}>(pausePath));
+        gate = undefined;
         if (status?.state === "recoverable") {
           patchRun(id, view, {...idleRun(), recoverableRunId: active.id});
           return;

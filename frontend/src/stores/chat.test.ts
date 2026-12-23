@@ -56,7 +56,13 @@ vi.mock("../features/chat/transport/wsTransport", () => ({
 import type {Conversation, Message} from "../types";
 import {ApiError, type StreamHandlers} from "../api";
 import {useUi} from "./ui";
-import {reconnectBackground, recoverCompletedRun, resetWsTransportCache, resumeCheckpoint, useChat} from "./chat";
+import {
+  reconnectBackground,
+  recoverCompletedRun,
+  resetWsTransportCache,
+  resumeCheckpoint,
+  useChat,
+} from "./chat";
 import {enqueue, deskFor, patchDesk} from "../features/chat/taskState";
 
 const conversation: Conversation = {
@@ -171,7 +177,11 @@ describe("chat store", () => {
       await reconnectBackground(conversation, "owner");
       await reconnectBackground(conversation, "owner");
       expect(useChat.getState()).toMatchObject({
-        busy: false, activeRun: null, runStartedAt: null, runningAgentIds: [], recoverableRunId: "saved",
+        busy: false,
+        activeRun: null,
+        runStartedAt: null,
+        runningAgentIds: [],
+        recoverableRunId: "saved",
       });
       expect(mocks.request.mock.calls.every(([path]) => path.endsWith("/pause"))).toBe(true);
       mocks.request.mockResolvedValueOnce({state: "succeeded"});
