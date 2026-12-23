@@ -54,7 +54,11 @@ export function ChatArtifacts({
   conversationId,
   busy,
   onReference,
+  open: controlledOpen,
+  onOpenChange,
 }: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   agentId: string;
   conversationId: string;
   busy: boolean;
@@ -62,7 +66,9 @@ export function ChatArtifacts({
 }) {
   const {t, language} = usePreferences();
   const [showAllFiles, setShowAllFiles] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = controlledOpen ?? localOpen;
+  const setOpen = onOpenChange ?? setLocalOpen;
   const [items, setItems] = useState<Artifact[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);

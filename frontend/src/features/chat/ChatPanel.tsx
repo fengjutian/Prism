@@ -48,6 +48,7 @@ import type {
   Message,
   ToolResultEntry,
 } from "../../types";
+import {QuickTools} from "./QuickTools";
 import {ChatComposer} from "./composer/ChatComposer";
 import {directoryToolAccess, NO_DIRECTORY_TOOL_ACCESS, type DirectoryToolAccess} from "./directoryTools";
 import {revokeWorkDirectory} from "./revokeWorkDirectory";
@@ -174,6 +175,7 @@ export function ChatPanel({
   const messagesFailed = useChat((state) => state.messagesFailed);
   const [sessionsCollapsed, setSessionsCollapsed] = useState(true);
   const compact = Grid.useBreakpoint().md === false;
+  const [workbenchId, setWorkbenchId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [canvas, setCanvas] = useState<string | null>(null);
   const canvasOpen = !!conversation && canvas === conversation.id;
@@ -762,6 +764,8 @@ export function ChatPanel({
                 )}
                 <ChatArtifacts
                   key={`artifacts-${conversation.id}`}
+                  open={workbenchId === conversation.id}
+                  onOpenChange={(open) => setWorkbenchId(open ? conversation.id : null)}
                   agentId={conversation.agent_id ?? activeAgent?.id ?? ""}
                   conversationId={conversation.id}
                   busy={busy || preparing || selected.length >= 5}
@@ -1037,30 +1041,43 @@ export function ChatPanel({
             <ChatComposer
               key={`composer-${conversation.id}`}
               runBar={
-                <RunControls
-                  id={conversation.id}
-                  tools={
-                    !hasPlan && storedPlan?.cid === conversation.id
-                      ? [...toolResults, storedPlan.entry]
-                      : toolResults
-                  }
-                  pause={
-                    <>
-                      {hasToolActivity && (
-                        <Button size="small" onClick={() => setToolDrawerConversationId(conversation.id)}>
-                          执行详情
-                        </Button>
-                      )}
-                      {activeRun && (
-                        <PauseControl
-                          key={`pause-${activeRun.id}`}
-                          id={conversation.id}
-                          runId={activeRun.id}
-                        />
-                      )}
-                    </>
-                  }
-                />
+                <>
+                  <QuickTools
+                    workbench={() => setWorkbenchId(conversation.id)}
+                    details={hasToolActivity ? () => setToolDrawerConversationId(conversation.id) : undefined}
+                    history={() => setHistoryOpen(true)}
+                    canvas={canvasOpen}
+                    toggleCanvas={() => setCanvas(canvasOpen ? null : conversation.id)}
+                    reading={reading}
+                    toggleReading={() => readChat(!reading)}
+                    focused={focusMode}
+                    toggleFocus={() => focusChat(!focusMode)}
+                  />
+                  <RunControls
+                    id={conversation.id}
+                    tools={
+                      !hasPlan && storedPlan?.cid === conversation.id
+                        ? [...toolResults, storedPlan.entry]
+                        : toolResults
+                    }
+                    pause={
+                      <>
+                        {hasToolActivity && (
+                          <Button size="small" onClick={() => setToolDrawerConversationId(conversation.id)}>
+                            执行详情
+                          </Button>
+                        )}
+                        {activeRun && (
+                          <PauseControl
+                            key={`pause-${activeRun.id}`}
+                            id={conversation.id}
+                            runId={activeRun.id}
+                          />
+                        )}
+                      </>
+                    }
+                  />
+                </>
               }
               onStop={activeRun?.conversationId === conversation.id ? stop : undefined}
               stopping={stopping}
