@@ -72,6 +72,7 @@ export function routeDraft(text: string, agents: Agent[], models: string[], acti
 type Props = {
   conversation?: Conversation;
   active: string;
+  currentModel: string;
   input: string;
   mode: string;
   disabled: boolean;
@@ -82,6 +83,7 @@ type Props = {
 export function SmartTask({
   conversation,
   active,
+  currentModel,
   input,
   mode,
   disabled,
@@ -202,14 +204,12 @@ export function SmartTask({
                   先制定计划
                 </Button>
               )}
-              {model && model !== conversation?.model ? (
+              {model && model !== currentModel && (
                 <Button size="small" title={model} disabled={disabled} onClick={() => changeModel(model)}>
-                  使用 {model}
+                  建议切换至 {model}
                 </Button>
-              ) : (
-                <small>沿用当前模型</small>
               )}
-              {expert && expert.id !== active ? (
+              {expert && expert.id !== active && (
                 <Button
                   size="small"
                   title={expert.name}
@@ -218,8 +218,6 @@ export function SmartTask({
                 >
                   仅转移草稿至 {expert.name} 的新会话
                 </Button>
-              ) : (
-                <small>沿用当前智能体</small>
               )}
             </>
           )}

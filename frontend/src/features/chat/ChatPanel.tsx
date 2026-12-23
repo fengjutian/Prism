@@ -608,6 +608,7 @@ export function ChatPanel({
             {activeAgent && (
               <SmartTask
                 active={activeAgent.id}
+                currentModel={draftModel || activeAgent.model}
                 input={input}
                 mode={mode}
                 disabled={busy || preparing}
@@ -981,6 +982,7 @@ export function ChatPanel({
                 key={`routing-${conversation.id}`}
                 conversation={conversation}
                 active={conversation.agent_id}
+                currentModel={conversation.model || activeAgent?.model || ""}
                 input={input}
                 mode={mode}
                 disabled={preparing || messagesLoading || messagesFailed}
