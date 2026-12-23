@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
-from app.core.errors import AppError
+from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
 from app.db.session import get_db
 from app.services.memory_store.library import LibraryStore
@@ -150,6 +150,8 @@ def memory_mcp(
         try:
             result = _call_tool(name, arguments, principal=principal, db=db)
         except AppError as exc:
+            if exc.code == ErrorCode.GUARDRAIL_BLOCKED:
+                db.commit()
             result = _text(exc.message, error=True)
     else:
         return {**envelope, "error": {"code": -32601, "message": "Method not found"}}

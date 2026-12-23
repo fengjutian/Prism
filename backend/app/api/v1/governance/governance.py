@@ -6,8 +6,10 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import principal_actor, require_permission
@@ -15,7 +17,7 @@ from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
-from app.models.entities import Agent, GuardrailEvent, GuardrailPolicy
+from app.models.entities import Agent, GuardrailEvent, GuardrailPolicy, now_utc
 from app.schemas.dto import (
     GuardrailEventRead,
     GuardrailPolicyCreate,
@@ -184,7 +186,28 @@ def list_guardrail_events(
     db: Session = Depends(get_db),
 ):
     query = select(GuardrailEvent).order_by(GuardrailEvent.created_at.desc()).limit(limit)
-    if direction in guardrails.DIRECTIONS:
+    if direction in guardrails.DIRECTIONS or direction == "task_scope":
         query = query.where(GuardrailEvent.direction == direction)
     items = db.scalars(query).all()
     return {"items": [GuardrailEventRead.model_validate(item) for item in items]}
+
+@router.get("/guardrails/stats")
+def guardrail_stats(
+    days: int = Query(7, ge=1, le=90),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    event = GuardrailEvent
+    rows = db.execute(
+        select(event.direction, event.action, func.count())
+        .where(event.tenant_id == principal.tenant_id, event.created_at >= now_utc() - timedelta(days=days))
+        .group_by(event.direction, event.action)
+    )
+    directions: dict[str, int] = {}
+    actions: dict[str, int] = {}
+    risk = {"high": 0, "medium": 0, "low": 0}
+    for direction, action, count in rows:
+        directions[direction] = directions.get(direction, 0) + count
+        actions[action] = actions.get(action, 0) + count
+        risk[{"block": "high", "redact": "medium"}.get(action, "low")] += count
+    return {"days": days, "total": sum(risk.values()), "directions": directions, "actions": actions, "risk": risk}

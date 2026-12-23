@@ -173,9 +173,12 @@ def _apply_memory_context(
     if not memory_block.text:
         return "", 0, memory_block.sensitivity
 
-    memory_chars = len(memory_block.text)
+    checked = guardrails.check_surface(db, memory_block.text, "memory", level=memory_block.sensitivity)
+    if checked.blocked:
+        return "", 0, memory_block.sensitivity
+    memory_chars = len(checked.text)
     log_event(logger, "memory retrieved", conversation_id=conversation.id, memory_chars=memory_chars)
-    return memory_block.text, memory_chars, memory_block.sensitivity
+    return checked.text, memory_chars, memory_block.sensitivity
 
 
 def _apply_knowledge_context(
@@ -265,6 +268,9 @@ async def _build_history_context(
             build_gateway=build_gateway,
         )
     )
+    if summary:
+        checked = guardrails.check_surface(db, summary, "summary", level=conversation.sensitivity, run_id=run_id)
+        summary = None if checked.blocked else checked.text
     # A covered turn must not consume window space twice. Always keep the current request.
     covered = min(max(0, conversation.summary_message_count or 0), max(0, len(history) - 1)) if summary else 0
     context = build_messages(
@@ -470,6 +476,10 @@ async def prepare_run(
     # 这样它能在新一轮对话里把细节读回来（或先找回 invocation_id）。
     if conversation_has_offloaded(db, conversation_id=conversation.id):
         tool_specs = with_artifact_tools(tool_specs)
+        tool_names = [spec["function"]["name"] for spec in tool_specs]
+    scope = controls(run).get("task_scope")
+    if scope is not None:
+        tool_specs = [spec for spec in tool_specs if spec["function"]["name"] in scope]
         tool_names = [spec["function"]["name"] for spec in tool_specs]
     messages: list[dict[str, Any]] = [{"role": m.role, "content": m.content} for m in context.messages]
     if image_urls:

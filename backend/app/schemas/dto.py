@@ -1655,7 +1655,9 @@ class SemanticCacheStatsRead(BaseModel):
 
 
 # 内容审核的作用面：input/output 是对话两侧，其余三个是数据面（FR-5）。
-GuardrailDirection = Literal["input", "output", "tool_result", "knowledge", "attachment"]
+GuardrailDirection = Literal[
+    "input", "output", "tool_result", "knowledge", "attachment", "memory", "summary", "mem_write"
+]
 
 
 class GuardrailPolicyCreate(BaseModel):

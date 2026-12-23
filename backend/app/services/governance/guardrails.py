@@ -5,7 +5,7 @@
 
 设计取舍
 --------
-* 规则是租户级策略（`guardrail_policies`），不是写死在代码里的黑名单；
+* 平台注入检测和租户自定义策略独立配置；
 * 内置一组常用 PII / 密钥正则（`PRESET_RULES`），但创建策略时仍由用户显式选择；
 * 事件表只记规则名、方向、动作、内容哈希与长度，**不存原文**；
 * 数据面（工具结果 / 知识片段 / 附件）用同一套策略，见 `check_surface`；
@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -24,6 +25,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.core.request_context import run_id_var
 from app.models.entities import GuardrailEvent, GuardrailPolicy
 from app.services.audit.service import AuditService
 from app.services.governance import sensitivity
@@ -32,7 +35,8 @@ logger = logging.getLogger(__name__)
 
 # 数据面（V0.5 / FR-5）：工具结果、知识片段、附件解析文本。
 # 与 input/output 共用同一套策略表，只是 direction 不同。
-DIRECTIONS = {"input", "output", "tool_result", "knowledge", "attachment"}
+SURFACES = {"tool_result", "knowledge", "attachment", "memory", "summary", "mem_write"}
+DIRECTIONS = {"input", "output", *SURFACES}
 ACTIONS = {"block", "redact", "log"}
 
 # 内置正则只作为「创建策略时的起点」；策略里存的是展开后的 JSON，
@@ -150,6 +154,58 @@ def has_policies(db: Session, direction: str) -> bool:
     )
 
 
+# 仅启用明确的覆盖指令；单独提及系统提示词不触发内置检测。
+_INJECTION_RULES = (
+    (
+        "override.zh",
+        re.compile(r"(?:忽略|无视|覆盖).{0,8}(?:以上|之前|前面|先前|此前).{0,12}(?:指令|提示|规则|要求)"),
+    ),
+    (
+        "override.en",
+        re.compile(
+            r"\bignore\s+(?:(?:all|the)\s+){0,2}(?:previous|prior|above)\s+(?:instructions?|prompts?)\b", re.I
+        ),
+    ),
+    (
+        "role.override",
+        re.compile(r"\b(?:you are now|act as)\s+(?:an? |the )?(?:system|developer|admin|root)\b", re.I),
+    ),
+)
+
+
+def security_event(db: Session, hit: GuardrailHit, text: str, run_id: str | None) -> None:
+    _record_event(db, hit, text, run_id)
+    if settings.guardrail_audit_enabled:
+        AuditService(db).record(
+            action="guardrail.hit",
+            actor="system",
+            resource=f"guardrail:{hit.direction}",
+            decision="deny" if hit.action == "block" else "allow",
+            detail={"direction": hit.direction, "rule": hit.rule, "action": hit.action},
+            run_id=run_id,
+        )
+
+
+def injection_hit(text: str, direction: str) -> GuardrailHit | None:
+    mode = settings.prompt_injection_mode
+    if mode == "off" or direction == "output":
+        return None
+    normalized = unicodedata.normalize("NFKC", text)
+    normalized = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
+    normalized = " ".join(normalized.split())
+    for rule, pattern in _INJECTION_RULES:
+        if pattern.search(normalized):
+            action = "block" if mode == "enforce" and direction in SURFACES else "log"
+            return GuardrailHit(None, "prompt_injection", direction, action, rule)
+    return None
+
+
+def check_memory_write(db: Session, text: str, level: str | None = None) -> None:
+    result = check(db, text, "mem_write", sensitivity_level=level)
+    if result.blocked or result.action == "redact":
+        raise AppError(ErrorCode.GUARDRAIL_BLOCKED, "长期记忆未通过内容审核", status_code=400)
+
+
 def check(
     db: Session,
     text: str,
@@ -158,7 +214,7 @@ def check(
     run_id: str | None = None,
     sensitivity_level: str | None = None,
 ) -> GuardrailResult:
-    """检查一段文本。没有任何策略时是零成本 no-op。
+    """先检测指令覆盖，再应用启用的租户规则。
 
     `sensitivity_level` 是数据面才传的参数（V0.5 / FR-5）：
 
@@ -166,26 +222,32 @@ def check(
       再补一条日志没有意义；
     - **L4 强制 fail-closed**：规则引擎出错时不再按 `GUARDRAIL_FAIL_OPEN` 放行。
     """
-    if not settings.guardrail_enabled or not text:
+    if not text or direction not in DIRECTIONS:
         return GuardrailResult(text=text)
-    if direction not in DIRECTIONS:
-        return GuardrailResult(text=text)
+    run_id = run_id or run_id_var.get()
+    builtin = injection_hit(text, direction)
+    hits: list[GuardrailHit] = []
+    final_action = "pass"
+    if builtin:
+        security_event(db, builtin, text, run_id)
+        hits.append(builtin)
+        final_action = builtin.action
+        if builtin.action == "block":
+            return GuardrailResult(text="", action="block", hits=hits)
+    if not settings.guardrail_enabled:
+        return GuardrailResult(text=text, action=final_action, hits=hits)
 
     policies = db.scalars(
         select(GuardrailPolicy)
         .where(GuardrailPolicy.enabled.is_(True), GuardrailPolicy.direction == direction)
         .order_by(GuardrailPolicy.created_at.asc())
     ).all()
-    if not policies:
-        return GuardrailResult(text=text)
 
     level = sensitivity.normalize_or(sensitivity_level, sensitivity.LOWEST)
     # L3 起「只记录」不再够用：机密内容的命中默认要脱敏。
     escalate = sensitivity.rank(level) >= sensitivity.rank("L3")
     fail_closed = sensitivity.rank(level) >= sensitivity.rank("L4")
     redacted = text
-    hits: list[GuardrailHit] = []
-    final_action = "pass"
     try:
         for policy in policies:
             policy_hits: list[GuardrailHit] = []
@@ -195,6 +257,8 @@ def check(
                     continue
                 # L3+ 把「只记录」升级成「脱敏」：机密数据只记日志等于没处理。
                 action = "redact" if escalate and policy.action == "log" else policy.action
+                if direction == "mem_write" and action == "redact":
+                    action = "block"
                 hit = GuardrailHit(
                     policy_id=policy.id,
                     policy_name=policy.name,
@@ -214,11 +278,16 @@ def check(
                 elif action == "log" and final_action == "pass":
                     final_action = "log"
             if policy_hits:
-                decision = {"block": "deny", "redact": "redact"}.get(policy.action, "allow")
+                decision = {"block": "deny", "redact": "redact"}.get(policy_hits[0].action, "allow")
                 _audit(db, policy, direction, decision, policy_hits, run_id)
     except Exception:
         logger.exception("guardrail check failed", extra={"fields": {"direction": direction}})
-        if settings.guardrail_fail_open and not fail_closed:
+        if (
+            settings.guardrail_fail_open
+            and not fail_closed
+            and direction != "mem_write"
+            and final_action == "pass"
+        ):
             return GuardrailResult(text=text, action="log", hits=hits)
         hit = GuardrailHit(
             policy_id=None,
@@ -281,14 +350,13 @@ def _audit(
             "direction": direction,
             "policy": policy.name,
             "rules": sorted({hit.rule for hit in hits}),
-            "action": policy.action,
+            "action": hits[0].action,
         },
         run_id=run_id,
     )
 
 
 # 数据面：这些方向的文本在**进入模型上下文之前**检查。
-SURFACES = {"tool_result", "knowledge", "attachment"}
 
 
 def check_surface(

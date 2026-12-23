@@ -1,7 +1,7 @@
 import logging
 from functools import partial
 from importlib import import_module
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -465,6 +465,7 @@ class Settings(BaseSettings):
     # ---- Prompt 防火墙 / 内容审核（V1.2）----
     # 总开关；默认关。开启后按租户策略检查输入与输出。
     guardrail_enabled: bool = False
+    prompt_injection_mode: Literal["off", "audit", "enforce"] = "enforce"
     # 规则引擎内部错误时的默认动作：true=放行并记事件，false=拒绝。
     guardrail_fail_open: bool = True
     # 命中后是否额外写审计（事件表始终写；审计用于跨系统追溯）。

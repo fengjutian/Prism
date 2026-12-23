@@ -199,15 +199,22 @@ def create_memory(
         get_or_404(db, Agent, payload.agent_id, "Agent")
 
     store = LibraryStore(db, principal.tenant_id)
-    item = store.save(
-        payload.content,
-        agent_id=payload.agent_id,
-        tags=payload.tags,
-        # 显式指定优先，否则按租户默认级别。记忆会被注入后续上下文，
-        # 不能因为「人工新增」就默认当成公开数据。
-        level=(sensitivity.normalize(payload.sensitivity) if payload.sensitivity else sensitivity.default_level()),
-        source_conversation_id=payload.source_conversation_id,
-    )
+    try:
+        item = store.save(
+            payload.content,
+            agent_id=payload.agent_id,
+            tags=payload.tags,
+            # 显式指定优先，否则按租户默认级别。记忆会被注入后续上下文，
+            # 不能因为「人工新增」就默认当成公开数据。
+            level=(
+                sensitivity.normalize(payload.sensitivity) if payload.sensitivity else sensitivity.default_level()
+            ),
+            source_conversation_id=payload.source_conversation_id,
+        )
+    except AppError as exc:
+        if exc.code == ErrorCode.GUARDRAIL_BLOCKED:
+            db.commit()
+        raise
     AuditService(db).record(
         action="memory.create",
         actor=principal_actor(principal),
@@ -361,16 +368,20 @@ async def distill(
     store = LibraryStore(db, principal.tenant_id)
     created: list[MemoryItem] = []
     for item in extracted:
-        created.append(
-            store.save(
-                item["content"],
-                agent_id=conversation.agent_id,
-                tags=item.get("tags") or [],
-                # 从会话提炼出来的记忆继承会话级别：源数据是 L3，提炼结果不会自动变成 L1。
-                level=conversation.sensitivity,
-                source_conversation_id=conversation.id,
+        try:
+            created.append(
+                store.save(
+                    item["content"],
+                    agent_id=conversation.agent_id,
+                    tags=item.get("tags") or [],
+                    # 从会话提炼出来的记忆继承会话级别：源数据是 L3，提炼结果不会自动变成 L1。
+                    level=conversation.sensitivity,
+                    source_conversation_id=conversation.id,
+                )
             )
-        )
+        except AppError as exc:
+            if exc.code != ErrorCode.GUARDRAIL_BLOCKED:
+                raise
 
     AuditService(db).record(
         action="memory.distill",

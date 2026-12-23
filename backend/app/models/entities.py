@@ -1462,7 +1462,7 @@ class GuardrailPolicy(TenantScoped):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(80), nullable=False)
-    direction: Mapped[str] = mapped_column(String(10), nullable=False, default="input")
+    direction: Mapped[str] = mapped_column(String(24), nullable=False, default="input")
     action: Mapped[str] = mapped_column(String(10), nullable=False, default="block")
     rules: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
@@ -1481,7 +1481,7 @@ class GuardrailEvent(TenantScoped):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     policy_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
-    direction: Mapped[str] = mapped_column(String(10), nullable=False, default="input")
+    direction: Mapped[str] = mapped_column(String(24), nullable=False, default="input")
     action: Mapped[str] = mapped_column(String(10), nullable=False)
     rule: Mapped[str] = mapped_column(String(80), nullable=False, default="")
     content_sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="")

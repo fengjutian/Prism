@@ -34,7 +34,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import Agent, MemoryAnnotation
-from app.services.governance import sensitivity
+from app.services.governance import guardrails, sensitivity
 from app.services.grounding.authority import blocked_sessions
 from app.services.memory_store.llm import GatewayLLMClient
 from app.services.memory_store.vector_index import backfill_memory_vectors, build_memory_vector
@@ -239,6 +239,7 @@ class LibraryStore:
         source_conversation_id: str | None = None,
     ) -> MemoryItem:
         tags = list(tags or [])
+        guardrails.check_memory_write(self.db, "\n".join([content, *tags]), level)
         with open_memory(self.tenant_id, agent_id) as memory:
             node = memory.store(
                 content.strip(),
@@ -468,6 +469,15 @@ class LibraryStore:
             candidate = memory.get_candidate(candidate_id)
             if candidate is None:
                 return None
+            guardrails.check_memory_write(
+                self.db,
+                "\n".join(
+                    filter(
+                        None,
+                        (candidate.title, candidate.assertion, candidate.verbatim_quote, candidate.subject_name),
+                    )
+                ),
+            )
             result = memory.promote_candidates([candidate])
         return {"promoted": result.promoted, "merged": result.merged}
 

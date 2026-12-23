@@ -1,7 +1,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, JsonValue, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -24,6 +24,7 @@ class CheckStep(BaseModel):
 
 
 class Controls(BaseModel):
+    task_scope: dict[str, dict[str, JsonValue]] | None = Field(default=None, max_length=256)
     check_steps: list[CheckStep] = Field(default_factory=list, max_length=8)
     independent_review: bool = False
     project_mode: bool = False

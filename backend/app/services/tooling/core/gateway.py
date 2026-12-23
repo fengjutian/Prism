@@ -53,7 +53,7 @@ from app.services.connectors.instances import resolve_connector_server
 from app.services.execution.executor_client import ExecutorLogLine
 from app.services.execution.run_analysis import analyze
 from app.services.execution.runs import explain_stop
-from app.services.governance import abac
+from app.services.governance import abac, guardrails
 from app.services.governance.approvals import (
     APPROVAL_PENDING,
     default_steps,
@@ -204,6 +204,48 @@ class ToolCallOutcome:
     approval_id: str | None = None
 
 
+def enforce_task_scope(
+    db: Session,
+    run_id: str,
+    tool_name: str,
+    arguments: dict[str, Any],
+    agent_id: str | None,
+    conversation_id: str | None,
+) -> None:
+    """运行快照只能缩权。父任务的约束同样适用于派生任务。"""
+    active = db.get(Run, run_id)
+    seen: set[str] = set()
+    while active is not None:
+        scope = (active.chat_controls or {}).get("task_scope")
+        reason = ""
+        if active.id in seen:
+            reason = "invalid_lineage"
+        elif scope is not None:
+            expected = scope.get(tool_name) if isinstance(scope, dict) else None
+            if active.id == run_id and (active.agent_id != agent_id or active.conversation_id != conversation_id):
+                reason = "identity_mismatch"
+            elif not isinstance(expected, dict):
+                reason = "tool_out_of_scope"
+            elif any(
+                key not in arguments
+                or json.dumps(arguments[key], sort_keys=True) != json.dumps(value, sort_keys=True)
+                for key, value in expected.items()
+            ):
+                reason = "argument_out_of_scope"
+        seen.add(active.id)
+        if not reason and active.parent_run_id:
+            active = db.get(Run, active.parent_run_id)
+            if active is None:
+                reason = "missing_parent"
+            else:
+                continue
+        if reason:
+            hit = guardrails.GuardrailHit(None, "task_scope", "task_scope", "block", reason)
+            guardrails.security_event(db, hit, tool_name, run_id)
+            raise AppError(ErrorCode.POLICY_DENIED, "工具调用超出任务授权范围", status_code=403)
+        break
+
+
 class ToolGateway:
     def __init__(self, db: Session) -> None:
         self._db = db
@@ -326,6 +368,7 @@ class ToolGateway:
         # ---- 第 1~3 步：存在性 → 参数契约 → 服务端策略 ----
         try:
             tool = registry.get_enabled(tool_name)
+            enforce_task_scope(self._db, run_id, tool_name, arguments, agent_id, conversation_id)
             if offered_tools is not None and tool_name not in offered_tools:
                 # 只给模型看过部分工具时，模型只能调用其中的工具；未经提供的工具
                 # 即使已注册、策略放行，也不接受模型侧发起的调用。
@@ -408,6 +451,7 @@ class ToolGateway:
                                     "aggregation_strategy": team.aggregation_strategy,
                                 },
                             }
+            enforce_task_scope(self._db, run_id, tool_name, arguments, agent_id, conversation_id)
         except AppError as exc:
             return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
 

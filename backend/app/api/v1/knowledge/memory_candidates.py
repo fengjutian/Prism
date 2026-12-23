@@ -82,7 +82,12 @@ def promote_memory_candidate(
     """把候选晋升成原子事实：走库的 5 项检查（重复 / 冲突 / 替代）。"""
     get_or_404(db, Agent, agent_id, "Agent")
     store = LibraryStore(db, principal.tenant_id)
-    result = store.promote_candidate(agent_id=agent_id, candidate_id=candidate_id)
+    try:
+        result = store.promote_candidate(agent_id=agent_id, candidate_id=candidate_id)
+    except AppError as exc:
+        if exc.code == ErrorCode.GUARDRAIL_BLOCKED:
+            db.commit()
+        raise
     if result is None:
         raise AppError(ErrorCode.NOT_FOUND, "Candidate not found", status_code=404)
     AuditService(db).record(
