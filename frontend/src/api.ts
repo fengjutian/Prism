@@ -8,6 +8,7 @@ import {workflowsApi} from "./client/workflows";
 import {connectorsApi} from "./client/connectors";
 import {knowledgeApi} from "./client/knowledge";
 import {notifyApprovalResponse} from "./desktop/approvalNotifications";
+import {isTauri} from "./desktop/runtime";
 import type {
   BackupRun,
   BackupRunPage,
@@ -1196,11 +1197,35 @@ export function downloadWorkspaceFile(agentId: string, path: string, filename: s
   );
 }
 
-export function downloadMessageWord(conversationId: string, messageId: string): Promise<void> {
-  return downloadFile(
-    `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/word`,
-    "reply.docx",
-  );
+// A saved filename, null on cancel, or undefined for a browser-managed download.
+export async function downloadMessageWord(conversationId: string, messageId: string): Promise<string | null | void> {
+  const path = `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/word`;
+  const desktop = isTauri();
+  const browser = window as Window & {
+    showSaveFilePicker?: (options: {suggestedName: string}) => Promise<FileSystemFileHandle>;
+  };
+  if (!desktop && !browser.showSaveFilePicker) return downloadFile(path, "reply.docx");
+
+  // Open the picker before fetch consumes the browser's transient user activation.
+  let handle: FileSystemFileHandle | undefined;
+  if (!desktop) {
+    try {
+      handle = await browser.showSaveFilePicker!({suggestedName: "reply.docx"});
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return null;
+      throw error;
+    }
+  }
+  const res = await fetch(`${getApiBase()}${path}`, authedInit(undefined, tokenStore.get()));
+  if (!res.ok) throw new ApiError(await describeError(res), res.status);
+  const blob = await res.blob();
+  if (handle) {
+    const stream = await handle.createWritable();
+    await blob.stream().pipeTo(stream);
+    return handle.name;
+  }
+  const {invoke} = await import("@tauri-apps/api/core");
+  return invoke<string | null>("save_word_document", {bytes: Array.from(new Uint8Array(await blob.arrayBuffer()))});
 }
 
 export function downloadMessageAttachment(

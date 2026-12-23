@@ -7,11 +7,17 @@ export function useWordDownload() {
   return async (conversationId: string, messageId: string): Promise<boolean> => {
     const ui = useUi.getState();
     try {
-      await downloadMessageWord(conversationId, messageId);
-      ui.setNotice(t("Word 文档已开始下载"));
+      ui.setNotice(t("正在导出…"));
+      const saved = await downloadMessageWord(conversationId, messageId);
+      if (saved === null) {
+        ui.setNotice(t("已取消"));
+        return false;
+      }
+      ui.setNotice(saved ? `${t("已保存")} · ${saved}` : t("Word 文档已开始下载"));
       return true;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "";
+      ui.clearNotice();
+      const reason = error instanceof Error ? error.message : typeof error === "string" ? error : "";
       ui.setError([t("Word 文档下载失败"), reason].filter(Boolean).join(" · "));
       return false;
     }

@@ -677,6 +677,31 @@ fn install_background_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+#[tauri::command]
+async fn save_word_document(app: tauri::AppHandle, bytes: Vec<u8>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter("Word", &["docx"])
+            .set_file_name("reply.docx")
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let path = file.into_path().map_err(|error| error.to_string())?;
+        if !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("docx")) {
+            return Err("Expected a .docx file".to_string());
+        }
+        std::fs::write(&path, bytes).map_err(|error| error.to_string())?;
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -700,6 +725,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             client_info,
+            save_word_document,
             show_approval_notification,
             get_artifact_directory,
             choose_artifact_directory,
