@@ -108,7 +108,7 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     expect(host.querySelector(".chat-head " + create)).toBeTruthy();
     await act(async () => host.querySelector<HTMLButtonElement>(".sessions-expand")!.click());
     const session = host.querySelector<HTMLElement>(".session-open")!;
-    expect(host.querySelectorAll(".session-open")[1].textContent).toBe("【分支】【分支】" + longTitle);
+    expect(host.querySelectorAll(".session-open")[1].textContent).toBe("【分支2】" + longTitle);
     await act(async () => {
       session.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
       await new Promise((resolve) => setTimeout(resolve, 320));

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
@@ -26,23 +27,32 @@ from app.services.conversations import conversation_history
 MAX_FORK_MESSAGES = 5000
 
 
-def _branch_title(source: str) -> str:
-    depth = 1
+def _branch_parts(source: str) -> tuple[int, str]:
+    number = 0
     while source.endswith(" (分支)"):
         source = source.removesuffix(" (分支)")
-        depth += 1
-    while source.startswith("【分支】"):
-        source = source.removeprefix("【分支】")
-        depth += 1
-    compact = re.match(r"【分支×([1-9][0-9]*)】", source)
-    if compact:
-        depth += int(compact[1])
-        source = source[compact.end() :]
-    # Keep counting even when repeated markers would consume the whole title.
-    marker = "【分支】"
-    if depth > 1 and (compact or len(marker) * depth + len(source) > 200):
-        return f"【分支×{depth}】{source}"
-    return marker * depth + source
+        number += 1
+    while marker := re.match(r"【分支(?:×?([1-9][0-9]*))?】", source):
+        number += int(marker[1] or 1)
+        source = source[marker.end() :]
+    return number, source
+
+
+def _branch_title(db: Session, conversation: Conversation) -> str:
+    number, base = _branch_parts(conversation.title)
+    existing = db.scalars(
+        select(Conversation.title).where(
+            Conversation.tenant_id == conversation.tenant_id,
+            Conversation.team_id == conversation.team_id,
+            Conversation.agent_id == conversation.agent_id,
+            Conversation.title.startswith("【分支") | Conversation.title.endswith(" (分支)"),
+        )
+    )
+    for title in existing:
+        index, name = _branch_parts(title)
+        if name == base or (len(title) == 200 and base.startswith(name)):
+            number = max(number, index)
+    return f"【分支{number + 1}】{base}"
 
 
 def fork_conversation(
@@ -82,7 +92,7 @@ def fork_conversation(
     full_fork = cut == len(messages)
     fork = Conversation(
         agent_id=conversation.agent_id,
-        title=(title or _branch_title(conversation.title))[:200],
+        title=(title or _branch_title(db, conversation))[:200],
         mode=conversation.mode,
         sensitivity=conversation.sensitivity,
         # 分叉是「同一段对话换条路走」，模型与知识库属于会话设置，应当一起带走

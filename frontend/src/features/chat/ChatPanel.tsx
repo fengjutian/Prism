@@ -120,12 +120,18 @@ interface ChatPanelProps {
 
 function displaySessionTitle(title: string) {
   const suffix = " (分支)";
-  let markers = "";
+  let number = 0;
   while (title.endsWith(suffix)) {
-    markers += "【分支】";
+    number++;
     title = title.slice(0, -suffix.length);
   }
-  return markers + title;
+  for (;;) {
+    const marker = /^【分支(?:×?([1-9][0-9]*))?】/.exec(title);
+    if (!marker) break;
+    number += Number(marker[1] ?? 1);
+    title = title.slice(marker[0].length);
+  }
+  return number ? `【分支${number}】${title}` : title;
 }
 
 /** 对话工作区：会话列表 + 消息区 + 输入框。 */

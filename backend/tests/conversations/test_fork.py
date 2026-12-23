@@ -46,7 +46,7 @@ def test_full_fork_copies_everything(client, agent, conversation):
     assert body["messages"] == 4
     assert body["conversation"]["id"] != conversation["id"]
     assert body["conversation"]["agent_id"] == agent["id"]
-    assert body["conversation"]["title"].startswith("【分支】")
+    assert body["conversation"]["title"].startswith("【分支1】")
 
     copied = client.get(f"/api/v1/conversations/{body['conversation']['id']}/messages").json()
     assert copied["total"] == 4
@@ -66,8 +66,8 @@ def test_fork_counts_legacy_and_new_markers(client, conversation):
     client.patch(url, json={"title": "网站复刻 (分支) (分支)"})
     first = _fork(client, conversation["id"]).json()["conversation"]
     second = _fork(client, first["id"]).json()["conversation"]
-    assert first["title"] == "【分支】" * 3 + "网站复刻"
-    assert second["title"] == "【分支】" * 4 + "网站复刻"
+    assert first["title"] == "【分支3】网站复刻"
+    assert second["title"] == "【分支4】网站复刻"
 
 
 def test_fork_keeps_counting_past_title_limit(client, conversation):
@@ -75,8 +75,15 @@ def test_fork_keeps_counting_past_title_limit(client, conversation):
     client.patch(url, json={"title": "【分支】" * 49 + "网站复刻"})
     first = _fork(client, conversation["id"]).json()["conversation"]
     second = _fork(client, first["id"]).json()["conversation"]
-    assert first["title"] == "【分支×50】网站复刻"
-    assert second["title"] == "【分支×51】网站复刻"
+    assert first["title"] == "【分支50】网站复刻"
+    assert second["title"] == "【分支51】网站复刻"
+
+
+def test_sibling_forks_get_distinct_numbers(client, conversation):
+    first = _fork(client, conversation["id"]).json()["conversation"]
+    second = _fork(client, conversation["id"]).json()["conversation"]
+    assert first["title"].startswith("【分支1】")
+    assert second["title"].startswith("【分支2】")
 
 
 def test_fork_accepts_custom_title(client, conversation):
