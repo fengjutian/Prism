@@ -20,7 +20,6 @@ const names = [
   "画布",
   "对话工具",
   "运行状态",
-  "新建会话",
   "Agent 信息",
   "检查工具",
   "建议标题",
@@ -30,7 +29,7 @@ const names = [
   "提炼记忆",
   "全屏",
 ];
-const defaultOrder = [5, 3, 4, 2, 0, 1, 13, 9, 10, 6, 7, 8, 11, 12];
+const defaultOrder = [3, 4, 2, 0, 1, 12, 8, 9, 5, 6, 7, 10, 11];
 const defaults = {
   order: defaultOrder,
   hidden: [] as number[],
@@ -42,6 +41,12 @@ const defaults = {
 function load(key: string) {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+    // 旧版第 5 号工具是新建会话，移出工具栏后保留其余工具的排序和可见性。
+    if (Array.isArray(saved?.order) && saved.order.length === 14 && Array.isArray(saved.hidden)) {
+      const migrate = (ids: number[]) => ids.filter((id) => id !== 5).map((id) => (id > 5 ? id - 1 : id));
+      saved.order = migrate(saved.order);
+      saved.hidden = migrate(saved.hidden);
+    }
     if (
       saved &&
       Array.isArray(saved.hidden) &&
@@ -126,7 +131,7 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
   );
   const order = prefs.order.filter((i) => !!nodes[i] && !prefs.hidden.includes(i));
   const reserved = agent && width >= 900 ? 480 : 408;
-  const count = prefs.minimal ? 1 : width ? Math.max(1, Math.floor((width - reserved) / 38)) : 4;
+  const count = prefs.minimal ? 1 : width ? Math.min(5, Math.max(1, Math.floor((width - reserved) / 38))) : 4;
   return (
     <div ref={root} className="chat-actions flexible-actions">
       {nodes.map((node, i) => (
@@ -135,7 +140,7 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
           style={{order: order.indexOf(i)}}
           hidden={!order.includes(i) || (!more && order.indexOf(i) >= count)}
         >
-          {!node || (i >= 3 && i <= 5)
+          {!node || (i >= 3 && i <= 4)
             ? node
             : iconAction(
                 isValidElement<{children?: ReactNode}>(node) && typeof node.props.children === "string"

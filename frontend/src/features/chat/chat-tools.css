@@ -157,8 +157,6 @@
   overflow-wrap: anywhere;
   font-size: 12px;
 }
-.chat-tab-strip,
-.chat-tab-strip > div,
 .chat-pin,
 .mark-menu,
 .mark-trigger {
@@ -166,7 +164,6 @@
   align-items: center;
   gap: 4px;
 }
-.chat-tab-strip,
 .chat-pin {
   padding: 4px 16px;
   background: var(--subtle);
@@ -174,12 +171,6 @@
   flex: none;
   border-bottom: 1px solid var(--line);
 }
-.chat-tab-strip > div {
-  flex: none;
-  white-space: nowrap;
-  border-radius: 8px;
-}
-.chat-tab-strip .chosen,
 .chat-pin {
   background: color-mix(in srgb, var(--accent) 9%, var(--surface));
 }

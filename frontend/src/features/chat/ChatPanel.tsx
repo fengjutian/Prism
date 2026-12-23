@@ -473,11 +473,22 @@ export function ChatPanel({
   }, []);
   const hasHistory = conversations.length > 0;
   const showSessions = hasHistory && !sessionsCollapsed;
+  const newConversationButton = (
+    <Button
+      type="text"
+      size="small"
+      icon={<Plus size={17} aria-hidden="true" />}
+      title={t("新建会话")}
+      aria-label={t("新建会话")}
+      onClick={() => void addConversation()}
+    />
+  );
   const sessionList = showSessions && (
     <section className={compact ? "session-drawer-list" : "sessions"}>
       {!compact && (
         <div className="sessions-head">
           <Heading level={5}>{t("会话")}</Heading>
+          {newConversationButton}
           <Button
             type="text"
             size="small"
@@ -686,6 +697,7 @@ export function ChatPanel({
                   {activeAgent?.name} · {conversation.model ?? activeAgent?.model}
                 </small>
               </div>
+              {(!showSessions || compact || focusMode) && newConversationButton}
               <ChatToolbar key={owner} owner={owner} agent={conversation.agent_id ?? activeAgent?.id ?? ""}>
                 <Button
                   size="small"
@@ -723,15 +735,6 @@ export function ChatPanel({
                   tools={toolResults}
                   disabled={preparing || messagesLoading || messagesFailed}
                 />
-                <Button
-                  type="primary"
-                  size="small"
-                  className="chat-new-conversation"
-                  icon={<Plus size={14} aria-hidden="true" />}
-                  onClick={() => void addConversation()}
-                >
-                  {t("新建会话")}
-                </Button>
                 {activeAgent && <AgentOverview agent={activeAgent} />}
                 {activeAgent && (
                   <ToolPreflight agentId={activeAgent.id} mode={mode} conversationId={conversation.id} />
@@ -806,7 +809,7 @@ export function ChatPanel({
                 onPressEnter={() => void saveTitle()}
               />
             </Modal>
-            <ChatShelf chat={conversation} items={conversations} open={openConversation} />
+            <ChatShelf chat={conversation} />
             <ChatMessages
               conversationId={conversation.id}
               messagesLoading={messagesLoading}

@@ -1,6 +1,6 @@
 import {Button, Input, PopoverPrimitive as Popover} from "@prism/ui";
 import {Bookmark, Pin, X} from "lucide-react";
-import {useEffect, useState, useSyncExternalStore} from "react";
+import {useState, useSyncExternalStore} from "react";
 import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {useChat} from "../../stores/chat";
@@ -135,25 +135,10 @@ export function MessageMark({
     </Popover.Root>
   );
 }
-export function ChatShelf({
-  chat,
-  items,
-  open,
-}: {
-  chat: Conversation;
-  items: Conversation[];
-  open: (c: Conversation) => void;
-}) {
+export function ChatShelf({chat}: {chat: Conversation}) {
   const {owner, marks, save} = useMarks();
-  const [ids, store] = useLocal<string>("prism:tabs:" + JSON.stringify([owner, chat.agent_id]));
   const pin = marks.find((m) => m.kind === "pin" && m.cid === chat.id);
   const locked = marks.filter((m) => m.kind === "lock" && m.cid === chat.id);
-  const tabs = Array.from(new Set([...ids, chat.id]))
-    .map((id) => items.find((c) => c.id === id) ?? (id === chat.id ? chat : null))
-    .filter((c): c is Conversation => !!c && c.agent_id === chat.agent_id);
-  useEffect(() => {
-    if (owner && !ids.includes(chat.id)) store([...ids.slice(-11), chat.id]);
-  }, [owner, chat.id, ids, store]);
   if (!owner) return null;
   return (
     <>
@@ -171,35 +156,6 @@ export function ChatShelf({
             </Button>
           ))}
         </div>
-      )}
-      {tabs.length > 1 && (
-        <nav className="chat-tab-strip" aria-label="对话标签页">
-          {tabs.map((c, i) => (
-            <div key={c.id} className={chat.id === c.id ? "chosen" : ""}>
-              <Button
-                size="small"
-                type="text"
-                aria-pressed={c.id === chat.id}
-                title={c.title}
-                onClick={() => {
-                  if (c.id !== chat.id) open(c);
-                }}
-              >
-                {c.title.slice(0, 18)}
-              </Button>
-              <Button
-                size="small"
-                type="text"
-                aria-label={"关闭标签 " + c.title}
-                icon={<X size={13} />}
-                onClick={() => {
-                  if (chat.id === c.id) open(tabs[i + 1] ?? tabs[i - 1]);
-                  store(ids.filter((t) => t !== c.id));
-                }}
-              />
-            </div>
-          ))}
-        </nav>
       )}
       {pin && (
         <div className="chat-pin">

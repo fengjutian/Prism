@@ -26,7 +26,7 @@ vi.mock("./slash/slashCommands", async (original) => ({
 it("keeps exactly one toolbar and composer across draft, running and idle transitions", async () => {
   (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("matchMedia", () => ({
-    matches: false,
+    matches: true,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
@@ -36,7 +36,8 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
   const base = {
     activeAgent: {id: "a", name: "A", tool_names: [], skill_names: []},
     conversation: {id: "c", agent_id: "a", title: "Test", mode: "craft"},
-    conversations: [],
+    conversations: [{id: "c", agent_id: "a", title: "Test", mode: "craft"}],
+    addConversation: vi.fn(),
     messages: [],
     mode: "craft",
     pendingText: "",
@@ -78,6 +79,15 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
       await render(true, 2);
     }
     await render(false, 0);
+    const create = '[aria-label="新建会话"]';
+    expect(host.querySelectorAll(create)).toHaveLength(1);
+    expect(host.querySelector(".chat-head " + create)).toBeTruthy();
+    await act(async () => host.querySelector<HTMLButtonElement>(".sessions-expand")!.click());
+    expect(host.querySelectorAll(create)).toHaveLength(1);
+    await act(async () => host.querySelector<HTMLButtonElement>(".sessions-head " + create)!.click());
+    expect(base.addConversation).toHaveBeenCalledTimes(1);
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="收起会话列表"]')!.click());
+    expect(host.querySelector(".chat-head " + create)).toBeTruthy();
   } finally {
     await act(async () => root.unmount());
     host.remove();

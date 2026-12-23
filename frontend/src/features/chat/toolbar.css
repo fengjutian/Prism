@@ -98,7 +98,6 @@
   background: #16a34a1c;
 }
 .chat-minimal .chat-title,
-.chat-minimal .chat-tab-strip,
 .chat-minimal .reasoning-block:not(:has([aria-expanded="true"])) {
   display: none;
 }
