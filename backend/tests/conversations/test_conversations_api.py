@@ -311,8 +311,11 @@ def test_default_and_explicit_bases_share_ranking_and_respect_agent_gate(client,
     conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
     turn = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "Budget"})
     assert turn.status_code == 200, turn.text
-    assert default in provider.system_prompt and "[K1]" in provider.system_prompt
-    assert blocked not in provider.system_prompt
+    assert default not in provider.system_prompt and "[K1]" not in provider.system_prompt
+    background = provider.calls[-1][1]
+    assert background["role"] == "user"
+    assert default in background["content"] and "[K1]" in background["content"]
+    assert blocked not in str(provider.calls[-1])
 
     fail = True
     result = client.post(

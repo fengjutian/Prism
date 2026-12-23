@@ -284,7 +284,7 @@ def test_compact_summarizes_history(client, conversation, monkeypatch):
     async def fake_summarize(*_args, **_kwargs):
         return "短摘要"
 
-    monkeypatch.setattr("app.services.conversations.summarizer.summarize_history", fake_summarize)
+    monkeypatch.setattr("app.services.conversations.slash.summarize_history", fake_summarize)
     monkeypatch.setattr(settings, "context_summary_keep_messages", 2)
     _seed_messages(conversation["id"], 6)
 
