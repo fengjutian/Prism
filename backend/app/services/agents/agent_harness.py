@@ -210,7 +210,11 @@ class _ModelPort:
                     model=state.agent.model,
                     messages=messages,
                     tools=tools,
-                    **({"failover_on_timeout": True, "notify_retry": True} if isinstance(self._gateway, Gateway) else {}),
+                    **(
+                        {"failover_on_timeout": True, "notify_retry": True}
+                        if isinstance(self._gateway, Gateway)
+                        else {}
+                    ),
                 ),
                 state.recorder,
                 turn,

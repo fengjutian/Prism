@@ -27,7 +27,7 @@ from app.services.model_providers.model_connection import (
     require_vision_model,
 )
 from app.services.model_providers.protocol_adapter import OPENAI_COMPATIBLE_ADAPTER, ModelProtocolAdapter
-from app.services.model_providers.provider_errors import provider_error
+from app.services.model_providers.provider_errors import check_response_error, provider_error
 
 _load_ollama_provider = partial(import_module, "app.services.model_providers.ollama_provider")
 
@@ -502,8 +502,7 @@ class OpenAICompatibleProvider(ModelProvider):
                 logger.warning("model provider sent malformed SSE chunk")
                 continue
 
-            if isinstance(chunk, dict) and chunk.get("error"):
-                raise provider_error(chunk, "模型服务返回错误事件", {})
+            check_response_error(chunk)
             # usage 在**最后一个** chunk 里，而那个 chunk 的 choices 是空数组。
             # 必须在下面 `if not choices: continue` 之前读——放在后面就正好被丢掉。
             raw_usage = chunk.get("usage")
@@ -566,8 +565,7 @@ class OpenAICompatibleProvider(ModelProvider):
     def _parse_whole_body(body: bytes, *, upstream_to_canonical: dict[str, str] | None = None) -> ModelReply:
         try:
             payload = json.loads(body)
-            if isinstance(payload, dict) and payload.get("error"):
-                raise provider_error(payload, "模型服务返回错误事件", {})
+            check_response_error(payload)
             message = payload["choices"][0]["message"]
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             logger.warning("model provider malformed response")
