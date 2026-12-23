@@ -10,6 +10,8 @@ from app.services.model_providers.model_gateway import ToolCall
 
 SCRIPT = "workspace.run_script"
 MANAGED = "workspace.managed_run"
+MAX_SUPPLEMENTS = 3
+TEST_TOOLS = {SCRIPT, MANAGED, "shell.exec"}
 WRITES = {"local_directory.modify", "local_directory.create", "local_directory.edit", "local_directory.move"}
 ALTERNATIVES = (
     {"local_directory.read", "local_directory.read_many", "local_directory.read_document"},
@@ -33,6 +35,31 @@ def diagnosis(code):
     return "unknown"
 
 
+def goal_checks(text, restricted, child):
+    actionable = (
+        not restricted
+        and not child
+        and not re.search(
+            r"只读|(?:仅|只|先)(?:做|给|需|要)?(?:分析|检查|建议|方案|评估|说明|解释)|"
+            r"不要执行|不要运行|不要跑|不运行|无需执行|禁止|暂不|如何|怎么|能否|是否|[?？]\s*$|"
+            r"\b(?:how (?:to|do)|explain|read.only|don't|do not|never)\b",
+            text,
+            re.I,
+        )
+    )
+    replica = bool(
+        actionable
+        and re.search(r"(?:复刻|仿制|克隆).{0,40}(?:网站|网页|站点|https?://)", text, re.S)
+        and not re.search(r"不(?:要|用|需|必|能)", text)
+    )
+    requested = bool(
+        actionable
+        and not re.search(r"不(?:要|用|需|必|能)?(?:运行|跑|执行)|无需(?:运行|跑|执行)", text)
+        and re.search(r"运行测试|跑测试|执行测试|运行构建|run (?:the )?tests\b", text, re.I)
+    )
+    return replica, requested, actionable
+
+
 def initialize(state, ctx, names):
     data = ctx.data
     if "delivery" in data:
@@ -44,16 +71,7 @@ def initialize(state, ctx, names):
     restricted = bool(
         re.search(r"仅分析|只读检查|不要修改|暂不修改|不要执行|do not (?:edit|modify|run)", text, re.I)
     )
-    replica = bool(
-        not restricted
-        and not getattr(state.run, "parent_run_id", None)
-        and re.search(r"(?:复刻|仿制|克隆).{0,40}(?:网站|网页|站点|https?://)", text, re.S)
-        and not re.search(
-            r"只读|(?:仅|只|先)(?:做|给|需|要)?(?:分析|检查|建议|方案|评估|说明)|"
-            r"不(?:要|用|需|必|能)|禁止|暂不|如何|怎么|能否|是否|[?？]\s*$",
-            text,
-        )
-    )
+    replica, requested, actionable = goal_checks(text, restricted, getattr(state.run, "parent_run_id", None))
     data["delivery"] = {
         "replica": replica,
         "flow": [{k: v for k, v in step.items() if v} for step in options.get("check_steps", [])]
@@ -62,6 +80,7 @@ def initialize(state, ctx, names):
         "unattended": bool(options.get("unattended")),
         "strict": bool(
             replica
+            or requested
             or options.get("project_mode")
             or options.get("unattended")
             or options.get("independent_review")
@@ -80,7 +99,9 @@ def initialize(state, ctx, names):
         "failures": {},
         "repairs": 0,
         "writes": 0,
-        "requested": bool(re.search(r"运行测试|跑测试|执行测试|运行构建|run (?:the )?tests", text, re.I)),
+        "requested": requested,
+        "actionable": actionable,
+        "available_tools": sorted(names),
     }
     if (
         script
@@ -103,26 +124,25 @@ def guidance(state, ctx, names):
     initialize(state, ctx, names)
     data = ctx.data
     d = data["delivery"]
-    tips = suggestions(d)
-    if d.get("replica"):
-        available = set(names) | {spec["function"]["name"] for spec in getattr(state, "deferred_specs", ())}
-        d["site_tools"] = sorted(
-            available
-            & (
-                WRITES
-                | {
-                    "workspace.managed_write",
-                    "workspace.managed_edit",
-                    "workspace.smoke_test",
-                    "workspace.compare_layout",
-                    "browser.compare_screenshots",
-                }
-            )
+    if d.get("goal") and d["goal"] != d.get("checked_goal"):
+        d["replica"], d["requested"], d["actionable"] = goal_checks(
+            d["goal"], d["restricted"], getattr(state.run, "parent_run_id", None)
         )
-        if missing := replica_gaps(d):
-            tips.append(
-                "在授权范围内主动完成：" + "、".join(missing) + "。已有成果不要重复写入，受阻时说明缺少的验证。"
-            )
+        d["checked_goal"] = d["goal"]
+        d.pop("site_runtime", None)
+        d.pop("site_comparison", None)
+    available = set(names) | {spec["function"]["name"] for spec in getattr(state, "deferred_specs", ()) or ()}
+    d["available_tools"] = sorted(available)
+    tips = suggestions(d)
+    if not d["restricted"] and (missing := replica_gaps(d)):
+        tips.append(
+            "在授权范围内主动完成：" + "、".join(missing) + "。已有成果不要重复写入，受阻时说明缺少的验证。"
+        )
+    elif d["actionable"] and d["strict"] and not d["restricted"] and available:
+        tips.append(
+            "提交前核对用户目标、待办和工具结果。仍有已授权且可执行的步骤时直接推进，"
+            "不要把计划当成交付。遇到权限、预算或必要信息缺失时停止相关操作并说明阻塞。"
+        )
     if d.get("flow"):
         tips.append("用户已配置本地交互验收流程。先启动授权工作区的本地预览，交付前系统将按步骤检查。")
     if d.get("sources") and findings(d):
@@ -136,9 +156,11 @@ def guidance(state, ctx, names):
         )
     if d["restricted"]:
         tips.append("用户限制了修改或执行。先遵守限制，若任务需要变更请先澄清。")
-    if d.get("gaps"):
+    if d.get("gaps") and not d["restricted"]:
         tips.append(
-            "补齐尚未落实的步骤：" + "、".join(d["gaps"]) + "。先更新未完成的计划，不能执行时明确说明原因。"
+            "补齐尚未落实的步骤："
+            + "、".join(d.pop("gaps"))
+            + "。直接使用已授权工具，不重复已完成的操作，受阻时说明原因。"
         )
     failed = data.get("replan")
     if failed:
@@ -174,7 +196,7 @@ def record(ctx, call, outcome, bad, recorder):
     result = outcome.result if isinstance(outcome.result, dict) else {}
     track_project(d, call, result, bad, recorder, ctx.turn)
     observe_result(d, call, result, bad, recorder, ctx.turn)
-    if d.get("replica") and d["writes"]:
+    if d.get("replica") and d["writes"] > d.get("goal_writes", 0):
         if call.name == "workspace.smoke_test":
             d["site_runtime"] = not bad and result.get("ok") is True
         elif call.name == "workspace.compare_layout":
@@ -268,36 +290,55 @@ def needs_repair(ctx):
 
 
 def complete_plan(ctx, state, work):
-    """Request one additional planning turn for actionable gaps, never replay a write."""
+    """Allow another correction only when the remaining work has decreased."""
     d = ctx.data["delivery"]
-    if d.get("supplemented") or d["restricted"] or d["result"] in {"failed", "blocked"}:
+    if (
+        not d["actionable"]
+        or d["restricted"]
+        or d["result"] in {"failed", "blocked"}
+        or d.get("stalled")
+        or d.get("supplemented") is True
+    ):
         return False
     if any(reason in {"authorization", "budget"} for reason in d["failures"].values()):
         return False
     gaps = []
-    available = set(d.get("site_tools", ())) - d["failures"].keys()
-    if not d["writes"] and not (
-        d.get("replica") and available & (WRITES | {"workspace.managed_write", "workspace.managed_edit"})
-    ):
-        return False
+    available = set(d.get("available_tools", ())) - d["failures"].keys()
+    wrote = d["writes"] > d.get("goal_writes", 0)
     site_steps = []
     if d.get("replica") and (
-        not d["writes"]
-        or (not d.get("site_runtime") and "workspace.smoke_test" in available)
+        (not wrote and available & (WRITES | {"workspace.managed_write", "workspace.managed_edit"}))
+        or (wrote and not d.get("site_runtime") and "workspace.smoke_test" in available)
         or (
-            not d.get("site_comparison")
+            wrote
+            and not d.get("site_comparison")
             and available & {"workspace.compare_layout", "browser.compare_screenshots"}
         )
     ):
         site_steps = replica_gaps(d)
-    if work.open_steps:
+    if work.open_steps and available:
         gaps.append("复查并处理未完成的待办")
-    if d["requested"] and not d["result"] and not d.get("test_evidence"):
+    if d["requested"] and not d["result"] and not d.get("test_evidence") and available & TEST_TOOLS:
         gaps.append("执行用户要求的测试并提供结果")
     if not gaps and not site_steps:
         return False
-    d.update(supplemented=True, gaps=gaps)
-    state.recorder.event("task.supplement", iteration=ctx.turn, steps=gaps + site_steps)
+    remaining = (
+        work.open_steps
+        + len(replica_gaps(d))
+        + int(d["requested"] and not d["result"] and not d.get("test_evidence"))
+    )
+    previous = d.get("supplemented") or {}
+    attempt = previous.get("attempt", 0) + 1
+    if attempt > MAX_SUPPLEMENTS or remaining >= previous.get("remaining", remaining + 1):
+        state.recorder.event(
+            "task.supplement_stopped",
+            iteration=ctx.turn,
+            remaining=remaining,
+            reason="limit" if attempt > MAX_SUPPLEMENTS else "no_progress",
+        )
+        return False
+    d.update(supplemented={"attempt": attempt, "remaining": remaining}, gaps=gaps)
+    state.recorder.event("task.supplement", iteration=ctx.turn, steps=gaps + site_steps, attempt=attempt)
     return True
 
 

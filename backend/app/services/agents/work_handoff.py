@@ -147,7 +147,7 @@ def replica_gaps(d):
     if not d.get("replica"):
         return []
     gaps = []
-    if not d["writes"]:
+    if d["writes"] <= d.get("goal_writes", 0):
         gaps.append("在授权工作区交付网站文件")
     if not d.get("site_runtime"):
         gaps.append("在本地预览中运行 workspace.smoke_test 验证页面")

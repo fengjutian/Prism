@@ -61,13 +61,61 @@ def test_replica_requires_actionable_tools_and_permission(replica):
     assert not checks.complete_plan(ctx, state, work)
 
 
+def test_replica_progress_and_repeated_write(replica):
+    state, ctx, work, events = replica
+    checks.guidance(state, ctx, ["local_directory.create", "workspace.smoke_test", "workspace.compare_layout"])
+    assert checks.complete_plan(ctx, state, work)
+    write = Obj(name="local_directory.create", arguments={})
+    checks.record(ctx, write, Obj(result={}), False, state.recorder)
+    assert checks.complete_plan(ctx, state, work)
+    checks.record(ctx, write, Obj(result={}), False, state.recorder)
+    assert not checks.complete_plan(ctx, state, work)
+    assert events[-1][1]["reason"] == "no_progress"
+
+
+def test_todo_progress_without_writes_is_bounded(replica):
+    state, ctx, work, events = replica
+    state.user_message.content = "整理项目资料"
+    checks.guidance(state, ctx, ["local_directory.read"])
+    for count in [4, 3, 2]:
+        work.open_steps = count
+        assert checks.complete_plan(ctx, state, work)
+    work.open_steps = 1
+    assert not checks.complete_plan(ctx, state, work)
+    assert events[-1][1]["reason"] == "limit"
+
+
+@pytest.mark.parametrize("text", ["如何运行测试", "不要跑测试", "不用运行测试", "explain how to run tests"])
+def test_no_test_request_for_instructions_or_negation(replica, text):
+    state, ctx, work, _ = replica
+    state.user_message.content = text
+    checks.guidance(state, ctx, ["shell.exec"])
+    assert not ctx.data["delivery"]["requested"]
+    assert not checks.complete_plan(ctx, state, work)
+
+
+def test_test_only_goal_uses_deferred_tool_and_stops_after_success(replica):
+    state, ctx, work, _ = replica
+    checks.guidance(state, ctx, [])
+    d = ctx.data["delivery"]
+    d["goal"] = "请运行测试"
+    checks.guidance(state, ctx, [])
+    assert not d["replica"] and not checks.complete_plan(ctx, state, work)
+    state.deferred_specs = [{"function": {"name": "shell.exec"}}]
+    checks.guidance(state, ctx, [])
+    assert checks.complete_plan(ctx, state, work)
+    call = Obj(name="shell.exec", arguments={"command": "pytest"})
+    checks.record(ctx, call, Obj(result={"exit_code": 0}), False, state.recorder)
+    assert d["test_evidence"] and not checks.complete_plan(ctx, state, work)
+
+
 def test_missing_step_and_permission_block():
     events = []
     recorder = Obj(event=lambda name, **kwargs: events.append((name, kwargs)))
     state = Obj(run=Obj(chat_controls={}), user_message=Obj(content="开发并运行测试"), recorder=recorder)
     ctx = Obj(data={"strategy": {"local_directory.edit": True}}, turn=2)
     work = Obj(open_steps=0, outstanding=False)
-    checks.initialize(state, ctx, [])
+    checks.initialize(state, ctx, ["shell.exec"])
     checks.record(ctx, Obj(name="local_directory.edit"), Obj(result={}), False, recorder)
     ctx.data["validation_passed"] = True
     assert checks.complete_plan(ctx, state, work)
