@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from app.core.errors import AppError, ErrorCode
 from app.services.model_providers.model_gateway import StreamDone, TextDelta
+from app.services.model_providers.provider_errors import RetryWait
 
 
 def steps(text):
@@ -51,7 +52,7 @@ def guide_task(messages, names, state, work, turn):
     return messages
 
 
-async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, extend=None):
+async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, extend=None, notify_retry=False):
     for attempt in range(2):
         started = False
         received = False
@@ -59,6 +60,9 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, e
         finished = False
         try:
             async for event in factory():
+                if isinstance(event, RetryWait):
+                    yield event
+                    continue
                 received = True
                 if isinstance(event, TextDelta):
                     parts.append(event.text)
@@ -102,10 +106,16 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, e
         except (TimeoutError, ConnectionError, AppError) as exc:
             if finished or attempt:
                 raise
-            if isinstance(exc, AppError) and (exc.details or {}).get("provider_status") == 429:
+            details = (exc.details or {}) if isinstance(exc, AppError) else {}
+            kind = details.get("provider_kind")
+            if kind == "quota":
+                raise
+            if kind == "rate_limit" or details.get("provider_status") == 429:
                 if started:
                     raise
                 recorder.event("model.rate_limit", iteration=turn, seconds=5)
+                if notify_retry:
+                    yield RetryWait.after(kind or "rate_limit", 5)
                 await asyncio.sleep(5)
                 continue
             if (
@@ -148,6 +158,8 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, e
                     return
                 raise
             recorder.event("model.retry", iteration=turn, attempt=2, reason=type(exc).__name__)
+            if notify_retry and kind == "busy":
+                yield RetryWait.after(kind, 0.35)
             await asyncio.sleep(0.35)
 
 

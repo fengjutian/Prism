@@ -16,6 +16,7 @@ from .events import (
     BudgetExhausted,
     Event,
     LimitReached,
+    ModelRetry,
     ReasoningDelta,
     ReplyReceived,
     RunFinished,
@@ -171,7 +172,9 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
         deltas: list[str] = []
         reply = Reply()
         async for event in cfg.model.stream(messages=ctx.messages, tools=ctx.tools or None):
-            if isinstance(event, ModelDelta):
+            if isinstance(event, ModelRetry):
+                yield event
+            elif isinstance(event, ModelDelta):
                 deltas.append(event.text)
                 yield TextDelta(event.text)
             elif isinstance(event, ModelReasoningDelta):

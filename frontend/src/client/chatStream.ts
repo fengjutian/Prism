@@ -1,4 +1,4 @@
-import {readCapabilities, type RunCapabilities} from "./runProgress";
+import {readCapabilities, readRetryWait, type RetryWait, type RunCapabilities} from "./runProgress";
 import {notifyPendingApproval} from "../desktop/approvalNotifications";
 import type {Message} from "../types";
 import {getApiBase} from "./config";
@@ -6,6 +6,7 @@ import {ApiError, authedInit, describeError, tokenStore} from "./transport";
 
 export interface StreamHandlers {
   onStarted?(runId: string, userMessageId?: string): void;
+  onRetryWait?(retry: RetryWait): void;
   onModelTurn?(turn: number, capabilities?: RunCapabilities): void;
   onDelta?(text: string): void;
   /** 模型的增量思考文本；与正文分开显示，不进入最终回答。 */
@@ -47,6 +48,9 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
     const runId = String(payload.run_id ?? "");
     if (typeof payload.user_message_id === "string") handlers.onStarted?.(runId, payload.user_message_id);
     else handlers.onStarted?.(runId);
+  } else if (event === "model.retry_wait") {
+    const retry = readRetryWait(payload);
+    if (retry) handlers.onRetryWait?.(retry);
   } else if (event === "model.turn_started" && typeof payload.turn === "number")
     handlers.onModelTurn?.(payload.turn, readCapabilities(payload.capabilities));
   else if (event === "delta") handlers.onDelta?.(String(payload.text ?? ""));

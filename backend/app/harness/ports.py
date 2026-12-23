@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Any, Protocol
 
+from .events import ModelRetry
 from .types import Reply, ToolCall, ToolOutcome
 
 
@@ -35,7 +36,7 @@ class ModelDone:
         self.reply = reply
 
 
-ModelEvent = ModelDelta | ModelReasoningDelta | ModelDone
+ModelEvent = ModelRetry | ModelDelta | ModelReasoningDelta | ModelDone
 
 
 class ModelPort(Protocol):

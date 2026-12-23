@@ -298,6 +298,18 @@ describe("对话消息区", () => {
     expect(html).not.toContain("<strong>");
   });
 
+  it("只在实际重试等待期间显示倒计时", () => {
+    const now = Date.now();
+    const view = (until: number) =>
+      render({
+        busy: true,
+        runStartedAt: now,
+        runProgress: {turn: 1, retry: {kind: "rate_limit", until}},
+      });
+    expect(view(now + 5000)).toContain("模型请求受限，5 秒后自动重试");
+    expect(view(now - 1)).not.toContain("自动重试");
+  });
+
   it("从本次发送时间起算等待时长", () => {
     const html = render({
       busy: true,

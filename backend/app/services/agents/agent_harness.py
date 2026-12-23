@@ -54,6 +54,7 @@ from app.harness import (
 from app.harness import (
     ToolOutcome as HarnessOutcome,
 )
+from app.harness.events import ModelRetry
 from app.models.entities import Message, ToolArtifact
 from app.schemas.dto import MessageRead
 from app.services.agents import agent_runtime, semantic_cache
@@ -91,6 +92,7 @@ from app.services.model_providers.model_gateway import (
 from app.services.model_providers.model_gateway import (
     ReasoningDelta as GatewayReasoningDelta,
 )
+from app.services.model_providers.provider_errors import RetryWait
 from app.services.tooling.core.gateway import ToolCallOutcome
 from app.services.usage_reporting.quota import estimate_tokens
 
@@ -208,10 +210,11 @@ class _ModelPort:
                     model=state.agent.model,
                     messages=messages,
                     tools=tools,
-                    **({"failover_on_timeout": True} if isinstance(self._gateway, Gateway) else {}),
+                    **({"failover_on_timeout": True, "notify_retry": True} if isinstance(self._gateway, Gateway) else {}),
                 ),
                 state.recorder,
                 turn,
+                notify_retry=True,
                 overflow=lambda: shrink(messages, state.recorder, turn),
                 extend=lambda prefix: self._gateway.stream(
                     model=state.agent.model,
@@ -238,7 +241,9 @@ class _ModelPort:
                 ),
             )
             async for event in buffer_for_review(events) if reviewer else events:
-                if isinstance(event, TextDelta):
+                if isinstance(event, RetryWait):
+                    yield ModelRetry(event.kind, event.until_ms)
+                elif isinstance(event, TextDelta):
                     if buffer_output:
                         # 输出审核必须先收全再发给客户端：否则违规内容已经流到屏幕上，
                         # 事后再报错只能算「事后通知」。只有存在 output 策略时才缓冲。
@@ -990,6 +995,8 @@ class HarnessRun:
                 "turn": event.turn,
                 "capabilities": self._ctx.data["capabilities"],
             }
+        if isinstance(event, ModelRetry):
+            return {"type": "model.retry_wait", "kind": event.kind, "until_ms": event.until_ms}
         if isinstance(event, HarnessDelta):
             return {"type": "delta", "text": event.text}
         if isinstance(event, ReasoningDelta):

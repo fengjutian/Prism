@@ -989,3 +989,39 @@ def test_usage_breakdown_can_split_by_provider(client, conversation):
     assert response.status_code == 200, response.text
     keys = [item["key"] for item in response.json()]
     assert "default" in keys
+
+
+def test_quota_error_is_safe_and_not_retried(monkeypatch):
+    _configure(monkeypatch, {"a": _provider("https://a.example/v1")}, [RouteConfig(match="*", provider="a")])
+    payload = {"error": {"code": "insufficient_quota", "message": "secret data sk-1234 test@example.org"}}
+    recorder = Recorder(lambda request, index: httpx.Response(429, json=payload))
+    with pytest.raises(AppError) as info:
+        asyncio.run(_collect(Gateway(transport=recorder.transport())))
+    assert len(recorder.requests) == 1
+    assert info.value.details["provider_kind"] == "quota"
+    assert "切换模型" in info.value.message
+    assert "insufficient_quota" in info.value.message
+    for private in ("secret", "sk-1234", "test@example.org"):
+        assert private not in str(info.value.details) + info.value.message
+
+
+def test_gateway_notifies_chat_before_rate_limit_sleep(monkeypatch):
+    _configure(monkeypatch, {"a": _provider("https://a.example/v1")}, [RouteConfig(match="*", provider="a")])
+    monkeypatch.setattr(settings, "model_retry_max_attempts", 2)
+    recorder = Recorder(lambda request, index: _status(429, {"retry-after": "1"}) if index == 0 else _ok("ok"))
+    gateway = Gateway(transport=recorder.transport())
+
+    async def collect():
+        events = []
+        async for event in gateway.stream(
+            model="m-1", messages=[{"role": "user", "content": "hi"}], notify_retry=True
+        ):
+            if not events:
+                assert event.kind == "rate_limit"
+                assert event.until_ms > time.time() * 1000
+                assert len(recorder.requests) == 1
+            events.append(event)
+        return events
+
+    assert _text_of(asyncio.run(collect())) == "ok"
+    assert len(recorder.requests) == 2

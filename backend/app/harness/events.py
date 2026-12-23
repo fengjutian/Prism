@@ -25,6 +25,12 @@ class TurnStarted:
 
 
 @dataclass(frozen=True)
+class ModelRetry:
+    kind: str
+    until_ms: int
+
+
+@dataclass(frozen=True)
 class TextDelta:
     text: str
 
@@ -94,6 +100,7 @@ class RunFinished:
 Event = (
     RunStarted
     | TurnStarted
+    | ModelRetry
     | TextDelta
     | ReasoningDelta
     | ReplyReceived

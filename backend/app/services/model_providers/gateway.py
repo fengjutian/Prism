@@ -51,6 +51,7 @@ from app.services.model_providers.model_gateway import (
 )
 from app.services.model_providers.ollama_provider import OllamaProvider
 from app.services.model_providers.presets import PROVIDER_KINDS
+from app.services.model_providers.provider_errors import RetryWait
 from app.services.model_providers.registry import (
     Candidate,
     ProviderRegistry,
@@ -98,6 +99,8 @@ def is_retryable(exc: AppError) -> bool:
     所有 4xx 都会被当成可重试——那正是设计稿里点名要避免的。
     """
     details = exc.details if isinstance(exc.details, dict) else {}
+    if details.get("provider_kind") == "quota":
+        return False
     status = details.get("provider_status")
     if isinstance(status, int) and not isinstance(status, bool):
         return status in RETRYABLE_STATUS
@@ -203,7 +206,8 @@ class Gateway(ModelProvider):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         failover_on_timeout: bool = False,
-    ) -> AsyncIterator[StreamEvent]:
+        notify_retry: bool = False,
+    ) -> AsyncIterator[StreamEvent | RetryWait]:
         candidates = self._candidates(model)
         if not candidates:
             raise AppError(
@@ -354,7 +358,11 @@ class Gateway(ModelProvider):
                         first_error = first_error or exc
                         last_error = exc
                         if attempt + 1 < attempts:
-                            await asyncio.sleep(_backoff_seconds(attempt, exc))
+                            delay = _backoff_seconds(attempt, exc)
+                            kind = details.get("provider_kind")
+                            if notify_retry and delay > 0 and kind in ("rate_limit", "busy"):
+                                yield RetryWait.after(kind, delay)
+                            await asyncio.sleep(delay)
                             continue
                         break
 

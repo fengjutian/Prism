@@ -84,6 +84,8 @@ export const english = new Map<string, string>([
     "本轮提供 {0} 个工具 · 此前调用 {1} 次 · 其中探测 {2} 次",
     "{0} tools offered · {1} prior calls · {2} discovery calls",
   ],
+  ["模型服务繁忙，{0} 秒后自动重试", "Model busy · Retrying in {0}s"],
+  ["模型请求受限，{0} 秒后自动重试", "Rate limited · Retrying in {0}s"],
   ["第 {0} 轮 · 等待模型响应", "Round {0} · Waiting for the model"],
   ["第 {0} 轮 · 模型响应较慢，请稍候", "Round {0} · The model is taking longer than usual"],
   ["Word 文档已开始下载", "Word document download started"],

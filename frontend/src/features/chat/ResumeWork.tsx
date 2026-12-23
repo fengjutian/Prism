@@ -20,6 +20,7 @@ async function inspect(id: string) {
       ? api.toolInvocations({run_id: run.id, limit: 30}).catch(() => null)
       : {items: [], total: 0},
   ]);
+  if (!files.files.length) return null;
   const last = checks.items[0];
   return {
     id: run.id,

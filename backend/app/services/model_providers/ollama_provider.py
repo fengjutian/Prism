@@ -30,6 +30,7 @@ from app.services.model_providers.model_gateway import (
     TextDelta,
     ToolCall,
 )
+from app.services.model_providers.provider_errors import provider_error
 
 
 class OllamaProvider(ModelProvider):
@@ -85,13 +86,9 @@ class OllamaProvider(ModelProvider):
             try:
                 async with client.stream("POST", destination, json=payload) as response:
                     if response.status_code >= 400:
-                        body = (await response.aread()).decode("utf-8", "replace")[:500]
-                        raise AppError(
-                            ErrorCode.MODEL_PROVIDER_ERROR,
-                            f"Ollama 返回 {response.status_code}：{body}",
-                            status_code=502,
-                            # provider_status 原样透出，网关据此判断能不能重试。
-                            details={"provider_status": response.status_code},
+                        raise provider_error(
+                            await response.aread(), f"Ollama 返回 {response.status_code}",
+                            {"provider_status": response.status_code},
                         )
 
                     async for line in response.aiter_lines():

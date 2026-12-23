@@ -118,3 +118,19 @@ it("requires review when checkpoints change and resumes with tool states only", 
   expect(send).toHaveBeenCalledWith(expect.stringContaining("succeeded"));
   expect(send).not.toHaveBeenCalledWith(expect.stringContaining("hidden"));
 });
+
+it("hides continuation when a failed run has no file checkpoints", async () => {
+  mock.runs.mockResolvedValue({items: [{id: "empty", status: "failed", tool_calls: 0}]});
+  mock.request.mockImplementation(async (path: string) =>
+    path.endsWith("preview-checks") ? {items: []} : {files: []},
+  );
+  await act(async () =>
+    root.render(
+      <PreferencesProvider>
+        <ResumeWork id="c" disabled={false} send={vi.fn()} />
+      </PreferencesProvider>,
+    ),
+  );
+  expect(document.body.textContent).not.toContain("从检查点继续");
+  expect(document.body.textContent).not.toContain("运行检查点");
+});

@@ -71,7 +71,14 @@ function ThinkingIndicator({
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
   const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   let activity = t("正在思考…");
-  if (progress?.tool) {
+  const retry = progress?.retry;
+  const remaining = retry ? Math.ceil((retry.until - Math.max(now, Date.now())) / 1000) : 0;
+  if (retry && remaining > 0 && !progress?.output) {
+    activity =
+      retry.kind === "busy"
+        ? t("模型服务繁忙，{0} 秒后自动重试", remaining)
+        : t("模型请求受限，{0} 秒后自动重试", remaining);
+  } else if (progress?.tool) {
     activity = progress.status
       ? t("工具 {0} 已返回 · {1}", progress.tool, progress.status)
       : t("正在调用工具 {0}", progress.tool);

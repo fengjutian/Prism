@@ -725,6 +725,7 @@ export const useChat = create<ChatState>((set, get) => ({
           streamReasoning: run.streamReasoning + chunk,
           runProgress: run.runProgress && {...run.runProgress, output: "reasoning"},
         }),
+      onRetryWait: (retry) => updateRun({runProgress: {...(run.runProgress ?? {turn: 0}), retry}}),
       onModelTurn: (turn, capabilities) =>
         updateRun({runProgress: {turn, capabilities, turnStartedAt: Date.now()}}),
       onToolCall: (tool) =>

@@ -46,7 +46,9 @@ from app.services.model_providers.model_gateway import (
     StreamDone,
     TextDelta,
     ToolCall,
+    _retry_after_seconds,
 )
+from app.services.model_providers.provider_errors import provider_error
 
 logger = logging.getLogger(__name__)
 
@@ -348,25 +350,10 @@ class AnthropicProvider(ModelProvider):
             extra={"fields": {"provider_status": response.status_code}},
         )
         details: dict[str, Any] = {"provider_status": response.status_code}
-        try:
-            payload = response.json()
-        except ValueError:
-            payload = None
-        if isinstance(payload, dict):
-            error = payload.get("error")
-            if isinstance(error, dict):
-                error_type = error.get("type")
-                message = error.get("message")
-                if isinstance(error_type, str):
-                    details["provider_error_type"] = error_type
-                if isinstance(message, str) and message:
-                    details["provider_error"] = message[:300]
-        return AppError(
-            ErrorCode.MODEL_PROVIDER_ERROR,
-            f"Anthropic 返回错误状态 {response.status_code}",
-            status_code=502,
-            details=details,
-        )
+        wait = _retry_after_seconds(response)
+        if wait is not None:
+            details["retry_after"] = wait
+        return provider_error(response.content, f"Anthropic 返回错误状态 {response.status_code}", details)
 
     async def _consume_sse(
         self, response: httpx.Response
@@ -400,21 +387,7 @@ class AnthropicProvider(ModelProvider):
             event_type = str(event.get("type") or "")
 
             if event_type == "error":
-                error = event.get("error") or {}
-                details: dict[str, Any] = {}
-                if isinstance(error, dict):
-                    error_type = error.get("type")
-                    message = error.get("message")
-                    if isinstance(error_type, str):
-                        details["provider_error_type"] = error_type
-                    if isinstance(message, str) and message:
-                        details["provider_error"] = message[:300]
-                raise AppError(
-                    ErrorCode.MODEL_PROVIDER_ERROR,
-                    "Anthropic 返回错误事件",
-                    status_code=502,
-                    details=details,
-                )
+                raise provider_error(event, "Anthropic 返回错误事件", {})
 
             if event_type == "message_start":
                 message = event.get("message") or {}

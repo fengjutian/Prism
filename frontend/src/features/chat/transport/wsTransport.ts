@@ -1,4 +1,4 @@
-import {readCapabilities} from "../../../client/runProgress";
+import {readCapabilities, readRetryWait} from "../../../client/runProgress";
 import {encodeAttachment} from "../../../api";
 import type {StreamHandlers} from "../../../api";
 import {notifyPendingApproval} from "../../../desktop/approvalNotifications";
@@ -46,6 +46,9 @@ export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void 
     const runId = String(event.run_id ?? "");
     if (typeof event.user_message_id === "string") handlers.onStarted?.(runId, event.user_message_id);
     else handlers.onStarted?.(runId);
+  } else if (type === "model.retry_wait") {
+    const retry = readRetryWait(event);
+    if (retry) handlers.onRetryWait?.(retry);
   } else if (type === "model.turn_started" && typeof event.turn === "number")
     handlers.onModelTurn?.(event.turn, readCapabilities(event.capabilities));
   else if (type === "delta") handlers.onDelta?.(String(event.text ?? ""));

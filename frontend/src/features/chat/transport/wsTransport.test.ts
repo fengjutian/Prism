@@ -238,3 +238,10 @@ describe("一次完整的 WS 对话", () => {
     await expect(promise).rejects.toThrow(/WebSocket/);
   });
 });
+
+it("forwards valid model retry deadlines only", () => {
+  const onRetryWait = vi.fn();
+  dispatchWsEvent({type: "model.retry_wait", kind: "busy", until_ms: 1234}, {onRetryWait});
+  dispatchWsEvent({type: "model.retry_wait", kind: "quota", until_ms: 1234}, {onRetryWait});
+  expect(onRetryWait.mock.calls).toEqual([[{kind: "busy", until: 1234}]]);
+});

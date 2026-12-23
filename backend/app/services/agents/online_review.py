@@ -10,6 +10,7 @@ from app.evals.evidence_review import EvidenceReview, review_answer
 from app.services.grounding.authority import current_sources
 from app.services.grounding.checks import risk_level, validate_claims
 from app.services.model_providers.model_gateway import StreamDone
+from app.services.model_providers.provider_errors import RetryWait
 
 logger = logging.getLogger(__name__)
 ABSTAIN = "现有资料不足以核实回答，请补充可靠来源或联系人工确认。"
@@ -23,7 +24,9 @@ async def buffer_for_review(events):
     """Drain the original gateway request before opening the independent review calls."""
     done = None
     async for event in events:
-        if isinstance(event, StreamDone):
+        if isinstance(event, RetryWait):
+            yield event
+        elif isinstance(event, StreamDone):
             done = event
     if done is None:
         raise RuntimeError("Model stream ended without a final reply")
