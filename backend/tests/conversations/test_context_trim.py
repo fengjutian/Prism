@@ -322,6 +322,8 @@ def test_trimmed_request_is_not_over_budget(client, conversation, allow_echo, mo
 def test_runtime_reports_still_over_budget_when_it_cannot_fit(client, conversation, allow_echo, monkeypatch):
     """预算小到连最新一组工具结果都装不下：如实报，不假装压进去了。"""
 
+    # 保证首轮系统指令完整，超限由工具结果触发。
+    client.patch(f"/api/v1/agents/{conversation['agent_id']}", json={"system_prompt": "sys"})
     monkeypatch.setattr(settings, "context_max_chars", 100)
     provider = ScriptedProvider(
         [

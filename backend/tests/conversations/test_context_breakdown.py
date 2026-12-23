@@ -293,6 +293,8 @@ def test_model_request_event_carries_context_breakdown(client, conversation, all
 def test_tool_results_accumulate_and_can_exceed_the_budget(client, conversation, allow_echo, monkeypatch):
     """工具循环里累积的工具结果不受预算约束——分解要能把它标出来。"""
 
+    # 保证首轮系统指令完整，超限由工具结果触发。
+    client.patch(f"/api/v1/agents/{conversation['agent_id']}", json={"system_prompt": "sys"})
     monkeypatch.setattr(settings, "context_max_chars", 300)
     provider = ScriptedProvider([_echo_call("h" * 500), ModelReply(text="最终答案")])
     _use(monkeypatch, provider)

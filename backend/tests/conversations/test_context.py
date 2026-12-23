@@ -5,8 +5,8 @@ import json
 import pytest
 
 from app.core.errors import AppError
-from app.services.governance.context_trust import ContextBlock
 from app.services.conversations.context import ChatMessage, build_messages
+from app.services.governance.context_trust import ContextBlock
 
 
 def _history(count: int, size: int = 10) -> list[ChatMessage]:
@@ -68,7 +68,9 @@ def test_background_isolation():
     assert all(value not in system.content for value in (text, "文档", "摘要内容"))
     assert current == history[0] and data.role == "user"
     assert json.loads(data.content.removeprefix("【背景资料】")) == {
-        "knowledge": "文档", "memory": text, "summary": "摘要内容"
+        "knowledge": "文档",
+        "memory": text,
+        "summary": "摘要内容",
     }
     assert result.used_chars == sum(len(m.content) for m in result.messages) + 16
     small = build_messages("规则", history, 20, blocks=blocks, summary="摘要内容")
