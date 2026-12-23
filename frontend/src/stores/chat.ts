@@ -159,6 +159,7 @@ interface ChatState {
   runningAgentIds: string[];
   pendingText: string;
   runStartedAt: number | null;
+  recoverableRunId: string | null;
   runProgress: import("../client/runProgress").RunProgress | null;
   streamText: string;
   /** 运行中模型的思考增量：只用于实时展示，运行结束即清空。 */
@@ -227,6 +228,7 @@ interface ChatState {
 
 function idleRun() {
   return {
+    recoverableRunId: null,
     busy: false,
     activeRun: null,
     stopping: false,
@@ -313,6 +315,33 @@ function detachUnavailableRun(id: string, view: RunView) {
   });
 }
 
+export async function resumeCheckpoint(target: Conversation, runId: string) {
+  const id = target.id;
+  const current = useChat.getState();
+  if (current.conversation?.id !== id || current.busy || current.recoverableRunId !== runId) return;
+  const view: RunView = {
+    ...idleRun(),
+    busy: true,
+    activeRun: {id: runId, conversationId: id},
+    runStartedAt: Date.now(),
+  };
+  runs.set(id, view);
+  runningAgentsByConversation.set(id, target.agent_id);
+  useChat.setState({...view, runningAgentIds: runningAgentIds()});
+  try {
+    // The recovery endpoint waits for the resumed task to finish.
+    await request(`/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}/recover`, {
+      method: "POST",
+    });
+    if (runs.get(id) !== view) return;
+    patchRun(id, view, idleRun());
+    if (useChat.getState().conversation?.id === id) await useChat.getState().open(target);
+  } catch (error) {
+    patchRun(id, view, {...idleRun(), recoverableRunId: runId});
+    useUi.getState().handle(error);
+  }
+}
+
 /** Reconnect to the existing server task. Never re-submit the prompt or replay a queued write. */
 export async function reconnectBackground(target: Conversation, keyId: string) {
   const id = target.id;
@@ -324,6 +353,18 @@ export async function reconnectBackground(target: Conversation, keyId: string) {
   );
   if (!active || epoch !== messageLoad || runs.get(id)?.busy || useChat.getState().conversation?.id !== id)
     return;
+  const pausePath = `/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(active.id)}/pause`;
+  let gate;
+  try {
+    gate = await request<{state: string}>(pausePath);
+  } catch {
+    // The background monitor retries transient failures and confirms missing workers.
+  }
+  if (epoch !== messageLoad || runs.get(id)?.busy || useChat.getState().conversation?.id !== id) return;
+  if (gate?.state === "recoverable") {
+    useChat.setState({recoverableRunId: active.id});
+    return;
+  }
   const view: RunView = {
     ...idleRun(),
     busy: true,
@@ -373,7 +414,11 @@ export async function reconnectBackground(target: Conversation, keyId: string) {
       }
       // A persisted running row can outlive its worker. The pause probe also recognizes recoverable runs.
       try {
-        await request(`/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(active.id)}/pause`);
+        const status = await request<{state: string}>(pausePath);
+        if (status?.state === "recoverable") {
+          patchRun(id, view, {...idleRun(), recoverableRunId: active.id});
+          return;
+        }
         unavailable = false;
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
@@ -442,6 +487,7 @@ export async function recoverCompletedRun(runId: string) {
 }
 
 export const useChat = create<ChatState>((set, get) => ({
+  recoverableRunId: null,
   runningAgentIds: [],
   activeRun: null,
   stopping: false,

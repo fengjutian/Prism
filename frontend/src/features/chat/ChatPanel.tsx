@@ -35,7 +35,7 @@ import {api, ApiError, request} from "../../api";
 import {useWordDownload} from "./useWordDownload";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
-import {reconnectBackground, useChat} from "../../stores/chat";
+import {reconnectBackground, resumeCheckpoint, useChat} from "../../stores/chat";
 import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {useAgentsLoading, useWorkspace} from "../../stores/workspace";
@@ -189,6 +189,7 @@ export function ChatPanel({
     return () => clearTimeout(timer);
   }, [forkRetryAt]);
   const activeRun = useChat((state) => state.activeRun);
+  const recoverableRunId = useChat((state) => state.recoverableRunId);
   const runStartedAt = useChat((state) => state.runStartedAt);
   const runProgress = useChat((state) => state.runProgress);
   const stopping = useChat((state) => state.stopping);
@@ -1057,6 +1058,14 @@ export function ChatPanel({
                 changeModel={changeModel}
                 messages={messages}
               />
+            )}
+            {!busy && recoverableRunId && (
+              <div className="run-watch">
+                <small role="status">{language === "en" ? "Task interrupted. Resume from the saved step?" : "任务已中断，可从已保存的步骤继续。"}</small>
+                <Button size="small" disabled={preparing || messagesLoading} onClick={() => void resumeCheckpoint(conversation, recoverableRunId)}>
+                  {language === "en" ? "Recover" : "断点续跑"}
+                </Button>
+              </div>
             )}
             {activeRun && <RunWatch key={`watch-${activeRun.id}`} runId={activeRun.id} />}
             <ConversationApprovals

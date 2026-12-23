@@ -56,7 +56,7 @@ vi.mock("../features/chat/transport/wsTransport", () => ({
 import type {Conversation, Message} from "../types";
 import {ApiError, type StreamHandlers} from "../api";
 import {useUi} from "./ui";
-import {reconnectBackground, recoverCompletedRun, resetWsTransportCache, useChat} from "./chat";
+import {reconnectBackground, recoverCompletedRun, resetWsTransportCache, resumeCheckpoint, useChat} from "./chat";
 import {enqueue, deskFor, patchDesk} from "../features/chat/taskState";
 
 const conversation: Conversation = {
@@ -159,6 +159,34 @@ describe("chat store", () => {
       mocks.runs.mockReset();
       mocks.request.mockReset();
       vi.useRealTimers();
+    }
+  });
+
+  it("keeps checkpoints idle across visits until manual recovery", async () => {
+    useChat.setState({conversation});
+    const run = {id: "saved", conversation_id: conversation.id, key_id: "owner", status: "running"};
+    mocks.runs.mockResolvedValue({items: [run]});
+    mocks.request.mockClear().mockResolvedValue({state: "recoverable"});
+    try {
+      await reconnectBackground(conversation, "owner");
+      await reconnectBackground(conversation, "owner");
+      expect(useChat.getState()).toMatchObject({
+        busy: false, activeRun: null, runStartedAt: null, runningAgentIds: [], recoverableRunId: "saved",
+      });
+      expect(mocks.request.mock.calls.every(([path]) => path.endsWith("/pause"))).toBe(true);
+      mocks.request.mockResolvedValueOnce({state: "succeeded"});
+      mocks.messages.mockResolvedValueOnce({items: [userMessage, assistantMessage]});
+      const resumed = resumeCheckpoint(conversation, "saved");
+      expect(useChat.getState().busy).toBe(true);
+      await resumeCheckpoint(conversation, "saved");
+      await resumed;
+      expect(mocks.request.mock.calls.filter(([path]) => path.endsWith("/recover"))).toEqual([
+        [`/conversations/${conversation.id}/runs/saved/recover`, {method: "POST"}],
+      ]);
+      expect(useChat.getState()).toMatchObject({busy: false, recoverableRunId: null});
+    } finally {
+      mocks.runs.mockReset();
+      mocks.request.mockReset();
     }
   });
 
