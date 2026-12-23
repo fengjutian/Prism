@@ -1,4 +1,4 @@
-import {Button, Input} from "@prism/ui";
+import {Button, Input, Modal} from "@prism/ui";
 import {useState} from "react";
 import {api} from "../../api";
 
@@ -111,21 +111,36 @@ export function CanvasEdit({
           </div>
         </>
       )}
-      <Button aria-pressed={preview} onClick={() => toggle(!preview)}>
-        {preview ? "关闭预览" : "HTML 实时预览"}
+      <Button aria-haspopup="dialog" onClick={() => toggle(true)}>
+        HTML 实时预览
       </Button>
-      {preview && (
-        <>
-          <small>隔离静态预览，禁用脚本、表单和外部资源。</small>
-          <iframe
-            title="HTML 隔离预览"
-            sandbox=""
-            referrerPolicy="no-referrer"
-            style={{width: "100%", height: 360, background: "white", border: 0}}
-            srcDoc={previewDocument(text)}
-          />
-        </>
-      )}
+      <Modal
+        open={preview}
+        title="HTML 实时预览"
+        width="min(1100px, 94vw)"
+        footer={null}
+        onCancel={() => toggle(false)}
+      >
+        <div style={{display: "grid", gap: 10}}>
+          <small style={{color: "var(--muted)"}}>隔离静态预览，禁用脚本、表单和外部资源。</small>
+          {preview && (
+            <iframe
+              title="HTML 隔离预览"
+              sandbox=""
+              referrerPolicy="no-referrer"
+              style={{
+                width: "100%",
+                height: "70vh",
+                background: "white",
+                border: "1px solid var(--line)",
+                borderRadius: 8,
+                boxSizing: "border-box",
+              }}
+              srcDoc={previewDocument(text)}
+            />
+          )}
+        </div>
+      </Modal>
     </>
   );
 }
