@@ -1,5 +1,6 @@
 import {Button, Drawer, Tag} from "@prism/ui";
-import {Activity} from "lucide-react";
+import {Activity, Layers, ShieldCheck} from "lucide-react";
+import "./conversation-activity.css";
 import {useEffect, useMemo, useState} from "react";
 import {api, request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -200,115 +201,170 @@ export function ConversationActivity({
           setOpen(false);
         }}
       >
-        <section style={{display: "grid", gap: 12, overflowWrap: "anywhere"}}>
-          <strong>{en ? "Context" : "上下文"}</strong>
-          {open && run?.run_id && <ContextUsage key={run.run_id} runId={run.run_id} />}
-          <div>
-            {messages.length} {en ? "messages" : "条消息"} · {totals.chars.toLocaleString()}{" "}
-            {en ? "text characters" : "正文字符"} · {totals.files} {en ? "attachments" : "个附件"}
-          </div>
-          {status && (
-            <div>
-              {en ? "Summarized messages" : "摘要覆盖消息"} {status.summary_message_count} /{" "}
-              {status.message_count}
+        <div className="conversation-activity">
+          <section>
+            <h3>
+              <Layers size={16} aria-hidden="true" />
+              {en ? "Context" : "上下文"}
+            </h3>
+            <div className="activity-budget">
+              {open && run?.run_id && <ContextUsage key={run.run_id} runId={run.run_id} />}
             </div>
-          )}
-          {!busy && status === undefined && <small>{en ? "Loading…" : "正在读取…"}</small>}
-          {status === null && (
-            <Button size="small" onClick={() => refresh((n) => n + 1)}>
-              {en ? "Reload status" : "重新读取状态"}
-            </Button>
-          )}
-          {confirming ? (
-            <>
-              <small>
-                {en
-                  ? "May call the model once. Original messages are retained."
-                  : "可能调用一次模型，原始消息会保留。"}
-              </small>
+            <dl className="activity-counts">
               <div>
-                <Button
-                  type="primary"
-                  disabled={disabled || busy || !messages.length}
-                  onClick={() => void compact()}
-                >
-                  {en ? "Confirm compaction" : "确认压缩"}
-                </Button>
-                <Button type="text" onClick={() => setConfirming(false)}>
-                  {en ? "Cancel" : "取消"}
-                </Button>
-              </div>
-            </>
-          ) : (
-            <Button disabled={disabled || busy || !messages.length} onClick={() => setConfirming(true)}>
-              {en ? "Compact context" : "压缩上下文"}
-            </Button>
-          )}
-          {commandError && <small role="alert">{en ? "Command unavailable" : "压缩命令不可用"}</small>}
-          <strong>{busy ? (en ? "Live progress" : "实时进度") : en ? "Latest run" : "最近运行"}</strong>
-          {busy && started && (
-            <div role="status">
-              {elapsed}s ·{" "}
-              {current ??
-                (progress?.output === "answer"
-                  ? en
-                    ? "Writing"
-                    : "生成回答"
-                  : en
-                    ? "Processing"
-                    : "处理中")}
-            </div>
-          )}
-          {!busy && run && (
-            <>
-              <div>
-                {run.status} {run.error_code}{" "}
-                {run.duration_ms != null && ` · ${(run.duration_ms / 1000).toFixed(1)}s`}
+                <dt>{en ? "Messages" : "消息"}</dt>
+                <dd>{messages.length.toLocaleString()}</dd>
               </div>
               <div>
-                {en ? "Reported tokens · input" : "已上报 Token · 输入"} {run.prompt_tokens ?? "—"} /{" "}
-                {en ? "output" : "输出"} {run.completion_tokens ?? "—"}
+                <dt>{en ? "Characters" : "正文字符"}</dt>
+                <dd>{totals.chars.toLocaleString()}</dd>
               </div>
-              {run.run_id && <Delivery key={run.run_id} runId={run.run_id} en={en} />}
-            </>
-          )}
-          {interrupted && <div>{interrupted.message}</div>}
-          {tools.length > 0 && (
-            <>
               <div>
-                {en ? "Tool results" : "工具结果"} · {en ? "Succeeded" : "成功"} {successes} ·{" "}
-                {en ? "Failed or denied" : "失败或拒绝"} {failed.length}
+                <dt>{en ? "Attachments" : "附件"}</dt>
+                <dd>{totals.files.toLocaleString()}</dd>
               </div>
-              <ol style={{margin: 0, paddingInlineStart: 24, maxHeight: "32vh", overflowY: "auto"}}>
-                {tools.map((tool, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: append-only events may share a timestamp
-                  <li key={`${tool.completedAt}-${i}`}>
-                    {tool.tool}{" "}
-                    <Tag
-                      color={
-                        tool.status === "succeeded" ? "success" : failed.includes(tool) ? "error" : "default"
-                      }
-                    >
-                      {tool.status}
-                    </Tag>{" "}
-                    {tool.errorCode}
-                  </li>
-                ))}
-                {current && (
-                  <li>
-                    {current} · {en ? "Running" : "执行中"}
-                  </li>
-                )}
-              </ol>
-            </>
-          )}
-          <strong>{en ? "Latest reply verification" : "最后一条回复核验"}</strong>
-          {!busy && !interrupted && last?.role === "assistant" && last.verification ? (
-            <VerificationSummary value={last.verification} />
-          ) : (
-            <small>{en ? "No verification record for this reply." : "当前回复暂无核验记录。"}</small>
-          )}
-        </section>
+            </dl>
+            {status && (
+              <div className="activity-row">
+                <span>{en ? "Summarized messages" : "摘要覆盖消息"}</span>
+                <b>
+                  {status.summary_message_count} / {status.message_count}
+                </b>
+              </div>
+            )}
+            {!busy && status === undefined && <small>{en ? "Loading…" : "正在读取…"}</small>}
+            {status === null && (
+              <Button size="small" onClick={() => refresh((n) => n + 1)}>
+                {en ? "Reload status" : "重新读取状态"}
+              </Button>
+            )}
+            {confirming ? (
+              <>
+                <small>
+                  {en
+                    ? "May call the model once. Original messages are retained."
+                    : "可能调用一次模型，原始消息会保留。"}
+                </small>
+                <div>
+                  <Button
+                    type="primary"
+                    disabled={disabled || busy || !messages.length}
+                    onClick={() => void compact()}
+                  >
+                    {en ? "Confirm compaction" : "确认压缩"}
+                  </Button>
+                  <Button type="text" onClick={() => setConfirming(false)}>
+                    {en ? "Cancel" : "取消"}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <Button disabled={disabled || busy || !messages.length} onClick={() => setConfirming(true)}>
+                {en ? "Compact context" : "压缩上下文"}
+              </Button>
+            )}
+            {commandError && <small role="alert">{en ? "Command unavailable" : "压缩命令不可用"}</small>}
+          </section>
+          <section>
+            <h3>
+              <Activity size={16} aria-hidden="true" />
+              {busy ? (en ? "Live progress" : "实时进度") : en ? "Latest run" : "最近运行"}
+            </h3>
+            {busy && started && (
+              <div role="status">
+                {elapsed}s ·{" "}
+                {current ??
+                  (progress?.output === "answer"
+                    ? en
+                      ? "Writing"
+                      : "生成回答"
+                    : en
+                      ? "Processing"
+                      : "处理中")}
+              </div>
+            )}
+            {!busy && run && (
+              <>
+                <div className="activity-row">
+                  <Tag
+                    color={
+                      run.status === "succeeded" ? "success" : run.status === "failed" ? "error" : "default"
+                    }
+                  >
+                    {run.status === "succeeded"
+                      ? en
+                        ? "Succeeded"
+                        : "运行成功"
+                      : run.status === "failed"
+                        ? en
+                          ? "Failed"
+                          : "运行失败"
+                        : run.status}
+                  </Tag>
+                  {run.error_code}
+                  {run.duration_ms != null && (
+                    <span>
+                      {en ? "Duration" : "耗时"} {(run.duration_ms / 1000).toFixed(1)} s
+                    </span>
+                  )}
+                </div>
+                <div className="activity-row">
+                  <span>{en ? "Reported tokens" : "已上报 Token"}</span>
+                  <span>
+                    {en ? "Input" : "输入"} <b>{run.prompt_tokens?.toLocaleString() ?? "—"}</b> ·{" "}
+                    {en ? "Output" : "输出"} <b>{run.completion_tokens?.toLocaleString() ?? "—"}</b>
+                  </span>
+                </div>
+                {run.run_id && <Delivery key={run.run_id} runId={run.run_id} en={en} />}
+              </>
+            )}
+            {interrupted && <div>{interrupted.message}</div>}
+            {tools.length > 0 && (
+              <>
+                <div>
+                  {en ? "Tool results" : "工具结果"} · {en ? "Succeeded" : "成功"} {successes} ·{" "}
+                  {en ? "Failed or denied" : "失败或拒绝"} {failed.length}
+                </div>
+                <ol style={{margin: 0, paddingInlineStart: 24, maxHeight: "32vh", overflowY: "auto"}}>
+                  {tools.map((tool, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: append-only events may share a timestamp
+                    <li key={`${tool.completedAt}-${i}`}>
+                      {tool.tool}{" "}
+                      <Tag
+                        color={
+                          tool.status === "succeeded"
+                            ? "success"
+                            : failed.includes(tool)
+                              ? "error"
+                              : "default"
+                        }
+                      >
+                        {tool.status}
+                      </Tag>{" "}
+                      {tool.errorCode}
+                    </li>
+                  ))}
+                  {current && (
+                    <li>
+                      {current} · {en ? "Running" : "执行中"}
+                    </li>
+                  )}
+                </ol>
+              </>
+            )}
+          </section>
+          <section>
+            <h3>
+              <ShieldCheck size={16} aria-hidden="true" />
+              {en ? "Latest reply verification" : "最后一条回复核验"}
+            </h3>
+            {!busy && !interrupted && last?.role === "assistant" && last.verification ? (
+              <VerificationSummary value={last.verification} />
+            ) : (
+              <small>{en ? "No verification record for this reply." : "当前回复暂无核验记录。"}</small>
+            )}
+          </section>
+        </div>
       </Drawer>
     </>
   );
