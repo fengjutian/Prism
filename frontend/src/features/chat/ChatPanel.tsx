@@ -516,6 +516,9 @@ export function ChatPanel({
   }, []);
   const hasHistory = conversations.length > 0;
   const showSessions = hasHistory && !sessionsCollapsed;
+  const forkDisabled = forking || forkRetryAt > Date.now();
+  const distillDisabled =
+    busy || distilling || messages.length < 2 || !messages.some((item) => item.role === "user");
   const newConversationButton = (
     <Button
       type="text"
@@ -815,7 +818,7 @@ export function ChatPanel({
                   size="small"
                   icon={<GitFork size={14} aria-hidden="true" />}
                   loading={forking}
-                  disabled={forking || forkRetryAt > Date.now()}
+                  disabled={forkDisabled}
                   onClick={forkCurrent}
                   title={
                     forking
@@ -831,12 +834,7 @@ export function ChatPanel({
                   size="small"
                   icon={<Sparkles size={15} />}
                   loading={distilling}
-                  disabled={
-                    busy ||
-                    distilling ||
-                    messages.length < 2 ||
-                    !messages.some((item) => item.role === "user")
-                  }
+                  disabled={distillDisabled}
                   onClick={() => void distillMemory()}
                   title={
                     messages.length < 2 ? t("至少需要两条消息才能提炼记忆") : t("把这段会话提炼成长期记忆")
@@ -1080,6 +1078,9 @@ export function ChatPanel({
               runBar={
                 <>
                   <QuickTools
+                    createConversation={addConversation}
+                    fork={forkDisabled ? undefined : forkCurrent}
+                    distill={distillDisabled ? undefined : distillMemory}
                     workbench={() => setWorkbenchId(conversation.id)}
                     details={hasToolActivity ? () => setToolDrawerConversationId(conversation.id) : undefined}
                     history={() => setHistoryOpen(true)}

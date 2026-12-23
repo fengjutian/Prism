@@ -43,6 +43,7 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
       {id: "branch", agent_id: "a", title: longTitle + " (分支) (分支)", mode: "craft"},
     ],
     addConversation: vi.fn(),
+    forkCurrent: vi.fn(),
     messages: [],
     mode: "craft",
     pendingText: "",
@@ -95,7 +96,9 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     const quick = host.querySelector<HTMLButtonElement>(".chat-quick-trigger")!;
     await act(async () => quick.click());
     const shortcuts = Array.from(document.querySelectorAll<HTMLButtonElement>(".chat-quick-grid button"));
-    expect(shortcuts).toHaveLength(6);
+    expect(shortcuts).toHaveLength(9);
+    expect(shortcuts.find((button) => button.textContent === "新建会话")?.disabled).toBe(false);
+    expect(shortcuts.find((button) => button.textContent === "提炼记忆")?.disabled).toBe(true);
     expect(shortcuts.find((button) => button.textContent === "执行详情")?.disabled).toBe(true);
     await act(async () => shortcuts.find((button) => button.textContent === "阅读")!.click());
     expect(quick.getAttribute("aria-expanded")).toBe("false");
@@ -104,6 +107,13 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     const reading = document.querySelector<HTMLButtonElement>('.chat-quick-grid [aria-pressed="true"]')!;
     expect(reading.textContent).toBe("阅读");
     await act(async () => reading.click());
+    await act(async () => quick.click());
+    const fork = Array.from(document.querySelectorAll<HTMLButtonElement>(".chat-quick-grid button")).find(
+      (button) => button.textContent === "分叉会话",
+    )!;
+    await act(async () => fork.click());
+    expect(base.forkCurrent).toHaveBeenCalledTimes(1);
+    expect(quick.getAttribute("aria-expanded")).toBe("false");
     const canvas = Array.from(host.querySelectorAll<HTMLButtonElement>(".chat-actions button")).find(
       (button) => button.textContent === "画布",
     )!;

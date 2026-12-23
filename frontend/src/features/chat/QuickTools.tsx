@@ -1,10 +1,25 @@
 ﻿import {Button, PopoverPrimitive as Popover} from "@prism/ui";
-import {Activity, BookOpen, Focus, History, LayoutGrid, PackageOpen, PanelsTopLeft, X} from "lucide-react";
+import {
+  Activity,
+  BookOpen,
+  Focus,
+  GitFork,
+  MessageSquarePlus,
+  Sparkles,
+  History,
+  LayoutGrid,
+  PackageOpen,
+  PanelsTopLeft,
+  X,
+} from "lucide-react";
 import {useState} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 import "./quickTools.css";
 
 interface Props {
+  createConversation: () => void;
+  fork?: () => void;
+  distill?: () => void;
   workbench: () => void;
   details?: () => void;
   history: () => void;
@@ -28,6 +43,9 @@ export function QuickTools(props: Props) {
     {label: en ? "Canvas" : "画布", icon: PanelsTopLeft, action: props.toggleCanvas, active: props.canvas},
     {label: en ? "Reading" : "阅读", icon: BookOpen, action: props.toggleReading, active: props.reading},
     {label: en ? "Focus" : "专注", icon: Focus, action: props.toggleFocus, active: props.focused},
+    {label: en ? "New chat" : "新建会话", icon: MessageSquarePlus, action: props.createConversation},
+    {label: en ? "Fork chat" : "分叉会话", icon: GitFork, action: props.fork},
+    {label: en ? "Distill memory" : "提炼记忆", icon: Sparkles, action: props.distill},
   ];
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
