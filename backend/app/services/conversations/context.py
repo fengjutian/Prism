@@ -21,6 +21,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from app.core.errors import AppError, ErrorCode
+from app.services.governance.context_trust import BACKGROUND_POLICY, ContextBlock, render_background
 from app.services.usage_reporting.quota import estimate_tokens_from_chars
 
 # 每条消息的 role/分隔符等结构开销（保守估计）。
@@ -389,6 +391,7 @@ class ContextResult:
     dropped_messages: int = 0
     used_chars: int = 0
     truncated_newest: bool = False
+    background_sizes: dict[str, int] = field(default_factory=dict)
 
 
 def build_messages(
@@ -397,26 +400,30 @@ def build_messages(
     max_chars: int,
     *,
     summary: str | None = None,
+    blocks: Sequence[ContextBlock] = (),
 ) -> ContextResult:
     """在 max_chars 字符预算内构造 [system, ...history] 消息列表。
 
-    - system prompt 永远保留（预算不足时退化为截断它，而不是丢弃）。
+    - 完整保留 system，优先为最新请求预留空间，背景资料单独装载。
     - 历史从最新往回装；装不下的旧消息整条丢弃。
     - 若最新一条本身就超预算，对其内容做尾部截断，保证请求至少带上当前输入。
     """
-    max_chars = max(1, max_chars)
-    if summary:
-        # 摘要放在系统提示之后：它代表"更早的对话"，语义上属于背景而不是用户发言
-        system_prompt = f"{system_prompt}\n\n[早前对话摘要]\n{summary}"
     budget = max_chars - len(system_prompt)
-
-    if budget <= 0:
-        return ContextResult(
-            messages=[ChatMessage(role="system", content=system_prompt[-max_chars:])],
-            dropped_messages=len(history),
-            used_chars=max_chars,
-            truncated_newest=True,
+    if budget < 0 or (history and budget <= _PER_MESSAGE_OVERHEAD):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR, "上下文预算不足，请缩短系统提示词或增大上下文窗口。", status_code=422
         )
+    if summary:
+        blocks = (*blocks, ContextBlock("summary", summary))
+    newest = len(history[-1].content) + _PER_MESSAGE_OVERHEAD if history else 0
+    background, sizes = render_background(
+        blocks, budget - newest - len(BACKGROUND_POLICY) - _PER_MESSAGE_OVERHEAD
+    )
+    prefix: list[ChatMessage] = []
+    if background:
+        system_prompt = BACKGROUND_POLICY + system_prompt
+        prefix.append(ChatMessage(role="user", content=background))
+        budget -= len(BACKGROUND_POLICY) + len(background) + _PER_MESSAGE_OVERHEAD
 
     selected: list[ChatMessage] = []
     used = 0
@@ -439,10 +446,11 @@ def build_messages(
 
     selected.reverse()
     return ContextResult(
-        messages=[ChatMessage(role="system", content=system_prompt), *selected],
+        messages=[ChatMessage(role="system", content=system_prompt), *prefix, *selected],
         dropped_messages=len(history) - len(selected),
-        used_chars=len(system_prompt) + used,
+        used_chars=max_chars - budget + used,
         truncated_newest=truncated_newest,
+        background_sizes=sizes,
     )
 
 

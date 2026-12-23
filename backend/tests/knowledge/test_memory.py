@@ -63,8 +63,8 @@ def test_manual_memory_pauses_candidate_recall(client, agent, conversation, monk
         json={"content": "editor theme"},
     )
     assert response.status_code == 200, response.text
-    assert "editor theme light" in provider.system_prompt
-    assert "editor theme dark" not in provider.system_prompt
+    assert "editor theme light" in str(provider.calls[-1][1:])
+    assert "editor theme dark" not in str(provider.calls[-1][1:])
 
 
 # ---------------------------------------------------------------------------
@@ -162,8 +162,9 @@ def test_related_memory_is_injected(client, agent, conversation, monkeypatch):
     )
     assert response.status_code == 200, response.text
 
-    assert "[相关记忆]" in provider.system_prompt
-    assert "用户偏好深色主题" in provider.system_prompt
+    assert "[相关记忆]" not in provider.system_prompt
+    assert "[相关记忆]" in str(provider.calls[-1][1:])
+    assert "用户偏好深色主题" in str(provider.calls[-1][1:])
 
 
 def test_unrelated_memory_is_not_injected(client, agent, conversation, monkeypatch):
@@ -175,7 +176,7 @@ def test_unrelated_memory_is_not_injected(client, agent, conversation, monkeypat
         f"/api/v1/conversations/{conversation['id']}/messages",
         json={"content": "1 加 1 等于几"},
     )
-    assert "[相关记忆]" not in provider.system_prompt
+    assert "[相关记忆]" not in str(provider.calls[-1][1:])
 
 
 def test_memory_of_other_agent_is_not_injected(client, agent):
@@ -190,7 +191,7 @@ def test_memory_of_other_agent_is_not_injected(client, agent):
             f"/api/v1/conversations/{conversation['id']}/messages",
             json={"content": "这条属于另一个 Agent 你知道吗"},
         )
-        assert "[相关记忆]" not in provider.system_prompt
+        assert "[相关记忆]" not in str(provider.calls[-1][1:])
     finally:
         agent_runtime_module.get_model_provider = _ORIGINAL
 

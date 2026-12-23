@@ -60,6 +60,7 @@ from app.services.execution.runs import (
     RunRecorder,
 )
 from app.services.governance import guardrails, sensitivity
+from app.services.governance.context_trust import ContextBlock
 from app.services.grounding.authority import bind_sources
 from app.services.identity.teams import context_block as team_context_block
 from app.services.memory_store.memory import retrieve_block
@@ -157,12 +158,11 @@ def _apply_memory_context(
     db: Session,
     conversation: Conversation,
     agent: Agent,
-    system_prompt: str,
     user_content: str,
 ) -> tuple[str, int, str | None]:
-    """Append relevant memories and preserve their sensitivity for the run."""
+    """Retrieve relevant memories and preserve their sensitivity for the run."""
     if private_turn(conversation) or not settings.memory_enabled:
-        return system_prompt, 0, None
+        return "", 0, None
 
     memory_block = retrieve_block(
         db,
@@ -171,11 +171,11 @@ def _apply_memory_context(
         limit=runtime_config.get_setting("memory_inject_limit"),
     )
     if not memory_block.text:
-        return system_prompt, 0, memory_block.sensitivity
+        return "", 0, memory_block.sensitivity
 
     memory_chars = len(memory_block.text)
-    log_event(logger, "memory injected", conversation_id=conversation.id, memory_chars=memory_chars)
-    return f"{system_prompt}\n\n{memory_block.text}".strip(), memory_chars, memory_block.sensitivity
+    log_event(logger, "memory retrieved", conversation_id=conversation.id, memory_chars=memory_chars)
+    return memory_block.text, memory_chars, memory_block.sensitivity
 
 
 def _apply_knowledge_context(
@@ -184,10 +184,9 @@ def _apply_knowledge_context(
     agent: Agent,
     run: Run,
     recorder: RunRecorder,
-    system_prompt: str,
     user_content: str,
 ) -> tuple[str, int, KnowledgeBlock]:
-    """Retrieve and append conversation knowledge, recording any rerank fallback."""
+    """Retrieve conversation knowledge, recording any rerank fallback."""
     # 合并会话挂库与 Agent 默认库，注入本轮目录和可引用的检索结果。
     knowledge_chars = 0
     knowledge = build_knowledge_block(
@@ -201,11 +200,10 @@ def _apply_knowledge_context(
     filter_hint = "本轮知识库检索受用户设置的文档筛选条件限制。" if run.knowledge_filters else ""
     knowledge_prompt = "\n\n".join(part for part in (knowledge.directory, filter_hint, knowledge.text) if part)
     if knowledge_prompt:
-        system_prompt = f"{system_prompt}\n\n{knowledge_prompt}".strip()
         knowledge_chars = len(knowledge_prompt)
         log_event(
             logger,
-            "knowledge injected",
+            "knowledge retrieved",
             conversation_id=conversation.id,
             knowledge_bases=knowledge.bases_used,
             knowledge_hits=knowledge.hits,
@@ -220,7 +218,7 @@ def _apply_knowledge_context(
             knowledge_hits=knowledge.hits,
         )
         recorder.event("knowledge.rerank.fallback", hits=knowledge.hits)
-    return system_prompt, knowledge_chars, knowledge
+    return knowledge_prompt, knowledge_chars, knowledge
 
 
 async def _build_history_context(
@@ -230,9 +228,10 @@ async def _build_history_context(
     system_prompt: str,
     recorder: RunRecorder,
     *,
+    blocks: tuple[ContextBlock, ...],
     run_id: str,
     build_gateway: RunGatewayFactory,
-) -> tuple[ContextResult, int]:
+) -> ContextResult:
     """Read conversation history, refresh its summary, and apply the context budget."""
     history_rows = db.scalars(
         select(Message).where(Message.conversation_id == conversation.id).order_by(Message.created_at.asc())
@@ -269,7 +268,7 @@ async def _build_history_context(
     # A covered turn must not consume window space twice. Always keep the current request.
     covered = min(max(0, conversation.summary_message_count or 0), max(0, len(history) - 1)) if summary else 0
     context = build_messages(
-        system_prompt, history[covered:], runtime_config.get_setting("context_max_chars"), summary=summary
+        system_prompt, history[covered:], runtime_config.get_setting("context_max_chars"), summary=summary, blocks=blocks
     )
     if context.dropped_messages or context.truncated_newest:
         log_event(
@@ -277,7 +276,7 @@ async def _build_history_context(
             "context trimmed to budget",
             conversation_id=conversation.id,
             history_messages=len(history),
-            kept_messages=len(context.messages) - 1,
+            kept_messages=len(context.messages) - 1 - bool(context.background_sizes),
             dropped_messages=context.dropped_messages,
             truncated_newest=context.truncated_newest,
             used_chars=context.used_chars,
@@ -292,7 +291,7 @@ async def _build_history_context(
             used_chars=context.used_chars,
             max_chars=runtime_config.get_setting("context_max_chars"),
         )
-    return context, len(summary) if summary else 0
+    return context
 
 
 async def prepare_run(
@@ -386,8 +385,8 @@ async def prepare_run(
             # Child conversations have no team_id, but their prompt is private too.
             team_chars += len(system_prompt) - original_length
 
-    system_prompt, memory_chars, memory_level = _apply_memory_context(
-        db, conversation, agent, system_prompt, user_content
+    memory_text, memory_chars, memory_level = _apply_memory_context(
+        db, conversation, agent, user_content
     )
 
     # 会话级待办：工具结果会被裁剪，计划本身必须每轮重新注入，
@@ -398,8 +397,8 @@ async def prepare_run(
         system_prompt = f"{system_prompt}\n\n{todo_block}".strip()
         todos_chars = len(todo_block)
 
-    system_prompt, knowledge_chars, knowledge = _apply_knowledge_context(
-        db, conversation, agent, run, recorder, system_prompt, user_content
+    knowledge_text, knowledge_chars, knowledge = _apply_knowledge_context(
+        db, conversation, agent, run, recorder, user_content
     )
 
     # ---- 数据分级（V0.5）----
@@ -445,10 +444,16 @@ async def prepare_run(
             agent_id=agent.id,
         )
 
-    context, summary_chars = await _build_history_context(
-        db, conversation, agent, system_prompt, recorder, run_id=run_id, build_gateway=build_gateway
+    context = await _build_history_context(
+        db, conversation, agent, system_prompt, recorder,
+        blocks=(ContextBlock("memory", memory_text), ContextBlock("knowledge", knowledge_text)),
+        run_id=run_id, build_gateway=build_gateway,
     )
-    context_parts["summary"] = summary_chars
+    for source in ("knowledge", "memory", "summary"):
+        context_parts[source] = context.background_sizes.get(source, 0)
+    cache_prompt = context.messages[0].content
+    if context.background_sizes:
+        cache_prompt += "\n\n" + context.messages[1].content
 
     # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
     # ask / plan 模式再收窄到只读工具，被裁掉的工具对模型而言不存在。
@@ -488,14 +493,14 @@ async def prepare_run(
         specs=tool_specs, bound_names=set(agent.tool_names or [])
     )
 
-    run.knowledge_citations = list(knowledge.citations)
+    run.knowledge_citations = list(knowledge.citations) if "knowledge" in context.background_sizes else []
     state = RunState(
         agent=effective,
         run=run,
         recorder=recorder,
         user_message=user_message,
         user_created_at=user_created_at,
-        review_evidence=dict(knowledge.evidence),
+        review_evidence=dict(knowledge.evidence) if "knowledge" in context.background_sizes else {},
         run_id=run_id,
         fallback=fallback,
         context=context,
@@ -506,9 +511,9 @@ async def prepare_run(
         context_parts=context_parts,
         user_content=user_content,
         has_images=bool(image_urls),
-        memory_chars=memory_chars,
+        memory_chars=context_parts["memory"],
         team_chars=team_chars,
-        config_hash=semantic_cache.config_fingerprint(effective.model, system_prompt),
+        config_hash=semantic_cache.config_fingerprint(effective.model, cache_prompt),
     )
     if state.review_evidence and settings.knowledge_review_models:
         bind_sources(db, state)

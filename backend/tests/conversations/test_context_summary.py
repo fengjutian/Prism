@@ -78,8 +78,9 @@ def test_build_messages_includes_summary_in_system_prompt():
     system = context.messages[0]
     assert system.role == "system"
     assert "你是助手" in system.content
-    assert "[早前对话摘要]" in system.content
-    assert "早前聊了什么" in system.content
+    assert "早前聊了什么" not in system.content
+    assert context.messages[1].role == "user"
+    assert "早前聊了什么" in context.messages[1].content
 
 
 def test_build_messages_without_summary_is_unchanged():
@@ -127,7 +128,8 @@ def test_long_history_is_summarized(client, agent, conversation, monkeypatch):
 
     # 真实的回答请求里带上了摘要
     answer_call = next(call for call in provider.calls if not provider._is_summary(call))
-    assert "[早前对话摘要]" in answer_call[0]["content"]
+    assert '"summary":' not in answer_call[0]["content"]
+    assert '"summary":' in answer_call[1]["content"]
 
 
 def test_summary_is_reused_and_not_recomputed(client, agent, conversation, monkeypatch):
@@ -144,7 +146,8 @@ def test_summary_is_reused_and_not_recomputed(client, agent, conversation, monke
 
     # 但摘要仍然被带进上下文
     last_answer_call = [call for call in provider.calls if not provider._is_summary(call)][-1]
-    assert "[早前对话摘要]" in last_answer_call[0]["content"]
+    assert '"summary":' not in last_answer_call[0]["content"]
+    assert '"summary":' in last_answer_call[1]["content"]
 
 
 def test_short_history_is_not_summarized(client, agent, conversation, monkeypatch):

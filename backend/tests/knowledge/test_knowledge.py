@@ -463,9 +463,10 @@ def test_knowledge_search_tool(client, agent, monkeypatch):
     assert "预算制度甲" in tool_message["content"]
     assert "预算制度乙" not in tool_message["content"]
     assert "预算制度丙" not in tool_message["content"]
-    assert "预算制度甲" in provider.calls[0][0]["content"]
-    assert "预算制度乙" not in provider.calls[0][0]["content"]
-    assert "预算制度丙" not in provider.calls[0][0]["content"]
+    assert "预算制度甲" not in provider.calls[0][0]["content"]
+    assert "预算制度甲" in provider.calls[0][1]["content"]
+    assert "预算制度乙" not in provider.calls[0][1]["content"]
+    assert "预算制度丙" not in provider.calls[0][1]["content"]
     path = f"/api/v1/conversations/{conversation['id']}"
     fork = client.post(path + "/fork", json={})
     assert fork.status_code == 201, fork.text
