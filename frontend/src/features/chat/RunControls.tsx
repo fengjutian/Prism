@@ -1,5 +1,5 @@
 import {Button, Input, FilePicker, Select, Disclosure, DisclosureSummary} from "@prism/ui";
-import {ChevronDown, ChevronUp} from "lucide-react";
+import {ChevronDown, ChevronUp, GripHorizontal, Maximize2, Minus} from "lucide-react";
 import {type ReactNode, useState, useRef, useLayoutEffect} from "react";
 import {request, api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -9,6 +9,120 @@ import {PlanEditor, phaseName} from "./TaskAutomation";
 import type {ToolResultEntry} from "../../types";
 import {readTodos, ToolResultView} from "./messages/toolRenderers";
 import {planInstruction, sameResults} from "./conversationHelpers";
+
+import "./RunCard.css";
+
+function RunCard({children, label, en}: {children: ReactNode; label: string; en: boolean}) {
+  const card = useRef<HTMLDivElement>(null);
+  const drag = useRef<{id: number; x: number; y: number} | null>(null);
+  const [mini, minimize] = useState(false);
+  const [position, move] = useState<{left: number; top: number}>();
+  const [size, resize] = useState<{width: number; height: number}>();
+  const sizing = useRef<{id: number; x: number; y: number; rect: DOMRect} | null>(null);
+  const action = mini ? (en ? "Restore task" : "还原任务卡片") : en ? "Minimize task" : "最小化任务卡片";
+  useLayoutEffect(() => {
+    const node = card.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      node.style.setProperty("--card-height", `${node.offsetHeight}px`);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={card}
+      className="run-card"
+      data-mini={mini}
+      data-sized={!!size}
+      style={{
+        ...(!mini &&
+          size && {
+            "--card-width": `min(${size.width}px, 100vw - 16px)`,
+            height: `min(${size.height}px, 100dvh - 16px)`,
+          }),
+        ...(position && {
+          right: "auto",
+          left: `clamp(8px, ${position.left}px, 100vw - var(--card-width) - 8px)`,
+          top: `clamp(8px, ${position.top}px, 100dvh - var(--card-height, 0px) - 8px)`,
+        }),
+      }}
+    >
+      <div className="run-card-heading">
+        <div
+          className="run-card-grip"
+          title={en ? "Drag to move" : "拖动卡片"}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || drag.current || sizing.current || !card.current) return;
+            const rect = card.current.getBoundingClientRect();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            drag.current = {id: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top};
+          }}
+          onPointerMove={(event) => {
+            const start = drag.current;
+            if (!start || start.id !== event.pointerId) return;
+            move({left: event.clientX - start.x, top: event.clientY - start.y});
+          }}
+          onLostPointerCapture={() => {
+            drag.current = null;
+          }}
+        >
+          <GripHorizontal size={16} />
+          {mini ? label : en ? "Task progress" : "任务进度"}
+        </div>
+        <Button
+          type="text"
+          size="small"
+          title={action}
+          aria-label={action}
+          aria-expanded={!mini}
+          icon={mini ? <Maximize2 size={15} /> : <Minus size={16} />}
+          onClick={() => minimize(!mini)}
+        />
+      </div>
+      <div className="run-card-body" hidden={mini}>
+        <section className="chat-run-controls">{children}</section>
+      </div>
+      {!mini &&
+        (["left", "right"] as const).map((edge) => (
+          <div
+            key={edge}
+            className={`run-card-resize ${edge}`}
+            title={en ? "Drag to resize" : "拖动调整大小"}
+            onPointerDown={(event) => {
+              if (event.button !== 0 || !card.current || sizing.current || drag.current) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              sizing.current = {
+                id: event.pointerId,
+                x: event.clientX,
+                y: event.clientY,
+                rect: card.current.getBoundingClientRect(),
+              };
+            }}
+            onPointerMove={(event) => {
+              const start = sizing.current;
+              if (!start || start.id !== event.pointerId) return;
+              const {rect, x, y} = start;
+              const left = edge === "left";
+              const width = Math.min(
+                left ? rect.right - 8 : window.innerWidth - rect.left - 8,
+                Math.max(280, rect.width + (event.clientX - x) * (left ? -1 : 1)),
+              );
+              const height = Math.min(
+                window.innerHeight - rect.top - 8,
+                Math.max(200, rect.height + event.clientY - y),
+              );
+              move({left: left ? rect.right - width : rect.left, top: rect.top});
+              resize({width, height});
+            }}
+            onLostPointerCapture={() => {
+              sizing.current = null;
+            }}
+          />
+        ))}
+    </div>
+  );
+}
 
 export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEntry[]; pause?: ReactNode}) {
   const {language} = usePreferences();
@@ -123,7 +237,12 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
     }
   }
   return (
-    <section className="chat-run-controls">
+    <RunCard
+      en={en}
+      label={
+        total ? `${en ? "Task plan" : "任务计划"} ${completed}/${total}` : run ? phase : en ? "Task" : "任务"
+      }
+    >
       {total > 0 && !done && (
         <div className="compact-progress" aria-hidden="true">
           <div style={{width: percent + "%"}} />
@@ -153,12 +272,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                   <div style={{width: `${percent}%`}} />
                 </div>
                 <small>{percent}%</small>
-                <span
-                  className="chat-run-focus"
-                  style={{whiteSpace: "nowrap"}}
-                  title={focus?.content}
-                  role="status"
-                >
+                <span className="chat-run-focus" title={focus?.content} role="status">
                   {focus ? (
                     <>
                       <b>
@@ -475,6 +589,6 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
         </>
       )}
       {notice && <small role="status">{notice}</small>}
-    </section>
+    </RunCard>
   );
 }

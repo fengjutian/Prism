@@ -51,6 +51,41 @@ it("shows the latest plan and keeps unsent instructions after a run closes", asy
     expect(host.querySelector(".chat-run-focus")?.textContent).toContain("检查报表");
     expect(host.querySelector(".chat-run-details")).toBeNull();
     await act(async () => click("展开计划"));
+    const card = host.querySelector<HTMLElement>(".run-card")!;
+    const grip = card.querySelector<HTMLElement>(".run-card-grip")!;
+    grip.setPointerCapture = vi.fn();
+    await act(async () => {
+      grip.dispatchEvent(new MouseEvent("pointerdown", {bubbles: true, clientX: 10, clientY: 15}));
+      grip.dispatchEvent(new MouseEvent("pointermove", {bubbles: true, clientX: 110, clientY: 215}));
+    });
+    expect(card.style.left).toContain("100px");
+    expect(card.style.top).toContain("200px");
+    const corner = card.querySelector<HTMLElement>(".run-card-resize.left")!;
+    corner.setPointerCapture = vi.fn();
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(400, 100, 320, 300));
+    await act(async () => {
+      grip.dispatchEvent(new MouseEvent("lostpointercapture", {bubbles: true}));
+      corner.dispatchEvent(new MouseEvent("pointerdown", {bubbles: true, clientX: 400, clientY: 400}));
+      corner.dispatchEvent(new MouseEvent("pointermove", {bubbles: true, clientX: 300, clientY: 490}));
+    });
+    expect(card.style.getPropertyValue("--card-width")).toContain("420px");
+    expect(card.style.height).toContain("390px");
+    expect(card.style.left).toContain("300px");
+    const right = card.querySelector<HTMLElement>(".run-card-resize.right")!;
+    right.setPointerCapture = vi.fn();
+    vi.mocked(card.getBoundingClientRect).mockReturnValue(new DOMRect(300, 100, 420, 390));
+    await act(async () => {
+      corner.dispatchEvent(new MouseEvent("lostpointercapture", {bubbles: true}));
+      right.dispatchEvent(new MouseEvent("pointerdown", {bubbles: true, clientX: 720, clientY: 490}));
+      right.dispatchEvent(new MouseEvent("pointermove", {bubbles: true, clientX: 780, clientY: 490}));
+    });
+    expect(card.style.getPropertyValue("--card-width")).toContain("480px");
+    expect(card.style.left).toContain("300px");
+    await act(async () => card.querySelector<HTMLButtonElement>('[aria-label="最小化任务卡片"]')!.click());
+    expect(card.querySelector(".chat-run-details")?.closest("[hidden]")).toBeTruthy();
+    await act(async () => card.querySelector<HTMLButtonElement>('[aria-label="还原任务卡片"]')!.click());
+    expect(card.querySelector(".chat-run-details")?.closest("[hidden]")).toBeNull();
+    expect(card.style.height).toContain("390px");
     expect(host.querySelector(".chat-run-details")?.textContent).toContain("检查报表");
     expect(host.textContent).not.toContain("旧步骤");
     const renderProgress = async (status: string) => {

@@ -1,0 +1,140 @@
+.run-card {
+  --card-width: min(344px, 100vw - 16px);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  z-index: 15;
+  right: min(3vw, 40px);
+  top: clamp(8px, 20dvh, 100dvh - var(--card-height, 0px) - 8px);
+  width: var(--card-width);
+  box-sizing: border-box;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow:
+    0 3px 8px #0f24350a,
+    0 14px 38px #0f24351a;
+}
+.run-card[data-mini="true"] {
+  --card-width: min(190px, 100vw - 16px);
+  border-radius: 24px;
+}
+.run-card-heading,
+.run-card-grip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.run-card-heading {
+  padding: 0 8px 0 14px;
+  flex: none;
+}
+.run-card-grip {
+  flex: 1;
+  height: 42px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.run-card-grip svg {
+  color: var(--muted);
+}
+.run-card-grip:active {
+  cursor: grabbing;
+}
+.run-card-body:not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: 16px;
+}
+.run-card .chat-run-controls {
+  --run-background: var(--surface);
+  align-content: start;
+  max-height: min(68dvh, 100dvh - 62px);
+  overscroll-behavior: contain;
+  padding: 0 14px 6px;
+  border: none;
+  border-radius: 0;
+  gap: 12px;
+  scrollbar-width: thin;
+}
+.run-card[data-sized="true"] .chat-run-controls {
+  max-height: none;
+}
+.run-card .chat-run-details:not(.plan-sidebar) {
+  max-height: none;
+  min-height: 110px;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.run-card .compact-progress {
+  height: 5px;
+  background: var(--accent-soft);
+}
+.run-card .compact-progress > div {
+  border-radius: inherit;
+}
+.run-card .chat-run-stats {
+  flex-basis: 100%;
+  gap: 8px;
+}
+.run-card .chat-run-line {
+  position: static;
+  gap: 10px 8px;
+}
+.run-card .chat-run-plan {
+  flex-wrap: wrap;
+  flex-basis: 100%;
+}
+.run-card .chat-run-focus {
+  line-height: 1.6;
+  background: color-mix(in srgb, var(--accent-soft) 42%, var(--surface));
+  padding: 8px 10px;
+  border-radius: 8px;
+  flex-basis: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.run-card-resize {
+  position: absolute;
+  bottom: 0;
+  width: 20px;
+  height: 18px;
+  touch-action: none;
+  user-select: none;
+  color: var(--muted);
+}
+.run-card-resize.right {
+  right: 0;
+  cursor: nwse-resize;
+}
+.run-card-resize.left {
+  left: 0;
+  transform: scaleX(-1);
+  cursor: nesw-resize;
+}
+.run-card-resize::after {
+  content: "";
+  position: absolute;
+  inset: 2px 5px 4px 3px;
+  background: linear-gradient(
+    135deg,
+    transparent 43%,
+    currentColor 44% 51%,
+    transparent 52% 65%,
+    currentColor 66% 73%,
+    transparent 74%
+  );
+  opacity: 0.55;
+}
+.run-card-resize:hover::after {
+  color: var(--accent);
+  opacity: 1;
+}
