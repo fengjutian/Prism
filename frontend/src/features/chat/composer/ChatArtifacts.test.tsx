@@ -2,11 +2,12 @@ import {act} from "react";
 import {createRoot, type Root} from "react-dom/client";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {api} from "../../../api";
+import {useChat} from "../../../stores/chat";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import type {Artifact} from "../../../types";
 import {ChatArtifacts} from "./ChatArtifacts";
 
-/** 会话产物抽屉：按 Agent（而不是会话）列出**全部**产物。 */
+/** 成果工作台按会话列出产物，按 Agent 浏览工作目录。 */
 
 const mounted: {root: Root; container: HTMLElement}[] = [];
 
@@ -66,6 +67,45 @@ async function renderDrawer() {
 }
 
 describe("产物抽屉", () => {
+  it("从文件树引用相对路径，保留已有草稿和本次变更标记", async () => {
+    const path = "assets/base.css";
+    vi.spyOn(api, "artifacts").mockResolvedValue({items: [], total: 0, offset: 0, limit: 200});
+    vi.spyOn(api, "workspaceChanges").mockResolvedValue({
+      entries: [{path, size: 4, modified_at: "2026-12-08T13:22:30Z"}],
+      truncated: false,
+    });
+    vi.spyOn(api, "workspaceListing").mockImplementation(async (_, dir) => ({
+      root: "prism",
+      path: dir || ".",
+      truncated: false,
+      entries:
+        dir === "assets"
+          ? [{name: "base.css", path, type: "file" as const, size: 4}]
+          : [{name: "assets", path: "assets", type: "dir" as const}],
+    }));
+    vi.spyOn(api, "workspaceFile").mockResolvedValue(new Blob(["body"]));
+    const before = useChat.getState().input;
+    try {
+      useChat.getState().setInput("检查样式");
+      const container = await renderDrawer();
+      await act(async () => container.querySelector("button")!.click());
+      const tab = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]')).find(
+        (el) => el.textContent === "文件",
+      );
+      await act(async () => tab!.click());
+      await act(async () => document.querySelector<HTMLElement>('[data-path="assets"]')!.click());
+      const row = document.querySelector<HTMLElement>('[data-path="assets/base.css"]')!;
+      expect(row.textContent).toContain("本次变更");
+      await act(async () => row.click());
+      const button = Array.from(
+        document.querySelectorAll<HTMLButtonElement>(".ws-editor-actions button"),
+      ).find((el) => el.textContent === "引用路径");
+      await act(async () => button!.click());
+      expect(useChat.getState().input).toBe("检查样式\n@assets/base.css ");
+    } finally {
+      useChat.getState().setInput(before);
+    }
+  });
   it("按 Agent 拉取并把分页结果全部列出来", async () => {
     // 205 条 = 一页 200 + 一页 5，正好验证「拉完所有页」而不是只渲染第一页。
     const all = Array.from({length: 205}, (_, index) => artifact(index));

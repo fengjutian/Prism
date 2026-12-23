@@ -61,7 +61,15 @@ const emptyDir = (status: DirState["status"]): DirState => ({status, entries: []
  * 文本走 Monaco，图片直接铺开，其余格式提示下载。所有数据都来自只读接口
  * `GET /agents/{id}/workspace` 与 `/workspace/content`。
  */
-export function WorkspaceBrowser({agentId}: {agentId: string}) {
+export function WorkspaceBrowser({
+  agentId,
+  onReferencePath,
+  changedPaths,
+}: {
+  agentId: string;
+  onReferencePath?: (path: string) => void;
+  changedPaths?: ReadonlySet<string>;
+}) {
   const {t, language} = usePreferences();
   const [dirs, setDirs] = useState<Record<string, DirState>>({});
   const [expanded, setExpanded] = useState<string[]>([""]);
@@ -302,6 +310,9 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
             <FileText className={`ws-file-icon ${fileAccent(entry.path)}`} size={15} aria-hidden="true" />
           )}
           <span className="ws-row-label">{entry.name}</span>
+          {!isDir && changedPaths?.has(entry.path) && (
+            <small style={{marginInlineStart: "auto", color: "var(--accent)"}}>{t("本次变更")}</small>
+          )}
         </UnstyledButton>
         {open && (
           <ul role="group" className="ws-tree-group">
@@ -516,6 +527,15 @@ export function WorkspaceBrowser({agentId}: {agentId: string}) {
                 </span>
               </Tooltip>
               <div className="ws-editor-actions">
+                {onReferencePath && (
+                  <Button
+                    size="small"
+                    title={t("将文件相对路径插入对话草稿")}
+                    onClick={() => onReferencePath(selected.path)}
+                  >
+                    {t("引用路径")}
+                  </Button>
+                )}
                 {htmlFile && file?.kind === "text" && (
                   <div className="ws-view-toggle" role="group" aria-label={t("查看方式")}>
                     <UnstyledButton

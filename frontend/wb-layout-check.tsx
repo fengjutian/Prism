@@ -1,0 +1,14 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {PreferencesProvider} from './src/preferences/Preferences';
+import {ChatArtifacts} from './src/features/chat/composer/ChatArtifacts';
+import {api} from './src/api';
+import {UIApp} from '@prism/ui';
+import './src/styles/style.css';
+import './src/styles/panels.css';
+import './src/styles/responsive.css';
+const now='2026-12-23T08:16:15Z';
+api.artifacts=async()=>({items:[{id:'1',path:'page-state.json',tool_name:'browser.capture_state',size_bytes:9123,created_at:now,run_id:'run_1234'}],total:1});
+api.workspaceChanges=async()=>({entries:['assets/js/data.js','README.md','default/agents/'+ 'abc/'.repeat(55)+'page-state.json','index.html','serve.py','other.txt'].map(path=>({path,size:1234,modified_at:now}))});
+api.workspaceListing=async()=>({entries:[]});
+createRoot(document.getElementById('root')).render(<PreferencesProvider><UIApp><ChatArtifacts agentId="a" conversationId="c" busy={false} onReference={()=>{}}/></UIApp></PreferencesProvider>);

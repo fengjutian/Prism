@@ -5,7 +5,6 @@ import {isTauri} from "../../desktop/runtime";
 import {useUi} from "../../stores/ui";
 import "./toolbar.css";
 import {BrowserMonitor} from "./BrowserMonitor";
-import {ProjectFiles} from "./ProjectFiles";
 
 function iconAction(label: string, node: ReactNode) {
   return (
@@ -23,7 +22,7 @@ const names = [
   "Agent 信息",
   "检查工具",
   "建议标题",
-  "产物",
+  "成果工作台",
   "历史",
   "分叉",
   "提炼记忆",
@@ -130,15 +129,20 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
     </Button>,
   );
   const order = prefs.order.filter((i) => !!nodes[i] && !prefs.hidden.includes(i));
+  const workbench = 8;
+  const pinWorkbench = !!agent && width >= 900 && !prefs.minimal && order.includes(workbench);
   const reserved = agent && width >= 900 ? 480 : 408;
   const count = prefs.minimal ? 1 : width ? Math.min(5, Math.max(1, Math.floor((width - reserved) / 38))) : 4;
+  const visible = new Set(order.slice(0, count));
+  if (pinWorkbench) visible.add(workbench);
+  const overflow = order.length - visible.size + Number(!!agent && (prefs.minimal || width < 900));
   return (
     <div ref={root} className="chat-actions flexible-actions">
       {nodes.map((node, i) => (
         <div
           key={names[i]}
           style={{order: order.indexOf(i)}}
-          hidden={!order.includes(i) || (!more && order.indexOf(i) >= count)}
+          hidden={!order.includes(i) || (!more && !visible.has(i))}
         >
           {!node || (i >= 3 && i <= 4)
             ? node
@@ -153,10 +157,9 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
       {agent && (
         <div style={{order: 18}} hidden={!more && (prefs.minimal || width < 900)}>
           {iconAction("浏览器画面", <BrowserMonitor key={agent} agent={agent} />)}
-          {iconAction("文件树", <ProjectFiles key={"files-" + agent} agent={agent} />)}
         </div>
       )}
-      {(order.length > count || (agent && (prefs.minimal || width < 900))) && (
+      {overflow > 0 && (
         <div style={{order: 20}}>
           {iconAction(
             more ? "收起" : "更多",
@@ -166,10 +169,7 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
               aria-expanded={more}
               onClick={() => expand(!more)}
             >
-              {more
-                ? "收起"
-                : "更多 · " +
-                  (Math.max(0, order.length - count) + 2 * Number(!!agent && (prefs.minimal || width < 900)))}
+              {more ? "收起" : "更多 · " + overflow}
             </Button>,
           )}
         </div>

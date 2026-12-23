@@ -1,4 +1,14 @@
-import {FileText, FolderTree, Inbox, PackageOpen, RefreshCw} from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  FileCode2,
+  FileImage,
+  FileText,
+  FolderTree,
+  Inbox,
+  PackageOpen,
+  RefreshCw,
+} from "lucide-react";
 import {useEffect, useState} from "react";
 import {api, downloadArtifact, downloadWorkspaceFile} from "../../../api";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
@@ -6,9 +16,11 @@ import {ArtifactImage, ArtifactThumbnail} from "@shared/app/ArtifactImage";
 import {usePreferences} from "../../../preferences/Preferences";
 import {fileSize, time} from "../../../shared/format";
 import {Button, Drawer, Modal, Inline, Spin, Tabs, Input} from "@prism/ui";
+import {useChat} from "../../../stores/chat";
 import {useUi} from "../../../stores/ui";
 import type {Artifact, ArtifactPreview, WorkspaceChanges} from "../../../types";
 import {WorkspaceBrowser} from "./WorkspaceBrowser";
+import "./artifactPane.css";
 import {CompareScreenshots} from "./CompareScreenshots";
 
 /** 服务端单页上限是 200；这里按页拉完，保证「全部产物」真的全都在列表里。 */
@@ -49,6 +61,7 @@ export function ChatArtifacts({
   onReference: (artifact: Artifact) => void;
 }) {
   const {t, language} = usePreferences();
+  const [showAllFiles, setShowAllFiles] = useState(false);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Artifact[]>([]);
   const [total, setTotal] = useState(0);
@@ -140,12 +153,18 @@ export function ChatArtifacts({
   const [query, setQuery] = useState("");
   const [latest, setLatest] = useState(false);
   const [images, setImages] = useState(false);
+  function referencePath(path: string) {
+    const chat = useChat.getState();
+    chat.setInput((chat.input ? chat.input + "\n" : "") + "@" + path + " ");
+    setOpen(false);
+  }
+
   const visible = artifactVersions(items, query, latest, images);
 
   return (
     <>
       <Button size="small" icon={<PackageOpen size={14} aria-hidden="true" />} onClick={() => setOpen(true)}>
-        {t("产物")}
+        {t("成果工作台")}
       </Button>
       <Drawer
         open={open}
@@ -172,30 +191,64 @@ export function ChatArtifacts({
               key: "files",
               icon: <FolderTree size={15} />,
               label: t("文件"),
-              children: <WorkspaceBrowser agentId={agentId} />,
+              children: (
+                <WorkspaceBrowser
+                  agentId={agentId}
+                  onReferencePath={referencePath}
+                  changedPaths={new Set(changes?.entries.map((entry) => entry.path))}
+                />
+              ),
             },
             {
               key: "artifacts",
               icon: <Inbox size={15} />,
               label: `${t("产物")}${total ? ` (${total})` : ""}`,
               children: (
-                <div className="artifact-pane">
+                <div className="artifact-pane delivery-pane">
                   {changes && changes.entries.length > 0 && (
-                    <section className="workspace-changes">
-                      <h4 className="workspace-changes-title">{t("本地文件（本次运行）")}</h4>
-                      <p className="muted workspace-changes-hint">
-                        {t("命令和本地写入产生的文件，这里只做展示，不能添加为输入。")}
+                    <section className="run-files">
+                      <header className="delivery-heading">
+                        <FolderTree size={17} />
+                        <h4>{t("本地文件（本次运行）")}</h4>
+                        <span>
+                          {changes.entries.length}
+                          {changes.truncated && "+"}
+                        </span>
+                      </header>
+                      <p className="delivery-caption">
+                        {t("按修改时间排序。引用路径会将 @相对路径 插入草稿。")}
                       </p>
-                      <ul className="workspace-changes-list">
-                        {changes.entries.map((entry) => {
+                      <ul className="run-files-list">
+                        {changes.entries.slice(0, showAllFiles ? undefined : 5).map((entry) => {
                           const name = entry.path.split("/").pop() || entry.path;
+                          const folder = entry.path.slice(0, -name.length);
+                          const Icon = isImageArtifact(entry.path)
+                            ? FileImage
+                            : /\.(js|ts|py|html|css|json)$/i.test(name)
+                              ? FileCode2
+                              : FileText;
                           return (
-                            <li key={entry.path} className="workspace-change">
-                              <span className="artifact-drawer-path">{entry.path}</span>
+                            <li key={entry.path} className="run-file">
+                              <div className="run-file-info" title={entry.path}>
+                                <span className="run-file-icon">
+                                  <Icon size={17} />
+                                </span>
+                                <div>
+                                  <strong>{name}</strong>
+                                  {folder && (
+                                    <small dir="rtl">
+                                      <bdi dir="ltr">{folder}</bdi>
+                                    </small>
+                                  )}
+                                </div>
+                              </div>
                               <small className="muted">
                                 {fileSize(entry.size)} · {time(entry.modified_at, language)}
                               </small>
-                              <Inline size={4}>
+                              <Inline size={4} className="run-file-actions">
+                                <Button variant="text" size="small" onClick={() => referencePath(entry.path)}>
+                                  {t("引用路径")}
+                                </Button>
                                 {isImageArtifact(entry.path) && (
                                   <Button size="small" onClick={() => void previewLocal(entry.path, name)}>
                                     {t("预览")}
@@ -217,13 +270,28 @@ export function ChatArtifacts({
                           );
                         })}
                       </ul>
+                      {changes.entries.length > 5 && (
+                        <div className="run-files-more">
+                          <Button
+                            size="small"
+                            variant="text"
+                            aria-expanded={showAllFiles}
+                            icon={showAllFiles ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                            onClick={() => setShowAllFiles(!showAllFiles)}
+                          >
+                            {showAllFiles
+                              ? t("收起文件")
+                              : t("展开其余 {0} 个文件", String(changes.entries.length - 5))}
+                          </Button>
+                        </div>
+                      )}
                       {changes.truncated && <p className="muted">{t("条目太多，只显示了一部分。")}</p>}
                     </section>
                   )}
-                  <div className="artifact-pane-head">
-                    <p className="muted artifact-drawer-hint">
-                      {t("当前对话的产物按生成时间倒序排列，同一路径按已加载记录编号。")}
-                    </p>
+                  <header className="delivery-heading">
+                    <Inbox size={17} />
+                    <h4>{t("会话产物")}</h4>
+                    <span>{total}</span>
                     <Button
                       variant="text"
                       size="small"
@@ -232,7 +300,7 @@ export function ChatArtifacts({
                     >
                       {t("刷新")}
                     </Button>
-                  </div>
+                  </header>
                   {failed ? (
                     <div className="artifact-pane-state">
                       <p className="muted">{t("产物列表加载失败。")}</p>
@@ -251,8 +319,9 @@ export function ChatArtifacts({
                     </div>
                   ) : (
                     <>
-                      <Inline wrap>
+                      <div className="delivery-filters">
                         <Input
+                          aria-label={t("搜索路径、工具或运行 ID")}
                           placeholder={t("搜索路径、工具或运行 ID")}
                           value={query}
                           onChange={(event) => setQuery(event.target.value)}
@@ -266,7 +335,7 @@ export function ChatArtifacts({
                         <small>
                           {visible.length} / {total}
                         </small>
-                      </Inline>
+                      </div>
                       {!visible.length && <p>{t("没有匹配的产物。")}</p>}
                       <ul className="artifact-drawer-list">
                         {visible.map(({item, version, count}) => {
@@ -288,44 +357,44 @@ export function ChatArtifacts({
                                   {item.tool_name} · {item.run_id?.slice(0, 8)} · {fileSize(item.size_bytes)}{" "}
                                   · {time(item.created_at, language)}
                                 </small>
-                                <Inline wrap>
-                                  {image && (
-                                    <Button variant="text" size="small" onClick={() => setImagePreview(item)}>
-                                      {t("预览")}
-                                    </Button>
-                                  )}
-                                  {filename.toLowerCase().endsWith(".docx") && (
-                                    <Button
-                                      size="small"
-                                      disabled={previewing}
-                                      onClick={() => void openPreview(item)}
-                                    >
-                                      {t("预览")}
-                                    </Button>
-                                  )}
-                                  <Button
-                                    variant="text"
-                                    size="small"
-                                    onClick={() =>
-                                      void downloadArtifact(item.id, filename).catch((error) =>
-                                        useUi.getState().handle(error),
-                                      )
-                                    }
-                                  >
-                                    {t("下载")}
-                                  </Button>
-                                  <Button
-                                    size="small"
-                                    disabled={busy}
-                                    onClick={() => {
-                                      onReference(item);
-                                      setOpen(false);
-                                    }}
-                                  >
-                                    {t("添加为输入")}
-                                  </Button>
-                                </Inline>
                               </div>
+                              <Inline wrap className="delivery-actions" size={4}>
+                                {image && (
+                                  <Button variant="text" size="small" onClick={() => setImagePreview(item)}>
+                                    {t("预览")}
+                                  </Button>
+                                )}
+                                {filename.toLowerCase().endsWith(".docx") && (
+                                  <Button
+                                    size="small"
+                                    disabled={previewing}
+                                    onClick={() => void openPreview(item)}
+                                  >
+                                    {t("预览")}
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="text"
+                                  size="small"
+                                  onClick={() =>
+                                    void downloadArtifact(item.id, filename).catch((error) =>
+                                      useUi.getState().handle(error),
+                                    )
+                                  }
+                                >
+                                  {t("下载")}
+                                </Button>
+                                <Button
+                                  size="small"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    onReference(item);
+                                    setOpen(false);
+                                  }}
+                                >
+                                  {t("添加为输入")}
+                                </Button>
+                              </Inline>
                             </li>
                           );
                         })}
