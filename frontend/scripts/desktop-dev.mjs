@@ -40,6 +40,7 @@ if (!existsSync(artifactConfig)) {
 }
 const backendEnv = {
   ...process.env,
+  OAOS_DESKTOP_CHAT_READS: "1",
   LOCAL_DIRECTORY_CONFIG_FILE:
     process.env.LOCAL_DIRECTORY_CONFIG_FILE?.trim() || path.join(desktopConfig, "local-directory.txt"),
   ARTIFACT_DIR:

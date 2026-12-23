@@ -237,7 +237,7 @@ export function ChatCanvas({
   remote,
 }: {
   messages: Message[];
-  close: () => void;
+  close?: () => void;
   storageKey?: string;
   agent?: string;
   remote?: {text: string | null; save: (value: string | null) => void};
@@ -283,15 +283,15 @@ export function ChatCanvas({
   return (
     <aside className="chat-canvas" aria-label="对话画布">
       <header className="canvas-heading">
-        {!remote && (
+        {close && !remote && (
           <Button size="small" type="text" icon={<PanelRightClose size={15} />} onClick={close}>
             收起
           </Button>
         )}
-        <strong>
+        {close && <strong>
           <PanelsTopLeft size={16} aria-hidden="true" />
           对话画布
-        </strong>
+        </strong>}
         <Button
           size="small"
           type="text"

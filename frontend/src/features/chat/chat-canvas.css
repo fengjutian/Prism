@@ -1,8 +1,8 @@
-.chat-workspace .canvas-slot:not([hidden]) {
+.chat-canvas-drawer .canvas-slot {
   display: flex;
   flex-direction: column;
+  height: 100%;
   border: 0;
-  border-inline-start: 1px solid var(--line);
   border-radius: 0;
 }
 .canvas-slot > .canvas-files {

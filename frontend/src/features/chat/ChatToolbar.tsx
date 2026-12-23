@@ -57,9 +57,12 @@ function load(key: string) {
   } catch {}
   return defaults;
 }
-export function ChatToolbar({owner, children, agent}: {owner?: string; children: ReactNode; agent?: string}) {
+export function ChatToolbar({owner, children, agent, onCanvasWidth}: {owner?: string; children: ReactNode; agent?: string; onCanvasWidth?: (width:number)=>void}) {
   const key = "prism:layout:" + owner;
   const [prefs, set] = useState(() => load(key));
+  useEffect(() => {
+    onCanvasWidth?.(prefs.canvas);
+  }, [prefs.canvas, onCanvasWidth]);
   const [open, settings] = useState(false);
   const [more, expand] = useState(false);
   const [width, measure] = useState(0);
@@ -99,12 +102,11 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
     if (!parent) return;
     parent.classList.toggle("chat-minimal", prefs.minimal);
     parent.style.setProperty("--session-size", prefs.sessions + "px");
-    parent.style.setProperty("--canvas-size", prefs.canvas + "%");
     if (prefs.editor) parent.style.setProperty("--editor-size", prefs.editor + "px");
     else parent.style.removeProperty("--editor-size");
     return () => {
       parent.classList.remove("chat-minimal");
-      for (const name of ["--session-size", "--canvas-size", "--editor-size"])
+      for (const name of ["--session-size", "--editor-size"])
         parent.style.removeProperty(name);
     };
   }, [prefs]);
@@ -193,7 +195,7 @@ export function ChatToolbar({owner, children, agent}: {owner?: string; children:
               step = [20, 3, 40][i];
             return (
               <div className="layout-item" key={k}>
-                <strong>{["会话栏宽度", "画布比例", "输入框高度"][i]}</strong>
+                <strong>{["会话栏宽度", "画布抽屉宽度", "输入框高度"][i]}</strong>
                 <Button
                   size="small"
                   disabled={prefs[k] <= min}

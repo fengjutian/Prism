@@ -14,6 +14,7 @@ export class ApiError extends Error {
   /** 仅 status===0（请求没有拿到 HTTP 响应）时有意义。 */
   readonly failure: ApiFailure | "";
   readonly code?: string;
+  retryAfter?: number;
   constructor(message: string, status: number, failure: ApiFailure | "" = "", code?: string) {
     super(message);
     this.name = "ApiError";
@@ -99,7 +100,7 @@ export function authedInit(init: RequestInit | undefined, key: string): RequestI
 }
 
 /** 把后端的统一错误信封翻译成可展示的文案，附上 request_id 便于排查。 */
-async function readError(res: Response): Promise<{message: string; code?: string}> {
+async function readError(res: Response): Promise<{message: string; code?: string; retryAfter?: number}> {
   const text = await res.text();
   try {
     const body = JSON.parse(text);
@@ -108,6 +109,7 @@ async function readError(res: Response): Promise<{message: string; code?: string
       return {
         message: err.request_id ? `${err.message}（${err.request_id}）` : err.message,
         code: typeof err.code === "string" ? err.code : undefined,
+        retryAfter: Number(err.details?.retry_after ?? res.headers.get("Retry-After")) || undefined,
       };
     }
   } catch {
@@ -180,8 +182,10 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   try {
     if (!res.ok) {
-      const {message, code} = await readError(res);
-      throw new ApiError(message, res.status, "", code);
+      const {message, code, retryAfter} = await readError(res);
+      const error = new ApiError(message, res.status, "", code);
+      if (res.status === 429 && code === "rate_limited") error.retryAfter = retryAfter;
+      throw error;
     }
     if (res.status === 204) return undefined as T;
     return (await res.json()) as T;

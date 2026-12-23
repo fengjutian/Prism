@@ -173,7 +173,7 @@ interface ChatState {
   slashResults: SlashResult[];
   loadedAgentId: string | null;
   load: (agentId: string, focus?: Conversation | null) => Promise<void>;
-  open: (conversation: Conversation) => Promise<void>;
+  open: (conversation: Conversation, failureContext?: string) => Promise<void>;
   create: (
     mode?: "ask" | "plan" | "craft",
     options?: {
@@ -208,6 +208,8 @@ interface ChatState {
   /** 关掉一张卡片。 */
   removeSlashResult: (id: string) => void;
   fork: () => Promise<void>;
+  forking: boolean;
+  forkRetryAt: number;
   changeMode: (mode: "ask" | "plan" | "craft") => Promise<void>;
   /** 切换本会话的模型；空串表示回到跟随 Agent。 */
   changeModel: (model: string) => Promise<void>;
@@ -532,7 +534,7 @@ export const useChat = create<ChatState>((set, get) => ({
     }
   },
 
-  open: async (target) => {
+  open: async (target, failureContext) => {
     const previous = get();
     if (previous.loadedAgentId && previous.loadedAgentId !== target.agent_id) return;
     if (
@@ -569,7 +571,7 @@ export const useChat = create<ChatState>((set, get) => ({
     } catch (error) {
       if (token === messageLoad) {
         set({messagesFailed: true});
-        useUi.getState().handle(error);
+        useUi.getState().handle(error, failureContext ?? tr("加载会话消息"));
       }
     } finally {
       if (token === messageLoad) set({messagesLoading: false});
@@ -1038,20 +1040,38 @@ export const useChat = create<ChatState>((set, get) => ({
       slashResults: state.slashResults.filter((item) => item.id !== id),
     })),
 
+  forking: false,
+  forkRetryAt: 0,
   fork: async () => {
     const conversation = get().conversation;
-    if (!conversation) return;
+    if (!conversation || get().forking || get().forkRetryAt > Date.now()) return;
+    set({forking: true});
     try {
       const result = await api.forkConversation(conversation.id);
-      const page = await api.conversations(conversation.agent_id);
-      if (get().conversation?.id !== conversation.id) return;
-      set({conversations: page.items});
-      await get().open(result.conversation);
+      const branch = result.conversation;
+      if (get().conversation?.agent_id !== conversation.agent_id) return;
+      set((state) => ({
+        conversations: [branch, ...state.conversations.filter((item) => item.id !== branch.id)],
+      }));
+      if (get().conversation?.id === conversation.id) {
+        await get().open(branch, tr("分支已创建，消息加载失败，请重新打开分支"));
+        if (get().conversation?.id === branch.id && get().messagesFailed) return;
+      }
       useUi
         .getState()
         .setNotice(tr("已分叉出「{0}」，复制了 {1} 条消息", result.conversation.title, result.messages));
     } catch (error) {
-      useUi.getState().handle(error);
+      if (
+        error instanceof ApiError &&
+        error.status === 429 &&
+        error.retryAfter &&
+        Number.isFinite(error.retryAfter)
+      ) {
+        set({forkRetryAt: Date.now() + error.retryAfter * 1000});
+      }
+      useUi.getState().handle(error, tr("创建会话分支"));
+    } finally {
+      set({forking: false});
     }
   },
 
@@ -1139,6 +1159,7 @@ export const useChat = create<ChatState>((set, get) => ({
     agentViews.clear();
     drafts.clear();
     set({
+      forkRetryAt: 0,
       ...idleRun(),
       runningAgentIds: [],
       conversations: [],

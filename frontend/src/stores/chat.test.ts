@@ -55,6 +55,7 @@ vi.mock("../features/chat/transport/wsTransport", () => ({
 
 import type {Conversation, Message} from "../types";
 import {ApiError, type StreamHandlers} from "../api";
+import {useUi} from "./ui";
 import {reconnectBackground, recoverCompletedRun, resetWsTransportCache, useChat} from "./chat";
 import {enqueue, deskFor, patchDesk} from "../features/chat/taskState";
 
@@ -84,6 +85,40 @@ const assistantMessage: Message = {
 };
 
 describe("chat store", () => {
+  it("creates one branch on repeated clicks and keeps it if loading messages fails", async () => {
+    const branch = {...conversation, id: "new-branch"};
+    useChat.setState({conversation, conversations: [conversation]});
+    mocks.forkConversation.mockClear().mockResolvedValueOnce({conversation: branch, messages: 2});
+    mocks.conversations.mockClear();
+    mocks.messages.mockRejectedValueOnce(new ApiError("temporary error", 503));
+    await Promise.all([useChat.getState().fork(), useChat.getState().fork()]);
+    expect(mocks.forkConversation).toHaveBeenCalledTimes(1);
+    expect(mocks.conversations).not.toHaveBeenCalled();
+    expect(useChat.getState().conversations).toEqual([branch, conversation]);
+    expect(useChat.getState().forking).toBe(false);
+    expect(useUi.getState().error).toContain("分支已创建");
+    useUi.getState().clearError();
+  });
+
+  it("counts down without automatically resubmitting a limited fork", async () => {
+    vi.useFakeTimers();
+    try {
+      useChat.setState({conversation});
+      const error = Object.assign(new ApiError("limited", 429), {retryAfter: 18});
+      mocks.forkConversation.mockClear().mockRejectedValueOnce(error);
+      await useChat.getState().fork();
+      expect(useUi.getState().error).toContain("创建会话分支");
+      vi.advanceTimersByTime(5000);
+      expect(useUi.getState().error).toContain("13 秒");
+      await useChat.getState().fork();
+      vi.advanceTimersByTime(13000);
+      expect(useUi.getState().error).toBe("");
+      expect(mocks.forkConversation).toHaveBeenCalledTimes(1);
+    } finally {
+      useUi.getState().clearError();
+      vi.useRealTimers();
+    }
+  });
   beforeEach(() => {
     useChat.getState().reset();
     // WS 通道的部署属性缓存：每个用例都要重来，否则「开」与「关」互相污染。

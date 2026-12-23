@@ -272,7 +272,7 @@ function AppRoutes() {
       )}
       {error && (
         <div className="error" role="alert">
-          <b>{t("操作失败")}</b>
+          <b>{errorKind === "limited" ? t("请求限流") : t("操作失败")}</b>
           <span>{error}</span>
           {/* 连不上服务端时，光报错没有用——给一条能走到「服务器设置」的路。 */}
           {errorKind === "network" && (

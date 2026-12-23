@@ -176,6 +176,18 @@ export function ChatPanel({
   const handleUiError = useUi((state) => state.handle);
   const setNotice = useUi((state) => state.setNotice);
   const messagesLoading = useChat((state) => state.messagesLoading);
+  const forking = useChat((state) => state.forking);
+  const forkRetryAt = useChat((state) => state.forkRetryAt);
+  useEffect(() => {
+    if (!forkRetryAt) return;
+    const timer = setTimeout(
+      () => {
+        if (useChat.getState().forkRetryAt === forkRetryAt) useChat.setState({forkRetryAt: 0});
+      },
+      Math.max(0, forkRetryAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [forkRetryAt]);
   const activeRun = useChat((state) => state.activeRun);
   const runStartedAt = useChat((state) => state.runStartedAt);
   const runProgress = useChat((state) => state.runProgress);
@@ -189,6 +201,7 @@ export function ChatPanel({
   const [workbenchId, setWorkbenchId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [canvas, setCanvas] = useState<string | null>(null);
+  const [canvasWidth, setCanvasWidth] = useState(39);
   const canvasOpen = !!conversation && canvas === conversation.id;
   const [focusMode, focusChat] = useState(false);
   const [reading, readChat] = useState(false);
@@ -580,7 +593,7 @@ export function ChatPanel({
   );
   return (
     <div
-      className={`chat-workspace${showSessions && !compact ? " has-history" : ""}${canvasOpen ? " with-canvas" : ""}${focusMode && conversation ? " chat-focus" : ""}${reading ? " chat-reading" : ""}`}
+      className={`chat-workspace${showSessions && !compact ? " has-history" : ""}${focusMode && conversation ? " chat-focus" : ""}${reading ? " chat-reading" : ""}`}
     >
       {compact ? (
         <Drawer
@@ -720,7 +733,7 @@ export function ChatPanel({
                 </small>
               </div>
               {(!showSessions || compact || focusMode) && newConversationButton}
-              <ChatToolbar key={owner} owner={owner} agent={conversation.agent_id ?? activeAgent?.id ?? ""}>
+              <ChatToolbar key={owner} owner={owner} agent={conversation.agent_id ?? activeAgent?.id ?? ""} onCanvasWidth={setCanvasWidth}>
                 <Button
                   size="small"
                   aria-pressed={focusMode}
@@ -796,8 +809,16 @@ export function ChatPanel({
                 <Button
                   size="small"
                   icon={<GitFork size={14} aria-hidden="true" />}
+                  loading={forking}
+                  disabled={forking || forkRetryAt > Date.now()}
                   onClick={forkCurrent}
-                  title={t("复制整个会话到新分支")}
+                  title={
+                    forking
+                      ? t("正在创建分支")
+                      : forkRetryAt > Date.now()
+                        ? t("请求限流，请稍后重试")
+                        : t("复制整个会话到新分支")
+                  }
                 >
                   {t("分叉")}
                 </Button>
@@ -1169,7 +1190,17 @@ export function ChatPanel({
         )}
       </section>
       {conversation && (
-        <div className="canvas-slot" hidden={!canvasOpen}>
+        <Drawer
+          title={t("对话画布")}
+          open={canvasOpen}
+          placement="right"
+          width={`min(100vw, max(560px, ${canvasWidth}vw))`}
+          className="chat-canvas-drawer"
+          styles={{body: {padding: 0}}}
+          destroyOnHidden={!!owner}
+          onClose={() => setCanvas(null)}
+        >
+        <div className="canvas-slot">
           {owner ? (
             canvasOpen && (
               <CanvasFiles
@@ -1178,7 +1209,6 @@ export function ChatPanel({
                 storageKey={canvasKey(owner, conversation.id)}
                 agent={conversation.agent_id}
                 messages={messages}
-                close={() => setCanvas(null)}
               />
             )
           ) : (
@@ -1186,10 +1216,10 @@ export function ChatPanel({
               key={JSON.stringify([owner, conversation.id])}
               agent={conversation.agent_id}
               messages={messages}
-              close={() => setCanvas(null)}
             />
           )}
         </div>
+        </Drawer>
       )}
     </div>
   );

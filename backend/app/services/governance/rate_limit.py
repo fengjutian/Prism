@@ -164,9 +164,13 @@ def reset_rate_limiter() -> None:
         backend.reset()
 
 
-async def enforce_rate_limit(key_id: str) -> None:
+async def enforce_rate_limit(key_id: str, *, desktop_read: bool = False) -> None:
     backend = _build_backend()
-    retry_after = await backend.hit(key_id, limit=settings.rate_limit_per_minute, window_seconds=WINDOW_SECONDS)
+    limit = settings.rate_limit_per_minute
+    if desktop_read and limit == 120 and "rate_limit_per_minute" not in settings.model_fields_set:
+        key_id = f"desktop-chat-read:{key_id}"
+        limit = 300
+    retry_after = await backend.hit(key_id, limit=limit, window_seconds=WINDOW_SECONDS)
     if retry_after is None:
         return
 
@@ -175,7 +179,7 @@ async def enforce_rate_limit(key_id: str) -> None:
         ErrorCode.RATE_LIMITED,
         f"请求过于频繁，请 {wait} 秒后重试",
         status_code=429,
-        details={"limit": settings.rate_limit_per_minute, "window_seconds": WINDOW_SECONDS},
+        details={"limit": limit, "window_seconds": WINDOW_SECONDS, "retry_after": wait},
         headers={"Retry-After": str(wait)},
     )
 

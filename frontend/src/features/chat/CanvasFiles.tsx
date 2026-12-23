@@ -19,7 +19,7 @@ export function CanvasFiles({
   agent: string;
   storageKey: string;
   messages: Message[];
-  close: () => void;
+  close?: () => void;
 }) {
   const path = "/conversations/" + encodeURIComponent(id) + "/canvas";
   const cache = storageKey + ":pending";
@@ -146,7 +146,7 @@ export function CanvasFiles({
       if (dirty.current && !saving.current) void flush();
     };
   }, [path, cache, storageKey, reload]);
-  const collapse = (
+  const collapse = close && (
     <Button size="small" type="text" icon={<PanelRightClose size={15} />} onClick={close}>
       收起
     </Button>

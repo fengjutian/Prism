@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Annotated
 
 from fastapi import Depends, Header, Request
@@ -129,7 +130,18 @@ async def get_principal(
     else:
         principal = await authenticate_credentials(raw, db)
     # 认证通过后才限流：拿不到身份的请求没必要占用桶。
-    await enforce_rate_limit(principal.key_id)
+    desktop_read = (
+        request.method == "GET"
+        and (os.getenv("OAOS_DESKTOP_MANAGED") == "1" or os.getenv("OAOS_DESKTOP_CHAT_READS") == "1")
+        and getattr(request.scope.get("route"), "path", "")
+        in {
+            "/api/v1/agents/{agent_id}/conversations",
+            "/api/v1/conversations/{conversation_id}",
+            "/api/v1/conversations/{conversation_id}/messages",
+            "/api/v1/runs",
+        }
+    )
+    await enforce_rate_limit(principal.key_id, desktop_read=desktop_read)
     principal_key_id_var.set(principal.key_id)
     # 认证完成后才知道租户；之后所有查询都会被限制在该租户内。
     set_tenant(principal.tenant_id)

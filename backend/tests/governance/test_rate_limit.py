@@ -1,6 +1,32 @@
 """请求限流与每日运行配额。"""
 
+from types import SimpleNamespace
+
 from app.core.config import settings
+from app.services.governance import rate_limit
+
+
+def test_desktop_chat_reads_have_a_separate_budget(client, conversation, monkeypatch):
+    hits = []
+
+    async def hit(self, key, *, limit, window_seconds):
+        hits.append((key, limit))
+
+    monkeypatch.setattr(rate_limit.InMemoryLimiter, "hit", hit)
+    config = SimpleNamespace(
+        rate_limit_per_minute=120, model_fields_set=set(), rate_limit_backend="memory", redis_url=None
+    )
+    monkeypatch.setattr(rate_limit, "settings", config)
+    monkeypatch.setenv("OAOS_DESKTOP_CHAT_READS", "1")
+    url = f"/api/v1/conversations/{conversation['id']}"
+    assert client.get(f"{url}/messages").status_code == 200
+    assert client.post(f"{url}/fork", json={}).status_code == 201
+    assert hits[0][1] == 300
+    assert hits[1][1] == 120
+    assert hits[0][0] != hits[1][0]
+    config.rate_limit_per_minute = 5
+    assert client.get(f"{url}/messages").status_code == 200
+    assert hits[-1] == (hits[1][0], 5)
 
 
 def test_rate_limit_returns_429_with_retry_after(client, monkeypatch):
@@ -15,6 +41,7 @@ def test_rate_limit_returns_429_with_retry_after(client, monkeypatch):
     error = response.json()["error"]
     assert error["code"] == "rate_limited"
     assert error["details"]["limit"] == 3
+    assert error["details"]["retry_after"] == int(response.headers["Retry-After"])
     assert int(response.headers["Retry-After"]) >= 1
 
 
