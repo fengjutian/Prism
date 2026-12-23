@@ -1,0 +1,82 @@
+﻿import {act} from "react";
+import {createRoot} from "react-dom/client";
+import {expect, it, vi} from "vitest";
+import {PreferencesProvider} from "../../preferences/Preferences";
+import {api} from "../../api";
+import {StudioToolAccess} from "./StudioToolAccess";
+
+it("confirms a single agent rule and shows the effective policy after refresh", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const create = vi
+    .spyOn(api, "createPolicyRule")
+    .mockResolvedValue({} as Awaited<ReturnType<typeof api.createPolicyRule>>);
+  const refresh = vi.fn();
+  const tool = {
+    name: "shell.exec",
+    enabled: true,
+    allowed: false,
+    description: "shell",
+    execution_type: "builtin",
+    reason: "",
+  };
+  const render = async (writable: boolean, allowed = false, id = "a") =>
+    act(async () => {
+      root.render(
+        <PreferencesProvider>
+          <StudioToolAccess
+            key={id}
+            agent={{name: "Demo", id}}
+            writable={writable}
+            refresh={refresh}
+            snapshot={{
+              agentId: id,
+              loading: false,
+              error: "",
+              items: [
+                {...tool, allowed},
+                {...tool, name: "off", enabled: false},
+              ],
+            }}
+          />
+        </PreferencesProvider>,
+      );
+    });
+  const buttons = (name: string) =>
+    Array.from(host.querySelectorAll("button")).filter((b) => b.textContent === name);
+  try {
+    await render(false);
+    expect(buttons("授权")).toHaveLength(0);
+    await render(true);
+    expect(buttons("授权")).toHaveLength(1);
+    await act(async () => buttons("授权")[0].click());
+    expect(create).not.toHaveBeenCalled();
+    await render(true, false, "b");
+    expect(buttons("确认授权")).toHaveLength(0);
+    await act(async () => buttons("授权")[0].click());
+    await act(async () => buttons("确认授权")[0].click());
+    expect(create).toHaveBeenCalledWith({
+      agent_id: "b",
+      tool_name: "shell.exec",
+      effect: "allow",
+      priority: 100,
+    });
+    expect(refresh).toHaveBeenCalledOnce();
+    await render(true, false, "b");
+    expect(host.textContent).toContain("权限变更未生效");
+    await render(true, true, "b");
+    expect(buttons("拒绝")).toHaveLength(1);
+    expect(host.textContent).not.toContain("权限变更未生效");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});

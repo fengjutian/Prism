@@ -1,5 +1,6 @@
 import {UnstyledButton} from "@prism/ui";
 import {prepareDirectoryAccess} from "./prepareDirectoryAccess";
+import {StudioToolAccess} from "./StudioToolAccess";
 import {Textarea} from "@prism/ui";
 import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {Link, useSearchParams} from "react-router-dom";
@@ -501,7 +502,13 @@ export function AgentStudio() {
     setFormError("");
     setSaving(true);
     try {
-      if (!(await prepareDirectoryAccess(selected.id, selected.local_directory_access, draft.local_directory_access))) {
+      if (
+        !(await prepareDirectoryAccess(
+          selected.id,
+          selected.local_directory_access,
+          draft.local_directory_access,
+        ))
+      ) {
         setFormError(t("工作目录不可用，配置未保存。"));
         return false;
       }
@@ -755,7 +762,7 @@ export function AgentStudio() {
             </Suspense>
           </div>
         ) : (
-          <div className="studio-form">
+          <div className="studio-form" data-section={section}>
             {formError && <Alert type="error" showIcon message={formError} />}
 
             {section === "identity" && (
@@ -1139,58 +1146,15 @@ export function AgentStudio() {
                     onChange={(checked) => updateDraft({directory_guard_enabled: checked})}
                   />
                 </FormItem>
-                <div className="studio-tools-head">
-                  <div>
-                    <h3>{t("当前可用的工具")}</h3>
-                    <small className="muted">
-                      {t("平台默认拒绝：这里的「已放行」来自策略规则；新增授权请到「工具与策略」。")}
-                    </small>
-                  </div>
-                  <Button
-                    size="small"
-                    icon={<RefreshCw size={14} />}
-                    onClick={() => setToolsTick((tick) => tick + 1)}
-                  >
-                    {t("刷新")}
-                  </Button>
-                </div>
-                {!toolsBelongToSelected ? (
-                  <div className="studio-loading">
-                    <Spin />
-                  </div>
-                ) : toolsState.error ? (
-                  <Alert type="error" showIcon message={t("工具清单加载失败：{0}", toolsState.error)} />
-                ) : toolsState.items.length ? (
-                  <div
-                    className="studio-tool-list"
-                    role="region"
-                    aria-label={t("当前可用的工具")}
-                    tabIndex={0}
-                  >
-                    {toolsState.items.map((tool) => (
-                      <div key={tool.name} className="studio-tool">
-                        <div className="studio-tool-copy">
-                          <b>{tool.name}</b>
-                          <small>{tool.description}</small>
-                        </div>
-                        <Inline size={4} className="studio-tool-tags">
-                          <Tag>{tool.execution_type}</Tag>
-                          {tool.allowed ? (
-                            <Tag color="success">{t("已放行")}</Tag>
-                          ) : (
-                            <Tag color="warning">{t("未放行")}</Tag>
-                          )}
-                          {!tool.enabled && <Tag>{t("已停用")}</Tag>}
-                        </Inline>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <Empty description={t("这个 Agent 还没有可用的工具。")} />
+                {selected && (
+                  <StudioToolAccess
+                    key={selected.id}
+                    agent={selected}
+                    writable={!!me?.permissions.includes("write:policy")}
+                    snapshot={toolsBelongToSelected ? toolsState : undefined}
+                    refresh={() => setToolsTick((tick) => tick + 1)}
+                  />
                 )}
-                <Text as="p" type="secondary">
-                  {t("模型只能提出调用请求：只有已放行的工具才会出现在它的工具清单里。")}
-                </Text>
               </>
             )}
 
