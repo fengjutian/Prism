@@ -7,7 +7,7 @@ import {useChat} from "../../stores/chat";
 import {enqueue} from "./taskState";
 import {PlanEditor, phaseName} from "./TaskAutomation";
 import type {ToolResultEntry} from "../../types";
-import {readTodos, ToolResultView} from "./messages/toolRenderers";
+import {readTodos, TodosView, ToolResultView} from "./messages/toolRenderers";
 import {planInstruction, sameResults} from "./conversationHelpers";
 
 import "./RunCard.css";
@@ -137,7 +137,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   const [model, switchTo] = useState("");
   const [goal, replaceGoal] = useState(false);
   const [file, attach] = useState<File>();
-  const [trace, inspect] = useState<number>();
+  const [trace, inspect] = useState<string>();
   const [expanded, setExpanded] = useState(false);
   const [side, sidebar] = useState(false);
   const [editing, edit] = useState(false);
@@ -174,9 +174,15 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   for (const entry of tools) {
     if (entry.tool === "write_todos") {
       const list = readTodos(entry.result) ?? [];
-      currentStep =
-        (list.find((t) => t.status === "in_progress") ?? list.find((t) => t.status !== "completed"))
-          ?.content ?? "";
+      const activeStep =
+        list.find((t) => t.status === "in_progress") ?? list.find((t) => t.status !== "completed");
+      currentStep = "";
+      if (activeStep) {
+        const occurrence = list
+          .slice(0, list.indexOf(activeStep) + 1)
+          .filter((t) => t.content === activeStep.content).length;
+        currentStep = `${activeStep.content}#${occurrence}`;
+      }
     } else if (currentStep) {
       const group = records.get(currentStep) ?? [];
       group.push(entry);
@@ -370,30 +376,36 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
               {tools.length}
             </small>
           )}
-          <div hidden={done && !expanded}>
-            <ToolResultView tool={plan.tool} status={plan.status} result={plan.result} />
-          </div>
-          {todos.map((t, i) => (
-            <div key={i}>
-              <Button
-                size="small"
-                type="text"
-                aria-expanded={trace === i}
-                onClick={() => inspect(trace === i ? undefined : i)}
-              >
-                步骤 {i + 1} · 执行记录（{records.get(t.content)?.length ?? 0}）
-              </Button>
-              {trace === i &&
-                (records.get(t.content) ?? []).map((entry, j) => (
-                  <Disclosure key={j}>
-                    <DisclosureSummary>
-                      {entry.tool} · {entry.status}
-                    </DisclosureSummary>
-                    <ToolResultView tool={entry.tool} status={entry.status} result={entry.result} />
-                  </Disclosure>
-                ))}
-            </div>
-          ))}
+          <TodosView
+            result={plan.result}
+            renderDetails={(key) => {
+              const entries = records.get(key);
+              if (!entries?.length) return null;
+              const open = trace === key;
+              return (
+                <div className="run-step-records">
+                  <Button
+                    size="small"
+                    type="text"
+                    aria-expanded={open}
+                    icon={open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    onClick={() => inspect(open ? undefined : key)}
+                  >
+                    {en ? `View records (${entries.length})` : `查看记录（${entries.length}）`}
+                  </Button>
+                  {open &&
+                    entries.map((entry, j) => (
+                      <Disclosure key={j}>
+                        <DisclosureSummary>
+                          {entry.tool} · {entry.status}
+                        </DisclosureSummary>
+                        <ToolResultView tool={entry.tool} status={entry.status} result={entry.result} />
+                      </Disclosure>
+                    ))}
+                </div>
+              );
+            }}
+          />
           {total > 0 && (
             <div className="smart-task">
               <PlanEditor

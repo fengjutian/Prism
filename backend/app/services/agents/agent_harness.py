@@ -77,7 +77,7 @@ from app.services.agents.task_assist import assess_criteria, criteria_count, gui
 from app.services.agents.task_recovery import invalidate, snapshot
 from app.services.agents.task_review import inspect_file, observe, reflect, review_turn
 from app.services.agents.team_runtime import launching
-from app.services.agents.work_handoff import capture, handoff, unsupported, visual_check
+from app.services.agents.work_handoff import capture, evidence_notice, handoff, unsupported, visual_check
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails
 from app.services.governance.approvals import ApprovalRequired
@@ -429,9 +429,7 @@ class _ModelPort:
                     ):
                         delivery["unsupported"] = True
                         state.recorder.event("task.evidence_gap", iteration=turn)
-                        reply = replace(
-                            reply, text="未能确认任务完成。请在交付报告中核对缺少的验证结果和待处理项。"
-                        )
+                        reply = replace(reply, text=evidence_notice(reply.text, delivery, work, self._ctx.data))
                         buffered[:] = [reply.text]
                         buffered_reasoning.clear()
                     if self._check_output and not reply.tool_calls:
@@ -609,6 +607,8 @@ class _Hooks(Hooks):
         if call.name == "write_todos" and outcome.status == "succeeded" and isinstance(outcome.result, dict):
             todos = outcome.result.get("todos")
             if isinstance(todos, list):
+                # Keep the full plan out of the bounded model handoff.
+                ctx.data["report_todos"] = todos
                 ctx.data["delivery"]["remaining"] = [
                     str(t.get("content", ""))[:160]
                     for t in todos

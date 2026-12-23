@@ -143,6 +143,43 @@ def handoff(ctx, state, messages):
     return output
 
 
+def evidence_notice(text, d, work, data):
+    """Separate recorded gaps from the model's unverified delivery claims."""
+    lines = ["**未能确认任务完成**", ""]
+    if work.open_steps:
+        todos = [t for t in data.get("report_todos", []) if isinstance(t, dict) and t.get("content")]
+        pending = [t["content"] for t in todos if t.get("status") != "completed"]
+        if len(pending) == work.open_steps:
+            lines.append(f"计划进度 {len(todos) - len(pending)}/{len(todos)}，还有 {work.open_steps} 项待处理。")
+        else:
+            lines.append(f"还有 {work.open_steps} 项待处理。")
+            pending = d.get("remaining", [])
+        lines.extend(f"- {item}" for item in pending)
+    gaps = []
+    if d.get("failed_command"):
+        gaps.append("命令执行失败，尚未确认重新运行成功。")
+    if d.get("visual"):
+        gaps.append("页面对比未通过，仍有差异需要核对。")
+    if d.get("flow") and not d.get("flow_passed"):
+        gaps.append("尚未确认交互流程通过验证。")
+    if work.failed_checks:
+        gaps.append(f"仍有 {len(work.failed_checks)} 项失败的工作区检查未通过复核。")
+    if d.get("children"):
+        gaps.append(f"有 {len(d['children'])} 个子任务执行失败。")
+    if data.get("unverified"):
+        gaps.append("部分交付文件尚未通过验证。")
+    if re.search(r"测试|构建|编译|tests? passed", text, re.I) and not (
+        d.get("test_evidence") or d.get("result") == "passed"
+    ):
+        gaps.append("缺少可确认测试、构建或编译通过的执行结果。")
+    if not gaps and not work.open_steps:
+        gaps.append("本轮缺少可核实的修改记录或验证结果。")
+    if gaps:
+        lines.extend(["", "**待核实事项**", *(f"- {gap}" for gap in gaps)])
+    lines.extend(["", "---", "", "**原始交付报告（其中的完成声明尚未核实）**", "", text])
+    return "\n".join(lines)
+
+
 def unsupported(text, d, work, data):
     if not any(
         not re.search(

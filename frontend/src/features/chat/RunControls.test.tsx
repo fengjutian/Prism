@@ -97,12 +97,19 @@ it("shows the latest plan and keeps unsent instructions after a run closes", asy
       await act(async () =>
         root.render(
           <PreferencesProvider>
-            <RunControls id="c" tools={[update]} />
+            <RunControls id="c" tools={[update, {...update, tool: "workspace.read"}]} />
           </PreferencesProvider>,
         ),
       );
     };
     await renderProgress("in_progress");
+    const rows = host.querySelectorAll(".chat-run-details .tool-todo");
+    expect(rows[0].querySelector(".run-step-records")).toBeNull();
+    expect(rows[1].textContent).toContain("查看记录（1）");
+    await act(async () => click("查看记录（1）"));
+    expect(rows[1].textContent).toContain("workspace.read");
+    await act(async () => click("查看记录（1）"));
+    expect(rows[1].textContent).not.toContain("workspace.read");
     expect(host.querySelector(".chat-run-plan")?.textContent).toContain("1/2");
     expect(host.querySelector(".chat-run-focus")?.textContent).toContain("当前任务");
     expect(host.querySelectorAll(".chat-run-details .tool-todo")).toHaveLength(2);

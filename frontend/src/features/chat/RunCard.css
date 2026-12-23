@@ -138,3 +138,21 @@
   color: var(--accent);
   opacity: 1;
 }
+
+.run-card .tool-todo:has(> .run-step-records) {
+  display: grid;
+  grid-template-columns: 1em minmax(0, 1fr) auto;
+  row-gap: 2px;
+  align-items: start;
+}
+.run-step-records {
+  grid-column: 2 / -1;
+  min-width: 0;
+  overflow-x: auto;
+}
+.run-step-records > .ui-button {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  padding-inline: 0 6px;
+}

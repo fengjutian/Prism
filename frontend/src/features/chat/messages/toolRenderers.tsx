@@ -202,7 +202,13 @@ export function readTodos(result: unknown): {content: string; status: string}[] 
  * 为什么值得单独画：模型自己写的计划原本埋在 JSON 里，用户只能看到一团文本；
  * 画成勾选清单之后，「做到哪一步了」一眼可见——这也是这个工具存在的意义。
  */
-function TodosView({result}: {result: unknown}) {
+export function TodosView({
+  result,
+  renderDetails,
+}: {
+  result: unknown;
+  renderDetails?: (key: string) => JSX.Element | null;
+}) {
   const {t} = usePreferences();
   const todos = readTodos(result);
   if (!todos) return <JsonView result={result} />;
@@ -229,6 +235,7 @@ function TodosView({result}: {result: unknown}) {
             </span>
             <span className="tool-todo-text">{item.content}</span>
             <span className="tool-todo-status">{t(TODO_STATUS_LABEL[item.status] ?? "待办")}</span>
+            {renderDetails?.(item.key)}
           </li>
         ))}
       </ul>

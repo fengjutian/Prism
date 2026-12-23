@@ -5,7 +5,33 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 
 from app.services.agents import subagents
 from app.services.agents.chat_control import Steering, accept_steering, pending
-from app.services.agents.work_handoff import capture, diagnose, handoff, observe_result, unsupported, visual_check
+from app.services.agents.work_handoff import (
+    capture,
+    diagnose,
+    evidence_notice,
+    handoff,
+    observe_result,
+    unsupported,
+    visual_check,
+)
+
+
+def test_evidence_notice_preserves_full_report_and_pending_steps():
+    text = "已完成页面实现。\n\n## 交付文件\n- index.html\n- README.md"
+    pending = "视觉校验" + "移动端和桌面端" * 30 + "，无法启动服务"
+    todos = [{"content": "实现页面", "status": "completed"}, {"content": pending, "status": "pending"}]
+    work = Obj(open_steps=1, failed_checks=set())
+    notice = evidence_notice(text, {"remaining": [pending[:160]]}, work, {"report_todos": todos})
+    assert "1/2" in notice and pending in notice
+    assert notice.startswith("**未能确认任务完成**") and notice.endswith(text)
+
+
+def test_evidence_notice_excludes_command_arguments_and_stale_plan():
+    work = Obj(open_steps=0, failed_checks={"check"})
+    delivery = {"failed_command": {"args": "SECRET"}, "visual": {"name": "workspace.compare_layout"}}
+    notice = evidence_notice("测试全部通过", delivery, work, {"report_todos": [{"content": "旧任务"}]})
+    assert "SECRET" not in notice and "旧任务" not in notice
+    assert "命令执行失败" in notice and "页面对比未通过" in notice and "缺少可确认测试" in notice
 
 
 def test_evidence_and_diagnosis():
