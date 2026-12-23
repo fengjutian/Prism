@@ -6,7 +6,7 @@ Prism 是一个可自托管的开源 AI Agent 平台。你可以为 Agent 指定
 
 [快速开始](#快速开始) · [功能指南](docs/features/README.md) · [系统架构](docs/architecture.md) · [API 契约](docs/api-contract.md) · [安全指南](docs/security.md)
 
-![Prism 对话工作区](docs/screenshots/chat.png)
+![Prism 对话工作区](website/public/screenshots/chat.png)
 
 ## 快速开始
 

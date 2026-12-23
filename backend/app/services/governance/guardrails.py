@@ -30,6 +30,7 @@ from app.core.request_context import run_id_var
 from app.models.entities import GuardrailEvent, GuardrailPolicy
 from app.services.audit.service import AuditService
 from app.services.governance import sensitivity
+from app.services.governance.semantic_injection import SemanticResult, semantic_scan
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,7 @@ class GuardrailResult:
     action: str = "pass"  # pass | log | redact | block
     text: str = ""
     hits: list[GuardrailHit] = field(default_factory=list)
+    semantic: SemanticResult | None = None
 
     @property
     def blocked(self) -> bool:
@@ -213,6 +215,7 @@ def check(
     *,
     run_id: str | None = None,
     sensitivity_level: str | None = None,
+    simulate: bool = False,
 ) -> GuardrailResult:
     """先检测指令覆盖，再应用启用的租户规则。
 
@@ -226,16 +229,24 @@ def check(
         return GuardrailResult(text=text)
     run_id = run_id or run_id_var.get()
     builtin = injection_hit(text, direction)
+    semantic = None
+    if direction != "output" and (not builtin or simulate):
+        semantic = semantic_scan(text)
+        if semantic.matched and not builtin:
+            enforce = settings.prompt_injection_mode == "enforce" and settings.prompt_semantic_mode == "enforce"
+            action = "block" if enforce and direction in SURFACES else "log"
+            builtin = GuardrailHit(None, "semantic", direction, action, f"semantic.{semantic.category}")
     hits: list[GuardrailHit] = []
     final_action = "pass"
     if builtin:
-        security_event(db, builtin, text, run_id)
+        if not simulate:
+            security_event(db, builtin, text, run_id)
         hits.append(builtin)
         final_action = builtin.action
         if builtin.action == "block":
-            return GuardrailResult(text="", action="block", hits=hits)
+            return GuardrailResult(text="", action="block", hits=hits, semantic=semantic)
     if not settings.guardrail_enabled:
-        return GuardrailResult(text=text, action=final_action, hits=hits)
+        return GuardrailResult(text=text, action=final_action, hits=hits, semantic=semantic)
 
     policies = db.scalars(
         select(GuardrailPolicy)
@@ -268,7 +279,8 @@ def check(
                 )
                 hits.append(hit)
                 policy_hits.append(hit)
-                _record_event(db, hit, text, run_id)
+                if not simulate:
+                    _record_event(db, hit, text, run_id)
                 if action == "block":
                     final_action = "block"
                 elif action == "redact":
@@ -277,7 +289,7 @@ def check(
                         final_action = "redact"
                 elif action == "log" and final_action == "pass":
                     final_action = "log"
-            if policy_hits:
+            if policy_hits and not simulate:
                 decision = {"block": "deny", "redact": "redact"}.get(policy_hits[0].action, "allow")
                 _audit(db, policy, direction, decision, policy_hits, run_id)
     except Exception:
@@ -288,7 +300,7 @@ def check(
             and direction != "mem_write"
             and final_action == "pass"
         ):
-            return GuardrailResult(text=text, action="log", hits=hits)
+            return GuardrailResult(text=text, action="log", hits=hits, semantic=semantic)
         hit = GuardrailHit(
             policy_id=None,
             policy_name="engine",
@@ -296,9 +308,9 @@ def check(
             action="block",
             rule="engine_error",
         )
-        return GuardrailResult(text=text, action="block", hits=[*hits, hit])
+        return GuardrailResult(text=text, action="block", hits=[*hits, hit], semantic=semantic)
 
-    return GuardrailResult(text=redacted, action=final_action, hits=hits)
+    return GuardrailResult(text=redacted, action=final_action, hits=hits, semantic=semantic)
 
 
 def _rules_of(policy: GuardrailPolicy) -> list[dict[str, str]]:

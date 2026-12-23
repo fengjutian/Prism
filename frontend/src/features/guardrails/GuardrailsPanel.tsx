@@ -20,11 +20,13 @@ import {
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
+import {request} from "../../client/transport";
 import type {GuardrailEvent, GuardrailPolicy} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
 import {DIRECTION_LABEL, SecurityOverview} from "./SecurityOverview";
 import {TaskScopePanel} from "./TaskScopePanel";
+import {SimulationPanel} from "./SimulationPanel";
 
 const SAMPLE_RULES = JSON.stringify([{name: "手机号", pattern: "(?<!\\d)1[3-9]\\d{9}(?!\\d)"}], null, 2);
 
@@ -55,6 +57,7 @@ export function GuardrailsPanel({
   const [activeTab, setActiveTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [eventSource, setEventSource] = useState("");
+  const [semanticOnly, setSemanticOnly] = useState(false);
   const eventRequest = useRef(0);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -83,14 +86,16 @@ export function GuardrailsPanel({
     setEventsLoading(true);
     setEvents([]);
     try {
-      const page = await api.guardrailEvents(100, eventSource || undefined);
+      const page = semanticOnly
+        ? await request<{items:GuardrailEvent[]}>(`/guardrails/events?limit=100&semantic_only=true&direction=${encodeURIComponent(eventSource)}`)
+        : await api.guardrailEvents(100, eventSource || undefined);
       if (id === eventRequest.current) setEvents(page.items);
     } catch (error) {
       if (id === eventRequest.current) onError(error);
     } finally {
       if (id === eventRequest.current) setEventsLoading(false);
     }
-  }, [onError, eventSource]);
+  }, [onError, eventSource, semanticOnly]);
 
   useEffect(() => {
     void reload();
@@ -326,12 +331,18 @@ export function GuardrailsPanel({
             children: (
               <SecurityOverview
                 active={activeTab === "overview"}
-                showEvents={(source) => {
+                showEvents={(source, semantic = false) => {
+                  setSemanticOnly(semantic);
                   setEventSource(source);
                   setActiveTab("events");
                 }}
               />
             ),
+          },
+          {
+            key: "simulation",
+            label: t("策略模拟"),
+            children: activeTab === "simulation" ? <SimulationPanel sources={DIRECTION_LABEL} /> : null,
           },
           {
             key: "policies",
@@ -416,6 +427,8 @@ export function GuardrailsPanel({
                         })),
                       ]}
                     />
+                    <Select value={semanticOnly?"semantic":"all"} onChange={v=>setSemanticOnly(v==="semantic")}
+                      options={[{value:"all",label:t("全部检测方式")},{value:"semantic",label:t("仅语义命中")}]} />
                     <Text type="secondary">{t("按来源显示最近 100 条事件，不限概览时段。")}</Text>
                   </Inline>
                   <Text as="p" type="secondary">

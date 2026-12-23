@@ -24,6 +24,8 @@ interface GuardrailStats {
   injection_mode?: "enforce" | "audit" | "off";
   policies_enabled?: boolean;
   audit_enabled?: boolean;
+  semantic?: {status: string; mode: string; threshold: number; margin: number};
+  semantic_hits?: number;
 }
 
 export function SecurityOverview({
@@ -31,7 +33,7 @@ export function SecurityOverview({
   showEvents,
 }: {
   active: boolean;
-  showEvents: (source: string) => void;
+  showEvents: (source: string, semantic?: boolean) => void;
 }) {
   const {t} = usePreferences();
   const [range, setRange] = useState({days: 7});
@@ -130,6 +132,50 @@ export function SecurityOverview({
               ))}
               <Text as="p" type="secondary">
                 {t("防护开关由服务端配置。内置检测与自定义策略独立生效。")}
+              </Text>
+            </Card>
+            <Card title={t("本地语义检测")} size="small"
+              extra={<Button type="link" size="small" onClick={()=>showEvents("",true)}>{t("查看事件")}</Button>}>
+              <div className="security-state">
+                {t("CPU 推理")}
+                <Tag color={stats.semantic?.status === "ready" ? "success" : "warning"}>
+                  {t(
+                    (
+                      {
+                        ready: "就绪",
+                        off: "已关闭",
+                        missing: "缺少模型文件",
+                        busy: "繁忙",
+                        error: "加载或推理失败",
+                      } as Record<string, string>
+                    )[stats.semantic?.status ?? ""] ?? "未知",
+                  )}
+                </Tag>
+              </div>
+              <div className="security-state">
+                {t("生效模式")}
+                <strong>
+                  {t(
+                    !stats.semantic
+                      ? "未知"
+                      : stats.semantic.status !== "ready"
+                        ? "未运行"
+                        : stats.semantic.mode === "enforce" && mode === "enforce"
+                          ? "执行拦截"
+                          : "只记录",
+                  )}
+                </strong>
+              </div>
+              <div className="security-state">
+                {t("相似度阈值")}
+                <strong>{stats.semantic?.threshold.toFixed(2) ?? "—"}</strong>
+              </div>
+              <div className="security-state">
+                {t("语义命中")}
+                <strong>{stats.semantic_hits?.toLocaleString() ?? "—"}</strong>
+              </div>
+              <Text as="p" type="secondary">
+                {t("在本机处理文本。模型不可用时继续执行已启用的规则。")}
               </Text>
             </Card>
           </div>

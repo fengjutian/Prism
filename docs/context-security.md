@@ -41,4 +41,16 @@
 
 ## 审计与统计
 
+### 本地语义检测和策略模拟
+
+在 backend 目录安装 requirements-onnx.txt。将 Xenova/paraphrase-multilingual-MiniLM-L12-v2 的 onnx/model_quantized.onnx 和 tokenizer.json 放在 .local/injection-model 下，前者命名为 model.onnx。固定版本 2c4055b12046f11709e9df2c122e59ffbdc2f900，模型 SHA-256 为 66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc，分词器为 b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441。文件不随 Git 分发，运行时不联网。
+
+PROMPT_SEMANTIC_DIR 可指定其他本地模型目录。PROMPT_SEMANTIC_MODE 默认 audit，还支持 off 和 enforce。PROMPT_INJECTION_MODE 是内置检测总开关，off 时跳过语义检查，audit 时不允许语义拦截。输入仅记录，输出沿用租户策略。引擎缺失或推理失败时保留规则检查，页面显示降级。
+
+使用本地 CPU 句向量，对比指令覆盖、权限诱导、资料外发与正常讨论样例。最高风险余弦相似度达到 PROMPT_SEMANTIC_THRESHOLD（默认 0.78），且高于正常样例至少 0.05 时判为命中。该值不是概率。长文本最多取 8 个窗口，覆盖头尾及中间采样位置，可能漏检。正式启用拦截前应在本地业务语料上评估误报。
+
+安全管理的策略模拟调用 POST /api/v1/guardrails/simulate，复用当前租户检测链。只返回动作、规则名、相似度和运行状态，不返回正文，不写命中事件或审计，不调用工具。安全概览展示检测状态及语义命中数。配置修改后重启后端生效。
+
+### 事件统计
+
 GET /api/v1/guardrails/stats?days=7 按当前租户统计最近 1 至 90 天事件，按方向、动作、风险分组。block 为 high，redact 为 medium，log 为 low。统计规则命中次数，非唯一请求数。工具范围拒绝方向为 task_scope。事件只留规则名、长度、摘要及运行标识，不保存正文和参数值。沿用已有 READ 权限和审计开关。
