@@ -7,6 +7,7 @@ import type {TableColumnsType, UploadProps} from "@prism/ui";
 import {Upload as UploadIcon} from "lucide-react";
 import {
   Database,
+  DatabaseZap,
   FilePenLine,
   Files,
   FolderInput,
@@ -17,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Search,
   Tags,
   Trash2,
 } from "lucide-react";
@@ -910,15 +912,23 @@ export function KnowledgePanel({
                   </Upload>
                 )}
               </div>
-              <div className="knowledge-drawer-actions">
+              <div className="knowledge-drawer-actions knowledge-document-tools">
                 {canWrite && selected.chunk_count > 0 && (
-                  <Button size="small" disabled={busy} onClick={() => void reindexBase(selected.id)}>
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<DatabaseZap size={15} aria-hidden="true" />}
+                    disabled={busy}
+                    onClick={() => void reindexBase(selected.id)}
+                  >
                     {t("重建整库向量")}
                   </Button>
                 )}
                 {!!selected.document_counts?.ready && (
                   <Button
                     size="small"
+                    type="text"
+                    icon={<Search size={15} aria-hidden="true" />}
                     onClick={() => searchSection.current?.scrollIntoView({block: "start"})}
                   >
                     {t("检索测试")}
@@ -927,6 +937,7 @@ export function KnowledgePanel({
                 {canWrite && !failedOnly && (
                   <Button
                     size="small"
+                    type="text"
                     icon={<FolderPlus size={15} aria-hidden="true" />}
                     disabled={busy}
                     onClick={() =>
@@ -939,7 +950,8 @@ export function KnowledgePanel({
                 {canWrite && isTauri() && (
                   <Button
                     size="small"
-                    icon={<FolderOpen size={15} />}
+                    type="text"
+                    icon={<FolderOpen size={15} aria-hidden="true" />}
                     disabled={busy}
                     onClick={() => {
                       setBusy(true);
@@ -955,6 +967,7 @@ export function KnowledgePanel({
                   <Button
                     size="small"
                     disabled={busy}
+                    type="text"
                     icon={<RefreshCw size={15} aria-hidden="true" />}
                     onClick={() => setSyncTarget({baseId: selected.id, parent: folder ?? ""})}
                   >
@@ -1080,6 +1093,7 @@ export function KnowledgePanel({
                     <Button
                       type="text"
                       size="small"
+                      icon={<Files size={15} aria-hidden="true" />}
                       aria-current={folder === null ? "page" : undefined}
                       onClick={() => browseFolder(null)}
                     >
@@ -1088,6 +1102,7 @@ export function KnowledgePanel({
                     <Button
                       type="text"
                       size="small"
+                      icon={<FolderOpen size={15} aria-hidden="true" />}
                       aria-current={folder === "" ? "page" : undefined}
                       onClick={() => browseFolder("")}
                     >
@@ -1114,6 +1129,7 @@ export function KnowledgePanel({
                         <div key={child.path} className="knowledge-folder-row">
                           <Button
                             size="small"
+                            type="text"
                             disabled={busy}
                             icon={<FolderOpen size={15} aria-hidden="true" />}
                             onClick={() => browseFolder(child.path)}
@@ -1145,25 +1161,31 @@ export function KnowledgePanel({
                   )}
                 </div>
               )}
-              <Table<KnowledgeDocument>
-                className="knowledge-document-table"
-                rowKey="id"
-                size="small"
-                columns={columns}
-                dataSource={shownDocuments}
-                loading={loading}
-                pagination={false}
-                scroll={{x: 820}}
-                rowClassName={(item) => (focusedHere?.document.id === item.id ? "search-match" : "")}
-                locale={{
-                  emptyText: (
-                    <Empty
-                      image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      description={t(folder !== null ? "该目录没有直接包含的文档。" : "该知识库还没有文档。")}
-                    />
-                  ),
-                }}
-              />
+              {!loading && !shownDocuments.length ? (
+                <Empty
+                  className="knowledge-documents-empty"
+                  image={folder !== null ? <FolderOpen size={26} /> : <Files size={26} />}
+                  description={t(folder !== null ? "该目录没有直接包含的文档。" : "该知识库还没有文档。")}
+                >
+                  {folder !== null && !failedOnly && (
+                    <Button type="link" size="small" onClick={() => browseFolder(null)}>
+                      {t("查看全部文档")}
+                    </Button>
+                  )}
+                </Empty>
+              ) : (
+                <Table<KnowledgeDocument>
+                  className="knowledge-document-table"
+                  rowKey="id"
+                  size="small"
+                  columns={columns}
+                  dataSource={shownDocuments}
+                  loading={loading}
+                  pagination={false}
+                  scroll={{x: 820}}
+                  rowClassName={(item) => (focusedHere?.document.id === item.id ? "search-match" : "")}
+                />
+              )}
               {(documentOffset > 0 || documentTotal > documentPageSize) && (
                 <Pagination
                   className="knowledge-document-pagination"
@@ -1177,7 +1199,7 @@ export function KnowledgePanel({
                 />
               )}
               {canWrite && (
-                <small className="muted">
+                <small className="muted knowledge-file-hint">
                   {t(
                     "支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / .ppt / .pptx / 图片，单文件上限 5 MB",
                   )}
