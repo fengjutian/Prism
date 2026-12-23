@@ -346,6 +346,8 @@ export function ChatPanel({
     .trim()
     .replace(/\s+/g, " ");
   const defaultTitle = firstPrompt.length > 60 ? `${firstPrompt.slice(0, 57).trimEnd()}...` : firstPrompt;
+  const currentModel = conversation?.model || activeAgent?.model || "";
+  const modelName = currentModel.replace(/^local:[^:]+:(?=.)/, "");
   const currentTitle =
     conversation?.title === "New conversation" ? defaultTitle || t("新会话") : conversation?.title;
 
@@ -679,10 +681,8 @@ export function ChatPanel({
                   title={t("编辑会话标题")}
                   onClick={() => setTitleEdit({id: conversation.id, value: currentTitle ?? ""})}
                 />
-                <small
-                  title={`${activeAgent?.name ?? ""} · ${conversation.model ?? activeAgent?.model ?? ""}`}
-                >
-                  {activeAgent?.name} · {conversation.model ?? activeAgent?.model}
+                <small title={[activeAgent?.name, currentModel].filter(Boolean).join(" · ")}>
+                  {[modelName, activeAgent?.name].filter(Boolean).join(" · ")}
                 </small>
               </div>
               {(!showSessions || compact || focusMode) && newConversationButton}
@@ -982,7 +982,7 @@ export function ChatPanel({
                 key={`routing-${conversation.id}`}
                 conversation={conversation}
                 active={conversation.agent_id}
-                currentModel={conversation.model || activeAgent?.model || ""}
+                currentModel={currentModel}
                 input={input}
                 mode={mode}
                 disabled={preparing || messagesLoading || messagesFailed}

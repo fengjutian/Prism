@@ -34,7 +34,7 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   const base = {
-    activeAgent: {id: "a", name: "A", tool_names: [], skill_names: []},
+    activeAgent: {id: "a", name: "A", model: "agent-default", tool_names: [], skill_names: []},
     conversation: {id: "c", agent_id: "a", title: "Test", mode: "craft"},
     conversations: [{id: "c", agent_id: "a", title: "Test", mode: "craft"}],
     addConversation: vi.fn(),
@@ -73,6 +73,13 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     if (busy) expect(host.textContent).toContain("执行轮次 " + turn);
   };
   try {
+    for (const model of ["local:minimax:DeepSeek-Flash", "local:minimax:DeepSeek-Pro", ""]) {
+      base.conversation = {...base.conversation!, model};
+      await render(false, 0);
+      const label = host.querySelector(".chat-title small");
+      expect(label?.textContent).toBe((model.split(":").pop() || "agent-default") + " · A");
+      expect(label?.getAttribute("title")).toBe(`A · ${model || "agent-default"}`);
+    }
     for (let i = 0; i < 4; i++) {
       await render(false, 0);
       await render(true, 1);

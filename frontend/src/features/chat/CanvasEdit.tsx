@@ -1,4 +1,6 @@
 import {Button, Input, Modal} from "@prism/ui";
+import {marked} from "marked";
+import "./canvas-preview.css";
 import {useState} from "react";
 import {api} from "../../api";
 
@@ -9,15 +11,20 @@ export function replaceFragment(text: string, part: Fragment, next: string) {
 }
 
 export function previewDocument(text: string) {
-  const source = text.match(/\x60\x60\x60html\s*([\s\S]*?)\x60\x60\x60/i)?.[1] ?? text;
+  const fenced = text.match(/\x60\x60\x60html\s*([\s\S]*?)\x60\x60\x60/i)?.[1];
+  const html = fenced !== undefined || /^\s*<(?:!doctype\s+html|!--|[a-z][\w-]*(?=[\s/>]))/i.test(text);
   const template = document.createElement("template");
-  template.innerHTML = source;
+  template.innerHTML = html ? (fenced ?? text) : marked.parse(text, {async: false, breaks: true});
   const tags = new Set(
-    "article main section header footer nav div span h1 h2 h3 h4 h5 h6 p pre code br hr ul ol li table thead tbody th tr td strong b i em small blockquote details summary style figure figcaption".split(
+    "article main section header footer nav div span h1 h2 h3 h4 h5 h6 p pre code br hr ul ol li table thead tbody th tr td strong b i em del small blockquote details summary style figure figcaption".split(
       " ",
     ),
   );
   for (const node of template.content.querySelectorAll("*")) {
+    if (node.localName === "a") {
+      node.replaceWith(...node.childNodes);
+      continue;
+    }
     if (node.namespaceURI !== "http://www.w3.org/1999/xhtml" || !tags.has(node.localName)) {
       node.remove();
       continue;
@@ -28,9 +35,26 @@ export function previewDocument(text: string) {
   }
   return (
     "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"><meta name=\"referrer\" content=\"no-referrer\">" +
+    (html ? "" : readingStyles) +
     template.innerHTML
   );
 }
+
+const readingStyles = `<style>
+  body { max-width: 46em; margin: auto; padding: 20px clamp(16px, 4vw, 40px);
+    font: 16px/1.8 system-ui, sans-serif; color: #222936; overflow-wrap: anywhere; }
+  body > :first-child { margin-top: 0; }
+  p, ol, ul, blockquote, pre { margin: 0 0 1em; }
+  ol, ul { padding-left: 1.6em; }
+  li + li { margin-top: .55em; }
+  li::marker { color: #176da2; font-weight: 600; }
+  li > p { margin: 0; }
+  h1, h2, h3 { line-height: 1.35; }
+  blockquote { border-left: 3px solid #b3d7ef; padding-left: 1em; color: #49586b; }
+  pre { overflow: auto; padding: 1em; background: #f4f6f9; border-radius: 8px; }
+  table { border-collapse: collapse; }
+  td, th { padding: .35em .65em; border: 1px solid #d7dde5; }
+</style>`;
 
 export function CanvasEdit({
   text,
@@ -117,7 +141,8 @@ export function CanvasEdit({
       <Modal
         open={preview}
         title="HTML 实时预览"
-        width="min(1100px, 94vw)"
+        className="canvas-preview-modal"
+        width="min(960px, 94vw)"
         footer={null}
         onCancel={() => toggle(false)}
       >
@@ -130,7 +155,7 @@ export function CanvasEdit({
               referrerPolicy="no-referrer"
               style={{
                 width: "100%",
-                height: "70vh",
+                height: "min(66vh, 740px)",
                 background: "white",
                 border: "1px solid var(--line)",
                 borderRadius: 8,

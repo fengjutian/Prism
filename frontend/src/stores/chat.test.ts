@@ -11,13 +11,17 @@ const mocks = vi.hoisted(() => ({
   sendMessageStream: vi.fn(),
   resumeRunStream: vi.fn(),
   runs: vi.fn(),
+  request: vi.fn(),
+  cancelChatRun: vi.fn(),
   sendMessageOverWs: vi.fn(),
   version: vi.fn(),
   token: "",
 }));
 
 vi.mock("../api", () => ({
+  request: mocks.request,
   api: {
+    cancelChatRun: mocks.cancelChatRun,
     conversations: mocks.conversations,
     conversation: mocks.conversation,
     messages: mocks.messages,
@@ -50,7 +54,7 @@ vi.mock("../features/chat/transport/wsTransport", () => ({
 }));
 
 import type {Conversation, Message} from "../types";
-import type {StreamHandlers} from "../api";
+import {ApiError, type StreamHandlers} from "../api";
 import {reconnectBackground, recoverCompletedRun, resetWsTransportCache, useChat} from "./chat";
 import {enqueue, deskFor, patchDesk} from "../features/chat/taskState";
 
@@ -88,6 +92,39 @@ describe("chat store", () => {
     mocks.version.mockResolvedValue({ws_enabled: false});
     mocks.sendMessageOverWs.mockResolvedValue(undefined);
     mocks.conversation.mockResolvedValue(conversation);
+  });
+
+  it.each(["stop", "reconnect"])("releases an unavailable background run on %s", async (action) => {
+    vi.useFakeTimers();
+    try {
+      useChat.setState({conversation, messages: [userMessage, assistantMessage]});
+      const run = {id: "stale", conversation_id: conversation.id, key_id: "owner", status: "running"};
+      mocks.runs.mockResolvedValue({items: [run]});
+      const missing = new ApiError("unavailable", 404);
+      mocks.request.mockRejectedValue(missing);
+      const reconnect = reconnectBackground(conversation, "owner");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(useChat.getState().busy).toBe(true);
+      if (action === "stop") {
+        mocks.cancelChatRun.mockRejectedValueOnce(missing);
+        await useChat.getState().stop();
+        expect(useChat.getState().busy).toBe(false);
+      }
+      await vi.advanceTimersByTimeAsync(4000);
+      await reconnect;
+      expect(useChat.getState()).toMatchObject({
+        busy: false,
+        stopping: false,
+        activeRun: null,
+        runningAgentIds: [],
+        messages: [userMessage, assistantMessage],
+        interruptedReply: {logLookup: "stale"},
+      });
+    } finally {
+      mocks.runs.mockReset();
+      mocks.request.mockReset();
+      vi.useRealTimers();
+    }
   });
 
   it("reattaches after refresh without sending a second prompt", async () => {
@@ -449,6 +486,22 @@ describe("chat store", () => {
     await vi.waitFor(() => expect(useChat.getState().conversation?.title).toBe("hi"));
 
     expect(useChat.getState().conversations[0].title).toBe("hi");
+  });
+
+  it("keeps acknowledged prompts across failures before the first token", async () => {
+    useChat.setState({conversation, input: "original task"});
+    mocks.sendMessageStream.mockImplementation(async (_id, text, handlers) => {
+      handlers.onStarted?.("run-" + text, "user-" + text);
+      handlers.onError?.("model_provider_error", "429");
+    });
+    expect(await useChat.getState().send()).toBe(false);
+    useChat.setState({input: "继续"});
+    expect(await useChat.getState().send()).toBe(false);
+    expect(useChat.getState().messages.map((m) => [m.role, m.content])).toEqual([
+      ["user", "original task"],
+      ["user", "继续"],
+    ]);
+    expect(useChat.getState().interruptedReply?.draftId).toBe("user-继续");
   });
 
   it("keeps the failed prompt with the run error", async () => {

@@ -1,5 +1,5 @@
 import {create} from "zustand";
-import {ApiError, api, resumeRunStream, sendMessageStream, tokenStore} from "../api";
+import {ApiError, api, request, resumeRunStream, sendMessageStream, tokenStore} from "../api";
 import {deskFor, forgetDesk, notifyRun, patchDesk, prepareTask, takeNext} from "../features/chat/taskState";
 import {deskOwner} from "../features/chat/taskState";
 import {withLocks} from "../features/chat/conversationHelpers";
@@ -289,6 +289,28 @@ function runNotice(id: string, rid: string, kind: "succeeded" | "failed" | "wait
   notifyRun(rid, text);
 }
 
+function detachUnavailableRun(id: string, view: RunView) {
+  if (runs.get(id) !== view || !view.activeRun) return;
+  const {id: logLookup} = view.activeRun;
+  if (deskFor(id).queue.length) patchDesk(id, {paused: true});
+  runs.delete(id);
+  runningAgentsByConversation.delete(id);
+  useChat.setState({
+    runningAgentIds: runningAgentIds(),
+    ...(useChat.getState().conversation?.id === id && {
+      ...idleRun(),
+      streamToolResults: view.streamToolResults,
+      interruptedReply: {
+        conversationId: id,
+        prompt: view.pendingText,
+        partial: view.streamText,
+        logLookup,
+        message: tr("当前节点找不到该任务，已停止等待。请查看运行日志确认结果。"),
+      },
+    }),
+  });
+}
+
 /** Reconnect to the existing server task. Never re-submit the prompt or replay a queued write. */
 export async function reconnectBackground(target: Conversation, keyId: string) {
   const id = target.id;
@@ -311,6 +333,7 @@ export async function reconnectBackground(target: Conversation, keyId: string) {
   useChat.setState({...view, runningAgentIds: runningAgentIds()});
   if (deskFor(id).queue.length) patchDesk(id, {paused: true});
   let failures = 0;
+  let unavailable = false;
   while (runs.get(id) === view && view.busy) {
     try {
       const {items} = await api.runs({conversation_id: id, q: active.id, limit: 1});
@@ -345,6 +368,18 @@ export async function reconnectBackground(target: Conversation, keyId: string) {
         });
         if (useChat.getState().conversation?.id === id) await useChat.getState().open(target);
         return;
+      }
+      // A persisted running row can outlive its worker. The pause probe also recognizes recoverable runs.
+      try {
+        await request(`/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(active.id)}/pause`);
+        unavailable = false;
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          if (unavailable) return detachUnavailableRun(id, view);
+          unavailable = true;
+        } else {
+          unavailable = false;
+        }
       }
       if (view.runProgress?.turn !== row.iterations)
         patchRun(id, view, {runProgress: {turn: row.iterations}});
@@ -418,7 +453,11 @@ export const useChat = create<ChatState>((set, get) => ({
     try {
       await api.cancelChatRun(activeRun.conversationId, activeRun.id);
     } catch (error) {
-      if (run.activeRun === activeRun) {
+      if (run.activeRun === activeRun && runs.get(activeRun.conversationId) === run) {
+        if (error instanceof ApiError && error.status === 404) {
+          detachUnavailableRun(activeRun.conversationId, run);
+          return;
+        }
         patchRun(activeRun.conversationId, run, {stopping: false});
         useUi.getState().handle(error);
       }
@@ -803,7 +842,8 @@ export const useChat = create<ChatState>((set, get) => ({
             conversationId,
             prompt: run.pendingText,
             partial: run.streamText,
-            draftId: runId || undefined,
+            // The interruption card suppresses text already shown in the transcript.
+            draftId: run.streamText ? runId || undefined : run.activeRun?.userMessageId,
             logLookup: message.match(/\breq_[a-zA-Z0-9_-]+\b/)?.[0] ?? (runId || undefined),
             message: timedOut
               ? tr("模型响应超时。请在输入框发送消息，继续任务。")
@@ -898,25 +938,26 @@ export const useChat = create<ChatState>((set, get) => ({
         failed &&
         userId &&
         runId &&
-        run.streamText &&
         runs.get(conversationId) === run &&
         get().conversation?.id === conversationId
       ) {
         const created_at = new Date(run.runStartedAt ?? Date.now()).toISOString();
-        const pair: Message[] = [
+        const retained: Message[] = [
           {id: userId, conversation_id: conversationId, role: "user", content: run.pendingText, created_at},
-          {
+        ];
+        if (run.streamText) {
+          retained.push({
             id: runId,
             conversation_id: conversationId,
             role: "assistant",
             content: run.streamText + "\n\n> " + tr("回复未完成，以上为已生成的内容。"),
             created_at: new Date().toISOString(),
-          },
-        ];
+          });
+        }
         set((current) => ({
           messages: [
             ...current.messages,
-            ...pair.filter((item) => !current.messages.some((m) => m.id === item.id)),
+            ...retained.filter((item) => !current.messages.some((m) => m.id === item.id)),
           ],
         }));
       }

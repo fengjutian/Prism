@@ -1,4 +1,4 @@
-.chat-workspace .canvas-slot {
+.chat-workspace .canvas-slot:not([hidden]) {
   display: flex;
   flex-direction: column;
   border: 0;
