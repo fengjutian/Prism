@@ -503,44 +503,51 @@ export function ChatPanel({
         </div>
       )}
       <div className="session-list">
-        {conversations.map((item) => (
-          <div key={item.id} className={`session ${conversation?.id === item.id ? "active" : ""}`}>
-            <Button
-              type="button"
-              className="session-open"
-              aria-pressed={conversation?.id === item.id}
-              onClick={() => {
-                openConversation(item);
-                if (compact) setSessionsCollapsed(true);
-              }}
-            >
-              <span>
-                {item.id === conversation?.id
-                  ? currentTitle
-                  : item.title === "New conversation"
-                    ? t("新会话")
-                    : item.title}
-              </span>
-            </Button>
-            <Popconfirm
-              title={t("删除这个会话？")}
-              description={t("会话及其消息将被永久删除。")}
-              danger
-              onConfirm={() => void deleteConversation(item)}
-            >
-              <Button
-                type="text"
-                size="small"
+        {conversations.map((item) => {
+          const title =
+            item.id === conversation?.id
+              ? currentTitle
+              : item.title === "New conversation"
+                ? t("新会话")
+                : item.title;
+          return (
+            <div key={item.id} className={`session ${conversation?.id === item.id ? "active" : ""}`}>
+              <Tooltip
+                openDelay={250}
+                title={<span style={{whiteSpace: "normal", overflowWrap: "anywhere"}}>{title}</span>}
+              >
+                <Button
+                  type="button"
+                  className="session-open"
+                  aria-pressed={conversation?.id === item.id}
+                  onClick={() => {
+                    openConversation(item);
+                    if (compact) setSessionsCollapsed(true);
+                  }}
+                >
+                  <span>{title}</span>
+                </Button>
+              </Tooltip>
+              <Popconfirm
+                title={t("删除这个会话？")}
+                description={t("会话及其消息将被永久删除。")}
                 danger
-                icon={<Trash2 size={14} />}
-                disabled={busy}
-                className="session-delete"
-                aria-label={t("删除会话")}
-                title={busy ? t("运行中无法删除会话") : t("删除会话")}
-              />
-            </Popconfirm>
-          </div>
-        ))}
+                onConfirm={() => void deleteConversation(item)}
+              >
+                <Button
+                  type="text"
+                  size="small"
+                  danger
+                  icon={<Trash2 size={14} />}
+                  disabled={busy}
+                  className="session-delete"
+                  aria-label={t("删除会话")}
+                  title={busy ? t("运行中无法删除会话") : t("删除会话")}
+                />
+              </Popconfirm>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

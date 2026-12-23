@@ -69,6 +69,10 @@
   grid-template-columns: minmax(0, 1fr) auto 186px;
   min-height: 54px;
 }
+.delivery-pane .artifact-drawer-item {
+  grid-template-columns: 80px minmax(0, 1fr) auto;
+  padding-block: 12px;
+}
 .run-file + .run-file,
 .delivery-pane .artifact-drawer-item + .artifact-drawer-item {
   border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
@@ -107,7 +111,7 @@
 }
 .run-file-info small,
 .run-file > small,
-.delivery-pane .artifact-drawer-meta small,
+:where(.delivery-pane) .artifact-drawer-meta small,
 .delivery-filters small {
   color: var(--muted);
   font-size: 12px;
@@ -117,6 +121,7 @@
   overflow-wrap: anywhere;
 }
 .run-file-info small {
+  max-width: min(100%, 38ch);
   text-align: left;
 }
 .run-file-actions,
@@ -139,10 +144,6 @@
   color: var(--accent);
   background: var(--accent-soft);
   border-color: var(--accent);
-}
-.delivery-pane .artifact-drawer-item {
-  grid-template-columns: 80px minmax(0, 1fr) auto;
-  padding-block: 12px;
 }
 .delivery-pane :is(.artifact-thumb, .artifact-file-badge) {
   width: 80px;
@@ -195,6 +196,7 @@
   .run-file-actions {
     grid-area: auto;
     justify-self: start;
+    padding-inline-start: 31px;
     flex-wrap: wrap;
   }
 }
