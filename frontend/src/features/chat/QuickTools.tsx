@@ -48,6 +48,7 @@ export function QuickTools(props: Props) {
               {tools.map(({label, icon: Icon, action, active}) => (
                 <Button
                   key={label}
+                  icon={<Icon size={19} aria-hidden="true" />}
                   type="text"
                   disabled={!action}
                   aria-pressed={active}
@@ -56,8 +57,7 @@ export function QuickTools(props: Props) {
                     action?.();
                   }}
                 >
-                  <Icon size={19} aria-hidden="true" />
-                  <span>{label}</span>
+                  {label}
                 </Button>
               ))}
             </div>

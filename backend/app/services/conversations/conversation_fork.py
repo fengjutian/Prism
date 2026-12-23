@@ -15,6 +15,8 @@
 
 from __future__ import annotations
 
+import re
+
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
@@ -25,10 +27,22 @@ MAX_FORK_MESSAGES = 5000
 
 
 def _branch_title(source: str) -> str:
-    # Older forks appended a suffix on every generation.
+    depth = 1
     while source.endswith(" (分支)"):
         source = source.removesuffix(" (分支)")
-    return "【分支】" + source.removeprefix("【分支】")
+        depth += 1
+    while source.startswith("【分支】"):
+        source = source.removeprefix("【分支】")
+        depth += 1
+    compact = re.match(r"【分支×([1-9][0-9]*)】", source)
+    if compact:
+        depth += int(compact[1])
+        source = source[compact.end() :]
+    # Keep counting even when repeated markers would consume the whole title.
+    marker = "【分支】"
+    if depth > 1 and (compact or len(marker) * depth + len(source) > 200):
+        return f"【分支×{depth}】{source}"
+    return marker * depth + source
 
 
 def fork_conversation(

@@ -119,8 +119,13 @@ interface ChatPanelProps {
 }
 
 function displaySessionTitle(title: string) {
-  if (!title.endsWith(" (分支)")) return title;
-  return "【分支】" + title.replace(/^(?:【分支】)+/, "").replace(/(?: \(分支\))+$/, "");
+  const suffix = " (分支)";
+  let markers = "";
+  while (title.endsWith(suffix)) {
+    markers += "【分支】";
+    title = title.slice(0, -suffix.length);
+  }
+  return markers + title;
 }
 
 /** 对话工作区：会话列表 + 消息区 + 输入框。 */

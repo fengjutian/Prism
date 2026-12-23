@@ -61,12 +61,22 @@ def test_fork_copies_mode(client, agent, conversation):
     assert body["conversation"]["mode"] == "plan"
 
 
-def test_nested_forks_keep_one_leading_marker(client, conversation):
+def test_fork_counts_legacy_and_new_markers(client, conversation):
     url = f"/api/v1/conversations/{conversation['id']}"
     client.patch(url, json={"title": "网站复刻 (分支) (分支)"})
     first = _fork(client, conversation["id"]).json()["conversation"]
     second = _fork(client, first["id"]).json()["conversation"]
-    assert first["title"] == second["title"] == "【分支】网站复刻"
+    assert first["title"] == "【分支】" * 3 + "网站复刻"
+    assert second["title"] == "【分支】" * 4 + "网站复刻"
+
+
+def test_fork_keeps_counting_past_title_limit(client, conversation):
+    url = f"/api/v1/conversations/{conversation['id']}"
+    client.patch(url, json={"title": "【分支】" * 49 + "网站复刻"})
+    first = _fork(client, conversation["id"]).json()["conversation"]
+    second = _fork(client, first["id"]).json()["conversation"]
+    assert first["title"] == "【分支×50】网站复刻"
+    assert second["title"] == "【分支×51】网站复刻"
 
 
 def test_fork_accepts_custom_title(client, conversation):

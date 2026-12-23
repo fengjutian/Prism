@@ -92,11 +92,23 @@ it("keeps exactly one toolbar and composer across draft, running and idle transi
     }
     await render(false, 0);
     const create = '[aria-label="新建会话"]';
+    const quick = host.querySelector<HTMLButtonElement>(".chat-quick-trigger")!;
+    await act(async () => quick.click());
+    const shortcuts = Array.from(document.querySelectorAll<HTMLButtonElement>(".chat-quick-grid button"));
+    expect(shortcuts).toHaveLength(6);
+    expect(shortcuts.find((button) => button.textContent === "执行详情")?.disabled).toBe(true);
+    await act(async () => shortcuts.find((button) => button.textContent === "阅读")!.click());
+    expect(quick.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector(".chat-workspace")?.classList.contains("chat-reading")).toBe(true);
+    await act(async () => quick.click());
+    const reading = document.querySelector<HTMLButtonElement>('.chat-quick-grid [aria-pressed="true"]')!;
+    expect(reading.textContent).toBe("阅读");
+    await act(async () => reading.click());
     expect(host.querySelectorAll(create)).toHaveLength(1);
     expect(host.querySelector(".chat-head " + create)).toBeTruthy();
     await act(async () => host.querySelector<HTMLButtonElement>(".sessions-expand")!.click());
     const session = host.querySelector<HTMLElement>(".session-open")!;
-    expect(host.querySelectorAll(".session-open")[1].textContent).toBe("【分支】" + longTitle);
+    expect(host.querySelectorAll(".session-open")[1].textContent).toBe("【分支】【分支】" + longTitle);
     await act(async () => {
       session.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
       await new Promise((resolve) => setTimeout(resolve, 320));
