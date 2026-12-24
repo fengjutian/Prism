@@ -20,16 +20,9 @@ import {
   Tooltip,
   Text,
 } from "@prism/ui";
-import {Workflow, FilePlus, CirclePlay, Workflow as WorkflowIcon} from "lucide-react";
+import {Workflow, FilePlus, History, Workflow as WorkflowIcon} from "lucide-react";
 import type {TableColumnsType} from "@prism/ui";
-import {
-  Trash2 as DeleteOutlined,
-  Play,
-  CirclePlay as PlayCircleOutlined,
-  RefreshCw as ReloadOutlined,
-  Check,
-  Save,
-} from "lucide-react";
+import {Trash2 as DeleteOutlined, Play, RefreshCw as ReloadOutlined, Check, Save} from "lucide-react";
 import {api} from "../../api";
 import type {Agent, WorkflowDefinition, WorkflowExecutionDetail, WorkflowFormField} from "../../types";
 import {time} from "../../shared/format";
@@ -139,7 +132,6 @@ export function WorkflowsPanel({
   const [detail, setDetail] = useState<WorkflowExecutionDetail | null>(null);
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [mermaid, setMermaid] = useState("");
-  const [runInput, setRunInput] = useState("{}");
   const [runDraft, setRunDraft] = useState<string | null>(null);
   const [invalidInput, setInvalidInput] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -308,16 +300,14 @@ export function WorkflowsPanel({
     }
   }
 
-  async function run(item: WorkflowDefinition, input = runInput) {
+  async function run(item: WorkflowDefinition, input: string) {
     if (busy || !item.enabled) return;
     let parsed: Record<string, unknown>;
     try {
       parsed = JSON.parse(input.trim() || "{}");
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new TypeError();
     } catch {
-      const hint = t("请输入有效的 JSON 对象。");
-      if (runDraft !== null) setInvalidInput(true);
-      else message.error(hint);
+      setInvalidInput(true);
       return;
     }
     setBusy(true);
@@ -672,10 +662,10 @@ export function WorkflowsPanel({
 
           {
             key: "execution",
-            icon: <CirclePlay className="workspace-tab-icon" aria-hidden="true" />,
-            label: t("执行"),
+            icon: <History className="workspace-tab-icon" aria-hidden="true" />,
+            label: t("执行记录"),
             children: (
-              <Card size="small" title={current ? t("执行「{0}」", current.name) : t("执行")}>
+              <Card size="small">
                 <div className="stack">
                   <Select
                     aria-label={t("工作流定义")}
@@ -684,24 +674,6 @@ export function WorkflowsPanel({
                     onChange={setSelected}
                     options={definitions.map((item) => ({value: item.id, label: item.name}))}
                   />
-                  <Input.TextArea
-                    rows={2}
-                    value={runInput}
-                    onChange={(event) => setRunInput(event.target.value)}
-                    placeholder='{"topic": "本周进展"}'
-                    style={{fontFamily: "ui-monospace, monospace", fontSize: 12}}
-                  />
-                  <Inline wrap>
-                    <Button
-                      type="primary"
-                      icon={<PlayCircleOutlined />}
-                      disabled={!current?.enabled || busy}
-                      onClick={() => current && void run(current)}
-                    >
-                      {t("运行一次")}
-                    </Button>
-                    <span className="muted small">{t("输入就是 DSL 里的 {{input.*}}")}</span>
-                  </Inline>
                   {mermaid ? <pre className="workflow-diagram">{mermaid}</pre> : null}
                   <Table<WorkflowExecutionDetail>
                     rowKey="id"

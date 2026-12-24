@@ -26,6 +26,7 @@ from app.models.entities import Run
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import (
     ModelProvider,
+    ModelReply,
     StreamDone,
     StreamEvent,
     TextDelta,
@@ -70,6 +71,27 @@ def capture_checkpoint(
         response.read()
     assert captured, "流没有跑到写断点的位置"
     return captured[0]
+
+
+def install_recovery_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    """把模型换成「一句话就答完」的桩。
+
+    恢复流程要验的是「断点能不能被接管、run 能不能跑完」，
+    不是模型答得好不好——用会抛异常的 provider 会把恢复路径本身盖掉。
+    """
+
+    class RecoveryProvider(ModelProvider):
+        async def stream(
+            self,
+            *,
+            model: str,
+            messages: list[dict[str, Any]],
+            tools: list[dict[str, Any]] | None = None,
+        ) -> AsyncIterator[StreamEvent]:
+            yield TextDelta(text="恢复后的正文")
+            yield StreamDone(reply=ModelReply(text="恢复后的正文"))
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", RecoveryProvider)
 
 
 def restore_running(run_id: str, checkpoint: list[Any], iteration: int) -> None:

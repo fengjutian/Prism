@@ -16,7 +16,8 @@
 
 覆盖 CI 的全部 job：backend（含 gateway 子包）、frontend、sdk、rust-executor、memory，
 外加文档清单 / 文档契约 / 前后端类型契约三道仓库级门禁。MySQL 那条需要真实 MySQL 8 实例，
-本地跑不了，只有 CI 的 mysql job 会验。
+本地跑不了，只有 CI 的 mysql job 会验。稳定性专项（崩溃一致性 + 业务并发）也单独跑一遍，
+与 CI 的 stability job 对齐。
 
 退出码 0 = 全过，1 = 有门禁没过。**和 CI 跑的是同一批检查**，所以本地过了
 基本等价于 CI 会绿（MySQL 那条除外）。
@@ -217,6 +218,24 @@ def build_gates(fast: bool) -> list[Gate]:
         Gate(
             "后端测试（pytest）",
             [py, "-m", "pytest", "-q", "--no-header"],
+            BACKEND,
+            slow=True,
+            env=common,
+        ),
+        # 稳定性专项单独再跑一遍：这组用例会起子进程、强杀进程、抢写锁，
+        # 失败时必须一眼看出是稳定性问题，而不是「某个用例挂了」。
+        # 与 CI 的 stability job 跑的是同一批文件。
+        Gate(
+            "稳定性专项（崩溃一致性 + 业务并发）",
+            [
+                py,
+                "-m",
+                "pytest",
+                "-q",
+                "--no-header",
+                "tests/platform/test_crash_consistency.py",
+                "tests/execution/test_business_concurrency.py",
+            ],
             BACKEND,
             slow=True,
             env=common,

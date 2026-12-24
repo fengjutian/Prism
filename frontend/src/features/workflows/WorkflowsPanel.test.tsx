@@ -44,6 +44,15 @@ it("opens a run dialog for the clicked definition and only submits confirmed JSO
   };
   try {
     await act(async () => root.render(<WorkflowsPanel agents={[]} onError={vi.fn()} />));
+    const tabs = host.querySelectorAll<HTMLElement>('[role="tab"]');
+    const history = Array.from(tabs).find((tab) => tab.textContent === "Run history");
+    expect(history).toBeDefined();
+    await act(async () => history!.click());
+    const panel = host.querySelector('[role="tabpanel"]:not([hidden])');
+    expect(panel?.textContent).toContain("No executions yet.");
+    expect(panel?.textContent).not.toContain("Run once");
+    expect(panel?.querySelector("textarea")).toBeNull();
+    await act(async () => tabs[0].click());
     await click(".workflow-run");
     await click(".ui-modal-close");
     await act(async () => host.querySelectorAll<HTMLButtonElement>(".workflow-run")[1].click());

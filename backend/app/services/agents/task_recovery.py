@@ -29,12 +29,23 @@ def dead_worker(host, pid):
     if host != socket.gethostname() or not isinstance(pid, int) or pid <= 0:
         return False
     if os.name == "nt":
+        # OpenProcess 成功 **不代表进程还活着**：被强杀的进程只要还有句柄
+        # 没被释放（比如它的父进程先死了），PID 就能继续被打开，而打开的是
+        # 一个早就退出的进程。原来的写法因此永远判成「还活着」，
+        # 崩溃恢复在 Windows 上等于没有——断点永远没人能接管。
+        # 必须再问一次退出码：STILL_ACTIVE(259) 才说明它还在跑。
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel.OpenProcess.restype = ctypes.c_void_p
+        kernel.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
         handle = kernel.OpenProcess(0x1000, False, pid)
         if handle:
-            kernel.CloseHandle(ctypes.c_void_p(handle))
-            return False
+            try:
+                code = ctypes.c_ulong()
+                kernel.GetExitCodeProcess(handle, ctypes.byref(code))
+                return code.value != 259
+            finally:
+                kernel.CloseHandle(ctypes.c_void_p(handle))
+        # 87 = ERROR_INVALID_PARAMETER：这个 PID 根本不存在。
         return ctypes.get_last_error() == 87
     try:
         os.kill(pid, 0)

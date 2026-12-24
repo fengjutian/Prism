@@ -4,8 +4,8 @@
 写完（提交，或者故意不提交）就打印 READY，然后一直挂着，
 直到父进程把它强杀。
 
-不是 test_*.py，pytest 不会收集它。父进程是
-`backend/tests/platform/test_crash_consistency.py`。
+不是 test_*.py，pytest 不会收集它。父进程用
+`tests/fixtures/crash_process.py` 启动它。
 
 用法::
 
@@ -26,6 +26,7 @@ import socket
 import sys
 import time
 
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Run, RunEvent
 from app.services.agents.task_recovery import MARK
@@ -89,7 +90,7 @@ def main() -> int:
         else:
             raise SystemExit(f"未知模式：{mode}")
         # READY 之后父进程就会开杀：此时库里的状态必须已经确定。
-        print("READY", flush=True)
+        print(f"READY pid={os.getpid()} db={settings.database_url}", flush=True)
         while True:
             time.sleep(3600)
     finally:

@@ -122,6 +122,57 @@ jobs:
             backend/comparison.json
           if-no-files-found: error
 
+  stability:
+    # 稳定性专项：崩溃一致性 + 业务并发。
+    # 单独一个 job 而不是并进 reliability：那两组用例会起子进程、强杀进程、
+    # 抢数据库写锁，失败时必须一眼看出是「稳定性出问题」而不是「功能出问题」。
+    # 主干上的 backend job 也会跑这些用例（它们就在 tests/ 下），这里是把
+    # 结果单独摘出来、并把报告留成 artifact。
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Crash consistency and business concurrency
+        run: |
+          pytest -q --junitxml=stability.xml \
+            tests/platform/test_crash_consistency.py \
+            tests/execution/test_business_concurrency.py
+      - name: Verify stability report
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          rows = ET.parse("stability.xml").findall(".//testcase")
+          expected = {
+              "test_uncommitted_transaction_leaves_no_half_written_event",
+              "test_committed_events_survive_a_hard_kill",
+              "test_dead_worker_tells_a_running_worker_from_a_killed_one",
+              "test_checkpoint_claimed_by_a_killed_worker_is_still_recoverable",
+              "test_a_stale_claimant_cannot_take_over_a_checkpoint_someone_else_claimed",
+              "test_two_concurrent_streams_on_one_conversation_keep_history_consistent",
+              "test_concurrent_identical_effect_reserves_exactly_one_receipt",
+          }
+          names = {row.get("name") for row in rows}
+          if names != expected or any(len(row) for row in rows):
+              raise SystemExit(f"稳定性用例缺失或失败：{sorted(names)}")
+          print(f"稳定性用例 {len(rows)} 条全部通过")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stability-${{ github.sha }}
+          path: backend/stability.xml
+          if-no-files-found: error
+
   delivery:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
