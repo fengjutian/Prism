@@ -1,0 +1,65 @@
+import {act} from "react";
+import {createRoot} from "react-dom/client";
+import {expect, it, vi} from "vitest";
+import {WorkflowsPanel} from "./WorkflowsPanel";
+
+const runWorkflow = vi.hoisted(() => vi.fn());
+vi.mock("../../api", () => ({
+  api: {
+    workflowDefinitions: async () => ({
+      items: ["first", "second"].map((name) => ({
+        id: name,
+        name,
+        enabled: true,
+        version: 1,
+        updated_at: "2026-01-01T00:00:00Z",
+      })),
+    }),
+    workflowDiagram: async () => ({mermaid: ""}),
+    workflowExecutions: async () => ({items: []}),
+    workflowExecution: async () => ({id: "exec", status: "succeeded", step: 1, nodes: []}),
+    runWorkflow,
+  },
+}));
+vi.mock("../../preferences/Preferences", async () => {
+  const {translatorFor} = await import("../../preferences/translator");
+  return {usePreferences: () => ({language: "en", t: translatorFor("en")})};
+});
+
+it("opens a run dialog for the clicked definition and only submits confirmed JSON", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  runWorkflow.mockResolvedValue({id: "exec"});
+  const click = async (selector: string) => {
+    await act(async () => document.querySelector<HTMLElement>(selector)!.click());
+  };
+  const input = async (value: string) => {
+    const field = document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+  };
+  try {
+    await act(async () => root.render(<WorkflowsPanel agents={[]} onError={vi.fn()} />));
+    await click(".workflow-run");
+    await click(".ui-modal-close");
+    await act(async () => host.querySelectorAll<HTMLButtonElement>(".workflow-run")[1].click());
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("second");
+    await input("[]");
+    await click(".ui-modal-foot .ui-button-primary");
+    expect(document.querySelector('[role="dialog"] [role="alert"]')).toBeTruthy();
+    expect(runWorkflow).not.toHaveBeenCalled();
+    await input('{"topic":"demo"}');
+    await click(".ui-modal-foot .ui-button-primary");
+    expect(runWorkflow).toHaveBeenCalledExactlyOnceWith("second", {topic: "demo"});
+    expect(document.querySelector('[role="dialog"] textarea')).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});

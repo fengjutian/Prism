@@ -140,6 +140,8 @@ export function WorkflowsPanel({
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [mermaid, setMermaid] = useState("");
   const [runInput, setRunInput] = useState("{}");
+  const [runDraft, setRunDraft] = useState<string | null>(null);
+  const [invalidInput, setInvalidInput] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -306,11 +308,22 @@ export function WorkflowsPanel({
     }
   }
 
-  async function run(item: WorkflowDefinition) {
+  async function run(item: WorkflowDefinition, input = runInput) {
+    if (busy || !item.enabled) return;
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(input.trim() || "{}");
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new TypeError();
+    } catch {
+      const hint = t("请输入有效的 JSON 对象。");
+      if (runDraft !== null) setInvalidInput(true);
+      else message.error(hint);
+      return;
+    }
     setBusy(true);
     try {
-      const parsed = JSON.parse(runInput || "{}") as Record<string, unknown>;
       const started = await api.runWorkflow(item.id, parsed);
+      setRunDraft(null);
       setDetail(await api.workflowExecution(started.id));
       setExecutions((await api.workflowExecutions(item.id)).items);
     } catch (err) {
@@ -425,12 +438,15 @@ export function WorkflowsPanel({
               size="small"
               type="text"
               className="workflow-row-action workflow-run"
+              aria-haspopup="dialog"
               icon={<Play size={15} strokeWidth={1.6} fill="currentColor" aria-hidden="true" />}
               aria-label={t("运行")}
               disabled={busy || !item.enabled}
-              onClick={() => {
+              onClick={(event) => {
+                event.stopPropagation();
                 setSelected(item.id);
-                setActiveTab("execution");
+                setInvalidInput(false);
+                setRunDraft("{}");
               }}
             />
           </Tooltip>
@@ -711,6 +727,36 @@ export function WorkflowsPanel({
         ]}
       />
 
+      <Modal
+        open={runDraft !== null && !!current}
+        title={t("执行「{0}」", current?.name ?? "")}
+        width="min(560px, 94vw)"
+        okText={t("运行一次")}
+        confirmLoading={busy}
+        closeDisabled={busy}
+        onCancel={() => !busy && setRunDraft(null)}
+        onOk={() => {
+          if (current && runDraft !== null) void run(current, runDraft);
+        }}
+      >
+        <div className="stack">
+          <strong>{t("输入参数")} · JSON</strong>
+          <Input.TextArea
+            aria-label={t("输入参数")}
+            aria-invalid={invalidInput}
+            rows={6}
+            disabled={busy}
+            value={runDraft ?? ""}
+            onChange={(event) => {
+              setRunDraft(event.target.value);
+              setInvalidInput(false);
+            }}
+            style={{fontFamily: "ui-monospace, monospace", fontSize: 13}}
+          />
+          {invalidInput && <span role="alert">{t("请输入有效的 JSON 对象。")}</span>}
+          <small className="muted">{t("输入就是 DSL 里的 {{input.*}}")}</small>
+        </div>
+      </Modal>
       <Modal
         open={Boolean(detail)}
         width={760}

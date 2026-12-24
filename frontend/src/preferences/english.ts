@@ -858,6 +858,7 @@ export const english = new Map<string, string>([
   ["保存定义", "Save definition"],
   ["在画布里编辑", "Edit on canvas"],
   ["执行「{0}」", "Run “{0}”"],
+  ["请输入有效的 JSON 对象。", "Enter a valid JSON object."],
   ["运行一次", "Run once"],
   ["输入就是 DSL 里的 {{input.*}}", "Input corresponds to {{input.*}} in the DSL"],
   ["还没有执行记录。", "No executions yet."],
