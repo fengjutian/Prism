@@ -74,7 +74,7 @@ def description(mode: str) -> str:
         if mode == "local"
         else "OS sandbox. No network. Only the project and OS-permitted resources are accessible."
     )
-    return f"Run one command using {interpreter} in the authorized project. {scope} Each command requires human approval."
+    return f"Run {interpreter} in the authorized project. {scope} Each command requires human approval."
 
 
 def environment() -> dict[str, str]:

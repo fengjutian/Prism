@@ -22,7 +22,8 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
   const [mode, setMode] = useState<AgentTool["shell_mode"]>();
   const [runtime, setRuntime] = useState<AgentTool["shell_runtime"]>();
   const [modeSaved, setModeSaved] = useState(false);
-  const selectedMode = mode ?? snapshot?.items.find((tool) => tool.name === "shell.exec")?.shell_mode;
+  const selectedMode =
+    mode ?? snapshot?.items.find((tool) => tool.name === "shell.exec")?.shell_mode ?? undefined;
   const desktopMode = selectedMode === "local" || selectedMode === "native";
   const containerMode = selectedMode === "isolated" || selectedMode === "workspace";
   const [error, fail] = useState("");
@@ -66,12 +67,7 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
     fail("");
     record(undefined);
     try {
-      await api.createPolicyRule({
-        agent_id: agent.id,
-        tool_name: tool.name,
-        effect: tool.allowed ? "deny" : "allow",
-        priority: 100,
-      });
+      await api.changeToolAccess(agent.id, [tool.name], tool.allowed ? "deny" : "allow");
       record(tool);
       confirm(undefined);
       refresh();

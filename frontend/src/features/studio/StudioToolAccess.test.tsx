@@ -14,9 +14,7 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
   }));
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
-  const create = vi
-    .spyOn(api, "createPolicyRule")
-    .mockResolvedValue({} as Awaited<ReturnType<typeof api.createPolicyRule>>);
+  const create = vi.spyOn(api, "changeToolAccess").mockResolvedValue(["shell.exec"]);
   const refresh = vi.fn();
   const saveShell = vi.spyOn(api, "saveShellSettings").mockResolvedValue(undefined);
   const tool = {
@@ -27,7 +25,7 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
     execution_type: "builtin",
     reason: "",
     policy_blocked: false,
-    shell_mode: "isolated" as const,
+    shell_mode: "isolated" as "isolated" | "local" | "native",
   };
   const render = async (writable: boolean, allowed = false, id = "a") =>
     act(async () => {
@@ -72,12 +70,7 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
     expect(buttons("确认授权")).toHaveLength(0);
     await act(async () => buttons("授权")[0].click());
     await act(async () => buttons("确认授权")[0].click());
-    expect(create).toHaveBeenCalledWith({
-      agent_id: "b",
-      tool_name: "shell.exec",
-      effect: "allow",
-      priority: 100,
-    });
+    expect(create).toHaveBeenCalledWith("b", ["shell.exec"], "allow");
     expect(refresh).toHaveBeenCalledOnce();
     await render(true, false, "b");
     expect(host.textContent).toContain("权限变更未生效");
@@ -86,6 +79,16 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
     expect(host.textContent).not.toContain("权限变更未生效");
     await act(async () => buttons("确认保存模式")[0].click());
     expect(saveShell).toHaveBeenCalledWith("b", "isolated", "node");
+    tool.shell_mode = "local";
+    await render(true, true, "c");
+    expect(host.textContent).toContain("工作目录以外");
+    await act(async () => buttons("保存并测试")[0].click());
+    expect(saveShell).toHaveBeenCalledWith("c", "local", "node");
+    tool.shell_mode = "native";
+    await render(true, true, "d");
+    expect(host.textContent).toContain("系统沙箱限制网络");
+    await act(async () => buttons("保存并测试")[0].click());
+    expect(saveShell).toHaveBeenCalledWith("d", "native", "node");
     expect(create).toHaveBeenCalledOnce();
   } finally {
     await act(async () => root.unmount());
