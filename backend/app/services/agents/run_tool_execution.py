@@ -4,6 +4,7 @@ import logging
 import time
 from collections.abc import Callable, Iterable
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
@@ -84,19 +85,38 @@ async def run_tool(
         # tool_search 是**运行内**的动作：只改本轮工具列表，不落库、不过治理链。
         # 被它加载出来的工具下一次调用照常走网关（policy / 配额 / 审批全都不变）。
         return await run_tool_search(state, call, iteration), None
-    outcome = await ToolGateway(db).invoke(
-        run_id=state.run_id,
-        tool_name=call.name,
-        arguments=call.arguments,
-        agent_id=state.agent.id,
-        conversation_id=state.run.conversation_id,
-        offered_tools=state.tool_names,
-        on_log=tool_log_sink(state, call),
-    )
+    span = {
+        "trace_id": state.run_id,
+        "parent_span_id": state.run_id,
+        "span_id": uuid4().hex,
+        "iteration": iteration,
+        "tool": call.name,
+    }
+    state.recorder.event("tool.started", **span)
+    started = time.monotonic_ns()
+    try:
+        outcome = await ToolGateway(db).invoke(
+            run_id=state.run_id,
+            tool_name=call.name,
+            arguments=call.arguments,
+            agent_id=state.agent.id,
+            conversation_id=state.run.conversation_id,
+            offered_tools=state.tool_names,
+            on_log=tool_log_sink(state, call),
+        )
+    except (Exception, asyncio.CancelledError) as exc:
+        state.recorder.event(
+            "tool.interrupted",
+            **span,
+            status="cancelled" if isinstance(exc, asyncio.CancelledError) else "error",
+            duration_ms=(time.monotonic_ns() - started) // 1_000_000,
+        )
+        raise
     state.recorder.event(
         "tool.result",
-        iteration=iteration,
-        tool=call.name,
+        **span,
+        duration_ms=(time.monotonic_ns() - started) // 1_000_000,
+        invocation_id=outcome.invocation_id or None,
         status=outcome.status,
         error_code=outcome.error_code,
         error_message=outcome.error_message,

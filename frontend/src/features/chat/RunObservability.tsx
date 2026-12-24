@@ -1,6 +1,7 @@
 import {Button, Disclosure, DisclosureSummary, Tag} from "@prism/ui";
 import {useState} from "react";
 import type {RunEvent} from "../../types";
+import {ToolSpanTree} from "./ToolSpanTree";
 
 const pageSize = 25;
 const evidence = new Set([
@@ -74,6 +75,10 @@ export function RunObservability({
       {open && (
         <>
           {truncated && <small>{en ? "Loaded records only" : "仅统计已加载的记录"}</small>}
+          <ToolSpanTree events={events} en={en} jump={(index) => {
+            jump(index);
+            setOpen(false);
+          }} />
           <div style={{display: "flex", flexWrap: "wrap", gap: 6}}>
             {(["all", "errors", "checks"] as const).map((key) => (
               <Button
