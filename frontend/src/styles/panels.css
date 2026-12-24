@@ -1928,12 +1928,12 @@ button.artifact-thumb:hover {
   overflow: auto;
 }
 .workspace-page.runs-page > .ui-card:first-child,
-.runs-page > .ui-card > .ui-card-body {
+.workspace-page.runs-page > .ui-card > .ui-card-body {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
-.runs-page > .ui-card > .ui-card-body {
+.workspace-page.runs-page > .ui-card > .ui-card-body {
   flex: 1;
   overflow: auto;
 }
