@@ -1,0 +1,166 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'why', label: '为什么需要沙盒' },
+  { id: 'architecture', label: '边界与执行流' },
+  { id: 'backends', label: '三种后端' },
+  { id: 'isolation', label: '隔离参数' },
+  { id: 'files', label: '输入与产物' },
+  { id: 'network', label: '网络策略' },
+  { id: 'lifecycle', label: '生命周期' },
+  { id: 'boundaries', label: '边界' },
+];
+
+const pipeline = `Browser / API
+   │ HTTP / SSE
+Agent Core（Python）
+   │ stdin/stdout，版本化 JSON
+Rust Executor
+   ├─ DockerBackend   → docker run --network none
+   ├─ GvisorBackend   → docker run --runtime=runsc
+   └─ Firecracker     → 独立 microVM，vsock JSON
+
+请求里只带命令、输入与资源上限；
+内核、根文件系统、后端、网络策略都由宿主配置决定`;
+
+const isolation = `--read-only
+--tmpfs /tmp
+--cap-drop ALL
+--security-opt no-new-privileges
+--network none
+--pids-limit / memory / cpu 上限
+必需 rootless（默认），可选 seccomp / AppArmor / SELinux`;
+
+const backendConfig = `# 后端是服务级配置，模型与工具定义不能自带
+EXECUTOR_SANDBOX_BACKEND=docker   # docker / gvisor / firecracker
+
+# 先检查可用性，再改配置
+agent-executor --check
+# sandbox_backends: docker / gvisor / firecracker 的 available 状态
+
+# 切换后不可用会显式失败，不会退回 Docker
+# sandbox_unavailable / invalid_request`;
+---
+
+<DocPageLayout
+  title="沙盒 — Prism 文档"
+  description="Prism 沙盒：Docker、gVisor 与 Firecracker 三种执行后端、隔离参数、输入产物校验、网络策略和生命周期。"
+  kicker="DOCUMENTATION / SANDBOX"
+  heading="沙盒"
+  intro="模型生成的命令不应该直接跑在服务进程里。Prism 把命令交给独立的 Rust 执行器，由宿主配置选择 Docker、gVisor 或 Firecracker；请求只带命令、输入与资源上限，换后端不等于放松隔离。"
+  lang="zh"
+  alternate="/en/docs/sandbox"
+  active="sandbox"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/executor-sandbox-backends.md"
+>
+  <section id="why">
+    <h2>为什么需要沙盒</h2>
+    <p>工具可以执行 shell、读写文件、安装依赖。即使模型被提示词注入诱导，执行层也要保证它只能碰到被授权的资源。</p>
+    <ul>
+      <li><strong>进程外执行</strong>：Agent Core 与执行器不共享进程、内存或数据库连接。</li>
+      <li><strong>最小权限</strong>：默认断网、只读根文件系统、丢弃能力、非 root（可用时）。</li>
+      <li><strong>可替换</strong>：隔离强度是部署选择，不是模型可协商的参数。</li>
+      <li><strong>可回收</strong>：超时、取消与崩溃后的孤儿容器都有明确处理。</li>
+    </ul>
+  </section>
+
+  <section id="architecture">
+    <h2>边界与执行流</h2>
+    <CodeBlock lang="text" title="执行路径" code={pipeline} />
+    <p>执行请求只描述本次要跑什么：命令、输入、资源上限与网络模式。镜像、内核、根文件系统、沙箱后端和网络策略都由宿主配置决定，请求不能改。</p>
+    <p>后端选择由 <code>EXECUTOR_SANDBOX_BACKEND</code> 决定，默认 <code>docker</code>。未知后端在协议层与装配层都会被拒绝；不存在「配了不认识的名称就悄悄退回 Docker」。</p>
+  </section>
+
+  <section id="backends">
+    <h2>三种后端</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>后端</th><th>隔离模型</th><th>现状与注意</th></tr></thead>
+        <tbody>
+          <tr><td><code>docker</code></td><td>容器，共享宿主机内核</td><td>默认后端；隔离强度依赖 Docker 与内核配置</td></tr>
+          <tr><td><code>gvisor</code></td><td>用户态内核，仍走容器模型</td><td>在 Docker 参数上插入 <code>--runtime=runsc</code>；需先安装并注册 runsc</td></tr>
+          <tr><td><code>firecracker</code></td><td>microVM，独立内核与内存</td><td>通过 vsock 通信；不支持网络白名单；未在真实 KVM 上完成端到端验证</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <CodeBlock lang="bash" title="检查与切换" code={backendConfig} />
+    <p>gVisor 与 Firecracker 不可用时会在启动前给出可读的不可用原因（<code>sandbox_unavailable</code>）。系统不做自动降级：否则运维会以为自己在用 gVisor，实际跑的是普通容器。</p>
+  </section>
+
+  <section id="isolation">
+    <h2>隔离参数</h2>
+    <CodeBlock lang="text" title="容器强制策略" code={isolation} />
+    <ul>
+      <li>Docker / gVisor 固定包含 <code>seccomp</code>、<code>no-new-privileges</code>、<code>cap-drop=ALL</code>；gVisor 继承全部参数，不因更强隔离而放松。</li>
+      <li>默认要求 Docker / Podman 报告 rootless，检查失败即拒绝执行；兼容环境可显式关闭该要求。</li>
+      <li>workspace 与输入挂载使用 <code>rprivate</code>；workspace 中的 Unix socket、FIFO、块 / 字符设备在运行前被拒绝。</li>
+      <li>可选 AppArmor / SELinux profile，明确拒绝 <code>unconfined</code> / <code>disable</code>。</li>
+      <li>可限制 workspace 字节数与文件数，超限杀容器；storage / blkio / 设备 IOPS 限额配置后不支持会 fail closed。</li>
+    </ul>
+  </section>
+
+  <section id="files">
+    <h2>输入与产物</h2>
+    <ul>
+      <li>输入只能来自本租户已登记的产物，一律只读挂载；目标路径在 Python 与 Rust 两侧各校验一次。</li>
+      <li>产物只从 <code>/workspace/output</code> 收集普通文件，不跟随符号链接，拒绝 <code>..</code>、绝对路径与盘符。</li>
+      <li>落盘后再次校验路径并重算 SHA-256；源与目标路径都由两侧校验。</li>
+      <li>Firecracker 没有共享文件系统：输入与产物以内联 JSON 经 vsock 传递，但仍遵守同一套路径与大小上限。</li>
+    </ul>
+  </section>
+
+  <section id="network">
+    <h2>网络策略</h2>
+    <p>默认 <code>--network none</code>。需要出网时，由服务端配置选择白名单模式，并由独立的出口代理逐个目标判定放行。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>配置</th><th>默认</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td><code>EXECUTOR_NETWORK_MODE</code></td><td><code>none</code></td><td><code>none</code> 完全禁网；<code>allowlist</code> 走代理</td></tr>
+          <tr><td><code>EXECUTOR_EGRESS_ALLOWLIST</code></td><td>空</td><td>白名单条目，由代理读取并执行</td></tr>
+          <tr><td><code>EXECUTOR_NETWORK_PROXY</code></td><td>空</td><td>出口代理地址</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li>执行器只把容器指向代理，<strong>不注入白名单明文</strong>；规则语义只在代理里实现一次。</li>
+      <li>网络策略只能来自服务端配置；模型与工具定义不能给自己开网。</li>
+      <li>未知网络模式直接报错，不会静默退回断网或桥接。</li>
+      <li>Firecracker 没有 virtio-net，白名单模式在启动 VM 之前就被拒绝。</li>
+    </ul>
+  </section>
+
+  <section id="lifecycle">
+    <h2>生命周期</h2>
+    <ul>
+      <li>同步调用一次拉起一个执行器进程；超时先 <code>docker kill</code> 再 <code>rm -f</code>，避免容器残留。</li>
+      <li>异步任务写入 <code>executor_jobs</code>，状态为 <code>queued → running → succeeded / failed</code>，支持 <code>cancel_requested → cancelled</code>。</li>
+      <li>多 worker 通过数据库条件更新原子认领，并写唯一 owner、lease 与 heartbeat；worker 崩溃后租约过期任务回到队列，过多失败进入 <code>lease_exhausted</code>。</li>
+      <li>worker 周期调用 <code>agent-executor --cleanup</code>，只清除带执行器标签且已过截止时间的孤儿容器。</li>
+      <li>Firecracker 超时由宿主杀死 VM 进程，不在 guest 内计时。</li>
+    </ul>
+  </section>
+
+  <section id="boundaries">
+    <h2>边界</h2>
+    <ul>
+      <li>Docker 容器共享宿主机内核；容器逃逸的后果是宿主机沦陷。需要独立内核时使用 Firecracker。</li>
+      <li>Firecracker 当前不支持网络白名单、块设备与持久盘，也没有做快照 / 预热池；本仓库未在真实 KVM 上验证完整引导与 vsock。</li>
+      <li>不做后端自动降级，不按租户或按工具选后端；后端是服务级配置。</li>
+      <li>执行器进程被攻破时，攻击面是宿主机账号与 Docker 权限；执行器自身也需要按生产标准加固。</li>
+      <li>升级顺序是先升级 Rust 二进制，再改后端配置；旧二进制会拒绝不认识的 <code>sandbox</code> 字段。</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>沙盒隔离与权限策略是两层。策略决定「能不能调用这个工具」，沙盒决定「调用后能碰到什么」。两层都不能省。</p>
+    </div>
+    <div class="callout">
+      <Info size={18} />
+      <p>后端与参数细节见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/executor-sandbox-backends.md">executor-sandbox-backends.md</a>、<a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/executor-firecracker.md">executor-firecracker.md</a> 与 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/executor-network-allowlist.md">executor-network-allowlist.md</a>。</p>
+    </div>
+  </section>
+</DocPageLayout>

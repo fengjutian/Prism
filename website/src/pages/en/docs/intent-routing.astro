@@ -1,0 +1,126 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'pipeline', label: 'From input to route' },
+  { id: 'profile', label: 'Structured intent' },
+  { id: 'smart', label: 'Smart routing suggestions' },
+  { id: 'modes', label: 'Plan to execution' },
+  { id: 'experts', label: 'Expert recommendations' },
+  { id: 'boundaries', label: 'Boundaries' },
+];
+
+const profile = `# task.intent event (generated once per run)
+{
+  "intent": "code",        # code / research / document / action / chat
+  "complexity": "complex", # simple / standard / complex
+  "steps": 3,
+  "preferred": ["pytest"],
+  "caution": ["terminal"]
+}`;
+
+const pipeline = `User input
+  ├─ keyword classification → intent / complexity / steps
+  ├─ complexity score → simple / standard / complex
+  ├─ smart routing suggestion → expert agent / model / plan mode
+  └─ only after user confirmation: switch agent, model or mode`;
+---
+
+<DocPageLayout
+  title="Intent transformation — Prism docs"
+  description="How Prism turns user input into a structured intent and suggests an expert, model and plan mode — what is implemented and what is still design."
+  kicker="DOCUMENTATION / INTENT"
+  heading="Intent transformation"
+  intro="Intent transformation does not rewrite what the user said. It turns a sentence into something routable: what kind of task it is, how complex it is, whether to plan first, and which expert and model fit. Prism outputs suggestions; the user confirms the switch."
+  lang="en"
+  alternate="/docs/intent-routing"
+  active="intent-routing"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/conversations/conversation-modes.md"
+>
+  <section id="pipeline">
+    <h2>From input to route</h2>
+    <p>There are two independent paths: the frontend suggests before sending, and the backend records a task profile at runtime. Both use keyword and structure heuristics, with no extra model call.</p>
+    <CodeBlock lang="text" title="Two paths" code={pipeline} />
+    <ul>
+      <li><strong>Frontend suggestions</strong>: intent, depth, expert and model are computed as input changes and shown as a “smart routing” hint.</li>
+      <li><strong>Backend profile</strong>: generated once when a run first enters the tool loop and written to the <code>task.intent</code> event.</li>
+      <li>Neither changes the model or permissions directly; switching requires a user click or an explicit conversation setting.</li>
+    </ul>
+  </section>
+
+  <section id="profile">
+    <h2>Structured intent</h2>
+    <p>The backend classifies input into five intents — code, research, document, action and chat — and computes complexity and clause count.</p>
+    <CodeBlock lang="json" title="Task profile" code={profile} />
+    <ul>
+      <li>Keywords cover Chinese and English: code / fix / debug, research / search, document / report, action / deploy.</li>
+      <li>Complexity combines clause count, number of matched intents, inputs longer than 500 characters, and words like “architecture / multi-step / migration”.</li>
+      <li>For the same intent, tools that succeeded in history are listed as <code>preferred</code> and those that failed as <code>caution</code>, as hints for tool choice.</li>
+      <li>The profile is written once and reused. User input cannot use it to change tool permission or approval rules.</li>
+    </ul>
+  </section>
+
+  <section id="smart">
+    <h2>Smart routing suggestions</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Output</th><th>Based on</th><th>What the user sees</th></tr></thead>
+        <tbody>
+          <tr><td>Intent label</td><td>Matched intent categories</td><td>“Smart routing · simple Q&amp;A / complex code”</td></tr>
+          <tr><td>Depth</td><td>Clauses, intents, length, keywords</td><td>Simple / standard / complex</td></tr>
+          <tr><td>Expert agent</td><td>Name, description, skill and tool match</td><td>A suggested agent to switch to</td></tr>
+          <tr><td>Model</td><td>Simple → lightweight model; complex → reasoning / large model</td><td>“Suggest switching to …”</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Suggestions never apply automatically: the user clicks to switch model, switch agent, or enter plan mode. Switching agents creates a new conversation so history and the current agent do not mix.</p>
+  </section>
+
+  <section id="modes">
+    <h2>Plan to execution</h2>
+    <p>Conversation mode is another way to land an intent: Ask only answers, Plan explores and produces a plan, and Craft executes. The difference is not the prompt but which tools the model can see.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Mode</th><th>Tool visibility</th><th>Run behavior</th></tr></thead>
+        <tbody>
+          <tr><td><code>craft</code> (default)</td><td>All (still subject to policy)</td><td>Execute directly</td></tr>
+          <tr><td><code>ask</code></td><td>Read-only tools</td><td>Answer read-only and prompt to switch on change</td></tr>
+          <tr><td><code>plan</code></td><td>Read-only tools</td><td>Explore, produce a step plan and stop</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>After a plan is confirmed, the frontend switches the conversation to <code>craft</code> and sends “execute the confirmed plan” as the next input; the user can still edit the execution instruction. A single-turn override does not rewrite the conversation's sticky mode.</p>
+  </section>
+
+  <section id="experts">
+    <h2>Expert recommendations</h2>
+    <p>The expert intelligence layer records subagent performance and exposes scorecards and recommendations, but <strong>automatic routing is not implemented</strong>. Callers still pass <code>agent_id</code> explicitly; recommendations do not replace the expert automatically.</p>
+    <ul>
+      <li>Implemented: performance event storage, scorecards, ranking by overall performance, failed-event queries.</li>
+      <li>Designed automatic routing: only when the caller omits <code>agent_id</code>, never overriding an explicit user or workflow choice; low confidence, capability mismatch or service unavailability falls back to the default expert with a recorded reason.</li>
+      <li>The reviewing expert must differ from the executing expert; routing decisions need to be explainable, auditable and switchable off.</li>
+    </ul>
+  </section>
+
+  <section id="boundaries">
+    <h2>Boundaries</h2>
+    <ul>
+      <li>Intent detection is keyword and structure heuristics, not a semantic classifier; long, cross-domain or ironic input can be misclassified.</li>
+      <li>Suggestions never switch the model or agent automatically; explicit user choice wins.</li>
+      <li>Mode only changes which tools the model can see; it does not change policy, audit, tenant isolation or approvals.</li>
+      <li>Automatic expert routing, domain matching, strict artifact validation and feedback learning remain future work.</li>
+      <li>Phase model routing is a separate configuration; do not treat diagnostic intent labels as billing or permission inputs.</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>Intent transformation is not a permission boundary. When the model misreads intent, policy, approval and data levels are the backstop, not the classification result.</p>
+    </div>
+    <div class="callout">
+      <Info size={18} />
+      <p>Conversation modes: <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/conversations/conversation-modes.md">conversation-modes.md</a>. Expert intelligence status: <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/agents/expert-intelligence.md">expert-intelligence.md</a>. Phase routing: <a href="/en/docs/model-switching">Dynamic model switching</a>.</p>
+    </div>
+  </section>
+</DocPageLayout>

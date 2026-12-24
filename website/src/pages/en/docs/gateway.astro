@@ -1,0 +1,147 @@
+---
+import { Info } from 'lucide-react';
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'duties', label: 'Gateway duties' },
+  { id: 'routes', label: 'Providers and routes' },
+  { id: 'resilience', label: 'Retry and circuit breaking' },
+  { id: 'quota', label: 'Quota gate' },
+  { id: 'observability', label: 'Observability and API' },
+  { id: 'boundaries', label: 'Boundaries' },
+];
+
+const config = `MODEL_PROVIDERS='{
+  "openai": {"kind": "openai_compatible", "base_url": "https://api.openai.com/v1", "api_key": "sk-..."},
+  "local":  {"kind": "ollama", "base_url": "http://127.0.0.1:11434"}
+}'
+
+MODEL_ROUTES='[
+  {"match": "gpt-4o*", "provider": "openai", "model": "gpt-4o-mini"},
+  {"match": "local-*", "provider": "local",  "model": "qwen2.5:7b"},
+  {"match": "*", "provider": "local", "model": "qwen2.5:7b",
+   "fallbacks": [{"provider": "openai", "model": "gpt-4o-mini"}]}
+]'`;
+
+const reserve = `reserve(scope, est)        # only a reservation may call the model
+  ├─ success with usage   → settle(actual), release the difference
+  ├─ success without usage → settle at the reserved amount
+  ├─ failure before first token → release(100%)
+  └─ failure after first token → settle at the reserved amount (not zero)`;
+
+const retry = `gateway.stream():
+  for candidate in candidates:
+      if circuit_open(candidate): continue
+      try:
+          events = provider.stream(...)   # provider: one request, no retry
+          first = await anext(events)     # consume the first event first
+          yield first
+          async for event in events: yield event
+          return
+      except Retryable:
+          if yielded: raise               # bytes already sent: no retry, no switch
+          continue / backoff`;
+---
+
+<DocPageLayout
+  title="AI gateway — Prism docs"
+  description="Prism AI gateway: multi-provider registry and routing, retry and circuit breaking before the first token, run budgets and window quotas, provider-level observability."
+  kicker="DOCUMENTATION / GATEWAY"
+  heading="AI gateway"
+  intro="Model calls are scattered across the agent loop, memory distillation, subagents, scheduled tasks and summarization. The gateway folds them into one path — quota gate, routing, resilience, settlement — while providers stay responsible for a single request."
+  lang="en"
+  alternate="/docs/gateway"
+  active="gateway"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/models/ai-gateway.md"
+>
+  <section id="duties">
+    <h2>Gateway duties</h2>
+    <p>The gateway is the only layer that knows whether a call is allowed, where it goes, what happens on failure and how much was used. Callers know only a logical model ID; providers know only <code>base_url</code>, credentials and protocol.</p>
+    <CodeBlock lang="text" title="Layers" code={`Caller (agent / memory / subagent / scheduler)
+        │ logical model id
+        ▼
+Gateway: quota gate → routing → retry / circuit → settlement
+        │ binding (base_url + key + protocol)
+        ▼
+Provider: OpenAI-compatible / Ollama / Anthropic / Mock
+        one request, no retry, no quota accounting`} />
+    <p>Keeping providers "dumb" is deliberate: retry depends on whether bytes were already sent, and quota is cross-request state. Only the gateway knows both.</p>
+  </section>
+
+  <section id="routes">
+    <h2>Providers and routes</h2>
+    <p>Provider lists and route rules are configured only through environment variables, never through the API. The database holds quota numbers, not credentials.</p>
+    <CodeBlock lang="bash" title="backend/.env" code={config} />
+    <ul>
+      <li><code>match</code> accepts an exact ID or a trailing wildcard <code>prefix*</code>, not a regular expression — a regex in config is half an execution surface.</li>
+      <li>Priority is <strong>exact &gt; prefix &gt; wildcard</strong>, with declaration order inside a tier; <code>*</code> is only a fallback.</li>
+      <li><code>provider</code> must be a declared upstream, validated at startup; a typo stops startup.</li>
+      <li><code>fallbacks</code> is the candidate chain and applies only before the first token.</li>
+      <li><code>Agent.model</code> and <code>runs.model</code> keep the logical ID while <code>runs.provider_id</code> records the actual upstream, so routing changes do not rewrite history.</li>
+      <li>When <code>MODEL_PROVIDERS</code> is empty, legacy variables synthesize one upstream and existing deployments need no changes.</li>
+    </ul>
+  </section>
+
+  <section id="resilience">
+    <h2>Retry and circuit breaking</h2>
+    <p><strong>The only legal boundary for a retry is before any byte reaches the client.</strong> Once a text delta is sent, a retry would show duplicated or spliced content.</p>
+    <CodeBlock lang="text" title="First-token boundary" code={retry} />
+    <ul>
+      <li>Retryable: connection errors, read timeouts, 429 and 5xx (including 504). 429 respects <code>Retry-After</code>, capped at 5 seconds.</li>
+      <li>Not retryable: 400/401/403/404/422 are configuration errors, but the next candidate in the chain may still be tried.</li>
+      <li>Candidates are filtered by capability first: image requests need <code>vision</code>; when an input cap is configured, candidates whose estimated input exceeds 90% are skipped.</li>
+      <li><code>MODEL_RETRY_MAX_ATTEMPTS</code> defaults to 2 (including the first, so at most one retry), with backoff <code>200ms × 2ⁿ + jitter</code>, capped at 2 seconds.</li>
+      <li>The overall deadline comes from <code>MODEL_REQUEST_DEADLINE_SECONDS</code>; each attempt's timeout is the smaller of the provider timeout and the remaining budget.</li>
+    </ul>
+    <p>The circuit is keyed by <code>(provider_id, upstream_model)</code>: a 30-second sliding window opens at 20+ samples with more than 50% errors, then allows one probe after a 15-second cooldown. Open candidates are skipped; when all are open the call returns <code>503 model_unavailable</code>.</p>
+  </section>
+
+  <section id="quota">
+    <h2>Quota gate</h2>
+    <p>Quota moves from after-the-fact counting to reservation and settlement, covering the agent loop, subagents, scheduled tasks, memory distillation and summarization.</p>
+    <CodeBlock lang="text" title="Reserve, settle, reclaim" code={reserve} />
+    <ul>
+      <li><strong>L1 run budget (soft)</strong>: <code>MAX_TOKENS_PER_RUN</code> (default 200000). Over budget stops the tool loop, finishes with the current answer, emits <code>run.budget_exhausted</code> and still succeeds.</li>
+      <li><strong>L2 window quota (hard)</strong>: per key / user / agent / tenant / global. Scope fallback is <code>key → user → agent → tenant → global</code>, first match wins.</li>
+      <li>Reservation uses one atomic UPDATE to prevent overselling. The estimate is <code>ceil(prompt_chars / 3.2) + MODEL_MAX_OUTPUT_TOKENS</code> (default 2048); it is an admission threshold, not a billing figure.</li>
+      <li>Actual usage settles the reservation; when the upstream reports no usage, the reserved amount is used conservatively.</li>
+      <li>Expired reservations are reclaimed by a background loop. Resuming the same run after HITL approval does not reserve twice.</li>
+      <li>Internal calls without a <code>key_id</code> fall back to the tenant quota rather than being allowed through.</li>
+    </ul>
+  </section>
+
+  <section id="observability">
+    <h2>Observability and API</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Capability</th><th>Endpoint / field</th></tr></thead>
+        <tbody>
+          <tr><td>Provider list (masked keys, circuit state, matched rule)</td><td><code>GET /api/v1/gateway/providers</code>, requires <code>write:tools</code></td></tr>
+          <tr><td>Quota limit management</td><td><code>/api/v1/gateway/quota/limits</code></td></tr>
+          <tr><td>Current window usage</td><td><code>GET /api/v1/usage/quota</code></td></tr>
+          <tr><td>Actual upstream and usage source</td><td><code>runs.provider_id</code>, <code>runs.usage_source</code></td></tr>
+          <tr><td>Inbound OpenAI-compatible layer</td><td><code>POST /v1/chat/completions</code>, off by default, requires <code>write:agents</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The inbound layer reuses platform API keys, permissions, quotas and circuit breaking; it is not an unauthenticated proxy. Redis-backed circuit and quota modes can be enabled with <code>GATEWAY_CIRCUIT_BACKEND=redis</code> / <code>GATEWAY_QUOTA_BACKEND=redis</code>, falling back to in-process or database implementations when unavailable.</p>
+  </section>
+
+  <section id="boundaries">
+    <h2>Boundaries</h2>
+    <ul>
+      <li>Credentials never enter the database, and route rules are not writable through the API.</li>
+      <li>Semantic cache and the prompt firewall are separate modules, not part of the gateway chain.</li>
+      <li>Circuit state is in-process by default, so each worker decides on its own; cross-replica sharing requires the Redis backend.</li>
+      <li>Failed runs roll back with the transaction and may not consume quota or usage, so they do not measure “how much a failure used”.</li>
+      <li>An exact tokenizer is off by default; <code>GATEWAY_TOKENIZER=tiktoken</code> falls back to a character estimate if the dependency is missing.</li>
+      <li>Money and budget alerts are not in the gateway; they belong to usage and cost modules.</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>Routing, resilience, quotas and migrations: <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/models/ai-gateway.md">ai-gateway.md</a>. Cost and candidate ordering: <a href="https://github.com/fengjutian/Prism/blob/main/docs/gateway-governance.md">gateway-governance.md</a>.</p>
+    </div>
+  </section>
+</DocPageLayout>

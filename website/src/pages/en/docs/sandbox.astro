@@ -1,0 +1,166 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'why', label: 'Why a sandbox' },
+  { id: 'architecture', label: 'Boundary and flow' },
+  { id: 'backends', label: 'Three backends' },
+  { id: 'isolation', label: 'Isolation controls' },
+  { id: 'files', label: 'Inputs and artifacts' },
+  { id: 'network', label: 'Network policy' },
+  { id: 'lifecycle', label: 'Lifecycle' },
+  { id: 'boundaries', label: 'Boundaries' },
+];
+
+const pipeline = `Browser / API
+   │ HTTP / SSE
+Agent Core (Python)
+   │ stdin/stdout, versioned JSON
+Rust Executor
+   ├─ DockerBackend   → docker run --network none
+   ├─ GvisorBackend   → docker run --runtime=runsc
+   └─ Firecracker     → isolated microVM, vsock JSON
+
+The request carries only command, inputs and limits;
+kernel, rootfs, backend and network policy come from host config`;
+
+const isolation = `--read-only
+--tmpfs /tmp
+--cap-drop ALL
+--security-opt no-new-privileges
+--network none
+--pids-limit / memory / cpu limits
+rootless required (default), optional seccomp / AppArmor / SELinux`;
+
+const backendConfig = `# The backend is service-level config; models and tools cannot set it
+EXECUTOR_SANDBOX_BACKEND=docker   # docker / gvisor / firecracker
+
+# Check availability before changing config
+agent-executor --check
+# sandbox_backends: available state for docker / gvisor / firecracker
+
+# An unavailable backend fails explicitly; it never falls back to Docker
+# sandbox_unavailable / invalid_request`;
+---
+
+<DocPageLayout
+  title="Sandbox — Prism docs"
+  description="Prism sandbox: Docker, gVisor and Firecracker backends, isolation controls, input and artifact validation, network policy and lifecycle."
+  kicker="DOCUMENTATION / SANDBOX"
+  heading="Sandbox"
+  intro="Model-generated commands should not run inside the service process. Prism hands commands to a separate Rust executor; host configuration chooses Docker, gVisor or Firecracker, and the request carries only command, inputs and limits. A stronger backend does not relax isolation."
+  lang="en"
+  alternate="/docs/sandbox"
+  active="sandbox"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/executor-sandbox-backends.md"
+>
+  <section id="why">
+    <h2>Why a sandbox</h2>
+    <p>Tools can run shell commands, read and write files and install dependencies. Even if a prompt injection steers the model, the execution layer must ensure it can touch only authorized resources.</p>
+    <ul>
+      <li><strong>Out-of-process</strong>: the agent core and executor share no process, memory or database connection.</li>
+      <li><strong>Least privilege</strong>: no network by default, read-only rootfs, dropped capabilities, non-root where available.</li>
+      <li><strong>Replaceable</strong>: isolation strength is a deployment choice, not a parameter the model can negotiate.</li>
+      <li><strong>Reclaimable</strong>: timeouts, cancellation and orphan containers after crashes all have explicit handling.</li>
+    </ul>
+  </section>
+
+  <section id="architecture">
+    <h2>Boundary and flow</h2>
+    <CodeBlock lang="text" title="Execution path" code={pipeline} />
+    <p>The request describes only what to run: command, inputs, limits and network mode. Image, kernel, rootfs, sandbox backend and network policy come from host config and cannot be set by the request.</p>
+    <p>The backend is selected by <code>EXECUTOR_SANDBOX_BACKEND</code>, default <code>docker</code>. Unknown backends are rejected in the protocol and assembly layers; there is no silent fallback to Docker.</p>
+  </section>
+
+  <section id="backends">
+    <h2>Three backends</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Backend</th><th>Isolation model</th><th>Status and notes</th></tr></thead>
+        <tbody>
+          <tr><td><code>docker</code></td><td>Container, shared host kernel</td><td>Default; strength depends on Docker and kernel configuration</td></tr>
+          <tr><td><code>gvisor</code></td><td>User-space kernel, still a container</td><td>Adds <code>--runtime=runsc</code>; runsc must be installed and registered</td></tr>
+          <tr><td><code>firecracker</code></td><td>microVM with its own kernel and memory</td><td>Communicates over vsock; no network allowlist; end-to-end verification on real KVM is still outstanding</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <CodeBlock lang="bash" title="Check and switch" code={backendConfig} />
+    <p>When gVisor or Firecracker is unavailable, startup reports a readable reason (<code>sandbox_unavailable</code>). There is no automatic downgrade: otherwise an operator would think gVisor is running while ordinary containers are used.</p>
+  </section>
+
+  <section id="isolation">
+    <h2>Isolation controls</h2>
+    <CodeBlock lang="text" title="Forced container policy" code={isolation} />
+    <ul>
+      <li>Docker and gVisor always include <code>seccomp</code>, <code>no-new-privileges</code> and <code>cap-drop=ALL</code>; gVisor inherits every control and does not relax them.</li>
+      <li>Docker / Podman must report rootless by default; a failed check rejects execution. Compatible environments may explicitly opt out.</li>
+      <li>Workspace and input mounts use <code>rprivate</code>. Unix sockets, FIFOs and block or character devices in the workspace are rejected before running.</li>
+      <li>Optional AppArmor / SELinux profiles reject <code>unconfined</code> / <code>disable</code> explicitly.</li>
+      <li>Workspace bytes and file counts can be capped, killing the container when exceeded. Configured storage / blkio / device I/O limits fail closed when unsupported.</li>
+    </ul>
+  </section>
+
+  <section id="files">
+    <h2>Inputs and artifacts</h2>
+    <ul>
+      <li>Inputs come only from artifacts registered in the current tenant and are mounted read-only; target paths are validated on both the Python and Rust sides.</li>
+      <li>Artifacts are collected only from <code>/workspace/output</code> as regular files, without following symlinks, rejecting <code>..</code>, absolute paths and drive letters.</li>
+      <li>After writing to disk, paths are checked again and SHA-256 is recomputed; source and target paths are validated on both sides.</li>
+      <li>Firecracker has no shared filesystem: inputs and artifacts travel inline as JSON over vsock under the same path and size limits.</li>
+    </ul>
+  </section>
+
+  <section id="network">
+    <h2>Network policy</h2>
+    <p>The default is <code>--network none</code>. When egress is needed, server configuration selects allowlist mode and an independent egress proxy decides per target.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>EXECUTOR_NETWORK_MODE</code></td><td><code>none</code></td><td><code>none</code> blocks network; <code>allowlist</code> uses the proxy</td></tr>
+          <tr><td><code>EXECUTOR_EGRESS_ALLOWLIST</code></td><td>empty</td><td>Allowlist entries read and enforced by the proxy</td></tr>
+          <tr><td><code>EXECUTOR_NETWORK_PROXY</code></td><td>empty</td><td>Egress proxy address</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li>The executor only points the container at the proxy and <strong>does not inject the allowlist</strong>; rule semantics live once in the proxy.</li>
+      <li>Network policy comes only from server configuration; models and tool definitions cannot grant their own egress.</li>
+      <li>An unknown network mode is an error; it never silently falls back to no-network or bridge.</li>
+      <li>Firecracker has no virtio-net, so allowlist mode is rejected before the VM starts.</li>
+    </ul>
+  </section>
+
+  <section id="lifecycle">
+    <h2>Lifecycle</h2>
+    <ul>
+      <li>A synchronous call starts one executor process; on timeout it runs <code>docker kill</code> then <code>rm -f</code> so containers do not linger.</li>
+      <li>Async jobs are stored in <code>executor_jobs</code> with states <code>queued → running → succeeded / failed</code> and <code>cancel_requested → cancelled</code>.</li>
+      <li>Workers claim atomically through conditional updates and write a unique owner, lease and heartbeat. Expired leases return to the queue; too many failures move to <code>lease_exhausted</code>.</li>
+      <li>Workers periodically run <code>agent-executor --cleanup</code>, removing only executor-labelled containers past their deadline.</li>
+      <li>Firecracker timeouts are enforced by the host killing the VM, not by a timer in the guest.</li>
+    </ul>
+  </section>
+
+  <section id="boundaries">
+    <h2>Boundaries</h2>
+    <ul>
+      <li>Docker containers share the host kernel; an escape compromises the host. Use Firecracker when a separate kernel is required.</li>
+      <li>Firecracker currently has no network allowlist, block devices or persistent disks, and no snapshot / warm pool; this repository has not verified full boot and vsock on real KVM.</li>
+      <li>No automatic backend downgrade and no per-tenant or per-tool backend; the backend is service configuration.</li>
+      <li>If the executor process is compromised, the attack surface is the host account and Docker privileges; the executor itself must be hardened for production.</li>
+      <li>Upgrade the Rust binary first and change backend config after; an older binary rejects the unknown <code>sandbox</code> field.</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>Sandbox isolation and policy are two layers. Policy decides whether a tool may be called; the sandbox decides what the call can reach. Neither is optional.</p>
+    </div>
+    <div class="callout">
+      <Info size={18} />
+      <p>Backend and control details: <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/executor-sandbox-backends.md">executor-sandbox-backends.md</a>, <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/executor-firecracker.md">executor-firecracker.md</a> and <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/executor-network-allowlist.md">executor-network-allowlist.md</a>.</p>
+    </div>
+  </section>
+</DocPageLayout>

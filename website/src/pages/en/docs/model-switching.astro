@@ -1,0 +1,145 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'layers', label: 'Three layers' },
+  { id: 'failover', label: 'Automatic failover' },
+  { id: 'candidates', label: 'Candidates and circuits' },
+  { id: 'phases', label: 'Phase routing' },
+  { id: 'catalog', label: 'Catalog and defaults' },
+  { id: 'boundaries', label: 'Boundaries' },
+];
+
+const failover = `# PUT /api/v1/models/failover
+{
+  "rules": [
+    {
+      "primary_model": "local:deepseek:deepseek-flash",
+      "fallback_models": [
+        "local:deepseek:deepseek-v4-pro",
+        "local:dashscope:qwen-plus"
+      ]
+    }
+  ]
+}`;
+
+const phases = `EXECUTION_MODEL_ROUTES='{
+  "default": {
+    "local:deepseek:deepseek-flash": {
+      "planning": "local:deepseek:deepseek-v4-pro",
+      "review": "local:deepseek:deepseek-v4-pro",
+      "execution": "local:deepseek:deepseek-v4-pro",
+      "vision": "local:vision:vl-model"
+    }
+  }
+}'`;
+
+const flow = `User message
+  └─ logical model id (Agent.model)
+       └─ route match → candidate chain
+            ├─ capability filter (vision / context cap)
+            ├─ circuit check
+            └─ try the primary candidate
+                 ├─ failure before first token → retry or next candidate
+                 └─ failure after first token → fail, no switch`;
+---
+
+<DocPageLayout
+  title="Dynamic model switching — Prism docs"
+  description="How Prism switches models within a run, across task phases and per tenant: failover rules, candidate chains, circuit breaking, phase routing and the model catalog."
+  kicker="DOCUMENTATION / MODEL SWITCHING"
+  heading="Dynamic model switching"
+  intro="Changing models should not require a config edit and restart. Prism switches at three layers: failover inside a candidate chain, phase routing within one task, and the default model for agents and new conversations — each with explicit boundaries and records."
+  lang="en"
+  alternate="/docs/model-switching"
+  active="model-switching"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/models/model-discovery.md"
+>
+  <section id="layers">
+    <h2>Three layers</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Layer</th><th>When</th><th>Configured in</th><th>Affects history?</th></tr></thead>
+        <tbody>
+          <tr><td>Candidate failover</td><td>Primary candidate fails before the first token</td><td>Route rules / model catalog</td><td>Records the actual provider for this call</td></tr>
+          <tr><td>Phase routing</td><td>Planning, review, execution, vision input</td><td><code>EXECUTION_MODEL_ROUTES</code></td><td>Emits an event per route</td></tr>
+          <tr><td>Default model</td><td>New agent / new conversation</td><td>Model catalog or <code>MODEL_NAME</code></td><td>Only affects new records</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <CodeBlock lang="text" title="Candidate chain for one request" code={flow} />
+    <p><code>runs.model</code> keeps the logical model ID while <code>runs.provider_id</code> records the actual upstream; switching upstreams does not change the model basis of historical reports.</p>
+  </section>
+
+  <section id="failover">
+    <h2>Automatic failover</h2>
+    <p>Under Organization → Model catalog, automatic model failover configures an ordered fallback list for each primary model. Rules live in the machine-local catalog database under <code>failover_policy</code>, the same configuration as the provider list.</p>
+    <CodeBlock lang="json" title="Rule shape" code={failover} />
+    <ul>
+      <li>Each rule has one primary and up to 10 fallbacks. Primaries must be unique and cannot also appear as fallbacks.</li>
+      <li>Every model must be an enabled local catalog alias; disabled models are rejected on save (422).</li>
+      <li>Read/write endpoints are <code>GET/PUT /api/v1/models/failover</code>; writes require a platform admin.</li>
+      <li>Switching happens only <strong>before the first token</strong>. Once content reaches the client, the upstream is not changed.</li>
+      <li>Failover still passes through gateway quota, circuit and capability checks; it does not bypass them.</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>The rules depend on the local catalog file. Migrating a deployment must carry both the catalog database and its encryption key, or models and rules are lost.</p>
+    </div>
+  </section>
+
+  <section id="candidates">
+    <h2>Candidates and circuits</h2>
+    <p>A call expands into a candidate chain from environment-route <code>fallbacks</code> plus catalog failover rules, then filters by capability and circuit state.</p>
+    <ul>
+      <li>Image requests require <code>vision=true</code>; when an input cap is configured, candidates whose estimated input exceeds 90% are skipped.</li>
+      <li>Circuits are keyed by <code>(provider_id, upstream_model)</code>; open candidates are skipped.</li>
+      <li>When every candidate is open, ineligible or unavailable, the call returns an explicit 503 / 413 / 422 rather than silently falling back to a default.</li>
+      <li>On timeout before output, the gateway may switch to the next candidate when configured; after output it returns 504 and lets the user decide.</li>
+      <li>Retry count and backoff are controlled by <code>MODEL_RETRY_MAX_ATTEMPTS</code> and <code>MODEL_RETRY_BACKOFF_MS</code>.</li>
+    </ul>
+  </section>
+
+  <section id="phases">
+    <h2>Phase routing</h2>
+    <p>Within one task, planning, review and execution can use different models. Configure <code>EXECUTION_MODEL_ROUTES</code> and the gateway picks a target per phase.</p>
+    <CodeBlock lang="dotenv" title="backend/.env" code={phases} />
+    <ul>
+      <li>The outer key is the tenant ID, the inner key is the current agent's model alias. Phases are <code>planning</code>, <code>review</code>, <code>execution</code> and optional <code>vision</code>.</li>
+      <li>After two consecutive tool failures, a second supplement or a review demand, later execution may upgrade to <code>execution</code>; at most once per run.</li>
+      <li>With no exact target match the original model stays. A <code>vision</code> target must declare vision capability.</li>
+      <li>Calls still pass through the gateway and quota; extra calls incur additional cost.</li>
+      <li>Inspect <code>task.model_routed</code> and <code>task.route_unavailable</code> events when debugging routes.</li>
+    </ul>
+  </section>
+
+  <section id="catalog">
+    <h2>Catalog and defaults</h2>
+    <p>Platform admins maintain providers, model lists and the default model for new agents under Organization → Model catalog.</p>
+    <ul>
+      <li>Local models route as <code>local:&lt;provider ID&gt;:&lt;model ID&gt;</code>. Disabling a provider or removing a model means agents bound to it must choose another.</li>
+      <li>Default-model endpoints are <code>GET/PUT /api/v1/models/default</code>; <code>source</code> distinguishes <code>catalog</code> (set in the UI), <code>env</code> (fallback to <code>MODEL_NAME</code>) and <code>unset</code>.</li>
+      <li>The default applies only to new agents; an explicitly passed model always wins.</li>
+      <li>The catalog defaults to <code>.local/model-catalog.sqlite3</code>, with API keys protected by a key file in the same directory, not in the main database.</li>
+      <li>The connectivity check calls only the upstream <code>GET /models</code>; it does not run chat inference or return raw upstream error bodies.</li>
+    </ul>
+  </section>
+
+  <section id="boundaries">
+    <h2>Boundaries</h2>
+    <ul>
+      <li>No automatic switching after the first token; sent content is never retracted or spliced.</li>
+      <li>Model switching is server configuration, not set by models or tool definitions, just like sandbox backend selection.</li>
+      <li>Route rules do not use regular expressions, so configuration does not become an execution surface.</li>
+      <li>Switching changes the upstream only; permissions, approvals, quota and egress controls are unchanged.</li>
+      <li>Failover is runtime fault tolerance, not “pick the cheapest model”; cost decisions remain with model governance and explicit configuration.</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>Gateway candidates and retries: <a href="/en/docs/gateway">AI gateway</a>. Catalog and local providers: <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/models/model-discovery.md">model-discovery.md</a>. Phase routing: <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/acceptance-routing.md">acceptance-routing.md</a>.</p>
+    </div>
+  </section>
+</DocPageLayout>

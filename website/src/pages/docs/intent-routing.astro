@@ -1,0 +1,126 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'pipeline', label: '从输入到路由' },
+  { id: 'profile', label: '结构化意图' },
+  { id: 'smart', label: '智能路由建议' },
+  { id: 'modes', label: '计划到执行' },
+  { id: 'experts', label: '专家推荐' },
+  { id: 'boundaries', label: '边界' },
+];
+
+const profile = `# task.intent 事件（每轮首次生成）
+{
+  "intent": "code",        # code / research / document / action / chat
+  "complexity": "complex", # simple / standard / complex
+  "steps": 3,
+  "preferred": ["pytest"],
+  "caution": ["terminal"]
+}`;
+
+const pipeline = `用户输入
+  ├─ 关键词分类 → intent / complexity / steps
+  ├─ 复杂度评分 → 简单 / 标准 / 复杂
+  ├─ 智能路由建议 → 专家 Agent / 模型 / 计划模式
+  └─ 用户确认后，才切换 Agent、模型或模式`;
+---
+
+<DocPageLayout
+  title="意图变换 — Prism 文档"
+  description="Prism 如何把用户输入变成结构化意图，再给出专家、模型与计划模式的建议，以及哪些是已实现、哪些仍是设计。"
+  kicker="DOCUMENTATION / INTENT"
+  heading="意图变换"
+  intro="意图变换不是改写用户的话，而是把一句话变成可路由的结构：它属于哪类任务、有多复杂、需要先规划还是直接执行、适合哪个专家和模型。Prism 的输出是建议，最终切换由用户确认。"
+  lang="zh"
+  alternate="/en/docs/intent-routing"
+  active="intent-routing"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/conversations/conversation-modes.md"
+>
+  <section id="pipeline">
+    <h2>从输入到路由</h2>
+    <p>目前有两条独立的路径：前端在发送前给出建议，后端在运行时记录任务画像。两者都基于关键词与结构启发式，不调用额外模型。</p>
+    <CodeBlock lang="text" title="两条路径" code={pipeline} />
+    <ul>
+      <li><strong>前端建议</strong>：输入变化时实时计算意图、复杂度、专家与模型，显示为「智能路由」提示。</li>
+      <li><strong>后端画像</strong>：每轮首次进入工具循环时生成一次，写入 <code>task.intent</code> 事件。</li>
+      <li>两者都不会直接改变模型或权限；切换需要用户点击，或在创建会话时显式选择。</li>
+    </ul>
+  </section>
+
+  <section id="profile">
+    <h2>结构化意图</h2>
+    <p>后端把输入归入五类意图：代码、调研、文档、执行与通用问答，并计算复杂度和分句数。</p>
+    <CodeBlock lang="json" title="文件画像" code={profile} />
+    <ul>
+      <li>意图关键词覆盖中英文，如代码 / 修复 / debug、调研 / search、文档 / report、执行 / deploy。</li>
+      <li>复杂度评分组合了分句数、命中的意图数、输入长度超过 500 字符，以及「架构 / 多步骤 / 迁移」等词。</li>
+      <li>同一意图下，历史上成功使用过的工具会被列为 <code>preferred</code>，失败过的列为 <code>caution</code>，作为工具选择的提示。</li>
+      <li>画像只写一次，后续轮次沿用；用户输入不能借由画像改变工具权限或审批规则。</li>
+    </ul>
+  </section>
+
+  <section id="smart">
+    <h2>智能路由建议</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>输出</th><th>依据</th><th>用户看到什么</th></tr></thead>
+        <tbody>
+          <tr><td>意图标签</td><td>命中的意图类别</td><td>「智能路由 · 简单问答 / 复杂代码」</td></tr>
+          <tr><td>深度</td><td>分句数、意图数、长度、关键词</td><td>简单 / 标准 / 复杂</td></tr>
+          <tr><td>专家 Agent</td><td>名称、描述、技能与工具匹配度</td><td>建议切换到的 Agent</td></tr>
+          <tr><td>模型</td><td>简单 → 轻量模型；复杂 → 推理 / 大型模型</td><td>「建议切换至 …」</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>建议不会自动应用：用户需要点击切换模型、切换 Agent，或先进入计划模式。切换 Agent 会新建一个会话，避免把原会话的历史与当前 Agent 混在一起。</p>
+  </section>
+
+  <section id="modes">
+    <h2>计划到执行</h2>
+    <p>会话模式是另一种「意图落地」：Ask 只问答，Plan 先探索并产出计划，Craft 才执行。区别不在提示词，而在模型能看到哪些工具。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>模式</th><th>工具可见性</th><th>运行行为</th></tr></thead>
+        <tbody>
+          <tr><td><code>craft</code>（默认）</td><td>全部（仍受 policy 约束）</td><td>直接执行</td></tr>
+          <tr><td><code>ask</code></td><td>只读工具</td><td>只读作答，需要变更时提示切换</td></tr>
+          <tr><td><code>plan</code></td><td>只读工具</td><td>探索后产出分步计划并停下</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>计划确认后，前端把会话切到 <code>craft</code>，并把「执行刚才确认的计划」作为下一轮输入；用户仍可编辑执行指令。单轮覆盖不会改写会话的粘性模式。</p>
+  </section>
+
+  <section id="experts">
+    <h2>专家推荐</h2>
+    <p>专家智能层会记录子专家执行的表现，并给出评分卡与推荐；但<strong>自动接管路由尚未实现</strong>。当前调用方仍需显式传 <code>agent_id</code>，推荐不会自动替换专家。</p>
+    <ul>
+      <li>已实现：表现事件持久化、评分卡、按综合表现推荐、失败事件查询。</li>
+      <li>设计中的自动路由：仅在调用方未指定 <code>agent_id</code> 时生效，永不覆盖用户或工作流显式选择；置信度低、能力不匹配或服务不可用时回退默认专家并记录原因。</li>
+      <li>审查专家必须与执行专家不同；路由决策需要可解释、可审计、可关闭。</li>
+    </ul>
+  </section>
+
+  <section id="boundaries">
+    <h2>边界</h2>
+    <ul>
+      <li>意图识别是关键词与结构启发式，不是语义分类模型，可能误判长文本、跨领域任务或反讽表达。</li>
+      <li>建议不会自动切换模型或 Agent；用户显式选择优先。</li>
+      <li>模式只影响模型看得到什么工具，不改变 policy、审计、租户隔离或审批。</li>
+      <li>专家自动路由、领域匹配、严格产物验证和用户反馈学习仍是后续工作。</li>
+      <li>分阶段模型路由是另一套配置，不要把诊断性的意图标签当作计费或权限依据。</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>「意图变换」不是权限边界。模型理解错意图时，真正兜底的是策略、审批与数据分级，而不是分类结果。</p>
+    </div>
+    <div class="callout">
+      <Info size={18} />
+      <p>会话模式见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/conversations/conversation-modes.md">conversation-modes.md</a>；专家智能现状见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/agents/expert-intelligence.md">expert-intelligence.md</a>；分阶段模型路由见 <a href="/docs/model-switching">动态模型切换</a>。</p>
+    </div>
+  </section>
+</DocPageLayout>

@@ -26,6 +26,10 @@ interface Props {
     | 'visibility'
     | 'data-security'
     | 'grounding'
+    | 'gateway'
+    | 'model-switching'
+    | 'intent-routing'
+    | 'sandbox'
     | typeof guides[number]['slug'];
   sections: SectionLink[];
   /** GitHub 上的源文档，作为“权威版本”入口 */
@@ -43,6 +47,10 @@ const gatesHref = `${prefix}/docs/gates`;
 const visibilityHref = `${prefix}/docs/visibility`;
 const dataSecurityHref = `${prefix}/docs/data-security`;
 const groundingHref = `${prefix}/docs/grounding`;
+const gatewayHref = `${prefix}/docs/gateway`;
+const modelSwitchingHref = `${prefix}/docs/model-switching`;
+const intentRoutingHref = `${prefix}/docs/intent-routing`;
+const sandboxHref = `${prefix}/docs/sandbox`;
 
 const labels = en
   ? {
@@ -56,6 +64,11 @@ const labels = en
       visibility: 'Execution visibility',
       dataSecurity: 'Data security',
       grounding: 'Hallucination control',
+      gatewayGroup: 'Gateway & execution',
+      gateway: 'AI gateway',
+      modelSwitching: 'Dynamic model switching',
+      intentRouting: 'Intent transformation',
+      sandbox: 'Sandbox',
       onThisPage: 'On this page',
       reference: 'Reference',
       tools: 'Tool governance',
@@ -76,6 +89,11 @@ const labels = en
       visibility: '执行可视化',
       dataSecurity: '数据安全',
       grounding: '幻觉治理',
+      gatewayGroup: '网关与执行',
+      gateway: 'AI 网关',
+      modelSwitching: '动态模型切换',
+      intentRouting: '意图变换',
+      sandbox: '沙盒',
       onThisPage: '本页',
       reference: '参考',
       tools: '工具治理',
@@ -117,6 +135,12 @@ const labels = en
         <a href={visibilityHref} class:list={[{ 'is-active-page': active === 'visibility' }]}>{labels.visibility}</a>
         <a href={dataSecurityHref} class:list={[{ 'is-active-page': active === 'data-security' }]}>{labels.dataSecurity}</a>
         <a href={groundingHref} class:list={[{ 'is-active-page': active === 'grounding' }]}>{labels.grounding}</a>
+
+        <strong>{labels.gatewayGroup}</strong>
+        <a href={gatewayHref} class:list={[{ 'is-active-page': active === 'gateway' }]}>{labels.gateway}</a>
+        <a href={modelSwitchingHref} class:list={[{ 'is-active-page': active === 'model-switching' }]}>{labels.modelSwitching}</a>
+        <a href={intentRoutingHref} class:list={[{ 'is-active-page': active === 'intent-routing' }]}>{labels.intentRouting}</a>
+        <a href={sandboxHref} class:list={[{ 'is-active-page': active === 'sandbox' }]}>{labels.sandbox}</a>
 
         <strong>{labels.onThisPage}</strong>
         {sections.map((section) => (
