@@ -5,6 +5,7 @@ import {ToolSpanTree} from "./ToolSpanTree";
 import {RunDiagnostics} from "./RunDiagnostics";
 import {ContextInspector} from "./ContextInspector";
 import {MemoryInspector} from "./MemoryInspector";
+import {SkillMcpInspector} from "./SkillMcpInspector";
 
 const pageSize = 25;
 const evidence = new Set([
@@ -94,6 +95,10 @@ export function RunObservability({
               setOpen(false);
             }}
           />
+          <SkillMcpInspector events={events} en={en} jump={(index) => {
+            jump(index);
+            setOpen(false);
+          }} />
           <RunDiagnostics
             events={events}
             en={en}

@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -202,6 +203,22 @@ class ToolCallOutcome:
     error_code: str | None = None
     error_message: str | None = None
     approval_id: str | None = None
+    mcp_service: str | None = None
+    mounted_skills: tuple[str, ...] = ()
+
+
+def _mounted_skill_names(config: dict[str, Any], arguments: dict[str, Any]) -> tuple[str, ...]:
+    """Read only skill names after the executor has resolved its declared mounts."""
+    names: dict[str, None] = {}
+    for item in config.get("inputs") or []:
+        if not isinstance(item, dict) or item.get("source") != "skill":
+            continue
+        value = arguments.get(str(item.get("argument") or ""))
+        if isinstance(value, str):
+            name, separator, _ = value.partition(":")
+            if separator and name.strip():
+                names[name.strip()] = None
+    return tuple(names)
 
 
 def enforce_task_scope(
@@ -611,6 +628,8 @@ class ToolGateway:
                 result=original.result,
                 renderer=_renderer_of(tool),
             )
+        mcp_service = None
+        mounted_skills: tuple[str, ...] = ()
         try:
             if tool.execution_type == "builtin" and tool.name in MEMORY_TOOL_NAMES:
                 result = await run_memory_tool(tool.name, arguments, db=self._db, agent_id=agent_id)
@@ -870,6 +889,10 @@ class ToolGateway:
                 # 所以由网关解析好后传下去（见 services/connectors/instances.py）。
                 # 非连接器工具传 None，执行层的解析路径逐字节不变。
                 mcp_server = None
+                if tool.execution_type == "mcp":
+                    server = (tool.config or {}).get("server")
+                    if isinstance(server, str) and re.fullmatch(r"(?:conn:[\w.-]{1,64}:)?[\w.-]{1,128}", server):
+                        mcp_service = server
                 if tool.execution_type == "mcp" and (tool.config or {}).get("connector_instance_id"):
                     resolved = await resolve_connector_server(
                         self._db,
@@ -903,6 +926,8 @@ class ToolGateway:
                     agent_id=agent_id,
                     mcp_server=mcp_server,
                 )
+                if tool.execution_type == "executor":
+                    mounted_skills = _mounted_skill_names(tool.config or {}, arguments)
         except AppError as exc:
             if tool_name in {SPAWN_TOOL_NAME, SPAWN_BATCH_TOOL_NAME}:
                 logger.warning(
@@ -943,6 +968,7 @@ class ToolGateway:
                 invocation_id=invocation.id,
                 tool_name=tool_name,
                 status=STATUS_FAILED,
+                mcp_service=mcp_service,
                 allowed=True,
                 reason=decision.reason,
                 error_code=exc.code,
@@ -982,6 +1008,8 @@ class ToolGateway:
             reason=decision.reason,
             result=result,
             renderer=_renderer_of(tool) or _renderer_from_result(result),
+            mcp_service=mcp_service,
+            mounted_skills=mounted_skills,
         )
 
     def _denied(

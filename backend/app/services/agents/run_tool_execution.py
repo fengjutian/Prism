@@ -142,6 +142,8 @@ async def run_tool(
         **span,
         duration_ms=duration_ms,
         **({"child_runs": children} if children else {}),
+        **({"mcp_service": outcome.mcp_service} if outcome.mcp_service else {}),
+        **({"mounted_skills": list(outcome.mounted_skills)} if outcome.mounted_skills else {}),
         invocation_id=outcome.invocation_id or None,
         status=outcome.status,
         error_code=outcome.error_code,
