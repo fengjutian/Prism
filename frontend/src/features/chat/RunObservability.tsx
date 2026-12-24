@@ -75,10 +75,14 @@ export function RunObservability({
       {open && (
         <>
           {truncated && <small>{en ? "Loaded records only" : "仅统计已加载的记录"}</small>}
-          <ToolSpanTree events={events} en={en} jump={(index) => {
-            jump(index);
-            setOpen(false);
-          }} />
+          <ToolSpanTree
+            events={events}
+            en={en}
+            jump={(index) => {
+              jump(index);
+              setOpen(false);
+            }}
+          />
           <div style={{display: "flex", flexWrap: "wrap", gap: 6}}>
             {(["all", "errors", "checks"] as const).map((key) => (
               <Button

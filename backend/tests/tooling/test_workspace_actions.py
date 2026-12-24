@@ -294,7 +294,33 @@ def test_diff_counts_changed_pixels(tmp_path):
         return [SimpleNamespace(id="diff")]
 
     store = SimpleNamespace(resolve_input=lambda key: tmp_path / (key + ".png"), persist=persist)
-    assert actions.compare({"before": "a", "after": "b"}, store, "i", "r") == {
-        "artifact_id": "diff",
-        "changed_ratio": 1.0,
-    }
+    result = actions.compare({"before": "a", "after": "b"}, store, "i", "r")
+    assert result["artifact_id"] == "diff" and result["changed_ratio"] == 1.0
+    assert not result["within_tolerance"]
+
+
+def test_visual_tolerance_and_motion_cap(tmp_path, monkeypatch):
+    monkeypatch.setattr(actions.settings, "screenshot_channel_tolerance", 8)
+    monkeypatch.setattr(actions.settings, "screenshot_dynamic_limit", 0.1)
+    monkeypatch.setattr(actions.settings, "screenshot_changed_limit", 0.01)
+    store = SimpleNamespace(
+        resolve_input=lambda key: tmp_path / key, persist=lambda **kw: [SimpleNamespace(id="diff")]
+    )
+    args = {"before": "a.png", "after": "b.png", "baseline_repeat": "c.png"}
+    Image.new("RGB", (10, 10), "black").save(tmp_path / "a.png")
+    after = Image.new("RGB", (10, 10), (8, 8, 8))
+    after.paste("white", (0, 0, 10, 1))
+    after.save(tmp_path / "b.png")
+    repeated = Image.new("RGB", (10, 10), "black")
+    repeated.paste("white", (0, 0, 10, 1))
+    repeated.save(tmp_path / "c.png")
+    result = actions.compare(args, store, "i", "r")
+    assert result["changed_ratio"] == 1 and result["stable_changed_ratio"] == 0
+    assert result["within_tolerance"] and result["dynamic_ratio"] == 0.1
+    after.putpixel((5, 5), (9, 0, 0))
+    after.save(tmp_path / "b.png")
+    assert not actions.compare(args, store, "i", "r")["within_tolerance"]
+    repeated.putpixel((5, 5), (255, 255, 255))
+    repeated.save(tmp_path / "c.png")
+    result = actions.compare(args, store, "i", "r")
+    assert result["excessive_motion"] and not result["within_tolerance"]

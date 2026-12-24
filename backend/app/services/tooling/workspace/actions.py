@@ -201,8 +201,9 @@ TOOLS = {
         ),
     ),
     COMPARE: (
-        "比较两张相同尺寸的 PNG 截图产物，返回像素差异比例和差异图。",
-        schema({"before": STRING, "after": STRING}, ["before", "after"]),
+        "比较同尺寸 PNG 原站与复刻截图。可选 baseline_repeat 为同一原站同一视口稍后再次截图，"
+        "仅用于检测动态像素。返回原始差异图、容差后差异率、动态比例和是否通过。",
+        schema({"before": STRING, "after": STRING, "baseline_repeat": STRING}, ["before", "after"]),
     ),
 }
 
@@ -211,6 +212,9 @@ def register(db, names):
     for name in sorted(names):
         existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
         if existing:
+            if (name == COMPARE and existing.execution_type == "builtin"
+                and existing.input_schema == schema({"before": STRING, "after": STRING}, ["before", "after"])):
+                existing.description, existing.input_schema = TOOLS[COMPARE]
             if (
                 name == START
                 and existing.execution_type == "builtin"
@@ -493,7 +497,12 @@ def compare(arguments, store, invocation_id, run_id):
     ImageChops = _load_imagechops()
 
     images = []
-    for key in ("before", "after"):
+    keys = ["before", "after"]
+    if arguments.get("baseline_repeat"):
+        if arguments["baseline_repeat"] in (arguments["before"], arguments["after"]):
+            raise invalid("动态检测需要独立的原站截图")
+        keys.append("baseline_repeat")
+    for key in keys:
         path = store.resolve_input(arguments[key])
         if path is None:
             raise invalid("截图产物不可访问")
@@ -501,11 +510,27 @@ def compare(arguments, store, invocation_id, run_id):
             if image.width * image.height > 12_000_000:
                 raise invalid("截图过大")
             images.append(image.convert("RGB"))
-    if images[0].size != images[1].size:
+    if any(image.size != images[0].size for image in images[1:]):
         raise invalid("请使用相同视口尺寸的截图")
-    diff = ImageChops.difference(*images)
-    red, green, blue = diff.split()
-    unchanged = ImageChops.lighter(ImageChops.lighter(red, green), blue).histogram()[0]
+
+    def peak(image):
+        red, green, blue = image.split()
+        return ImageChops.lighter(ImageChops.lighter(red, green), blue)
+
+    diff = ImageChops.difference(images[0], images[1])
+    pixels = diff.width * diff.height
+    delta = peak(diff)
+    changed = pixels - delta.histogram()[0]
+    tolerance = settings.screenshot_channel_tolerance
+    dynamic = 0
+    if len(images) == 3:
+        motion = peak(ImageChops.difference(images[0], images[2]))
+        mask = motion.point([255 if value > tolerance else 0 for value in range(256)])
+        dynamic = mask.histogram()[255]
+        delta.paste(0, mask=mask)
+    stable = pixels - dynamic
+    ratio = sum(delta.histogram()[tolerance + 1 :]) / stable if stable else 1.0
+    excessive = dynamic / pixels > settings.screenshot_dynamic_limit
     with tempfile.TemporaryDirectory() as temp:
         path = Path(temp) / "difference.png"
         diff.save(path)
@@ -522,4 +547,14 @@ def compare(arguments, store, invocation_id, run_id):
         )
         if not rows:
             raise invalid("差异图未能保存")
-        return {"artifact_id": rows[0].id, "changed_ratio": 1 - unchanged / (diff.width * diff.height)}
+        return {
+            "artifact_id": rows[0].id,
+            "changed_ratio": changed / pixels,
+            "stable_changed_ratio": ratio,
+            "dynamic_ratio": dynamic / pixels,
+            "channel_tolerance": tolerance,
+            "changed_limit": settings.screenshot_changed_limit,
+            "dynamic_limit": settings.screenshot_dynamic_limit,
+            "excessive_motion": excessive,
+            "within_tolerance": not excessive and ratio <= settings.screenshot_changed_limit,
+        }

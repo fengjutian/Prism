@@ -135,7 +135,16 @@ def guidance(state, ctx, names):
         )
         d["checked_goal"] = d["goal"]
         d["requested_checks"] = requested_checks(d["goal"]) if d["requested"] else []
-        for key in ("receipts", "completion", "visual_difference"):
+        for key in (
+            "receipts",
+            "completion",
+            "visual_difference",
+            "failure_streak",
+            "review_records",
+            "review_retry",
+            "coverage",
+            "extra_turns",
+        ):
             d.pop(key, None)
         d.pop("site_runtime", None)
         d.pop("site_comparison", None)
@@ -217,10 +226,27 @@ def record(ctx, call, outcome, bad, recorder):
         elif call.name == "browser.compare_screenshots":
             ratio = result.get("changed_ratio")
             valid = not bad and type(ratio) in (float, int) and 0 <= ratio <= 1
-            receipts["visual"] = {**receipt, "changed_ratio": ratio if valid else None}
-            d["visual_difference"] = valid and ratio > 0
-            d["site_comparison"] = valid and ratio == 0
+            receipts["visual"] = {
+                **receipt,
+                "changed_ratio": ratio if valid else None,
+                **{
+                    key: result[key]
+                    for key in (
+                        "stable_changed_ratio",
+                        "dynamic_ratio",
+                        "within_tolerance",
+                        "excessive_motion",
+                        "changed_limit",
+                        "channel_tolerance",
+                        "dynamic_limit",
+                    )
+                    if key in result
+                },
+            }
+            d["site_comparison"] = valid and result.get("within_tolerance", ratio == 0) is True
+            d["visual_difference"] = valid and not d["site_comparison"]
     observe_audit(d, call, result, bad, recorder, ctx.turn)
+    d["failure_streak"] = d.get("failure_streak", 0) + 1 if bad else 0
     if bad:
         d["failures"][call.name] = diagnosis(outcome.error_code or "check_failed")
     else:

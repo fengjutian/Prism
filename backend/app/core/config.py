@@ -92,6 +92,12 @@ class Settings(BaseSettings):
     model_api_key: str = ""
     # 创建 Agent 时未显式指定 model 的默认模型（原先该配置从未被使用）。
     model_name: str = "gpt-4o-mini"
+    # Tenant -> base model -> phase -> exact registered model alias.
+    execution_model_routes: dict[str, dict[str, dict[str, str]]] = Field(default_factory=dict)
+    auto_acceptance: bool = True
+    screenshot_channel_tolerance: int = Field(default=8, ge=0, le=32)
+    screenshot_changed_limit: float = Field(default=0.01, ge=0, le=0.1)
+    screenshot_dynamic_limit: float = Field(default=0.1, ge=0, le=0.2)
     model_capabilities: dict[str, ModelCapabilities] = Field(default_factory=dict)
 
     # 单次请求可装入上下文的字符预算，超出则丢弃最旧的历史消息。

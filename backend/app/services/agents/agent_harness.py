@@ -63,6 +63,7 @@ from app.services.agents.chat_control import WorkCheck, accept_steering, pending
 from app.services.agents.chat_limits import ceiling, private_turn, unavailable
 from app.services.agents.continuation import check_draft, plan_for_run, shrink
 from app.services.agents.delivery_checks import complete_plan, delivery_report, needs_repair, next_check
+from app.services.agents.execution_policy import complex_request, select_model
 from app.services.agents.feature_audit import next_flow, repair_arguments
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.project_watch import explore
@@ -177,15 +178,19 @@ class _ModelPort:
         )
         reply = ModelReply()
         reviewer = reviewer_for(state.agent.id)
-        independent = (
-            bool((getattr(state.run, "chat_controls", None) or {}).get("independent_review")) and not reviewer
+        delivery = self._ctx.data["delivery"]
+        explicit = bool((getattr(state.run, "chat_controls", None) or {}).get("independent_review"))
+        delivery["auto_review"] = bool(
+            not reviewer and not explicit and not state.run.parent_run_id
+            and delivery.get("actionable") and not delivery.get("restricted")
+            and complex_request(delivery.get("goal") or state.user_message.content)
         )
+        independent = (explicit or delivery["auto_review"]) and not reviewer
         if independent:
             messages = await plan_for_run(self._gateway, state, self._ctx, messages)
         fallback = plan.phase == "fallback"
         criteria = criteria_count(self._ctx.data["delivery"].get("goal") or state.user_message.content)
         review = bool(self._ctx.data.get("replan") or self._ctx.data.get("unverified"))
-        delivery = self._ctx.data["delivery"]
         review = review or bool((delivery["script"] or delivery["requested"]) and delivery["writes"])
         buffer_output = (
             # Only the coordinator applies the final evidence check below.
@@ -204,10 +209,11 @@ class _ModelPort:
         )
         buffered: list[str] = []
         buffered_reasoning: list[str] = []
-        with span("model.request", iteration=turn, model=state.agent.model, streaming=True) as model_span:
+        execution_model = select_model(state, delivery, "execution")
+        with span("model.request", iteration=turn, model=execution_model, streaming=True) as model_span:
             events = retry_stream(
                 lambda: self._gateway.stream(
-                    model=state.agent.model,
+                    model=execution_model,
                     messages=messages,
                     tools=tools,
                     **(
@@ -221,7 +227,7 @@ class _ModelPort:
                 notify_retry=True,
                 overflow=lambda: shrink(messages, state.recorder, turn),
                 extend=lambda prefix: self._gateway.stream(
-                    model=state.agent.model,
+                    model=execution_model,
                     messages=[
                         *messages,
                         {"role": "assistant", "content": prefix},
@@ -232,7 +238,7 @@ class _ModelPort:
                 resume=None
                 if buffer_output
                 else lambda prefix: self._gateway.stream(
-                    model=state.agent.model,
+                    model=execution_model,
                     messages=[
                         *messages,
                         {"role": "assistant", "content": prefix},
@@ -689,6 +695,12 @@ class _Hooks(Hooks):
         message = moderated_tool_result_message(
             self._db, app_call, outcome.data["raw"], outcome.data.get("offloaded")
         )
+        delivery = self._ctx.data.get("delivery", {})
+        if delivery.get("criteria"):
+            records = delivery.setdefault("review_records", [])
+            records.append({"tool": call.name, "call_id": call.id, "turn": self._ctx.turn,
+                            "result": str(message["content"])[:800]})
+            del records[:-12]
         if reviewer_for(self._state.agent.id):
             collect_receipt(self._state, outcome.data["raw"], message["content"])
         snapshot(self._state, self._ctx, message)
@@ -772,6 +784,7 @@ class _Hooks(Hooks):
         # `_finish` 已经提交；缓存写失败不该影响这次已经成功的运行。
         if (
             not ctx.data.get("steered")
+            and not ctx.data.get("delivery", {}).get("auto_review")
             and not (getattr(self._state.run,"chat_controls",None) or {}).get("independent_review")
             and not (getattr(self._state.run,"chat_controls",None) or {}).get("project_mode")
             and not (getattr(self._state.run, "chat_controls", None) or {}).get("temporary")
@@ -856,6 +869,8 @@ class HarnessRun:
         )
 
     def _cache_hit(self):
+        if complex_request(self._state.user_message.content):
+            return None
         if (getattr(self._state.run, "chat_controls", None) or {}).get("project_mode"):
             return None
         if private_turn(self._state.run) or (getattr(self._state.run, "chat_controls", None) or {}).get(
