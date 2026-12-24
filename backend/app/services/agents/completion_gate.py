@@ -1,11 +1,43 @@
 """Serializable pre-delivery decisions. Never store prompts, arguments or tool output in events."""
 
+import re
+
 MAX_SUPPLEMENTS = 3
 TEST_TOOLS = {"workspace.run_script", "workspace.managed_run", "shell.exec"}
 WRITE_TOOLS = {
-    "local_directory.modify", "local_directory.create", "local_directory.edit", "local_directory.move",
-    "workspace.managed_write", "workspace.managed_edit",
+    "local_directory.modify",
+    "local_directory.create",
+    "local_directory.edit",
+    "local_directory.move",
+    "workspace.managed_write",
+    "workspace.managed_edit",
 }
+
+
+def requested_checks(text):
+    names = []
+    if re.search(r"运行测试|跑测试|执行测试|run (?:the )?tests\b", text, re.I):
+        names.append("tests")
+    if "运行构建" in text:
+        names.append("build")
+    return names
+
+
+def executed_check(call):
+    args = getattr(call, "arguments", {})
+    if call.name == "shell.exec":
+        command = str(args.get("command", "")).strip()
+        if re.search(r"[;&|>\x60\n]", command):
+            return None
+        if re.match(r"^(?:python[3]? -m )?(?:pytest|unittest)\b|^(?:npx )?(?:jest|vitest)\b", command):
+            return "tests"
+        match = re.match(r"^(?:npm|pnpm|yarn|bun|cargo|go|dotnet)(?: run)? (\S+)", command)
+        script = match[1] if match else ""
+    else:
+        script = str(args.get("script", ""))
+    if re.match(r"^(?:test|pytest|vitest|jest)(?:$|:)", script):
+        return "tests"
+    return "build" if re.match(r"^build(?:$|:)", script) else None
 
 
 def completion_state(d, pending):
@@ -16,28 +48,40 @@ def completion_state(d, pending):
 
     def check(key, passed, tools, instruction, count=1):
         evidence = receipts.get(key)
-        criteria.append({
-            "name": key,
-            "status": "verified" if passed else "pending",
-            "remaining": 0 if passed else count,
-            "evidence": [evidence] if evidence else [],
-        })
+        criteria.append(
+            {
+                "name": key,
+                "status": "verified" if passed else "pending",
+                "remaining": 0 if passed else count,
+                "evidence": [evidence] if evidence else [],
+            }
+        )
         if not passed and available.intersection(tools):
             steps.append(instruction)
 
     if d.get("replica"):
         wrote = d["writes"] > d.get("goal_writes", 0)
         check("files", wrote, WRITE_TOOLS, "在授权工作区交付网站文件")
-        check("runtime", wrote and d.get("site_runtime"), {"workspace.smoke_test"} if wrote else (),
-              "运行 workspace.smoke_test 验证页面")
+        check(
+            "runtime",
+            wrote and d.get("site_runtime"),
+            {"workspace.smoke_test"} if wrote else (),
+            "运行 workspace.smoke_test 验证页面",
+        )
         compare = {"workspace.compare_layout", "browser.compare_screenshots"} if wrote else set()
         if d.get("visual_difference"):
             compare.discard("browser.compare_screenshots")
             compare.update(WRITE_TOOLS)
-        check("visual", wrote and d.get("site_comparison"), compare,
-              "核对原站与本地截图差异，修复后重新验证" if d.get("visual_difference") else "对比原站与本地页面")
+        check(
+            "visual",
+            wrote and d.get("site_comparison"),
+            compare,
+            "核对原站与本地截图差异，修复后重新验证" if d.get("visual_difference") else "对比原站与本地页面",
+        )
     if d.get("requested"):
-        check("tests", d.get("test_evidence"), TEST_TOOLS, "执行用户要求的测试或构建并提供结果")
+        for name in d.get("requested_checks") or ["tests"]:
+            passed = receipts.get(name, {}).get("passed", d.get("test_evidence"))
+            check(name, passed, TEST_TOOLS, "运行项目测试" if name == "tests" else "运行项目构建")
     if pending:
         check("todos", False, available, "复查并处理未完成的待办", pending)
 
@@ -61,7 +105,13 @@ def completion_state(d, pending):
         elif remaining >= previous.get("remaining", remaining + 1):
             blockers.append("no_progress")
     return {
-        "status": "blocked" if blockers else "in_progress" if remaining else "verified" if criteria else "unconfirmed",
+        "status": "blocked"
+        if blockers
+        else "in_progress"
+        if remaining
+        else "verified"
+        if criteria
+        else "unconfirmed",
         "acceptance_criteria": criteria,
         "remaining": remaining,
         "blockers": blockers,

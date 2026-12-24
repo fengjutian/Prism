@@ -151,7 +151,9 @@ def replica_gaps(d):
         gaps.append("在授权工作区交付网站文件")
     if not d.get("site_runtime"):
         gaps.append("在本地预览中运行 workspace.smoke_test 验证页面")
-    if not d.get("site_comparison"):
+    if d.get("visual_difference"):
+        gaps.append("截图存在像素差异，请核对差异区域，修复后重新验证")
+    elif not d.get("site_comparison"):
         gaps.append("用 workspace.compare_layout 或 browser.compare_screenshots 对比原站与本地页面并说明差异")
     return gaps
 
@@ -181,7 +183,9 @@ def evidence_notice(text, d, work, data):
         gaps.append(f"有 {len(d['children'])} 个子任务执行失败。")
     if data.get("unverified"):
         gaps.append("部分交付文件尚未通过验证。")
-    if re.search(r"测试|构建|编译|tests? passed", text, re.I) and not (
+    if d.get("requested") and not d.get("test_evidence"):
+        gaps.append("缺少用户要求的测试或构建结果。")
+    elif re.search(r"测试|构建|编译|tests? passed", text, re.I) and not (
         d.get("test_evidence") or d.get("result") == "passed"
     ):
         gaps.append("缺少可确认测试、构建或编译通过的执行结果。")
@@ -203,6 +207,7 @@ def unsupported(text, d, work, data):
         return False
     if (
         replica_gaps(d)
+        or (d.get("requested") and not d.get("test_evidence"))
         or d.get("failed_command")
         or (d.get("flow") and not d.get("flow_passed"))
         or d.get("visual")

@@ -3,7 +3,13 @@
 import re
 from uuid import uuid4
 
-from app.services.agents.completion_gate import TEST_TOOLS, WRITE_TOOLS, completion_state
+from app.services.agents.completion_gate import (
+    TEST_TOOLS,
+    WRITE_TOOLS,
+    completion_state,
+    executed_check,
+    requested_checks,
+)
 from app.services.agents.feature_audit import findings, observe_audit
 from app.services.agents.project_watch import project_terms, suggestions, track_project
 from app.services.agents.work_handoff import observe_result, replica_gaps
@@ -53,7 +59,7 @@ def goal_checks(text, restricted, child):
     requested = bool(
         actionable
         and not re.search(r"不(?:要|用|需|必|能)?(?:运行|跑|执行)|无需(?:运行|跑|执行)", text)
-        and re.search(r"运行测试|跑测试|执行测试|运行构建|run (?:the )?tests\b", text, re.I)
+        and requested_checks(text)
     )
     return replica, requested, actionable
 
@@ -98,6 +104,7 @@ def initialize(state, ctx, names):
         "repairs": 0,
         "writes": 0,
         "requested": requested,
+        "requested_checks": requested_checks(text) if requested else [],
         "actionable": actionable,
         "available_tools": sorted(names),
     }
@@ -110,7 +117,7 @@ def initialize(state, ctx, names):
             "task.preflight",
             iteration=ctx.turn,
             read=bool({"local_directory.read", "workspace.managed_read"}.intersection(names)),
-            write=bool((WRITE_TOOLS).intersection(names)),
+            write=bool(WRITE_TOOLS.intersection(names)),
             script=script,
             script_available=data["delivery"]["tool"] in names,
             file_count=len(files),
@@ -127,6 +134,7 @@ def guidance(state, ctx, names):
             d["goal"], d["restricted"], getattr(state.run, "parent_run_id", None)
         )
         d["checked_goal"] = d["goal"]
+        d["requested_checks"] = requested_checks(d["goal"]) if d["requested"] else []
         for key in ("receipts", "completion", "visual_difference"):
             d.pop(key, None)
         d.pop("site_runtime", None)
@@ -234,12 +242,11 @@ def record(ctx, call, outcome, bad, recorder):
         d["dirty"] = True
         if d["restricted"]:
             recorder.event("task.drift", iteration=ctx.turn, reason="write_despite_restriction")
-    if call.name in TEST_TOOLS:
-        args = getattr(call, "arguments", {})
-        command = args.get("command" if call.name == "shell.exec" else "script", "")
-        if re.search(r"\b(?:pytest|test|check|build|vitest|jest)\b", str(command)):
-            receipts["tests"] = receipt
-            d["test_evidence"] = not bad and result.get("exit_code") == 0 and result.get("status", "succeeded") == "succeeded"
+    if call.name in TEST_TOOLS and (kind := executed_check(call)):
+        passed = not bad and result.get("exit_code") == 0 and result.get("status", "succeeded") == "succeeded"
+        receipts[kind] = {**receipt, "passed": passed}
+        required = d.get("requested_checks") or (["tests"] if d.get("requested") else [kind])
+        d["test_evidence"] = all(receipts.get(key, {}).get("passed") for key in required)
     if (
         call.name == MANAGED
         and not d["script"]
@@ -300,8 +307,12 @@ def complete_plan(ctx, state, work):
         state.recorder.event("task.completion_gate", iteration=ctx.turn, **gate)
     if not gate["can_continue"]:
         if gate["blockers"] in (["limit"], ["no_progress"]):
-            state.recorder.event("task.supplement_stopped", iteration=ctx.turn,
-                                 remaining=gate["remaining"], reason=gate["blockers"][0])
+            state.recorder.event(
+                "task.supplement_stopped",
+                iteration=ctx.turn,
+                remaining=gate["remaining"],
+                reason=gate["blockers"][0],
+            )
         return False
     attempt = gate["attempt"] + 1
     d.update(supplemented={"attempt": attempt, "remaining": gate["remaining"]}, gaps=gate["steps"])
@@ -347,7 +358,12 @@ def delivery_report(ctx, state, work):
     if d.get("unsupported") or d.get("failed_command") or d.get("visual") or d.get("children"):
         reasons.append("evidence_gap")
     gate = completion_state(d, work.open_steps if work else 0)
-    evidence = bool(d.get("test_evidence") or d["result"] == "passed" or ctx.data.get("validation_passed") or ctx.data.get("verified_files"))
+    evidence = bool(
+        d.get("test_evidence")
+        or d["result"] == "passed"
+        or ctx.data.get("validation_passed")
+        or ctx.data.get("verified_files")
+    )
     state.recorder.event(
         "task.delivery",
         status="incomplete" if reasons else "verified" if evidence else "unconfirmed",

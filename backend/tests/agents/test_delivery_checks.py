@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace as Obj
 
 import pytest
@@ -22,6 +23,70 @@ def replica():
         recorder=Obj(event=lambda name, **kw: events.append((name, kw))),
     )
     return state, Obj(data={}, turn=1), Obj(open_steps=0, outstanding=False, failed_checks=[]), events
+
+
+def test_structured_gate_tracks_current_receipts_and_visual_difference(replica):
+    state, ctx, work, events = replica
+    names = ["local_directory.create", "workspace.smoke_test", "browser.compare_screenshots"]
+    checks.guidance(state, ctx, names)
+    d = ctx.data["delivery"]
+    for name, result in zip(names, [{}, {"ok": True}, {"changed_ratio": 0.8}], strict=True):
+        call = Obj(id="id-" + name, name=name, arguments={"private": "not_in_event"})
+        checks.record(ctx, call, Obj(result=result), False, state.recorder)
+    assert checks.complete_plan(ctx, state, work)
+    gate = d["completion"]
+    assert gate["status"] == "in_progress" and gate["remaining"] == 1
+    assert [item["status"] for item in gate["acceptance_criteria"]] == ["verified", "verified", "pending"]
+    receipt = gate["acceptance_criteria"][-1]["evidence"][0]
+    assert receipt["call_id"] == "id-browser.compare_screenshots" and receipt["changed_ratio"] == 0.8
+    assert "not_in_event" not in json.dumps(gate)
+    assert unsupported("已完成复刻", d, work, ctx.data)
+    checks.delivery_report(ctx, state, work)
+    assert events[-1][1]["status"] == "incomplete"
+    checks.record(ctx, Obj(name=names[0], id="rewrite"), Obj(result={}), False, state.recorder)
+    assert "completion" not in d
+    assert list(d["receipts"]) == ["files"]
+    assert not checks.complete_plan(ctx, state, work)
+    assert d["completion"]["blockers"] == ["no_progress"]
+
+
+def test_smoke_does_not_prove_project_tests_and_receipts_survive_serialization(replica):
+    state, ctx, work, events = replica
+    state.user_message.content = "运行测试"
+    checks.guidance(state, ctx, ["shell.exec", "workspace.smoke_test"])
+    checks.record(ctx, Obj(name="workspace.smoke_test"), Obj(result={"ok": True}), False, state.recorder)
+    assert checks.complete_plan(ctx, state, work)
+    assert unsupported("已完成", ctx.data["delivery"], work, ctx.data)
+    ctx.data["delivery"] = json.loads(json.dumps(ctx.data["delivery"]))
+    call = Obj(name="shell.exec", id="run-test", arguments={"command": "pytest"})
+    checks.record(ctx, call, Obj(result={"exit_code": 0}), False, state.recorder)
+    assert not checks.complete_plan(ctx, state, work)
+    checks.delivery_report(ctx, state, work)
+    assert events[-1][1]["status"] == "verified"
+    assert events[-1][1]["acceptance_criteria"][0]["evidence"][0]["call_id"] == "run-test"
+
+
+@pytest.mark.parametrize("reason", ["authorization", "budget"])
+def test_completion_blocker_cannot_be_bypassed_with_another_tool(replica, reason):
+    state, ctx, work, _ = replica
+    checks.guidance(state, ctx, ["local_directory.create", "local_directory.edit"])
+    d = ctx.data["delivery"]
+    d["failures"]["local_directory.edit"] = reason
+    assert not checks.complete_plan(ctx, state, work)
+    assert d["completion"]["blockers"] == [reason]
+    assert not d["completion"]["steps"]
+
+
+def test_build_and_tests_need_separate_evidence(replica):
+    state, ctx, work, _ = replica
+    state.user_message.content = "请运行构建并运行测试"
+    checks.guidance(state, ctx, ["shell.exec"])
+    d = ctx.data["delivery"]
+    for command in ["echo pytest", "npm run build", "npm test"]:
+        call = Obj(name="shell.exec", id="example", arguments={"command": command})
+        checks.record(ctx, call, Obj(result={"exit_code": 0}), False, state.recorder)
+        assert checks.complete_plan(ctx, state, work) == (command != "npm test")
+        assert d["completion"]["remaining"] == {"echo pytest": 2, "npm run build": 1, "npm test": 0}[command]
 
 
 def test_replica_corrects_once_and_invalidates_old_evidence(replica):
