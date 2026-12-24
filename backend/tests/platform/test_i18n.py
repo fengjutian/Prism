@@ -130,6 +130,19 @@ def test_translate_returns_the_original_when_the_key_is_missing(i18n_enabled):
     assert translate(unknown, "en") != ""
 
 
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("OAuth state 已过期，请重新登录", "OAuth state expired. Sign in again."),
+        ("模型服务返回错误状态 503", "Model service returned error status 503"),
+        ("report.pdf 大小不符（期望 120，实际 30）", "Size mismatch for report.pdf (expected 120, got 30)"),
+    ],
+)
+def test_english_service_messages(i18n_enabled, message: str, expected: str):
+    assert translate(message, "en") == expected
+    assert translate(message, "zh") == message
+
+
 def test_translate_never_raises_on_junk_input(i18n_enabled):
     for value in (None, "", 0, [], {}):
         assert translate(value, "en") == value  # type: ignore[arg-type]
@@ -504,7 +517,7 @@ def test_table_covers_the_majority_of_the_backend_copy():
         added = missing - (_scan_backend_copy(root) - previous.keys())
         assert not added, f"Missing English translations: {sorted(added)}"
     else:
-        assert len(missing) <= 870, f"Missing English translations: {len(missing)}"
+        assert len(missing) <= 685, f"Missing English translations: {len(missing)}"
 
 
 def test_table_values_are_english_and_not_empty():
