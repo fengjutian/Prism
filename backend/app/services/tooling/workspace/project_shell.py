@@ -11,6 +11,7 @@ import shutil
 import stat
 import sys
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -70,7 +71,7 @@ LOCKS = {
     "bun.lockb": "bun",
     "package-lock.json": "npm",
 }
-PARAMS = {
+PARAMS: dict[str, dict[str, Any]] = {
     "shell.which": {"program": {"type": "string", "enum": list(PROGRAMS)}},
     "shell.dev.start": {"port": {"type": "integer", "minimum": 1, "maximum": 65535}},
     "shell.dev.stop": {"service_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"}},
@@ -226,7 +227,7 @@ def detect(grant: str) -> dict:
         "index.html": "static",
     }
     kinds = sorted({kind for path, kind in markers.items() if _regular(root / path)})
-    result = {"projects": kinds}
+    result: dict[str, Any] = {"projects": kinds}
     if "node" in kinds:
         data, _ = _package(grant)
         result["manager"] = _manager(root, data)

@@ -107,7 +107,7 @@ def retrieve_block(
         eligible = [item for item in candidates if item.id not in excluded]
         items = eligible[:limit]
         manual = _manual_text(policy)
-        trace = {
+        trace: dict[str, int | bool | str] = {
             "candidates": len(candidates),
             "excluded": len(candidates) - len(eligible),
             "limited": len(eligible) - len(items),

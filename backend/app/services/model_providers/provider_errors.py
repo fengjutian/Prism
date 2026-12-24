@@ -53,10 +53,14 @@ def check_response_error(payload: object) -> None:
 def provider_error(source: object, fallback: str, details: dict[str, Any]) -> AppError:
     # Never store free-form text, arbitrary codes, headers or echoed request data.
     if isinstance(source, bytes):
+        # 用独立变量承接解析结果：解析失败时 source 仍然是原始 bytes，
+        # 下面才能安全地截断解码（直接回写 source 会把「原始字节」丢掉）。
+        decoded: object
         try:
-            source = json.loads(source[:16384])
+            decoded = json.loads(source[:16384])
         except (ValueError, RecursionError):
-            source = source[:4096].decode("utf-8", "replace")
+            decoded = source[:4096].decode("utf-8", "replace")
+        source = decoded
     if isinstance(source, dict):
         source = source.get("error") or source.get("base_resp") or source
     fields = source if isinstance(source, dict) else {"message": source}

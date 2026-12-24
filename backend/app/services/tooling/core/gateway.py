@@ -423,6 +423,7 @@ class ToolGateway:
                     actor = self._db.get(Agent, agent_id)
                     if (
                         not actor
+                        or active is None
                         or active.agent_id != agent_id
                         or active.conversation_id != conversation_id
                         or not managed.workspace_tools(tool_name, session, active, actor)
@@ -459,15 +460,15 @@ class ToolGateway:
                         status_code=403,
                     )
                 for required in project_shell.dependencies(tool_name, arguments):
-                    original = registry.get_enabled(required)
-                    access = PolicyEngine(self._db).evaluate_tool(agent_id=agent_id, tool=original)
+                    required_tool = registry.get_enabled(required)
+                    access = PolicyEngine(self._db).evaluate_tool(agent_id=agent_id, tool=required_tool)
                     actor = self._db.get(Agent, agent_id) if agent_id else None
                     enforce_task_scope(self._db, run_id, required, {}, agent_id, conversation_id)
                     if (
                         not actor
                         or not access.allowed
                         or access.approval_flow_id
-                        or original.approval_flow_id
+                        or required_tool.approval_flow_id
                         or (actor.tool_names and required not in actor.tool_names)
                         or (offered_tools is not None and required not in offered_tools)
                     ):

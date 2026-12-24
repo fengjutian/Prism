@@ -27,7 +27,7 @@ from app.services.model_providers.model_connection import (
     require_vision_model,
 )
 from app.services.model_providers.protocol_adapter import OPENAI_COMPATIBLE_ADAPTER, ModelProtocolAdapter
-from app.services.model_providers.provider_errors import check_response_error, provider_error
+from app.services.model_providers.provider_errors import RetryWait, check_response_error, provider_error
 
 _load_ollama_provider = partial(import_module, "app.services.model_providers.ollama_provider")
 
@@ -226,8 +226,14 @@ class ModelProvider(ABC):
         model: str,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
-    ) -> AsyncIterator[StreamEvent]:
-        """产出增量文本，最后产出一个 StreamDone。"""
+    ) -> AsyncIterator[StreamEvent | RetryWait]:
+        """产出增量文本，最后产出一个 StreamDone。
+
+        返回类型里带 `RetryWait`：**网关**（Gateway）在上游限流/繁忙时会先吐一条
+        「等一会儿再试」的提示再重试，调用方据此决定是把提示透传给用户还是自己等。
+        裸 provider 自己不会产生它——联合类型只是把这条约定写进契约，
+        让 Gateway 这个子类在 LSP 上真的是基类的子类型。
+        """
         raise NotImplementedError
 
     async def generate(
@@ -264,7 +270,9 @@ def _tool_directive(messages: list[dict[str, Any]]) -> tuple[str, dict[str, Any]
         return None
 
     try:
-        arguments = json.loads(raw) if raw.strip() else {}
+        # 只取指令里的第一个 JSON 值：平台可能在用户消息后面追加「复核参考资料」
+        # 等附加材料（continuation.plan_for_run），那不是指令的一部分。
+        arguments = json.JSONDecoder().raw_decode(raw)[0] if raw.strip() else {}
     except json.JSONDecodeError:
         return None
     if not isinstance(arguments, dict):

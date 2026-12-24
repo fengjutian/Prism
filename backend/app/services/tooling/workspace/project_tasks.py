@@ -52,14 +52,14 @@ def manage(owner: str, grant: str, name: str, args: dict, snapshot: dict | None)
             if len(history) >= 10:
                 history.remove(next(item for item in history if item not in running))
             runner = Service(grant, 0, snapshot, timeout_ms=snapshot["timeout_ms"])
-            task = Task(args["task"], runner)
-            history.append(task)
+            created = Task(args["task"], runner)
+            history.append(created)
             _history[owner] = history
-            return task.status()
+            return created.status()
         visible = [item for item in reversed(history) if item.runner.grant == grant]
         if name == "shell.task.list":
             return {"tasks": [item.status() for item in visible]}
-        task = next((item for item in visible if item.runner.id == args["task_id"]), None)
+        task: Task | None = next((item for item in visible if item.runner.id == args["task_id"]), None)
         if not task:
             raise AppError(ErrorCode.POLICY_DENIED, "当前项目没有此后台任务。", status_code=403)
     if name == "shell.task.wait":

@@ -14,6 +14,7 @@ from functools import lru_cache, partial
 from importlib import import_module
 from itertools import islice
 from pathlib import Path, PureWindowsPath
+from typing import Any
 
 from sqlalchemy import Column, LargeBinary, MetaData, String, Table, create_engine, select
 from sqlalchemy.dialects import postgresql, sqlite
@@ -28,6 +29,7 @@ from app.services.agents.team_runtime import restore_project, team_profile
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
 from app.services.governance.policy import PolicyEngine
 from app.services.identity.teams import member_agent_ids
+from app.services.storage.base import StorageBackend
 from app.services.storage.keys import normalize_key
 from app.services.storage.registry import workspace_storage
 from app.services.tooling.builtin import scoped
@@ -64,7 +66,7 @@ _FILES = Table(
 
 
 def ensure_managed_tools(db: Session) -> None:
-    specs = {
+    specs: dict[str, tuple[str, dict[str, Any]]] = {
         LIST: ("列出当前工作区文件", {}),
         READ: ("读取工作区文件，二进制可选 base64", {"path": _FILE}),
         WRITE: (
@@ -128,8 +130,8 @@ def ensure_managed_tools(db: Session) -> None:
     db.flush()
 
 
-def workspace_context(db: Session, run: Run):
-    root = run
+def workspace_context(db: Session, run: Run | None):
+    root: Run | None = run
     chain = set()
     while root and root.parent_run_id:
         if root.id in chain:
@@ -144,7 +146,7 @@ def workspace_context(db: Session, run: Run):
     return root, conversation
 
 
-def managed_scope(db: Session, run_id: str, agent_id: str) -> str:
+def managed_scope(db: Session, run_id: str, agent_id: str | None) -> str:
     run = db.get(Run, run_id) if run_id else None
     if not run or not agent_id or run.agent_id != agent_id:
         raise AppError(ErrorCode.POLICY_DENIED, "工作区需要有效的智能体运行", status_code=403)
@@ -196,6 +198,11 @@ class ManagedWorkspace:
         )
         self.store = None if url else workspace_storage(self.backend)
 
+    def _storage(self) -> StorageBackend:
+        # 没有 engine 时 store 一定存在（见 __init__）；这里只把 Optional 收窄。
+        assert self.store is not None
+        return self.store
+
     def paths(self) -> list[str]:
         if self.engine:
             with self.engine.connect() as conn:
@@ -206,7 +213,7 @@ class ManagedWorkspace:
                     .limit(501)
                 ).all()
         else:
-            keys = self.store.list_keys(self.prefix.rstrip("/"))
+            keys = self._storage().list_keys(self.prefix.rstrip("/"))
         return sorted(k[len(self.prefix) :] for k in keys if k.startswith(self.prefix))
 
     def read(self, path: str) -> bytes:
@@ -215,7 +222,8 @@ class ManagedWorkspace:
             with self.engine.connect() as conn:
                 body = conn.scalar(select(_FILES.c.body).where(_FILES.c.key == key))
         else:
-            body = self.store.read_bytes(key) if self.store.exists(key) else None
+            store = self._storage()
+            body = store.read_bytes(key) if store.exists(key) else None
         if body is None:
             raise AppError(ErrorCode.NOT_FOUND, "托管工作区文件不存在", status_code=404)
         if len(body) > LIMIT:
@@ -233,7 +241,7 @@ class ManagedWorkspace:
             with self.engine.begin() as conn:
                 conn.execute(stmt.on_conflict_do_update(index_elements=["key"], set_={"body": body}))
         else:
-            self.store.write_bytes(key, body)
+            self._storage().write_bytes(key, body)
         return len(body)
 
 
@@ -330,16 +338,18 @@ def workspace_tools(name: str, session: Conversation | None, run: Run, agent: Ag
     )
 
 
-def workspace_driver(db: Session, run_id: str, agent_id: str):
+def workspace_driver(db: Session, run_id: str, agent_id: str | None):
     scope = managed_scope(db, run_id, agent_id)
     _, conversation = workspace_context(db, db.get(Run, run_id))
     grants = conversation.workspace_grants
     if grants is None:
         return scope
     team = db.get(Team, conversation.team_id)
-    if agent_id not in grants or grants != desktop_binding(db, team):
+    if team is None or agent_id not in grants or grants != desktop_binding(db, team):
         raise AppError(ErrorCode.POLICY_DENIED, "工作目录授权或团队编制已变化，请新建协作会话。", status_code=403)
-    return DesktopWorkspace(grants[agent_id], db.get(Agent, agent_id).local_directory_access == "edit")
+    agent = db.get(Agent, agent_id)
+    writable = agent is not None and agent.local_directory_access == "edit"
+    return DesktopWorkspace(grants[agent_id], writable)
 
 
 def workspace_search(workspace, args):

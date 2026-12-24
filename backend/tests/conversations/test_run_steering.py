@@ -50,11 +50,29 @@ def test_change_running_model_goal_and_document(client, conversation, monkeypatc
 
 
 def test_no_unverified_completion(client, conversation, monkeypatch):
+    """模型空口声称「已修复，测试全部通过」：平台不能把它当成交付。
+
+    交付验收门禁（`services/agents/delivery_plan.py` + `agent_harness._finish`）的口径：
+
+    1. 这段声明先被降级成「未能确认任务完成」，原始声明只作为**明确标注未核实**的原文引用；
+    2. 运行以「交付验收未通过」收尾（`delivery_incomplete`），不会以「已完成」收场。
+
+    旧口径（2026-12-24 之前）是「运行成功 + 一句未能确认」；门禁落地后失败态更明确，
+    这里按新口径断言。
+    """
+
     class Provider(ModelProvider):
         async def stream(self, *, model, messages, tools=None):
             yield StreamDone(reply=ModelReply(text="已修复，测试全部通过"))
 
     monkeypatch.setattr(agent_runtime, "get_model_provider", Provider)
     events = stream_events(client, conversation["id"], "修复错误")
-    assert "未能确认" in events[-1]["assistant_message"]["content"]
-    assert "测试全部通过" not in str(events)
+
+    # 1. 没有以「已完成」收尾。
+    assert events[-1]["type"] == "error", events[-1]
+    assert events[-1]["code"] == "delivery_incomplete"
+
+    # 2. 平台明确告诉用户「未能确认」，且这句话排在原始声明之前。
+    text = str(events)
+    assert "未能确认" in text
+    assert text.index("未能确认") < text.index("已修复，测试全部通过")

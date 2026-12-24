@@ -80,7 +80,9 @@ def test_unfinished_plan_gets_one_correction_before_delivery(
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", PlanProvider)
     result = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "执行并核对"})
     assert result.status_code == 200, result.text
-    assert len(calls) == 3
+    # 四轮：①write_todos ②自检纠正一轮 ③交付验收门禁的「补做未完成待办」一轮 ④最终交付。
+    # 旧口径只有三轮：门禁落地后，未完成的待办会先给一次继续的机会（completion_gate）。
+    assert len(calls) == 4
     assert "运行自检" in calls[-1]
     assert "未能确认" in result.text
 

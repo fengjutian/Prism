@@ -82,7 +82,7 @@ def checked_root(grant: str) -> Path:
         while pending:
             path = pending.pop()
             info = path.lstat()
-            if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            if getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
                 raise ValueError
             if stat.S_ISDIR(info.st_mode):
                 if path != root and os.path.ismount(path):

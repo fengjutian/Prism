@@ -204,7 +204,8 @@ async def run_subagent_batch(
             f"子任务数量超过上限 {settings.subagent_batch_max_tasks}",
             status_code=422,
         )
-    policy = arguments.get("_team_policy") if isinstance(arguments.get("_team_policy"), dict) else {}
+    raw_policy = arguments.get("_team_policy")
+    policy: dict[str, Any] = raw_policy if isinstance(raw_policy, dict) else {}
     run_limit = min(
         settings.subagent_batch_total_run_budget,
         int(policy.get("max_runs") or settings.subagent_batch_total_run_budget),
@@ -338,7 +339,7 @@ async def run_subagent_batch(
         item.cancel()
     if pending:
         await asyncio.gather(*pending, return_exceptions=True)
-    results = []
+    results: list[dict[str, Any]] = []
     for index, item in enumerate(scheduled):
         if item in done:
             results.append(item.result())
@@ -346,21 +347,22 @@ async def run_subagent_batch(
             results.append({"index": index, "status": "failed", "error_code": "batch_timeout"})
     total_tokens = 0
     total_cost_micros = 0
-    for index, item in enumerate(results):
-        result = item.get("result") if isinstance(item.get("result"), dict) else {}
+    for index, outcome in enumerate(results):
+        raw_result = outcome.get("result")
+        result: dict[str, Any] = raw_result if isinstance(raw_result, dict) else {}
         run_id = str(result.get("run_id") or "")
         run = db.get(Run, run_id) if run_id else None
         tokens = (run.prompt_tokens or 0) + (run.completion_tokens or 0) if run is not None else 0
         cost = db.scalar(select(RunCost).where(RunCost.run_id == run_id)) if run_id else None
         cost_micros = cost.total_cost_micros if cost is not None else 0
-        item["usage"] = {"tokens": tokens, "cost_micros": cost_micros}
+        outcome["usage"] = {"tokens": tokens, "cost_micros": cost_micros}
         total_tokens += tokens
         total_cost_micros += cost_micros
         token_limit = tasks[index].get("token_budget")
         cost_limit = tasks[index].get("cost_budget_micros")
         if (token_limit and tokens > int(token_limit)) or (cost_limit and cost_micros > int(cost_limit)):
-            item["status"] = "failed"
-            item["error_code"] = "subagent_budget_exceeded"
+            outcome["status"] = "failed"
+            outcome["error_code"] = "subagent_budget_exceeded"
     team_token_limit = policy.get("token_budget")
     team_cost_limit = policy.get("cost_budget_micros")
     budget_exceeded = bool(

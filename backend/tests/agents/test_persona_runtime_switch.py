@@ -92,7 +92,12 @@ def test_persona_does_not_overwrite_the_written_prompt(client, agent, conversati
 
 
 def test_agent_without_persona_is_byte_identical(client, agent, conversation, monkeypatch):
-    """没人设的 Agent：system prompt 与从前逐字节一致。"""
+    """没人设的 Agent：Agent 自己写的提示词逐字节不变，且没有注入人设内容。
+
+    注意：运行时会在 system 提示词后面追加一段「本轮能力指引」
+    （`services/agents/capability_plan.py`，2026-12-22 起），所以这里断言的是
+    **Agent 那部分**逐字节不变，而不是整条 system 消息等于 Agent 的提示词。
+    """
     provider = ScriptedProvider([ModelReply(text="好的")])
     _use(monkeypatch, provider)
     _send(client, conversation)
@@ -100,7 +105,7 @@ def test_agent_without_persona_is_byte_identical(client, agent, conversation, mo
     system_text = _system_text(provider)
     assert "人设：" not in system_text
     assert "行为准则" not in system_text
-    assert system_text == agent["system_prompt"]
+    assert system_text.startswith(agent["system_prompt"])
 
 
 # ---------------------------------------------------------------------------

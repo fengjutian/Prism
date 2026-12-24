@@ -481,6 +481,10 @@ class Gateway(ModelProvider):
         # 这里必须绕开，否则注入的假件会因为没有 stream() 而炸。
         stream_fn = getattr(provider, "stream", None)
         first = asyncio.timeout(FIRST_RESPONSE_SECONDS)
+        # `anext(stream, None)` 用 None 表示「上游这条流已经空了」，所以流与事件的
+        # 类型都要能容纳 None；真正 yield 出去之前会把 None 剔掉。
+        stream: AsyncIterator[StreamEvent | None] | None = None
+        event: StreamEvent | None
         try:
             async with asyncio.timeout(remaining):
                 async with first:
@@ -489,10 +493,12 @@ class Gateway(ModelProvider):
                             model=candidate.upstream_model, messages=messages, tools=tools
                         )
                         event = StreamDone(reply=reply)
-                        stream = None
                     else:
-                        stream = aiter(stream_fn(model=candidate.upstream_model, messages=messages, tools=tools))
-                        event = await anext(stream, None)
+                        upstream: AsyncIterator[StreamEvent | None] = aiter(
+                            stream_fn(model=candidate.upstream_model, messages=messages, tools=tools)
+                        )
+                        stream = upstream
+                        event = await anext(upstream, None)
                 if event is None:
                     return
                 yield event

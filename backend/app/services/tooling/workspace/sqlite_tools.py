@@ -99,12 +99,12 @@ def _inspect(conn: sqlite3.Connection, name: str, args: dict) -> dict:
     if table not in tables:
         raise _invalid()
     if name == "database.indexes":
-        indexes = []
+        indexes: list[dict[str, Any]] = []
         for row in conn.execute(f"PRAGMA main.index_list({_quote(table)})"):
             if len(indexes) == 100:
                 return {"indexes": indexes, "truncated": True}
-            fields = conn.execute(f"PRAGMA main.index_info({_quote(row[1])})").fetchmany(32)
-            indexes.append({"name": row[1], "unique": bool(row[2]), "columns": [f[2] for f in fields]})
+            index_columns = conn.execute(f"PRAGMA main.index_info({_quote(row[1])})").fetchmany(32)
+            indexes.append({"name": row[1], "unique": bool(row[2]), "columns": [f[2] for f in index_columns]})
         return {"indexes": indexes, "truncated": False}
     info = conn.execute(f"PRAGMA main.table_info({_quote(table)})").fetchall()
     if name == "database.schema":
@@ -126,7 +126,7 @@ def _inspect(conn: sqlite3.Connection, name: str, args: dict) -> dict:
         return {"plan": [row[3] for row in conn.execute("EXPLAIN QUERY PLAN " + sql, values)]}
     if name != "database.query":
         raise _invalid()
-    rows = []
+    rows: list[list[Any]] = []
     for row in conn.execute(sql, values):
         if len(rows) == limit:
             return {"columns": columns, "rows": rows, "truncated": True}

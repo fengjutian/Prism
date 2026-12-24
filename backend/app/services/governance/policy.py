@@ -33,9 +33,13 @@ ALLOW = "allow"
 DENY = "deny"
 # 匹配任意工具名的通配规则。
 ANY_TOOL = "*"
-# These browser actions use a managed profile and artifact storage. They
-# still require explicit policy authorization, like other browser tools.
-PREVIEW_CHECKS = {"workspace.preview.start", "workspace.smoke_test", "workspace.compare_layout"}
+# 这些动作会拉起独立浏览器（托管 profile + 产物存储），因此和别的浏览器工具一样
+# 需要显式策略授权。
+#
+# 注意：`workspace.preview.start` **不在**这个集合里——它只是把授权目录里的静态文件
+# 起成一个本地预览服务器，自己不驱动浏览器，权限由「本地目录授权」这条线管
+# （见下面 LOCAL_DIRECTORY_TOOLS 分支）。
+PREVIEW_CHECKS = {"workspace.smoke_test", "workspace.compare_layout"}
 DIRECTORY_RESTRICTED_BUILTINS = (
     DEFAULT_ALLOWED_TOOLS
     # The gateway binds scheduling operations to the calling agent. Writes

@@ -7,6 +7,7 @@ import httpx
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.api.helpers import get_or_404
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.evaluations import EvaluationAlert, EvaluationJob, EvaluationRule, EvaluationSuite, now_utc
@@ -38,7 +39,11 @@ def record_alert(db: Session, job: EvaluationJob, timeout: bool = False):
     rule = find_rule(db, job.suite_id, job.agent_id)
     if not rule or not rule.enabled:
         return
-    total = len(db.get(EvaluationSuite, job.suite_id).content["cases"])
+    # 套件没了就算不出用例总数，阈值无从判定。这是数据不一致，不能默默放过：
+    # 沿用 API 层同一个 get_or_404，缺什么说什么（旧代码在这里抛 AttributeError，
+    # 崩是照崩，只是现在说得清是哪条数据缺失）。
+    suite = get_or_404(db, EvaluationSuite, job.suite_id, "EvaluationSuite")
+    total = len(suite.content["cases"])
     passed = sum(not r["failures"] for r in job.results)
     error = timeout or any("execution" in r["failures"] for r in job.results)
     if not error and passed * 100 >= rule.threshold * total:

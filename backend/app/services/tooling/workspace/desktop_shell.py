@@ -35,8 +35,9 @@ def changed() -> AppError:
 
 
 def binary_path() -> Path:
-    if getattr(sys, "frozen", False) and os.environ.get("OAOS_DESKTOP_MANAGED") == "1":
-        return Path(sys._MEIPASS) / ("prism-shell.exe" if os.name == "nt" else "prism-shell")
+    bundle = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and os.environ.get("OAOS_DESKTOP_MANAGED") == "1" and bundle:
+        return Path(bundle) / ("prism-shell.exe" if os.name == "nt" else "prism-shell")
     return Path(settings.desktop_shell_command)
 
 
@@ -152,7 +153,7 @@ async def run_process(current: dict, command: str, timeout: float) -> dict:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             env=environment(),
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
         )
     except OSError as exc:
         raise unavailable() from exc

@@ -37,6 +37,11 @@ def dispatch_due(now: datetime):
             .execution_options(include_all_tenants=True)
         ).all()
         for plan in plans:
+            schedule = plan.schedule
+            if not schedule:
+                # 没有 cron 表达式就算不出下次执行时间。这条计划直接跳过，
+                # 不能让它把整批 dispatch 掀翻（旧代码会在这里抛 CronError）。
+                continue
             token = set_tenant(plan.tenant_id)
             try:
                 claimed = db.execute(
@@ -47,10 +52,10 @@ def dispatch_due(now: datetime):
                         EvaluationJob.status == "scheduled",
                         EvaluationJob.next_at == plan.next_at,
                     )
-                    .values(next_at=next_run_expression(plan.schedule, now))
+                    .values(next_at=next_run_expression(schedule, now))
                     .execution_options(synchronize_session=False)
                 )
-                if claimed.rowcount != 1:
+                if affected_rows(claimed) != 1:
                     continue
                 active = db.scalar(
                     select(EvaluationJob.id).where(
@@ -149,10 +154,15 @@ async def process_job(job_id: str, tenant: str):
                 )
                 .values(status="running")
             )
-            if changed.rowcount != 1:
+            if affected_rows(changed) != 1:
                 return
             job = db.get(EvaluationJob, job_id)
-            cases = db.get(EvaluationSuite, job.suite_id).content["cases"]
+            if job is None:
+                return
+            suite = db.get(EvaluationSuite, job.suite_id)
+            if suite is None:
+                return
+            cases = suite.content["cases"]
             threshold = job.threshold
             db.commit()
         results = []
@@ -178,10 +188,12 @@ async def process_job(job_id: str, tenant: str):
                     )
                     .values(results=results, status=status)
                 )
-                if changed.rowcount == 1 and status != "running":
-                    record_alert(db, db.get(EvaluationJob, job_id))
+                if affected_rows(changed) == 1 and status != "running":
+                    alert_job = db.get(EvaluationJob, job_id)
+                    if alert_job is not None:
+                        record_alert(db, alert_job)
                 db.commit()
-                if changed.rowcount != 1 or status != "running":
+                if affected_rows(changed) != 1 or status != "running":
                     return
     finally:
         reset_tenant(token)

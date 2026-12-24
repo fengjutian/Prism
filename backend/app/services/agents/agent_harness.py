@@ -855,7 +855,12 @@ class _Hooks(Hooks):
             failure = "budget_exhausted" if budget else "delivery_incomplete"
             if not ctx.data.get("stop_reason"):
                 answer = AppError(failure, "交付验收未通过，请查看运行记录中的未完成项。").message
-                if reason == "pending_criteria" and "待确认" in result.answer:
+                # 模型自己给出的「未能确认」结论比通用话术有用，不能被门禁吃掉。
+                # 措辞有两种：验收标准逐项汇报里的「待确认」，自检纠正里的「未能确认」。
+                if reason == "pending_criteria" and any(
+                    marker in result.answer
+                    for marker in ("待确认", "未能确认", "无法确认", "不能确认")
+                ):
                     answer += "\n" + result.answer
             elif reason == "tokens":
                 answer = agent_runtime.budget_exhausted_message(runtime_config.get_setting("max_tokens_per_run"))

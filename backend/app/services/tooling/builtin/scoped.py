@@ -130,7 +130,8 @@ def operations(agent_id: str | None, name: str) -> dict[str, dict]:
 
 
 def resolve(agent_id: str | None, name: str, args: dict) -> dict:
-    spec = operations(agent_id, name).get(args.get("operation"))
+    operation = args.get("operation")
+    spec = operations(agent_id, name).get(operation) if isinstance(operation, str) else None
     if not spec or set(args) - schema(name)["properties"].keys():
         raise denied()
     if name == EXTERNAL:
@@ -161,7 +162,7 @@ def _file(spec: dict, args: dict) -> dict:
         info = current.lstat()
         if (
             stat.S_ISLNK(info.st_mode)
-            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
             or current.is_mount()
         ):
             raise denied()
@@ -201,12 +202,14 @@ async def _command(spec: dict) -> dict:
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
     )
+    stdout = proc.stdout
+    assert stdout is not None
     output = bytearray()
     try:
         async with asyncio.timeout(110):
-            while chunk := await proc.stdout.read(8192):
+            while chunk := await stdout.read(8192):
                 output.extend(chunk)
                 if len(output) > 65536:
                     raise denied()
