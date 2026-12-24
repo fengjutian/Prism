@@ -296,7 +296,14 @@ export function RunDelivery({
     .filter((c) => !goal || Date.parse(c.started_at) >= Date.parse(goal.created_at))
     .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
   const todos = (lastPlan?.result as {todos?: unknown})?.todos;
-  const steps = Array.isArray(todos) ? todos.filter((s) => typeof s?.content === "string") : [];
+  const occurrences = new Map<string, number>();
+  const steps = (Array.isArray(todos) ? todos : [])
+    .filter((s) => typeof s?.content === "string")
+    .map((step) => {
+      const count = (occurrences.get(step.content) ?? 0) + 1;
+      occurrences.set(step.content, count);
+      return {content: String(step.content), status: String(step.status), key: `${step.content}-${count}`};
+    });
   const completed = steps.filter((s) => s.status === "completed").length;
   const current = steps.find((s) => s.status === "in_progress");
   const recent = events
@@ -354,13 +361,8 @@ export function RunDelivery({
           {current && run.status === "running" && <p>正在处理 · {current.content}</p>}
           <Disclosure>
             <DisclosureSummary>查看待办（剩余 {steps.length - completed} 项）</DisclosureSummary>
-            {steps.map((step, i) => (
-              <p
-                key={
-                  step.id ??
-                  `${step.content}-${steps.slice(0, i).filter((s) => s.content === step.content).length}`
-                }
-              >
+            {steps.map((step) => (
+              <p key={step.key}>
                 {step.status === "completed" ? "已完成" : step.status === "in_progress" ? "已开始" : "待处理"}{" "}
                 · {step.content}
               </p>
