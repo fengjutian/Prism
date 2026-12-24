@@ -1,4 +1,23 @@
 export const english = new Map<string, string>([
+  ["调用 {0} 次 · 失败 {1} 次 · 成功率 {2}%", "{0} calls · {1} failures · {2}% success"],
+  ["平均 {0} ms · P95 {1} ms · {2} 个耗时样本", "Mean {0} ms · P95 {1} ms · {2} timing samples"],
+  ["耗时未记录", "No timing data"],
+  ["技能与 MCP · 加载 {0} 项 · 已观测服务 {1} 个", "Skills & MCP · {0} loaded · {1} services observed"],
+  ["技能提示占用 {0} 字符", "Skill instructions · {0} characters"],
+  ["已加载到系统提示", "Loaded into system prompt"],
+  ["无加载记录", "No loading record"],
+  ["模板挂载 {0} 次，最近一次", "{0} template mounts · latest"],
+  [
+    "加载记录无法证明模型遵循了技能指令。模板挂载单独计数。",
+    "Loading does not confirm that the model followed the instructions. Template mounts are counted separately.",
+  ],
+  ["没有可识别的 MCP 执行记录。", "No identifiable MCP executions."],
+  ["{0} · {1} 次调用", "{0} · {1} calls"],
+  ["未记录错误码", "No error code recorded"],
+  [
+    "仅统计已记录的 MCP 成功和失败结果。耗时包含网关处理。",
+    "Only recorded MCP successes and failures are counted. Timings include gateway processing.",
+  ],
   ["保存并测试连接", "Save and test connection"],
   ["邀请", "Invite"],
   ["专家市场", "Expert marketplace"],

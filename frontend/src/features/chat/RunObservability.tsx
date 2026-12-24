@@ -95,10 +95,14 @@ export function RunObservability({
               setOpen(false);
             }}
           />
-          <SkillMcpInspector events={events} en={en} jump={(index) => {
-            jump(index);
-            setOpen(false);
-          }} />
+          <SkillMcpInspector
+            events={events}
+            en={en}
+            jump={(index) => {
+              jump(index);
+              setOpen(false);
+            }}
+          />
           <RunDiagnostics
             events={events}
             en={en}
