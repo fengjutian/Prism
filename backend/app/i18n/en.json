@@ -1,4 +1,6 @@
 {
+  "模型输出流提前结束": "The model stream ended before the response was complete.",
+  "无法核实上次文件写入结果，请检查目录授权和文件内容。": "Could not verify the previous write. Check directory access and file contents.",
   "43 位；用于回调消息解密。": "43 characters. Used to decrypt callback messages.",
   "Agent 通过 memory_save 写入记忆": "Agent saved a memory using memory_save",
   "Anthropic 只接受 data: 图片或 http(s) 图片地址": "Anthropic only accepts data: images or HTTP(S) image URLs",

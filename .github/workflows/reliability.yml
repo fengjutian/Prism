@@ -6,9 +6,19 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      baseline_run:
+        description: Previous Runtime reliability workflow run ID to compare
+        required: false
+        type: string
   workflow_call:
+    inputs:
+      baseline_run:
+        required: false
+        type: string
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -29,6 +39,8 @@ jobs:
       - name: Recovery fault injection
         run: |
           pytest -q --junitxml=recovery.xml \
+            tests/execution/test_runtime_faults.py \
+            tests/execution/test_compare_reports.py \
             tests/conversations/test_streaming_api.py::test_first_turn_recovery_keeps_draft \
             tests/conversations/test_streaming_api.py::test_partial_batch_recovery \
             tests/conversations/test_streaming_api.py::test_recover_after_completed_batch
@@ -36,6 +48,7 @@ jobs:
         if: success() || failure()
         env:
           DATABASE_URL: sqlite:///./reliability.db
+          WEB_MAINTENANCE_ENABLED: "false"
           MODEL_PROVIDER: mock
           MODEL_API_KEY: ""
           LOCAL_MODEL_CATALOG_PATH: ${{ runner.temp }}/empty-catalog.db
@@ -55,7 +68,7 @@ jobs:
           rows = ET.parse("recovery.xml").findall(".//testcase")
           reports = json.loads(Path("evaluation.json").read_text())
           expected = ["baseline", "tools", "reliability"]
-          valid = len(rows) >= 9 and all(len(row) == 0 for row in rows)
+          valid = len(rows) >= 29 and all(len(row) == 0 for row in rows)
           valid &= [s["suite"] for s in reports] == expected
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print(f"Recovery: {len(rows)} cases", file=summary)
@@ -75,6 +88,26 @@ jobs:
           if not valid:
               raise SystemExit("Incomplete or failing reliability reports")
           PY
+      - name: Download reference report
+        if: ${{ !cancelled() && inputs.baseline_run != '' && inputs.baseline_run != null }}
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.baseline_run }}
+          pattern: reliability-*
+          path: backend/reference
+      - name: Compare matched cases
+        if: ${{ !cancelled() && inputs.baseline_run != '' && inputs.baseline_run != null }}
+        run: |
+          reports=(reference/reliability-*/evaluation.json)
+          test "${#reports[@]}" -eq 1 && test -f "${reports[0]}" || exit 2
+          python -m app.evals.compare "${reports[0]}" evaluation.json > comparison.json || rc=$?
+          if test -s comparison.json; then
+            jq -r '"Matched: \(.matched), failed: \(.failed|length), missing: \(.missing|length), fixed: \(.fixed|length)",
+              (.metrics | to_entries[] | "- \(.key): \(.value.before) → \(.value.after) (\(.value.pairs) pairs)")' \
+              comparison.json >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "${rc:-0}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -82,4 +115,5 @@ jobs:
           path: |
             backend/recovery.xml
             backend/evaluation.json
+            backend/comparison.json
           if-no-files-found: error
