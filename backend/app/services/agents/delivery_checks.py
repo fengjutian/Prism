@@ -3,6 +3,7 @@
 import re
 from uuid import uuid4
 
+from app.services.agents.completion_gate import TEST_TOOLS, WRITE_TOOLS, completion_state
 from app.services.agents.feature_audit import findings, observe_audit
 from app.services.agents.project_watch import project_terms, suggestions, track_project
 from app.services.agents.work_handoff import observe_result, replica_gaps
@@ -10,9 +11,6 @@ from app.services.model_providers.model_gateway import ToolCall
 
 SCRIPT = "workspace.run_script"
 MANAGED = "workspace.managed_run"
-MAX_SUPPLEMENTS = 3
-TEST_TOOLS = {SCRIPT, MANAGED, "shell.exec"}
-WRITES = {"local_directory.modify", "local_directory.create", "local_directory.edit", "local_directory.move"}
 ALTERNATIVES = (
     {"local_directory.read", "local_directory.read_many", "local_directory.read_document"},
     {"workspace.smoke_test", "workspace.check_links", "workspace.preview.diagnose"},
@@ -112,7 +110,7 @@ def initialize(state, ctx, names):
             "task.preflight",
             iteration=ctx.turn,
             read=bool({"local_directory.read", "workspace.managed_read"}.intersection(names)),
-            write=bool((WRITES | {"workspace.managed_write", "workspace.managed_edit"}).intersection(names)),
+            write=bool((WRITE_TOOLS).intersection(names)),
             script=script,
             script_available=data["delivery"]["tool"] in names,
             file_count=len(files),
@@ -129,6 +127,8 @@ def guidance(state, ctx, names):
             d["goal"], d["restricted"], getattr(state.run, "parent_run_id", None)
         )
         d["checked_goal"] = d["goal"]
+        for key in ("receipts", "completion", "visual_difference"):
+            d.pop(key, None)
         d.pop("site_runtime", None)
         d.pop("site_comparison", None)
     available = set(names) | {spec["function"]["name"] for spec in getattr(state, "deferred_specs", ()) or ()}
@@ -194,26 +194,38 @@ def record(ctx, call, outcome, bad, recorder):
     if not d:
         return
     result = outcome.result if isinstance(outcome.result, dict) else {}
+    d.pop("completion", None)
+    receipts = d.setdefault("receipts", {})
+    receipt = {"tool": call.name, "call_id": getattr(call, "id", None), "turn": ctx.turn}
     track_project(d, call, result, bad, recorder, ctx.turn)
     observe_result(d, call, result, bad, recorder, ctx.turn)
     if d.get("replica") and d["writes"] > d.get("goal_writes", 0):
         if call.name == "workspace.smoke_test":
+            receipts["runtime"] = receipt
             d["site_runtime"] = not bad and result.get("ok") is True
         elif call.name == "workspace.compare_layout":
-            d["site_comparison"] = not bad and result.get("matched") is True
+            receipts["visual"] = receipt
+            d["site_comparison"] = not bad and result.get("matched") is True and not d.get("visual_difference")
         elif call.name == "browser.compare_screenshots":
-            d["site_comparison"] = not bad and result.get("changed_ratio") is not None
+            ratio = result.get("changed_ratio")
+            valid = not bad and type(ratio) in (float, int) and 0 <= ratio <= 1
+            receipts["visual"] = {**receipt, "changed_ratio": ratio if valid else None}
+            d["visual_difference"] = valid and ratio > 0
+            d["site_comparison"] = valid and ratio == 0
     observe_audit(d, call, result, bad, recorder, ctx.turn)
     if bad:
         d["failures"][call.name] = diagnosis(outcome.error_code or "check_failed")
     else:
         d["failures"].pop(call.name, None)
-    if call.name in WRITES | {"workspace.managed_write", "workspace.managed_edit"} and not bad:
+    if call.name in WRITE_TOOLS and not bad:
         ctx.data.pop("validation_passed", None)
         d["test_evidence"] = False
         if call.name.startswith("workspace.managed_") and d["script"] and not d["checks"]:
             d["tool"] = MANAGED
         d["writes"] += 1
+        receipts.clear()
+        receipts["files"] = receipt
+        d.pop("visual_difference", None)
         d.pop("site_runtime", None)
         d.pop("site_comparison", None)
         if d.get("flow_passed"):
@@ -222,22 +234,12 @@ def record(ctx, call, outcome, bad, recorder):
         d["dirty"] = True
         if d["restricted"]:
             recorder.event("task.drift", iteration=ctx.turn, reason="write_despite_restriction")
-    if call.name in {SCRIPT, MANAGED, "workspace.smoke_test", "shell.exec"}:
-        d["test_evidence"] = not bad and (
-            (call.name == "workspace.smoke_test" and result.get("ok") is True)
-            or (
-                result.get("exit_code") == 0
-                and result.get("status", "succeeded") == "succeeded"
-                and (
-                    call.name != "shell.exec"
-                    or re.search(
-                        r"\b(?:pytest|test|check|build|vitest|jest)\b",
-                        str(getattr(call, "arguments", {}).get("command", "")),
-                    )
-                    is not None
-                )
-            )
-        )
+    if call.name in TEST_TOOLS:
+        args = getattr(call, "arguments", {})
+        command = args.get("command" if call.name == "shell.exec" else "script", "")
+        if re.search(r"\b(?:pytest|test|check|build|vitest|jest)\b", str(command)):
+            receipts["tests"] = receipt
+            d["test_evidence"] = not bad and result.get("exit_code") == 0 and result.get("status", "succeeded") == "succeeded"
     if (
         call.name == MANAGED
         and not d["script"]
@@ -292,53 +294,18 @@ def needs_repair(ctx):
 def complete_plan(ctx, state, work):
     """Allow another correction only when the remaining work has decreased."""
     d = ctx.data["delivery"]
-    if (
-        not d["actionable"]
-        or d["restricted"]
-        or d["result"] in {"failed", "blocked"}
-        or d.get("stalled")
-        or d.get("supplemented") is True
-    ):
+    gate = completion_state(d, work.open_steps)
+    d["completion"] = gate
+    if gate["acceptance_criteria"]:
+        state.recorder.event("task.completion_gate", iteration=ctx.turn, **gate)
+    if not gate["can_continue"]:
+        if gate["blockers"] in (["limit"], ["no_progress"]):
+            state.recorder.event("task.supplement_stopped", iteration=ctx.turn,
+                                 remaining=gate["remaining"], reason=gate["blockers"][0])
         return False
-    if any(reason in {"authorization", "budget"} for reason in d["failures"].values()):
-        return False
-    gaps = []
-    available = set(d.get("available_tools", ())) - d["failures"].keys()
-    wrote = d["writes"] > d.get("goal_writes", 0)
-    site_steps = []
-    if d.get("replica") and (
-        (not wrote and available & (WRITES | {"workspace.managed_write", "workspace.managed_edit"}))
-        or (wrote and not d.get("site_runtime") and "workspace.smoke_test" in available)
-        or (
-            wrote
-            and not d.get("site_comparison")
-            and available & {"workspace.compare_layout", "browser.compare_screenshots"}
-        )
-    ):
-        site_steps = replica_gaps(d)
-    if work.open_steps and available:
-        gaps.append("复查并处理未完成的待办")
-    if d["requested"] and not d["result"] and not d.get("test_evidence") and available & TEST_TOOLS:
-        gaps.append("执行用户要求的测试并提供结果")
-    if not gaps and not site_steps:
-        return False
-    remaining = (
-        work.open_steps
-        + len(replica_gaps(d))
-        + int(d["requested"] and not d["result"] and not d.get("test_evidence"))
-    )
-    previous = d.get("supplemented") or {}
-    attempt = previous.get("attempt", 0) + 1
-    if attempt > MAX_SUPPLEMENTS or remaining >= previous.get("remaining", remaining + 1):
-        state.recorder.event(
-            "task.supplement_stopped",
-            iteration=ctx.turn,
-            remaining=remaining,
-            reason="limit" if attempt > MAX_SUPPLEMENTS else "no_progress",
-        )
-        return False
-    d.update(supplemented={"attempt": attempt, "remaining": remaining}, gaps=gaps)
-    state.recorder.event("task.supplement", iteration=ctx.turn, steps=gaps + site_steps, attempt=attempt)
+    attempt = gate["attempt"] + 1
+    d.update(supplemented={"attempt": attempt, "remaining": gate["remaining"]}, gaps=gate["steps"])
+    state.recorder.event("task.supplement", iteration=ctx.turn, steps=gate["steps"], attempt=attempt)
     return True
 
 
@@ -346,6 +313,7 @@ def delivery_report(ctx, state, work):
     d = ctx.data.get("delivery")
     if not d or not (
         d.get("replica")
+        or (work and work.open_steps)
         or d.get("flow")
         or d.get("review")
         or d["script"]
@@ -372,17 +340,20 @@ def delivery_report(ctx, state, work):
         reasons.append("scope_drift")
     if d["script"] and d["writes"] and (d["dirty"] or d["result"] != "passed"):
         reasons.append("project_check")
-    if d["requested"] and not d["result"] and not d.get("test_evidence"):
+    if d["requested"] and not d.get("test_evidence"):
         reasons.append("missing_test_evidence")
     if d["failures"]:
         reasons.append("tool_failure")
     if d.get("unsupported") or d.get("failed_command") or d.get("visual") or d.get("children"):
         reasons.append("evidence_gap")
-    evidence = bool(d["result"] == "passed" or ctx.data.get("validation_passed") or ctx.data.get("verified_files"))
+    gate = completion_state(d, work.open_steps if work else 0)
+    evidence = bool(d.get("test_evidence") or d["result"] == "passed" or ctx.data.get("validation_passed") or ctx.data.get("verified_files"))
     state.recorder.event(
         "task.delivery",
         status="incomplete" if reasons else "verified" if evidence else "unconfirmed",
         reasons=reasons,
+        acceptance_criteria=gate["acceptance_criteria"],
+        blockers=gate["blockers"],
         checks=d["checks"],
         repairs=d["repairs"],
         writes=d["writes"],
