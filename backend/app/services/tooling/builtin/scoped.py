@@ -61,11 +61,18 @@ def register(db: Session) -> None:
     existing = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(TOOLS))))
     for name, description in TOOLS.items():
         if name not in existing:
-            db.add(ToolDefinition(
-                name=name, description=description + " 每次调用均需审批。", input_schema=schema(name),
-                execution_type="builtin", enabled=True, requires_approval=True, read_only=False,
-                timeout_seconds=120,
-            ))
+            db.add(
+                ToolDefinition(
+                    name=name,
+                    description=description + " 每次调用均需审批。",
+                    input_schema=schema(name),
+                    execution_type="builtin",
+                    enabled=True,
+                    requires_approval=True,
+                    read_only=False,
+                    timeout_seconds=120,
+                )
+            )
     db.flush()
 
 
@@ -73,8 +80,11 @@ def _absolute(value: object) -> bool:
     if not isinstance(value, str) or not value or "\0" in value:
         return False
     path = Path(value)
-    return path.is_absolute() and bool(path.name) and ".." not in path.parts and (
-        os.name != "nt" or bool(re.fullmatch(r"[A-Za-z]:\\", path.anchor))
+    return (
+        path.is_absolute()
+        and bool(path.name)
+        and ".." not in path.parts
+        and (os.name != "nt" or bool(re.fullmatch(r"[A-Za-z]:\\", path.anchor)))
     )
 
 
@@ -90,8 +100,12 @@ def _valid(name: str, spec: dict) -> bool:
         return url.scheme == "https" and bool(url.hostname) and url.username is None and not url.fragment
     argv = spec.get("argv")
     return bool(
-        set(spec) == {"argv", "cwd"} and _absolute(spec["cwd"]) and isinstance(argv, list)
-        and argv and _absolute(argv[0]) and all(isinstance(s, str) and "\0" not in s for s in argv)
+        set(spec) == {"argv", "cwd"}
+        and _absolute(spec["cwd"])
+        and isinstance(argv, list)
+        and argv
+        and _absolute(argv[0])
+        and all(isinstance(s, str) and "\0" not in s for s in argv)
         and Path(argv[0]).suffix.lower() not in (".cmd", ".bat")
     )
 
@@ -143,7 +157,11 @@ def _file(spec: dict, args: dict) -> dict:
     for part in parts:
         current /= part
         info = current.lstat()
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT or current.is_mount():
+        if (
+            stat.S_ISLNK(info.st_mode)
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or current.is_mount()
+        ):
             raise denied()
     if not stat.S_ISREG(info.st_mode):
         raise denied()
@@ -173,8 +191,12 @@ async def _command(spec: dict) -> dict:
     env = {key: os.environ[key] for key in ("SystemRoot", "WINDIR", "TEMP", "TMP", "LANG") if key in os.environ}
     env["PATH"] = os.pathsep.join([str(executable.parent), os.defpath])
     proc = await asyncio.create_subprocess_exec(
-        *spec["argv"], cwd=cwd, env=env, stdin=asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        *spec["argv"],
+        cwd=cwd,
+        env=env,
+        stdin=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
     )
     output = bytearray()
     try:
@@ -202,4 +224,6 @@ async def execute(agent_id: str | None, name: str, args: dict) -> dict:
             return await run_web_tool(WEB_FETCH_TOOL, {"url": spec["url"]})
         return await _command(spec)
     except (OSError, ValueError, RuntimeError) as exc:
-        raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "预设操作失败，请检查目标、权限和执行时限。", status_code=502) from exc
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED, "预设操作失败，请检查目标、权限和执行时限。", status_code=502
+        ) from exc

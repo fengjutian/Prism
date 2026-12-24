@@ -107,12 +107,7 @@ class PolicyEngine:
         if tool.name in scoped.TOOLS and tool.execution_type == "builtin":
             if not tool.requires_approval or tool.read_only or not scoped.operations(agent_id, tool.name):
                 return PolicyDecision(False, scoped.denied().message, DENY)
-            decision = self.evaluate(agent_id=agent_id, tool_name=tool.name)
-            if decision.allowed:
-                rule = self._db.get(PolicyRule, decision.rule_id) if decision.rule_id else None
-                if not rule or rule.agent_id != agent_id or rule.tool_name != tool.name:
-                    return PolicyDecision(False, "需要为此 Agent 单独授权该工具")
-            return decision
+            return self.evaluate(agent_id=agent_id, tool_name=tool.name, exact_allow=True)
         if tool.name == "shell.exec" and agent_id:
             config = shell.shell_config(self._db, agent_id)
             if config.get("mode") == "workspace":
@@ -253,7 +248,7 @@ class PolicyEngine:
         agent = self._db.get(Agent, agent_id)
         return bool(agent and (agent.directory_guard_enabled or agent.local_directory_access in {"read", "edit"}))
 
-    def evaluate(self, *, agent_id: str | None, tool_name: str) -> PolicyDecision:
+    def evaluate(self, *, agent_id: str | None, tool_name: str, exact_allow: bool = False) -> PolicyDecision:
         """按「优先级 → 适用范围 → deny 优先」的顺序选出生效规则。"""
         statements = (
             select(PolicyRule)
@@ -262,6 +257,11 @@ class PolicyEngine:
             .where(or_(PolicyRule.tool_name == tool_name, PolicyRule.tool_name == ANY_TOOL))
         )
         rules = self._db.scalars(statements).all()
+        if exact_allow:
+            rules = [
+                rule for rule in rules
+                if rule.effect == DENY or (rule.agent_id == agent_id and rule.tool_name == tool_name)
+            ]
         if not rules:
             # 平台内建的只读工具（如 artifact.read）在没有任何规则时默认放行：
             # 它是平台能力，不是用户注册的工具，要求每个人手工加规则才能用

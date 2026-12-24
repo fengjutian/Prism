@@ -35,6 +35,7 @@ from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.core.offload import ARTIFACT_TOOL_NAMES
+from app.services.tooling.builtin import scoped
 from app.services.tooling.workspace.shell import shell_config
 
 router = APIRouter()
@@ -139,10 +140,15 @@ def list_agent_tools(
             continue
         decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
         config = shell_config(db, agent_id) if tool.name == "shell.exec" else {}
+        description = tool.description
+        if tool.execution_type == "builtin" and tool.name in scoped.TOOLS:
+            choices = scoped.operations(agent_id, tool.name)
+            if choices:
+                description += " · " + ", ".join(choices)
         items.append(
             AgentToolRead(
                 name=tool.name,
-                description=tool.description,
+                description=description,
                 execution_type=tool.execution_type,
                 enabled=True,
                 allowed=decision.allowed,
