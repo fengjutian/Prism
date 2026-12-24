@@ -48,13 +48,23 @@ it("shows the local directory and complete multiline command only for local shel
   );
   expect(project).toContain("npm run dev -- --host 127.0.0.1 --port 53000");
   expect(project).not.toContain("internal-id");
-  for (const tool of ["shell.task.start","shell.dev.restart"]) {
-    const html=renderToStaticMarkup(
+  for (const tool of ["shell.task.start", "shell.dev.restart"]) {
+    const html = renderToStaticMarkup(
       <PreferencesProvider>
-        <ApprovalArguments item={{tool_name:tool,arguments:{_prism_shell:{
-          mode:"local",cwd:"/demo",command:"npm run test",revision:"internal-id"
-        }}}}/>
-      </PreferencesProvider>
+        <ApprovalArguments
+          item={{
+            tool_name: tool,
+            arguments: {
+              _prism_shell: {
+                mode: "local",
+                cwd: "/demo",
+                command: "npm run test",
+                revision: "internal-id",
+              },
+            },
+          }}
+        />
+      </PreferencesProvider>,
     );
     expect(html).toContain("npm run test");
     expect(html).not.toContain("internal-id");

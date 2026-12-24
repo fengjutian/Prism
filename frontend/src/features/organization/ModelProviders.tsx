@@ -3,7 +3,7 @@ import {useEffect, useMemo, useState} from "react";
 import {ArrowRight, Plus, Plug, Trash2} from "lucide-react";
 import {api} from "../../api";
 import {Button, Modal, Input, BasicTable} from "@prism/ui";
-import {App, Select as ModelSelect, Tabs} from "@prism/ui";
+import {App, Select as ModelSelect, Tabs, Tag} from "@prism/ui";
 import type {LocalModelProvider, ModelFailoverPolicy, ModelFailoverRule, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {
@@ -348,7 +348,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
               <>
                 <section className="knowledge-list-panel model-provider-setup" aria-label={t("供应商预设")}>
                   <div className="model-provider-heading">
-                    <h3>{t("模型供应商")}</h3>
+                    <h3>{t("供应商预设")}</h3>
                     <Button
                       icon={<Plus size={16} aria-hidden="true" />}
                       disabled={loading || !!loadError}
@@ -364,14 +364,14 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                         <Button
                           key={preset.id}
                           className="model-provider-card"
+                          data-provider={preset.id}
                           disabled={loading || !!loadError}
-                          aria-label={`${preset.name} · ${t(existing ? "编辑" : "配置")}`}
                           onClick={() => openPreset(preset)}
                         >
                           <Plug size={18} aria-hidden="true" />
                           <span>
                             <strong>{preset.name}</strong>
-                            <small>{t(existing ? "编辑" : "配置")}</small>
+                            <small>{existing ? t("编辑") : t("配置")}</small>
                           </span>
                         </Button>
                       );
@@ -379,6 +379,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                   </div>
                 </section>
                 <section className="knowledge-list-panel default-model-panel">
+                  <h3>{t("默认模型")}</h3>
                   <div className="knowledge-list-toolbar">
                     <Input
                       list="default-model-options"
@@ -419,7 +420,11 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                           <td>{item.name}</td>
                           <td>{item.base_url}</td>
                           <td>{t(item.has_key ? "已配置" : "未配置")}</td>
-                          <td>{t(item.enabled ? "启用" : "停用")}</td>
+                          <td>
+                            <Tag color={item.enabled ? "success" : "default"}>
+                              {item.enabled ? t("启用") : t("停用")}
+                            </Tag>
+                          </td>
                           <td>{item.models.length}</td>
                           <td>
                             <Button variant="link" onClick={() => open(item, true)}>

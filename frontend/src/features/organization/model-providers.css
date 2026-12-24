@@ -26,8 +26,7 @@
 
 .model-config-tabs .ui-tabs-pane > .knowledge-list-panel.model-provider-setup {
   margin: 0;
-  padding-block-end: 24px;
-  border-bottom: 1px solid var(--line);
+  padding-block-end: 16px;
 }
 
 .model-provider-heading {
@@ -39,27 +38,63 @@
   margin-block-end: 12px;
 }
 
-.model-provider-heading h3 {
+.model-provider-heading h3,
+.default-model-panel h3 {
   margin: 0;
+  font-size: 16px;
 }
 
 .model-provider-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr));
   gap: 10px;
 }
 
 .model-provider-grid .model-provider-card {
+  --provider-tone: var(--accent);
   justify-content: flex-start;
   padding: 12px;
-  min-height: 66px;
+  height: auto;
+  min-height: 76px;
   color: var(--ink);
   text-align: start;
-  border-radius: 0;
+  border-radius: 10px;
+  border-color: color-mix(in srgb, var(--provider-tone) 22%, var(--surface));
+  background: color-mix(in srgb, var(--provider-tone) 6%, var(--surface));
+  box-shadow: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.model-provider-card[data-provider="deepseek"] {
+  --provider-tone: #3478ed;
+}
+.model-provider-card[data-provider="minimax"] {
+  --provider-tone: #db427b;
+}
+.model-provider-card[data-provider="kimi"] {
+  --provider-tone: #049887;
+}
+.model-provider-card[data-provider="qwen"] {
+  --provider-tone: #8255d9;
+}
+.model-provider-card[data-provider="anthropic"] {
+  --provider-tone: #d16b31;
+}
+.model-provider-card[data-provider="ollama"] {
+  --provider-tone: #64748b;
+}
+.model-provider-grid .model-provider-card:is(:hover, :focus-visible):not(:disabled) {
+  border-color: var(--provider-tone);
+  background: color-mix(in srgb, var(--provider-tone) 11%, var(--surface));
 }
 
 .model-provider-card svg {
-  color: var(--accent);
+  flex: none;
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 9px;
+  color: color-mix(in srgb, var(--provider-tone) 72%, var(--ink));
+  background: color-mix(in srgb, var(--provider-tone) 14%, var(--surface));
 }
 
 .model-provider-card > span {
@@ -85,30 +120,43 @@
 }
 
 .default-model-panel .knowledge-list-toolbar {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 
 .model-config-tabs .ui-tabs-pane > .knowledge-list-panel.default-model-panel {
   margin: 0;
-  padding-block: 24px;
-  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--subtle);
+}
+.default-model-panel .muted {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .model-config-tabs .ui-tabs-pane > .knowledge-list-panel.model-provider-table-panel {
   margin: 0;
-  padding-block-start: 24px;
+  padding-block-start: 16px;
 }
 
 .model-provider-table-panel .ctl-table-scroll {
-  border-radius: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
 
-.default-model-panel .knowledge-list-toolbar .ctl-input {
-  flex-basis: 12rem;
+.default-model-panel .knowledge-list-toolbar .ui-input-wrap {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
-.default-model-panel .knowledge-list-toolbar .ctl-button {
+.default-model-panel .knowledge-list-toolbar .ui-button {
   min-height: 40px;
   white-space: nowrap;
 }
