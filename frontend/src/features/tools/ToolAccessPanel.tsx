@@ -7,6 +7,10 @@ import {usePreferences} from "../../preferences/Preferences";
 import type {Agent, AgentTool} from "../../types";
 
 const projectFiles = [
+  "code.symbols",
+  "code.definition",
+  "code.references",
+  "code.syntax_check",
   "local_directory.list",
   "local_directory.read",
   "local_directory.read_many",

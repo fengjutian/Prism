@@ -324,7 +324,9 @@ def workspace_tools(name: str, session: Conversation | None, run: Run, agent: Ag
         if session.workspace_grants is not None and name in {EDIT, WRITE}:
             return agent.local_directory_access == "edit"
         return True
-    return name not in scoped.TOOLS and not name.startswith(("local_directory.", "workspace.", "shell.", "git."))
+    return name not in scoped.TOOLS and not name.startswith(
+        ("local_directory.", "workspace.", "shell.", "git.", "code.")
+    )
 
 
 def workspace_driver(db: Session, run_id: str, agent_id: str):

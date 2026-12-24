@@ -1,5 +1,8 @@
 .workspace-page.observability-page {
+  background: var(--surface);
   grid-template-columns: minmax(0, 1fr);
+  /* 卡片使用 overflow: hidden，按内容定高，避免网格将整行压到只剩边框。 */
+  grid-auto-rows: max-content;
   gap: 12px;
   align-content: start;
   container-type: inline-size;
@@ -24,10 +27,29 @@
 .observability-page .obs-section > .ui-select {
   width: min(220px, 100%);
 }
-.observability-page .obs-metrics > .ui-card {
+.observability-page .ui-card {
   border-radius: 10px;
   box-shadow: none;
   min-width: 0;
+  border-color: var(--line);
+}
+.observability-page .ui-card-head {
+  background: color-mix(in srgb, var(--subtle) 60%, var(--surface));
+  border-color: var(--line);
+}
+.observability-page .obs-metrics > .ui-card {
+  --metric-color: var(--accent);
+  background: color-mix(in srgb, var(--metric-color) 6%, var(--surface));
+  border-color: color-mix(in srgb, var(--metric-color) 15%, var(--surface));
+}
+.observability-page .obs-metrics > .ui-card:nth-child(4n + 1) {
+  --metric-color: #109586;
+}
+.observability-page .obs-metrics > .ui-card:nth-child(4n + 3) {
+  --metric-color: #8062cb;
+}
+.observability-page .obs-metrics > .ui-card:nth-child(4n) {
+  --metric-color: #cb8318;
 }
 .observability-page .obs-metrics .ui-card-body {
   padding: 12px 16px;
@@ -60,6 +82,7 @@
   color: var(--muted);
 }
 .obs-metrics strong {
+  color: color-mix(in srgb, var(--metric-color) 36%, var(--ink));
   display: block;
   margin: 4px 0;
   font-size: 22px;

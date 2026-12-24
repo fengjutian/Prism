@@ -221,7 +221,10 @@ def test_tools_register_when_directory_is_configured(client, folder):
         registered = ensure_local_directory_tree_tools(db)
         db.commit()
 
-    assert set(registered) == {LIST_TOOL_NAME, GLOB_TOOL_NAME, GREP_TOOL_NAME}
+    assert set(registered) == {
+        LIST_TOOL_NAME, GLOB_TOOL_NAME, GREP_TOOL_NAME,
+        "code.symbols", "code.definition", "code.references", "code.syntax_check",
+    }
 
     with SessionLocal() as db:
         assert ensure_local_directory_tree_tools(db) == []

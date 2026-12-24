@@ -31,6 +31,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolDefinition
+from app.services.tooling.workspace import code_navigation
 from app.services.tooling.workspace.local_directory import (
     _directory_snapshot,
     _file_parts,
@@ -42,7 +43,7 @@ logger = logging.getLogger(__name__)
 LIST_TOOL_NAME = "local_directory.list"
 GLOB_TOOL_NAME = "local_directory.glob"
 GREP_TOOL_NAME = "local_directory.grep"
-TREE_TOOL_NAMES = frozenset({LIST_TOOL_NAME, GLOB_TOOL_NAME, GREP_TOOL_NAME})
+TREE_TOOL_NAMES = frozenset({LIST_TOOL_NAME, GLOB_TOOL_NAME, GREP_TOOL_NAME, *code_navigation.DESCRIPTIONS})
 
 MAX_ENTRIES = 500
 MAX_DEPTH = 4
@@ -288,11 +289,13 @@ def grep_local_directory(arguments: dict[str, Any], *, grant_key: str | None = N
 
 
 def ensure_local_directory_tree_tools(db: Session) -> list[str]:
-    """注册三个只读树工具（与 ``local_directory.*`` 同一道门控）。"""
+    """注册目录树和代码导航工具，共用本地目录读取权限。"""
     if not settings.local_directory_config_file or current_tenant() != DEFAULT_TENANT:
         return []
 
     definitions: tuple[tuple[str, str, dict[str, Any], float], ...] = (
+        *((name, description, code_navigation.schema(name), 20.0)
+          for name, description in code_navigation.DESCRIPTIONS.items()),
         (
             LIST_TOOL_NAME,
             "列出授权目录里的文件与子目录（相对路径、最多 4 层）。开始任务时先看目录结构，不要猜文件名。",

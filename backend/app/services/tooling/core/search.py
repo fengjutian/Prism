@@ -28,6 +28,10 @@ _DESCRIPTION_WEIGHT = 1
 
 # Only rank existing candidates. An alias never supplies a new tool or grants access.
 _INTENTS = {
+    "code.symbols": ("代码结构", "符号列表", "列出函数", "list symbols"),
+    "code.definition": ("跳转定义", "查找定义", "函数定义", "go to definition"),
+    "code.references": ("查找引用", "哪里调用", "引用位置", "find references"),
+    "code.syntax_check": ("语法检查", "检查语法", "语法错误", "syntax check"),
     "workspace.preview.start": ("静态预览", "预览网页", "static preview"),
     "workspace.compare_layout": ("对比布局", "布局对比", "compare layout"),
     "workspace.check_responsive": ("移动端适配", "响应式检查", "responsive test"),

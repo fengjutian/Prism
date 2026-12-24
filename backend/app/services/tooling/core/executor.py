@@ -60,7 +60,7 @@ from app.services.tooling.preview.validation import (
 )
 from app.services.tooling.text_plugins import run_text_plugin, supports_text_plugin
 from app.services.tooling.workspace import actions as workspace_actions
-from app.services.tooling.workspace import desktop_shell, shell
+from app.services.tooling.workspace import code_navigation, desktop_shell, shell
 from app.services.tooling.workspace.directory_tree import (
     GLOB_TOOL_NAME,
     GREP_TOOL_NAME,
@@ -113,6 +113,7 @@ def _current_time(arguments: dict[str, Any]) -> dict[str, Any]:
 
 # 内建实现的唯一白名单。名字不在这里，就无法执行。
 BUILTIN_IMPLEMENTATIONS: dict[str, BuiltinImplementation] = {
+    **code_navigation.IMPLEMENTATIONS,
     "desktop.backend_status": backend_status,
     INSTALLED_SOFTWARE_TOOL: run_installed_software,
     LOCAL_READ_TOOL: read_local_file,

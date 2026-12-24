@@ -412,7 +412,7 @@ class ToolGateway:
                 scoped.resolve(agent_id, tool_name, arguments)
             dispatch = False
             if agent_id and (tool_name in scoped.TOOLS or tool_name.startswith(
-                ("local_directory.", "workspace.", "git.", "shell.", "spawn_subagent")
+                ("local_directory.", "workspace.", "git.", "shell.", "code.", "spawn_subagent")
             )):
                 active = self._db.get(Run, run_id)
                 session = managed.workspace_access(self._db, active)
