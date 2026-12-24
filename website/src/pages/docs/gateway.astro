@@ -1,0 +1,147 @@
+---
+import { Info } from 'lucide-react';
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'duties', label: '网关职责' },
+  { id: 'routes', label: '上游与路由' },
+  { id: 'resilience', label: '重试与熔断' },
+  { id: 'quota', label: '配额闸门' },
+  { id: 'observability', label: '观测与接口' },
+  { id: 'boundaries', label: '边界' },
+];
+
+const config = `MODEL_PROVIDERS='{
+  "openai": {"kind": "openai_compatible", "base_url": "https://api.openai.com/v1", "api_key": "sk-..."},
+  "local":  {"kind": "ollama", "base_url": "http://127.0.0.1:11434"}
+}'
+
+MODEL_ROUTES='[
+  {"match": "gpt-4o*", "provider": "openai", "model": "gpt-4o-mini"},
+  {"match": "local-*", "provider": "local",  "model": "qwen2.5:7b"},
+  {"match": "*", "provider": "local", "model": "qwen2.5:7b",
+   "fallbacks": [{"provider": "openai", "model": "gpt-4o-mini"}]}
+]'`;
+
+const reserve = `reserve(scope, est)        # 拿到预留才允许调用模型
+  ├─ 成功且上游报 usage   → settle(actual)，释放差额
+  ├─ 成功但没报 usage     → 按预留额 settle
+  ├─ 首 token 前失败      → release(100%)
+  └─ 首 token 后失败      → 按预留额 settle（不能当 0）`;
+
+const retry = `gateway.stream():
+  for candidate in candidates:
+      if circuit_open(candidate): continue
+      try:
+          events = provider.stream(...)   # provider 单次请求，不重试
+          first = await anext(events)     # 先消费首事件
+          yield first
+          async for event in events: yield event
+          return
+      except Retryable:
+          if yielded: raise               # 已吐字节，不能重试或换上游
+          continue / backoff`;
+---
+
+<DocPageLayout
+  title="AI 网关 — Prism 文档"
+  description="Prism AI 网关：多上游注册与路由、首 token 前重试与熔断、运行预算和窗口配额、provider 级观测。"
+  kicker="DOCUMENTATION / GATEWAY"
+  heading="AI 网关"
+  intro="模型调用散落在 Agent 循环、记忆提炼、子代理、定时任务和摘要压缩里。网关把它们收成一条链路：配额闸门 → 选路 → 韧性 → 结算；下层 provider 仍然只负责「发一次请求」。"
+  lang="zh"
+  alternate="/en/docs/gateway"
+  active="gateway"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/models/ai-gateway.md"
+>
+  <section id="duties">
+    <h2>网关职责</h2>
+    <p>网关是唯一知道「能不能用、发给谁、失败了怎么办、用了多少」的一层。调用方只认逻辑模型 ID；provider 只认 <code>base_url</code>、密钥与协议。</p>
+    <CodeBlock lang="text" title="分层" code={`调用方（Agent / 记忆 / 子代理 / 定时任务）
+        │ 逻辑模型 id
+        ▼
+Gateway：配额闸门 → 选路 → 重试 / 熔断 → 结算
+        │ binding（base_url + key + 协议）
+        ▼
+Provider：OpenAI 兼容 / Ollama / Anthropic / Mock
+        单次请求，不重试，不计配额`} />
+    <p>Provider 保持「笨」是刻意的：重试取决于是否已经吐过内容，配额是跨请求状态，这两件事只有网关知道。</p>
+  </section>
+
+  <section id="routes">
+    <h2>上游与路由</h2>
+    <p>上游清单与路由规则只走环境变量，不接受 API 写入；数据库里只放非敏感的路由配额数字，密钥永远不进库。</p>
+    <CodeBlock lang="bash" title="backend/.env" code={config} />
+    <ul>
+      <li><code>match</code> 只支持精确 ID 或尾部通配 <code>prefix*</code>，不做正则（配置里的正则等于半个执行面）。</li>
+      <li>匹配优先级是<strong>精确 &gt; 前缀 &gt; 通配</strong>，同级按声明顺序；<code>*</code> 永远只当兜底。</li>
+      <li><code>provider</code> 必须是已声明的上游，启动时校验；写错直接启动失败。</li>
+      <li><code>fallbacks</code> 是候选链，只用于首 token 之前的失败。</li>
+      <li><code>Agent.model</code> 与 <code>runs.model</code> 保留逻辑 ID，<code>runs.provider_id</code> 记录实际上游，换上游不污染历史报表。</li>
+      <li><code>MODEL_PROVIDERS</code> 为空时用旧变量合成单上游，存量部署零改动。</li>
+    </ul>
+  </section>
+
+  <section id="resilience">
+    <h2>重试与熔断</h2>
+    <p><strong>重试的唯一合法边界是还没有向客户端吐过任何字节。</strong>一旦发出文本增量，重试会让用户看到重复或拼接错误的内容。</p>
+    <CodeBlock lang="text" title="首 token 边界" code={retry} />
+    <ul>
+      <li>可重试：连接错误、读超时、429、5xx（含 504）；429 尊重 <code>Retry-After</code>，上限 5 秒。</li>
+      <li>不可重试：400/401/403/404/422 属于配置错误；但可以继续尝试候选链上的下一个上游。</li>
+      <li>候选先过能力筛选：图像请求要求 <code>vision</code>；配置了输入上限时，估算输入超过 90% 的候选跳过。</li>
+      <li><code>MODEL_RETRY_MAX_ATTEMPTS</code> 默认 2（含首次，最多 1 次重试），退避 <code>200ms × 2ⁿ + jitter</code>，上限 2 秒。</li>
+      <li>总截止时间来自 <code>MODEL_REQUEST_DEADLINE_SECONDS</code>；每次尝试超时取「上游超时」与「剩余预算」的较小值。</li>
+    </ul>
+    <p>熔断按 <code>(provider_id, upstream_model)</code> 维度统计：30 秒滑动窗口，样本 ≥ 20 且错误率 &gt; 50% 打开，冷却 15 秒后放一个探测请求。打开期间跳过该候选、走候选链；全部打开返回 <code>503 model_unavailable</code>。</p>
+  </section>
+
+  <section id="quota">
+    <h2>配额闸门</h2>
+    <p>配额从「事后统计」变成「事前预留 + 事后结算」，覆盖 Agent 循环、子代理、定时任务、记忆提炼与摘要压缩。</p>
+    <CodeBlock lang="text" title="预留、结算与回收" code={reserve} />
+    <ul>
+      <li><strong>L1 运行预算（软）</strong>：<code>MAX_TOKENS_PER_RUN</code>（默认 200000）。超预算停止工具循环，用当前回答收尾，写 <code>run.budget_exhausted</code> 事件，运行仍算成功。</li>
+      <li><strong>L2 窗口配额（硬）</strong>：按 key / user / agent / tenant / global 配置。作用域回退按 <code>key → user → agent → tenant → global</code>，先命中先用。</li>
+      <li>预留用一条原子 UPDATE 防并发超卖；估算公式 <code>ceil(prompt_chars / 3.2) + MODEL_MAX_OUTPUT_TOKENS</code>（默认 2048），只做准入门槛，不是计费依据。</li>
+      <li>实际 usage 返回后按真实值结算；上游没报 usage 时按预留额保守结算。</li>
+      <li>过期的预留由后台循环回收；HITL 审批续跑同一个 run 不重复预留。</li>
+      <li>没有 <code>key_id</code> 的内部调用落到租户配额，而不是放行。</li>
+    </ul>
+  </section>
+
+  <section id="observability">
+    <h2>观测与接口</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>能力</th><th>接口 / 字段</th></tr></thead>
+        <tbody>
+          <tr><td>上游清单（密钥打码、熔断状态、命中规则）</td><td><code>GET /api/v1/gateway/providers</code>，需要 <code>write:tools</code></td></tr>
+          <tr><td>配额上限管理</td><td><code>/api/v1/gateway/quota/limits</code></td></tr>
+          <tr><td>当前窗口用量</td><td><code>GET /api/v1/usage/quota</code></td></tr>
+          <tr><td>实际上游与用量来源</td><td><code>runs.provider_id</code>、<code>runs.usage_source</code></td></tr>
+          <tr><td>入站 OpenAI 兼容层</td><td><code>POST /v1/chat/completions</code>，默认关闭，要求 <code>write:agents</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>入站兼容层复用平台 API Key、权限与现有配额 / 熔断，不是无鉴权代理。Redis 版熔断与配额可以通过 <code>GATEWAY_CIRCUIT_BACKEND=redis</code> / <code>GATEWAY_QUOTA_BACKEND=redis</code> 开启，不可用时回退到进程内 / 数据库实现。</p>
+  </section>
+
+  <section id="boundaries">
+    <h2>边界</h2>
+    <ul>
+      <li>密钥不进数据库；路由规则不接受 API 写入。</li>
+      <li>语义缓存与提示词防火墙不在网关链路上，它们是独立模块。</li>
+      <li>默认熔断状态是进程内的，多 worker 各自判断；跨副本共享需要 Redis 后端。</li>
+      <li>失败的运行随事务回滚，可能不计入配额与用量，不能据此统计「失败消耗了多少」。</li>
+      <li>精确 tokenizer 默认关闭；开启 <code>GATEWAY_TOKENIZER=tiktoken</code> 后缺依赖会回退字符口径。</li>
+      <li>金额、预算告警不在网关里做；它们属于用量与成本模块。</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>路由、韧性、配额与迁移细节见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/models/ai-gateway.md">ai-gateway.md</a>；费用与候选排序见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/gateway-governance.md">gateway-governance.md</a>。</p>
+    </div>
+  </section>
+</DocPageLayout>

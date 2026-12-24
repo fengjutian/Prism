@@ -1,0 +1,145 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'layers', label: '切换的三个层次' },
+  { id: 'failover', label: '自动切换规则' },
+  { id: 'candidates', label: '候选链与熔断' },
+  { id: 'phases', label: '分阶段路由' },
+  { id: 'catalog', label: '模型目录与默认值' },
+  { id: 'boundaries', label: '边界' },
+];
+
+const failover = `# PUT /api/v1/models/failover
+{
+  "rules": [
+    {
+      "primary_model": "local:deepseek:deepseek-flash",
+      "fallback_models": [
+        "local:deepseek:deepseek-v4-pro",
+        "local:dashscope:qwen-plus"
+      ]
+    }
+  ]
+}`;
+
+const phases = `EXECUTION_MODEL_ROUTES='{
+  "default": {
+    "local:deepseek:deepseek-flash": {
+      "planning": "local:deepseek:deepseek-v4-pro",
+      "review": "local:deepseek:deepseek-v4-pro",
+      "execution": "local:deepseek:deepseek-v4-pro",
+      "vision": "local:vision:vl-model"
+    }
+  }
+}'`;
+
+const flow = `用户消息
+  └─ 逻辑模型 id（Agent.model）
+       └─ 路由规则匹配 → 候选链
+            ├─ 能力筛选（vision / 上下文上限）
+            ├─ 熔断检查
+            └─ 尝试主候选
+                 ├─ 首 token 前失败 → 重试或换下一个候选
+                 └─ 首 token 后失败 → 直接失败，不切换`;
+---
+
+<DocPageLayout
+  title="动态模型切换 — Prism 文档"
+  description="Prism 如何在同一运行内、跨阶段和按租户配置切换模型：自动切换规则、候选链、熔断、分阶段路由与模型目录。"
+  kicker="DOCUMENTATION / MODEL SWITCHING"
+  heading="动态模型切换"
+  intro="换模型不等于改配置重启。Prism 在三个层次上做切换：候选链内的故障转移、同一次任务里的分阶段路由，以及 Agent / 新会话的默认模型选择；每次切换都有边界与记录。"
+  lang="zh"
+  alternate="/en/docs/model-switching"
+  active="model-switching"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/models/local-model-ollama.md"
+>
+  <section id="layers">
+    <h2>切换的三个层次</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>层次</th><th>何时发生</th><th>配置位置</th><th>是否影响历史</th></tr></thead>
+        <tbody>
+          <tr><td>候选链故障转移</td><td>首 token 前的主候选失败</td><td>路由规则 / 模型目录</td><td>只记本次实际 provider</td></tr>
+          <tr><td>任务阶段路由</td><td>规划、复核、执行、视觉输入</td><td><code>EXECUTION_MODEL_ROUTES</code></td><td>每次路由写事件</td></tr>
+          <tr><td>默认模型选择</td><td>新建 Agent / 新会话</td><td>模型目录或 <code>MODEL_NAME</code></td><td>只影响新创建</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <CodeBlock lang="text" title="一次请求的候选链" code={flow} />
+    <p><code>runs.model</code> 保留逻辑模型 ID，<code>runs.provider_id</code> 记录实际上游；切换上游不会改变历史报表的模型口径。</p>
+  </section>
+
+  <section id="failover">
+    <h2>自动切换规则</h2>
+    <p>在「组织与权限 → 模型目录」里可以配置自动模型切换：为每个主模型列出有序的备用模型。规则保存在本机模型目录库的 <code>failover_policy</code> 中，与供应商清单同一份配置。</p>
+    <CodeBlock lang="json" title="规则形状" code={failover} />
+    <ul>
+      <li>每条规则包含一个主模型和最多 10 个备用模型；主模型不能重复，也不能同时出现在备用列表里。</li>
+      <li>所有模型必须来自已启用的本地模型目录别名；未启用的模型会在保存时被拒绝（422）。</li>
+      <li>读写接口为 <code>GET/PUT /api/v1/models/failover</code>，写操作需要平台超管。</li>
+      <li>切换只在<strong>首 token 之前</strong>发生；已经向客户端输出内容后不再换上游。</li>
+      <li>路由规则本身仍受网关的配额、熔断与能力筛选约束，切换不会绕过这些检查。</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>切换规则依赖本地模型目录文件。迁移部署时要同时带走目录库与它的加密密钥，否则模型与规则都会丢失。</p>
+    </div>
+  </section>
+
+  <section id="candidates">
+    <h2>候选链与熔断</h2>
+    <p>一次调用会先展开成候选链：环境变量路由的 <code>fallbacks</code> 加上模型目录里的切换规则，再按能力与熔断状态过滤。</p>
+    <ul>
+      <li>图像请求要求候选声明 <code>vision=true</code>；配置了输入上限时，估算输入超过 90% 的候选跳过。</li>
+      <li>熔断按 <code>(provider_id, upstream_model)</code> 维度判断；打开期间跳过该候选。</li>
+      <li>全部候选熔断、能力不满足或都不可用时，返回明确的 503 / 413 / 422，而不是悄悄退回某个默认模型。</li>
+      <li>超时且尚未输出时，网关可按配置切换下一个候选；已输出则返回 504，由用户决定是否继续。</li>
+      <li>重试次数与退避由 <code>MODEL_RETRY_MAX_ATTEMPTS</code>、<code>MODEL_RETRY_BACKOFF_MS</code> 控制。</li>
+    </ul>
+  </section>
+
+  <section id="phases">
+    <h2>分阶段路由</h2>
+    <p>同一个任务里，规划、复核和执行可以使用不同模型。配置 <code>EXECUTION_MODEL_ROUTES</code> 后，网关按阶段选择目标模型。</p>
+    <CodeBlock lang="dotenv" title="backend/.env" code={phases} />
+    <ul>
+      <li>最外层是租户 ID，第二层是当前 Agent 的模型别名；阶段包括 <code>planning</code>、<code>review</code>、<code>execution</code> 和可选的 <code>vision</code>。</li>
+      <li>连续两次工具失败、第二次补跑或复核要求修复时，后续执行可升级到 <code>execution</code>，每次运行最多升级一次。</li>
+      <li>缺少精确匹配的目标时沿用原模型；<code>vision</code> 目标必须声明视觉能力。</li>
+      <li>模型调用仍经过网关与配额，额外调用会产生费用。</li>
+      <li>用 <code>task.model_routed</code> 与 <code>task.route_unavailable</code> 事件排查路由结果。</li>
+    </ul>
+  </section>
+
+  <section id="catalog">
+    <h2>模型目录与默认值</h2>
+    <p>平台超管可以在「组织 → 模型目录」中维护供应商、模型清单和新建 Agent 的默认模型。</p>
+    <ul>
+      <li>本地模型以 <code>local:&lt;供应商 ID&gt;:&lt;模型 ID&gt;</code> 路由；停用供应商或移除模型后，已绑定的 Agent 需要改选可用模型。</li>
+      <li>默认模型接口为 <code>GET/PUT /api/v1/models/default</code>；<code>source</code> 区分 <code>catalog</code>（页面设置）、<code>env</code>（回落到 <code>MODEL_NAME</code>）与 <code>unset</code>。</li>
+      <li>默认模型只在新建 Agent 时生效；显式传入的模型永远优先。</li>
+      <li>本地目录默认保存在 <code>.local/model-catalog.sqlite3</code>，API Key 使用同目录的加密密钥保护，不写入主库。</li>
+      <li>模型目录的连通性检查只访问上游 <code>GET /models</code>，不会发起聊天推理，也不返回上游原始错误体。</li>
+    </ul>
+  </section>
+
+  <section id="boundaries">
+    <h2>边界</h2>
+    <ul>
+      <li>不做首 token 之后的自动切换；已输出的内容不会撤回或拼接。</li>
+      <li>不做按工具或按租户选择沙箱后端；同样，模型切换也是服务端配置，不由模型或工具定义决定。</li>
+      <li>路由规则不做正则匹配，避免配置变成执行面。</li>
+      <li>切换只改变上游，不改变权限、审批、配额或数据外发控制。</li>
+      <li>故障转移是运行时容错，不是「自动选最便宜的模型」；成本决策仍由模型治理策略和人工配置决定。</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>网关候选与重试细节见 <a href="/docs/gateway">AI 网关</a>；模型目录与本地供应商见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/models/model-discovery.md">model-discovery.md</a>；分阶段路由见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/acceptance-routing.md">acceptance-routing.md</a>。</p>
+    </div>
+  </section>
+</DocPageLayout>

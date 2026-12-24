@@ -1,0 +1,73 @@
+.confidentiality-page .confidentiality-notices .ui-alert {
+  border-radius: 8px;
+  padding: 9px 14px;
+}
+.confidentiality-notices .ui-alert-info {
+  background: var(--notice-surface);
+}
+.confidentiality-notices .ui-alert-info .ui-alert-message {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.confidentiality-page > .workspace-tabs > .ui-tabs-content {
+  container-type: inline-size;
+}
+.confidentiality-page .classification-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 0;
+}
+.confidentiality-page .classification-layout > .ui-card {
+  border-radius: 10px;
+  border-color: var(--line);
+}
+.classification-layout .ui-card-head {
+  min-height: 48px;
+  padding: 8px 16px;
+  background: var(--subtle);
+}
+.classification-layout .ui-card-small .ui-card-body {
+  padding: 14px 16px;
+}
+.classification-layout .ui-text-secondary {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.classification-layout .ui-dialog-form {
+  gap: 0;
+}
+.classification-layout .ui-field {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding-block: 12px;
+}
+.classification-layout .ui-field:first-child {
+  padding-top: 0;
+}
+.classification-layout .ui-field + .ui-field {
+  border-top: 1px solid var(--line);
+}
+.classification-layout .ui-field-extra {
+  grid-column: 1 / -1;
+}
+.classification-layout .ui-field .ui-inline {
+  justify-content: flex-end;
+  font-size: 12px;
+}
+@container (max-width: 1040px) {
+  .confidentiality-page .classification-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 540px) {
+  .classification-layout .ui-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .classification-layout .ui-field .ui-inline {
+    justify-content: flex-start;
+  }
+}

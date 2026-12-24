@@ -1,4 +1,5 @@
 import type {TagColor} from "@prism/ui";
+import "./classification.css";
 import {useCallback, useEffect, useState} from "react";
 import {
   Alert,
@@ -196,7 +197,7 @@ export function ConfidentialityPanel({
             key: "classification",
             label: t("分级设置"),
             children: (
-              <div className="workspace-tabs-pane">
+              <div className="workspace-tabs-pane classification-layout">
                 <Card
                   size="small"
                   title={t("总开关与默认级别")}
@@ -279,7 +280,7 @@ export function ConfidentialityPanel({
                           )}
                         </span>
                       </Inline>
-                    </FormItem>{" "}
+                    </FormItem>
                     {!canManage && (
                       <Alert
                         type="info"
@@ -290,7 +291,7 @@ export function ConfidentialityPanel({
                   </div>
                 </Card>
 
-                <Card size="small" title={t("级别定义")} style={{marginTop: 12}}>
+                <Card size="small" title={t("级别定义")}>
                   <Text as="p" type="secondary">
                     {t(
                       "固定四级有序枚举。级别必须能比较、能排序，因此不允许租户增删；租户可配的是默认级别与目的地矩阵。",
