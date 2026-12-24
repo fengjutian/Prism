@@ -38,6 +38,7 @@ from app.services.media.video_jobs import media_job_worker_loop
 from app.services.model_providers.download_jobs import model_download_worker_loop
 from app.services.proactive.service import proactive_loop
 from app.services.scheduling.scheduler import scheduler_loop
+from app.evals.queue import evaluation_loop
 from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
 from app.services.tooling.core.catalog import ensure_builtin_catalogs
 from app.services.tooling.core.offload import ensure_artifact_tools
@@ -172,6 +173,8 @@ async def shutdown_runtime() -> None:
 async def background_tasks(*, maintenance: bool, sessions: bool = False):
     tasks: list[asyncio.Task] = []
     try:
+        if maintenance:
+            tasks.append(asyncio.create_task(evaluation_loop(), name="evaluation_loop"))
         if maintenance and settings.cron_enabled:
             tasks.append(asyncio.create_task(scheduler_loop(), name="scheduler_loop"))
         if maintenance and settings.knowledge_index_enabled:

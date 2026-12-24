@@ -24,6 +24,8 @@ from app.models.agents import AgentRelease as AgentRelease
 from app.models.agents import AgentVersion as AgentVersion
 from app.models.base import TenantScoped as TenantScoped
 from app.models.base import now_utc as now_utc
+from app.models.evaluations import EvaluationJob as EvaluationJob
+from app.models.evaluations import EvaluationSuite as EvaluationSuite
 from app.models.grounding_records import GroundingIncident as GroundingIncident
 from app.models.grounding_records import QualityReport as QualityReport
 from app.models.grounding_records import SourceLink as SourceLink
