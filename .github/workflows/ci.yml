@@ -163,7 +163,11 @@ jobs:
       - name: Typecheck
         run: uv run mypy
       - name: Test
-        run: uv run pytest -q --cov=prism_memory --cov-report=term-missing
+        # --with 只临时加一个依赖，不碰 vendored 目录里的任何文件
+        # （memory/ 是上游整包搬运，改它会破坏 zero-diff 规则）。
+        # 300 秒是单条用例的上限：这条 job 没有别的超时保护，
+        # 一条挂死的用例会一直空转到 job 级超时。
+        run: uv run --with pytest-timeout==2.4.0 pytest -q --cov=prism_memory --cov-report=term-missing --timeout=300
 
   # SDK 是独立的分发包，只依赖标准库：单独一个 job 才能证明它没有被后端耦合。
   sdk:

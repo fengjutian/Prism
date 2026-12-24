@@ -131,8 +131,12 @@ def _memory_pytest_argv() -> list[str]:
     路径分隔符、symlink 权限），在 Linux CI 上会过。本地跑必须把它们
     **deselect** 掉——改上游测试会破坏 zero-diff 规则（UPSTREAM.md 有说明）。
     不跳过的话本地门禁恒红，而恒红的门禁等于没有门禁。
+
+    ``--with pytest-timeout`` 是临时依赖，不写进 vendored 目录的
+    pyproject.toml（那会破坏 zero-diff 规则）；单条用例 300 秒封顶，
+    与 CI 的 memory job 保持一致。
     """
-    argv = ["uv", "run", "pytest", "-q", "--no-header"]
+    argv = ["uv", "run", "--with", "pytest-timeout==2.4.0", "pytest", "-q", "--no-header", "--timeout=300"]
     if IS_WINDOWS:
         argv += [
             "--deselect",
