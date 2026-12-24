@@ -10,13 +10,18 @@ const sections = [
   { id: 'runtime', label: '运行时流程' },
   { id: 'harness', label: 'Agent Harness' },
   { id: 'context', label: '上下文与记忆' },
+  { id: 'knowledge', label: '知识、工具与协作' },
   { id: 'gateway', label: '模型路由与预算' },
   { id: 'governance', label: '治理链' },
   { id: 'observability', label: '可观测与恢复' },
   { id: 'protocols', label: '协议' },
   { id: 'extensions', label: '扩展点' },
   { id: 'data', label: '数据与状态' },
+  { id: 'evaluation', label: '评测与发布' },
   { id: 'deployment', label: '部署演进' },
+  { id: 'limits', label: '运行约束与默认值' },
+  { id: 'codemap', label: '代码地图' },
+  { id: 'tradeoffs', label: '设计取舍' },
   { id: 'status', label: '实现状态' },
 ];
 
@@ -189,6 +194,23 @@ yield RunFinished(result)`;
     <p>具体机制与检测边界见<a href="/docs/prompt-injection">提示词注入防护</a>；上下文的预算、分项与记忆透视见<a href="/docs/visibility">执行可视化</a>。</p>
   </section>
 
+  <section id="knowledge">
+    <h2>知识、工具与协作</h2>
+    <p>除了对话历史与记忆，模型还会看到知识片段、工具与技能。它们进入的是同一个上下文，但可信度不同：知识是待核对的外部资料，技能是管理员写入的指令。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>能力</th><th>机制</th><th>边界</th></tr></thead>
+        <tbody>
+          <tr><td>知识库</td><td>文档解析 → 分块 → 索引队列 → 检索 → 带引用的回答</td><td>检索受租户、成员权限、敏感度与上下文预算约束；装不下的片段整块跳过</td></tr>
+          <tr><td>工具</td><td>内建白名单、<code>executor</code>、MCP、插件</td><td>统一经过注册表、Schema、策略、审批与审计；未放行的工具不向模型暴露 schema</td></tr>
+          <tr><td>Skill</td><td>以指令包形式注入 system prompt</td><td>只有管理员能写入；受字符上限约束；停用或缺失时跳过并记入运行事件</td></tr>
+          <tr><td>团队</td><td>协调者 + 成员；通过 <code>spawn_subagent</code> 派发</td><td>派发目标受团队与会话范围限制；审查专家与执行专家分离</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>MCP 服务器的启动命令由运维通过环境变量声明，API 不能写入命令；数据库只保存服务器名，避免「注册工具」变成任意代码执行。工具结果与知识片段在回填上下文前都会经过内容检查，和用户输入走同一套治理。</p>
+  </section>
+
   <section id="gateway">
     <h2>模型路由与预算</h2>
     <p>同一个 <code>chat</code> 请求可以有多个候选模型。对经过 <code>Gateway.stream</code> 的调用，网关先查 <code>MODEL_GOVERNANCE</code> 中的租户策略，未命中时才使用完整的 <code>*</code> 策略。两者不会合并。</p>
@@ -292,6 +314,19 @@ yield RunFinished(result)`;
     <p>所有业务表都带 <code>tenant_id</code>，由数据访问层过滤，单个查询的自觉不能作为隔离保证。完整表结构以仓库的 <a href="https://github.com/fengjutian/Prism/blob/main/docs/data-model.md">docs/data-model.md</a> 为准。</p>
   </section>
 
+  <section id="evaluation">
+    <h2>评测与发布</h2>
+    <p>评测把「换模型、改提示词、改索引」从主观判断变成可比较的回归：固定输入与断言，跑完看通过率与失败项。</p>
+    <ul>
+      <li><strong>套件</strong>：文本用例加断言，包括运行状态、包含 / 不包含文本、工具次数与耗时上限；需要时可以使用模拟回复或证据复核。</li>
+      <li><strong>执行</strong>：使用隔离测试库；命令行运行 <code>python -m app.evals --suite ... --json report.json</code>，结果包含运行 ID、指标与失败类别，不复制回答正文。</li>
+      <li><strong>后台与共享</strong>：评测套件可以发布为租户共享快照，由后台任务按用例逐个执行；支持定时计划，并保留最近批次供比较。</li>
+      <li><strong>CI 门禁</strong>：<code>python -m app.evals.ci</code> 只在状态为 passed 且门禁为 true 时放行；退出码 <code>0</code> 通过、<code>1</code> 阻断、<code>2</code> 超时或配置异常。</li>
+      <li><strong>发布门禁</strong>：同版本最新质量报告超过 30 天、缺失、分母为零或不达标时返回 <code>409</code>；阈值见<a href="/docs/gates">门禁与审批</a>与<a href="/docs/grounding">幻觉治理</a>。</li>
+    </ul>
+    <p>评测结论用于人工审核，不会自动发布或回滚版本；标注来自外部评测流程，平台无法从汇总数字验证标注真实性。比较版本前应固定数据集与评分标准。</p>
+  </section>
+
   <section id="deployment">
     <h2>部署演进</h2>
     <p>同一套代码可以从一台开发机长到生产集群，每一步只替换必要的基础设施：</p>
@@ -311,6 +346,77 @@ yield RunFinished(result)`;
     <p>默认由 Web 进程运行后台维护任务。需要把维护任务独立部署时，先完成数据库迁移和初始化，再对所有 Web 副本设置 <code>WEB_MAINTENANCE_ENABLED=false</code>，并从 <code>backend/</code> 使用同一套配置启动一个维护进程：</p>
     <CodeBlock lang="bash" title="maintenance worker" code="python -m app.maintenance_worker" />
     <p>调度、索引与备份等任务由该进程运行；数据库和涉及文件的目录必须对维护进程可用。维护进程当前只支持单副本，终端回收仍由拥有会话的 Web 进程负责。</p>
+  </section>
+
+  <section id="limits">
+    <h2>运行约束与默认值</h2>
+    <p>下面是一组会影响容量与失败行为的默认值。它们都可以由环境变量覆盖，实际值以 <code>backend/app/core/config.py</code> 与 <code>.env.example</code> 为准。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>项</th><th>默认</th><th>作用</th></tr></thead>
+        <tbody>
+          <tr><td><code>CONTEXT_MAX_CHARS</code></td><td>64000</td><td>上下文预算（字符口径）；先预留系统提示与最新消息</td></tr>
+          <tr><td><code>MAX_TOOL_ITERATIONS</code></td><td>1000</td><td>模型往返轮次上限；另有轮次之外的时长、工具次数与重复调用上限</td></tr>
+          <tr><td><code>MAX_TOKENS_PER_RUN</code></td><td>200000</td><td>运行软预算；超限停止工具循环并收尾，运行仍算成功</td></tr>
+          <tr><td><code>MODEL_TIMEOUT_SECONDS</code></td><td>90</td><td>单次模型请求超时；总截止时间默认沿用此值</td></tr>
+          <tr><td><code>MODEL_RETRY_MAX_ATTEMPTS</code></td><td>2</td><td>含首次，最多重试一次；退避 200ms 起、2s 封顶</td></tr>
+          <tr><td><code>MODEL_MAX_OUTPUT_TOKENS</code></td><td>2048</td><td>输出预估与配额预留的上界，不是计费值</td></tr>
+          <tr><td><code>APPROVAL_TTL_SECONDS</code></td><td>86400</td><td>审批超过 24 小时自动过期，运行以 <code>approval_expired</code> 失败</td></tr>
+          <tr><td><code>CONTEXT_SUMMARY_TRIGGER_RATIO</code></td><td>0.8</td><td>上下文占用达到比例时触发摘要；默认保留最近 6 条消息</td></tr>
+          <tr><td><code>EXECUTOR_SANDBOX_BACKEND</code></td><td><code>docker</code></td><td>服务级沙箱后端；可选 <code>gvisor</code> / <code>firecracker</code></td></tr>
+          <tr><td><code>EXECUTOR_NETWORK_MODE</code></td><td><code>none</code></td><td>默认完全断网；改为 <code>allowlist</code> 时需配置出口代理</td></tr>
+          <tr><td>熔断参数</td><td>30s 窗口 / 20 样本 / 0.5 错误率 / 15s 冷却</td><td>按 <code>(provider_id, upstream_model)</code> 维度统计</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>默认值不是容量承诺。做容量规划时要看并发、字符 / token 估算口径、上游配额与数据库写竞争，不能只按「默认上限」估算吞吐。</p>
+    </div>
+  </section>
+
+  <section id="codemap">
+    <h2>代码地图</h2>
+    <p>想从架构跳到实现，可以按下面的入口阅读；路径以仓库 <code>main</code> 分支为准。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>关注点</th><th>路径</th><th>看什么</th></tr></thead>
+        <tbody>
+          <tr><td>Agent 循环内核</td><td><code>backend/app/harness/</code></td><td><code>context.py</code>、<code>ports.py</code>、<code>hooks.py</code>、<code>events.py</code>、<code>loop.py</code></td></tr>
+          <tr><td>运行时适配</td><td><code>backend/app/services/agents/</code></td><td><code>agent_harness.py</code>、<code>agent_runtime.py</code>、<code>run_preparation.py</code>、<code>run_checkpoint.py</code></td></tr>
+          <tr><td>模型网关</td><td><code>backend/app/services/model_providers/</code></td><td>上游注册表、路由、重试、熔断与配额</td></tr>
+          <tr><td>工具与治理</td><td><code>backend/app/services/tooling/</code>、<code>backend/app/services/governance/</code></td><td>工具网关、策略、审批、内容规则、分级与留存</td></tr>
+          <tr><td>执行器客户端</td><td><code>backend/app/services/execution/</code></td><td>请求构造、路径校验、超时与产物收集</td></tr>
+          <tr><td>Rust 执行器</td><td><code>rust-executor/src/</code></td><td><code>main.rs</code>、<code>protocol.rs</code>、<code>sandbox.rs</code>、<code>docker.rs</code>、<code>firecracker.rs</code></td></tr>
+          <tr><td>API 与数据模型</td><td><code>backend/app/api/v1/</code>、<code>backend/app/models/entities.py</code></td><td>路由、权限依赖、实体与迁移入口</td></tr>
+          <tr><td>前端</td><td><code>frontend/src/features/</code>、<code>frontend/packages/ui/</code></td><td>功能模块与设计系统组件</td></tr>
+          <tr><td>SDK / CLI</td><td><code>sdk/python/agent_platform/</code></td><td>与 REST 资源一一对应的同步客户端</td></tr>
+          <tr><td>文档站</td><td><code>website/src/pages/docs/</code></td><td>本页与其他深度文档的源文件</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>建议的阅读顺序是：先看 <code>harness/</code> 弄清一次循环的事件边界，再看 <code>services/agents/agent_harness.py</code> 看平台如何接线，最后进入工具网关与模型网关。</p>
+  </section>
+
+  <section id="tradeoffs">
+    <h2>设计取舍</h2>
+    <p>架构里的每个选择都对应一个代价。把取舍写出来，比只写「我们支持什么」更能判断改动的影响。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>选择</th><th>原因</th><th>代价</th></tr></thead>
+        <tbody>
+          <tr><td>Provider 保持「笨」</td><td>重试与配额只有在网关层才能判断是否已输出、跨请求用了多少</td><td>网关成为关键路径，需要自己处理截止时间、熔断和并发</td></tr>
+          <tr><td>治理链不拆进钩子</td><td>钩子只管循环内部决策，策略 / 审批 / 审计留在工具网关</td><td>调用链较长，排错要跨模块看事件</td></tr>
+          <tr><td>工具默认拒绝</td><td>注册不等于有执行能力，必须显式放行</td><td>首次配置成本高，未配置时容易看到 <code>policy_denied</code></td></tr>
+          <tr><td>背景资料走独立 user 消息</td><td>降低注入面，不改写会话历史</td><td>模型仍能读到资料；检测是启发式，存在误报与漏报</td></tr>
+          <tr><td>先 SQLite 单进程</td><td>本地零依赖启动，适合开发与单机部署</td><td>多副本需要 PostgreSQL / Redis；SQLite 有写竞争</td></tr>
+          <tr><td>沙箱后端服务级</td><td>隔离强度是宿主权限，不能由模型或工具协商</td><td>不能按租户或按工具做差异化隔离</td></tr>
+          <tr><td>事件是唯一出口</td><td>持久化先于 <code>RunFinished</code>，客户端收到完成时数据已落库</td><td>事件表持续增长，需要留存与归档策略</td></tr>
+          <tr><td>暂不引入 Temporal / Qdrant / MinIO</td><td>先把单机竖切面跑通，减少部署前提</td><td>长任务、大规模向量检索与对象存储需要外部组件补齐</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>这些是当前实现下的取舍，不是永久结论。改架构前先看对应文档的「边界」一节，那里通常已经写明哪些是不做、哪些是待补。</p>
   </section>
 
   <section id="status">

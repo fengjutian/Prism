@@ -10,13 +10,18 @@ const sections = [
   { id: 'runtime', label: 'Runtime flow' },
   { id: 'harness', label: 'Agent Harness' },
   { id: 'context', label: 'Context and memory' },
+  { id: 'knowledge', label: 'Knowledge, tools and teams' },
   { id: 'gateway', label: 'Routing and budgets' },
   { id: 'governance', label: 'Governance chain' },
   { id: 'observability', label: 'Observability and recovery' },
   { id: 'protocols', label: 'Protocols' },
   { id: 'extensions', label: 'Extension points' },
   { id: 'data', label: 'Data and state' },
+  { id: 'evaluation', label: 'Evaluation and release' },
   { id: 'deployment', label: 'Deployment path' },
+  { id: 'limits', label: 'Limits and defaults' },
+  { id: 'codemap', label: 'Code map' },
+  { id: 'tradeoffs', label: 'Design trade-offs' },
   { id: 'status', label: 'Implementation status' },
 ];
 
@@ -189,6 +194,23 @@ yield RunFinished(result)`;
     <p>Mechanisms and detection limits: <a href="/en/docs/prompt-injection">Prompt injection defense</a>. Context budget, breakdown and memory lens: <a href="/en/docs/visibility">Execution visibility</a>.</p>
   </section>
 
+  <section id="knowledge">
+    <h2>Knowledge, tools and teams</h2>
+    <p>Beyond history and memory, the model sees knowledge chunks, tools and skills. They enter the same context but carry different trust: knowledge is external material to verify, while skills are instructions written by an admin.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Capability</th><th>Mechanism</th><th>Boundary</th></tr></thead>
+        <tbody>
+          <tr><td>Knowledge base</td><td>Document parsing → chunks → index queue → retrieval → cited answers</td><td>Retrieval is constrained by tenant, membership, sensitivity and context budget; a chunk that does not fit is skipped whole</td></tr>
+          <tr><td>Tools</td><td>Builtin whitelist, <code>executor</code>, MCP, plugins</td><td>All pass registry, schema, policy, approval and audit; tools without an allow rule do not expose their schema to the model</td></tr>
+          <tr><td>Skills</td><td>Instruction packages injected into the system prompt</td><td>Only admins can write them; subject to a character cap; disabled or missing skills are skipped and recorded in run events</td></tr>
+          <tr><td>Teams</td><td>Supervisor plus members; delegation through <code>spawn_subagent</code></td><td>Delegation targets are limited by team and conversation scope; the reviewing and executing experts are separate</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>MCP server launch commands are declared by operations through environment variables; the API cannot write them, and the database stores only the server name so “register a tool” does not become arbitrary code execution. Tool results and knowledge chunks pass content checks before returning to context, under the same governance as user input.</p>
+  </section>
+
   <section id="gateway">
     <h2>Routing and budgets</h2>
     <p>A request for <code>chat</code> can have several candidate models. For calls through <code>Gateway.stream</code>, the gateway looks up the tenant in <code>MODEL_GOVERNANCE</code>. It uses the entire <code>*</code> policy only if there is no exact match. The policies never merge.</p>
@@ -292,6 +314,19 @@ yield RunFinished(result)`;
     <p>Every business table carries <code>tenant_id</code> and is filtered by the data-access layer; per-query discipline alone is not an isolation guarantee. The full schema lives in <a href="https://github.com/fengjutian/Prism/blob/main/docs/data-model.md">docs/data-model.md</a>.</p>
   </section>
 
+  <section id="evaluation">
+    <h2>Evaluation and release</h2>
+    <p>Evaluation turns “swapped the model, changed the prompt, changed the index” from a judgement call into a comparable regression: fixed inputs and assertions, then review the pass rate and failures.</p>
+    <ul>
+      <li><strong>Suites</strong>: text cases plus assertions such as run status, contains / not contains, tool-call counts and latency caps; mock replies or evidence review may be used.</li>
+      <li><strong>Execution</strong>: use an isolated test database; run <code>python -m app.evals --suite ... --json report.json</code>. Reports hold run IDs, metrics and failure categories, not reply bodies.</li>
+      <li><strong>Background and sharing</strong>: a suite can be published as a tenant-shared snapshot and run case by case by a background job; scheduled plans and recent batches are kept for comparison.</li>
+      <li><strong>CI gate</strong>: <code>python -m app.evals.ci</code> passes only when status is passed and the gate is true; exit <code>0</code> passes, <code>1</code> is blocked, <code>2</code> is timeout or configuration error.</li>
+      <li><strong>Release gate</strong>: a same-version quality report older than 30 days, missing, with a zero denominator or below threshold returns <code>409</code>; thresholds are in <a href="/en/docs/gates">Gates and approvals</a> and <a href="/en/docs/grounding">Hallucination control</a>.</li>
+    </ul>
+    <p>Evaluation results support human review and never auto-publish or roll back a version. Labels come from an external process; the platform cannot validate them from summary numbers. Pin the dataset and rubric before comparing versions.</p>
+  </section>
+
   <section id="deployment">
     <h2>Deployment path</h2>
     <p>The same codebase grows from a laptop to a cluster by replacing only the infrastructure it needs:</p>
@@ -311,6 +346,77 @@ yield RunFinished(result)`;
     <p>By default the Web process runs background maintenance. To split it out, finish migrations and initialization first, set <code>WEB_MAINTENANCE_ENABLED=false</code> on every Web replica, then start one worker from <code>backend/</code> with the same configuration:</p>
     <CodeBlock lang="bash" title="maintenance worker" code="python -m app.maintenance_worker" />
     <p>Scheduling, indexing and backups run in that process; the database and any directories used by file tasks must be available to it. The worker supports a single replica for now, and terminal cleanup stays with the Web process that owns the session.</p>
+  </section>
+
+  <section id="limits">
+    <h2>Limits and defaults</h2>
+    <p>These defaults affect capacity and failure behavior. All can be overridden through environment variables; the live values are defined in <code>backend/app/core/config.py</code> and <code>.env.example</code>.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Item</th><th>Default</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td><code>CONTEXT_MAX_CHARS</code></td><td>64000</td><td>Context budget in characters; reserves the system prompt and latest message first</td></tr>
+          <tr><td><code>MAX_TOOL_ITERATIONS</code></td><td>1000</td><td>Model round-trip limit; separate duration, tool-call and repeat-call limits also apply</td></tr>
+          <tr><td><code>MAX_TOKENS_PER_RUN</code></td><td>200000</td><td>Soft run budget; exceeding it stops the tool loop and finishes normally</td></tr>
+          <tr><td><code>MODEL_TIMEOUT_SECONDS</code></td><td>90</td><td>Single model request timeout; the overall deadline reuses it by default</td></tr>
+          <tr><td><code>MODEL_RETRY_MAX_ATTEMPTS</code></td><td>2</td><td>Including the first attempt, so at most one retry; backoff from 200ms, capped at 2s</td></tr>
+          <tr><td><code>MODEL_MAX_OUTPUT_TOKENS</code></td><td>2048</td><td>Upper bound for output estimates and quota reservation, not a billing figure</td></tr>
+          <tr><td><code>APPROVAL_TTL_SECONDS</code></td><td>86400</td><td>Approvals expire after 24 hours; the run fails with <code>approval_expired</code></td></tr>
+          <tr><td><code>CONTEXT_SUMMARY_TRIGGER_RATIO</code></td><td>0.8</td><td>Triggers summarization at this context ratio; keeps the latest 6 messages by default</td></tr>
+          <tr><td><code>EXECUTOR_SANDBOX_BACKEND</code></td><td><code>docker</code></td><td>Service-level sandbox backend; also <code>gvisor</code> / <code>firecracker</code></td></tr>
+          <tr><td><code>EXECUTOR_NETWORK_MODE</code></td><td><code>none</code></td><td>No network by default; <code>allowlist</code> requires an egress proxy</td></tr>
+          <tr><td>Circuit parameters</td><td>30s window / 20 samples / 0.5 error rate / 15s cooldown</td><td>Counted per <code>(provider_id, upstream_model)</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>Defaults are not a capacity promise. Capacity planning must account for concurrency, character / token estimation, upstream quotas and database write contention — not just the default ceilings.</p>
+    </div>
+  </section>
+
+  <section id="codemap">
+    <h2>Code map</h2>
+    <p>To move from architecture to implementation, start at these entries; paths follow the repository <code>main</code> branch.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Concern</th><th>Path</th><th>What to read</th></tr></thead>
+        <tbody>
+          <tr><td>Agent loop kernel</td><td><code>backend/app/harness/</code></td><td><code>context.py</code>, <code>ports.py</code>, <code>hooks.py</code>, <code>events.py</code>, <code>loop.py</code></td></tr>
+          <tr><td>Runtime adapter</td><td><code>backend/app/services/agents/</code></td><td><code>agent_harness.py</code>, <code>agent_runtime.py</code>, <code>run_preparation.py</code>, <code>run_checkpoint.py</code></td></tr>
+          <tr><td>Model gateway</td><td><code>backend/app/services/model_providers/</code></td><td>Provider registry, routing, retry, circuit breaking and quota</td></tr>
+          <tr><td>Tools and governance</td><td><code>backend/app/services/tooling/</code>, <code>backend/app/services/governance/</code></td><td>Tool gateway, policy, approvals, content rules, levels and retention</td></tr>
+          <tr><td>Executor client</td><td><code>backend/app/services/execution/</code></td><td>Request building, path checks, timeouts and artifact collection</td></tr>
+          <tr><td>Rust executor</td><td><code>rust-executor/src/</code></td><td><code>main.rs</code>, <code>protocol.rs</code>, <code>sandbox.rs</code>, <code>docker.rs</code>, <code>firecracker.rs</code></td></tr>
+          <tr><td>API and data model</td><td><code>backend/app/api/v1/</code>, <code>backend/app/models/entities.py</code></td><td>Routes, permission dependencies, entities and migration entry</td></tr>
+          <tr><td>Frontend</td><td><code>frontend/src/features/</code>, <code>frontend/packages/ui/</code></td><td>Feature modules and design-system components</td></tr>
+          <tr><td>SDK / CLI</td><td><code>sdk/python/agent_platform/</code></td><td>Synchronous client matching REST resources</td></tr>
+          <tr><td>Docs site</td><td><code>website/src/pages/docs/</code></td><td>Source files for this and other deep dives</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>A suggested reading order: start with <code>harness/</code> to understand event boundaries in one loop, then <code>services/agents/agent_harness.py</code> to see how the platform wires it, and finally the tool and model gateways.</p>
+  </section>
+
+  <section id="tradeoffs">
+    <h2>Design trade-offs</h2>
+    <p>Every architectural choice has a cost. Writing down the trade-off is more useful for judging a change than listing only what is supported.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Choice</th><th>Reason</th><th>Cost</th></tr></thead>
+        <tbody>
+          <tr><td>Providers stay dumb</td><td>Only the gateway can tell whether output was already streamed and how much was used across requests</td><td>The gateway is critical path and must own deadlines, circuits and concurrency</td></tr>
+          <tr><td>Governance outside hooks</td><td>Hooks make in-loop decisions; policy, approval and audit stay in the tool gateway</td><td>Longer call chain; debugging crosses modules and events</td></tr>
+          <tr><td>Deny tools by default</td><td>Registration is not execution capability; explicit allow is required</td><td>Initial setup cost is higher; unconfigured tools show <code>policy_denied</code></td></tr>
+          <tr><td>Background material as a separate user message</td><td>Reduces injection surface and never rewrites history</td><td>The model still reads it; detection is heuristic with false positives and misses</td></tr>
+          <tr><td>SQLite single process first</td><td>Zero-dependency local startup for development and single-node deployment</td><td>Multiple replicas need PostgreSQL / Redis; SQLite has write contention</td></tr>
+          <tr><td>Service-level sandbox backend</td><td>Isolation strength is host authority, not something a model or tool negotiates</td><td>No per-tenant or per-tool isolation differences</td></tr>
+          <tr><td>Events as the only exit</td><td>Persistence precedes <code>RunFinished</code>, so completion means the data is durable</td><td>The event table keeps growing and needs retention and archiving</td></tr>
+          <tr><td>No Temporal / Qdrant / MinIO yet</td><td>Ship the single-machine vertical slice first with fewer deployment prerequisites</td><td>Long-running work, large-scale vector search and object storage need external components</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>These are trade-offs under the current implementation, not permanent conclusions. Before changing the architecture, read the “Boundaries” section of the relevant page; it usually already states what is excluded and what is pending.</p>
   </section>
 
   <section id="status">
