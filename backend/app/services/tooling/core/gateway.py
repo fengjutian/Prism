@@ -455,6 +455,21 @@ class ToolGateway:
                         "请在 Agent 对话中发起项目执行，以便审批后继续运行。",
                         status_code=403,
                     )
+                for required in project_shell.dependencies(tool_name, arguments):
+                    original = registry.get_enabled(required)
+                    access = PolicyEngine(self._db).evaluate_tool(agent_id=agent_id, tool=original)
+                    actor = self._db.get(Agent, agent_id) if agent_id else None
+                    enforce_task_scope(self._db, run_id, required, {}, agent_id, conversation_id)
+                    if (
+                        not actor or not access.allowed or access.approval_flow_id or original.approval_flow_id
+                        or (actor.tool_names and required not in actor.tool_names)
+                        or (offered_tools is not None and required not in offered_tools)
+                    ):
+                        raise AppError(
+                            ErrorCode.POLICY_DENIED,
+                            f"请检查 {required} 的授权和绑定。配置独立审批流时请直接调用原工具。",
+                            status_code=403,
+                        )
                 current_project = project_shell.snapshot(self._db, agent_id or "", tool_name, arguments)
                 if approved and desktop != current_project:
                     raise desktop_shell.changed()

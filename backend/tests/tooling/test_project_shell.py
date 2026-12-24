@@ -14,7 +14,7 @@ from app.models.entities import Agent, ToolApproval
 from app.services.agents import agent_runtime
 from app.services.agents.run_tools import available_tool_specs
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
-from app.services.tooling.workspace import dev_service, project_shell
+from app.services.tooling.workspace import dev_service, project_shell, project_tasks
 from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
 HELPER = (
@@ -110,7 +110,7 @@ def approve(client, request):
 
 def test_detection_and_policy(client, agent, project):
     tools = invoke(client, agent, "capabilities")["result"]["tools"]
-    assert len(tools) == 15 and not tools["shell.build"]["allowed"]
+    assert len(tools) == 24 and not tools["shell.build"]["allowed"]
     assert invoke(client, agent, "project.detect")["result"]["manager"] == "npm"
     assert invoke(client, agent, "scripts")["result"]["scripts"]["build"] == "node build.js"
     assert "os" in invoke(client, agent, "environment")["result"]
@@ -207,6 +207,54 @@ def test_service(client, agent, project, submit):
         with urlopen(state["url"], timeout=3) as response:
             assert response.read() == b"site"
         assert invoke(client, agent, "dev.stop", service_id="0" * 32)["status"] != "succeeded"
+        health=invoke(client,agent,"dev.health")["result"]
+        assert health["healthy"] and health["http_status"]==200
+        assert invoke(client,agent,"dev.diagnose")["result"]["state"]=="ready"
+        old=state["service_id"]
+        restart=submit("dev.restart",service_id=old)
+        assert invoke(client,agent,"dev.status")["result"]["service_id"]==old
+        approve(client,restart)
+        state=invoke(client,agent,"dev.status")["result"]
+        assert state["service_id"]!=old and state["port"]==port and state["ready"],state
+        assert invoke(client,agent,"dev.stop",service_id=old)["status"]!="succeeded"
     finally:
         if state["running"]:
             assert not invoke(client, agent, "dev.stop", service_id=state["service_id"])["result"]["running"]
+
+
+def test_background_build(client,agent,project,submit):
+    enable(client,agent)
+    (project/"build.js").write_text("console.log('build done')")
+    request=submit("task.start",task="build")
+    assert not invoke(client,agent,"task.list")["result"]["tasks"]
+    approve(client,request)
+    tasks=invoke(client,agent,"task.list")["result"]["tasks"]
+    assert len(tasks)==1
+    args={"task_id":tasks[0]["task_id"]}
+    assert invoke(client,agent,"task.wait",**args)["result"]["state"]=="succeeded"
+    assert "build done" in invoke(client,agent,"task.output",**args)["result"]["output"]
+    for owner,grant in [("other",local_directory_grant_key(agent["id"])),(agent["id"],"other")]:
+        with pytest.raises(AppError):
+            project_tasks.manage(owner,grant,"shell.task.output",args,None)
+
+
+def test_cancel_background(client,agent,project,submit):
+    enable(client,agent)
+    (project/"build.js").write_text("setInterval(()=>{},1000)")
+    approve(client,submit("task.start",task="build"))
+    task=invoke(client,agent,"task.list")["result"]["tasks"][0]
+    args={"task_id":task["task_id"]}
+    try:
+        assert invoke(client,agent,"task.status",**args)["result"]["state"]=="running"
+    finally:
+        assert invoke(client,agent,"task.cancel",**args)["result"]["state"]=="cancelled"
+
+
+def test_task_rechecks_build_permission(client,agent,project,submit):
+    enable(client,agent)
+    request=submit("task.start",task="build")
+    url=f"/api/v1/agents/{agent['id']}/tool-access"
+    assert client.put(url,json={"effect":"deny","tools":["shell.build"]}).json()==["shell.build"]
+    approve(client,request)
+    assert not invoke(client,agent,"task.list")["result"]["tasks"]
+    assert not (project/"built.txt").exists()

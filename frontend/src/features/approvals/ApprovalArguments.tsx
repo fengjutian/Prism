@@ -9,6 +9,8 @@ export function ApprovalArguments({item}: {item: Pick<Approval, "tool_name" | "a
     "shell.build",
     "shell.install",
     "shell.dev.start",
+    "shell.dev.restart",
+    "shell.task.start",
     "shell.test",
     "shell.lint",
     "shell.typecheck",

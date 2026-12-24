@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, ToolDefinition
-from app.services.tooling.workspace import desktop_shell, dev_service
+from app.services.tooling.workspace import desktop_shell, dev_service, project_tasks
 from app.services.tooling.workspace.local_directory import (
     authorized_local_directory,
     local_directory_grant_key,
@@ -41,6 +41,15 @@ TOOLS = {
     "shell.dev.status": "查看本 Agent 当前项目开发服务的进程状态、端口和就绪地址。",
     "shell.dev.logs": "读取本 Agent 当前项目开发服务最近 32 KiB 日志。",
     "shell.dev.stop": "用 shell.dev.status 返回的 service_id 停止本 Agent 的项目服务。",
+    "shell.dev.restart": "审批后重启当前项目的开发服务。提供 service_id，沿用原端口并生成新服务 ID。",
+    "shell.dev.health": "检查当前项目开发服务的本机 HTTP 状态和延迟，不跟随跳转。",
+    "shell.dev.diagnose": "分析当前开发服务的退出码、端口与日志信号，不返回原始日志。",
+    "shell.task.start": "审批后在后台运行已授权的 build、test、typecheck 或 lint。每个 Agent 同时最多两个任务。",
+    "shell.task.list": "查看当前项目最近的后台任务和任务 ID。",
+    "shell.task.status": "按 task_id 查看当前项目后台任务状态和退出码。",
+    "shell.task.output": "读取当前项目后台任务最近 32 KiB 输出。",
+    "shell.task.cancel": "按 task_id 取消当前项目后台任务。",
+    "shell.task.wait": "等待指定后台任务最多 5 秒并返回状态。",
 }
 SCRIPTS = {
     "shell.build": "build",
@@ -48,9 +57,10 @@ SCRIPTS = {
     "shell.typecheck": "typecheck",
     "shell.lint": "lint",
     "shell.dev.start": "dev",
+    "shell.dev.restart": "dev",
 }
-EXEC = {"shell.install", *SCRIPTS}
-WRITES = EXEC | {"shell.port.allocate", "shell.dev.stop"}
+EXEC = {"shell.install", "shell.task.start", *SCRIPTS}
+WRITES = EXEC | {"shell.port.allocate", "shell.dev.stop", "shell.task.cancel"}
 PROGRAMS = ("node", "npm", "pnpm", "yarn", "bun", "python", "python3", "pip", "uv", "cargo", "git")
 LOCKS = {
     "pnpm-lock.yaml": "pnpm",
@@ -63,7 +73,19 @@ PARAMS = {
     "shell.which": {"program": {"type": "string", "enum": list(PROGRAMS)}},
     "shell.dev.start": {"port": {"type": "integer", "minimum": 1, "maximum": 65535}},
     "shell.dev.stop": {"service_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"}},
+    "shell.dev.restart": {"service_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"}},
+    "shell.task.start": {"task": {"type": "string", "enum": list(project_tasks.OPERATIONS)}},
+    **{f"shell.task.{op}": {"task_id": {"type":"string","pattern":"^[a-f0-9]{32}$"}}
+       for op in ("status","output","wait","cancel")},
 }
+
+
+def dependencies(name: str, args: dict) -> tuple[str, ...]:
+    if name == "shell.task.start":
+        return ("shell." + args["task"],)
+    if name == "shell.dev.restart":
+        return ("shell.dev.start", "shell.dev.stop")
+    return ()
 
 
 def register(db: Session) -> None:
@@ -155,14 +177,29 @@ def snapshot(db: Session, owner: str, name: str, args: dict) -> dict:
         if manager == "npm" and _regular(root / "package-lock.json"):
             command = "npm ci --ignore-scripts"
     else:
-        script = SCRIPTS[name]
+        if name == "shell.task.start":
+            if args["task"] not in project_tasks.OPERATIONS:
+                raise desktop_shell.changed()
+            base = dependencies(name, args)[0]
+            script = SCRIPTS[base]
+            timeouts = db.scalars(select(ToolDefinition.timeout_seconds).where(
+                ToolDefinition.name.in_([name, base]), ToolDefinition.enabled.is_(True))).all()
+            if len(timeouts) != 2:
+                raise desktop_shell.changed()
+            context["timeout_ms"] = max(1,min(600000,int(min(timeouts)*1000)))
+        else:
+            script = SCRIPTS[name]
         target = data.get("scripts", {}).get(script)
         if not isinstance(target, str) or not target.strip():
             raise AppError(ErrorCode.TOOL_ARGUMENTS_INVALID, f"项目缺少有效的 {script} 脚本。", status_code=422)
         command = f"{manager} run {script}"
         if script == "dev":
-            port = int(args["port"])
-            dev_service.check_port(owner, grant, port)
+            if name == "shell.dev.restart":
+                context["service_id"] = args["service_id"]
+                port = dev_service.restart_port(owner, grant, args["service_id"])
+            else:
+                port = int(args["port"])
+                dev_service.check_port(owner, grant, port)
             separator = " --" if manager == "npm" else ""
             host = "--hostname" if "next dev" in data["scripts"][script] else "--host"
             command += f"{separator} {host} 127.0.0.1 --port {port}"
@@ -199,7 +236,7 @@ async def execute(db: Session, owner: str, tool: ToolDefinition, args: dict, app
     if name in EXEC:
         if not approved or approved != snapshot(db, owner, name, args):
             raise desktop_shell.changed()
-        if name != "shell.dev.start":
+        if name not in {"shell.dev.start", "shell.dev.restart", "shell.task.start"}:
             return await desktop_shell.execute(
                 db,
                 owner,
@@ -224,4 +261,6 @@ async def execute(db: Session, owner: str, tool: ToolDefinition, args: dict, app
         return dev_service.allocate(owner, grant)
     if name.startswith("shell.dev."):
         return await asyncio.to_thread(dev_service.manage, owner, grant, name, args, approved)
+    if name.startswith("shell.task."):
+        return await asyncio.to_thread(project_tasks.manage, owner, grant, name, args, approved)
     raise desktop_shell.changed()

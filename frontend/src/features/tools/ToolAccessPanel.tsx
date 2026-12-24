@@ -30,6 +30,9 @@ const projectInfo = [
   "shell.project.detect",
   "shell.scripts",
 ];
+const backgroundTasks = [
+  "shell.task.start", "shell.task.list", "shell.task.status", "shell.task.output", "shell.task.wait", "shell.task.cancel",
+];
 const kitTools = {
   website: [
     ...projectFiles,
@@ -66,11 +69,15 @@ const kitTools = {
     "shell.build",
     "shell.port.allocate",
     "shell.dev.start",
+    "shell.dev.restart",
+    "shell.dev.health",
+    "shell.dev.diagnose",
+    ...backgroundTasks,
     "shell.dev.logs",
     "shell.dev.status",
     "shell.dev.stop",
   ],
-  checks: [...projectInfo, "shell.test", "shell.typecheck", "shell.lint"],
+  checks: [...projectInfo, ...backgroundTasks, "shell.test", "shell.typecheck", "shell.lint"],
 };
 
 interface Props {

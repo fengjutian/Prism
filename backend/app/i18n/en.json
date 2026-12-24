@@ -1,4 +1,7 @@
 {
+  "当前 Agent 已有两个后台任务运行，请等待或取消任务。": "This agent already has two background tasks running. Wait or cancel a task.",
+  "当前项目没有此后台任务。": "This background task does not exist in the current project.",
+  "请检查 {required} 的授权和绑定。配置独立审批流时请直接调用原工具。": "Check access and binding for {required}. Use the original tool directly if it has a separate approval flow.",
   "代码导航仅支持 Python、JavaScript、TypeScript 和 JSX/TSX 文件。": "Code navigation supports only Python, JavaScript, TypeScript and JSX/TSX files.",
   "浏览器诊断仅接受 1 至 50 条记录和 1 至 600 秒时间范围。": "Browser diagnostics accept 1–50 entries and a time window of 1–600 seconds.",
   "当前浏览器会话不支持运行诊断，请检查浏览器组件版本。": "This browser session does not support runtime diagnostics. Check the browser component version.",
