@@ -126,6 +126,7 @@ def test_http_blocks_cgnat_addresses():
 
 def test_connected_peer_is_rechecked_after_connect():
     """DNS rebinding 的最后一道：连接建立后复核 socket 的真实对端地址。"""
+
     class _Stream:
         def get_extra_info(self, name):
             assert name == "server_addr"

@@ -124,9 +124,7 @@ def test_catalog_accepts_hosted_connector_without_remote_mcp(tmp_path, monkeypat
                         "auth_kind": "api_key",
                         "hosted": True,
                         "header_name": "Authorization",
-                        "credential_fields": [
-                            {"key": "token", "label_zh": "令牌", "label_en": "Token"}
-                        ],
+                        "credential_fields": [{"key": "token", "label_zh": "令牌", "label_en": "Token"}],
                     }
                 ]
             }

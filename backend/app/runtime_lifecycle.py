@@ -13,6 +13,7 @@ from app.core.telemetry import init_telemetry, shutdown_telemetry
 from app.db.migrate import run_migrations
 from app.db.session import SessionLocal
 from app.db.sqlite_writer import start_sqlite_writer, stop_sqlite_writer
+from app.evals.queue import evaluation_loop
 from app.models import entities  # noqa: F401  注册 SQLAlchemy 模型
 from app.models.entities import Tenant
 from app.services.agents.semantic_cache import sweep_loop as semantic_cache_sweep_loop
@@ -38,7 +39,6 @@ from app.services.media.video_jobs import media_job_worker_loop
 from app.services.model_providers.download_jobs import model_download_worker_loop
 from app.services.proactive.service import proactive_loop
 from app.services.scheduling.scheduler import scheduler_loop
-from app.evals.queue import evaluation_loop
 from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
 from app.services.tooling.core.catalog import ensure_builtin_catalogs
 from app.services.tooling.core.offload import ensure_artifact_tools

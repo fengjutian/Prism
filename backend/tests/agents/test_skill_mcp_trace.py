@@ -21,15 +21,26 @@ def test_mcp_service_in_run_events(client, agent, conversation, monkeypatch, rem
     server = McpServerConfig(command=sys.executable, args=[str(fixture)], timeout_seconds=20)
     monkeypatch.setattr(settings, "mcp_servers", {"local-test": server})
     tool = "local_echo"
-    response = client.post("/api/v1/tools", json={
-        "name": tool, "description": "Echo", "execution_type": "mcp",
-        "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}},
-        "config": {"server": "local-test", "tool": remote},
-    })
+    response = client.post(
+        "/api/v1/tools",
+        json={
+            "name": tool,
+            "description": "Echo",
+            "execution_type": "mcp",
+            "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}},
+            "config": {"server": "local-test", "tool": remote},
+        },
+    )
     assert response.status_code == 201, response.text
-    client.post("/api/v1/policy-rules", json={
-        "agent_id": agent["id"], "tool_name": tool, "effect": "allow", "priority": 100,
-    })
+    client.post(
+        "/api/v1/policy-rules",
+        json={
+            "agent_id": agent["id"],
+            "tool_name": tool,
+            "effect": "allow",
+            "priority": 100,
+        },
+    )
 
     class Scripted:
         called = False

@@ -133,7 +133,7 @@ def restore_run(db: Session, run: Run) -> RunState:
         messages[0].pop(_ORIGINAL_MESSAGE_KEY, None)
     mode = normalize_mode(conversation.mode)
     tool_specs = filter_tool_specs(
-        available_tool_specs(db, agent=agent,run=run),
+        available_tool_specs(db, agent=agent, run=run),
         mode=mode,
         read_only_names=read_only_tool_names(db, agent_id=agent.id),
     )

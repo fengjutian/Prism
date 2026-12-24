@@ -53,6 +53,7 @@ from app.services.tooling.core.search import (
 
 logger = logging.getLogger(__name__)
 
+
 def _artifact_ids_of(outcomes: Iterable[ToolCallOutcome]) -> list[str]:
     """从工具结果里挑出产物 id。
 

@@ -88,9 +88,7 @@ class WorkflowNodeResult(TenantScoped):
     """Durable idempotency record written before a node result is merged into its execution."""
 
     __tablename__ = "workflow_node_results"
-    __table_args__ = (
-        Index("uq_workflow_node_results_idempotency_key", "idempotency_key", unique=True),
-    )
+    __table_args__ = (Index("uq_workflow_node_results_idempotency_key", "idempotency_key", unique=True),)
 
     execution_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("workflow_executions.id", ondelete="CASCADE"), primary_key=True

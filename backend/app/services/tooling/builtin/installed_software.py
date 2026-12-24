@@ -390,9 +390,7 @@ def _run_fixed_command(command: list[str]) -> list[str]:
 
 
 def _rpm_entries() -> list[dict[str, Any]]:
-    lines = _run_fixed_command(
-        ["rpm", "-qa", "--queryformat", "%{NAME}\t%{VERSION}-%{RELEASE}\t%{VENDOR}\n"]
-    )
+    lines = _run_fixed_command(["rpm", "-qa", "--queryformat", "%{NAME}\t%{VERSION}-%{RELEASE}\t%{VENDOR}\n"])
     entries = []
     for line in lines:
         parts = line.split("\t")
@@ -447,9 +445,7 @@ def _pacman_entries(local_db: Path) -> list[dict[str, Any]]:
 
 
 def _flatpak_entries() -> list[dict[str, Any]]:
-    lines = _run_fixed_command(
-        ["flatpak", "list", "--app", "--columns=application,name,version,origin"]
-    )
+    lines = _run_fixed_command(["flatpak", "list", "--app", "--columns=application,name,version,origin"])
     entries = []
     for line in lines:
         parts = line.split("\t")
@@ -515,12 +511,8 @@ def run_installed_software(arguments: dict[str, Any]) -> dict[str, Any]:
     """执行 ``desktop.installed_software``。参数错误返回可读错误，不抛异常。"""
     try:
         query = _query_argument(arguments or {})
-        limit = _int_argument(
-            arguments or {}, "limit", default=DEFAULT_LIMIT, minimum=1, maximum=MAX_LIMIT
-        )
-        offset = _int_argument(
-            arguments or {}, "offset", default=0, minimum=0, maximum=MAX_OFFSET
-        )
+        limit = _int_argument(arguments or {}, "limit", default=DEFAULT_LIMIT, minimum=1, maximum=MAX_LIMIT)
+        offset = _int_argument(arguments or {}, "offset", default=0, minimum=0, maximum=MAX_OFFSET)
     except ValueError as exc:
         return {
             "error": str(exc),
@@ -563,9 +555,7 @@ def run_installed_software(arguments: dict[str, Any]) -> dict[str, Any]:
 
 def ensure_installed_software_tool(db: Session) -> list[str]:
     """在当前租户注册 ``desktop.installed_software``；已存在就不动。"""
-    if db.scalar(
-        select(ToolDefinition.id).where(ToolDefinition.name == INSTALLED_SOFTWARE_TOOL)
-    ):
+    if db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == INSTALLED_SOFTWARE_TOOL)):
         return []
     db.add(
         ToolDefinition(

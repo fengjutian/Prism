@@ -64,7 +64,8 @@ def main() -> int:
     executor = ROOT / "rust-executor"
     subprocess.run(
         ["cargo", "build", "--locked", "--release", "--bin", "prism-shell", "--target-dir", str(WORK / "rust")],
-        cwd=executor, check=True,
+        cwd=executor,
+        check=True,
     )
     helper = WORK / "rust" / "release" / ("prism-shell.exe" if os.name == "nt" else "prism-shell")
 

@@ -411,9 +411,12 @@ class ToolGateway:
             if tool_name in scoped.TOOLS and tool.execution_type == "builtin":
                 scoped.resolve(agent_id, tool_name, arguments)
             dispatch = False
-            if agent_id and (tool_name in scoped.TOOLS or tool_name.startswith(
-                ("local_directory.", "workspace.", "git.", "shell.", "code.", "database.", "spawn_subagent")
-            )):
+            if agent_id and (
+                tool_name in scoped.TOOLS
+                or tool_name.startswith(
+                    ("local_directory.", "workspace.", "git.", "shell.", "code.", "database.", "spawn_subagent")
+                )
+            ):
                 active = self._db.get(Run, run_id)
                 session = managed.workspace_access(self._db, active)
                 if session:
@@ -461,7 +464,10 @@ class ToolGateway:
                     actor = self._db.get(Agent, agent_id) if agent_id else None
                     enforce_task_scope(self._db, run_id, required, {}, agent_id, conversation_id)
                     if (
-                        not actor or not access.allowed or access.approval_flow_id or original.approval_flow_id
+                        not actor
+                        or not access.allowed
+                        or access.approval_flow_id
+                        or original.approval_flow_id
                         or (actor.tool_names and required not in actor.tool_names)
                         or (offered_tools is not None and required not in offered_tools)
                     ):
@@ -753,9 +759,14 @@ class ToolGateway:
                     if candidate.name in project_shell.TOOLS:
                         access = engine.evaluate_tool(agent_id=agent_id, tool=candidate)
                         result["tools"][candidate.name] = {
-                            "allowed": access.allowed, "reason": access.reason,
-                            "approval": bool(candidate.requires_approval or candidate.name in project_shell.EXEC
-                                             or access.approval_flow_id or candidate.approval_flow_id),
+                            "allowed": access.allowed,
+                            "reason": access.reason,
+                            "approval": bool(
+                                candidate.requires_approval
+                                or candidate.name in project_shell.EXEC
+                                or access.approval_flow_id
+                                or candidate.approval_flow_id
+                            ),
                         }
             elif tool.execution_type == "builtin" and tool.name in sqlite_tools.TOOLS:
                 grant = project_shell.grant_for(self._db, agent_id or "")
@@ -1045,7 +1056,7 @@ class ToolGateway:
         invocation.status = STATUS_SUCCEEDED
         invocation.result = result
         invocation.finished_at = now_utc()
-        finish_receipt(self._db,receipt,invocation)
+        finish_receipt(self._db, receipt, invocation)
         self._db.commit()
 
         logger.info(

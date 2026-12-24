@@ -163,7 +163,7 @@ class _ModelPort:
                 self._ctx.data["app_reply"] = planned
                 yield ModelDone(_to_harness_reply(planned))
                 return
-        messages = handoff(self._ctx,state,messages)
+        messages = handoff(self._ctx, state, messages)
         if plan.phase != "fallback" and self._ctx.run_id not in pending:
             scan = explore(self._ctx, names)
             if scan:
@@ -550,7 +550,7 @@ class _Hooks(Hooks):
         await pause_boundary(self._db, self._state, ctx.turn, "model")
         # 流式与非流式共用这一个钩子：不会再出现「只有一条路径记得裁剪」。
         accept_steering(ctx, self._state)
-        capture(self._state,ctx)
+        capture(self._state, ctx)
         trim_context(self._state)
         ctx.data.setdefault("work_check", WorkCheck())
         plan = ctx.data.setdefault("plan", CapabilityPlan())
@@ -1015,9 +1015,11 @@ class HarnessRun:
                     if time.monotonic() >= next_save:
                         save_stream_draft(self._db, self._state, "".join(chunks))
                         next_save = time.monotonic() + 0.5
-                elif job is not None and isinstance(event, ToolFinished) and event.call.name in {
-                    "spawn_subagent", "spawn_subagents"
-                }:
+                elif (
+                    job is not None
+                    and isinstance(event, ToolFinished)
+                    and event.call.name in {"spawn_subagent", "spawn_subagents"}
+                ):
                     self._state.recorder.event(
                         "team.callback", tool=event.call.name, status=event.outcome.status, turn=self._ctx.turn
                     )

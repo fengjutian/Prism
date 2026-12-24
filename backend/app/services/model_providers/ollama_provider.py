@@ -87,7 +87,8 @@ class OllamaProvider(ModelProvider):
                 async with client.stream("POST", destination, json=payload) as response:
                     if response.status_code >= 400:
                         raise provider_error(
-                            await response.aread(), f"Ollama 返回 {response.status_code}",
+                            await response.aread(),
+                            f"Ollama 返回 {response.status_code}",
                             {"provider_status": response.status_code},
                         )
 

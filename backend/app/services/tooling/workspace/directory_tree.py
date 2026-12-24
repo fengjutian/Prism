@@ -294,8 +294,10 @@ def ensure_local_directory_tree_tools(db: Session) -> list[str]:
         return []
 
     definitions: tuple[tuple[str, str, dict[str, Any], float], ...] = (
-        *((name, description, code_navigation.schema(name), 20.0)
-          for name, description in code_navigation.DESCRIPTIONS.items()),
+        *(
+            (name, description, code_navigation.schema(name), 20.0)
+            for name, description in code_navigation.DESCRIPTIONS.items()
+        ),
         (
             LIST_TOOL_NAME,
             "列出授权目录里的文件与子目录（相对路径、最多 4 层）。开始任务时先看目录结构，不要猜文件名。",

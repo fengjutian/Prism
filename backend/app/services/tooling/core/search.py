@@ -308,8 +308,9 @@ def hybrid_search(
     ranked.sort(key=lambda item: (-item[0], item[1]))
     hits = [item for item in ranked if item[0] > 0][:limit]
     if not hits:
-        return catalog[:limit], False, [
-            {"name": spec_name(spec), "score": 0.0, "reason": "catalog_fallback"}
-            for spec in catalog[:limit]
-        ]
+        return (
+            catalog[:limit],
+            False,
+            [{"name": spec_name(spec), "score": 0.0, "reason": "catalog_fallback"} for spec in catalog[:limit]],
+        )
     return [item[2] for item in hits], True, [item[3] for item in hits]

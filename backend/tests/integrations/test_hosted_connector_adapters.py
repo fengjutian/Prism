@@ -71,6 +71,7 @@ def test_build_client_routes_hosted_command_to_registered_adapter():
         url="",
         headers={},
     )
+
     async def run():
         client = build_client(config, timeout=5)
         await client.start()
@@ -97,6 +98,7 @@ def test_mcp_pool_reuses_hosted_adapter_client():
         headers={},
         timeout_seconds=10.0,
     )
+
     async def run():
         pool = McpPool(idle_seconds=60)
         try:

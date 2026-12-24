@@ -149,8 +149,10 @@ class BrowserTool:
 
 
 BROWSER_TOOLS: tuple[BrowserTool, ...] = (
-    *(BrowserTool(name, description, diagnostics.SCHEMA, True)
-      for name, description in diagnostics.DESCRIPTIONS.items()),
+    *(
+        BrowserTool(name, description, diagnostics.SCHEMA, True)
+        for name, description in diagnostics.DESCRIPTIONS.items()
+    ),
     BrowserTool(
         "browser.wait_for_stable",
         "等待目标可见、字体和可见图片加载完成，采样布局连续稳定至少 300 毫秒。",

@@ -90,9 +90,7 @@ def test_atomic_claim_allows_only_one_worker(client):
 
     with SessionLocal() as db:
         row = db.scalar(
-            select(ExecutorJob)
-            .where(ExecutorJob.id == job_id)
-            .execution_options(include_all_tenants=True)
+            select(ExecutorJob).where(ExecutorJob.id == job_id).execution_options(include_all_tenants=True)
         )
         assert row is not None and row.owner == "worker-a"
 

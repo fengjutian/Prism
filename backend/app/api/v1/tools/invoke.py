@@ -33,9 +33,9 @@ from app.schemas.dto import (
 from app.services.execution.run_analysis import tool_snapshot
 from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
+from app.services.tooling.builtin import scoped
 from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.core.offload import ARTIFACT_TOOL_NAMES
-from app.services.tooling.builtin import scoped
 from app.services.tooling.workspace.shell import shell_config
 
 router = APIRouter()

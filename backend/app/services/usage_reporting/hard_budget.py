@@ -142,9 +142,7 @@ def budget_scope(accounts: list[BudgetAccount]) -> Iterator[None]:
         _accounts_var.reset(token)
 
 
-def reserve_hard_budget(
-    *, model: str, input_tokens: int, output_tokens: int
-) -> BudgetReservation | None:
+def reserve_hard_budget(*, model: str, input_tokens: int, output_tokens: int) -> BudgetReservation | None:
     accounts = _accounts_var.get()
     if not accounts:
         return None
@@ -167,9 +165,7 @@ def reserve_hard_budget(
                 cost_limit = int(account.cost_limit_micros or 0)
                 if token_limit and account.consumed_tokens + account.held_tokens + tokens > token_limit:
                     raise _budget_exceeded(account)
-                projected_cost = (
-                    account.consumed_cost_micros + account.held_cost_micros + cost_micros
-                )
+                projected_cost = account.consumed_cost_micros + account.held_cost_micros + cost_micros
                 if cost_limit and projected_cost > cost_limit:
                     raise _budget_exceeded(account)
                 if client is not None:

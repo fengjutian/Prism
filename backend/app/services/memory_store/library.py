@@ -304,18 +304,18 @@ class LibraryStore:
                 result = MemoryService(memory).recall(query, limit=max(limit * 2, 8))
                 snippets = [s for s in result.snippets if getattr(s, "layer", "atom") == "atom"]
                 annotations = self._annotations([s.source_id for s in snippets])
-                provenance: dict[str,set[str]]={}
+                provenance: dict[str, set[str]] = {}
                 for snippet in snippets:
-                    annotation=annotations.get(snippet.source_id)
-                    sessions=set()
+                    annotation = annotations.get(snippet.source_id)
+                    sessions = set()
                     if annotation and annotation.source_conversation_id:
                         sessions.add(annotation.source_conversation_id)
-                    atom=memory.get_atom(snippet.source_id)
+                    atom = memory.get_atom(snippet.source_id)
                     if atom and atom.raw_event_ids:
-                        events=memory.get_raw_events_by_ids(list(atom.raw_event_ids))
+                        events = memory.get_raw_events_by_ids(list(atom.raw_event_ids))
                         sessions.update(e.session_id for e in events if e.session_id)
-                    provenance[snippet.source_id]=sessions
-                excluded=blocked_sessions(self.db,agent_id,set().union(*provenance.values()))
+                    provenance[snippet.source_id] = sessions
+                excluded = blocked_sessions(self.db, agent_id, set().union(*provenance.values()))
                 for snippet in snippets:
                     if excluded.intersection(provenance[snippet.source_id]):
                         continue

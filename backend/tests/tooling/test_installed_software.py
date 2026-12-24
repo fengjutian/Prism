@@ -47,9 +47,7 @@ def test_dedupe_removes_same_name_and_version():
 
 
 def test_normalization_drops_empty_optional_fields():
-    entry = tool._normalize_entry(
-        {"name": "  Demo   App ", "version": "", "publisher": "", "source": "dpkg"}
-    )
+    entry = tool._normalize_entry({"name": "  Demo   App ", "version": "", "publisher": "", "source": "dpkg"})
     assert entry == {"name": "Demo App", "version": "", "source": "dpkg"}
 
 
@@ -125,9 +123,7 @@ def test_pacman_parser_reads_desc_file(tmp_path):
     )
 
     entries = tool._pacman_entries(tmp_path)
-    assert entries == [
-        {"name": "demo", "version": "1.0-1", "publisher": "Demo Packager", "source": "pacman"}
-    ]
+    assert entries == [{"name": "demo", "version": "1.0-1", "publisher": "Demo Packager", "source": "pacman"}]
 
 
 def test_macos_scans_app_bundle(tmp_path):

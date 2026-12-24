@@ -70,6 +70,6 @@ async def review_answer(answer: str, review: EvidenceReview, *, gateway=None):
             or r.quote not in review.sources[r.source]
         ):
             raise ValueError("Unverified quote")
-        if r.verdict == "supported" and numeric_error(sentences[r.sentence],r.quote):
+        if r.verdict == "supported" and numeric_error(sentences[r.sentence], r.quote):
             r.verdict = "unsupported"
     return [r.model_dump() for r in results]

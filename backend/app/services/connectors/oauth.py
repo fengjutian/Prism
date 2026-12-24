@@ -276,9 +276,7 @@ def client_for(kind: str) -> OAuthClient:
     )
 
 
-async def resolve_client(
-    kind: str, *, transport: httpx.AsyncBaseTransport | None = None
-) -> OAuthClient:
+async def resolve_client(kind: str, *, transport: httpx.AsyncBaseTransport | None = None) -> OAuthClient:
     """Resolve a configured OAuth client, preferring validated metadata when enabled."""
     client = client_for(kind)
     if not client.entry.oauth_discovery:

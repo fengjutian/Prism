@@ -302,6 +302,7 @@ def test_gateway_enforces_directory_access_modes(client, agent, folder):
     assert created.status_code == 201, created.text
     write_url = f"/api/v1/agents/{agent['id']}/tools/{WRITE_TOOL_NAME}/invoke"
     write_payload = {"arguments": {"path": "note.txt", "text": "updated"}}
+
     def offered_names():
         with SessionLocal() as db:
             current = db.get(Agent, agent["id"])

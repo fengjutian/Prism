@@ -19,4 +19,3 @@ def ceiling(run, name, global_limit):
     if not value:
         return global_limit
     return min(value, global_limit) if global_limit > 0 else value
-

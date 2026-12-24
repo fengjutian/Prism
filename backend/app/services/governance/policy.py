@@ -106,13 +106,20 @@ class PolicyEngine:
         self, *, agent_id: str | None, tool: ToolDefinition, team_dispatch: bool = False
     ) -> PolicyDecision:
         if tool.name in sqlite_tools.TOOLS:
-            if (tool.execution_type != "builtin" or not tool.read_only
-                or not self._local_directory_access(agent_id)):
+            if (
+                tool.execution_type != "builtin"
+                or not tool.read_only
+                or not self._local_directory_access(agent_id)
+            ):
                 return PolicyDecision(False, "本地目录授权无效或已变更", DENY)
             return self.evaluate(agent_id=agent_id, tool_name=tool.name, exact_allow=True)
         if tool.name in project_shell.TOOLS:
-            if (tool.execution_type != "builtin" or not agent_id
-                or current_tenant() != DEFAULT_TENANT or not self._local_directory_access(agent_id)):
+            if (
+                tool.execution_type != "builtin"
+                or not agent_id
+                or current_tenant() != DEFAULT_TENANT
+                or not self._local_directory_access(agent_id)
+            ):
                 return PolicyDecision(False, "本地目录授权无效或已变更", DENY)
             if tool.name in project_shell.WRITES and tool.read_only:
                 return PolicyDecision(False, "写入或执行工具不可标记为只读", DENY)
@@ -172,11 +179,11 @@ class PolicyEngine:
             and tool.read_only
         ):
             return PolicyDecision(allowed=False, reason="写入或执行工具不可标记为只读", effect=DENY)
-        if tool.name in {"workspace.managed_run","workspace.run_script"} and not offline_executor_available():
+        if tool.name in {"workspace.managed_run", "workspace.run_script"} and not offline_executor_available():
             return PolicyDecision(allowed=False, reason="需要离线 Docker 或 gVisor 执行器", effect=DENY)
         if tool.name in LOCAL_DIRECTORY_TOOLS or tool.name in TREE_TOOL_NAMES:
             agent = self._db.get(Agent, agent_id) if agent_id else None
-            is_write = tool.name in LOCAL_DIRECTORY_WRITE_TOOLS or tool.name=="workspace.run_script"
+            is_write = tool.name in LOCAL_DIRECTORY_WRITE_TOOLS or tool.name == "workspace.run_script"
             if (
                 settings.local_directory_config_file
                 and current_tenant() == DEFAULT_TENANT
@@ -253,7 +260,7 @@ class PolicyEngine:
             return True
         if tool.execution_type == "builtin" and tool.name in scoped.TOOLS:
             return bool(tool.requires_approval and not tool.read_only)
-        if tool.execution_type == "builtin" and tool.name=="workspace.run_script":
+        if tool.execution_type == "builtin" and tool.name == "workspace.run_script":
             return not tool.read_only and offline_executor_available()
         if tool.execution_type == "builtin" and tool.name in PREVIEW_CHECKS:
             return bool(settings.browser_enabled)
@@ -304,7 +311,8 @@ class PolicyEngine:
         rules = self._db.scalars(statements).all()
         if exact_allow:
             rules = [
-                rule for rule in rules
+                rule
+                for rule in rules
                 if rule.effect == DENY or (rule.agent_id == agent_id and rule.tool_name == tool_name)
             ]
         if not rules:

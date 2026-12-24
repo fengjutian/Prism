@@ -84,8 +84,10 @@ _REPO_PROPERTY = {
 }
 
 GIT_TOOLS: tuple[GitTool, ...] = (
-    *(GitTool(name, description, inspect_refs.schema(name), True)
-      for name, description in inspect_refs.TOOLS.items()),
+    *(
+        GitTool(name, description, inspect_refs.schema(name), True)
+        for name, description in inspect_refs.TOOLS.items()
+    ),
     GitTool(
         name=GIT_SHOW_TOOL,
         description="查看指定提交的变更，或读取该提交中的指定文件。",

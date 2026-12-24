@@ -39,13 +39,13 @@ def numbers(text: str):
     return Counter(n.replace(",", "").replace("％", "%") for n in NUMBER.findall(LABEL.sub("", text)))
 
 
-def numeric_error(sentence,quote):
-    inputs=computation_check(LABEL.sub("",sentence),quote)
+def numeric_error(sentence, quote):
+    inputs = computation_check(LABEL.sub("", sentence), quote)
     if inputs is None:
         return "calculation"
-    if inputs!=LABEL.sub("",sentence):
-        inputs=re.sub(r"(?<=[0-9)])\s*[+-]", " ",inputs)
-    return "number" if numbers(inputs)-numbers(quote) else ""
+    if inputs != LABEL.sub("", sentence):
+        inputs = re.sub(r"(?<=[0-9)])\s*[+-]", " ", inputs)
+    return "number" if numbers(inputs) - numbers(quote) else ""
 
 
 def collect_receipt(state, outcome, content: str):
@@ -89,7 +89,7 @@ def validate_claims(answer, verdicts, evidence, receipts, risk):
                 reason = "quote"
             elif any(x != label for x in cited):
                 reason = "citation"
-            elif mismatch := numeric_error(sentence,v["quote"]):
+            elif mismatch := numeric_error(sentence, v["quote"]):
                 reason = mismatch
             elif risk >= 3 and not receipt:
                 reason = "live_data"

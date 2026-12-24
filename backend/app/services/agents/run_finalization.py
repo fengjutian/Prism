@@ -114,8 +114,9 @@ def finish_run(
         run.finished_at = now_utc()
         run.prompt_tokens = state.prompt_tokens if state.tokens_complete else None
         run.completion_tokens = state.completion_tokens if state.tokens_complete else None
-        state.recorder.event("run.failed", error_code=failure, error_message=run.error_message,
-                             resumable=bool(run.checkpoint))
+        state.recorder.event(
+            "run.failed", error_code=failure, error_message=run.error_message, resumable=bool(run.checkpoint)
+        )
         db.commit()
         return state.user_message, assistant_message
     state.recorder.succeed(
@@ -136,7 +137,7 @@ def finish_run(
         not state.verification or state.verification["outcome"] in {"verified", "corrected"}
     )
     if state.verification and any(k not in state.source_links for k in state.verification["sources"]):
-        memory_allowed=False
+        memory_allowed = False
     if memory_allowed and runtime_config.get_setting("memory_capture_enabled") and conversation is not None:
         try:
             captured = capture_turn(

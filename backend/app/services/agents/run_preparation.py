@@ -182,9 +182,15 @@ def _apply_memory_context(
         return "", 0, memory_block.sensitivity, {**trace, "status": "blocked"}
     memory_chars = len(checked.text)
     log_event(logger, "memory retrieved", conversation_id=conversation.id, memory_chars=memory_chars)
-    return checked.text, memory_chars, memory_block.sensitivity, {
-        **trace, "status": "accepted" if memory_chars else "filtered",
-    }
+    return (
+        checked.text,
+        memory_chars,
+        memory_block.sensitivity,
+        {
+            **trace,
+            "status": "accepted" if memory_chars else "filtered",
+        },
+    )
 
 
 def _apply_knowledge_context(
@@ -280,8 +286,11 @@ async def _build_history_context(
     # A covered turn must not consume window space twice. Always keep the current request.
     covered = min(max(0, conversation.summary_message_count or 0), max(0, len(history) - 1)) if summary else 0
     context = build_messages(
-        system_prompt, history[covered:], runtime_config.get_setting("context_max_chars"),
-        summary=summary, blocks=blocks,
+        system_prompt,
+        history[covered:],
+        runtime_config.get_setting("context_max_chars"),
+        summary=summary,
+        blocks=blocks,
     )
     if context.dropped_messages or context.truncated_newest:
         log_event(
@@ -379,7 +388,7 @@ async def prepare_run(
         db, agent, conversation, system_prompt, resolved_mode, user_content
     )
     if conversation.team_id or parent_run_id:
-        shared = workspace_access(db,run)
+        shared = workspace_access(db, run)
         if shared:
             original_length = len(system_prompt)
             profile = team_profile(db, shared.team_id, key_id)
@@ -458,9 +467,14 @@ async def prepare_run(
         )
 
     context = await _build_history_context(
-        db, conversation, agent, system_prompt, recorder,
+        db,
+        conversation,
+        agent,
+        system_prompt,
+        recorder,
         blocks=(ContextBlock("memory", memory_text), ContextBlock("knowledge", knowledge_text)),
-        run_id=run_id, build_gateway=build_gateway,
+        run_id=run_id,
+        build_gateway=build_gateway,
     )
     for source in ("knowledge", "memory", "summary"):
         context_parts[source] = context.background_sizes.get(source, 0)
@@ -472,7 +486,7 @@ async def prepare_run(
 
     # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
     # ask / plan 模式再收窄到只读工具，被裁掉的工具对模型而言不存在。
-    all_specs = available_tool_specs(db, agent=agent,run=run)
+    all_specs = available_tool_specs(db, agent=agent, run=run)
     tool_specs = filter_tool_specs(
         all_specs,
         mode=resolved_mode,

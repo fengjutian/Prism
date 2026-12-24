@@ -416,9 +416,7 @@ def build_messages(
     if summary:
         blocks = (*blocks, ContextBlock("summary", summary))
     newest = len(history[-1].content) + _PER_MESSAGE_OVERHEAD if history else 0
-    background, sizes = render_background(
-        blocks, budget - newest - len(BACKGROUND_POLICY) - _PER_MESSAGE_OVERHEAD
-    )
+    background, sizes = render_background(blocks, budget - newest - len(BACKGROUND_POLICY) - _PER_MESSAGE_OVERHEAD)
     prefix: list[ChatMessage] = []
     if background:
         system_prompt = BACKGROUND_POLICY + system_prompt

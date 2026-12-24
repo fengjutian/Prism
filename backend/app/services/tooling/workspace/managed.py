@@ -99,8 +99,9 @@ def ensure_managed_tools(db: Session) -> None:
             fields["encoding"] = {"type": "string", "enum": ["utf-8", "base64"]}
         if name in {WRITE, EDIT}:
             fields["expected_sha256"] = {
-                "type":"string","pattern":"^(missing|[a-f0-9]{64})$",
-                "description":"填写最近读取的 sha256，或用 missing 只创建新文件。版本冲突时重新读取并合并。",
+                "type": "string",
+                "pattern": "^(missing|[a-f0-9]{64})$",
+                "description": "填写最近读取的 sha256，或用 missing 只创建新文件。版本冲突时重新读取并合并。",
             }
         if name == SEARCH:
             fields["query"] = {"type": "string", "minLength": 1, "maxLength": 512}

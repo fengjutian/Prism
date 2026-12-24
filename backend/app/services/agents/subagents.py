@@ -245,9 +245,7 @@ async def run_subagent_batch(
                 scope_id=f"{policy.get('team_id') or 'none'}:{parent_run_id}",
                 token_limit=int(policy["token_budget"]) if policy.get("token_budget") else None,
                 cost_limit_micros=(
-                    int(policy["cost_budget_micros"])
-                    if policy.get("cost_budget_micros")
-                    else None
+                    int(policy["cost_budget_micros"]) if policy.get("cost_budget_micros") else None
                 ),
                 ttl_seconds=ttl_seconds,
             )
@@ -259,9 +257,7 @@ async def run_subagent_batch(
                 scope_id=parent_run_id,
                 token_limit=(int(arguments["token_budget"]) if arguments.get("token_budget") else None),
                 cost_limit_micros=(
-                    int(arguments["cost_budget_micros"])
-                    if arguments.get("cost_budget_micros")
-                    else None
+                    int(arguments["cost_budget_micros"]) if arguments.get("cost_budget_micros") else None
                 ),
                 ttl_seconds=ttl_seconds,
             )
@@ -277,13 +273,9 @@ async def run_subagent_batch(
                         BudgetAccount(
                             scope_type="task",
                             scope_id=f"{parent_run_id}:{index}",
-                            token_limit=(
-                                int(task["token_budget"]) if task.get("token_budget") else None
-                            ),
+                            token_limit=(int(task["token_budget"]) if task.get("token_budget") else None),
                             cost_limit_micros=(
-                                int(task["cost_budget_micros"])
-                                if task.get("cost_budget_micros")
-                                else None
+                                int(task["cost_budget_micros"]) if task.get("cost_budget_micros") else None
                             ),
                             ttl_seconds=ttl_seconds,
                         )
@@ -391,9 +383,7 @@ async def run_subagent_batch(
                     "failed": failed,
                     "concurrency": concurrency,
                     "duration_ms": round((perf_counter() - started) * 1000, 3),
-                    "budget_accounts": [
-                        account_snapshot(account) for account in shared_accounts
-                    ],
+                    "budget_accounts": [account_snapshot(account) for account in shared_accounts],
                 },
             )
         )
@@ -419,6 +409,7 @@ def _aggregate_batch_results(results: list[dict[str, Any]], strategy: str) -> di
         answer = max(counts, key=counts.get)  # type: ignore[arg-type]
         return {"strategy": strategy, "answer": answer, "votes": counts[answer], "total": len(answers)}
     if strategy == "review" and succeeded:
+
         def score(item: dict[str, Any]) -> tuple[int, int]:
             result = item.get("result") or {}
             quality = result.get("quality") or {}

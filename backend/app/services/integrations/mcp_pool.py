@@ -79,9 +79,7 @@ class McpPool:
         return client.is_alive()
 
     @staticmethod
-    def _build_client(
-        config: McpServerConfig | McpServerSpec, *, timeout: float
-    ) -> McpClient:
+    def _build_client(config: McpServerConfig | McpServerSpec, *, timeout: float) -> McpClient:
         """按传输建客户端：**url 非空 ⇒ streamable-http，否则 stdio**。
 
         http 的单请求超时另有一道上限（``settings.mcp_http_timeout_seconds``），

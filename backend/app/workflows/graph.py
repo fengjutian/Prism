@@ -570,9 +570,7 @@ def _request_cancel_nodes(execution_id: str, node_ids: list[str], owner: str) ->
             claim.cancel_requested = True
             key = f"join-any:{execution_id}:{claim.node_id}:{claim.fence}"
             existing = session.scalar(
-                select(WorkflowCancellationRequest).where(
-                    WorkflowCancellationRequest.idempotency_key == key
-                )
+                select(WorkflowCancellationRequest).where(WorkflowCancellationRequest.idempotency_key == key)
             )
             if existing is None:
                 session.add(
@@ -638,13 +636,9 @@ def request_node_cancellation(
         claim = session.get(WorkflowNodeClaim, (execution_id, node_id))
         key = idempotency_key or f"cancel:{execution_id}:{node_id}:{claim.fence if claim else 0}"
         existing = session.scalar(
-            select(WorkflowCancellationRequest).where(
-                WorkflowCancellationRequest.idempotency_key == key
-            )
+            select(WorkflowCancellationRequest).where(WorkflowCancellationRequest.idempotency_key == key)
         )
-        if existing is not None and (
-            existing.execution_id != execution_id or existing.node_id != node_id
-        ):
+        if existing is not None and (existing.execution_id != execution_id or existing.node_id != node_id):
             raise AppError(
                 ErrorCode.CONFLICT,
                 "cancellation idempotency key is already bound to another node",
@@ -1403,8 +1397,7 @@ def drain_workflow_outbox(limit: int = 100) -> int:
                 else:
                     delay = min(
                         max(1.0, settings.workflow_outbox_retry_max_seconds),
-                        max(0.1, settings.workflow_outbox_retry_base_seconds)
-                        * (2 ** max(0, event.attempts - 1)),
+                        max(0.1, settings.workflow_outbox_retry_base_seconds) * (2 ** max(0, event.attempts - 1)),
                     )
                     event.available_at = now_utc() + timedelta(seconds=delay)
                 logger.exception("workflow outbox publish failed")

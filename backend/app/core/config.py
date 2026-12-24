@@ -362,6 +362,7 @@ class Settings(BaseSettings):
         if self.subagent_batch_total_run_budget < self.subagent_batch_max_tasks:
             raise ValueError("subagent batch total run budget must cover every task once")
         return self
+
     # 会话历史版本：每轮对话落库后存一版快照，只保留最近 N 版；<=0 关闭。
     conversation_version_retention: int = 20
     # 工具循环里累积的工具结果不受上面的预算约束（它们不是历史，是本次新产生的）。

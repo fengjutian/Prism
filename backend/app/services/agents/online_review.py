@@ -69,8 +69,8 @@ async def verify_response(gateway, state, model: str, draft: str, *, db) -> str:
                 )
                 attempts.append(checks)
                 if checks and all(v["verdict"] == "supported" for v in checks):
-                    refs=[state.source_links[c["label"]] for c in checks if c["label"] in state.source_links]
-                    if refs and not current_sources(db,refs,state.agent.id):
+                    refs = [state.source_links[c["label"]] for c in checks if c["label"] in state.source_links]
+                    if refs and not current_sources(db, refs, state.agent.id):
                         record("stale")
                         return ABSTAIN
                     record("corrected" if attempt else "verified")

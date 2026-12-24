@@ -326,9 +326,7 @@ class ExecutorClient:
                 # 网络策略与沙箱后端：都由服务端配置决定，调用方不能自带
                 "network": network,
                 "egress_network": (
-                    settings.executor_egress_network.strip()
-                    if network["mode"] == "allowlist"
-                    else None
+                    settings.executor_egress_network.strip() if network["mode"] == "allowlist" else None
                 ),
                 "sandbox": {"backend": backend},
             }
