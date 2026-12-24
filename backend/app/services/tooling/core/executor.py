@@ -57,6 +57,7 @@ from app.services.tooling.preview.validation import (
     compare_layout,
     verify_links,
 )
+from app.services.tooling.builtin import scoped
 from app.services.tooling.workspace import actions as workspace_actions
 from app.services.tooling.workspace import shell
 from app.services.tooling.workspace.directory_tree import (
@@ -218,6 +219,8 @@ async def _execute_builtin(
     agent_id: str | None = None,
 ) -> dict[str, Any]:
     # 异步实现先查：它要的是当前事件循环，不能进线程池。
+    if tool.name in scoped.TOOLS:
+        return await scoped.execute(agent_id, tool.name, arguments)
     if tool.name == workspace_actions.COMPARE:
         if not artifact_store or not invocation_id or not run_id:
             raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "截图比较需要运行产物上下文", status_code=422)

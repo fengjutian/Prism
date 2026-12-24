@@ -1,4 +1,7 @@
 {
+  "此工具需要管理员在 PRISM_TOOL_SCOPES 中配置当前 Agent 的操作范围，并逐次审批。请检查授权和操作版本。": "Configure this agent's allowed operations in PRISM_TOOL_SCOPES and approve each call. Check the grant and operation version.",
+  "预设操作执行失败，退出码 {code}": "Configured operation failed with exit code {code}",
+  "预设操作失败，请检查目标、权限和执行时限。": "Configured operation failed. Check the target, permissions and timeout.",
   "请先授予当前工作目录编辑权限，目录变更后需重新确认 Shell 模式。": "Grant edit access to the working directory and reconfirm Shell mode after changing directories.",
   "此 Agent 已禁止执行 Shell 命令。": "Shell commands are disabled for this agent.",
   "工作目录 Shell 需要禁网的 Docker 或 gVisor 执行器，且不允许额外挂载。": "Workspace Shell requires an offline Docker or gVisor executor without extra mounts.",

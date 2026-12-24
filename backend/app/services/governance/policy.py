@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, PolicyRule, ToolDefinition
 from app.services.integrations.plugins import find_plugin
+from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
@@ -103,6 +104,15 @@ class PolicyEngine:
     def evaluate_tool(
         self, *, agent_id: str | None, tool: ToolDefinition, team_dispatch: bool = False
     ) -> PolicyDecision:
+        if tool.name in scoped.TOOLS and tool.execution_type == "builtin":
+            if not tool.requires_approval or tool.read_only or not scoped.operations(agent_id, tool.name):
+                return PolicyDecision(False, scoped.denied().message, DENY)
+            decision = self.evaluate(agent_id=agent_id, tool_name=tool.name)
+            if decision.allowed:
+                rule = self._db.get(PolicyRule, decision.rule_id) if decision.rule_id else None
+                if not rule or rule.agent_id != agent_id or rule.tool_name != tool.name:
+                    return PolicyDecision(False, "需要为此 Agent 单独授权该工具")
+            return decision
         if tool.name == "shell.exec" and agent_id:
             config = shell.shell_config(self._db, agent_id)
             if config.get("mode") == "workspace":
@@ -204,6 +214,8 @@ class PolicyEngine:
         executor 工具、以及隔离插件。其余工具（例如未启用执行器时的 ``shell.exec``）
         不应提供给模型，也不应被放行。
         """
+        if tool.execution_type == "builtin" and tool.name in scoped.TOOLS:
+            return bool(tool.requires_approval and not tool.read_only)
         if tool.execution_type == "builtin" and tool.name=="workspace.run_script":
             return not tool.read_only and offline_executor_available()
         if tool.execution_type == "builtin" and tool.name in PREVIEW_CHECKS:

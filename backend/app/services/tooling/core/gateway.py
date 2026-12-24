@@ -129,6 +129,7 @@ from app.services.tooling.core.offload import (
 )
 from app.services.tooling.core.receipts import finish_receipt, reserve
 from app.services.tooling.core.registry import ToolRegistry
+from app.services.tooling.builtin import scoped
 from app.services.tooling.workspace import managed
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
@@ -396,10 +397,12 @@ class ToolGateway:
                     details={"tool_name": tool_name},
                 )
             registry.validate_arguments(tool, arguments)
+            if tool_name in scoped.TOOLS and tool.execution_type == "builtin":
+                scoped.resolve(agent_id, tool_name, arguments)
             dispatch = False
-            if agent_id and tool_name.startswith(
+            if agent_id and (tool_name in scoped.TOOLS or tool_name.startswith(
                 ("local_directory.", "workspace.", "git.", "shell.", "spawn_subagent")
-            ):
+            )):
                 active = self._db.get(Run, run_id)
                 session = managed.workspace_access(self._db, active)
                 if session:

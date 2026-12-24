@@ -37,6 +37,7 @@ from app.services.git.repositories import git_enabled
 from app.services.knowledge_base.knowledge import ensure_knowledge_tool
 from app.services.memory_store.tools import ensure_memory_tools
 from app.services.skills_catalog.skill_import import parse_skill_markdown
+from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.agents import ensure_access_tool, ensure_agent_list_tool
 from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
 from app.services.tooling.builtin.cron import ensure_cron_tools
@@ -211,6 +212,7 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
     token = set_tenant(tenant_id) if tenant_id else None
     try:
         ensure_shell_exec_tool(db)
+        scoped.register(db)
         workspace_actions.register(
             db,
             [

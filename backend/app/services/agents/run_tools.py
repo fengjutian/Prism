@@ -18,6 +18,7 @@ from app.services.tooling.workspace.shell import shell_config
 from app.services.model_providers.model_gateway import (
     ToolCall,
 )
+from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.delivery import FILES_TOOL, desktop_artifact_directory
 from app.services.tooling.core.gateway import (
     ToolCallOutcome,
@@ -197,6 +198,9 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
         if not engine.evaluate_tool(agent_id=agent.id, tool=tool, team_dispatch=dispatch).allowed:
             continue
         description = tool.description or tool.name
+        parameters = tool.input_schema or {"type": "object", "additionalProperties": False}
+        if tool.execution_type == "builtin" and tool.name in scoped.TOOLS:
+            parameters = scoped.schema(tool.name, list(scoped.operations(agent.id, tool.name)))
         if tool.name == "shell.exec" and shell_config(db, agent.id).get("mode") == "workspace":
             description = (
                 "Run sh in /workspace, the authorized project directory. Changes persist. "
@@ -208,7 +212,7 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
                 "function": {
                     "name": tool.name,
                     "description": description,
-                    "parameters": tool.input_schema or {"type": "object", "additionalProperties": False},
+                    "parameters": parameters,
                 },
             }
         )

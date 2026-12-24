@@ -31,6 +31,7 @@ from app.services.identity.teams import member_agent_ids
 from app.services.storage.keys import normalize_key
 from app.services.storage.registry import workspace_storage
 from app.services.tooling.builtin.delivery import run_deliver_tool
+from app.services.tooling.builtin import scoped
 from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.isolated_plugin import offline_executor_available
 from app.services.tooling.workspace.actions import run_snapshot
@@ -323,7 +324,7 @@ def workspace_tools(name: str, session: Conversation | None, run: Run, agent: Ag
         if session.workspace_grants is not None and name in {EDIT, WRITE}:
             return agent.local_directory_access == "edit"
         return True
-    return not name.startswith(("local_directory.", "workspace.", "shell.", "git."))
+    return name not in scoped.TOOLS and not name.startswith(("local_directory.", "workspace.", "shell.", "git."))
 
 
 def workspace_driver(db: Session, run_id: str, agent_id: str):
