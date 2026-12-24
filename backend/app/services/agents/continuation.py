@@ -54,13 +54,20 @@ async def plan_for_run(gateway, state, ctx, messages):
             model=select_model(state, d, "planning"),
         )
         items = result.get("criteria")
-        d["criteria"] = (
-            list(dict.fromkeys(s.strip()[:300] for s in items if isinstance(s, str) and s.strip()))[:24]
+        unique = (
+            list(dict.fromkeys(s.strip() for s in items if isinstance(s, str) and s.strip()))
             if isinstance(items, list)
             else []
         )
+        d["plan_truncated"] = len(unique) > 24 or any(len(item) > 300 for item in unique)
+        d["criteria"] = [item[:300] for item in unique[:24]]
         d["question"] = str(result.get("question") or "")[:300]
-        state.recorder.event("task.acceptance", criteria=d["criteria"], clarification=bool(d["question"]))
+        state.recorder.event(
+            "task.acceptance",
+            criteria=d["criteria"],
+            clarification=bool(d["question"]),
+            truncated=d["plan_truncated"],
+        )
     extra = {"criteria": d["criteria"], "missing": d.get("missing", []), "question": d["question"]}
     if messages and messages[0]["role"] == "system":
         prompt = (
@@ -130,6 +137,9 @@ async def check_draft(gateway, state, ctx, reply):
     if gate.get("remaining") and gate.get("blockers"):
         verdict = "blocked"
         gaps.append("运行检查仍有未满足的验收项，已停止自动补跑")
+    if d.get("plan_truncated"):
+        verdict = "blocked"
+        gaps.append("验收标准超过复核范围，尚未完整核对")
     if verdict == "pass" and (
         gaps or facts["pending"] or d.get("criteria_failed") or d.get("result") in ("failed", "blocked")
     ):

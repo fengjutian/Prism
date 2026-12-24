@@ -24,14 +24,19 @@ def complex_request(text):
 def select_model(state, d, phase):
     base = state.agent.model
     routes = settings.execution_model_routes.get(current_tenant(), {}).get(base, {})
-    if phase == "execution":
-        if any(reason in {"budget", "authorization"} for reason in d.get("failures", {}).values()):
+    if d.get("restricted") or any(
+        reason in {"budget", "authorization"} for reason in d.get("failures", {}).values()
+    ):
+        return base
+    if phase == "execution" and getattr(state, "has_images", False) and routes.get("vision"):
+        phase = "vision"
+    if phase == "execution" and d.get("escalated_from") != base:
+        previous = d.get("supplemented")
+        repeated = isinstance(previous, dict) and previous.get("attempt", 0) >= 2
+        if d.get("failure_streak", 0) < 2 and not d.get("review_retry") and not repeated:
             return base
-        if d.get("escalated_from") != base:
-            if d.get("failure_streak", 0) < 2 and not d.get("review_retry"):
-                return base
-            if d.get("restricted") or d.get("escalations", 0) >= 1:
-                return base
+        if d.get("escalations", 0) >= 1:
+            return base
     target = routes.get(phase)
     if not target or target == base:
         return base
@@ -40,9 +45,13 @@ def select_model(state, d, phase):
     if not route or route.match != target or not registry.candidates(target):
         state.recorder.event("task.route_unavailable", phase=phase)
         return base
+    if (
+        phase in {"execution", "vision"}
+        and getattr(state, "has_images", False)
+        and not registry.supports_vision(target)
+    ):
+        return base
     if phase == "execution":
-        if getattr(state, "has_images", False) and not registry.supports_vision(target):
-            return base
         if d.get("escalated_from") == base:
             return target
         d["escalated_from"] = base

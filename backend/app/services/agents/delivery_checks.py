@@ -152,6 +152,11 @@ def guidance(state, ctx, names):
     d["available_tools"] = sorted(available)
     tips = suggestions(d)
     if not d["restricted"] and (missing := replica_gaps(d)):
+        if "browser.compare_screenshots" in available:
+            tips.append(
+                "遇到时钟、轮播等动态内容，固定视口和滚动位置，稍后再截一次原站作为 baseline_repeat。"
+                "不能用复刻站截图替代。动态区域超限时先稳定页面再比较，并说明未核实区域。"
+            )
         tips.append(
             "在授权范围内主动完成：" + "、".join(missing) + "。已有成果不要重复写入，受阻时说明缺少的验证。"
         )
@@ -395,6 +400,10 @@ def delivery_report(ctx, state, work):
         status="incomplete" if reasons else "verified" if evidence else "unconfirmed",
         reasons=reasons,
         acceptance_criteria=gate["acceptance_criteria"],
+        reviewed_criteria=[
+            {"index": index, "covered": index in d.get("coverage", [])}
+            for index in range(1, len(d.get("criteria", [])) + 1)
+        ],
         blockers=gate["blockers"],
         checks=d["checks"],
         repairs=d["repairs"],

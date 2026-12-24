@@ -10,7 +10,12 @@ export function collectToolSpans(events: RunEvent[]) {
   const run = events[0]?.run_id;
   let unlinked = 0;
   events.forEach((event, index) => {
-    if (!["tool.started", "tool.result", "tool.interrupted"].includes(event.type)) return;
+    if (
+      !["model.request", "model.response", "tool.started", "tool.result", "tool.interrupted"].includes(
+        event.type,
+      )
+    )
+      return;
     const p = event.payload;
     const id = p.span_id;
     if (
@@ -31,20 +36,38 @@ export function collectToolSpans(events: RunEvent[]) {
   });
   const spans = Array.from(groups, ([id, points]) => {
     const [first, last] = points;
+    const model = first.event.type.startsWith("model.");
     const complete =
       points.length === 2 &&
-      first.event.type === "tool.started" &&
-      last.event.type !== "tool.started" &&
       first.event.seq < last.event.seq &&
-      first.event.payload.tool === last.event.payload.tool;
+      (model
+        ? first.event.type === "model.request" && last.event.type === "model.response"
+        : first.event.type === "tool.started" &&
+          ["tool.result", "tool.interrupted"].includes(last.event.type) &&
+          first.event.payload.tool === last.event.payload.tool);
     const end = complete ? last.event.payload : undefined;
     const ms = end?.duration_ms;
+    const links = end?.child_runs;
+    const children =
+      Array.isArray(links) && ["spawn_subagent", "spawn_subagents"].includes(String(first.event.payload.tool))
+        ? links.filter(
+            (link): link is {run_id: string; role: "initial" | "retry" | "review"; index: number} =>
+              typeof link?.run_id === "string" &&
+              link.run_id.length > 0 &&
+              link.run_id !== run &&
+              ["initial", "retry", "review"].includes(link.role) &&
+              Number.isSafeInteger(link.index) &&
+              link.index >= 0,
+          )
+        : [];
     return {
       id,
+      model,
+      children,
       points,
       complete,
-      tool: first.event.payload.tool,
-      status: end?.status,
+      tool: model ? end?.model : first.event.payload.tool,
+      status: model ? "model.response" : end?.status,
       duration: typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? ms : null,
     };
   });
@@ -68,7 +91,7 @@ export function ToolSpanTree({
   return (
     <Disclosure>
       <DisclosureSummary>
-        {en ? "Tool call tree" : "工具调用树"} · {spans.length}
+        {en ? "Model & tool call tree" : "模型与工具调用树"} · {spans.length}
       </DisclosureSummary>
       {unlinked > 0 && (
         <small>
@@ -84,7 +107,7 @@ export function ToolSpanTree({
       )}
       {spans
         .slice(current * pageSize, (current + 1) * pageSize)
-        .map(({id, points, complete, tool, status, duration}) => (
+        .map(({id, points, complete, tool, status, duration, model, children}) => (
           <div
             key={id}
             style={{
@@ -94,6 +117,7 @@ export function ToolSpanTree({
               overflowWrap: "anywhere",
             }}
           >
+            {model && <Tag>{en ? "Model" : "模型"}</Tag>}
             <strong>{typeof tool === "string" ? tool : "—"}</strong>{" "}
             {complete ? (
               <Tag>{typeof status === "string" ? status : "—"}</Tag>
@@ -104,7 +128,7 @@ export function ToolSpanTree({
             <div style={{display: "flex", gap: 6, flexWrap: "wrap"}}>
               {points.map(({event, index}) => (
                 <Button key={index} size="small" onClick={() => jump(index)}>
-                  {event.type === "tool.started"
+                  {event.type === "tool.started" || event.type === "model.request"
                     ? en
                       ? "Start"
                       : "开始"
@@ -119,6 +143,15 @@ export function ToolSpanTree({
                 </Button>
               ))}
             </div>
+            {children.map((child) => (
+              <div key={child.run_id} style={{marginInlineStart: 12, marginBlock: 6}}>
+                ↳ {en ? "Subagent" : "子任务"} {child.index + 1} ·{" "}
+                {en ? child.role : {initial: "首次执行", retry: "重试", review: "复核"}[child.role]}
+                <div>
+                  <code>{child.run_id}</code>
+                </div>
+              </div>
+            ))}
           </div>
         ))}
       {last > 0 && (

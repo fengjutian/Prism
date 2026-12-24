@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable
 from typing import Any
 from uuid import uuid4
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -13,6 +14,7 @@ from app.core.errors import AppError
 from app.core.logging import log_event
 from app.core.telemetry import record_runtime_event
 from app.models.entities import (
+    Run,
     ToolApproval,
     ToolInvocation,
 )
@@ -74,6 +76,27 @@ def _artifact_ids_of(outcomes: Iterable[ToolCallOutcome]) -> list[str]:
     return artifact_ids
 
 
+def _child_run_links(db: Session, parent: str, tool: str, result: object) -> list[dict[str, Any]]:
+    if not isinstance(result, dict) or tool not in {"spawn_subagent", "spawn_subagents"}:
+        return []
+    items = result.get("results") if tool == "spawn_subagents" else [{"result": result}]
+    if not isinstance(items, list):
+        return []
+    links: dict[str, dict[str, Any]] = {}
+    for index, item in enumerate(items):
+        child = item.get("result") if isinstance(item, dict) else None
+        if not isinstance(child, dict):
+            continue
+        for role in ("initial", "retry", "review"):
+            rid = child.get(f"{role}_run_id")
+            if isinstance(rid, str) and rid != parent and 0 < len(rid) <= 40:
+                links.setdefault(rid, {"run_id": rid, "role": role, "index": index})
+    if not links:
+        return []
+    valid = set(db.scalars(select(Run.id).where(Run.parent_run_id == parent, Run.id.in_(list(links)))))
+    return [link for rid, link in links.items() if rid in valid]
+
+
 async def run_tool(
     db: Session,
     state: RunState,
@@ -112,10 +135,13 @@ async def run_tool(
             duration_ms=(time.monotonic_ns() - started) // 1_000_000,
         )
         raise
+    duration_ms = (time.monotonic_ns() - started) // 1_000_000
+    children = _child_run_links(db, state.run_id, call.name, outcome.result)
     state.recorder.event(
         "tool.result",
         **span,
-        duration_ms=(time.monotonic_ns() - started) // 1_000_000,
+        duration_ms=duration_ms,
+        **({"child_runs": children} if children else {}),
         invocation_id=outcome.invocation_id or None,
         status=outcome.status,
         error_code=outcome.error_code,

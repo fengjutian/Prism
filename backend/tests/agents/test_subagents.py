@@ -224,6 +224,11 @@ def test_subagent_runs_child_and_returns_answer(client, agent, conversation, mon
         runs = db.query(Run).all()
         assert len(runs) == 2
         assert len({run.id for run in runs}) == 2, "父子运行不能共用 run_id"
+        parent = response.json()["run_id"]
+        child_id = next(run.id for run in runs if run.parent_run_id == parent)
+        events = client.get(f"/api/v1/runs/{parent}/events").json()["items"]
+        result = next(e["payload"] for e in events if e["type"] == "tool.result")
+        assert result["child_runs"] == [{"run_id": child_id, "role": "initial", "index": 0}]
 
 
 def test_subagent_result_is_fed_back_to_main_model(client, agent, conversation, monkeypatch):

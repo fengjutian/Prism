@@ -134,6 +134,11 @@ def test_tool_calls_appear_in_run_and_events(client, agent, conversation, allow_
     assert result["trace_id"] == result["parent_span_id"] == run_id
     assert result["invocation_id"] and result["duration_ms"] >= 0
     assert "arguments" not in start["payload"]
+    requests = [e["payload"] for e in events if e["type"] == "model.request"]
+    responses = [e["payload"] for e in events if e["type"] == "model.response"]
+    assert len({p["span_id"] for p in requests}) == 2
+    assert [p["span_id"] for p in requests] == [p["span_id"] for p in responses]
+    assert all(p["trace_id"] == run_id and p["duration_ms"] >= 0 for p in responses)
     first, second = [e["payload"]["context_breakdown"] for e in events if e["type"] == "model.request"]
     assert first["conversation"] == len("用工具")
     assert first["tool_definitions"] > 0

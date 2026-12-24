@@ -212,8 +212,11 @@ def register(db, names):
     for name in sorted(names):
         existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
         if existing:
-            if (name == COMPARE and existing.execution_type == "builtin"
-                and existing.input_schema == schema({"before": STRING, "after": STRING}, ["before", "after"])):
+            if (
+                name == COMPARE
+                and existing.execution_type == "builtin"
+                and existing.input_schema == schema({"before": STRING, "after": STRING}, ["before", "after"])
+            ):
                 existing.description, existing.input_schema = TOOLS[COMPARE]
             if (
                 name == START

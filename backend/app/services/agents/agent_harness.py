@@ -17,6 +17,7 @@ import time
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
@@ -157,8 +158,15 @@ class _ModelPort:
         if work.outstanding:
             messages[0]["content"] += "\n" + work.instruction()
         deferred = {spec["function"]["name"] for spec in state.deferred_specs}
+        model_trace = {
+            "trace_id": state.run_id,
+            "parent_span_id": state.run_id,
+            "span_id": uuid4().hex,
+        }
+        model_started = time.monotonic_ns()
         state.recorder.event(
             "model.request",
+            **model_trace,
             iteration=turn,
             message_count=len(messages),
             tools=names,
@@ -181,8 +189,11 @@ class _ModelPort:
         delivery = self._ctx.data["delivery"]
         explicit = bool((getattr(state.run, "chat_controls", None) or {}).get("independent_review"))
         delivery["auto_review"] = bool(
-            not reviewer and not explicit and not state.run.parent_run_id
-            and delivery.get("actionable") and not delivery.get("restricted")
+            not reviewer
+            and not explicit
+            and not state.run.parent_run_id
+            and delivery.get("actionable")
+            and not delivery.get("restricted")
             and complex_request(delivery.get("goal") or state.user_message.content)
         )
         independent = (explicit or delivery["auto_review"]) and not reviewer
@@ -479,6 +490,9 @@ class _ModelPort:
                     yield ModelDone(_to_harness_reply(reply))
         state.recorder.event(
             "model.response",
+            **model_trace,
+            model=execution_model,
+            duration_ms=(time.monotonic_ns() - model_started) // 1_000_000,
             iteration=turn,
             text_chars=len(reply.text),
             tool_calls=[call.name for call in reply.tool_calls],
@@ -698,8 +712,14 @@ class _Hooks(Hooks):
         delivery = self._ctx.data.get("delivery", {})
         if delivery.get("criteria"):
             records = delivery.setdefault("review_records", [])
-            records.append({"tool": call.name, "call_id": call.id, "turn": self._ctx.turn,
-                            "result": str(message["content"])[:800]})
+            records.append(
+                {
+                    "tool": call.name,
+                    "call_id": call.id,
+                    "turn": self._ctx.turn,
+                    "result": str(message["content"])[:800],
+                }
+            )
             del records[:-12]
         if reviewer_for(self._state.agent.id):
             collect_receipt(self._state, outcome.data["raw"], message["content"])
