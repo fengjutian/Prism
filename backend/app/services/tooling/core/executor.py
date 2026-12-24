@@ -40,6 +40,7 @@ from app.services.integrations.mcp_client import McpError
 from app.services.integrations.mcp_pool import get_mcp_pool
 from app.services.integrations.mcp_servers import TRANSPORT_HTTP, known_server_names, resolve_mcp_server
 from app.services.integrations.plugins import find_plugin, run_plugin
+from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.ask_user import ASK_USER_TOOL, run_ask_user
 from app.services.tooling.builtin.backend_status import backend_status
 from app.services.tooling.builtin.current_time import run_current_time
@@ -57,7 +58,6 @@ from app.services.tooling.preview.validation import (
     compare_layout,
     verify_links,
 )
-from app.services.tooling.builtin import scoped
 from app.services.tooling.workspace import actions as workspace_actions
 from app.services.tooling.workspace import desktop_shell, shell
 from app.services.tooling.workspace.directory_tree import (
@@ -185,7 +185,9 @@ async def execute_tool(
         if tool.name == "shell.exec" and agent_id and artifact_store is not None:
             db = artifact_store.db
             if tool_config or shell.shell_config(db, agent_id).get("mode") in desktop_shell.MODES:
-                timeout = min(tool.timeout_seconds or settings.executor_timeout_seconds, settings.executor_timeout_seconds)
+                timeout = min(
+                    tool.timeout_seconds or settings.executor_timeout_seconds, settings.executor_timeout_seconds
+                )
                 return await desktop_shell.execute(db, agent_id, arguments["command"], tool_config, timeout)
         return await _execute_executor(
             tool,
@@ -518,7 +520,9 @@ async def _execute_executor(
                 raise shell.offline_error()
             workspace = await asyncio.to_thread(shell.checked_root, options["grant"])
             directory_restricted = True
-            selected_image = settings.executor_node_image if options["runtime"] == "node" else settings.executor_image
+            selected_image = (
+                settings.executor_node_image if options["runtime"] == "node" else settings.executor_image
+            )
         elif options.get("mode") != "isolated":
             raise shell.disabled_error()
     image = validate_image(str(selected_image))

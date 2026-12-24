@@ -14,8 +14,6 @@ from app.models.entities import (
 )
 from app.services.governance import guardrails, sensitivity
 from app.services.governance.policy import PolicyEngine
-from app.services.tooling.workspace import desktop_shell
-from app.services.tooling.workspace.shell import shell_config
 from app.services.model_providers.model_gateway import (
     ToolCall,
 )
@@ -36,8 +34,9 @@ from app.services.tooling.core.search import (
     tool_search_spec,
     total_chars,
 )
-from app.services.tooling.workspace import managed
+from app.services.tooling.workspace import desktop_shell, managed
 from app.services.tooling.workspace.local_directory import _directory_snapshot
+from app.services.tooling.workspace.shell import shell_config
 
 logger = logging.getLogger(__name__)
 

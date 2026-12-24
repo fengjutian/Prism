@@ -113,14 +113,22 @@ class PolicyEngine:
             if config.get("mode") in desktop_shell.MODES:
                 if not shell.valid_grant(self._db.get(Agent, agent_id), config):
                     return PolicyDecision(False, shell.edit_required_error().message, DENY)
-                if (tool.execution_type != "executor" or tool.read_only or (tool.config or {}).get("inputs")
-                        or not desktop_shell.available(config["mode"])):
+                if (
+                    tool.execution_type != "executor"
+                    or tool.read_only
+                    or (tool.config or {}).get("inputs")
+                    or not desktop_shell.available(config["mode"])
+                ):
                     return PolicyDecision(False, desktop_shell.unavailable().message, DENY)
                 return self.evaluate(agent_id=agent_id, tool_name=tool.name, exact_allow=True)
             if config.get("mode") == "workspace":
                 if not shell.valid_grant(self._db.get(Agent, agent_id), config):
                     return PolicyDecision(False, shell.edit_required_error().message, DENY)
-                if tool.execution_type != "executor" or tool.read_only or not self.tool_has_directory_isolation(tool):
+                if (
+                    tool.execution_type != "executor"
+                    or tool.read_only
+                    or not self.tool_has_directory_isolation(tool)
+                ):
                     return PolicyDecision(False, shell.offline_error().message, DENY)
             elif config.get("mode") != "isolated":
                 return PolicyDecision(False, shell.disabled_error().message, DENY)

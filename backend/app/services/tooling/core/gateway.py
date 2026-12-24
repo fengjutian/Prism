@@ -76,6 +76,7 @@ from app.services.knowledge_base.knowledge import (
     search_chunks,
 )
 from app.services.memory_store.tools import MEMORY_TOOL_NAMES, ensure_memory_tools, run_memory_tool
+from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.agents import (
     ACCESS_TOOL,
     AGENT_LIST_TOOL,
@@ -129,7 +130,6 @@ from app.services.tooling.core.offload import (
 )
 from app.services.tooling.core.receipts import finish_receipt, reserve
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.builtin import scoped
 from app.services.tooling.workspace import desktop_shell, managed
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
