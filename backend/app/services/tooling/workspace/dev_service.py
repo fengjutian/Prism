@@ -177,8 +177,17 @@ def _diagnose(service: Service) -> dict:
         "syntax_error": ("syntaxerror", "syntax error"),
     }
     result["signals"] = [key for key, tokens in patterns.items() if any(token in log for token in tokens)]
-    result["state"] = ("ready" if result["ready"] else "waiting_for_port" if result["running"]
-                       else "timeout" if result["exit_code"] == 124 else "stopped" if service.cancelled else "exited")
+    result["state"] = (
+        "ready"
+        if result["ready"]
+        else "waiting_for_port"
+        if result["running"]
+        else "timeout"
+        if result["exit_code"] == 124
+        else "stopped"
+        if service.cancelled
+        else "exited"
+    )
     return result
 
 

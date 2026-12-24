@@ -75,8 +75,10 @@ PARAMS = {
     "shell.dev.stop": {"service_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"}},
     "shell.dev.restart": {"service_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"}},
     "shell.task.start": {"task": {"type": "string", "enum": list(project_tasks.OPERATIONS)}},
-    **{f"shell.task.{op}": {"task_id": {"type":"string","pattern":"^[a-f0-9]{32}$"}}
-       for op in ("status","output","wait","cancel")},
+    **{
+        f"shell.task.{op}": {"task_id": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}
+        for op in ("status", "output", "wait", "cancel")
+    },
 }
 
 
@@ -182,11 +184,14 @@ def snapshot(db: Session, owner: str, name: str, args: dict) -> dict:
                 raise desktop_shell.changed()
             base = dependencies(name, args)[0]
             script = SCRIPTS[base]
-            timeouts = db.scalars(select(ToolDefinition.timeout_seconds).where(
-                ToolDefinition.name.in_([name, base]), ToolDefinition.enabled.is_(True))).all()
+            timeouts = db.scalars(
+                select(ToolDefinition.timeout_seconds).where(
+                    ToolDefinition.name.in_([name, base]), ToolDefinition.enabled.is_(True)
+                )
+            ).all()
             if len(timeouts) != 2:
                 raise desktop_shell.changed()
-            context["timeout_ms"] = max(1,min(600000,int(min(timeouts)*1000)))
+            context["timeout_ms"] = max(1, min(600000, int(min(timeouts) * 1000)))
         else:
             script = SCRIPTS[name]
         target = data.get("scripts", {}).get(script)

@@ -1,5 +1,5 @@
-import {Button, Card, Collapse, Empty, Input, Pagination, Spin, Tag} from "@prism/ui";
-import {Activity, RefreshCw, Search, TerminalSquare} from "lucide-react";
+import {Button, Card, Empty, Input, Modal, Pagination, Spin, Tag, UnstyledButton} from "@prism/ui";
+import {Activity, ChevronRight, RefreshCw, Search, TerminalSquare} from "lucide-react";
 import {useEffect, useState} from "react";
 import {useSearchParams} from "react-router-dom";
 import {ApiError, api} from "../../api";
@@ -35,6 +35,7 @@ function RunLogs({initialId}: {initialId: string}) {
   const [eventType, setEventType] = useState("");
   const [query, setQuery] = useState({runId: initialId, eventType: "", offset: 0});
   const [page, setPage] = useState<Page<RunEvent> | null>(null);
+  const [selected, setSelected] = useState<RunEvent | null>(null);
   const [loading, setLoading] = useState(true);
   const [missingEndpoint, setMissingEndpoint] = useState(false);
 
@@ -128,28 +129,25 @@ function RunLogs({initialId}: {initialId: string}) {
             <Spin />
           </div>
         ) : page?.items.length ? (
-          <Collapse
-            className="run-log-list"
-            items={page.items.map((event) => ({
-              key: event.id,
-              label: (
-                <div className="run-log-row">
-                  <time>{time(event.created_at, language)}</time>
-                  <Tag color={eventTone(event.type)} bordered={false}>
-                    {event.type}
-                  </Tag>
-                  <code title={event.run_id}>{shortRunId(event.run_id)}</code>
-                  <span className="run-log-seq">#{event.seq}</span>
-                </div>
-              ),
-              children: (
-                <div className="run-log-payload">
-                  <div>{t("事件载荷")}</div>
-                  <pre>{JSON.stringify(event.payload, null, 2)}</pre>
-                </div>
-              ),
-            }))}
-          />
+          <div className="run-log-list">
+            {page.items.map((event) => (
+              <UnstyledButton
+                key={event.id}
+                className="run-log-row"
+                aria-haspopup="dialog"
+                onClick={() => setSelected(event)}
+              >
+                <time>{time(event.created_at, language)}</time>
+                <Tag color={eventTone(event.type)} bordered={false}>
+                  {event.type}
+                </Tag>
+                <code title={event.run_id}>{shortRunId(event.run_id)}</code>
+                <span className="run-log-seq">
+                  #{event.seq} <ChevronRight size={14} aria-hidden="true" />
+                </span>
+              </UnstyledButton>
+            ))}
+          </div>
         ) : (
           <Empty
             description={t(
@@ -177,6 +175,42 @@ function RunLogs({initialId}: {initialId: string}) {
           />
         )}
       </Card>
+      <Modal
+        open={!!selected}
+        title={t("事件详情")}
+        width="min(760px, 94vw)"
+        footer={null}
+        onCancel={() => setSelected(null)}
+      >
+        {selected && (
+          <>
+            <dl className="run-log-details">
+              <dt>{t("事件类型")}</dt>
+              <dd>
+                <Tag color={eventTone(selected.type)}>{selected.type}</Tag>
+              </dd>
+              <dt>{t("时间")}</dt>
+              <dd>
+                <time dateTime={selected.created_at}>{time(selected.created_at, language)}</time>
+              </dd>
+              <dt>{t("序号")}</dt>
+              <dd>#{selected.seq}</dd>
+              <dt>{t("运行 ID")}</dt>
+              <dd>
+                <code>{selected.run_id}</code>
+              </dd>
+              <dt>{t("事件 ID")}</dt>
+              <dd>
+                <code>{selected.id}</code>
+              </dd>
+            </dl>
+            <div className="run-log-payload">
+              <div>{t("事件载荷")}</div>
+              <pre>{JSON.stringify(selected.payload, null, 2)}</pre>
+            </div>
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

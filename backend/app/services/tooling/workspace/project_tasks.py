@@ -1,8 +1,10 @@
 """Bounded histories of approved desktop tasks. No commands or PIDs from callers."""
+
 from __future__ import annotations
 
 import subprocess
 import threading
+from contextlib import suppress
 from dataclasses import dataclass
 
 from app.core.errors import AppError, ErrorCode
@@ -42,7 +44,11 @@ def manage(owner: str, grant: str, name: str, args: dict, snapshot: dict | None)
                 raise desktop_shell.changed()
             running = [item for item in history if item.runner.process.poll() is None]
             if len(running) >= 2:
-                raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "当前 Agent 已有两个后台任务运行，请等待或取消任务。", status_code=409)
+                raise AppError(
+                    ErrorCode.TOOL_EXECUTION_FAILED,
+                    "当前 Agent 已有两个后台任务运行，请等待或取消任务。",
+                    status_code=409,
+                )
             if len(history) >= 10:
                 history.remove(next(item for item in history if item not in running))
             runner = Service(grant, 0, snapshot, timeout_ms=snapshot["timeout_ms"])
@@ -57,10 +63,8 @@ def manage(owner: str, grant: str, name: str, args: dict, snapshot: dict | None)
         if not task:
             raise AppError(ErrorCode.POLICY_DENIED, "当前项目没有此后台任务。", status_code=403)
     if name == "shell.task.wait":
-        try:
+        with suppress(subprocess.TimeoutExpired):
             task.runner.process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            pass
     elif name == "shell.task.cancel":
         task.runner.stop()
     elif name == "shell.task.output":

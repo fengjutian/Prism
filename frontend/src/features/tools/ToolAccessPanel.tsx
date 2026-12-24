@@ -31,7 +31,12 @@ const projectInfo = [
   "shell.scripts",
 ];
 const backgroundTasks = [
-  "shell.task.start", "shell.task.list", "shell.task.status", "shell.task.output", "shell.task.wait", "shell.task.cancel",
+  "shell.task.start",
+  "shell.task.list",
+  "shell.task.status",
+  "shell.task.output",
+  "shell.task.wait",
+  "shell.task.cancel",
 ];
 const kitTools = {
   website: [

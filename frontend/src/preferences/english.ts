@@ -909,6 +909,8 @@ export const english = new Map<string, string>([
   ["运行或请求 ID", "Run or request ID"],
   ["运行 ID 或请求 ID", "Run ID or request ID"],
   ["事件类型", "Event type"],
+  ["事件详情", "Event details"],
+  ["事件 ID", "Event ID"],
   ["事件载荷", "Event payload"],
   ["任务已完成", "Task completed"],
   ["任务执行失败", "Task failed"],
