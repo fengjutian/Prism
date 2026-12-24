@@ -21,6 +21,58 @@ export const english = new Map<string, string>([
   ["新增失败", "New failure"],
   ["持续失败", "Still failing"],
   ["综合驾驶舱", "Operations dashboard"],
+  ["成本趋势读取失败，暂不能比较。", "Cost trend unavailable. Comparison paused."],
+  [
+    "成本诊断需要最近一个完整 UTC 日和至少三个历史日，每天至少三次已定价运行。",
+    "Cost diagnosis requires at least three priced runs on the last full UTC day and each of at least three prior days.",
+  ],
+  ["单次成本上升", "Cost per run increased"],
+  [
+    "{0} UTC · 单次均价 {1} {2} · 前 {3} 个有效日的中位数 {4} {2}",
+    "{0} UTC · Average per run {1} {2} · Median over {3} prior eligible days {4} {2}",
+  ],
+  ["已定价 {0} / {1} 次运行", "{0} / {1} runs priced"],
+  [
+    "单次均价至少翻倍。请核对模型组合、定价覆盖和长输入。",
+    "Average cost per run at least doubled. Check the model mix, pricing coverage and long inputs.",
+  ],
+  ["查看退化用例", "Review regressions"],
+  [
+    "请在评测中心复测并核对断言。模型标识变化不能单独证明退化原因。",
+    "Recheck assertions and rerun in Evaluations. A different model ID alone cannot establish the cause.",
+  ],
+  ["运行耗时偏高", "Long run duration"],
+  ["{0} ms，同组其他 {1} 次运行中位数 {2} ms", "{0} ms · Median across {1} other comparable runs {2} ms"],
+  [
+    "展开轨迹，检查模型等待、工具耗时与审批停留。",
+    "Inspect the trace for model latency, tool duration and approval delays.",
+  ],
+  ["输入 Token 偏高", "High input token count"],
+  [
+    "{0} Token，同组其他 {1} 次运行中位数 {2} Token",
+    "{0} tokens · Median across {1} other comparable runs {2} tokens",
+  ],
+  [
+    "核对召回片段与会话历史，确认是否存在重复上下文。",
+    "Check retrieved passages and chat history for duplicate context.",
+  ],
+  ["工具重复失败", "Repeated tool failures"],
+  ["{0} 调用 {1} 次，失败 {2} 次", "{0} · {1} calls, {2} failures"],
+  [
+    "核对参数、错误码和重试策略。多次调用可能属于不同步骤。",
+    "Review arguments, error codes and retries. Calls may belong to different steps.",
+  ],
+  ["智能诊断 · 规则分析", "Diagnostics · Rule analysis"],
+  [
+    "同 Agent 和模型至少四个其他成功样本。耗时或输入达到中位数三倍且至少 10 秒或 4000 Token。每类最多展示三条。",
+    "At least four other successful runs with the same agent and model. Flags at three times the median and at least 10 seconds or 4,000 input tokens. Up to three per category.",
+  ],
+  [
+    "工具诊断仅含当前样本中至少调用三次、失败两次的工具。",
+    "Tool checks require at least three calls and two failures in the current sample.",
+  ],
+  ["当前可比较数据未触发运行诊断规则。", "No run rules triggered in the available comparable data."],
+  ["查看轨迹 {0}", "View trace {0}"],
   ["用量统计范围", "Usage period"],
   ["用量 · 最近 {0} 天", "Usage · last {0} days"],
   ["MCP 调用成功率", "MCP call success rate"],

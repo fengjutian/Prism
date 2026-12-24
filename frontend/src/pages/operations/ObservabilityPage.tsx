@@ -16,7 +16,8 @@ import {RunDiff} from "../../features/chat/RunDiff";
 import {EvalDraft} from "./EvalDraft";
 import {OperationsDashboard} from "./OperationsDashboard";
 import {usePreferences} from "../../preferences/Preferences";
-import type {Run} from "../../types";
+import type {Run, RunEvent} from "../../types";
+import {RunDiagnostics} from "./DiagnosticPanel";
 import {aggregateMcp, aggregateRuns, reportedTokens} from "./observability";
 import "./observability.css";
 
@@ -42,7 +43,7 @@ export default function ObservabilityPage() {
 function Overview({en}: {en: boolean}) {
   const {t, language} = usePreferences();
   const [runs, setRuns] = useState<Run[] | null>();
-  const [health, setHealth] = useState<{items: Health[]; count: number} | null>();
+  const [health, setHealth] = useState<{items: Health[]; count: number; events: RunEvent[]} | null>();
   const [model, choose] = useState("");
   const [error, filter] = useState<string | null>();
   const [page, move] = useState(1);
@@ -60,7 +61,8 @@ function Overview({en}: {en: boolean}) {
     api
       .runLogs({runId: "", eventType: "tool.result", limit: 200, offset: 0})
       .then((data) => {
-        if (active) setHealth({items: aggregateMcp(data.items), count: data.items.length});
+        if (active)
+          setHealth({items: aggregateMcp(data.items), count: data.items.length, events: data.items});
       })
       .catch(() => {
         if (active) setHealth(null);
@@ -161,6 +163,7 @@ function Overview({en}: {en: boolean}) {
               </Card>
             ))}
           </div>
+          <RunDiagnostics runs={sample} events={health?.events} open={open} />
           <div className="obs-pair">
             <Card size="small" title={t("模型 Token 趋势")}>
               <small>{t("按本地日期汇总，最多展示七个有运行的日期。")}</small>

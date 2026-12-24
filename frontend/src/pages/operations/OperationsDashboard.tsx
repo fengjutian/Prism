@@ -1,6 +1,7 @@
 import {Card, Progress, Select, Tag} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../api";
+import {CostDiagnostic, QualityDiagnostic} from "./DiagnosticPanel";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
 import {useWorkspace} from "../../stores/workspace";
@@ -50,6 +51,7 @@ export function OperationsDashboard({health}: {health?: ServiceSample[] | null})
           </small>
         </Card>
       </div>
+      <CostDiagnostic key={days} days={days} />
       {me?.permissions.includes("write:agents") && !me.impersonator && <Quality key={me.key_id} />}
       <strong>{t("运行样本诊断")}</strong>
     </>
@@ -163,6 +165,7 @@ function Quality() {
       </div>
       <div className="obs-pair">
         <Card size="small" title={t("完整批次通过率 · 最新在前")}>
+          {series.length >= 2 && <QualityDiagnostic current={series[0]} previous={series[1]} />}
           {!suite ? (
             <small>{t("缺少套件用例总数，无法计算通过率。")}</small>
           ) : !series.length ? (
