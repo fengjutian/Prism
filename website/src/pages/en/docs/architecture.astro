@@ -2,8 +2,10 @@
 import { Info, TriangleAlert } from 'lucide-react';
 import DocPageLayout from '../../../components/DocPageLayout.astro';
 import CodeBlock from '../../../components/CodeBlock.astro';
+import ArchitectureConcept from '../../../components/ArchitectureConcept.astro';
 
 const sections = [
+  { id: 'concept', label: 'Concept diagram' },
   { id: 'principles', label: 'Design principles' },
   { id: 'structure', label: 'Structure' },
   { id: 'modules', label: 'Module boundaries' },
@@ -93,6 +95,13 @@ yield RunFinished(result)`;
   sections={sections}
   source="https://github.com/fengjutian/Prism/blob/main/docs/architecture.md"
 >
+  <section id="concept">
+    <h2>Concept diagram</h2>
+    <p>Start with the whole picture: experience, control and execution are connected by explicit protocols, and the governance chain adds checkpoints at every plane. The sections below walk through this picture piece by piece.</p>
+    <ArchitectureConcept lang="en" />
+    <p>Three lines matter when reading it: requests enter the control plane and then reach the executor; the model can only propose a call, while permission and approval follow the gateway; governance and evidence span every layer instead of being added at execution time.</p>
+  </section>
+
   <section id="principles">
     <h2>Design principles</h2>
     <p>Prism separates the product UI, agent orchestration and command execution into three independently replaceable parts, connected by explicit protocols. The goal is not a microservice count — it is letting each layer be audited, constrained and replaced on its own.</p>

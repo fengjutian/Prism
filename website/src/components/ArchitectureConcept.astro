@@ -1,0 +1,347 @@
+---
+interface Props {
+  lang?: 'zh' | 'en';
+}
+
+const { lang = 'zh' } = Astro.props;
+const en = lang === 'en';
+
+const copy = en
+  ? {
+      label: 'Prism architecture concept diagram: experience plane, control plane, execution plane, infrastructure and a governance chain running through every call.',
+      experienceTitle: 'Experience plane',
+      experienceMeta: 'React + TypeScript',
+      experienceSub: 'Dashboard · Agent Studio · Workflow Editor · SDK / CLI',
+      controlTitle: 'Control plane',
+      controlMeta: 'Agent Core · Python + FastAPI',
+      executionTitle: 'Execution plane',
+      executionMeta: 'Rust Executor',
+      executionSub: 'no network · read-only root · cap-drop ALL · resource limits',
+      infraTitle: 'Infrastructure',
+      infraMeta: 'added as needed',
+      infraLine: 'SQLite / PostgreSQL / MySQL · Redis · OpenTelemetry · local artifact directory',
+      infraTarget: 'Target design: Temporal · Qdrant · MinIO (not integrated)',
+      governanceTitle: 'Governance chain',
+      governanceMeta: 'through every call',
+      governanceNote: ['No self-granted access;', 'every step is evidenced.'],
+      flowLabels: ['REST / SSE', 'stdin / stdout · JSON', 'artifacts · logs'],
+      moduleTitles: ['Agent Runtime', 'Model Gateway', 'Tools & Policy', 'Context & Memory', 'Evaluation & Gates', 'Observability'],
+      moduleSubs: [
+        'model ⇄ tool loop · harness',
+        'routing · retry · quota',
+        'schema · policy · approval',
+        'knowledge · memory · budget',
+        'eval · reports · gate',
+        'RunEvent · replay · diagnosis',
+      ],
+      backends: [
+        ['Docker', 'default · shared kernel'],
+        ['gVisor', 'user-space kernel'],
+        ['Firecracker', 'microVM · vsock'],
+      ],
+      governanceSteps: [
+        ['Identity & tenant', 'API key · OIDC'],
+        ['Tools & schema', 'deny-by-default'],
+        ['Policy decision', 'allow / deny'],
+        ['Human approval', 'serial · expiry'],
+        ['Content checks', 'block · redact · log'],
+        ['Audit & evidence', 'hash chain · anchoring'],
+      ],
+      caption: 'Experience, control and execution are connected by explicit protocols; the governance chain adds checkpoints at every plane instead of a layer bolted on at execution time.',
+    }
+  : {
+      label: 'Prism 架构概念图：体验平面、控制平面、执行平面、基础设施，以及贯穿每次调用的治理链。',
+      experienceTitle: '体验平面',
+      experienceMeta: 'React + TypeScript',
+      experienceSub: 'Dashboard · Agent Studio · Workflow Editor · SDK / CLI',
+      controlTitle: '控制平面',
+      controlMeta: 'Agent Core · Python + FastAPI',
+      executionTitle: '执行平面',
+      executionMeta: 'Rust Executor',
+      executionSub: '默认断网 · 只读根 · cap-drop ALL · 资源上限',
+      infraTitle: '基础设施',
+      infraMeta: '按需引入',
+      infraLine: 'SQLite / PostgreSQL / MySQL · Redis · OpenTelemetry · 本地产物目录',
+      infraTarget: '目标形态：Temporal · Qdrant · MinIO（尚未接入）',
+      governanceTitle: '治理链',
+      governanceMeta: '贯穿每次调用',
+      governanceNote: ['模型不能给自己授权；', '每一步都留下证据。'],
+      flowLabels: ['REST / SSE', 'stdin / stdout · JSON', '产物 · 日志'],
+      moduleTitles: ['Agent Runtime', 'Model Gateway', 'Tools & Policy', 'Context & Memory', 'Evaluation & Gates', 'Observability'],
+      moduleSubs: [
+        '模型 ⇄ 工具循环 · Harness',
+        '路由 · 重试 · 熔断 · 配额',
+        'Schema · 默认拒绝 · 审批',
+        '知识 · 记忆 · 摘要 · 预算',
+        '回归 · 报告 · 发布门禁',
+        'RunEvent · 回放 · 诊断',
+      ],
+      backends: [
+        ['Docker', '默认 · 共享内核'],
+        ['gVisor', '用户态内核'],
+        ['Firecracker', 'microVM · vsock'],
+      ],
+      governanceSteps: [
+        ['身份与租户', 'API Key · OIDC · 租户隔离'],
+        ['工具注册与 Schema', 'deny-by-default'],
+        ['策略裁决', 'allow / deny'],
+        ['人工审批', '串行 · 超时失效'],
+        ['内容审核', 'block · redact · log'],
+        ['审计与证据', '哈希链 · 外部锚定'],
+      ],
+      caption: '体验、控制、执行三个平面由明确协议连接；治理链在每个平面上都有检查点，而不是执行时才补的一层。',
+    };
+
+const modules = copy.moduleTitles.map((title, index) => ({
+  title,
+  sub: copy.moduleSubs[index],
+  x: 60 + (index % 3) * 308,
+  y: index < 3 ? 186 : 282,
+}));
+
+const backends = copy.backends.map(([title, sub], index) => ({
+  title,
+  sub,
+  x: 60 + index * 308,
+}));
+
+const governanceSteps = copy.governanceSteps.map(([title, sub], index) => ({
+  title,
+  sub,
+  y: 96 + index * 78,
+}));
+---
+
+<figure class="concept-diagram">
+  <svg viewBox="0 0 1240 700" role="img" aria-label={copy.label} xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arch-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 Z" fill="var(--green2)" />
+      </marker>
+    </defs>
+
+    <!-- Experience plane -->
+    <rect x="40" y="24" width="930" height="68" rx="14" class="plane" />
+    <circle cx="58" cy="48" r="4" fill="var(--green)" />
+    <text x="72" y="53" class="plane-title">
+      {copy.experienceTitle}
+      <tspan dx="10" class="plane-meta">{copy.experienceMeta}</tspan>
+    </text>
+    <text x="72" y="76" class="plane-sub">{copy.experienceSub}</text>
+
+    <!-- Control plane -->
+    <rect x="40" y="132" width="930" height="252" rx="14" class="plane" />
+    <circle cx="58" cy="158" r="4" fill="var(--green)" />
+    <text x="72" y="163" class="plane-title">
+      {copy.controlTitle}
+      <tspan dx="10" class="plane-meta">{copy.controlMeta}</tspan>
+    </text>
+    {modules.map((module) => (
+      <g>
+        <rect x={module.x} y={module.y} width="290" height="84" rx="10" class="module" />
+        <text x={module.x + 18} y={module.y + 34} class="module-title">{module.title}</text>
+        <text x={module.x + 18} y={module.y + 58} class="module-sub">{module.sub}</text>
+      </g>
+    ))}
+
+    <!-- Execution plane -->
+    <rect x="40" y="424" width="930" height="118" rx="14" class="plane" />
+    <circle cx="58" cy="450" r="4" fill="var(--green)" />
+    <text x="72" y="455" class="plane-title">
+      {copy.executionTitle}
+      <tspan dx="10" class="plane-meta">{copy.executionMeta}</tspan>
+    </text>
+    {backends.map((backend) => (
+      <g>
+        <rect x={backend.x} y="466" width="290" height="54" rx="10" class="module" />
+        <text x={backend.x + 18} y="490" class="backend-title">{backend.title}</text>
+        <text x={backend.x + 18} y="508" class="module-sub">{backend.sub}</text>
+      </g>
+    ))}
+    <text x="72" y="534" class="plane-sub">{copy.executionSub}</text>
+
+    <!-- Infrastructure -->
+    <rect x="40" y="574" width="930" height="92" rx="14" class="plane" />
+    <circle cx="58" cy="600" r="4" fill="var(--green)" />
+    <text x="72" y="605" class="plane-title">
+      {copy.infraTitle}
+      <tspan dx="10" class="plane-meta">{copy.infraMeta}</tspan>
+    </text>
+    <text x="72" y="628" class="plane-sub">{copy.infraLine}</text>
+    <text x="72" y="650" class="plane-sub target">{copy.infraTarget}</text>
+
+    <!-- Arrows between planes -->
+    <path d="M505 92 V124" class="flow" marker-end="url(#arch-arrow)" />
+    <text x="520" y="113" class="flow-label">{copy.flowLabels[0]}</text>
+    <path d="M505 384 V416" class="flow" marker-end="url(#arch-arrow)" />
+    <text x="520" y="405" class="flow-label">{copy.flowLabels[1]}</text>
+    <path d="M505 542 V566" class="flow" marker-end="url(#arch-arrow)" />
+    <text x="520" y="559" class="flow-label">{copy.flowLabels[2]}</text>
+
+    <!-- Governance rail -->
+    <rect x="1004" y="24" width="196" height="642" rx="14" class="plane rail" />
+    <text x="1024" y="54" class="rail-title">{copy.governanceTitle}</text>
+    <text x="1024" y="72" class="rail-meta">{copy.governanceMeta}</text>
+    <line x1="1102" y1="96" x2="1102" y2="544" class="rail-line" />
+    {governanceSteps.map((step, index) => (
+      <g>
+        <rect x="1022" y={step.y} width="160" height="58" rx="9" class="step" />
+        <text x="1102" y={step.y + 25} text-anchor="middle" class="step-title">{step.title}</text>
+        <text x="1102" y={step.y + 43} text-anchor="middle" class="step-sub">{step.sub}</text>
+        <circle cx="1022" cy={step.y + 29} r="10" class="step-index" />
+        <text x="1022" y={step.y + 33} text-anchor="middle" class="step-number">{index + 1}</text>
+      </g>
+    ))}
+    <text x="1024" y="590" class="rail-note">{copy.governanceNote[0]}</text>
+    <text x="1024" y="608" class="rail-note">{copy.governanceNote[1]}</text>
+
+    <!-- Links from planes to the governance rail -->
+    <line x1="970" y1="58" x2="1004" y2="58" class="rail-link" />
+    <line x1="970" y1="258" x2="1004" y2="258" class="rail-link" />
+    <line x1="970" y1="483" x2="1004" y2="483" class="rail-link" />
+    <circle cx="1004" cy="58" r="3" fill="var(--green2)" />
+    <circle cx="1004" cy="258" r="3" fill="var(--green2)" />
+    <circle cx="1004" cy="483" r="3" fill="var(--green2)" />
+  </svg>
+  <figcaption>{copy.caption}</figcaption>
+</figure>
+
+<style>
+  .concept-diagram {
+    margin: 26px 0 8px;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  .plane {
+    fill: var(--panel);
+    stroke: var(--line);
+    stroke-width: 1.2;
+  }
+
+  .rail {
+    fill: color-mix(in srgb, var(--green) 5%, var(--panel));
+  }
+
+  .module {
+    fill: color-mix(in srgb, var(--green) 4%, var(--panel));
+    stroke: var(--green2);
+    stroke-opacity: 0.4;
+    stroke-width: 1;
+  }
+
+  .plane-title {
+    fill: var(--ink);
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .plane-meta {
+    fill: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .plane-sub {
+    fill: var(--muted);
+    font-size: 14px;
+  }
+
+  .plane-sub.target {
+    fill: var(--muted);
+    font-size: 13px;
+    font-style: italic;
+  }
+
+  .module-title,
+  .backend-title {
+    fill: var(--ink);
+    font-size: 17px;
+    font-weight: 650;
+  }
+
+  .module-sub {
+    fill: var(--muted);
+    font-size: 14px;
+  }
+
+  .flow {
+    fill: none;
+    stroke: var(--green2);
+    stroke-width: 2;
+  }
+
+  .flow-label {
+    fill: var(--muted);
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 12.5px;
+  }
+
+  .rail-title {
+    fill: var(--ink);
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .rail-meta {
+    fill: var(--muted);
+    font-size: 13.5px;
+  }
+
+  .rail-line {
+    stroke: var(--green2);
+    stroke-opacity: 0.3;
+    stroke-width: 1.5;
+  }
+
+  .step {
+    fill: var(--panel);
+    stroke: var(--green2);
+    stroke-opacity: 0.32;
+    stroke-width: 1;
+  }
+
+  .step-title {
+    fill: var(--ink);
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  .step-sub {
+    fill: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .step-index {
+    fill: var(--green2);
+  }
+
+  .step-number {
+    fill: #042016;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .rail-note {
+    fill: var(--muted);
+    font-size: 13px;
+  }
+
+  .rail-link {
+    stroke: var(--line);
+    stroke-width: 1.2;
+    stroke-dasharray: 4 4;
+  }
+
+  figcaption {
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+</style>

@@ -2,8 +2,10 @@
 import { Info, TriangleAlert } from 'lucide-react';
 import DocPageLayout from '../../components/DocPageLayout.astro';
 import CodeBlock from '../../components/CodeBlock.astro';
+import ArchitectureConcept from '../../components/ArchitectureConcept.astro';
 
 const sections = [
+  { id: 'concept', label: '概念图' },
   { id: 'principles', label: '设计原则' },
   { id: 'structure', label: '总体结构' },
   { id: 'modules', label: '模块边界' },
@@ -93,6 +95,13 @@ yield RunFinished(result)`;
   sections={sections}
   source="https://github.com/fengjutian/Prism/blob/main/docs/architecture.md"
 >
+  <section id="concept">
+    <h2>概念图</h2>
+    <p>先看全景：体验、控制、执行三个平面由明确协议连接，治理链在每个平面上都有检查点。后面各节按这张图逐块展开。</p>
+    <ArchitectureConcept lang="zh" />
+    <p>阅读这张图时可以抓住三条线：请求从浏览器进入控制平面、再交给执行器；模型只能提出调用，权限与审批在网关之后；治理与证据跨越所有层，而不是执行时才补的一层。</p>
+  </section>
+
   <section id="principles">
     <h2>设计原则</h2>
     <p>Prism 把「产品界面」「Agent 编排」「命令执行」拆成三个可独立替换的部分，并用统一协议把它们连起来。这样做的目的不是追求微服务数量，而是让每一层都能单独审计、单独限权、单独替换。</p>
