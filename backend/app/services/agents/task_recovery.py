@@ -146,7 +146,8 @@ async def recover(db, run):
     batch = next((m["tool_calls"] for m in reversed(state.messages) if m.get("tool_calls")), [])
     batch_ids = {call["id"] for call in batch}
     harness._ctx.data["resume_signatures"] = {
-        digest for receipt in work.receipts
+        digest
+        for receipt in work.receipts
         for call_id, _, digest in [receipt.rpartition(":")]
         if call_id in batch_ids
     }

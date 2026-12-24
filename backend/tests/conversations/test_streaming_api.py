@@ -423,7 +423,9 @@ def test_partial_batch_recovery(client, conversation, monkeypatch):
     assert writes == [write.name]
 
 
-@pytest.mark.parametrize("scenario", ["normal", "second_crash", "replay", "changed", "failed", "cancelled", "budget"])
+@pytest.mark.parametrize(
+    "scenario", ["normal", "second_crash", "replay", "changed", "failed", "cancelled", "budget"]
+)
 def test_recover_after_completed_batch(client, conversation, allow_echo, monkeypatch, scenario):
     calls = []
     snapshots = []
@@ -492,6 +494,7 @@ def test_recover_after_completed_batch(client, conversation, allow_echo, monkeyp
         assert calls == [rid, rid]
         return
     if scenario == "second_crash":
+
         async def crash_after_claim(self):
             raise RuntimeError("second crash")
 
@@ -503,8 +506,14 @@ def test_recover_after_completed_batch(client, conversation, allow_echo, monkeyp
             checkpoint[0] = {**checkpoint[0], task_recovery.MARK: marker}
             run.checkpoint = checkpoint
             db.commit()
-            with pytest.raises(RuntimeError, match="second crash"):
-                asyncio.run(task_recovery.recover(db, run))
+            with SessionLocal() as contender:
+                stale = contender.get(Run, rid)
+                assert stale.checkpoint[0][task_recovery.MARK]["pid"] == 999999
+                with pytest.raises(RuntimeError, match="second crash"):
+                    asyncio.run(task_recovery.recover(db, run))
+                with pytest.raises(AppError) as conflict:
+                    asyncio.run(task_recovery.recover(contender, stale))
+                assert conflict.value.status_code == 409
         with SessionLocal() as db:
             claimed = db.get(Run, rid)
             assert claimed.checkpoint_iteration == 1

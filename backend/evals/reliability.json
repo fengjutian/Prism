@@ -43,7 +43,7 @@
       "final_reply": "请补充文本。",
       "expect": {
         "run_status": "succeeded", "max_tool_calls": 1,
-        "tool_results": [["echo", "failed"]]
+        "tool_results": [["echo", "denied"]]
       }
     },
     {
