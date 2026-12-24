@@ -14,6 +14,7 @@ import {api} from "../../api";
 import {Timeline} from "../../features/chat/RunCenter";
 import {RunDiff} from "../../features/chat/RunDiff";
 import {EvalDraft} from "./EvalDraft";
+import {OperationsDashboard} from "./OperationsDashboard";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Run} from "../../types";
 import {aggregateMcp, aggregateRuns, reportedTokens} from "./observability";
@@ -128,6 +129,7 @@ function Overview({en}: {en: boolean}) {
   ];
   return (
     <>
+      <OperationsDashboard health={health ? health.items : health} />
       {runs === null ? (
         <p role="alert">{t("运行数据读取失败，请刷新重试。")}</p>
       ) : runs === undefined ? (
