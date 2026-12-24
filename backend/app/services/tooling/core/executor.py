@@ -58,6 +58,7 @@ from app.services.tooling.preview.validation import (
     compare_layout,
     verify_links,
 )
+from app.services.tooling.text_plugins import run_text_plugin, supports_text_plugin
 from app.services.tooling.workspace import actions as workspace_actions
 from app.services.tooling.workspace import desktop_shell, shell
 from app.services.tooling.workspace.directory_tree import (
@@ -384,7 +385,9 @@ async def _execute_plugin(
     timeout = min(float(tool.timeout_seconds or spec.timeout_seconds), spec.timeout_seconds)
 
     with span("plugin.run", **{"plugin.name": plugin_name}) as current:
-        if directory_restricted:
+        if directory_restricted and tool.name == spec.name and supports_text_plugin(spec):
+            result = run_text_plugin(spec.name, arguments, tool_config)
+        elif directory_restricted:
             # 隔离执行器只认「单文件 Python 插件」，也不传配置——
             # 那一层是禁网沙箱，配置要进沙箱还得先定义文件分发规则，
             # 在没定义清楚之前，宁可让配置显式不生效也不要半生效。

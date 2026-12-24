@@ -16,9 +16,11 @@ from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, PolicyRule, ToolDefinition
 from app.services.integrations.plugins import find_plugin
 from app.services.tooling.builtin import scoped
+from app.services.tooling.builtin.cron import CRON_TOOL_NAMES
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
+from app.services.tooling.text_plugins import supports_text_plugin
 from app.services.tooling.workspace import desktop_shell, shell
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
@@ -36,6 +38,9 @@ ANY_TOOL = "*"
 PREVIEW_CHECKS = {"workspace.preview.start", "workspace.smoke_test", "workspace.compare_layout"}
 DIRECTORY_RESTRICTED_BUILTINS = (
     DEFAULT_ALLOWED_TOOLS
+    # The gateway binds scheduling operations to the calling agent. Writes
+    # still require a policy grant and cannot select another agent's jobs.
+    | CRON_TOOL_NAMES
     | TREE_TOOL_NAMES
     | {
         "local_directory.read",
@@ -237,7 +242,10 @@ class PolicyEngine:
             return True
         if tool.execution_type == "plugin":
             plugin = find_plugin(str(config.get("plugin") or "").strip())
-            if plugin is not None and isolated_plugin_entry(plugin) is not None:
+            if plugin is not None and (
+                (tool.name == plugin.name and supports_text_plugin(plugin))
+                or isolated_plugin_entry(plugin) is not None
+            ):
                 return True
         return False
 
