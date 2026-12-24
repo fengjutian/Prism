@@ -17,22 +17,32 @@ import {
 
 const percent = (value: number | null) => (value === null ? "—" : `${value}%`);
 
-export function OperationsDashboard({health}: {health?: ServiceSample[] | null}) {
+export function OperationsDashboard({
+  health,
+  refresh,
+}: {
+  health?: ServiceSample[] | null;
+  refresh: React.ReactNode;
+}) {
   const {t, language} = usePreferences();
   const me = useAuth((s) => s.me);
   const [days, setDays] = useState(7);
   const tools = health && toolTotals(health);
   return (
     <>
-      <div className="obs-head">
-        <strong>{t("综合驾驶舱")}</strong>
+      <header className="obs-head obs-section">
+        <div>
+          <h2>{t("综合驾驶舱")}</h2>
+          <small>{t("运行样本与工具结果分别统计，刷新可获取最新数据。")}</small>
+        </div>
         <Select
           aria-label={t("用量统计范围")}
           value={String(days)}
           options={[7, 30].map((n) => ({value: String(n), label: t("用量 · 最近 {0} 天", n)}))}
           onChange={(v) => setDays(Number(v))}
         />
-      </div>
+        {refresh}
+      </header>
       <div className="obs-metrics">
         <UsageCards key={days} days={days} />
         <Card size="small">
@@ -53,7 +63,6 @@ export function OperationsDashboard({health}: {health?: ServiceSample[] | null})
       </div>
       <CostDiagnostic key={days} days={days} />
       {me?.permissions.includes("write:agents") && !me.impersonator && <Quality key={me.key_id} />}
-      <strong>{t("运行样本诊断")}</strong>
     </>
   );
 }

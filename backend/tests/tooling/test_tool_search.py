@@ -150,6 +150,17 @@ def test_apply_tool_search_defers_when_enabled(monkeypatch):
     assert len(deferred_refs) == 3
 
 
+def test_discovery_helpers_stay_in_core_without_injecting_missing_tools(monkeypatch):
+    monkeypatch.setattr(settings, "tool_search_enabled", True)
+    monkeypatch.setattr(settings, "tool_search_min_tools", 1)
+    specs = [_spec("other"), _spec("shell.capabilities"), _spec("agent.explain_tool_access")]
+    _, names, deferred = agent_runtime_module.AgentRuntime._apply_tool_search(specs=specs, bound_names=set())
+    assert deferred == specs[:1]
+    assert set(names) == {"other", "shell.capabilities", "agent.explain_tool_access", TOOL_SEARCH_NAME}
+    _, names, _ = agent_runtime_module.AgentRuntime._apply_tool_search(specs=specs[:2], bound_names=set())
+    assert "agent.explain_tool_access" not in names
+
+
 def test_load_deferred_replaces_the_reference_with_the_full_spec():
     state = SimpleNamespace(
         tool_specs=[_spec("core"), tool_search_spec(), deferred_reference(_spec("t1", "需要加载"))],

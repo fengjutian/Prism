@@ -117,7 +117,9 @@ def apply_tool_search(
         return specs, names, []
     core, deferred = split_specs(
         specs,
-        bound_names=bound_names.union(_DIRECTORY_EXAMPLES),
+        # Keep discovery available before the first search, but only when the
+        # caller already passed these specs through authorization and binding.
+        bound_names=bound_names.union(_DIRECTORY_EXAMPLES, {"agent.explain_tool_access", "shell.capabilities"}),
         min_tools=settings.tool_search_min_tools,
         min_chars=settings.tool_search_min_chars,
     )

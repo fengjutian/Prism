@@ -30,21 +30,18 @@ export default function ObservabilityPage() {
   const [revision, refresh] = useState(0);
   return (
     <div className="workspace-page observability-page">
-      <header className="obs-head">
-        <div>
-          <h2>{t("可观测中心")}</h2>
-          <small>{t("运行样本与工具结果分别统计，刷新可获取最新数据。")}</small>
-        </div>
-        <Button onClick={() => refresh((n) => n + 1)}>{t("刷新")}</Button>
-      </header>
       <DiagnosisJournal>
-        <Overview key={revision} en={language === "en"} />
+        <Overview
+          key={revision}
+          en={language === "en"}
+          refresh={<Button onClick={() => refresh((n) => n + 1)}>{t("刷新")}</Button>}
+        />
       </DiagnosisJournal>
     </div>
   );
 }
 
-function Overview({en}: {en: boolean}) {
+function Overview({en, refresh}: {en: boolean; refresh: React.ReactNode}) {
   const {t, language} = usePreferences();
   const [runs, setRuns] = useState<Run[] | null>();
   const [health, setHealth] = useState<{items: Health[]; count: number; events: RunEvent[]} | null>();
@@ -135,7 +132,7 @@ function Overview({en}: {en: boolean}) {
   ];
   return (
     <>
-      <OperationsDashboard health={health ? health.items : health} />
+      <OperationsDashboard health={health ? health.items : health} refresh={refresh} />
       {runs === null ? (
         <p role="alert">{t("运行数据读取失败，请刷新重试。")}</p>
       ) : runs === undefined ? (
@@ -144,11 +141,13 @@ function Overview({en}: {en: boolean}) {
         <p>{t("暂无运行记录")}</p>
       ) : (
         <>
-          <div className="obs-head">
-            <strong>{t("最近 {0} 次可见运行", runs.length)}</strong>
+          <div className="obs-head obs-section">
+            <div>
+              <h2>{t("运行样本诊断")}</h2>
+              <small>{t("最近 {0} 次可见运行", runs.length)}</small>
+            </div>
             <Select
               aria-label={t("筛选运行模型")}
-              style={{width: 240, maxWidth: "100%"}}
               value={model}
               options={[{label: t("全部模型"), value: ""}, ...models.map((m) => ({label: m, value: m}))]}
               onChange={(v) => {

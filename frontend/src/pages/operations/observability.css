@@ -1,6 +1,8 @@
 .workspace-page.observability-page {
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 12px;
+  align-content: start;
+  container-type: inline-size;
   overflow: auto;
   font-variant-numeric: tabular-nums;
 }
@@ -11,22 +13,56 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.obs-head h2 {
-  margin: 0 0 4px;
+.observability-page .obs-section > div:first-child {
+  flex: 1 1 280px;
 }
-.observability-page small {
-  color: var(--muted);
+.observability-page .obs-section h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.observability-page .obs-section > .ui-select {
+  width: min(220px, 100%);
+}
+.observability-page .obs-metrics > .ui-card {
+  border-radius: 10px;
+  box-shadow: none;
+  min-width: 0;
+}
+.observability-page .obs-metrics .ui-card-body {
+  padding: 12px 16px;
 }
 .obs-metrics,
 .obs-pair {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+}
+.observability-page .obs-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width: 880px) {
+  .observability-page .obs-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 440px) {
+  .observability-page .obs-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .observability-page .obs-section > div:first-child {
+    flex-basis: 100%;
+  }
+  .observability-page .obs-section > .ui-select {
+    flex: 1;
+  }
+}
+.observability-page small {
+  color: var(--muted);
 }
 .obs-metrics strong {
   display: block;
-  margin: 6px 0;
-  font-size: 24px;
+  margin: 4px 0;
+  font-size: 22px;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
