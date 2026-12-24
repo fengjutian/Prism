@@ -53,7 +53,10 @@ export function unusualRuns(runs: Run[], kind: "duration" | "input") {
 
 export function repeatedTools(runs: Run[], events: RunEvent[]) {
   const visible = new Map(runs.map((r) => [r.id, r]));
-  const groups = new Map<string, {run: Run; tool: string; seq: Set<number>; failed: number}>();
+  const groups = new Map<
+    string,
+    {run: Run; tool: string; service: string; name: string; seq: Set<number>; failed: number}
+  >();
   for (const e of events) {
     const run = visible.get(e.run_id);
     const {tool, status, mcp_service: service} = e.payload;
@@ -70,6 +73,8 @@ export function repeatedTools(runs: Run[], events: RunEvent[]) {
     const key = JSON.stringify([run.id, name, tool]);
     const group = groups.get(key) ?? {
       run,
+      service: name,
+      name: tool,
       tool: name ? `${name} / ${tool}` : tool,
       seq: new Set<number>(),
       failed: 0,

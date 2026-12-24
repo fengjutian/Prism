@@ -18,6 +18,7 @@ import {OperationsDashboard} from "./OperationsDashboard";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Run, RunEvent} from "../../types";
 import {RunDiagnostics} from "./DiagnosticPanel";
+import {DiagnosisJournal} from "./DiagnosisJournal";
 import {aggregateMcp, aggregateRuns, reportedTokens} from "./observability";
 import "./observability.css";
 
@@ -35,7 +36,9 @@ export default function ObservabilityPage() {
         </div>
         <Button onClick={() => refresh((n) => n + 1)}>{t("刷新")}</Button>
       </header>
-      <Overview key={revision} en={language === "en"} />
+      <DiagnosisJournal>
+        <Overview key={revision} en={language === "en"} />
+      </DiagnosisJournal>
     </div>
   );
 }

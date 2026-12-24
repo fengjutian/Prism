@@ -5,6 +5,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import type {Run, RunEvent, UsageBucket} from "../../types";
 import {costSignal, repeatedTools, unusualRuns} from "./diagnosticRules";
 import {type Batch, batchChanges} from "./evalTrends";
+import {ReviewButton} from "./DiagnosisJournal";
 
 export function CostDiagnostic({days}: {days: number}) {
   const {t, language} = usePreferences();
@@ -46,6 +47,9 @@ export function CostDiagnostic({days}: {days: number}) {
         · {t("已定价 {0} / {1} 次运行", day.runs_with_cost, day.runs)}
       </small>
       {high && <p>{t("单次均价至少翻倍。请核对模型组合、定价覆盖和长输入。")}</p>}
+      {high && (
+        <ReviewButton signal={{kind: "cost", source: day.key, before: average, currency: day.currency}} />
+      )}
     </div>
   );
 }
@@ -70,6 +74,17 @@ export function QualityDiagnostic({current, previous}: {current: Batch; previous
           </p>
         ))}
         <small>{t("请在评测中心复测并核对断言。模型标识变化不能单独证明退化原因。")}</small>
+        <ReviewButton
+          signal={{
+            kind: "quality",
+            source: current.id,
+            before: changed.length,
+            agent: current.agent_id,
+            suite: current.suite_id,
+            count: current.results.length,
+            indices: changed.map((c) => current.results.indexOf(c.current)),
+          }}
+        />
       </div>
     </Disclosure>
   );
@@ -92,6 +107,13 @@ export function RunDiagnostics({
       .map((f) => ({
         run: f.run,
         title: t("运行耗时偏高"),
+        signal: {
+          kind: "duration" as const,
+          source: f.run.id,
+          before: f.value,
+          agent: f.run.agent_id ?? "",
+          model: f.run.model ?? "",
+        },
         detail: t("{0} ms，同组其他 {1} 次运行中位数 {2} ms", fmt(f.value), f.count, fmt(f.baseline)),
         hint: t("展开轨迹，检查模型等待、工具耗时与审批停留。"),
       })),
@@ -100,6 +122,13 @@ export function RunDiagnostics({
       .map((f) => ({
         run: f.run,
         title: t("输入 Token 偏高"),
+        signal: {
+          kind: "input" as const,
+          source: f.run.id,
+          before: f.value,
+          agent: f.run.agent_id ?? "",
+          model: f.run.model ?? "",
+        },
         detail: t("{0} Token，同组其他 {1} 次运行中位数 {2} Token", fmt(f.value), f.count, fmt(f.baseline)),
         hint: t("核对召回片段与会话历史，确认是否存在重复上下文。"),
       })),
@@ -108,6 +137,15 @@ export function RunDiagnostics({
       .map((f) => ({
         run: f.run,
         title: t("工具重复失败"),
+        signal: {
+          kind: "tool" as const,
+          source: f.run.id,
+          before: (f.failed * 100) / f.seq.size,
+          agent: f.run.agent_id ?? "",
+          model: f.run.model ?? "",
+          service: f.service,
+          tool: f.name,
+        },
         detail: t("{0} 调用 {1} 次，失败 {2} 次", f.tool, f.seq.size, f.failed),
         hint: t("核对参数、错误码和重试策略。多次调用可能属于不同步骤。"),
       })),
@@ -139,6 +177,7 @@ export function RunDiagnostics({
             </Button>
           </div>
           <small>{f.hint}</small>
+          <ReviewButton signal={f.signal} />
         </div>
       ))}
     </Card>
