@@ -176,3 +176,45 @@
   gap: 10px;
   margin-bottom: 0;
 }
+
+.access-panel .access-agent {
+  width: 220px;
+  max-width: 100%;
+}
+.access-panel .access-search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.access-panel .access-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+}
+.access-panel .ui-table {
+  table-layout: fixed;
+  width: 100%;
+}
+.access-panel .ui-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel, Canvas);
+}
+.access-panel .access-name {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.access-panel .access-name span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.access-panel .access-reason {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

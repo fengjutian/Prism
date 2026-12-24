@@ -124,6 +124,7 @@ const mocks = vi.hoisted(() => ({
   uninstallMcpServer: vi.fn(),
   uploadMcpPackage: vi.fn(),
   createPolicyRule: vi.fn(),
+  changeToolAccess: vi.fn(),
   createTool: vi.fn(),
   updateTool: vi.fn(),
   verifyAudit: vi.fn(),
@@ -140,7 +141,10 @@ import {ToolsPanel} from "./ToolsPanel";
 
 const roots: Root[] = [];
 
-const AGENTS = [{id: "a1", name: "测试 Agent"}] as never;
+const AGENTS = [
+  {id: "a1", name: "测试 Agent"},
+  {id: "a2", name: "网站复刻专家"},
+] as never;
 const ME = {role: "admin", permissions: ["write:tools", "write:policy"], platform_admin: true} as never;
 
 async function render(): Promise<void> {
@@ -181,6 +185,59 @@ beforeEach(() => {
 afterEach(() => {
   for (const root of roots.splice(0)) act(() => root.unmount());
   document.body.innerHTML = "";
+});
+
+describe("工具授权", () => {
+  it("搜索后仅在选定目标时切换智能体", async () => {
+    await render();
+    await act(async () => document.querySelector<HTMLButtonElement>("#tab-policy")?.click());
+    const input = document.querySelector<HTMLInputElement>("#agent-select");
+    expect(input).toBeTruthy();
+    await act(async () => {
+      input?.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "复刻");
+      input?.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    expect(mocks.agentTools).toHaveBeenLastCalledWith("a1");
+    expect(input?.value).toBe("复刻");
+    await act(async () =>
+      input?.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", bubbles: true})),
+    );
+    const choice = Array.from(
+      document.querySelectorAll<HTMLElement>(".ui-autocomplete-popup .ui-select-option"),
+    ).find((el) => el.textContent === "网站复刻专家");
+    expect(choice, input?.outerHTML).toBeTruthy();
+    await act(async () => choice?.click());
+    expect(mocks.agentTools).toHaveBeenLastCalledWith("a2");
+  });
+  it("可搜索所有工具，批量操作跳过停用、受限和无需变更的项目", async () => {
+    const rows = Array.from({length: 13}, (_, i) => ({
+      name: i < 9 ? `misc.${i}` : `browser.${i}`,
+      description: "test",
+      execution_type: "builtin",
+      reason: "policy",
+      enabled: i !== 10,
+      policy_blocked: i === 11,
+      allowed: i === 12,
+    }));
+    mocks.agentTools.mockResolvedValueOnce({items: rows as never[], total: rows.length});
+    await render();
+    await act(async () => document.querySelector<HTMLButtonElement>("#tab-policy")?.click());
+    const input = document.querySelector<HTMLInputElement>('input[aria-label="搜索工具"]');
+    expect(input).toBeTruthy();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "browser");
+      input?.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    const panel = document.querySelector(".access-panel");
+    expect(panel?.textContent).not.toContain("misc.0");
+    expect(panel?.textContent).toContain("browser.12");
+    clickByText("选择可修改的 2 项");
+    mocks.agentTools.mockResolvedValueOnce({items: rows as never[], total: rows.length});
+    await act(async () => clickByText("批量允许"));
+    expect(mocks.changeToolAccess).toHaveBeenCalledWith("a1", ["browser.9"], "allow");
+    expect(panel?.textContent).toContain("未生效");
+  });
 });
 
 describe("插件分区", () => {

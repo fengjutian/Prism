@@ -68,11 +68,18 @@ def change_tool_access(
             continue
         for rule in owned:
             rule.enabled = False
-        db.add(
-            PolicyRule(
-                agent_id=agent_id, tool_name=tool.name, priority=100, effect=payload.effect, note=PANEL_RULE
-            )
+        candidate = PolicyRule(
+            agent_id=agent_id, tool_name=tool.name, priority=100, effect=payload.effect, note=PANEL_RULE
         )
+        db.add(candidate)
+        db.flush()
+        if engine.evaluate_tool(agent_id=agent_id, tool=tool).allowed != (payload.effect == "allow"):
+            # A rejected grant must not become active when a separate policy expires.
+            db.delete(candidate)
+            for rule in owned:
+                rule.enabled = True
+            db.flush()
+            continue
         changed.append(tool.name)
     if changed:
         AuditService(db).record(

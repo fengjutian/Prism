@@ -2,7 +2,6 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {
   Tooltip,
   Alert,
-  App,
   Button,
   Card,
   Empty,
@@ -14,14 +13,13 @@ import {
   Inline,
   Spin,
   Switch,
-  Table,
   Tabs,
   Tag,
   Text,
   Upload,
 } from "@prism/ui";
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
-import type {TableColumnsType} from "@prism/ui";
+import {ToolAccessPanel} from "./ToolAccessPanel";
 import {api} from "../../api";
 import {PluginMarketPanel} from "./PluginMarketPanel";
 import {PluginMarketDetails} from "./PluginMarketDetails";
@@ -95,27 +93,16 @@ export function ToolsPanel({
   const [mcpTab, setMcpTab] = useState("servers");
   /** 「策略与审计」里的二级标签：工具授权 / 审计日志。两块内容各自独立，不叠在一屏。 */
   const [policySubTab, setPolicySubTab] = useState("permissions");
-  /** 勾选中的工具：批量允许/拒绝只针对这些行。 */
-  const [selectedAgentTools, setSelectedAgentTools] = useState<string[]>([]);
   const [target] = useState(
     () => new URLSearchParams(window.location.hash.split("?")[1] ?? window.location.search),
   );
   const [agentId, setAgentId] = useState(target.get("agent") || agents[0]?.id || "");
-  const [agentToolsPage, setAgentToolsPage] = useState(1);
-  const [agentToolsPageSize, setAgentToolsPageSize] = useState(8);
-  const {message} = App.useApp();
+  const requestId = useRef(0);
+  const [loadedAgent, setLoadedAgent] = useState("");
   const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(target.has("tool") ? "policy" : "registered");
-  const [focusedTool, setFocusedTool] = useState(target.get("tool"));
-  useEffect(() => {
-    if (!focusedTool || agentId !== target.get("agent")) return;
-    const index = agentTools.findIndex((row) => row.name === focusedTool);
-    if (index >= 0) setAgentToolsPage(Math.floor(index / agentToolsPageSize) + 1);
-  }, [focusedTool, agentId, agentTools, agentToolsPageSize, target]);
-  // 端点故障与「确实没有」必须分开：静默降级成空列表，会让 MCP 挂了
-  // 看起来像「没配」——用户于是去配一个其实已经配好的东西。
   const [failed, setFailed] = useState({plugins: false, hooks: false, mcp: false});
   const {
     configOpen,
@@ -218,14 +205,24 @@ export function ToolsPanel({
 
   const reloadAgentTools = useCallback(
     async (id: string) => {
+      const seq = ++requestId.current;
       if (!id) {
         setAgentTools([]);
+        setLoadedAgent("");
         return;
       }
       try {
-        setAgentTools((await api.agentTools(id)).items);
+        const {items} = await api.agentTools(id);
+        if (seq !== requestId.current) return;
+        setAgentTools(items);
+        setLoadedAgent(id);
+        return items;
       } catch (err) {
-        onError(err);
+        if (seq === requestId.current) {
+          setAgentTools([]);
+          setLoadedAgent("");
+          onError(err);
+        }
       }
     },
     [onError],
@@ -295,7 +292,9 @@ export function ToolsPanel({
     reloadMcp,
     reloadPlugins: reload,
     reloadTools: () => loadTools(toolPage, toolPageSize),
-    reloadAgentTools: () => reloadAgentTools(agentId),
+    reloadAgentTools: async () => {
+      await reloadAgentTools(agentId);
+    },
     showCatalog: () => setPluginTab("catalog"),
   });
 
@@ -340,98 +339,6 @@ export function ToolsPanel({
       />
     );
   }
-
-  async function decide(toolName: string, effect: "allow" | "deny") {
-    if (!agentId) return;
-    setBusy(true);
-    let saved = false;
-    try {
-      await api.createPolicyRule({agent_id: agentId, tool_name: toolName, effect, priority: 100});
-      saved = true;
-      const {items} = await api.agentTools(agentId);
-      setAgentTools(items);
-      const current = items.find((item) => item.name === toolName);
-      if (current?.allowed === (effect === "allow")) {
-        message.success(`${toolName} · ${t("授权规则已保存并生效")}`);
-      } else {
-        const reason = current?.reason ? ` · ${current.reason}` : "";
-        message.warning(`${toolName} · ${t("授权规则已保存，但未达到预期裁决")}${reason}`);
-      }
-      await reload();
-    } catch {
-      message.error(`${toolName} · ${saved ? t("授权规则已保存，但刷新失败") : t("授权规则保存失败")}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /** 批量授权：对勾选的工具逐条写入同样的规则，最后统一刷新一次列表。 */
-  async function decideBatch(effect: "allow" | "deny") {
-    if (!agentId || selectedAgentTools.length === 0) return;
-    setBusy(true);
-    const names = selectedAgentTools;
-    try {
-      const results = await Promise.allSettled(
-        names.map((toolName) =>
-          api.createPolicyRule({agent_id: agentId, tool_name: toolName, effect, priority: 100}),
-        ),
-      );
-      const saved = results.filter((result) => result.status === "fulfilled").length;
-      if (saved > 0) await reloadAgentTools(agentId);
-      setSelectedAgentTools([]);
-      if (saved === names.length) {
-        message.success(t("已批量授权 {0} 个工具", saved));
-      } else {
-        message.warning(t("已授权 {0}/{1} 个工具，其余保存失败", saved, names.length));
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const agentToolColumns: TableColumnsType<AgentTool> = [
-    {title: t("工具"), dataIndex: "name", key: "name"},
-    {
-      title: t("可用"),
-      dataIndex: "allowed",
-      key: "allowed",
-      width: 90,
-      render: (allowed: boolean) =>
-        allowed ? <Tag color="success">{t("允许")}</Tag> : <Tag color="error">{t("拒绝")}</Tag>,
-    },
-    {
-      title: t("裁决原因"),
-      dataIndex: "reason",
-      key: "reason",
-      render: (reason: string) => <Text type="secondary">{reason}</Text>,
-    },
-    {
-      title: t("授权"),
-      key: "actions",
-      width: 140,
-      align: "right",
-      // 一行只给一个能改变当前状态的操作：已允许的可「拒绝」，已拒绝的可「允许」。
-      render: (_, item) =>
-        item.allowed ? (
-          <Button
-            size="small"
-            danger
-            disabled={!canWritePolicy || busy}
-            onClick={() => void decide(item.name, "deny")}
-          >
-            {t("拒绝")}
-          </Button>
-        ) : (
-          <Button
-            size="small"
-            disabled={!canWritePolicy || busy}
-            onClick={() => void decide(item.name, "allow")}
-          >
-            {t("允许")}
-          </Button>
-        ),
-    },
-  ];
 
   return (
     <div className="workspace-page">
@@ -929,86 +836,18 @@ export function ToolsPanel({
                       key: "permissions",
                       label: t("工具授权"),
                       children: (
-                        <>
-                          <p className="muted" style={{marginTop: 0}}>
-                            {t("按 Agent 维护工具授权（默认拒绝）")}
-                          </p>
-                          <div className="policy-toolbar">
-                            <Select
-                              id="agent-select"
-                              value={agentId}
-                              onChange={(id) => {
-                                setAgentToolsPage(1);
-                                setAgentId(id);
-                                setFocusedTool(null);
-                                setSelectedAgentTools([]);
-                              }}
-                              disabled={busy}
-                              style={{width: 320, maxWidth: "100%"}}
-                              aria-label="Agent"
-                              options={agents.map((item) => ({value: item.id, label: item.name}))}
-                            />
-                            {selectedAgentTools.length > 0 && (
-                              <Inline size={6}>
-                                <Text type="secondary">{t("已选 {0} 项", selectedAgentTools.length)}</Text>
-                                <Button
-                                  size="small"
-                                  disabled={!canWritePolicy || busy}
-                                  onClick={() => void decideBatch("allow")}
-                                >
-                                  {t("批量允许")}
-                                </Button>
-                                <Button
-                                  size="small"
-                                  danger
-                                  disabled={!canWritePolicy || busy}
-                                  onClick={() => void decideBatch("deny")}
-                                >
-                                  {t("批量拒绝")}
-                                </Button>
-                              </Inline>
-                            )}
-                          </div>
-                          <Table<AgentTool>
-                            rowClassName={(row) => (row.name === focusedTool ? "ant-table-row-selected" : "")}
-                            rowKey="name"
-                            size="small"
-                            rowSelection={{
-                              selectedRowKeys: selectedAgentTools,
-                              onChange: (keys) => setSelectedAgentTools(keys),
-                            }}
-                            columns={agentToolColumns}
-                            dataSource={agentTools.slice(
-                              (agentToolsPage - 1) * agentToolsPageSize,
-                              agentToolsPage * agentToolsPageSize,
-                            )}
-                            pagination={false}
-                            scroll={{x: 520}}
-                            locale={{
-                              emptyText: (
-                                <Empty
-                                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                                  description={t("该 Agent 名下还没有可展示的工具。")}
-                                />
-                              ),
-                            }}
-                          />
-
-                          {agentTools.length > 8 && (
-                            <Pagination
-                              current={agentToolsPage}
-                              pageSize={agentToolsPageSize}
-                              pageSizeOptions={[8, 16, 32]}
-                              total={agentTools.length}
-                              showTotal={(count) => t("共 {0} 个工具", count)}
-                              onChange={(page, pageSize) => {
-                                setAgentToolsPage(pageSize === agentToolsPageSize ? page : 1);
-                                setFocusedTool(null);
-                                setAgentToolsPageSize(pageSize);
-                              }}
-                            />
-                          )}
-                        </>
+                        <ToolAccessPanel
+                          key={agentId}
+                          agents={agents}
+                          agentId={agentId}
+                          onAgent={setAgentId}
+                          tools={loadedAgent === agentId ? agentTools : []}
+                          writable={canWritePolicy}
+                          busy={busy}
+                          setBusy={setBusy}
+                          reload={reloadAgentTools}
+                          initialQuery={target.get("agent") === agentId ? (target.get("tool") ?? "") : ""}
+                        />
                       ),
                     },
                     {
