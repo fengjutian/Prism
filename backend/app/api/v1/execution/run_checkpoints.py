@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import os
 from difflib import unified_diff
+from typing import Literal
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from pydantic import BaseModel, Field
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_principal, require_permission
@@ -19,10 +21,13 @@ from app.api.helpers import get_or_404
 from app.api.v1.execution.run import _read_run
 from app.core.errors import AppError, ErrorCode
 from app.core.security import WRITE_AGENTS, Principal
+from app.db.result import affected_rows
 from app.db.session import get_db
-from app.models.entities import Agent, ToolInvocation
+from app.models.entities import Agent, MediaJob, ToolArtifact, ToolInvocation, ToolReceipt
 from app.services.audit.service import AuditService
 from app.services.governance import abac
+from app.services.media import video_provider
+from app.services.tooling.core.receipts import verify_local_receipt
 from app.services.tooling.workspace.local_directory import (
     LOCAL_DIRECTORY_WRITE_TOOLS,
     create_local_file,
@@ -167,3 +172,122 @@ def rewind_file_checkpoint(
     )
     db.commit()
     return {"paths": [checkpoint["path"] for checkpoint in checkpoints]}
+
+
+class EffectDecision(BaseModel):
+    verdict: Literal["applied", "not_applied"]
+    evidence: str = Field(min_length=1, max_length=160, pattern=r"\S")
+
+
+def _effect_rows(db: Session, principal: Principal, run_id: str):
+    if principal.is_anonymous or principal.impersonator:
+        raise AppError(ErrorCode.POLICY_DENIED, "请使用本人账号核验工具结果。", status_code=403)
+    run = _read_run(db, principal, run_id)
+    agent = get_or_404(db, Agent, run.agent_id or "", "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+    if not run.finished_at or run.checkpoint or run.status in {"running", "waiting_approval"}:
+        raise AppError(ErrorCode.CONFLICT, "请在运行结束后核验工具结果。", status_code=409)
+    return (
+        select(ToolReceipt, ToolInvocation)
+        .join(ToolInvocation, ToolInvocation.id == ToolReceipt.invocation_id)
+        .where(
+            ToolReceipt.run_id == run_id,
+            ToolInvocation.run_id == run_id,
+            ToolInvocation.agent_id == agent.id,
+            ToolInvocation.status.in_(["running", "failed"]),
+        )
+    )
+
+
+@router.get("/runs/{run_id}/effects")
+def inspect_effects(
+    run_id: str, principal: Principal = Depends(require_permission(WRITE_AGENTS)), db: Session = Depends(get_db)
+):
+    return [
+        {"id": call.id, "tool": call.tool_name, "review": receipt.review, "status": call.status}
+        for receipt, call in db.execute(_effect_rows(db, principal, run_id))
+    ]
+
+
+@router.post("/runs/{run_id}/effects/{invocation_id}/probe")
+def probe_effect(
+    run_id: str,
+    invocation_id: str,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    row = db.execute(_effect_rows(db, principal, run_id).where(ToolInvocation.id == invocation_id)).one_or_none()
+    if not row:
+        raise AppError(ErrorCode.NOT_FOUND, "未找到待核验的工具调用。", status_code=404)
+    _, call = row
+    evidence = "unknown"
+    if call.tool_name == "media.generate_video":
+        job = db.scalar(
+            select(MediaJob).where(
+                MediaJob.run_id == run_id,
+                MediaJob.invocation_id == call.id,
+                MediaJob.agent_id == call.agent_id,
+                MediaJob.kind == "video",
+            )
+        )
+        if job and job.status in {"succeeded", "failed"}:
+            evidence = job.status
+        elif job and job.provider_job_id and job.provider == "http" and video_provider.configured():
+            provider_id = job.provider_job_id
+            db.rollback()
+            try:
+                evidence = video_provider.poll_video(provider_id)["status"]
+            except AppError:
+                evidence = "unknown"
+        elif job:
+            evidence = "queued" if job.status == "queued" else "unknown"
+    elif call.file_checkpoint:
+        try:
+            verify_local_receipt(db, call)
+            evidence = "file_matches"
+        except AppError:
+            evidence = "unknown"
+    elif db.scalar(
+        select(ToolArtifact.id).where(
+            ToolArtifact.invocation_id == invocation_id,
+            ToolArtifact.run_id == run_id,
+            ToolArtifact.agent_id == call.agent_id,
+        )
+    ):
+        evidence = "artifact"
+    return {"evidence": evidence}
+
+
+@router.post("/runs/{run_id}/effects/{invocation_id}/review")
+def review_effect(
+    run_id: str,
+    invocation_id: str,
+    body: EffectDecision,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    row = db.execute(_effect_rows(db, principal, run_id).where(ToolInvocation.id == invocation_id)).one_or_none()
+    if not row:
+        raise AppError(ErrorCode.NOT_FOUND, "未找到待核验的工具调用。", status_code=404)
+    receipt, call = row
+    changed = db.execute(
+        update(ToolReceipt)
+        .where(
+            ToolReceipt.id == receipt.id, ToolReceipt.invocation_id == invocation_id, ToolReceipt.review.is_(None)
+        )
+        .values(review=body.verdict)
+    )
+    if affected_rows(changed) != 1:
+        db.rollback()
+        raise AppError(ErrorCode.CONFLICT, "此调用已有核验结论。", status_code=409)
+    AuditService(db).record(
+        action="tool.effect.review",
+        actor=f"key:{principal.key_id}",
+        resource=f"invocation:{invocation_id}",
+        run_id=run_id,
+        decision="allow",
+        reason="人工核验工具执行结果",
+        detail={"tool": call.tool_name, "verdict": body.verdict, "evidence": body.evidence.strip()},
+    )
+    db.commit()
+    return {"review": body.verdict}

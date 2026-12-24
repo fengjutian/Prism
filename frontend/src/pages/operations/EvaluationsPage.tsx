@@ -30,6 +30,7 @@ import {
 } from "./evalLibrary";
 import "./evaluations.css";
 import {SharedEvaluations} from "./SharedEvaluations";
+import {ReportComparison} from "./ReportComparison";
 
 export default function EvaluationsPage() {
   const me = useAuth((s) => s.me);
@@ -373,6 +374,7 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
           }
         />
       )}
+      <ReportComparison />
       <History key={reports[0]?.id} reports={reports} />
     </div>
   );

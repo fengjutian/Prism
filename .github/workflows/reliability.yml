@@ -40,6 +40,7 @@ jobs:
         run: |
           pytest -q --junitxml=recovery.xml \
             tests/execution/test_runtime_faults.py \
+            tests/execution/test_effect_review.py \
             tests/execution/test_compare_reports.py \
             tests/conversations/test_streaming_api.py::test_first_turn_recovery_keeps_draft \
             tests/conversations/test_streaming_api.py::test_partial_batch_recovery \
@@ -68,7 +69,7 @@ jobs:
           rows = ET.parse("recovery.xml").findall(".//testcase")
           reports = json.loads(Path("evaluation.json").read_text())
           expected = ["baseline", "tools", "reliability"]
-          valid = len(rows) >= 29 and all(len(row) == 0 for row in rows)
+          valid = len(rows) >= 32 and all(len(row) == 0 for row in rows)
           valid &= [s["suite"] for s in reports] == expected
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print(f"Recovery: {len(rows)} cases", file=summary)

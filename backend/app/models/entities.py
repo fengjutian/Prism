@@ -236,6 +236,7 @@ class ToolReceipt(TenantScoped):
     run_id: Mapped[str] = mapped_column(String(40), index=True)
     invocation_id: Mapped[str] = mapped_column(String(64))
     resource: Mapped[str] = mapped_column(String(64))
+    review: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
 class TeamProfile(TenantScoped):

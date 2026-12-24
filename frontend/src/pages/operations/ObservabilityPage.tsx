@@ -14,6 +14,7 @@ import {api} from "../../api";
 import {Timeline} from "../../features/chat/RunCenter";
 import {RunDiff} from "../../features/chat/RunDiff";
 import {EvalDraft} from "./EvalDraft";
+import {EffectReview} from "./EffectReview";
 import {OperationsDashboard} from "./OperationsDashboard";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Run, RunEvent} from "../../types";
@@ -267,6 +268,9 @@ function Overview({en}: {en: boolean}) {
           onClose={() => open(undefined)}
         >
           {selected.status === "failed" && <EvalDraft key={`eval-${selected.id}`} run={selected} />}
+          {selected.finished_at && selected.agent_id && (
+            <EffectReview key={selected.id} runId={selected.id} />
+          )}
           <Timeline key={selected.id} run={selected} en={en} />
         </Drawer>
       )}

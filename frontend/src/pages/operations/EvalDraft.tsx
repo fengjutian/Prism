@@ -4,19 +4,52 @@ import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import {useAuth} from "../../stores/auth";
 import {saveVersion} from "./evalLibrary";
+import {saveRegression} from "./saveRegression";
 import type {Run} from "../../types";
 import {buildEvalSuite, type EvalFields, sourcePrompt} from "./evalSuite";
 
 export function EvalDraft({run}: {run: Run}) {
   const {t} = usePreferences();
+  const me = useAuth((s) => s.me);
+  const [result, mark] = useState("");
+  async function add() {
+    if (!me?.key_id || me.impersonator) return;
+    mark("busy");
+    const current = () => useAuth.getState().me?.key_id === me.key_id && !useAuth.getState().me?.impersonator;
+    try {
+      const prompt = await sourcePrompt(run, useChat.getState().interruptedReply, current);
+      if (!current()) return;
+      if (!prompt.trim()) {
+        setActive(true);
+        mark("");
+        return;
+      }
+      mark(saveRegression(me.key_id, run.id, prompt));
+    } catch {
+      mark("error");
+    }
+  }
   const [active, setActive] = useState(false);
   if (run.status !== "failed") return null;
   return active ? (
     <DraftForm key={run.id} run={run} close={() => setActive(false)} />
   ) : (
-    <Button type="primary" onClick={() => setActive(true)}>
-      {t("生成评测草稿")}
-    </Button>
+    <div style={{display: "grid", gap: 8}}>
+      {me?.key_id && !me.impersonator && me.permissions.includes("write:agents") && (
+        <>
+          <small>{t("尝试脱敏后保存到本机，默认断言运行成功。请在共享前复核敏感信息。")}</small>
+          <Button disabled={!!result && result !== "error"} onClick={add}>
+            {t("一键加入本机回归集")}
+          </Button>
+          {result === "saved" && <small role="status">{t("已加入评测中心的本机回归集。")}</small>}
+          {result === "duplicate" && <small role="status">{t("该运行已在回归集中。")}</small>}
+          {result === "error" && <small role="alert">{t("无法自动保存，请改用评测草稿。")}</small>}
+        </>
+      )}
+      <Button disabled={result === "busy"} type="primary" onClick={() => setActive(true)}>
+        {t("生成评测草稿")}
+      </Button>
+    </div>
   );
 }
 

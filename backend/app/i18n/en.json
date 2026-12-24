@@ -1,4 +1,9 @@
 {
+  "请使用本人账号核验工具结果。": "Use your own account to verify tool results.",
+  "请在运行结束后核验工具结果。": "Verify tool results after the run ends.",
+  "未找到待核验的工具调用。": "No matching tool invocation is available for review.",
+  "此调用已有核验结论。": "This invocation has already been reviewed.",
+  "人工核验工具执行结果": "Human review of tool execution results",
   "模型输出流提前结束": "The model stream ended before the response was complete.",
   "无法核实上次文件写入结果，请检查目录授权和文件内容。": "Could not verify the previous write. Check directory access and file contents.",
   "43 位；用于回调消息解密。": "43 characters. Used to decrypt callback messages.",
