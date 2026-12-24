@@ -1,9 +1,14 @@
 import {renderToStaticMarkup} from "react-dom/server";
-import {expect, it} from "vitest";
+import {afterEach, expect, it, vi} from "vitest";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import {ApprovalArguments} from "./ApprovalArguments";
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 it("shows the local directory and complete multiline command only for local shell approvals", () => {
+  vi.stubGlobal("matchMedia", () => ({matches: false}));
   const render = (tool: string, mode: string) =>
     renderToStaticMarkup(
       <PreferencesProvider>
