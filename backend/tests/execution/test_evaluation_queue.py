@@ -62,6 +62,7 @@ def test_alert_timeout(client, agent):
     event = client.get(path).json()["events"][0]
     assert event["reason"] == "timeout" and event["delivery"] == "local"
 
+
 SUITE = {
     "name": "shared",
     "cases": [

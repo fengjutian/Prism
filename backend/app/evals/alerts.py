@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 from datetime import UTC
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.evaluations import EvaluationAlert, EvaluationJob, EvaluationRule, EvaluationSuite, now_utc
+from app.services.identity.tenants import get_tenant
 
 
 def destination(tenant: str):
@@ -23,9 +25,9 @@ def destination(tenant: str):
 
 
 def find_rule(db: Session, suite: str, agent: str):
-    return db.scalar(select(EvaluationRule).where(
-        EvaluationRule.suite_id == suite, EvaluationRule.agent_id == agent
-    ))
+    return db.scalar(
+        select(EvaluationRule).where(EvaluationRule.suite_id == suite, EvaluationRule.agent_id == agent)
+    )
 
 
 def muted(rule: EvaluationRule):
@@ -42,9 +44,13 @@ def record_alert(db: Session, job: EvaluationJob, timeout: bool = False):
     if not error and passed * 100 >= rule.threshold * total:
         return
     payload = {
-        "job_id": job.id, "suite_id": job.suite_id, "agent_id": job.agent_id,
+        "job_id": job.id,
+        "suite_id": job.suite_id,
+        "agent_id": job.agent_id,
         "reason": "timeout" if timeout else "execution" if error else "threshold",
-        "passed": passed, "total": total, "threshold": rule.threshold,
+        "passed": passed,
+        "total": total,
+        "threshold": rule.threshold,
     }
     delivery = "muted" if muted(rule) else "pending" if rule.webhook else "local"
     db.add(EvaluationAlert(id=job.id, rule_id=rule.id, payload=payload, delivery=delivery))
@@ -52,22 +58,33 @@ def record_alert(db: Session, job: EvaluationJob, timeout: bool = False):
 
 async def deliver_one():
     with SessionLocal() as db:
-        row = db.execute(select(EvaluationAlert.id, EvaluationAlert.tenant_id)
-            .where(EvaluationAlert.delivery == "pending").order_by(EvaluationAlert.created_at)
-            .limit(1).execution_options(include_all_tenants=True)).first()
+        row = db.execute(
+            select(EvaluationAlert.id, EvaluationAlert.tenant_id)
+            .where(EvaluationAlert.delivery == "pending")
+            .order_by(EvaluationAlert.created_at)
+            .limit(1)
+            .execution_options(include_all_tenants=True)
+        ).first()
     if not row:
         return
     token = set_tenant(row.tenant_id)
     try:
         with SessionLocal() as db:
-            claimed = db.execute(update(EvaluationAlert).where(
-                EvaluationAlert.id == row.id, EvaluationAlert.tenant_id == row.tenant_id,
-                EvaluationAlert.delivery == "pending").values(delivery="sending"))
+            claimed = db.execute(
+                update(EvaluationAlert)
+                .where(
+                    EvaluationAlert.id == row.id,
+                    EvaluationAlert.tenant_id == row.tenant_id,
+                    EvaluationAlert.delivery == "pending",
+                )
+                .values(delivery="sending")
+            )
             if claimed.rowcount != 1:
                 return
             event = db.get(EvaluationAlert, row.id)
             rule = db.get(EvaluationRule, event.rule_id)
-            if not rule.enabled or not rule.webhook or muted(rule):
+            tenant = get_tenant(db, row.tenant_id)
+            if not tenant or tenant.status != "active" or not rule.enabled or not rule.webhook or muted(rule):
                 event.delivery = "muted"
                 db.commit()
                 return
@@ -77,11 +94,14 @@ async def deliver_one():
         status = "failed"
         if url:
             try:
-                async with httpx.AsyncClient(timeout=5, follow_redirects=False, trust_env=False) as client:
-                    async with client.stream("POST", url, json=payload) as response:
-                        if response.is_success:
-                            status = "sent"
-            except httpx.HTTPError:
+                async with (
+                    asyncio.timeout(6),
+                    httpx.AsyncClient(timeout=5, follow_redirects=False, trust_env=False) as client,
+                    client.stream("POST", url, json=payload) as response,
+                ):
+                    if response.is_success:
+                        status = "sent"
+            except (httpx.HTTPError, TimeoutError):
                 pass
         with SessionLocal() as db:
             db.get(EvaluationAlert, row.id).delivery = status

@@ -250,7 +250,13 @@ export function SharedEvaluations({version, onDraft}: {version?: Version; onDraf
             onDraft={onDraft}
           />
         )}
-        {preview && target && <EvaluationAlerts key={JSON.stringify([selected,target])} suite={selected} agent={target}/>}
+        {preview && target && (
+          <EvaluationAlerts
+            key={JSON.stringify(["alerts", selected, target])}
+            suite={selected}
+            agent={target}
+          />
+        )}
         <strong>{t("定时计划与最近 30 个批次")}</strong>
         {jobs.map((job) => (
           <Disclosure key={job.id}>
