@@ -4,7 +4,7 @@ export type Batch = {
   agent_id: string;
   created_at: string;
   status: string;
-  results: {name: string; failures: string[]; model?: string | null}[];
+  results: {name: string; failures: string[]; model?: string | null; ms?: number | null}[];
 };
 
 export function batchTrend(jobs: Batch[], suite: string, agent: string, names: string[]) {

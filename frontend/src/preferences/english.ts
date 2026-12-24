@@ -20,6 +20,28 @@ export const english = new Map<string, string>([
   ["已恢复", "Recovered"],
   ["新增失败", "New failure"],
   ["持续失败", "Still failing"],
+  ["评测退化提醒", "Evaluation regression"],
+  ["关闭退化通知", "Disable regression notifications"],
+  ["开启退化通知", "Enable regression notifications"],
+  [
+    "仅在本页监测当前套件和 Agent，按相邻完整批次提醒。",
+    "While this page is open, compare consecutive complete batches for this suite and agent.",
+  ],
+  [
+    "通知不可用，请检查浏览器支持和站点权限。",
+    "Notifications unavailable. Check browser support and site permissions.",
+  ],
+  ["用最新失败项生成草稿", "Draft from latest failures"],
+  ["用基线失败项生成草稿", "Draft from baseline failures"],
+  [
+    "草稿包含原始输入和断言，请核对后保存到本机。",
+    "Review original prompts and assertions before saving locally.",
+  ],
+  [
+    "请先结束本机评测并保存或取消当前编辑。",
+    "Finish the local evaluation and save or discard current edits first.",
+  ],
+  ["基线失败项已恢复 {0} / {1}", "Baseline failures resolved · {0} / {1}"],
   ["发布当前本机版本", "Publish selected local version"],
   ["确认发布到当前租户？", "Publish to this tenant?"],
   ["发布共享版本", "Publish shared version"],

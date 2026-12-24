@@ -32,7 +32,7 @@ type Job = {
   results: {name: string; failures: string[]; ms: number | null; runId?: string; model?: string | null}[];
 };
 const root = "/evaluations";
-export function SharedEvaluations({version}: {version?: Version}) {
+export function SharedEvaluations({version, onDraft}: {version?: Version; onDraft?: (json: string) => void}) {
   const {t, language} = usePreferences();
   const agents = useWorkspace((s) => s.agents);
   const [suites, list] = useState<Shared[]>([]);
@@ -245,7 +245,8 @@ export function SharedEvaluations({version}: {version?: Version}) {
             jobs={jobs}
             suite={selected}
             agent={target}
-            names={preview.cases.map((c) => c.name)}
+            preview={preview}
+            onDraft={onDraft}
           />
         )}
         <strong>{t("定时计划与最近 30 个批次")}</strong>

@@ -52,6 +52,7 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
   const [selected, select] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [raw, edit] = useState("");
+  const editor = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState("");
   const [threshold, setThreshold] = useState("100");
   const [confirmed, confirm] = useState(false);
@@ -258,7 +259,7 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
           </div>
           {fileError && <small role="alert">{t("无法读取文件，请选择小于 2 MB 的 JSON。")}</small>}
           {raw !== "" && (
-            <>
+            <div className="eval-stack" ref={editor}>
               <Input.TextArea
                 rows={10}
                 aria-label={t("套件 JSON")}
@@ -276,7 +277,7 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
                 </Button>
                 <Button onClick={() => edit("")}>{t("取消编辑")}</Button>
               </div>
-            </>
+            </div>
           )}
           <small>{t("支持成功状态、包含与排除文本、工具次数和耗时上限。其他套件请使用命令行执行器。")}</small>
         </div>
@@ -357,7 +358,21 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
           </div>
         </Card>
       )}
-      {writable && <SharedEvaluations version={version} />}
+      {writable && (
+        <SharedEvaluations
+          version={version}
+          onDraft={
+            raw || busy
+              ? undefined
+              : (json) => {
+                  edit(json);
+                  invalid(false);
+                  confirm(false);
+                  requestAnimationFrame(() => editor.current?.scrollIntoView({block: "center"}));
+                }
+          }
+        />
+      )}
       <History key={reports[0]?.id} reports={reports} />
     </div>
   );
