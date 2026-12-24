@@ -1,0 +1,156 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'layers', label: '门禁分层' },
+  { id: 'policy', label: '策略优先' },
+  { id: 'approval', label: '审批链' },
+  { id: 'checkpoint', label: '检查点与恢复' },
+  { id: 'publish', label: '发布门禁' },
+  { id: 'api', label: '接口速查' },
+  { id: 'boundaries', label: '边界' },
+];
+
+const ci = `cd backend
+python -m app.evals.ci \\
+  --url https://prism.example.com \\
+  --suite "$SUITE_ID" \\
+  --agent "$AGENT_ID" \\
+  --threshold 100 \\
+  --timeout 1800`;
+
+const flow = `ApprovalFlow
+  step 1: 主管        (required_roles: ["admin"])
+  step 2: 安全负责人  (required_user_ids: ["u_42"])
+每次触发 → 复制成 ToolApproval.steps 快照
+  → 逐级决策 → 最后一级批准后执行
+  → 拒绝 / 超时 → 不执行，回灌结论或终止运行`;
+---
+
+<DocPageLayout
+  title="门禁与人工审批 — Prism 文档"
+  description="Prism 的门禁：默认拒绝的工具策略、串行审批链、可恢复的检查点，以及质量与发布门禁。"
+  kicker="DOCUMENTATION / GATES"
+  heading="门禁与人工审批"
+  intro="门禁要回答两个问题：这个工具凭什么能执行，这个版本凭什么能发布。前者靠策略与审批，后者靠质量报告与阈值；两处都在服务端判定，前端按钮不构成保护。"
+  lang="zh"
+  alternate="/en/docs/gates"
+  active="gates"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/workflows/hitl.md"
+>
+  <section id="layers">
+    <h2>门禁分层</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>层次</th><th>何时判定</th><th>依据</th><th>失败结果</th></tr></thead>
+        <tbody>
+          <tr><td>调用门禁</td><td>工具执行前</td><td>注册表 → Schema → 策略</td><td>拒绝，调用不执行</td></tr>
+          <tr><td>人工审批</td><td>策略通过之后</td><td>工具或策略上的审批配置</td><td>等待、拒绝或过期</td></tr>
+          <tr><td>发布门禁</td><td>发布 / 灰度 / 转正前</td><td>幻觉率、评测通过率、覆盖率等报告</td><td>409，版本不能推进</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>三层之间是「与」的关系，不是可选的替代：策略拒绝的调用不会进入审批；审批通过也不会把质量报告补到阈值之上。</p>
+  </section>
+
+  <section id="policy">
+    <h2>策略优先</h2>
+    <p>每次工具调用固定经过注册表、JSON Schema、策略、审计与执行。模型只能提出调用，不能给自己授权。</p>
+    <ul>
+      <li>没有 allow 规则命中就拒绝，规则只能由服务端维护，模型无法写入。</li>
+      <li>只向模型暴露已被放行的工具；未放行的连 schema 都看不到。</li>
+      <li>策略先判：被策略拒绝的调用直接拒绝，不会生成待审批记录。审批不是绕过策略的通道。</li>
+      <li>命中策略规则可覆盖工具上的默认审批流程；更具体的规则优先。</li>
+    </ul>
+  </section>
+
+  <section id="approval">
+    <h2>审批链</h2>
+    <p>工具设置 <code>requires_approval</code> 后每次执行前都会停；设置 <code>approval_flow_id</code> 后按审批链逐级通过。高风险动作不该由一个人说了算。</p>
+    <CodeBlock lang="text" title="串行审批" code={flow} />
+    <ul>
+      <li>每一步定义 <code>required_roles</code> 与 <code>required_user_ids</code>；任一项为空表示不限制，两者都给时满足其一即可。</li>
+      <li>每一级批准写一条 <code>ToolApprovalDecision</code>，同一级不能被二次决定；重复提交返回 <strong>409</strong>。</li>
+      <li>最后一级通过后才执行工具，并把结果回灌给模型，从检查点续跑<strong>同一个 run</strong>。</li>
+      <li>任一级拒绝则不执行，把「被拒绝」作为工具结果回灌，让模型自己收尾。</li>
+      <li>超过 <code>APPROVAL_TTL_SECONDS</code>（默认 24 小时）未处理自动 <code>expired</code>，运行以 <code>approval_expired</code> 失败。</li>
+      <li>整个决策端点要求 <code>write:agents</code>；平台超管可以代批，审计会记 <code>platform_admin=true</code>。</li>
+    </ul>
+    <p>审批实例创建时会把步骤<strong>复制</strong>进 <code>ToolApproval.steps</code>。之后改流程、删流程，都不会改变已经在等审批的那一次调用，避免「审批到一半规则变了」。</p>
+  </section>
+
+  <section id="checkpoint">
+    <h2>检查点与恢复</h2>
+    <p>暂停点保存在数据库里，不依赖进程存活。服务重启后可以从 <code>waiting_approval</code> 的检查点恢复。</p>
+    <ul>
+      <li>暂停时保存模型消息、原始用户消息 ID 和工具调用轮次，把 run 置为 <code>waiting_approval</code>。</li>
+      <li>同一批 tool_calls 必须全部补齐结果：已完成的结果直接复用，被批准的调用使用实际执行结果，其余仍经过网关，可能再次触发审批。</li>
+      <li>一次逻辑调用只留一条记录：批准后重放会带上原 <code>invocation_id</code>，不会出现 pending 与 succeeded 两行。</li>
+      <li>旧检查点缺少消息 ID 时会尝试唯一定位用户消息；无法唯一定位时审批接口返回 409 并保留待审批状态。</li>
+    </ul>
+  </section>
+
+  <section id="publish">
+    <h2>发布门禁</h2>
+    <p>发布门禁默认关闭，按租户为 Agent 配置后，发布、灰度增流和转正都会检查同版本的最新报告。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>指标</th><th>阈值</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>幻觉率</td><td>≤ 3%</td><td>缺少依据或矛盾的声明</td></tr>
+          <tr><td>误拒率</td><td>≤ 5%</td><td>可以回答却拒绝</td></tr>
+          <tr><td>忠实度、引用召回率、应拒答命中率、任务完成率</td><td>≥ 95%</td><td>按全部声明为分母</td></tr>
+          <tr><td>引用精确率、核验覆盖率</td><td>≥ 98%</td><td>按全部声明为分母</td></tr>
+          <tr><td>数字准确率</td><td>≥ 99%</td><td>单位与数值都要对应</td></tr>
+          <tr><td>工具一致率</td><td>100%</td><td>状态和对象都匹配</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>报告超过 30 天、缺少报告、任一分母为零或不达标，都返回 <strong>409</strong>。历史报告按当前阈值重新判定。</p>
+    <p>评测门禁则是另一类：要求所有用例执行完毕、没有执行错误且实际通过率达到阈值（默认 100%）。CI 用退出码区分结论：</p>
+    <CodeBlock lang="bash" title="CI 门禁" code={ci} />
+    <ul>
+      <li>退出码 <code>0</code> 通过，<code>1</code> 门禁阻断，<code>2</code> 超时、请求或配置异常。</li>
+      <li>超时不会取消服务端任务，可在评测中心检查或停止后续用例。</li>
+      <li>报告只保存运行 ID、指标和失败类别，不复制回复正文。</li>
+    </ul>
+  </section>
+
+  <section id="api">
+    <h2>接口速查</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>用途</th><th>接口</th></tr></thead>
+        <tbody>
+          <tr><td>待审批列表 / 详情</td><td><code>GET /api/v1/approvals?status=pending</code>、<code>GET /api/v1/approvals/&#123;id&#125;</code></td></tr>
+          <tr><td>批准 / 拒绝</td><td><code>POST /api/v1/approvals/&#123;id&#125;/approve</code>、<code>.../reject</code></td></tr>
+          <tr><td>审批链配置</td><td><code>GET/POST/PATCH/DELETE /api/v1/approval-flows</code></td></tr>
+          <tr><td>触发审批时</td><td>消息接口返回 <strong>202</strong> 与 <code>run_id</code>、<code>approval_id</code>、当前步骤、总步数与过期时间</td></tr>
+          <tr><td>质量报告</td><td><code>POST /api/v1/grounding/quality/&#123;agent_id&#125;/&#123;version_id&#125;</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="boundaries">
+    <h2>边界</h2>
+    <ul>
+      <li><strong>不做部分批准</strong>：同一批 tool_calls 里两个都要审批时，会依次产生两条待审批记录。</li>
+      <li><strong>只支持串行</strong>，不做并行会签；要「任一角色可批」就把角色放在同一步。</li>
+      <li>不做审批转交、不做超时提醒；超时后直接失败，不额外调用模型收尾。</li>
+      <li>审批人只需 <code>write:agents</code>，没有独立审批人角色；细粒度靠每一步的角色 / 用户限制。</li>
+      <li>质量门禁依赖外部标注，平台无法从汇总数字验证标注真实性；应固定数据集与评分标准后再比较版本。</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>审批和门禁都不是「批准即安全」。审批通过只说明有人同意执行，不代表外部系统已经完成操作；完成状态仍要看真实回执。</p>
+    </div>
+    <div class="callout">
+      <Info size={18} />
+      <p>实现与测试位置见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/workflows/hitl.md">hitl.md</a>、<a href="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/grounding.md">grounding.md</a> 与 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/observability.md">observability.md</a>。</p>
+    </div>
+  </section>
+</DocPageLayout>

@@ -1,0 +1,160 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'levels', label: '数据分级' },
+  { id: 'propagate', label: '继承与传播' },
+  { id: 'authorize', label: '授权与访问' },
+  { id: 'egress', label: '外发矩阵' },
+  { id: 'redact', label: '内容检查与脱敏' },
+  { id: 'download', label: '下载与留存' },
+  { id: 'audit', label: '审计与流向' },
+  { id: 'boundaries', label: '边界' },
+];
+
+const levels = `L1 公开    → 任意已配置目的地
+L2 内部    → 已获批的境内供应商
+L3 机密    → 仅白名单目的地，需显式允许 L3
+L4 绝密    → 仅本地 / 私有化模型，或禁止出平台
+
+一次请求里只要有一个片段是 L4，整次外发按 L4 判定`;
+
+const matrix = `# backend/.env
+SENSITIVITY_ENABLED=true
+DATA_EGRESS_ENABLED=true
+DATA_EGRESS_ALLOWLIST='{
+  "default": [
+    {"target": "model:https://api.example.com/v1/chat/completions", "max_sensitivity": "L2"},
+    {"target": "mcp:office:https://mcp.example.com/rpc", "max_sensitivity": "L3"}
+  ]
+}'`;
+
+const events = `sensitivity.set / sensitivity.downgrade
+egress.allow / egress.deny
+artifact.download
+data.delete / retention.purge`;
+
+const flow = `GET /api/v1/confidentiality/flow-report
+# 按级别 / 动作 / 目的地聚合最近 N 天，只含计数
+# 目的地按当前白名单映射，映射不到显示「已移除」`;
+---
+
+<DocPageLayout
+  title="数据安全 — Prism 文档"
+  description="Prism 的数据安全：L1–L4 分级、派生数据继承、分级授权、外发矩阵、内容脱敏、下载与留存、流向审计。"
+  kicker="DOCUMENTATION / DATA SECURITY"
+  heading="数据安全"
+  intro="企业把知识、会话和凭据交给平台，平台因而同时是价值中心和泄密面。Prism 用同一个「数据有多敏感」维度串起授权、外发、脱敏、下载与留存，让每一层控制都按级别决策。"
+  lang="zh"
+  alternate="/en/docs/data-security"
+  active="data-security"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/information-confidentiality.md"
+>
+  <section id="levels">
+    <h2>数据分级</h2>
+    <p>级别是<strong>有序枚举</strong>，比较用「最严格」原则；分级是声明式的，准确性取决于打标。所有分级功能默认关闭，关闭时行为与引入分级之前一致。</p>
+    <CodeBlock lang="text" title="四级与默认去向" code={levels} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>对象</th><th>来源</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>知识库</td><td>库级默认，文档可覆盖</td><td><code>manual</code> / <code>inherited</code> / <code>policy</code></td></tr>
+          <tr><td>知识分块</td><td>检索时继承文档</td><td>不落列，避免与文档漂移</td></tr>
+          <tr><td>会话</td><td>取历史消息最高级别</td><td>只升不降</td></tr>
+          <tr><td>工具产物</td><td>输入级别与工具上限取严</td><td>继承调用的敏感度</td></tr>
+          <tr><td>Agent</td><td><code>sensitivity_cap</code></td><td>超过上限直接拒绝运行</td></tr>
+          <tr><td>记忆 / 导入包</td><td>来源会话或包内最高级别</td><td>派生数据继承源级别</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="propagate">
+    <h2>继承与传播</h2>
+    <p>派生数据自动继承源级别，不依赖调用方显式传参：</p>
+    <CodeBlock lang="text" title="单向继承，只升不降" code={`知识库 L3 → 文档（未手动标）L3 → 分块 L3 → 会话 L3 → 运行 L3
+产物继承输入级别与工具声明的 max_sensitivity 中较严者
+索引、缓存、导出、备份一律继承源级别`} />
+    <ul>
+      <li>下调级别与修改资源同权限，但必须写 <code>sensitivity.downgrade</code> 审计；上调任何有写权限的人都能做。</li>
+      <li>删除源对象不改变派生数据级别，只触发级联清理。</li>
+      <li>语义缓存键包含级别，避免 L3 的答案被 L1 请求命中。</li>
+    </ul>
+  </section>
+
+  <section id="authorize">
+    <h2>授权与访问</h2>
+    <p>级别在 RBAC 与资源规则之后参与判定，不替代既有权限模型。</p>
+    <ul>
+      <li>成员有 <code>max_sensitivity</code> 上限，超限读取被拒绝；列表接口先按级别过滤再分页，避免漏出。</li>
+      <li>资源规则可匹配 <code>sensitivity</code>，支持等值与主体上限引用；「有规则即默认拒绝」的语义不变。</li>
+      <li>越权尝试写 <code>abac.deny</code> 审计，含规则名与资源 ID，不含内容。</li>
+      <li>关闭 <code>ENFORCE_SENSITIVITY</code> 时该维度不参与判定，存量部署零差异。</li>
+    </ul>
+  </section>
+
+  <section id="egress">
+    <h2>外发矩阵</h2>
+    <p>模型请求与外部 MCP 调用都是数据出口。开启后，目的地白名单升级为<strong>目的地 × 数据级别</strong>矩阵；检查发生在请求序列化之后、发出之前。</p>
+    <CodeBlock lang="bash" title="目的地与上限级别" code={matrix} />
+    <ul>
+      <li>对最终 payload 计算实际级别：上下文消息、检索片段、记忆、附件、工具结果各取最大值。</li>
+      <li>覆盖 OpenAI 兼容、Anthropic、Ollama 的模型请求与工具网关的 MCP 调用，并扩展到渠道与 Webhook 出站。</li>
+      <li>拒绝返回稳定错误码 <code>egress_denied</code>，说明级别超过上限，但不返回 payload 内容；接收端零请求。</li>
+      <li>放行与拒绝都只记级别与目的地，不记 prompt；例外需要带过期时间与审批人，一次性生效。</li>
+      <li>旧版字符串白名单条目等价于不限级别，升级不会变成全量拒绝。</li>
+    </ul>
+  </section>
+
+  <section id="redact">
+    <h2>内容检查与脱敏</h2>
+    <p>内容审核覆盖输入、输出以及数据面的检查点：附件解析后、知识片段注入前、工具结果回填上下文前。</p>
+    <ul>
+      <li>每个检查点可独立配置 <code>block</code> / <code>redact</code> / <code>log</code> 与适用级别。</li>
+      <li>L3 以上命中 PII / 密钥规则默认 <code>redact</code>；L4 引擎异常强制 fail-closed。</li>
+      <li>脱敏后的文本才进入上下文与落库，原始文本不留存；事件只存哈希与长度。</li>
+      <li>检查器异常时按 <code>GUARDRAIL_FAIL_OPEN</code> 处理，但 L4 不受此项影响。</li>
+    </ul>
+  </section>
+
+  <section id="download">
+    <h2>下载与留存</h2>
+    <ul>
+      <li>L3 及以上单次下载写 <code>artifact.download</code> 审计（含级别、大小、主体）；L4 默认禁止下载，只允许平台内预览，开启需显式开关。</li>
+      <li>下载响应带 <code>X-Content-Sensitivity</code> 供客户侧网关识别，并保持 <code>application/octet-stream</code> + attachment。</li>
+      <li>下载水印令牌绑定租户、操作人、资源、级别与时间；可见水印叠加在图片和 Markdown 预览上。</li>
+      <li>租户可按数据类别配置留存天数；删除源对象时同步清理分块、向量、缓存与临时导出文件。</li>
+      <li>备份落盘可加密，读取时自动识别密文；密文但未配置口令时明确返回 503。</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>水印不是取证级：零宽字符、LSB 与元数据在截图、转码、打印后会丢失；当前也没有不可抵赖签名。</p>
+    </div>
+  </section>
+
+  <section id="audit">
+    <h2>审计与流向</h2>
+    <p>所有事件只记元数据（级别、目的地摘要、对象 ID），延续「不记正文与凭据」的原则。</p>
+    <CodeBlock lang="text" title="分级相关审计事件" code={events} />
+    <CodeBlock lang="bash" title="按级别查看数据流向" code={flow} />
+    <p>流向报表能回答「过去 30 天 L3 数据去过哪些目的地、各自多少次、被拒几次」，内容为聚合计数，不含明细正文。</p>
+  </section>
+
+  <section id="boundaries">
+    <h2>边界</h2>
+    <ul>
+      <li>不做自动语义分级；v1 只有人工打标、规则预填、继承三种来源。</li>
+      <li>不做 OCR / 图片内容分级，不做终端与网络层 DLP。</li>
+      <li>级别定义是租户资产，不做跨租户统一视图。</li>
+      <li>KMS 目前是本地信封加密实现，不是云 KMS / HSM 对接；轮换与恢复流程仍需补齐。</li>
+      <li>不承诺 100% 防住泄露：分级准确度取决于打标，平台只对经过平台的数据负责。</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>启用清单与实现进展见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/information-confidentiality.md">information-confidentiality.md</a>，基础安全机制见 <a href="/docs/security">安全基线</a>。</p>
+    </div>
+  </section>
+</DocPageLayout>

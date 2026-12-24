@@ -1,0 +1,160 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'levels', label: 'Data levels' },
+  { id: 'propagate', label: 'Inheritance' },
+  { id: 'authorize', label: 'Authorization' },
+  { id: 'egress', label: 'Egress matrix' },
+  { id: 'redact', label: 'Redaction' },
+  { id: 'download', label: 'Download and retention' },
+  { id: 'audit', label: 'Audit and flow' },
+  { id: 'boundaries', label: 'Boundaries' },
+];
+
+const levels = `L1 Public    → any configured destination
+L2 Internal  → approved domestic providers
+L3 Confidential → allowlisted only, must explicitly allow L3
+L4 Restricted   → local / private models only, or never leave the platform
+
+If one chunk in a request is L4, the whole egress is judged L4`;
+
+const matrix = `# backend/.env
+SENSITIVITY_ENABLED=true
+DATA_EGRESS_ENABLED=true
+DATA_EGRESS_ALLOWLIST='{
+  "default": [
+    {"target": "model:https://api.example.com/v1/chat/completions", "max_sensitivity": "L2"},
+    {"target": "mcp:office:https://mcp.example.com/rpc", "max_sensitivity": "L3"}
+  ]
+}'`;
+
+const events = `sensitivity.set / sensitivity.downgrade
+egress.allow / egress.deny
+artifact.download
+data.delete / retention.purge`;
+
+const flow = `GET /api/v1/confidentiality/flow-report
+# Aggregated by level / action / destination over recent N days, counts only
+# Destinations map through the current allowlist; unknown ones show "removed"`;
+---
+
+<DocPageLayout
+  title="Data security — Prism docs"
+  description="Prism data security: L1–L4 levels, derived-data inheritance, level-aware authorization, egress matrix, redaction, download and retention, flow audit."
+  kicker="DOCUMENTATION / DATA SECURITY"
+  heading="Data security"
+  intro="Enterprises hand knowledge, conversations and credentials to the platform, making it both a value center and a leak surface. Prism uses one “how sensitive is this data” dimension across authorization, egress, redaction, downloads and retention so every control can decide by level."
+  lang="en"
+  alternate="/docs/data-security"
+  active="data-security"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/information-confidentiality.md"
+>
+  <section id="levels">
+    <h2>Data levels</h2>
+    <p>Levels are an <strong>ordered enum</strong>, compared by “most restrictive wins”. Classification is declarative, so accuracy depends on tagging. Every classification feature is off by default; with it off, behavior matches the version before levels existed.</p>
+    <CodeBlock lang="text" title="Four levels and default destinations" code={levels} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Object</th><th>Source of level</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Knowledge base</td><td>Base default; documents may override</td><td><code>manual</code> / <code>inherited</code> / <code>policy</code></td></tr>
+          <tr><td>Knowledge chunk</td><td>Inherits document at retrieval</td><td>Not stored, so it cannot drift</td></tr>
+          <tr><td>Conversation</td><td>Highest level from history</td><td>Raises only</td></tr>
+          <tr><td>Tool artifact</td><td>Stricter of input and tool cap</td><td>Inherits call sensitivity</td></tr>
+          <tr><td>Agent</td><td><code>sensitivity_cap</code></td><td>Over the cap rejects the run</td></tr>
+          <tr><td>Memory / import package</td><td>Source conversation or package max</td><td>Derived data inherits</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="propagate">
+    <h2>Inheritance</h2>
+    <p>Derived data inherits the source level automatically, without callers passing it:</p>
+    <CodeBlock lang="text" title="One-way inheritance, raise only" code={`Knowledge base L3 → document (untagged) L3 → chunk L3 → conversation L3 → run L3
+Artifacts take the stricter of input level and tool max_sensitivity
+Indexes, caches, exports and backups inherit the source level`} />
+    <ul>
+      <li>Lowering a level needs the same permission as editing the resource, but writes a <code>sensitivity.downgrade</code> audit; anyone with write access can raise it.</li>
+      <li>Deleting the source does not change derived levels; it triggers cascade cleanup.</li>
+      <li>Semantic cache keys include the level so an L3 answer cannot satisfy an L1 request.</li>
+    </ul>
+  </section>
+
+  <section id="authorize">
+    <h2>Authorization</h2>
+    <p>Levels participate after RBAC and resource rules; they do not replace the existing permission model.</p>
+    <ul>
+      <li>Members have a <code>max_sensitivity</code> cap; reads above it are denied. List endpoints filter by level before paging.</li>
+      <li>Resource rules can match <code>sensitivity</code>, including equality and a subject-cap reference; “has rules means deny by default” is unchanged.</li>
+      <li>Denied attempts write <code>abac.deny</code> audit with rule name and resource ID, never content.</li>
+      <li>With <code>ENFORCE_SENSITIVITY</code> off, the dimension does not participate and existing deployments see no change.</li>
+    </ul>
+  </section>
+
+  <section id="egress">
+    <h2>Egress matrix</h2>
+    <p>Model requests and external MCP calls are data exits. When enabled, the destination allowlist becomes a <strong>destination × data level</strong> matrix, checked after the request is serialized and before it is sent.</p>
+    <CodeBlock lang="bash" title="Destinations and maximum levels" code={matrix} />
+    <ul>
+      <li>The actual level is the maximum over context messages, retrieved chunks, memory, attachments and tool results in the final payload.</li>
+      <li>It covers OpenAI-compatible, Anthropic and Ollama model requests plus gateway MCP calls, and extends to channel and webhook egress.</li>
+      <li>A denial returns the stable code <code>egress_denied</code>, states that the level exceeds the cap, and never returns the payload; the receiver gets zero requests.</li>
+      <li>Allow and deny audit records store only level and destination, never the prompt. Exceptions need an expiry and approver and apply once.</li>
+      <li>Legacy string allowlist entries mean no level limit, so an upgrade does not turn into a blanket denial.</li>
+    </ul>
+  </section>
+
+  <section id="redact">
+    <h2>Redaction</h2>
+    <p>Content guardrails cover input, output and data-plane checkpoints: after attachment parsing, before knowledge-chunk injection and before tool results return to context.</p>
+    <ul>
+      <li>Each checkpoint can independently set <code>block</code> / <code>redact</code> / <code>log</code> and the applicable levels.</li>
+      <li>From L3, PII and secret matches default to <code>redact</code>; at L4 an engine error fails closed.</li>
+      <li>Only redacted text enters context and storage; raw text is not retained. Events store only hash and length.</li>
+      <li>Engine errors follow <code>GUARDRAIL_FAIL_OPEN</code>, except L4 which is unaffected.</li>
+    </ul>
+  </section>
+
+  <section id="download">
+    <h2>Download and retention</h2>
+    <ul>
+      <li>Downloads at L3+ write <code>artifact.download</code> audit with level, size and subject. L4 is not downloadable by default and is preview-only on the platform.</li>
+      <li>Download responses add <code>X-Content-Sensitivity</code> for client gateways and keep <code>application/octet-stream</code> + attachment.</li>
+      <li>A download watermark token binds tenant, actor, resource, level and time; a visible watermark overlays image and Markdown previews.</li>
+      <li>Tenants can configure retention days by data class; deleting a source object synchronously removes chunks, vectors, caches and temporary exports.</li>
+      <li>Backups can be encrypted at rest and are auto-detected on read; encrypted backups without a configured key return 503.</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>Watermarks are not forensic: zero-width characters, LSB and metadata are lost after screenshots, transcoding or printing, and there is no non-repudiable signature yet.</p>
+    </div>
+  </section>
+
+  <section id="audit">
+    <h2>Audit and flow</h2>
+    <p>All events store metadata only — level, destination digest, object ID — keeping the principle of never logging bodies or credentials.</p>
+    <CodeBlock lang="text" title="Level-related audit events" code={events} />
+    <CodeBlock lang="bash" title="Data flow by level" code={flow} />
+    <p>The flow report answers “where did L3 data go in the last 30 days, how often, and how often was it denied” with aggregate counts and no detailed bodies.</p>
+  </section>
+
+  <section id="boundaries">
+    <h2>Boundaries</h2>
+    <ul>
+      <li>No automatic semantic classification; v1 has manual tagging, rule prefill and inheritance only.</li>
+      <li>No OCR or image content classification, and no endpoint or network-layer DLP.</li>
+      <li>Level definitions are tenant assets; there is no cross-tenant unified view.</li>
+      <li>KMS is a local envelope-encryption implementation, not a cloud KMS/HSM integration; rotation and recovery still need work.</li>
+      <li>No 100% leak guarantee: accuracy depends on tagging and the platform is responsible only for data that passes through it.</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>Enablement checklist and implementation progress are in <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/information-confidentiality.md">information-confidentiality.md</a>; baseline controls are in <a href="/en/docs/security">Security baseline</a>.</p>
+    </div>
+  </section>
+</DocPageLayout>

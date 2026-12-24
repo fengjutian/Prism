@@ -1,0 +1,121 @@
+---
+import { Info } from 'lucide-react';
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'goals', label: 'Goals' },
+  { id: 'timeline', label: 'Timeline and rounds' },
+  { id: 'trace', label: 'Call tree' },
+  { id: 'context', label: 'Context and memory' },
+  { id: 'diagnose', label: 'Comparison and diagnosis' },
+  { id: 'boundary', label: 'Data boundaries' },
+];
+
+const timeline = `Run → iteration → events
+  │
+  ├─ model.request / model.response
+  ├─ tool.started / tool.result / tool.interrupted
+  ├─ run.waiting_approval
+  ├─ context.trimmed / context.compressed
+  └─ task.delivery / task.evidence_gap
+The timeline keeps replay order and original indices even when filtered`;
+---
+
+<DocPageLayout
+  title="AI execution visibility — Prism docs"
+  description="Prism observability: a single-run timeline, tool call tree, context and memory lenses, run diff and diagnosis."
+  kicker="DOCUMENTATION / VISIBILITY"
+  heading="AI execution visibility"
+  intro="When a task fails or self-corrects, users need three answers: which step went wrong, what happened next, and what evidence backs the final acceptance. Prism puts those answers in replay and the observability center rather than asking the model to summarize itself."
+  lang="en"
+  alternate="/docs/visibility"
+  active="visibility"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/observability.md"
+>
+  <section id="goals">
+    <h2>Goals</h2>
+    <p>Execution visibility is not “bigger logs”. It should let a person follow an event back to the original record, distinguish failure, waiting and unknown, and see what automatic repair actually did.</p>
+    <ul>
+      <li><strong>Locatable</strong>: clicking an event pauses replay and opens the original detail.</li>
+      <li><strong>Explainable</strong>: show recorded diagnosis and correction actions; do not infer repair success.</li>
+      <li><strong>Comparable</strong>: diff runs by model, latency, tools and delivery gaps.</li>
+      <li><strong>Verifiable</strong>: final task status always follows the server delivery check.</li>
+    </ul>
+  </section>
+
+  <section id="timeline">
+    <h2>Timeline and rounds</h2>
+    <p>Expand the observability center in the RunCenter replay area to see the single-run event timeline.</p>
+    <CodeBlock lang="text" title="Events and rounds" code={timeline} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>View</th><th>Shows</th><th>Constraint</th></tr></thead>
+        <tbody>
+          <tr><td>Timeline</td><td>Index, time, type, tool, status and error code</td><td>Replay order; original indices preserved under filters</td></tr>
+          <tr><td>By round</td><td>Run → iteration → events</td><td>Events without a round are listed separately; parent calls are never guessed</td></tr>
+          <tr><td>Anomalies</td><td>Explicit failures, error codes or failed acceptance</td><td>Waiting and unknown states are not failures</td></tr>
+          <tr><td>Acceptance and repair</td><td>Task and artifact acceptance, diagnosis, review, replan, supplement</td><td>Only recorded actions</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Events reuse the existing paged loader at 25 per page. Incomplete records show their range; statistics cover loaded events only. Historical failures still count as anomalies and do not change the final success state.</p>
+  </section>
+
+  <section id="trace">
+    <h2>Call tree</h2>
+    <p><code>run_id</code> is the run's <code>trace_id</code> and root. Each entry into the tool gateway gets a new <code>span_id</code> under the run root; a retry creates its own node.</p>
+    <ul>
+      <li>Tool calls record <code>tool.started</code>, <code>tool.result</code> (with <code>invocation_id</code> and a monotonic-clock <code>duration_ms</code>) and <code>tool.interrupted</code> on error or cancellation.</li>
+      <li>A primary model turn's <code>model.request</code> and <code>model.response</code> share a separate span. The duration covers request preparation, streaming and processing, not provider inference time.</li>
+      <li>After a delegation tool returns, child run IDs are extracted for first execution, retries and review, then checked against <code>Run.parent_run_id</code>. A child run is a separate trace.</li>
+      <li>The tree pairs only explicit identifiers within one run. Missing or duplicate endpoints mark records incomplete; unknown parents count as unlinked events.</li>
+    </ul>
+  </section>
+
+  <section id="context">
+    <h2>Context and memory lenses</h2>
+    <p>The context lens shows request totals and parts in <code>model.request</code> replay order; bars are relative to the peak for loaded requests in the same unit.</p>
+    <ul>
+      <li>Uses the budget stats in <code>payload.context</code>: message usage compares <code>used</code> with <code>budget</code>; tool definitions count only toward request.</li>
+      <li>Tokens are optional server estimates, not billing quantities; without estimates, characters are shown and units can be switched.</li>
+      <li><code>model.request.repeated_tool_content</code> counts identical non-empty tool-result text in one request. Repetition is not always waste and does not delete messages.</li>
+      <li><code>context.compressed</code> and <code>context.trimmed</code> are counted separately and link to original events. Only explicit signals trigger warnings.</li>
+    </ul>
+    <p>The memory lens reads only <code>run.started.memory_trace</code>: candidate count, policy exclusions, drops from the count limit, selections, then safety checks, budget and final injection. Private or disabled scenarios skip retrieval; statistics for actions that did not run are not filled with zeros.</p>
+  </section>
+
+  <section id="diagnose">
+    <h2>Comparison and diagnosis</h2>
+    <p>Expand run comparison in the task list, pick baseline A and then B. Only finished, different runs are compared; the delta is B minus A. Changing either selection clears the old result immediately.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Signal</th><th>Basis</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>Stalled execution</td><td><code>task.stalled</code> recorded the same tool, arguments and result</td><td>Whether input changed and the next replan</td></tr>
+          <tr><td>Consecutive failures</td><td>Three or more explicit failures of the same tool</td><td>Compare arguments and error codes; no loop claim</td></tr>
+          <tr><td>Supplement stopped</td><td><code>task.supplement_stopped</code> distinguishes <code>no_progress</code> and <code>limit</code></td><td>Remaining tasks or the supplement cap</td></tr>
+          <tr><td>Delivery gap</td><td><code>task.evidence_gap</code>, failed acceptance or incomplete <code>task.delivery</code></td><td>Tests, visual acceptance or review evidence</td></tr>
+          <tr><td>Correction</td><td>Diagnosis, root cause, replan, supplement, repair retest</td><td>Only <code>task.fix_verified</code> means the original command was retested</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The cockpit groups usage, evaluation, MCP and run samples by source. Its rules are reviewable and do not interpret anomalies as root causes; diagnosis sends no data to models and changes no alert or gate configuration.</p>
+  </section>
+
+  <section id="boundary">
+    <h2>Data boundaries</h2>
+    <ul>
+      <li>Reuses currently authorized run data read-only; no new requests, persistence or egress.</li>
+      <li>Summaries read only the specified metadata and do not copy tool arguments, result bodies or model input.</li>
+      <li>Statistics cover loaded events only and do not infer service availability across runs. Cross-run pages do not load per-run tool arguments or artifacts.</li>
+      <li>New body capture is off by default; enable only after defining redaction, retention, deletion and audit.</li>
+      <li>Collapsing or removing the component restores the original replay UI with no database migration.</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>Version scope and acceptance are in <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/observability.md">docs/features/execution/observability.md</a>.</p>
+    </div>
+  </section>
+</DocPageLayout>

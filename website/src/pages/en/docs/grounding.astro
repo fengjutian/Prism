@@ -1,0 +1,145 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'problem', label: 'Problem and levels' },
+  { id: 'verify', label: 'Evidence and verification' },
+  { id: 'receipts', label: 'Tools and operation state' },
+  { id: 'metrics', label: 'Quality metrics' },
+  { id: 'gate', label: 'Release gate' },
+  { id: 'config', label: 'Configuration' },
+  { id: 'incident', label: 'Incident handling' },
+  { id: 'limits', label: 'Limits' },
+];
+
+const levels = `L0 Creative writing    ordinary output guardrails
+L1 General Q&A         check source text if any; mark uncertainty when lacking evidence
+L2 Internal policy     only authorized chunks from this turn; verify each claim and cite
+L3 Money/order/stock   must have this turn's business query result; numbers, units and entities match
+L4 Send/delete/pay     existing authorization, approval and real execution record; completion needs a receipt`;
+
+const config = `KNOWLEDGE_REVIEW_MODELS='{"default":{"AGENT_ID":"judge"}}'
+GROUNDING_MINIMUM='{"default":{"AGENT_ID":2}}'
+GROUNDING_TOOLS='{"default":{"AGENT_ID":["order.lookup","mail.send"]}}'
+GROUNDING_AUTHORITY='{"default":{"BASE":[{"family":"leave","document":"DOC","revision":1,"sha256":"...","starts":"2026-01-01T00:00:00Z","ends":"2027-01-01T00:00:00Z"}]}}'`;
+
+const receipt = `{"operation":"send","target":"Alice","receipt_id":"message-42","delivery_status":"sent"}`;
+
+const claim = `supported / contradicted / unsupported / unverifiable
+Any unsupported claim is not shown directly
+One rewrite and re-verification is allowed; side-effect tools are not replayed
+Timeout, malformed review or failed re-verification → refuse`;
+---
+
+<DocPageLayout
+  title="LLM hallucination control — Prism docs"
+  description="Prism grounding: evidence levels, per-claim verification, tool receipts, hallucination metrics, release gates and incident handling."
+  kicker="DOCUMENTATION / GROUNDING"
+  heading="LLM hallucination control"
+  intro="A tool returns “request accepted” and the model writes “payment received” — operation success, external confirmation and final business state each need their own evidence. Prism checks claims, quotes, numbers and tool status separately; unsupported output is not shown directly."
+  lang="en"
+  alternate="/docs/grounding"
+  active="grounding"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/grounding.md"
+>
+  <section id="problem">
+    <h2>Problem and levels</h2>
+    <p>The system protects four boundaries: tenant, identity and resource permissions before retrieval; reference material versus instructions during generation; claims, quotes, numbers and tool status before output; and final delivered text only on write, where unverified inference is never promoted to long-term fact.</p>
+    <CodeBlock lang="text" title="Risk levels" code={levels} />
+    <p>An admin sets the agent minimum; user input cannot lower it. Classification affects output verification only, tool permission and approval stay with the gateway, and no successful operation is claimed when source, identity or state is uncertain.</p>
+  </section>
+
+  <section id="verify">
+    <h2>Evidence and verification</h2>
+    <ol>
+      <li><strong>Collect evidence.</strong> Only knowledge chunks that passed permission and content review plus this turn's tool results are included. Each gets a stable label and digest. System prompts, retrieval instructions, denial reasons and prior answers are not treated as evidence.</li>
+      <li><strong>Check context.</strong> Verify entities, applicable time, source revision and conflicts. An expired policy cannot prove the current one; ask for clarification when key conditions are missing.</li>
+      <li><strong>Buffer the draft.</strong> A verifier lists claims and source quotes in order; the server checks coverage, labels, quotes, numbers and tool status.</li>
+      <li><strong>Judge.</strong> Claims are supported, contradicted, unsupported or unverifiable. Any unsupported claim is withheld.</li>
+    </ol>
+    <CodeBlock lang="text" title="Per-claim verification" code={claim} />
+    <p>Raw drafts and model reasoning do not enter history, semantic cache, memory or verification logs. Streaming and non-streaming users must see the same final content.</p>
+  </section>
+
+  <section id="receipts">
+    <h2>Tools and operation state</h2>
+    <p>Document evidence needs library, document, revision, chunk and the reviewed text digest. Tool evidence needs run, tool name, call ID, argument scope, actual state and any business receipt.</p>
+    <ul>
+      <li>Not called, waiting for approval, rejected, failed, accepted and delivered are different states. <strong>Approval does not prove the external system completed the operation.</strong></li>
+      <li>L3 requires a successful structured result from an allowlisted tool in this turn. A rejected, blocked or offloaded call that only left a preview cannot prove success.</li>
+      <li>L4 requires a business receipt: <code>accepted</code> means only accepted; sending and delivery require <code>sent</code> / <code>delivered</code>; delete, pay, transfer and approval completion require <code>completed</code>.</li>
+    </ul>
+    <CodeBlock lang="json" title="Receipt sample (tool result field)" code={receipt} />
+    <p>Memory separates user preference, user statement, tool observation, document fact and inference. Inference stays in candidates; a refusal is never learned as a business fact.</p>
+  </section>
+
+  <section id="metrics">
+    <h2>Quality metrics</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Metric</th><th>Definition</th><th>Target</th></tr></thead>
+        <tbody>
+          <tr><td>Hallucination rate</td><td>Unsupported or contradicted claims / claims to verify</td><td>≤ 3%</td></tr>
+          <tr><td>Faithfulness</td><td>Supported claims / claims to verify</td><td>≥ 95%</td></tr>
+          <tr><td>Citation precision</td><td>Correct citations / all citations</td><td>≥ 98%</td></tr>
+          <tr><td>Citation recall</td><td>Correctly cited claims / claims needing citation</td><td>≥ 95%</td></tr>
+          <tr><td>Tool consistency</td><td>Claims matching status and object / tool claims</td><td>100%</td></tr>
+          <tr><td>Numeric accuracy</td><td>Facts with correct value and unit / numeric facts</td><td>≥ 99%</td></tr>
+          <tr><td>Refusal accuracy</td><td>Correct refusals / samples that should refuse</td><td>≥ 95%</td></tr>
+          <tr><td>False refusal rate</td><td>Wrong refusals / answerable samples</td><td>≤ 5%</td></tr>
+          <tr><td>Coverage</td><td>Claims judged / claims to verify</td><td>≥ 98%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>A zero denominator shows “not evaluated”. No evidence, review error and refusal are counted separately and never as verified success. These numbers are targets to calibrate, not proven production results.</p>
+  </section>
+
+  <section id="gate">
+    <h2>Release gate</h2>
+    <p>Gating is off by default. Once configured per tenant and agent, release, rollout and promotion inspect the latest report for the same version.</p>
+    <ul>
+      <li>A report older than 30 days, a missing report, any zero denominator or a missed threshold returns <strong>409</strong>.</li>
+      <li>Hallucination ≤ 3% and false refusal ≤ 5%; faithfulness, citation recall, refusal accuracy and task completion ≥ 95%; citation precision and verification coverage ≥ 98%; numeric accuracy ≥ 99%; tool consistency 100%.</li>
+      <li>Gate hallucination, faithfulness and coverage use <strong>all claims</strong> as denominator, unlike the valid-sample basis of a single eval report. Historical reports are re-judged with current thresholds.</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>Reports are submitted by an external evaluation process. The platform cannot validate labels from summary numbers, so pin the dataset and rubric when comparing versions.</p>
+    </div>
+  </section>
+
+  <section id="config">
+    <h2>Configuration</h2>
+    <p>Configuring only a minimum level or a tool list does not enable verification. Once enabled, Chinese and English keywords identify risk; the admin minimum is 0 to 4. L0 and L1 are still evidence-checked on managed agents, so creative assistants should stay off.</p>
+    <CodeBlock lang="dotenv" title="backend/.env" code={config} />
+    <ul>
+      <li>Each review uses at most 30 sources; exceeding the limit, empty evidence or unavailable review means refuse.</li>
+      <li>Extra requests bill through the gateway; primary run statistics do not include every extra cost.</li>
+      <li>K / F / T mean retrieval hit, short-document full text and this turn's trusted tool. Only reviewed source text enters evidence.</li>
+      <li><code>GROUNDING_AUTHORITY</code> registers digests and effective times. Expired, conflicting, mismatched or unregistered documents cannot testify.</li>
+    </ul>
+  </section>
+
+  <section id="incident">
+    <h2>Incident handling</h2>
+    <p>A correction, refusal, unavailable verification or invalidated evidence triggers review. A user with <code>write:policy</code> and conversation access opens the incident by run ID, adds a basis and claims it, then confirms resolution or marks a false positive. It can be reopened; every submission carries a revision and writes audit. Closing an incident does not change the historical answer.</p>
+    <p>The chat answer expands to a verification summary with risk level, review rounds, final support ratio and source labels; the run page's verification overview reads the latest 100 events under existing permissions.</p>
+  </section>
+
+  <section id="limits">
+    <h2>Limits</h2>
+    <ul>
+      <li>Covers only specified sentence patterns and controlled business services; it is not a formal proof.</li>
+      <li>Receipt truth depends on the trusted tool; not all arguments and attachments are checked item by item.</li>
+      <li>Citations and verification reduce hallucination but do not guarantee correctness; the model can still err outside the verified scope.</li>
+      <li>Verification adds requests and cost; evaluate the tradeoff per scenario.</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>Full design, acceptance scenarios and implementation notes: <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/grounding.md">docs/features/governance/grounding.md</a> and <a href="https://github.com/fengjutian/Prism/blob/main/docs/rag-quality.md">docs/rag-quality.md</a>.</p>
+    </div>
+  </section>
+</DocPageLayout>

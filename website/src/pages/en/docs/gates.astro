@@ -1,0 +1,156 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'layers', label: 'Gate layers' },
+  { id: 'policy', label: 'Policy first' },
+  { id: 'approval', label: 'Approval chains' },
+  { id: 'checkpoint', label: 'Checkpoints' },
+  { id: 'publish', label: 'Release gates' },
+  { id: 'api', label: 'API quick reference' },
+  { id: 'boundaries', label: 'Boundaries' },
+];
+
+const ci = `cd backend
+python -m app.evals.ci \\
+  --url https://prism.example.com \\
+  --suite "$SUITE_ID" \\
+  --agent "$AGENT_ID" \\
+  --threshold 100 \\
+  --timeout 1800`;
+
+const flow = `ApprovalFlow
+  step 1: supervisor  (required_roles: ["admin"])
+  step 2: security    (required_user_ids: ["u_42"])
+on trigger → copy into ToolApproval.steps snapshot
+  → decide step by step → execute after the final approval
+  → reject / expire → do not execute; feed back or fail the run`;
+---
+
+<DocPageLayout
+  title="Gates and human approvals — Prism docs"
+  description="Prism gates: deny-by-default tool policy, serial approval chains, resumable checkpoints, and quality and release gates."
+  kicker="DOCUMENTATION / GATES"
+  heading="Gates and human approvals"
+  intro="A gate answers two questions: why may this tool run, and why may this version ship. The first rests on policy and approval, the second on quality reports and thresholds. Both are decided on the server; a front-end button offers no protection."
+  lang="en"
+  alternate="/docs/gates"
+  active="gates"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/workflows/hitl.md"
+>
+  <section id="layers">
+    <h2>Gate layers</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Layer</th><th>When</th><th>Based on</th><th>Failure</th></tr></thead>
+        <tbody>
+          <tr><td>Call gate</td><td>Before tool execution</td><td>Registry → schema → policy</td><td>Denied; not executed</td></tr>
+          <tr><td>Human approval</td><td>After policy passes</td><td>Tool or policy approval config</td><td>Wait, reject or expire</td></tr>
+          <tr><td>Release gate</td><td>Before release / rollout / promotion</td><td>Hallucination, eval pass rate, coverage reports</td><td>409; version cannot advance</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The layers are ANDed, not alternatives: a policy-denied call never reaches approval, and approval never lifts a quality report to its threshold.</p>
+  </section>
+
+  <section id="policy">
+    <h2>Policy first</h2>
+    <p>Every tool call goes through registry, JSON Schema, policy, audit and execution. The model can propose a call; it cannot grant itself permission.</p>
+    <ul>
+      <li>Without a matching allow rule the call is denied. Rules are maintained on the server and cannot be written by the model.</li>
+      <li>Only allowed tools are exposed to the model; denied tools do not even show their schema.</li>
+      <li>Policy is evaluated first: a denied call is rejected directly and creates no approval item. Approval is not a way around policy.</li>
+      <li>A matching policy rule can override the tool's default approval flow; more specific rules win.</li>
+    </ul>
+  </section>
+
+  <section id="approval">
+    <h2>Approval chains</h2>
+    <p>Setting <code>requires_approval</code> pauses before each execution; setting <code>approval_flow_id</code> walks a serial chain. High-risk actions should not be one person's call.</p>
+    <CodeBlock lang="text" title="Serial approvals" code={flow} />
+    <ul>
+      <li>Each step defines <code>required_roles</code> and <code>required_user_ids</code>. An empty list means no restriction; when both are given, either satisfies the step.</li>
+      <li>Each approval writes one <code>ToolApprovalDecision</code>; a step cannot be decided twice and duplicates return <strong>409</strong>.</li>
+      <li>The tool executes only after the final approval, then its result is fed back and the <strong>same run</strong> resumes from the checkpoint.</li>
+      <li>Any rejection means no execution; the rejection is fed back as the tool result so the model can wrap up.</li>
+      <li>After <code>APPROVAL_TTL_SECONDS</code> (default 24 hours) the item expires and the run fails with <code>approval_expired</code>.</li>
+      <li>The decision endpoint requires <code>write:agents</code>; a platform admin may act on behalf, and audit records <code>platform_admin=true</code>.</li>
+    </ul>
+    <p>Steps are <strong>copied</strong> into <code>ToolApproval.steps</code> when the instance is created. Later edits or deletions of the flow cannot change an in-flight approval, avoiding an unexplainable “the rule changed mid-approval” state.</p>
+  </section>
+
+  <section id="checkpoint">
+    <h2>Checkpoints</h2>
+    <p>The pause point is stored in the database, not in a process. After a restart, a run in <code>waiting_approval</code> can resume from its checkpoint.</p>
+    <ul>
+      <li>Pause saves the model message, the original user message ID and the tool-call round, and marks the run <code>waiting_approval</code>.</li>
+      <li>Every tool call in the same batch must receive a result: completed ones are reused, approved ones use the real result, and the rest still pass through the gateway and may trigger approval again.</li>
+      <li>One logical call leaves one record: replay uses the original <code>invocation_id</code>, so there is no pending-plus-succeeded pair.</li>
+      <li>Old checkpoints without a message ID try to locate the user message uniquely; if they cannot, the approval endpoint returns 409 and keeps the item pending.</li>
+    </ul>
+  </section>
+
+  <section id="publish">
+    <h2>Release gates</h2>
+    <p>Release gating is off by default. Once enabled per tenant and agent, release, rollout and promotion inspect the latest report for the same version.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Metric</th><th>Threshold</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>Hallucination rate</td><td>≤ 3%</td><td>Unsupported or contradicted claims</td></tr>
+          <tr><td>False refusal rate</td><td>≤ 5%</td><td>Refusing when an answer exists</td></tr>
+          <tr><td>Faithfulness, citation recall, refusal accuracy, task completion</td><td>≥ 95%</td><td>All claims as denominator</td></tr>
+          <tr><td>Citation precision, verification coverage</td><td>≥ 98%</td><td>All claims as denominator</td></tr>
+          <tr><td>Numeric accuracy</td><td>≥ 99%</td><td>Value and unit must match</td></tr>
+          <tr><td>Tool consistency</td><td>100%</td><td>Both status and object match</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Reports older than 30 days, missing reports, any zero denominator or a missed threshold return <strong>409</strong>. Historical reports are re-judged with the current thresholds.</p>
+    <p>Eval gating is the other kind: every case must finish, there must be no execution error, and the pass rate must reach the threshold (default 100%). CI reports through exit codes:</p>
+    <CodeBlock lang="bash" title="CI gate" code={ci} />
+    <ul>
+      <li>Exit <code>0</code> passes, <code>1</code> is blocked by the gate, <code>2</code> is a timeout, request or configuration error.</li>
+      <li>A timeout does not cancel the server job; inspect it in the evaluation center or stop later cases.</li>
+      <li>Reports store only run IDs, metrics and failure categories, not reply bodies.</li>
+    </ul>
+  </section>
+
+  <section id="api">
+    <h2>API quick reference</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Purpose</th><th>Endpoint</th></tr></thead>
+        <tbody>
+          <tr><td>List / inspect approvals</td><td><code>GET /api/v1/approvals?status=pending</code>, <code>GET /api/v1/approvals/&#123;id&#125;</code></td></tr>
+          <tr><td>Approve / reject</td><td><code>POST /api/v1/approvals/&#123;id&#125;/approve</code>, <code>.../reject</code></td></tr>
+          <tr><td>Configure flows</td><td><code>GET/POST/PATCH/DELETE /api/v1/approval-flows</code></td></tr>
+          <tr><td>On approval pause</td><td>Message API returns <strong>202</strong> with <code>run_id</code>, <code>approval_id</code>, current step, total steps and expiry</td></tr>
+          <tr><td>Quality report</td><td><code>POST /api/v1/grounding/quality/&#123;agent_id&#125;/&#123;version_id&#125;</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="boundaries">
+    <h2>Boundaries</h2>
+    <ul>
+      <li><strong>No partial approval</strong>: if two calls in one batch need approval, two pending items are created in sequence.</li>
+      <li><strong>Serial only</strong>; no parallel co-signing. Put multiple roles on one step when either may approve.</li>
+      <li>No approval transfer and no expiry reminders; an expired item fails the run without another model call.</li>
+      <li>Approvers need only <code>write:agents</code>; there is no separate approver role. Per-step roles and users provide granularity.</li>
+      <li>Quality gates depend on external labels; the platform cannot validate the labels from summary numbers. Fix the dataset and rubric before comparing versions.</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>Approval is not “approved means safe”. Approval means someone consented to run; it does not prove the external system completed the operation. Check the actual receipt for completion.</p>
+    </div>
+    <div class="callout">
+      <Info size={18} />
+      <p>Implementation and tests: <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/workflows/hitl.md">hitl.md</a>, <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/grounding.md">grounding.md</a> and <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/observability.md">observability.md</a>.</p>
+    </div>
+  </section>
+</DocPageLayout>

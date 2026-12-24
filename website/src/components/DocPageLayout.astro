@@ -18,7 +18,15 @@ interface Props {
   intro: string;
   lang?: 'zh' | 'en';
   alternate: string;
-  active: 'architecture' | 'security' | typeof guides[number]['slug'];
+  active:
+    | 'architecture'
+    | 'security'
+    | 'prompt-injection'
+    | 'gates'
+    | 'visibility'
+    | 'data-security'
+    | 'grounding'
+    | typeof guides[number]['slug'];
   sections: SectionLink[];
   /** GitHub 上的源文档，作为“权威版本”入口 */
   source?: string;
@@ -30,13 +38,24 @@ const prefix = en ? '/en' : '';
 const docsHref = `${prefix}/docs`;
 const archHref = `${prefix}/docs/architecture`;
 const secHref = `${prefix}/docs/security`;
+const injectionHref = `${prefix}/docs/prompt-injection`;
+const gatesHref = `${prefix}/docs/gates`;
+const visibilityHref = `${prefix}/docs/visibility`;
+const dataSecurityHref = `${prefix}/docs/data-security`;
+const groundingHref = `${prefix}/docs/grounding`;
 
 const labels = en
   ? {
       docs: 'Documentation',
       quickstart: 'Quickstart',
       architecture: 'Architecture',
+      securityGroup: 'Security & governance',
       security: 'Security baseline',
+      promptInjection: 'Prompt injection',
+      gates: 'Gates & approvals',
+      visibility: 'Execution visibility',
+      dataSecurity: 'Data security',
+      grounding: 'Hallucination control',
       onThisPage: 'On this page',
       reference: 'Reference',
       tools: 'Tool governance',
@@ -50,7 +69,13 @@ const labels = en
       docs: '文档',
       quickstart: '快速开始',
       architecture: '架构设计',
+      securityGroup: '安全与治理',
       security: '安全基线',
+      promptInjection: '提示词注入防护',
+      gates: '门禁与审批',
+      visibility: '执行可视化',
+      dataSecurity: '数据安全',
+      grounding: '幻觉治理',
       onThisPage: '本页',
       reference: '参考',
       tools: '工具治理',
@@ -84,7 +109,14 @@ const labels = en
         <strong>{labels.docs}</strong>
         <a href={docsHref}>{labels.quickstart}</a>
         <a href={archHref} class:list={[{ 'is-active-page': active === 'architecture' }]}>{labels.architecture}</a>
+
+        <strong>{labels.securityGroup}</strong>
         <a href={secHref} class:list={[{ 'is-active-page': active === 'security' }]}>{labels.security}</a>
+        <a href={injectionHref} class:list={[{ 'is-active-page': active === 'prompt-injection' }]}>{labels.promptInjection}</a>
+        <a href={gatesHref} class:list={[{ 'is-active-page': active === 'gates' }]}>{labels.gates}</a>
+        <a href={visibilityHref} class:list={[{ 'is-active-page': active === 'visibility' }]}>{labels.visibility}</a>
+        <a href={dataSecurityHref} class:list={[{ 'is-active-page': active === 'data-security' }]}>{labels.dataSecurity}</a>
+        <a href={groundingHref} class:list={[{ 'is-active-page': active === 'grounding' }]}>{labels.grounding}</a>
 
         <strong>{labels.onThisPage}</strong>
         {sections.map((section) => (

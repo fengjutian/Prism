@@ -1,0 +1,121 @@
+---
+import { Info } from 'lucide-react';
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'goals', label: '目标' },
+  { id: 'timeline', label: '时间线与轮次' },
+  { id: 'trace', label: '调用树' },
+  { id: 'context', label: '上下文与记忆透视' },
+  { id: 'diagnose', label: '对比与诊断' },
+  { id: 'boundary', label: '数据边界' },
+];
+
+const timeline = `运行 → iteration → 事件
+  │
+  ├─ model.request / model.response
+  ├─ tool.started / tool.result / tool.interrupted
+  ├─ run.waiting_approval
+  ├─ context.trimmed / context.compressed
+  └─ task.delivery / task.evidence_gap
+时间线保留原回放顺序，筛选后保留原数组下标`;
+---
+
+<DocPageLayout
+  title="AI 执行可视化 — Prism 文档"
+  description="Prism 的可观测中心：单次运行时间线、工具调用树、上下文与记忆透视、运行对比和诊断。"
+  kicker="DOCUMENTATION / VISIBILITY"
+  heading="AI 执行可视化"
+  intro="任务失败或自动修正时，用户需要回答三个问题：哪一步异常，之后做了什么，最终验收的证据是什么。Prism 把这些答案放在运行回放和可观测中心里，而不是让模型自己总结。"
+  lang="zh"
+  alternate="/en/docs/visibility"
+  active="visibility"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/observability.md"
+>
+  <section id="goals">
+    <h2>目标</h2>
+    <p>执行可视化不是「把日志放大」。它要让人能沿着事件回到原始记录，区分失败、等待和未知，并看懂自动修复到底做了什么。</p>
+    <ul>
+      <li><strong>可定位</strong>：点击事件暂停回放并定位原始详情。</li>
+      <li><strong>可解释</strong>：展示已记录的诊断与纠错动作，不推断修复成功。</li>
+      <li><strong>可比较</strong>：按运行对比模型、耗时、工具与交付缺口。</li>
+      <li><strong>可复核</strong>：任务最终状态始终以服务端交付检查为准。</li>
+    </ul>
+  </section>
+
+  <section id="timeline">
+    <h2>时间线与轮次</h2>
+    <p>在 RunCenter 的回放区展开「可观测中心」，默认看到单次运行的事件时间线。</p>
+    <CodeBlock lang="text" title="事件与轮次" code={timeline} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>视图</th><th>显示内容</th><th>约束</th></tr></thead>
+        <tbody>
+          <tr><td>时间线</td><td>序号、事件时间、类型、工具、状态与错误码</td><td>保持回放顺序，筛选后保留原下标</td></tr>
+          <tr><td>按轮次</td><td>运行 → iteration → 事件</td><td>缺少轮次的事件单列，不猜测父调用</td></tr>
+          <tr><td>异常</td><td>明确失败、错误码或验收未通过</td><td>等待审批与未知状态不算失败</td></tr>
+          <tr><td>验收与修正</td><td>任务与产物验收、诊断、复核、重规划、补做</td><td>只展示已记录动作</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>事件沿用现有的分页加载逻辑，每页 25 条；记录不完整时提示范围，统计只针对已加载事件。历史失败仍计入异常事件数，不改变最终成功状态。</p>
+  </section>
+
+  <section id="trace">
+    <h2>调用树</h2>
+    <p>以 <code>run_id</code> 作为本次运行的 <code>trace_id</code> 与根节点。每次进入工具网关生成新的 <code>span_id</code>，父级指向运行根；一次重试产生独立节点。</p>
+    <ul>
+      <li>工具调用记录 <code>tool.started</code>、<code>tool.result</code>（含 <code>invocation_id</code> 与单调时钟测得的 <code>duration_ms</code>）和异常中断的 <code>tool.interrupted</code>。</li>
+      <li>主执行模型的 <code>model.request</code> 与 <code>model.response</code> 共享独立 span；耗时覆盖请求准备、流式生成和处理，不代表供应商推理耗时。</li>
+      <li>委派工具返回后按首次执行、重试、复核提取子运行 ID，并核对 <code>Run.parent_run_id</code>；子运行是独立 trace。</li>
+      <li>调用树只按同一运行内的明确标识配对。缺一端或重复端点时提示记录不完整，未知父级计入未关联事件。</li>
+    </ul>
+  </section>
+
+  <section id="context">
+    <h2>上下文与记忆透视</h2>
+    <p>「上下文透视镜」按 <code>model.request</code> 的回放顺序展示请求总量与分项，柱长相对已加载请求的同单位峰值。</p>
+    <ul>
+      <li>使用 <code>payload.context</code> 的预算统计；消息占用 <code>used</code> 与 <code>budget</code> 比较，工具定义只计入 request。</li>
+      <li>Token 是服务端可选估算，不等于计费量；无估算时显示字符并支持切换单位。</li>
+      <li><code>model.request.repeated_tool_content</code> 统计同一次请求中完全相同的非空工具结果文本；重复不一定是浪费，不自动删除消息。</li>
+      <li><code>context.compressed</code> 与 <code>context.trimmed</code> 单独统计并可定位原始事件；只对明确信号告警。</li>
+    </ul>
+    <p>「记忆透视镜」只看 <code>run.started.memory_trace</code>：候选数、策略排除、数量限制舍弃、入选数，以及安全检查、预算和最终注入。私密或禁用场景跳过检索；未执行的统计不补零。</p>
+  </section>
+
+  <section id="diagnose">
+    <h2>对比与诊断</h2>
+    <p>在任务列表展开「运行对比」，先选基准 A 再选对比 B。仅比较已结束的不同运行，差值为 B 减 A；切换任一选择立即清除旧结果。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>信号</th><th>判断依据</th><th>排查动作</th></tr></thead>
+        <tbody>
+          <tr><td>执行停滞</td><td><code>task.stalled</code> 记录了重复的工具、参数及结果</td><td>检查输入是否变化，核对下一次重规划</td></tr>
+          <tr><td>连续失败</td><td>连续三个或更多同一工具明确失败</td><td>比较参数和错误码，不推断死循环</td></tr>
+          <tr><td>停止补做</td><td><code>task.supplement_stopped</code> 区分 <code>no_progress</code> 与 <code>limit</code></td><td>检查剩余任务或补做上限</td></tr>
+          <tr><td>交付缺口</td><td><code>task.evidence_gap</code>、验收未通过或 <code>task.delivery</code> 未完成</td><td>核对测试、视觉验收或复核证据</td></tr>
+          <tr><td>纠错动作</td><td>诊断、根因分类、重规划、补做、修复复测</td><td>仅 <code>task.fix_verified</code> 表示原命令复测通过</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>驾驶舱按数据来源分组展示用量、评测、MCP 与运行样本，统计规则可复核，不把异常信号直接解释成根因；诊断不向模型发送数据，也不修改告警或门禁配置。</p>
+  </section>
+
+  <section id="boundary">
+    <h2>数据边界</h2>
+    <ul>
+      <li>只读复用当前授权的运行数据，不新增请求、持久化或外发。</li>
+      <li>摘要只读取指定元数据，不复制工具参数、返回正文或模型输入。</li>
+      <li>统计仅覆盖已加载事件，不跨运行推算服务可用性；跨运行页面不加载各运行的工具参数或产物详情。</li>
+      <li>新增正文采集默认关闭；启用前需确定脱敏规则、保留期、删除与审计方式。</li>
+      <li>收起或移除组件即可恢复原回放界面，无数据库迁移。</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>各版本的实现范围与验收见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/observability.md">docs/features/execution/observability.md</a>。</p>
+    </div>
+  </section>
+</DocPageLayout>

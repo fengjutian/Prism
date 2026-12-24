@@ -1,0 +1,145 @@
+---
+import { Info, TriangleAlert } from 'lucide-react';
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const sections = [
+  { id: 'problem', label: '问题与分级' },
+  { id: 'verify', label: '证据与验证' },
+  { id: 'receipts', label: '工具与操作状态' },
+  { id: 'metrics', label: '质量指标' },
+  { id: 'gate', label: '发布门禁' },
+  { id: 'config', label: '启用配置' },
+  { id: 'incident', label: '事故处置' },
+  { id: 'limits', label: '边界' },
+];
+
+const levels = `L0 创意写作    遵循普通输出审核
+L1 通用问答    有来源时核对原文，缺乏证据时标注不确定性
+L2 内部制度    只能引用本轮已授权片段，逐条验证并给出来源
+L3 金额/订单/库存  必须有本轮业务查询结果，数字、单位与实体对应
+L4 发送/删除/付款  既有授权、审批与真实执行记录，完成状态需要回执`;
+
+const config = `KNOWLEDGE_REVIEW_MODELS='{"default":{"AGENT_ID":"judge"}}'
+GROUNDING_MINIMUM='{"default":{"AGENT_ID":2}}'
+GROUNDING_TOOLS='{"default":{"AGENT_ID":["order.lookup","mail.send"]}}'
+GROUNDING_AUTHORITY='{"default":{"BASE":[{"family":"leave","document":"DOC","revision":1,"sha256":"...","starts":"2026-01-01T00:00:00Z","ends":"2027-01-01T00:00:00Z"}]}}'`;
+
+const receipt = `{"operation":"send","target":"Alice","receipt_id":"message-42","delivery_status":"sent"}`;
+
+const claim = `supported / contradicted / unsupported / unverifiable
+任何一项未获支持都不直接展示
+允许一次改写并重验；禁止重试有副作用的工具
+复核超时、结构错误或重验失败 → 拒答`;
+---
+
+<DocPageLayout
+  title="大模型幻觉治理 — Prism 文档"
+  description="Prism 的事实依据与验证：证据分级、逐句核验、工具回执、幻觉率等指标、发布门禁与事故处置。"
+  kicker="DOCUMENTATION / GROUNDING"
+  heading="大模型幻觉治理"
+  intro="工具返回「申请已受理」，模型却写成「款项已到账」——操作成功、外部确认与最终业务状态需要各自的证据。Prism 把声明、引文、数字和工具状态分别核对，未通过的不直接展示。"
+  lang="zh"
+  alternate="/en/docs/grounding"
+  active="grounding"
+  sections={sections}
+  source="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/grounding.md"
+>
+  <section id="problem">
+    <h2>问题与分级</h2>
+    <p>系统保护四个边界：检索前检查租户、身份与资源权限；生成时区分参考资料和指令；输出前检查声明、引文、数字与工具状态；写入时只保留最终交付的文本，未经核实的推断不升级为长期事实。</p>
+    <CodeBlock lang="text" title="风险分级" code={levels} />
+    <p>管理员设置 Agent 的最低等级，用户输入不能降低它。分类只影响输出验证，工具权限与审批始终由现有网关决定；无法确定来源、身份或状态时不声称操作成功。</p>
+  </section>
+
+  <section id="verify">
+    <h2>证据与验证</h2>
+    <ol>
+      <li><strong>收集证据。</strong>只纳入经过权限与内容审核的知识片段和本轮工具结果，为每项证据分配稳定标签并保存摘要。禁止把系统提示词、检索指令、拒绝原因或历史回答当成事实依据。</li>
+      <li><strong>检查上下文。</strong>核对实体、适用时间、原文版本与来源冲突；过期制度不能证明当前制度，缺少关键条件时请求澄清。</li>
+      <li><strong>缓冲草稿。</strong>验证模型按顺序列出待核验声明与原文引文；服务端检查覆盖范围、标签、原文、数字及工具状态。</li>
+      <li><strong>判定。</strong>声明分为 supported、contradicted、unsupported、unverifiable；任何一项未获支持都不直接展示。</li>
+    </ol>
+    <CodeBlock lang="text" title="逐句核验" code={claim} />
+    <p>原始草稿和模型推理不进入消息历史、语义缓存、记忆或验证日志；流式与非流式用户必须看到同一最终内容。</p>
+  </section>
+
+  <section id="receipts">
+    <h2>工具与操作状态</h2>
+    <p>文档证据需要库、文档、版本、片段与审核后文本的摘要；工具证据需要运行、工具名、调用标识、参数范围、实际状态与业务回执。</p>
+    <ul>
+      <li>未调用、等待审批、拒绝、失败、已受理、已送达是不同状态；<strong>审批通过不能证明外部系统已完成操作</strong>。</li>
+      <li>L3 要求来自本轮白名单工具的成功结构化结果；被拒、被阻断、结果旁路后只剩预览的调用不能提供成功证据。</li>
+      <li>L4 要求业务回执：<code>accepted</code> 只表示受理，发送与送达分别要求 <code>sent</code> / <code>delivered</code>，删除、付款、转账与审批完成要求 <code>completed</code>。</li>
+    </ul>
+    <CodeBlock lang="json" title="回执示例（工具 result 字段）" code={receipt} />
+    <p>记忆区分用户偏好、用户陈述、工具观测、文档事实与推断；推断只进入候选区，拒答不能作为业务事实学习。</p>
+  </section>
+
+  <section id="metrics">
+    <h2>质量指标</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>指标</th><th>口径</th><th>目标</th></tr></thead>
+        <tbody>
+          <tr><td>幻觉率</td><td>缺少依据或矛盾的声明 / 待验证声明</td><td>≤ 3%</td></tr>
+          <tr><td>忠实度</td><td>获支持的声明 / 待验证声明</td><td>≥ 95%</td></tr>
+          <tr><td>引用精确率</td><td>正确引用 / 全部引用</td><td>≥ 98%</td></tr>
+          <tr><td>引用召回率</td><td>已正确引用的声明 / 需要引用的声明</td><td>≥ 95%</td></tr>
+          <tr><td>工具一致率</td><td>状态及对象均匹配的声明 / 工具声明</td><td>100%</td></tr>
+          <tr><td>数字准确率</td><td>数字和单位正确的事实 / 数字事实</td><td>≥ 99%</td></tr>
+          <tr><td>应拒答命中率</td><td>正确拒答 / 应拒答样本</td><td>≥ 95%</td></tr>
+          <tr><td>误拒率</td><td>错误拒答 / 可回答样本</td><td>≤ 5%</td></tr>
+          <tr><td>覆盖率</td><td>完成判定的声明 / 待验证声明</td><td>≥ 98%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>分母为零时显示未评估。无证据、复核错误与拒答分别统计，不能计入已验证成功。上述数字是待校准的目标，不是已证明的线上结果。</p>
+  </section>
+
+  <section id="gate">
+    <h2>发布门禁</h2>
+    <p>门禁默认不开启。按租户为 Agent 配置后，发布、灰度增流和转正检查同版本最新报告。</p>
+    <ul>
+      <li>报告超过 30 天、缺报告、任一分母为零或不达标，均返回 <strong>409</strong>。</li>
+      <li>幻觉率最高 3%、误拒率最高 5%；忠实度、引用召回率、应拒答命中率、任务完成率至少 95%；引用精确率与核验覆盖率至少 98%；数字准确率至少 99%；工具一致率须为 100%。</li>
+      <li>门禁中的幻觉率、忠实度、核验覆盖率以<strong>全部声明</strong>为分母，区别于单次评测报告的有效样本口径；历史报告按当前阈值重新判定。</li>
+    </ul>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>报告由外部评测流程提交，平台无法从汇总数字验证标注真实性。比较版本时应固定数据集与评分标准。</p>
+    </div>
+  </section>
+
+  <section id="config">
+    <h2>启用配置</h2>
+    <p>仅配置最低等级或工具名单不会开启核验。开启后按中英文关键词识别风险，管理员最低等级填 0 到 4；L0 与 L1 在受管 Agent 上同样执行证据核对，创意助手宜保持关闭。</p>
+    <CodeBlock lang="dotenv" title="backend/.env" code={config} />
+    <ul>
+      <li>复核每轮最多使用 30 份来源；超过上限、证据为空或复核不可用时拒答。</li>
+      <li>额外请求通过网关计费，主模型运行统计不包含全部额外费用。</li>
+      <li>K / F / T 分别表示检索命中、短文档全文、本轮受信任工具；只有审核后可用的原文进入证据集合。</li>
+      <li>文档版本通过 <code>GROUNDING_AUTHORITY</code> 登记摘要与生效时间；过期、同版冲突、内容不符或未登记的文档不能作证。</li>
+    </ul>
+  </section>
+
+  <section id="incident">
+    <h2>事故处置</h2>
+    <p>纠正、拒答、核验不可用和证据失效会触发复核。具备 <code>write:policy</code> 且能访问会话的人员在运行页按运行 ID 查看核验事件，填写依据后认领，再由认领人确认解决或标为误报；可重新打开，每次提交带 revision 并写审计。关闭事故不会修改历史回答。</p>
+    <p>聊天回答下可展开核验摘要查看风险等级、复核轮数、末轮支持比例与来源标签；运行页「核验概览」按现有权限读取最近 100 条核验事件。</p>
+  </section>
+
+  <section id="limits">
+    <h2>边界</h2>
+    <ul>
+      <li>只覆盖指定句式与受控业务服务；不能据此声称完成形式化证明。</li>
+      <li>回执真实性取决于受信工具，当前未对所有调用参数和附件逐项校验。</li>
+      <li>引用与核验减少幻觉，但不等于保证正确；模型仍可能生成未被验证口径覆盖的错误。</li>
+      <li>核验是额外请求与额外成本，需按场景评估收益。</li>
+    </ul>
+    <div class="callout">
+      <Info size={18} />
+      <p>完整设计、验收场景与实施说明见 <a href="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/grounding.md">docs/features/governance/grounding.md</a> 与 <a href="https://github.com/fengjutian/Prism/blob/main/docs/rag-quality.md">docs/rag-quality.md</a>。</p>
+    </div>
+  </section>
+</DocPageLayout>
