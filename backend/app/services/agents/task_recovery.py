@@ -57,9 +57,16 @@ def snapshot(state, ctx, tool_message=None):
         and principal.key_id == state.run.key_id
     )
     if not state.messages or not (
-        team or unattended or get_run_hub().get(state.run_id) or ctx.data.get("recovered")
-        or (not private_turn(state.run) and state.run.key_id and not state.run.parent_run_id
-            and (ctx.data.get("stop_reason") or ctx.data.get("delivery", {}).get("execution_plan")))
+        team
+        or unattended
+        or get_run_hub().get(state.run_id)
+        or ctx.data.get("recovered")
+        or (
+            not private_turn(state.run)
+            and state.run.key_id
+            and not state.run.parent_run_id
+            and (ctx.data.get("stop_reason") or ctx.data.get("delivery", {}).get("execution_plan"))
+        )
     ):
         return
     if any(m.get("image_urls") or not isinstance(m.get("content", ""), str | None) for m in state.messages):
@@ -179,7 +186,10 @@ async def recover(db, run):
             raise AppError(ErrorCode.CONFLICT, "运行时间预算已耗尽", status_code=409)
         harness._ctx.data["remaining_seconds"] = duration - max(0, elapsed)
     limit = ceiling(run, "calls", int(runtime_config.get_setting("max_tool_calls_per_run")))
-    used = max(run.tool_calls or 0, db.scalar(select(func.count()).select_from(ToolInvocation).where(ToolInvocation.run_id == run.id)) or 0)
+    used = max(
+        run.tool_calls or 0,
+        db.scalar(select(func.count()).select_from(ToolInvocation).where(ToolInvocation.run_id == run.id)) or 0,
+    )
     harness._ctx.data["prior_calls"] = used
     if limit > 0:
         if used >= limit:

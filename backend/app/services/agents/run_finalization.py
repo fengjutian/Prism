@@ -67,7 +67,7 @@ def finish_run(
     )
     word_link = (
         word_delivery_link(conversation_id, message_id)
-        if conversation_id and answer.strip() and requests_word(state.user_content)
+        if not failure and conversation_id and answer.strip() and requests_word(state.user_content)
         else ""
     )
     assistant_message = Message(
@@ -84,12 +84,12 @@ def finish_run(
     db.add(assistant_message)
     if state.verification:
         outcome = state.verification["outcome"]
-        if outcome in {"rejected","corrected","unavailable","stale"}:
-            db.add(GroundingIncident(run_id=state.run_id,outcome=outcome))
-        if outcome in {"verified","corrected"} and conversation_id:
-            links=[state.source_links[k] for k in state.verification["sources"] if k in state.source_links]
+        if outcome in {"rejected", "corrected", "unavailable", "stale"}:
+            db.add(GroundingIncident(run_id=state.run_id, outcome=outcome))
+        if outcome in {"verified", "corrected"} and conversation_id:
+            links = [state.source_links[k] for k in state.verification["sources"] if k in state.source_links]
             if links:
-                db.add(SourceLink(run_id=state.run_id,conversation_id=conversation_id,sources=links))
+                db.add(SourceLink(run_id=state.run_id, conversation_id=conversation_id, sources=links))
     # onupdate 只在 conversations 行本身被 UPDATE 时触发，而发消息只写 messages 表，
     # 因此必须显式推进 updated_at，否则会话列表按 updated_at 的排序永远反映不出新活动。
     conversation = db.get(Conversation, state.run.conversation_id)
@@ -109,7 +109,7 @@ def finish_run(
         run = state.run
         run.status = "failed"
         run.error_code = failure
-        run.error_message = answer[:500]
+        run.error_message = answer.split("\n", 1)[0][:500]
         run.iterations, run.tool_calls = iterations, tool_calls
         run.finished_at = now_utc()
         run.prompt_tokens = state.prompt_tokens if state.tokens_complete else None

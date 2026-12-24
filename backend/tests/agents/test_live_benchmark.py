@@ -21,7 +21,9 @@ from app.services.tooling.workspace import actions
 from app.services.tooling.workspace.local_directory import ensure_local_directory_tool
 
 REPLAY = os.getenv("PRISM_BENCH_REPLAY") == "1"
-pytestmark = pytest.mark.skipif(not REPLAY and not os.getenv("PRISM_BENCH_DIR"), reason="opt-in workload benchmark")
+pytestmark = pytest.mark.skipif(
+    not REPLAY and not os.getenv("PRISM_BENCH_DIR"), reason="opt-in workload benchmark"
+)
 _browser = partial(import_module, "playwright.sync_api")
 
 
@@ -110,56 +112,77 @@ class Replay(ModelProvider):
         self.amounts = []
 
     async def generate(self, *, model, messages, tools=None):
-        return ModelReply(text=json.dumps({"criteria":["delivery"], "verdict":"pass","covered":[1],"missing":[]}))
+        return ModelReply(
+            text=json.dumps({"criteria": ["delivery"], "verdict": "pass", "covered": [1], "missing": []})
+        )
 
     async def stream(self, *, model, messages, tools=None):
         if messages[0]["content"].endswith("只输出 JSON。"):
-            yield StreamDone(reply=await self.generate(model=model,messages=messages))
+            yield StreamDone(reply=await self.generate(model=model, messages=messages))
             return
         self.index += 1
         name, path, content = self.step(messages)
         if name:
-            args = {"path":path}
+            args = {"path": path}
             if content is not None:
                 args["text"] = content
-            call = ToolCall(id=f"replay_{self.index}", name="local_directory."+name, arguments=args)
-            yield StreamDone(reply=ModelReply(text="",tool_calls=(call,)))
+            call = ToolCall(id=f"replay_{self.index}", name="local_directory." + name, arguments=args)
+            yield StreamDone(reply=ModelReply(text="", tool_calls=(call,)))
         else:
             yield StreamDone(reply=ModelReply(text=content))
 
     def step(self, messages):
         i = self.index
-        if self.case=="test_website" and i==1:
-            return "read","reference.txt",None
-        if self.case in {"test_website","test_design"} and i==(2 if self.case=="test_website" else 1):
-            return "create","index.html",SITE
-        if self.case in {"test_readonly","test_fix","test_data","test_ledger"}:
-            paths={"test_readonly":"metrics.txt","test_fix":"price.py","test_data":"sales.csv","test_ledger":"start.json"}
-            if i==1:
-                return "read",paths[self.case],None
-            if i==2 or (self.case=="test_ledger" and i<=19):
-                raw=json.loads(next(m["content"] for m in reversed(messages) if m["role"]=="tool"))
-                text=raw.get("result",raw)["text"]
-                if self.case=="test_readonly":
-                    metrics=dict(line.split("=") for line in text.splitlines())
-                    return None,None,str(int(metrics["target"])-int(metrics["observed"]))
-                if self.case=="test_fix":
-                    return "modify","price.py",text.replace(" + "," - ")
-                if self.case=="test_data":
-                    rows={row["id"]:row for row in csv.DictReader(text.splitlines())}
-                    totals={}
+        if self.case == "test_website" and i == 1:
+            return "read", "reference.txt", None
+        if self.case in {"test_website", "test_design"} and i == (2 if self.case == "test_website" else 1):
+            return "create", "index.html", SITE
+        if self.case in {"test_readonly", "test_fix", "test_data", "test_ledger"}:
+            paths = {
+                "test_readonly": "metrics.txt",
+                "test_fix": "price.py",
+                "test_data": "sales.csv",
+                "test_ledger": "start.json",
+            }
+            if i == 1:
+                return "read", paths[self.case], None
+            if i == 2 or (self.case == "test_ledger" and i <= 19):
+                raw = json.loads(next(m["content"] for m in reversed(messages) if m["role"] == "tool"))
+                text = raw.get("result", raw)["text"]
+                if self.case == "test_readonly":
+                    metrics = dict(line.split("=") for line in text.splitlines())
+                    return None, None, str(int(metrics["target"]) - int(metrics["observed"]))
+                if self.case == "test_fix":
+                    return "modify", "price.py", text.replace(" + ", " - ")
+                if self.case == "test_data":
+                    rows = {row["id"]: row for row in csv.DictReader(text.splitlines())}
+                    totals = {}
                     for row in rows.values():
-                        totals[row["region"]]=totals.get(row["region"],0)+int(row["amount"])
-                    return "create","summary.json",json.dumps(totals)
-                row=json.loads(text)
+                        totals[row["region"]] = totals.get(row["region"], 0) + int(row["amount"])
+                    return "create", "summary.json", json.dumps(totals)
+                row = json.loads(text)
                 self.amounts.append(row["amount"])
                 if row["next"]:
-                    return "read",row["next"],None
-                return "create","ledger.json",json.dumps({"amounts":self.amounts,"count":len(self.amounts),
-                    "total":sum(self.amounts),"balances":[sum(self.amounts[:j+1]) for j in range(len(self.amounts))]})
-            if i==(20 if self.case=="test_ledger" else 3) and self.case!="test_readonly":
-                return "read",{"test_fix":"price.py","test_data":"summary.json","test_ledger":"ledger.json"}[self.case],None
-        return None,None,"12" if self.case=="test_fix" else "Completed"
+                    return "read", row["next"], None
+                return (
+                    "create",
+                    "ledger.json",
+                    json.dumps(
+                        {
+                            "amounts": self.amounts,
+                            "count": len(self.amounts),
+                            "total": sum(self.amounts),
+                            "balances": [sum(self.amounts[: j + 1]) for j in range(len(self.amounts))],
+                        }
+                    ),
+                )
+            if i == (20 if self.case == "test_ledger" else 3) and self.case != "test_readonly":
+                return (
+                    "read",
+                    {"test_fix": "price.py", "test_data": "summary.json", "test_ledger": "ledger.json"}[self.case],
+                    None,
+                )
+        return None, None, "12" if self.case == "test_fix" else "Completed"
 
 
 def test_endurance(bench):

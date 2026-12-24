@@ -10,6 +10,7 @@ from app.services.agents.completion_gate import (
     executed_check,
     requested_checks,
 )
+from app.services.agents.delivery_plan import accept_delivery
 from app.services.agents.feature_audit import findings, observe_audit
 from app.services.agents.project_watch import project_terms, suggestions, track_project
 from app.services.agents.work_handoff import observe_result, replica_gaps
@@ -402,7 +403,11 @@ def delivery_report(ctx, state, work):
     )
     state.recorder.event(
         "task.delivery",
-        status="incomplete" if reasons else "verified" if evidence else "unconfirmed",
+        status="incomplete"
+        if accept_delivery(ctx.data, work)
+        else "verified"
+        if evidence and not reasons
+        else "unconfirmed",
         reasons=reasons,
         acceptance_criteria=gate["acceptance_criteria"],
         reviewed_criteria=[

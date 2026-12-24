@@ -95,10 +95,12 @@ def compare_layout(page, args):
         for key, value in reference.get("styles", {}).items()
         if actual["styles"][key] != value
     }
+    delta = {k: actual[k] - reference[k] for k in ("x", "y", "width", "height")}
     return {
         "selector": args["selector"],
         "viewport": page.viewport_size,
-        "delta_px": {k: actual[k] - reference[k] for k in ("x", "y", "width", "height")},
+        "matched": not changes and not any(delta.values()) and page.viewport_size == reference["viewport"],
+        "delta_px": delta,
         "style_changes": changes,
     }, []
 

@@ -340,7 +340,8 @@ def test_unreported_acceptance_gets_one_review(client, conversation, monkeypatch
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", ReviewProvider)
     events = stream_events(client, conversation["id"], "检查文件\n\n验收标准（逐项验证并提供依据）\n- 文件可读")
     assert len(calls) == 2
-    assert events[-1]["type"] == "completed"
+    assert events[-1]["type"] == "error"
+    assert events[-1]["code"] == "delivery_incomplete"
     assert "待确认" in str(events[-1])
     assert "全部完成" not in str(events)
 
