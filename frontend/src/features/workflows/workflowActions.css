@@ -1,0 +1,21 @@
+.ui-button.workflow-row-action {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--muted);
+}
+
+.ui-button.workflow-run {
+  color: var(--accent);
+}
+
+.ui-button.workflow-run:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+}
+
+.ui-button.workflow-delete:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) {
+  color: var(--danger);
+  background: var(--error-surface);
+}

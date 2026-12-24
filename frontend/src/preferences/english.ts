@@ -698,6 +698,17 @@ export const english = new Map<string, string>([
   ["网站复刻", "Website replication"],
   ["项目验证", "Project checks"],
   ["Git 只读", "Read-only Git"],
+  ["Python 开发", "Python development"],
+  ["Rust 开发", "Rust development"],
+  ["SQLite 只读", "Read-only SQLite"],
+  [
+    "可查看仓库状态、历史、差异、分支、标签和文件路径。",
+    "Reads repository status, history, diffs, branches, tags and file paths.",
+  ],
+  [
+    "可查询授权目录内的数据库副本，查询结果可能包含敏感业务数据。",
+    "Reads database copies in the authorized directory. Results may include sensitive business data.",
+  ],
   ["本机开发", "Local development"],
   ["项目文件编辑", "Project file editing"],
   ["工具包", "Toolkits"],

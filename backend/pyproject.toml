@@ -35,6 +35,14 @@ disable_error_code = ["attr-defined"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+# 单条用例的超时护栏（配合 requirements-dev.txt 里的 pytest-timeout）。
+# 没有它，一条挂死的用例会把 CI job 空转到 job 级超时，失败原因还不可读。
+# 取 120 秒而不是更小：仓库里确实有合法慢用例（例如知识库抽取 worker 的
+# drain(timeout=60) 与 office 解析的子进程 timeout=60），阈值太紧会误杀。
+# 超时方法不要在这里写死 timeout_method：pytest-timeout 默认按平台选
+# （Unix 用 signal，Windows 用 thread），Windows 没有 SIGALRM，写死 signal
+# 会直接报错。
+timeout = 120
 markers = [
     "e2e: 需要真实模型文件或外部服务的端到端用例（默认跳过）",
 ]

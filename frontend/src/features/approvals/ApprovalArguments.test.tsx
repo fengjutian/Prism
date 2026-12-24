@@ -48,7 +48,7 @@ it("shows the local directory and complete multiline command only for local shel
   );
   expect(project).toContain("npm run dev -- --host 127.0.0.1 --port 53000");
   expect(project).not.toContain("internal-id");
-  for (const tool of ["shell.task.start", "shell.dev.restart"]) {
+  for (const tool of ["shell.task.start", "shell.dev.restart", "shell.python.test", "shell.rust.build"]) {
     const html = renderToStaticMarkup(
       <PreferencesProvider>
         <ApprovalArguments

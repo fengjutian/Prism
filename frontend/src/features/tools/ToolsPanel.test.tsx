@@ -188,6 +188,39 @@ afterEach(() => {
 });
 
 describe("工具授权", () => {
+  it.each([
+    ["Python 开发", "shell.python.test"],
+    ["Rust 开发", "shell.rust.test"],
+    ["SQLite 只读", "database.query"],
+    ["Git 只读", "git.branches"],
+  ])("%s 仅预选本组开发工具", async (group, tool) => {
+    const rows = [
+      "shell.python.test",
+      "shell.rust.test",
+      "database.query",
+      "git.branches",
+      "git.commit",
+      "shell.exec",
+    ].map((name) => ({
+      name,
+      description: "test",
+      execution_type: "builtin",
+      reason: "policy",
+      enabled: true,
+      policy_blocked: false,
+      allowed: false,
+    }));
+    mocks.agentTools.mockResolvedValueOnce({items: rows as never[], total: rows.length});
+    await render();
+    await act(async () => document.querySelector<HTMLButtonElement>("#tab-policy")?.click());
+    clickByText(group);
+    clickByText("仅选择待授权项");
+    const panel = document.querySelector(".access-panel")?.textContent;
+    expect(panel).toContain(`将允许：${tool}`);
+    for (const {name} of rows) if (name !== tool) expect(panel).not.toContain(name);
+    expect(mocks.changeToolAccess).not.toHaveBeenCalled();
+  });
+
   it("工具包只预选符合条件的内置工具，确认前不更改策略", async () => {
     const rows = [
       "shell.exec",

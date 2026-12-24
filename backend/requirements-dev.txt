@@ -11,3 +11,8 @@ mypy==1.14.1
 types-PyYAML==6.0.12.20240917
 # 覆盖率门槛（CI 的 pytest 步骤带 --cov-fail-under）
 pytest-cov==6.2.1
+# 单条用例的超时护栏。没有它，一条挂死的网络/SSE 用例会把 CI 的 job 一直
+# 空转到 job 级 timeout（20 分钟），而且失败原因不可读——只看到一个
+# "The operation was canceled"。加上之后超时会打印所有线程栈并让该用例失败。
+# 超时阈值配在 backend/pyproject.toml 的 [tool.pytest.ini_options] timeout。
+pytest-timeout==2.4.0

@@ -81,6 +81,13 @@ def environment() -> dict[str, str]:
     keys = (
         "PATH",
         "SystemRoot",
+        # MSVC discovery by rustc needs Windows installation roots even when
+        # the developer command prompt is not active.
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramW6432",
+        "ProgramData",
+        "PROCESSOR_ARCHITECTURE",
         "WINDIR",
         "ComSpec",
         "PATHEXT",

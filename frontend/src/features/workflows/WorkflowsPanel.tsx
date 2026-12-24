@@ -24,6 +24,7 @@ import {Workflow, FilePlus, CirclePlay, Workflow as WorkflowIcon} from "lucide-r
 import type {TableColumnsType} from "@prism/ui";
 import {
   Trash2 as DeleteOutlined,
+  Play,
   CirclePlay as PlayCircleOutlined,
   RefreshCw as ReloadOutlined,
   Check,
@@ -34,6 +35,7 @@ import type {Agent, WorkflowDefinition, WorkflowExecutionDetail, WorkflowFormFie
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {lazy, Suspense} from "react";
+import "./workflowActions.css";
 
 const WorkflowJsonEditor = lazy(() => import("./WorkflowJsonEditor"));
 const WorkflowCanvas = lazy(() => import("./WorkflowCanvas"));
@@ -417,12 +419,13 @@ export function WorkflowsPanel({
       width: 96,
       align: "right",
       render: (_, item) => (
-        <Inline size={0} style={{flexWrap: "nowrap", justifyContent: "flex-end"}}>
+        <Inline size={4} style={{flexWrap: "nowrap", justifyContent: "flex-end"}}>
           <Tooltip title={t("运行")}>
             <Button
               size="small"
               type="text"
-              icon={<PlayCircleOutlined />}
+              className="workflow-row-action workflow-run"
+              icon={<Play size={15} strokeWidth={1.6} fill="currentColor" aria-hidden="true" />}
               aria-label={t("运行")}
               disabled={busy || !item.enabled}
               onClick={() => {
@@ -435,8 +438,8 @@ export function WorkflowsPanel({
             <Button
               size="small"
               type="text"
-              danger
-              icon={<DeleteOutlined />}
+              className="workflow-row-action workflow-delete"
+              icon={<DeleteOutlined size={16} strokeWidth={1.75} aria-hidden="true" />}
               aria-label={t("删除")}
               disabled={busy}
             />
