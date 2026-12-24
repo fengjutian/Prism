@@ -133,7 +133,7 @@ async function openRun(context: ContextBreakdown): Promise<HTMLElement> {
     row?.dispatchEvent(new MouseEvent("click", {bubbles: true}));
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  return container;
+  return document.body.querySelector<HTMLElement>(".run-detail-drawer")!;
 }
 
 function buttonByLabel(container: HTMLElement, label: string): HTMLButtonElement | null {
@@ -222,11 +222,38 @@ describe("运行页的上下文占用分解", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    expect(container.textContent ?? "").not.toContain("最近一轮上下文");
+    const drawer = document.body.querySelector(".run-detail-drawer");
+    expect(drawer?.textContent).toContain("事件流");
+    expect(drawer?.textContent).not.toContain("最近一轮上下文");
   });
 });
 
 describe("运行记录表格的分页与筛选", () => {
+  it("在抽屉内切换运行，关闭后保留列表", async () => {
+    const list = vi.spyOn(api, "runs").mockResolvedValue(page([run, {...run, id: "run-second"}]));
+    vi.spyOn(api, "runEvents")
+      .mockResolvedValueOnce(page(eventsFor(withTokens())))
+      .mockResolvedValue(page([]));
+    const container = await renderPanel();
+    expect(document.querySelector(".run-detail-drawer")).toBeNull();
+    const rows = container.querySelectorAll<HTMLElement>(".run-row");
+    await act(async () => rows[0].click());
+    const drawer = document.querySelector<HTMLElement>(".run-detail-drawer")!;
+    const [prev, next] = drawer.querySelectorAll<HTMLButtonElement>(".run-detail-nav button");
+    expect(prev.disabled).toBe(true);
+    expect(drawer.textContent).toContain("最近一轮上下文");
+    await act(async () => next.click());
+    expect(next.disabled).toBe(true);
+    expect(drawer.textContent).toContain("run-second");
+    expect(drawer.textContent).not.toContain("最近一轮上下文");
+    expect(rows[1].classList.contains("row-selected")).toBe(true);
+    await act(async () => prev.click());
+    expect(rows[0].classList.contains("row-selected")).toBe(true);
+    await act(async () => drawer.querySelector<HTMLButtonElement>(".ui-drawer-close")!.click());
+    expect(container.querySelector(".row-selected")).toBeNull();
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
   it("以表格呈现运行，并显示筛选后的总数", async () => {
     vi.spyOn(api, "runs").mockResolvedValue(page([run], 45, 20, 0));
     vi.spyOn(api, "runEvents").mockResolvedValue(page([]));

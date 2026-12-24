@@ -1922,10 +1922,67 @@ button.artifact-thumb:hover {
 }
 
 /* 运行记录：筛选栏 + 表格 + 分页 */
-/* 卡片按内容长高，不被行高拉伸——拉伸出来的行高在表格行数变化后会留下裁切，
-   分页条正好落在被裁掉的那一截里。 */ .runs-page {
-  align-items: start;
-  grid-auto-rows: max-content;
+.workspace-page.runs-page {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
+  overflow: auto;
+}
+.workspace-page.runs-page > .ui-card:first-child,
+.runs-page > .ui-card > .ui-card-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.runs-page > .ui-card > .ui-card-body {
+  flex: 1;
+  overflow: auto;
+}
+.runs-page > .ui-card > .ui-card-body > :not(.run-history-table) {
+  flex-shrink: 0;
+}
+.runs-page .run-history-table {
+  flex: 1 0 190px;
+  min-height: 190px;
+}
+.run-history-table > .ui-table-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.run-history-table .ui-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--subtle);
+}
+.run-detail-nav {
+  display: flex;
+  gap: 6px;
+}
+.run-detail-drawer .ui-drawer-body {
+  padding: 0;
+  overflow: hidden;
+}
+.run-detail-content {
+  height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 20px;
+}
+.run-detail-content > .ui-tag {
+  display: flex;
+  width: fit-content;
+  margin-block: 10px;
+}
+@media (max-width: 480px) {
+  .run-detail-drawer .ui-drawer-head {
+    padding: 12px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .run-detail-content {
+    padding: 12px;
+  }
 }
 .run-filters {
   display: grid;

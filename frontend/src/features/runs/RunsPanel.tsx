@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Descriptions,
+  Drawer,
   Empty,
   Input,
   Pagination,
@@ -103,7 +104,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [eventTotal, setEventTotal] = useState(0);
   const [eventOffset, setEventOffset] = useState(0);
-  // 刷新时连事件一起重拉：列表刷新了、下面还停在旧事件流会很怪。
+  const selectedIndex = runs.findIndex((run) => run.id === selected?.id);
   const [tick, setTick] = useState(0);
 
   const latestContext = events
@@ -173,6 +174,8 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
 
   function open(run: Run) {
     setSelected(run);
+    setEvents([]);
+    setEventTotal(0);
     setEventOffset(0);
   }
 
@@ -201,7 +204,17 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
       title: t("运行"),
       dataIndex: "id",
       width: 170,
-      render: (value) => <Text code>{shortId(String(value))}</Text>,
+      render: (value, run) => (
+        <Button
+          type="link"
+          onClick={(event) => {
+            event.stopPropagation();
+            open(run);
+          }}
+        >
+          {shortId(String(value))}
+        </Button>
+      ),
     },
     {
       title: t("Agent"),
@@ -291,6 +304,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
           />
         </div>
         <Table<Run>
+          className="run-history-table"
           rowKey="id"
           size="small"
           aria-label={t("运行记录")}
@@ -326,19 +340,33 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
         />
       </Card>
 
-      <Card
-        size="small"
-        title={selected ? shortId(selected.id) : t("选择一条运行")}
+      <Drawer
+        open={!!selected}
+        className="run-detail-drawer"
+        width={680}
+        onClose={() => setSelected(null)}
+        title={t("运行详情")}
         extra={
-          selected && (
+          <div className="run-detail-nav">
+            <Button size="small" disabled={selectedIndex <= 0} onClick={() => open(runs[selectedIndex - 1])}>
+              {t("上一条")}
+            </Button>
+            <Button
+              size="small"
+              disabled={selectedIndex < 0 || selectedIndex >= runs.length - 1}
+              onClick={() => open(runs[selectedIndex + 1])}
+            >
+              {t("下一条")}
+            </Button>
+          </div>
+        }
+      >
+        {selected && (
+          <div key={selected.id} className="run-detail-content">
+            <Text code>{selected.id}</Text>
             <Tag color={statusColor(selected.status)}>
               {t("{0} · {1} 轮 · {2} 次工具调用", selected.status, selected.iterations, selected.tool_calls)}
             </Tag>
-          )
-        }
-      >
-        {selected ? (
-          <>
             <FileCheckpoints key={selected.id} runId={selected.id} status={selected.status} />
             <Text as="p" type="secondary">
               {t("会话")} {selected.conversation_id ? shortId(selected.conversation_id) : "—"}
@@ -389,6 +417,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
             )}
             <Heading level={5}>{t("事件流")}</Heading>
             <Table<RunEvent>
+              scroll={{x: 560}}
               rowKey="id"
               size="small"
               columns={eventColumns}
@@ -408,14 +437,9 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
                 onChange={(page) => setEventOffset((page - 1) * EVENT_PAGE_SIZE)}
               />
             )}
-          </>
-        ) : (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={t("从上方选择一条运行记录，查看它做过什么。")}
-          />
+          </div>
         )}
-      </Card>
+      </Drawer>
     </div>
   );
 }
