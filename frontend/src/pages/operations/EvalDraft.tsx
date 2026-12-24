@@ -2,6 +2,8 @@ import {Button, Card, Checkbox, downloadText, Input} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
+import {useAuth} from "../../stores/auth";
+import {saveVersion} from "./evalLibrary";
 import type {Run} from "../../types";
 import {buildEvalSuite, type EvalFields, sourcePrompt} from "./evalSuite";
 
@@ -19,6 +21,8 @@ export function EvalDraft({run}: {run: Run}) {
 }
 
 function DraftForm({run, close}: {run: Run; close: () => void}) {
+  const me = useAuth((s) => s.me);
+  const [saved, mark] = useState<"saved" | "error">();
   const {t} = usePreferences();
   const [fields, setFields] = useState<EvalFields>({
     name: t("失败回归用例"),
@@ -44,6 +48,7 @@ function DraftForm({run, close}: {run: Run; close: () => void}) {
     };
   }, [run]);
   function change(key: keyof EvalFields, value: string) {
+    mark(undefined);
     confirm(false);
     setFields((f) => ({...f, [key]: value}));
   }
@@ -133,6 +138,28 @@ function DraftForm({run, close}: {run: Run; close: () => void}) {
                 >
                   {t("下载评测套件")}
                 </Button>
+                {me?.key_id && !me.impersonator && (
+                  <Button
+                    disabled={!checked || saved === "saved"}
+                    onClick={() => {
+                      try {
+                        saveVersion(me.key_id, preview);
+                        mark("saved");
+                      } catch {
+                        mark("error");
+                      }
+                    }}
+                  >
+                    {t("保存到本机评测中心")}
+                  </Button>
+                )}
+                {saved && (
+                  <small role="status">
+                    {saved === "saved"
+                      ? t("已保存，可在运行监控的评测中心查看。")
+                      : t("本机评测数据保存失败，请检查存储空间。")}
+                  </small>
+                )}
               </>
             )}
           </>

@@ -36,6 +36,7 @@ const RunsPage = lazy(() =>
 );
 const RunLogsPage = lazy(() => import("./pages/operations/RunLogsPage"));
 const ObservabilityPage = lazy(() => import("./pages/operations/ObservabilityPage"));
+const EvaluationsPage = lazy(() => import("./pages/operations/EvaluationsPage"));
 const CronPage = lazy(() =>
   import("./pages/operations/CronPage").then((module) => ({default: module.CronPage})),
 );
@@ -250,6 +251,7 @@ function AppRoutes() {
             <Route path="tools" element={<ToolsPage />} />
             <Route path="runs" element={<RunsPage />} />
             <Route path="observability" element={<ObservabilityPage />} />
+            <Route path="evaluations" element={<EvaluationsPage />} />
             <Route path="run-logs" element={<RunLogsPage />} />
             <Route path="cron" element={<CronPage />} />
             <Route path="workflows" element={<WorkflowsPage />} />

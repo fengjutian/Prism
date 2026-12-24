@@ -6,7 +6,7 @@ import {aggregateMcp, aggregateRuns} from "./observability";
 import ObservabilityPage from "./ObservabilityPage";
 
 const api = vi.hoisted(() => ({runs: vi.fn(), runLogs: vi.fn()}));
-vi.mock("../../api", () => ({api}));
+vi.mock("../../api", async (original) => ({...(await original<typeof import("../../api")>()), api}));
 vi.mock("../../preferences/Preferences", async () => {
   const {translatorFor} = await import("../../preferences/translator");
   return {usePreferences: () => ({language: "en", t: translatorFor("en")})};

@@ -1,0 +1,27 @@
+.workspace-page.eval-page {
+  grid-template-columns: minmax(0, 1fr);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.eval-page h2 {
+  margin: 0 0 6px;
+}
+.eval-page small {
+  color: var(--muted);
+}
+.eval-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.eval-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.eval-stack pre {
+  white-space: pre-wrap;
+  max-height: 280px;
+  overflow: auto;
+}
