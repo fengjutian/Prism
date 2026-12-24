@@ -5,6 +5,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import type {Conversation, Run, RunEvent, ToolInvocation} from "../../types";
 import {notificationsKey} from "./taskState";
 import {RunSnapshots} from "./RunSnapshots";
+import {RunDiff} from "./RunDiff";
 import {RunObservability} from "./RunObservability";
 import {RunDelivery} from "./RunDelivery";
 import {useChat} from "../../stores/chat";
@@ -563,6 +564,7 @@ export function RunCenter({
               下一页
             </Button>
           </div>
+          {!active && <RunDiff key={allAgents ? "all" : agent} items={items} en={en} />}
           {!items.length && <small>{en ? "No runs" : "暂无任务"}</small>}
           {items.map((r) => (
             <div key={r.id} className="chat-tools-row">
