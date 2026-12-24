@@ -9,10 +9,13 @@ from app.evals.queue import dispatch_due, process_job, tick
 from app.models.entities import ApiKey, EvaluationJob, now_utc
 
 ROOT = "/api/v1/evaluations"
-SUITE = {"name": "shared", "cases": [
-    {"name": "ok", "prompt": "hello", "expect": {"run_status": "succeeded"}},
-    {"name": "miss", "prompt": "hello", "expect": {"contains": ["unlikely-regression-string-324"]}},
-]}
+SUITE = {
+    "name": "shared",
+    "cases": [
+        {"name": "ok", "prompt": "hello", "expect": {"run_status": "succeeded"}},
+        {"name": "miss", "prompt": "hello", "expect": {"contains": ["unlikely-regression-string-324"]}},
+    ],
+}
 
 
 def publish(client):
@@ -33,6 +36,7 @@ def test_gate_and_no_duplicate_delivery(client, agent):
     data = client.get(ROOT + "/jobs/" + job_id).json()
     assert data["status"] == "passed", data
     assert data["gate"] and len(data["results"]) == 2
+    assert all("model" in result for result in data["results"])
     assert data["results"][1]["failures"] == ["contains"]
     asyncio.run(process_job(job_id, "default"))
     assert client.get(ROOT + "/jobs/" + job_id).json() == data

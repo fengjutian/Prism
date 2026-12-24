@@ -77,9 +77,15 @@ router = APIRouter(prefix="/api/v1/evaluations", tags=["evaluations"], dependenc
 
 def view(job: EvaluationJob, principal: Principal):
     return {
-        "id": job.id, "suite_id": job.suite_id, "agent_id": job.agent_id,
-        "status": job.status, "threshold": job.threshold, "results": job.results,
-        "schedule": job.schedule, "plan_id": job.plan_id, "created_at": job.created_at.replace(tzinfo=UTC),
+        "id": job.id,
+        "suite_id": job.suite_id,
+        "agent_id": job.agent_id,
+        "status": job.status,
+        "threshold": job.threshold,
+        "results": job.results,
+        "schedule": job.schedule,
+        "plan_id": job.plan_id,
+        "created_at": job.created_at.replace(tzinfo=UTC),
         "next_at": job.next_at.replace(tzinfo=UTC) if job.next_at else None,
         "gate": job.status == "passed",
         "can_cancel": principal.user_id == job.user_id or principal.role == "admin",
@@ -121,8 +127,13 @@ def enqueue(payload: QueueRequest, principal: Principal = Depends(actor), db: Se
             due = next_run_expression(payload.schedule, now_utc())
         except CronError as exc:
             raise HTTPException(422, "invalid_schedule") from exc
-    job = EvaluationJob(**payload.model_dump(), key_id=key.id, user_id=principal.user_id,
-                        next_at=due, status="scheduled" if due else "queued")
+    job = EvaluationJob(
+        **payload.model_dump(),
+        key_id=key.id,
+        user_id=principal.user_id,
+        next_at=due,
+        status="scheduled" if due else "queued",
+    )
     db.add(job)
     db.commit()
     return view(job, principal)
@@ -130,7 +141,12 @@ def enqueue(payload: QueueRequest, principal: Principal = Depends(actor), db: Se
 
 @router.get("/jobs")
 def jobs(principal: Principal = Depends(actor), db: Session = Depends(get_db)):
-    recent = select(EvaluationJob).where(EvaluationJob.schedule.is_(None)).order_by(EvaluationJob.created_at.desc()).limit(30)
+    recent = (
+        select(EvaluationJob)
+        .where(EvaluationJob.schedule.is_(None))
+        .order_by(EvaluationJob.created_at.desc())
+        .limit(30)
+    )
     plans = select(EvaluationJob).where(EvaluationJob.status == "scheduled")
     return [view(job, principal) for job in [*db.scalars(plans), *db.scalars(recent)]]
 
@@ -145,9 +161,14 @@ def cancel(job_id: str, principal: Principal = Depends(actor), db: Session = Dep
     job = get_or_404(db, EvaluationJob, job_id, "EvaluationJob")
     if principal.user_id != job.user_id and principal.role != "admin":
         raise HTTPException(403, "evaluation_owner_required")
-    db.execute(update(EvaluationJob).where(
-        EvaluationJob.id == job.id, EvaluationJob.tenant_id == principal.tenant_id,
-        EvaluationJob.status.in_(["scheduled", "queued", "running"]),
-    ).values(status="cancelled", next_at=None))
+    db.execute(
+        update(EvaluationJob)
+        .where(
+            EvaluationJob.id == job.id,
+            EvaluationJob.tenant_id == principal.tenant_id,
+            EvaluationJob.status.in_(["scheduled", "queued", "running"]),
+        )
+        .values(status="cancelled", next_at=None)
+    )
     db.commit()
     return view(job, principal)

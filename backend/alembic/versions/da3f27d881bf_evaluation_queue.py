@@ -1,6 +1,7 @@
 """Tenant evaluation suites and background jobs."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "da3f27d881bf"

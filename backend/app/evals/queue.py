@@ -28,27 +28,47 @@ logger = logging.getLogger(__name__)
 def dispatch_due(now: datetime):
     with SessionLocal() as db:
         plans = db.scalars(
-            select(EvaluationJob).where(EvaluationJob.status == "scheduled", EvaluationJob.next_at <= now)
-            .order_by(EvaluationJob.next_at).limit(50).execution_options(include_all_tenants=True)
+            select(EvaluationJob)
+            .where(EvaluationJob.status == "scheduled", EvaluationJob.next_at <= now)
+            .order_by(EvaluationJob.next_at)
+            .limit(50)
+            .execution_options(include_all_tenants=True)
         ).all()
         for plan in plans:
             token = set_tenant(plan.tenant_id)
             try:
-                claimed = db.execute(update(EvaluationJob).where(
-                    EvaluationJob.id == plan.id, EvaluationJob.tenant_id == plan.tenant_id,
-                    EvaluationJob.status == "scheduled", EvaluationJob.next_at == plan.next_at,
-                ).values(next_at=next_run_expression(plan.schedule, now)).execution_options(synchronize_session=False))
+                claimed = db.execute(
+                    update(EvaluationJob)
+                    .where(
+                        EvaluationJob.id == plan.id,
+                        EvaluationJob.tenant_id == plan.tenant_id,
+                        EvaluationJob.status == "scheduled",
+                        EvaluationJob.next_at == plan.next_at,
+                    )
+                    .values(next_at=next_run_expression(plan.schedule, now))
+                    .execution_options(synchronize_session=False)
+                )
                 if claimed.rowcount != 1:
                     continue
-                active = db.scalar(select(EvaluationJob.id).where(
-                    EvaluationJob.plan_id == plan.id, EvaluationJob.status.in_(["queued", "running"]),
-                ))
+                active = db.scalar(
+                    select(EvaluationJob.id).where(
+                        EvaluationJob.plan_id == plan.id,
+                        EvaluationJob.status.in_(["queued", "running"]),
+                    )
+                )
                 if not active:
-                    db.add(EvaluationJob(
-                        tenant_id=plan.tenant_id, plan_id=plan.id, suite_id=plan.suite_id,
-                        agent_id=plan.agent_id, key_id=plan.key_id, user_id=plan.user_id,
-                        threshold=plan.threshold, status="queued",
-                    ))
+                    db.add(
+                        EvaluationJob(
+                            tenant_id=plan.tenant_id,
+                            plan_id=plan.id,
+                            suite_id=plan.suite_id,
+                            agent_id=plan.agent_id,
+                            key_id=plan.key_id,
+                            user_id=plan.user_id,
+                            threshold=plan.threshold,
+                            status="queued",
+                        )
+                    )
             finally:
                 reset_tenant(token)
         db.commit()
@@ -63,8 +83,14 @@ async def execute_case(job_id: str, case: dict):
         key = db.get(ApiKey, job.key_id)
         if not key or not key.enabled or key.user_id != job.user_id:
             raise PermissionError
-        principal = principal_for(key_id=key.id, name=key.name, role=key.role, tenant_id=job.tenant_id,
-                                  user_id=key.user_id, platform_admin=bool(key.is_platform_admin))
+        principal = principal_for(
+            key_id=key.id,
+            name=key.name,
+            role=key.role,
+            tenant_id=job.tenant_id,
+            user_id=key.user_id,
+            platform_admin=bool(key.is_platform_admin),
+        )
         principal = resolve_membership(db, resolve_principal_user(db, principal))
         if not principal.can(WRITE_AGENTS):
             raise PermissionError
@@ -73,9 +99,13 @@ async def execute_case(job_id: str, case: dict):
         key_token = principal_key_id_var.set(key.id)
         headless = headless_run_var.set(True)
         try:
-            conversation = create_conversation(job.agent_id, ConversationCreate(title="Evaluation", mode="ask"), principal, db)
+            conversation = create_conversation(
+                job.agent_id, ConversationCreate(title="Evaluation", mode="ask"), principal, db
+            )
             started = time.monotonic()
-            response = await send_message(conversation.id, MessageCreate(content=case["prompt"], mode="ask"), Response(), principal, db)
+            response = await send_message(
+                conversation.id, MessageCreate(content=case["prompt"], mode="ask"), Response(), principal, db
+            )
             ms = round((time.monotonic() - started) * 1000)
             if not isinstance(response, SendMessageResponse):
                 raise RuntimeError("missing response")
@@ -91,8 +121,13 @@ async def execute_case(job_id: str, case: dict):
                 "max_tool_calls": run.tool_calls <= expect.get("max_tool_calls", run.tool_calls),
                 "max_duration_ms": ms <= expect.get("max_duration_ms", ms),
             }
-            return {"name": case["name"], "runId": run.id, "ms": ms,
-                    "failures": [code for code, ok in checks.items() if not ok]}
+            return {
+                "name": case["name"],
+                "runId": run.id,
+                "model": run.model,
+                "ms": ms,
+                "failures": [code for code, ok in checks.items() if not ok],
+            }
         finally:
             headless_run_var.reset(headless)
             principal_key_id_var.reset(key_token)
@@ -103,9 +138,15 @@ async def process_job(job_id: str, tenant: str):
     token = set_tenant(tenant)
     try:
         with SessionLocal() as db:
-            changed = db.execute(update(EvaluationJob).where(
-                EvaluationJob.id == job_id, EvaluationJob.tenant_id == tenant, EvaluationJob.status == "queued",
-            ).values(status="running"))
+            changed = db.execute(
+                update(EvaluationJob)
+                .where(
+                    EvaluationJob.id == job_id,
+                    EvaluationJob.tenant_id == tenant,
+                    EvaluationJob.status == "queued",
+                )
+                .values(status="running")
+            )
             if changed.rowcount != 1:
                 return
             job = db.get(EvaluationJob, job_id)
@@ -126,9 +167,15 @@ async def process_job(job_id: str, tenant: str):
                 passed = sum(not r["failures"] for r in results)
                 status = "passed" if passed * 100 >= threshold * len(cases) else "failed"
             with SessionLocal() as db:
-                changed = db.execute(update(EvaluationJob).where(
-                    EvaluationJob.id == job_id, EvaluationJob.tenant_id == tenant, EvaluationJob.status == "running",
-                ).values(results=results, status=status))
+                changed = db.execute(
+                    update(EvaluationJob)
+                    .where(
+                        EvaluationJob.id == job_id,
+                        EvaluationJob.tenant_id == tenant,
+                        EvaluationJob.status == "running",
+                    )
+                    .values(results=results, status=status)
+                )
                 db.commit()
                 if changed.rowcount != 1 or status != "running":
                     return
@@ -139,16 +186,26 @@ async def process_job(job_id: str, tenant: str):
 async def tick():
     now = now_utc()
     with SessionLocal() as db:
-        db.execute(update(EvaluationJob).where(
-            EvaluationJob.status == "running", EvaluationJob.updated_at < now - timedelta(minutes=20),
-        ).values(status="failed").execution_options(include_all_tenants=True))
+        db.execute(
+            update(EvaluationJob)
+            .where(
+                EvaluationJob.status == "running",
+                EvaluationJob.updated_at < now - timedelta(minutes=20),
+            )
+            .values(status="failed")
+            .execution_options(include_all_tenants=True)
+        )
         db.commit()
     if settings.cron_enabled:
         dispatch_due(now)
     with SessionLocal() as db:
-        row = db.execute(select(EvaluationJob.id, EvaluationJob.tenant_id)
-                         .where(EvaluationJob.status == "queued").order_by(EvaluationJob.created_at)
-                         .limit(1).execution_options(include_all_tenants=True)).first()
+        row = db.execute(
+            select(EvaluationJob.id, EvaluationJob.tenant_id)
+            .where(EvaluationJob.status == "queued")
+            .order_by(EvaluationJob.created_at)
+            .limit(1)
+            .execution_options(include_all_tenants=True)
+        ).first()
     if row:
         await process_job(*row)
 

@@ -15,6 +15,7 @@ import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useWorkspace} from "../../stores/workspace";
 import type {Suite, Version} from "./evalLibrary";
+import {EvaluationTrends} from "./EvaluationTrends";
 
 type Shared = {id: string; name: string; count: number};
 type Job = {
@@ -28,7 +29,7 @@ type Job = {
   schedule: string | null;
   gate: boolean;
   can_cancel: boolean;
-  results: {name: string; failures: string[]; ms: number | null; runId?: string}[];
+  results: {name: string; failures: string[]; ms: number | null; runId?: string; model?: string | null}[];
 };
 const root = "/evaluations";
 export function SharedEvaluations({version}: {version?: Version}) {
@@ -47,6 +48,7 @@ export function SharedEvaluations({version}: {version?: Version}) {
   const [busy, setBusy] = useState(false);
   const [error, warn] = useState(false);
   const [offline, failed] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh restarts polling and invalidates pending responses
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -72,8 +74,7 @@ export function SharedEvaluations({version}: {version?: Version}) {
       live = false;
       clearTimeout(timer);
     };
-    // biome-ignore lint/correctness/useExhaustiveDependencies: manual refresh restarts polling and invalidates pending responses
-  }, []);
+  }, [_revision]);
   useEffect(() => {
     let live = true;
     if (selected)
@@ -237,6 +238,15 @@ export function SharedEvaluations({version}: {version?: Version}) {
               {cron.trim() ? t("创建定时回归") : t("加入后台队列")}
             </Button>
           </>
+        )}
+        {preview && target && (
+          <EvaluationTrends
+            key={JSON.stringify([selected, target])}
+            jobs={jobs}
+            suite={selected}
+            agent={target}
+            names={preview.cases.map((c) => c.name)}
+          />
         )}
         <strong>{t("定时计划与最近 30 个批次")}</strong>
         {jobs.map((job) => (

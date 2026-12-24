@@ -26,7 +26,15 @@ def test_ci_checks_complete_report(status, gate, failures, expected):
         results = [{"name": str(i), "failures": errors, "runId": str(i)} for i, errors in enumerate(failures)]
         return httpx.Response(
             200,
-            json=dict(id="j", suite_id="s", agent_id="a", threshold=50, status=status, gate=gate, results=results),
+            json={
+                "id": "j",
+                "suite_id": "s",
+                "agent_id": "a",
+                "threshold": 50,
+                "status": status,
+                "gate": gate,
+                "results": results,
+            },
         )
 
     with httpx.Client(base_url="https://example.test", transport=httpx.MockTransport(respond)) as client:
