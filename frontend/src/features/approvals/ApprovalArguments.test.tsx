@@ -29,4 +29,23 @@ it("shows the local directory and complete multiline command only for local shel
   expect(html).not.toContain("internal-id");
   expect(render("shell.exec", "native")).toContain("internal-id");
   expect(render("other", "local")).toContain("internal-id");
+  const project = renderToStaticMarkup(
+    <PreferencesProvider>
+      <ApprovalArguments
+        item={{
+          tool_name: "shell.dev.start",
+          arguments: {
+            _prism_shell: {
+              mode: "local",
+              cwd: "/demo",
+              command: "npm run dev -- --host 127.0.0.1 --port 53000",
+              manifest: "internal-id",
+            },
+          },
+        }}
+      />
+    </PreferencesProvider>,
+  );
+  expect(project).toContain("npm run dev -- --host 127.0.0.1 --port 53000");
+  expect(project).not.toContain("internal-id");
 });

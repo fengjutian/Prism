@@ -21,7 +21,7 @@ from app.services.tooling.builtin.git import GIT_TOOL_NAMES
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
 from app.services.tooling.text_plugins import supports_text_plugin
-from app.services.tooling.workspace import desktop_shell, shell
+from app.services.tooling.workspace import desktop_shell, project_shell, shell
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
     LOCAL_DIRECTORY_TOOLS,
@@ -109,6 +109,23 @@ class PolicyEngine:
     def evaluate_tool(
         self, *, agent_id: str | None, tool: ToolDefinition, team_dispatch: bool = False
     ) -> PolicyDecision:
+        if tool.name in project_shell.TOOLS:
+            if (tool.execution_type != "builtin" or not agent_id
+                or current_tenant() != DEFAULT_TENANT or not self._local_directory_access(agent_id)):
+                return PolicyDecision(False, "本地目录授权无效或已变更", DENY)
+            if tool.name in project_shell.WRITES and tool.read_only:
+                return PolicyDecision(False, "写入或执行工具不可标记为只读", DENY)
+            if tool.name in project_shell.EXEC:
+                config = shell.shell_config(self._db, agent_id)
+                if config.get("mode") != "local" or not shell.valid_grant(self._db.get(Agent, agent_id), config):
+                    return PolicyDecision(False, project_shell.local_required().message, DENY)
+                if not desktop_shell.available("local"):
+                    return PolicyDecision(False, desktop_shell.unavailable().message, DENY)
+                return self.evaluate(agent_id=agent_id, tool_name=tool.name, exact_allow=True)
+            decision = self.evaluate(agent_id=agent_id, tool_name=tool.name)
+            if decision.rule_id is not None:
+                return decision
+            return PolicyDecision(True, "Agent 本地目录权限已授权", ALLOW)
         if tool.name in scoped.TOOLS and tool.execution_type == "builtin":
             if not tool.requires_approval or tool.read_only or not scoped.operations(agent_id, tool.name):
                 return PolicyDecision(False, scoped.denied().message, DENY)
@@ -229,6 +246,8 @@ class PolicyEngine:
         executor 工具、以及隔离插件。其余工具（例如未启用执行器时的 ``shell.exec``）
         不应提供给模型，也不应被放行。
         """
+        if tool.execution_type == "builtin" and tool.name in project_shell.TOOLS:
+            return True
         if tool.execution_type == "builtin" and tool.name in scoped.TOOLS:
             return bool(tool.requires_approval and not tool.read_only)
         if tool.execution_type == "builtin" and tool.name=="workspace.run_script":

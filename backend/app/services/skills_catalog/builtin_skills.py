@@ -55,6 +55,7 @@ from app.services.tooling.builtin.voice import ensure_voice_tools
 from app.services.tooling.builtin.web import ensure_web_tools
 from app.services.tooling.office.execution import ensure_office_exec_tool, office_exec_enabled
 from app.services.tooling.workspace import actions as workspace_actions
+from app.services.tooling.workspace import project_shell
 from app.services.tooling.workspace.directory_tree import ensure_local_directory_tree_tools
 from app.services.tooling.workspace.local_directory import ensure_local_directory_tool
 from app.services.tooling.workspace.managed import ensure_managed_tools
@@ -212,6 +213,7 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
     token = set_tenant(tenant_id) if tenant_id else None
     try:
         ensure_shell_exec_tool(db)
+        project_shell.register(db)
         scoped.register(db)
         workspace_actions.register(
             db,

@@ -5,9 +5,13 @@ import type {Approval} from "../../types";
 export function ApprovalArguments({item}: {item: Pick<Approval, "tool_name" | "arguments">}) {
   const {t} = usePreferences();
   const snapshot = item.arguments?._prism_shell;
-  const command = item.arguments?.command;
+  const project = ["shell.build", "shell.install", "shell.dev.start"].includes(item.tool_name);
+  const command =
+    project && snapshot && typeof snapshot === "object" && "command" in snapshot
+      ? snapshot.command
+      : item.arguments?.command;
   if (
-    item.tool_name === "shell.exec" &&
+    (item.tool_name === "shell.exec" || project) &&
     snapshot &&
     typeof snapshot === "object" &&
     "mode" in snapshot &&

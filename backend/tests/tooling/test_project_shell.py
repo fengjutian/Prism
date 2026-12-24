@@ -1,0 +1,196 @@
+import json
+import os
+import shutil
+import time
+from pathlib import Path
+from urllib.request import urlopen
+
+import pytest
+
+from app.core.config import settings
+from app.core.errors import AppError
+from app.db.session import SessionLocal
+from app.models.entities import Agent, ToolApproval
+from app.services.agents import agent_runtime
+from app.services.agents.run_tools import available_tool_specs
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+from app.services.tooling.workspace import dev_service, project_shell
+from app.services.tooling.workspace.local_directory import local_directory_grant_key
+
+HELPER = (
+    Path(__file__).resolve().parents[3]
+    / "rust-executor/target/debug"
+    / ("prism-shell.exe" if os.name == "nt" else "prism-shell")
+)
+
+
+@pytest.fixture
+def project(tmp_path, agent, monkeypatch):
+    root = tmp_path / "test site"
+    root.mkdir()
+    config = tmp_path / "grant.txt"
+    config.write_text(str(root), encoding="utf8")
+    monkeypatch.setattr(settings, "local_directory_config_file", str(config))
+    monkeypatch.setattr(settings, "desktop_shell_command", str(HELPER))
+    monkeypatch.setattr(settings, "executor_enabled", False)
+    aid = agent["id"]
+    with SessionLocal() as db:
+        project_shell.register(db)
+        project_shell.register(db)
+        row = db.get(Agent, aid)
+        row.directory_guard_enabled = True
+        row.local_directory_access = "edit"
+        row.local_directory_grant_key = local_directory_grant_key(aid)
+        db.commit()
+    (root / "package.json").write_text(
+        json.dumps(
+            {"name": "sample", "version": "1.0.0", "scripts": {"dev": "node dev.js", "build": "node build.js"}}
+        )
+    )
+    (root / "build.js").write_text("require('fs').writeFileSync('built.txt','ok')")
+    (root / "dev.js").write_text(
+        "require('http').createServer((req,res)=>res.end('site'))"
+        ".listen(Number(process.argv.at(-1)), '127.0.0.1',()=>console.log('site ready'))"
+    )
+    return root
+
+
+def invoke(client, agent, name, **kwargs):
+    res = client.post(f"/api/v1/agents/{agent['id']}/tools/shell.{name}/invoke", json={"arguments": kwargs})
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def enable(client, agent):
+    if not (HELPER.exists() and shutil.which("node") and shutil.which("npm")):
+        pytest.skip("Build prism-shell and install npm to run the desktop integration")
+    url = f"/api/v1/agents/{agent['id']}"
+    response = client.put(url + "/shell-settings", json={"mode": "local", "runtime": "node"})
+    assert response.status_code == 200, response.text
+    change = client.put(url + "/tool-access", json={"effect": "allow", "tools": sorted(project_shell.EXEC)})
+    assert set(change.json()) == project_shell.EXEC, change.text
+    with SessionLocal() as db:
+        offered = {s["function"]["name"] for s in available_tool_specs(db, agent=db.get(Agent, agent["id"]))}
+        assert set(project_shell.TOOLS) <= offered
+        assert "shell.exec" not in offered
+
+
+class Script(ModelProvider):
+    def __init__(self, name, args):
+        call = ToolCall(id="c", name="shell." + name, arguments=args)
+        self.replies = [ModelReply(text="", tool_calls=(call,)), ModelReply(text="done")]
+
+    async def generate(self, *, model, messages, tools=None):
+        return self.replies.pop(0)
+
+    async def stream(self, *, model, messages, tools=None):
+        yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
+
+
+@pytest.fixture
+def submit(client, conversation, monkeypatch):
+    def send(name, **kwargs):
+        provider = Script(name, kwargs)
+        monkeypatch.setattr(agent_runtime, "get_model_provider", lambda: provider)
+        response = client.post(
+            f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "test project"}
+        )
+        assert response.status_code == 202, response.text
+        return response.json()
+
+    return send
+
+
+def approve(client, request):
+    approval = request["approval_id"]
+    assert approval, request
+    response = client.post(f"/api/v1/approvals/{approval}/approve", json={})
+    assert response.status_code == 200, response.text
+
+
+def test_detection_and_policy(client, agent, project):
+    tools = invoke(client, agent, "capabilities")["result"]["tools"]
+    assert len(tools) == 12 and not tools["shell.build"]["allowed"]
+    assert invoke(client, agent, "project.detect")["result"]["manager"] == "npm"
+    assert invoke(client, agent, "scripts")["result"]["scripts"]["build"] == "node build.js"
+    assert "os" in invoke(client, agent, "environment")["result"]
+    assert invoke(client, agent, "which", program="node")["result"]["program"] == "node"
+    assert not invoke(client, agent, "which", program="../evil")["allowed"]
+    assert not invoke(client, agent, "build", command="whoami")["allowed"]
+    assert not invoke(client, agent, "build")["allowed"]
+    (project / "package.json").write_text("{")
+    assert invoke(client, agent, "scripts")["status"] != "succeeded"
+
+
+def test_local_build_and_stale_manifest(client, agent, project, submit):
+    enable(client, agent)
+    request = submit("build")
+    assert not (project / "built.txt").exists()
+    with SessionLocal() as db:
+        snap = db.get(ToolApproval, request["approval_id"]).arguments["_prism_shell"]
+        assert snap["command"] == "npm run build"
+    manifest = project / "package.json"
+    manifest.write_text(manifest.read_text() + " ")
+    approve(client, request)
+    assert not (project / "built.txt").exists()
+    approve(client, submit("build"))
+    assert (project / "built.txt").read_text() == "ok"
+
+
+def test_read_only_project_and_revocation(client, agent, project, tmp_path):
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "read"
+        db.commit()
+    assert invoke(client, agent, "scripts")["allowed"]
+    assert not invoke(client, agent, "install")["allowed"]
+    assert not invoke(client, agent, "build")["allowed"]
+    (tmp_path / "grant.txt").write_text(str(tmp_path), encoding="utf8")
+    assert not invoke(client, agent, "scripts")["allowed"]
+
+
+def test_install(client, agent, project, submit):
+    enable(client, agent)
+    (project / ".npmrc").write_text("offline=true\naudit=false\nfund=false\n")
+    manifest = project / "package.json"
+    data = json.loads(manifest.read_text())
+    data["scripts"]["postinstall"] = "node build.js"
+    manifest.write_text(json.dumps(data))
+    assert not invoke(client, agent, "install")["approval_id"]
+    request = submit("install")
+    assert not (project / "package-lock.json").exists()
+    approve(client, request)
+    assert (project / "package-lock.json").exists()
+    assert not (project / "built.txt").exists()
+
+
+def test_service(client, agent, project, submit):
+    enable(client, agent)
+    port = invoke(client, agent, "port.allocate")["result"]["port"]
+    grant = local_directory_grant_key(agent["id"])
+    with pytest.raises(AppError):
+        dev_service.check_port("another-agent", grant, port)
+    with pytest.raises(AppError):
+        dev_service.check_port(agent["id"], "other-project", port)
+    assert not invoke(client, agent, "dev.start", port=port - 1)["approval_id"]
+    request = submit("dev.start", port=port)
+    assert not invoke(client, agent, "dev.status")["result"]["running"]
+    approve(client, request)
+    for _ in range(20):
+        state = invoke(client, agent, "dev.status")["result"]
+        if state["ready"] or not state["running"]:
+            break
+        time.sleep(0.2)
+    try:
+        logs = invoke(client, agent, "dev.logs")
+        assert state["ready"], logs
+        assert "site ready" in logs["result"]["output"]
+        with pytest.raises(AppError):
+            dev_service.manage("another-agent", grant, "shell.dev.logs", {}, None)
+        with pytest.raises(AppError):
+            dev_service.manage(agent["id"], "other-project", "shell.dev.logs", {}, None)
+        with urlopen(state["url"], timeout=3) as response:
+            assert response.read() == b"site"
+        assert invoke(client, agent, "dev.stop", service_id="0" * 32)["status"] != "succeeded"
+    finally:
+        if state["running"]:
+            assert not invoke(client, agent, "dev.stop", service_id=state["service_id"])["result"]["running"]

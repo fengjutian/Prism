@@ -130,7 +130,7 @@ from app.services.tooling.core.offload import (
 )
 from app.services.tooling.core.receipts import finish_receipt, reserve
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.workspace import desktop_shell, managed
+from app.services.tooling.workspace import desktop_shell, managed, project_shell
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
     CREATE_TOOL_NAME,
@@ -397,6 +397,9 @@ class ToolGateway:
                     details={"tool_name": tool_name},
                 )
             desktop = None
+            if approved and tool_name in project_shell.EXEC:
+                arguments = dict(arguments)
+                desktop = arguments.pop(desktop_shell.SNAPSHOT, None)
             if tool_name == "shell.exec":
                 desktop = desktop_shell.context(self._db, agent_id)
                 if approved:
@@ -445,6 +448,17 @@ class ToolGateway:
                 )
                 # 钩子是第三方代码：改写后必须重新过 Schema，不能成为绕过校验的后门。
                 registry.validate_arguments(tool, arguments)
+            if tool_name in project_shell.EXEC:
+                if not self._db.get(Run, run_id):
+                    raise AppError(
+                        ErrorCode.POLICY_DENIED,
+                        "请在 Agent 对话中发起项目执行，以便审批后继续运行。",
+                        status_code=403,
+                    )
+                current_project = project_shell.snapshot(self._db, agent_id or "", tool_name, arguments)
+                if approved and desktop != current_project:
+                    raise desktop_shell.changed()
+                desktop = current_project
             # 团队会话里的派发只能落在成员上。写在授权阶段而不是执行阶段：
             # 模型完全可以生成一个不在团队里的 agent_id，必须在派生运行之前拒掉，
             # 而且「不可授权」应该表现为 denied，而不是执行失败。
@@ -717,6 +731,19 @@ class ToolGateway:
             elif tool.execution_type == "builtin" and tool.name == TODO_TOOL:
                 # 待办落到会话上（跨运行保留），所以需要 db + conversation_id。
                 result = run_write_todos(arguments, db=self._db, conversation_id=conversation_id)
+            elif tool.execution_type == "builtin" and tool.name == "shell.capabilities":
+                engine = PolicyEngine(self._db)
+                result = {"tools": {}}
+                for candidate in registry.list_enabled():
+                    if candidate.name in project_shell.TOOLS:
+                        access = engine.evaluate_tool(agent_id=agent_id, tool=candidate)
+                        result["tools"][candidate.name] = {
+                            "allowed": access.allowed, "reason": access.reason,
+                            "approval": bool(candidate.requires_approval or candidate.name in project_shell.EXEC
+                                             or access.approval_flow_id or candidate.approval_flow_id),
+                        }
+            elif tool.execution_type == "builtin" and tool.name in project_shell.TOOLS:
+                result = await project_shell.execute(self._db, agent_id or "", tool, arguments, desktop)
             elif tool.execution_type == "builtin" and tool.name in CRON_TOOL_NAMES:
                 # 定时任务只能看/改当前 Agent 自己的任务（见 cron_tools）。
                 result = run_cron_tool(
