@@ -132,6 +132,14 @@ python -m app.evals --suite <下载文件路径>
 
 CI 使用 POST /api/v1/evaluations/jobs 提交 suite_id、agent_id 和 threshold（1–100），然后轮询 GET /api/v1/evaluations/jobs/{id}。只在 status 为 passed 且 gate 为 true 时放行；失败、取消、超时或无法读到报告均阻断。计划 ID 不作为批次 ID。
 
+在 CI 密钥管理中设置 PRISM_API_KEY，工作目录为 backend。运行时使用服务端共享版本 ID 和目标 Agent ID。
+
+```sh
+python -m app.evals.ci --url https://prism.example.com --suite "$SUITE_ID" --agent "$AGENT_ID" --threshold 100 --timeout 1800
+```
+
+退出码 0 代表通过，1 代表门禁阻断，2 代表超时、请求或配置异常。超时不会取消服务端任务，可在评测中心检查或停止后续用例。单条用例最多等候 15 分钟，运行超过 20 分钟没有进度时标记失败。后台队列默认每 5 秒检查一次，长批次会延迟同一工作进程的后续任务。
+
 ## 后续交付顺序
 
 1. **跨运行展开**。按需加载已授权子运行的内部调用，限制展开深度并拒绝循环引用。补充网关内部重试来源、产物和验收事件关联。旧记录继续使用轮次视图。
