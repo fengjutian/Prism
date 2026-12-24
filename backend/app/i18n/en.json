@@ -1,4 +1,6 @@
 {
+  "交付验收未通过，请查看运行记录中的未完成项。": "Delivery checks failed. See the run for outstanding items.",
+  "运行令牌预算已耗尽，请先提高预算。": "Increase the token budget before resuming this run.",
   "请使用本人账号核验工具结果。": "Use your own account to verify tool results.",
   "请在运行结束后核验工具结果。": "Verify tool results after the run ends.",
   "未找到待核验的工具调用。": "No matching tool invocation is available for review.",

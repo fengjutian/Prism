@@ -58,6 +58,8 @@ def snapshot(state, ctx, tool_message=None):
     )
     if not state.messages or not (
         team or unattended or get_run_hub().get(state.run_id) or ctx.data.get("recovered")
+        or (not private_turn(state.run) and state.run.key_id and not state.run.parent_run_id
+            and (ctx.data.get("stop_reason") or ctx.data.get("delivery", {}).get("execution_plan")))
     ):
         return
     if any(m.get("image_urls") or not isinstance(m.get("content", ""), str | None) for m in state.messages):
@@ -115,12 +117,14 @@ def invalidate(db, state, ctx):
 
 
 def recoverable(run):
-    if not run or run.status != "running" or not run.checkpoint or run.checkpoint_iteration is None:
+    if not run or not run.checkpoint or run.checkpoint_iteration is None:
         return False
     if run.checkpoint[0].get("_user_paused"):
         return False
     marker = run.checkpoint[0].get(MARK, {})
-    return dead_worker(marker.get("host"), marker.get("pid"))
+    if run.status == "failed":
+        return bool(marker and run.error_code == "budget_exhausted" and run.checkpoint[0].get("_budget_stop"))
+    return run.status == "running" and dead_worker(marker.get("host"), marker.get("pid"))
 
 
 async def recover(db, run):
@@ -130,8 +134,12 @@ async def recover(db, run):
         raise AppError(ErrorCode.CONFLICT, "没有可恢复的安全断点", status_code=409)
     iteration = run.checkpoint_iteration
     state = restore_run(db, run)
+    state.user_content = state.user_message.content
+    stopped = state.messages[0].pop("_budget_stop", None)
     info = state.messages[0].pop(MARK)
-    state.estimated_tokens = info.get("estimated_tokens", 0)
+    state.estimated_tokens = max(info.get("estimated_tokens", 0), info.get("spent_estimate", 0))
+    if AgentRuntime()._budget_exhausted(state):
+        raise AppError(ErrorCode.CONFLICT, "运行令牌预算已耗尽，请先提高预算。", status_code=409)
     harness = HarnessRun(AgentRuntime(), db, state)
     work = WorkCheck(
         open_steps=info["open"],
@@ -171,7 +179,7 @@ async def recover(db, run):
             raise AppError(ErrorCode.CONFLICT, "运行时间预算已耗尽", status_code=409)
         harness._ctx.data["remaining_seconds"] = duration - max(0, elapsed)
     limit = ceiling(run, "calls", int(runtime_config.get_setting("max_tool_calls_per_run")))
-    used = db.scalar(select(func.count()).select_from(ToolInvocation).where(ToolInvocation.run_id == run.id))
+    used = max(run.tool_calls or 0, db.scalar(select(func.count()).select_from(ToolInvocation).where(ToolInvocation.run_id == run.id)) or 0)
     harness._ctx.data["prior_calls"] = used
     if limit > 0:
         if used >= limit:
@@ -181,15 +189,16 @@ async def recover(db, run):
     # if the new worker crashes before preparing its first model request.
     checkpoint = list(run.checkpoint)
     checkpoint[0] = {**checkpoint[0], MARK: {**info, "pid": os.getpid()}}
+    checkpoint[0].pop("_budget_stop", None)
     claimed = db.execute(
         update(Run)
         .where(
             Run.id == run.id,
-            Run.status == "running",
+            Run.status == ("failed" if stopped else "running"),
             Run.checkpoint_iteration == iteration,
             Run.checkpoint[0][MARK]["pid"].as_integer() == info["pid"],
         )
-        .values(checkpoint=checkpoint)
+        .values(checkpoint=checkpoint, status="running", finished_at=None, error_code=None, error_message=None)
         .execution_options(synchronize_session="fetch")
     )
     if claimed.rowcount != 1:

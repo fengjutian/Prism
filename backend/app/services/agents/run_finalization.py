@@ -48,6 +48,7 @@ def finish_run(
     answer: str,
     iterations: int,
     tool_calls: int,
+    failure: str | None = None,
 ) -> tuple[Message, Message]:
     """Commit the assistant message and successful run before post-run hooks."""
     # 消息顺序依赖 created_at：Mock provider 几乎无耗时，两条消息可能落在同一微秒，
@@ -104,6 +105,19 @@ def finish_run(
     if state.usage_source:
         state.run.usage_source = state.usage_source
 
+    if failure:
+        run = state.run
+        run.status = "failed"
+        run.error_code = failure
+        run.error_message = answer[:500]
+        run.iterations, run.tool_calls = iterations, tool_calls
+        run.finished_at = now_utc()
+        run.prompt_tokens = state.prompt_tokens if state.tokens_complete else None
+        run.completion_tokens = state.completion_tokens if state.tokens_complete else None
+        state.recorder.event("run.failed", error_code=failure, error_message=run.error_message,
+                             resumable=bool(run.checkpoint))
+        db.commit()
+        return state.user_message, assistant_message
     state.recorder.succeed(
         iterations=iterations,
         tool_calls=tool_calls,

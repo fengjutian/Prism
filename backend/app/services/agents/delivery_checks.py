@@ -355,6 +355,8 @@ def delivery_report(ctx, state, work):
     d = ctx.data.get("delivery")
     if not d or not (
         d.get("replica")
+        or d.get("execution_plan")
+        or ctx.data.get("incomplete_reason")
         or (work and work.open_steps)
         or d.get("flow")
         or d.get("review")
@@ -366,6 +368,8 @@ def delivery_report(ctx, state, work):
     ):
         return
     reasons = []
+    if ctx.data.get("incomplete_reason"):
+        reasons.append(ctx.data["incomplete_reason"])
     if replica_gaps(d):
         reasons.append("missing_replica_evidence")
     if d.get("flow") and not d.get("flow_passed"):
@@ -390,7 +394,8 @@ def delivery_report(ctx, state, work):
         reasons.append("evidence_gap")
     gate = completion_state(d, work.open_steps if work else 0)
     evidence = bool(
-        d.get("test_evidence")
+        (d.get("execution_plan") or {}).get("done")
+        or d.get("test_evidence")
         or d["result"] == "passed"
         or ctx.data.get("validation_passed")
         or ctx.data.get("verified_files")

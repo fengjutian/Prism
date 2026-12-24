@@ -1,6 +1,7 @@
 """Opt-in live workloads. Use a new PRISM_BENCH_DIR for each campaign."""
 
 import ast
+import csv
 import json
 import os
 import secrets
@@ -13,29 +14,36 @@ import pytest
 
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.services.agents import agent_runtime
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 from app.services.model_providers.registry import get_registry
 from app.services.tooling.workspace import actions
 from app.services.tooling.workspace.local_directory import ensure_local_directory_tool
 
-pytestmark = pytest.mark.skipif(not os.getenv("PRISM_BENCH_DIR"), reason="billable workload benchmark")
+REPLAY = os.getenv("PRISM_BENCH_REPLAY") == "1"
+pytestmark = pytest.mark.skipif(not REPLAY and not os.getenv("PRISM_BENCH_DIR"), reason="opt-in workload benchmark")
 _browser = partial(import_module, "playwright.sync_api")
 
 
 @pytest.fixture
 def bench(tmp_path, client, agent, monkeypatch, request):
-    catalog = Path(os.environ["PRISM_LIVE_CATALOG"]).resolve(strict=True)
-    base = os.environ["PRISM_LIVE_BASE"]
-    report = Path(os.environ["PRISM_BENCH_DIR"]).resolve(strict=True) / request.node.name
+    base = "mock" if REPLAY else os.environ["PRISM_LIVE_BASE"]
+    report = (tmp_path if REPLAY else Path(os.environ["PRISM_BENCH_DIR"]).resolve(strict=True)) / request.node.name
     report.mkdir()
     root = tmp_path / "work"
     root.mkdir()
     config = tmp_path / "directory.txt"
     config.write_text(str(root), encoding="utf-8")
     monkeypatch.setattr(settings, "local_directory_config_file", str(config))
-    monkeypatch.setattr(settings, "local_model_catalog_path", str(catalog))
-    monkeypatch.setattr(settings, "model_provider", "openai_compatible")
+    if REPLAY:
+        provider = Replay(request.node.name)
+        monkeypatch.setattr(agent_runtime, "get_model_provider", lambda: provider)
+    else:
+        catalog = Path(os.environ["PRISM_LIVE_CATALOG"]).resolve(strict=True)
+        monkeypatch.setattr(settings, "local_model_catalog_path", str(catalog))
+        monkeypatch.setattr(settings, "model_provider", "openai_compatible")
+        assert base.startswith("local:") and get_registry().route_for(base)
     monkeypatch.setattr(settings, "execution_model_routes", {})
-    assert base.startswith("local:") and get_registry().route_for(base)
     with SessionLocal() as db:
         ensure_local_directory_tool(db)
         db.commit()
@@ -87,8 +95,71 @@ def bench(tmp_path, client, agent, monkeypatch, request):
         return answer.get("content", "")
 
     yield root, report, stats, execute
+    if request.node.name in {"test_website", "test_design"}:
+        actions.preview(actions.STOP, {}, agent["id"], None)
     (report / "result.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
     print("RESULT", stats["case"], stats["passed"], stats.get("seconds"))
+
+
+class Replay(ModelProvider):
+    """Replace only model I/O. Runtime, workspace, verification and browser remain real."""
+
+    def __init__(self, case):
+        self.case = case
+        self.index = 0
+        self.amounts = []
+
+    async def generate(self, *, model, messages, tools=None):
+        return ModelReply(text=json.dumps({"criteria":["delivery"], "verdict":"pass","covered":[1],"missing":[]}))
+
+    async def stream(self, *, model, messages, tools=None):
+        if messages[0]["content"].endswith("只输出 JSON。"):
+            yield StreamDone(reply=await self.generate(model=model,messages=messages))
+            return
+        self.index += 1
+        name, path, content = self.step(messages)
+        if name:
+            args = {"path":path}
+            if content is not None:
+                args["text"] = content
+            call = ToolCall(id=f"replay_{self.index}", name="local_directory."+name, arguments=args)
+            yield StreamDone(reply=ModelReply(text="",tool_calls=(call,)))
+        else:
+            yield StreamDone(reply=ModelReply(text=content))
+
+    def step(self, messages):
+        i = self.index
+        if self.case=="test_website" and i==1:
+            return "read","reference.txt",None
+        if self.case in {"test_website","test_design"} and i==(2 if self.case=="test_website" else 1):
+            return "create","index.html",SITE
+        if self.case in {"test_readonly","test_fix","test_data","test_ledger"}:
+            paths={"test_readonly":"metrics.txt","test_fix":"price.py","test_data":"sales.csv","test_ledger":"start.json"}
+            if i==1:
+                return "read",paths[self.case],None
+            if i==2 or (self.case=="test_ledger" and i<=19):
+                raw=json.loads(next(m["content"] for m in reversed(messages) if m["role"]=="tool"))
+                text=raw.get("result",raw)["text"]
+                if self.case=="test_readonly":
+                    metrics=dict(line.split("=") for line in text.splitlines())
+                    return None,None,str(int(metrics["target"])-int(metrics["observed"]))
+                if self.case=="test_fix":
+                    return "modify","price.py",text.replace(" + "," - ")
+                if self.case=="test_data":
+                    rows={row["id"]:row for row in csv.DictReader(text.splitlines())}
+                    totals={}
+                    for row in rows.values():
+                        totals[row["region"]]=totals.get(row["region"],0)+int(row["amount"])
+                    return "create","summary.json",json.dumps(totals)
+                row=json.loads(text)
+                self.amounts.append(row["amount"])
+                if row["next"]:
+                    return "read",row["next"],None
+                return "create","ledger.json",json.dumps({"amounts":self.amounts,"count":len(self.amounts),
+                    "total":sum(self.amounts),"balances":[sum(self.amounts[:j+1]) for j in range(len(self.amounts))]})
+            if i==(20 if self.case=="test_ledger" else 3) and self.case!="test_readonly":
+                return "read",{"test_fix":"price.py","test_data":"summary.json","test_ledger":"ledger.json"}[self.case],None
+        return None,None,"12" if self.case=="test_fix" else "Completed"
 
 
 def test_endurance(bench):

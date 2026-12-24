@@ -64,6 +64,7 @@ from app.services.agents.chat_control import WorkCheck, accept_steering, pending
 from app.services.agents.chat_limits import ceiling, private_turn, unavailable
 from app.services.agents.continuation import check_draft, plan_for_run, shrink
 from app.services.agents.delivery_checks import complete_plan, delivery_report, needs_repair, next_check
+from app.services.agents.delivery_plan import accept_delivery, advance_plan, delivery_plan, next_delivery_call
 from app.services.agents.execution_policy import complex_request, select_model
 from app.services.agents.feature_audit import next_flow, repair_arguments
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
@@ -148,6 +149,19 @@ class _ModelPort:
         work = self._ctx.data.setdefault("work_check", WorkCheck())
         messages = guide_task(messages, names, state, work, turn)
         messages = await review_turn(self._db, state, self._ctx, messages, names)
+        delivery = self._ctx.data["delivery"]
+        if "execution_plan" not in delivery and not delivery["restricted"] and not state.run.parent_run_id:
+            delivery["execution_plan"] = delivery_plan(state.user_message.content)
+        execution = delivery.get("execution_plan")
+        if execution and (self._ctx.data.get("steered") or self._ctx.run_id in pending):
+            execution["blocked"] = "steered"
+        if execution and plan.phase != "fallback":
+            call = next_delivery_call(execution, names)
+            if call:
+                planned = ModelReply(text="", tool_calls=(call,))
+                self._ctx.data["app_reply"] = planned
+                yield ModelDone(_to_harness_reply(planned))
+                return
         messages = handoff(self._ctx,state,messages)
         if plan.phase != "fallback" and self._ctx.run_id not in pending:
             scan = explore(self._ctx, names)
@@ -615,6 +629,7 @@ class _Hooks(Hooks):
         ctx.data["work_check"].record(call, outcome)
         if outcome.error_code != "already_applied":
             observe(ctx, call, outcome, self._state.recorder)
+        advance_plan(ctx.data["delivery"].get("execution_plan"), call, outcome, self._state.recorder)
         if (
             outcome.status == "succeeded"
             and isinstance(call.arguments.get("path"), str)
@@ -662,6 +677,8 @@ class _Hooks(Hooks):
             return None
         used = self._runtime._budget_used_tokens(state)
         limit = runtime_config.get_setting("max_tokens_per_run")
+        ctx.data["stop_reason"] = "tokens"
+        snapshot(state, ctx)
         state.recorder.event("run.budget_exhausted", iteration=ctx.turn, used_tokens=used, limit=limit)
         return BudgetInfo(used=used, limit=limit, message=agent_runtime.budget_exhausted_message(limit))
 
@@ -696,6 +713,7 @@ class _Hooks(Hooks):
         `used` / `limit` 原样进事件：只写「被截断了」查不出是「时长」还是
         「工具次数」卡住的，而这两者的调参方向完全相反。
         """
+        ctx.data["stop_reason"] = reason
         self._state.recorder.event(
             "run.limit_reached",
             iteration=ctx.turn,
@@ -748,7 +766,6 @@ class _Hooks(Hooks):
                 failed=[n for n, passed in strategy.items() if not passed],
             )
         work = ctx.data.get("work_check")
-        delivery_report(ctx,self._state,work)
         if work and (
             work.failed_checks or work.open_steps or work.corrected or work.blocked or ctx.data.get("planned")
         ):
@@ -770,6 +787,10 @@ class _Hooks(Hooks):
                 if status != "verified":
                     work.failed_deliveries.add(key)
         checks = ctx.data.get("delivery") or {}
+        reason = accept_delivery(ctx.data, work)
+        if reason:
+            ctx.data["incomplete_reason"] = reason
+        delivery_report(ctx,self._state,work)
         incomplete = checks.get("script") and checks.get("writes") and (
             checks.get("dirty") or checks.get("result") != "passed"
         )
@@ -795,19 +816,38 @@ class _Hooks(Hooks):
                         created_at=draft.created_at,
                     )
                 )
-        self._state.run.checkpoint = None
-        self._state.run.checkpoint_iteration = None
+        budget = reason in {"tokens", "iterations", "tool_calls", "duration"}
+        run = self._state.run
+        if budget and ctx.data.get("safe_snapshot") and run.checkpoint and not private_turn(run) and not run.parent_run_id:
+            first, *rest = run.checkpoint
+            run.checkpoint = [{**first, "_budget_stop": reason,
+                               "_safe_model_boundary": {**first["_safe_model_boundary"],
+                                                        "spent_estimate": self._state.estimated_tokens}}, *rest]
+            run.checkpoint_iteration = result.turns
+        else:
+            run.checkpoint = None
+            run.checkpoint_iteration = None
+        failure = None
+        answer = result.answer
+        if reason:
+            failure = "budget_exhausted" if budget else "delivery_incomplete"
+            if not ctx.data.get("stop_reason"):
+                answer = "交付验收未通过，请查看运行记录中的未完成项。"
+            elif reason == "tokens":
+                answer = agent_runtime.budget_exhausted_message(runtime_config.get_setting("max_tokens_per_run"))
         self._ctx.data["messages"] = finish_run(
             self._db,
             self._state,
-            answer=result.answer,
+            answer=answer,
+            failure=failure,
             iterations=result.turns,
             tool_calls=result.tool_calls + ctx.data.get("prior_calls", 0),
         )
         # 只缓存「本轮无工具调用、回答来自模型」的确定性结果。
         # `_finish` 已经提交；缓存写失败不该影响这次已经成功的运行。
         if (
-            not ctx.data.get("steered")
+            not failure
+            and not ctx.data.get("steered")
             and not ctx.data.get("delivery", {}).get("auto_review")
             and not (getattr(self._state.run,"chat_controls",None) or {}).get("independent_review")
             and not (getattr(self._state.run,"chat_controls",None) or {}).get("project_mode")
@@ -1070,6 +1110,8 @@ class HarnessRun:
             }
         if isinstance(event, RunFinished):
             user_message, assistant_message = self._ctx.data["messages"]
+            if state.run.status == "failed":
+                return {"type": "error", "code": state.run.error_code, "message": state.run.error_message}
             return {
                 "type": "completed",
                 "run_id": state.run_id,
