@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.request_context import headless_run_var, principal_key_id_var, principal_var
 from app.core.security import WRITE_AGENTS, principal_for
 from app.core.tenancy import reset_tenant, set_tenant
+from app.db.result import affected_rows
 from app.db.session import SessionLocal
 from app.evals.alerts import deliver_one, record_alert
 from app.models.entities import ApiKey, EvaluationJob, EvaluationSuite, Run, now_utc
@@ -188,25 +189,36 @@ async def process_job(job_id: str, tenant: str):
 
 async def tick():
     now = now_utc()
+    cutoff = now - timedelta(minutes=20)
+    # Idle polling must not take SQLite's writer lock. Claim each stale
+    # job conditionally so a concurrent heartbeat/completion wins the race.
     with SessionLocal() as db:
         stale = db.execute(
-            update(EvaluationJob)
-            .where(
-                EvaluationJob.status == "running",
-                EvaluationJob.updated_at < now - timedelta(minutes=20),
-            )
-            .values(status="failed")
-            .returning(EvaluationJob.id, EvaluationJob.tenant_id)
+            select(EvaluationJob.id, EvaluationJob.tenant_id)
+            .where(EvaluationJob.status == "running", EvaluationJob.updated_at < cutoff)
+            .limit(50)
             .execution_options(include_all_tenants=True)
         ).all()
-        for job_id, tenant in stale:
-            token = set_tenant(tenant)
-            try:
+    for job_id, tenant in stale:
+        token = set_tenant(tenant)
+        try:
+            with SessionLocal() as db:
+                changed = db.execute(
+                    update(EvaluationJob)
+                    .where(
+                        EvaluationJob.id == job_id,
+                        EvaluationJob.tenant_id == tenant,
+                        EvaluationJob.status == "running",
+                        EvaluationJob.updated_at < cutoff,
+                    )
+                    .values(status="failed")
+                )
+                if not affected_rows(changed):
+                    continue
                 record_alert(db, db.get(EvaluationJob, job_id), timeout=True)
-                db.flush()
-            finally:
-                reset_tenant(token)
-        db.commit()
+                db.commit()
+        finally:
+            reset_tenant(token)
     try:
         await deliver_one()
     except Exception:

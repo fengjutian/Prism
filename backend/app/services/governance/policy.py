@@ -31,6 +31,7 @@ DENY = "deny"
 ANY_TOOL = "*"
 # These browser actions use a managed profile and artifact storage. They
 # still require explicit policy authorization, like other browser tools.
+PREVIEW_CHECKS = {"workspace.preview.start", "workspace.smoke_test", "workspace.compare_layout"}
 DIRECTORY_RESTRICTED_BUILTINS = (
     DEFAULT_ALLOWED_TOOLS
     | TREE_TOOL_NAMES
@@ -131,7 +132,7 @@ class PolicyEngine:
                 and (not is_write or (agent.local_directory_access == "edit" and not tool.read_only))
             ):
                 decision = self.evaluate(agent_id=agent_id, tool_name=tool.name)
-                if decision.rule_id is not None or tool.name == "workspace.run_script":
+                if decision.rule_id is not None or tool.name == "workspace.run_script" or tool.name in PREVIEW_CHECKS:
                     return decision
                 return PolicyDecision(allowed=True, reason="Agent 本地目录权限已授权", effect=ALLOW)
             return PolicyDecision(
@@ -188,6 +189,8 @@ class PolicyEngine:
         """
         if tool.execution_type == "builtin" and tool.name=="workspace.run_script":
             return not tool.read_only and offline_executor_available()
+        if tool.execution_type == "builtin" and tool.name in PREVIEW_CHECKS:
+            return bool(settings.browser_enabled)
         if tool.execution_type == "builtin" and tool.name in DIRECTORY_RESTRICTED_BUILTINS:
             return True
         config = getattr(tool, "config", None) or {}
