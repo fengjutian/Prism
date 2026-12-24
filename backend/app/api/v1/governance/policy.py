@@ -6,8 +6,10 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,13 +19,72 @@ from app.api.helpers import count_rows, get_or_404
 from app.api.pagination import PageParams
 from app.core.security import READ, WRITE_POLICY, Principal
 from app.db.session import get_db
-from app.models.entities import Agent, AgentToolConfig, PolicyRule
+from app.models.entities import Agent, AgentToolConfig, PolicyRule, ToolDefinition
 from app.schemas.dto import Page, PolicyRuleCreate, PolicyRuleRead, as_read
 from app.services.audit.service import AuditService
+from app.services.governance.policy import PolicyEngine
 from app.services.tooling.core.validation import assert_approval_flow
 from app.services.tooling.workspace import shell
 
 router = APIRouter()
+
+PANEL_RULE = "prism:tool-access"
+
+
+class ToolAccessChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tools: list[str] = Field(min_length=1, max_length=500)
+    effect: Literal["allow", "deny"]
+
+
+@router.put("/agents/{agent_id}/tool-access", responses=CONFLICT_ERRORS)
+def change_tool_access(
+    agent_id: str,
+    payload: ToolAccessChange,
+    principal: Principal = Depends(require_permission(WRITE_POLICY)),
+    db: Session = Depends(get_db),
+) -> list[str]:
+    """Only replace rules owned by the authorization panel. Preserve independent policies."""
+    get_or_404(db, Agent, agent_id, "Agent")
+    names = set(payload.tools) - {"*"}
+    tools = db.scalars(
+        select(ToolDefinition).where(ToolDefinition.enabled.is_(True), ToolDefinition.name.in_(names))
+    ).all()
+    rules = db.scalars(
+        select(PolicyRule)
+        .filter_by(agent_id=agent_id, note=PANEL_RULE, priority=100, enabled=True, approval_flow_id=None)
+        .where(PolicyRule.tool_name.in_(names))
+    ).all()
+    engine = PolicyEngine(db)
+    changed = []
+    for tool in tools:
+        current = engine.evaluate_tool(agent_id=agent_id, tool=tool)
+        if current.allowed == (payload.effect == "allow"):
+            continue
+        if current.effect == "deny" and current.rule_id is None:
+            continue
+        owned = [rule for rule in rules if rule.tool_name == tool.name]
+        if any(rule.effect == payload.effect for rule in owned):
+            continue
+        for rule in owned:
+            rule.enabled = False
+        db.add(
+            PolicyRule(
+                agent_id=agent_id, tool_name=tool.name, priority=100, effect=payload.effect, note=PANEL_RULE
+            )
+        )
+        changed.append(tool.name)
+    if changed:
+        AuditService(db).record(
+            action="policy.batch",
+            actor=principal_actor(principal),
+            resource=f"agent:{agent_id}",
+            decision=payload.effect,
+            reason="批量更新工具授权",
+            detail={"agent_id": agent_id, "tools": changed, "effect": payload.effect},
+        )
+        db.commit()
+    return changed
 
 
 class ShellSettings(BaseModel):

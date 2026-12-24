@@ -8,6 +8,8 @@ import json
 import os
 import re
 import stat
+import subprocess
+from contextlib import suppress
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -189,7 +191,9 @@ async def _command(spec: dict) -> dict:
     if cwd.resolve(strict=True) != cwd or executable.resolve(strict=True) != executable:
         raise denied()
     env = {key: os.environ[key] for key in ("SystemRoot", "WINDIR", "TEMP", "TMP", "LANG") if key in os.environ}
-    env["PATH"] = os.pathsep.join([str(executable.parent), os.defpath])
+    # Windows' default search path includes the current directory.
+    system_path = str(Path(env["SystemRoot"]) / "System32") if os.name == "nt" else os.defpath
+    env["PATH"] = os.pathsep.join([str(executable.parent), system_path])
     proc = await asyncio.create_subprocess_exec(
         *spec["argv"],
         cwd=cwd,
@@ -197,6 +201,7 @@ async def _command(spec: dict) -> dict:
         stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.STDOUT,
+        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
     )
     output = bytearray()
     try:
@@ -208,8 +213,10 @@ async def _command(spec: dict) -> dict:
             code = await proc.wait()
     finally:
         if proc.returncode is None:
-            proc.kill()
-            await proc.wait()
+            with suppress(ProcessLookupError):
+                proc.kill()
+            # Never wait indefinitely on pipes held open by a child of the preset.
+            await asyncio.wait_for(proc.wait(), timeout=2)
     if code:
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, f"预设操作执行失败，退出码 {code}", status_code=502)
     return {"exit_code": code, "output": output.decode(errors="replace")}

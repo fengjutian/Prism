@@ -1,4 +1,5 @@
 {
+  "批量更新工具授权": "Updated tool permissions in bulk",
   "此工具需要管理员在 PRISM_TOOL_SCOPES 中配置当前 Agent 的操作范围，并逐次审批。请检查授权和操作版本。": "Configure this agent's allowed operations in PRISM_TOOL_SCOPES and approve each call. Check the grant and operation version.",
   "预设操作执行失败，退出码 {code}": "Configured operation failed with exit code {code}",
   "预设操作失败，请检查目标、权限和执行时限。": "Configured operation failed. Check the target, permissions and timeout.",
