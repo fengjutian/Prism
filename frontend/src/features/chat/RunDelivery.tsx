@@ -1,4 +1,4 @@
-import {Button, Disclosure, DisclosureSummary, downloadText, Popconfirm} from "@prism/ui";
+import {Button, Disclosure, DisclosureSummary, downloadText, Popconfirm, Progress} from "@prism/ui";
 import {splitDiff} from "./splitDiff";
 import {useEffect, useState} from "react";
 import {request} from "../../api";
@@ -30,6 +30,7 @@ const reasons: Record<string, string> = {
   scope_drift: "写入可能偏离用户限制",
   project_check: "项目检查未通过",
   missing_test_evidence: "缺少测试证据",
+  missing_replica_evidence: "网站交付证据不完整，请核对文件写入、页面运行和视觉对比记录",
   criteria_gap: "验收标准未全部满足",
   review_gap: "独立复核存在未完成项",
   tool_failure: "工具失败待核实",
@@ -40,6 +41,25 @@ const reasons: Record<string, string> = {
   validation: "检查失败，请核对参数及退出码",
   unknown: "检查工具返回值及运行轨迹",
 };
+function supplementLabel(event: RunEvent) {
+  const p = event.payload;
+  if (event.type === "task.supplement_stopped") {
+    const reason =
+      p.reason === "limit"
+        ? "已达到次数上限"
+        : p.reason === "no_progress"
+          ? "未完成项没有减少"
+          : "请查看执行轨迹";
+    return (
+      "已停止自动补跑 · " +
+      reason +
+      (typeof p.remaining === "number" ? " · 当时剩余 " + p.remaining + " 项" : "")
+    );
+  }
+  const title = typeof p.attempt === "number" ? "第 " + p.attempt + " 次自动补跑" : "补充步骤";
+  return title + " · " + (Array.isArray(p.steps) && p.steps.length ? p.steps.join("、") : "复查遗漏");
+}
+
 export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocation[]) {
   const latest = (kind: string) => events.filter((e) => e.type === kind).at(-1)?.payload;
   const final = latest("task.delivery");
@@ -194,7 +214,8 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
               : ""),
         ];
       case "task.supplement":
-        return ["#" + e.seq + " 补充步骤 · " + (Array.isArray(p.steps) ? p.steps.join("、") : "复查遗漏")];
+      case "task.supplement_stopped":
+        return ["#" + e.seq + " " + supplementLabel(e)];
       case "task.drift":
         return [
           "#" +
@@ -269,11 +290,18 @@ export function RunDelivery({
     }
   }
   const summary = deliverySummary(run, events, calls);
+  const goal = events.filter((e) => e.type === "task.goal_changed").at(-1);
   const lastPlan = calls
     .filter((c) => c.tool_name === "write_todos" && c.status === "succeeded")
+    .filter((c) => !goal || Date.parse(c.started_at) >= Date.parse(goal.created_at))
     .sort((a, b) => b.started_at.localeCompare(a.started_at))[0];
   const todos = (lastPlan?.result as {todos?: unknown})?.todos;
   const steps = Array.isArray(todos) ? todos.filter((s) => typeof s?.content === "string") : [];
+  const completed = steps.filter((s) => s.status === "completed").length;
+  const current = steps.find((s) => s.status === "in_progress");
+  const recent = events
+    .filter((e) => ["task.supplement", "task.supplement_stopped", "task.goal_changed"].includes(e.type))
+    .at(-1);
   const handover = [
     "# 工作交接",
     run.id + " · " + run.status,
@@ -317,6 +345,35 @@ export function RunDelivery({
   return (
     <section className="chat-tools-row">
       <strong>{summary[0]}</strong>
+      {steps.length > 0 && (
+        <div>
+          <small>
+            {truncated ? "已载入的待办" : "待办进度"} · 已完成 {completed}/{steps.length}
+          </small>
+          <Progress size="small" percent={(completed * 100) / steps.length} showInfo={false} />
+          {current && run.status === "running" && <p>正在处理 · {current.content}</p>}
+          <Disclosure>
+            <DisclosureSummary>查看待办（剩余 {steps.length - completed} 项）</DisclosureSummary>
+            {steps.map((step, i) => (
+              <p
+                key={
+                  step.id ??
+                  `${step.content}-${steps.slice(0, i).filter((s) => s.content === step.content).length}`
+                }
+              >
+                {step.status === "completed" ? "已完成" : step.status === "in_progress" ? "已开始" : "待处理"}{" "}
+                · {step.content}
+              </p>
+            ))}
+          </Disclosure>
+        </div>
+      )}
+      {recent && recent.type !== "task.goal_changed" && (
+        <small role="status">
+          {truncated ? "部分记录 · " : ""}
+          {supplementLabel(recent)}
+        </small>
+      )}
       <div className="run-resources">
         {metrics.map((m) => (
           <small key={m}>{m}</small>

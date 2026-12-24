@@ -215,38 +215,51 @@ function Timeline({run, en}: {run: Run; en: boolean}) {
   const [loading, setLoading] = useState(true);
   const [truncated, setTruncated] = useState(false);
   const [revision, refresh] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Manual refresh and status transitions invalidate the event snapshot.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Manual refresh resets the event snapshot.
   useEffect(() => {
     let valid = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let snapshot: RunEvent[] = [];
+    let total = 0;
     setLoading(true);
     setError("");
     play(false);
-    void (async () => {
+    async function update() {
       try {
-        const list: RunEvent[] = [];
-        let total = 0;
-        do {
+        const list = [...snapshot];
+        while (list.length < 2000) {
           const page = await api.runEvents(run.id, {offset: list.length, limit: 200});
           if (!valid) return;
           total = page.total;
           list.push(...page.items);
-          if (!page.items.length) break;
-        } while (list.length < total && list.length < 2000);
-        setEvents(list);
-        seek(Math.max(0, list.length - 1));
+          if (!page.items.length || list.length >= total) break;
+        }
         const page = await api.toolInvocations({run_id: run.id, limit: 200});
         if (valid) {
+          if (!snapshot.length) seek(Math.max(0, list.length - 1));
+          snapshot = list;
+          setEvents(list);
+          setError("");
           setCalls([...page.items].sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at)));
-          setTruncated(list.length < total || page.total > page.items.length);
+          setTruncated(
+            list.length < total ||
+              (list.length >= 2000 && run.status === "running") ||
+              page.total > page.items.length,
+          );
         }
       } catch (e) {
         if (valid) setError(String(e));
       } finally {
-        if (valid) setLoading(false);
+        if (valid) {
+          setLoading(false);
+          if (run.status === "running") timer = setTimeout(update, 5000);
+        }
       }
-    })();
+    }
+    void update();
     return () => {
       valid = false;
+      clearTimeout(timer);
     };
   }, [run.id, run.status, revision]);
   useEffect(() => {
