@@ -29,6 +29,7 @@ import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {lazy, Suspense} from "react";
 import "./workflowActions.css";
+import {WorkflowDiagram} from "./WorkflowDiagram";
 
 const WorkflowJsonEditor = lazy(() => import("./WorkflowJsonEditor"));
 const WorkflowCanvas = lazy(() => import("./WorkflowCanvas"));
@@ -699,7 +700,7 @@ export function WorkflowsPanel({
                         icon={<Workflow size={15} aria-hidden="true" />}
                         onClick={() => setShowDiagram(true)}
                       >
-                        {t("流程图源码")}
+                        {t("流程图")}
                       </Button>
                     )}
                   </div>
@@ -730,12 +731,12 @@ export function WorkflowsPanel({
 
       <Modal
         open={showDiagram}
-        title={t("流程图源码")}
-        width="min(720px, 94vw)"
+        title={t("流程图")}
+        width="min(880px, 94vw)"
         footer={null}
         onCancel={() => setShowDiagram(false)}
       >
-        <pre className="workflow-diagram">{mermaid}</pre>
+        {showDiagram && <WorkflowDiagram key={mermaid} source={mermaid} />}
       </Modal>
       <Modal
         open={runDraft !== null && !!current}

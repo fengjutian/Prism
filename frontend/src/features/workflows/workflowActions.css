@@ -1,3 +1,25 @@
+.workflow-diagram-tabs .workflow-preview,
+.workflow-diagram-tabs .workflow-diagram {
+  height: min(54vh, 540px);
+  max-height: none;
+  overflow: auto;
+  margin: 12px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.workflow-diagram-tabs .workflow-preview {
+  display: grid;
+  place-items: safe center;
+  background: var(--subtle);
+}
+
+.workflow-preview img {
+  display: block;
+  max-width: none;
+  border-radius: 8px;
+}
+
 .workflow-history {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

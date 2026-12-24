@@ -15,7 +15,9 @@ vi.mock("../../api", () => ({
         updated_at: "2026-01-01T00:00:00Z",
       })),
     }),
-    workflowDiagram: async () => ({mermaid: "flowchart TD"}),
+    workflowDiagram: async () => ({
+      mermaid: 'flowchart TD\n n_a(["Review\n{{draft.text}}"])\n n_b("Done")\n n_a --> n_b',
+    }),
     workflowExecutions: async () => ({items: []}),
     workflowExecution: async () => ({id: "exec", status: "succeeded", step: 1, nodes: []}),
     runWorkflow,
@@ -54,7 +56,19 @@ it("opens a run dialog for the clicked definition and only submits confirmed JSO
     expect(panel?.querySelector("textarea")).toBeNull();
     expect(panel?.textContent).not.toContain("flowchart TD");
     await click(".workflow-history-toolbar .ui-button");
-    expect(document.querySelector('[role="dialog"] pre')?.textContent).toBe("flowchart TD");
+    const diagram = document.querySelector('[role="dialog"]')!;
+    const visible = () => diagram.querySelector('[role="tabpanel"]:not([hidden])');
+    expect(visible()?.querySelector("pre")).toBeNull();
+    await click("#tab-workflow-source");
+    expect(visible()?.querySelector("pre")?.textContent).toContain("Review\n{{draft.text}}");
+    await click("#tab-workflow-preview");
+    await act(async () => {
+      await import("beautiful-mermaid");
+    });
+    const svg = decodeURIComponent(visible()?.querySelector("img")?.src ?? "");
+    expect(svg).toContain("<svg");
+    expect(svg).toContain("{{draft.text}}");
+    expect(svg).not.toContain("@import");
     await click(".ui-modal-close");
     await act(async () => tabs[0].click());
     await click(".workflow-run");
