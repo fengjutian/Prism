@@ -159,10 +159,12 @@ def _apply_memory_context(
     conversation: Conversation,
     agent: Agent,
     user_content: str,
-) -> tuple[str, int, str | None]:
+) -> tuple[str, int, str | None, dict[str, int | bool | str]]:
     """Retrieve relevant memories and preserve their sensitivity for the run."""
-    if private_turn(conversation) or not settings.memory_enabled:
-        return "", 0, None
+    if private_turn(conversation):
+        return "", 0, None, {"status": "private"}
+    if not settings.memory_enabled:
+        return "", 0, None, {"status": "disabled"}
 
     memory_block = retrieve_block(
         db,
@@ -170,15 +172,19 @@ def _apply_memory_context(
         agent_id=agent.id,
         limit=runtime_config.get_setting("memory_inject_limit"),
     )
+    trace = dict(memory_block.trace or {})
     if not memory_block.text:
-        return "", 0, memory_block.sensitivity
+        trace.setdefault("status", "empty")
+        return "", 0, memory_block.sensitivity, trace
 
     checked = guardrails.check_surface(db, memory_block.text, "memory", level=memory_block.sensitivity)
     if checked.blocked:
-        return "", 0, memory_block.sensitivity
+        return "", 0, memory_block.sensitivity, {**trace, "status": "blocked"}
     memory_chars = len(checked.text)
     log_event(logger, "memory retrieved", conversation_id=conversation.id, memory_chars=memory_chars)
-    return checked.text, memory_chars, memory_block.sensitivity
+    return checked.text, memory_chars, memory_block.sensitivity, {
+        **trace, "status": "accepted" if memory_chars else "filtered",
+    }
 
 
 def _apply_knowledge_context(
@@ -392,7 +398,7 @@ async def prepare_run(
             # Child conversations have no team_id, but their prompt is private too.
             team_chars += len(system_prompt) - original_length
 
-    memory_text, memory_chars, memory_level = _apply_memory_context(
+    memory_text, memory_chars, memory_level, memory_trace = _apply_memory_context(
         db, conversation, agent, user_content
     )
 
@@ -458,6 +464,8 @@ async def prepare_run(
     )
     for source in ("knowledge", "memory", "summary"):
         context_parts[source] = context.background_sizes.get(source, 0)
+    if memory_trace["status"] == "accepted":
+        memory_trace["status"] = "included" if context_parts["memory"] else "budget"
     cache_prompt = context.messages[0].content
     if context.background_sizes:
         cache_prompt += "\n\n" + context.messages[1].content
@@ -540,6 +548,7 @@ async def prepare_run(
         mode=resolved_mode,
         release_id=effective.release_id,
         team_id=team_id,
+        memory_trace=memory_trace,
         context=run_context_breakdown(state).to_dict(),
     )
     return state

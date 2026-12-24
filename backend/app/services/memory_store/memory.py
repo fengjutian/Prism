@@ -78,6 +78,7 @@ class MemoryBlock:
 
     text: str
     sensitivity: str = "L1"
+    trace: dict[str, int | bool | str] | None = None
 
 
 def _manual_text(policy: dict[str, Any]) -> str:
@@ -97,17 +98,22 @@ def retrieve_block(
         policy: dict[str, Any] = (agent.memory_policy or {}) if agent else {}
         tenant_id = agent.tenant_id if agent else ""
         if not tenant_id:
-            return MemoryBlock(text="")
+            return MemoryBlock(text="", trace={"status": "unavailable"})
         store = LibraryStore(db, tenant_id)
         excluded = set(policy.get("suppressed_ids") or [])
         if agent_id:
             excluded.update(item.id for item in store.review_candidates(agent_id, policy))
-        items = [
-            item
-            for item in store.recall(query, agent_id=agent_id, limit=limit + len(excluded))
-            if item.id not in excluded
-        ][:limit]
+        candidates = store.recall(query, agent_id=agent_id, limit=limit + len(excluded))
+        eligible = [item for item in candidates if item.id not in excluded]
+        items = eligible[:limit]
         manual = _manual_text(policy)
+        trace = {
+            "candidates": len(candidates),
+            "excluded": len(candidates) - len(eligible),
+            "limited": len(eligible) - len(items),
+            "selected": len(items),
+            "manual": bool(manual),
+        }
         recalled = format_memory_block(items)
         level = sensitivity.max_level(
             sensitivity.default_level() if manual else None,
@@ -117,11 +123,12 @@ def retrieve_block(
             return MemoryBlock(
                 text=f"[User-maintained memory takes precedence over recalled memories]\n{manual}\n\n{recalled}",
                 sensitivity=level,
+                trace=trace,
             )
-        return MemoryBlock(text=recalled, sensitivity=level)
+        return MemoryBlock(text=recalled, sensitivity=level, trace=trace)
     except Exception:
         logger.warning("memory retrieval failed", exc_info=True)
-        return MemoryBlock(text="")
+        return MemoryBlock(text="", trace={"status": "error"})
 
 
 async def distill_conversation(
