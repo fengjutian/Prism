@@ -1062,16 +1062,24 @@
   position: relative;
   min-width: 0;
 }
-.ui-table-scroll {
-  overflow-x: auto;
+.ui-table-scroll,
+.ctl-table-scroll {
+  box-sizing: border-box;
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
 }
-.ui-table {
+.ui-table,
+.ctl-table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 14px;
 }
-.ui-table thead th {
+.ui-table thead th,
+.ctl-table thead th {
   padding: 13px 14px;
   text-align: left;
   font-size: 13px;
@@ -1082,30 +1090,33 @@
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
-.ui-table tbody td {
+.ui-table tbody td,
+.ctl-table tbody td {
   padding: 13px 14px;
   border-bottom: 1px solid var(--line);
   color: var(--ink);
   vertical-align: middle;
 }
-.ui-table > tbody:last-of-type > tr:last-child td {
-  border-bottom: 0;
+.ui-table-small thead th,
+.ctl-table thead th {
+  padding: 11px 12px;
 }
-.ui-table tbody tr:hover td {
-  background: var(--subtle);
+.ui-table-small tbody td,
+.ctl-table tbody td {
+  padding: 10px 12px;
 }
-.ui-table-empty-row td {
+.ui-table .ui-table-empty-row > td {
   padding: 0 !important;
   border-bottom: 0 !important;
 }
 .ui-table-empty-row:hover td {
   background: transparent !important;
 }
-.ui-table-small thead th {
-  padding: 11px 12px;
+:is(.ui-table, .ctl-table) > tbody > tr:hover > td {
+  background: var(--subtle);
 }
-.ui-table-small tbody td {
-  padding: 10px 12px;
+:is(.ui-table, .ctl-table) > tbody:last-of-type > tr:last-child > td {
+  border-bottom: 0;
 }
 .ui-cell-ellipsis {
   display: block;
@@ -2216,25 +2227,9 @@
   background: var(--surface);
   color: var(--ink);
 }
-.ctl-table-scroll {
-  overflow: auto;
-}
 .ctl-table {
-  width: 100%;
   min-width: 580px;
-  border-collapse: collapse;
   text-align: start;
-}
-.ctl-table th,
-.ctl-table td {
-  padding: 12px;
-  text-align: start;
-  border-bottom: 1px solid var(--line);
-}
-.ctl-table th {
-  background: var(--subtle);
-  color: var(--muted);
-  font-size: 13px;
 }
 .ctl-table td[colspan] {
   text-align: center;

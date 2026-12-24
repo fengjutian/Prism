@@ -234,10 +234,6 @@
   background: var(--surface);
   color: var(--accent);
 }
-.knowledge-document-table .ui-table-scroll {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
 .knowledge-documents-empty.ui-empty {
   padding: 22px 12px;
   gap: 6px;

@@ -125,3 +125,64 @@
 .obs-pair .obs-head:last-child {
   border-bottom: 0;
 }
+
+.observability-page .run-comparison {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--subtle) 65%, var(--surface));
+  container-type: inline-size;
+}
+.observability-page .run-comparison > .ui-disclosure-summary {
+  font-size: 14px;
+  color: var(--ink);
+}
+.observability-page .run-comparison > small {
+  display: block;
+  line-height: 1.5;
+}
+.observability-page .run-comparison-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  margin-top: 12px;
+}
+.observability-page .run-comparison-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.observability-page .run-comparison-field small {
+  color: var(--ink);
+  font-weight: 600;
+}
+.observability-page .run-comparison-controls .chat-tools-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.observability-page .run-comparison-controls .ui-button:first-child {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.observability-page .run-comparison-controls .ui-button:first-child:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.observability-page .run-comparison-controls ~ * {
+  margin-top: 12px;
+}
+@container (max-width: 780px) {
+  .observability-page .run-comparison-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .observability-page .run-comparison-controls .chat-tools-nav {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 480px) {
+  .observability-page .run-comparison-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

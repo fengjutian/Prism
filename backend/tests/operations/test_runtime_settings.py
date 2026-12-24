@@ -105,8 +105,13 @@ def _items(body: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def test_disabled_by_default_keeps_settings_reads_unchanged(client):
+def test_disabled_by_default_keeps_settings_reads_unchanged(client, monkeypatch):
     """开关默认关：读到的就是 `Settings` 的值，一个字节都不多。"""
+    # 产品默认是关的——这是模型字段的默认值，与部署无关。
+    assert Settings.model_fields["runtime_settings_enabled"].default is False
+    # 行为断言必须显式钉住状态：部署方的 `.env` 开着这个开关时，
+    # 「默认关闭」那条路根本走不到，本地与 CI 会得出不同结论。
+    monkeypatch.setattr(settings, "runtime_settings_enabled", False)
     assert not settings.runtime_settings_enabled
     for key in runtime_config.WHITELIST:
         # 值与直接读 `Settings` 完全一致（不查库、不解密、不进缓存）
@@ -115,8 +120,9 @@ def test_disabled_by_default_keeps_settings_reads_unchanged(client):
         assert runtime_config.resolve(key).source == expected
 
 
-def test_disabled_endpoints_do_not_exist(client):
+def test_disabled_endpoints_do_not_exist(client, monkeypatch):
     """功能没开就当没有这个接口（404），不是 5xx。"""
+    monkeypatch.setattr(settings, "runtime_settings_enabled", False)
     assert client.get("/api/v1/runtime-settings").status_code == 404
     assert client.get("/api/v1/runtime-settings/effective").status_code == 404
     response = client.put("/api/v1/runtime-settings/context_max_chars", json={"value": 1})
@@ -412,8 +418,9 @@ def test_reader_can_list(client, runtime_settings_enabled):
 # ---------------------------------------------------------------------------
 
 
-def test_settings_proxy_is_transparent_when_disabled():
+def test_settings_proxy_is_transparent_when_disabled(monkeypatch):
     """开关默认关：`settings.X` 与 `settings.raw.X` 完全一致。"""
+    monkeypatch.setattr(settings, "runtime_settings_enabled", False)
     assert not settings.runtime_settings_enabled
     for key in runtime_config.WHITELIST:
         assert getattr(settings, key) == getattr(settings.raw, key)

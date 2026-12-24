@@ -127,18 +127,7 @@
   font-weight: 650;
   line-height: 1.5;
 }
-.usage-breakdown .ui-table-wrap {
-  border: 1px solid var(--line);
-  border-radius: 0;
-  overflow: hidden;
-}
-.usage-breakdown .ui-table th {
-  color: var(--muted);
-  font-weight: 550;
-  white-space: nowrap;
-}
 .usage-breakdown .ui-table td {
-  padding-block: 16px;
   font-variant-numeric: tabular-nums;
 }
 .usage-breakdown .ui-table tbody tr:hover {

@@ -84,8 +84,6 @@
 
 .model-capabilities-table .ctl-table-scroll {
   max-width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 8px;
 }
 
 .model-capabilities-table .ctl-table th {

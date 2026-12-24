@@ -8,6 +8,11 @@
 3. **默认关闭 ≠ 故障**：`BROWSER_ENABLED=false` 是产品决定，报 `disabled`；
 4. **四态不糊成布尔**：`available` / `degraded` / `disabled` / `unknown` 分开；
 5. **只读**：不写库、不发外部请求。
+
+**补丁要打在 `degradations` 模块上**：探测函数在模块级绑定了
+`multipart_available` / `docx_available` / `browser_enabled` /
+`git_available` / `get_ocr_provider`，打在被导入的源模块上不会生效——
+那样测的就不是「缺依赖」，而是「这台机器装没装」。
 """
 
 from __future__ import annotations
@@ -15,7 +20,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from app.core.config import settings
-from app.services.knowledge_base import ocr as ocr_module
 from app.services.operations import degradations
 
 
@@ -59,7 +63,7 @@ def test_every_capability_documents_a_fix_and_a_location():
 
 
 def test_missing_multipart_is_degraded_not_an_error(client, monkeypatch):
-    monkeypatch.setattr("app.api.uploads.multipart_available", lambda: False)
+    monkeypatch.setattr(degradations, "multipart_available", lambda: False)
 
     response = client.get("/api/v1/operations/degradations")
     assert response.status_code == 200, response.text
@@ -91,14 +95,14 @@ def test_configured_secrets_key_is_available(client, monkeypatch):
 
 
 def test_browser_disabled_by_config_is_not_a_fault(client, monkeypatch):
-    monkeypatch.setattr("app.services.browser.profiles.browser_enabled", lambda: False)
+    monkeypatch.setattr(degradations, "browser_enabled", lambda: False)
 
     item = _by_id(client.get("/api/v1/operations/degradations").json())["tools.browser"]
     assert item["status"] == "disabled"
 
 
 def test_browser_enabled_without_package_is_degraded(client, monkeypatch):
-    monkeypatch.setattr("app.services.browser.profiles.browser_enabled", lambda: True)
+    monkeypatch.setattr(degradations, "browser_enabled", lambda: True)
     monkeypatch.setattr(degradations, "_module_available", lambda name: False)
 
     item = _by_id(client.get("/api/v1/operations/degradations").json())["tools.browser"]
@@ -161,7 +165,7 @@ def test_new_deployment_capabilities_are_registered():
 
 
 def test_missing_python_docx_degrades_doc_preview(client, monkeypatch):
-    monkeypatch.setattr("app.services.artifacts.doc_edit.docx_available", lambda: False)
+    monkeypatch.setattr(degradations, "docx_available", lambda: False)
 
     item = _by_id(client.get("/api/v1/operations/degradations").json())["artifact.doc_preview"]
     assert item["status"] == "degraded"
@@ -193,7 +197,7 @@ def test_pytesseract_without_pdf_renderer_is_degraded(client, monkeypatch):
     class _FakeProvider:
         name = "pytesseract"
 
-    monkeypatch.setattr(ocr_module, "get_ocr_provider", lambda: _FakeProvider())
+    monkeypatch.setattr(degradations, "get_ocr_provider", lambda: _FakeProvider())
     monkeypatch.setattr(degradations, "shutil", SimpleNamespace(which=lambda _: "/usr/bin/tesseract"))
     monkeypatch.setattr(degradations, "_module_available", lambda name: name != "pypdfium2")
 
@@ -278,7 +282,7 @@ def test_otlp_without_exporter_package_is_degraded(client, monkeypatch):
 
 
 def test_missing_git_degrades_repository_tools(client, monkeypatch):
-    monkeypatch.setattr("app.services.git.repo.git_available", lambda: False)
+    monkeypatch.setattr(degradations, "git_available", lambda: False)
 
     item = _by_id(client.get("/api/v1/operations/degradations").json())["tools.git"]
     assert item["status"] == "degraded"
@@ -292,7 +296,7 @@ def test_pytesseract_without_tesseract_binary_is_degraded(client, monkeypatch):
     class _FakeProvider:
         name = "pytesseract"
 
-    monkeypatch.setattr(ocr_module, "get_ocr_provider", lambda: _FakeProvider())
+    monkeypatch.setattr(degradations, "get_ocr_provider", lambda: _FakeProvider())
     monkeypatch.setattr(degradations, "shutil", SimpleNamespace(which=lambda _: None))
 
     item = _by_id(client.get("/api/v1/operations/degradations").json())["knowledge.ocr"]

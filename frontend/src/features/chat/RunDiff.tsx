@@ -161,45 +161,47 @@ export function RunDiff({items, en}: {items: Run[]; en: boolean}) {
       ].join(" · "),
     }));
   return (
-    <Disclosure>
+    <Disclosure className="run-comparison">
       <DisclosureSummary>{t("运行对比")} · Run Diff</DisclosureSummary>
       <small>{t("选择已结束的运行，可跨页选择。差值为 B 减 A。")}</small>
-      {[a, b].map((choice, i) => {
-        const label = i === 0 ? t("基准 A") : t("对比 B");
-        const options = choices.filter((c) => c.value !== (i === 0 ? b : a)?.value);
-        if (choice && !options.some((c) => c.value === choice.value)) options.unshift(choice);
-        return (
-          <div key={label}>
-            <small>{label}</small>
-            <Select
-              aria-label={label}
-              style={{width: "100%"}}
-              options={options}
-              value={choice?.value}
-              placeholder={label}
-              onChange={(value) => {
-                (i === 0 ? setA : setB)(options.find((c) => c.value === value));
-                refresh(0);
-              }}
-            />
-          </div>
-        );
-      })}
-      <div className="chat-tools-nav">
-        <Button size="small" disabled={!a || !b} onClick={() => refresh((n) => n + 1)}>
-          {t("开始对比")}
-        </Button>
-        <Button
-          size="small"
-          disabled={!a && !b}
-          onClick={() => {
-            setA(b);
-            setB(a);
-            refresh(0);
-          }}
-        >
-          {t("交换 A/B")}
-        </Button>
+      <div className="run-comparison-controls">
+        {[a, b].map((choice, i) => {
+          const label = i === 0 ? t("基准 A") : t("对比 B");
+          const options = choices.filter((c) => c.value !== (i === 0 ? b : a)?.value);
+          if (choice && !options.some((c) => c.value === choice.value)) options.unshift(choice);
+          return (
+            <div className="run-comparison-field" key={label}>
+              <small>{label}</small>
+              <Select
+                aria-label={label}
+                style={{width: "100%"}}
+                options={options}
+                value={choice?.value}
+                placeholder={t("选择一条运行")}
+                onChange={(value) => {
+                  (i === 0 ? setA : setB)(options.find((c) => c.value === value));
+                  refresh(0);
+                }}
+              />
+            </div>
+          );
+        })}
+        <div className="chat-tools-nav">
+          <Button size="small" disabled={!a || !b} onClick={() => refresh((n) => n + 1)}>
+            {t("开始对比")}
+          </Button>
+          <Button
+            size="small"
+            disabled={!a && !b}
+            onClick={() => {
+              setA(b);
+              setB(a);
+              refresh(0);
+            }}
+          >
+            {t("交换 A/B")}
+          </Button>
+        </div>
       </div>
       {revision > 0 && a && b && <Comparison key={revision} a={a.value} b={b.value} en={en} />}
     </Disclosure>

@@ -161,11 +161,6 @@
   padding-block-start: 16px;
 }
 
-.model-provider-table-panel .ctl-table-scroll {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
 .default-model-panel .knowledge-list-toolbar .ui-input-wrap {
   flex: 1 1 240px;
   min-width: 0;

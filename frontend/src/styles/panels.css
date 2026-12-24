@@ -1400,10 +1400,6 @@ button.artifact-thumb:hover {
   opacity: 0.72;
   font-variant-numeric: tabular-nums;
 }
-.agents-page .ui-table thead th {
-  font-weight: 500;
-  color: var(--muted);
-}
 .agents-page .agent-identity-name {
   font-weight: 500;
   color: var(--ink);

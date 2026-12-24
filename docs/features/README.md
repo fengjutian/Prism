@@ -155,6 +155,18 @@
 | 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | ✅ P0 已实现，P2 预览/`.pptx` 资源白名单/页面预算自检/原生/图片图表页脚本/技能包模板挂载已补 | [deck-authoring.md](tasks/deck-authoring.md) | 本次改动 |
 | 画图、做视频与生成语音（本地图表；生成式图/视频/音频走 provider） | ✅ 图表、DOT 示意图、`media.generate_image`、按图片或 pptx 生成 `video.slideshow`、异步 `media.generate_video`、`media.generate_audio` 与前端 image/video 媒体块已实现 | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |
 | 市场调研（证据表 + 工作流并发 + 可回源报告） | ✅ 技能、证据字段、xlsx 渲染、四件套渲染脚本、`prompt_injection` 规则集与 6 路调研工作流模板已实现 | [market-research.md](tasks/market-research.md) | 本次改动 |
+| 执行验收、模型路由和截图对比（自动拆解 + 复核 + 覆盖编号） | ✅ 已实现（`AUTO_ACCEPTANCE=true` 默认开） | [acceptance-routing.md](execution/acceptance-routing.md) | `a158df14` |
+| Executor 持久化任务与容器加固（job 队列 + 独立 worker） | ✅ 已实现 | [executor-job-lifecycle.md](execution/executor-job-lifecycle.md) | `2473d9d7` |
+| 自主交付评测（真实模型 + 工具 + 临时库的七场景回放） | 🟡 7 个场景 4 个完整通过 | [live-benchmark.md](execution/live-benchmark.md) | `a7971655` |
+| Agent 事实依据与验证（检索 / 生成 / 输出 / 写入四道边界） | ✅ 已实现 | [grounding.md](governance/grounding.md) | `56553c67` |
+| 桌面项目 Shell 工具（安装 / 构建 / 启动受控执行） | ✅ 已实现（默认关） | [project-shell.md](operations/project-shell.md) | `e7ddafaa` |
+| 为 Agent 配置额外工具（`PRISM_TOOL_SCOPES`） | ✅ 已实现（默认关） | [scoped-tools.md](operations/scoped-tools.md) | `58fd5019` |
+| 桌面端 Shell 执行模式（本机受控 / 沙箱 / 容器） | ✅ 已实现 | [shell-execution.md](operations/shell-execution.md) | `ab1c2d4e` |
+| 浏览器运行诊断（控制台 / 失败请求 / 慢请求） | ✅ 已实现（需 `BROWSER_ENABLED`） | [browser-diagnostics.md](tools/browser-diagnostics.md) | `93c0d4d5` |
+| 授权项目代码导航（Tree-sitter 符号 / 定义 / 引用） | ✅ 已实现（默认关） | [code-navigation.md](tools/code-navigation.md) | `11697339` |
+| Python / Rust / SQLite / Git 工具 | ✅ 已实现（默认关） | [developer-tools.md](tools/developer-tools.md) | `51436abd` |
+| Prism 工具能力矩阵（110 项，离线重算快照） | 📚 只读快照 | [tool-matrix.md](tools/tool-matrix.md) | `b70faa6b` |
+| 工具缺口、重叠与交付顺序 | 📋 计划 | [tool-roadmap.md](tools/tool-roadmap.md) | `1926ec95` |
 
 ## 已实现能力（本仓）
 
