@@ -18,6 +18,7 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
     .spyOn(api, "createPolicyRule")
     .mockResolvedValue({} as Awaited<ReturnType<typeof api.createPolicyRule>>);
   const refresh = vi.fn();
+  const saveShell = vi.spyOn(api, "saveShellSettings").mockResolvedValue(undefined);
   const tool = {
     name: "shell.exec",
     enabled: true,
@@ -26,6 +27,7 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
     execution_type: "builtin",
     reason: "",
     policy_blocked: false,
+    shell_mode: "isolated" as const,
   };
   const render = async (writable: boolean, allowed = false, id = "a") =>
     act(async () => {
@@ -42,7 +44,7 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
               error: "",
               items: [
                 {...tool, allowed},
-                {...tool, name: "off", enabled: false},
+                {...tool, name: "off", enabled: false, shell_mode: null},
               ],
             }}
           />
@@ -61,6 +63,7 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
     tool.reason = "";
     await render(false);
     expect(buttons("授权")).toHaveLength(0);
+    expect(buttons("确认保存模式")).toHaveLength(0);
     await render(true);
     expect(buttons("授权")).toHaveLength(1);
     await act(async () => buttons("授权")[0].click());
@@ -81,6 +84,9 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
     await render(true, true, "b");
     expect(buttons("拒绝")).toHaveLength(1);
     expect(host.textContent).not.toContain("权限变更未生效");
+    await act(async () => buttons("确认保存模式")[0].click());
+    expect(saveShell).toHaveBeenCalledWith("b", "isolated", "node");
+    expect(create).toHaveBeenCalledOnce();
   } finally {
     await act(async () => root.unmount());
     host.remove();

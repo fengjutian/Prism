@@ -1,4 +1,5 @@
 """Server-owned shell settings. No paths or mount flags come from tool arguments."""
+
 from __future__ import annotations
 
 import os
@@ -18,10 +19,24 @@ from app.services.tooling.workspace.local_directory import authorized_local_dire
 Mode = Literal["disabled", "isolated", "workspace"]
 Runtime = Literal["node", "python"]
 CONFIG_KEY = "shell.exec"
-EDIT_REQUIRED = "请先授予当前工作目录编辑权限，目录变更后需重新确认 Shell 模式。"
-DISABLED = "此 Agent 已禁止执行 Shell 命令。"
-OFFLINE = "工作目录 Shell 需要禁网的 Docker 或 gVisor 执行器，且不允许额外挂载。"
-UNSAFE = "工作目录包含不安全的链接、挂载点或特殊文件，无法挂载。"
+
+
+def edit_required_error() -> AppError:
+    return AppError(
+        ErrorCode.POLICY_DENIED, "请先授予当前工作目录编辑权限，目录变更后需重新确认 Shell 模式。", status_code=403
+    )
+
+
+def disabled_error() -> AppError:
+    return AppError(ErrorCode.POLICY_DENIED, "此 Agent 已禁止执行 Shell 命令。", status_code=403)
+
+
+def offline_error() -> AppError:
+    return AppError(
+        ErrorCode.POLICY_DENIED,
+        "工作目录 Shell 需要禁网的 Docker 或 gVisor 执行器，且不允许额外挂载。",
+        status_code=403,
+    )
 
 
 def shell_row(db: Session, agent_id: str) -> AgentToolConfig | None:
@@ -35,7 +50,9 @@ def shell_config(db: Session, agent_id: str | None) -> dict:
 
 def valid_grant(agent: Agent | None, config: dict) -> bool:
     return bool(
-        current_tenant() == DEFAULT_TENANT and agent and agent.local_directory_access == "edit"
+        current_tenant() == DEFAULT_TENANT
+        and agent
+        and agent.local_directory_access == "edit"
         and agent.local_directory_grant_key
         and agent.local_directory_grant_key == config.get("grant") == local_directory_grant_key(agent.id)
     )
@@ -44,12 +61,22 @@ def valid_grant(agent: Agent | None, config: dict) -> bool:
 def checked_root(grant: str) -> Path:
     root = authorized_local_directory(grant)
     try:
-        if root.resolve(strict=True) != root or ":" in str(root)[len(root.anchor):]:
+        if root.resolve(strict=True) != root or ":" in str(root)[len(root.anchor) :]:
             raise ValueError
         if sys.platform == "linux":
             # Docker bind mounts include subordinate mounts, even on the same device.
-            prefix = str(root).replace("\\", "\\134").replace(" ", "\\040").replace("\t", "\\011").replace("\n", "\\012") + "/"
-            if any(line.split()[4].startswith(prefix) for line in Path("/proc/self/mountinfo").read_text().splitlines()):
+            prefix = (
+                str(root)
+                .replace("\\", "\\134")
+                .replace(" ", "\\040")
+                .replace("\t", "\\011")
+                .replace("\n", "\\012")
+                + "/"
+            )
+            if any(
+                line.split()[4].startswith(prefix)
+                for line in Path("/proc/self/mountinfo").read_text().splitlines()
+            ):
                 raise ValueError
         pending = [root]
         while pending:
@@ -62,12 +89,18 @@ def checked_root(grant: str) -> Path:
                     raise ValueError
                 pending.extend(path.iterdir())
             elif stat.S_ISLNK(info.st_mode) and os.name == "posix":
-                if path == root / "output" or path.readlink().is_absolute() or not path.resolve(strict=True).is_relative_to(root):
+                if (
+                    path == root / "output"
+                    or path.readlink().is_absolute()
+                    or not path.resolve(strict=True).is_relative_to(root)
+                ):
                     raise ValueError
             elif not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                 raise ValueError
         if authorized_local_directory(grant) != root:
             raise ValueError
     except (OSError, RuntimeError, ValueError) as exc:
-        raise AppError(ErrorCode.POLICY_DENIED, UNSAFE, status_code=403) from exc
+        raise AppError(
+            ErrorCode.POLICY_DENIED, "工作目录包含不安全的链接、挂载点或特殊文件，无法挂载。", status_code=403
+        ) from exc
     return root

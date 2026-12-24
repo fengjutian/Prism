@@ -505,14 +505,14 @@ async def _execute_executor(
         options = shell.shell_config(db, agent_id)
         if options.get("mode") == "workspace":
             if not shell.valid_grant(db.get(Agent, agent_id), options):
-                raise AppError(ErrorCode.POLICY_DENIED, shell.EDIT_REQUIRED, status_code=403)
+                raise shell.edit_required_error()
             if config.get("inputs") or tool.read_only or runtime != "shell":
-                raise AppError(ErrorCode.POLICY_DENIED, shell.OFFLINE, status_code=403)
+                raise shell.offline_error()
             workspace = await asyncio.to_thread(shell.checked_root, options["grant"])
             directory_restricted = True
             selected_image = settings.executor_node_image if options["runtime"] == "node" else settings.executor_image
         elif options.get("mode") != "isolated":
-            raise AppError(ErrorCode.POLICY_DENIED, shell.DISABLED, status_code=403)
+            raise shell.disabled_error()
     image = validate_image(str(selected_image))
     timeout = min(
         float(tool.timeout_seconds or settings.executor_timeout_seconds),

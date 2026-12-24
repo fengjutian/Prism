@@ -107,11 +107,11 @@ class PolicyEngine:
             config = shell.shell_config(self._db, agent_id)
             if config.get("mode") == "workspace":
                 if not shell.valid_grant(self._db.get(Agent, agent_id), config):
-                    return PolicyDecision(False, shell.EDIT_REQUIRED, DENY)
+                    return PolicyDecision(False, shell.edit_required_error().message, DENY)
                 if tool.execution_type != "executor" or tool.read_only or not self.tool_has_directory_isolation(tool):
-                    return PolicyDecision(False, shell.OFFLINE, DENY)
+                    return PolicyDecision(False, shell.offline_error().message, DENY)
             elif config.get("mode") != "isolated":
-                return PolicyDecision(False, shell.DISABLED, DENY)
+                return PolicyDecision(False, shell.disabled_error().message, DENY)
         if (
             team_dispatch
             and tool.execution_type == "builtin"

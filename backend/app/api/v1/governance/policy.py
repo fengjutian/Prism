@@ -15,7 +15,6 @@ from app.api.contracts import CONFLICT_ERRORS
 from app.api.deps import principal_actor, require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.pagination import PageParams
-from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, AgentToolConfig, PolicyRule
@@ -45,15 +44,18 @@ def save_shell_settings(
     if payload.mode == "workspace":
         values["grant"] = agent.local_directory_grant_key
         if not shell.valid_grant(agent, values):
-            raise AppError(ErrorCode.POLICY_DENIED, shell.EDIT_REQUIRED, status_code=403)
+            raise shell.edit_required_error()
     row = shell.shell_row(db, agent_id)
     if row is None:
         row = AgentToolConfig(agent_id=agent_id, tool_name=shell.CONFIG_KEY)
         db.add(row)
     row.config = values
     AuditService(db).record(
-        action="policy.shell", actor=principal_actor(principal), resource=f"agent:{agent_id}",
-        decision=payload.mode, detail=payload.model_dump(),
+        action="policy.shell",
+        actor=principal_actor(principal),
+        resource=f"agent:{agent_id}",
+        decision=payload.mode,
+        detail=payload.model_dump(),
     )
     db.commit()
     return payload
