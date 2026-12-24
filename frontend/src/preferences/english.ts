@@ -3534,6 +3534,8 @@ export const english = new Map<string, string>([
   ],
   ["立即备份到存储", "Back up to storage now"],
   ["刷新记录", "Refresh"],
+  ["流程图源码", "Diagram source"],
+  ["等待定时恢复", "Waiting to resume"],
   ["执行记录", "Run history"],
   ["时间", "Time"],
   ["触发", "Trigger"],

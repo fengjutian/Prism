@@ -132,6 +132,7 @@ export function WorkflowsPanel({
   const [detail, setDetail] = useState<WorkflowExecutionDetail | null>(null);
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
   const [mermaid, setMermaid] = useState("");
+  const [showDiagram, setShowDiagram] = useState(false);
   const [runDraft, setRunDraft] = useState<string | null>(null);
   const [invalidInput, setInvalidInput] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -184,11 +185,9 @@ export function WorkflowsPanel({
   }, [detail?.id, detail?.form?.node_id]);
 
   useEffect(() => {
-    if (!current) {
-      setMermaid("");
-      setExecutions([]);
-      return;
-    }
+    setMermaid("");
+    setExecutions([]);
+    if (!current) return;
     let stale = false;
     api
       .workflowDiagram(current.id)
@@ -455,40 +454,57 @@ export function WorkflowsPanel({
     },
   ];
 
+  const statusLabels = new Map([
+    ["succeeded", t("成功")],
+    ["failed", t("失败")],
+    ["running", t("执行中")],
+    ["cancelled", t("已取消")],
+    ["waiting_approval", t("等待审批")],
+    ["waiting_form", t("等待填写表单")],
+    ["waiting_delay", t("等待定时恢复")],
+    ["waiting_subflow", t("等待子流程完成")],
+  ]);
   const executionColumns: TableColumnsType<WorkflowExecutionDetail> = [
     {
       title: t("状态"),
       dataIndex: "status",
       key: "status",
       width: 140,
-      render: (value: string) => <Tag color={statusColor(value)}>{value}</Tag>,
+      render: (value: string) => <Tag color={statusColor(value)}>{statusLabels.get(value) ?? value}</Tag>,
     },
     {
-      title: t("进度"),
+      title: t("已完成步数"),
       dataIndex: "step",
       key: "step",
-      width: 80,
-      render: (value: number, item) => (
-        <span>
-          {value} {t("步")}
-          {item.current_node ? ` · ${item.current_node}` : ""}
-        </span>
-      ),
+      width: 120,
     },
     {
-      title: t("开始"),
+      title: t("当前节点"),
+      dataIndex: "current_node",
+      key: "current_node",
+      render: (value) => (value ? <code>{String(value)}</code> : "—"),
+    },
+    {
+      title: t("开始时间"),
       dataIndex: "created_at",
       key: "created_at",
       width: 150,
       render: (value: string) => <span className="muted small">{time(value, language)}</span>,
     },
     {
-      title: "",
+      title: t("操作"),
       key: "actions",
-      width: 72,
+      width: 92,
       align: "right",
       render: (_, item) => (
-        <Button size="small" type="text" onClick={() => void refreshDetail(item.id)}>
+        <Button
+          size="small"
+          type="link"
+          onClick={(event) => {
+            event.stopPropagation();
+            void refreshDetail(item.id);
+          }}
+        >
           {item.status === "waiting_approval" ? t("审批") : t("详情")}
         </Button>
       ),
@@ -666,22 +682,35 @@ export function WorkflowsPanel({
             label: t("执行记录"),
             children: (
               <Card size="small">
-                <div className="stack">
-                  <Select
-                    aria-label={t("工作流定义")}
-                    placeholder={t("工作流定义")}
-                    value={current?.id}
-                    onChange={setSelected}
-                    options={definitions.map((item) => ({value: item.id, label: item.name}))}
-                  />
-                  {mermaid ? <pre className="workflow-diagram">{mermaid}</pre> : null}
+                <div className="workflow-history">
+                  <div className="workflow-history-toolbar">
+                    <Select
+                      aria-label={t("工作流定义")}
+                      placeholder={t("工作流定义")}
+                      value={current?.id}
+                      onChange={setSelected}
+                      options={definitions.map((item) => ({
+                        value: item.id,
+                        label: `${item.name} · v${item.version}`,
+                      }))}
+                    />
+                    {mermaid && (
+                      <Button
+                        icon={<Workflow size={15} aria-hidden="true" />}
+                        onClick={() => setShowDiagram(true)}
+                      >
+                        {t("流程图源码")}
+                      </Button>
+                    )}
+                  </div>
                   <Table<WorkflowExecutionDetail>
+                    className="workflow-history-table"
                     rowKey="id"
                     size="small"
                     columns={executionColumns}
                     dataSource={executions}
                     pagination={false}
-                    scroll={{x: 520}}
+                    scroll={{x: 700}}
                     onRow={(item) => ({
                       onClick: () => void refreshDetail(item.id),
                       style: {cursor: "pointer"},
@@ -699,6 +728,15 @@ export function WorkflowsPanel({
         ]}
       />
 
+      <Modal
+        open={showDiagram}
+        title={t("流程图源码")}
+        width="min(720px, 94vw)"
+        footer={null}
+        onCancel={() => setShowDiagram(false)}
+      >
+        <pre className="workflow-diagram">{mermaid}</pre>
+      </Modal>
       <Modal
         open={runDraft !== null && !!current}
         title={t("执行「{0}」", current?.name ?? "")}
@@ -745,7 +783,11 @@ export function WorkflowsPanel({
                 {
                   key: "status",
                   label: t("状态"),
-                  children: <Tag color={statusColor(detail.status)}>{detail.status}</Tag>,
+                  children: (
+                    <Tag color={statusColor(detail.status)}>
+                      {statusLabels.get(detail.status) ?? detail.status}
+                    </Tag>
+                  ),
                 },
                 {key: "step", label: t("已完成步数"), children: detail.step},
                 {key: "node", label: t("当前节点"), children: detail.current_node ?? "—"},

@@ -15,7 +15,7 @@ vi.mock("../../api", () => ({
         updated_at: "2026-01-01T00:00:00Z",
       })),
     }),
-    workflowDiagram: async () => ({mermaid: ""}),
+    workflowDiagram: async () => ({mermaid: "flowchart TD"}),
     workflowExecutions: async () => ({items: []}),
     workflowExecution: async () => ({id: "exec", status: "succeeded", step: 1, nodes: []}),
     runWorkflow,
@@ -52,6 +52,10 @@ it("opens a run dialog for the clicked definition and only submits confirmed JSO
     expect(panel?.textContent).toContain("No executions yet.");
     expect(panel?.textContent).not.toContain("Run once");
     expect(panel?.querySelector("textarea")).toBeNull();
+    expect(panel?.textContent).not.toContain("flowchart TD");
+    await click(".workflow-history-toolbar .ui-button");
+    expect(document.querySelector('[role="dialog"] pre')?.textContent).toBe("flowchart TD");
+    await click(".ui-modal-close");
     await act(async () => tabs[0].click());
     await click(".workflow-run");
     await click(".ui-modal-close");
