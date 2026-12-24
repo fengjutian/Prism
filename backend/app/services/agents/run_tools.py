@@ -14,6 +14,7 @@ from app.models.entities import (
 )
 from app.services.governance import guardrails, sensitivity
 from app.services.governance.policy import PolicyEngine
+from app.services.tooling.workspace import desktop_shell
 from app.services.tooling.workspace.shell import shell_config
 from app.services.model_providers.model_gateway import (
     ToolCall,
@@ -187,8 +188,10 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
         if not managed.workspace_tools(tool.name, session, run, agent):
             continue
         dispatch = bool(session and tool.name in managed.DISPATCH and tool.execution_type == "builtin")
+        shell_mode = shell_config(db, agent.id).get("mode") if tool.name == "shell.exec" else None
         if (
             not dispatch
+            and shell_mode not in desktop_shell.MODES
             and engine.directory_guard_enabled(agent.id)
             and not engine.tool_has_directory_isolation(tool)
         ):
@@ -201,7 +204,9 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
         parameters = tool.input_schema or {"type": "object", "additionalProperties": False}
         if tool.execution_type == "builtin" and tool.name in scoped.TOOLS:
             parameters = scoped.schema(tool.name, list(scoped.operations(agent.id, tool.name)))
-        if tool.name == "shell.exec" and shell_config(db, agent.id).get("mode") == "workspace":
+        if shell_mode in desktop_shell.MODES:
+            description = desktop_shell.description(shell_mode)
+        if shell_mode == "workspace":
             description = (
                 "Run sh in /workspace, the authorized project directory. Changes persist. "
                 "No network or other host mounts. Use workspace.preview.start for static previews."

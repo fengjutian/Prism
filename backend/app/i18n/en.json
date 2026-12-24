@@ -1,4 +1,9 @@
 {
+  "桌面 Shell 执行器或系统沙箱不可用，请检查安装和平台支持。": "Desktop Shell or the OS sandbox is unavailable. Check installation and platform support.",
+  "命令尚未审批或执行环境已变更，请重新提交命令。": "The command lacks approval or the execution environment changed. Submit the command again.",
+  "无效或过长的桌面命令": "Invalid or oversized desktop command",
+  "桌面命令超时或执行器连接中断": "Desktop command timed out or the executor disconnected",
+  "桌面命令执行失败：{detail}": "Desktop command failed: {detail}",
   "批量更新工具授权": "Updated tool permissions in bulk",
   "此工具需要管理员在 PRISM_TOOL_SCOPES 中配置当前 Agent 的操作范围，并逐次审批。请检查授权和操作版本。": "Configure this agent's allowed operations in PRISM_TOOL_SCOPES and approve each call. Check the grant and operation version.",
   "预设操作执行失败，退出码 {code}": "Configured operation failed with exit code {code}",

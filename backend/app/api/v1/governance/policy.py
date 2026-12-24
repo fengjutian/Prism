@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from typing import Literal
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,7 +25,7 @@ from app.schemas.dto import Page, PolicyRuleCreate, PolicyRuleRead, as_read
 from app.services.audit.service import AuditService
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.core.validation import assert_approval_flow
-from app.services.tooling.workspace import shell
+from app.services.tooling.workspace import desktop_shell, shell
 
 router = APIRouter()
 
@@ -109,7 +110,11 @@ def save_shell_settings(
 ) -> ShellSettings:
     agent = get_or_404(db, Agent, agent_id, "Agent")
     values = payload.model_dump()
-    if payload.mode == "workspace":
+    if payload.mode in desktop_shell.MODES:
+        if not desktop_shell.available(payload.mode):
+            raise desktop_shell.unavailable()
+        values["revision"] = uuid4().hex
+    if payload.mode == "workspace" or payload.mode in desktop_shell.MODES:
         values["grant"] = agent.local_directory_grant_key
         if not shell.valid_grant(agent, values):
             raise shell.edit_required_error()

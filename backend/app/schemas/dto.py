@@ -935,7 +935,7 @@ class AgentToolRead(BaseModel):
     allowed: bool
     reason: str
     policy_blocked: bool = False
-    shell_mode: Literal["disabled", "isolated", "workspace"] | None = None
+    shell_mode: Literal["disabled", "isolated", "workspace", "local", "native"] | None = None
     shell_runtime: Literal["node", "python"] | None = None
 
 

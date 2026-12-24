@@ -19,7 +19,7 @@ from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
-from app.services.tooling.workspace import shell
+from app.services.tooling.workspace import desktop_shell, shell
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
     LOCAL_DIRECTORY_TOOLS,
@@ -110,6 +110,13 @@ class PolicyEngine:
             return self.evaluate(agent_id=agent_id, tool_name=tool.name, exact_allow=True)
         if tool.name == "shell.exec" and agent_id:
             config = shell.shell_config(self._db, agent_id)
+            if config.get("mode") in desktop_shell.MODES:
+                if not shell.valid_grant(self._db.get(Agent, agent_id), config):
+                    return PolicyDecision(False, shell.edit_required_error().message, DENY)
+                if (tool.execution_type != "executor" or tool.read_only or (tool.config or {}).get("inputs")
+                        or not desktop_shell.available(config["mode"])):
+                    return PolicyDecision(False, desktop_shell.unavailable().message, DENY)
+                return self.evaluate(agent_id=agent_id, tool_name=tool.name, exact_allow=True)
             if config.get("mode") == "workspace":
                 if not shell.valid_grant(self._db.get(Agent, agent_id), config):
                     return PolicyDecision(False, shell.edit_required_error().message, DENY)

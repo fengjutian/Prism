@@ -130,7 +130,7 @@ from app.services.tooling.core.offload import (
 from app.services.tooling.core.receipts import finish_receipt, reserve
 from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.builtin import scoped
-from app.services.tooling.workspace import managed
+from app.services.tooling.workspace import desktop_shell, managed
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
     CREATE_TOOL_NAME,
@@ -396,6 +396,14 @@ class ToolGateway:
                     status_code=403,
                     details={"tool_name": tool_name},
                 )
+            desktop = None
+            if tool_name == "shell.exec":
+                desktop = desktop_shell.context(self._db, agent_id)
+                if approved:
+                    arguments = dict(arguments)
+                    snapshot = arguments.pop(desktop_shell.SNAPSHOT, None)
+                    if snapshot != desktop:
+                        raise desktop_shell.changed()
             registry.validate_arguments(tool, arguments)
             if tool_name in scoped.TOOLS and tool.execution_type == "builtin":
                 scoped.resolve(agent_id, tool_name, arguments)
@@ -500,14 +508,14 @@ class ToolGateway:
         # 没有可回答的用户时（工作流节点等 headless 运行），提问工具不该把流程
         # 挂在一个没人能点的审批上：直接放行到内置兜底实现，让模型按假设继续。
         ask_without_user = tool_name == ASK_USER_TOOL and headless_run_var.get()
-        if (tool.requires_approval or approval_flow_id) and not approved and not ask_without_user:
+        if (desktop or tool.requires_approval or approval_flow_id) and not approved and not ask_without_user:
             approval = ToolApproval(
                 run_id=run_id,
                 invocation_id=invocation.id,
                 agent_id=agent_id,
                 conversation_id=conversation_id,
                 tool_name=tool_name,
-                arguments=arguments,
+                arguments={**arguments, desktop_shell.SNAPSHOT: desktop} if desktop else arguments,
                 flow_id=approval_flow_id,
                 steps=(snapshot_steps(self._db, approval_flow_id) if approval_flow_id else default_steps()),
                 current_step=0,
@@ -924,7 +932,7 @@ class ToolGateway:
                     tool_config=(
                         resolve_plugin_config(self._db, agent_id=agent_id, tool_name=tool_name)
                         if tool.execution_type == "plugin" and agent_id
-                        else None
+                        else desktop
                     ),
                     agent_id=agent_id,
                     mcp_server=mcp_server,

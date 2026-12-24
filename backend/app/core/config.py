@@ -748,6 +748,8 @@ class Settings(BaseSettings):
     # ---- V0.3 隔离执行器（Docker）----
     # 默认关闭：需要本机装好 Docker、并构建 rust-executor 之后才能启用。
     executor_enabled: bool = False
+    # Explicit desktop opt-in. Never infer host execution from a Docker failure.
+    desktop_shell_command: str = ""
     # 暂未接通目录沙箱的 Agent 采用封闭工具策略，由服务端部署配置指定。
     local_directory_restricted_agents: list[str] = Field(default_factory=list)
     local_directory_config_file: str = ""

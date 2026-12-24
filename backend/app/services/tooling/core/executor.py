@@ -59,7 +59,7 @@ from app.services.tooling.preview.validation import (
 )
 from app.services.tooling.builtin import scoped
 from app.services.tooling.workspace import actions as workspace_actions
-from app.services.tooling.workspace import shell
+from app.services.tooling.workspace import desktop_shell, shell
 from app.services.tooling.workspace.directory_tree import (
     GLOB_TOOL_NAME,
     GREP_TOOL_NAME,
@@ -182,6 +182,11 @@ async def execute_tool(
     if tool.execution_type == "mcp":
         return await _execute_mcp(tool, arguments, server_override=mcp_server)
     if tool.execution_type == "executor":
+        if tool.name == "shell.exec" and agent_id and artifact_store is not None:
+            db = artifact_store.db
+            if tool_config or shell.shell_config(db, agent_id).get("mode") in desktop_shell.MODES:
+                timeout = min(tool.timeout_seconds or settings.executor_timeout_seconds, settings.executor_timeout_seconds)
+                return await desktop_shell.execute(db, agent_id, arguments["command"], tool_config, timeout)
         return await _execute_executor(
             tool,
             arguments,

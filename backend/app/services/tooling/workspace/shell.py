@@ -16,7 +16,7 @@ from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, AgentToolConfig
 from app.services.tooling.workspace.local_directory import authorized_local_directory, local_directory_grant_key
 
-Mode = Literal["disabled", "isolated", "workspace"]
+Mode = Literal["disabled", "isolated", "workspace", "local", "native"]
 Runtime = Literal["node", "python"]
 CONFIG_KEY = "shell.exec"
 
