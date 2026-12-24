@@ -41,6 +41,7 @@ from app.api.v1.execution.cron import router as cron_router
 from app.api.v1.execution.evaluations import router as evaluations_router
 from app.api.v1.execution.executor_jobs import router as executor_jobs_router
 from app.api.v1.execution.git import router as git_router
+from app.api.v1.execution.grounding_console import router as grounding_console_router
 from app.api.v1.execution.run import router as run_router
 from app.api.v1.execution.run_checkpoints import router as run_checkpoints_router
 from app.api.v1.execution.terminal import router as terminal_router
@@ -159,6 +160,8 @@ def register_routers(app: FastAPI) -> None:
     # ── 执行与编排 ─────────────────────────────────────────────────────────
     # 文件检查点端点在 run 之前注册：拆分前它们就是 run 模块里的头几个路由。
     app.include_router(run_checkpoints_router)
+    # 人工复核控制台（/grounding/*）原先挂在 run 路由内部，注册顺序同拆分前。
+    app.include_router(grounding_console_router)
     app.include_router(run_router)
     app.include_router(workflow_agent_runs_router)
     app.include_router(workflow_definitions_router)

@@ -16,7 +16,10 @@ DOCKERFILE = REPO_ROOT / "docker" / "executor-office" / "Dockerfile"
 SKILL = REPO_ROOT / "backend" / "app" / "builtin_skills" / "market-research" / "SKILL.md"
 
 
-def _load():
+def _load(monkeypatch):
+    # 与 `python3 render_research_bundle.py` 的语义对齐：脚本所在目录要进 sys.path，
+    # 兄弟模块 render_evidence 才 import 得到（镜像里两者同在 /opt/oaos/evidence/）。
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
     spec = importlib.util.spec_from_file_location("render_research_bundle_script", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -31,7 +34,7 @@ def test_research_bundle_path_is_consistent():
     assert "docker/executor-office/evidence/render_research_bundle.py" in dockerfile
 
 
-def test_research_bundle_produces_four_files(tmp_path: Path):
+def test_research_bundle_produces_four_files(tmp_path: Path, monkeypatch):
     pytest.importorskip("docx")
     pytest.importorskip("openpyxl")
     (tmp_path / "report.md").write_text("# 市场报告\n\n- 结论一 [e-001]\n", encoding="utf-8")
@@ -59,7 +62,7 @@ def test_research_bundle_produces_four_files(tmp_path: Path):
     )
     output = tmp_path / "output"
     assert (
-        _load().main(
+        _load(monkeypatch).main(
             [
                 "--report",
                 str(tmp_path / "report.md"),

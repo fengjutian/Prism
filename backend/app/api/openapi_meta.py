@@ -31,6 +31,7 @@ TAG_DESCRIPTIONS: dict[str, str] = {
     "crawler": "网页爬虫任务、抓取结果与归档。",
     "cron": "定时任务、触发与运行记录。",
     "executor-jobs": "提交、查询、等待和取消沙箱执行任务。",
+    "evaluations": "评测套件、评测任务、阈值判定与结果查询。",
     "expert-intelligence": "专家智能推荐与使用分析。",
     "expert-market": "专家市场发布、安装与卸载。",
     "gateway": "网关运行状态、健康检查与管理。",
