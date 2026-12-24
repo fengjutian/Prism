@@ -36,6 +36,15 @@ def test_run_is_persisted_with_metrics(client, conversation):
     assert run["error_code"] is None
 
 
+def test_private_run_omits_eval_message_link(client, conversation):
+    path = f"/api/v1/conversations/{conversation['id']}/controls"
+    assert client.put(path, json={"temporary": True}).status_code == 200
+    run_id = _send(client, conversation).json()["run_id"]
+    events = client.get(f"/api/v1/runs/{run_id}/events").json()["items"]
+    started = next(e for e in events if e["type"] == "run.started")
+    assert "user_message_id" not in started["payload"]
+
+
 def test_run_records_the_api_key(client, conversation):
     run_id = _send(client, conversation).json()["run_id"]
 

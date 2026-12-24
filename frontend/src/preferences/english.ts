@@ -1,4 +1,39 @@
 export const english = new Map<string, string>([
+  ["生成评测草稿", "Create evaluation draft"],
+  ["失败回归用例", "Failure regression case"],
+  ["用例名称", "Case name"],
+  ["复现输入", "Reproduction prompt"],
+  ["回答必须包含，每行一项", "Required phrases, one per line"],
+  ["回答不得包含，每行一项", "Forbidden phrases, one per line"],
+  ["工具调用上限，可留空", "Maximum tool calls (optional)"],
+  ["耗时上限（毫秒），可留空", "Maximum duration in ms (optional)"],
+  ["回归评测草稿", "Regression evaluation draft"],
+  ["丢弃草稿", "Discard draft"],
+  [
+    "原运行 · 错误码 {0} · 工具调用 {1} 次 · 耗时 {2} ms",
+    "Original run · error {0} · {1} tool calls · {2} ms",
+  ],
+  ["正在匹配原始输入…", "Matching the original prompt…"],
+  ["已匹配输入并尝试脱敏，请核对内容。", "Prompt matched. Review the automatic redactions."],
+  [
+    "未找到可安全关联的输入，请手动填写复现步骤。",
+    "No verified prompt available. Enter the steps to reproduce.",
+  ],
+  [
+    "默认要求运行成功。建议补充业务断言，避免仅凭状态判定通过。",
+    "Success is required. Add assertions to verify the actual outcome.",
+  ],
+  [
+    "请填写名称（最多 80 字）和输入（最多 30000 字）。断言不能冲突，次数须为非负整数，耗时须为正整数。",
+    "Enter a name (up to 80 characters) and prompt (up to 30000). Check for conflicting assertions. Calls must be a nonnegative integer and duration a positive integer.",
+  ],
+  ["导出预览", "Export preview"],
+  [
+    "仅下载 JSON，不执行任务或复制工具授权。后续运行评测会使用配置的模型，可能产生费用。",
+    "This downloads JSON without running a task or copying tool grants. Running the suite later uses the configured model and may incur charges.",
+  ],
+  ["已核对断言并移除敏感信息", "I reviewed the assertions and removed sensitive information"],
+  ["下载评测套件", "Download evaluation suite"],
   ["可观测中心", "Observability"],
   [
     "运行样本与工具结果分别统计，刷新可获取最新数据。",

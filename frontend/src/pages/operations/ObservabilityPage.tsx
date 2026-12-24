@@ -258,7 +258,7 @@ function Overview({en}: {en: boolean}) {
           title={t("执行轨迹 · {0}", selected.id)}
           onClose={() => open(undefined)}
         >
-          {selected.status === "failed" && <EvalDraft key={selected.id} run={selected} />}
+          {selected.status === "failed" && <EvalDraft key={`eval-${selected.id}`} run={selected} />}
           <Timeline key={selected.id} run={selected} en={en} />
         </Drawer>
       )}
