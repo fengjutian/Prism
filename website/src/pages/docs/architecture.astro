@@ -9,8 +9,13 @@ const sections = [
   { id: 'modules', label: '模块边界' },
   { id: 'runtime', label: '运行时流程' },
   { id: 'harness', label: 'Agent Harness' },
+  { id: 'context', label: '上下文与记忆' },
   { id: 'gateway', label: '模型路由与预算' },
+  { id: 'governance', label: '治理链' },
+  { id: 'observability', label: '可观测与恢复' },
   { id: 'protocols', label: '协议' },
+  { id: 'extensions', label: '扩展点' },
+  { id: 'data', label: '数据与状态' },
   { id: 'deployment', label: '部署演进' },
   { id: 'status', label: '实现状态' },
 ];
@@ -165,6 +170,25 @@ yield RunFinished(result)`;
     <p>需要改变行为时，优先覆盖对应的钩子（裁剪 / 预算 / 工具拦截 / 结果改写 / 收尾），而不是复制整条循环。内核没有平台 import，也可以整体搬到独立包。</p>
   </section>
 
+  <section id="context">
+    <h2>上下文与记忆</h2>
+    <p>模型一次请求看到的内容来自一个显式的装配过程，而不是散落在各处的字符串拼接。每一类来源都有自己的进入方式、预算与可信度假设。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>来源</th><th>进入方式</th><th>约束</th></tr></thead>
+        <tbody>
+          <tr><td>系统提示</td><td>角色、模式、技能、团队清单、待办</td><td>固定且可审计；技能受字符上限约束，停用或缺失的技能会被跳过并记入 <code>run.started</code></td></tr>
+          <tr><td>历史消息</td><td>按预算从新到旧装入连续历史</td><td>预留完整系统指令与最新消息后再分配剩余空间</td></tr>
+          <tr><td>知识库</td><td>检索片段、短文档全文或按需工具检索</td><td>每块带来源与级别；装不下的块整块跳过</td></tr>
+          <tr><td>长期记忆</td><td>按相关度召回 Agent 与租户两个命名空间</td><td>已写入库的记忆在召回后仍会检查；用户输入不能借此改变权限</td></tr>
+          <tr><td>摘要与附件</td><td>历史摘要、解析后的附件文本</td><td>与知识、记忆一样视为不可信资料</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>背景资料不会插入 system prompt 正文：系统开头是固定约束，资料以带服务端键名的 JSON 作为单独的 user 消息，放在历史之前，只用于本轮推理、不写回会话。缓存指纹覆盖实际采用的背景，避免不同资料误用同一个答案。</p>
+    <p>具体机制与检测边界见<a href="/docs/prompt-injection">提示词注入防护</a>；上下文的预算、分项与记忆透视见<a href="/docs/visibility">执行可视化</a>。</p>
+  </section>
+
   <section id="gateway">
     <h2>模型路由与预算</h2>
     <p>同一个 <code>chat</code> 请求可以有多个候选模型。对经过 <code>Gateway.stream</code> 的调用，网关先查 <code>MODEL_GOVERNANCE</code> 中的租户策略，未命中时才使用完整的 <code>*</code> 策略。两者不会合并。</p>
@@ -179,6 +203,37 @@ yield RunFinished(result)`;
     <p>在已配置治理策略的 <code>backend</code> 环境运行下方命令，查看租户 default 当天的分组用量和 chat 的候选顺序。<code>estimated</code> 表示估算次数，<code>unpriced</code> 表示未计价次数。不要把这份报表与按逻辑模型统计的 RunCost 相加。</p>
     <CodeBlock lang="bash" title="backend" code="python -m app.services.usage_reporting.model_governance default --model chat" />
     <p><a href="https://github.com/fengjutian/Prism/blob/main/docs/gateway-governance.md">配置示例与费用告警</a></p>
+  </section>
+
+  <section id="governance">
+    <h2>治理链</h2>
+    <p>「默认安全」不是运行时旁边的一层开关，而是贯穿每次调用的检查点。任何一步不通过，后面的步骤都不会发生。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>边界</th><th>机制</th><th>默认行为</th></tr></thead>
+        <tbody>
+          <tr><td>身份</td><td>API Key、密码会话、OIDC / LDAP；三角色 RBAC 与资源级 ABAC</td><td>认证开启；未授权即拒绝</td></tr>
+          <tr><td>租户</td><td>数据访问层统一施加租户过滤</td><td>跨租户统一 404</td></tr>
+          <tr><td>工具</td><td>注册表 → Schema → 策略 → 审批 → 审计 → 执行</td><td>deny-by-default；策略拒绝不进入审批</td></tr>
+          <tr><td>内容</td><td>输入 / 输出与数据面检查点</td><td><code>block</code> / <code>redact</code> / <code>log</code></td></tr>
+          <tr><td>数据</td><td>L1–L4 分级、外发矩阵、凭据加密</td><td>默认关闭分级；开启后按级别决策</td></tr>
+          <tr><td>证据</td><td>追加式审计、哈希链、外部锚定</td><td>没有更新 / 删除接口</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>每条机制都由服务端判定：前端隐藏按钮不构成保护，模型和工具定义也不能给自己开权限、选隔离强度或放行外发。各层的细节分别见<a href="/docs/security">安全基线</a>、<a href="/docs/gates">门禁与审批</a>、<a href="/docs/data-security">数据安全</a> 与<a href="/docs/grounding">幻觉治理</a>。</p>
+  </section>
+
+  <section id="observability">
+    <h2>可观测与恢复</h2>
+    <p>运行不是「调用一次就结束」的黑盒。每次运行写 <code>RunEvent</code>，事件带顺序号与版本化 payload；SSE 推送这些事件并支持断线续传与只读回放，增量文本不落库。</p>
+    <ul>
+      <li><strong>检查点</strong>：等待审批时把模型消息、用户消息 ID 与工具调用轮次保存到数据库，服务重启后从 <code>waiting_approval</code> 续跑同一个 run。</li>
+      <li><strong>上限截断</strong>：时长、工具次数或重复调用触发时，保留已有文本并追加说明，运行正常收尾，同时发出 <code>run.limit_reached</code> 审计事件。</li>
+      <li><strong>工具调用成对</strong>：超限的调用不执行，但仍回一条 error 的 tool 消息，避免下一轮请求被上游拒绝。</li>
+      <li><strong>链路追踪</strong>：OpenTelemetry span 只带标识与计数，不含 prompt 与密钥。</li>
+    </ul>
+    <p>单次回放与 <code>RunEvent</code> 之上，可观测中心提供时间线、调用树、上下文与记忆透视、运行对比和诊断；它只读复用当前授权的运行数据。详见<a href="/docs/visibility">执行可视化</a>。</p>
   </section>
 
   <section id="protocols">
@@ -196,6 +251,47 @@ yield RunFinished(result)`;
     <p>执行器进程由后端按次拉起，超时由 Rust 侧负责终止容器。所有事件都带 <code>schema_version</code>，便于在升级期间做兼容判断。</p>
   </section>
 
+  <section id="extensions">
+    <h2>扩展点</h2>
+    <p>可替换性体现在几个明确的接缝上；新增能力走这些接缝，而不是在运行时里加分支。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>层</th><th>可替换内容</th><th>约束</th></tr></thead>
+        <tbody>
+          <tr><td>模型</td><td>OpenAI 兼容、Anthropic、Ollama、Mock；本地模型目录与路由规则</td><td>凭据只在服务端；切换受网关配额、熔断与能力筛选约束</td></tr>
+          <tr><td>工具</td><td>内建白名单、<code>executor</code>、MCP、插件与 Skill</td><td>统一经过注册表、Schema、策略、审批与审计</td></tr>
+          <tr><td>执行后端</td><td>Docker、gVisor、Firecracker</td><td>服务级配置；模型与工具定义不能选择后端</td></tr>
+          <tr><td>存储</td><td>SQLite、PostgreSQL、MySQL；Redis；本地产物目录</td><td>租户过滤与迁移脚本统一；对象存储属于目标形态</td></tr>
+          <tr><td>集成</td><td>Webhook、消息渠道、SDK / CLI</td><td>复用平台鉴权、配额与审计</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>扩展点不是权限后门。模型或工具定义不能自带沙箱后端、网络白名单或凭据；这些只能是宿主级配置。</p>
+    </div>
+  </section>
+
+  <section id="data">
+    <h2>数据与状态</h2>
+    <p>核心状态围绕「租户 → Agent → 会话 → 运行 → 事件」组织，其余表挂在这条主线上：</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>域</th><th>主要对象</th><th>说明</th></tr></thead>
+        <tbody>
+          <tr><td>租户与身份</td><td>Tenant、User、Membership、APIKey、Secret</td><td>API Key 只存摘要；凭据加密入库</td></tr>
+          <tr><td>Agent</td><td>Agent、AgentVersion、Team、专家</td><td>版本与发布分离；团队引用成员的实时配置</td></tr>
+          <tr><td>会话</td><td>Conversation、Message、附件、摘要</td><td>模式与敏感度粘在会话上；历史按预算裁剪</td></tr>
+          <tr><td>运行</td><td>Run、RunEvent、ToolInvocation、ToolApproval、检查点</td><td>事件是回放与审计的依据；审批可续跑</td></tr>
+          <tr><td>知识与记忆</td><td>知识库、文档、分块、长期记忆</td><td>检索带权限、来源与敏感度</td></tr>
+          <tr><td>治理</td><td>策略、内容规则、ABAC 规则、审计、留存策略</td><td>只追加；正文与密钥不进入审计 detail</td></tr>
+          <tr><td>配额与费用</td><td>配额上限、账本、预留、用量报表</td><td>预留与调用方共用事务；按逻辑模型与实际上游分别统计</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>所有业务表都带 <code>tenant_id</code>，由数据访问层过滤，单个查询的自觉不能作为隔离保证。完整表结构以仓库的 <a href="https://github.com/fengjutian/Prism/blob/main/docs/data-model.md">docs/data-model.md</a> 为准。</p>
+  </section>
+
   <section id="deployment">
     <h2>部署演进</h2>
     <p>同一套代码可以从一台开发机长到生产集群，每一步只替换必要的基础设施：</p>
@@ -211,6 +307,10 @@ yield RunFinished(result)`;
       </table>
     </div>
     <p>迁移由 Alembic 唯一负责，应用启动时自动 <code>upgrade head</code>。SQLite 开启 WAL，使运行写入与事件回放不互相阻塞。</p>
+    <h3>独立维护进程</h3>
+    <p>默认由 Web 进程运行后台维护任务。需要把维护任务独立部署时，先完成数据库迁移和初始化，再对所有 Web 副本设置 <code>WEB_MAINTENANCE_ENABLED=false</code>，并从 <code>backend/</code> 使用同一套配置启动一个维护进程：</p>
+    <CodeBlock lang="bash" title="maintenance worker" code="python -m app.maintenance_worker" />
+    <p>调度、索引与备份等任务由该进程运行；数据库和涉及文件的目录必须对维护进程可用。维护进程当前只支持单副本，终端回收仍由拥有会话的 Web 进程负责。</p>
   </section>
 
   <section id="status">

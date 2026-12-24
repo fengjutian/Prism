@@ -9,8 +9,13 @@ const sections = [
   { id: 'modules', label: 'Module boundaries' },
   { id: 'runtime', label: 'Runtime flow' },
   { id: 'harness', label: 'Agent Harness' },
+  { id: 'context', label: 'Context and memory' },
   { id: 'gateway', label: 'Routing and budgets' },
+  { id: 'governance', label: 'Governance chain' },
+  { id: 'observability', label: 'Observability and recovery' },
   { id: 'protocols', label: 'Protocols' },
+  { id: 'extensions', label: 'Extension points' },
+  { id: 'data', label: 'Data and state' },
   { id: 'deployment', label: 'Deployment path' },
   { id: 'status', label: 'Implementation status' },
 ];
@@ -165,20 +170,70 @@ yield RunFinished(result)`;
     <p>To change behavior, override the matching hook (trim / budget / tool interception / result rewriting / finalization) instead of copying the loop. With no platform imports, the kernel can also be moved into a standalone package.</p>
   </section>
 
+  <section id="context">
+    <h2>Context and memory</h2>
+    <p>What the model sees in one request comes from an explicit assembly step, not strings concatenated in scattered places. Each source has its own way in, budget and trust assumption.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Source</th><th>How it enters</th><th>Constraint</th></tr></thead>
+        <tbody>
+          <tr><td>System prompt</td><td>Role, mode, skills, team roster, todos</td><td>Fixed and auditable; skills have a character cap, and disabled or missing skills are skipped and recorded in <code>run.started</code></td></tr>
+          <tr><td>History</td><td>Continuous messages from newest to oldest</td><td>Space is allocated after reserving the full system instructions and the latest message</td></tr>
+          <tr><td>Knowledge</td><td>Retrieved chunks, short-document full text or on-demand tool search</td><td>Each block carries source and level; a block that does not fit is skipped whole</td></tr>
+          <tr><td>Long-term memory</td><td>Recalled by relevance from agent and tenant namespaces</td><td>Stored memory is still checked after recall; user input cannot use it to change permissions</td></tr>
+          <tr><td>Summaries and attachments</td><td>History summaries, parsed attachment text</td><td>Treated as untrusted material, like knowledge and memory</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Background material is not spliced into the system prompt body: the system starts with fixed constraints, and the material goes into a separate user message as JSON with server-generated keys, before history. It is used only for the current inference, not written back. The cache fingerprint covers the background actually used so different material cannot reuse one answer.</p>
+    <p>Mechanisms and detection limits: <a href="/en/docs/prompt-injection">Prompt injection defense</a>. Context budget, breakdown and memory lens: <a href="/en/docs/visibility">Execution visibility</a>.</p>
+  </section>
+
   <section id="gateway">
     <h2>Routing and budgets</h2>
     <p>A request for <code>chat</code> can have several candidate models. For calls through <code>Gateway.stream</code>, the gateway looks up the tenant in <code>MODEL_GOVERNANCE</code>. It uses the entire <code>*</code> policy only if there is no exact match. The policies never merge.</p>
     <h3>How a request uses the budget</h3>
     <ol>
       <li><strong>Rank candidates.</strong> <code>ordered</code> keeps the configured order, <code>cost</code> favors the lowest estimated total and <code>quality</code> favors the highest configured score. Compare candidates with the <a href="/en/docs#evals">same regression suite</a>.</li>
-      <li><strong>Reserve capacity.</strong> Before each attempt, the gateway reserves estimated input and maximum output. Both usage and outstanding reservations count toward the tenant?s UTC daily limit.</li>
+      <li><strong>Reserve capacity.</strong> Before each attempt, the gateway reserves estimated input and maximum output. Both usage and outstanding reservations count toward the tenant's UTC daily limit.</li>
       <li><strong>Settle usage.</strong> Failed attempts with no output release their reservation. After the first chunk, the provider stays fixed. Interrupted streams or missing usage then consume the reservation.</li>
     </ol>
     <p>With a daily limit of 1 million tokens, 900,000 used and 80,000 reserved, only 20,000 remain. If every candidate needs 30,000, the gateway returns <code>429</code>. An unavailable Redis ledger returns <code>503</code>.</p>
     <h3>Reconcile tenant usage</h3>
-    <p>Run this from <code>backend</code> with governance configured to see today?s groups for tenant default and candidate ranking for chat. Check <code>estimated</code> and <code>unpriced</code> for counts of estimated and unpriced calls. Adding this report to logical-model RunCost would double count usage.</p>
+    <p>Run this from <code>backend</code> with governance configured to see today's groups for tenant default and candidate ranking for chat. Check <code>estimated</code> and <code>unpriced</code> for counts of estimated and unpriced calls. Adding this report to logical-model RunCost would double count usage.</p>
     <CodeBlock lang="bash" title="backend" code="python -m app.services.usage_reporting.model_governance default --model chat" />
     <p><a href="https://github.com/fengjutian/Prism/blob/main/docs/gateway-governance.md">Configuration and cost alerts</a></p>
+  </section>
+
+  <section id="governance">
+    <h2>Governance chain</h2>
+    <p>“Secure by default” is not a switch next to the runtime; it is a set of checkpoints on every call. When one step fails, later steps never happen.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Boundary</th><th>Mechanism</th><th>Default</th></tr></thead>
+        <tbody>
+          <tr><td>Identity</td><td>API keys, password sessions, OIDC / LDAP; three-role RBAC and resource-level ABAC</td><td>Auth on; unauthorized is denied</td></tr>
+          <tr><td>Tenancy</td><td>Tenant filtering enforced in the data-access layer</td><td>Cross-tenant access returns 404</td></tr>
+          <tr><td>Tools</td><td>Registry → schema → policy → approval → audit → execution</td><td>Deny by default; policy denial never enters approval</td></tr>
+          <tr><td>Content</td><td>Input / output and data-plane checkpoints</td><td><code>block</code> / <code>redact</code> / <code>log</code></td></tr>
+          <tr><td>Data</td><td>L1–L4 levels, egress matrix, encrypted credentials</td><td>Levels off by default; when on, decisions follow the level</td></tr>
+          <tr><td>Evidence</td><td>Append-only audit, hash chain, external anchoring</td><td>No update or delete endpoint</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Every mechanism is decided on the server: hiding a UI button is not protection, and neither models nor tool definitions can grant themselves permissions, choose isolation strength or approve egress. Details live in <a href="/en/docs/security">Security baseline</a>, <a href="/en/docs/gates">Gates and approvals</a>, <a href="/en/docs/data-security">Data security</a> and <a href="/en/docs/grounding">Hallucination control</a>.</p>
+  </section>
+
+  <section id="observability">
+    <h2>Observability and recovery</h2>
+    <p>A run is not a black box that ends after one call. Each run writes <code>RunEvent</code> rows with sequence numbers and versioned payloads; SSE streams them and supports reconnect and read-only replay. Incremental text is not stored.</p>
+    <ul>
+      <li><strong>Checkpoints</strong>: when waiting for approval, the model message, user message ID and tool-call round are saved to the database. After a restart, the same run resumes from <code>waiting_approval</code>.</li>
+      <li><strong>Limit stops</strong>: a duration, tool-call or repeated-call limit keeps existing text and appends an explanation, finishes normally and emits a <code>run.limit_reached</code> audit event.</li>
+      <li><strong>Paired tool calls</strong>: a call over the limit is not executed but still returns an error tool message so the next request is not rejected by the provider.</li>
+      <li><strong>Tracing</strong>: OpenTelemetry spans carry identifiers and counts, never prompts or keys.</li>
+    </ul>
+    <p>Built on single-run replay and <code>RunEvent</code>, the observability center adds a timeline, call tree, context and memory lenses, run comparison and diagnosis; it read-reuses currently authorized run data. See <a href="/en/docs/visibility">Execution visibility</a>.</p>
   </section>
 
   <section id="protocols">
@@ -196,6 +251,47 @@ yield RunFinished(result)`;
     <p>The backend spawns an executor process per call, and the Rust side enforces the timeout by killing the container. Every event carries <code>schema_version</code> so upgrades can stay compatible.</p>
   </section>
 
+  <section id="extensions">
+    <h2>Extension points</h2>
+    <p>Replaceability lives at a few explicit seams; new capability goes through them instead of adding branches to the runtime.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Layer</th><th>Replaceable</th><th>Constraint</th></tr></thead>
+        <tbody>
+          <tr><td>Models</td><td>OpenAI-compatible, Anthropic, Ollama, Mock; local catalog and route rules</td><td>Credentials stay server-side; switching is subject to gateway quota, circuit and capability filters</td></tr>
+          <tr><td>Tools</td><td>Builtin whitelist, <code>executor</code>, MCP, plugins and skills</td><td>All pass registry, schema, policy, approval and audit</td></tr>
+          <tr><td>Execution backends</td><td>Docker, gVisor, Firecracker</td><td>Service-level config; models and tool definitions cannot choose a backend</td></tr>
+          <tr><td>Storage</td><td>SQLite, PostgreSQL, MySQL; Redis; local artifact directory</td><td>Unified tenant filtering and migrations; object storage is target design</td></tr>
+          <tr><td>Integrations</td><td>Webhooks, message channels, SDK / CLI</td><td>Reuse platform auth, quota and audit</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout warn">
+      <TriangleAlert size={18} />
+      <p>Extension points are not permission backdoors. Models and tool definitions cannot supply a sandbox backend, network allowlist or credentials — those come only from host configuration.</p>
+    </div>
+  </section>
+
+  <section id="data">
+    <h2>Data and state</h2>
+    <p>Core state follows tenant → agent → conversation → run → event; other tables hang off that spine:</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Domain</th><th>Main objects</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Tenancy and identity</td><td>Tenant, User, Membership, APIKey, Secret</td><td>API keys store digests only; secrets are encrypted at rest</td></tr>
+          <tr><td>Agents</td><td>Agent, AgentVersion, Team, experts</td><td>Versions and releases are separate; teams reference live member config</td></tr>
+          <tr><td>Conversations</td><td>Conversation, Message, attachments, summaries</td><td>Mode and sensitivity stick to the conversation; history is trimmed by budget</td></tr>
+          <tr><td>Runs</td><td>Run, RunEvent, ToolInvocation, ToolApproval, checkpoints</td><td>Events back replay and audit; approvals can resume a run</td></tr>
+          <tr><td>Knowledge and memory</td><td>Knowledge base, document, chunk, long-term memory</td><td>Retrieval carries permission, source and sensitivity</td></tr>
+          <tr><td>Governance</td><td>Policy, content rules, ABAC rules, audit, retention</td><td>Append-only; bodies and secrets never enter audit detail</td></tr>
+          <tr><td>Quota and cost</td><td>Quota limits, ledger, reservations, usage reports</td><td>Reservation shares the caller's transaction; counted by logical model and actual upstream</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Every business table carries <code>tenant_id</code> and is filtered by the data-access layer; per-query discipline alone is not an isolation guarantee. The full schema lives in <a href="https://github.com/fengjutian/Prism/blob/main/docs/data-model.md">docs/data-model.md</a>.</p>
+  </section>
+
   <section id="deployment">
     <h2>Deployment path</h2>
     <p>The same codebase grows from a laptop to a cluster by replacing only the infrastructure it needs:</p>
@@ -211,6 +307,10 @@ yield RunFinished(result)`;
       </table>
     </div>
     <p>Alembic is the only owner of schema changes and runs <code>upgrade head</code> on startup. SQLite runs in WAL mode so run writes and event replay do not block each other.</p>
+    <h3>Independent maintenance worker</h3>
+    <p>By default the Web process runs background maintenance. To split it out, finish migrations and initialization first, set <code>WEB_MAINTENANCE_ENABLED=false</code> on every Web replica, then start one worker from <code>backend/</code> with the same configuration:</p>
+    <CodeBlock lang="bash" title="maintenance worker" code="python -m app.maintenance_worker" />
+    <p>Scheduling, indexing and backups run in that process; the database and any directories used by file tasks must be available to it. The worker supports a single replica for now, and terminal cleanup stays with the Web process that owns the session.</p>
   </section>
 
   <section id="status">
