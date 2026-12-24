@@ -156,6 +156,12 @@ fn daemon_reports_rootless(output: &[u8]) -> bool {
         .contains("rootless")
 }
 
+fn is_podman(binary: &str) -> bool {
+    std::path::Path::new(binary)
+        .file_stem()
+        .is_some_and(|name| name.eq_ignore_ascii_case("podman"))
+}
+
 /// Enforce a rootless daemon when requested by deployment policy.
 pub fn validate_daemon_security() -> Result<(), String> {
     if std::env::var("AGENT_EXECUTOR_APPARMOR_PROFILE")
@@ -174,12 +180,23 @@ pub fn validate_daemon_security() -> Result<(), String> {
         return Ok(());
     }
     let docker = docker_command();
+    let podman = is_podman(&docker[0]);
+    let format = if podman {
+        "{{.Host.Security.Rootless}}"
+    } else {
+        "{{json .SecurityOptions}}"
+    };
     let output = std::process::Command::new(&docker[0])
         .args(&docker[1..])
-        .args(["info", "--format", "{{json .SecurityOptions}}"])
+        .args(["info", "--format", format])
         .output()
         .map_err(|err| format!("无法检查容器运行时 rootless 状态: {err}"))?;
-    if !output.status.success() || !daemon_reports_rootless(&output.stdout) {
+    let rootless = if podman {
+        String::from_utf8_lossy(&output.stdout).trim() == "true"
+    } else {
+        daemon_reports_rootless(&output.stdout)
+    };
+    if !output.status.success() || !rootless {
         return Err(
             "执行器策略要求 rootless Docker/Podman，但运行时未报告 rootless 安全选项".to_string(),
         );
@@ -257,6 +274,10 @@ pub fn build_args(job: &Job, name: &str) -> Vec<String> {
 /// 拆成两段是因为沙箱后端要在 image 之前插入自己的参数
 /// （例如 gVisor 的 `--runtime=runsc`），见 `sandbox.rs`。
 pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
+    isolation_args_for(job, name, is_podman(&docker_command()[0]))
+}
+
+fn isolation_args_for(job: &Job, name: &str, podman: bool) -> Vec<String> {
     let memory = format!("{}m", job.memory_mb);
     let mut args: Vec<String> = vec![
         "run".into(),
@@ -280,12 +301,14 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
             args.push("none".into());
         }
     }
+    // Podman rejects a shared-memory size when the IPC namespace is disabled.
+    if !podman {
+        args.extend(["--shm-size".into(), "16m".into()]);
+    }
     args.extend([
         "--read-only".into(),
         "--ipc".into(),
         "none".into(),
-        "--shm-size".into(),
-        "16m".into(),
         "--tmpfs".into(),
         "/tmp:rw,nosuid,nodev,size=64m,mode=1777".into(),
         "--cap-drop".into(),
@@ -293,7 +316,11 @@ pub fn build_isolation_args(job: &Job, name: &str) -> Vec<String> {
         "--security-opt".into(),
         "no-new-privileges=true".into(),
         "--security-opt".into(),
-        "seccomp=builtin".into(),
+        if podman {
+            "seccomp=/usr/share/containers/seccomp.json".into()
+        } else {
+            "seccomp=builtin".into()
+        },
         "--ulimit".into(),
         "core=0:0".into(),
         "--ulimit".into(),
