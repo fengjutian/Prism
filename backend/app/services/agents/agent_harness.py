@@ -69,7 +69,7 @@ from app.services.agents.feature_audit import next_flow, repair_arguments
 from app.services.agents.online_review import buffer_for_review, reviewer_for, verify_response
 from app.services.agents.project_watch import explore
 from app.services.agents.run_checkpoint import pause_for_approval
-from app.services.agents.run_context import run_context_breakdown, trim_context
+from app.services.agents.run_context import repeated_tool_content, run_context_breakdown, trim_context
 from app.services.agents.run_finalization import fail_run, finish_run, save_stream_draft
 from app.services.agents.run_pause import pause_boundary
 from app.services.agents.run_state import RunState, accumulate_usage
@@ -180,6 +180,7 @@ class _ModelPort:
             # 事件而保留——token 口径不挂在它上面（多一个字段就会破坏
             # `backend/tests/execution/test_runs.py` 里「各字段之和 == total_chars」的断言）。
             context=run_context_breakdown(state).to_dict(),
+            repeated_tool_content=repeated_tool_content(messages),
             context_breakdown=context_breakdown(messages, tools or []),
             capabilities=self._ctx.data["capabilities"],
             streaming=True,

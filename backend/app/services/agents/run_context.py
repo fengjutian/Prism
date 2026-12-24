@@ -17,6 +17,22 @@ from app.services.usage_reporting.quota import estimate_tokens_from_chars
 logger = logging.getLogger(__name__)
 
 
+def repeated_tool_content(messages: list[dict]) -> dict[str, int]:
+    """Count extra copies of identical tool text within one request without retaining it."""
+    seen: set[str] = set()
+    count = chars = 0
+    for message in messages:
+        content = message.get("content")
+        if message.get("role") != "tool" or not isinstance(content, str) or not content.strip():
+            continue
+        if content in seen:
+            count += 1
+            chars += len(content)
+        else:
+            seen.add(content)
+    return {"count": count, "chars": chars}
+
+
 def run_context_breakdown(state: RunState) -> ContextBreakdown:
     """算当前这一次请求的上下文占用分解。
 

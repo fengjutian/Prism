@@ -3,6 +3,7 @@ import {useState} from "react";
 import type {RunEvent} from "../../types";
 import {ToolSpanTree} from "./ToolSpanTree";
 import {RunDiagnostics} from "./RunDiagnostics";
+import {ContextInspector} from "./ContextInspector";
 
 const pageSize = 25;
 const evidence = new Set([
@@ -76,6 +77,14 @@ export function RunObservability({
       {open && (
         <>
           {truncated && <small>{en ? "Loaded records only" : "仅统计已加载的记录"}</small>}
+          <ContextInspector
+            events={events}
+            en={en}
+            jump={(index) => {
+              jump(index);
+              setOpen(false);
+            }}
+          />
           <RunDiagnostics
             events={events}
             en={en}
