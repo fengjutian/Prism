@@ -130,7 +130,7 @@ from app.services.tooling.core.offload import (
 )
 from app.services.tooling.core.receipts import finish_receipt, reserve
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.workspace import desktop_shell, managed, project_shell
+from app.services.tooling.workspace import desktop_shell, managed, project_shell, sqlite_tools
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
     CREATE_TOOL_NAME,
@@ -412,7 +412,7 @@ class ToolGateway:
                 scoped.resolve(agent_id, tool_name, arguments)
             dispatch = False
             if agent_id and (tool_name in scoped.TOOLS or tool_name.startswith(
-                ("local_directory.", "workspace.", "git.", "shell.", "code.", "spawn_subagent")
+                ("local_directory.", "workspace.", "git.", "shell.", "code.", "database.", "spawn_subagent")
             )):
                 active = self._db.get(Run, run_id)
                 session = managed.workspace_access(self._db, active)
@@ -757,6 +757,12 @@ class ToolGateway:
                             "approval": bool(candidate.requires_approval or candidate.name in project_shell.EXEC
                                              or access.approval_flow_id or candidate.approval_flow_id),
                         }
+            elif tool.execution_type == "builtin" and tool.name in sqlite_tools.TOOLS:
+                grant = project_shell.grant_for(self._db, agent_id or "")
+                result = await asyncio.wait_for(
+                    asyncio.to_thread(sqlite_tools.inspect, tool.name, arguments, grant),
+                    timeout=tool.timeout_seconds,
+                )
             elif tool.execution_type == "builtin" and tool.name in project_shell.TOOLS:
                 result = await project_shell.execute(self._db, agent_id or "", tool, arguments, desktop)
             elif tool.execution_type == "builtin" and tool.name in CRON_TOOL_NAMES:

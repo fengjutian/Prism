@@ -325,7 +325,7 @@ def workspace_tools(name: str, session: Conversation | None, run: Run, agent: Ag
             return agent.local_directory_access == "edit"
         return True
     return name not in scoped.TOOLS and not name.startswith(
-        ("local_directory.", "workspace.", "shell.", "git.", "code.")
+        ("local_directory.", "workspace.", "shell.", "git.", "code.", "database.")
     )
 
 

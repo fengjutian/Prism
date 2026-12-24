@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, ToolDefinition
-from app.services.tooling.workspace import desktop_shell, dev_service, project_tasks
+from app.services.tooling.workspace import desktop_shell, dev_service, language_tasks, project_tasks, sqlite_tools
 from app.services.tooling.workspace.local_directory import (
     authorized_local_directory,
     local_directory_grant_key,
@@ -26,6 +26,7 @@ from app.services.tooling.workspace.local_directory import (
 )
 
 TOOLS = {
+    **language_tasks.TOOLS,
     "shell.capabilities": "查看本 Agent 桌面开发工具的授权和限制。",
     "shell.environment": "检查系统、架构和常用开发工具，不返回环境变量。",
     "shell.which": "检查指定开发工具是否在 PATH 中，不执行程序。",
@@ -59,7 +60,7 @@ SCRIPTS = {
     "shell.dev.start": "dev",
     "shell.dev.restart": "dev",
 }
-EXEC = {"shell.install", "shell.task.start", *SCRIPTS}
+EXEC = {"shell.install", "shell.task.start", *SCRIPTS, *language_tasks.TOOLS}
 WRITES = EXEC | {"shell.port.allocate", "shell.dev.stop", "shell.task.cancel"}
 PROGRAMS = ("node", "npm", "pnpm", "yarn", "bun", "python", "python3", "pip", "uv", "cargo", "git")
 LOCKS = {
@@ -93,6 +94,7 @@ def dependencies(name: str, args: dict) -> tuple[str, ...]:
 def register(db: Session) -> None:
     if current_tenant() != DEFAULT_TENANT:
         return
+    sqlite_tools.register(db)
     existing = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(TOOLS))))
     for name, description in TOOLS.items():
         if name in existing:
@@ -172,6 +174,8 @@ def snapshot(db: Session, owner: str, name: str, args: dict) -> dict:
         raise local_required()
     grant = grant_for(db, owner)
     root = authorized_local_directory(grant)
+    if name in language_tasks.TOOLS:
+        return {**context, "grant": grant, **language_tasks.plan(name, root, grant)}
     data, digest = _package(grant)
     manager = _manager(root, data)
     if name == "shell.install":
@@ -217,8 +221,7 @@ def detect(grant: str) -> dict:
     root = authorized_local_directory(grant)
     markers = {
         "package.json": "node",
-        "pyproject.toml": "python",
-        "requirements.txt": "python",
+        **dict.fromkeys(language_tasks.PYTHON_FILES, "python"),
         "Cargo.toml": "rust",
         "index.html": "static",
     }

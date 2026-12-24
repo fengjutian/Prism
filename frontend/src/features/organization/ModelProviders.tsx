@@ -1,6 +1,6 @@
 import {Checkbox, Textarea} from "@prism/ui";
 import {useEffect, useMemo, useState} from "react";
-import {ArrowRight, Plus, Plug, Trash2} from "lucide-react";
+import {ArrowRight, Plus, Trash2} from "lucide-react";
 import {api} from "../../api";
 import {Button, Modal, Input, BasicTable} from "@prism/ui";
 import {App, Select as ModelSelect, Tabs, Tag} from "@prism/ui";
@@ -368,7 +368,9 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                           disabled={loading || !!loadError}
                           onClick={() => openPreset(preset)}
                         >
-                          <Plug size={18} aria-hidden="true" />
+                          <span className="model-provider-logo" aria-hidden="true">
+                            {preset.name.slice(0, 1)}
+                          </span>
                           <span>
                             <strong>{preset.name}</strong>
                             <small>{existing ? t("编辑") : t("配置")}</small>

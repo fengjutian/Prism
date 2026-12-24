@@ -39,6 +39,7 @@ from app.services.git import (
     get_log,
     get_status,
     git_enabled,
+    inspect_refs,
     resolve_target,
     stage_paths,
     unstage_paths,
@@ -56,6 +57,7 @@ GIT_UNSTAGE_TOOL = "git.unstage"
 GIT_COMMIT_TOOL = "git.commit"
 
 GIT_TOOL_NAMES = (
+    *inspect_refs.TOOLS,
     GIT_STATUS_TOOL,
     GIT_DIFF_TOOL,
     GIT_LOG_TOOL,
@@ -82,6 +84,8 @@ _REPO_PROPERTY = {
 }
 
 GIT_TOOLS: tuple[GitTool, ...] = (
+    *(GitTool(name, description, inspect_refs.schema(name), True)
+      for name, description in inspect_refs.TOOLS.items()),
     GitTool(
         name=GIT_SHOW_TOOL,
         description="查看指定提交的变更，或读取该提交中的指定文件。",
@@ -271,7 +275,7 @@ def _paths_of(arguments: dict[str, Any]) -> list[str]:
     return [str(item) for item in raw]
 
 
-_READ_ONLY_GIT_TOOLS = frozenset({GIT_SHOW_TOOL, GIT_STATUS_TOOL, GIT_DIFF_TOOL, GIT_LOG_TOOL})
+_READ_ONLY_GIT_TOOLS = frozenset(tool.name for tool in GIT_TOOLS if tool.read_only)
 
 
 def run_git_tool(
@@ -297,6 +301,8 @@ def run_git_tool(
     def _target_of(arguments: dict[str, Any]):
         return resolve_target(str(arguments.get("repo") or ""), within=directory_root)
 
+    if tool_name in inspect_refs.TOOLS:
+        return inspect_refs.inspect(_target_of(arguments), tool_name, arguments)
     if tool_name == GIT_SHOW_TOOL:
         target = _target_of(arguments)
         return {"text": show_commit(target, arguments["revision"], arguments.get("path"))}

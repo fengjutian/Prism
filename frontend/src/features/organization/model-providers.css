@@ -67,34 +67,49 @@
 }
 .model-provider-card[data-provider="deepseek"] {
   --provider-tone: #3478ed;
+  --provider-initial: transparent;
+  --provider-logo: url("./provider-icons/deepseek-color.svg");
 }
 .model-provider-card[data-provider="minimax"] {
   --provider-tone: #db427b;
+  --provider-initial: transparent;
+  --provider-logo: url("./provider-icons/minimax-color.svg");
 }
 .model-provider-card[data-provider="kimi"] {
   --provider-tone: #049887;
+  --provider-initial: transparent;
+  --provider-logo: url("./provider-icons/kimi-color.svg");
 }
 .model-provider-card[data-provider="qwen"] {
   --provider-tone: #8255d9;
+  --provider-initial: transparent;
+  --provider-logo: url("./provider-icons/qwen-color.svg");
 }
 .model-provider-card[data-provider="anthropic"] {
   --provider-tone: #d16b31;
+  --provider-initial: transparent;
+  --provider-logo: url("./provider-icons/anthropic.svg");
 }
 .model-provider-card[data-provider="ollama"] {
   --provider-tone: #64748b;
+  --provider-initial: transparent;
+  --provider-logo: url("./provider-icons/ollama.svg");
 }
 .model-provider-grid .model-provider-card:is(:hover, :focus-visible):not(:disabled) {
   border-color: var(--provider-tone);
   background: color-mix(in srgb, var(--provider-tone) 11%, var(--surface));
 }
 
-.model-provider-card svg {
+.model-provider-card .model-provider-logo {
   flex: none;
-  box-sizing: content-box;
-  padding: 8px;
-  border-radius: 9px;
-  color: color-mix(in srgb, var(--provider-tone) 72%, var(--ink));
-  background: color-mix(in srgb, var(--provider-tone) 14%, var(--surface));
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--provider-initial, #334155);
+  font-size: 18px;
+  background: #fff var(--provider-logo, none) center / 26px 26px no-repeat;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
 }
 
 .model-provider-card > span {

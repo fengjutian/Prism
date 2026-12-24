@@ -110,7 +110,7 @@ def approve(client, request):
 
 def test_detection_and_policy(client, agent, project):
     tools = invoke(client, agent, "capabilities")["result"]["tools"]
-    assert len(tools) == 24 and not tools["shell.build"]["allowed"]
+    assert len(tools) == 34 and not tools["shell.build"]["allowed"]
     assert invoke(client, agent, "project.detect")["result"]["manager"] == "npm"
     assert invoke(client, agent, "scripts")["result"]["scripts"]["build"] == "node build.js"
     assert "os" in invoke(client, agent, "environment")["result"]
@@ -120,6 +120,36 @@ def test_detection_and_policy(client, agent, project):
     assert not invoke(client, agent, "build")["allowed"]
     (project / "package.json").write_text("{")
     assert invoke(client, agent, "scripts")["status"] != "succeeded"
+
+
+@pytest.mark.parametrize("language", ["python", "rust"])
+def test_language_projects_without_node_manifest(client, agent, project, submit, language):
+    if language == "rust" and not shutil.which("cargo"):
+        pytest.skip("requires Rust")
+    (project / "package.json").unlink()
+    enable(client, agent)
+    if language == "python":
+        manifest = project / "pyproject.toml"
+        manifest.write_text('[project]\nname="demo"\nversion="1.0.0"\n')
+        (project / "test_demo.py").write_text(
+            "import unittest\nfrom pathlib import Path\n"
+            "class Demo(unittest.TestCase):\n    def test_demo(self): Path('proof').touch()\n"
+        )
+    else:
+        manifest = project / "Cargo.toml"
+        manifest.write_text('[package]\nname="demo"\nversion="1.0.0"\nedition="2021"\n')
+        (project / "src").mkdir()
+        (project / "src/lib.rs").write_text('#[test] fn test_demo() {std::fs::write("proof", "ok").unwrap();}')
+    assert language in invoke(client, agent, "project.detect")["result"]["projects"]
+    task = language + ".test"
+    assert not invoke(client, agent, task, command="echo unexpected")["allowed"]
+    request = submit(task)
+    assert not (project / "proof").exists()
+    manifest.write_text(manifest.read_text() + "\n")
+    approve(client, request)
+    assert not (project / "proof").exists()
+    approve(client, submit(task))
+    assert (project / "proof").exists()
 
 
 def test_local_build_and_stale_manifest(client, agent, project, submit):

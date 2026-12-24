@@ -21,7 +21,7 @@ from app.services.tooling.builtin.git import GIT_TOOL_NAMES
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
 from app.services.tooling.text_plugins import supports_text_plugin
-from app.services.tooling.workspace import desktop_shell, project_shell, shell
+from app.services.tooling.workspace import desktop_shell, project_shell, shell, sqlite_tools
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
     LOCAL_DIRECTORY_TOOLS,
@@ -105,6 +105,11 @@ class PolicyEngine:
     def evaluate_tool(
         self, *, agent_id: str | None, tool: ToolDefinition, team_dispatch: bool = False
     ) -> PolicyDecision:
+        if tool.name in sqlite_tools.TOOLS:
+            if (tool.execution_type != "builtin" or not tool.read_only
+                or not self._local_directory_access(agent_id)):
+                return PolicyDecision(False, "本地目录授权无效或已变更", DENY)
+            return self.evaluate(agent_id=agent_id, tool_name=tool.name, exact_allow=True)
         if tool.name in project_shell.TOOLS:
             if (tool.execution_type != "builtin" or not agent_id
                 or current_tenant() != DEFAULT_TENANT or not self._local_directory_access(agent_id)):
@@ -242,6 +247,8 @@ class PolicyEngine:
         executor 工具、以及隔离插件。其余工具（例如未启用执行器时的 ``shell.exec``）
         不应提供给模型，也不应被放行。
         """
+        if tool.execution_type == "builtin" and tool.name in sqlite_tools.TOOLS:
+            return bool(tool.read_only)
         if tool.execution_type == "builtin" and tool.name in project_shell.TOOLS:
             return True
         if tool.execution_type == "builtin" and tool.name in scoped.TOOLS:
