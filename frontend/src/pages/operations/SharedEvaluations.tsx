@@ -16,6 +16,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import {useWorkspace} from "../../stores/workspace";
 import type {Suite, Version} from "./evalLibrary";
 import {EvaluationTrends} from "./EvaluationTrends";
+import {EvaluationAlerts} from "./EvaluationAlerts";
 
 type Shared = {id: string; name: string; count: number};
 type Job = {
@@ -249,6 +250,7 @@ export function SharedEvaluations({version, onDraft}: {version?: Version; onDraf
             onDraft={onDraft}
           />
         )}
+        {preview && target && <EvaluationAlerts key={JSON.stringify([selected,target])} suite={selected} agent={target}/>}
         <strong>{t("定时计划与最近 30 个批次")}</strong>
         {jobs.map((job) => (
           <Disclosure key={job.id}>

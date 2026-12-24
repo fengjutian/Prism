@@ -1,14 +1,67 @@
 import asyncio
+import json
 from datetime import timedelta
 
+import httpx
 from sqlalchemy import select
 
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.evals.alerts import deliver_one
 from app.evals.queue import dispatch_due, process_job, tick
 from app.models.entities import ApiKey, EvaluationJob, now_utc
 
 ROOT = "/api/v1/evaluations"
+
+
+def test_alert_delivery_and_mute(client, agent, monkeypatch, tenant_key, make_key):
+    suite = publish(client)
+    path = f"{ROOT}/alerts/{suite}/{agent['id']}"
+    assert not client.get(path).json()["enabled"]
+    config = {"enabled": True, "webhook": True, "threshold": 90}
+    monkeypatch.setenv("PRISM_EVAL_WEBHOOKS", '{"default":"http://example.test"}')
+    assert client.put(path, json=config).status_code == 409
+    monkeypatch.setenv("PRISM_EVAL_WEBHOOKS", '{"default":"https://example.test/secret"}')
+    assert client.put(path, json=config).status_code == 200
+    sent = []
+
+    async def receive(self, request, **kwargs):
+        sent.append(json.loads(request.content))
+        return httpx.Response(204, request=request)
+
+    monkeypatch.setattr(httpx.AsyncClient, "send", receive)
+    for silence in ("keep", "hour", "resume"):
+        assert client.put(path, json={**config, "silence": silence}).status_code == 200
+        job = client.post(ROOT + "/jobs", json={"suite_id": suite, "agent_id": agent["id"], "threshold": 50})
+        asyncio.run(tick())
+        assert client.get(ROOT + "/jobs/" + job.json()["id"]).json()["gate"]
+        asyncio.run(deliver_one())
+        asyncio.run(deliver_one())
+        history = client.get(path).json()
+        assert history["events"][0]["delivery"] == ("muted" if silence == "hour" else "sent")
+        assert "secret" not in str(history)
+    assert len(sent) == 2
+    assert set(sent[0]) == {"suite_id", "agent_id", "job_id", "passed", "total", "reason", "threshold"}
+    client.headers["Authorization"] = "Bearer " + make_key("viewer")
+    assert client.put(path, json=config).status_code == 403
+    client.headers["Authorization"] = "Bearer " + tenant_key("isolated")
+    assert client.get(path).status_code == 404
+
+
+def test_alert_timeout(client, agent):
+    suite = publish(client)
+    path = f"{ROOT}/alerts/{suite}/{agent['id']}"
+    assert client.put(path, json={"enabled": True, "webhook": False, "threshold": 1}).status_code == 200
+    job = client.post(ROOT + "/jobs", json={"suite_id": suite, "agent_id": agent["id"]}).json()
+    with SessionLocal() as db:
+        record = db.get(EvaluationJob, job["id"])
+        record.status = "running"
+        record.updated_at = now_utc() - timedelta(hours=1)
+        db.commit()
+    asyncio.run(tick())
+    event = client.get(path).json()["events"][0]
+    assert event["reason"] == "timeout" and event["delivery"] == "local"
+
 SUITE = {
     "name": "shared",
     "cases": [

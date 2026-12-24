@@ -15,6 +15,7 @@ from app.core.request_context import headless_run_var, principal_key_id_var, pri
 from app.core.security import WRITE_AGENTS, principal_for
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
+from app.evals.alerts import deliver_one, record_alert
 from app.models.entities import ApiKey, EvaluationJob, EvaluationSuite, Run, now_utc
 from app.schemas.dto import ConversationCreate, MessageCreate, SendMessageResponse
 from app.services.governance.rate_limit import enforce_rate_limit
@@ -176,6 +177,8 @@ async def process_job(job_id: str, tenant: str):
                     )
                     .values(results=results, status=status)
                 )
+                if changed.rowcount == 1 and status != "running":
+                    record_alert(db, db.get(EvaluationJob, job_id))
                 db.commit()
                 if changed.rowcount != 1 or status != "running":
                     return
@@ -186,16 +189,28 @@ async def process_job(job_id: str, tenant: str):
 async def tick():
     now = now_utc()
     with SessionLocal() as db:
-        db.execute(
+        stale = db.execute(
             update(EvaluationJob)
             .where(
                 EvaluationJob.status == "running",
                 EvaluationJob.updated_at < now - timedelta(minutes=20),
             )
             .values(status="failed")
+            .returning(EvaluationJob.id, EvaluationJob.tenant_id)
             .execution_options(include_all_tenants=True)
-        )
+        ).all()
+        for job_id, tenant in stale:
+            token = set_tenant(tenant)
+            try:
+                record_alert(db, db.get(EvaluationJob, job_id), timeout=True)
+                db.flush()
+            finally:
+                reset_tenant(token)
         db.commit()
+    try:
+        await deliver_one()
+    except Exception:
+        logger.warning("Evaluation alert delivery failed")
     if settings.cron_enabled:
         dispatch_due(now)
     with SessionLocal() as db:

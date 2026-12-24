@@ -3164,6 +3164,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/alerts/{suite_id}/{agent_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alert History */
+        get: operations["alert_history_api_v1_evaluations_alerts__suite_id___agent_id__get"];
+        /** Configure Alert */
+        put: operations["configure_alert_api_v1_evaluations_alerts__suite_id___agent_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/suites": {
         parameters: {
             query?: never;
@@ -9089,6 +9107,21 @@ export interface components {
              * @default false
              */
             is_current: boolean;
+        };
+        /** AlertSettings */
+        AlertSettings: {
+            /** Enabled */
+            enabled: boolean;
+            /** Threshold */
+            threshold: number;
+            /** Webhook */
+            webhook: boolean;
+            /**
+             * Silence
+             * @default keep
+             * @enum {string}
+             */
+            silence: "keep" | "hour" | "resume";
         };
         /** ApiKeyCreate */
         ApiKeyCreate: {
@@ -28670,6 +28703,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    alert_history_api_v1_evaluations_alerts__suite_id___agent_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                suite_id: string;
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    configure_alert_api_v1_evaluations_alerts__suite_id___agent_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                suite_id: string;
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

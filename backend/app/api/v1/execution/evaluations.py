@@ -1,11 +1,12 @@
 """Tenant-shared, immutable evaluation versions and their execution requests."""
 
-from datetime import UTC
+from datetime import UTC, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
@@ -13,7 +14,9 @@ from app.api.helpers import get_or_404
 from app.core.config import settings
 from app.core.security import WRITE_AGENTS, Principal
 from app.db.session import get_db
+from app.evals.alerts import destination, find_rule, muted
 from app.models.entities import Agent, ApiKey, EvaluationJob, EvaluationSuite, now_utc
+from app.models.evaluations import EvaluationAlert, EvaluationRule
 from app.services.governance import abac
 from app.services.scheduling.cron import CronError, next_run_expression
 
@@ -73,6 +76,87 @@ def actor(principal: Principal = Depends(require_permission(WRITE_AGENTS))):
 
 
 router = APIRouter(prefix="/api/v1/evaluations", tags=["evaluations"], dependencies=[Depends(actor)])
+
+
+class AlertSettings(StrictModel):
+    enabled: bool
+    threshold: int = Field(ge=1, le=100)
+    webhook: bool
+    silence: Literal["keep", "hour", "resume"] = "keep"
+
+
+def alert_target(db, principal, suite_id, agent_id):
+    get_or_404(db, EvaluationSuite, suite_id, "EvaluationSuite")
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce_agent_use(db, principal, agent=agent)
+    return find_rule(db, suite_id, agent_id)
+
+
+@router.get("/alerts/{suite_id}/{agent_id}")
+def alert_history(
+    suite_id: str, agent_id: str, principal: Principal = Depends(actor), db: Session = Depends(get_db)
+):
+    rule = alert_target(db, principal, suite_id, agent_id)
+    events = (
+        db.scalars(
+            select(EvaluationAlert)
+            .where(EvaluationAlert.rule_id == rule.id)
+            .order_by(EvaluationAlert.created_at.desc())
+            .limit(30)
+        )
+        if rule
+        else []
+    )
+    return {
+        "editable": principal.role == "admin",
+        "configured": bool(destination(principal.tenant_id)),
+        "enabled": bool(rule and rule.enabled),
+        "threshold": rule.threshold if rule else 100,
+        "webhook": bool(rule and rule.webhook),
+        "muted_until": rule.muted_until.replace(tzinfo=UTC) if rule and muted(rule) else None,
+        "events": [
+            {**e.payload, "delivery": e.delivery, "created_at": e.created_at.replace(tzinfo=UTC)} for e in events
+        ],
+    }
+
+
+@router.put("/alerts/{suite_id}/{agent_id}")
+def configure_alert(
+    suite_id: str,
+    agent_id: str,
+    payload: AlertSettings,
+    principal: Principal = Depends(actor),
+    db: Session = Depends(get_db),
+):
+    if principal.role != "admin":
+        raise HTTPException(403, "evaluation_admin_required")
+    rule = alert_target(db, principal, suite_id, agent_id)
+    if payload.enabled and payload.webhook and not destination(principal.tenant_id):
+        raise HTTPException(409, "evaluation_webhook_missing")
+    if not rule:
+        rule = EvaluationRule(suite_id=suite_id, agent_id=agent_id)
+        db.add(rule)
+    rule.enabled = payload.enabled
+    rule.threshold = payload.threshold
+    rule.webhook = payload.webhook
+    if payload.silence != "keep":
+        rule.muted_until = now_utc() + timedelta(hours=1) if payload.silence == "hour" else None
+    if rule.id and (not rule.enabled or not rule.webhook or muted(rule)):
+        db.execute(
+            update(EvaluationAlert)
+            .where(
+                EvaluationAlert.tenant_id == principal.tenant_id,
+                EvaluationAlert.rule_id == rule.id,
+                EvaluationAlert.delivery == "pending",
+            )
+            .values(delivery="muted")
+        )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "evaluation_rule_conflict") from exc
+    return alert_history(suite_id, agent_id, principal, db)
 
 
 def view(job: EvaluationJob, principal: Principal):
