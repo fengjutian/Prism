@@ -1,0 +1,52 @@
+.workspace-page.observability-page {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+.obs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.obs-head h2 {
+  margin: 0 0 4px;
+}
+.observability-page small {
+  color: var(--muted);
+}
+.obs-metrics,
+.obs-pair {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+}
+.obs-metrics strong {
+  display: block;
+  margin: 6px 0;
+  font-size: 24px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.obs-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(390px, 100%), 1fr));
+}
+.obs-day {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(36px, 1fr) auto;
+  column-gap: 12px;
+  margin-top: 12px;
+}
+.obs-day small {
+  grid-column: 2 / -1;
+}
+.obs-pair .obs-head {
+  border-bottom: 1px solid var(--border);
+  padding-block: 5px;
+}
+.obs-pair .obs-head:last-child {
+  border-bottom: 0;
+}
