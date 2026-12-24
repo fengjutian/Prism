@@ -12,6 +12,14 @@
 
 不接受任意命令、目录、环境变量或 PID。团队托管工作区继续使用原有工具。
 
+## 开发服务维护和后台任务
+
+使用 shell.dev.status 获取 service_id。shell.dev.health 向当前服务的回环地址发送 GET /，仅报告状态码和耗时，不跟随跳转。shell.dev.diagnose 检查退出码、端口状态和常见日志特征，不返回日志原文。shell.dev.restart 接受 service_id，重新审批后在原端口运行当前项目的 dev 脚本，产生新的服务 ID。重启会先停止旧进程，启动失败时不会自动回滚。
+
+shell.task.start 接受 task，可选 build、test、lint 或 typecheck。例如 `{"task":"build"}`。启动需同时具备后台启动和对应脚本的权限，配置了独立审批流的原脚本请直接使用前台工具。重启同样检查原启动和停止权限。执行脚本仍拥有本机账户权限。
+
+shell.task.list 列出当前 Agent 当前授权目录的任务。用返回的 task_id 调用 shell.task.status、shell.task.output、shell.task.wait 或 shell.task.cancel。等待上限 5 秒，超时后可再次查询。每个 Agent 最多同时运行 2 个任务，保留最近 10 个任务及每项最后 32 KiB 合并输出，后端退出时清空。输出可能包含项目敏感信息。授权目录切换前请先停止运行中的服务和任务。
+
 ## 验证范围
 
 Windows 上使用不含外部依赖的 npm 临时项目测试离线安装、跳过 postinstall、构建、服务启停和 HTTP 访问。其他包管理器按清单或锁文件生成命令，命令行选项取决于本机版本。端口就绪表示回环地址可建立 TCP 连接，网站内容仍需用浏览器验证。

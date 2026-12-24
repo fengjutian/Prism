@@ -1,10 +1,20 @@
 .workspace-page.eval-page {
+  background: var(--surface);
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.eval-page h2 {
-  margin: 0 0 6px;
+.eval-page > .workspace-tabs > .ui-tabs-content {
+  overflow: hidden;
+}
+.eval-page > .workspace-tabs > .ui-tabs-content > .ui-tabs-pane {
+  height: 100%;
+  overflow: auto;
+}
+.eval-page > [role="alert"] {
+  margin: 0 var(--workspace-padding) var(--workspace-padding);
+  color: var(--danger);
 }
 .eval-page small {
   color: var(--muted);

@@ -10,6 +10,7 @@ import {
   Progress,
   Select,
   Table,
+  Tabs,
   type TableColumnsType,
   Tag,
   Upload,
@@ -42,6 +43,7 @@ export default function EvaluationsPage() {
 
 function Library({owner, writable}: {owner: string; writable: boolean}) {
   const {t, language} = usePreferences();
+  const [tab, setTab] = useState("local");
   const agents = useWorkspace((s) => s.agents);
   const [library, setLibrary] = useState(() => {
     try {
@@ -161,15 +163,11 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
       if (mounted.current) setBusy(false);
     }
   }
-  return (
-    <div className="workspace-page eval-page">
-      <header>
-        <h2>{t("评测中心")}</h2>
-        <small>{t("本机版本未加密。只有主动发布的套件会共享给当前租户的评测成员。")}</small>
-      </header>
-      {error && <p role="alert">{t("本机评测数据保存失败，请检查存储空间。")}</p>}
+  const local = (
+    <>
       <Card size="small" title={t("评测集版本 · {0}", versions.length)}>
         <div className="eval-stack">
+          <small>{t("本机版本未加密。只有主动发布的套件会共享给当前租户的评测成员。")}</small>
           {version && (
             <Select
               aria-label={t("评测集版本")}
@@ -359,23 +357,42 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
           </div>
         </Card>
       )}
-      {writable && (
-        <SharedEvaluations
-          version={version}
-          onDraft={
-            raw || busy
-              ? undefined
-              : (json) => {
-                  edit(json);
-                  invalid(false);
-                  confirm(false);
-                  requestAnimationFrame(() => editor.current?.scrollIntoView({block: "center"}));
-                }
-          }
-        />
-      )}
-      <ReportComparison />
-      <History key={reports[0]?.id} reports={reports} />
+    </>
+  );
+  const queue = (
+    <SharedEvaluations
+      version={version}
+      onDraft={
+        raw || busy
+          ? undefined
+          : (json) => {
+              setTab("local");
+              edit(json);
+              invalid(false);
+              confirm(false);
+              requestAnimationFrame(() => editor.current?.scrollIntoView({block: "center"}));
+            }
+      }
+    />
+  );
+  return (
+    <div className="workspace-page eval-page">
+      <Tabs
+        className="workspace-tabs"
+        activeKey={tab === "queue" && !writable ? "local" : tab}
+        onChange={setTab}
+        items={[
+          {key: "local", label: t("本机评测"), children: local},
+          ...(writable ? [{key: "queue", label: t("后台队列"), children: queue}] : []),
+          {key: "comparison", label: t("CI 报告对比"), children: <ReportComparison />},
+          {
+            key: "history",
+            label: t("历史报告"),
+            children: <History key={reports[0]?.id} reports={reports} />,
+          },
+        ]}
+      />
+      {error && <p role="alert">{t("本机评测数据保存失败，请检查存储空间。")}</p>}
     </div>
   );
 }
@@ -386,7 +403,12 @@ function History({reports}: {reports: Report[]}) {
   const [base, compare] = useState("");
   const report = reports.find((r) => r.id === id) ?? reports[0];
   const previous = reports.find((r) => r.id === base);
-  if (!report) return <small>{t("暂无评测报告。")}</small>;
+  if (!report)
+    return (
+      <div className="workspace-tabs-pane">
+        <small>{t("暂无评测报告。")}</small>
+      </div>
+    );
   const summary = gate(report);
   const options = reports.map((r) => ({
     value: r.id,

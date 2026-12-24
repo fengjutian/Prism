@@ -290,6 +290,10 @@ export const english = new Map<string, string>([
   ["请使用本人账号查看本机评测数据。", "Use your own account to view local evaluations."],
   ["本机评测数据不可读，请检查浏览器存储。", "Unable to read evaluations. Check browser storage."],
   ["评测中心", "Evaluations"],
+  ["本机评测", "Local evaluations"],
+  ["后台队列", "Background queue"],
+  ["CI 报告对比", "Compare CI reports"],
+  ["历史报告", "Report history"],
   [
     "套件与最近 30 份报告仅保存在当前浏览器，未加密。请勿保存敏感信息。",
     "Suites and the latest 30 reports are stored unencrypted in this browser. Do not save sensitive information.",
