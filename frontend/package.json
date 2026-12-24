@@ -48,6 +48,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.21",
     "@biomejs/biome": "2.6.10",
     "@tauri-apps/cli": "^2.13.0",
     "@types/react": "19.3.0",

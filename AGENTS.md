@@ -43,6 +43,12 @@ This project is indexed by GitNexus as **open-agent-os** (50983 symbols, 94630 r
 
 <!-- gitnexus:end -->
 
+## Internationalization
+
+- In frontend/src use the preference translator t (tr outside React) for user-facing text, including accessibility labels, errors and empty states. Add matching English entries to frontend/src/preferences/english.ts in the same change. Avoid inline language branches and dynamic translation keys. Pass dynamic values as numbered placeholders.
+- Keep server error messages and audit reasons translatable via backend/app/i18n/en.json. Preserve placeholders, error codes and the server feature flag. Never translate user content or protocol identifiers.
+- Run the frontend and backend i18n checks described in docs/features/operations/server-i18n.md. Fix new findings without expanding the baseline.
+
 ## Python import policy
 
 - Declare imports at module scope in the import section, including in tests, scripts, plugins and nested packages. Never put `import` or `from ... import ...` in a function, method or nested function.

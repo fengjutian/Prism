@@ -14,6 +14,7 @@ from __future__ import annotations
 import ast
 import inspect
 import json
+import os
 import re
 from pathlib import Path
 
@@ -42,9 +43,6 @@ from app.services.identity.preferences import PreferenceService
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 APP_DIR = BACKEND_DIR / "app"
-# IM 渠道网关是独立包（gateway/），但它的文案仍然由宿主的词表翻译：
-# 渠道验签/解密失败的 message 会经 AppError 冒到界面上。
-GATEWAY_SRC = BACKEND_DIR.parent / "gateway" / "src"
 TABLE_PATH = APP_DIR / "i18n" / "en.json"
 
 HAS_CJK = re.compile(r"[\u4e00-\u9fff]")
@@ -429,22 +427,11 @@ def _literal(node: ast.AST | None) -> str | None:
     return None
 
 
-def _source_files() -> list[Path]:
-    """后端 + 本地独立包：两边都可能有面向用户的文案。"""
-    files = sorted(APP_DIR.rglob("*.py"))
-    if GATEWAY_SRC.is_dir():
-        files += sorted(GATEWAY_SRC.rglob("*.py"))
-    return files
-
-
-def _is_package_source(path: Path) -> bool:
-    return GATEWAY_SRC in path.parents
-
-
-def _scan_backend_copy() -> set[str]:
+def _scan_backend_copy(root: Path = BACKEND_DIR.parent) -> set[str]:
     """扫出后端（与本仓独立包）里所有「面向用户的文案」：AppError message、兜底文案、审计 reason。"""
     found: set[str] = set()
-    for path in _source_files():
+    gateway = root / "gateway" / "src"
+    for path in [*(root / "backend" / "app").rglob("*.py"), *gateway.rglob("*.py")]:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         docs = _docstring_nodes(tree)
         for node in ast.walk(tree):
@@ -456,10 +443,10 @@ def _scan_backend_copy() -> set[str]:
                     name = func.attr
                 else:
                     name = ""
-                if name == "AppError":
+                if name in {"AppError", "provider_error"}:
                     message = None
                     for keyword in node.keywords:
-                        if keyword.arg == "message":
+                        if keyword.arg == ("message" if name == "AppError" else "fallback"):
                             message = keyword.value
                     if message is None and len(node.args) >= 2:
                         message = node.args[1]
@@ -489,9 +476,9 @@ def _scan_backend_copy() -> set[str]:
                 if path.name in {"error_handlers.py", "middleware.py"} and HAS_CJK.search(node.value):
                     found.add(node.value)
                 # 独立包里的中文常量基本都是抛给宿主的文案（验签失败、解密失败…）。
-                if _is_package_source(path) and HAS_CJK.search(node.value):
+                if gateway in path.parents and HAS_CJK.search(node.value):
                     found.add(node.value)
-            elif isinstance(node, ast.JoinedStr) and _is_package_source(path):
+            elif isinstance(node, ast.JoinedStr) and gateway in path.parents:
                 template = _template_of(node)
                 if HAS_CJK.search(template):
                     found.add(template)
@@ -508,11 +495,16 @@ def test_table_keys_all_exist_in_the_backend_source():
 
 
 def test_table_covers_the_majority_of_the_backend_copy():
-    """词表得真的覆盖后端文案（不能只有寥寥几条）。"""
+    """An unrelated translation fix must not mask a new missing key."""
     table = json.loads(TABLE_PATH.read_text(encoding="utf-8"))
-    source_copy = _scan_backend_copy()
-    covered = len(set(table) & source_copy)
-    assert covered >= 300, f"只覆盖了 {covered} 条文案，词表多半没生成全"
+    missing = _scan_backend_copy() - table.keys()
+    if base := os.environ.get("I18N_BASE_DIR"):
+        root = Path(base)
+        previous = json.loads((root / "backend/app/i18n/en.json").read_text(encoding="utf-8"))
+        added = missing - (_scan_backend_copy(root) - previous.keys())
+        assert not added, f"Missing English translations: {sorted(added)}"
+    else:
+        assert len(missing) <= 870, f"Missing English translations: {len(missing)}"
 
 
 def test_table_values_are_english_and_not_empty():

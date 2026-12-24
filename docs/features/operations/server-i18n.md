@@ -5,6 +5,16 @@
 > 状态：**已实现（默认关闭）** —— 开关 `SERVER_I18N_ENABLED` 打开后，错误文案与审计 reason
 > 按「服务端语言偏好 > `Accept-Language` > 默认中文」翻译；关着时行为与从前逐字节一致。
 
+## 开发时检查新增缺译
+
+安装前端依赖和后端开发依赖后，在仓库根目录用后端虚拟环境执行 `python scripts/check_i18n.py`。
+默认比较工作区与 HEAD。检查已提交的分支时，将环境变量 `I18N_BASE` 设为目标分支或提交号。
+CI 对 PR 使用目标分支提交，对 main 推送使用推送前提交。检查器从 Git 快照读取旧源码和词表，不运行旧代码。
+
+- 前端按文件、问题类型、文案及出现次数比较。检查静态 t/tr 中文键、JSX 直接中文、双语三元表达式、重复键和数字占位符。动态键、间接传入的文案须人工验证。组件迁移到新文件时需一并修复其命中的问题。
+- 后端按缺译键集合比较，覆盖 AppError、provider_error、审计 reason、兜底响应以及 gateway 源码。单独执行 pytest 时另有数量上限，提交前应运行完整增量检查。
+- 修复时同步更新 `frontend/src/preferences/english.ts` 或 `backend/app/i18n/en.json`。用 `node --test frontend/scripts/check-i18n.test.mjs` 验证前端检查器。
+
 ## 1. 问题
 
 界面能切英文，报错还是中文。

@@ -45,6 +45,7 @@
 | 计费与成本口径 | ✅ 已实现 | [cost-accounting.md](operations/cost-accounting.md) | 见文档 §5 |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tools/tool-result-offload.md) | `f078685` + `b0788b2` |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](execution/executor-input-mounts.md) | `2b21efb` + `8869264` |
+| 可观测中心 | 🟡 持续开发 | [observability.md](execution/observability.md) | — |
 | 产物中心 | ✅ 已实现 | [artifact-center.md](execution/artifact-center.md) | `a05a5bf` |
 | 备份与恢复 | ✅ 已实现 | [backup.md](operations/backup.md) | `ebe05ea` |
 | 迁移前数据库备份（SQLite / PostgreSQL / MySQL，备份失败即中止迁移） | ✅ 已实现 | [migration-backups.md](operations/migration-backups.md) | 本次改动 |

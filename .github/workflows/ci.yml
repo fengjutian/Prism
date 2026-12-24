@@ -14,6 +14,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -93,6 +95,13 @@ jobs:
       - name: Generate canvas spec fixture
         working-directory: frontend
         run: npm ci && npx vitest run src/features/workflows/canvasSpecFixture.test.ts
+      - name: Check new translation gaps
+        working-directory: .
+        env:
+          I18N_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node --test frontend/scripts/check-i18n.test.mjs
+          python scripts/check_i18n.py
       - name: Re-test backend against generated canvas spec
         working-directory: backend
         run: pytest tests/workflows/test_workflow_canvas_spec.py

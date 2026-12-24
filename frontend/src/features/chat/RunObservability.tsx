@@ -4,6 +4,7 @@ import type {RunEvent} from "../../types";
 import {ToolSpanTree} from "./ToolSpanTree";
 import {RunDiagnostics} from "./RunDiagnostics";
 import {ContextInspector} from "./ContextInspector";
+import {MemoryInspector} from "./MemoryInspector";
 
 const pageSize = 25;
 const evidence = new Set([
@@ -78,6 +79,14 @@ export function RunObservability({
         <>
           {truncated && <small>{en ? "Loaded records only" : "仅统计已加载的记录"}</small>}
           <ContextInspector
+            events={events}
+            en={en}
+            jump={(index) => {
+              jump(index);
+              setOpen(false);
+            }}
+          />
+          <MemoryInspector
             events={events}
             en={en}
             jump={(index) => {
