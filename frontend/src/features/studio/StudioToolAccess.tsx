@@ -22,7 +22,7 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
   const [mode, setMode] = useState<AgentTool["shell_mode"]>();
   const [runtime, setRuntime] = useState<AgentTool["shell_runtime"]>();
   const [modeSaved, setModeSaved] = useState(false);
-  const selectedMode = mode ?? snapshot?.items.find(tool=>tool.name==="shell.exec")?.shell_mode;
+  const selectedMode = mode ?? snapshot?.items.find((tool) => tool.name === "shell.exec")?.shell_mode;
   const desktopMode = selectedMode === "local" || selectedMode === "native";
   const containerMode = selectedMode === "isolated" || selectedMode === "workspace";
   const [error, fail] = useState("");
@@ -178,7 +178,7 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
                         disabled={!writable || busy}
                         value={containerMode ? "container" : selectedMode}
                         onChange={(value) => {
-                          setMode(value === "container" ? "isolated" : value as AgentTool["shell_mode"]);
+                          setMode(value === "container" ? "isolated" : (value as AgentTool["shell_mode"]));
                           setModeSaved(false);
                         }}
                         options={[
@@ -193,10 +193,13 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
                           aria-label={t("容器工作目录")}
                           disabled={!writable || busy}
                           value={selectedMode}
-                          onChange={value=>{setMode(value as AgentTool["shell_mode"]);setModeSaved(false);}}
+                          onChange={(value) => {
+                            setMode(value as AgentTool["shell_mode"]);
+                            setModeSaved(false);
+                          }}
                           options={[
-                            {value:"isolated",label:t("临时目录")},
-                            {value:"workspace",label:t("挂载授权项目")},
+                            {value: "isolated", label: t("临时目录")},
+                            {value: "workspace", label: t("挂载授权项目")},
                           ]}
                         />
                       )}
@@ -221,11 +224,24 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
                         </Button>
                       )}
                     </Inline>
-                    {selectedMode==="local" && (
-                      <Alert type="warning" message={t("每条命令都需审批。程序以本机账户运行，可访问工作目录以外的文件、联网和修改系统设置。仅用于可信项目。")}/>
+                    {selectedMode === "local" && (
+                      <Alert
+                        type="warning"
+                        message={t(
+                          "每条命令都需审批。程序以本机账户运行，可访问工作目录以外的文件、联网和修改系统设置。仅用于可信项目。",
+                        )}
+                      />
                     )}
-                    {selectedMode==="native" && <small>{t("系统沙箱限制网络和文件访问，允许修改项目。部分本机程序可能不可用。每条命令都需审批。")}</small>}
-                    {selectedMode==="isolated" && <small>{t("在一次性容器内运行，不挂载项目。需要启用容器执行器。")}</small>}
+                    {selectedMode === "native" && (
+                      <small>
+                        {t(
+                          "系统沙箱限制网络和文件访问，允许修改项目。部分本机程序可能不可用。每条命令都需审批。",
+                        )}
+                      </small>
+                    )}
+                    {selectedMode === "isolated" && (
+                      <small>{t("在一次性容器内运行，不挂载项目。需要启用容器执行器。")}</small>
+                    )}
                     {selectedMode === "workspace" && (
                       <small>
                         {t(
@@ -234,40 +250,54 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
                       </small>
                     )}
                     {modeSaved && (
-                      <small role="status">{desktopMode ? t("模式已保存，启动测试通过。") : t("模式已保存，仍需满足工具授权和执行器要求。")}</small>
+                      <small role="status">
+                        {desktopMode
+                          ? t("模式已保存，启动测试通过。")
+                          : t("模式已保存，仍需满足工具授权和执行器要求。")}
+                      </small>
                     )}
                   </>
                 )}
-                {tool.enabled && !tool.allowed && tool.reason && (!tool.shell_mode || !mode || mode===tool.shell_mode) && (
-                  <small>
-                    {tool.policy_blocked &&
-                    tool.name === "shell.exec" &&
-                    (!tool.shell_mode || tool.shell_mode === "isolated")
-                      ? t(
-                          "目录隔离已拦截命令执行。请配置禁网的 Docker 或 gVisor 执行器。预览网站请授权 workspace.preview.start。",
-                        )
-                      : tool.reason}
-                  </small>
-                )}
+                {tool.enabled &&
+                  !tool.allowed &&
+                  tool.reason &&
+                  (!tool.shell_mode || !mode || mode === tool.shell_mode) && (
+                    <small>
+                      {tool.policy_blocked &&
+                      tool.name === "shell.exec" &&
+                      (!tool.shell_mode || tool.shell_mode === "isolated")
+                        ? t(
+                            "目录隔离已拦截命令执行。请配置禁网的 Docker 或 gVisor 执行器。预览网站请授权 workspace.preview.start。",
+                          )
+                        : tool.reason}
+                    </small>
+                  )}
               </div>
               <Inline size={8} className="studio-tool-tags" wrap>
                 <Tag>{tool.execution_type}</Tag>
-                {tool.shell_mode && mode && mode !== tool.shell_mode ? <Tag color="warning">{t("尚未保存")}</Tag> : <Tag color={!tool.enabled ? undefined : tool.allowed ? "success" : "warning"}>
-                  {!tool.enabled ? t("已停用") : tool.allowed ? t("已放行") : t("未放行")}
-                </Tag>}
-                {writable && tool.enabled && !tool.policy_blocked && (!tool.shell_mode || !mode || mode===tool.shell_mode) && (
-                  <Button
-                    size="small"
-                    disabled={busy}
-                    onClick={() => {
-                      confirm(tool);
-                      fail("");
-                      record(undefined);
-                    }}
-                  >
-                    {tool.allowed ? t("拒绝") : t("授权")}
-                  </Button>
+                {tool.shell_mode && mode && mode !== tool.shell_mode ? (
+                  <Tag color="warning">{t("尚未保存")}</Tag>
+                ) : (
+                  <Tag color={!tool.enabled ? undefined : tool.allowed ? "success" : "warning"}>
+                    {!tool.enabled ? t("已停用") : tool.allowed ? t("已放行") : t("未放行")}
+                  </Tag>
                 )}
+                {writable &&
+                  tool.enabled &&
+                  !tool.policy_blocked &&
+                  (!tool.shell_mode || !mode || mode === tool.shell_mode) && (
+                    <Button
+                      size="small"
+                      disabled={busy}
+                      onClick={() => {
+                        confirm(tool);
+                        fail("");
+                        record(undefined);
+                      }}
+                    >
+                      {tool.allowed ? t("拒绝") : t("授权")}
+                    </Button>
+                  )}
               </Inline>
               {writable && pending === tool && (
                 <div className="studio-access-confirm">

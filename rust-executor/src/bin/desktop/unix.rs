@@ -14,27 +14,56 @@ impl Process {
 impl Drop for Process {
     fn drop(&mut self) {
         // The child is the leader of a dedicated process group.
-        unsafe { libc::kill(-(self.0.id() as i32),libc::SIGKILL); }
-        let _=self.0.wait();
+        unsafe {
+            libc::kill(-(self.0.id() as i32), libc::SIGKILL);
+        }
+        let _ = self.0.wait();
     }
 }
 
-#[cfg(target_os="linux")]
+#[cfg(target_os = "linux")]
 fn sandbox(req: &Request) -> io::Result<Command> {
     let mut cmd = Command::new("/usr/bin/bwrap");
-    cmd.args(["--die-with-parent","--unshare-all","--cap-drop","ALL","--clearenv",
-        "--setenv","PATH","/usr/local/bin:/usr/bin:/bin","--setenv","HOME","/tmp",
-        "--dev","/dev","--proc","/proc","--tmpfs","/tmp"]);
-    for path in ["/usr","/bin","/lib","/lib64","/sbin","/etc/ld.so.cache"] {
-        if std::path::Path::new(path).exists() { cmd.args(["--ro-bind",path,path]); }
+    cmd.args([
+        "--die-with-parent",
+        "--unshare-all",
+        "--cap-drop",
+        "ALL",
+        "--clearenv",
+        "--setenv",
+        "PATH",
+        "/usr/local/bin:/usr/bin:/bin",
+        "--setenv",
+        "HOME",
+        "/tmp",
+        "--dev",
+        "/dev",
+        "--proc",
+        "/proc",
+        "--tmpfs",
+        "/tmp",
+    ]);
+    for path in [
+        "/usr",
+        "/bin",
+        "/lib",
+        "/lib64",
+        "/sbin",
+        "/etc/ld.so.cache",
+    ] {
+        if std::path::Path::new(path).exists() {
+            cmd.args(["--ro-bind", path, path]);
+        }
     }
-    cmd.arg("--bind").arg(&req.cwd).args(["/workspace","--chdir","/workspace","--","/bin/sh"]);
+    cmd.arg("--bind")
+        .arg(&req.cwd)
+        .args(["/workspace", "--chdir", "/workspace", "--", "/bin/sh"]);
     Ok(cmd)
 }
 
-#[cfg(target_os="macos")]
+#[cfg(target_os = "macos")]
 fn sandbox(req: &Request) -> io::Result<Command> {
-    let mut cmd=Command::new("/usr/bin/sandbox-exec");
+    let mut cmd = Command::new("/usr/bin/sandbox-exec");
     cmd.arg("-D").arg(format!("ROOT={}",req.cwd.canonicalize()?.display()))
         .args(["-p",r#"(version 1)
         (deny default)
@@ -45,11 +74,21 @@ fn sandbox(req: &Request) -> io::Result<Command> {
         (deny network*)"#,"/bin/sh"]);
     Ok(cmd)
 }
-#[cfg(not(any(target_os="linux",target_os="macos")))]
-fn sandbox(_: &Request) -> io::Result<Command> {Err(io::Error::other("Native sandbox unavailable"))}
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn sandbox(_: &Request) -> io::Result<Command> {
+    Err(io::Error::other("Native sandbox unavailable"))
+}
 
-pub(super) fn start(req:&Request)->io::Result<Process>{
-    let mut cmd=if req.mode==Mode::Native {sandbox(req)?} else {Command::new("/bin/sh")};
-    cmd.current_dir(&req.cwd).arg("-c").arg(&req.command).stdin(Stdio::null()).process_group(0);
+pub(super) fn start(req: &Request) -> io::Result<Process> {
+    let mut cmd = if req.mode == Mode::Native {
+        sandbox(req)?
+    } else {
+        Command::new("/bin/sh")
+    };
+    cmd.current_dir(&req.cwd)
+        .arg("-c")
+        .arg(&req.command)
+        .stdin(Stdio::null())
+        .process_group(0);
     Ok(Process(cmd.spawn()?))
 }

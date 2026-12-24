@@ -619,9 +619,18 @@ export const english = new Map<string, string>([
   ["临时目录", "Temporary directory"],
   ["挂载授权项目", "Mount authorized project"],
   ["保存并测试", "Save and test"],
-  ["每条命令都需审批。程序以本机账户运行，可访问工作目录以外的文件、联网和修改系统设置。仅用于可信项目。", "Each command requires approval. Programs run as the local user and can access files outside the project, use the network and change system settings. Only use with trusted projects."],
-  ["系统沙箱限制网络和文件访问，允许修改项目。部分本机程序可能不可用。每条命令都需审批。", "The OS sandbox restricts network and file access and permits project edits. Some local programs may be unavailable. Each command requires approval."],
-  ["在一次性容器内运行，不挂载项目。需要启用容器执行器。", "Run in a disposable container without mounting the project. Requires the container executor."],
+  [
+    "每条命令都需审批。程序以本机账户运行，可访问工作目录以外的文件、联网和修改系统设置。仅用于可信项目。",
+    "Each command requires approval. Programs run as the local user and can access files outside the project, use the network and change system settings. Only use with trusted projects.",
+  ],
+  [
+    "系统沙箱限制网络和文件访问，允许修改项目。部分本机程序可能不可用。每条命令都需审批。",
+    "The OS sandbox restricts network and file access and permits project edits. Some local programs may be unavailable. Each command requires approval.",
+  ],
+  [
+    "在一次性容器内运行，不挂载项目。需要启用容器执行器。",
+    "Run in a disposable container without mounting the project. Requires the container executor.",
+  ],
   ["模式已保存，启动测试通过。", "Mode saved. Startup test passed."],
   ["禁止执行", "Disabled"],
   ["独立隔离容器", "Isolated container"],

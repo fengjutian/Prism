@@ -9080,7 +9080,7 @@ export interface components {
              */
             policy_blocked: boolean;
             /** Shell Mode */
-            shell_mode?: ("disabled" | "isolated" | "workspace") | null;
+            shell_mode?: ("disabled" | "isolated" | "workspace" | "local" | "native") | null;
             /** Shell Runtime */
             shell_runtime?: ("node" | "python") | null;
         };
@@ -15559,7 +15559,7 @@ export interface components {
              * Mode
              * @enum {string}
              */
-            mode: "disabled" | "isolated" | "workspace";
+            mode: "disabled" | "isolated" | "workspace" | "local" | "native";
             /**
              * Runtime
              * @enum {string}
