@@ -1,13 +1,34 @@
 .workspace-page.observability-page {
+  padding: 0;
   background: var(--surface);
-  grid-template-columns: minmax(0, 1fr);
-  /* 卡片使用 overflow: hidden，按内容定高，避免网格将整行压到只剩边框。 */
-  grid-auto-rows: max-content;
-  gap: 12px;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
   container-type: inline-size;
   overflow: auto;
   font-variant-numeric: tabular-nums;
+}
+.observability-page > :not(.obs-tabs) {
+  flex: none;
+  margin: 12px var(--workspace-padding, 20px);
+}
+.observability-page .obs-tabs {
+  flex: 1 0 240px;
+  min-height: 240px;
+  border-radius: 0;
+}
+.obs-tabs > .ui-tabs-content {
+  overflow: hidden;
+}
+.obs-tabs > .ui-tabs-content > .ui-tabs-pane:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 12px;
+  height: 100%;
+  overflow: auto;
+  padding: var(--workspace-padding, 20px);
 }
 .obs-head {
   display: flex;
@@ -18,11 +39,6 @@
 }
 .observability-page .obs-section > div:first-child {
   flex: 1 1 280px;
-}
-.observability-page .obs-section h2 {
-  margin: 0;
-  font-size: 17px;
-  line-height: 1.4;
 }
 .observability-page .obs-section > .ui-select {
   width: min(220px, 100%);

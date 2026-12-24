@@ -18,7 +18,7 @@ DEFINITION = "code.definition"
 REFERENCES = "code.references"
 SYNTAX = "code.syntax_check"
 DESCRIPTIONS = {
-    SYMBOLS: "列出授权目录中指定 Python、JS、TS、JSX、TSX 文件的主要符号、限定名和行号。可先用 local_directory.glob 选文件。",
+    SYMBOLS: "列出 Python、JS、TS、JSX、TSX 文件的符号和行号。可先用 local_directory.glob 选文件。",
     DEFINITION: "在指定源码文件中按名称或限定名查找定义，例如 Store.load。返回所有同名候选。",
     REFERENCES: "查找指定源码文件中的标识符引用候选。symbol 用裸名，scope 可指定所在作用域。未做跨文件语义解析。",
     SYNTAX: "静态检查指定 Python、JS、TS、JSX、TSX 文件的语法错误位置，不执行项目代码或类型检查。",

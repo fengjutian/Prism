@@ -30,8 +30,8 @@ from app.services.governance.policy import PolicyEngine
 from app.services.identity.teams import member_agent_ids
 from app.services.storage.keys import normalize_key
 from app.services.storage.registry import workspace_storage
-from app.services.tooling.builtin.delivery import run_deliver_tool
 from app.services.tooling.builtin import scoped
+from app.services.tooling.builtin.delivery import run_deliver_tool
 from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.isolated_plugin import offline_executor_available
 from app.services.tooling.workspace.actions import run_snapshot

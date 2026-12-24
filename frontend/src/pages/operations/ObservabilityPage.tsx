@@ -6,6 +6,7 @@ import {
   Progress,
   Select,
   Table,
+  Tabs,
   Tag,
   type TableColumnsType,
 } from "@prism/ui";
@@ -27,12 +28,15 @@ const size = 10;
 type Health = ReturnType<typeof aggregateMcp>[number];
 export default function ObservabilityPage() {
   const {t, language} = usePreferences();
+  const [tab, setTab] = useState("dashboard");
   const [revision, refresh] = useState(0);
   return (
     <div className="workspace-page observability-page">
       <DiagnosisJournal>
         <Overview
           key={revision}
+          tab={tab}
+          setTab={setTab}
           en={language === "en"}
           refresh={<Button onClick={() => refresh((n) => n + 1)}>{t("刷新")}</Button>}
         />
@@ -41,7 +45,17 @@ export default function ObservabilityPage() {
   );
 }
 
-function Overview({en, refresh}: {en: boolean; refresh: React.ReactNode}) {
+function Overview({
+  en,
+  refresh,
+  tab,
+  setTab,
+}: {
+  en: boolean;
+  refresh: React.ReactNode;
+  tab: string;
+  setTab: (key: string) => void;
+}) {
   const {t, language} = usePreferences();
   const [runs, setRuns] = useState<Run[] | null>();
   const [health, setHealth] = useState<{items: Health[]; count: number; events: RunEvent[]} | null>();
@@ -130,135 +144,173 @@ function Overview({en, refresh}: {en: boolean; refresh: React.ReactNode}) {
     {title: "P95", dataIndex: "p95", render: (_, s) => millis(s.p95)},
     {title: t("耗时样本"), dataIndex: "count"},
   ];
+  const runStatus =
+    runs === null ? (
+      <p role="alert">{t("运行数据读取失败，请刷新重试。")}</p>
+    ) : runs === undefined ? (
+      <p role="status">{t("正在加载运行数据…")}</p>
+    ) : !runs.length ? (
+      <p>{t("暂无运行记录")}</p>
+    ) : null;
+  const toolbar = (
+    <div className="obs-head obs-section">
+      <div>
+        <small>{t("最近 {0} 次可见运行", runs?.length ?? 0)}</small>
+      </div>
+      <Select
+        aria-label={t("筛选运行模型")}
+        value={model}
+        options={[{label: t("全部模型"), value: ""}, ...models.map((m) => ({label: m, value: m}))]}
+        onChange={(v) => {
+          choose(String(v));
+          move(1);
+          filter(undefined);
+        }}
+      />
+    </div>
+  );
   return (
     <>
-      <OperationsDashboard health={health ? health.items : health} refresh={refresh} />
-      {runs === null ? (
-        <p role="alert">{t("运行数据读取失败，请刷新重试。")}</p>
-      ) : runs === undefined ? (
-        <p role="status">{t("正在加载运行数据…")}</p>
-      ) : !runs.length ? (
-        <p>{t("暂无运行记录")}</p>
-      ) : (
-        <>
-          <div className="obs-head obs-section">
-            <div>
-              <h2>{t("运行样本诊断")}</h2>
-              <small>{t("最近 {0} 次可见运行", runs.length)}</small>
-            </div>
-            <Select
-              aria-label={t("筛选运行模型")}
-              value={model}
-              options={[{label: t("全部模型"), value: ""}, ...models.map((m) => ({label: m, value: m}))]}
-              onChange={(v) => {
-                choose(String(v));
-                move(1);
-                filter(undefined);
-              }}
-            />
-          </div>
-          <div className="obs-metrics">
-            {metrics.map(([label, value, detail]) => (
-              <Card size="small" key={label}>
-                <small>{label}</small>
-                <strong>{value}</strong>
-                <small>{detail}</small>
-              </Card>
-            ))}
-          </div>
-          <RunDiagnostics runs={sample} events={health?.events} open={open} />
-          <div className="obs-pair">
-            <Card size="small" title={t("模型 Token 趋势")}>
-              <small>{t("按本地日期汇总，最多展示七个有运行的日期。")}</small>
-              {stats.days.map(([day, d]) => (
-                <div className="obs-day" key={day}>
-                  <span>{new Date(day).toLocaleDateString(language)}</span>
-                  <Progress size="small" showInfo={false} percent={(100 * d.tokens) / peak} />
-                  <strong>{d.covered ? fmt(d.tokens) : "—"}</strong>
-                  <small>{t("已上报 {0} / {1} 次", d.covered, d.total)}</small>
+      <Tabs
+        className="obs-tabs"
+        activeKey={tab}
+        onChange={setTab}
+        tabBarExtraContent={refresh}
+        items={[
+          {
+            key: "dashboard",
+            label: t("综合驾驶舱"),
+            children: <OperationsDashboard health={health ? health.items : health} />,
+          },
+          {
+            key: "diagnostics",
+            label: t("运行样本诊断"),
+            children: runStatus ?? (
+              <>
+                {toolbar}
+                <div className="obs-metrics">
+                  {metrics.map(([label, value, detail]) => (
+                    <Card size="small" key={label}>
+                      <small>{label}</small>
+                      <strong>{value}</strong>
+                      <small>{detail}</small>
+                    </Card>
+                  ))}
                 </div>
-              ))}
-            </Card>
-            <Card size="small" title={t("运行异常排行")}>
-              {!stats.errors.length && <small>{t("当前样本没有失败运行。")}</small>}
-              {stats.errors.slice(0, 7).map(([code, n]) => (
-                <div className="obs-head" key={JSON.stringify(code)}>
-                  <Button
-                    type={error === code ? "primary" : "link"}
-                    aria-pressed={error === code}
-                    onClick={() => {
-                      filter(error === code ? undefined : code);
-                      move(1);
-                    }}
-                  >
-                    {code ?? t("未记录错误码")}
-                  </Button>
-                  <strong>{t("{0} 次失败", n)}</strong>
+                <RunDiagnostics runs={sample} events={health?.events} open={open} />
+                <div className="obs-pair">
+                  <Card size="small" title={t("模型 Token 趋势")}>
+                    <small>{t("按本地日期汇总，最多展示七个有运行的日期。")}</small>
+                    {stats.days.map(([day, d]) => (
+                      <div className="obs-day" key={day}>
+                        <span>{new Date(day).toLocaleDateString(language)}</span>
+                        <Progress size="small" showInfo={false} percent={(100 * d.tokens) / peak} />
+                        <strong>{d.covered ? fmt(d.tokens) : "—"}</strong>
+                        <small>{t("已上报 {0} / {1} 次", d.covered, d.total)}</small>
+                      </div>
+                    ))}
+                  </Card>
+                  <Card size="small" title={t("运行异常排行")}>
+                    {!stats.errors.length && <small>{t("当前样本没有失败运行。")}</small>}
+                    {stats.errors.slice(0, 7).map(([code, n]) => (
+                      <div className="obs-head" key={JSON.stringify(code)}>
+                        <Button
+                          type={error === code ? "primary" : "link"}
+                          aria-pressed={error === code}
+                          onClick={() => {
+                            filter(code);
+                            setTab("recent");
+                            move(1);
+                          }}
+                        >
+                          {code ?? t("未记录错误码")}
+                        </Button>
+                        <strong>{t("{0} 次失败", n)}</strong>
+                      </div>
+                    ))}
+                  </Card>
                 </div>
-              ))}
-            </Card>
-          </div>
-          <Card
-            size="small"
-            title={t("最近运行")}
-            extra={
-              error !== undefined && (
-                <Button
+              </>
+            ),
+          },
+          {
+            key: "recent",
+            label: t("最近运行"),
+            children: runStatus ?? (
+              <>
+                {toolbar}
+                <Card
                   size="small"
-                  onClick={() => {
-                    filter(undefined);
-                    move(1);
-                  }}
+                  title={error === undefined ? undefined : (error ?? t("未记录错误码"))}
+                  extra={
+                    error !== undefined && (
+                      <Button
+                        size="small"
+                        onClick={() => {
+                          filter(undefined);
+                          move(1);
+                        }}
+                      >
+                        {t("清除异常筛选")}
+                      </Button>
+                    )
+                  }
                 >
-                  {t("清除异常筛选")}
-                </Button>
-              )
-            }
-          >
-            <RunDiff items={sample} en={en} />
-            <Table<Run>
-              rowKey="id"
-              columns={columns}
-              size="small"
-              scroll={{x: 780}}
-              dataSource={visible.slice((page - 1) * size, page * size)}
-              aria-label={t("最近运行")}
-            />
-            {visible.length > size && (
-              <Pagination
-                total={visible.length}
-                current={page}
-                pageSize={size}
-                pageSizeOptions={[size]}
-                onChange={move}
-              />
-            )}
-          </Card>
-        </>
-      )}
-      <Card size="small" title={t("MCP 健康概览")}>
-        {health === null ? (
-          <p role="alert">{t("工具结果读取失败，请刷新重试。")}</p>
-        ) : health === undefined ? (
-          <p role="status">{t("正在加载工具结果…")}</p>
-        ) : (
-          <>
-            <small>{t("最近 {0} 条工具结果，不受模型筛选影响。耗时含网关处理。", health.count)}</small>
-            {health.items.length ? (
-              <Table<Health>
-                rowKey="server"
-                columns={serviceColumns}
-                size="small"
-                scroll={{x: 670}}
-                dataSource={health.items}
-                aria-label={t("MCP 健康概览")}
-              />
-            ) : (
-              <p>{t("没有可识别的 MCP 执行记录。")}</p>
-            )}
-          </>
-        )}
-      </Card>
+                  <RunDiff items={sample} en={en} />
+                  <Table<Run>
+                    rowKey="id"
+                    columns={columns}
+                    size="small"
+                    scroll={{x: 780}}
+                    dataSource={visible.slice((page - 1) * size, page * size)}
+                    aria-label={t("最近运行")}
+                  />
+                  {visible.length > size && (
+                    <Pagination
+                      total={visible.length}
+                      current={page}
+                      pageSize={size}
+                      pageSizeOptions={[size]}
+                      onChange={move}
+                    />
+                  )}
+                </Card>
+              </>
+            ),
+          },
+          {
+            key: "mcp",
+            label: t("MCP 健康概览"),
+            children: (
+              <Card size="small">
+                {health === null ? (
+                  <p role="alert">{t("工具结果读取失败，请刷新重试。")}</p>
+                ) : health === undefined ? (
+                  <p role="status">{t("正在加载工具结果…")}</p>
+                ) : (
+                  <>
+                    <small>
+                      {t("最近 {0} 条工具结果，不受模型筛选影响。耗时含网关处理。", health.count)}
+                    </small>
+                    {health.items.length ? (
+                      <Table<Health>
+                        rowKey="server"
+                        columns={serviceColumns}
+                        size="small"
+                        scroll={{x: 670}}
+                        dataSource={health.items}
+                        aria-label={t("MCP 健康概览")}
+                      />
+                    ) : (
+                      <p>{t("没有可识别的 MCP 执行记录。")}</p>
+                    )}
+                  </>
+                )}
+              </Card>
+            ),
+          },
+        ]}
+      />
       {selected && (
         <Drawer
           open

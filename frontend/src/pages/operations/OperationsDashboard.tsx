@@ -17,13 +17,7 @@ import {
 
 const percent = (value: number | null) => (value === null ? "—" : `${value}%`);
 
-export function OperationsDashboard({
-  health,
-  refresh,
-}: {
-  health?: ServiceSample[] | null;
-  refresh: React.ReactNode;
-}) {
+export function OperationsDashboard({health}: {health?: ServiceSample[] | null}) {
   const {t, language} = usePreferences();
   const me = useAuth((s) => s.me);
   const [days, setDays] = useState(7);
@@ -32,7 +26,6 @@ export function OperationsDashboard({
     <>
       <header className="obs-head obs-section">
         <div>
-          <h2>{t("综合驾驶舱")}</h2>
           <small>{t("运行样本与工具结果分别统计，刷新可获取最新数据。")}</small>
         </div>
         <Select
@@ -41,7 +34,6 @@ export function OperationsDashboard({
           options={[7, 30].map((n) => ({value: String(n), label: t("用量 · 最近 {0} 天", n)}))}
           onChange={(v) => setDays(Number(v))}
         />
-        {refresh}
       </header>
       <div className="obs-metrics">
         <UsageCards key={days} days={days} />

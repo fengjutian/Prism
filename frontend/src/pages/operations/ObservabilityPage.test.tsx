@@ -85,14 +85,22 @@ it("keeps run filtering available when MCP fails and refreshes both samples", as
   }
   try {
     await act(async () => root.render(<ObservabilityPage />));
+    const activeTab = () => host.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+    expect(activeTab()).toBe("Operations dashboard");
+    await click("MCP health");
+    expect(activeTab()).toBe("MCP health");
     expect(host.textContent).toContain("Could not load tool results");
     expect(host.textContent).not.toContain("private");
     expect(host.textContent).toContain("run_ok");
+    await click("Run sample diagnostics");
     await click("timeout");
+    expect(activeTab()).toBe("Recent runs");
     expect(host.textContent).not.toContain("run_ok");
     expect(host.textContent).toContain("run_bad");
     await click("Clear error filter");
+    await click("MCP health");
     await click("Refresh");
+    expect(activeTab()).toBe("MCP health");
     expect(host.textContent).toContain("No identifiable MCP executions");
     expect(api.runs).toHaveBeenCalledTimes(2);
     expect(api.runLogs).toHaveBeenCalledTimes(2);
