@@ -61,6 +61,12 @@ def main() -> int:
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True, exist_ok=True)
     dist = WORK / "dist"
+    executor = ROOT / "rust-executor"
+    subprocess.run(
+        ["cargo", "build", "--locked", "--release", "--bin", "prism-shell", "--target-dir", str(WORK / "rust")],
+        cwd=executor, check=True,
+    )
+    helper = WORK / "rust" / "release" / ("prism-shell.exe" if os.name == "nt" else "prism-shell")
 
     data: list[tuple[Path, str]] = [
         (BACKEND / "app" / "agent_templates", "app/agent_templates"),
@@ -83,6 +89,8 @@ def main() -> int:
         "--noconfirm",
         "--clean",
         "--onefile",
+        "--add-binary",
+        add_data_arg(helper, "."),
         "--name",
         NAME,
         "--distpath",

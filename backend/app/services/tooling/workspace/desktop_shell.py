@@ -29,8 +29,14 @@ def changed() -> AppError:
     return AppError(ErrorCode.POLICY_DENIED, "命令尚未审批或执行环境已变更，请重新提交命令。", status_code=403)
 
 
+def binary_path() -> Path:
+    if getattr(sys,"frozen",False) and os.environ.get("OAOS_DESKTOP_MANAGED")=="1":
+        return Path(sys._MEIPASS) / ("prism-shell.exe" if os.name=="nt" else "prism-shell")
+    return Path(settings.desktop_shell_command)
+
+
 def available(mode: str) -> bool:
-    binary = Path(settings.desktop_shell_command)
+    binary = binary_path()
     if not binary.is_absolute() or not binary.is_file() or not os.access(binary, os.X_OK):
         return False
     if mode == "local" or sys.platform == "win32":
@@ -51,6 +57,8 @@ def context(db: Session, agent_id: str | None) -> dict | None:
     root = authorized_local_directory(config["grant"])
     if root.resolve(strict=True) != root:
         raise shell.edit_required_error()
+    if not config.get("revision"):
+        raise changed()
     return {"mode":mode, "cwd":str(root), "revision": config["revision"]}
 
 
@@ -87,13 +95,26 @@ async def execute(db:Session, agent_id:str, command:str, approved:dict | None, t
     if current["mode"]=="native":
         grant=shell.shell_config(db,agent_id)["grant"]
         await asyncio.to_thread(shell.checked_root,grant)
+    return await run_process(current, command, timeout)
+
+
+async def probe(mode: str, grant: str) -> None:
+    root = await asyncio.to_thread(shell.checked_root if mode=="native" else authorized_local_directory,grant)
+    if root.resolve(strict=True)!=root:
+        raise shell.edit_required_error()
+    result = await run_process({"mode":mode,"cwd":str(root)}, "echo prism-shell-ready", 5)
+    if result["stdout"].strip()!="prism-shell-ready":
+        raise unavailable()
+
+
+async def run_process(current:dict,command:str,timeout:float)->dict:
     request = {"mode":current["mode"],"cwd":current["cwd"],"command":command,
                "timeout_ms":max(1,min(int(timeout*1000),600000))}
     loop = asyncio.get_running_loop()
     started = loop.time()
     try:
         proc = await asyncio.create_subprocess_exec(
-            settings.desktop_shell_command,stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,
+            str(binary_path()),stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,env=environment(),
             creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0,
         )

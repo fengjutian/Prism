@@ -102,7 +102,7 @@ class ShellSettings(BaseModel):
 
 
 @router.put("/agents/{agent_id}/shell-settings", responses=CONFLICT_ERRORS)
-def save_shell_settings(
+async def save_shell_settings(
     agent_id: str,
     payload: ShellSettings,
     principal: Principal = Depends(require_permission(WRITE_POLICY)),
@@ -118,6 +118,8 @@ def save_shell_settings(
         values["grant"] = agent.local_directory_grant_key
         if not shell.valid_grant(agent, values):
             raise shell.edit_required_error()
+    if payload.mode in desktop_shell.MODES:
+        await desktop_shell.probe(payload.mode, values["grant"])
     row = shell.shell_row(db, agent_id)
     if row is None:
         row = AgentToolConfig(agent_id=agent_id, tool_name=shell.CONFIG_KEY)

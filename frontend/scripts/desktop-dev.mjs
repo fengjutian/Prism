@@ -131,6 +131,20 @@ if (await backendReady()) {
   console.log("[desktop] To use local folder permissions, the reused backend must already have LOCAL_DIRECTORY_CONFIG_FILE configured.");
 } else {
   if (shuttingDown) process.exit(0);
+  if (!backendEnv.DESKTOP_SHELL_COMMAND) {
+    const executor = path.join(root, "rust-executor");
+    const target = path.join(executor, "target");
+    const build = spawnSync(
+      "cargo",
+      ["build", "--locked", "--bin", "prism-shell", "--target-dir", target],
+      {cwd: executor, stdio: "inherit", windowsHide: true},
+    );
+    if (build.status === 0) {
+      backendEnv.DESKTOP_SHELL_COMMAND = path.join(target, "debug", isWindows ? "prism-shell.exe" : "prism-shell");
+    } else {
+      console.warn("[desktop] Desktop Shell build failed. Local and native modes are unavailable.");
+    }
+  }
   console.log("[desktop] starting Agent Core…");
   const backend = start(backendCommand, backendArgs, {
     cwd: root,
