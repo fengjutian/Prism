@@ -5,6 +5,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import type {Conversation, Run, RunEvent, ToolInvocation} from "../../types";
 import {notificationsKey} from "./taskState";
 import {RunSnapshots} from "./RunSnapshots";
+import {RunObservability} from "./RunObservability";
 import {RunDelivery} from "./RunDelivery";
 import {useChat} from "../../stores/chat";
 
@@ -344,6 +345,16 @@ function Timeline({run, en}: {run: Run; en: boolean}) {
           )}
           {event ? (
             <section className="chat-tools-row">
+              <RunObservability
+                key={run.id}
+                events={events}
+                en={en}
+                truncated={truncated}
+                jump={(i) => {
+                  play(false);
+                  seek(i);
+                }}
+              />
               <RunSnapshots
                 run={run}
                 events={events}
