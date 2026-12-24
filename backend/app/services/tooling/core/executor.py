@@ -26,7 +26,7 @@ from typing import Any
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.telemetry import span
-from app.models.entities import ToolDefinition
+from app.models.entities import Agent, ToolDefinition
 from app.services.artifacts.service import (
     ArtifactStore,
     collect_from_workspace,
@@ -58,6 +58,7 @@ from app.services.tooling.preview.validation import (
     verify_links,
 )
 from app.services.tooling.workspace import actions as workspace_actions
+from app.services.tooling.workspace import shell
 from app.services.tooling.workspace.directory_tree import (
     GLOB_TOOL_NAME,
     GREP_TOOL_NAME,
@@ -497,7 +498,22 @@ async def _execute_executor(
             status_code=422,
         )
 
-    image = validate_image(str(config.get("image") or settings.executor_image))
+    workspace = None
+    selected_image = config.get("image") or settings.executor_image
+    if tool.name == "shell.exec" and agent_id and artifact_store is not None:
+        db = artifact_store.db
+        options = shell.shell_config(db, agent_id)
+        if options.get("mode") == "workspace":
+            if not shell.valid_grant(db.get(Agent, agent_id), options):
+                raise AppError(ErrorCode.POLICY_DENIED, shell.EDIT_REQUIRED, status_code=403)
+            if config.get("inputs") or tool.read_only or runtime != "shell":
+                raise AppError(ErrorCode.POLICY_DENIED, shell.OFFLINE, status_code=403)
+            workspace = await asyncio.to_thread(shell.checked_root, options["grant"])
+            directory_restricted = True
+            selected_image = settings.executor_node_image if options["runtime"] == "node" else settings.executor_image
+        elif options.get("mode") != "isolated":
+            raise AppError(ErrorCode.POLICY_DENIED, shell.DISABLED, status_code=403)
+    image = validate_image(str(selected_image))
     timeout = min(
         float(tool.timeout_seconds or settings.executor_timeout_seconds),
         settings.executor_timeout_seconds,
@@ -505,7 +521,7 @@ async def _execute_executor(
 
     # 输入文件：只能挂本租户登记过的产物，且一律只读。
     inputs: list[dict[str, str]] = []
-    if artifact_store is not None:
+    if artifact_store is not None and workspace is None:
         inputs = resolve_input_mounts(artifact_store, config, arguments, db=artifact_store.db, agent_id=agent_id)
 
     with span(
@@ -521,6 +537,7 @@ async def _execute_executor(
             inputs=inputs,
             on_log=on_log,
             require_offline=directory_restricted,
+            **({"workspace_dir": workspace} if workspace is not None else {}),
         )
         current.set_attribute("executor.status", run.status)
         if run.exit_code is not None:
@@ -554,7 +571,8 @@ async def _execute_executor(
                 status_code=502,
             )
 
-        collected = collect_from_workspace(run.workspace_dir, run.artifacts)
+        # Project files persist in place. Never publish an existing output/ as new artifacts.
+        collected = collect_from_workspace(run.workspace_dir, run.artifacts) if workspace is None else []
         rows = []
         if artifact_store is not None and invocation_id and run_id:
             try:
@@ -603,7 +621,8 @@ async def _execute_executor(
         }
     finally:
         # 工作目录里有本次调用的临时文件，无论成败都清掉。
-        shutil.rmtree(run.workspace_dir, ignore_errors=True)
+        if workspace is None:
+            shutil.rmtree(run.workspace_dir, ignore_errors=True)
 
 
 def _failure_message(run: ExecutorRun) -> str:

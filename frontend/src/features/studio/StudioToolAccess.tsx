@@ -19,6 +19,9 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
   const [filter, select] = useState("all");
   const [pending, confirm] = useState<AgentTool>();
   const [saving, save] = useState(false);
+  const [mode, setMode] = useState<AgentTool["shell_mode"]>();
+  const [runtime, setRuntime] = useState<AgentTool["shell_runtime"]>();
+  const [modeSaved, setModeSaved] = useState(false);
   const [error, fail] = useState("");
   const [saved, record] = useState<AgentTool>();
   const items = snapshot?.items ?? [];
@@ -35,6 +38,25 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
     );
   });
   const current = saved && items.find((tool) => tool.name === saved.name);
+  async function saveShell(tool: AgentTool) {
+    if (!writable || busy || !tool.shell_mode || !items.includes(tool)) return;
+    save(true);
+    fail("");
+    confirm(undefined);
+    record(undefined);
+    setModeSaved(false);
+    try {
+      await api.saveShellSettings(agent.id, mode ?? tool.shell_mode, runtime ?? tool.shell_runtime ?? "node");
+      setMode(undefined);
+      setRuntime(undefined);
+      setModeSaved(true);
+      refresh();
+    } catch (reason) {
+      fail(reason instanceof Error ? reason.message : t("授权规则保存失败"));
+    } finally {
+      save(false);
+    }
+  }
   async function apply(tool: AgentTool) {
     if (!writable || busy || !tool.enabled || tool.policy_blocked || !items.includes(tool)) return;
     save(true);
@@ -144,10 +166,58 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
             <div key={tool.name} className="studio-tool">
               <div className="studio-tool-copy">
                 <b>{tool.name}</b>
-                <small>{tool.description}</small>
+                <small>
+                  {tool.shell_mode === "workspace"
+                    ? t("命令在容器内的 /workspace 执行，直接读写授权项目。")
+                    : tool.description}
+                </small>
+                {tool.shell_mode && (
+                  <>
+                    <Inline wrap size={8}>
+                      <Select
+                        aria-label={t("Shell 执行模式")}
+                        disabled={!writable || busy}
+                        value={mode ?? tool.shell_mode}
+                        onChange={(value) => {
+                          setMode(value as AgentTool["shell_mode"]);
+                          setModeSaved(false);
+                        }}
+                        options={[
+                          {value: "disabled", label: t("禁止执行")},
+                          {value: "isolated", label: t("独立隔离容器")},
+                          {value: "workspace", label: t("仅限授权工作目录")},
+                        ]}
+                      />
+                      {(mode ?? tool.shell_mode) === "workspace" && (
+                        <Select
+                          aria-label={t("容器环境")}
+                          disabled={!writable || busy}
+                          value={runtime ?? tool.shell_runtime ?? "node"}
+                          onChange={(value) => {
+                            setRuntime(value as AgentTool["shell_runtime"]);
+                            setModeSaved(false);
+                          }}
+                          options={[
+                            {value: "node", label: "Node.js"},
+                            {value: "python", label: t("默认镜像（Python）")},
+                          ]}
+                        />
+                      )}
+                      {writable && (
+                        <Button size="small" disabled={busy} onClick={() => void saveShell(tool)}>
+                          {t("确认保存模式")}
+                        </Button>
+                      )}
+                    </Inline>
+                    {(mode ?? tool.shell_mode) === "workspace" && (
+                      <small>{t("命令可读取、修改和删除目录内所有文件，包括隐藏文件。容器禁网，变更立即生效。切换目录后需重新确认。")}</small>
+                    )}
+                    {modeSaved && <small role="status">{t("模式已保存，仍需满足工具授权和执行器要求。")}</small>}
+                  </>
+                )}
                 {tool.enabled && !tool.allowed && tool.reason && (
                   <small>
-                    {tool.policy_blocked && tool.name === "shell.exec"
+                    {tool.policy_blocked && tool.name === "shell.exec" && (!tool.shell_mode || tool.shell_mode === "isolated")
                       ? t("目录隔离已拦截命令执行。请配置禁网的 Docker 或 gVisor 执行器。预览网站请授权 workspace.preview.start。")
                       : tool.reason}
                   </small>

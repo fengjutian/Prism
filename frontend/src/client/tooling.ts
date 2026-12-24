@@ -16,6 +16,14 @@ import {getApiBase} from "./config";
 import {ApiError, authedInit, describeError, request, tokenStore} from "./transport";
 
 export const toolingApi = {
+  saveShellSettings: (
+    agentId: string,
+    mode: NonNullable<AgentTool["shell_mode"]>,
+    runtime: NonNullable<AgentTool["shell_runtime"]>,
+  ) => request<void>(`/agents/${agentId}/shell-settings`, {
+    method: "PUT",
+    body: JSON.stringify({mode, runtime}),
+  }),
   tools: (offset = 0, limit = 50, category = "") =>
     request<Page<Tool>>(
       `/tools?offset=${offset}&limit=${limit}${category ? `&category=${encodeURIComponent(category)}` : ""}`,

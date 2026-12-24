@@ -512,6 +512,8 @@ export interface Tool {
 
 /** 某个 Agent 视角下的工具可用性。 */
 export interface AgentTool {
+  shell_mode?: "disabled" | "isolated" | "workspace" | null;
+  shell_runtime?: "node" | "python" | null;
   policy_blocked?: boolean;
   name: string;
   description: string;

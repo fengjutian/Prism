@@ -18,6 +18,7 @@ from app.services.integrations.plugins import find_plugin
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
+from app.services.tooling.workspace import shell
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
     LOCAL_DIRECTORY_TOOLS,
@@ -102,6 +103,15 @@ class PolicyEngine:
     def evaluate_tool(
         self, *, agent_id: str | None, tool: ToolDefinition, team_dispatch: bool = False
     ) -> PolicyDecision:
+        if tool.name == "shell.exec" and agent_id:
+            config = shell.shell_config(self._db, agent_id)
+            if config.get("mode") == "workspace":
+                if not shell.valid_grant(self._db.get(Agent, agent_id), config):
+                    return PolicyDecision(False, shell.EDIT_REQUIRED, DENY)
+                if tool.execution_type != "executor" or tool.read_only or not self.tool_has_directory_isolation(tool):
+                    return PolicyDecision(False, shell.OFFLINE, DENY)
+            elif config.get("mode") != "isolated":
+                return PolicyDecision(False, shell.DISABLED, DENY)
         if (
             team_dispatch
             and tool.execution_type == "builtin"

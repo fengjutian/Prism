@@ -1325,6 +1325,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{agent_id}/shell-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Shell Settings */
+        put: operations["save_shell_settings_api_v1_agents__agent_id__shell_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/policy-rules": {
         parameters: {
             query?: never;
@@ -9042,6 +9059,10 @@ export interface components {
              * @default false
              */
             policy_blocked: boolean;
+            /** Shell Mode */
+            shell_mode?: ("disabled" | "isolated" | "workspace") | null;
+            /** Shell Runtime */
+            shell_runtime?: ("node" | "python") | null;
         };
         /** AgentUpdate */
         AgentUpdate: {
@@ -15512,6 +15533,19 @@ export interface components {
             /** Cases */
             cases: components["schemas"]["BatchCase"][];
         };
+        /** ShellSettings */
+        ShellSettings: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "disabled" | "isolated" | "workspace";
+            /**
+             * Runtime
+             * @enum {string}
+             */
+            runtime: "node" | "python";
+        };
         /** SkillCreate */
         SkillCreate: {
             /** Name */
@@ -21454,6 +21488,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    save_shell_settings_api_v1_agents__agent_id__shell_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShellSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShellSettings"];
+                };
             };
             /** @description 资源不存在 */
             404: {

@@ -1,4 +1,8 @@
 {
+  "请先授予当前工作目录编辑权限，目录变更后需重新确认 Shell 模式。": "Grant edit access to the working directory and reconfirm Shell mode after changing directories.",
+  "此 Agent 已禁止执行 Shell 命令。": "Shell commands are disabled for this agent.",
+  "工作目录 Shell 需要禁网的 Docker 或 gVisor 执行器，且不允许额外挂载。": "Workspace Shell requires an offline Docker or gVisor executor without extra mounts.",
+  "工作目录包含不安全的链接、挂载点或特殊文件，无法挂载。": "Cannot mount a workspace containing unsafe links, nested mounts or special files.",
   "交付验收未通过，请查看运行记录中的未完成项。": "Delivery checks failed. See the run for outstanding items.",
   "运行令牌预算已耗尽，请先提高预算。": "Increase the token budget before resuming this run.",
   "请使用本人账号核验工具结果。": "Use your own account to verify tool results.",

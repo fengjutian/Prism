@@ -35,6 +35,7 @@ from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.core.offload import ARTIFACT_TOOL_NAMES
+from app.services.tooling.workspace.shell import shell_config
 
 router = APIRouter()
 
@@ -137,6 +138,7 @@ def list_agent_tools(
             )
             continue
         decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
+        config = shell_config(db, agent_id) if tool.name == "shell.exec" else {}
         items.append(
             AgentToolRead(
                 name=tool.name,
@@ -146,6 +148,8 @@ def list_agent_tools(
                 allowed=decision.allowed,
                 reason=decision.reason,
                 policy_blocked=decision.effect == "deny" and decision.rule_id is None,
+                shell_mode=config.get("mode"),
+                shell_runtime=config.get("runtime"),
             )
         )
     return Page[AgentToolRead](

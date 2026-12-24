@@ -14,6 +14,7 @@ from app.models.entities import (
 )
 from app.services.governance import guardrails, sensitivity
 from app.services.governance.policy import PolicyEngine
+from app.services.tooling.workspace.shell import shell_config
 from app.services.model_providers.model_gateway import (
     ToolCall,
 )
@@ -195,12 +196,18 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
             continue
         if not engine.evaluate_tool(agent_id=agent.id, tool=tool, team_dispatch=dispatch).allowed:
             continue
+        description = tool.description or tool.name
+        if tool.name == "shell.exec" and shell_config(db, agent.id).get("mode") == "workspace":
+            description = (
+                "Run sh in /workspace, the authorized project directory. Changes persist. "
+                "No network or other host mounts. Use workspace.preview.start for static previews."
+            )
         specs.append(
             {
                 "type": "function",
                 "function": {
                     "name": tool.name,
-                    "description": tool.description or tool.name,
+                    "description": description,
                     "parameters": tool.input_schema or {"type": "object", "additionalProperties": False},
                 },
             }
