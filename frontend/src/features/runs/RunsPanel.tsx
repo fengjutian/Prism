@@ -259,9 +259,11 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
           </Button>
         }
       >
-        <VerificationOverview onError={onError} />
-        <GroundingConsole agents={agents} onError={onError} />
-        <div className="run-filters">
+        <div className="run-audit-actions">
+          <VerificationOverview onError={onError} />
+          <GroundingConsole agents={agents} onError={onError} />
+        </div>
+        <div className="run-filters run-history-filters">
           <Select
             value={agentId || ALL}
             aria-label={t("全部 Agent")}

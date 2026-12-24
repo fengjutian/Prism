@@ -5,7 +5,14 @@ import type {Approval} from "../../types";
 export function ApprovalArguments({item}: {item: Pick<Approval, "tool_name" | "arguments">}) {
   const {t} = usePreferences();
   const snapshot = item.arguments?._prism_shell;
-  const project = ["shell.build", "shell.install", "shell.dev.start"].includes(item.tool_name);
+  const project = [
+    "shell.build",
+    "shell.install",
+    "shell.dev.start",
+    "shell.test",
+    "shell.lint",
+    "shell.typecheck",
+  ].includes(item.tool_name);
   const command =
     project && snapshot && typeof snapshot === "object" && "command" in snapshot
       ? snapshot.command

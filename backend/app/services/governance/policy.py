@@ -42,19 +42,12 @@ DIRECTORY_RESTRICTED_BUILTINS = (
     # still require a policy grant and cannot select another agent's jobs.
     | CRON_TOOL_NAMES
     | TREE_TOOL_NAMES
+    # These handlers revalidate the grant at execution. Keep the dedicated
+    # browser and offline-executor checks ahead of this set in the gate below.
+    | LOCAL_DIRECTORY_TOOLS
+    | frozenset(GIT_TOOL_NAMES)
     | {
-        "local_directory.read",
-        "local_directory.stat",
-        # These operations only inspect or stop the owner's existing preview.
-        "workspace.preview.status",
-        "workspace.preview.stop",
-        # These builtins confine paths to the granted root. evaluate_tool still
-        # checks the current edit grant and explicit policy rules.
-        "local_directory.create",
-        "local_directory.modify",
-        "local_directory.edit",
-        "local_directory.mkdir",
-        "local_directory.move",
+        "skill.list",
         "workspace.managed_list",
         "workspace.managed_read",
         "workspace.managed_search",

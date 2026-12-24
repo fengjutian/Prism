@@ -33,13 +33,23 @@ TOOLS = {
     "shell.scripts": "读取授权根目录 package.json 中的脚本，不执行。",
     "shell.install": "审批后在本机安装 Node 项目依赖，禁用安装脚本。需要可信项目。",
     "shell.build": "审批后在本机执行项目 build 脚本。脚本具有本机账户权限。",
+    "shell.test": "审批后在本机执行项目 test 脚本。脚本具有本机账户权限。",
+    "shell.typecheck": "审批后在本机执行项目 typecheck 脚本。脚本具有本机账户权限。",
+    "shell.lint": "审批后在本机执行项目 lint 脚本。脚本具有本机账户权限。",
     "shell.port.allocate": "保留本机回环端口 180 秒，供 shell.dev.start 使用。",
     "shell.dev.start": "审批后执行可信项目的 dev 脚本，使用 shell.port.allocate 返回的端口。最长 10 分钟。",
     "shell.dev.status": "查看本 Agent 当前项目开发服务的进程状态、端口和就绪地址。",
     "shell.dev.logs": "读取本 Agent 当前项目开发服务最近 32 KiB 日志。",
     "shell.dev.stop": "用 shell.dev.status 返回的 service_id 停止本 Agent 的项目服务。",
 }
-EXEC = {"shell.install", "shell.build", "shell.dev.start"}
+SCRIPTS = {
+    "shell.build": "build",
+    "shell.test": "test",
+    "shell.typecheck": "typecheck",
+    "shell.lint": "lint",
+    "shell.dev.start": "dev",
+}
+EXEC = {"shell.install", *SCRIPTS}
 WRITES = EXEC | {"shell.port.allocate", "shell.dev.stop"}
 PROGRAMS = ("node", "npm", "pnpm", "yarn", "bun", "python", "python3", "pip", "uv", "cargo", "git")
 LOCKS = {
@@ -145,9 +155,10 @@ def snapshot(db: Session, owner: str, name: str, args: dict) -> dict:
         if manager == "npm" and _regular(root / "package-lock.json"):
             command = "npm ci --ignore-scripts"
     else:
-        script = "build" if name == "shell.build" else "dev"
-        if not isinstance(data.get("scripts", {}).get(script), str):
-            raise AppError(ErrorCode.TOOL_ARGUMENTS_INVALID, "项目缺少所需的 build 或 dev 脚本。", status_code=422)
+        script = SCRIPTS[name]
+        target = data.get("scripts", {}).get(script)
+        if not isinstance(target, str) or not target.strip():
+            raise AppError(ErrorCode.TOOL_ARGUMENTS_INVALID, f"项目缺少有效的 {script} 脚本。", status_code=422)
         command = f"{manager} run {script}"
         if script == "dev":
             port = int(args["port"])

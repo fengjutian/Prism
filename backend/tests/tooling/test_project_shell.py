@@ -110,7 +110,7 @@ def approve(client, request):
 
 def test_detection_and_policy(client, agent, project):
     tools = invoke(client, agent, "capabilities")["result"]["tools"]
-    assert len(tools) == 12 and not tools["shell.build"]["allowed"]
+    assert len(tools) == 15 and not tools["shell.build"]["allowed"]
     assert invoke(client, agent, "project.detect")["result"]["manager"] == "npm"
     assert invoke(client, agent, "scripts")["result"]["scripts"]["build"] == "node build.js"
     assert "os" in invoke(client, agent, "environment")["result"]
@@ -146,6 +146,22 @@ def test_read_only_project_and_revocation(client, agent, project, tmp_path):
     assert not invoke(client, agent, "build")["allowed"]
     (tmp_path / "grant.txt").write_text(str(tmp_path), encoding="utf8")
     assert not invoke(client, agent, "scripts")["allowed"]
+
+
+@pytest.mark.parametrize("script", ["test", "lint", "typecheck"])
+def test_verification_requires_approval(client, agent, project, submit, script):
+    enable(client, agent)
+    manifest = project / "package.json"
+    data = json.loads(manifest.read_text())
+    data["scripts"][script] = "node build.js"
+    manifest.write_text(json.dumps(data))
+    request = submit(script)
+    with SessionLocal() as db:
+        snap = db.get(ToolApproval, request["approval_id"]).arguments["_prism_shell"]
+        assert snap["command"] == f"npm run {script}"
+    assert not (project / "built.txt").exists()
+    approve(client, request)
+    assert (project / "built.txt").read_text() == "ok"
 
 
 def test_install(client, agent, project, submit):

@@ -77,6 +77,14 @@ def test_score_prefers_name_matches():
     assert score("create issue", by_name) > score("create issue", by_description)
 
 
+def test_project_intents_rank_only_existing_candidates():
+    catalog = [_spec("generic", "运行测试类型检查"), _spec("shell.test"), _spec("shell.typecheck")]
+    assert search(catalog, "请运行测试", limit=1) == ([catalog[1]], True)
+    assert search(catalog, "type check", limit=1) == ([catalog[2]], True)
+    assert search(catalog, "SHELL.TEST", limit=1) == ([catalog[1]], True)
+    assert search(catalog[:1], "npm run dev", limit=1) == (catalog[:1], False)
+
+
 def test_search_falls_back_to_the_head_of_the_catalog():
     catalog = [_spec("a", "alpha"), _spec("b", "beta")]
     matches, matched = search(catalog, "完全无关的词", limit=1)

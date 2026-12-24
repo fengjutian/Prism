@@ -1933,6 +1933,38 @@ button.artifact-thumb:hover {
   margin-bottom: 12px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.4fr);
 }
+.run-audit-actions,
+.run-audit-actions > .run-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.run-audit-actions {
+  margin-bottom: 12px;
+}
+.run-audit-actions > .run-filters:empty {
+  display: none;
+}
+.workspace-page.runs-page .run-audit-actions > .ui-card {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.run-history-filters .ui-input-search,
+.run-history-filters .ui-select-trigger {
+  height: 34px;
+  font-size: 14px;
+}
+.run-history-filters .ui-input {
+  font-size: inherit;
+}
+@media (min-width: 901px) {
+  .run-filters.run-history-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr) minmax(0, 2fr);
+  }
+}
 .run-row {
   cursor: pointer;
 }

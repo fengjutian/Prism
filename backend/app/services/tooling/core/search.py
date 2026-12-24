@@ -26,6 +26,25 @@ _TOKEN_RE = re.compile(r"[A-Za-z0-9]+|[\u4e00-\u9fff]+")
 _NAME_WEIGHT = 3
 _DESCRIPTION_WEIGHT = 1
 
+# Only rank existing candidates. An alias never supplies a new tool or grants access.
+_INTENTS = {
+    "workspace.preview.start": ("静态预览", "预览网页", "static preview"),
+    "workspace.compare_layout": ("对比布局", "布局对比", "compare layout"),
+    "workspace.check_responsive": ("移动端适配", "响应式检查", "responsive test"),
+    "browser.compare_screenshots": ("截图对比", "像素差异", "visual diff"),
+    "browser.network_summary": ("网络请求", "请求摘要", "network requests"),
+    "local_directory.grep": ("搜索代码", "查找文本", "search code"),
+    "local_directory.read_many": ("批量读取", "读取多个文件", "read multiple files"),
+    "git.status": ("改了哪些文件", "工作树状态", "git status"),
+    "shell.dev.start": ("启动开发服务", "启动项目", "npm run dev", "start dev server"),
+    "shell.dev.logs": ("服务日志", "启动日志", "dev logs"),
+    "shell.install": ("安装依赖", "install dependencies"),
+    "shell.build": ("构建项目", "打包项目", "npm run build"),
+    "shell.test": ("运行测试", "单元测试", "run tests"),
+    "shell.typecheck": ("类型检查", "检查类型", "type check"),
+    "shell.lint": ("静态检查", "代码规范", "run lint"),
+}
+
 
 def _function(spec: dict[str, Any]) -> dict[str, Any]:
     function = spec.get("function")
@@ -150,9 +169,14 @@ def score(query: str, spec: dict[str, Any]) -> int:
     if not wanted:
         return 0
     function = _function(spec)
-    name_hits = len(wanted & _tokens(str(function.get("name") or "")))
+    name = str(function.get("name") or "").lower()
+    normalized = " ".join(query.lower().split())
+    if name == normalized:
+        return 1000
+    intent = any(phrase in normalized for phrase in _INTENTS.get(name, ()))
+    name_hits = len(wanted & _tokens(name))
     description_hits = len(wanted & _tokens(str(function.get("description") or "")))
-    return name_hits * _NAME_WEIGHT + description_hits * _DESCRIPTION_WEIGHT
+    return name_hits * _NAME_WEIGHT + description_hits * _DESCRIPTION_WEIGHT + (20 if intent else 0)
 
 
 def search(catalog: list[dict[str, Any]], query: str, *, limit: int = 5) -> tuple[list[dict[str, Any]], bool]:

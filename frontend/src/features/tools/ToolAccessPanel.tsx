@@ -6,6 +6,65 @@ import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent, AgentTool} from "../../types";
 
+const projectFiles = [
+  "local_directory.list",
+  "local_directory.read",
+  "local_directory.read_many",
+  "local_directory.stat",
+  "local_directory.glob",
+  "local_directory.grep",
+  "local_directory.edit",
+  "local_directory.modify",
+  "local_directory.create",
+  "local_directory.mkdir",
+  "local_directory.move",
+];
+const projectInfo = [
+  "shell.capabilities",
+  "shell.which",
+  "shell.environment",
+  "shell.project.detect",
+  "shell.scripts",
+];
+const kitTools = {
+  website: [
+    ...projectFiles,
+    "browser.navigate",
+    "browser.dom_tree",
+    "browser.capture_layout",
+    "browser.screenshot",
+    "browser.set_viewport",
+    "browser.inspect_assets",
+    "browser.compare_screenshots",
+    "browser.wait_for_stable",
+    "workspace.preview.bundle",
+    "workspace.preview.start",
+    "workspace.preview.status",
+    "workspace.preview.stop",
+    "workspace.preview.diagnose",
+    "workspace.preview_refresh",
+    "workspace.compare_layout",
+    "workspace.check_responsive",
+    "workspace.check_accessibility",
+    "workspace.trace_style",
+    "workspace.verify_links",
+    "workspace.export_zip",
+  ],
+  files: projectFiles,
+  git: ["git.status", "git.log", "git.diff", "git.show"],
+  development: [
+    ...projectInfo,
+    "shell.install",
+    "shell.build",
+    "shell.port.allocate",
+    "shell.dev.start",
+    "shell.dev.logs",
+    "shell.dev.status",
+    "shell.dev.stop",
+  ],
+  checks: [...projectInfo, "shell.test", "shell.typecheck", "shell.lint"],
+};
+
 interface Props {
   agents: Agent[];
   agentId: string;
@@ -53,16 +112,28 @@ export function ToolAccessPanel({
   const [query, search] = useState(initialQuery);
   const [filter, select] = useState("all");
   const [family, choose] = useState("*");
+  const [kit, setKit] = useState<keyof typeof kitTools>();
+  const executionWarning = t("项目脚本可访问目录外文件和网络，每次执行仍需审批。");
+  const kits = {
+    website: [t("网站复刻"), t("会浏览网站、修改项目文件并启动静态预览。")],
+    files: [t("项目文件编辑"), t("可创建、移动和修改授权目录内的文件。")],
+    git: [t("Git 只读"), t("仅查询提交历史、差异和仓库状态。")],
+    development: [t("本机开发"), executionWarning],
+    checks: [t("项目验证"), executionWarning],
+  };
   const [selected, check] = useState<string[]>([]);
   const [issues, report] = useState<string[]>([]);
   const keyword = query.trim().toLowerCase();
-  const groups = Array.from(new Set(tools.map(group))).sort();
-  const counts = tools.reduce<Record<string, number>>((acc, row) => {
+  const scope = kit
+    ? tools.filter((row) => row.execution_type === "builtin" && kitTools[kit].includes(row.name))
+    : tools;
+  const groups = Array.from(new Set(scope.map(group))).sort();
+  const counts = scope.reduce<Record<string, number>>((acc, row) => {
     const key = status(row);
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, {});
-  const visible = tools.filter(
+  const visible = scope.filter(
     (row) =>
       (filter === "all" || filter === status(row)) &&
       (family === "*" || family === group(row)) &&
@@ -75,6 +146,7 @@ export function ToolAccessPanel({
   const allow = selectedRows.filter((row) => !row.allowed);
   const deny = selectedRows.filter((row) => row.allowed);
   function clear() {
+    setKit(undefined);
     check([]);
     choose("*");
     search("");
@@ -236,6 +308,51 @@ export function ToolAccessPanel({
       </div>
       <div className="access-actions">
         <Inline size={6} wrap>
+          <b>{t("工具包")}</b>
+          {(Object.keys(kits) as (keyof typeof kits)[]).map((key) => (
+            <Button
+              key={key}
+              size="small"
+              disabled={busy}
+              aria-pressed={kit === key}
+              type={kit === key ? "primary" : "default"}
+              onClick={() => {
+                clear();
+                report([]);
+                if (kit !== key) setKit(key);
+              }}
+            >
+              {kits[key][0]}
+            </Button>
+          ))}
+        </Inline>
+        {kit && writable && (
+          <Button
+            size="small"
+            disabled={busy || !visible.some((row) => status(row) === "deny")}
+            onClick={() => {
+              check(visible.filter((row) => status(row) === "deny").map((row) => row.name));
+            }}
+          >
+            {t("仅选择待授权项")}
+          </Button>
+        )}
+      </div>
+      {kit && (
+        <div role="status" className="access-reason">
+          <b>{kits[kit][1]}</b>{" "}
+          {t(
+            "待授权 {0} 项，已放行 {1} 项，受限或停用 {2} 项，未注册 {3} 项",
+            counts.deny ?? 0,
+            counts.allow ?? 0,
+            (counts.blocked ?? 0) + (counts.off ?? 0),
+            kitTools[kit].length - scope.length,
+          )}
+          {allow.length > 0 && <div>{t("将允许：{0}", allow.map((row) => row.name).join(", "))}</div>}
+        </div>
+      )}
+      <div className="access-actions">
+        <Inline size={6} wrap>
           {[
             ["all", t("全部工具")],
             ["allow", t("已放行")],
@@ -253,7 +370,7 @@ export function ToolAccessPanel({
                 check([]);
               }}
             >
-              {label} {value === "all" ? tools.length : (counts[value] ?? 0)}
+              {label} {value === "all" ? scope.length : (counts[value] ?? 0)}
             </Button>
           ))}
         </Inline>
@@ -277,12 +394,12 @@ export function ToolAccessPanel({
           </Inline>
         ) : (
           <Inline size={6} wrap>
-            {(query || family !== "*" || filter !== "all") && (
+            {(kit || query || family !== "*" || filter !== "all") && (
               <Button size="small" onClick={clear}>
                 {t("清除筛选")}
               </Button>
             )}
-            {writable && visible.some(editable) && (
+            {!kit && writable && visible.some(editable) && (
               <Button
                 size="small"
                 disabled={busy}

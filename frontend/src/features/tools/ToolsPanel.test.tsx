@@ -188,6 +188,41 @@ afterEach(() => {
 });
 
 describe("工具授权", () => {
+  it("工具包只预选符合条件的内置工具，确认前不更改策略", async () => {
+    const rows = [
+      "shell.exec",
+      "shell.test",
+      "shell.lint",
+      "shell.typecheck",
+      "shell.scripts",
+      "shell.environment",
+      "shell.build",
+    ].map((name) => ({
+      name,
+      description: "test",
+      execution_type: name === "shell.environment" ? "plugin" : "builtin",
+      reason: "policy",
+      enabled: name !== "shell.lint",
+      policy_blocked: name === "shell.typecheck",
+      allowed: name === "shell.scripts",
+    }));
+    mocks.agentTools.mockResolvedValueOnce({items: rows as never[], total: rows.length});
+    await render();
+    await act(async () => document.querySelector<HTMLButtonElement>("#tab-policy")?.click());
+    clickByText("项目验证");
+    const panel = document.querySelector(".access-panel");
+    expect(panel?.textContent).toContain("待授权 1 项，已放行 1 项，受限或停用 2 项");
+    expect(panel?.textContent).not.toContain("shell.exec");
+    expect(panel?.textContent).not.toContain("shell.environment");
+    clickByText("仅选择待授权项");
+    expect(panel?.textContent).toContain("将允许：shell.test");
+    expect(mocks.changeToolAccess).not.toHaveBeenCalled();
+    mocks.agentTools.mockResolvedValueOnce({items: rows as never[], total: rows.length});
+    await act(async () => clickByText("批量允许"));
+    expect(mocks.changeToolAccess).toHaveBeenCalledWith("a1", ["shell.test"], "allow");
+    clickByText("清除筛选");
+    expect(panel?.textContent).toContain("shell.exec");
+  });
   it("搜索后仅在选定目标时切换智能体", async () => {
     await render();
     await act(async () => document.querySelector<HTMLButtonElement>("#tab-policy")?.click());

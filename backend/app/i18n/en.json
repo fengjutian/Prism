@@ -4,7 +4,7 @@
   "请重新调用 shell.port.allocate 获取当前项目端口。": "Call shell.port.allocate again for this project.",
   "当前 Agent 已有开发服务运行，请先停止。": "Stop the agent’s existing development service first.",
   "请检查项目根目录的 package.json，文件须有效且不超过 1 MiB。": "Check package.json in the project root. It must be valid and no larger than 1 MiB.",
-  "项目缺少所需的 build 或 dev 脚本。": "The required build or dev script is missing.",
+  "项目缺少有效的 {script} 脚本。": "The project has no valid {script} script.",
   "桌面 Shell 执行器或系统沙箱不可用，请检查安装和平台支持。": "Desktop Shell or the OS sandbox is unavailable. Check installation and platform support.",
   "命令尚未审批或执行环境已变更，请重新提交命令。": "The command lacks approval or the execution environment changed. Submit the command again.",
   "无效或过长的桌面命令": "Invalid or oversized desktop command",
