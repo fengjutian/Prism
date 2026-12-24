@@ -13,6 +13,7 @@ import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {Timeline} from "../../features/chat/RunCenter";
 import {RunDiff} from "../../features/chat/RunDiff";
+import {EvalDraft} from "./EvalDraft";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Run} from "../../types";
 import {aggregateMcp, aggregateRuns, reportedTokens} from "./observability";
@@ -257,6 +258,7 @@ function Overview({en}: {en: boolean}) {
           title={t("执行轨迹 · {0}", selected.id)}
           onClose={() => open(undefined)}
         >
+          {selected.status === "failed" && <EvalDraft key={selected.id} run={selected} />}
           <Timeline key={selected.id} run={selected} en={en} />
         </Drawer>
       )}

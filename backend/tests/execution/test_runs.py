@@ -48,7 +48,8 @@ def test_run_records_the_api_key(client, conversation):
 
 
 def test_run_events_are_ordered_and_meaningful(client, conversation):
-    run_id = _send(client, conversation).json()["run_id"]
+    response = _send(client, conversation).json()
+    run_id = response["run_id"]
 
     page = client.get(f"/api/v1/runs/{run_id}/events").json()
     events = page["items"]
@@ -56,6 +57,7 @@ def test_run_events_are_ordered_and_meaningful(client, conversation):
     assert page["total"] == len(events)
     assert [e["seq"] for e in events] == list(range(1, len(events) + 1))
     assert events[0]["type"] == "run.started"
+    assert events[0]["payload"]["user_message_id"] == response["user_message"]["id"]
     assert events[-1]["type"] == "run.completed"
 
     types = [e["type"] for e in events]
@@ -162,6 +164,10 @@ def test_failed_run_is_recorded(client, conversation, monkeypatch):
 
     events = client.get(f"/api/v1/runs/{run['id']}/events").json()["items"]
     assert events[-1]["type"] == "run.failed"
+    started = next(e for e in events if e["type"] == "run.started")
+    messages = client.get(f"/api/v1/conversations/{conversation['id']}/messages").json()["items"]
+    assert started["payload"]["user_message_id"]
+    assert all(m["id"] != started["payload"]["user_message_id"] for m in messages)
 
 
 def test_list_runs_filters(client, agent, conversation):

@@ -541,6 +541,7 @@ async def prepare_run(
     # 相对顺序不变（它仍然排在 context.trimmed 与 model.request 之前）。
     recorder.event(
         "run.started",
+        **({} if private_turn(conversation) else {"user_message_id": user_message.id}),
         agent_id=agent.id,
         conversation_id=conversation.id,
         model=effective.model,
