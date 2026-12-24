@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import shutil
 import sys
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -107,6 +108,27 @@ def test_approval_bound_to_current_mode(client, agent, conversation, project, mo
     done = client.post(f"/api/v1/approvals/{approval}/approve", json={})
     assert done.status_code == 200, done.text
     assert (project / "proof.txt").exists() is not resave, done.text
+
+
+def test_local_npm_build_requires_approval(client, agent, conversation, project, monkeypatch):
+    if not desktop_shell.available("local") or not shutil.which("npm") or not shutil.which("node"):
+        pytest.skip("Requires prism-shell and Node.js with npm")
+    (project / "package.json").write_text('{"scripts":{"build":"node build.js"}}')
+    (project / "build.js").write_text("require('node:fs').writeFileSync('output.txt', 'built')")
+    aid = agent["id"]
+    assert select_mode(client, aid, "local").status_code == 200
+    url = f"/api/v1/agents/{aid}/tool-access"
+    assert client.put(url, json={"effect": "allow", "tools": ["shell.exec"]}).status_code == 200
+    script = Script()
+    script.replies[0].tool_calls[0].arguments["command"] = "npm run build"
+    monkeypatch.setattr(agent_runtime, "get_model_provider", lambda: script)
+    result = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "build"})
+    assert result.status_code == 202, result.text
+    assert not (project / "output.txt").exists()
+    approval = result.json()["approval_id"]
+    done = client.post(f"/api/v1/approvals/{approval}/approve", json={})
+    assert done.status_code == 200, done.text
+    assert (project / "output.txt").read_text() == "built"
 
 
 def test_sandbox_rejects_parent_file(project):
