@@ -141,6 +141,15 @@ async def recover(db, run):
     )
     work.failures.extend(info["failures"])
     work.receipts.update(info.get("receipts", []))
+    # Providers may regenerate call IDs on resume. Only guard the last batch
+    # for one turn, so later intentional repetitions remain possible.
+    batch = next((m["tool_calls"] for m in reversed(state.messages) if m.get("tool_calls")), [])
+    batch_ids = {call["id"] for call in batch}
+    harness._ctx.data["resume_signatures"] = {
+        digest for receipt in work.receipts
+        for call_id, _, digest in [receipt.rpartition(":")]
+        if call_id in batch_ids
+    }
     work.failed_deliveries.update(info.get("failed_deliveries", []))
     work.deliveries.update(info.get("deliveries", {}))
     harness._ctx.data["recovered"] = True
@@ -167,6 +176,10 @@ async def recover(db, run):
         if used >= limit:
             raise AppError(ErrorCode.CONFLICT, "工具预算已耗尽", status_code=409)
         harness._ctx.data["remaining_calls"] = limit - used
+    # Transfer ownership atomically without losing the last safe boundary
+    # if the new worker crashes before preparing its first model request.
+    checkpoint = list(run.checkpoint)
+    checkpoint[0] = {**checkpoint[0], MARK: {**info, "pid": os.getpid()}}
     claimed = db.execute(
         update(Run)
         .where(
@@ -175,7 +188,7 @@ async def recover(db, run):
             Run.checkpoint_iteration == iteration,
             Run.checkpoint[0][MARK]["pid"].as_integer() == info["pid"],
         )
-        .values(checkpoint=None, checkpoint_iteration=None)
+        .values(checkpoint=checkpoint)
         .execution_options(synchronize_session="fetch")
     )
     if claimed.rowcount != 1:
@@ -183,4 +196,5 @@ async def recover(db, run):
         raise AppError(ErrorCode.CONFLICT, "断点已被领取", status_code=409)
     state.recorder.event("run.recovered", iteration=iteration)
     db.commit()
+    harness._ctx.data["safe_snapshot"] = True
     await harness.run()

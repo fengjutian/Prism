@@ -553,7 +553,10 @@ class _Hooks(Hooks):
         elif ctx.run_id in pending:
             reason = "user_steering"
             message = "用户已补充要求，旧计划中的本次操作未执行。请按更新后的要求重新规划。"
-        elif work.receipts and f"{call.id}:{signature(call)}" in work.receipts:
+        elif work.receipts and (
+            f"{call.id}:{signature(call)}" in work.receipts
+            or (ctx.turn == ctx.start_turn and signature(call) in ctx.data.get("resume_signatures", ()))
+        ):
             reason = "already_applied"
             message = "该调用已成功执行，已跳过重复操作。请参考先前结果或重新读取当前状态。"
             self._state.recorder.event("tool.duplicate_skipped", tool=call.name, iteration=ctx.turn)

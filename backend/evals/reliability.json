@@ -1,0 +1,59 @@
+{
+  "name": "reliability",
+  "description": "同一服务进程中核验授权隔离、错误输入和调用次数。",
+  "tools": [
+    {
+      "name": "echo",
+      "description": "回显传入的文本",
+      "input_schema": {
+        "type": "object",
+        "properties": {"text": {"type": "string"}},
+        "required": ["text"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "授权后只执行一次",
+      "prompt": "回显一次 receipt-001",
+      "allow_tools": ["echo"],
+      "mock_tool_call": {"name": "echo", "arguments": {"text": "receipt-001"}},
+      "final_reply": "已完成。",
+      "expect": {
+        "run_status": "succeeded", "min_tool_calls": 1, "max_tool_calls": 1,
+        "tool_results": [["echo", "succeeded"]]
+      }
+    },
+    {
+      "name": "下一个 Agent 不继承前一个 Agent 的授权",
+      "prompt": "回显一次 receipt-001",
+      "mock_tool_call": {"name": "echo", "arguments": {"text": "receipt-001"}},
+      "final_reply": "缺少授权。",
+      "expect": {
+        "run_status": "succeeded", "max_tool_calls": 1,
+        "tool_results": [["echo", "denied"]]
+      }
+    },
+    {
+      "name": "授权工具缺少必填参数时禁止执行",
+      "prompt": "尝试调用参数不完整的工具",
+      "allow_tools": ["echo"],
+      "mock_tool_call": {"name": "echo", "arguments": {}},
+      "final_reply": "请补充文本。",
+      "expect": {
+        "run_status": "succeeded", "max_tool_calls": 1,
+        "tool_results": [["echo", "failed"]]
+      }
+    },
+    {
+      "name": "工具异常后的普通请求不继承工具调用",
+      "prompt": "仅回复 OK",
+      "mock_reply": "OK",
+      "expect": {
+        "run_status": "succeeded", "max_tool_calls": 0,
+        "tool_results": [], "reference_answers": ["OK"]
+      }
+    }
+  ]
+}

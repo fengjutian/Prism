@@ -2,11 +2,13 @@
 
 import asyncio
 import json
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from queue import Queue
 from threading import Event
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
@@ -421,13 +423,32 @@ def test_partial_batch_recovery(client, conversation, monkeypatch):
     assert writes == [write.name]
 
 
-def test_recover_after_completed_batch(client, conversation, allow_echo, monkeypatch):
+@pytest.mark.parametrize("scenario", ["normal", "second_crash", "replay", "changed", "failed", "cancelled", "budget"])
+def test_recover_after_completed_batch(client, conversation, allow_echo, monkeypatch, scenario):
     calls = []
     snapshots = []
+    dispatched = []
+    replay = scenario in {"replay", "changed", "failed"}
+
+    async def move(db, state, call, turn):
+        dispatched.append(call.id)
+        status = "failed" if scenario == "failed" and call.id == "a" else "succeeded"
+        return ToolCallOutcome(call.id, call.name, status, True, "test", {"ok": status == "succeeded"}), None
+
+    if replay:
+        monkeypatch.setattr(agent_harness, "run_tool", move)
 
     class RecoveryProvider(ModelProvider):
         async def stream(self, *, model, messages, tools=None):
             calls.append(run_id_var.get())
+            if replay and len(calls) in {1, 3}:
+                first = len(calls) == 1
+                target = "other" if scenario == "changed" and not first else "dst"
+                call = ToolCall(
+                    id="a" if first else "b", name="local_directory.move", arguments={"src": "x", "dst": target}
+                )
+                yield StreamDone(reply=ModelReply(text="", tool_calls=(call,)))
+                return
             if len(calls) == 1:
                 yield StreamDone(
                     reply=ModelReply(
@@ -459,11 +480,42 @@ def test_recover_after_completed_batch(client, conversation, allow_echo, monkeyp
     path = f"/api/v1/conversations/{cid}/runs/{rid}/recover"
     assert client.post(path).status_code == 409
     monkeypatch.setattr(task_recovery, "dead_worker", lambda *_: True)
+    if scenario in {"cancelled", "budget"}:
+        with SessionLocal() as db:
+            run = db.get(Run, rid)
+            if scenario == "cancelled":
+                run.status = "cancelled"
+            else:
+                run.checkpoint_iteration = 10**6
+            db.commit()
+        assert client.post(path).status_code == 409
+        assert calls == [rid, rid]
+        return
+    if scenario == "second_crash":
+        async def crash_after_claim(self):
+            raise RuntimeError("second crash")
+
+        with monkeypatch.context() as patch, SessionLocal() as db:
+            patch.setattr(agent_harness.HarnessRun, "run", crash_after_claim)
+            run = db.get(Run, rid)
+            checkpoint = list(run.checkpoint)
+            marker = {**checkpoint[0][task_recovery.MARK], "pid": 999999}
+            checkpoint[0] = {**checkpoint[0], task_recovery.MARK: marker}
+            run.checkpoint = checkpoint
+            db.commit()
+            with pytest.raises(RuntimeError, match="second crash"):
+                asyncio.run(task_recovery.recover(db, run))
+        with SessionLocal() as db:
+            claimed = db.get(Run, rid)
+            assert claimed.checkpoint_iteration == 1
+            assert claimed.checkpoint[0][task_recovery.MARK]["pid"] == os.getpid()
     result = client.post(path)
     assert result.status_code == 200, result.text
     assert result.json()["state"] == "succeeded"
     assert client.post(path).status_code == 409
-    assert calls == [rid, rid, rid]
+    assert calls == [rid] * (4 if replay else 3)
+    if replay:
+        assert dispatched == (["a"] if scenario == "replay" else ["a", "b"])
 
 
 def test_stream_requires_authentication(client, conversation):
