@@ -29,6 +29,7 @@ import {
   updateLibrary,
 } from "./evalLibrary";
 import "./evaluations.css";
+import {SharedEvaluations} from "./SharedEvaluations";
 
 export default function EvaluationsPage() {
   const me = useAuth((s) => s.me);
@@ -162,7 +163,7 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
     <div className="workspace-page eval-page">
       <header>
         <h2>{t("评测中心")}</h2>
-        <small>{t("套件与最近 30 份报告仅保存在当前浏览器，未加密。请勿保存敏感信息。")}</small>
+        <small>{t("本机版本未加密。只有主动发布的套件会共享给当前租户的评测成员。")}</small>
       </header>
       {error && <p role="alert">{t("本机评测数据保存失败，请检查存储空间。")}</p>}
       <Card size="small" title={t("评测集版本 · {0}", versions.length)}>
@@ -356,6 +357,7 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
           </div>
         </Card>
       )}
+      {writable && <SharedEvaluations version={version} />}
       <History key={reports[0]?.id} reports={reports} />
     </div>
   );
