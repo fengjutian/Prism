@@ -4,6 +4,7 @@ import {create} from "zustand";
 import {ApiError, api} from "../../api";
 import {notifyPendingApproval} from "../../desktop/approvalNotifications";
 import {usePreferences} from "../../preferences/Preferences";
+import {ApprovalArguments} from "./ApprovalArguments";
 import {Button, Inline} from "@prism/ui";
 import {time} from "../../shared/format";
 import {useChat} from "../../stores/chat";
@@ -197,7 +198,7 @@ export function ConversationApprovals({
                 {item.tool_name}
                 {item.current_step_title ? ` · ${item.current_step_title}` : ""}
               </div>
-              <pre className="approval-args">{JSON.stringify(item.arguments, null, 2)}</pre>
+              <ApprovalArguments item={item} />
               <Inline>
                 <Button type="primary" disabled={busy} onClick={() => void decide(item, true)}>
                   {(item.current_step ?? 0) + 1 < (item.total_steps ?? 1) ? t("批准本步") : t("批准并执行")}

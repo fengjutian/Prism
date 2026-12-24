@@ -84,6 +84,9 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
     expect(host.textContent).toContain("工作目录以外");
     await act(async () => buttons("保存并测试")[0].click());
     expect(saveShell).toHaveBeenCalledWith("c", "local", "node");
+    expect(host.textContent).toContain("本机启动测试通过，工具已放行");
+    await render(true, false, "c");
+    expect(host.textContent).toContain("请点击「授权」");
     tool.shell_mode = "native";
     await render(true, true, "d");
     expect(host.textContent).toContain("系统沙箱限制网络");

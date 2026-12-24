@@ -613,6 +613,29 @@ export const english = new Map<string, string>([
   ["Shell 执行模式", "Shell execution mode"],
   ["尚未保存", "Unsaved"],
   ["本机受控执行", "Local execution with approval"],
+  ["本机受控执行（桌面推荐）", "Local execution with approval (recommended for desktop)"],
+  [
+    "本机启动测试通过。请点击「授权」并确认，之后每条命令仍需审批。",
+    "Local startup test passed. Select Grant and confirm. Each command still requires approval.",
+  ],
+  [
+    "本机启动测试通过，工具已放行。每条命令仍需审批。",
+    "Local startup test passed and access is granted. Each command still requires approval.",
+  ],
+  [
+    "本机启动测试通过，工具仍不可用。请检查工具状态和策略。",
+    "Local startup test passed. Check tool status and policies to resolve blocked access.",
+  ],
+  [
+    "目录隔离已拦截命令执行。可信桌面项目可切换到本机受控执行。需要隔离时请配置禁网的 Docker 或 gVisor。预览网站请授权 workspace.preview.start。",
+    "Directory isolation blocked execution. For trusted desktop projects, select local execution with approval. For isolation, configure Docker or gVisor without networking. For previews, grant workspace.preview.start.",
+  ],
+  [
+    "本机命令将以当前账户运行，可访问目录外文件、联网和修改系统设置。",
+    "Local commands can access files outside the project, use the network and modify system settings with the current account’s permissions.",
+  ],
+  ["命令启动目录", "Command working directory"],
+  ["待执行命令", "Command to run"],
   ["系统沙箱", "OS sandbox"],
   ["Docker 容器", "Docker container"],
   ["容器工作目录", "Container working directory"],

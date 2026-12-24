@@ -179,7 +179,7 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
                         }}
                         options={[
                           {value: "disabled", label: t("禁止执行")},
-                          {value: "local", label: t("本机受控执行")},
+                          {value: "local", label: t("本机受控执行（桌面推荐）")},
                           {value: "native", label: t("系统沙箱")},
                           {value: "container", label: t("Docker 容器")},
                         ]}
@@ -245,11 +245,17 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
                         )}
                       </small>
                     )}
-                    {modeSaved && (
+                    {modeSaved && !busy && (
                       <small role="status">
-                        {desktopMode
-                          ? t("模式已保存，启动测试通过。")
-                          : t("模式已保存，仍需满足工具授权和执行器要求。")}
+                        {selectedMode === "local" && tool.shell_mode === "local"
+                          ? !tool.enabled || tool.policy_blocked
+                            ? t("本机启动测试通过，工具仍不可用。请检查工具状态和策略。")
+                            : tool.allowed
+                              ? t("本机启动测试通过，工具已放行。每条命令仍需审批。")
+                              : t("本机启动测试通过。请点击「授权」并确认，之后每条命令仍需审批。")
+                          : desktopMode
+                            ? t("模式已保存，启动测试通过。")
+                            : t("模式已保存，仍需满足工具授权和执行器要求。")}
                       </small>
                     )}
                   </>
@@ -263,7 +269,7 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
                       tool.name === "shell.exec" &&
                       (!tool.shell_mode || tool.shell_mode === "isolated")
                         ? t(
-                            "目录隔离已拦截命令执行。请配置禁网的 Docker 或 gVisor 执行器。预览网站请授权 workspace.preview.start。",
+                            "目录隔离已拦截命令执行。可信桌面项目可切换到本机受控执行。需要隔离时请配置禁网的 Docker 或 gVisor。预览网站请授权 workspace.preview.start。",
                           )
                         : tool.reason}
                     </small>

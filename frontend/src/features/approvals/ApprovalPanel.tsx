@@ -6,6 +6,7 @@ import {api} from "../../api";
 import type {Approval, BridgeApprovalGroup} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
+import {ApprovalArguments} from "./ApprovalArguments";
 import {type AskOption, readQuestions} from "./questions";
 
 export const ASK_USER_TOOL = "ask_user_question";
@@ -367,7 +368,7 @@ export function ApprovalPanel({
                           }}
                         />
                       ) : (
-                        <pre className="approval-args">{JSON.stringify(item.arguments, null, 2)}</pre>
+                        <ApprovalArguments item={item} />
                       )}
                       {activeTab === "pending" && item.tool_name !== ASK_USER_TOOL ? (
                         <Inline wrap>

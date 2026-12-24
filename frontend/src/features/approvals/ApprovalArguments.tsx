@@ -1,0 +1,38 @@
+import {Alert} from "@prism/ui";
+import {usePreferences} from "../../preferences/Preferences";
+import type {Approval} from "../../types";
+
+export function ApprovalArguments({item}: {item: Pick<Approval, "tool_name" | "arguments">}) {
+  const {t} = usePreferences();
+  const snapshot = item.arguments?._prism_shell;
+  const command = item.arguments?.command;
+  if (
+    item.tool_name === "shell.exec" &&
+    snapshot &&
+    typeof snapshot === "object" &&
+    "mode" in snapshot &&
+    snapshot.mode === "local" &&
+    "cwd" in snapshot &&
+    typeof snapshot.cwd === "string" &&
+    typeof command === "string"
+  ) {
+    return (
+      <div>
+        <Alert
+          type="warning"
+          message={t("本机命令将以当前账户运行，可访问目录外文件、联网和修改系统设置。")}
+        />
+        <b>{t("命令启动目录")}</b>
+        <pre className="approval-args">{snapshot.cwd}</pre>
+        <b>{t("待执行命令")}</b>
+        <pre
+          className="approval-args"
+          style={{maxHeight: "none", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}
+        >
+          {command}
+        </pre>
+      </div>
+    );
+  }
+  return <pre className="approval-args">{JSON.stringify(item.arguments, null, 2)}</pre>;
+}

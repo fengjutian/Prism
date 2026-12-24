@@ -1,0 +1,27 @@
+import {renderToStaticMarkup} from "react-dom/server";
+import {expect, it} from "vitest";
+import {PreferencesProvider} from "../../preferences/Preferences";
+import {ApprovalArguments} from "./ApprovalArguments";
+
+it("shows the local directory and complete multiline command only for local shell approvals", () => {
+  const render = (tool: string, mode: string) =>
+    renderToStaticMarkup(
+      <PreferencesProvider>
+        <ApprovalArguments
+          item={{
+            tool_name: tool,
+            arguments: {
+              command: "npm run build\necho <ok>",
+              _prism_shell: {cwd: "/demo project", mode, revision: "internal-id"},
+            },
+          }}
+        />
+      </PreferencesProvider>,
+    );
+  const html = render("shell.exec", "local");
+  expect(html).toContain("/demo project");
+  expect(html).toContain("npm run build\necho &lt;ok&gt;");
+  expect(html).not.toContain("internal-id");
+  expect(render("shell.exec", "native")).toContain("internal-id");
+  expect(render("other", "local")).toContain("internal-id");
+});
