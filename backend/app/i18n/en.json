@@ -1,4 +1,6 @@
 {
+  "浏览器诊断仅接受 1 至 50 条记录和 1 至 600 秒时间范围。": "Browser diagnostics accept 1–50 entries and a time window of 1–600 seconds.",
+  "当前浏览器会话不支持运行诊断，请检查浏览器组件版本。": "This browser session does not support runtime diagnostics. Check the browser component version.",
   "请在 Agent 对话中发起项目执行，以便审批后继续运行。": "Request project execution in an agent conversation so it can resume after approval.",
   "请授权可编辑工作目录并保存本机受控执行模式。": "Grant edit access to the workspace and save local execution with approval.",
   "请重新调用 shell.port.allocate 获取当前项目端口。": "Call shell.port.allocate again for this project.",

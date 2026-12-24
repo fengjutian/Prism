@@ -56,7 +56,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import ToolDefinition
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
-from app.services.browser import sessions
+from app.services.browser import diagnostics, sessions
 from app.services.browser.layout import measure
 from app.services.browser.observation import observe
 from app.services.browser.profiles import (
@@ -97,6 +97,7 @@ WRITE_TOOL_NAMES = (
 )
 
 BROWSER_TOOL_NAMES = (
+    *diagnostics.DESCRIPTIONS,
     "browser.wait_for_stable",
     "browser.capture_state",
     "browser.network_summary",
@@ -148,6 +149,8 @@ class BrowserTool:
 
 
 BROWSER_TOOLS: tuple[BrowserTool, ...] = (
+    *(BrowserTool(name, description, diagnostics.SCHEMA, True)
+      for name, description in diagnostics.DESCRIPTIONS.items()),
     BrowserTool(
         "browser.wait_for_stable",
         "等待目标可见、字体和可见图片加载完成，采样布局连续稳定至少 300 毫秒。",
@@ -586,6 +589,11 @@ async def run_browser_tool(
     # 并发工具调用都会落到同一个 Chrome，不串行就会互相把页面切走。
     async with sessions.action_guard(profile):
         session = await sessions.get_session(profile, tenant_id=tenant, agent_id=agent_id)
+        if tool_name in diagnostics.DESCRIPTIONS:
+            await _after_action(session, profile, tool_name)
+            hosts = allowed_hosts()
+            data = diagnostics.report(session, tool_name, lambda url: _tab_url_allowed(url, hosts), **kwargs)
+            return {"success": True, "content": data}
         if tool_name == "browser.wait_for_stable":
             await _after_action(session, profile, tool_name)
             data = await wait_for_stable(session._internal.client, **kwargs)
@@ -638,6 +646,8 @@ _METHOD_NAME = {BROWSER_DOM_TOOL: "dom_tree"}
 
 def _action_kwargs(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """校验模型给的参数，并翻译成上游 Session 方法的关键字参数。"""
+    if tool_name in diagnostics.DESCRIPTIONS:
+        return diagnostics.options(arguments)
     if tool_name == "browser.wait_for_stable":
         timeout = arguments.get("timeout_ms", 5000)
         if type(timeout) is not int or not 500 <= timeout <= 15000:

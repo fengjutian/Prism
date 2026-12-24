@@ -80,6 +80,9 @@ DIRECTORY_RESTRICTED_BUILTINS = (
         "browser.inspect_assets",
         "browser.capture_state",
         "browser.network_summary",
+        "browser.console_logs",
+        "browser.failed_requests",
+        "browser.slow_requests",
         "browser.set_viewport",
     }
 )
