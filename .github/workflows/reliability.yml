@@ -149,7 +149,7 @@ jobs:
           rows = ET.parse("delivery.xml").findall(".//testcase")
           expected = {"test_endurance", "test_ledger", "test_website", "test_design",
                       "test_data", "test_readonly", "test_fix"}
-          if len(rows) != len(expected) or {r["name"] for r in rows} != expected or any(len(r) for r in rows):
+          if len(rows) != len(expected) or {r.get("name") for r in rows} != expected or any(len(r) for r in rows):
               raise SystemExit("Missing, skipped or failed delivery scenarios")
           PY
       - uses: actions/upload-artifact@v4

@@ -854,7 +854,7 @@ class _Hooks(Hooks):
         if reason:
             failure = "budget_exhausted" if budget else "delivery_incomplete"
             if not ctx.data.get("stop_reason"):
-                answer = "交付验收未通过，请查看运行记录中的未完成项。"
+                answer = AppError(failure, "交付验收未通过，请查看运行记录中的未完成项。").message
                 if reason == "pending_criteria" and "待确认" in result.answer:
                     answer += "\n" + result.answer
             elif reason == "tokens":

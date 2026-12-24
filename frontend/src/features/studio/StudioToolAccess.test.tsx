@@ -25,6 +25,7 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
     description: "shell",
     execution_type: "builtin",
     reason: "",
+    policy_blocked: false,
   };
   const render = async (writable: boolean, allowed = false, id = "a") =>
     act(async () => {
@@ -51,6 +52,13 @@ it("confirms a single agent rule and shows the effective policy after refresh", 
   const buttons = (name: string) =>
     Array.from(host.querySelectorAll("button")).filter((b) => b.textContent === name);
   try {
+    tool.policy_blocked = true;
+    tool.reason = "blocked";
+    await render(true);
+    expect(buttons("授权")).toHaveLength(0);
+    expect(host.textContent).toContain("workspace.preview.start");
+    tool.policy_blocked = false;
+    tool.reason = "";
     await render(false);
     expect(buttons("授权")).toHaveLength(0);
     await render(true);

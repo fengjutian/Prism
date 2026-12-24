@@ -39,7 +39,12 @@ def create_policy_rule(
         get_or_404(db, Agent, payload.agent_id, "Agent")
     assert_approval_flow(db, payload.approval_flow_id)
 
-    rule = PolicyRule(**payload.model_dump())
+    values = payload.model_dump()
+    existing = db.scalar(select(PolicyRule).filter_by(enabled=True, **values).order_by(PolicyRule.id))
+    if existing is not None:
+        return existing
+
+    rule = PolicyRule(**values)
     db.add(rule)
     AuditService(db).record(
         action="policy.create",

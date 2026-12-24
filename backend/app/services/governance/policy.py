@@ -38,6 +38,9 @@ DIRECTORY_RESTRICTED_BUILTINS = (
     | {
         "local_directory.read",
         "local_directory.stat",
+        # These operations only inspect or stop the owner's existing preview.
+        "workspace.preview.status",
+        "workspace.preview.stop",
         # These builtins confine paths to the granted root. evaluate_tool still
         # checks the current edit grant and explicit policy rules.
         "local_directory.create",

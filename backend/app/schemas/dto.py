@@ -934,6 +934,7 @@ class AgentToolRead(BaseModel):
     enabled: bool
     allowed: bool
     reason: str
+    policy_blocked: bool = False
 
 
 # ---------------------------------------------------------------------------

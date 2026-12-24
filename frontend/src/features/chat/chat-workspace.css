@@ -388,8 +388,10 @@
 }
 .chat-interruption-copy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 13px;
   line-height: 1.5;
 }

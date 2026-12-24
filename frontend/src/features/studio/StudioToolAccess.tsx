@@ -36,7 +36,7 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
   });
   const current = saved && items.find((tool) => tool.name === saved.name);
   async function apply(tool: AgentTool) {
-    if (!writable || busy || !tool.enabled || !items.includes(tool)) return;
+    if (!writable || busy || !tool.enabled || tool.policy_blocked || !items.includes(tool)) return;
     save(true);
     fail("");
     record(undefined);
@@ -145,13 +145,20 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
               <div className="studio-tool-copy">
                 <b>{tool.name}</b>
                 <small>{tool.description}</small>
+                {tool.enabled && !tool.allowed && tool.reason && (
+                  <small>
+                    {tool.policy_blocked && tool.name === "shell.exec"
+                      ? t("目录隔离已拦截命令执行。请配置禁网的 Docker 或 gVisor 执行器。预览网站请授权 workspace.preview.start。")
+                      : tool.reason}
+                  </small>
+                )}
               </div>
               <Inline size={8} className="studio-tool-tags" wrap>
                 <Tag>{tool.execution_type}</Tag>
                 <Tag color={!tool.enabled ? undefined : tool.allowed ? "success" : "warning"}>
                   {!tool.enabled ? t("已停用") : tool.allowed ? t("已放行") : t("未放行")}
                 </Tag>
-                {writable && tool.enabled && (
+                {writable && tool.enabled && !tool.policy_blocked && (
                   <Button
                     size="small"
                     disabled={busy}

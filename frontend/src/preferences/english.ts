@@ -606,6 +606,10 @@ export const english = new Map<string, string>([
   ["工具 {0} 次", "{0} tool calls"],
   ["这次运行没有事件。", "No events for this run."],
   ["还没有运行。先在左侧预览里发一条消息。", "No runs yet. Send a message in the preview on the left."],
+  [
+    "目录隔离已拦截命令执行。请配置禁网的 Docker 或 gVisor 执行器。预览网站请授权 workspace.preview.start。",
+    "Directory isolation blocked command execution. Configure Docker or gVisor with networking disabled. For website previews, grant workspace.preview.start.",
+  ],
   ["授权规则保存失败", "Could not save the authorization rule"],
   ["已放行", "Allowed"],
   ["未放行", "Not allowed"],

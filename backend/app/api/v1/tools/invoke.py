@@ -145,6 +145,7 @@ def list_agent_tools(
                 enabled=True,
                 allowed=decision.allowed,
                 reason=decision.reason,
+                policy_blocked=decision.effect == "deny" and decision.rule_id is None,
             )
         )
     return Page[AgentToolRead](

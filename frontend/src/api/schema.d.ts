@@ -9037,6 +9037,11 @@ export interface components {
             allowed: boolean;
             /** Reason */
             reason: string;
+            /**
+             * Policy Blocked
+             * @default false
+             */
+            policy_blocked: boolean;
         };
         /** AgentUpdate */
         AgentUpdate: {
