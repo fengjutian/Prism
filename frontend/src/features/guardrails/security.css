@@ -1,6 +1,9 @@
 .security-overview {
   display: grid;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  container-type: inline-size;
+  gap: 14px;
 }
 .security-toolbar,
 .security-state {
@@ -10,24 +13,45 @@
   flex-wrap: wrap;
   gap: 12px;
 }
-.security-metrics,
+.security-overview .security-toolbar .ui-select {
+  width: 144px;
+}
+.security-overview .ui-text-secondary {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.security-state,
+.security-source {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
 .security-details {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 164px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 14px;
 }
-.security-metric {
-  padding: 18px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  color: var(--muted);
+.security-overview .security-metrics,
+.security-overview .security-details {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
 }
-.security-metric strong {
-  display: block;
-  font-size: 28px;
+.security-overview .security-metric {
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--marker, var(--accent)) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--marker, var(--accent)) 22%, var(--surface));
+  border-radius: 10px;
+  font-size: 13px;
   color: var(--ink);
-  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.security-overview .security-metric strong {
+  display: block;
+  font-size: 24px;
+  line-height: 1.2;
+  color: color-mix(in srgb, var(--marker, var(--accent)) 44%, var(--ink));
+  margin-top: 6px;
   font-variant-numeric: tabular-nums;
 }
 .security-metric span::before {
@@ -48,13 +72,54 @@
 .security-metric[data-level="low"] {
   --marker: #419886;
 }
-.security-details {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+.security-overview .security-details {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.security-state,
-.security-source {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+.security-overview .security-details > .ui-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.security-overview .security-details .ui-card-head {
+  min-height: 46px;
+  padding: 7px 16px;
+  background: var(--subtle);
+}
+.security-overview .security-details .ui-card-body {
+  flex: 1;
+  padding: 6px 16px 14px;
+  font-size: 14px;
+}
+.security-overview .security-details .ui-card-body:has(> .ui-empty:only-child) {
+  display: grid;
+  place-items: center;
+}
+.security-overview .security-details .ui-text-secondary {
+  margin: 12px 0 0;
+}
+.security-overview .security-state {
+  padding-block: 8px;
+  min-height: 42px;
+}
+@container (max-width: 900px) {
+  .security-overview .security-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .security-overview .security-details > .ui-card:first-child {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 680px) {
+  .security-overview .security-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .security-overview .security-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .security-overview .security-toolbar {
+    gap: 6px;
+  }
 }
 .security-source {
   display: grid;
