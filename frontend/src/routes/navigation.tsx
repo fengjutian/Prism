@@ -1,4 +1,5 @@
 import {
+  Activity,
   Network as ApartmentOutlined,
   ClipboardCheck as AuditOutlined,
   ChartNoAxesColumn as BarChartOutlined,
@@ -78,6 +79,7 @@ export const navigation: NavGroup[] = [
     label: "运行监控",
     items: [
       {id: "runs", label: "运行", title: "运行与审计", icon: <PlayCircleOutlined />},
+      {id: "observability", label: "可观测中心", title: "可观测中心", icon: <Activity />, permission: "read"},
       {id: "run-logs", label: "运行日志", title: "运行日志", icon: <SquareTerminal />},
       {id: "cron", label: "定时", title: "定时任务", icon: <ClockCircleOutlined />},
       {id: "approvals", label: "审批", title: "人工审批", icon: <AuditOutlined />},

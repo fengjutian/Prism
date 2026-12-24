@@ -208,7 +208,7 @@ export function reviewFailure(run: Run, calls: ToolInvocation[], en = false) {
   };
 }
 
-function Timeline({run, en}: {run: Run; en: boolean}) {
+export function Timeline({run, en}: {run: Run; en: boolean}) {
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [calls, setCalls] = useState<ToolInvocation[]>([]);
   const [index, seek] = useState(0);
