@@ -66,3 +66,57 @@ it.each([false, true])("shows the correct browser controls when enabled=%s", asy
     vi.clearAllMocks();
   }
 });
+
+it("shows a loading state in history while management data loads", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const management = {
+    enabled: true,
+    writable: true,
+    ready: true,
+    headless: true,
+    limit: 4,
+    timeout: 10,
+    environments: [],
+    hosts: [],
+    history: [],
+  };
+  let release: (value: unknown) => void = () => undefined;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  vi.mocked(request).mockImplementation(async (path) =>
+    path === "/browser/management" ? gate : {profile: "t-default-a-shared"},
+  );
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <BrowserSessionsPanel onError={vi.fn()} />
+        </PreferencesProvider>,
+      ),
+    );
+    const historyTab = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((tab) =>
+      tab.textContent?.includes("历史记录"),
+    );
+    expect(historyTab).not.toBeUndefined();
+    await act(async () => historyTab?.click());
+    expect(host.textContent).toContain("正在加载浏览器环境");
+    expect(host.textContent).not.toContain("暂无已断开的会话");
+
+    await act(async () => release(management));
+    expect(host.textContent).not.toContain("正在加载浏览器环境");
+    expect(host.textContent).toContain("暂无已断开的会话");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  }
+});
