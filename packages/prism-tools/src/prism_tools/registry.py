@@ -1,4 +1,4 @@
-"""Discover tools independently of host permissions. Execution requires an explicit reader."""
+"""Discover tools independently of host permissions. Input bytes come only from an explicit reader."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from . import execution
+from . import developer_catalog, execution
 from .metadata import CATALOGS, FAMILY_BY_NAME, KITS_BY_NAME, SEARCH_ALIASES
 from .search import score
 
@@ -27,6 +27,22 @@ def _definitions():
     declarations = {name: spec for tools, _, _ in CATALOGS for name, spec in tools.items()}
     for name, family in FAMILY_BY_NAME.items():
         desc, fields, read_only = declarations.get(name, ("", None, None))
+        if name in developer_catalog.BROWSER:
+            fields = "path"
+        elif name in developer_catalog.SQL:
+            fields = "path " + fields
+        elif name.startswith("database."):
+            fields = "path"
+            if name not in {"database.tables", "database.storage", "database.quick_check"}:
+                fields += " table"
+            if name in {"database.query", "database.explain"}:
+                fields += " columns"
+            read_only = True
+        elif name.startswith("code.") and fields is None:
+            fields = "paths symbol" if name in {"code.definition","code.references"} else "paths"
+            read_only = True
+        elif name.startswith("git.") and fields is None:
+            fields,read_only = "",True
         yield ToolDefinition(
             name,
             family.category,

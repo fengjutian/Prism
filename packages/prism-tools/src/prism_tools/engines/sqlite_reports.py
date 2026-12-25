@@ -1,5 +1,7 @@
 """Aggregates over the existing restricted in-memory SQLite connection."""
 
+from ..developer_catalog import SQL as SQL
+
 
 def report(db, name, a, q, value):
     op = name.split(".")[1]

@@ -8,7 +8,18 @@ import json
 import math
 from pathlib import Path
 
-from . import local_office
+try:
+    from . import local_office
+except ImportError:
+    local_office = None
+
+
+def _csv_value(value):
+    if isinstance(value, str) and (
+        value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n"))
+    ):
+        return "'" + value
+    return value
 
 
 def _unique(pairs):
@@ -84,13 +95,15 @@ def _output(fmt, cols, rows):
         ).encode()
     matrix = [cols, *([r[c] for c in cols] for r in rows)]
     if fmt == "xlsx":
+        if local_office is None:
+            raise ImportError("Install prism-tools[office] for XLSX output")
         return local_office.excel("create", {"sheet": "Data", "rows": matrix}, None)
     if fmt not in ("csv", "tsv"):
         raise ValueError
     buf = io.StringIO(newline="")
     writer = csv.writer(buf, delimiter="," if fmt == "csv" else "\t")
     for line in matrix:
-        writer.writerow(local_office._csv_value(value) for value in line)
+        writer.writerow(_csv_value(value) for value in line)
     return fmt, buf.getvalue().encode("utf-8-sig")
 
 

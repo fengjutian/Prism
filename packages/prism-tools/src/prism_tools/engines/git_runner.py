@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import threading
 
 
 def ensure_repo(target):
@@ -21,14 +22,22 @@ def _run_git(target, args, *, timeout=15, max_bytes=524288, read_query=True):
         GIT_NO_LAZY_FETCH="1",
     )
     cmd = ["git", "--no-pager", "-c", "core.fsmonitor=false", "-c", "protocol.allow=never", *args]
-    result = subprocess.run(
+    with subprocess.Popen(
         cmd,
         cwd=target,
         env=env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
-        timeout=timeout,
-        check=True,
-    )
-    return 0, result.stdout[:max_bytes], b""
+    ) as child:
+        timer = threading.Timer(timeout, child.kill)
+        timer.start()
+        try:
+            data = child.stdout.read(max_bytes)
+            if len(data) == max_bytes:
+                child.kill()
+            elif child.wait() != 0:
+                raise ValueError("Git query failed or timed out")
+            return 0, data, b""
+        finally:
+            timer.cancel()

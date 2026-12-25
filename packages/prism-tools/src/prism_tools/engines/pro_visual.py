@@ -158,6 +158,8 @@ def recognize(op, a, data):
 
 def pdf(op, a, data):
     fitz = advanced_media.pymupdf
+    if fitz is None:
+        raise ImportError("Install prism-tools[office] for advanced PDF operations")
     with advanced_media._pdf_lock, fitz.open(stream=data[0], filetype="pdf") as doc:
         if not 1 <= len(doc) <= 500 or doc.needs_pass:
             raise ValueError

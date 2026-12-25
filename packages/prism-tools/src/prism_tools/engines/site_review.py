@@ -14,11 +14,10 @@ from urllib.parse import quote, unquote, urlsplit
 
 from PIL import Image, ImageChops, ImageDraw, ImageOps
 
-from . import local_visual, local_zip
+from . import bundle, local_visual, local_zip
 from .browser_script import _SCRIPT
 from .support import AppError, ErrorCode
 
-_bundle = partial(import_module, "prism_tools.engines.bundle")
 _playwright = partial(import_module, "playwright.sync_api")
 _slots = threading.BoundedSemaphore(2)
 SIZES = [{"width": 390, "height": 844}, {"width": 768, "height": 1024}, {"width": 1440, "height": 900}]
@@ -86,7 +85,7 @@ def _source(path, grant):
         return pics[0].convert("RGB")
     if PurePosixPath(path).suffix.lower() not in _HTML:
         raise ValueError
-    manifest = _bundle().bundle(path, grant)
+    manifest = bundle.bundle(path, grant)
     files = {}
     remaining = 32 * 1024**2
     for name in manifest["files"]:
@@ -387,7 +386,7 @@ figcaption{text-transform:uppercase;letter-spacing:2px}h2{padding-top:20px}</sty
 
 def process(op, a, grant):
     if op == "assets":
-        return _bundle().bundle(a["path"], grant)
+        return bundle.bundle(a["path"], grant)
     if not _slots.acquire(timeout=10):
         raise AppError(ErrorCode.TOOL_TIMEOUT, "页面检查超时，请稍后重试。", status_code=504)
     try:

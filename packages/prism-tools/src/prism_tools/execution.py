@@ -11,7 +11,15 @@ from .metadata import KITS_BY_NAME
 # Optional engines are imported only if requested. Core catalog operations have no dependencies.
 _LOADERS = {
     module: partial(import_module, f"prism_tools.engines.{module}")
-    for module in ("base", "advanced_local", "pro_local", "developer_local", "site_review", "local_data")
+    for module in (
+        "base",
+        "advanced_local",
+        "pro_local",
+        "developer_local",
+        "site_review",
+        "local_data",
+        "code_navigation",
+    )
 }
 
 
@@ -30,7 +38,7 @@ def portable(name):
         or name in quality_catalog.TOOLS
         or name in developer_catalog.LOCAL
         or name in developer_catalog.BROWSER
-        or name.startswith(("git.", "database."))
+        or name.startswith(("git.", "database.", "code."))
         and name in KITS_BY_NAME
     )
 
@@ -62,6 +70,8 @@ def dispatch(name, a, reader, repository, secret):
         return _load("site_review", "browser").process(name if kind == "browser" else op, a, reader)
     if name in developer_catalog.LOCAL:
         return _load("developer_local", "developer").process(name, a, reader)
+    if kind == "code":
+        return _load("code_navigation", "developer").navigate(name, a, reader)
     if name in pro_catalog.TOOLS:
         return _load("pro_local", "office").process(kind, op, a, reader)
     if name in advanced_catalog.TOOLS:

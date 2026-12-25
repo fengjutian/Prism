@@ -3,7 +3,6 @@ import json
 import tempfile
 import threading
 from pathlib import Path
-from types import ModuleType
 
 from PIL import Image, ImageEnhance, ImageOps
 
@@ -13,9 +12,7 @@ from .recognition import text_from_image
 try:
     import pymupdf
 except ImportError:
-    # 缺依赖时放一个空模块占位：调用方照样在这里抛 AttributeError，
-    # 但模块名对 mypy 始终是 ModuleType，调用点不用再写 Optional 判空。
-    pymupdf = ModuleType("pymupdf")
+    pymupdf = None
 
 _pdf_lock = threading.Lock()
 
@@ -25,6 +22,8 @@ def _ocr(data):
 
 
 def pdf(op, a, inputs):
+    if pymupdf is None:
+        raise ImportError("Install prism-tools[office] for advanced PDF operations")
     with _pdf_lock, pymupdf.open(stream=inputs[0], filetype="pdf") as doc:
         if doc.needs_pass or not 1 <= len(doc) <= 500:
             raise ValueError

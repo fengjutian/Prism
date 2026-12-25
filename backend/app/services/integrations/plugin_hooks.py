@@ -37,6 +37,7 @@ import asyncio
 import json
 import logging
 import sys
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
@@ -51,8 +52,17 @@ from app.services.integrations.plugins import (
     find_plugin,
     plugin_process_env,
 )
+from app.services.plugins.discovery import discover_packages, find_package
+from app.services.plugins.models import HookComponent, PluginPackage
+from app.services.plugins.runtime import supervisor as plugin_supervisor
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class _V3Hook:
+    package: PluginPackage
+    hook: HookComponent
 
 # 钩子在每一次工具调用上都跑，必须比工具本身快。
 MAX_HOOK_TIMEOUT = 5.0
@@ -67,16 +77,27 @@ def _binding(db: Session, name: str) -> PluginHookBinding | None:
 def bind_hook(db: Session, name: str, events: list[str] | None = None) -> PluginHookBinding:
     """启用一个钩子插件（只在本租户内）。"""
     spec = find_plugin(name)
-    if spec is None:
-        raise AppError(ErrorCode.NOT_FOUND, f"插件 {name} 不在插件目录里", status_code=404)
-    if spec.kind != "hook":
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR,
-            f"插件 {name} 的 kind 是 {spec.kind}，不是 hook",
-            status_code=422,
-        )
+    if spec is not None:
+        if spec.kind != "hook":
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"插件 {name} 的 kind 是 {spec.kind}，不是 hook",
+                status_code=422,
+            )
+        declared = list(spec.hook_events or HOOK_EVENTS)
+    else:
+        package = find_package(name)
+        if package is None:
+            raise AppError(ErrorCode.NOT_FOUND, f"插件 {name} 不在插件目录里", status_code=404)
+        if package.legacy or not package.hooks:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"插件 {name} 没有钩子组件",
+                status_code=422,
+            )
+        declared = sorted({event for hook in package.hooks for event in hook.events})
 
-    wanted = list(events) if events is not None else list(spec.hook_events or HOOK_EVENTS)
+    wanted = list(events) if events is not None else declared
     if not wanted:
         raise AppError(ErrorCode.VALIDATION_ERROR, "至少要订阅一个事件", status_code=422)
     for event in wanted:
@@ -86,7 +107,7 @@ def bind_hook(db: Session, name: str, events: list[str] | None = None) -> Plugin
                 f"未知事件 {event}（只支持 {'/'.join(HOOK_EVENTS)}）",
                 status_code=422,
             )
-        if spec.hook_events and event not in spec.hook_events:
+        if declared and event not in declared:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
                 f"插件 {name} 没有声明处理 {event}",
@@ -185,22 +206,62 @@ async def _invoke(spec: PluginSpec, payload: dict[str, Any], timeout: float) -> 
     return body
 
 
-def _active_hooks(db: Session, event: str) -> list[PluginSpec]:
+def _active_hooks(db: Session, event: str) -> list[PluginSpec | _V3Hook]:
     """当前租户里、订阅了这个事件、且插件仍然存在的钩子。"""
     rows = list_bindings(db)
     if not rows:
         return []
     by_name = {spec.name: spec for spec in discover_plugins() if spec.kind == "hook"}
-    specs: list[PluginSpec] = []
+    v3_packages = {
+        package.id: package for package in discover_packages() if not package.legacy and package.hooks
+    }
+    targets: list[PluginSpec | _V3Hook] = []
     for row in rows:
         if not row.enabled or event not in (row.events or []):
             continue
         spec = by_name.get(row.plugin_name)
-        if spec is None:
+        if spec is not None:
+            targets.append(spec)
+            continue
+        package = v3_packages.get(row.plugin_name)
+        if package is None:
             # 插件被卸载了但绑定还在：跳过就行，卸载本身不该连带删租户数据。
             continue
-        specs.append(spec)
-    return specs
+        for hook in package.hooks:
+            if event in hook.events:
+                targets.append(_V3Hook(package, hook))
+    return targets
+
+
+def _hook_timeout(seconds: float | None) -> float:
+    return min(float(seconds or DEFAULT_HOOK_TIMEOUT), MAX_HOOK_TIMEOUT)
+
+
+async def _invoke_v3(target: _V3Hook, payload: dict[str, Any], timeout: float) -> dict[str, Any] | None:
+    """跑一次 v3 钩子；任何失败都返回 None（fail-open），与 v2 一致。"""
+    try:
+        body = await plugin_supervisor().invoke_hook(
+            target.package,
+            target.hook,
+            str(payload.get("event") or ""),
+            payload,
+            context={"agent_id": payload.get("agent_id")},
+            timeout=timeout,
+        )
+    except Exception:  # noqa: BLE001 - 钩子失败不能把工具调用打瘫
+        logger.warning(
+            "v3 hook failed, skipped",
+            extra={"fields": {"plugin": target.package.id, "hook": target.hook.id}},
+            exc_info=True,
+        )
+        return None
+    if not isinstance(body, dict) or body.get("ok") is False:
+        logger.warning(
+            "v3 hook reported failure, skipped",
+            extra={"fields": {"plugin": target.package.id, "hook": target.hook.id}},
+        )
+        return None
+    return body
 
 
 async def apply_before_tool(
@@ -212,28 +273,45 @@ async def apply_before_tool(
     它会被写进 ``tool.invoke`` 审计，所以这句文案是给审计看的人读的。
     """
     current = dict(arguments)
-    for spec in _active_hooks(db, "before_tool"):
-        timeout = min(float(spec.timeout_seconds or DEFAULT_HOOK_TIMEOUT), MAX_HOOK_TIMEOUT)
-        body = await _invoke(
-            spec,
-            {
-                "event": "before_tool",
-                "plugin": spec.name,
-                "agent_id": agent_id,
-                "tool": tool_name,
-                "arguments": current,
-            },
-            timeout,
-        )
+    for target in _active_hooks(db, "before_tool"):
+        if isinstance(target, PluginSpec):
+            timeout = _hook_timeout(target.timeout_seconds)
+            body = await _invoke(
+                target,
+                {
+                    "event": "before_tool",
+                    "plugin": target.name,
+                    "agent_id": agent_id,
+                    "tool": tool_name,
+                    "arguments": current,
+                },
+                timeout,
+            )
+            plugin_name = target.name
+        else:
+            timeout = _hook_timeout(target.hook.timeout_seconds)
+            body = await _invoke_v3(
+                target,
+                {
+                    "event": "before_tool",
+                    "plugin": target.package.id,
+                    "hook": target.hook.id,
+                    "agent_id": agent_id,
+                    "tool": tool_name,
+                    "arguments": current,
+                },
+                timeout,
+            )
+            plugin_name = f"{target.package.id}.{target.hook.id}"
         if body is None:
             continue
         deny = str(body.get("deny") or "").strip()
         if deny:
             raise AppError(
                 ErrorCode.POLICY_DENIED,
-                f"被钩子 {spec.name} 拒绝：{deny[:200]}",
+                f"被钩子 {plugin_name} 拒绝：{deny[:200]}",
                 status_code=403,
-                details={"hook": spec.name},
+                details={"hook": plugin_name},
             )
         rewritten = body.get("arguments")
         if isinstance(rewritten, dict):
@@ -250,19 +328,34 @@ async def apply_after_tool(
     等于让一次正常调用因为「后处理挂了」而报错。
     """
     current = result
-    for spec in _active_hooks(db, "after_tool"):
-        timeout = min(float(spec.timeout_seconds or DEFAULT_HOOK_TIMEOUT), MAX_HOOK_TIMEOUT)
-        body = await _invoke(
-            spec,
-            {
-                "event": "after_tool",
-                "plugin": spec.name,
-                "agent_id": agent_id,
-                "tool": tool_name,
-                "result": current,
-            },
-            timeout,
-        )
+    for target in _active_hooks(db, "after_tool"):
+        if isinstance(target, PluginSpec):
+            timeout = _hook_timeout(target.timeout_seconds)
+            body = await _invoke(
+                target,
+                {
+                    "event": "after_tool",
+                    "plugin": target.name,
+                    "agent_id": agent_id,
+                    "tool": tool_name,
+                    "result": current,
+                },
+                timeout,
+            )
+        else:
+            timeout = _hook_timeout(target.hook.timeout_seconds)
+            body = await _invoke_v3(
+                target,
+                {
+                    "event": "after_tool",
+                    "plugin": target.package.id,
+                    "hook": target.hook.id,
+                    "agent_id": agent_id,
+                    "tool": tool_name,
+                    "result": current,
+                },
+                timeout,
+            )
         if body is None:
             continue
         rewritten = body.get("result")

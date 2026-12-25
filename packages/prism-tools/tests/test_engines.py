@@ -103,6 +103,20 @@ class EngineTests(unittest.TestCase):
         self.inputs["hello.py"] = b"import json\n"
         self.assertIn("json", str(self.run_tool("code.imports", path="hello.py")))
 
+    @unittest.skipUnless(find_spec("tree_sitter_python"), "requires tree-sitter")
+    def test_navigation(self):
+        self.inputs["hello.py"] = b"def hello(): pass"
+        self.assertEqual(self.run_tool("code.symbols", paths=["hello.py"])["items"][0]["name"], "hello")
+
+    def test_core_csv(self):
+        self.inputs["input.csv"] = b"item,count\nabc,1\n"
+        self.assertEqual(self.run_tool("data.inspect", path="input.csv")["rows"], 1)
+
+    @unittest.skipIf(find_spec("docx"), "only runs in the minimal installation")
+    def test_missing_extra(self):
+        with self.assertRaisesRegex(ImportError, "prism-tools"):
+            self.run_tool("word.create", title="doc", text="body")
+
     @unittest.skipUnless(find_spec("playwright") and Image, "requires browser")
     def test_browser(self):
         self.assertIn("Hello", str(self.run_tool("browser.headings", path="home.html")))

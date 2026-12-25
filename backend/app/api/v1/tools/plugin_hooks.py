@@ -18,7 +18,7 @@ from app.schemas.dto import (
 )
 from app.services.audit.service import AuditService
 from app.services.integrations import plugin_hooks
-from app.services.integrations.plugins import discover_plugins
+from app.services.plugins.discovery import discover_packages
 
 router = APIRouter(
     prefix="/api/v1",
@@ -28,7 +28,7 @@ router = APIRouter(
 
 
 def _available_hooks() -> list[str]:
-    return [spec.name for spec in discover_plugins() if spec.kind == "hook"]
+    return [package.id for package in discover_packages() if package.hooks]
 
 
 @router.get("/tools/plugins/hooks", response_model=PluginHookListRead)

@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -21,6 +22,7 @@ from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import ToolApproval
 from app.services.integrations import plugin_hooks, plugins
+from app.services.plugins.runtime import close_supervisor
 from app.services.tooling.core.gateway import ToolGateway
 
 DENIER = """
@@ -77,6 +79,40 @@ def _write_hook(
     if hooks is not None:
         manifest["hooks"] = hooks
     (directory / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+    return directory
+
+
+def _write_v3_hook(root: Path, name: str = "v3guard") -> Path:
+    directory = root / name
+    directory.mkdir(parents=True)
+    manifest = {
+        "apiVersion": "prism.plugin/v3",
+        "id": name,
+        "version": "1.0.0",
+        "runtime": {"entrypoint": "main"},
+        "components": {"hooks": ["hooks/guard.yaml"]},
+    }
+    hook = {
+        "id": "guard",
+        "entry": "hooks/guard.py",
+        "class": "GuardHook",
+        "events": ["before_tool"],
+    }
+    files = {
+        "manifest.yaml": yaml.safe_dump(manifest, sort_keys=False),
+        "main.py": "from prism_plugin import Plugin\n\nif __name__ == '__main__':\n    Plugin().run()\n",
+        "hooks/guard.yaml": yaml.safe_dump(hook, sort_keys=False),
+        "hooks/guard.py": (
+            "from prism_plugin import Hook\n\n\n"
+            "class GuardHook(Hook):\n"
+            "    def handle(self, event, payload, config, context):\n"
+            "        return {'ok': True, 'deny': 'v3 blocked'}\n"
+        ),
+    }
+    for relative, content in files.items():
+        target = directory / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
     return directory
 
 
@@ -306,3 +342,38 @@ def test_api_bind_is_audited(client, plugin_dir):
     client.put("/api/v1/tools/plugins/denier/hook", json={})
     logs = client.get("/api/v1/audit-logs", params={"action": "plugin.hook.bind"}).json()
     assert logs["total"] >= 1
+
+
+def test_v3_hook_can_be_bound_and_denies_tool_call(plugin_dir):
+    _write_v3_hook(plugin_dir)
+    with SessionLocal() as db:
+        _bind(db, "v3guard", ["before_tool"])
+
+        async def scenario():
+            try:
+                with pytest.raises(AppError) as excinfo:
+                    await plugin_hooks.apply_before_tool(
+                        db,
+                        agent_id="agent-1",
+                        tool_name="echo",
+                        arguments={"text": "hi"},
+                    )
+                assert excinfo.value.code == ErrorCode.POLICY_DENIED
+                assert "v3guard.guard" in excinfo.value.message
+            finally:
+                await close_supervisor()
+
+        asyncio.run(scenario())
+
+
+def test_v3_hook_is_listed_and_bound_via_api(client, plugin_dir):
+    _write_v3_hook(plugin_dir)
+    listed = client.get("/api/v1/tools/plugins/hooks").json()
+    assert "v3guard" in listed["available"]
+
+    bound = client.put("/api/v1/tools/plugins/v3guard/hook", json={"events": ["before_tool"]})
+    assert bound.status_code == 200, bound.text
+    assert bound.json()["events"] == ["before_tool"]
+
+    listed = client.get("/api/v1/tools/plugins/hooks").json()
+    assert [item["plugin_name"] for item in listed["bindings"]] == ["v3guard"]
