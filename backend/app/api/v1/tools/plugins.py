@@ -63,9 +63,7 @@ def list_plugin_apps(
     for package in discover_packages():
         for app in package.apps:
             if principal.can(app.permission):
-                visible.append(
-                    (app.order, package.id, app.app_id, app.to_dict(package.id, package.version))
-                )
+                visible.append((app.order, package.id, app.app_id, app.to_dict(package.id, package.version)))
     visible.sort(key=lambda item: (item[0], item[1], item[2]))
     return [item[3] for item in visible]
 

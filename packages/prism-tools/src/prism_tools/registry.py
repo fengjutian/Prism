@@ -39,10 +39,10 @@ def _definitions():
                 fields += " columns"
             read_only = True
         elif name.startswith("code.") and fields is None:
-            fields = "paths symbol" if name in {"code.definition","code.references"} else "paths"
+            fields = "paths symbol" if name in {"code.definition", "code.references"} else "paths"
             read_only = True
         elif name.startswith("git.") and fields is None:
-            fields,read_only = "",True
+            fields, read_only = "", True
         yield ToolDefinition(
             name,
             family.category,

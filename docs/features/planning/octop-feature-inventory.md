@@ -12,14 +12,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop（v1.0.3b9 / 1fad0751） | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 757 | 607 |
-| 后端代码行 | 195,068 | 124,053 |
-| API 端点 | 693（99 个路由文件） | 542（143 个文件、94 个 router） |
-| 前端 | dashboard（React）+ desktop + mobile | 400 个 ts/tsx、129,984 行、33 个视图 |
+| 后端 Python 文件 | 757 | 616 |
+| 后端代码行 | 195,068 | 123,305 |
+| API 端点 | 693（99 个路由文件） | 544（143 个文件、94 个 router） |
+| 前端 | dashboard（React）+ desktop + mobile | 402 个 ts/tsx、129,996 行、33 个视图 |
 | 内建工具 | 主仓 6 个插件目录（26 个内置插件已移出主仓） | 56 个（artifact.list / artifact.read / browser.capture_layout / browser.capture_state / browser.click / browser.dom_tree / browser.eval_js / browser.explain_click / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.inspect_assets / browser.navigate / browser.network_summary / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.set_viewport / browser.type / browser.wait / browser.wait_for_stable / current_time / desktop.backend_status / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.read_document / local_directory.stat / office.exec / spawn_subagent / spawn_subagents / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
-| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 316 个测试文件、3,524 个用例函数（参数化展开前）+ 84 条 Rust 单测 |
+| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 320 个测试文件、3,565 个用例函数（参数化展开前）+ 84 条 Rust 单测 |
 
-**结论先行**：后端代码是对方的 64%（195,068 vs 124,053 行，差 1.6 倍），API 端点 78%（693 vs 542），用例数 60%（5,853 vs 3,524）。
+**结论先行**：后端代码是对方的 63%（195,068 vs 123,305 行，差 1.6 倍），API 端点 78%（693 vs 544），用例数 61%（5,853 vs 3,565）。
 差距**不在产品内容**（旧口径「44% 是内容与生态」已随 v1.0.3b9 失效，见 §0.1），而在 Agent 运行时的广度、API 面与测试厚度——这三样只能逐条补，不能靠搬运。
 <!-- inventory-metrics:end -->
 

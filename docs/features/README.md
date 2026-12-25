@@ -72,7 +72,7 @@
 | L2 网关服务凭据安全评审 | ✅ 第一轮完成：方法/路径绑定、body 上限、no-store、轮换双 key；残留网络策略/mTLS | [im-gateway-security-review.md](integrations/im-gateway-security-review.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](models/local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（清单 v2 / 三种 kind / 市场与版本升级 / 每 Agent 配置 / 插件自带前端 / 钩子运行时 / 内置供给 23 个 / Octop `octop_ui` 包络兼容） | [plugin-protocol.md](tools/plugin-protocol.md) | 本次改动 |
-| 插件平台 v3（Dify 蓝本） | 🚧 P1 完成；P2 运行时完成（SDK / 长驻进程 / tool 与 hook 分派 / 每包 venv 依赖安装 / 空闲回收）；v3 技能导入与同源 ESM Apps 已接入；流式、模型钩子与其余类型待补 | [plugin-platform-v3.md](tools/plugin-platform-v3.md) | 本次改动 |
+| 插件平台 v3（Dify 蓝本） | 🚧 P1 完成；P2 运行时完成（SDK / 长驻进程 / tool 与 hook 分派 / 每包 venv 依赖安装 / 空闲回收 / v3 工具钩子接入）；v3 技能导入与同源 ESM Apps 已接入；流式、模型钩子与其余类型待补 | [plugin-platform-v3.md](tools/plugin-platform-v3.md) | 本次改动 |
 | 钩子插件（kind=hook） | ✅ 已实现（`before_tool` / `after_tool`，租户级启用，失败放行） | [plugin-hooks.md](tools/plugin-hooks.md) | 本次改动 |
 | 插件扩充第二批（`http_request` / `pii_redact` / `chart_card` / `csv_sql` / `text_diff` / `cron_describe` / `webhook_send` / `ip_calc` / `url_toolkit` / `path_guard`） | ✅ 已实现 | [plugin-expansion-plan.md](tools/plugin-expansion-plan.md) | 本次改动 |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](tools/local-skill-import.md) | `face629` |
@@ -169,7 +169,10 @@
 | 本机文档与媒体工具（PDF / Word / Excel / PPT / 图片 / 视频） | ✅ 已实现（按名称单独授权；需本地目录授权 + 编辑权限） | [local-media.md](tools/local-media.md) | `97be33bb` |
 | 高级文件与办公工具（文件清单 / 文档编辑 / 表格 / 日程 / 图表） | ✅ 已实现（按组授权；需本地目录授权 + 编辑权限） | [advanced-local.md](tools/advanced-local.md) | `bfc7209f` |
 | 两批本地工具清单（快照 / 增量 / 目录树 / 交付清单 / PDF / Visio / 格式转换） | 🚧 进行中（工具组已接入，文档随实现同步） | [pro-local.md](tools/pro-local.md) | 本次改动 |
+| 通用工具元数据 | 🚧 进行中 | [tools/tool-metadata.md](tools/tool-metadata.md) | 本次改动 |
 | 第三、四批开发工具（源码报告 / 窗口作用域 / 契约报告 / Git 历史报告 / SQLite 报告） | 🚧 进行中（工具组已接入，文档随实现同步） | [developer-suite.md](tools/developer-suite.md) | 本次改动 |
+| 本地 API 测试（本地起服务、跑接口样例、比对响应） | 🚧 进行中 | [api-lab.md](tools/api-lab.md) | 本次改动 |
+| 网站复刻验收与工作流检查（页面比对 / 浏览器工作流） | 🚧 进行中 | [website-workflow.md](tools/website-workflow.md) | 本次改动 |
 | Prism 工具能力矩阵（110 项，离线重算快照） | 📚 只读快照 | [tool-matrix.md](tools/tool-matrix.md) | `b70faa6b` |
 | 工具缺口、重叠与交付顺序 | 📋 计划 | [tool-roadmap.md](tools/tool-roadmap.md) | `1926ec95` |
 

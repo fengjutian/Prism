@@ -356,6 +356,27 @@ export async function reconnectBackground(target: Conversation, keyId: string) {
   );
   if (stale()) return;
   if (!active) {
+    const failedPage = await api.runs({conversation_id: id, status: "failed", limit: 1});
+    const failed = failedPage.items.find(
+      (r) => r.conversation_id === id && r.key_id === keyId && r.status === "failed",
+    );
+    if (stale()) return;
+    if (failed) {
+      try {
+        const gate = await request<{state: string}>(
+          `/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(failed.id)}/pause`,
+        );
+        if (stale()) return;
+        if (gate.state === "recoverable") {
+          const view = {...idleRun(), recoverableRunId: failed.id};
+          runs.set(id, view);
+          if (useChat.getState().conversation?.id === id) useChat.setState(view);
+          return;
+        }
+      } catch {
+        // 探活失败按「没有可恢复断点」处理，不影响正常打开会话。
+      }
+    }
     if (prior?.recoverableRunId) patchRun(id, prior, {recoverableRunId: null});
     else if (useChat.getState().recoverableRunId) useChat.setState({recoverableRunId: null});
     return;

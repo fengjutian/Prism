@@ -64,6 +64,7 @@ class _V3Hook:
     package: PluginPackage
     hook: HookComponent
 
+
 # 钩子在每一次工具调用上都跑，必须比工具本身快。
 MAX_HOOK_TIMEOUT = 5.0
 DEFAULT_HOOK_TIMEOUT = 2.0
@@ -212,9 +213,7 @@ def _active_hooks(db: Session, event: str) -> list[PluginSpec | _V3Hook]:
     if not rows:
         return []
     by_name = {spec.name: spec for spec in discover_plugins() if spec.kind == "hook"}
-    v3_packages = {
-        package.id: package for package in discover_packages() if not package.legacy and package.hooks
-    }
+    v3_packages = {package.id: package for package in discover_packages() if not package.legacy and package.hooks}
     targets: list[PluginSpec | _V3Hook] = []
     for row in rows:
         if not row.enabled or event not in (row.events or []):

@@ -6,7 +6,7 @@
 
 [prism-tools](../../../packages/prism-tools/README.md) 提供 Python 注册表、工具目录、词法搜索和命令行。可从仓库根目录运行 `python -m pip install ./packages/prism-tools`，然后运行 `prism-tools --describe file.compare`。开发环境在 backend 目录安装 requirements-core.txt 即可使用本地可编辑包。
 
-file.checksum、file.compare 和 file.duplicates 接受由宿主授权的读取函数。Prism 在目录权限检查后通过 read_local_bytes 读取数据。其他工具的执行器仍由宿主提供。数据库注册、完整输入约束、审批和审计也保留在后端。独立包只依赖标准库，不能反向导入 app。
+prism-tools 0.2.0 的 589 项工具定义中，460 项提供独立执行入口。通过 portable 字段判断是否需要宿主，依赖和授权条件见包内 README。SDK 由调用方提供授权读取函数，CLI 显式绑定输入，MCP 默认只开放发现与查询。数据库注册、审批、审计及实时会话仍由后端管理。基础包只依赖标准库，不能反向导入 app。
 
 ## 新增工具
 

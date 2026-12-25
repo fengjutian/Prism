@@ -200,6 +200,29 @@ describe("chat store", () => {
     }
   });
 
+  it("rediscovers a resumable model interruption after refresh", async () => {
+    useChat.setState({conversation});
+    const failed = {
+      id: "timed-out",
+      conversation_id: conversation.id,
+      key_id: "owner",
+      status: "failed",
+    };
+    mocks.runs.mockResolvedValueOnce({items: []}).mockResolvedValueOnce({items: [failed]});
+    mocks.request.mockResolvedValue({state: "recoverable"});
+    try {
+      await reconnectBackground(conversation, "owner");
+      expect(useChat.getState()).toMatchObject({
+        busy: false,
+        recoverableRunId: "timed-out",
+      });
+      expect(mocks.request.mock.calls).toEqual([[`/conversations/${conversation.id}/runs/timed-out/pause`]]);
+    } finally {
+      mocks.runs.mockReset();
+      mocks.request.mockReset();
+    }
+  });
+
   it("reattaches after refresh without sending a second prompt", async () => {
     useChat.setState({conversation});
     const run = {id: "r1", conversation_id: conversation.id, key_id: "owner", status: "running"};
