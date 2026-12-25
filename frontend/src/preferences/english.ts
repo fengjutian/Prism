@@ -710,6 +710,7 @@ export const english = new Map<string, string>([
   ["Excel 表格", "Excel workbooks"],
   ["PPT 演示", "PowerPoint slides"],
   ["图片处理", "Images"],
+  ["TAR 与 GZIP", "TAR and GZIP"],
   ["ZIP 压缩包", "ZIP archives"],
   ["视频处理", "Videos"],
   ["Java 开发", "Java development"],

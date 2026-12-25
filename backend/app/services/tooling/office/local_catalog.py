@@ -10,6 +10,15 @@ from sqlalchemy.orm import Session
 from app.models.entities import ToolDefinition
 
 TOOLS = {
+    "tar.create": ("打包 TAR 或 TAR.GZ", "files compression", False),
+    "tar.list": ("查看 TAR 文件列表", "path", True),
+    "tar.read_text": ("预览 TAR 内 UTF-8 文本", "path member", True),
+    "tar.extract": ("解压 TAR 或 TGZ 到产物中心，省略 members 提取全部", "path members", False),
+    "tar.to_zip": ("TAR 转 ZIP", "path", False),
+    "zip.to_tar": ("ZIP 转 TAR 或 TAR.GZ", "path compression", False),
+    "gzip.compress": ("GZIP 单文件压缩", "path", False),
+    "gzip.decompress": ("解压 GZ 单文件", "path", False),
+    "gzip.verify": ("检查 GZIP 完整性", "path", True),
     "zip.list": ("ZIP 列出文件名和压缩前后大小", "path", True),
     "zip.verify": ("ZIP 逐文件校验 CRC 完整性", "path", True),
     "zip.read_text": ("ZIP 预览指定成员的 UTF-8 文本", "path member", True),
@@ -76,6 +85,7 @@ def _object(props: dict) -> dict:
 
 
 FIELDS: dict[str, Any] = {
+    "compression": {"type": "string", "enum": ["none", "gzip"]},
     "files": {**_list(_string(400), 200), "uniqueItems": True},
     "members": {**_list(_string(400), 200), "uniqueItems": True},
     "member": _string(400),
@@ -114,7 +124,7 @@ def register(db: Session) -> None:
         if name == "video.resize":
             props.update(width=_int(1920, 16))
         schema = _object(props)
-        if name == "zip.extract":
+        if name in {"zip.extract", "tar.extract"}:
             schema["required"] = ["path"]
             props["members"] = {**props["members"], "maxItems": 50}
         db.add(

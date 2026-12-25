@@ -1,8 +1,10 @@
+import gzip
 import io
 import os
 import shutil
 import sqlite3
 import subprocess
+import tarfile
 import zipfile
 from contextlib import closing
 from types import SimpleNamespace
@@ -140,6 +142,57 @@ def test_zip_gateway(client, agent, root):
     assert not run("extract", path="demo.zip")["allowed"]
 
 
+def test_tar_gzip_gateway(client, agent, root):
+    def run(name, **args):
+        return invoke(client, agent, name, **args)
+
+    def body(output):
+        with SessionLocal() as db:
+            return ArtifactStore(db).resolve_input(output["artifact_id"]).read_bytes()
+
+    def result(name, **args):
+        reply = run(name, **args)
+        assert reply["status"] == "succeeded", reply
+        return reply["result"]
+
+    assert not run("tar.list", path="demo.tar")["allowed"]
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    allow(client, agent, [n for n in local_catalog.TOOLS if n.startswith(("tar.", "gzip.")) or n == "zip.to_tar"])
+    (root / "docs").mkdir()
+    (root / "docs/信息.txt").write_text("测试", encoding="utf8")
+    (root / "two.bin").write_bytes(b"123")
+    paths = ["docs/信息.txt", "two.bin"]
+    data = body(result("tar.create", files=paths, compression="gzip"))
+    (root / "sample.tgz").write_bytes(data)
+    assert [x["name"] for x in result("tar.list", path="sample.tgz")["items"]] == paths
+    assert result("tar.read_text", path="sample.tgz", member=paths[0])["text"] == "测试"
+    selected = result("tar.extract", path="sample.tgz", members=["two.bin"])["items"]
+    assert len(selected) == 1 and body(selected[0]) == b"123"
+    (root / "copy.zip").write_bytes(body(result("tar.to_zip", path="sample.tgz")))
+    (root / "again.tar").write_bytes(body(result("zip.to_tar", path="copy.zip", compression="none")))
+    assert [body(i) for i in result("tar.extract", path="again.tar")["items"]] == ["测试".encode(), b"123"]
+    packed = body(result("gzip.compress", path="two.bin"))
+    (root / "two.bin.gz").write_bytes(packed)
+    assert result("gzip.verify", path="two.bin.gz") == {"ok": True, "bytes": 3}
+    assert body(result("gzip.decompress", path="two.bin.gz")) == b"123"
+    for bad in (packed[:-1], packed + packed, gzip.compress(bytes(16 * 1024**2 + 1))):
+        (root / "bad.gz").write_bytes(bad)
+        assert run("gzip.verify", path="bad.gz")["status"] != "succeeded"
+    for key, kind in [("../outside", tarfile.REGTYPE), ("link", tarfile.SYMTYPE), ("hard", tarfile.LNKTYPE)]:
+        with tarfile.open(root / "bad.tar", "w") as archive:
+            item = tarfile.TarInfo(key)
+            item.type = kind
+            archive.addfile(item)
+        assert run("tar.extract", path="bad.tar")["status"] != "succeeded"
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "read"
+        db.commit()
+    assert result("tar.list", path="again.tar")["items"]
+    assert not run("tar.extract", path="again.tar")["allowed"]
+
+
 def test_local_document_copies(root, agent):
     grant = local_directory_grant_key(agent["id"])
     done = set()
@@ -197,7 +250,7 @@ def test_local_document_copies(root, agent):
     rotated = run("pdf.rotate", path=page, pages=[1], angle=90)
     merged = run("pdf.merge", paths=[pdf, rotated])
     assert run("pdf.info", path=merged)["pages"] == 3
-    assert done == {n for n in local_catalog.TOOLS if not n.startswith(("video.", "zip."))}
+    assert done == {n for n in local_catalog.TOOLS if not n.startswith(("video.", "zip.", "tar.", "gzip."))}
 
 
 @pytest.mark.skipif(not shutil.which("ffprobe") or not shutil.which("ffmpeg"), reason="FFmpeg required")

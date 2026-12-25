@@ -1,5 +1,23 @@
 # 本机文档与媒体工具
 
+## TAR 与 GZIP
+
+在「TAR 与 GZIP」工具包分别授权。查看、文本预览和校验只需读取权限，其余操作需要编辑权限。所有结果写入产物中心，原件不变。路径使用项目相对路径。
+
+| 工具 | 参数示例 | 结果 |
+| --- | --- | --- |
+| tar.create | `{"files":["docs/a.txt","b.csv"],"compression":"gzip"}` | 打包为 .tar.gz，compression 传 none 时生成 .tar |
+| tar.list | `{"path":"docs.tgz"}` | 列出普通文件名和字节数 |
+| tar.read_text | `{"path":"docs.tar","member":"docs/a.txt"}` | 预览 UTF-8 文本，最多 16000 字符 |
+| tar.extract | `{"path":"docs.tar.gz","members":["b.csv"]}` | 选取文件，省略 members 时提取全部 |
+| tar.to_zip | `{"path":"docs.tar.gz"}` | 生成 ZIP 副本 |
+| zip.to_tar | `{"path":"docs.zip","compression":"none"}` | 生成 TAR 或 TAR.GZ 副本 |
+| gzip.compress | `{"path":"report.csv"}` | 单文件压缩 |
+| gzip.decompress | `{"path":"report.csv.gz"}` | 单文件解压，不使用压缩头内的文件名 |
+| gzip.verify | `{"path":"report.csv.gz"}` | 检查单流 GZIP 的 CRC 和长度，返回解压字节数 |
+
+TAR 支持 .tar、.tar.gz 和 .tgz。仅处理普通文件，忽略空目录，拒绝链接、设备、稀疏文件和越界路径。最多 200 项，每次提取最多 50 个文件。单文件及归档输入输出各限 16 MiB，TAR 解压后含头部和填充最多 32 MiB，另受产物预算限制。格式转换保留文件内容和相对路径，不保留权限、注释和时间戳。单文件 GZIP 不支持拼接流。
+
 ## ZIP 压缩包
 
 在「ZIP 压缩包」工具包中按需授权。使用项目相对路径和正斜杠，成员名区分大小写。只读操作需要读取权限，其余操作需要编辑权限。输出为新产物，不写回项目。若要直接在项目内打包到指定位置，使用已有的 `workspace.export_zip`。
