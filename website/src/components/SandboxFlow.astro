@@ -1,0 +1,247 @@
+---
+interface Props {
+  lang?: 'zh' | 'en';
+}
+
+const { lang = 'zh' } = Astro.props;
+const en = lang === 'en';
+
+const copy = en
+  ? {
+      label: 'Sandbox flow: agent core request, host configuration, Rust executor backends, isolation controls, inputs and artifacts.',
+      requestTitle: 'Execution request',
+      requestMeta: 'from Agent Core',
+      requestSub: 'command · inputs · limits · network mode',
+      hostTitle: 'Host configuration',
+      hostMeta: 'service-level, not request-controlled',
+      hostSub: 'backend · kernel · rootfs · network policy',
+      executorTitle: 'Rust executor',
+      executorMeta: 'one process per call',
+      backends: [
+        ['Docker', 'default · shared kernel'],
+        ['gVisor', 'user-space kernel · runsc'],
+        ['Firecracker', 'microVM · vsock · no allowlist'],
+      ],
+      executorNote: 'Unknown backend → invalid_request; unavailable → sandbox_unavailable',
+      executorNote2: 'No automatic downgrade · not selectable by tenant or tool',
+      isolationTitle: 'Forced isolation',
+      isolationMeta: 'shared by Docker and gVisor',
+      isolation: [
+        '--network none · --read-only · --cap-drop ALL',
+        'no-new-privileges · seccomp',
+        'rootless by default · pids / memory / cpu limits',
+        'workspace rprivate · inputs read-only',
+        'reject sockets / FIFOs / device nodes',
+      ],
+      filesTitle: 'Inputs and artifacts',
+      filesMeta: 'checked on both sides',
+      files: [
+        'Inputs: tenant artifacts only',
+        'Artifacts: regular files under /workspace/output',
+        'Reject .., absolute paths, drives, symlinks',
+        'Recompute SHA-256 after writing',
+      ],
+      lifecycle: 'Timeout kills the container; Firecracker destroys the VM from the host; workers run agent-executor --cleanup.',
+    }
+  : {
+      label: '沙盒流程：Agent Core 请求、宿主配置、Rust 执行器后端、隔离强制、输入与产物。',
+      requestTitle: '执行请求',
+      requestMeta: '来自 Agent Core',
+      requestSub: '命令 · 输入 · 资源上限 · 网络模式',
+      hostTitle: '宿主配置',
+      hostMeta: '服务级，请求不可改',
+      hostSub: '后端 · 内核 · 根文件系统 · 网络策略',
+      executorTitle: 'Rust Executor',
+      executorMeta: '一次调用一个执行器进程',
+      backends: [
+        ['Docker', '默认 · 共享内核'],
+        ['gVisor', '用户态内核 · runsc'],
+        ['Firecracker', 'microVM · vsock · 不支持白名单'],
+      ],
+      executorNote: '未知后端 → invalid_request；不可用 → sandbox_unavailable',
+      executorNote2: '不自动降级 · 不按租户或工具选择后端',
+      isolationTitle: '隔离强制',
+      isolationMeta: 'Docker / gVisor 共用',
+      isolation: [
+        '--network none · --read-only · --cap-drop ALL',
+        'no-new-privileges · seccomp',
+        '默认 rootless · pids / memory / cpu 上限',
+        'workspace rprivate · 输入只读',
+        '拒绝 socket / FIFO / 设备节点',
+      ],
+      filesTitle: '输入与产物',
+      filesMeta: '两侧各校验一次',
+      files: [
+        '输入：仅本租户已登记产物',
+        '产物：只收 /workspace/output 普通文件',
+        '拒绝 ..、绝对路径、盘符、符号链接',
+        '落盘后重算 SHA-256',
+      ],
+      lifecycle: '超时先杀容器；Firecracker 由宿主销毁 VM；worker 周期执行 agent-executor --cleanup。',
+    };
+
+const backends = copy.backends.map(([title, sub], index) => ({ title, sub, x: 60 + index * 310 }));
+---
+
+<figure class="sandbox-diagram">
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 1040 640" role="img" aria-label={copy.label} xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="sandbox-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 Z" fill="var(--green2)" />
+        </marker>
+      </defs>
+
+      <!-- Request and host configuration -->
+      <rect x="30" y="20" width="470" height="80" rx="14" class="plane" />
+      <circle cx="48" cy="45" r="4" fill="var(--green)" />
+      <text x="60" y="50" class="plane-title">
+        {copy.requestTitle}
+        <tspan dx="10" class="plane-meta">{copy.requestMeta}</tspan>
+      </text>
+      <text x="60" y="78" class="plane-sub">{copy.requestSub}</text>
+
+      <rect x="540" y="20" width="470" height="80" rx="14" class="plane" />
+      <circle cx="558" cy="45" r="4" fill="var(--green)" />
+      <text x="570" y="50" class="plane-title">
+        {copy.hostTitle}
+        <tspan dx="10" class="plane-meta">{copy.hostMeta}</tspan>
+      </text>
+      <text x="570" y="78" class="plane-sub">{copy.hostSub}</text>
+
+      <path d="M265 100 V126" class="flow" marker-end="url(#sandbox-arrow)" />
+      <path d="M775 100 V126" class="flow" marker-end="url(#sandbox-arrow)" />
+
+      <!-- Executor -->
+      <rect x="30" y="130" width="980" height="250" rx="14" class="plane" />
+      <circle cx="48" cy="158" r="4" fill="var(--green)" />
+      <text x="60" y="163" class="plane-title">
+        {copy.executorTitle}
+        <tspan dx="10" class="plane-meta">{copy.executorMeta}</tspan>
+      </text>
+      {backends.map((backend) => (
+        <g>
+          <rect x={backend.x} y="190" width="290" height="92" rx="10" class="module" />
+          <text x={backend.x + 18} y="226" class="backend-title">{backend.title}</text>
+          <text x={backend.x + 18} y="252" class="module-sub">{backend.sub}</text>
+        </g>
+      ))}
+      <text x="50" y="322" class="note">{copy.executorNote}</text>
+      <text x="50" y="346" class="note">{copy.executorNote2}</text>
+
+      <!-- Isolation -->
+      <rect x="30" y="400" width="480" height="180" rx="14" class="plane" />
+      <circle cx="48" cy="428" r="4" fill="var(--green)" />
+      <text x="60" y="433" class="section-title">
+        {copy.isolationTitle}
+        <tspan dx="10" class="plane-meta">{copy.isolationMeta}</tspan>
+      </text>
+      {copy.isolation.map((line, index) => (
+        <text x="50" y={464 + index * 24} class="list-line">{line}</text>
+      ))}
+
+      <!-- Inputs and artifacts -->
+      <rect x="550" y="400" width="460" height="180" rx="14" class="plane" />
+      <circle cx="568" cy="428" r="4" fill="var(--green)" />
+      <text x="580" y="433" class="section-title">
+        {copy.filesTitle}
+        <tspan dx="10" class="plane-meta">{copy.filesMeta}</tspan>
+      </text>
+      {copy.files.map((line, index) => (
+        <text x="570" y={464 + index * 26} class="list-line">{line}</text>
+      ))}
+
+      <text x="30" y="610" class="note lifecycle">{copy.lifecycle}</text>
+    </svg>
+  </div>
+  <figcaption>{copy.label}</figcaption>
+</figure>
+
+<style>
+  .sandbox-diagram {
+    margin: 22px 0 8px;
+  }
+
+  .diagram-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  @media (max-width: 720px) {
+    .diagram-scroll svg {
+      min-width: 760px;
+    }
+  }
+
+  .plane {
+    fill: var(--panel);
+    stroke: var(--line);
+    stroke-width: 1.2;
+  }
+
+  .module {
+    fill: color-mix(in srgb, var(--green) 4%, var(--panel));
+    stroke: var(--green2);
+    stroke-opacity: 0.4;
+    stroke-width: 1;
+  }
+
+  .plane-title {
+    fill: var(--ink);
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  .plane-meta {
+    fill: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .plane-sub {
+    fill: var(--muted);
+    font-size: 13px;
+  }
+
+  .backend-title,
+  .section-title {
+    fill: var(--ink);
+    font-size: 16px;
+    font-weight: 650;
+  }
+
+  .module-sub {
+    fill: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .note,
+  .list-line {
+    fill: var(--muted);
+    font-size: 12px;
+  }
+
+  .lifecycle {
+    font-size: 11.5px;
+  }
+
+  .flow {
+    fill: none;
+    stroke: var(--green2);
+    stroke-width: 2;
+  }
+
+  figcaption {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+</style>

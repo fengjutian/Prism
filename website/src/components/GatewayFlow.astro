@@ -1,0 +1,265 @@
+---
+interface Props {
+  lang?: 'zh' | 'en';
+}
+
+const { lang = 'zh' } = Astro.props;
+const en = lang === 'en';
+
+const copy = en
+  ? {
+      label: 'AI gateway flow: callers, quota gate, routing, resilience, settlement, fallback chain and circuit breaker.',
+      callersTitle: 'Callers',
+      callersMeta: 'know only a logical model id',
+      callers: 'Agent loop · Subagents · Scheduler · Memory · Summaries',
+      gatewayTitle: 'AI gateway',
+      gatewayMeta: 'quota gate → routing → resilience → settlement',
+      flowIn: 'logical model id',
+      stages: [
+        ['Quota gate', 'reserve → settle'],
+        ['Routing', 'exact > prefix > *'],
+        ['Resilience', 'retry · circuit'],
+        ['Settlement', 'usage or reservation'],
+      ],
+      candidatesTitle: 'Candidate chain',
+      candidatesMeta: 'filtered by capability and circuit',
+      candidates: ['Primary', 'Fallback 1', 'Fallback 2'],
+      beforeToken: 'Before the first token: retry or switch candidate.',
+      afterToken: 'After the first token: no retry, no switch.',
+      quotaTitle: 'Quota scopes',
+      quotaMeta: 'first match wins',
+      scopes: ['key', 'user', 'agent', 'tenant', 'global'],
+      quotaNote: 'Atomic reserve · expired reservations reclaimed',
+      quotaNote2: 'No key_id falls back to the tenant quota',
+      circuitTitle: 'Circuit',
+      circuitMeta: 'per (provider, model)',
+      circuitLine: '30s window · ≥20 samples · >50% errors',
+      circuitLine2: '15s cooldown · all open → 503',
+      circuitStates: 'Closed → Open → Half-open → Closed',
+    }
+  : {
+      label: 'AI 网关流程：调用方、配额闸门、选路、韧性、结算、候选链与熔断。',
+      callersTitle: '调用方',
+      callersMeta: '只认逻辑模型 id',
+      callers: 'Agent 循环 · 子代理 · 定时任务 · 记忆提炼 · 摘要压缩',
+      gatewayTitle: 'AI 网关',
+      gatewayMeta: '配额闸门 → 选路 → 韧性 → 结算',
+      flowIn: '逻辑模型 id',
+      stages: [
+        ['配额闸门', '预留 → 结算'],
+        ['选路', '精确 > 前缀 > 通配'],
+        ['韧性', '重试 · 熔断'],
+        ['结算', '按 usage 或预留'],
+      ],
+      candidatesTitle: '候选链',
+      candidatesMeta: '按能力与熔断过滤',
+      candidates: ['主候选', '备用 1', '备用 2'],
+      beforeToken: '首 token 前失败：重试或换下一个候选。',
+      afterToken: '首 token 后：不重试、不切换。',
+      quotaTitle: '配额作用域',
+      quotaMeta: '先命中先用',
+      scopes: ['key', 'user', 'agent', 'tenant', 'global'],
+      quotaNote: '原子预占 · 过期预留回收',
+      quotaNote2: '没有 key_id 时落到租户配额',
+      circuitTitle: '熔断',
+      circuitMeta: '按 (provider, model)',
+      circuitLine: '30s 窗口 · ≥20 样本 · 错误率 >50%',
+      circuitLine2: '冷却 15s · 全开返回 503',
+      circuitStates: 'Closed → Open → Half-open → Closed',
+    };
+
+const stages = copy.stages.map(([title, sub], index) => ({ title, sub, x: 50 + index * 235 }));
+const candidates = copy.candidates.map((label, index) => ({ label, x: 170 + index * 260 }));
+const scopes = copy.scopes.map((label, index) => ({ label, x: 50 + index * 90 }));
+---
+
+<figure class="gateway-diagram">
+  <div class="diagram-scroll">
+    <svg viewBox="0 0 1040 620" role="img" aria-label={copy.label} xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="gateway-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 Z" fill="var(--green2)" />
+        </marker>
+      </defs>
+
+      <!-- Callers -->
+      <rect x="30" y="20" width="980" height="76" rx="14" class="plane" />
+      <circle cx="48" cy="44" r="4" fill="var(--green)" />
+      <text x="60" y="49" class="plane-title">
+        {copy.callersTitle}
+        <tspan dx="10" class="plane-meta">{copy.callersMeta}</tspan>
+      </text>
+      <text x="60" y="76" class="plane-sub">{copy.callers}</text>
+      <path d="M520 96 V120" class="flow" marker-end="url(#gateway-arrow)" />
+      <text x="535" y="114" class="flow-label">{copy.flowIn}</text>
+
+      <!-- Gateway -->
+      <rect x="30" y="124" width="980" height="280" rx="14" class="plane" />
+      <circle cx="48" cy="148" r="4" fill="var(--green)" />
+      <text x="60" y="153" class="plane-title">
+        {copy.gatewayTitle}
+        <tspan dx="10" class="plane-meta">{copy.gatewayMeta}</tspan>
+      </text>
+      {stages.map((stage) => (
+        <g>
+          <rect x={stage.x} y="176" width="215" height="78" rx="10" class="module" />
+          <text x={stage.x + 18} y="208" class="stage-title">{stage.title}</text>
+          <text x={stage.x + 18} y="232" class="stage-sub">{stage.sub}</text>
+        </g>
+      ))}
+      <path d="M265 215 H279" class="flow" marker-end="url(#gateway-arrow)" />
+      <path d="M500 215 H514" class="flow" marker-end="url(#gateway-arrow)" />
+      <path d="M735 215 H749" class="flow" marker-end="url(#gateway-arrow)" />
+
+      <text x="50" y="292" class="section-title">
+        {copy.candidatesTitle}
+        <tspan dx="10" class="plane-meta">{copy.candidatesMeta}</tspan>
+      </text>
+      {candidates.map((candidate) => (
+        <g>
+          <rect x={candidate.x} y="304" width="200" height="54" rx="10" class="module" />
+          <text x={candidate.x + 100} y="336" text-anchor="middle" class="candidate-title">{candidate.label}</text>
+        </g>
+      ))}
+      <path d="M370 331 H424" class="flow" marker-end="url(#gateway-arrow)" />
+      <path d="M630 331 H684" class="flow" marker-end="url(#gateway-arrow)" />
+      <text x="50" y="382" class="note">{copy.beforeToken}</text>
+      <text x="50" y="400" class="note">{copy.afterToken}</text>
+
+      <!-- Quota -->
+      <rect x="30" y="430" width="480" height="160" rx="14" class="plane" />
+      <circle cx="48" cy="454" r="4" fill="var(--green)" />
+      <text x="60" y="459" class="section-title">
+        {copy.quotaTitle}
+        <tspan dx="10" class="plane-meta">{copy.quotaMeta}</tspan>
+      </text>
+      {scopes.map((scope) => (
+        <g>
+          <rect x={scope.x} y="478" width="80" height="36" rx="8" class="module" />
+          <text x={scope.x + 40} y="501" text-anchor="middle" class="scope-label">{scope.label}</text>
+        </g>
+      ))}
+      <text x="50" y="542" class="note">{copy.quotaNote}</text>
+      <text x="50" y="560" class="note">{copy.quotaNote2}</text>
+
+      <!-- Circuit -->
+      <rect x="550" y="430" width="460" height="160" rx="14" class="plane" />
+      <circle cx="568" cy="454" r="4" fill="var(--green)" />
+      <text x="580" y="459" class="section-title">
+        {copy.circuitTitle}
+        <tspan dx="10" class="plane-meta">{copy.circuitMeta}</tspan>
+      </text>
+      <text x="570" y="492" class="note">{copy.circuitLine}</text>
+      <text x="570" y="514" class="note">{copy.circuitLine2}</text>
+      <text x="570" y="542" class="note muted">{copy.circuitStates}</text>
+    </svg>
+  </div>
+  <figcaption>{copy.label}</figcaption>
+</figure>
+
+<style>
+  .gateway-diagram {
+    margin: 22px 0 8px;
+  }
+
+  .diagram-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    font-family: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  @media (max-width: 720px) {
+    .diagram-scroll svg {
+      min-width: 760px;
+    }
+  }
+
+  .plane {
+    fill: var(--panel);
+    stroke: var(--line);
+    stroke-width: 1.2;
+  }
+
+  .module {
+    fill: color-mix(in srgb, var(--green) 4%, var(--panel));
+    stroke: var(--green2);
+    stroke-opacity: 0.4;
+    stroke-width: 1;
+  }
+
+  .plane-title {
+    fill: var(--ink);
+    font-size: 19px;
+    font-weight: 700;
+  }
+
+  .plane-meta {
+    fill: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .plane-sub {
+    fill: var(--muted);
+    font-size: 13px;
+  }
+
+  .stage-title,
+  .section-title {
+    fill: var(--ink);
+    font-size: 16px;
+    font-weight: 650;
+  }
+
+  .stage-sub {
+    fill: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .candidate-title {
+    fill: var(--ink);
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  .scope-label {
+    fill: var(--ink);
+    font-size: 11.5px;
+    font-weight: 550;
+  }
+
+  .note {
+    fill: var(--muted);
+    font-size: 12px;
+  }
+
+  .note.muted {
+    fill: var(--muted);
+    font-size: 11.5px;
+  }
+
+  .flow {
+    fill: none;
+    stroke: var(--green2);
+    stroke-width: 2;
+  }
+
+  .flow-label {
+    fill: var(--muted);
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 11px;
+  }
+
+  figcaption {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+</style>

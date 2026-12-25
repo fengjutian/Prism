@@ -2,8 +2,10 @@
 import { Info } from 'lucide-react';
 import DocPageLayout from '../../components/DocPageLayout.astro';
 import CodeBlock from '../../components/CodeBlock.astro';
+import GatewayFlow from '../../components/GatewayFlow.astro';
 
 const sections = [
+  { id: 'concept', label: '概念图' },
   { id: 'duties', label: '网关职责' },
   { id: 'routes', label: '上游与路由' },
   { id: 'resilience', label: '重试与熔断' },
@@ -56,6 +58,12 @@ const retry = `gateway.stream():
   sections={sections}
   source="https://github.com/fengjutian/Prism/blob/main/docs/features/models/ai-gateway.md"
 >
+  <section id="concept">
+    <h2>概念图</h2>
+    <p>一次调用从逻辑模型 ID 开始，先过配额闸门，再展开候选链；首 token 之前可以重试或换候选，首 token 之后只结算不切换。</p>
+    <GatewayFlow lang="zh" />
+  </section>
+
   <section id="duties">
     <h2>网关职责</h2>
     <p>网关是唯一知道「能不能用、发给谁、失败了怎么办、用了多少」的一层。调用方只认逻辑模型 ID；provider 只认 <code>base_url</code>、密钥与协议。</p>

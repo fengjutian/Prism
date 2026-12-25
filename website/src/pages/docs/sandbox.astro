@@ -2,8 +2,10 @@
 import { Info, TriangleAlert } from 'lucide-react';
 import DocPageLayout from '../../components/DocPageLayout.astro';
 import CodeBlock from '../../components/CodeBlock.astro';
+import SandboxFlow from '../../components/SandboxFlow.astro';
 
 const sections = [
+  { id: 'concept', label: '概念图' },
   { id: 'why', label: '为什么需要沙盒' },
   { id: 'architecture', label: '边界与执行流' },
   { id: 'backends', label: '三种后端' },
@@ -57,6 +59,12 @@ agent-executor --check
   sections={sections}
   source="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/executor-sandbox-backends.md"
 >
+  <section id="concept">
+    <h2>概念图</h2>
+    <p>请求只带命令、输入与上限，后端、内核、根文件系统和网络策略来自宿主配置；执行器负责把命令放进 Docker、gVisor 或 Firecracker，并按同一套规则校验输入与产物。</p>
+    <SandboxFlow lang="zh" />
+  </section>
+
   <section id="why">
     <h2>为什么需要沙盒</h2>
     <p>工具可以执行 shell、读写文件、安装依赖。即使模型被提示词注入诱导，执行层也要保证它只能碰到被授权的资源。</p>

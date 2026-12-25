@@ -2,8 +2,10 @@
 import { Info } from 'lucide-react';
 import DocPageLayout from '../../../components/DocPageLayout.astro';
 import CodeBlock from '../../../components/CodeBlock.astro';
+import GatewayFlow from '../../../components/GatewayFlow.astro';
 
 const sections = [
+  { id: 'concept', label: 'Concept diagram' },
   { id: 'duties', label: 'Gateway duties' },
   { id: 'routes', label: 'Providers and routes' },
   { id: 'resilience', label: 'Retry and circuit breaking' },
@@ -56,6 +58,12 @@ const retry = `gateway.stream():
   sections={sections}
   source="https://github.com/fengjutian/Prism/blob/main/docs/features/models/ai-gateway.md"
 >
+  <section id="concept">
+    <h2>Concept diagram</h2>
+    <p>A call starts with a logical model ID, passes the quota gate, then expands into a candidate chain. Before the first token it may retry or switch; after that it only settles.</p>
+    <GatewayFlow lang="en" />
+  </section>
+
   <section id="duties">
     <h2>Gateway duties</h2>
     <p>The gateway is the only layer that knows whether a call is allowed, where it goes, what happens on failure and how much was used. Callers know only a logical model ID; providers know only <code>base_url</code>, credentials and protocol.</p>

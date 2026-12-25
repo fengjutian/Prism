@@ -2,8 +2,10 @@
 import { Info, TriangleAlert } from 'lucide-react';
 import DocPageLayout from '../../../components/DocPageLayout.astro';
 import CodeBlock from '../../../components/CodeBlock.astro';
+import SandboxFlow from '../../../components/SandboxFlow.astro';
 
 const sections = [
+  { id: 'concept', label: 'Concept diagram' },
   { id: 'why', label: 'Why a sandbox' },
   { id: 'architecture', label: 'Boundary and flow' },
   { id: 'backends', label: 'Three backends' },
@@ -57,6 +59,12 @@ agent-executor --check
   sections={sections}
   source="https://github.com/fengjutian/Prism/blob/main/docs/features/execution/executor-sandbox-backends.md"
 >
+  <section id="concept">
+    <h2>Concept diagram</h2>
+    <p>The request carries only command, inputs and limits; backend, kernel, rootfs and network policy come from host configuration. The executor places the command in Docker, gVisor or Firecracker and validates inputs and artifacts under one set of rules.</p>
+    <SandboxFlow lang="en" />
+  </section>
+
   <section id="why">
     <h2>Why a sandbox</h2>
     <p>Tools can run shell commands, read and write files and install dependencies. Even if a prompt injection steers the model, the execution layer must ensure it can touch only authorized resources.</p>
