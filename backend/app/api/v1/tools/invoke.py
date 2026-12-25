@@ -37,8 +37,8 @@ from app.services.execution.run_analysis import tool_snapshot
 from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
 from app.services.knowledge_base import ocr
-from app.services.tooling.builtin import scoped
 from app.services.tooling import metadata as tool_metadata
+from app.services.tooling.builtin import scoped
 from app.services.tooling.core.categories import tool_classification
 from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.core.offload import ARTIFACT_TOOL_NAMES

@@ -2,7 +2,6 @@
 
 from app.services.tooling.tool_family import ToolFamily
 
-
 FAMILIES = {
     "site": ToolFamily("browser", "websiteReview", "网站复刻 视觉验收"),
     "workflow": ToolFamily("automation", "workflowReview", "工作流 编排"),

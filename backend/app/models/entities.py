@@ -39,6 +39,9 @@ from app.models.knowledge import (
     KnowledgeChunk as KnowledgeChunk,
 )
 from app.models.knowledge import (
+    KnowledgeChunkGroup as KnowledgeChunkGroup,
+)
+from app.models.knowledge import (
     KnowledgeChunkTerm as KnowledgeChunkTerm,
 )
 from app.models.knowledge import (

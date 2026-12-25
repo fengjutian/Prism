@@ -151,6 +151,7 @@ class KnowledgeChunk(TenantScoped):
     """检索单元。embedding 以 JSON 数组存，维度由建库时的实现决定。"""
 
     __tablename__ = "knowledge_chunks"
+    __table_args__ = (Index("ix_knowledge_chunks_parent", "document_id", "parent_seq"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     knowledge_base_id: Mapped[str] = mapped_column(
@@ -163,6 +164,32 @@ class KnowledgeChunk(TenantScoped):
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # 章节/标题位置：解析时若识别到标题，记录该片段所属的标题路径（如 "第 2 章 > 预算"）。
     section: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    # 所属父段（KnowledgeChunkGroup.seq）。空 = 旧索引未分组，按单块返回。
+    parent_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 本块开头有多少字符是上一块的重叠。重建父段全文时据此去重。
+    overlap_chars: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class KnowledgeChunkGroup(TenantScoped):
+    """父段：标题条目、同级列表项与操作步骤各自保留边界的聚合单元。"""
+
+    __tablename__ = "knowledge_chunk_groups"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "document_id", "seq", name="uq_knowledge_chunk_groups_doc_seq"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    knowledge_base_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_bases.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id", ondelete="CASCADE"), index=True)
+    # 文档内父段序号（0 起）；子块的 parent_seq 指向它。
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    section: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    # 分组依据：document / section / item / limit。
+    reason: Mapped[str] = mapped_column(String(20), nullable=False, default="document", server_default="document")
+    text: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 

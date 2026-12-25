@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from time import perf_counter
 from typing import Any
 
@@ -22,12 +22,13 @@ from app.models.entities import (
     IndexJob,
     KnowledgeBase,
     KnowledgeChunk,
+    KnowledgeChunkGroup,
     KnowledgeDocument,
     ToolDefinition,
 )
 from app.services.governance import sensitivity
 from app.services.knowledge_base import originals
-from app.services.knowledge_base.chunking import chunk_text_sections
+from app.services.knowledge_base.chunking import ChunkGroup, chunk_document
 from app.services.knowledge_base.embeddings import (
     EmbeddingProvider,
     cosine,
@@ -185,16 +186,56 @@ def correct_document_chunk(
         section=chunk.section,
         text=text,
         embedding=vector,
+        parent_seq=chunk.parent_seq,
+        overlap_chars=chunk.overlap_chars,
     )
     delete_chunk_terms(db, chunk.id)
     delete_vector_buckets(db, base_id=base_id, chunk_id=chunk.id)
     db.delete(chunk)
     db.flush()
     db.add(corrected)
+    db.flush()
+    _refresh_group_text(db, document_id=document_id, parent_seq=corrected.parent_seq)
     index_chunk_terms(db, [corrected])
     if supports_vector_index(provider.name):
         index_vectors(db, base_id, [(corrected.id, vector)])
     return corrected
+
+
+def _refresh_group_text(db: Session, *, document_id: str, parent_seq: int | None) -> None:
+    """片段被修正后按同组子块重新拼父段文本。"""
+    if parent_seq is None:
+        return
+    group = db.scalar(
+        select(KnowledgeChunkGroup).where(
+            KnowledgeChunkGroup.document_id == document_id,
+            KnowledgeChunkGroup.seq == parent_seq,
+        )
+    )
+    if group is None:
+        return
+    members = db.scalars(
+        select(KnowledgeChunk)
+        .where(
+            KnowledgeChunk.document_id == document_id,
+            KnowledgeChunk.parent_seq == parent_seq,
+        )
+        .order_by(KnowledgeChunk.seq, KnowledgeChunk.id)
+    ).all()
+    parts: list[str] = []
+    for member in members:
+        skip = max(0, min(member.overlap_chars, len(member.text)))
+        parts.append(member.text if not parts else member.text[skip:])
+    group.text = "\n".join(part for part in parts if part)
+
+
+@dataclass
+class _RankedGroup:
+    """检索候选中同一父段的聚合结果。"""
+
+    index: int
+    score: float
+    members: list[int]
 
 
 @dataclass(frozen=True)
@@ -210,6 +251,10 @@ class RetrievalHit:
     knowledge_base_id: str = ""
     page_number: int | None = None
     section: str = ""
+    # 命中子块的原文（text 可能是父段全文）与父段分组信息。
+    matched_text: str = ""
+    parent_seq: int | None = None
+    parent_reason: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -220,6 +265,9 @@ class RetrievalHit:
             "text": self.text,
             "page_number": self.page_number,
             "section": self.section,
+            "matched_text": self.matched_text,
+            "parent_seq": self.parent_seq,
+            "parent_reason": self.parent_reason,
         }
 
 
@@ -241,16 +289,25 @@ def replace_document_chunks(
     sections: list[tuple[int | None, str]] = (
         [(index, body) for index, body in pages] if pages is not None else [(None, text)]
     )
-    chunks: list[tuple[int | None, str, str]] = [
-        (page_index + 1 if page_index is not None else None, section, chunk)
+    parents: list[tuple[int | None, ChunkGroup]] = [
+        (page_index + 1 if page_index is not None else None, group)
         for page_index, body in sections
-        for section, chunk in chunk_text_sections(body, size=chunk_size, overlap=chunk_overlap)
+        for group in chunk_document(body, size=chunk_size, overlap=chunk_overlap)
     ]
-    if not chunks:
+    chunk_specs: list[tuple[int | None, str, str, int, int]] = []
+    parent_specs: list[tuple[int | None, ChunkGroup]] = []
+    for page_number, group in parents:
+        parent_seq = len(parent_specs)
+        parent_specs.append((page_number, group))
+        for piece in group.chunks:
+            chunk_specs.append(
+                (page_number, group.section, piece.text, piece.overlap_chars, parent_seq)
+            )
+    if not chunk_specs:
         raise AppError(ErrorCode.VALIDATION_ERROR, "文档内容为空，无法切块", status_code=422)
 
     provider = get_embedding_provider()
-    vectors = provider.embed([chunk for _, _, chunk in chunks])
+    vectors = provider.embed([spec[2] for spec in chunk_specs])
     lock_knowledge_base(db, document.knowledge_base_id)
     old_count = (
         db.scalar(
@@ -278,7 +335,24 @@ def replace_document_chunks(
             delete(KnowledgeChunk).where(KnowledgeChunk.document_id == document.id),
             execution_options={"synchronize_session": False},
         )
+    db.execute(
+        delete(KnowledgeChunkGroup).where(KnowledgeChunkGroup.document_id == document.id),
+        execution_options={"synchronize_session": False},
+    )
 
+    db.add_all(
+        [
+            KnowledgeChunkGroup(
+                knowledge_base_id=document.knowledge_base_id,
+                document_id=document.id,
+                seq=seq,
+                section=group.section,
+                reason=group.reason,
+                text=group.text,
+            )
+            for seq, (_page_number, group) in enumerate(parent_specs)
+        ]
+    )
     pending_chunks = [
         KnowledgeChunk(
             knowledge_base_id=document.knowledge_base_id,
@@ -288,8 +362,12 @@ def replace_document_chunks(
             page_number=page_number,
             section=section,
             embedding=vector,
+            parent_seq=parent_seq,
+            overlap_chars=overlap_chars,
         )
-        for index, ((page_number, section, chunk), vector) in enumerate(zip(chunks, vectors, strict=True))
+        for index, ((page_number, section, chunk, overlap_chars, parent_seq), vector) in enumerate(
+            zip(chunk_specs, vectors, strict=True)
+        )
     ]
     db.add_all(pending_chunks)
     index_chunk_terms(db, pending_chunks)
@@ -298,9 +376,9 @@ def replace_document_chunks(
 
     if knowledge_base is not None:
         knowledge_base.embedding_model = provider.name
-        knowledge_base.chunk_count = max(0, (knowledge_base.chunk_count or 0) - old_count + len(chunks))
-    document.chunk_count = len(chunks)
-    return len(chunks)
+        knowledge_base.chunk_count = max(0, (knowledge_base.chunk_count or 0) - old_count + len(pending_chunks))
+    document.chunk_count = len(pending_chunks)
+    return len(pending_chunks)
 
 
 def add_document(
@@ -508,6 +586,75 @@ def search_chunks(
     elif settings.knowledge_rerank_enabled:
         rerank_status = "skipped"
 
+    # 按父段聚合候选：组内最高分参与排序，顺序沿用重排后的首次出现位置。
+    grouped: list[_RankedGroup] = []
+    positions: dict[tuple[object, ...], int] = {}
+    for index, score in ranked:
+        row = rows[index]
+        key: tuple[object, ...] = (
+            (row.knowledge_base_id, row.document_id, row.parent_seq)
+            if row.parent_seq is not None
+            else ("chunk", row.id)
+        )
+        position = positions.get(key)
+        if position is None:
+            positions[key] = len(grouped)
+            grouped.append(_RankedGroup(index=index, score=score, members=[index]))
+            continue
+        current = grouped[position]
+        current.members.append(index)
+        if (score, -row.seq) > (current.score, -rows[current.index].seq):
+            current.index = index
+            current.score = score
+
+    parent_cache: dict[tuple[str, str, int], tuple[str, str] | None] = {}
+    hits: list[RetrievalHit] = []
+    hit_groups: list[_RankedGroup] = []
+    seen_texts: set[str] = set()
+    for group in grouped:
+        if len(hits) >= top_k:
+            break
+        row = rows[group.index]
+        parent: tuple[str, str] | None = None
+        if row.parent_seq is not None:
+            cache_key = (row.knowledge_base_id, row.document_id, row.parent_seq)
+            if cache_key not in parent_cache:
+                parent_row = db.scalar(
+                    select(KnowledgeChunkGroup).where(
+                        KnowledgeChunkGroup.knowledge_base_id == row.knowledge_base_id,
+                        KnowledgeChunkGroup.document_id == row.document_id,
+                        KnowledgeChunkGroup.seq == row.parent_seq,
+                    )
+                )
+                parent_cache[cache_key] = (
+                    (parent_row.text, parent_row.reason) if parent_row is not None else None
+                )
+            parent = parent_cache[cache_key]
+        text = parent[0] if parent and parent[0].strip() else row.text
+        if additional_base_ids:
+            normalized = text.strip()
+            if normalized in seen_texts:
+                continue
+            seen_texts.add(normalized)
+        hit_groups.append(group)
+        hits.append(
+            RetrievalHit(
+                chunk_id=row.id,
+                document_id=row.document_id,
+                document_name="",
+                seq=row.seq,
+                text=text,
+                score=group.score,
+                citation=f"[{len(hits) + 1}]",
+                knowledge_base_id=row.knowledge_base_id,
+                page_number=row.page_number,
+                section=row.section,
+                matched_text=row.text,
+                parent_seq=row.parent_seq,
+                parent_reason=parent[1] if parent else "",
+            )
+        )
+
     if diagnostics is not None:
         diagnostics.update(
             embedding_ms=round(embedding_seconds * 1000, 2),
@@ -522,28 +669,15 @@ def search_chunks(
                 semantic_candidates=len(semantic_ranks),
                 hits=[
                     {
-                        "keyword_rank": keyword_ranks.get(index),
-                        "semantic_rank": semantic_ranks.get(index),
+                        "keyword_rank": keyword_ranks.get(group.index),
+                        "semantic_rank": semantic_ranks.get(group.index),
                     }
-                    for index, _ in ranked[:top_k]
+                    for group in hit_groups
                 ],
             )
-    kept = [(rows[index], score) for index, score in ranked[:top_k]]
-    document_names = _document_names(db, {row.document_id for row, _ in kept})
+    document_names = _document_names(db, {hit.document_id for hit in hits})
     return [
-        RetrievalHit(
-            chunk_id=row.id,
-            document_id=row.document_id,
-            document_name=document_names.get(row.document_id, "未命名文档"),
-            seq=row.seq,
-            text=row.text,
-            score=score,
-            citation=f"[{index + 1}]",
-            knowledge_base_id=row.knowledge_base_id,
-            page_number=row.page_number,
-            section=row.section,
-        )
-        for index, (row, score) in enumerate(kept)
+        replace(hit, document_name=document_names.get(hit.document_id, "未命名文档")) for hit in hits
     ]
 
 
