@@ -56,7 +56,7 @@ def create_server(allowed=()):
             try:
                 body = {key: base64.b64decode(value, validate=True) for key, value in files.items()}
                 result = executable.execute(name, arguments, read_bytes=body.__getitem__)
-            except (ValueError,KeyError,PermissionError,TypeError) as exc:
+            except (ValueError, KeyError, PermissionError, TypeError) as exc:
                 raise ToolError("Invalid arguments or input files") from exc
             text = json.dumps(encode(result), ensure_ascii=False, allow_nan=False)
             if len(text.encode()) > 12 * 1024**2:

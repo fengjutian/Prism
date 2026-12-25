@@ -409,6 +409,12 @@ v3 Apps 采用与 v2 相同的同源 ESM 模型：
 - 列表接口 `GET /api/v1/tools/plugins/apps` 统一遍历 v2/v3 包；
 - 静态资源 `GET /api/v1/tools/plugins/{id}/ui/{path}` 通过统一发现查找插件目录。
 
+v3 技能复用现有导入接口：
+
+- `POST /api/v1/tools/plugins/{id}/skills/import` 对 v2 `kind=skill` 与 v3
+  `components.skills` 都生效；v3 技能默认停用，来源仍标记为 `plugin:<id>`；
+- 同名技能来自其他来源时仍返回 409，不覆盖别人的内容。
+
 ## 15. 风险与待确认
 
 1. **是否把 plugin daemon 拆成独立服务**：Phase 1–3 先用后端内嵌 supervisor；多实例部署或插件隔离需求明确后再拆。拆分会带来协议、鉴权、重启与多租户上下文传递问题，不提前做。
