@@ -104,6 +104,8 @@ yield RunFinished(result)`;
 
   <section id="principles">
     <h2>设计原则</h2>
+    <p><strong>工具负责通用能力，技能负责专业知识，工作流负责执行流程，Agent 负责决策与协调。</strong></p>
+    <p>以网站复刻为例，<code>site.visual_diff</code> 工具标出页面的像素差异，技能说明如何判断差异来自字体还是布局，工作流依次安排截图、对比和复验。Agent 根据验收目标决定优先修复哪些问题，并协调开发与测试。</p>
     <p>Prism 把「产品界面」「Agent 编排」「命令执行」拆成三个可独立替换的部分，并用统一协议把它们连起来。这样做的目的不是追求微服务数量，而是让每一层都能单独审计、单独限权、单独替换。</p>
     <ul>
       <li><strong>边界清晰</strong>：TypeScript 负责界面，Python 负责编排与策略，Rust 负责执行与资源限制。</li>

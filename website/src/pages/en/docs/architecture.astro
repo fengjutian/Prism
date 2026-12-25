@@ -104,6 +104,8 @@ yield RunFinished(result)`;
 
   <section id="principles">
     <h2>Design principles</h2>
+    <p><strong>Tools provide reusable capabilities, skills capture domain expertise, workflows define the execution steps, and agents make decisions and coordinate the work.</strong></p>
+    <p>When recreating a website, the <code>site.visual_diff</code> tool highlights pixel differences. A skill explains how to tell font differences from layout shifts. A workflow sequences screenshots, comparisons, and verification. The agent uses the acceptance criteria to prioritize fixes and coordinate development and testing.</p>
     <p>Prism separates the product UI, agent orchestration and command execution into three independently replaceable parts, connected by explicit protocols. The goal is not a microservice count — it is letting each layer be audited, constrained and replaced on its own.</p>
     <ul>
       <li><strong>Clear boundaries</strong>: TypeScript for the interface, Python for orchestration and policy, Rust for execution and resource limits.</li>
