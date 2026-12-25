@@ -436,6 +436,7 @@ def test_local_document_copies(root, agent):
         and n not in local_catalog.DATA_TOOLS
         and n not in local_catalog.advanced_catalog.TOOLS
         and n not in local_catalog.pro_catalog.TOOLS
+        and n not in local_catalog.developer_catalog.LOCAL
         and not n.startswith(("video.", "zip.", "tar.", "gzip."))
     }
 

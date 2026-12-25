@@ -131,6 +131,7 @@ from app.services.tooling.core.offload import (
 from app.services.tooling.core.receipts import finish_receipt, reserve
 from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.office import local_catalog, local_files
+from app.services.tooling import developer_catalog,window_scope
 from app.services.tooling.workspace import desktop_shell, managed, project_shell, sqlite_tools
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
@@ -772,6 +773,10 @@ class ToolGateway:
                                 or candidate.approval_flow_id
                             ),
                         }
+            elif tool.execution_type=="builtin" and tool.name in developer_catalog.WINDOWS:
+                if not approved or not tool.requires_approval or not agent_id:
+                    raise AppError(ErrorCode.POLICY_DENIED,"未绑定可用的 Windows 窗口或审批配置无效",status_code=403)
+                result=await asyncio.to_thread(window_scope.execute,agent_id,tool.name,arguments)
             elif tool.execution_type == "builtin" and tool.name in local_catalog.TOOLS:
                 actor = self._db.get(Agent, agent_id, populate_existing=True) if agent_id else None
                 if tool.name not in local_catalog.READ and (not actor or actor.local_directory_access != "edit"):

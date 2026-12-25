@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import ToolDefinition
+from app.services.tooling import developer_catalog
 from app.services.tooling.office import advanced_catalog, pro_catalog
 
 ARCHIVES = {
@@ -61,6 +62,7 @@ DATA_TOOLS = {
 TOOLS = {
     **advanced_catalog.TOOLS,
     **pro_catalog.TOOLS,
+    **developer_catalog.LOCAL,
     **ARCHIVES,
     **DATA_TOOLS,
     "tar.create": ("打包 TAR 或 TAR.GZ", "files compression", False),
@@ -140,6 +142,7 @@ def _object(props: dict) -> dict:
 FIELDS: dict[str, Any] = {
     **advanced_catalog.FIELDS,
     **pro_catalog.FIELDS,
+    **developer_catalog.FIELDS,
     "output": {"type": "string", "enum": ["csv", "tsv", "json", "jsonl", "xlsx"]},
     "columns": {**_list(_string(128), 100), "uniqueItems": True},
     "field": _string(128),
@@ -175,11 +178,15 @@ FIELDS: dict[str, Any] = {
 
 
 def register(db: Session) -> None:
-    existing = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(TOOLS))))
-    for name, (desc, keys, read) in TOOLS.items():
+    catalog={**TOOLS,**developer_catalog.WINDOWS}
+    existing = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(catalog))))
+    for name, (desc, keys, read) in catalog.items():
         if name in existing:
             continue
         props = {k: FIELDS[k] for k in keys.split()}
+        native=name in developer_catalog.WINDOWS
+        if native or name in developer_catalog.LOCAL:
+            developer_catalog.constrain(name,props)
         if name in pro_catalog.TOOLS:
             pro_catalog.constrain(name, props)
         if name in advanced_catalog.TOOLS:
@@ -210,11 +217,11 @@ def register(db: Session) -> None:
         db.add(
             ToolDefinition(
                 name=name,
-                description=desc + ("。只读授权目录。" if read else "。生成新产物，保留原文件。"),
+                description=desc + ("。仅限管理员绑定的 Windows 窗口，需审批。" if native else "。只读授权目录。" if read else "。生成新产物，保留原文件。"),
                 execution_type="builtin",
                 enabled=True,
                 read_only=read,
-                requires_approval=False,
+                requires_approval=native,
                 input_schema=schema,
                 timeout_seconds=90,
             )

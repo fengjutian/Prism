@@ -15,8 +15,10 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import ToolDefinition
 from app.services.tooling.workspace.local_directory import read_local_bytes
+from app.services.tooling.workspace import sqlite_reports
 
 TOOLS = {
+    **{k:v[0] for k,v in sqlite_reports.SQL.items()},
     "database.storage": "查看 SQLite 数据库页大小、总页数和可复用的空闲整页空间。",
     "database.quick_check": "快速检查 SQLite 副本完整性，只返回是否通过，不检查外键一致性。",
     "database.count": "统计 SQLite 普通表的总行数，不返回记录内容。",
@@ -31,6 +33,8 @@ _FIELD = {"type": "string", "minLength": 1, "maxLength": 128}
 
 
 def schema(name: str) -> dict:
+    if name in sqlite_reports.SQL:
+        return sqlite_reports.schema(name)
     props: dict[str, Any] = {"path": {"type": "string", "minLength": 1, "maxLength": 1024}}
     if name not in {"database.tables", "database.storage", "database.quick_check"}:
         props["table"] = _FIELD
@@ -92,6 +96,8 @@ def _value(value: Any) -> Any:
 
 
 def _inspect(conn: sqlite3.Connection, name: str, args: dict) -> dict:
+    if name in sqlite_reports.SQL:
+        return sqlite_reports.report(conn,name,args,_quote,_value)
     if name == "database.quick_check":
         return {"ok": conn.execute("PRAGMA main.quick_check(1)").fetchone() == ("ok",)}
     if name == "database.storage":

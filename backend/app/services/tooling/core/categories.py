@@ -20,7 +20,7 @@ _PREFIXES = {
     "automation": ("cronjob.",),
     "skills": ("skill.",),
     "web": ("web_", "http."),
-    "execution": ("shell.", "code."),
+    "execution": ("shell.", "code.", "api.", "desktop."),
 }
 
 
