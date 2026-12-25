@@ -16,6 +16,12 @@
 | shell.rust.test | cargo test --offline |
 | shell.rust.clippy | cargo clippy --offline |
 | shell.rust.fmt_check | cargo fmt --all -- --check |
+| shell.python.deps_check | python -m pip --disable-pip-version-check check（检查当前 Python 环境已安装依赖的兼容性） |
+| shell.python.fmt_check | python -m ruff format --check .（检查 Python 格式，需要预装 Ruff） |
+| shell.python.collect | python -m pytest --collect-only -q（收集 pytest 用例，可能执行导入和插件代码） |
+| shell.rust.tree | cargo tree --offline（离线查看 Rust 依赖树） |
+| shell.rust.doc | cargo doc --offline --no-deps（离线生成 Rust 项目文档） |
+| shell.rust.doctest | cargo test --offline --doc（离线运行 Rust 文档示例测试） |
 
 Python 优先选择项目 .venv，回退到系统解释器。项目根目录应有 pyproject.toml、setup.py、setup.cfg 或 requirements.txt。Python 的可选工具和构建依赖需预先安装。Rust 需要 Cargo.toml 和本机工具链，离线构建仍可能运行 build.rs、过程宏及测试代码。
 

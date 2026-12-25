@@ -10,6 +10,9 @@ from app.core.errors import AppError, ErrorCode
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 PYTHON = {
+    "shell.python.deps_check": "-m pip --disable-pip-version-check check",
+    "shell.python.fmt_check": "-m ruff format --check .",
+    "shell.python.collect": "-m pytest --collect-only -q",
     "shell.python.test": "-m unittest discover",
     "shell.python.pytest": "-m pytest -q",
     "shell.python.build": "-m pip wheel --no-deps --no-index --no-build-isolation --wheel-dir dist .",
@@ -17,6 +20,9 @@ PYTHON = {
     "shell.python.typecheck": "-m mypy .",
 }
 RUST = {
+    "shell.rust.tree": "cargo tree --offline",
+    "shell.rust.doc": "cargo doc --offline --no-deps",
+    "shell.rust.doctest": "cargo test --offline --doc",
     "shell.rust.check": "cargo check --offline",
     "shell.rust.build": "cargo build --offline",
     "shell.rust.test": "cargo test --offline",
@@ -24,6 +30,12 @@ RUST = {
     "shell.rust.fmt_check": "cargo fmt --all -- --check",
 }
 TOOLS = {
+    "shell.python.deps_check": "本机审批后检查当前 Python 环境已安装依赖的兼容性。",
+    "shell.python.fmt_check": "本机审批后检查 Python 格式，需要预装 Ruff。",
+    "shell.python.collect": "本机审批后收集 pytest 用例，可能执行导入和插件代码。",
+    "shell.rust.tree": "本机审批后离线查看 Rust 依赖树。",
+    "shell.rust.doc": "本机审批后离线生成 Rust 项目文档。",
+    "shell.rust.doctest": "本机审批后离线运行 Rust 文档示例测试。",
     "shell.python.test": "本机审批后运行 Python unittest 自动发现测试。",
     "shell.python.pytest": "本机审批后运行 Python pytest 测试，需要预装 pytest。",
     "shell.python.build": "本机审批后离线构建 Python wheel 到 dist，需预装构建依赖。",

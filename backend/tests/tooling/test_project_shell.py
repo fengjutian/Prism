@@ -110,7 +110,17 @@ def approve(client, request):
 
 def test_detection_and_policy(client, agent, project):
     tools = invoke(client, agent, "capabilities")["result"]["tools"]
-    assert len(tools) == 34 and not tools["shell.build"]["allowed"]
+    assert len(tools) == 40 and not tools["shell.build"]["allowed"]
+    for name in (
+        "shell.python.deps_check",
+        "shell.python.fmt_check",
+        "shell.python.collect",
+        "shell.rust.tree",
+        "shell.rust.doc",
+        "shell.rust.doctest",
+    ):
+        assert not tools[name]["allowed"]
+        assert not invoke(client, agent, name.removeprefix("shell."), command="whoami")["allowed"]
     assert invoke(client, agent, "project.detect")["result"]["manager"] == "npm"
     assert invoke(client, agent, "scripts")["result"]["scripts"]["build"] == "node build.js"
     assert "os" in invoke(client, agent, "environment")["result"]

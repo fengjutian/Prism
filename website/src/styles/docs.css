@@ -565,3 +565,40 @@ html[data-theme="light"] .docs-steps div span {
   color: #4f665b;
 }
 
+.docs-body section[id] {
+  scroll-margin-top: 96px;
+}
+
+.docs-body h2[id],
+.docs-body h3[id] {
+  scroll-margin-top: 96px;
+}
+
+.docs-body h2 .heading-anchor,
+.docs-body h3 .heading-anchor {
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 400;
+  opacity: 0;
+  text-decoration: none;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.docs-body h2:hover .heading-anchor,
+.docs-body h3:hover .heading-anchor,
+.docs-body .heading-anchor:focus-visible,
+.docs-body .heading-anchor[data-copied="true"] {
+  opacity: 1;
+}
+
+.docs-body .heading-anchor[data-copied="true"] {
+  color: var(--green2);
+}
+
+@media (hover: none) {
+  .docs-body h2 .heading-anchor,
+  .docs-body h3 .heading-anchor {
+    opacity: 0.5;
+  }
+}
+

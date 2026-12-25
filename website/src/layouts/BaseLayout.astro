@@ -65,5 +65,60 @@ const jsonLd = {
     <noscript><style>.section-heading,.arch-copy,.arch-diagram,.security-panel,.start-grid{opacity:1!important;transform:none!important}</style></noscript>
     <title>{title}</title>
   </head>
-  <body><slot /></body>
+  <body>
+    <slot />
+    <script is:inline>
+      (() => {
+        const body = document.querySelector('.docs-body');
+        if (!body) return;
+        const en = document.documentElement.lang === 'en';
+        const used = new Set([...document.querySelectorAll('[id]')].map((node) => node.id));
+        const slugify = (text) =>
+          text
+            .trim()
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, '-')
+            .replace(/^-+|-+$/g, '');
+        body.querySelectorAll('h2, h3').forEach((heading) => {
+          if (heading.querySelector('.heading-anchor')) return;
+          const section = heading.closest('section[id]');
+          let id = heading.id;
+          if (!id && heading.tagName === 'H2' && section) id = section.id;
+          if (!id) {
+            const base = slugify(heading.textContent || '');
+            if (!base) return;
+            id = base;
+            let index = 2;
+            while (used.has(id)) id = `${base}-${index++}`;
+            heading.id = id;
+            used.add(id);
+          }
+          const anchor = document.createElement('a');
+          anchor.className = 'heading-anchor';
+          anchor.href = `#${id}`;
+          anchor.setAttribute('aria-label', en ? 'Copy link to this section' : '复制本节链接');
+          anchor.title = en ? 'Copy link' : '复制链接';
+          anchor.textContent = '#';
+          anchor.addEventListener('click', async (event) => {
+            event.preventDefault();
+            const url = new URL(window.location.href);
+            url.hash = id;
+            window.history.replaceState(null, '', url.href);
+            try {
+              await navigator.clipboard.writeText(url.href);
+              anchor.textContent = '✓';
+              anchor.dataset.copied = 'true';
+              window.setTimeout(() => {
+                anchor.textContent = '#';
+                delete anchor.dataset.copied;
+              }, 1400);
+            } catch {
+              window.location.hash = id;
+            }
+          });
+          heading.append(anchor);
+        });
+      })();
+    </script>
+  </body>
 </html>
