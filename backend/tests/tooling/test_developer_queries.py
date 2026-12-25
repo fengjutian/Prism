@@ -13,7 +13,7 @@ from importlib.util import find_spec
 from types import SimpleNamespace
 
 import pytest
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 from PIL import Image
 from sqlalchemy import select
 
@@ -575,6 +575,25 @@ def test_advanced_gateway(client, agent, root):
     assert not invoke(client, agent, "diagram.flow", steps=steps)["allowed"]
 
 
+def test_insight_tools_gateway(client, agent, root):
+    (root / "sample.csv").write_text("key,val\nx,1\nx,2\n", encoding="utf-8")
+    (root / "image.bin").write_bytes(b"\x89PNG\r\n\x1a\n")
+    book = Workbook()
+    book.active.merge_cells("A1:B1")
+    book.save(root / "book.xlsx")
+    allow(client, agent, ["data.missing", "file.detect_type", "excel.merged_ranges"])
+    assert invoke(client, agent, "data.missing", path="sample.csv")["result"] == {"key": 0, "val": 0}
+    assert invoke(client, agent, "file.detect_type", path="image.bin")["result"] == {"type": "png"}
+    merged = invoke(client, agent, "excel.merged_ranges", path="book.xlsx")["result"]
+    assert merged[0]["range"] == "A1:B1"
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    allow(client, agent, ["text.normalize"])
+    normalized = invoke(client, agent, "text.normalize", path="sample.csv")["result"]
+    assert normalized["artifact_id"]
+
+
 def test_local_document_copies(root, agent):
     grant = local_directory_grant_key(agent["id"])
     done = set()
@@ -642,6 +661,7 @@ def test_local_document_copies(root, agent):
         and n not in local_catalog.developer_catalog.LOCAL
         and n not in local_catalog.api_examples.TOOLS
         and n not in local_catalog.quality_catalog.TOOLS
+        and n not in local_catalog.EXTENSIONS
         and not n.startswith(("video.", "zip.", "tar.", "gzip."))
     }
 

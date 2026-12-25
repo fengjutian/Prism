@@ -48,7 +48,7 @@ print(tools.execute("file.checksum", {"path": "doc"}, read_bytes=files.__getitem
 
 ## 0.3.0 新增能力
 
-新增 44 项仅在独立 SDK、CLI 和显式授权的 MCP 中提供的操作，不自动改变后端工具清单或 Agent 授权。用 --kit 加分组名列出参数。
+新增 44 项独立操作，后端启动时会注册它们并归入各命名空间的 Insights 工具包，但不会自动授予任何 Agent 调用权限。用 --kit 加分组名列出参数。
 
 ```powershell
 prism-tools --doctor
