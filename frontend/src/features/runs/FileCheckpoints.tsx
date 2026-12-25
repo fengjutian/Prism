@@ -2,7 +2,7 @@ import {Disclosure, DisclosureSummary} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {confirmDialog, Button} from "@prism/ui";
+import {confirmDialog, Button, Spin} from "@prism/ui";
 
 type Preview = {
   can_rewind: boolean;
@@ -14,17 +14,22 @@ export function FileCheckpoints({runId, status}: {runId: string; status: string}
   const {t} = usePreferences();
   const [preview, setPreview] = useState<Preview>();
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const path = `/runs/${runId}/file-checkpoints`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: status 变化（运行推进/结束）时需重新拉取
   useEffect(() => {
     let active = true;
+    setLoading(true);
     request<Preview>(path)
       .then((value) => {
         if (active) setPreview(value);
       })
       .catch((error) => {
         if (active) setError(String(error));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -47,6 +52,16 @@ export function FileCheckpoints({runId, status}: {runId: string; status: string}
       setBusy(false);
     }
   }
+  if (loading) {
+    return (
+      <section>
+        <h3>{t("文件检查点")}</h3>
+        <p role="status" className="muted">
+          <Spin size="small" /> {t("加载中…")}
+        </p>
+      </section>
+    );
+  }
   if (!preview?.files.length && !error) return null;
   return (
     <section>
@@ -63,7 +78,7 @@ export function FileCheckpoints({runId, status}: {runId: string; status: string}
       ))}
       {preview?.reason && <p>{preview.reason}</p>}
       {preview && (
-        <Button disabled={!preview.can_rewind || busy} onClick={() => void rewind()}>
+        <Button disabled={!preview.can_rewind || busy} loading={busy} onClick={() => void rewind()}>
           {t("回退文件")}
         </Button>
       )}

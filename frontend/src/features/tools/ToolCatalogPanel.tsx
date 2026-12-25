@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
 import {api, ApiError, type ToolCatalog} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {confirmDialog, Alert, Button, Card, FormItem, Input, Select, Inline} from "@prism/ui";
+import {confirmDialog, Alert, Button, Card, FormItem, Input, Select, Inline, Spin} from "@prism/ui";
 import type {Agent} from "../../types";
 
 export function ToolCatalogPanel({
@@ -15,11 +15,14 @@ export function ToolCatalogPanel({
 }) {
   const {t} = usePreferences();
   const [items, setItems] = useState<ToolCatalog[] | null>(null);
+  /** 后端关闭 tool_catalog_enabled 时整组接口返回 404：此时整个面板不渲染，避免永久停在「加载中」。 */
+  const [unavailable, setUnavailable] = useState(false);
   const [catalogId, setCatalogId] = useState("");
   const [agentId, setAgentId] = useState("");
   const [name, setName] = useState("");
   const [tools, setTools] = useState("");
   const [busy, setBusy] = useState(false);
+  const [acting, setActing] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const selected = items?.find((item) => item.id === catalogId);
@@ -32,9 +35,12 @@ export function ToolCatalogPanel({
         if (active) setItems(catalogs);
       },
       (reason) => {
-        if (active && !(reason instanceof ApiError && reason.status === 404)) {
-          setError(reason instanceof Error ? reason.message : String(reason));
+        if (!active) return;
+        if (reason instanceof ApiError && reason.status === 404) {
+          setUnavailable(true);
+          return;
         }
+        setError(reason instanceof Error ? reason.message : String(reason));
       },
     );
     return () => {
@@ -42,8 +48,9 @@ export function ToolCatalogPanel({
     };
   }, []);
 
-  async function run(action: () => Promise<void>) {
+  async function run(key: string, action: () => Promise<void>) {
     setBusy(true);
+    setActing(key);
     setError("");
     setNotice("");
     try {
@@ -52,10 +59,22 @@ export function ToolCatalogPanel({
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setBusy(false);
+      setActing("");
     }
   }
 
-  if (!items) return error ? <Alert type="error" message={error} /> : null;
+  if (unavailable) return null;
+  if (!items) {
+    return error ? (
+      <Alert type="error" message={error} />
+    ) : (
+      <Card size="small" title={t("工具目录")}>
+        <p role="status" className="muted">
+          <Spin size="small" /> {t("加载中…")}
+        </p>
+      </Card>
+    );
+  }
   return (
     <Card size="small" title={t("工具目录")}>
       <Inline direction="vertical">
@@ -86,6 +105,7 @@ export function ToolCatalogPanel({
             </FormItem>
             <Button
               disabled={!agent || busy}
+              loading={acting === "apply"}
               onClick={async () => {
                 if (
                   !agent ||
@@ -96,7 +116,7 @@ export function ToolCatalogPanel({
                   }))
                 )
                   return;
-                void run(async () => {
+                void run("apply", async () => {
                   await api.applyToolCatalog(selected.id, agent.id);
                   setNotice(t("工具目录已应用"));
                 });
@@ -110,10 +130,11 @@ export function ToolCatalogPanel({
           <Button
             danger
             disabled={busy}
+            loading={acting === "delete"}
             onClick={async () => {
               if (!(await confirmDialog({title: t("删除工具目录 {0}？", selected.name), danger: true})))
                 return;
-              void run(async () => {
+              void run("delete", async () => {
                 await api.deleteToolCatalog(selected.id);
                 setItems((current) => current?.filter(({id}) => id !== selected.id) ?? []);
                 setCatalogId("");
@@ -128,7 +149,7 @@ export function ToolCatalogPanel({
             onSubmit={(event) => {
               event.preventDefault();
               if (!name.trim() || busy) return;
-              void run(async () => {
+              void run("create", async () => {
                 const created = await api.createToolCatalog({
                   name: name.trim(),
                   tool_names: [
@@ -153,7 +174,7 @@ export function ToolCatalogPanel({
             <FormItem label={t("已注册的工具名称（每行一个）")}>
               <Input.TextArea value={tools} rows={3} onChange={(event) => setTools(event.target.value)} />
             </FormItem>
-            <Button htmlType="submit" disabled={!name.trim() || busy}>
+            <Button htmlType="submit" disabled={!name.trim() || busy} loading={acting === "create"}>
               {t("新建目录")}
             </Button>
           </form>

@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
+import {Spin} from "@prism/ui";
 import {api} from "../../api";
 import type {MemoryEpisode, MemoryJournalEntry} from "../../types";
 import {time} from "../../shared/format";
@@ -10,6 +11,7 @@ export function MemoryLayers({agentId}: {agentId: string}) {
   const [episodes, setEpisodes] = useState<MemoryEpisode[]>([]);
   const [journal, setJournal] = useState<MemoryJournalEntry[]>([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const reload = useCallback(async (id: string) => {
     try {
@@ -26,13 +28,29 @@ export function MemoryLayers({agentId}: {agentId: string}) {
     if (!agentId) {
       setEpisodes([]);
       setJournal([]);
+      setLoading(false);
       return;
     }
-    void reload(agentId);
+    let active = true;
+    setLoading(true);
+    void reload(agentId).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [agentId, reload]);
 
   if (!agentId) {
     return <p className="muted">{t("先在上方选一个 Agent，再看它的情景与日志。")}</p>;
+  }
+
+  if (loading) {
+    return (
+      <p role="status" className="muted">
+        <Spin size="small" /> {t("加载中…")}
+      </p>
+    );
   }
 
   return (

@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {getApiBase} from "../../client/config";
 import {usePreferences} from "../../preferences/Preferences";
-import {Button, Card, Checkbox, FormItem, Input} from "@prism/ui";
+import {Button, Card, Checkbox, FormItem, Input, Spin} from "@prism/ui";
 
 type Publication = {enabled: boolean};
 type TestReply = {assistant_message?: {content: string}; approval_id?: string};
@@ -10,6 +10,7 @@ type TestReply = {assistant_message?: {content: string}; approval_id?: string};
 export function AgentMcpSettings({agentId}: {agentId: string}) {
   const {t} = usePreferences();
   const [publication, setPublication] = useState<Publication>();
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState("");
@@ -24,6 +25,9 @@ export function AgentMcpSettings({agentId}: {agentId: string}) {
       })
       .catch((error) => {
         if (active) setError(String(error));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -51,6 +55,11 @@ export function AgentMcpSettings({agentId}: {agentId: string}) {
   }
   return (
     <Card title="MCP" size="small">
+      {loading && (
+        <p role="status" className="muted">
+          <Spin size="small" /> {t("加载中…")}
+        </p>
+      )}
       <Checkbox
         checked={publication?.enabled ?? false}
         disabled={!publication || busy}
@@ -89,7 +98,7 @@ export function AgentMcpSettings({agentId}: {agentId: string}) {
           <FormItem label={t("测试提示词")}>
             <Input value={prompt} onChange={(event) => setPrompt(event.target.value)} />
           </FormItem>
-          <Button disabled={busy || !prompt.trim()} onClick={() => void submit()}>
+          <Button disabled={busy || !prompt.trim()} loading={busy} onClick={() => void submit()}>
             {t("测试调用（Ask 模式）")}
           </Button>
         </>

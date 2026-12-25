@@ -2769,6 +2769,8 @@ export const english = new Map<string, string>([
   ["批准并执行", "Approve and run"],
   ["拒绝", "Reject"],
   ["加载中…", "Loading…"],
+  ["正在加载…", "Loading…"],
+  ["读取用量…", "Loading usage…"],
   ["没有待审批的调用。", "No pending tool calls."],
   ["当前环境不支持剪贴板", "Clipboard access is unavailable"],
   ["筛选", "Filters"],

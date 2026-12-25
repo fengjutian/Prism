@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {CopyButton, Button, Checkbox, Input, Text} from "@prism/ui";
+import {CopyButton, Button, Checkbox, Input, Text, Spin} from "@prism/ui";
 import {api} from "../../api";
 import type {MemoryToken} from "../../types";
 import {time} from "../../shared/format";
@@ -13,6 +13,8 @@ export function MemoryMcpAccess() {
   const [readOnly, setReadOnly] = useState(true);
   const [created, setCreated] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  const [acting, setActing] = useState("");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const endpoint = `${window.location.origin}/api/v1/mcp/memory`;
@@ -33,12 +35,13 @@ export function MemoryMcpAccess() {
   }, []);
 
   useEffect(() => {
-    void reload();
+    void reload().finally(() => setLoading(false));
   }, [reload]);
 
   async function create() {
     if (busy || !label.trim()) return;
     setBusy(true);
+    setActing("create");
     try {
       const createdToken = await api.createMemoryToken({label: label.trim(), read_only: readOnly});
       setCreated(createdToken.token);
@@ -47,12 +50,14 @@ export function MemoryMcpAccess() {
       setError(String(err));
     } finally {
       setBusy(false);
+      setActing("");
     }
   }
 
   async function revoke(id: string) {
     if (busy) return;
     setBusy(true);
+    setActing(`revoke:${id}`);
     try {
       await api.revokeMemoryToken(id);
       await reload();
@@ -60,6 +65,7 @@ export function MemoryMcpAccess() {
       setError(String(err));
     } finally {
       setBusy(false);
+      setActing("");
     }
   }
 
@@ -84,7 +90,12 @@ export function MemoryMcpAccess() {
         <Checkbox checked={readOnly} onChange={() => setReadOnly((value) => !value)}>
           {t("只读")}
         </Checkbox>
-        <Button size="small" disabled={busy || !label.trim()} onClick={() => void create()}>
+        <Button
+          size="small"
+          disabled={busy || !label.trim()}
+          loading={acting === "create"}
+          onClick={() => void create()}
+        >
           {t("创建令牌")}
         </Button>
       </div>
@@ -95,24 +106,36 @@ export function MemoryMcpAccess() {
           <CopyButton value={created} label={t("复制令牌")} size="small" />
         </div>
       )}
-      {tokens.map((token) => (
-        <article key={token.id} className="memory-candidate">
-          <div className="memory-candidate-head">
-            <strong>
-              {token.label} · {token.prefix}…
-            </strong>
-            <span className="muted">
-              {token.read_only ? t("只读") : t("读写")} · {time(token.created_at, language)}
-              {token.revoked_at ? ` · ${t("已吊销")}` : ""}
-            </span>
-          </div>
-          {!token.revoked_at && (
-            <Button size="small" danger disabled={busy} onClick={() => void revoke(token.id)}>
-              {t("吊销")}
-            </Button>
-          )}
-        </article>
-      ))}
+      {loading ? (
+        <p role="status" className="muted">
+          <Spin size="small" /> {t("加载中…")}
+        </p>
+      ) : (
+        tokens.map((token) => (
+          <article key={token.id} className="memory-candidate">
+            <div className="memory-candidate-head">
+              <strong>
+                {token.label} · {token.prefix}…
+              </strong>
+              <span className="muted">
+                {token.read_only ? t("只读") : t("读写")} · {time(token.created_at, language)}
+                {token.revoked_at ? ` · ${t("已吊销")}` : ""}
+              </span>
+            </div>
+            {!token.revoked_at && (
+              <Button
+                size="small"
+                danger
+                disabled={busy}
+                loading={acting === `revoke:${token.id}`}
+                onClick={() => void revoke(token.id)}
+              >
+                {t("吊销")}
+              </Button>
+            )}
+          </article>
+        ))
+      )}
     </div>
   );
 }

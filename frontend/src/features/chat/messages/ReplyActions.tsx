@@ -25,17 +25,20 @@ export function ReplyActions({
   const {t} = usePreferences();
   const downloadWord = useWordDownload();
   const [working, setWorking] = useState(false);
+  const [pending, setPending] = useState("");
   const [bases, setBases] = useState<KnowledgeBase[] | null>(null);
   const [baseId, setBaseId] = useState("");
 
-  async function perform(action: () => Promise<void>) {
+  async function perform(key: string, action: () => Promise<void>) {
     setWorking(true);
+    setPending(key);
     try {
       await action();
     } catch (error) {
       useUi.getState().setError(error instanceof Error ? error.message : t("操作失败"));
     } finally {
       setWorking(false);
+      setPending("");
     }
   }
 
@@ -46,8 +49,9 @@ export function ReplyActions({
         size="small"
         icon={<Download size={14} />}
         disabled={working || !content.trim()}
+        loading={pending === "download"}
         onClick={() =>
-          void perform(async () => {
+          void perform("download", async () => {
             await downloadWord(conversationId, id);
           })
         }
@@ -80,8 +84,9 @@ export function ReplyActions({
         size="small"
         icon={<BookPlus size={14} />}
         disabled={working || !content.trim()}
+        loading={pending === "knowledge"}
         onClick={() =>
-          void perform(async () => {
+          void perform("knowledge", async () => {
             const result = await api.knowledgeBases();
             setBaseId("");
             setBases(result.items);
@@ -93,7 +98,7 @@ export function ReplyActions({
       <Popconfirm
         title={t("永久删除这条助手回复？")}
         onConfirm={() =>
-          perform(async () => {
+          perform("delete", async () => {
             const state = useChat.getState();
             if (state.busy || state.conversation?.id !== conversationId) return;
             await api.deleteAssistantMessage(conversationId, id);
@@ -106,7 +111,14 @@ export function ReplyActions({
           })
         }
       >
-        <Button type="text" size="small" danger icon={<Trash2 size={14} />} disabled={busy || working}>
+        <Button
+          type="text"
+          size="small"
+          danger
+          icon={<Trash2 size={14} />}
+          disabled={busy || working}
+          loading={pending === "delete"}
+        >
           {t("删除")}
         </Button>
       </Popconfirm>
@@ -144,8 +156,9 @@ export function ReplyActions({
             <Button
               variant="primary"
               disabled={!baseId || working}
+              loading={pending === "save"}
               onClick={() =>
-                void perform(async () => {
+                void perform("save", async () => {
                   await api.uploadKnowledgeDocument(
                     baseId,
                     new File([content], `reply-${id}.md`, {type: "text/markdown"}),

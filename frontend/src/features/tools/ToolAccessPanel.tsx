@@ -89,6 +89,7 @@ export function ToolAccessPanel({
   const {t} = usePreferences();
   const {message} = App.useApp();
   const [agentQuery, setAgentQuery] = useState<string>();
+  const [applyEffect, setApplyEffect] = useState<"allow" | "deny" | "">("");
   const options = agents.map((agent) => ({
     id: agent.id,
     value: agents.some((other) => other.id !== agent.id && other.name === agent.name)
@@ -247,6 +248,7 @@ export function ToolAccessPanel({
     if (busy || !agentId || !activeName || !writable || !rows.length) return;
     const names = rows.map((row) => row.name);
     setBusy(true);
+    setApplyEffect(effect);
     report([]);
     try {
       await api.changeToolAccess(agentId, names, effect);
@@ -274,6 +276,7 @@ export function ToolAccessPanel({
       message.error(error instanceof Error ? error.message : t("授权规则保存失败"));
     } finally {
       setBusy(false);
+      setApplyEffect("");
     }
   }
   const columns: TableColumnsType<AgentTool> = [
@@ -562,6 +565,7 @@ export function ToolAccessPanel({
               <Button
                 size="small"
                 disabled={busy || !allow.length}
+                loading={applyEffect === "allow"}
                 onClick={() => void apply(allow, "allow")}
               >
                 {t("批量允许")} ({allow.length})
@@ -570,6 +574,7 @@ export function ToolAccessPanel({
                 size="small"
                 danger
                 disabled={busy || !deny.length}
+                loading={applyEffect === "deny"}
                 onClick={() => void apply(deny, "deny")}
               >
                 {t("批量拒绝")} ({deny.length})

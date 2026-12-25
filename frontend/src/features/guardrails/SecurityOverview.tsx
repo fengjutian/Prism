@@ -1,4 +1,4 @@
-import {Alert, Button, Card, Empty, Inline, Select, Tag, Text} from "@prism/ui";
+import {Alert, Button, Card, Empty, Inline, Select, Tag, Spin, Text} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {request} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
@@ -74,7 +74,9 @@ export function SecurityOverview({
       {failed ? (
         <Alert type="error" showIcon message={t("安全统计加载失败，请刷新重试。")} />
       ) : !stats ? (
-        <Text type="secondary">{t("正在加载安全统计…")}</Text>
+        <p role="status" className="muted">
+          <Spin size="small" /> {t("正在加载安全统计…")}
+        </p>
       ) : (
         <>
           <div className="security-metrics">

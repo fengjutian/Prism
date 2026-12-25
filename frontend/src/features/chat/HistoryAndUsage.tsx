@@ -1,6 +1,7 @@
-import {Button, Drawer, Popconfirm} from "@prism/ui";
+import {Button, Drawer, Popconfirm, Spin} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
 import type {ContextBreakdown} from "../../types";
 
 type Files = {name: string; text: string}[];
@@ -13,6 +14,7 @@ export function CanvasHistory({
   restore: (files: Files) => void;
   disabled: boolean;
 }) {
+  const {t} = usePreferences();
   const [open, toggle] = useState(false);
   const [versions, list] = useState<number[]>([]);
   const [revision, choose] = useState<number>();
@@ -81,7 +83,9 @@ export function CanvasHistory({
         </div>
         {error ||
           (!files ? (
-            "正在加载…"
+            <p role="status">
+              <Spin size="small" /> {t("正在加载…")}
+            </p>
           ) : (
             <>
               <Popconfirm
@@ -119,6 +123,7 @@ export function CanvasHistory({
 }
 
 export function ContextUsage({runId}: {runId: string}) {
+  const {t} = usePreferences();
   const [data, set] = useState<Partial<ContextBreakdown> | null>();
   useEffect(() => {
     let valid = true;
@@ -151,7 +156,17 @@ export function ContextUsage({runId}: {runId: string}) {
   const used = tokens ? data?.used_tokens : data?.used_chars;
   const total = tokens ? data?.budget_tokens : data?.budget_chars;
   if (!total || typeof used !== "number")
-    return <small>{data === undefined ? "读取用量…" : "暂无上下文预算数据"}</small>;
+    return (
+      <small role="status">
+        {data === undefined ? (
+          <>
+            <Spin size="small" /> {t("读取用量…")}
+          </>
+        ) : (
+          "暂无上下文预算数据"
+        )}
+      </small>
+    );
   return (
     <div>
       <strong>最近请求 · 消息预算 {Math.round((100 * used) / total)}%</strong>

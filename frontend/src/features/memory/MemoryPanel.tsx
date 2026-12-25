@@ -219,7 +219,7 @@ export function MemoryPanel({
             <Button disabled={busy} onClick={() => setDialog(null)}>
               {t("取消")}
             </Button>
-            <Button type="submit" variant="primary" disabled={busy || !content.trim()}>
+            <Button type="submit" variant="primary" disabled={busy || !content.trim()} loading={busy}>
               <Save className="workspace-tab-icon" aria-hidden="true" />
               {t("保存记忆")}
             </Button>

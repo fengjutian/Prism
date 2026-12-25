@@ -1,4 +1,4 @@
-import {Button, Card, Input, Select, Tag} from "@prism/ui";
+import {Button, Card, Input, Select, Spin, Tag} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {request} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
@@ -50,8 +50,10 @@ function Triage({item, onError, reload}: {item: Incident; reload: () => void; on
   const en = usePreferences().language === "en";
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pending, setPending] = useState("");
   async function change(status: string) {
     setSaving(true);
+    setPending(status);
     try {
       await request(`/grounding/incidents/${encodeURIComponent(item.run_id)}`, {
         method: "POST",
@@ -62,6 +64,7 @@ function Triage({item, onError, reload}: {item: Incident; reload: () => void; on
       onError(e);
     } finally {
       setSaving(false);
+      setPending("");
     }
   }
   const actions =
@@ -93,6 +96,7 @@ function Triage({item, onError, reload}: {item: Incident; reload: () => void; on
             key={status}
             size="small"
             disabled={saving || !note.trim()}
+            loading={saving && pending === status}
             onClick={() => void change(status)}
           >
             {labels[status]}
@@ -170,7 +174,9 @@ export function GroundingConsole({agents, onError, mode, active = true}: Props) 
           {en ? "Next" : "下一页"}
         </Button>
         {!rows ? (
-          <span className="muted">{en ? "Loading…" : "加载中…"}</span>
+          <span role="status" className="muted">
+            <Spin size="small" /> {en ? "Loading…" : "加载中…"}
+          </span>
         ) : !rows.length ? (
           <span className="muted">{en ? "No records" : "暂无记录"}</span>
         ) : null}

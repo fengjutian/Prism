@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useState} from "react";
-import {Tabs, Input, Select, Button, Card, Empty, List, Modal, Inline, Tag, Text} from "@prism/ui";
+import {Tabs, Input, Select, Button, Card, Empty, List, Modal, Inline, Tag, Text, Spin} from "@prism/ui";
 import {ArtifactImage} from "@shared/app/ArtifactImage";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {api, request} from "../../api";
@@ -301,7 +301,12 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
       <Text type="secondary">
         {t("仅显示本进程最近保留的最多 50 个已断开会话，每个会话最多展示 30 条动作。服务重启后清空。")}
       </Text>
-      {!info?.history.length && <Empty description={t("暂无已断开的会话")} />}
+      {loading && !info && (
+        <p role="status" className="muted">
+          <Spin size="small" /> {t("正在加载浏览器环境")}
+        </p>
+      )}
+      {!loading && !info?.history.length && <Empty description={t("暂无已断开的会话")} />}
       {info?.history.map((row) => {
         const id = row.last_screenshot?.artifact_id;
         return (

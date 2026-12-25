@@ -1,4 +1,4 @@
-import {Alert, Button, Card, FormItem, Inline, Input, Select, Text} from "@prism/ui";
+import {Alert, Button, Card, FormItem, Inline, Input, Select, Spin, Text} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {request} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
@@ -24,15 +24,23 @@ function ScopePicker({
   const {t} = usePreferences();
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<Page<Choice>>();
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let current = true;
     setPage(undefined);
+    setLoading(true);
     void request<Page<Choice>>(`${path}?offset=${offset}&limit=50`).then(
       (result) => {
-        if (current) setPage(result);
+        if (current) {
+          setPage(result);
+          setLoading(false);
+        }
       },
       (error) => {
-        if (current) onError(error);
+        if (current) {
+          setLoading(false);
+          onError(error);
+        }
       },
     );
     return () => {
@@ -51,6 +59,11 @@ function ScopePicker({
           label: `${item.name || item.title || label} · ${item.id.slice(-8)}`,
         }))}
       />
+      {loading && (
+        <p role="status" className="muted">
+          <Spin size="small" /> {t("加载中…")}
+        </p>
+      )}
       {page && page.total === 0 && <Text type="secondary">{t("暂无可选项")}</Text>}
       {page && page.total > page.limit && (
         <Inline>
@@ -85,6 +98,7 @@ export function ScopeEditor({id, canEdit, onError}: Props & {id: string}) {
   const path = `/conversations/${encodeURIComponent(id)}/controls`;
   const [initial, setInitial] = useState<string>();
   const [draft, setDraft] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -96,9 +110,13 @@ export function ScopeEditor({id, canEdit, onError}: Props & {id: string}) {
         const text = JSON.stringify(data.task_scope ?? null, null, 2);
         setInitial(text);
         setDraft(text);
+        setLoading(false);
       },
       (err) => {
-        if (current) onError(err);
+        if (current) {
+          setLoading(false);
+          onError(err);
+        }
       },
     );
     return () => {
@@ -149,6 +167,11 @@ export function ScopeEditor({id, canEdit, onError}: Props & {id: string}) {
   return (
     <>
       <FormItem label={t("允许的工具与固定参数")}>
+        {loading && (
+          <p role="status" className="muted">
+            <Spin size="small" /> {t("加载中…")}
+          </p>
+        )}
         <Input.TextArea
           rows={7}
           value={draft}

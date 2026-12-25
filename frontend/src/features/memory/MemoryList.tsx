@@ -2,7 +2,7 @@ import {UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {ArrowLeftRight, Plus, Search, Trash2} from "lucide-react";
 import {Button, Modal, Input, BasicTable} from "@prism/ui";
-import {Tooltip, Descriptions, Drawer, Pagination} from "@prism/ui";
+import {Tooltip, Descriptions, Drawer, Pagination, Spin} from "@prism/ui";
 import {api} from "../../api";
 import type {Agent, Memory as MemoryRow, MemoryDetail} from "../../types";
 import {time} from "../../shared/format";
@@ -226,11 +226,15 @@ export function MemoryList({
             {!shown.length && (
               <tr>
                 <td colSpan={4}>
-                  {loading
-                    ? t("加载中…")
-                    : applied
-                      ? t("没有匹配「{0}」的记忆。", applied)
-                      : t("还没有记忆。点「记一条」把值得跨回合记住的事实写下来。")}
+                  {loading ? (
+                    <>
+                      <Spin size="small" /> {t("加载中…")}
+                    </>
+                  ) : applied ? (
+                    t("没有匹配「{0}」的记忆。", applied)
+                  ) : (
+                    t("还没有记忆。点「记一条」把值得跨回合记住的事实写下来。")
+                  )}
                 </td>
               </tr>
             )}

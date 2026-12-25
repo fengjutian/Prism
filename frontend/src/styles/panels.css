@@ -1528,28 +1528,28 @@ button.artifact-thumb:hover {
 .run-logs-heading {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 20px 24px 18px;
+  gap: 10px;
+  padding: 12px 24px;
   border-bottom: 1px solid var(--line);
 }
 .run-logs-heading-icon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--line));
-  border-radius: 12px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--primary) 9%, var(--surface));
   color: var(--primary);
 }
 .run-logs-heading h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.35;
 }
 .run-logs-heading p {
-  margin: 3px 0 0;
+  margin: 2px 0 0;
   color: var(--muted);
   font-size: 13px;
 }
@@ -2163,22 +2163,7 @@ button.artifact-thumb:hover {
   flex: 1 1 100%;
   min-width: 0;
 }
-.run-audit-tabs > .ui-tabs-nav {
-  min-height: 32px;
-  padding: 0;
-  margin-bottom: 10px;
-  background: transparent;
-  border-bottom: 1px solid var(--line);
-}
-.run-audit-tabs > .ui-tabs-nav .ui-tabs-tab {
-  margin-right: 20px;
-  padding: 6px 0;
-  font-size: 13px;
-}
-.run-audit-tabs > .ui-tabs-nav .ui-tabs-tab[data-active]::after {
-  bottom: 0;
-  height: 2px;
-}
+
 .run-audit-tabs > .ui-tabs-content > .ui-tabs-pane > .run-filters {
   display: flex;
   flex-wrap: wrap;

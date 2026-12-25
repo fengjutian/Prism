@@ -1,4 +1,4 @@
-import {Button, Tag} from "@prism/ui";
+import {Button, Spin, Tag} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -51,16 +51,12 @@ export function VerificationOverview({onError}: {onError: (error: unknown) => vo
             {en ? "Refresh" : "刷新"}
           </Button>
         </>
-      ) : (
-        <span className="muted">
-          {busy
-            ? en
-              ? "Loading…"
-              : "加载中…"
-            : en
-              ? "Verification overview unavailable"
-              : "核验概览暂不可用"}
+      ) : busy ? (
+        <span role="status" className="muted">
+          <Spin size="small" /> {en ? "Loading…" : "加载中…"}
         </span>
+      ) : (
+        <span className="muted">{en ? "Verification overview unavailable" : "核验概览暂不可用"}</span>
       )}
     </section>
   );

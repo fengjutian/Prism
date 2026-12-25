@@ -1,4 +1,4 @@
-import {Disclosure, DisclosureSummary} from "@prism/ui";
+import {Disclosure, DisclosureSummary, Spin} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -16,10 +16,12 @@ export function RunTimings({id}: {id: string}) {
   const [open, setOpen] = useState(false);
   const [reports, setReports] = useState<Report[]>([]);
   const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(false);
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    setStatus("加载中…");
+    setLoading(true);
+    setStatus("");
     setReports([]);
     void (async () => {
       const runs = await api.runs({conversation_id: id, limit: 2});
@@ -29,16 +31,26 @@ export function RunTimings({id}: {id: string}) {
       if (!controller.signal.aborted) {
         setReports(items);
         setStatus(items.length ? "" : "暂无运行记录");
+        setLoading(false);
       }
     })().catch(() => {
-      if (!controller.signal.aborted) setStatus("读取运行记录失败");
+      if (!controller.signal.aborted) {
+        setStatus("读取运行记录失败");
+        setLoading(false);
+      }
     });
     return () => controller.abort();
   }, [open, id]);
   return (
     <Disclosure onToggle={(e) => setOpen(e.currentTarget.open)}>
       <DisclosureSummary>{t("最近两次运行耗时")}</DisclosureSummary>
-      {status && <p>{t(status)}</p>}
+      {loading ? (
+        <p role="status">
+          <Spin size="small" /> {t("加载中…")}
+        </p>
+      ) : (
+        status && <p>{t(status)}</p>
+      )}
       <div style={{display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(185px,1fr))", gap: 12}}>
         {reports.map((r, i) => (
           <section key={r.run_id}>
