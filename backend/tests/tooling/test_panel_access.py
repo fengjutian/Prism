@@ -19,6 +19,11 @@ def test_center_metadata(client, agent, monkeypatch):
         if not page["items"] or len(items) >= page["total"]:
             break
     rows = {item["name"]: item for item in items}
+    for name, row in rows.items():
+        if row["execution_type"] == "builtin":
+            assert name in search._INTENTS
+        if name in metadata.HOST_TOOLS:
+            assert row["category"] == metadata.HOST_TOOLS[name][3]
     for name, (description, _, read_only) in quality_catalog.TOOLS.items():
         category, kit = (
             ("browser", "websiteReview") if name.startswith("site.") else ("automation", "workflowReview")

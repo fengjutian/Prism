@@ -79,6 +79,7 @@ export function ToolAccessPanel({
   agentId,
   onAgent,
   tools,
+  loading,
   writable,
   busy,
   setBusy,
@@ -348,49 +349,59 @@ export function ToolAccessPanel({
   return (
     <section className="access-panel">
       <aside className="tool-center-nav">
-        <b>{t("业务分类")}</b>
-        {Object.entries(categories).map(([key, label]) => {
-          const count = key === "all" ? tools.length : tools.filter((row) => categoryOf(row) === key).length;
-          if (!count && key !== "all") return null;
-          const active = !kit && category === key;
-          return (
-            <Button
-              key={key}
-              size="small"
-              type={active ? "primary" : "default"}
-              disabled={busy}
-              aria-pressed={active}
-              onClick={() => {
-                clear();
-                browse(key);
-              }}
-            >
-              {label}
-              <span>{count}</span>
-            </Button>
-          );
-        })}
-        <b>{t("工具包")}</b>
-        {(Object.keys(kits) as (keyof typeof kits)[]).map((key) => {
-          const count = tools.filter((row) => inKit(row, key)).length;
-          if (!count && kit !== key) return null;
-          return (
-            <Button
-              key={key}
-              size="small"
-              disabled={busy}
-              aria-pressed={kit === key}
-              type={kit === key ? "primary" : "default"}
-              onClick={() => {
-                clear();
-                if (kit !== key) setKit(key);
-              }}
-            >
-              {kits[key][0]}
-              <span>{count}</span>
-            </Button>
-          );
-        })}
+        {loading ? (
+          <div role="status" className="tool-center-nav-loading">
+            <Spin size="small" />
+            <span>{t("加载中…")}</span>
+          </div>
+        ) : (
+          <>
+            <b>{t("业务分类")}</b>
+            {Object.entries(categories).map(([key, label]) => {
+              const count =
+                key === "all" ? tools.length : tools.filter((row) => categoryOf(row) === key).length;
+              if (!count && key !== "all") return null;
+              const active = !kit && category === key;
+              return (
+                <Button
+                  key={key}
+                  size="small"
+                  type={active ? "primary" : "default"}
+                  disabled={busy}
+                  aria-pressed={active}
+                  onClick={() => {
+                    clear();
+                    browse(key);
+                  }}
+                >
+                  {label}
+                  <span>{count}</span>
+                </Button>
+              );
+            })}
+            <b>{t("工具包")}</b>
+            {(Object.keys(kits) as (keyof typeof kits)[]).map((key) => {
+              const count = tools.filter((row) => inKit(row, key)).length;
+              if (!count && kit !== key) return null;
+              return (
+                <Button
+                  key={key}
+                  size="small"
+                  disabled={busy}
+                  aria-pressed={kit === key}
+                  type={kit === key ? "primary" : "default"}
+                  onClick={() => {
+                    clear();
+                    if (kit !== key) setKit(key);
+                  }}
+                >
+                  {kits[key][0]}
+                  <span>{count}</span>
+                </Button>
+              );
+            })}
+          </>
+        )}
       </aside>
       <div className="tool-center-main">
         <div className="policy-toolbar">
@@ -475,7 +486,7 @@ export function ToolAccessPanel({
         <div className="access-actions">
           <Inline size={6} wrap>
             <b>{kit ? kits[kit][0] : categories[category as keyof typeof categories]}</b>
-            {t("匹配 {0} 项", visible.length)}
+            {loading ? t("加载中…") : t("匹配 {0} 项", visible.length)}
             {visible.some((row) => missing(row) && status(row) === "deny") && (
               <span className="muted">{t("已跳过缺少组件的待授权工具。")}</span>
             )}
@@ -601,8 +612,9 @@ export function ToolAccessPanel({
           }
           columns={columns}
           dataSource={visible}
+          loading={loading}
           pagination={false}
-          scroll={{x: 680, y: "max(280px, calc(100dvh - 405px))"}}
+          scroll={{x: 680}}
           locale={{
             emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有匹配的工具")} />,
           }}

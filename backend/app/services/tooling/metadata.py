@@ -1,5 +1,6 @@
 """Compatibility imports from the standalone prism-tools package."""
 
+from prism_tools.host_catalog import TOOLS as HOST_TOOLS
 from prism_tools.metadata import ACCESS_KITS as ACCESS_KITS
 from prism_tools.metadata import CATALOGS as CATALOGS
 from prism_tools.metadata import CATEGORIES as CATEGORIES

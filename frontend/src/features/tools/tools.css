@@ -177,21 +177,49 @@
   margin-bottom: 0;
 }
 
+/* 工具中心：外层页签定高，内部两级页签逐级传高度，左侧分类栏和右侧授权表
+   各自在面板内滚动。少了这条链，内容会把页签撑出视口，被 overflow:hidden 裁掉。 */
+.workspace-tabs > .ui-tabs-content:has(> .ui-tabs-pane:not([hidden]) > .workspace-tabs-pane > .policy-subtabs) {
+  display: flex;
+  flex-direction: column;
+}
+.workspace-tabs
+  > .ui-tabs-content
+  > .ui-tabs-pane:has(> .workspace-tabs-pane > .policy-subtabs):not([hidden]),
+.workspace-tabs .ui-tabs-pane > .workspace-tabs-pane:has(> .policy-subtabs),
+.policy-subtabs,
+.policy-subtabs > .ui-tabs-content,
+.policy-subtabs > .ui-tabs-content > .ui-tabs-pane:has(> .access-panel):not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
 .access-panel {
   display: grid;
   grid-template-columns: 182px minmax(0, 1fr);
   gap: 18px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .tool-center-nav {
   display: flex;
   flex-direction: column;
-  align-self: start;
+  align-self: stretch;
   gap: 4px;
-  max-height: max(320px, calc(100dvh - 220px));
+  min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
   padding-right: 10px;
   border-right: 1px solid var(--line);
+}
+.tool-center-nav-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  color: var(--muted);
+  font-size: 13px;
 }
 .tool-center-nav > b {
   color: var(--muted);
@@ -220,7 +248,10 @@
   box-shadow: none;
 }
 .tool-center-main {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 .tool-center-preview {
   max-height: 64px;
@@ -258,6 +289,18 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 12px 0;
+}
+.access-panel .ui-table-wrap {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.access-panel .ui-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .access-panel .ui-table {
   table-layout: fixed;

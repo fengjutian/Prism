@@ -7,6 +7,7 @@ from . import (
     api_examples,
     developer_catalog,
     extensions,
+    host_catalog,
     local_catalog,
     pro_catalog,
     quality_catalog,
@@ -95,6 +96,10 @@ CUSTOM_TERMS = {
 for _name, (_description, _) in extensions.TOOLS.items():
     _prefix = _name.split(".", 1)[0]
     FAMILY_BY_NAME[_name] = ToolFamily(extensions.GROUPS[_prefix], _prefix + "Insights", "")
+    SEARCH_ALIASES[_name] = (_description, _name.replace(".", " ").replace("_", " "))
+
+# Host tools have no portable entry and stay outside one-click kits by default.
+for _name, (_description, _, _, _category) in host_catalog.TOOLS.items():
     SEARCH_ALIASES[_name] = (_description, _name.replace(".", " ").replace("_", " "))
 
 

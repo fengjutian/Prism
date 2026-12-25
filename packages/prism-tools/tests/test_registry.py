@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from prism_tools import ToolRegistry
+from prism_tools.host_catalog import TOOLS as HOST_TOOLS
 from prism_tools.metadata import ACCESS_KITS, KIT_SIZES
 
 
@@ -10,12 +11,20 @@ class RegistryTests(unittest.TestCase):
         self.registry = ToolRegistry()
 
     def test_memberships(self):
-        self.assertEqual(len(self.registry.list()), 633)
+        self.assertEqual(len(self.registry.list()), 696)
         self.assertEqual(len(KIT_SIZES), 67)
         for kit, size in KIT_SIZES.items():
             self.assertEqual(len(self.registry.list(kit=kit)), size)
         self.assertEqual(ACCESS_KITS["local_directory.edit"], {"files": 15, "website": 39})
         self.assertIsNone(self.registry.describe("shell.environment").read_only)
+        for name, (description, fields, read_only, category) in HOST_TOOLS.items():
+            tool = self.registry.describe(name)
+            self.assertEqual(tool.description, description)
+            self.assertEqual(tool.arguments, tuple(fields.split()))
+            self.assertEqual(tool.read_only, read_only)
+            self.assertEqual(tool.category, category)
+            self.assertEqual(tool.kits, ())
+            self.assertFalse(tool.portable)
 
     def test_search(self):
         self.assertEqual(self.registry.search("git.status")[0].name, "git.status")

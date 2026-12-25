@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from . import developer_catalog, execution, extensions
+from . import developer_catalog, execution, extensions, host_catalog
 from .metadata import CATALOGS, FAMILY_BY_NAME, KITS_BY_NAME, SEARCH_ALIASES
 from .search import score
 
@@ -58,6 +58,19 @@ def _definitions():
             tuple(fields.split()) if fields is not None else None,
             read_only,
             execution.portable(name),
+        )
+    for name, (description, fields, read_only, category) in host_catalog.TOOLS.items():
+        if name in FAMILY_BY_NAME:
+            continue
+        yield ToolDefinition(
+            name,
+            category,
+            (),
+            SEARCH_ALIASES[name],
+            description,
+            tuple(fields.split()),
+            read_only,
+            False,
         )
 
 
