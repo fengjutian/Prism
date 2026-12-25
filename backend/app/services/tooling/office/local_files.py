@@ -36,13 +36,14 @@ from app.services.tooling.workspace.local_directory import read_local_bytes
 
 def process(name, args, grant):
     if name in prism_extensions.TOOLS:
-        return prism_execution.execute(
+        result = prism_execution.execute(
             name,
             args,
             read_bytes=lambda path: read_local_bytes(path, grant_key=grant),
             repository=None,
             secret=None,
         )
+        return {"items": result} if isinstance(result, list) else result
     if name in quality_catalog.TOOLS:
         prefix, op = name.split(".")
         return (site_review if prefix == "site" else workflow_review).process(op, args, grant)

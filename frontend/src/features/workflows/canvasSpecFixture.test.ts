@@ -16,7 +16,7 @@ import {it, expect} from "vitest";
 // 前端刻意不装 @types/node（浏览器项目装它容易让 DOM 类型被 node 类型污染），
 // 所以这里按需声明这一个模块，而不是给整个项目加 @types/node。
 // @ts-expect-error - node:fs 的类型见上方说明
-import {writeFileSync} from "node:fs";
+import {mkdirSync, writeFileSync} from "node:fs";
 import {specToGraph, graphToSpec} from "./workflowGraph";
 
 const CANVAS_SPEC = {
@@ -40,7 +40,8 @@ const CANVAS_SPEC = {
 
 it("生成画布 spec fixture", () => {
   const back = graphToSpec(specToGraph(CANVAS_SPEC), CANVAS_SPEC.name, CANVAS_SPEC.output);
-  writeFileSync("canvas-spec.fixture.json", JSON.stringify(back, null, 2), "utf-8");
+  mkdirSync("tests/fixtures", {recursive: true});
+  writeFileSync("tests/fixtures/canvas-spec.fixture.json", JSON.stringify(back, null, 2), "utf-8");
   // 顺带确认产物形状没跑偏：糖形态 + 坐标，后端要能原样接受。
   expect(back.nodes).toHaveLength(5);
   const nodes = back.nodes as Record<string, unknown>[];

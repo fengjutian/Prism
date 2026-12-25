@@ -16,7 +16,7 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "check": "biome check . && tsc -b && vitest run",
-    "gen:api": "npx --yes openapi-typescript@7.13.0 .tmp-openapi.json -o src/api/schema.d.ts",
+    "gen:api": "npx --yes openapi-typescript@7.13.0 .runtime/generated/openapi.json -o src/api/schema.d.ts",
     "preview": "vite preview",
     "ui:demo": "vite --host 127.0.0.1 --port 4174 --strictPort --open /packages/ui/demo/",
     "ui:verify": "npm run build:ui && node packages/ui/scripts/verify-package.mjs && tsc -p packages/ui/demo/tsconfig.json",

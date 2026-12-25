@@ -4,7 +4,7 @@
 用法：
     backend/.venv/Scripts/python scripts/export_openapi.py [输出路径]
 
-默认写到 frontend/.tmp-openapi.json（.tmp-* 已在 .gitignore 里）。
+默认写到 frontend/.runtime/generated/openapi.json。
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from pathlib import Path
 _load_main = partial(import_module, "app.main")
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OUT = ROOT / "frontend" / ".tmp-openapi.json"
+DEFAULT_OUT = ROOT / "frontend" / ".runtime" / "generated" / "openapi.json"
 
 
 def main() -> int:
@@ -26,6 +26,7 @@ def main() -> int:
     sys.path.insert(0, str(ROOT / "backend"))
     app = _load_main().app
 
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(app.openapi(), ensure_ascii=False), encoding="utf-8")
     print(f"wrote {out} ({out.stat().st_size} bytes)")
     return 0

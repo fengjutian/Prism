@@ -8,7 +8,7 @@
 ## spec 从哪来
 
 **不是手写的，是前端生成的。** 文件
-`frontend/canvas-spec.fixture.json` 由前端 `workflowGraph.ts` 的用例
+`frontend/tests/fixtures/canvas-spec.fixture.json` 由前端 `workflowGraph.ts` 的用例
 （`frontend/src/features/workflows/canvasSpecFixture.test.ts`）生成：
 
 ```bash
@@ -31,7 +31,7 @@ import prism_workflow_dsl as dsl
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-CANVAS_SPEC_PATH = REPO / "frontend" / "canvas-spec.fixture.json"
+CANVAS_SPEC_PATH = REPO / "frontend" / "tests" / "fixtures" / "canvas-spec.fixture.json"
 
 
 @pytest.fixture(scope="module")

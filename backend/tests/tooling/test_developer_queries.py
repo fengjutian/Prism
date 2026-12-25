@@ -585,7 +585,7 @@ def test_insight_tools_gateway(client, agent, root):
     assert invoke(client, agent, "data.missing", path="sample.csv")["result"] == {"key": 0, "val": 0}
     assert invoke(client, agent, "file.detect_type", path="image.bin")["result"] == {"type": "png"}
     merged = invoke(client, agent, "excel.merged_ranges", path="book.xlsx")["result"]
-    assert merged[0]["range"] == "A1:B1"
+    assert merged["items"][0]["range"] == "A1:B1"
     with SessionLocal() as db:
         db.get(Agent, agent["id"]).local_directory_access = "edit"
         db.commit()
