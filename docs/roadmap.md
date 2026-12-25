@@ -236,7 +236,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - 新增代码必须类型干净；存量逐步还。**变少时**跑 `--write` 收紧基线。
 - 基线随 mypy 版本和平台变化：`backend/pyproject.toml` 里把 `platform` 钉成 `linux`
   （Windows 上默认会算成 477 条，与 CI 的 Linux 对不上），
-  升级 `requirements-dev.txt` 里的 mypy 时必须重新生成，并在 commit message 里写清条数变化。
+  升级 `requirements/dev.txt` 里的 mypy 时必须重新生成，并在 commit message 里写清条数变化。
 
 - [x] 基线 + 棘轮 + CI 关卡（2026-12-11）
 - [x] 第一轮还债：487 → 213（`_ERRORS` 字面量统一标 `ResponsesSpec`，消灭 285 条

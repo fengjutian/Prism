@@ -4,7 +4,7 @@
 
 ## 独立包与宿主
 
-[prism-tools](../../../packages/prism-tools/README.md) 提供 Python 注册表、工具目录、词法搜索和命令行。可从仓库根目录运行 `python -m pip install ./packages/prism-tools`，然后运行 `prism-tools --describe file.compare`。开发环境在 backend 目录安装 requirements-core.txt 即可使用本地可编辑包。
+[prism-tools](../../../packages/prism-tools/README.md) 提供 Python 注册表、工具目录、词法搜索和命令行。可从仓库根目录运行 `python -m pip install ./packages/prism-tools`，然后运行 `prism-tools --describe file.compare`。开发环境在 backend 目录安装 requirements/core.txt 即可使用本地可编辑包。
 
 prism-tools 0.3.0 的 633 项工具定义中，504 项提供独立执行入口。通过 portable 字段判断是否需要宿主，依赖和授权条件见包内 README。SDK 由调用方提供授权读取函数，CLI 显式绑定输入，MCP 默认只开放发现与查询。数据库注册、审批、审计及实时会话仍由后端管理。基础包只依赖标准库，不能反向导入 app。 新增 44 项独立工具通过 extensions.py 声明，按命名空间生成 Insights 分组，不加入后端授权包。
 

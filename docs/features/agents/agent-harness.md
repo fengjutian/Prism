@@ -121,7 +121,7 @@ async for frame in HarnessRun(self, db, state).stream():
 循环已抽成 `packages/harness/` 下的 `prism-harness` 分发包：
 
 - 包内只 import 标准库，`pyproject.toml` 的 `dependencies = []`；
-- backend 通过 [requirements-core.txt](../../../backend/requirements-core.txt) 的 `-e ../packages/harness` 使用它，
+- backend 通过 [requirements/core.txt](../../../backend/requirements/core.txt) 的 `-e ../packages/harness` 使用它，
   镜像里对应 `backend/Dockerfile` 的 `COPY packages/harness /packages/harness`；
 - 包自带 `tests/test_harness.py`，其中 `test_package_does_not_import_host` 扫描源码，
   确认没有 `from app.` / `import app.`；

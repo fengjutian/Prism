@@ -9,7 +9,7 @@
 1. **推理运行时 `onnxruntime`**：已经在 `backend/requirements.txt` 里
    （rapidocr 的依赖），**不需要新增**；
 2. **tokenizer `tokenizers`**（HF 的 Rust 实现，纯 wheel、无需编译）：
-   **可选依赖**，清单在 `backend/requirements-onnx.txt`；没装时 ONNX 后端不可用，
+   **可选依赖**，清单在 `backend/requirements/onnx.txt`；没装时 ONNX 后端不可用，
    但默认的 local-hash 路径**完全不受影响**；
 3. **模型文件**（`.onnx` + `tokenizer.json`）：**不进仓库**。各模型许可证不同
    （部分有商用限制），必须由部署方逐个确认后自己放置。
@@ -136,7 +136,7 @@ def _load_tokenizer(tokenizer_path: str) -> Any:
     except ImportError as exc:
         raise AppError(
             ErrorCode.MODEL_NOT_CONFIGURED,
-            "ONNX 嵌入后端缺少可选依赖 tokenizers（装 backend/requirements-onnx.txt）",
+            "ONNX 嵌入后端缺少可选依赖 tokenizers（装 backend/requirements/onnx.txt）",
             status_code=424,
         ) from exc
     try:

@@ -423,7 +423,7 @@ CAPABILITIES: tuple[Capability, ...] = (
         area="知识库",
         label="嵌入后端（local-hash / onnx / remote）",
         location="backend/app/services/knowledge_base/embeddings.py",
-        fix="按后端补齐：onnx 装 requirements-onnx.txt 并配模型路径；remote 配好 HTTPS 地址 / 模型 / 密钥",
+        fix="按后端补齐：onnx 装 requirements/onnx.txt 并配模型路径；remote 配好 HTTPS 地址 / 模型 / 密钥",
         probe=_probe_embedding,
     ),
     Capability(

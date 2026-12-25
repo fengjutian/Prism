@@ -11,7 +11,7 @@
 * 新文件出错 = 该文件不在基线里、条数 > 0，同样失败。
 
 基线与 mypy 版本强相关（同一个文件在不同版本下报错条数会变），所以
-`requirements-dev.txt` 里的 mypy 必须与基线生成时一致；升级 mypy 时用 `--write`
+`requirements/dev.txt` 里的 mypy 必须与基线生成时一致；升级 mypy 时用 `--write`
 重新生成并在 commit message 里说明条数变化。
 
 用法：

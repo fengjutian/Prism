@@ -117,7 +117,7 @@ docker compose up --build
 
 ```bash
 cd backend
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements/dev.txt
 python -m pytest
 ```
 

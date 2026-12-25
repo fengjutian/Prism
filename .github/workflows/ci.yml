@@ -20,13 +20,15 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements*.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements/*.txt
       # 画布的一致性 fixture 由前端生成（见 frontend/src/features/workflows/canvasSpecFixture.test.ts），
       # 后端的一致性测试要读它——所以这个 job 也要有 node。
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
-      - run: pip install -r requirements-dev.txt
+      - run: pip install -r requirements/dev.txt
       - name: Check Python import placement across the repository
         working-directory: .
         run: ruff check --isolated --target-version py312 --select PLC0415 --ignore-noqa .
@@ -43,7 +45,7 @@ jobs:
         run: ruff format --check .
       # 主后端 app 的 mypy 基线已归零，继续用棘轮防止回退。
       # app 和 tests 各有一份基线，按文件记录允许的错误条数。
-      # mypy 版本与 requirements-dev.txt 绑定，升级时用 --write 重新生成。
+      # mypy 版本与 requirements/dev.txt 绑定，升级时用 --write 重新生成。
       # 平台已在 backend/pyproject.toml 里钉成 linux，否则 Windows 与 CI 的条数对不上。
       - name: Type check (mypy ratchet, app)
         run: python ../scripts/mypy_ratchet.py
@@ -134,8 +136,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements*.txt
-      - run: pip install -r requirements-dev.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements/*.txt
+      - run: pip install -r requirements/dev.txt
       - name: MySQL dialect and live migration tests
         env:
           TEST_MYSQL_DSN: mysql+pymysql://root:root@127.0.0.1:3306/prism_test
@@ -303,7 +307,7 @@ jobs:
         working-directory: backend
         run: |
           pip install pip-audit==2.10.0
-          pip-audit -r requirements-core.txt --no-deps --disable-pip
+          pip-audit -r requirements/core.txt --no-deps --disable-pip
       - name: Audit npm production dependencies
         working-directory: frontend
         run: |
@@ -365,7 +369,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements*.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements/*.txt
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -375,7 +381,7 @@ jobs:
       # 工作目录定在 backend，否则从仓库根安装会解析到仓库外面。
       - name: Install backend dependencies
         working-directory: backend
-        run: pip install -r requirements-dev.txt
+        run: pip install -r requirements/dev.txt
       - name: Install Playwright
         run: python -m playwright install --with-deps chromium
       - name: Build frontend

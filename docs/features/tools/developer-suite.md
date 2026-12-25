@@ -10,7 +10,7 @@
 
 请从 Agent 对话发起已绑定窗口操作。审批依赖对话运行的检查点，单独的工具调用接口会明确拒绝，避免生成不可恢复的审批单。下表中前 13 个窗口工具都需要额外的 binding 参数。
 
-可选依赖见 `backend/requirements-window.txt`。窗口工具只支持 Windows 桌面交互会话。管理员在后端进程环境中配置 `PRISM_BOUND_WINDOW`，内容为 `agent_id:pid:start_ms:hwnd`。其中 start_ms 是目标进程创建时间的 Unix 毫秒整数（截断小数），hwnd 是顶层窗口句柄的十进制整数。只允许一个绑定。所有 13 个窗口工具均要求额外传入相同的 `binding`，逐次审批，执行时复查进程、窗口和 Agent。未配置时拒绝调用。不要将此值当作鉴权凭据。进程退出后请撤销配置，窗口句柄可能在同一进程内复用。操作仅限窗口状态、尺寸、位置和原生子控件元数据。异步状态变化返回 requested，可用 window_info 复核。
+可选依赖见 `backend/requirements/window.txt`。窗口工具只支持 Windows 桌面交互会话。管理员在后端进程环境中配置 `PRISM_BOUND_WINDOW`，内容为 `agent_id:pid:start_ms:hwnd`。其中 start_ms 是目标进程创建时间的 Unix 毫秒整数（截断小数），hwnd 是顶层窗口句柄的十进制整数。只允许一个绑定。所有 13 个窗口工具均要求额外传入相同的 `binding`，逐次审批，执行时复查进程、窗口和 Agent。未配置时拒绝调用。不要将此值当作鉴权凭据。进程退出后请撤销配置，窗口句柄可能在同一进程内复用。操作仅限窗口状态、尺寸、位置和原生子控件元数据。异步状态变化返回 requested，可用 window_info 复核。
 
 ### 参数示例
 

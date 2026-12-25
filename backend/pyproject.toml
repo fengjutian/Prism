@@ -38,7 +38,7 @@ cache_dir = ".runtime/cache/pytest"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
-# 单条用例的超时护栏（配合 requirements-dev.txt 里的 pytest-timeout）。
+# 单条用例的超时护栏（配合 requirements/dev.txt 里的 pytest-timeout）。
 # 没有它，一条挂死的用例会把 CI job 空转到 job 级超时，失败原因还不可读。
 # 取 120 秒而不是更小：仓库里确实有合法慢用例（例如知识库抽取 worker 的
 # drain(timeout=60) 与 office 解析的子进程 timeout=60），阈值太紧会误杀。

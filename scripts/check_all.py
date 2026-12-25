@@ -198,7 +198,7 @@ def build_gates(fast: bool) -> list[Gate]:
         ),
         Gate("SDK lint", [py, "-m", "ruff", "check", str(SDK)], ROOT, env=common),
         Gate("SDK 格式", [py, "-m", "ruff", "format", "--check", str(SDK)], ROOT, env=common),
-        # 网关是独立包，但 CI 装依赖时跟 backend 一起（requirements-dev.txt 里
+        # 网关是独立包，但 CI 装依赖时跟 backend 一起（requirements/dev.txt 里
         # 有 -e ../packages/gateway），所以这里复用 backend 的虚拟环境，行为与 CI 一致。
         Gate("网关包 lint", [py, "-m", "ruff", "check", "."], GATEWAY, env=common),
         Gate("网关包类型（mypy）", [py, "-m", "mypy"], GATEWAY, env=common),

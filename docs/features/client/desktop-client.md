@@ -145,7 +145,7 @@ Sidecar 直译是摩托车挎斗，在桌面软件中指“主程序旁边挂着
 | --- | --- | --- |
 | `backend/desktop_server.py` | 已写 | 冻结后端的启动入口，支持数据目录、端口、首次迁移 |
 | `backend/scripts/build_sidecar.py` | 已写 | PyInstaller 打包脚本，输出 Tauri externalBin |
-| `backend/requirements-desktop.txt` | 已写 | 打包依赖（PyInstaller） |
+| `backend/requirements/desktop.txt` | 已写 | 打包依赖（PyInstaller） |
 | `frontend/src-tauri/src/lib.rs` | 已接入 | release 模式启动 sidecar，并在退出时通过标准输入通知后端 |
 | `frontend/src-tauri/tauri.conf.json` | 部分完成 | 增加了 `externalBin` 配置，**尚未完成完整安装包验证** |
 | `frontend/src/client/config.ts` | 部分完成 | 打包默认地址改为 `http://127.0.0.1:18765/api/v1`，开发脚本覆盖为 8000 |
@@ -171,7 +171,7 @@ Sidecar 直译是摩托车挎斗，在桌面软件中指“主程序旁边挂着
 
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -m pip install -r requirements-desktop.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements/desktop.txt
 .\.venv\Scripts\python.exe scripts\build_sidecar.py
 ```
 
@@ -226,6 +226,6 @@ frontend/
 backend/
   desktop_server.py             冻结后端启动入口（实验性）
   scripts/build_sidecar.py      PyInstaller 构建脚本（实验性）
-  requirements-desktop.txt      打包依赖
+  requirements/desktop.txt      打包依赖
 docs/features/client/desktop-client.md 本文
 ```

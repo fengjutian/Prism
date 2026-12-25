@@ -106,7 +106,7 @@
   "ONNX 嵌入后端没有配置 tokenizer（KNOWLEDGE_ONNX_TOKENIZER_PATH）": "Set KNOWLEDGE_ONNX_TOKENIZER_PATH for the ONNX embedding backend",
   "ONNX 嵌入后端没有配置模型文件（KNOWLEDGE_ONNX_MODEL_PATH）": "Set KNOWLEDGE_ONNX_MODEL_PATH for the ONNX embedding backend",
   "ONNX 嵌入后端缺少可选依赖 onnxruntime": "The ONNX embedding backend requires the optional onnxruntime package",
-  "ONNX 嵌入后端缺少可选依赖 tokenizers（装 backend/requirements-onnx.txt）": "The ONNX embedding backend requires tokenizers. Install backend/requirements-onnx.txt.",
+  "ONNX 嵌入后端缺少可选依赖 tokenizers（装 backend/requirements/onnx.txt）": "The ONNX embedding backend requires tokenizers. Install backend/requirements/onnx.txt.",
   "ONNX 推理失败：{exc}": "ONNX inference failed: {exc}",
   "ONNX 推理没有返回任何输出": "ONNX inference returned no output",
   "ONNX 推理超时（超过 {self._timeout_seconds:f'.0f'} 秒）": "ONNX inference timed out after {self._timeout_seconds:f'.0f'} seconds",

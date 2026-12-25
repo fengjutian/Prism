@@ -48,7 +48,7 @@ def main() -> int:
     except ImportError:
         print(
             "PyInstaller is not installed. Run:\n"
-            "  backend/.venv/Scripts/python.exe -m pip install -r requirements-desktop.txt",
+            "  cd backend && .venv/Scripts/python.exe -m pip install -r requirements/desktop.txt",
             file=sys.stderr,
         )
         return 2
@@ -56,7 +56,7 @@ def main() -> int:
     triple = target_triple()
     for package in ("rapidocr", "onnxruntime", "pymupdf"):
         if importlib.util.find_spec(package) is None:
-            raise SystemExit(f"Missing desktop dependency: {package}. Install requirements-desktop.txt first.")
+            raise SystemExit(f"Missing desktop dependency: {package}. Install requirements/desktop.txt first.")
     BINARIES.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True, exist_ok=True)

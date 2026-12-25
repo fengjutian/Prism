@@ -15,7 +15,7 @@
 | POST | `/api/v1/agents/{agent_id}/bot-creators/sessions/{session_id}/complete` | 用会话凭据或手动 `app_id` / `app_secret` 创建 `feishu` 渠道 |
 
 会话 15 分钟过期，保存在当前进程内（与 Octop 的扫码注册会话一致，多副本部署需要
-粘性路由）。`lark-oapi` 是真实扫码创建依赖（见 `backend/requirements-channels.txt`）；
+粘性路由）。`lark-oapi` 是真实扫码创建依赖（见 `backend/requirements/channels.txt`）；
 没有它时接口仍可完成手动创建。创建成功的渠道凭据由现有渠道加密逻辑落库，响应不返回
 `app_secret`。
 

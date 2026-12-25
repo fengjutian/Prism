@@ -8,7 +8,8 @@ COPY packages/memory /packages/memory
 COPY packages/workflow-dsl /packages/workflow-dsl
 COPY packages/sqlite-write-queue /packages/sqlite-write-queue
 COPY packages/prism-tools /packages/prism-tools
-COPY backend/requirements*.txt ./
+COPY backend/requirements.txt ./
+COPY backend/requirements/ ./requirements/
 RUN pip install --no-cache-dir -r requirements.txt
 # 启动时会执行 Alembic 迁移，因此迁移脚本与配置必须进镜像。
 COPY backend/alembic.ini ./

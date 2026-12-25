@@ -43,7 +43,7 @@
 
 ### 本地语义检测和策略模拟
 
-在 backend 目录安装 requirements-onnx.txt。将 Xenova/paraphrase-multilingual-MiniLM-L12-v2 的 onnx/model_quantized.onnx 和 tokenizer.json 放在 .local/injection-model 下，前者命名为 model.onnx。固定版本 2c4055b12046f11709e9df2c122e59ffbdc2f900，模型 SHA-256 为 66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc，分词器为 b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441。文件不随 Git 分发，运行时不联网。
+在 backend 目录安装 requirements/onnx.txt。将 Xenova/paraphrase-multilingual-MiniLM-L12-v2 的 onnx/model_quantized.onnx 和 tokenizer.json 放在 .local/injection-model 下，前者命名为 model.onnx。固定版本 2c4055b12046f11709e9df2c122e59ffbdc2f900，模型 SHA-256 为 66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc，分词器为 b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441。文件不随 Git 分发，运行时不联网。
 
 PROMPT_SEMANTIC_DIR 可指定其他本地模型目录。PROMPT_SEMANTIC_MODE 默认 audit，还支持 off 和 enforce。PROMPT_INJECTION_MODE 是内置检测总开关，off 时跳过语义检查，audit 时不允许语义拦截。输入仅记录，输出沿用租户策略。引擎缺失或推理失败时保留规则检查，页面显示降级。
 

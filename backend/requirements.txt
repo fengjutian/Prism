@@ -1,5 +1,5 @@
 # Default runtime with OCR and browser integrations.
--r requirements-core.txt
--r requirements-ocr.txt
--r requirements-browser.txt
--r requirements-channels.txt
+-r requirements/core.txt
+-r requirements/ocr.txt
+-r requirements/browser.txt
+-r requirements/channels.txt

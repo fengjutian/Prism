@@ -1,6 +1,6 @@
 # 授权项目代码导航
 
-在桌面端选择工作目录并授予读取权限，使用 local_directory.glob 筛选文件，再把相对路径列表传给以下只读工具。无需本机 Shell、Docker 或项目依赖。新版后端需要安装 requirements-core.txt 中的 Tree-sitter 解析器。
+在桌面端选择工作目录并授予读取权限，使用 local_directory.glob 筛选文件，再把相对路径列表传给以下只读工具。无需本机 Shell、Docker 或项目依赖。新版后端需要安装 requirements/core.txt 中的 Tree-sitter 解析器。
 
 | 工具 | 参数示例 | 用途 |
 | --- | --- | --- |
