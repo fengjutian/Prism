@@ -48,6 +48,8 @@ const toolCategories: Record<string, string> = {
   archives: "压缩与解压",
   media: "图片与音视频",
   data: "数据与数据库",
+  drawing: "绘图",
+  communication: "邮件与日历",
   browser: "浏览器",
   workspace: "工作区与文件",
   artifacts: "产物",

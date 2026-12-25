@@ -8,6 +8,7 @@ HTTP 请求翻译成一次调用，并把产物索引一起返回。
 from __future__ import annotations
 
 import shutil
+from importlib.util import find_spec
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends
@@ -34,6 +35,7 @@ from app.schemas.dto import (
 from app.services.execution.run_analysis import tool_snapshot
 from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
+from app.services.knowledge_base import ocr
 from app.services.tooling.builtin import scoped
 from app.services.tooling.core.categories import tool_classification
 from app.services.tooling.core.gateway import ToolGateway
@@ -70,6 +72,18 @@ def _dependencies(tools):
             programs = ("7-Zip",)
         elif name.startswith("video.") and name in local_catalog.TOOLS:
             programs = ("ffprobe",) if name == "video.info" else ("ffprobe", "ffmpeg")
+        elif name.startswith("audio.") and name in local_catalog.TOOLS:
+            programs = ("ffprobe",) if name == "audio.info" else ("ffprobe", "ffmpeg")
+        elif name == "convert.office_pdf":
+            programs = ("soffice",)
+        elif name in local_catalog.advanced_catalog.TOOLS and name.startswith(("pdf.", "image.")):
+            if name.startswith("pdf."):
+                checked["PyMuPDF"] = find_spec("pymupdf") is not None
+                programs = ("PyMuPDF",)
+            if name.endswith(".ocr"):
+                if "OCR" not in checked:
+                    checked["OCR"] = bool(ocr.ocr_status()["available"])
+                programs += ("OCR",)
         elif name.startswith("shell.go."):
             programs = ("go",)
         elif name.startswith("shell.rust."):

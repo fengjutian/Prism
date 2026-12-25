@@ -377,6 +377,7 @@ def test_local_document_copies(root, agent):
         for n in local_catalog.TOOLS
         if n not in local_catalog.ARCHIVES
         and n not in local_catalog.DATA_TOOLS
+        and n not in local_catalog.advanced_catalog.TOOLS
         and not n.startswith(("video.", "zip.", "tar.", "gzip."))
     }
 

@@ -9,12 +9,21 @@ from pathlib import Path
 
 from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
-from app.services.tooling.office import local_data, local_office, local_visual, local_zip
+from app.services.tooling.office import (
+    advanced_catalog,
+    advanced_local,
+    local_data,
+    local_office,
+    local_visual,
+    local_zip,
+)
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 
 def process(name, args, grant):
     kind, op = name.split(".")
+    if name in advanced_catalog.TOOLS:
+        return advanced_local.process(kind, op, args, grant)
     if kind == "file":
         return local_data.inspect_files(op, args, grant)
     if kind == "data":
