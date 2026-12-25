@@ -23,11 +23,6 @@ from app.services.tooling import developer_local, window_scope
 from app.services.tooling.office import local_catalog, local_files
 from app.services.tooling.workspace import sqlite_tools
 
-try:
-    from playwright.async_api import async_playwright
-except ImportError:
-    async_playwright = None
-
 
 def test_totals():
     names = [*d.BROWSER, *d.GIT, *d.SQL, *d.WINDOWS, *d.LOCAL]
@@ -206,13 +201,12 @@ def test_bound_windows(name, monkeypatch):
 
 
 def test_browser():
-    if not async_playwright:
-        pytest.skip("Playwright unavailable")
-    asyncio.run(_browser())
+    api = pytest.importorskip("playwright.async_api")
+    asyncio.run(_browser(api))
 
 
-async def _browser():
-    async with async_playwright() as p:
+async def _browser(api):
+    async with api.async_playwright() as p:
         if not Path(p.chromium.executable_path).exists():
             pytest.skip("No Chromium installation")
         browser = await p.chromium.launch(headless=True)

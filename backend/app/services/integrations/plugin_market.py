@@ -32,6 +32,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import safe_relative_path
@@ -39,11 +41,11 @@ from app.services.integrations.plugins import (
     MANIFEST_FILENAME,
     PLUGIN_NAME_PATTERN,
     compare_versions,
-    discover_plugins,
     is_newer,
-    load_plugin_spec,
     plugin_root,
 )
+from app.services.plugins.discovery import discover_packages, load_package
+from app.services.plugins.models import PluginPackage
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +130,15 @@ def _clip(value: Any) -> str:
 
 
 def _read_manifest_raw(directory: Path) -> dict[str, Any]:
-    """读清单里的原始 JSON（只要 ``market`` 那一段，执行配置另有校验）。"""
+    """读清单里的原始内容（只要 ``market`` 那一段，执行配置另有校验）。"""
+    v3_path = directory / "manifest.yaml"
+    if v3_path.is_file():
+        try:
+            data = yaml.safe_load(v3_path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
     path = directory / MANIFEST_FILENAME
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -142,35 +152,64 @@ def _market_meta(directory: Path) -> dict[str, Any]:
     return meta if isinstance(meta, dict) else {}
 
 
-def _build_entry(directory: Path, spec, installed: dict[str, str]) -> MarketPlugin:
+def _package_permissions(package: PluginPackage) -> list[str]:
+    if package.legacy:
+        raw = package.raw.get("permissions")
+        if isinstance(raw, list):
+            return [str(item) for item in raw]
+        return []
+    return [
+        *[f"network:{item}" for item in package.permissions.network],
+        *[f"filesystem:{item}" for item in package.permissions.filesystem],
+        *[f"secret:{item}" for item in package.permissions.secrets],
+    ]
+
+
+def _package_kind(package: PluginPackage) -> str:
+    """市场卡片上的主类型。v3 多组件包优先展示工具，其次钩子/技能。"""
+    if package.tools:
+        return "tool"
+    if package.hooks:
+        return "hook"
+    if package.skill_names:
+        return "skill"
+    return "tool"
+
+
+def _package_title(package: PluginPackage) -> str:
+    return package.name.get("en") or next(iter(package.name.values()), package.id) or package.id
+
+
+def _build_entry(directory: Path, package: PluginPackage, installed: dict[str, str]) -> MarketPlugin:
     meta = _market_meta(directory)
-    tags = meta.get("tags")
-    tag_list = [str(tag).strip() for tag in tags] if isinstance(tags, list) else []
-    installed_version = installed.get(spec.name, "")
+    raw_tags = meta.get("tags")
+    tag_list = raw_tags if isinstance(raw_tags, list) else list(package.tags)
+    tool = package.tools[0] if package.tools else None
+    installed_version = installed.get(package.id, "")
     return MarketPlugin(
         id=directory.name,
-        name=spec.name,
-        title=_clip(meta.get("title")) or spec.name,
-        description=spec.description,
+        name=package.id,
+        title=_clip(meta.get("title")) or _package_title(package),
+        description=package.description,
         summary=_clip(meta.get("summary")),
-        version=spec.version,
-        kind=spec.kind,
-        author=_clip(meta.get("author")),
+        version=package.version,
+        kind=_package_kind(package),
+        author=_clip(meta.get("author")) or package.author_name,
         category=_clip(meta.get("category")),
-        group=spec.group,
-        tags=[tag for tag in tag_list if tag],
-        icon=spec.icon or _clip(meta.get("icon")),
-        permissions=list(spec.permissions),
-        read_only=spec.read_only,
-        renderer=spec.renderer,
-        ui_entry=spec.ui_entry,
-        input_schema=dict(spec.input_schema),
-        requires_approval=spec.requires_approval,
-        hooks=list(spec.hook_events),
-        config_fields=[item.to_dict() for item in spec.config_fields],
-        skills=list(spec.skill_names),
+        group=package.group,
+        tags=[str(tag).strip() for tag in tag_list if str(tag).strip()],
+        icon=package.icon or _clip(meta.get("icon")),
+        permissions=_package_permissions(package),
+        read_only=tool.read_only if tool else False,
+        renderer=tool.renderer if tool else "",
+        ui_entry=tool.ui_entry if tool else "",
+        input_schema=dict(tool.input_schema) if tool else {},
+        requires_approval=tool.requires_approval if tool else False,
+        hooks=sorted({event for hook in package.hooks for event in hook.events}),
+        config_fields=[item.to_dict() for item in tool.config_fields] if tool else [],
+        skills=list(package.skill_names),
         installed_version=installed_version,
-        upgrade_available=bool(installed_version) and is_newer(spec.version, installed_version),
+        upgrade_available=bool(installed_version) and is_newer(package.version, installed_version),
         directory=directory,
     )
 
@@ -185,23 +224,23 @@ def discover_market(*, query: str = "", category: str = "") -> list[MarketPlugin
     if not root.is_dir():
         return []
 
-    installed = {spec.name: spec.version for spec in discover_plugins()}
+    installed = {package.id: package.version for package in discover_packages()}
     entries: list[MarketPlugin] = []
     for directory in sorted(root.iterdir()):
         if not directory.is_dir():
             continue
-        spec = load_plugin_spec(directory)
-        if spec is None:
+        package = load_package(directory)
+        if package is None:
             continue
-        # 目录名必须与清单里的插件名一致：安装时目录名就是工具名，
+        # 目录名必须与清单里的插件 id 一致：安装时目录名就是插件 id，
         # 两者不一致会让「市场里叫 A、装上叫 B」这种错位发生。
-        if directory.name != spec.name:
+        if directory.name != package.id:
             logger.warning(
-                "市场条目的目录名与清单里的插件名不一致，已跳过",
-                extra={"fields": {"directory": directory.name, "name": spec.name}},
+                "市场条目的目录名与清单里的插件 id 不一致，已跳过",
+                extra={"fields": {"directory": directory.name, "name": package.id}},
             )
             continue
-        entries.append(_build_entry(directory, spec, installed))
+        entries.append(_build_entry(directory, package, installed))
 
     if category:
         entries = [entry for entry in entries if entry.category == category]
@@ -304,7 +343,7 @@ def upgrade_market_plugin(plugin_id: str, *, allow_downgrade: bool = False) -> M
     if not target.exists():
         raise AppError(ErrorCode.NOT_FOUND, f"插件 {plugin_id} 还没有安装", status_code=404)
 
-    current = load_plugin_spec(target)
+    current = load_package(target)
     current_version = current.version if current is not None else "0.0.0"
     if compare_versions(entry.version, current_version) == 0:
         raise AppError(
@@ -388,14 +427,14 @@ def publish_package(data: bytes, filename: str = "") -> MarketPlugin:
             raise AppError(ErrorCode.VALIDATION_ERROR, "插件包不是合法的 zip 文件", status_code=422) from exc
 
         entry_dir = _locate_entry(staging)
-        spec = load_plugin_spec(entry_dir)
-        if spec is None:
+        package = load_package(entry_dir)
+        if package is None:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
-                "插件包里没有合法的 plugin.json",
+                "插件包里没有合法的 plugin.json 或 manifest.yaml",
                 status_code=422,
             )
-        plugin_id = _validate_plugin_id(spec.name)
+        plugin_id = _validate_plugin_id(package.id)
 
         root = market_root()
         root.mkdir(parents=True, exist_ok=True)
@@ -461,14 +500,18 @@ def _extract_members(archive: zipfile.ZipFile, destination: Path) -> None:
 
 
 def _locate_entry(staging: Path) -> Path:
-    """找到包里装着 plugin.json 的那一层目录。"""
-    if (staging / MANIFEST_FILENAME).is_file():
+    """找到包根目录：v2 的 plugin.json 或 v3 的 manifest.yaml。"""
+
+    def has_manifest(directory: Path) -> bool:
+        return (directory / MANIFEST_FILENAME).is_file() or (directory / "manifest.yaml").is_file()
+
+    if has_manifest(staging):
         return staging
     for directory in sorted(staging.iterdir()):
-        if directory.is_dir() and (directory / MANIFEST_FILENAME).is_file():
+        if directory.is_dir() and has_manifest(directory):
             return directory
     raise AppError(
         ErrorCode.VALIDATION_ERROR,
-        "插件包里没有 plugin.json（包根目录或它的一层子目录里应当有）",
+        "插件包里没有 plugin.json 或 manifest.yaml（包根目录或它的一层子目录里应当有）",
         status_code=422,
     )

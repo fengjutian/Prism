@@ -20,7 +20,7 @@ _HOST = "127.0.0.1"
 _TTL = 300
 _lock = threading.RLock()
 _quota = threading.BoundedSemaphore(12)
-_running = {}
+_running: dict[str, "_Server"] = {}
 
 
 def _match(routes, method, path):

@@ -16,6 +16,7 @@ import zipfile
 from pathlib import Path
 
 import pytest
+import yaml
 from sqlalchemy import select
 
 from app.core.config import settings
@@ -52,6 +53,54 @@ def _write_entry(directory: Path, name: str = "market_demo") -> Path:
     manifest["name"] = name
     (entry / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
     (entry / "main.py").write_text("print('{}')\n", encoding="utf-8")
+    return entry
+
+
+def _write_v3_entry(directory: Path, name: str = "market_v3", version: str = "1.0.0") -> Path:
+    entry = directory / name
+    entry.mkdir(parents=True, exist_ok=True)
+    manifest = {
+        "apiVersion": "prism.plugin/v3",
+        "id": name,
+        "version": version,
+        "name": {"zh": "市场 v3", "en": "Market v3"},
+        "description": "v3 市场示例",
+        "author": {"name": "运维组"},
+        "market": {
+            "title": "v3 示例插件",
+            "author": "运维组",
+            "category": "demo",
+            "tags": ["v3", "demo"],
+            "summary": "验证 v3 市场流程",
+        },
+        "runtime": {"entrypoint": "main"},
+        "components": {"tools": ["tools/echo.yaml"]},
+    }
+    tool = {
+        "id": "echo",
+        "entry": "tools/echo.py",
+        "class": "EchoTool",
+        "input_schema": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+        },
+    }
+    files = {
+        "manifest.yaml": yaml.safe_dump(manifest, sort_keys=False),
+        "main.py": "from prism_plugin import Plugin\n\nif __name__ == '__main__':\n    Plugin().run()\n",
+        "tools/echo.yaml": yaml.safe_dump(tool, sort_keys=False),
+        "tools/echo.py": (
+            "from prism_plugin import Tool\n\n\n"
+            "class EchoTool(Tool):\n"
+            "    def invoke(self, arguments, config, context):\n"
+            "        return {'echo': arguments.get('text', '')}\n"
+        ),
+    }
+    for relative, content in files.items():
+        target = entry / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
     return entry
 
 
@@ -351,3 +400,40 @@ def test_upgrade_requires_platform_admin(client, market_dirs):
 
     response = client.post("/api/v1/tools/plugins/market/market_demo/upgrade")
     assert response.status_code == 403, response.text
+
+
+def test_market_lists_v3_package(client, market_dirs):
+    market, _plugins = market_dirs
+    _write_v3_entry(market)
+
+    response = client.get("/api/v1/tools/plugins/market")
+    assert response.status_code == 200
+    item = next(entry for entry in response.json() if entry["id"] == "market_v3")
+    assert item["version"] == "1.0.0"
+    assert item["kind"] == "tool"
+    assert item["title"] == "v3 示例插件"
+
+
+def test_platform_admin_can_install_v3_package(client, market_dirs, platform_admin_key):
+    market, plugins = market_dirs
+    _write_v3_entry(market)
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
+
+    response = client.post("/api/v1/tools/plugins/market/market_v3/install")
+    assert response.status_code == 200, response.text
+    assert (plugins / "market_v3" / "manifest.yaml").is_file()
+
+
+def test_upload_publishes_v3_package_to_the_market(client, market_dirs, platform_admin_key):
+    market, _plugins = market_dirs
+    client.headers["Authorization"] = f"Bearer {platform_admin_key()}"
+    source = market / "_src_v3"
+    _write_v3_entry(source)
+
+    response = client.post(
+        "/api/v1/tools/plugins/market/upload",
+        files={"file": ("v3.zip", _zip_of(source), "application/zip")},
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["id"] == "market_v3"
+    assert (market / "market_v3" / "manifest.yaml").is_file()
