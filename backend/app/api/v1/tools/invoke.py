@@ -38,6 +38,7 @@ from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
 from app.services.knowledge_base import ocr
 from app.services.tooling.builtin import scoped
+from app.services.tooling import metadata as tool_metadata
 from app.services.tooling.core.categories import tool_classification
 from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.core.offload import ARTIFACT_TOOL_NAMES
@@ -197,14 +198,10 @@ def list_agent_tools(
     items = []
     missing = _dependencies([tool for tool, _ in tools])
     for tool, category in tools:
-        family = (
-            local_catalog.quality_catalog.FAMILY_BY_NAME.get(tool.name)
-            if tool.execution_type == "builtin"
-            else None
-        )
+        family = tool_metadata.FAMILY_BY_NAME.get(tool.name) if tool.execution_type == "builtin" else None
         metadata = {
             "access_kit": family.kit if family else None,
-            "access_kit_size": local_catalog.quality_catalog.KIT_SIZES[family.kit] if family else 0,
+            "access_kit_size": tool_metadata.KIT_SIZES[family.kit] if family else 0,
             "category": category,
             "read_only": tool.read_only,
             "requires_approval": bool(tool.requires_approval or tool.approval_flow_id),

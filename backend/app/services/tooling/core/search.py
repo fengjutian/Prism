@@ -14,7 +14,7 @@ import re
 from typing import Any
 
 from app.services.knowledge_base.embeddings import EmbeddingProvider, cosine
-from app.services.tooling import quality_catalog
+from app.services.tooling import metadata
 
 TOOL_SEARCH_NAME = "tool_search"
 
@@ -237,7 +237,7 @@ _INTENTS = {
     "database.search": ("SQLite按列字面子串查找", "database search"),
     "api.summary": ("OpenAPI版本与端点数", "api summary"),
     "api.mock_start": ("从 OpenAPI 或响应示例启动本机 Mock 服务", "api mock start"),
-    **quality_catalog.SEARCH_ALIASES,
+    **metadata.SEARCH_ALIASES,
     "api.mock_status": ("查看当前 Agent 的 Mock 服务状态与剩余时间", "api mock status"),
     "api.mock_stop": ("停止指定本机 Mock 服务并释放端口", "api mock stop"),
     "api.mock_history": ("查看近期请求方法、匹配模板和状态，不记录正文", "api mock history"),

@@ -3,7 +3,7 @@
 from sqlalchemy import case, or_
 
 from app.models.entities import ToolDefinition
-from app.services.tooling import quality_catalog
+from app.services.tooling import metadata
 
 _PREFIXES = {
     "archives": ("workspace.export_zip", "archive7z.", "zip_aes.", "zip.", "tar.", "gzip.", "rar."),
@@ -25,7 +25,7 @@ _PREFIXES = {
 }
 
 
-for namespace, family in quality_catalog.FAMILIES.items():
+for namespace, family in metadata.FAMILIES.items():
     _PREFIXES[family.category] = (*_PREFIXES.get(family.category, ()), namespace + ".")
 
 

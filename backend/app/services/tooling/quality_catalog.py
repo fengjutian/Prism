@@ -1,13 +1,6 @@
 """Local website checks and workflow analysis. No arbitrary code or network targets."""
 
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class ToolFamily:
-    category: str
-    kit: str
-    keywords: str
+from app.services.tooling.tool_family import ToolFamily
 
 
 FAMILIES = {
@@ -41,19 +34,7 @@ TOOLS = {
     "workflow.normalize": ("展开工作流简写并导出规范JSON", "path", False),
 }
 
-# Exact membership prevents unrelated tools sharing a namespace from joining a grant kit.
-FAMILY_BY_NAME = {name: FAMILIES[name.split(".", 1)[0]] for name in TOOLS}
-KIT_SIZES = {
-    family.kit: sum(item.kit == family.kit for item in FAMILY_BY_NAME.values()) for family in FAMILIES.values()
-}
-SEARCH_ALIASES = {
-    name: (
-        description,
-        name.replace(".", " ").replace("_", " "),
-        "网站复刻 无障碍" if name == "site.accessibility" else FAMILY_BY_NAME[name].keywords,
-    )
-    for name, (description, _, _) in TOOLS.items()
-}
+KEYWORD_OVERRIDES = {"site.accessibility": "网站复刻 无障碍"}
 RENDER = {n for n in TOOLS if n.startswith("site.") and n != "site.assets"}
 PATH = {"type": "string", "minLength": 1, "maxLength": 512}
 FIELDS = {
