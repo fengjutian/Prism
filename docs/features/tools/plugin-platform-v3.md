@@ -399,6 +399,13 @@ P2 的实现位置：
 - 测试：`backend/tests/integrations/test_plugin_v3_runtime.py`、
   `test_plugin_v3_api.py`，以及 `packages/prism-plugin-sdk/tests/`。
 
+v3 Apps 采用与 v2 相同的同源 ESM 模型：
+
+- 清单 `components.apps` 指向应用描述文件；解析后复用 `PluginApp`（入口限定 `ui/`，
+  只允许 `esm`，按 `permission` 过滤）；
+- 列表接口 `GET /api/v1/tools/plugins/apps` 统一遍历 v2/v3 包；
+- 静态资源 `GET /api/v1/tools/plugins/{id}/ui/{path}` 通过统一发现查找插件目录。
+
 ## 15. 风险与待确认
 
 1. **是否把 plugin daemon 拆成独立服务**：Phase 1–3 先用后端内嵌 supervisor；多实例部署或插件隔离需求明确后再拆。拆分会带来协议、鉴权、重启与多租户上下文传递问题，不提前做。

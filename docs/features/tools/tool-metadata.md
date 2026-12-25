@@ -2,9 +2,15 @@
 
 工具负责通用能力，技能负责专业知识，工作流负责执行流程，Agent 负责决策与协调。
 
+## 独立包与宿主
+
+[prism-tools](../../../packages/prism-tools/README.md) 提供 Python 注册表、工具目录、词法搜索和命令行。可从仓库根目录运行 `python -m pip install ./packages/prism-tools`，然后运行 `prism-tools --describe file.compare`。开发环境在 backend 目录安装 requirements-core.txt 即可使用本地可编辑包。
+
+file.checksum、file.compare 和 file.duplicates 接受由宿主授权的读取函数。Prism 在目录权限检查后通过 read_local_bytes 读取数据。其他工具的执行器仍由宿主提供。数据库注册、完整输入约束、审批和审计也保留在后端。独立包只依赖标准库，不能反向导入 app。
+
 ## 新增工具
 
-首批接入的是 site 和 workflow 两个命名空间。在 backend/app/services/tooling/quality_catalog.py 的 TOOLS 中声明工具名、描述、参数键和只读属性，按需补充 FIELDS 与参数约束，然后实现处理函数并测试。已有命名空间内的工具自动继承分类、授权工具包和搜索关键词。特殊搜索词可以在 KEYWORD_OVERRIDES 中按完整工具名覆盖。
+首批接入的是 site 和 workflow 两个命名空间。在 packages/prism-tools/src/prism_tools/quality_catalog.py 的 TOOLS 中声明工具名、描述、参数键和只读属性，在后端相应适配模块补充 FIELDS 与参数约束，然后实现处理函数并测试。已有命名空间内的工具自动继承分类、授权工具包和搜索关键词。特殊搜索词可以在 KEYWORD_OVERRIDES 中按完整工具名覆盖。
 
 例如 site.visual_diff 接收参考页面和候选页面，输出像素差异。如何根据差异判断设计问题写入技能，何时重试或汇总报告交给工作流，是否调整交付目标由 Agent 根据用户要求决定。
 
@@ -13,11 +19,11 @@
 |目录|工具数量|工具包数量|分组依据|
 |---|---:|---:|---|
 |quality_catalog|22|2|按 FAMILIES 显式指定|
-|office/pro_catalog|112|10|命名空间加 Pro|
-|office/advanced_catalog|67|12|命名空间加 Plus|
+|pro_catalog|112|10|命名空间加 Pro|
+|advanced_catalog|67|12|命名空间加 Plus|
 |developer_catalog|169|9|浏览器、桌面、本地开发、Git 和 SQLite 各按功能分包|
 |api_examples|12|1|本地 API 测试|
-|office/local_catalog.BASE_TOOLS|78|13|文件、表格、基础文档、图片、视频及归档格式|
+|local_catalog.BASE_TOOLS|78|13|文件、表格、基础文档、图片、视频及归档格式|
 |project_kits|129|10|开发语言、基础 Git、SQLite 和跨模块组合包|
 |合计|589|57|工具按完整名称去重，共 627 条工具包成员关系|
 
@@ -25,7 +31,7 @@
 
 ## 组合工具包
 
-在 backend/app/services/tooling/project_kits.py 中，每个工具只声明一次，外层元组指定全部授权包，内层字典记录工具名与搜索短语。空元组沿用常规名称匹配。加入组合包不会自动授予调用权限。
+在 packages/prism-tools/src/prism_tools/project_kits.py 中，每个工具只声明一次，外层元组指定全部授权包，内层字典记录工具名与搜索短语。空元组沿用常规名称匹配。加入组合包不会自动授予调用权限。
 
 |工具包|成员数|
 |---|---:|
@@ -46,7 +52,7 @@
 
 ## 接入其他模块
 
-1. 在 backend/app/services/tooling/metadata.py 的 CATEGORIES 中登记命名空间分类。quality_catalog 的分类直接取自 FAMILIES。
+1. 在 packages/prism-tools/src/prism_tools/metadata.py 的 CATEGORIES 中登记命名空间分类。quality_catalog 的分类直接取自 FAMILIES。
 2. 在 CATALOGS 中添加三元组，依次传入工具定义表、分组配置和搜索关键词覆盖表。分组配置可用工具包后缀或显式的 ToolFamily 映射。完整工具名必须唯一。保留原有注册、执行、依赖检测和权限检查路径。
 3. 迁移已有模块时，删除对应的旧分类前缀、搜索别名和前端静态名单。新工具包需要在 ToolAccessPanel 增加工具包入口和中英文说明。复核该模块是否允许整个命名空间共用一个工具包，尤其注意读写权限和高风险操作。
 4. 运行 test_panel_access.py、test_tool_search.py 和 ToolsPanel.test.tsx，检查分类、成员、关键词、工具包总数和授权预览。变更不会自动向任何 Agent 授权。
