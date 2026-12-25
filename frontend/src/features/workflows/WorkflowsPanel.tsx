@@ -189,13 +189,16 @@ export function WorkflowsPanel({
     setChoosing(false);
   }
 
-  function exampleFor(spec?: Record<string, unknown>) {
-    const first = (value?: Record<string, unknown>) =>
-      Array.isArray(value?.nodes) ? value.nodes[0]?.id : undefined;
-    const template = templates.find((row) => first(spec) && first(row.spec) === first(spec));
+  function exampleFor(spec?: Record<string, unknown>, bound = false) {
+    const signature = (value?: Record<string, unknown>) =>
+      Array.isArray(value?.nodes) && value.nodes.length
+        ? JSON.stringify(value.nodes.map((node) => [node?.id, node?.kind, node?.tool, node?.step?.tool]))
+        : undefined;
+    const key = signature(spec);
+    const template = templates.find((row) => key && signature(row.spec) === key);
     if (!template?.sample_input) return "{}";
     const draft = {...template.sample_input};
-    if (!JSON.stringify(spec).includes("{{input.agent}}")) delete draft.agent;
+    if (bound || !JSON.stringify(spec).includes("{{input.agent}}")) delete draft.agent;
     return JSON.stringify(draft, null, 2);
   }
 
@@ -838,7 +841,9 @@ export function WorkflowsPanel({
                 </FormItem>
               )}
               <strong>{t("模板输入示例")}</strong>
-              <pre className="mono">{exampleFor(pickedTemplate.spec)}</pre>
+              <pre className="mono">
+                {exampleFor(pickedTemplate.spec, Boolean(agentFilter?.id || boundAgent))}
+              </pre>
             </>
           )}
           <small className="muted">{t("将替换当前 JSON 草稿，不会自动保存或运行。")}</small>

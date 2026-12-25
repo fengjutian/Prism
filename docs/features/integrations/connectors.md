@@ -1,7 +1,7 @@
 # 连接器（目录 + 用户级授权 + MCP 装配）
 
 > 对标：Octop `infra/connectors`（45 文件、约 8.1k 行）、`api/routers/connectors.py`（20+ 端点）、
-> `Octop/docs/connectors.md`（36 个内置连接器）。本仓此前没有这个概念，见
+> `Octop/src/octop/infra/connectors/catalog.json`（**38** 个内置连接器）。本仓此前没有这个概念，见
 > [octop-feature-inventory.md](../planning/octop-feature-inventory.md) §9。
 > 状态：**✅ P1 已实现（默认关闭）** —— 目录 / 实例 CRUD / 两种作用域 / 加密凭证 /
 > remote MCP / `sync-tools` / 执行期解析 / **OAuth 授权与刷新** / **前端连接器页**都已落地；
@@ -60,7 +60,7 @@
 
 | 对象 | 落点 | 理由 |
 |---|---|---|
-| 目录（36 条元数据：kind / 名称 / 分类 / `auth_kind` / 图标 / 凭证字段 / 是否支持 OAuth / MCP 模式） | **仓库里的 JSON**（计划新建 backend/app/connector_catalog.json），随代码发布 | 内容跟版本走，不需要迁移，也不该让运维在数据库里改 |
+| 目录（20 条元数据：kind / 名称 / 分类 / `auth_kind` / 图标 / 凭证字段 / 是否支持 OAuth / MCP 模式） | **仓库里的 JSON**（`backend/app/connector_catalog.json`），随代码发布 | 内容跟版本走，不需要迁移，也不该让运维在数据库里改 |
 | 实例（一次具体连接） | 新表 `connector_instances(TenantScoped)` | 用户数据，要迁移、要审计、要跨租户隔离 |
 
 ```text
@@ -222,6 +222,49 @@ connector_instances ┘（新增）
   而且它拦的是「谁能用」，不是「有什么工具」，必须在解析时按 `agent_id` 判。
 - 名字在写入时归一化（去空白、去重、上限 200 项），避免「看着配了其实没配上」。
 
+### 4.10 目录内容：哪些能从 Octop 直接搬
+
+Octop 的 `catalog.json` 有 **38** 条，分三种模式（语义见 `Octop/src/octop/infra/connectors/catalog.py:72`）：
+
+| Octop 模式 | 含义 | 能不能搬 |
+|---|---|---|
+| `remote` | 直连厂商的远程 MCP | ✅ 能搬 |
+| `gateway` | Octop 自己的进程内 Python 适配器把厂商 REST API 转成 MCP | ❌ 要重写适配器 |
+| `internal` | Octop 自托管的 `/api/internal/mcp` | ❌ 那是 Octop 的服务 |
+| `stdio` | `npx` 拉厂商的 MCP 包 | ❌ 我们的目录只放远程地址 |
+
+本仓已从 Octop 搬过来 **9 个**（目录 11 → 20）：
+
+| kind | 厂商 | 授权方式 | 关键配置 |
+|---|---|---|---|
+| `tencent-docs` | 腾讯文档 | personal_token | `Authorization: <token>` |
+| `tencent-weiyun` | 腾讯微云 | personal_token | `WyHeader: mcp_token=<token>` |
+| `tencent-meeting` | 腾讯会议 | personal_token | `X-Tencent-Meeting-Token` + 固定头 `X-Skill-Version` |
+| `kdocs` | 金山文档 | personal_token | `Authorization: Bearer` + 固定头 `X-Skill-Version` |
+| `tencent-lexiang` | 腾讯乐享 | api_key | `Authorization: Bearer` + `company_from` 走 query |
+| `didi` | 滴滴 | api_key | 令牌走 query（`?key=`） |
+| `tencent-ardot` | 腾讯设计 Ardot | oauth2 | 公开客户端（`token_auth_style=none`）+ RFC 8414 发现 |
+| `openalex` | OpenAlex | oauth2 | 同上 |
+| `dida365` | 滴答清单 | oauth2 | 同上 |
+
+为这次迁移补齐的四处能力（目录模型里早就声明了，但此前没人消费）：
+
+- `extra_headers`：厂商要求的**固定**请求头（腾讯会议 / 金山文档的 `X-Skill-Version`）；
+- `token_query_param`：令牌放在 query 而不是请求头（滴滴的 `?key=`）；
+- `query_params_from_credentials`：其余凭证字段进 query（乐享的 `company_from`）；
+- `token_auth_style=none`：**公开客户端**换 token 时不带 `client_secret`
+  （Ardot / 滴答清单 / OpenAlex 的元数据只声明 `token_endpoint_auth_method=none`）。
+
+三个 OAuth 连接器的端点不是抄来的：全部按 RFC 8414 实时核对过厂商元数据
+（`https://<issuer>/.well-known/oauth-authorization-server`），并把 `oauth_discovery` 打开，
+发现失败时回落到目录里的固定端点。
+
+没搬的 29 个里绝大多数是 Octop 的 `gateway` 模式——那是厂商 REST API 的长期适配负担，
+见 §5「不做 gateway 模式」。两个例外：
+
+- `youdao-note`（有道云笔记）：厂商只提供**旧版 SSE 传输**，我们的 MCP 客户端是 streamable-http；
+- `dify`：端点由用户自填，目录里放不了固定 `mcp_url`。
+
 ## 5. 边界（明确不做）
 
 - **不做 gateway 模式**（进程内 Python 适配器转 MCP）。Octop 有 20+ 个
@@ -254,7 +297,7 @@ connector_instances ┘（新增）
 
 | 期 | 内容 | 前置 | 状态 |
 |---|---|---|---|
-| P0 | 目录 JSON（10 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 | ✅ 后端已实现（默认关） |
+| P0 | 目录 JSON（20 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 | ✅ 后端已实现（默认关） |
 | P1 | OAuth start/callback + 刷新 + 前端连接器页（共享实例二次确认） | P0 | ✅ 已实现 |
 | P2 | 连接器级工具白名单、按 Agent 授权、CLI | P1 | ✅ 设置页的连接器卡片支持修改两类白名单，CLI 可管理 |
 
@@ -262,7 +305,7 @@ connector_instances ┘（新增）
 
 | 关注点 | 位置 |
 |---|---|
-| 目录（11 条元数据，随代码发布） | `backend/app/connector_catalog.json` |
+| 目录（20 条元数据，随代码发布） | `backend/app/connector_catalog.json` |
 | 目录加载与校验 | `backend/app/services/connectors/catalog.py` |
 | 实例 / 作用域 / 凭证加解密 / 执行期解析 | `backend/app/services/connectors/instances.py` |
 | OAuth：state / PKCE / 换码 / 刷新 | `backend/app/services/connectors/oauth.py` |

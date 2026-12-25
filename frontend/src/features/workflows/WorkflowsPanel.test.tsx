@@ -6,9 +6,23 @@ import {WorkflowsPanel} from "./WorkflowsPanel";
 const runWorkflow = vi.hoisted(() => vi.fn());
 vi.mock("../../api", () => ({
   api: {
+    workflowTemplates: async () => ({
+      items: [
+        {
+          id: "site-batch",
+          name: "Batch",
+          parameters: ["agent", "pages"],
+          sample_input: {agent: "", pages: ["index.html"]},
+          spec: {
+            nodes: [{id: "pages", kind: "loop", step: {tool: "site.responsive", agent: "{{input.agent}}"}}],
+          },
+        },
+      ],
+    }),
     workflowDefinitions: async () => ({
       items: ["first", "second"].map((name) => ({
         id: name,
+        spec: {nodes: [{id: "pages", kind: "loop", step: {tool: "site.responsive", agent: "bound"}}]},
         name,
         enabled: true,
         version: 1,
@@ -72,6 +86,9 @@ it("opens a run dialog for the clicked definition and only submits confirmed JSO
     await click(".ui-modal-close");
     await act(async () => tabs[0].click());
     await click(".workflow-run");
+    expect(
+      JSON.parse(document.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')!.value),
+    ).toEqual({pages: ["index.html"]});
     await click(".ui-modal-close");
     await act(async () => host.querySelectorAll<HTMLButtonElement>(".workflow-run")[1].click());
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("second");
