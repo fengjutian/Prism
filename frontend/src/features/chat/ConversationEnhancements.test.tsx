@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
 import {api} from "../../api";
 import {ContextUsage} from "./HistoryAndUsage";
+import {PreferencesProvider} from "../../preferences/Preferences";
 import {clarify, planInstruction, sameResults, withLocks} from "./conversationHelpers";
 import type {ToolResultEntry, RunEvent} from "../../types";
 
@@ -49,6 +50,12 @@ it("alerts only for a streak of equivalent tool results", () => {
 });
 it("reads the latest model budget from the end of a paginated event log", async () => {
   (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
   const host = document.createElement("div");
   const root = createRoot(host);
   const page = {offset: 0, total: 110, limit: 100, items: []};
@@ -70,12 +77,19 @@ it("reads the latest model budget from the end of a paginated event log", async 
       ],
     });
   try {
-    await act(async () => root.render(<ContextUsage runId="r" />));
+    await act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <ContextUsage runId="r" />
+        </PreferencesProvider>,
+      ),
+    );
     expect(events).toHaveBeenLastCalledWith("r", {limit: 100, offset: 10});
     expect(host.textContent).toContain("25%");
     expect(host.textContent).toContain("750");
   } finally {
     await act(async () => root.unmount());
     events.mockRestore();
+    vi.unstubAllGlobals();
   }
 });

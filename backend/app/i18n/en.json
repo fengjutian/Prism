@@ -1,4 +1,10 @@
 {
+  "预览操作失败，请等待画面刷新": "Preview action failed. Wait for the next frame.",
+  "用户操作浏览器预览": "User interacted with the browser preview",
+  "浏览器会话不存在": "Browser session not found",
+  "浏览器响应超时，请查看当前页面": "Browser timed out. Check the current page.",
+  "当前画面无法点击，请等待下一帧": "Cannot click this frame. Wait for the next frame.",
+  "用户点击浏览器预览": "User clicked the browser preview",
   "浏览器工具未启用（BROWSER_ENABLED=false）": "Browser tools are disabled (BROWSER_ENABLED=false)",
   "初始网址无效": "Invalid start URL",
   "该浏览器环境正在使用中": "This browser profile is already in use",

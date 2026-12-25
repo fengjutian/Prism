@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import base64
 from contextlib import suppress
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
@@ -200,7 +200,6 @@ async def browser_session_frame(
     if not frame:
         return Response(status_code=204, headers=headers)
     headers["X-Browser-Frame"] = sessions.frame_revision(frame)
-    headers["Access-Control-Expose-Headers"] = "X-Browser-Frame"
     return Response(base64.b64decode(frame), media_type="image/jpeg", headers=headers)
 
 
@@ -267,3 +266,75 @@ async def close_browser_session(
     )
     db.commit()
     return {"closed": True, "profile": profile}
+
+
+class PreviewAction(BaseModel):
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class PreviewText(PreviewAction):
+    kind: Literal["text"]
+    text: str = Field(min_length=1, max_length=16384)
+
+
+class PreviewKey(PreviewAction):
+    kind: Literal["key"]
+    key: Literal[
+        "Enter",
+        "Backspace",
+        "Tab",
+        "Escape",
+        "Delete",
+        "ArrowLeft",
+        "ArrowRight",
+        "ArrowUp",
+        "ArrowDown",
+        "Home",
+        "End",
+        "PageUp",
+        "PageDown",
+        "SelectAll",
+    ]
+    shift: bool = False
+
+
+class PreviewWheel(BrowserClick):
+    kind: Literal["wheel"]
+    dx: float = Field(ge=-4096, le=4096)
+    dy: float = Field(ge=-4096, le=4096)
+
+
+class PreviewCopy(PreviewAction):
+    kind: Literal["copy"]
+
+
+@router.post("/browser/sessions/{profile}/input")
+async def browser_preview_input(
+    profile: str,
+    body: Annotated[PreviewText | PreviewKey | PreviewWheel | PreviewCopy, Field(discriminator="kind")],
+    response: Response,
+    principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    tenant = current_tenant()
+    if not browser_enabled() or not sessions.owns(tenant, profile):
+        raise AppError(ErrorCode.NOT_FOUND, "浏览器会话不存在", status_code=404)
+    try:
+        result = await sessions.preview_input(tenant, profile, body.revision, body.kind, body.model_dump())
+    except TimeoutError as exc:
+        raise AppError(ErrorCode.CONFLICT, "浏览器响应超时，请查看当前页面", status_code=409) from exc
+    except Exception as exc:
+        raise AppError(ErrorCode.CONFLICT, "预览操作失败，请等待画面刷新", status_code=409) from exc
+    if result is None:
+        raise AppError(ErrorCode.CONFLICT, "预览操作失败，请等待画面刷新", status_code=409)
+    AuditService(db).record(
+        action=f"browser.session.{body.kind}",
+        actor=principal_actor(principal),
+        resource=f"browser:{profile}",
+        decision="allow",
+        reason="用户操作浏览器预览",
+        detail={"profile": profile, "tenant": tenant},
+    )
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return {"text": result}

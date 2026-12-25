@@ -257,3 +257,49 @@ def test_manual_browser_lifecycle(client, monkeypatch, tmp_path):
     assert data["environments"][0]["saved"]
     assert data["history"][0]["actions"][0]["action"] == "browser.session.start"
     assert not browser_sessions.recent_sessions("other")
+
+
+def test_preview_controls_and_cors(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+
+    async def init():
+        browser_sessions._lock()
+
+    client.portal.call(init)
+    session = _seed("t-default-live")
+    _seed("t-other-live", tenant="other")
+    events = []
+
+    async def send(method, params):
+        if method == "Page.captureScreenshot":
+            return {"data": "/9j/2Q=="}
+        if method == "Page.getLayoutMetrics":
+            return {"cssVisualViewport": {"clientWidth": 800, "clientHeight": 600}}
+        events.append((method, params))
+        return {"result": {"value": "selected"}}
+
+    session._internal = SimpleNamespace(client=SimpleNamespace(send=send))
+    url = "/api/v1/browser/sessions/t-default-live"
+    frame = client.get(url + "/frame", headers={"Origin": "http://localhost:5173"})
+    assert "X-Browser-Frame" in frame.headers["access-control-expose-headers"]
+    assert "Content-Disposition" in frame.headers["access-control-expose-headers"]
+    rev = frame.headers["X-Browser-Frame"]
+    payload = {"revision": rev, "kind": "text", "text": "你好"}
+    assert client.post(url.replace("default", "other") + "/input", json=payload).status_code == 404
+    assert client.post(url + "/input", json={**payload, "revision": "0" * 64}).status_code == 409
+    assert client.post(url + "/input", json={**payload, "kind": "key", "key": "F12"}).status_code == 422
+    assert not events
+    assert client.post(url + "/input", json=payload).status_code == 200
+    assert events[-1] == ("Input.insertText", {"text": "你好"})
+    assert client.post(url + "/input", json={"revision": rev, "kind": "key", "key": "Enter"}).status_code == 200
+    assert [e[1]["type"] for e in events[-2:]] == ["keyDown", "keyUp"]
+    wheel = {"revision": rev, "kind": "wheel", "x": 0.5, "y": 0.25, "dx": 0, "dy": 120}
+    assert client.post(url + "/input", json=wheel).status_code == 200
+    assert events[-1][1] == {"type": "mouseWheel", "x": 400, "y": 150, "deltaX": 0, "deltaY": 120}
+    assert client.post(url + "/input", json={"revision": rev, "kind": "copy"}).json() == {"text": "selected"}
+
+    async def navigate():
+        await browser_sessions.record_action("t-default-live", action="browser.navigate")
+
+    client.portal.call(navigate)
+    assert client.post(url + "/input", json=payload).status_code == 409

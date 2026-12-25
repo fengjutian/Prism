@@ -88,6 +88,8 @@ async def preview_frame(
             raise LookupError(profile)
         frame = result.get("data")
         if click is None:
+            if frame:
+                lease.preview_revisions.append((frame_revision(frame), time.monotonic()))
             return frame
         revision, x, y = click
         if not frame or frame_revision(frame) != revision:
@@ -134,6 +136,7 @@ class Lease:
     last_url: str | None = None
     # 最近一次截图的产物（artifact_id / path），面板用它连到产物中心。
     last_screenshot: dict[str, Any] | None = None
+    preview_revisions: deque[tuple[str, float]] = field(default_factory=lambda: deque(maxlen=5))
     actions: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=30))
 
 
@@ -323,6 +326,8 @@ async def record_action(
             return
         lease.last_used = time.monotonic()
         lease.last_action = action
+        if not action.startswith("browser.session."):
+            lease.preview_revisions.clear()
         if screenshot is None or not lease.actions or lease.actions[-1]["action"] != action:
             lease.actions.append({"at": time.time(), "action": action})
         if url:
@@ -434,3 +439,80 @@ async def close_session(profile: str) -> bool:
 def lease_profiles() -> list[str]:
     """当前持有租约的 profile（只读快照，给测试与诊断用）。"""
     return sorted(_LEASES)
+
+
+# The remote clipboard is never accessed. Only explicitly selected plain text is returned.
+_SELECTION = """(() => {
+  const el = document.activeElement;
+  if (el?.type === "password") return "";
+  const text = typeof el?.selectionStart === "number"
+    ? el.value.slice(el.selectionStart, el.selectionEnd)
+    : window.getSelection()?.toString();
+  return (text || "").slice(0, 16384);
+})()"""
+_KEY_CODES = {
+    "Enter": 13,
+    "Backspace": 8,
+    "Delete": 46,
+    "Tab": 9,
+    "Escape": 27,
+    "Home": 36,
+    "End": 35,
+    "ArrowLeft": 37,
+    "ArrowUp": 38,
+    "ArrowRight": 39,
+    "ArrowDown": 40,
+    "PageUp": 33,
+    "PageDown": 34,
+}
+
+
+async def preview_input(tenant: str, profile: str, revision: str, kind: str, data: dict[str, Any]) -> str | None:
+    lease = _LEASES.get(profile)
+    if lease is None or lease.tenant_id != tenant:
+        raise LookupError(profile)
+    # Typing and blinking carets change pixels between keystrokes. Bind a burst
+    # to recently delivered frames of this lease, invalidated by agent actions.
+    async with asyncio.timeout(3), action_guard(profile):
+        if _LEASES.get(profile) is not lease:
+            raise LookupError(profile)
+        if not any(r == revision and time.monotonic() - at < 4 for r, at in lease.preview_revisions):
+            return None
+        client = lease.session._internal.client
+        selected = ""
+        if kind == "text":
+            await client.send("Input.insertText", {"text": data["text"]})
+        elif kind == "wheel":
+            metrics = await client.send("Page.getLayoutMetrics", {})
+            view = metrics["cssVisualViewport"]
+            await client.send(
+                "Input.dispatchMouseEvent",
+                {
+                    "type": "mouseWheel",
+                    "x": data["x"] * view["clientWidth"],
+                    "y": data["y"] * view["clientHeight"],
+                    "deltaX": data["dx"],
+                    "deltaY": data["dy"],
+                },
+            )
+        elif kind == "copy":
+            result = await client.send("Runtime.evaluate", {"expression": _SELECTION, "returnByValue": True})
+            selected = result["result"]["value"]
+        elif kind == "key":
+            key = data["key"]
+            select_all = key == "SelectAll"
+            params = {
+                "key": "a" if select_all else key,
+                "code": "KeyA" if select_all else key,
+                "windowsVirtualKeyCode": 65 if select_all else _KEY_CODES[key],
+                "modifiers": 2 if select_all else (8 if data["shift"] else 0),
+            }
+            down = {"type": "rawKeyDown", **params}
+            if select_all:
+                down["commands"] = ["selectAll"]
+            if key == "Enter":
+                down.update(type="keyDown", text="\r")
+            await client.send("Input.dispatchKeyEvent", down)
+            await client.send("Input.dispatchKeyEvent", {"type": "keyUp", **params})
+        await record_action(profile, action=f"browser.session.{kind}")
+        return selected
