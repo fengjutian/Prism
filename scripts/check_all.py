@@ -26,10 +26,12 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,7 +94,7 @@ def _temp_env() -> dict[str, str]:
     只因为进程环境不同就判定相反，探针式判断不可靠。
     CI 的 Linux 上 ``/tmp`` 可写，这段是等价替换而不是行为变更。
     """
-    fallback = ROOT / ".tmp-temp"
+    fallback = BACKEND / ".runtime" / "temp"
     fallback.mkdir(parents=True, exist_ok=True)
     return {"TMPDIR": str(fallback), "TEMP": str(fallback), "TMP": str(fallback)}
 
@@ -121,8 +123,13 @@ def _eval_env() -> dict[str, str]:
       才会走评测注入的确定性 provider；本机配了目录就会走真实模型。
     """
     env = _ci_env()
-    env["DATABASE_URL"] = f"sqlite:///{(ROOT / 'backend' / '.tmp-check-all.db').as_posix()}"
-    env["LOCAL_MODEL_CATALOG_PATH"] = str(ROOT / "backend" / ".tmp-check-all-catalog.sqlite3")
+    tests = BACKEND / ".runtime" / "tests"
+    tests.mkdir(parents=True, exist_ok=True)
+    run = tempfile.TemporaryDirectory(prefix="eval-", dir=tests, ignore_cleanup_errors=True)
+    atexit.register(run.cleanup)
+    directory = Path(run.name)
+    env["DATABASE_URL"] = f"sqlite:///{(directory / 'evaluation.db').as_posix()}"
+    env["LOCAL_MODEL_CATALOG_PATH"] = str(directory / "catalog.sqlite3")
     return env
 
 

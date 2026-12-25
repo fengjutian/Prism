@@ -51,12 +51,13 @@ jobs:
       - name: Deterministic release checks
         if: success() || failure()
         env:
-          DATABASE_URL: sqlite:///./reliability.db
+          DATABASE_URL: sqlite:///./.runtime/tests/reliability/reliability.db
           WEB_MAINTENANCE_ENABLED: "false"
           MODEL_PROVIDER: mock
           MODEL_API_KEY: ""
           LOCAL_MODEL_CATALOG_PATH: ${{ runner.temp }}/empty-catalog.db
         run: |
+          mkdir -p .runtime/tests/reliability
           python -m app.evals --suite evals/baseline.json --suite evals/tools.json \
             --suite evals/reliability.json --json evaluation.json
       - name: Verify reports and summarize
@@ -83,7 +84,7 @@ jobs:
                   valid &= [r["name"] for r in results] == [c["name"] for c in cases]
                   valid &= bool(results) and all(r["passed"] is True and r["run_id"] for r in results)
                   print(f"- {name}: {suite['passed']}/{len(cases)} ({suite['duration_ms']} ms)", file=summary)
-          db = sqlite3.connect("file:reliability.db?mode=ro", uri=True)
+          db = sqlite3.connect("file:.runtime/tests/reliability/reliability.db?mode=ro", uri=True)
           denials = db.execute(
               "SELECT error_code FROM tool_invocations WHERE status = 'denied' AND run_id IN (?, ?)",
               [r["run_id"] for r in reports[2]["results"][1:3]],

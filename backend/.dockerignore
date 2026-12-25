@@ -6,6 +6,10 @@ __pycache__
 .ruff_cache
 .mypy_cache
 *.db
+*.db-shm
+*.db-wal
+.runtime
+backups
 .env
 tests
 Dockerfile

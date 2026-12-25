@@ -12,4 +12,9 @@ Octop
 website
 .specstory
 *.db
+**/.runtime
+backend/backups
+backend/*.db
+backend/*.db-shm
+backend/*.db-wal
 .tmp-*

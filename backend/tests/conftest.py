@@ -12,7 +12,9 @@ from collections.abc import Iterator
 from contextlib import suppress
 from pathlib import Path
 
-_TMP_DIR = Path(tempfile.mkdtemp(prefix="agent-platform-tests-"))
+_TEST_ROOT = Path(__file__).resolve().parents[1] / ".runtime" / "tests"
+_TEST_ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+_TMP_DIR = Path(tempfile.mkdtemp(prefix="pytest-", dir=_TEST_ROOT))
 
 
 def _cleanup_tmp_dir() -> None:

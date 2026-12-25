@@ -24,6 +24,7 @@ from app.core.integration_config import (
 )
 from app.core.model_capabilities import ModelCapabilities
 from app.core.model_governance import ModelGovernancePolicy
+from app.core.runtime_paths import default_database_url
 
 _load_runtime_config = partial(import_module, "app.core.runtime_config")
 
@@ -52,7 +53,7 @@ def system_prompt_limit_for(context_max_chars: int, agent_max: int) -> int:
 
 class Settings(BaseSettings):
     app_name: str = "Enterprise Agent Platform"
-    database_url: str = "sqlite:///./agent_platform.db"
+    database_url: str = Field(default_factory=default_database_url)
     # 私有化部署：由 Helm pre-upgrade Job 执行迁移时，应用 Pod 跳过启动迁移。
     skip_migrations: bool = False
     # 连接池（仅对非 SQLite 生效，见 db/session.py）。

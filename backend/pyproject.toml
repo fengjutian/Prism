@@ -1,4 +1,5 @@
 [tool.ruff]
+cache-dir = ".runtime/cache/ruff"
 line-length = 115
 target-version = "py312"
 src = ["."]
@@ -11,6 +12,7 @@ ignore = [
 ]
 
 [tool.mypy]
+cache_dir = ".runtime/cache/mypy"
 # 存量错误由 scripts/mypy_ratchet.py 钉成基线：只许变少，不许变多。
 # 这里不要加 exclude / follow_imports=skip 之类的「让报错消失」开关——
 # 那等于把棘轮剪断；要减少错误只能改代码或收紧基线。
@@ -32,6 +34,7 @@ module = "app.services.tooling.workspace.windows_relative_create"
 disable_error_code = ["attr-defined"]
 
 [tool.pytest.ini_options]
+cache_dir = ".runtime/cache/pytest"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"

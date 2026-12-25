@@ -341,7 +341,7 @@ const sections = [
           <p>Use a local Ollama model to chat without a cloud API key.</p>
 
           <h3>Where is data stored?</h3>
-          <p>By default in <code>backend/agent_platform.db</code> (SQLite); under Compose it lives on a named volume. Change <code>DATABASE_URL</code> to use PostgreSQL or MySQL; the same Alembic migrations apply.</p>
+          <p>When launched from backend, Prism creates new SQLite databases in <code>backend/.runtime/database/agent_platform.db</code> and continues using an existing <code>backend/agent_platform.db</code>. Compose uses a named volume. Set <code>DATABASE_URL</code> to choose another path, PostgreSQL or MySQL.</p>
 
           <h3>How do I connect enterprise SSO?</h3>
           <p>Set <code>VITE_OIDC_ISSUER</code>, <code>VITE_OIDC_CLIENT_ID</code> and <code>VITE_OIDC_SCOPE</code> for the frontend and the login page shows a single sign-on entry; the backend validates tokens with <code>OIDC_ISSUER</code>, <code>OIDC_AUDIENCE</code> and <code>OIDC_JWKS_URL</code>. LDAP uses the separate <code>/auth/ldap/login</code> flow. See the <a href="https://github.com/fengjutian/Prism/blob/main/docs/security.md">security baseline</a> for details.</p>
