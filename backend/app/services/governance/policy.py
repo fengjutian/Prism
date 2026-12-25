@@ -15,13 +15,13 @@ from app.core.config import settings
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, PolicyRule, ToolDefinition
 from app.services.integrations.plugins import find_plugin
+from app.services.tooling import developer_catalog, window_scope
 from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.cron import CRON_TOOL_NAMES
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
 from app.services.tooling.office import local_catalog
-from app.services.tooling import developer_catalog,window_scope
 from app.services.tooling.text_plugins import supports_text_plugin
 from app.services.tooling.workspace import desktop_shell, project_shell, shell, sqlite_tools
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
@@ -113,11 +113,16 @@ class PolicyEngine:
         self, *, agent_id: str | None, tool: ToolDefinition, team_dispatch: bool = False
     ) -> PolicyDecision:
         if tool.name in developer_catalog.WINDOWS:
-            if (not agent_id or current_tenant()!=DEFAULT_TENANT or not window_scope.enabled(agent_id)
-                or tool.execution_type!="builtin" or not tool.requires_approval
-                or tool.read_only!=developer_catalog.WINDOWS[tool.name][2]):
-                return PolicyDecision(False,"未绑定可用的 Windows 窗口或审批配置无效",DENY)
-            return self.evaluate(agent_id=agent_id,tool_name=tool.name,exact_allow=True)
+            if (
+                not agent_id
+                or current_tenant() != DEFAULT_TENANT
+                or not window_scope.enabled(agent_id)
+                or tool.execution_type != "builtin"
+                or not tool.requires_approval
+                or tool.read_only != developer_catalog.WINDOWS[tool.name][2]
+            ):
+                return PolicyDecision(False, "未绑定可用的 Windows 窗口或审批配置无效", DENY)
+            return self.evaluate(agent_id=agent_id, tool_name=tool.name, exact_allow=True)
         if tool.name in local_catalog.TOOLS:
             access = self._local_directory_access(agent_id)
             read = tool.name in local_catalog.READ
@@ -275,7 +280,7 @@ class PolicyEngine:
         executor 工具、以及隔离插件。其余工具（例如未启用执行器时的 ``shell.exec``）
         不应提供给模型，也不应被放行。
         """
-        if tool.execution_type=="builtin" and tool.name in developer_catalog.WINDOWS:
+        if tool.execution_type == "builtin" and tool.name in developer_catalog.WINDOWS:
             return bool(tool.requires_approval)
         if tool.execution_type == "builtin" and tool.name in local_catalog.TOOLS:
             return tool.read_only == (tool.name in local_catalog.READ)

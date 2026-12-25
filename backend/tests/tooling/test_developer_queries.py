@@ -20,10 +20,13 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Agent, ToolInvocation
+from app.services.agents import agent_runtime
 from app.services.agents.run_tools import available_tool_specs
 from app.services.artifacts.service import ArtifactStore
 from app.services.git import inspect_refs
 from app.services.governance import secrets
+from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+from app.services.tooling import window_scope
 from app.services.tooling.builtin.git import ensure_git_tools, run_git_tool
 from app.services.tooling.office import local_catalog, local_files, secure_archive
 from app.services.tooling.workspace import managed, project_shell, sqlite_tools
@@ -313,6 +316,55 @@ def test_data_center_tools(client, agent, root):
     assert invoke(client, agent, "data.inspect", path="bad.jsonl")["status"] != "succeeded"
     assert invoke(client, agent, "data.merge", paths=["a.csv", "d.json"], output="csv")["status"] != "succeeded"
     assert (root / "a.csv").read_bytes() == (root / "b.csv").read_bytes()
+
+
+class WindowProvider(ModelProvider):
+    def __init__(self):
+        self.replies = [
+            ModelReply(
+                text="",
+                tool_calls=(ToolCall(id="bound", name="desktop.window_info", arguments={"binding": "test"}),),
+            ),
+            ModelReply(text="done"),
+        ]
+
+    async def generate(self, *, model, messages, tools=None):
+        return self.replies.pop(0)
+
+    async def stream(self, *, model, messages, tools=None):
+        yield StreamDone(reply=await self.generate(model=model, messages=messages, tools=tools))
+
+
+def test_suite_gateway(client, agent, root, monkeypatch, conversation):
+    (root / "sample.py").write_text("import os")
+    (root / "spec.json").write_text('{"openapi":"3.0.0","paths":{}}')
+    allow(client, agent, ["code.imports", "api.summary", "shell.log_tail", "desktop.scale_point"])
+    assert invoke(client, agent, "code.imports", path="sample.py")["result"]["imports"][0]["module"] == "os"
+    assert invoke(client, agent, "api.summary", path="spec.json")["result"]["paths"] == 0
+    assert invoke(client, agent, "shell.log_tail", path="sample.py", lines=2)["result"]["lines"] == ["import os"]
+    assert invoke(client, agent, "desktop.scale_point", x=2, y=6, dpi=144)["result"]["pixels"] == [3, 9]
+    assert invoke(client, agent, "code.imports", path="../outside.py")["status"] != "succeeded"
+    monkeypatch.delenv("PRISM_BOUND_WINDOW", raising=False)
+    assert not window_scope.enabled(agent["id"])
+    monkeypatch.setattr(window_scope, "enabled", lambda owner: owner == agent["id"])
+    calls = []
+    monkeypatch.setattr(window_scope, "execute", lambda *args: calls.append(args) or {"visible": True})
+    allow(client, agent, ["desktop.window_info"])
+    url = f"/api/v1/agents/{agent['id']}/tools/desktop.window_info/invoke"
+    response = client.post(url, json={"arguments": {"binding": "test"}})
+    assert response.status_code == 403, response.text
+    provider = WindowProvider()
+    monkeypatch.setattr(agent_runtime, "get_model_provider", lambda: provider)
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "inspect bound window"}
+    )
+    assert response.status_code == 202, response.text
+    assert not calls
+    approved = client.post(f"/api/v1/approvals/{response.json()['approval_id']}/approve", json={})
+    assert approved.status_code == 200, approved.text
+    assert calls == [(agent["id"], "desktop.window_info", {"binding": "test"})]
+    assert client.post(f"/api/v1/approvals/{response.json()['approval_id']}/approve", json={}).status_code == 409
+    assert len(calls) == 1
 
 
 def test_pro_gateway(client, agent, root):

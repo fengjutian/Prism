@@ -1,0 +1,3 @@
+# Optional, for explicitly bound Windows window controls only.
+psutil==7.2.2 ; sys_platform == "win32"
+pywin32==312 ; sys_platform == "win32"

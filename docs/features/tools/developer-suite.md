@@ -1,5 +1,31 @@
 # 第三、四批开发工具
 
+## 工具中心与授权
+
+注册后按任务选用浏览器页面检查、网站设计审查、已绑定窗口操作、桌面布局分析、构建日志与环境、源码静态分析、Git 历史分析、SQLite 数据分析、API 契约检查九个工具包。浏览器和 Git 分别沿用已有开关。其他离线工具要求当前 Agent 的有效项目授权，输出文件还需要编辑权限。授权仅提供调用资格，不保证每轮全部加载。
+
+### Windows 绑定
+
+请从 Agent 对话发起已绑定窗口操作。审批依赖对话运行的检查点，单独的工具调用接口会明确拒绝，避免生成不可恢复的审批单。下表中前 13 个窗口工具都需要额外的 binding 参数。
+
+可选依赖见 `backend/requirements-window.txt`。窗口工具只支持 Windows 桌面交互会话。管理员在后端进程环境中配置 `PRISM_BOUND_WINDOW`，内容为 `agent_id:pid:start_ms:hwnd`。其中 start_ms 是目标进程创建时间的 Unix 毫秒整数（截断小数），hwnd 是顶层窗口句柄的十进制整数。只允许一个绑定。所有 13 个窗口工具均要求额外传入相同的 `binding`，逐次审批，执行时复查进程、窗口和 Agent。未配置时拒绝调用。不要将此值当作鉴权凭据。进程退出后请撤销配置，窗口句柄可能在同一进程内复用。操作仅限窗口状态、尺寸、位置和原生子控件元数据。异步状态变化返回 requested，可用 window_info 复核。
+
+### 参数示例
+
+| 任务 | 调用 | 参数 |
+|---|---|---|
+| 查页面溢出 | `browser.web_overflow` | `{}` |
+| 读取测试摘要 | `shell.junit` | `{"path":"reports/junit.xml"}` |
+| 估算模块影响 | `code.impact` | `{"paths":["main.py","rules.py"],"module":"rules"}` |
+| 统计 Git 分歧 | `git.divergence` | `{"repo":"sample","base":"1a2b3c4","revision":"HEAD"}` |
+| SQLite 汇总 | `database.group_sum` | `{"path":"demo.db","table":"orders","field":"region","measure":"amount"}` |
+| 离线校验 | `api.validate` | `{"paths":["schema.json","sample.json"]}` |
+
+校验仅支持 type、properties、required、items、布尔 additionalProperties 和描述字段。OpenAPI 报告按直接声明读取，不展开引用。静态分析不跟踪动态导入、别名调用和运行时分派。Git 列表最多 100 条，SQLite 普通报表最多 100 行。离线开发工具输入总计 4 MiB，Python 单个源码文件最多 512000 字节，桌面分析总计 16 MiB。窗口工具以外的 12 个 desktop 工具使用本地输入或显式坐标，无需窗口绑定。
+
+## 工具清单
+
+
 按任务选择工具包，逐个工具仍受网关策略约束。下表是源码清单，实际可见范围取决于部署开关、平台与授权。无需 Docker。
 
 - 浏览器工具沿用当前 Agent 的浏览器会话和站点范围。固定页面检查不接受脚本、网址或表单值。仅分析当前主文档，不自动打开链接或下载资源。结果是有上限的样本。

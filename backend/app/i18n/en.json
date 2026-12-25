@@ -1,4 +1,9 @@
 {
+  "窗口操作需要审批，请在 Agent 对话中发起。": "Window actions require approval. Start them in an Agent conversation.",
+  "未绑定可用的 Windows 窗口或审批配置无效": "No available Windows window is bound or approval settings are invalid.",
+  "窗口操作未完成，请检查绑定和窗口状态。": "Window operation failed. Check the binding and window state.",
+  "页面检查失败，请确认当前页面可访问。": "Page inspection failed. Check that the current page is accessible.",
+  "请使用有效的 Git 提交标识和仓库内相对路径。": "Use a valid Git commit identifier and a repository-relative path.",
   "创建加密 ZIP 请使用可打印 ASCII 密码。中文密码可改用 7z 格式。": "Use a printable ASCII password to create an encrypted ZIP. For Chinese passwords, use 7z.",
   "请安装完整的 7-Zip 并确认服务可找到 7z 或 7zz。": "Install full 7-Zip and make 7z or 7zz available to the service.",
   "加密成员需要已授权的密码凭据引用。": "Encrypted members require an authorized password secret reference.",

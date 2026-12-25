@@ -5,12 +5,12 @@ from __future__ import annotations
 import re
 
 from app.core.errors import AppError, ErrorCode
+from app.services.git import history_reports
 from app.services.git.repo import _run_git, ensure_repo
 from app.services.git.target import GitTarget
-from app.services.git import history_reports
 
 TOOLS = {
-    **{k:v[0] for k,v in history_reports.GIT.items()},
+    **{k: v[0] for k, v in history_reports.GIT.items()},
     "git.untracked_files": "列出 Git 未跟踪文件路径，排除已忽略项。",
     "git.deleted_files": "列出 Git 工作区已删除但尚未暂存删除的文件路径。",
     "git.staged_files": "查看 Git 暂存区待提交文件路径，排除未解决的冲突。",
@@ -39,7 +39,7 @@ def schema(name: str) -> dict:
 def inspect(target: GitTarget, name: str, arguments: dict) -> dict:
     ensure_repo(target)
     if name in history_reports.GIT:
-        return history_reports.report(target,name,arguments)
+        return history_reports.report(target, name, arguments)
     limit = max(1, min(500, int(arguments.get("limit", 100))))
     refs = name in {"git.branches", "git.tags"}
     if refs:

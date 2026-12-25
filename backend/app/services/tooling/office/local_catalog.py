@@ -178,15 +178,15 @@ FIELDS: dict[str, Any] = {
 
 
 def register(db: Session) -> None:
-    catalog={**TOOLS,**developer_catalog.WINDOWS}
+    catalog = {**TOOLS, **developer_catalog.WINDOWS}
     existing = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(catalog))))
     for name, (desc, keys, read) in catalog.items():
         if name in existing:
             continue
         props = {k: FIELDS[k] for k in keys.split()}
-        native=name in developer_catalog.WINDOWS
+        native = name in developer_catalog.WINDOWS
         if native or name in developer_catalog.LOCAL:
-            developer_catalog.constrain(name,props)
+            developer_catalog.constrain(name, props)
         if name in pro_catalog.TOOLS:
             pro_catalog.constrain(name, props)
         if name in advanced_catalog.TOOLS:
@@ -217,7 +217,14 @@ def register(db: Session) -> None:
         db.add(
             ToolDefinition(
                 name=name,
-                description=desc + ("。仅限管理员绑定的 Windows 窗口，需审批。" if native else "。只读授权目录。" if read else "。生成新产物，保留原文件。"),
+                description=desc
+                + (
+                    "。仅限管理员绑定的 Windows 窗口，需审批。"
+                    if native
+                    else "。只读授权目录。"
+                    if read
+                    else "。生成新产物，保留原文件。"
+                ),
                 execution_type="builtin",
                 enabled=True,
                 read_only=read,

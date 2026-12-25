@@ -253,6 +253,8 @@ async def invoke_agent_tool(
     # 直接调用工具同样属于「使用这个 Agent」：与发消息走同一道门，
     # 否则被 ABAC 拒绝的人可以借受限 Agent 的本地目录授权/个人连接器凭据执行工具。
     abac.enforce_agent_use(db, _principal, agent=agent)
+    if tool_name in local_catalog.developer_catalog.WINDOWS:
+        raise AppError(ErrorCode.POLICY_DENIED, "窗口操作需要审批，请在 Agent 对话中发起。", status_code=403)
     if tool_name in ARTIFACT_TOOL_NAMES:
         abac.enforce(db, _principal, action="read", resource_type="agent", resource=agent)
     if payload.conversation_id is not None:

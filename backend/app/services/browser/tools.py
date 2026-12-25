@@ -56,8 +56,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import ToolDefinition
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
-from app.services.browser import diagnostics, sessions
-from app.services.browser import page_audit
+from app.services.browser import diagnostics, page_audit, sessions
 from app.services.browser.layout import measure
 from app.services.browser.observation import observe
 from app.services.browser.profiles import (
@@ -151,7 +150,10 @@ class BrowserTool:
 
 
 BROWSER_TOOLS: tuple[BrowserTool, ...] = (
-    *(BrowserTool(name,desc,{"type":"object","properties":{},"additionalProperties":False},True) for name,(desc,_,_) in page_audit.BROWSER.items()),
+    *(
+        BrowserTool(name, desc, {"type": "object", "properties": {}, "additionalProperties": False}, True)
+        for name, (desc, _, _) in page_audit.BROWSER.items()
+    ),
     *(
         BrowserTool(name, description, diagnostics.SCHEMA, True)
         for name, description in diagnostics.DESCRIPTIONS.items()
@@ -595,10 +597,10 @@ async def run_browser_tool(
     async with sessions.action_guard(profile):
         session = await sessions.get_session(profile, tenant_id=tenant, agent_id=agent_id)
         if tool_name in page_audit.BROWSER:
-            await _after_action(session,profile,tool_name)
-            data=await page_audit.report(session,tool_name)
-            await _after_action(session,profile,tool_name)
-            return {"success":True,"content":data}
+            await _after_action(session, profile, tool_name)
+            data = await page_audit.report(session, tool_name)
+            await _after_action(session, profile, tool_name)
+            return {"success": True, "content": data}
         if tool_name in diagnostics.DESCRIPTIONS:
             await _after_action(session, profile, tool_name)
             hosts = allowed_hosts()
