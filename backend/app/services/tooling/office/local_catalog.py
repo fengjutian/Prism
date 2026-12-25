@@ -44,8 +44,22 @@ def archive_arguments(name, args):
     return args
 
 
+DATA_TOOLS = {
+    "file.checksum": ("文件 SHA-256 校验值和字节数", "path", True),
+    "file.compare": ("逐字节比较两个文件并报告首次差异位置", "paths", True),
+    "file.duplicates": ("在指定文件中查找重复内容", "files", True),
+    "data.inspect": ("查看表格字段、行数和空值数量", "path", True),
+    "data.convert": ("转换 CSV、TSV、JSON 和 JSONL，可导出 XLSX", "path output", False),
+    "data.merge": ("按表头合并多个表格", "paths output", False),
+    "data.deduplicate": ("按指定列去重，保留首行", "path columns output", False),
+    "data.select": ("选择列并重新排序", "path columns output", False),
+    "data.filter": ("按字段精确匹配筛选记录", "path field value output", False),
+    "data.sort": ("按字段升序或降序排列记录", "path field descending output", False),
+}
+
 TOOLS = {
     **ARCHIVES,
+    **DATA_TOOLS,
     "tar.create": ("打包 TAR 或 TAR.GZ", "files compression", False),
     "tar.list": ("查看 TAR 文件列表", "path", True),
     "tar.read_text": ("预览 TAR 内 UTF-8 文本", "path member", True),
@@ -121,6 +135,11 @@ def _object(props: dict) -> dict:
 
 
 FIELDS: dict[str, Any] = {
+    "output": {"type": "string", "enum": ["csv", "tsv", "json", "jsonl", "xlsx"]},
+    "columns": {**_list(_string(128), 100), "uniqueItems": True},
+    "field": _string(128),
+    "value": {"type": ["string", "number", "boolean", "null"], "maxLength": 32000},
+    "descending": {"type": "boolean"},
     "password_ref": {"type": "string", "pattern": PASSWORD_PATTERN, "description": "{{secret:ARCHIVE_PASSWORD}}"},
     "compression": {"type": "string", "enum": ["none", "gzip"]},
     "files": {**_list(_string(400), 200), "uniqueItems": True},
@@ -156,6 +175,12 @@ def register(db: Session) -> None:
         if name in existing:
             continue
         props = {k: FIELDS[k] for k in keys.split()}
+        if name == "file.compare":
+            props["paths"] = {**props["paths"], "minItems": 2, "maxItems": 2}
+        if name == "data.merge":
+            props["paths"] = {**props["paths"], "minItems": 2, "uniqueItems": True}
+        if name.startswith("data."):
+            desc += "。输入 UTF-8 CSV、TSV、JSON 对象数组或 JSONL"
         if name == "excel.read":
             props.update(width=_int(50), height=_int(200))
         if name == "video.resize":

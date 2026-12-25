@@ -67,6 +67,16 @@ const kitTools = {
     "workspace.export_zip",
   ],
   files: projectFiles,
+  fileChecks: ["file.checksum", "file.compare", "file.duplicates"],
+  tables: [
+    "data.inspect",
+    "data.convert",
+    "data.merge",
+    "data.deduplicate",
+    "data.select",
+    "data.filter",
+    "data.sort",
+  ],
   git: [
     "git.status",
     "git.log",
@@ -329,6 +339,8 @@ export function ToolAccessPanel({
   const kits = {
     website: [t("网站复刻"), t("会浏览网站、修改项目文件并启动静态预览。")],
     files: [t("项目文件编辑"), t("可创建、移动和修改授权目录内的文件。")],
+    fileChecks: [t("文件核对"), t("只读比对文件内容、计算校验值并查找重复文件。")],
+    tables: [t("表格数据处理"), fileWarning],
     git: [t("Git 只读"), t("可查看仓库状态、历史、差异、分支、标签和文件路径。")],
     python: [t("Python 开发"), executionWarning],
     rust: [t("Rust 开发"), executionWarning],

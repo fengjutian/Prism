@@ -10,7 +10,7 @@ _PREFIXES = {
     "data": ("data.", "database.", "csv.", "json.", "base64_", "chart_"),
     "office": ("office.", "pdf.", "excel.", "word.", "ppt."),
     "browser": ("browser.",),
-    "workspace": ("workspace.", "local_directory."),
+    "workspace": ("workspace.", "local_directory.", "file."),
     "artifacts": ("artifact.", "send_file_to_user"),
     "git": ("git.",),
     "knowledge": ("knowledge_", "memory_", "knowledge.", "memory.", "kb."),

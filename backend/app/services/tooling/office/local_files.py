@@ -9,12 +9,16 @@ from pathlib import Path
 
 from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
-from app.services.tooling.office import local_office, local_visual, local_zip
+from app.services.tooling.office import local_data, local_office, local_visual, local_zip
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 
 def process(name, args, grant):
     kind, op = name.split(".")
+    if kind == "file":
+        return local_data.inspect_files(op, args, grant)
+    if kind == "data":
+        return local_data.transform(op, args, grant)
     paths = args.get("paths", [args["path"]] if "path" in args else [])
     inputs = []
     remaining = 32 * 1024**2

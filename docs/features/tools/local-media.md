@@ -1,5 +1,24 @@
 # 本机文档与媒体工具
 
+## 文件核对与表格数据处理
+
+仅处理授权目录中的普通文件。只读工具不写出文件，其他工具创建独立产物。文件比对偏移从零开始。文件查重最多 200 个指定文件，总计不超过 32 MiB。表格支持 UTF-8 CSV、TSV、JSON 对象数组和 JSONL，每行必须是字段一致的扁平记录。CSV 和 TSV 保持文本，排序按字典序。JSON 数字按数值排序。仅输出支持 XLSX，列名与单元格按字面值写入。分隔文本导出对公式前缀添加单引号。
+
+| 工具 | 参数 | 功能 |
+| --- | --- | --- |
+| file.checksum | path | 文件 SHA-256 校验值和字节数 |
+| file.compare | paths | 逐字节比较两个文件并报告首次差异位置 |
+| file.duplicates | files | 在指定文件中查找重复内容 |
+| data.inspect | path | 查看表格字段、行数和空值数量 |
+| data.convert | path output | 转换 CSV、TSV、JSON 和 JSONL，可导出 XLSX |
+| data.merge | paths output | 按表头合并多个表格 |
+| data.deduplicate | path columns output | 按指定列去重，保留首行 |
+| data.select | path columns output | 选择列并重新排序 |
+| data.filter | path field value output | 按字段精确匹配筛选记录 |
+| data.sort | path field descending output | 按字段升序或降序排列记录 |
+
+例如 `data.deduplicate` 使用 `{"path":"orders.csv","columns":["id"],"output":"xlsx"}`。output 可选 csv、tsv、json、jsonl、xlsx。合并时各表字段集合必须相同，按首表列序写出。总计最多 10000 行、100 列、100000 个单元格，输入总计不超过 8 MiB。筛选无匹配时 JSON 返回空数组，CSV、TSV 和 XLSX 保留表头。
+
 ## 7z、RAR 和加密 ZIP
 
 创建 AES ZIP 时请使用可打印 ASCII 密码。需要中文密码或隐藏文件名时，建议创建加密 7z。

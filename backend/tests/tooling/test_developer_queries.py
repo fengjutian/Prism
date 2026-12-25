@@ -1,6 +1,7 @@
 import base64
 import gzip
 import io
+import json
 import os
 import shutil
 import sqlite3
@@ -266,6 +267,54 @@ def test_protected_archive(client, agent, root, monkeypatch, kind, ext):
     assert run("extract", path=path, password_ref=ref)["status"] != "succeeded"
 
 
+def test_data_center_tools(client, agent, root):
+    (root / "a.csv").write_bytes(b"id,name\r\n001,=demo\r\n002,\r\n001,copy\r\n")
+    (root / "b.csv").write_bytes((root / "a.csv").read_bytes())
+    (root / "c.tsv").write_bytes(b"name\tid\nitem\t003\n")
+    (root / "d.json").write_bytes(b'[{"id":12},{"id":3},{"id":true}]')
+    names = local_catalog.DATA_TOOLS
+    allow(client, agent, [n for n in names if n in local_catalog.READ])
+    called = set()
+
+    def run(name, **args):
+        reply = invoke(client, agent, name, **args)
+        assert reply["status"] == "succeeded", reply
+        called.add(name)
+        if name in local_catalog.READ:
+            return reply["result"]
+        with SessionLocal() as db:
+            return ArtifactStore(db).resolve_input(reply["result"]["artifact_id"]).read_bytes()
+
+    assert len(run("file.checksum", path="a.csv")["sha256"]) == 64
+    assert run("file.compare", paths=["a.csv", "c.tsv"])["first_difference"] == 0
+    assert run("file.duplicates", files=["a.csv", "b.csv", "c.tsv"])["groups"] == [["a.csv", "b.csv"]]
+    assert run("data.inspect", path="a.csv")["empty"]["name"] == 1
+    assert invoke(client, agent, "file.checksum", path="../outside")["status"] != "succeeded"
+    assert not invoke(client, agent, "data.convert", path="a.csv", output="xlsx")["allowed"]
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    allow(client, agent, [n for n in names if n not in local_catalog.READ])
+    book = load_workbook(io.BytesIO(run("data.convert", path="a.csv", output="xlsx")))
+    assert book.active["A2"].value == "001" and book.active["B2"].data_type == "s"
+    assert "'=demo" in run("data.convert", path="a.csv", output="csv").decode("utf-8-sig")
+    merged = run("data.merge", paths=["a.csv", "c.tsv"], output="jsonl")
+    assert json.loads(merged.splitlines()[-1]) == {"name": "item", "id": "003"}
+    assert len(json.loads(run("data.deduplicate", path="a.csv", columns=["id"], output="json"))) == 2
+    assert (
+        run("data.select", path="a.csv", columns=["name", "id"], output="tsv")
+        .decode("utf-8-sig")
+        .startswith("name\tid")
+    )
+    assert json.loads(run("data.filter", path="d.json", field="id", value=1, output="json")) == []
+    assert json.loads(run("data.sort", path="d.json", field="id", descending=True, output="json"))[0]["id"] == 12
+    assert called == set(names)
+    (root / "bad.jsonl").write_bytes(b'{"a":1,"a":2}\n')
+    assert invoke(client, agent, "data.inspect", path="bad.jsonl")["status"] != "succeeded"
+    assert invoke(client, agent, "data.merge", paths=["a.csv", "d.json"], output="csv")["status"] != "succeeded"
+    assert (root / "a.csv").read_bytes() == (root / "b.csv").read_bytes()
+
+
 def test_local_document_copies(root, agent):
     grant = local_directory_grant_key(agent["id"])
     done = set()
@@ -326,7 +375,9 @@ def test_local_document_copies(root, agent):
     assert done == {
         n
         for n in local_catalog.TOOLS
-        if n not in local_catalog.ARCHIVES and not n.startswith(("video.", "zip.", "tar.", "gzip."))
+        if n not in local_catalog.ARCHIVES
+        and n not in local_catalog.DATA_TOOLS
+        and not n.startswith(("video.", "zip.", "tar.", "gzip."))
     }
 
 

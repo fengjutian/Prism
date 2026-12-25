@@ -3426,6 +3426,12 @@ export const english = new Map<string, string>([
   ["人设预览", "Persona preview"],
   ["选一个人设类型", "Pick a persona type"],
   ["行为风格", "Behaviour"],
+  ["文件核对", "File checks"],
+  ["表格数据处理", "Tabular data"],
+  [
+    "只读比对文件内容、计算校验值并查找重复文件。",
+    "Compare files, compute checksums and find duplicates without writing files.",
+  ],
   ["工具中心", "Tool center"],
   ["业务分类", "Categories"],
   ["文件与目录", "Files and folders"],
