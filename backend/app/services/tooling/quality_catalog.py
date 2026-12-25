@@ -1,5 +1,21 @@
 """Local website checks and workflow analysis. No arbitrary code or network targets."""
 
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ToolFamily:
+    category: str
+    kit: str
+    keywords: str
+
+
+FAMILIES = {
+    "site": ToolFamily("browser", "websiteReview", "网站复刻 视觉验收"),
+    "workflow": ToolFamily("automation", "workflowReview", "工作流 编排"),
+}
+
+
 TOOLS = {
     "site.repair_plan": ("按视口定位复刻偏差并生成修复清单", "reference candidate", True),
     "site.repair_verify": ("对比修复前后页面与参考页的差异", "reference before candidate", True),
@@ -23,6 +39,20 @@ TOOLS = {
     "workflow.diff": ("比较两份工作流节点与连线变化", "paths", True),
     "workflow.diagram": ("导出工作流Mermaid图源码", "path", False),
     "workflow.normalize": ("展开工作流简写并导出规范JSON", "path", False),
+}
+
+# Exact membership prevents unrelated tools sharing a namespace from joining a grant kit.
+FAMILY_BY_NAME = {name: FAMILIES[name.split(".", 1)[0]] for name in TOOLS}
+KIT_SIZES = {
+    family.kit: sum(item.kit == family.kit for item in FAMILY_BY_NAME.values()) for family in FAMILIES.values()
+}
+SEARCH_ALIASES = {
+    name: (
+        description,
+        name.replace(".", " ").replace("_", " "),
+        "网站复刻 无障碍" if name == "site.accessibility" else FAMILY_BY_NAME[name].keywords,
+    )
+    for name, (description, _, _) in TOOLS.items()
 }
 RENDER = {n for n in TOOLS if n.startswith("site.") and n != "site.assets"}
 PATH = {"type": "string", "minLength": 1, "maxLength": 512}

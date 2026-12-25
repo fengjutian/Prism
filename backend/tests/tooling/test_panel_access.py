@@ -1,6 +1,8 @@
 from app.db.session import SessionLocal
 from app.models.entities import PolicyRule
 from app.services.governance.policy import PolicyEngine
+from app.services.tooling import quality_catalog
+from app.services.tooling.core import search
 from app.services.tooling.workspace import project_shell
 
 
@@ -16,6 +18,16 @@ def test_center_metadata(client, agent, monkeypatch):
         if not page["items"] or len(items) >= page["total"]:
             break
     rows = {item["name"]: item for item in items}
+    for name, (description, _, read_only) in quality_catalog.TOOLS.items():
+        category, kit = (
+            ("browser", "websiteReview") if name.startswith("site.") else ("automation", "workflowReview")
+        )
+        assert rows[name]["category"] == category
+        assert rows[name]["access_kit"] == kit
+        assert rows[name]["access_kit_size"] == sum(row["access_kit"] == kit for row in items)
+        assert rows[name]["read_only"] == read_only
+        assert description in search._INTENTS[name]
+    assert rows["video.info"]["access_kit"] is None
     assert rows["video.info"]["read_only"]
     assert rows["video.info"]["category"] == "media"
     assert rows["zip.list"]["category"] == "archives"

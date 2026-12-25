@@ -16350,6 +16350,13 @@ export interface components {
             shell_runtime?: ("node" | "python") | null;
             /** Category */
             category: string;
+            /** Access Kit */
+            access_kit?: string | null;
+            /**
+             * Access Kit Size
+             * @default 0
+             */
+            access_kit_size: number;
             /** Read Only */
             read_only: boolean;
             /** Requires Approval */

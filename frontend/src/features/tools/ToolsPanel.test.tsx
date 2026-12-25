@@ -238,7 +238,7 @@ describe("工具授权", () => {
     ["SQLite数据分析", "database.views"],
     ["API契约检查", "api.summary"],
     ["本地 API 测试", "api.mock_start"],
-    ["网站复刻与验收", "site.snapshot"],
+    ["网站分析与质量检测", "site.snapshot"],
     ["工作流分析", "workflow.validate"],
     ["PDF表单与标注", "pdf.bookmarks"],
     ["Word排版与套打", "word.toc"],
@@ -328,6 +328,8 @@ describe("工具授权", () => {
       "shell.exec",
     ].map((name) => ({
       name,
+      access_kit:
+        name === "site.snapshot" ? "websiteReview" : name === "workflow.validate" ? "workflowReview" : null,
       description: "test",
       execution_type: "builtin",
       reason: "policy",

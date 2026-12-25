@@ -49,6 +49,8 @@ router = APIRouter()
 
 class ToolCenterItem(AgentToolRead):
     category: str
+    access_kit: str | None = None
+    access_kit_size: int = 0
     read_only: bool
     requires_approval: bool
     missing_dependencies: list[str]
@@ -195,7 +197,14 @@ def list_agent_tools(
     items = []
     missing = _dependencies([tool for tool, _ in tools])
     for tool, category in tools:
+        family = (
+            local_catalog.quality_catalog.FAMILY_BY_NAME.get(tool.name)
+            if tool.execution_type == "builtin"
+            else None
+        )
         metadata = {
+            "access_kit": family.kit if family else None,
+            "access_kit_size": local_catalog.quality_catalog.KIT_SIZES[family.kit] if family else 0,
             "category": category,
             "read_only": tool.read_only,
             "requires_approval": bool(tool.requires_approval or tool.approval_flow_id),

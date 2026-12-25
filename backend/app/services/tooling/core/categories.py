@@ -3,6 +3,7 @@
 from sqlalchemy import case, or_
 
 from app.models.entities import ToolDefinition
+from app.services.tooling import quality_catalog
 
 _PREFIXES = {
     "archives": ("workspace.export_zip", "archive7z.", "zip_aes.", "zip.", "tar.", "gzip.", "rar."),
@@ -11,17 +12,21 @@ _PREFIXES = {
     "office": ("office.", "pdf.", "excel.", "word.", "ppt.", "convert.", "ocr."),
     "drawing": ("diagram.", "visio."),
     "communication": ("mail.", "calendar."),
-    "browser": ("browser.", "site."),
+    "browser": ("browser.",),
     "workspace": ("workspace.", "local_directory.", "file."),
     "artifacts": ("artifact.", "send_file_to_user"),
     "git": ("git.",),
     "knowledge": ("knowledge_", "memory_", "knowledge.", "memory.", "kb."),
     "agents": ("agent.", "agent_list", "spawn_subagent", "ask_user_question", "write_todos", "run.", "task."),
-    "automation": ("cronjob.", "workflow."),
+    "automation": ("cronjob.",),
     "skills": ("skill.",),
     "web": ("web_", "http."),
     "execution": ("shell.", "code.", "api.", "desktop."),
 }
+
+
+for namespace, family in quality_catalog.FAMILIES.items():
+    _PREFIXES[family.category] = (*_PREFIXES.get(family.category, ()), namespace + ".")
 
 
 def tool_classification():

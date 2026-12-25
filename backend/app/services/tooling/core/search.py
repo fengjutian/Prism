@@ -14,6 +14,7 @@ import re
 from typing import Any
 
 from app.services.knowledge_base.embeddings import EmbeddingProvider, cosine
+from app.services.tooling import quality_catalog
 
 TOOL_SEARCH_NAME = "tool_search"
 
@@ -236,28 +237,7 @@ _INTENTS = {
     "database.search": ("SQLite按列字面子串查找", "database search"),
     "api.summary": ("OpenAPI版本与端点数", "api summary"),
     "api.mock_start": ("从 OpenAPI 或响应示例启动本机 Mock 服务", "api mock start"),
-    "site.snapshot": ("生成本地静态网页指定视口截图", "site snapshot", "网站复刻 视觉验收"),
-    "site.layout": ("提取元素位置字号颜色与间距", "site layout", "网站复刻 视觉验收"),
-    "site.design_tokens": ("从页面提取颜色字体间距等设计变量CSS", "site design tokens", "网站复刻 视觉验收"),
-    "site.responsive": ("多视口检查横向溢出和资源缺失", "site responsive", "网站复刻 视觉验收"),
-    "site.visual_diff": ("量化截图像素变化并定位差异区域", "site visual diff", "网站复刻 视觉验收"),
-    "site.layout_diff": ("对比两个HTML页面元素边界和样式", "site layout diff", "网站复刻 视觉验收"),
-    "site.diff_image": ("输出标记差异的PNG", "site diff image", "网站复刻 视觉验收"),
-    "site.regression": ("对比手机平板桌面三个视口", "site regression", "网站复刻 视觉验收"),
-    "site.repair_plan": ("按视口定位复刻偏差并生成修复清单", "site repair plan", "网站复刻 视觉验收"),
-    "site.repair_verify": ("对比修复前后页面与参考页的差异", "site repair verify", "网站复刻 视觉验收"),
-    "site.delivery_check": ("检查三种视口的交付质量与页面元数据", "site delivery check", "网站复刻 视觉验收"),
-    "site.seo_check": ("检查标题描述主标题与移动视口声明", "site seo check", "网站复刻 视觉验收"),
-    "site.accessibility": ("检查语言图片替代文本和表单标签", "site accessibility", "网站复刻 无障碍"),
-    "site.report": ("生成多视口对照图差异图及验收报告ZIP", "site report", "网站复刻 视觉验收"),
-    "site.assets": ("核对HTML静态依赖清单", "site assets", "网站复刻 视觉验收"),
-    "workflow.validate": ("校验工作流定义并统计节点与边", "workflow validate", "工作流 编排"),
-    "workflow.plan": ("分析并行层次条件分支与汇聚", "workflow plan", "工作流 编排"),
-    "workflow.requirements": ("列出工作流所需输入工具与执行主体", "workflow requirements", "工作流 编排"),
-    "workflow.lint": ("检查重试循环审批和分支配置风险", "workflow lint", "工作流 编排"),
-    "workflow.diff": ("比较两份工作流节点与连线变化", "workflow diff", "工作流 编排"),
-    "workflow.diagram": ("导出工作流Mermaid图源码", "workflow diagram", "工作流 编排"),
-    "workflow.normalize": ("展开工作流简写并导出规范JSON", "workflow normalize", "工作流 编排"),
+    **quality_catalog.SEARCH_ALIASES,
     "api.mock_status": ("查看当前 Agent 的 Mock 服务状态与剩余时间", "api mock status"),
     "api.mock_stop": ("停止指定本机 Mock 服务并释放端口", "api mock stop"),
     "api.mock_history": ("查看近期请求方法、匹配模板和状态，不记录正文", "api mock history"),

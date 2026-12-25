@@ -3453,7 +3453,7 @@ export const english = new Map<string, string>([
   ["只读分析授权目录中的 SQLite 副本。", "Read-only analytics on authorized SQLite copies."],
   ["API契约检查", "API contract checks"],
   ["本地 API 测试", "Local API testing"],
-  ["网站复刻与验收", "Website replication and review"],
+  ["网站分析与质量检测", "Website analysis and quality checks"],
   ["工作流分析", "Workflow analysis"],
   [
     "仅渲染授权目录内的静态页面，外部请求和页面脚本已禁用。",

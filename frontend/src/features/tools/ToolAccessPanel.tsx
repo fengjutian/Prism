@@ -38,7 +38,7 @@ const backgroundTasks = [
   "shell.task.wait",
   "shell.task.cancel",
 ];
-const kitTools = {
+const staticKitTools = {
   website: [
     ...projectFiles,
     "browser.navigate",
@@ -232,32 +232,6 @@ const kitTools = {
     "database.histogram",
     "database.group_sum",
     "database.search",
-  ],
-  websiteReview: [
-    "site.snapshot",
-    "site.layout",
-    "site.design_tokens",
-    "site.responsive",
-    "site.visual_diff",
-    "site.layout_diff",
-    "site.diff_image",
-    "site.regression",
-    "site.report",
-    "site.repair_plan",
-    "site.repair_verify",
-    "site.delivery_check",
-    "site.seo_check",
-    "site.accessibility",
-    "site.assets",
-  ],
-  workflowReview: [
-    "workflow.validate",
-    "workflow.plan",
-    "workflow.requirements",
-    "workflow.lint",
-    "workflow.diff",
-    "workflow.diagram",
-    "workflow.normalize",
   ],
   apiLab: [
     "api.mock_start",
@@ -753,6 +727,11 @@ export function ToolAccessPanel({
     extensions: t("外部扩展"),
     other: t("通用与其他"),
   };
+  const kitTools = {
+    ...staticKitTools,
+    websiteReview: tools.filter((row) => row.access_kit === "websiteReview").map((row) => row.name),
+    workflowReview: tools.filter((row) => row.access_kit === "workflowReview").map((row) => row.name),
+  };
   const [kit, setKit] = useState<keyof typeof kitTools>();
   const fileWarning = t("读取授权目录内的文件，编辑结果保存为新产物，不覆盖原文件。");
   const executionWarning = t("项目脚本可访问目录外文件和网络，每次执行仍需审批。");
@@ -773,7 +752,7 @@ export function ToolAccessPanel({
     sqliteReview: [t("SQLite数据分析"), t("只读分析授权目录中的 SQLite 副本。")],
     contractReview: [t("API契约检查"), t("离线分析 JSON 契约和样本，不发送请求。")],
     apiLab: [t("本地 API 测试"), t("仅连接本 Agent 的临时 Mock 服务。示例可能包含敏感信息，请先脱敏。")],
-    websiteReview: [t("网站复刻与验收"), t("仅渲染授权目录内的静态页面，外部请求和页面脚本已禁用。")],
+    websiteReview: [t("网站分析与质量检测"), t("仅渲染授权目录内的静态页面，外部请求和页面脚本已禁用。")],
     workflowReview: [t("工作流分析"), t("只检查工作流定义，不执行其中的步骤。")],
     pdfPro: [t("PDF表单与标注"), fileWarning],
     wordPro: [t("Word排版与套打"), fileWarning],
@@ -1134,7 +1113,11 @@ export function ToolAccessPanel({
               counts.deny ?? 0,
               counts.allow ?? 0,
               (counts.blocked ?? 0) + (counts.off ?? 0),
-              kitTools[kit].length - catalog.length,
+              Math.max(
+                0,
+                (catalog.find((row) => row.access_kit === kit)?.access_kit_size ?? kitTools[kit].length) -
+                  catalog.length,
+              ),
             )}
           </div>
         )}
