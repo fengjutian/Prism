@@ -1,8 +1,8 @@
 import {useCallback, useEffect, useState} from "react";
-import {Button, Card, Empty, List, Modal, Inline, Tag, Text} from "@prism/ui";
+import {Tabs, Input, Select, Button, Card, Empty, List, Modal, Inline, Tag, Text} from "@prism/ui";
 import {ArtifactImage} from "@shared/app/ArtifactImage";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
-import {api} from "../../api";
+import {api, request} from "../../api";
 import type {BrowserSession} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {LiveBrowserPreview} from "./LiveBrowserPreview";
@@ -18,12 +18,32 @@ function duration(seconds: number): string {
   return `${hours}h${minutes % 60}m`;
 }
 
-/**
- * 浏览器会话面板：只读进程内状态 + 断开按钮。
- *
- * 这些会话是**进程内**的（含 Chrome 子进程与登录态），所以列表每 5 秒自轮询一次；
- * 关掉之后 profile 目录留着，下次调用会重新打开并复用登录态。
- */
+type Environment = {
+  profile: string;
+  agent_id: string | null;
+  name: string | null;
+  saved: boolean;
+  cookies: boolean;
+};
+type Management = {
+  enabled: boolean;
+  writable: boolean;
+  ready: boolean;
+  headless: boolean;
+  limit: number;
+  timeout: number;
+  chrome: string;
+  hosts: string[];
+  environments: Environment[];
+  history: {
+    profile: string;
+    started_at: number;
+    ended_at: number;
+    actions: {at: number; action: string}[];
+    last_screenshot: BrowserSession["last_screenshot"];
+  }[];
+};
+
 export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void}) {
   const {t} = usePreferences();
   const [items, setItems] = useState<BrowserSession[]>([]);
@@ -33,12 +53,21 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   const [preview, setPreview] = useState<{id: string; path: string} | null>(null);
   const [liveProfile, setLiveProfile] = useState<string | null>(null);
 
+  const [info, setInfo] = useState<Management | null>(null);
+  const [tab, setTab] = useState("active");
+  const [launching, setLaunching] = useState(false);
+  const [profile, setProfile] = useState("");
+  const [url, setUrl] = useState("");
+  const [mode, setMode] = useState("headless");
+  const [expanded, setExpanded] = useState<number | null>(null);
   const load = useCallback(
     (alive: () => boolean) => {
-      api
-        .browserSessions()
-        .then((rows) => {
-          if (alive()) setItems(rows);
+      Promise.all([api.browserSessions(), request<Management>("/browser/management")])
+        .then(([rows, management]) => {
+          if (alive()) {
+            setItems(rows);
+            setInfo(management);
+          }
         })
         .catch((err) => {
           if (alive()) onError(err);
@@ -78,84 +107,324 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
     }
   }
 
+  const running = new Set(items.map((item) => item.profile));
+  const choices = info?.environments.filter((env) => !running.has(env.profile)) ?? [];
+  const selected = choices.find((env) => env.profile === profile);
+  const idle = items.filter((item) => item.idle_seconds >= 60).length;
+  const notice = !info
+    ? loading
+      ? t("正在加载浏览器环境")
+      : t("无法读取浏览器环境，请刷新重试")
+    : !info.enabled
+      ? t("浏览器功能未启用。请在后端设置 BROWSER_ENABLED=true 并重启服务。")
+      : !info.writable
+        ? t("当前账号仅可查看会话，操作需要 write:tools 权限。")
+        : !info.ready
+          ? t("缺少浏览器组件，请安装后端 requirements/browser.txt 中的依赖。")
+          : "";
+
+  function openLaunch(env = choices[0]) {
+    if (!env || !info) return;
+    setProfile(env.profile);
+    setUrl("");
+    setMode(info.headless ? "headless" : "headed");
+    setLaunching(true);
+  }
+
+  async function launch() {
+    if (!selected || busy) return;
+    setBusy(true);
+    try {
+      const result = await request<{profile: string}>("/browser/sessions", {
+        method: "POST",
+        body: JSON.stringify({
+          agent_id: selected.agent_id,
+          url: url.trim() || null,
+          headless: mode === "headless",
+        }),
+      });
+      setLaunching(false);
+      setTab("active");
+      reload();
+      setLiveProfile(result.profile);
+    } catch (err) {
+      onError(err);
+      reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const startButton = (
+    <Button type="primary" disabled={busy || !choices.length} onClick={() => openLaunch()}>
+      {t("启动浏览器")}
+    </Button>
+  );
+  const active = (
+    <List
+      loading={loading}
+      dataSource={items}
+      locale={{
+        emptyText: (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={
+              <div className="browser-guide">
+                <b>{notice || t("暂无运行中的会话")}</b>
+                {!notice && (
+                  <>
+                    <span>{t("选择一个环境启动浏览器，或等待 Agent 调用浏览器工具。")}</span>
+                    {startButton}
+                  </>
+                )}
+                <Button onClick={() => setTab("profiles")}>{t("查看浏览器环境")}</Button>
+              </div>
+            }
+          />
+        ),
+      }}
+      renderItem={(item) => {
+        const screenshot = item.last_screenshot;
+        const artifactId = screenshot?.artifact_id;
+        return (
+          <Card
+            size="small"
+            style={{marginBottom: 12}}
+            title={
+              <Inline wrap>
+                <b>{item.profile}</b>
+                {item.agent_id ? <Tag color="blue">{item.agent_id}</Tag> : <Tag>{t("共享")}</Tag>}
+              </Inline>
+            }
+            extra={
+              <Inline wrap>
+                <Tag>
+                  {t("已运行")} {duration(item.uptime_seconds)}
+                </Tag>
+                <Tag color={item.idle_seconds >= 60 ? "orange" : "green"}>
+                  {t("空闲")} {duration(item.idle_seconds)}
+                </Tag>
+              </Inline>
+            }
+          >
+            <Inline direction="vertical" size={4} style={{width: "100%"}}>
+              <Text>
+                {t("最近动作")}：{item.last_action ?? t("（还没动作）")}
+              </Text>
+              {item.last_url && (
+                <Text type="secondary" ellipsis style={{maxWidth: "100%"}}>
+                  {t("当前页面")}：{item.last_url}
+                </Text>
+              )}
+              {item.last_screenshot && (
+                <Text type="secondary">
+                  {t("最近截图")}：{item.last_screenshot.path ?? "-"}
+                </Text>
+              )}
+            </Inline>
+            <Inline wrap style={{marginTop: 12}}>
+              <Button disabled={!info?.writable} onClick={() => setLiveProfile(item.profile)}>
+                {t("实时预览")}
+              </Button>
+              {artifactId && (
+                <Button
+                  onClick={() => setPreview({id: artifactId, path: screenshot?.path ?? "screenshot.png"})}
+                >
+                  {t("查看大图")}
+                </Button>
+              )}
+              <Button danger disabled={busy || !info?.writable} onClick={() => void close(item.profile)}>
+                {t("断开")}
+              </Button>
+            </Inline>
+          </Card>
+        );
+      }}
+    />
+  );
+  const profiles = (
+    <div className="browser-stack">
+      <Card size="small" title={t("启动配置")}>
+        <div className="browser-stack">
+          {notice && <b>{notice}</b>}
+          {info && (
+            <Inline wrap>
+              <Tag>{info.headless ? t("默认无头模式") : t("默认有界面模式")}</Tag>
+              <Tag>{t("进程上限 {0} 个会话", info.limit)}</Tag>
+              <Tag>{info.timeout > 0 ? t("空闲 {0} 分钟后回收", info.timeout) : t("不自动回收")}</Tag>
+            </Inline>
+          )}
+          {info?.writable && (
+            <>
+              <span>{t("Chrome 路径：{0}", info.chrome || t("自动检测"))}</span>
+              <span>{t("允许的主机：{0}", info.hosts.join(", ") || t("未设置白名单"))}</span>
+              <Text type="secondary">
+                {t(
+                  "Chrome 路径和白名单由后端 BROWSER_CHROME_BIN、BROWSER_ALLOWED_HOSTS 配置。代理沿用 Chrome 的系统或企业策略。",
+                )}
+              </Text>
+            </>
+          )}
+        </div>
+      </Card>
+      {info?.ready && (
+        <Text type="secondary">
+          {t("断开后保留本地环境。Cookie 文件不能证明登录仍有效，请在实时预览中确认。")}
+        </Text>
+      )}
+      {info?.environments.map((env) => (
+        <Card
+          key={env.profile}
+          size="small"
+          title={env.name || t("共享")}
+          extra={
+            running.has(env.profile) ? (
+              <Button onClick={() => setLiveProfile(env.profile)}>{t("实时预览")}</Button>
+            ) : (
+              <Button disabled={busy} onClick={() => openLaunch(env)}>
+                {env.saved ? t("复用环境") : t("启动浏览器")}
+              </Button>
+            )
+          }
+        >
+          <Inline wrap>
+            <Text>{env.profile}</Text>
+            <Tag>{running.has(env.profile) ? t("运行中") : env.saved ? t("已保存环境") : t("未创建")}</Tag>
+            {env.cookies && <Tag color="blue">{t("存在 Cookie 文件")}</Tag>}
+          </Inline>
+        </Card>
+      ))}
+    </div>
+  );
+  const history = (
+    <div className="browser-stack">
+      <Text type="secondary">
+        {t("仅显示本进程最近保留的最多 50 个已断开会话，每个会话最多展示 30 条动作。服务重启后清空。")}
+      </Text>
+      {!info?.history.length && <Empty description={t("暂无已断开的会话")} />}
+      {info?.history.map((row) => {
+        const id = row.last_screenshot?.artifact_id;
+        return (
+          <Card
+            key={row.started_at}
+            size="small"
+            title={row.profile}
+            extra={<Tag>{duration(row.ended_at - row.started_at)}</Tag>}
+          >
+            <Inline wrap>
+              <span>
+                {new Date(row.started_at * 1000).toLocaleString()} —{" "}
+                {new Date(row.ended_at * 1000).toLocaleString()}
+              </span>
+              <Button
+                disabled={!row.actions.length}
+                onClick={() => setExpanded(expanded === row.started_at ? null : row.started_at)}
+              >
+                {t("操作记录（{0}）", row.actions.length)}
+              </Button>
+              {id && (
+                <Button onClick={() => setPreview({id, path: row.last_screenshot?.path ?? "screenshot.png"})}>
+                  {t("最近截图")}
+                </Button>
+              )}
+            </Inline>
+            {expanded === row.started_at &&
+              row.actions.map((event) => (
+                <div key={event.at}>
+                  {new Date(event.at * 1000).toLocaleTimeString()} · {event.action}
+                </div>
+              ))}
+          </Card>
+        );
+      })}
+    </div>
+  );
   return (
     <div className="workspace-page browser-sessions-page">
-      <Inline wrap style={{marginBottom: 12}}>
-        <Button onClick={reload} disabled={busy || loading}>
-          {t("刷新")}
-        </Button>
-        <Text type="secondary">
-          {t("每 5 秒自动刷新。会话跑在后端进程里，断开等于关掉那个 Chrome；登录态保留在 profile 目录。")}
-        </Text>
-      </Inline>
-
-      <List
-        loading={loading}
-        dataSource={items}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={t("当前没有运行中的浏览器会话。Agent 一旦调用 browser.* 就会在这里出现。")}
-            />
-          ),
-        }}
-        renderItem={(item) => {
-          const screenshot = item.last_screenshot;
-          const artifactId = screenshot?.artifact_id;
-          return (
-            <Card
-              size="small"
-              style={{marginBottom: 12}}
-              title={
-                <Inline wrap>
-                  <b>{item.profile}</b>
-                  {item.agent_id ? <Tag color="blue">{item.agent_id}</Tag> : <Tag>{t("共享")}</Tag>}
-                </Inline>
-              }
-              extra={
-                <Inline wrap>
-                  <Tag>
-                    {t("已运行")} {duration(item.uptime_seconds)}
-                  </Tag>
-                  <Tag color={item.idle_seconds > 600 ? "orange" : "green"}>
-                    {t("空闲")} {duration(item.idle_seconds)}
-                  </Tag>
-                </Inline>
-              }
-            >
-              <Inline direction="vertical" size={4} style={{width: "100%"}}>
-                <Text>
-                  {t("最近动作")}：{item.last_action ?? t("（还没动作）")}
-                </Text>
-                {item.last_url && (
-                  <Text type="secondary" ellipsis style={{maxWidth: "100%"}}>
-                    {t("当前页面")}：{item.last_url}
-                  </Text>
-                )}
-                {item.last_screenshot && (
-                  <Text type="secondary">
-                    {t("最近截图")}：{item.last_screenshot.path ?? "-"}
-                  </Text>
-                )}
-              </Inline>
-              <Inline wrap style={{marginTop: 12}}>
-                <Button onClick={() => setLiveProfile(item.profile)}>{t("实时预览")}</Button>
-                {artifactId && (
-                  <Button
-                    onClick={() => setPreview({id: artifactId, path: screenshot?.path ?? "screenshot.png"})}
-                  >
-                    {t("查看大图")}
-                  </Button>
-                )}
-                <Button danger disabled={busy} onClick={() => void close(item.profile)}>
-                  {t("断开")}
-                </Button>
-              </Inline>
-            </Card>
-          );
-        }}
+      <div className="browser-toolbar">
+        <Inline wrap>
+          <Tag color={info?.ready ? "green" : "orange"}>
+            {info?.enabled ? t("功能已启用") : info ? t("功能未启用") : t("状态未知")}
+          </Tag>
+          <Text type="secondary">{t("每 5 秒自动刷新")}</Text>
+        </Inline>
+        <Inline>
+          <Button disabled={busy || loading} onClick={reload}>
+            {t("刷新")}
+          </Button>
+          {startButton}
+        </Inline>
+      </div>
+      <div className="browser-metrics">
+        <Card size="small">
+          <Text type="secondary">{t("运行中")}</Text>
+          <strong>{info ? items.length : "—"}</strong>
+        </Card>
+        <Card size="small">
+          <Text type="secondary">{t("空闲至少 1 分钟")}</Text>
+          <strong>{info ? idle : "—"}</strong>
+        </Card>
+        <Card size="small">
+          <Text type="secondary">{t("近期已断开")}</Text>
+          <strong>{info?.history.length ?? "—"}</strong>
+        </Card>
+      </div>
+      <Tabs
+        activeKey={tab}
+        onChange={setTab}
+        items={[
+          {key: "active", label: t("运行会话"), children: active},
+          {key: "profiles", label: t("浏览器环境"), children: profiles},
+          {key: "history", label: t("历史记录"), children: history},
+        ]}
       />
+      <Modal
+        open={launching}
+        title={t("启动浏览器")}
+        onCancel={() => setLaunching(false)}
+        footer={
+          <Inline>
+            <Button disabled={busy} onClick={() => setLaunching(false)}>
+              {t("取消")}
+            </Button>
+            <Button type="primary" loading={busy} disabled={!selected || busy} onClick={() => void launch()}>
+              {t("启动并预览")}
+            </Button>
+          </Inline>
+        }
+      >
+        <div className="browser-stack">
+          <b>{t("浏览器环境")}</b>
+          <Select
+            aria-label={t("浏览器环境")}
+            value={profile}
+            onChange={setProfile}
+            options={choices.map((env) => ({
+              value: env.profile,
+              label: env.name ? `${env.name} · ${env.profile}` : t("共享"),
+            }))}
+          />
+          {!selected && <Text>{t("该环境不可用，请重新选择。")}</Text>}
+          <b>{t("初始网址（可选）")}</b>
+          <Input
+            aria-label={t("初始网址（可选）")}
+            value={url}
+            onChange={(event) => setUrl(event.target.value)}
+            placeholder="https://example.com"
+          />
+          <b>{t("启动模式")}</b>
+          <Select
+            aria-label={t("启动模式")}
+            value={mode}
+            onChange={setMode}
+            options={[
+              {value: "headless", label: t("无头模式")},
+              {value: "headed", label: t("有界面模式（需要后端桌面）")},
+            ]}
+          />
+          <Text type="secondary">{t("浏览器在后端运行。达到进程上限时会回收最久未使用的会话。")}</Text>
+        </div>
+      </Modal>
       <Modal
         open={liveProfile !== null}
         onCancel={() => setLiveProfile(null)}

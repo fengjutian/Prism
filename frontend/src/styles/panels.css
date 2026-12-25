@@ -2060,6 +2060,34 @@ button.artifact-thumb:hover {
 .run-review-card.ui-card > .ui-card-body > .run-filters > .ui-button {
   flex: none;
 }
+/* 运行记录上方：核验概览 / 幻觉事故处置 / 质量趋势用页签区分，不再挤成一行按钮。 */
+.run-audit-actions > .run-audit-tabs {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.run-audit-tabs > .ui-tabs-nav {
+  min-height: 32px;
+  padding: 0;
+  margin-bottom: 10px;
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+}
+.run-audit-tabs > .ui-tabs-nav .ui-tabs-tab {
+  margin-right: 20px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.run-audit-tabs > .ui-tabs-nav .ui-tabs-tab[data-active]::after {
+  bottom: 0;
+  height: 2px;
+}
+.run-audit-tabs > .ui-tabs-content > .ui-tabs-pane > .run-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+}
 .run-history-filters .ui-input-search,
 .run-history-filters .ui-select-trigger {
   height: 34px;

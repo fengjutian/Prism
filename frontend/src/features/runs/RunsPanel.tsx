@@ -13,8 +13,9 @@ import {
   Tag,
   Heading,
   Text,
+  Tabs,
 } from "@prism/ui";
-import type {TableColumnsType} from "@prism/ui";
+import type {TableColumnsType, TabItem} from "@prism/ui";
 import {api} from "../../api";
 import {FileCheckpoints} from "./FileCheckpoints";
 import {VerificationOverview} from "./VerificationOverview";
@@ -22,6 +23,7 @@ import {GroundingConsole} from "./GroundingConsole";
 import type {Agent, ContextBreakdown, Run, RunEvent} from "../../types";
 import {shortId, time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
+import {useAuth} from "../../stores/auth";
 
 /** 上下文占用的字符口径分项（预算口径）。 */
 const CONTEXT_SEGMENTS = [
@@ -106,6 +108,8 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
   const [eventOffset, setEventOffset] = useState(0);
   const selectedIndex = runs.findIndex((run) => run.id === selected?.id);
   const [tick, setTick] = useState(0);
+  const admin = useAuth((s) => s.me?.permissions.includes("write:policy"));
+  const [auditTab, setAuditTab] = useState("verify");
 
   const latestContext = events
     .filter((event) => event.type === "model.request" && event.payload.context)
@@ -256,6 +260,46 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
     },
   ];
 
+  const auditTabs: TabItem[] = [
+    {
+      key: "verify",
+      label: t("核验概览"),
+      children: <VerificationOverview onError={onError} />,
+    },
+    ...(admin
+      ? [
+          {
+            key: "incidents",
+            label: t("幻觉事故处置"),
+            children: (
+              <GroundingConsole
+                agents={agents}
+                onError={onError}
+                mode="incidents"
+                active={auditTab === "incidents"}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(agents.length
+      ? [
+          {
+            key: "quality",
+            label: t("质量趋势"),
+            children: (
+              <GroundingConsole
+                agents={agents}
+                onError={onError}
+                mode="quality"
+                active={auditTab === "quality"}
+              />
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="workspace-page runs-page">
       <Card
@@ -273,8 +317,12 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
         }
       >
         <div className="run-audit-actions">
-          <VerificationOverview onError={onError} />
-          <GroundingConsole agents={agents} onError={onError} />
+          <Tabs
+            className="run-audit-tabs"
+            activeKey={auditTab}
+            onChange={setAuditTab}
+            items={auditTabs}
+          />
         </div>
         <div className="run-filters run-history-filters">
           <Select

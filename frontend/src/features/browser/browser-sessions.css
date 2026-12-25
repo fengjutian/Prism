@@ -1,3 +1,40 @@
 .workspace-page.browser-sessions-page {
   background: var(--surface);
 }
+
+.browser-toolbar,
+.browser-guide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.browser-guide {
+  flex-direction: column;
+  padding: 12px;
+  line-height: 1.6;
+}
+.browser-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.browser-metrics strong {
+  display: block;
+  font-size: 26px;
+  margin-top: 6px;
+}
+.browser-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .browser-metrics {
+    gap: 4px;
+    font-size: 12px;
+  }
+}

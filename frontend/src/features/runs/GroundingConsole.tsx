@@ -2,7 +2,6 @@ import {Button, Card, Input, Select, Tag} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {request} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
-import {useAuth} from "../../stores/auth";
 import {time} from "../../shared/format";
 import type {Agent} from "../../types";
 
@@ -22,7 +21,12 @@ type Report = {
   failed: string[];
   counts: Record<string, number>;
 };
-type Props = {agents: Agent[]; onError: (e: unknown) => void};
+type Props = {
+  agents: Agent[];
+  onError: (e: unknown) => void;
+  mode: "incidents" | "quality";
+  active?: boolean;
+};
 const names: Record<string, string> = {
   hallucination_rate: "幻觉率",
   faithfulness: "忠实度",
@@ -99,63 +103,43 @@ function Triage({item, onError, reload}: {item: Incident; reload: () => void; on
   );
 }
 
-export function GroundingConsole({agents, onError}: Props) {
+export function GroundingConsole({agents, onError, mode, active = true}: Props) {
   const en = usePreferences().language === "en";
-  const admin = useAuth((s) => s.me?.permissions.includes("write:policy"));
-  const [mode, setMode] = useState("");
-  const [filter, setFilter] = useState("");
+  const triage = mode === "incidents";
+  const [filter, setFilter] = useState(triage ? "open" : (agents[0]?.id ?? ""));
   const [page, setPage] = useState(0);
   const [reload, setReload] = useState(0);
   const [rows, setRows] = useState<(Incident | Report)[]>();
   const [metric, setMetric] = useState("hallucination_rate");
-  const triage = mode === "incidents";
   function select(value: string) {
     setFilter(value);
     setPage(0);
     setRows(undefined);
   }
-  function toggle(next: string) {
-    setMode(mode === next ? "" : next);
-    select(next === "incidents" ? "open" : (agents[0]?.id ?? ""));
-  }
+  useEffect(() => {
+    if (!triage) setFilter((current) => current || agents[0]?.id || "");
+  }, [triage, agents]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload refreshes the queue after a transition.
   useEffect(() => {
-    if (!mode || !filter || (triage && !admin)) return;
-    let active = true;
+    if (!active || !filter) return;
+    let live = true;
     setRows(undefined);
     const query = triage ? `incidents?status=${filter}&` : `quality/${encodeURIComponent(filter)}?`;
     request<(Incident | Report)[]>(`/grounding/${query}offset=${page * 50}`)
       .then((items) => {
-        if (active) setRows(items);
+        if (live) setRows(items);
       })
       .catch((err) => {
-        if (active) {
-          onError(err);
-          setMode("");
-        }
+        if (live) onError(err);
       });
     return () => {
-      active = false;
+      live = false;
     };
-  }, [mode, filter, page, reload, admin, triage, onError]);
+  }, [active, mode, filter, page, reload, triage, onError]);
   const reports = triage ? [] : ((rows ?? []) as Report[]);
   const label = (k: string) => (en ? k.replaceAll("_", " ") : (names[k] ?? k));
   return (
-    <>
-      <div className="run-filters">
-        {admin && (
-          <Button size="small" onClick={() => toggle("incidents")}>
-            {en ? "Review incidents" : "幻觉事故处置"}
-          </Button>
-        )}
-        {!!agents.length && (
-          <Button size="small" onClick={() => toggle("quality")}>
-            {en ? "Quality trends" : "质量趋势"}
-          </Button>
-        )}
-      </div>
-      {mode && (!triage || admin) && (
-        <Card
+    <Card
           size="small"
           className="run-review-card"
           title={triage ? (en ? "Review queue" : "人工复核队列") : en ? "Version history" : "版本质量历史"}
@@ -226,8 +210,6 @@ export function GroundingConsole({agents, onError}: Props) {
               </section>
             );
           })}
-        </Card>
-      )}
-    </>
+    </Card>
   );
 }

@@ -1,5 +1,5 @@
 import {Button, Tag} from "@prism/ui";
-import {useState} from "react";
+import {useCallback, useEffect, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {RunEvent} from "../../types";
@@ -9,7 +9,7 @@ export function VerificationOverview({onError}: {onError: (error: unknown) => vo
   const en = language === "en";
   const [events, setEvents] = useState<RunEvent[]>();
   const [busy, setBusy] = useState(false);
-  async function load() {
+  const load = useCallback(async () => {
     setBusy(true);
     try {
       const page = await api.runLogs({runId: "", eventType: "knowledge.verification", limit: 100, offset: 0});
@@ -20,14 +20,14 @@ export function VerificationOverview({onError}: {onError: (error: unknown) => vo
     } finally {
       setBusy(false);
     }
-  }
+  }, [onError]);
+  useEffect(() => {
+    void load();
+  }, [load]);
   const count = (key: string) => events?.filter((e) => e.payload.outcome === key).length ?? 0;
   return (
     <section className="run-filters">
-      <Button size="small" disabled={busy} onClick={() => void load()}>
-        {en ? "Verification overview" : "核验概览"}
-      </Button>
-      {events && (
+      {events ? (
         <>
           <span>
             {en ? "Latest visible checks" : "最近可见核验"} · {events.length}
@@ -47,7 +47,20 @@ export function VerificationOverview({onError}: {onError: (error: unknown) => vo
           <Tag>
             {en ? "Unavailable" : "核验异常"} {count("unavailable")}
           </Tag>
+          <Button size="small" disabled={busy} onClick={() => void load()}>
+            {en ? "Refresh" : "刷新"}
+          </Button>
         </>
+      ) : (
+        <span className="muted">
+          {busy
+            ? en
+              ? "Loading…"
+              : "加载中…"
+            : en
+              ? "Verification overview unavailable"
+              : "核验概览暂不可用"}
+        </span>
       )}
     </section>
   );
