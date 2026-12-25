@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, ToolDefinition
+from app.services.tooling.office import local_catalog
 from app.services.tooling.workspace import desktop_shell, dev_service, language_tasks, project_tasks, sqlite_tools
 from app.services.tooling.workspace.local_directory import (
     authorized_local_directory,
@@ -97,6 +98,7 @@ def register(db: Session) -> None:
     if current_tenant() != DEFAULT_TENANT:
         return
     sqlite_tools.register(db)
+    local_catalog.register(db)
     which = db.scalar(
         select(ToolDefinition).where(
             ToolDefinition.name == "shell.which", ToolDefinition.execution_type == "builtin"

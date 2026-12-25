@@ -1,4 +1,7 @@
 {
+  "生成文档或媒体产物需要本地目录编辑权限。": "Creating document or media artifacts requires local directory edit access.",
+  "请检查输入文件及 FFmpeg、FFprobe 是否可用。": "Check the input file and availability of FFmpeg and FFprobe.",
+  "处理失败，请检查文件格式、大小、页码或操作参数。": "Processing failed. Check the format, size, page number and arguments.",
   "授权根目录缺少对应的项目清单或构建文件。": "The authorized root has no matching project manifest or build file.",
   "请使用授权目录内有效的非 WAL 模式 SQLite 副本，并检查表名和列名。": "Use a valid non-WAL SQLite copy in the authorized directory and check the table and column names.",
   "当前 SQLite 组件不支持内存快照。": "The current SQLite library does not support in-memory snapshots.",

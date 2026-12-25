@@ -130,6 +130,7 @@ from app.services.tooling.core.offload import (
 )
 from app.services.tooling.core.receipts import finish_receipt, reserve
 from app.services.tooling.core.registry import ToolRegistry
+from app.services.tooling.office import local_catalog, local_files
 from app.services.tooling.workspace import desktop_shell, managed, project_shell, sqlite_tools
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
@@ -413,6 +414,7 @@ class ToolGateway:
             dispatch = False
             if agent_id and (
                 tool_name in scoped.TOOLS
+                or tool_name in local_catalog.TOOLS
                 or tool_name.startswith(
                     ("local_directory.", "workspace.", "git.", "shell.", "code.", "database.", "spawn_subagent")
                 )
@@ -769,6 +771,9 @@ class ToolGateway:
                                 or candidate.approval_flow_id
                             ),
                         }
+            elif tool.execution_type == "builtin" and tool.name in local_catalog.TOOLS:
+                grant = project_shell.grant_for(self._db, agent_id or "")
+                result = await local_files.execute(self._db, invocation.id, run_id, tool.name, arguments, grant)
             elif tool.execution_type == "builtin" and tool.name in sqlite_tools.TOOLS:
                 grant = project_shell.grant_for(self._db, agent_id or "")
                 result = await asyncio.wait_for(

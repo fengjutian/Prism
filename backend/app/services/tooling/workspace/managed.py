@@ -36,6 +36,7 @@ from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.delivery import run_deliver_tool
 from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.isolated_plugin import offline_executor_available
+from app.services.tooling.office import local_catalog
 from app.services.tooling.workspace.actions import run_snapshot
 from app.services.tooling.workspace.directory_tree import _root, _walk_files
 from app.services.tooling.workspace.local_directory import (
@@ -333,8 +334,10 @@ def workspace_tools(name: str, session: Conversation | None, run: Run, agent: Ag
         if session.workspace_grants is not None and name in {EDIT, WRITE}:
             return agent.local_directory_access == "edit"
         return True
-    return name not in scoped.TOOLS and not name.startswith(
-        ("local_directory.", "workspace.", "shell.", "git.", "code.", "database.")
+    return (
+        name not in local_catalog.TOOLS
+        and name not in scoped.TOOLS
+        and not name.startswith(("local_directory.", "workspace.", "shell.", "git.", "code.", "database."))
     )
 
 

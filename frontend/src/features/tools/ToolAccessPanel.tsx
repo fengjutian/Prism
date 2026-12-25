@@ -146,6 +146,12 @@ const kitTools = {
     "shell.rust.clippy",
     "shell.rust.fmt_check",
   ],
+  pdf: ["pdf.info", "pdf.text", "pdf.select", "pdf.merge", "pdf.rotate", "pdf.images"],
+  word: ["word.info", "word.read", "word.tables", "word.create", "word.append", "word.replace", "word.add_table"],
+  excel: ["excel.sheets", "excel.read", "excel.create", "excel.write", "excel.add_sheet", "excel.csv", "excel.summary"],
+  ppt: ["ppt.info", "ppt.read", "ppt.notes", "ppt.create", "ppt.append", "ppt.replace"],
+  image: ["image.info", "image.resize", "image.crop", "image.rotate", "image.convert", "image.join"],
+  video: ["video.info", "video.frame", "video.trim", "video.resize", "video.mute", "video.gif"],
   sqlite: [
     "database.tables",
     "database.schema",
@@ -222,6 +228,7 @@ export function ToolAccessPanel({
   const [filter, select] = useState("all");
   const [family, choose] = useState("*");
   const [kit, setKit] = useState<keyof typeof kitTools>();
+  const fileWarning = t("读取授权目录内的文件，编辑结果保存为新产物，不覆盖原文件。");
   const executionWarning = t("项目脚本可访问目录外文件和网络，每次执行仍需审批。");
   const kits = {
     website: [t("网站复刻"), t("会浏览网站、修改项目文件并启动静态预览。")],
@@ -230,6 +237,12 @@ export function ToolAccessPanel({
     python: [t("Python 开发"), executionWarning],
     rust: [t("Rust 开发"), executionWarning],
     go: [t("Go 开发"), executionWarning],
+    pdf: [t("PDF 文档"), fileWarning],
+    word: [t("Word 文档"), fileWarning],
+    excel: [t("Excel 表格"), fileWarning],
+    ppt: [t("PPT 演示"), fileWarning],
+    image: [t("图片处理"), fileWarning],
+    video: [t("视频处理"), fileWarning],
     java: [t("Java 开发"), executionWarning],
     sqlite: [t("SQLite 只读"), t("可查询授权目录内的数据库副本，查询结果可能包含敏感业务数据。")],
     development: [t("本机开发"), executionWarning],

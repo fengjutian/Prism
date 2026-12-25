@@ -701,6 +701,13 @@ export const english = new Map<string, string>([
   ["Python 开发", "Python development"],
   ["Rust 开发", "Rust development"],
   ["Go 开发", "Go development"],
+  ["读取授权目录内的文件，编辑结果保存为新产物，不覆盖原文件。", "Read authorized files and save edits as new artifacts without overwriting originals."],
+  ["PDF 文档", "PDF documents"],
+  ["Word 文档", "Word documents"],
+  ["Excel 表格", "Excel workbooks"],
+  ["PPT 演示", "PowerPoint slides"],
+  ["图片处理", "Images"],
+  ["视频处理", "Videos"],
   ["Java 开发", "Java development"],
   ["SQLite 只读", "Read-only SQLite"],
   [

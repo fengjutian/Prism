@@ -1,4 +1,5 @@
 """Fixed local document operations. No client-controlled commands or output paths."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -50,42 +51,68 @@ TOOLS = {
 }
 READ = {name for name, (_, _, read) in TOOLS.items() if read}
 
+
 def _string(size: int, minimum: int = 1) -> dict:
-    return {"type":"string","minLength":minimum,"maxLength":size}
+    return {"type": "string", "minLength": minimum, "maxLength": size}
+
 
 def _int(size: int, minimum: int = 1) -> dict:
-    return {"type":"integer","minimum":minimum,"maximum":size}
+    return {"type": "integer", "minimum": minimum, "maximum": size}
+
 
 def _list(items: dict, size: int) -> dict:
-    return {"type":"array","minItems":1,"maxItems":size,"items":items}
+    return {"type": "array", "minItems": 1, "maxItems": size, "items": items}
+
 
 def _object(props: dict) -> dict:
-    return {"type":"object","properties":props,"required":list(props),"additionalProperties":False}
+    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
-FIELDS: dict[str,Any] = {
-    "path":_string(512),"paths":_list(_string(512),8),
-    "page":_int(500),"pages":_list(_int(500),100),"angle":{"type":"integer","enum":[90,180,270]},
-    "title":_string(256),"text":_string(16000),"old":_string(256),"new":_string(512,0),
-    "sheet":_string(31),"row":_int(100000),"column":_int(1024),
-    "rows":_list(_list({"type":["string","number","boolean","null"],"maxLength":512},50),200),
-    "slides":_list(_object({"title":_string(256),"text":_string(2000,0)}),30),
-    "width":_int(4096),"height":_int(4096),"x":_int(16000,0),"y":_int(16000,0),
-    "format":{"type":"string","enum":["png","jpeg","webp"]},
-    "seconds":{"type":"number","minimum":0,"maximum":86400},
-    "duration":{"type":"number","minimum":0.1,"maximum":30},
+
+FIELDS: dict[str, Any] = {
+    "path": _string(512),
+    "paths": _list(_string(512), 8),
+    "page": _int(500),
+    "pages": _list(_int(500), 100),
+    "angle": {"type": "integer", "enum": [90, 180, 270]},
+    "title": _string(256),
+    "text": _string(16000),
+    "old": _string(256),
+    "new": _string(512, 0),
+    "sheet": _string(31),
+    "row": _int(100000),
+    "column": _int(1024),
+    "rows": _list(_list({"type": ["string", "number", "boolean", "null"], "maxLength": 512}, 50), 200),
+    "slides": _list(_object({"title": _string(256), "text": _string(2000, 0)}), 30),
+    "width": _int(4096),
+    "height": _int(4096),
+    "x": _int(16000, 0),
+    "y": _int(16000, 0),
+    "format": {"type": "string", "enum": ["png", "jpeg", "webp"]},
+    "seconds": {"type": "number", "minimum": 0, "maximum": 86400},
+    "duration": {"type": "number", "minimum": 0.1, "maximum": 30},
 }
 
+
 def register(db: Session) -> None:
-    existing=set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(TOOLS))))
-    for name,(desc,keys,read) in TOOLS.items():
+    existing = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(TOOLS))))
+    for name, (desc, keys, read) in TOOLS.items():
         if name in existing:
             continue
-        props={k:FIELDS[k] for k in keys.split()}
-        if name=="excel.read":
-            props.update(width=_int(50),height=_int(200))
-        if name=="video.resize":
-            props.update(width=_int(1920,16))
-        db.add(ToolDefinition(name=name,description=desc+("。只读授权目录。" if read else "。生成新产物，保留原文件。"),
-            execution_type="builtin",enabled=True,read_only=read,requires_approval=False,
-            input_schema=_object(props),timeout_seconds=90))
+        props = {k: FIELDS[k] for k in keys.split()}
+        if name == "excel.read":
+            props.update(width=_int(50), height=_int(200))
+        if name == "video.resize":
+            props.update(width=_int(1920, 16))
+        db.add(
+            ToolDefinition(
+                name=name,
+                description=desc + ("。只读授权目录。" if read else "。生成新产物，保留原文件。"),
+                execution_type="builtin",
+                enabled=True,
+                read_only=read,
+                requires_approval=False,
+                input_schema=_object(props),
+                timeout_seconds=90,
+            )
+        )
     db.flush()
