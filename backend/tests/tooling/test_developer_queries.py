@@ -70,7 +70,14 @@ def test_sqlite_read_only_gateway(client, agent, root):
 
     assert not run("tables")["allowed"]
     assert not run("count", table="orders")["allowed"]
+    assert not run("storage")["allowed"]
+    assert not run("quick_check")["allowed"]
     allow(client, agent, sqlite_tools.TOOLS)
+    storage = run("storage")["result"]
+    assert storage["total_bytes"] == len(original) == storage["page_count"] * storage["page_size"]
+    assert storage["free_bytes"] == storage["free_pages"] * storage["page_size"]
+    assert run("quick_check")["result"] == {"ok": True}
+    assert not run("quick_check", sql="DELETE FROM orders")["allowed"]
     assert run("count", table="orders")["result"] == {"count": 3}
     assert run("count", table="hidden")["status"] != "succeeded"
     fk = run("foreign_keys", table="orders")["result"]["foreign_keys"][0]
@@ -144,5 +151,13 @@ def test_git_inventory(client, agent, root, monkeypatch):
     git("add", "new.txt")
     assert run("conflicts")["result"]["items"] == [{"path": "demo file.txt"}]
     assert run("staged_files")["result"]["items"] == [{"path": "new.txt"}]
+    (root / ".git/info/exclude").write_text("ignored.txt\n")
+    (root / "ignored.txt").write_text("private")
+    (root / "not tracked.txt").write_text("new")
+    assert run("untracked_files")["result"]["items"] == [{"path": "not tracked.txt"}]
+    (root / "new.txt").unlink()
+    assert run("deleted_files")["result"]["items"] == [{"path": "new.txt"}]
+    git("add", "-u", "--", "new.txt")
+    assert run("deleted_files")["result"]["items"] == []
     with pytest.raises(AppError):
         run_git_tool("git.tags", {"repo": root.name}, directory_root=root / "outside", directory_access="read")

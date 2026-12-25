@@ -9,6 +9,8 @@ from app.services.git.repo import _run_git, ensure_repo
 from app.services.git.target import GitTarget
 
 TOOLS = {
+    "git.untracked_files": "列出 Git 未跟踪文件路径，排除已忽略项。",
+    "git.deleted_files": "列出 Git 工作区已删除但尚未暂存删除的文件路径。",
     "git.staged_files": "查看 Git 暂存区待提交文件路径，排除未解决的冲突。",
     "git.conflicts": "列出 Git 索引中尚未解决的冲突文件路径。",
     "git.branches": "查看本地 Git 分支、当前分支及其提交 ID。",
@@ -45,6 +47,10 @@ def inspect(target: GitTarget, name: str, arguments: dict) -> dict:
         ]
     elif name == "git.tracked_files":
         args = ["ls-files", "--cached", "--deduplicate", "-z", "--"]
+    elif name == "git.untracked_files":
+        args = ["ls-files", "--others", "--exclude-standard", "-z", "--"]
+    elif name == "git.deleted_files":
+        args = ["ls-files", "--deleted", "--deduplicate", "-z", "--"]
     elif name in {"git.staged_files", "git.conflicts"}:
         diff_filter = "U" if name == "git.conflicts" else "u"
         args = [

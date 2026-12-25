@@ -77,6 +77,8 @@ const kitTools = {
     "git.tracked_files",
     "git.staged_files",
     "git.conflicts",
+    "git.untracked_files",
+    "git.deleted_files",
     "git.changed_files",
   ],
   python: [
@@ -114,6 +116,8 @@ const kitTools = {
     "database.schema",
     "database.indexes",
     "database.count",
+    "database.storage",
+    "database.quick_check",
     "database.foreign_keys",
     "database.query",
     "database.explain",

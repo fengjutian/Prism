@@ -17,6 +17,8 @@ from app.models.entities import ToolDefinition
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 TOOLS = {
+    "database.storage": "查看 SQLite 数据库页大小、总页数和可复用的空闲整页空间。",
+    "database.quick_check": "快速检查 SQLite 副本完整性，只返回是否通过，不检查外键一致性。",
     "database.count": "统计 SQLite 普通表的总行数，不返回记录内容。",
     "database.foreign_keys": "查看 SQLite 表的外键列、引用目标和更新删除规则。",
     "database.tables": "列出授权目录内 SQLite 独立副本中的普通表，最多 200 项。",
@@ -30,7 +32,7 @@ _FIELD = {"type": "string", "minLength": 1, "maxLength": 128}
 
 def schema(name: str) -> dict:
     props: dict[str, Any] = {"path": {"type": "string", "minLength": 1, "maxLength": 1024}}
-    if name != "database.tables":
+    if name not in {"database.tables", "database.storage", "database.quick_check"}:
         props["table"] = _FIELD
     if name in {"database.query", "database.explain"}:
         props["columns"] = {"type": "array", "items": _FIELD, "minItems": 1, "maxItems": 16, "uniqueItems": True}
@@ -90,6 +92,19 @@ def _value(value: Any) -> Any:
 
 
 def _inspect(conn: sqlite3.Connection, name: str, args: dict) -> dict:
+    if name == "database.quick_check":
+        return {"ok": conn.execute("PRAGMA main.quick_check(1)").fetchone() == ("ok",)}
+    if name == "database.storage":
+        size = conn.execute("PRAGMA main.page_size").fetchone()[0]
+        pages = conn.execute("PRAGMA main.page_count").fetchone()[0]
+        free = conn.execute("PRAGMA main.freelist_count").fetchone()[0]
+        return {
+            "page_size": size,
+            "page_count": pages,
+            "free_pages": free,
+            "total_bytes": pages * size,
+            "free_bytes": free * size,
+        }
     tables = [
         row[1]
         for row in conn.execute("PRAGMA main.table_list")
