@@ -19,9 +19,10 @@ def _source(data: bytes) -> io.BytesIO:
         if len(entries) > 2000 or sum(e.file_size for e in entries) > 32 * 1024**2:
             raise ValueError
         for e in entries:
-            if e.filename.lower().endswith(("vbaproject.bin", ".xml", ".rels")):
-                if e.filename.lower().endswith("vbaproject.bin") or b"<!DOCTYPE" in z.read(e).replace(b"\0", b""):
-                    raise ValueError
+            if e.filename.lower().endswith("vbaproject.bin"):
+                raise ValueError
+            if e.filename.lower().endswith((".xml", ".rels")) and b"<!DOCTYPE" in z.read(e).replace(b"\0", b""):
+                raise ValueError
     stream.seek(0)
     return stream
 
@@ -66,7 +67,7 @@ def word(op, a, data):
     if op in {"create", "append"}:
         if op == "create":
             doc.add_heading(a["title"], 0)
-        for line in a["text"].splitlines()[:500]:
+        for line in a["text"].splitlines():
             doc.add_paragraph(line)
     elif op == "replace":
         _replace(doc.paragraphs, a)
@@ -108,7 +109,7 @@ def excel(op, a, data):
     if op == "read":
         return {
             "rows": [
-                [str(v)[:512] if v is not None and not isinstance(v, (int, float, bool)) else v for v in line]
+                [str(v)[:512] if v is not None and not isinstance(v, int | float | bool) else v for v in line]
                 for line in ws.iter_rows(
                     min_row=row,
                     max_row=row + a["height"] - 1,

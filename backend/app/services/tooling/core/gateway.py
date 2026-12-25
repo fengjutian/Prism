@@ -772,6 +772,11 @@ class ToolGateway:
                             ),
                         }
             elif tool.execution_type == "builtin" and tool.name in local_catalog.TOOLS:
+                actor = self._db.get(Agent, agent_id, populate_existing=True) if agent_id else None
+                if tool.name not in local_catalog.READ and (not actor or actor.local_directory_access != "edit"):
+                    raise AppError(
+                        ErrorCode.POLICY_DENIED, "生成文档或媒体产物需要本地目录编辑权限。", status_code=403
+                    )
                 grant = project_shell.grant_for(self._db, agent_id or "")
                 result = await local_files.execute(self._db, invocation.id, run_id, tool.name, arguments, grant)
             elif tool.execution_type == "builtin" and tool.name in sqlite_tools.TOOLS:

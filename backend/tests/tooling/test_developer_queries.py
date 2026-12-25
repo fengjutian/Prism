@@ -1,3 +1,4 @@
+import io
 import os
 import shutil
 import sqlite3
@@ -6,14 +7,18 @@ from contextlib import closing
 from types import SimpleNamespace
 
 import pytest
+from openpyxl import load_workbook
+from PIL import Image
 
 from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Agent
 from app.services.agents.run_tools import available_tool_specs
+from app.services.artifacts.service import ArtifactStore
 from app.services.git import inspect_refs
 from app.services.tooling.builtin.git import ensure_git_tools, run_git_tool
+from app.services.tooling.office import local_catalog, local_files
 from app.services.tooling.workspace import managed, project_shell, sqlite_tools
 from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
@@ -51,6 +56,128 @@ def allow(client, agent, names):
     with SessionLocal() as db:
         specs = available_tool_specs(db, agent=db.get(Agent, agent["id"]))
         assert set(names) <= {spec["function"]["name"] for spec in specs}
+
+
+def test_local_file_policy(client, agent, root):
+    (root / "bad.pdf").write_bytes(b"bad")
+    assert not invoke(client, agent, "pdf.info", path="bad.pdf")["allowed"]
+    allow(client, agent, ["pdf.info"])
+    for path in ("bad.pdf", "../outside.pdf"):
+        assert invoke(client, agent, "pdf.info", path=path)["status"] != "succeeded"
+    assert not invoke(client, agent, "word.create", title="Demo", text="body")["allowed"]
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    allow(client, agent, ["word.create", "word.read"])
+    created = invoke(client, agent, "word.create", title="Demo", text="body")
+    assert created["status"] == "succeeded", created
+    with SessionLocal() as db:
+        path = ArtifactStore(db).resolve_input(created["result"]["artifact_id"])
+        (root / "demo.docx").write_bytes(path.read_bytes())
+    assert invoke(client, agent, "word.read", path="demo.docx")["result"]["paragraphs"] == ["Demo", "body"]
+    assert not invoke(client, agent, "word.create", title="x", text="x", output="demo.docx")["allowed"]
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "read"
+        db.commit()
+    assert not invoke(client, agent, "word.create", title="Demo", text="body")["allowed"]
+    for name in local_catalog.TOOLS:
+        assert not managed.workspace_tools(name, SimpleNamespace(), SimpleNamespace(), SimpleNamespace())
+
+
+def test_local_document_copies(root, agent):
+    grant = local_directory_grant_key(agent["id"])
+    done = set()
+
+    def run(name, **args):
+        done.add(name)
+        value = local_files.process(name, args, grant)
+        if isinstance(value, dict):
+            return value
+        ext, body = value
+        path = name + "." + ext
+        (root / path).write_bytes(body)
+        return path
+
+    rows = [["name", "score"], ["=1+1", 3]]
+    doc = run("word.create", title="hello", text="example")
+    original = (root / doc).read_bytes()
+    assert run("word.info", path=doc)["paragraphs"] == 2
+    changed = run("word.replace", path=doc, old="example", new="updated")
+    more = run("word.append", path=changed, text="end")
+    assert run("word.read", path=more)["paragraphs"] == ["hello", "updated", "end"]
+    table = run("word.add_table", path=doc, rows=rows)
+    assert run("word.tables", path=table)["tables"][0][1][1] == "3"
+    assert (root / doc).read_bytes() == original
+    book = run("excel.create", sheet="Data", rows=rows)
+    assert load_workbook(root / book).active["A2"].data_type == "s"
+    more = run("excel.add_sheet", path=book, sheet="Other", rows=rows)
+    assert len(run("excel.sheets", path=more)["sheets"]) == 2
+    changed = run("excel.write", path=book, sheet="Data", row=3, column=2, rows=[[5]])
+    assert run("excel.read", path=changed, sheet="Data", row=2, column=2, width=1, height=2)["rows"] == [[3], [5]]
+    assert run("excel.summary", path=changed, sheet="Data", column=2)["mean"] == 4
+    assert "'=1+1" in (root / run("excel.csv", path=book, sheet="Data")).read_text(encoding="utf-8-sig")
+    slides = [{"title": "Title", "text": "demo"}]
+    deck = run("ppt.create", slides=slides)
+    more = run("ppt.append", path=deck, slides=slides)
+    assert run("ppt.info", path=more)["slides"] == 2
+    changed = run("ppt.replace", path=more, old="demo", new="done")
+    assert "done" in run("ppt.read", path=changed, page=2)["text"]
+    assert run("ppt.notes", path=deck, page=1)["notes"] == ""
+    Image.new("RGB", (60, 40), "blue").save(root / "demo.png")
+    png = "demo.png"
+    for op, params, size in [
+        ("resize", {"width": 30, "height": 30}, (30, 20)),
+        ("rotate", {"angle": 90}, (40, 60)),
+        ("crop", {"x": 1, "y": 2, "width": 15, "height": 12}, (15, 12)),
+        ("convert", {"format": "jpeg"}, (60, 40)),
+    ]:
+        with Image.open(root / run("image." + op, path=png, **params)) as output:
+            assert output.size == size
+    joined = run("image.join", paths=[png, png])
+    assert run("image.info", path=joined)["width"] == 120
+    pdf = run("pdf.images", paths=[png, joined])
+    assert run("pdf.text", path=pdf, page=1)["text"] == ""
+    page = run("pdf.select", path=pdf, pages=[2])
+    rotated = run("pdf.rotate", path=page, pages=[1], angle=90)
+    merged = run("pdf.merge", paths=[pdf, rotated])
+    assert run("pdf.info", path=merged)["pages"] == 3
+    assert done == {n for n in local_catalog.TOOLS if not n.startswith("video.")}
+
+
+@pytest.mark.skipif(not shutil.which("ffprobe") or not shutil.which("ffmpeg"), reason="FFmpeg required")
+def test_local_video(root, agent):
+    grant = local_directory_grant_key(agent["id"])
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=blue:size=160x120:duration=1",
+            "-c:v",
+            "libx264",
+            "demo.mp4",
+        ],
+        cwd=root,
+        check=True,
+    )
+    for op, extra in [
+        ("frame", {"seconds": 0}),
+        ("gif", {"seconds": 0, "duration": 0.5}),
+        ("resize", {"width": 80}),
+        ("trim", {"seconds": 0, "duration": 0.5}),
+        ("mute", {}),
+    ]:
+        ext, body = local_files.process("video." + op, {"path": "demo.mp4", **extra}, grant)
+        if ext == "mp4":
+            (root / "out.mp4").write_bytes(body)
+            info = local_files.process("video.info", {"path": "out.mp4"}, grant)
+            assert info["width"] == (80 if op == "resize" else 160)
+        else:
+            with Image.open(io.BytesIO(body)) as picture:
+                assert picture.format == ext.upper()
 
 
 def test_sqlite_read_only_gateway(client, agent, root):
