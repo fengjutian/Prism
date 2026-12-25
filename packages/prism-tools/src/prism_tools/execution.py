@@ -62,6 +62,7 @@ def dispatch(name, a, reader, repository, secret):
         if set(a) != set(extensions.TOOLS[name][1].split()):
             raise ValueError("Check required fields with --describe")
         if kind in {"pdf", "word", "excel", "ppt", "ocr"}:
+            reader(a["path"])  # Check input access before optional imports. The reader caches bytes.
             return _load("inspection", "office").inspect_document(name, a, reader)
         return insights.analyze(name, a, reader)
     if kind == "git":

@@ -27,18 +27,18 @@ class ExtensionTests(unittest.TestCase):
         }
 
     def check_group(self, kind, path):
-        values = dict(
-            path=path,
-            paths=["a", "b"],
-            manifest={"a": hashlib.sha256(self.files["a"]).hexdigest()},
-            query="key",
-            key="key",
-            row="key",
-            column="val",
-            degrees=3,
-            threshold=110,
-            value=0,
-        )
+        values = {
+            "path": path,
+            "paths": ["a", "b"],
+            "manifest": {"a": hashlib.sha256(self.files["a"]).hexdigest()},
+            "query": "key",
+            "key": "key",
+            "row": "key",
+            "column": "val",
+            "degrees": 3,
+            "threshold": 110,
+            "value": 0,
+        }
         results = {}
         for tool in self.registry.list(kit=kind + "Insights"):
             with self.subTest(name=tool.name):
