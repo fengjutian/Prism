@@ -3,7 +3,8 @@ import {useCallback, useEffect, useState} from "react";
 import {
   Button,
   Card,
-  Descriptions,
+  Disclosure,
+  DisclosureSummary,
   Drawer,
   Empty,
   Input,
@@ -89,6 +90,20 @@ function duration(run: Run): string {
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
   const minutes = Math.floor(ms / 60_000);
   return `${minutes}m ${Math.round((ms % 60_000) / 1000)}s`;
+}
+
+/** 事件载荷默认收起成单行摘要，展开后才显示完整 JSON，避免每行都撑出滚动条。 */
+function EventPayload({value}: {value: unknown}) {
+  const {t} = usePreferences();
+  const json = JSON.stringify(value) ?? "";
+  return (
+    <Disclosure className="run-event-payload">
+      <DisclosureSummary aria-label={t("查看事件载荷")} title={json}>
+        {json}
+      </DisclosureSummary>
+      <pre className="run-payload">{json}</pre>
+    </Disclosure>
+  );
 }
 
 export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: unknown) => void}) {
@@ -256,7 +271,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
     {
       title: t("载荷"),
       dataIndex: "payload",
-      render: (value) => <pre className="run-payload">{JSON.stringify(value)}</pre>,
+      render: (value) => <EventPayload value={value} />,
     },
   ];
 
@@ -407,80 +422,98 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
       >
         {selected && (
           <div key={selected.id} className="run-detail-content">
-            <Text code>{selected.id}</Text>
-            <Tag color={statusColor(selected.status)}>
-              {t("{0} · {1} 轮 · {2} 次工具调用", selected.status, selected.iterations, selected.tool_calls)}
-            </Tag>
+            <header className="run-detail-hero">
+              <div className="run-detail-hero-top">
+                <Text code>{selected.id}</Text>
+                <Tag color={statusColor(selected.status)}>
+                  {t(
+                    "{0} · {1} 轮 · {2} 次工具调用",
+                    selected.status,
+                    selected.iterations,
+                    selected.tool_calls,
+                  )}
+                </Tag>
+              </div>
+              <dl className="run-detail-facts">
+                <div>
+                  <dt>{t("会话")}</dt>
+                  <dd>{selected.conversation_id ? shortId(selected.conversation_id) : "—"}</dd>
+                </div>
+                <div>
+                  <dt>{t("模型")}</dt>
+                  <dd>{selected.model ?? "—"}</dd>
+                </div>
+                <div>
+                  <dt>{t("耗时")}</dt>
+                  <dd>{duration(selected)}</dd>
+                </div>
+              </dl>
+              {selected.error_code && (
+                <p className="run-detail-error">
+                  {t("错误：")}
+                  <Text type="danger">{selected.error_code}</Text> {selected.error_message}
+                </p>
+              )}
+            </header>
             <FileCheckpoints key={selected.id} runId={selected.id} status={selected.status} />
-            <Text as="p" type="secondary">
-              {t("会话")} {selected.conversation_id ? shortId(selected.conversation_id) : "—"}
-              {" · "}
-              {t("模型")} {selected.model ?? "—"}
-              {" · "}
-              {t("耗时")} {duration(selected)}
-            </Text>
-            {selected.error_code && (
-              <Text as="p">
-                {t("错误：")}
-                <Text type="danger">{selected.error_code}</Text> {selected.error_message}
-              </Text>
-            )}
             {context && (
-              <>
-                <Heading level={5}>
-                  {t("最近一轮上下文 ·")} {orDash(context.request_chars)} {t("字符")}
-                  {" · "}
-                  {orDash(context.request_tokens)} {t("token（估算）")}
-                </Heading>
-                <Descriptions
-                  size="small"
-                  column={2}
-                  bordered
-                  items={CONTEXT_SEGMENTS.map(([key, label]) => ({
-                    key,
-                    label: t(label),
-                    children: orDash(context[key]),
-                  }))}
-                />
+              <section className="run-detail-section">
+                <div className="run-detail-section-head">
+                  <Heading level={5}>{t("最近一轮上下文")}</Heading>
+                  <span className="run-detail-hint">
+                    {orDash(context.request_chars)} {t("字符")} · {orDash(context.request_tokens)}{" "}
+                    {t("token（估算）")}
+                  </span>
+                </div>
+                <dl className="run-context-grid">
+                  {CONTEXT_SEGMENTS.map(([key, label]) => (
+                    <div key={key}>
+                      <dt>{t(label)}</dt>
+                      <dd>{orDash(context[key])}</dd>
+                    </div>
+                  ))}
+                </dl>
                 {hasTokens && (
                   <>
                     <Heading level={5}>{t("token 占用（估算）")}</Heading>
-                    <Descriptions
-                      size="small"
-                      column={2}
-                      bordered
-                      items={CONTEXT_SEGMENTS_TOKENS.map(([key, label]) => ({
-                        key,
-                        label: t(label),
-                        children: orDash(context[key]),
-                      }))}
-                    />
+                    <dl className="run-context-grid">
+                      {CONTEXT_SEGMENTS_TOKENS.map(([key, label]) => (
+                        <div key={key}>
+                          <dt>{t(label)}</dt>
+                          <dd>{orDash(context[key])}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </>
                 )}
-              </>
+              </section>
             )}
-            <Heading level={5}>{t("事件流")}</Heading>
-            <Table<RunEvent>
-              scroll={{x: 760}}
-              rowKey="id"
-              size="small"
-              columns={eventColumns}
-              dataSource={events}
-              aria-label={t("事件流")}
-              locale={{
-                emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该运行没有事件。")} />,
-              }}
-            />
-            {eventTotal > EVENT_PAGE_SIZE && (
-              <Pagination
-                total={eventTotal}
-                pageSize={EVENT_PAGE_SIZE}
-                current={Math.floor(eventOffset / EVENT_PAGE_SIZE) + 1}
-                pageSizeOptions={[EVENT_PAGE_SIZE]}
-                showTotal={(count) => t("共 {0} 条", count)}
-                onChange={(page) => setEventOffset((page - 1) * EVENT_PAGE_SIZE)}
+            <section className="run-detail-section">
+              <Heading level={5}>{t("事件流")}</Heading>
+              <Table<RunEvent>
+                scroll={{x: 760}}
+                rowKey="id"
+                size="small"
+                columns={eventColumns}
+                dataSource={events}
+                aria-label={t("事件流")}
+                locale={{
+                  emptyText: (
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("该运行没有事件。")} />
+                  ),
+                }}
               />
-            )}
+              {eventTotal > EVENT_PAGE_SIZE && (
+                <Pagination
+                  total={eventTotal}
+                  pageSize={EVENT_PAGE_SIZE}
+                  current={Math.floor(eventOffset / EVENT_PAGE_SIZE) + 1}
+                  pageSizeOptions={[EVENT_PAGE_SIZE]}
+                  showTotal={(count) => t("共 {0} 条", count)}
+                  onChange={(page) => setEventOffset((page - 1) * EVENT_PAGE_SIZE)}
+                />
+              )}
+            </section>
           </div>
         )}
       </Drawer>

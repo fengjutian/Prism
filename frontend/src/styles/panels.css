@@ -1991,15 +1991,110 @@ button.artifact-thumb:hover {
   overflow: hidden;
 }
 .run-detail-content {
+  display: grid;
+  align-content: start;
+  gap: 14px;
   height: 100%;
   overflow: auto;
   overflow-wrap: anywhere;
   padding: 16px 20px;
 }
-.run-detail-content > .ui-tag {
+.run-detail-hero {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--subtle) 55%, var(--surface));
+}
+.run-detail-hero-top {
   display: flex;
-  width: fit-content;
-  margin-block: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.run-detail-hero-top .ui-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+.run-detail-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.run-detail-facts > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.run-detail-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.run-detail-facts dd {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.run-detail-error {
+  margin: 0;
+  font-size: 13px;
+}
+.run-detail-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.run-detail-drawer .ui-table {
+  table-layout: fixed;
+  width: 100%;
+}
+.run-detail-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.run-detail-section .ui-heading {
+  margin: 0;
+  font-size: 14px;
+}
+.run-detail-hint {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.run-context-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.run-context-grid > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.run-context-grid dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.run-context-grid dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 480px) {
   .run-detail-drawer .ui-drawer-head {
@@ -2009,6 +2104,9 @@ button.artifact-thumb:hover {
   }
   .run-detail-content {
     padding: 12px;
+  }
+  .run-detail-facts {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .run-filters {
@@ -2104,7 +2202,23 @@ button.artifact-thumb:hover {
 .run-row {
   cursor: pointer;
 }
-/* 事件载荷是整段 JSON：等宽、可滚动，别把表格撑成一条竖线 */
+/* 事件载荷是整段 JSON：默认只显示一行摘要，展开后再看完整内容，避免每行都带滚动条 */
+.run-event-payload {
+  min-width: 0;
+}
+.run-event-payload > .ui-disclosure-summary {
+  overflow: hidden;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.run-event-payload[open] > .ui-disclosure-summary {
+  margin-bottom: 6px;
+  color: var(--ink);
+}
 .run-payload {
   margin: 0;
   max-height: 96px;

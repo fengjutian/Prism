@@ -43,14 +43,14 @@
 }
 
 /* 插件页的二级 Tab：.ui-tabs-nav 是 52px 高的主导航规格，直接嵌进卡片会多出
-   一条很高的空白横条。这里压到 36px，但保留「选中项有下划线」的主导航语言——
+   一条很高的空白横条。这里压到 32px，但保留「选中项有下划线」的主导航语言——
    只去掉高度，不把 Tab 改成裸文字。 */
 .plugin-subtabs > .ui-tabs-nav,
 .policy-subtabs > .ui-tabs-nav,
 .mcp-subtabs > .ui-tabs-nav {
-  min-height: 36px;
+  min-height: 32px;
   padding: 0;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   background: transparent;
   border-bottom: 1px solid var(--line);
 }
@@ -58,8 +58,12 @@
 .policy-subtabs > .ui-tabs-nav .ui-tabs-tab,
 .mcp-subtabs > .ui-tabs-nav .ui-tabs-tab {
   margin-right: 20px;
-  padding: 8px 0;
+  padding: 6px 0;
   font-size: 13px;
+}
+/* 工具中心的二级 Tab 自己已经留出上下间距，外层别再重复撑 20px 的顶部空白。 */
+.workspace-tabs-pane:has(> .policy-subtabs) {
+  padding-top: 0;
 }
 .plugin-subtabs > .ui-tabs-nav .ui-tabs-tab[data-active]::after,
 .policy-subtabs > .ui-tabs-nav .ui-tabs-tab[data-active]::after,
@@ -179,7 +183,8 @@
 
 /* 工具中心：外层页签定高，内部两级页签逐级传高度，左侧分类栏和右侧授权表
    各自在面板内滚动。少了这条链，内容会把页签撑出视口，被 overflow:hidden 裁掉。 */
-.workspace-tabs > .ui-tabs-content:has(> .ui-tabs-pane:not([hidden]) > .workspace-tabs-pane > .policy-subtabs) {
+.workspace-tabs
+  > .ui-tabs-content:has(> .ui-tabs-pane:not([hidden]) > .workspace-tabs-pane > .policy-subtabs) {
   display: flex;
   flex-direction: column;
 }

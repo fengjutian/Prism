@@ -4108,4 +4108,6 @@ export const english = new Map<string, string>([
   ["核验概览", "Verification overview"],
   ["幻觉事故处置", "Review incidents"],
   ["质量趋势", "Quality trends"],
+  ["最近一轮上下文", "Latest request context"],
+  ["查看事件载荷", "View event payload"],
 ]);
