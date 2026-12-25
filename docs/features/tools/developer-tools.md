@@ -27,10 +27,14 @@ Python 优先选择项目 .venv，回退到系统解释器。项目根目录应�
 
 ## SQLite 快照
 
+`database.count` 返回普通表总行数，`database.foreign_keys` 按外键编号和列序号列出最多 100 条外键列映射及更新、删除规则。两者均单独授权，参数示例为 `{"path":"demo.db","table":"orders"}`。
+
 database.tables、database.schema、database.indexes、database.query、database.explain 分别授权。仅处理授权目录内的独立 SQLite 数据库文件，支持 .db、.sqlite、.sqlite3，最大 16 MiB。使用数据库导出或备份的独立副本，不支持 WAL 模式、视图、虚拟表、外部连接和写入。查询结果可能包含业务数据，请只授予必要的工具并选择必要的列。
 
 先用 `database.tables` 传入 `{"path":"demo.db"}`，再用 schema 或 indexes 加上 `"table":"orders"`。query 与 explain 使用相同结构，例如 `{"path":"demo.db","table":"orders","columns":["id","amount"],"where":{"status":"open"},"limit":20}`。条件仅支持等值与空值，默认最多 20 行，上限 100 行。explain 返回查询计划。数据库不接受 SQL 文本。
 
 ## Git 只读
+
+`git.staged_files` 列出暂存区待提交的路径，排除未解决的冲突。重命名按删除和新增展示。`git.conflicts` 列出索引中仍有冲突的路径。两者只返回路径和截断标记，参数示例为 `{"repo":"demo","limit":50}`。
 
 在平台配置允许的 Git 仓库根目录。Agent 启用目录隔离时，仓库也必须位于当前授权目录内。git.branches 列出本地分支，git.tags 列出标签，git.tracked_files 列出索引中的文件，git.changed_files 列出指定提交相对第一父提交变更的路径。均使用 `{"repo":"demo"}`，可传 limit。changed_files 可传 revision，支持 HEAD 和 7 至 64 位十六进制提交 ID。不会切换分支、修改索引或访问远端。

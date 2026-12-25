@@ -57,7 +57,8 @@ def test_sqlite_read_only_gateway(client, agent, root):
     path = root / "demo.db"
     with closing(sqlite3.connect(path)) as conn:
         conn.executescript("""
-            CREATE TABLE orders(id INTEGER PRIMARY KEY, status TEXT, data BLOB);
+            CREATE TABLE orders(id INTEGER PRIMARY KEY, status TEXT, data BLOB,
+                FOREIGN KEY(id) REFERENCES orders(id) ON DELETE CASCADE);
             CREATE INDEX state_idx ON orders(status);
             CREATE VIEW hidden AS SELECT * FROM orders;
             INSERT INTO orders VALUES (1,'open',x'0102'),(2,'open',NULL),(3,NULL,NULL);
@@ -68,7 +69,12 @@ def test_sqlite_read_only_gateway(client, agent, root):
         return invoke(client, agent, "database." + action, path="demo.db", **args)
 
     assert not run("tables")["allowed"]
+    assert not run("count", table="orders")["allowed"]
     allow(client, agent, sqlite_tools.TOOLS)
+    assert run("count", table="orders")["result"] == {"count": 3}
+    assert run("count", table="hidden")["status"] != "succeeded"
+    fk = run("foreign_keys", table="orders")["result"]["foreign_keys"][0]
+    assert (fk["column"], fk["target_table"], fk["on_delete"]) == ("id", "orders", "CASCADE")
     assert run("tables")["result"]["tables"] == ["orders"]
     assert run("schema", table="orders")["result"]["columns"][0]["primary_key"] == 1
     assert run("indexes", table="orders")["result"]["indexes"][0]["columns"] == ["status"]
@@ -126,5 +132,17 @@ def test_git_inventory(client, agent, root, monkeypatch):
     for name in ("tracked_files", "changed_files"):
         assert run(name)["result"]["items"] == [{"path": "demo file.txt"}]
     assert not run("changed_files", revision="--all")["allowed"]
+    git("switch", "topic")
+    (root / "demo file.txt").write_text("topic")
+    git("commit", "-am", "topic")
+    git("switch", "main")
+    (root / "demo file.txt").write_text("main")
+    git("commit", "-am", "main")
+    with pytest.raises(subprocess.CalledProcessError):
+        git("merge", "topic")
+    (root / "new.txt").write_text("new")
+    git("add", "new.txt")
+    assert run("conflicts")["result"]["items"] == [{"path": "demo file.txt"}]
+    assert run("staged_files")["result"]["items"] == [{"path": "new.txt"}]
     with pytest.raises(AppError):
         run_git_tool("git.tags", {"repo": root.name}, directory_root=root / "outside", directory_access="read")

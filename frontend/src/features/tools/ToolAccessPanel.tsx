@@ -75,6 +75,8 @@ const kitTools = {
     "git.branches",
     "git.tags",
     "git.tracked_files",
+    "git.staged_files",
+    "git.conflicts",
     "git.changed_files",
   ],
   python: [
@@ -103,7 +105,15 @@ const kitTools = {
     "shell.rust.clippy",
     "shell.rust.fmt_check",
   ],
-  sqlite: ["database.tables", "database.schema", "database.indexes", "database.query", "database.explain"],
+  sqlite: [
+    "database.tables",
+    "database.schema",
+    "database.indexes",
+    "database.count",
+    "database.foreign_keys",
+    "database.query",
+    "database.explain",
+  ],
   development: [
     ...projectInfo,
     "shell.install",

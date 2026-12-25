@@ -17,6 +17,8 @@ from app.models.entities import ToolDefinition
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 TOOLS = {
+    "database.count": "统计 SQLite 普通表的总行数，不返回记录内容。",
+    "database.foreign_keys": "查看 SQLite 表的外键列、引用目标和更新删除规则。",
     "database.tables": "列出授权目录内 SQLite 独立副本中的普通表，最多 200 项。",
     "database.schema": "查看指定 SQLite 表的列名、类型、主键和非空约束。",
     "database.indexes": "查看指定 SQLite 表的索引、唯一性和索引列。",
@@ -98,6 +100,15 @@ def _inspect(conn: sqlite3.Connection, name: str, args: dict) -> dict:
     table = args["table"]
     if table not in tables:
         raise _invalid()
+    if name == "database.count":
+        return {"count": conn.execute(f"SELECT count(*) FROM main.{_quote(table)}").fetchone()[0]}
+    if name == "database.foreign_keys":
+        rows = conn.execute(f"PRAGMA main.foreign_key_list({_quote(table)})").fetchmany(101)
+        keys = ("id", "seq", "target_table", "column", "target_column", "on_update", "on_delete", "match")
+        return {
+            "foreign_keys": [dict(zip(keys, row, strict=True)) for row in rows[:100]],
+            "truncated": len(rows) > 100,
+        }
     if name == "database.indexes":
         indexes: list[dict[str, Any]] = []
         for row in conn.execute(f"PRAGMA main.index_list({_quote(table)})"):
