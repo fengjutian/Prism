@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from app.services.integrations.plugins import ConfigField
+from app.services.integrations.plugins import ConfigField, PluginApp
 
 LocalizedText = dict[str, str]
 
@@ -108,6 +108,7 @@ class PluginPackage:
     skill_names: tuple[str, ...]
     skill_path: str
     other_components: tuple[GenericComponent, ...]
+    apps: tuple[PluginApp, ...]
     directory: Path
     legacy: bool = False
     raw: dict[str, Any] = field(default_factory=dict)

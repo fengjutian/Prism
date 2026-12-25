@@ -1,4 +1,8 @@
 export const english = new Map<string, string>([
+  ["插件应用", "Plugin apps"],
+  ["插件应用不存在或无权访问", "Plugin app not found or access denied"],
+  ["无法加载插件应用", "Cannot load plugin app"],
+  ["插件应用渲染失败", "Plugin app failed to render"],
   ["命中子段", "Matched passage"],
   ["通过 {0} / {1}", "Passed {0} / {1}"],
   ["外部操作核验", "External action review"],

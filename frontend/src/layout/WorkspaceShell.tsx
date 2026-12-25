@@ -4,6 +4,7 @@ import {Tooltip, Button, Drawer, Grid, Menu, Spin} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {MenuItem} from "@prism/ui";
 import {
+  Blocks,
   Check,
   Ellipsis,
   Menu as MenuIcon,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 import type {PointerEvent, ReactNode} from "react";
 import {usePreferences} from "../preferences/Preferences";
-import type {Agent} from "../types";
+import type {Agent, PluginApp} from "../types";
 import {navigation, navItems, settingsItem, titleFor, viewPath} from "../routes/navigation";
 import {useActiveAgent, useAgentsLoading, useWorkspace} from "../stores/workspace";
 import {useChat} from "../stores/chat";
@@ -31,7 +32,7 @@ import "./workspace.css";
 /** 顶部 Dock 只显示用户手动添加的 Agent，全部智能体收进右侧抽屉。 */
 
 export function WorkspaceShell({children}: {children: ReactNode}) {
-  const {t, hiddenNavItems} = usePreferences();
+  const {t, hiddenNavItems, language} = usePreferences();
   const navigate = useNavigate();
   const location = useLocation();
   const screens = Grid.useBreakpoint();
@@ -46,6 +47,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   const me = useAuth((state) => state.me);
   const expire = useAuth((state) => state.expire);
   const [endingImpersonation, setEndingImpersonation] = useState(false);
+  const [pluginApps, setPluginApps] = useState<PluginApp[]>([]);
 
   async function endImpersonation() {
     setEndingImpersonation(true);
@@ -73,6 +75,15 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   const runningAgentIds = useChat((state) => state.runningAgentIds);
 
   const view = location.pathname.split("/")[1] || "chat";
+  const pathParts = location.pathname.split("/").filter(Boolean);
+  const currentPluginApp =
+    view === "plugin-app"
+      ? pluginApps.find((app) => app.plugin === pathParts[1] && app.id === pathParts[2])
+      : undefined;
+  const pluginAppLabel = (app: PluginApp) => app.labels[language] ?? app.labels.en ?? app.name;
+  const currentPluginAppKey = currentPluginApp
+    ? `plugin-app:${currentPluginApp.plugin}:${currentPluginApp.id}`
+    : "";
   const agentStripRef = useRef<HTMLElement>(null);
   const [stripWidth, measureStrip] = useState(0);
   useEffect(() => {
@@ -113,12 +124,33 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     strip.addEventListener("wheel", scrollWithWheel, {passive: false});
     return () => strip.removeEventListener("wheel", scrollWithWheel);
   }, [compact, view]);
+  useEffect(() => {
+    let alive = true;
+    void api
+      .pluginApps()
+      .then((apps) => {
+        if (alive) setPluginApps(apps);
+      })
+      .catch(() => {
+        if (alive) setPluginApps([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [me]);
+
   const title =
-    view === "chat" ? (activeAgent?.name ?? titleFor(location.pathname)) : titleFor(location.pathname);
+    view === "chat"
+      ? (activeAgent?.name ?? titleFor(location.pathname))
+      : view === "plugin-app"
+        ? (currentPluginApp ? pluginAppLabel(currentPluginApp) : t("插件应用"))
+        : titleFor(location.pathname);
   // 个人资料不在侧边导航里（入口在账号菜单），但它确实属于「账号」这一类。
   const currentGroup =
-    navigation.find((group) => group.items.some((item) => item.id === view))?.label ??
-    (view === "profile" ? "账号" : undefined);
+    view === "plugin-app"
+      ? "插件应用"
+      : (navigation.find((group) => group.items.some((item) => item.id === view))?.label ??
+        (view === "profile" ? "账号" : undefined));
 
   // 切到新分组时自动展开一次；用户手动收起后不再强行弹开。
   useEffect(() => {
@@ -126,18 +158,30 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     setExpandedGroups((groups) => (groups.includes(currentGroup) ? groups : [...groups, currentGroup]));
   }, [currentGroup]);
   const hiddenNavItemSet = new Set(hiddenNavItems);
-  const menuItems: MenuItem[] = navigation
-    .map((group) => ({
-      key: group.label,
-      label: t(group.label),
-      children: group.items
-        .filter(
-          (item) =>
-            !hiddenNavItemSet.has(item.id) && (!item.permission || me?.permissions.includes(item.permission)),
-        )
-        .map((item) => ({key: item.id, icon: item.icon, label: t(item.label)})),
-    }))
-    .filter((group) => group.children.length > 0);
+  const pluginAppItems = pluginApps.map((app) => ({
+    key: `plugin-app:${app.plugin}:${app.id}`,
+    icon: <Blocks size={16} aria-hidden="true" />,
+    label: pluginAppLabel(app),
+  }));
+  const menuItems: MenuItem[] = [
+    ...navigation
+      .map((group) => ({
+        key: group.label,
+        label: t(group.label),
+        children: group.items
+          .filter(
+            (item) =>
+              !hiddenNavItemSet.has(item.id) && (!item.permission || me?.permissions.includes(item.permission)),
+          )
+          .map((item) => ({key: item.id, icon: item.icon, label: t(item.label)})),
+      }))
+      .filter((group) => group.children.length > 0),
+    ...(pluginAppItems.length
+      ? [{key: "插件应用", label: t("插件应用"), children: pluginAppItems}]
+      : []),
+  ];
+  const selectedKeys =
+    view === "plugin-app" && currentPluginAppKey ? [currentPluginAppKey] : [view];
 
   const closeMobile = () => setDrawerOpen(false);
   // 评测 Agent 不再单独折叠，和普通 Agent 一起出现在右侧「所有智能体」抽屉里。
@@ -386,12 +430,17 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       <div className="sidebar-scroll">
         <nav className="workspace-nav" aria-label={t("工作区导航")}>
           <Menu
-            selectedKeys={[view]}
+            selectedKeys={selectedKeys}
             openKeys={expandedGroups}
             onOpenChange={(keys) => setExpandedGroups(keys)}
             items={menuItems}
             onClick={({key}) => {
-              navigate(viewPath(key));
+              if (String(key).startsWith("plugin-app:")) {
+                const [, plugin, appId] = String(key).split(":");
+                navigate(`/plugin-app/${plugin}/${appId}`);
+              } else {
+                navigate(viewPath(String(key)));
+              }
               closeMobile();
             }}
           />
@@ -445,7 +494,9 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
               </div>
               <h1>
                 <span className="workspace-title-icon" aria-hidden="true">
-                  {navItems.find((item) => item.id === view)?.icon}
+                  {view === "plugin-app"
+                    ? <Blocks size={18} aria-hidden="true" />
+                    : navItems.find((item) => item.id === view)?.icon}
                 </span>
                 {t(title)}
               </h1>

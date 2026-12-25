@@ -77,6 +77,7 @@ backend/plugins/
 | `group` | | 展示用分组 slug：小写字母/数字/`-`，≤64 字 |
 | `ui.renderer` | | 前端内置渲染器名，白名单：`json` / `table` / `keyvalue` / `text` |
 | `ui.entry` | | 插件自带前端的入口（相对路径，文件必须存在）；与 `renderer` 二选一，写了它 `renderer` 不再后端校验 |
+| `apps` | | 侧栏应用列表（`id` / `name` / `labels` / `entry` / `permission` / `order`），见 §3.8（c） |
 | `market` | | **市场元数据**（`title` / `author` / `category` / `tags` / `icon` / `summary`），只用于市场展示 |
 
 清单里**不允许**声明 `env`（见 §3.3）。路径类字段（`entry`、`ui.entry`）统一按
@@ -264,6 +265,44 @@ children 要放进 `props.children`——第三个参数是 key，不是 childre
 - 模块必须是**单文件 ESM**：blob 没有基址，相对 `import` 会直接失败；
   样式请内联，或在组件里用 `style`；
 - 渲染失败只影响那一个结果块（`PluginUiBoundary` 退回 JSON），不会白屏整段对话。
+
+**（c）侧栏应用**——清单顶层 `apps` 声明独立的侧栏页面：
+
+```json
+{
+  "apps": [
+    {
+      "id": "dashboard",
+      "name": "Dashboard",
+      "labels": { "zh": "仪表盘", "en": "Dashboard" },
+      "entry": "ui/app/index.js",
+      "permission": "read"
+    }
+  ]
+}
+```
+
+| 字段 | 说明 |
+|---|---|
+| `id` | 必须匹配 `^[a-z0-9][a-z0-9_-]{0,47}$`，插件内唯一 |
+| `name` / `labels` | 导航显示名；`labels` 按语言覆盖，缺省回退 `name` |
+| `description` / `icon` | 展示用，分别限 200 / 64 字符 |
+| `entry` | 必须在 `ui/` 子树下、文件存在，且不超过 4 MB（`MAX_APP_ENTRY_BYTES`） |
+| `mode` | 只支持 `esm`（缺省即 `esm`）；`iframe` 或远程地址直接判清单不合法 |
+| `permission` | 平台权限点（默认 `read`）；无权用户既看不到导航项，也拿不到元数据 |
+| `order` | 排序，缺省 100 |
+
+接口：`GET /api/v1/tools/plugins/apps` 返回当前用户可见的应用；
+`GET /api/v1/tools/plugins` 里的 `apps` 也按同一规则过滤。
+`entry_url` 是相对 API 前缀的同源路径（`/tools/plugins/{plugin}/ui/...`），
+前端用带 token 的 `fetch` 取源码、以 blob `import()`；模块必须**默认导出 React 组件**
+（或导出 `App`），组件收到宿主传入的 `React` / `ReactDOM` / `jsx` / `jsxs` /
+`Fragment` / `apiBase` / `request`。路由为 `/plugin-app/{plugin}/{app}`，
+导航分组为「插件应用」。
+
+安全边界与工具渲染相同：不加载远程脚本或 iframe、不信任清单里的绝对路径，
+单入口 4 MB 上限，静态资源仍只从 `ui/` 子树、按文件类型白名单输出。
+侧栏应用与工具渲染一样是**宿主内 ESM，不是沙箱**；权限点只控制可见性，不提供代码隔离。
 
 ### 3.9 扩展点种类（`kind`）
 

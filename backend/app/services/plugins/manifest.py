@@ -46,7 +46,6 @@ ENTRYPOINT_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_
 
 COMPONENT_SECTIONS = ("tools", "hooks", "skills", "apps", "models", "channels", "datasources", "triggers")
 GENERIC_SECTIONS = {
-    "apps": "app",
     "models": "model",
     "channels": "channel",
     "datasources": "datasource",
@@ -419,6 +418,16 @@ def _parse_hooks(items: Any, directory: Path) -> tuple[HookComponent, ...]:
     return tuple(hooks)
 
 
+def _parse_apps(items: Any, directory: Path) -> tuple[v2.PluginApp, ...]:
+    """v3 的 apps 复用 v2 的侧栏应用模型：同源 ESM、入口限定在 ui/ 子树。"""
+    if items is None:
+        return ()
+    if not isinstance(items, list):
+        _fail("components.apps 必须是数组")
+    docs = [_load_descriptor(item, directory, "apps") for item in items]
+    return v2._read_apps(docs, directory)
+
+
 def _parse_generic_section(
     items: Any,
     directory: Path,
@@ -510,12 +519,13 @@ def build_package(data: dict[str, Any], directory: Path) -> PluginPackage:
     tools = _parse_tools(components.get("tools"), directory, plugin_id)
     hooks = _parse_hooks(components.get("hooks"), directory)
     skill_path, skill_names = _parse_skills(components.get("skills"), directory)
+    apps = _parse_apps(components.get("apps"), directory)
 
     other: list[GenericComponent] = []
     for section, component_type in GENERIC_SECTIONS.items():
         other.extend(_parse_generic_section(components.get(section), directory, section, component_type))
 
-    if not (tools or hooks or skill_names or other):
+    if not (tools or hooks or skill_names or other or apps):
         _fail("插件至少要声明一种组件")
 
     return PluginPackage(
@@ -538,6 +548,7 @@ def build_package(data: dict[str, Any], directory: Path) -> PluginPackage:
         skill_names=skill_names,
         skill_path=skill_path,
         other_components=tuple(other),
+        apps=apps,
         directory=directory,
         legacy=False,
         raw=data,
