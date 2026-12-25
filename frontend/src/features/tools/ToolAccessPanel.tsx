@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {App, AutoComplete, Button, Empty, Inline, Input, Select, Table, Tag, Tooltip} from "@prism/ui";
+import {App, AutoComplete, Button, Empty, Inline, Input, Select, Spin, Table, Tag, Tooltip} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {RefreshCw, Search} from "lucide-react";
 import {api} from "../../api";
@@ -11,6 +11,7 @@ interface Props {
   agentId: string;
   onAgent: (id: string) => void;
   tools: AgentTool[];
+  loading: boolean;
   writable: boolean;
   busy: boolean;
   setBusy: (busy: boolean) => void;

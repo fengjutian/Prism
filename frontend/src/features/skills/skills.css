@@ -64,8 +64,9 @@
   height: 100%;
 }
 
-.skill-list-card > .ui-card-body {
+.skill-list-card.ui-card > .ui-card-body {
   flex: 1;
+  padding-bottom: 8px;
 }
 
 .skill-list-scroll {
@@ -77,8 +78,9 @@
 
 .skill-list-card .skill-pagination {
   flex: none;
+  margin-top: 0;
   border-top: 1px solid var(--line);
-  padding-top: 10px;
+  padding-top: 6px;
 }
 
 .skill-pagination {

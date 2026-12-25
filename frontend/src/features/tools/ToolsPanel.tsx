@@ -105,6 +105,7 @@ export function ToolsPanel({
   const requestId = useRef(0);
   const [loadedAgent, setLoadedAgent] = useState("");
   const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
+  const [agentToolsLoading, setAgentToolsLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(target.has("tool") || agentId ? "policy" : "registered");
@@ -214,8 +215,10 @@ export function ToolsPanel({
       if (!id) {
         setAgentTools([]);
         setLoadedAgent("");
+        setAgentToolsLoading(false);
         return;
       }
+      setAgentToolsLoading(true);
       try {
         const {items} = await api.agentTools(id);
         if (seq !== requestId.current) return;
@@ -228,6 +231,8 @@ export function ToolsPanel({
           setLoadedAgent("");
           onError(err);
         }
+      } finally {
+        if (seq === requestId.current) setAgentToolsLoading(false);
       }
     },
     [onError],
@@ -847,6 +852,7 @@ export function ToolsPanel({
                           agentId={agentId}
                           onAgent={setAgentId}
                           tools={loadedAgent === agentId ? agentTools : []}
+                          loading={agentToolsLoading}
                           writable={canWritePolicy}
                           busy={busy}
                           setBusy={setBusy}

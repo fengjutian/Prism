@@ -97,7 +97,7 @@ describe("帧 → 回调的映射", () => {
     });
     expect(handlers.onEnd).toHaveBeenCalledWith("succeeded", undefined);
     expect(handlers.onApprovalRequired).toHaveBeenCalledWith("ap1", "echo");
-    expect(handlers.onError).toHaveBeenCalledWith("validation_error", "坏了");
+    expect(handlers.onError).toHaveBeenCalledWith("validation_error", "坏了", false);
   });
 
   it("forwards a safe tool failure reason", () => {
@@ -212,7 +212,7 @@ describe("一次完整的 WS 对话", () => {
     socket.emit({type: "error", code: "validation_error", message: "坏了", seq: 1});
 
     await expect(promise).resolves.toBeUndefined();
-    expect(handlers.onError).toHaveBeenCalledWith("validation_error", "坏了");
+    expect(handlers.onError).toHaveBeenCalledWith("validation_error", "坏了", false);
   });
 
   it("没等到 completed 就断开：抛错，交给上层回放", async () => {

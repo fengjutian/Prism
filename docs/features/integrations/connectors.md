@@ -281,7 +281,7 @@ Octop 当年为这些厂商写的是**进程内 REST→MCP 适配器**；现在�
 | `mcp-gw.dingtalk.com/server/<服务>?key=…` | HTTP 200 + initialize，`serverInfo.name` 随服务标识变 |
 
 > 探针方法要记牢：**GET 探 MCP 端点会得到 405 / 406，那恰恰说明端点活着**（streamable-http 只收 POST）；
-> 只有 404 才是真的没有。
+> 只有 404 才是真的没有。目录里 24 条的**完整实测分级**见 §4.13。
 
 **飞书走的是 RFC 9728 而不是 RFC 8414**：它的 `/.well-known/oauth-authorization-server` 不在
 `mcp.feishu.cn` 下，而在 **路径作用域的 issuer** `https://accounts.feishu.cn/mcp` 下
@@ -338,6 +338,75 @@ CONNECTOR_OAUTH_CLIENTS='{"feishu": {"client_id": "cli_xxx"}}'
 - `dify`：端点由用户自填且**主机不固定**——`mcp_url_template` 要求主机名固定且有白名单，
   自建实例（任意主机）不满足这个前提，要等「允许自填实例地址」另立项；
 - `open-computer-use`：Octop 自托管的 `/api/internal/mcp`。
+
+### 4.13 目录里这 24 条的端点，是不是真的 MCP
+
+目录里每个 `kind` 都挂一个远端地址，但**「地址活着」不等于「它是个 MCP 服务器」**——
+厂商完全可以给一个普通 REST API，我们也照样按 MCP 去 POST。所以要逐条实测。
+
+**结论：24 条全部确证是 MCP 服务器端点**，证据分两档（A 档更硬）。
+
+判定方法（可复现，三步）：
+
+1. **协议层探测**：POST 端点，头带 `Accept: application/json, text/event-stream`，
+   body 是 `initialize` 的 JSON-RPC。真 MCP 会回 `result.protocolVersion` / `result.serverInfo`；
+   即使被鉴权挡住，也会把错误提到协议层（JSON-RPC `error` 对象）。
+2. **RFC 9728 自证**：读 401 响应的 `WWW-Authenticate` 头里的 `resource_metadata=`，
+   拉那份 protected-resource 元数据，看 `resource` 字段**是不是等于我们的端点**。
+   服务器在元数据里自认「这个 resource 就是我」，等于按 MCP 规范声明了自己是 MCP 端点。
+3. **占位凭证推进**：对被 HTTP 层鉴权挡在协议层之前的端点，填一个占位凭证再试
+   （`?ak=` / `?key=`）。真 MCP 会把错误从「参数校验」推进到协议层的 JSON-RPC 错误；
+   普通 REST 会一直停在参数校验。
+
+| kind | 端点 | 档 | 实测证据 |
+|---|---|---|---|
+| `baidu-map` | `mcp.map.baidu.com/mcp` | **A** | 占位 ak → initialize 200，`protocolVersion 2025-06-18`，`server=mcp-server-baidu-maps` |
+| `dingtalk` | `mcp-gw.dingtalk.com/server/{service}` | **A** | initialize 200，`serverInfo.name` 随服务标识变 |
+| `kdocs` | `mcp-center.wps.cn/skill_hub/mcp` | **A** | initialize 200，`server=SkillHub MCP` |
+| `context7` | `mcp.context7.com/mcp` | **A** | 畸形 `tools/call` → JSON-RPC `-32602 Invalid tools/call request` |
+| `deepwiki` | `mcp.deepwiki.com/mcp` | **A** | 畸形 `tools/call` → JSON-RPC `-32602 Invalid request parameters` |
+| `didi` | `mcp.didichuxing.com/mcp-servers` | **A** | 占位 key → HTTP 200 + JSON-RPC `-32002 鉴权失败` |
+| `figma` | `mcp.figma.com/mcp` | **A** | 畸形 `tools/call` → JSON-RPC `-32601 Method not found` |
+| `slack` | `mcp.slack.com/mcp` | **A** | 401 + JSON-RPC `-32001 missing_authorization_header` |
+| `stripe` | `mcp.stripe.com` | **A** | 畸形 `tools/call` → JSON-RPC `-32600 body does not conform to the MCP schema` |
+| `tencent-lexiang` | `mcp.lexiang-app.com/mcp` | **A** | 401 + JSON-RPC `41 invalid or expired token` |
+| `feishu` | `mcp.feishu.cn/mcp` | **A** | 401 + JSON-RPC `-32010 oauth required` |
+| `atlassian` | `mcp.atlassian.com/v2/mcp` | B | RFC 9728 `resource` == 端点，scopes 42 |
+| `github` | `api.githubcopilot.com/mcp/` | B | RFC 9728 `resource` == 端点，scopes 10，AS = `github.com/login/oauth` |
+| `gitlab` | `gitlab.com/api/v4/mcp` | B | RFC 9728 `resource` == 端点；且 MCP 官方 registry 登记了 `com.gitlab/mcp` |
+| `notion` | `mcp.notion.com/mcp` | B | RFC 9728 `resource` == 端点 |
+| `linear` | `mcp.linear.app/mcp` | B | RFC 9728 `resource` == 端点 |
+| `sentry` | `mcp.sentry.dev/mcp` | B | RFC 9728 `resource` == 端点，scopes 9 |
+| `tencent-docs` | `docs.qq.com/openapi/mcp` | B | RFC 9728 `resource` == 端点，scopes 3 |
+| `tencent-weiyun` | `www.weiyun.com/api/v3/mcpserver` | B | RFC 9728 `resource` == 端点，scopes 3 |
+| `tencent-meeting` | `mcp.meeting.tencent.com/mcp/wemeet-open/v1` | B | RFC 9728 `resource` == 端点 |
+| `tencent-ardot` | `ardot.tencent.com/mcp` | B | RFC 9728 `resource` == 端点 |
+| `openalex` | `mcp.openalex.org/mcp` | B | RFC 9728 `resource` == 端点 |
+| `dida365` | `mcp.dida365.com` | B | RFC 9728 `resource` == 端点，scopes 2 |
+| `qcc` | `agent.qcc.com/mcp/company/stream` | B | RFC 9728 `resource` == 端点，scopes 1 |
+
+> A 档 11 条 · B 档 13 条 · **C 档（只探到「端点活着」）0 条**。
+
+**我们的客户端能不能真连上**：用 `McpHttpClient`（`PROTOCOL_VERSION = 2024-11-05`，
+不发 `MCP-Protocol-Version` 头）端到端握手 + 拉工具：
+
+| 端点 | initialize | tools/list |
+|---|---|---|
+| `mcp.deepwiki.com/mcp` | OK，`server=DeepWiki 4.0.2` | 3 个 |
+| `mcp-center.wps.cn/skill_hub/mcp` | OK，`server=SkillHub MCP` | 242 个 |
+| `mcp.map.baidu.com/mcp`（占位 ak） | OK，`server=mcp-server-baidu-maps 1.28.0` | 14 个 |
+| `mcp.context7.com/mcp` | OK，`server=Context7 4.9.19` | 2 个 |
+
+所以「客户端还用 2024-11-05、不发 `MCP-Protocol-Version` 头」这点**没有造成兼容问题**：
+厂商端点都回了自己支持的版本，`tools/list` 也正常。
+
+**三个探针坑**（下次别再踩）：
+
+- **GET 探 MCP 端点得到 405 / 406 恰恰说明端点活着**（streamable-http 只收 POST），只有 404 才是真没有；
+- **元数据入口要读 `WWW-Authenticate` 头里的 `resource_metadata=`**，别去猜 `.well-known` 路径——
+  `atlassian` / `tencent-docs` / `tencent-meeting` / `qcc` 这四条猜路径全都 404，头里却直接给了地址；
+- **「HTTP 401 + 厂商自己的错误文案」不等于不是 MCP**：13 条 B 档里有一半是先在 HTTP 层鉴权、
+  进不到协议层的，靠 RFC 9728 的 `resource` 字段才判得出来。
 
 ## 5. 边界（明确不做）
 
