@@ -37,6 +37,7 @@ from app.services.knowledge_base.graph_worker import graph_worker_loop
 from app.services.knowledge_base.index_worker import index_worker_loop
 from app.services.media.video_jobs import media_job_worker_loop
 from app.services.model_providers.download_jobs import model_download_worker_loop
+from app.services.plugins.runtime import close_supervisor as close_plugin_supervisor
 from app.services.proactive.service import proactive_loop
 from app.services.scheduling.scheduler import scheduler_loop
 from app.services.skills_catalog.builtin_skills import ensure_builtin_capabilities
@@ -165,6 +166,8 @@ async def shutdown_runtime() -> None:
         await get_bridge_manager().stop_all()
     # 浏览器会话：Chrome 是我们拉起的子进程，停机不关就变成孤儿进程。
     await close_browser_sessions()
+    # v3 插件长驻子进程：和浏览器会话同理，停机时要一起收掉。
+    await close_plugin_supervisor()
     await stop_sqlite_writer()
     shutdown_telemetry()
 

@@ -124,6 +124,9 @@ const InvitePage = lazy(() =>
 const OAuthCallbackPage = lazy(() =>
   import("./pages/auth/OAuthCallbackPage").then((module) => ({default: module.OAuthCallbackPage})),
 );
+const PluginAppPage = lazy(() =>
+  import("./pages/workspace/PluginAppPage").then((module) => ({default: module.PluginAppPage})),
+);
 
 /** 需要登录的壳：先取身份，再取 Agent 列表，失败按 401 送回登录页。 */
 function ProtectedLayout() {
@@ -261,6 +264,7 @@ function AppRoutes() {
             <Route path="org" element={<OrgPage />} />
             <Route path="secrets" element={<SecretsPage />} />
             <Route path="teams" element={<TeamsPage />} />
+            <Route path="plugin-app/:plugin/:app" element={<PluginAppPage />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Route>
         </Routes>

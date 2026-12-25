@@ -443,6 +443,22 @@ class PluginUi(BaseModel):
     entry: str = ""
 
 
+class PluginAppRead(BaseModel):
+    """一个插件侧栏应用。入口只能是同源 ui/ 子树下的 ESM。"""
+
+    id: str
+    name: str
+    labels: dict[str, str] = Field(default_factory=dict)
+    description: str = ""
+    icon: str = ""
+    entry: str = ""
+    entry_url: str = ""
+    permission: str = "read"
+    order: int = 100
+    plugin: str = ""
+    version: str = ""
+
+
 class PluginConfigFieldRead(BaseModel):
     """插件声明的一个「每 Agent 配置」字段。
 
@@ -509,6 +525,7 @@ class PluginRead(BaseModel):
     skills: list[str] = Field(default_factory=list)
     installed: bool = False
     ui: PluginUi = Field(default_factory=PluginUi)
+    apps: list[PluginAppRead] = Field(default_factory=list)
 
 
 class PluginConfigRead(BaseModel):

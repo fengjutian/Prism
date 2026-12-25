@@ -562,6 +562,21 @@ export interface PluginHookList {
   available: string[];
 }
 
+/** 插件贡献的一个侧栏应用。入口只能是同源 ui/ 子树下的 ESM。 */
+export interface PluginApp {
+  id: string;
+  name: string;
+  labels: Record<string, string>;
+  description: string;
+  icon: string;
+  entry: string;
+  entry_url: string;
+  permission: string;
+  order: number;
+  plugin: string;
+  version: string;
+}
+
 /** 插件目录里已发现的一个插件。 */
 export interface Plugin {
   name: string;
@@ -588,6 +603,8 @@ export interface Plugin {
    * - `entry`：插件自带前端入口（相对路径），存在时走宿主内 ESM 加载。
    */
   ui?: {renderer?: string; entry?: string};
+  /** 插件贡献的侧栏应用；后端已按权限过滤。 */
+  apps?: PluginApp[];
 }
 
 /**

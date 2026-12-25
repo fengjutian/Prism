@@ -18,7 +18,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_TOOLS, Principal
 from app.db.session import get_db
 from app.models.entities import ToolDefinition
-from app.schemas.dto import PluginRead, PluginSkillImportRead, ToolRead
+from app.schemas.dto import PluginAppRead, PluginRead, PluginSkillImportRead, ToolRead
 from app.services.audit.service import AuditService
 from app.services.integrations.plugin_skills import import_plugin_skills
 from app.services.integrations.plugins import discover_plugins, find_plugin
@@ -30,7 +30,7 @@ router = APIRouter()
 
 @router.get("/tools/plugins", response_model=list[PluginRead])
 def list_plugins(
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     """列出插件目录里已发现的插件，并标注本租户是否已经装上。
@@ -45,7 +45,27 @@ def list_plugins(
         (row.config or {}).get("plugin")
         for row in db.scalars(select(ToolDefinition).where(ToolDefinition.execution_type == "plugin")).all()
     }
-    return [PluginRead(**spec.to_dict(), installed=spec.name in registered) for spec in discover_plugins()]
+    result = []
+    for spec in discover_plugins():
+        data = spec.to_dict()
+        # 侧栏应用按权限过滤：没权限的 app 不返回元数据。
+        data["apps"] = [app for app in data["apps"] if principal.can(app["permission"])]
+        result.append(PluginRead(**data, installed=spec.name in registered))
+    return result
+
+
+@router.get("/tools/plugins/apps", response_model=list[PluginAppRead])
+def list_plugin_apps(
+    principal: Principal = Depends(require_permission(READ)),
+):
+    """列出当前用户可打开的插件侧栏应用。"""
+    apps: list[dict[str, object]] = []
+    for spec in discover_plugins():
+        for app in spec.apps:
+            if principal.can(app.permission):
+                apps.append(app.to_dict(spec.name, spec.version))
+    apps.sort(key=lambda item: (int(item["order"]), str(item["plugin"]), str(item["id"])))
+    return apps
 
 
 @router.post(

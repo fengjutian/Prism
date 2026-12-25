@@ -7,6 +7,7 @@ import type {
   McpServerList,
   Page,
   Plugin,
+  PluginApp,
   PluginConfig,
   PluginHookBinding,
   PluginHookList,
@@ -56,6 +57,7 @@ export const toolingApi = {
   },
 
   plugins: () => request<Plugin[]>("/tools/plugins"),
+  pluginApps: () => request<PluginApp[]>("/tools/plugins/apps"),
   registerPlugin: (name: string) =>
     request<Tool>(`/tools/plugins/${encodeURIComponent(name)}/register`, {method: "POST"}),
   /** kind=skill 的插件：把它的 SKILL.md 导进当前租户的技能库。 */

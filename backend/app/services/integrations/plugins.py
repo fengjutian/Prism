@@ -610,10 +610,11 @@ def _read_apps(raw: Any, directory: Path) -> tuple[PluginApp, ...]:
             if not isinstance(raw_labels, dict):
                 raise AppError(ErrorCode.VALIDATION_ERROR, f"app {app_id} 的 labels 必须是对象")
             for locale, value in raw_labels.items():
-                if isinstance(locale, str) and isinstance(value, str):
-                    clean_locale, clean_value = locale.strip(), value.strip()[:MAX_APP_NAME_CHARS]
-                    if clean_locale and clean_value:
-                        labels[clean_locale] = clean_value
+                if not isinstance(locale, str) or not isinstance(value, str):
+                    raise AppError(ErrorCode.VALIDATION_ERROR, f"app {app_id} 的 labels 必须是非空字符串映射")
+                clean_locale, clean_value = locale.strip(), value.strip()[:MAX_APP_NAME_CHARS]
+                if clean_locale and clean_value:
+                    labels[clean_locale] = clean_value
         description = str(item.get("description") or "").strip()[:MAX_APP_DESCRIPTION_CHARS]
         icon = str(item.get("icon") or "").strip()[:MAX_APP_NAME_CHARS]
         raw_order = item.get("order", 100)

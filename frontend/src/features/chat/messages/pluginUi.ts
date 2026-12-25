@@ -18,7 +18,7 @@
 import * as React from "react";
 import * as ReactDOM from "react-dom/client";
 import {Fragment, jsx, jsxs} from "react/jsx-runtime";
-import {api, tokenStore} from "../../../api";
+import {api, request, tokenStore} from "../../../api";
 import {getApiBase} from "../../../client/config";
 
 export interface PluginRendererProps {
@@ -152,6 +152,76 @@ export function loadPluginUi(plugin: string, entry: string, version = ""): Promi
 
   inFlight.set(cacheKey, task);
   return task;
+}
+
+/** 侧栏应用模块默认导出的 React 组件收到的宿主能力。 */
+export interface PluginAppHostProps {
+  plugin: string;
+  app: string;
+  version: string;
+  apiBase: string;
+  React: typeof React;
+  ReactDOM: typeof ReactDOM;
+  jsx: typeof jsx;
+  jsxs: typeof jsxs;
+  Fragment: typeof Fragment;
+  request: typeof request;
+}
+
+export type PluginAppComponent = React.ComponentType<PluginAppHostProps>;
+
+const appModules = new Map<string, Promise<PluginAppComponent>>();
+
+/**
+ * 加载一个插件侧栏应用的 ESM 组件。
+ * 入口必须是平台托管的同源路径（后端已经校验过 ui/ 子树与大小）；
+ * 这里再拒绝绝对 URL、其它域名和路径穿越，避免绕过静态资源边界。
+ */
+export function loadPluginApp(
+  plugin: string,
+  appId: string,
+  entryUrl: string,
+  version = "",
+): Promise<PluginAppComponent> {
+  const key = keyOf(plugin, appId);
+  const existing = appModules.get(key);
+  if (existing) return existing;
+  const task = (async () => {
+    if (
+      !entryUrl.startsWith("/tools/plugins/") ||
+      entryUrl.includes("://") ||
+      entryUrl.split("/").includes("..")
+    ) {
+      throw new Error("插件应用入口不在允许的同源路径内");
+    }
+    installGlobals();
+    const url = `${getApiBase().replace(/\/$/, "")}${entryUrl}`;
+    const source = await defaultFetchSource(url);
+    const blob = new Blob([source], {type: "text/javascript"});
+    const blobUrl = URL.createObjectURL(blob);
+    let module: unknown;
+    try {
+      module = await defaultImportModule(blobUrl);
+    } finally {
+      URL.revokeObjectURL(blobUrl);
+    }
+    const candidate = module as {default?: unknown; App?: unknown};
+    const component = candidate?.default ?? candidate?.App;
+    if (typeof component !== "function") {
+      throw new Error(`${plugin}:${appId} 的应用入口必须默认导出 React 组件`);
+    }
+    return component as PluginAppComponent;
+  })();
+  appModules.set(key, task);
+  void task.catch(() => {
+    appModules.delete(key);
+  });
+  return task;
+}
+
+/** 测试用：清空侧栏应用模块缓存。 */
+export function __resetPluginAppCache(): void {
+  appModules.clear();
 }
 
 function applyModule(plugin: string, version: string, module: unknown): void {

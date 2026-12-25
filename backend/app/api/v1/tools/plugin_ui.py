@@ -84,7 +84,7 @@ def get_plugin_ui_asset(
     spec = find_plugin(name)
     if spec is None:
         raise AppError(ErrorCode.NOT_FOUND, f"插件 {name} 不在插件目录里", status_code=404)
-    if not spec.ui_entry:
+    if not spec.ui_entry and not spec.apps:
         raise AppError(ErrorCode.NOT_FOUND, f"插件 {name} 没有自带前端", status_code=404)
 
     target = _resolve_asset(spec.directory, path)

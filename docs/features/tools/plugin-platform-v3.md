@@ -1,6 +1,7 @@
 # Prism 插件平台设计（v3，Dify 蓝本）
 
-> 状态：设计中，本文档是 v3 的第一份交付物，后续按第 14 节分阶段实施。
+> 状态：P0 文档完成；P1 清单与包已完成；P2 运行时核心已落地（SDK、长驻进程、
+> tool/hook 调用与工具分派）。venv 依赖安装、流式响应与模型调用钩子待补。
 >
 > 蓝本：Dify Plugin（`manifest.yaml` + 多插件类型 + 插件守护进程 + 每插件独立虚拟环境 + Python SDK）。
 >
@@ -375,16 +376,27 @@ v3 不改变这一点。插件包的 `requirements.txt` 也由平台超管在安
 | 阶段 | 内容 | 验收 |
 | --- | --- | --- |
 | **P0 文档** | 本文档；确认 manifest 字段与信任边界 | 评审通过，字段表无歧义 |
-| **P1 清单与包** | v3 manifest 解析与校验；组件描述文件解析；v2 兼容适配；包结构校验；测试 | `pytest` 覆盖合法/非法清单、多组件、v2 映射、路径校验 |
-| **P2 运行时** | `prism_plugin` SDK；`PluginSupervisor` 长驻进程、venv、JSON-RPC、超时/空闲/崩溃；tool 与 tool hook 接入 | 一个 v3 示例插件可注册、调用、流式、超时；旧 v2 插件回归通过 |
+| **P1 清单与包** | ✅ v3 manifest 解析与校验；组件描述文件解析；v2 兼容适配；包结构校验；测试 | `pytest` 覆盖合法/非法清单、多组件、v2 映射、路径校验 |
+| **P2 运行时** | 🚧 `prism_plugin` SDK；`PluginSupervisor` 长驻进程、JSON-RPC、超时/崩溃；tool 与 hook 调用；v3 组件注册与 executor 分派。待补：venv 依赖安装、流式、空闲回收、模型调用钩子 | 一个 v3 示例插件可注册、调用、超时；旧 v2 插件回归通过；流式与依赖安装待补 |
 | **P3 类型扩展** | `model`、`app`、`channel`、`datasource`、`trigger`；模型调用钩子；前端应用 | 每类至少一个示例插件与集成测试 |
 | **P4 分发与信任** | 远程目录、签名/哈希、版本兼容声明、锁定依赖；包管理 UI | 安装/升级/回滚/签名校验测试；文档更新 |
 
-P1 的实现位置建议：
+P1 的实现位置：
 
-- `backend/app/services/plugins/`（新领域包）：`manifest.py`、`components.py`、`legacy.py`；
+- `backend/app/services/plugins/`（新领域包）：`models.py`、`manifest.py`、`legacy.py`、`discovery.py`；
 - 与现有 `backend/app/services/integrations/plugins.py` 共用名字规则与 schema 校验；
-- 测试放 `backend/tests/integrations/test_plugin_v3_*.py`。
+- 测试：`backend/tests/integrations/test_plugin_v3_manifest.py`。
+
+P2 的实现位置：
+
+- SDK：`packages/prism-plugin-sdk/`（`prism_plugin.plugin`；工具/钩子基类与 JSON-RPC 进程循环）；
+- 运行时：`backend/app/services/plugins/runtime.py`（`PluginSupervisor` / `PluginProcess`）；
+- 注册：`POST /api/v1/tools/plugins/{name}/components/{component}/register`
+  （`backend/app/api/v1/tools/plugins.py`）；
+- 执行分派：`backend/app/services/tooling/core/executor.py` 的 `_execute_plugin`，
+  按 `config.component` 走 v3，v2 保持原路径；
+- 测试：`backend/tests/integrations/test_plugin_v3_runtime.py`、
+  `test_plugin_v3_api.py`，以及 `packages/prism-plugin-sdk/tests/`。
 
 ## 15. 风险与待确认
 
