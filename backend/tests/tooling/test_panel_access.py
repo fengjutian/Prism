@@ -1,7 +1,7 @@
 from app.db.session import SessionLocal
 from app.models.entities import PolicyRule
 from app.services.governance.policy import PolicyEngine
-from app.services.tooling import quality_catalog
+from app.services.tooling import metadata, quality_catalog
 from app.services.tooling.core import search
 from app.services.tooling.office import advanced_catalog, pro_catalog
 from app.services.tooling.workspace import project_shell
@@ -48,7 +48,35 @@ def test_center_metadata(client, agent, monkeypatch):
             assert rows[name]["read_only"] == read_only
             assert search._INTENTS[name] == (description, name.replace(".", " ").replace("_", " "))
 
-    assert rows["video.info"]["access_kit"] is None
+    for name, family in metadata.FAMILY_BY_NAME.items():
+        assert name in search._INTENTS
+        if name in rows and rows[name]["execution_type"] == "builtin":
+            assert rows[name]["access_kit"] == family.kit
+            assert rows[name]["category"] == family.category
+            assert rows[name]["access_kit_size"] == metadata.KIT_SIZES[family.kit]
+    for name, kit in {
+        "browser.tabs": "pageAudit",
+        "browser.web_colors": "designAudit",
+        "api.mock_start": "apiLab",
+        "api.summary": "contractReview",
+        "desktop.window_info": "nativeWindow",
+        "desktop.changed_region": "uiReview",
+        "shell.log_tail": "buildReports",
+        "git.current": "gitReview",
+        "code.imports": "sourceReview",
+        "database.views": "sqliteReview",
+        "zip.to_tar": "tar",
+        "zip.extract": "zip",
+        "gzip.verify": "tar",
+        "video.info": "video",
+        "data.merge": "tables",
+        "file.compare": "fileChecks",
+    }.items():
+        assert metadata.FAMILY_BY_NAME[name].kit == kit
+    assert "unzip" in search._INTENTS["zip.extract"]
+    assert "encrypted zip create" in search._INTENTS["zip_aes.create"]
+    assert "shell.exec" not in metadata.FAMILY_BY_NAME
+    assert rows["video.info"]["access_kit"] == "video"
     assert rows["video.info"]["read_only"]
     assert rows["video.info"]["category"] == "media"
     assert rows["zip.list"]["category"] == "archives"

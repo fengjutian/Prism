@@ -6,20 +6,17 @@ from app.models.entities import ToolDefinition
 from app.services.tooling import metadata
 
 _PREFIXES = {
-    "archives": ("workspace.export_zip", "archive7z.", "zip_aes.", "zip.", "tar.", "gzip.", "rar."),
+    "archives": ("workspace.export_zip",),
     "media": ("media.", "voice."),
-    "data": ("data.", "database.", "csv.", "json.", "base64_", "chart_"),
+    "data": ("csv.", "json.", "base64_", "chart_"),
     "office": ("office.",),
-    "browser": ("browser.",),
     "workspace": ("workspace.", "local_directory."),
     "artifacts": ("artifact.", "send_file_to_user"),
-    "git": ("git.",),
     "knowledge": ("knowledge_", "memory_", "knowledge.", "memory.", "kb."),
     "agents": ("agent.", "agent_list", "spawn_subagent", "ask_user_question", "write_todos", "run.", "task."),
     "automation": ("cronjob.",),
     "skills": ("skill.",),
     "web": ("web_", "http."),
-    "execution": ("shell.", "code.", "api.", "desktop."),
 }
 
 

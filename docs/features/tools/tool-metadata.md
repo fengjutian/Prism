@@ -15,6 +15,14 @@
 |quality_catalog|22|2|按 FAMILIES 显式指定|
 |office/pro_catalog|112|10|命名空间加 Pro|
 |office/advanced_catalog|67|12|命名空间加 Plus|
+|developer_catalog|169|9|浏览器、桌面、本地开发、Git 和 SQLite 各按功能分包|
+|api_examples|12|1|本地 API 测试|
+|office/local_catalog.BASE_TOOLS|78|13|文件、表格、基础文档、图片、视频及归档格式|
+|合计|460|47|仅统计已接入统一元数据的工具|
+
+浏览器目录中的 browser.web_ 系列归入设计审查，其他成员归入页面检查。api_examples 与 developer_catalog.LOCAL 下的 API 工具分别属于本地测试和契约检查。zip.to_tar 与 gzip 工具保留在 TAR 工具包。历史搜索用语由 CUSTOM_TERMS 和 CUSTOM_SEARCH 保留，例如 unzip 可以找到 zip.extract。
+
+单个工具可同时用于多个任务。网站开发、项目开发等跨模块组合包仍使用原有名单，避免迁移时改变组合授权范围。
 
 同一命名空间可跨目录。以 PDF 为例，pdf.bookmarks 和 pdf.render 都归入 office 分类，前者属于 pdfPro，后者属于 pdfPlus。给其中一个工具包授权不会选中另一包的成员。新增工具时先确认目标工具包，再选择目录。搜索别名使用描述和按点、下划线拆分的工具名。
 

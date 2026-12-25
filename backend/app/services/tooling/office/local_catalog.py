@@ -59,12 +59,7 @@ DATA_TOOLS = {
     "data.sort": ("按字段升序或降序排列记录", "path field descending output", False),
 }
 
-TOOLS = {
-    **advanced_catalog.TOOLS,
-    **pro_catalog.TOOLS,
-    **developer_catalog.LOCAL,
-    **api_examples.TOOLS,
-    **quality_catalog.TOOLS,
+BASE_TOOLS = {
     **ARCHIVES,
     **DATA_TOOLS,
     "tar.create": ("打包 TAR 或 TAR.GZ", "files compression", False),
@@ -121,6 +116,14 @@ TOOLS = {
     "video.resize": ("视频等比缩放", "path width", False),
     "video.mute": ("视频移除音轨", "path", False),
     "video.gif": ("视频片段转 GIF", "path seconds duration", False),
+}
+TOOLS = {
+    **advanced_catalog.TOOLS,
+    **pro_catalog.TOOLS,
+    **developer_catalog.LOCAL,
+    **api_examples.TOOLS,
+    **quality_catalog.TOOLS,
+    **BASE_TOOLS,
 }
 READ = {name for name, (_, _, read) in TOOLS.items() if read}
 
