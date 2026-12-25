@@ -76,10 +76,16 @@ def _dependencies(tools):
             programs = ("ffprobe",) if name == "audio.info" else ("ffprobe", "ffmpeg")
         elif name == "convert.office_pdf":
             programs = ("soffice",)
-        elif name in local_catalog.advanced_catalog.TOOLS and name.startswith(("pdf.", "image.")):
+        elif (
+            name in local_catalog.advanced_catalog.TOOLS or name in local_catalog.pro_catalog.TOOLS
+        ) and name.startswith(("pdf.", "image.", "ocr.")):
+            if name.startswith("ocr.") or name == "pdf.searchable":
+                if "RapidOCR" not in checked:
+                    checked["RapidOCR"] = isinstance(ocr.get_ocr_provider(), ocr.LocalOcrProvider)
+                programs = ("RapidOCR",)
             if name.startswith("pdf."):
                 checked["PyMuPDF"] = find_spec("pymupdf") is not None
-                programs = ("PyMuPDF",)
+                programs += ("PyMuPDF",)
             if name.endswith(".ocr"):
                 if "OCR" not in checked:
                     checked["OCR"] = bool(ocr.ocr_status()["available"])

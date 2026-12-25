@@ -16,12 +16,16 @@ from app.services.tooling.office import (
     local_office,
     local_visual,
     local_zip,
+    pro_catalog,
+    pro_local,
 )
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 
 def process(name, args, grant):
     kind, op = name.split(".")
+    if name in pro_catalog.TOOLS:
+        return pro_local.process(kind, op, args, grant)
     if name in advanced_catalog.TOOLS:
         return advanced_local.process(kind, op, args, grant)
     if kind == "file":

@@ -315,6 +315,34 @@ def test_data_center_tools(client, agent, root):
     assert (root / "a.csv").read_bytes() == (root / "b.csv").read_bytes()
 
 
+def test_pro_gateway(client, agent, root):
+    (root / "a.txt").write_text("example")
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    names = ["file.snapshot", "file.sync_plan", "visio.create", "file.restore", "convert.text_epub"]
+    allow(client, agent, names)
+    created = invoke(client, agent, "file.snapshot", files=["a.txt"])
+    assert created["status"] == "succeeded", created
+    with SessionLocal() as db:
+        data = ArtifactStore(db).resolve_input(created["result"]["artifact_id"]).read_bytes()
+    (root / "base.zip").write_bytes(data)
+    (root.parent / "outside.zip").write_bytes(data)
+    (root / "a.txt").write_text("updated")
+    assert invoke(client, agent, "file.restore", path="base.zip")["status"] == "succeeded"
+    assert (root / "a.txt").read_text() == "updated"
+    assert invoke(client, agent, "visio.create", steps=["one", "two"])["status"] == "succeeded"
+    assert invoke(client, agent, "convert.text_epub", path="a.txt", title="Book")["status"] == "succeeded"
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "read"
+        db.commit()
+    assert not invoke(client, agent, "file.restore", path="base.zip")["allowed"]
+    plan = invoke(client, agent, "file.sync_plan", files=["a.txt"], baseline="base.zip")
+    assert plan["result"]["modified"] == ["a.txt"]
+    denied = invoke(client, agent, "file.sync_plan", files=["a.txt"], baseline="../outside.zip")
+    assert denied["status"] != "succeeded"
+
+
 def test_advanced_gateway(client, agent, root):
     (root / "sample.txt").write_bytes(b"content")
     allow(client, agent, ["file.inventory"])
@@ -407,6 +435,7 @@ def test_local_document_copies(root, agent):
         if n not in local_catalog.ARCHIVES
         and n not in local_catalog.DATA_TOOLS
         and n not in local_catalog.advanced_catalog.TOOLS
+        and n not in local_catalog.pro_catalog.TOOLS
         and not n.startswith(("video.", "zip.", "tar.", "gzip."))
     }
 

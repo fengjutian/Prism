@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import ToolDefinition
-from app.services.tooling.office import advanced_catalog
+from app.services.tooling.office import advanced_catalog, pro_catalog
 
 ARCHIVES = {
     "archive7z.create": ("7z 创建", "files password_ref", False),
@@ -60,6 +60,7 @@ DATA_TOOLS = {
 
 TOOLS = {
     **advanced_catalog.TOOLS,
+    **pro_catalog.TOOLS,
     **ARCHIVES,
     **DATA_TOOLS,
     "tar.create": ("打包 TAR 或 TAR.GZ", "files compression", False),
@@ -138,6 +139,7 @@ def _object(props: dict) -> dict:
 
 FIELDS: dict[str, Any] = {
     **advanced_catalog.FIELDS,
+    **pro_catalog.FIELDS,
     "output": {"type": "string", "enum": ["csv", "tsv", "json", "jsonl", "xlsx"]},
     "columns": {**_list(_string(128), 100), "uniqueItems": True},
     "field": _string(128),
@@ -178,6 +180,8 @@ def register(db: Session) -> None:
         if name in existing:
             continue
         props = {k: FIELDS[k] for k in keys.split()}
+        if name in pro_catalog.TOOLS:
+            pro_catalog.constrain(name, props)
         if name in advanced_catalog.TOOLS:
             advanced_catalog.constrain(name, props)
         if name == "file.compare":

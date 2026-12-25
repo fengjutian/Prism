@@ -166,6 +166,8 @@
 | 授权项目代码导航（Tree-sitter 符号 / 定义 / 引用） | ✅ 已实现（默认关） | [code-navigation.md](tools/code-navigation.md) | `11697339` |
 | Python / Rust / SQLite / Git 工具 | ✅ 已实现（默认关） | [developer-tools.md](tools/developer-tools.md) | `51436abd` |
 | 本机文档与媒体工具（PDF / Word / Excel / PPT / 图片 / 视频） | ✅ 已实现（按名称单独授权；需本地目录授权 + 编辑权限） | [local-media.md](tools/local-media.md) | `97be33bb` |
+| 高级文件与办公工具（文件清单 / 文档编辑 / 表格 / 日程 / 图表） | ✅ 已实现（按组授权；需本地目录授权 + 编辑权限） | [advanced-local.md](tools/advanced-local.md) | `bfc7209f` |
+| 两批本地工具清单（快照 / 增量 / 目录树 / 交付清单 / PDF / Visio / 格式转换） | 🚧 进行中（工具组已接入，文档随实现同步） | [pro-local.md](tools/pro-local.md) | 本次改动 |
 | Prism 工具能力矩阵（110 项，离线重算快照） | 📚 只读快照 | [tool-matrix.md](tools/tool-matrix.md) | `b70faa6b` |
 | 工具缺口、重叠与交付顺序 | 📋 计划 | [tool-roadmap.md](tools/tool-roadmap.md) | `1926ec95` |
 

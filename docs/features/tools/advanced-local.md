@@ -1,5 +1,7 @@
 # 高级文件与办公工具
 
+另见[文件备份、专业排版、数据分析、绘图与识别工具](pro-local.md)。
+
 工具中心提供 12 个授权组。建议先按任务选择需要的工具，保留目录隔离。邮件和日历分开授权。生成草稿不需要邮箱凭据。仅在开发环境部署时按更新后的 requirements-core.txt 安装 icalendar，按需安装 requirements-ocr.txt、LibreOffice 和 FFmpeg。
 
 以下限制适用于第一版。
