@@ -244,7 +244,7 @@ def _passages(text: str, *, cap: int) -> list[_Passage]:
                 if exceeded:
                     piece_reason = "limit"
             current_section = section_name
-            current_reason = ("document" if piece_reason == "prose" and not result else piece_reason)
+            current_reason = "document" if piece_reason == "prose" and not result else piece_reason
             current.append(piece)
 
     for kind, block, heading in _structural_blocks(text):

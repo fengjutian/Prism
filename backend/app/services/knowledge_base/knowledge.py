@@ -300,9 +300,7 @@ def replace_document_chunks(
         parent_seq = len(parent_specs)
         parent_specs.append((page_number, group))
         for piece in group.chunks:
-            chunk_specs.append(
-                (page_number, group.section, piece.text, piece.overlap_chars, parent_seq)
-            )
+            chunk_specs.append((page_number, group.section, piece.text, piece.overlap_chars, parent_seq))
     if not chunk_specs:
         raise AppError(ErrorCode.VALIDATION_ERROR, "文档内容为空，无法切块", status_code=422)
 
@@ -626,9 +624,7 @@ def search_chunks(
                         KnowledgeChunkGroup.seq == row.parent_seq,
                     )
                 )
-                parent_cache[cache_key] = (
-                    (parent_row.text, parent_row.reason) if parent_row is not None else None
-                )
+                parent_cache[cache_key] = (parent_row.text, parent_row.reason) if parent_row is not None else None
             parent = parent_cache[cache_key]
         text = parent[0] if parent and parent[0].strip() else row.text
         if additional_base_ids:
@@ -676,9 +672,7 @@ def search_chunks(
                 ],
             )
     document_names = _document_names(db, {hit.document_id for hit in hits})
-    return [
-        replace(hit, document_name=document_names.get(hit.document_id, "未命名文档")) for hit in hits
-    ]
+    return [replace(hit, document_name=document_names.get(hit.document_id, "未命名文档")) for hit in hits]
 
 
 def _assert_same_embedding(
