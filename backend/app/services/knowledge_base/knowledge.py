@@ -746,6 +746,10 @@ def delete_document(db: Session, document: KnowledgeDocument) -> None:
         delete(KnowledgeChunk).where(KnowledgeChunk.document_id == document.id),
         execution_options={"synchronize_session": False},
     )
+    db.execute(
+        delete(KnowledgeChunkGroup).where(KnowledgeChunkGroup.document_id == document.id),
+        execution_options={"synchronize_session": False},
+    )
     # 索引任务一并清掉。SQLite 默认不强制外键，不能指望 ON DELETE CASCADE——
     # 留着孤儿任务的话，worker 会去处理一个已经不存在的文档。
     db.execute(

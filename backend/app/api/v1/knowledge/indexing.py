@@ -29,7 +29,7 @@ from app.schemas.dto import (
 )
 from app.services.audit.service import AuditService
 from app.services.governance import abac
-from app.services.knowledge_base.chunking import chunk_text_sections
+from app.services.knowledge_base.chunking import chunk_document
 from app.services.knowledge_base.embeddings import get_embedding_provider
 from app.services.knowledge_base.index_jobs import list_jobs, requeue_document
 from app.services.knowledge_base.knowledge import (
@@ -209,12 +209,21 @@ def preview_document_chunks(
     base = get_or_404(db, KnowledgeBase, base_id, "Knowledge base")
     abac.enforce(db, principal, action="read", resource_type="knowledge_base", resource=base)
     size, overlap = effective_chunk_settings(base)
-    chunks = chunk_text_sections(payload.content, size=size, overlap=overlap)
-    if not chunks:
+    groups = chunk_document(payload.content, size=size, overlap=overlap)
+    items: list[KnowledgePassage] = []
+    for parent_seq, group in enumerate(groups):
+        for piece in group.chunks:
+            items.append(
+                KnowledgePassage(
+                    seq=len(items),
+                    text=piece.text,
+                    section=group.section,
+                    parent_seq=parent_seq,
+                )
+            )
+    if not items:
         raise AppError(ErrorCode.VALIDATION_ERROR, "内容为空，无法切块", status_code=422)
-    return [
-        KnowledgePassage(seq=index, text=chunk, section=section) for index, (section, chunk) in enumerate(chunks)
-    ]
+    return items
 
 
 @router.post(

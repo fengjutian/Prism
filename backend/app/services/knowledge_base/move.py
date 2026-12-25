@@ -15,6 +15,7 @@ from app.models.entities import (
     IndexJob,
     KnowledgeBase,
     KnowledgeChunk,
+    KnowledgeChunkGroup,
     KnowledgeChunkTerm,
     KnowledgeChunkVectorBucket,
     KnowledgeDocument,
@@ -81,6 +82,11 @@ def _move_document_rows(
         db.execute(
             update(KnowledgeChunk)
             .where(KnowledgeChunk.document_id == document.id)
+            .values(knowledge_base_id=target.id)
+        )
+        db.execute(
+            update(KnowledgeChunkGroup)
+            .where(KnowledgeChunkGroup.document_id == document.id)
             .values(knowledge_base_id=target.id)
         )
         db.execute(

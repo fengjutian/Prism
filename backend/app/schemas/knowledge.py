@@ -262,6 +262,10 @@ class KnowledgeSearchHit(BaseModel):
     text: str
     page_number: int | None = None
     section: str = ""
+    # 命中子块的原文（text 可能是父段全文）。
+    matched_text: str = ""
+    parent_seq: int | None = None
+    parent_reason: str = ""
 
 
 class KnowledgeSearchHitDiagnostics(BaseModel):
@@ -298,6 +302,7 @@ class KnowledgePassage(BaseModel):
     text: str
     page_number: int | None = None
     section: str = ""
+    parent_seq: int | None = None
 
 
 class KnowledgeChunkRead(KnowledgePassage):
