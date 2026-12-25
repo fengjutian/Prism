@@ -3451,6 +3451,11 @@ export const english = new Map<string, string>([
   ["SQLite数据分析", "SQLite analytics"],
   ["只读分析授权目录中的 SQLite 副本。", "Read-only analytics on authorized SQLite copies."],
   ["API契约检查", "API contract checks"],
+  ["本地 API 测试", "Local API testing"],
+  [
+    "仅连接本 Agent 的临时 Mock 服务。示例可能包含敏感信息，请先脱敏。",
+    "Connect only to this agent’s temporary mock service. Remove sensitive data from examples first.",
+  ],
   [
     "离线分析 JSON 契约和样本，不发送请求。",
     "Analyze JSON contracts and samples offline. No requests are sent.",
