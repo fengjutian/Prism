@@ -1,4 +1,4 @@
-import {Card, Progress, Select, Tag} from "@prism/ui";
+import {Card, Progress, Select, Spin, Tag} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../api";
 import {CostDiagnostic, QualityDiagnostic} from "./DiagnosticPanel";
@@ -37,7 +37,7 @@ export function OperationsDashboard({health}: {health?: ServiceSample[] | null})
       </header>
       <div className="obs-metrics">
         <UsageCards key={days} days={days} />
-        <Card size="small">
+        <Card size="small" loading={health === undefined}>
           <small>{t("MCP 调用成功率")}</small>
           <strong>{tools ? percent(tools.rate) : "—"}</strong>
           <small>
@@ -49,7 +49,7 @@ export function OperationsDashboard({health}: {health?: ServiceSample[] | null})
                 )
               : health === null
                 ? t("工具结果读取失败，请刷新重试。")
-                : t("正在加载工具结果…")}
+                : t("没有可识别的 MCP 执行记录。")}
           </small>
         </Card>
       </div>
@@ -78,10 +78,12 @@ function UsageCards({days}: {days: number}) {
     };
   }, [days]);
   if (!data)
-    return (
+    return data === null ? (
       <Card size="small">
-        <small>{data === null ? t("用量读取失败，请刷新重试。") : t("正在汇总用量…")}</small>
+        <small>{t("用量读取失败，请刷新重试。")}</small>
       </Card>
+    ) : (
+      [0, 1, 2].map((key) => <Card key={key} size="small" loading />)
     );
   const {rate, tokens, cost} = usageTotals(data);
   const metrics = [
@@ -134,7 +136,15 @@ function Quality() {
       live = false;
     };
   }, []);
-  if (!data) return <small>{data === null ? t("评测概览暂不可用。") : t("正在加载评测概览…")}</small>;
+  if (!data) {
+    if (data === null) return <small>{t("评测概览暂不可用。")}</small>;
+    return (
+      <p role="status" className="obs-loading">
+        <Spin size="small" />
+        {t("正在加载评测概览…")}
+      </p>
+    );
+  }
   if (!data.jobs.length) return <small>{t("最近没有评测批次。")}</small>;
   const targets = data.jobs.filter(
     (job, i, all) => all.findIndex((x) => x.suite_id === job.suite_id && x.agent_id === job.agent_id) === i,
@@ -224,7 +234,14 @@ function AlertSummary({target}: {target: Job}) {
   return (
     <Card size="small" title={t("最近告警（最多 30 条）")}>
       {!data ? (
-        <small>{data === null ? t("告警记录暂不可用，请检查访问权限。") : t("正在加载告警…")}</small>
+        data === null ? (
+          <small>{t("告警记录暂不可用，请检查访问权限。")}</small>
+        ) : (
+          <p role="status" className="obs-loading">
+            <Spin size="small" />
+            {t("正在加载告警…")}
+          </p>
+        )
       ) : (
         <>
           <Tag color={data.enabled ? "blue" : "default"}>

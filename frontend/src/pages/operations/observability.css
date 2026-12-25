@@ -30,6 +30,14 @@
   overflow: auto;
   padding: var(--workspace-padding, 20px);
 }
+.obs-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
 .obs-head {
   display: flex;
   align-items: center;

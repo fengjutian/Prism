@@ -1953,6 +1953,13 @@ button.artifact-thumb:hover {
 .workspace-page.runs-page > .ui-card > .ui-card-body {
   flex: 1;
   overflow: auto;
+  padding-bottom: 8px;
+}
+/* 运行记录底部分页条：收紧上下留白，别让页脚占掉一截列表高度。 */
+.runs-page .run-history-pagination {
+  flex: none;
+  margin-top: 0;
+  padding-top: 6px;
 }
 .runs-page > .ui-card > .ui-card-body > :not(.run-history-table) {
   flex-shrink: 0;

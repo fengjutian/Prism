@@ -1,4 +1,4 @@
-import {Button, Card, Disclosure, DisclosureSummary, Tag} from "@prism/ui";
+import {Button, Card, Disclosure, DisclosureSummary, Spin, Tag} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -25,7 +25,13 @@ export function CostDiagnostic({days}: {days: number}) {
       live = false;
     };
   }, [days]);
-  if (rows === undefined) return null;
+  if (rows === undefined)
+    return (
+      <p role="status" className="obs-loading">
+        <Spin size="small" />
+        {t("正在加载…")}
+      </p>
+    );
   if (!rows) return <small>{t("成本趋势读取失败，暂不能比较。")}</small>;
   const signal = costSignal(rows);
   if (!signal)

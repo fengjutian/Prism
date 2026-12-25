@@ -328,6 +328,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
           }}
         />
         <Pagination
+          className="run-history-pagination"
           total={total}
           pageSize={limit}
           current={Math.floor(offset / limit) + 1}
