@@ -33,12 +33,15 @@ def _write(directory: Path, files: dict[str, str]) -> Path:
     return directory
 
 
-def _package(tmp_path: Path) -> Path:
+def _package(tmp_path: Path, *, idle_timeout_seconds: float | None = None) -> Path:
+    runtime: dict = {"entrypoint": "main", "timeout_seconds": 30}
+    if idle_timeout_seconds is not None:
+        runtime["idle_timeout_seconds"] = idle_timeout_seconds
     manifest = {
         "apiVersion": "prism.plugin/v3",
         "id": "runtime_demo",
         "version": "0.1.0",
-        "runtime": {"entrypoint": "main", "timeout_seconds": 30},
+        "runtime": runtime,
         "components": {
             "tools": ["tools/echo.yaml", "tools/slow.yaml"],
             "hooks": ["hooks/guard.yaml"],
@@ -146,6 +149,24 @@ def test_timeout_kills_the_plugin_process(tmp_path):
             with pytest.raises(AppError) as excinfo:
                 await supervisor.invoke_tool(package, _tool(package, "slow"), {}, timeout=0.2)
             assert excinfo.value.code == ErrorCode.TOOL_TIMEOUT
+        finally:
+            await supervisor.close()
+
+    asyncio.run(scenario())
+
+
+def test_idle_process_is_reclaimed_and_restarted(tmp_path):
+    package = load_manifest(_package(tmp_path, idle_timeout_seconds=0.1))
+
+    async def scenario():
+        supervisor = PluginSupervisor()
+        try:
+            first = await supervisor.invoke_tool(package, _tool(package, "echo"), {"text": "a"})
+            assert package.id in supervisor.active_packages
+            await asyncio.sleep(0.4)
+            assert package.id not in supervisor.active_packages
+            second = await supervisor.invoke_tool(package, _tool(package, "echo"), {"text": "b"})
+            assert second["pid"] != first["pid"]
         finally:
             await supervisor.close()
 

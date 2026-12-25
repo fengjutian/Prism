@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Skill
 from app.services.integrations.plugins import find_plugin
+from app.services.plugins.discovery import find_package
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 
 logger = logging.getLogger(__name__)
@@ -38,19 +39,34 @@ def import_plugin_skills(db: Session, plugin_name: str) -> list[str]:
     - 同名技能来自别处（手工建的、别的插件）→ 409，不覆盖别人的内容。
     """
     spec = find_plugin(plugin_name)
-    if spec is None:
-        raise AppError(ErrorCode.NOT_FOUND, f"插件 {plugin_name} 不在插件目录里", status_code=404)
-    if spec.kind != "skill":
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR,
-            f"插件 {plugin_name} 的 kind 是 {spec.kind}，不是 skill",
-            status_code=422,
-        )
+    if spec is not None:
+        if spec.kind != "skill":
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"插件 {plugin_name} 的 kind 是 {spec.kind}，不是 skill",
+                status_code=422,
+            )
+        directory = spec.directory
+        skill_path = "skills"
+        skill_names = spec.skill_names
+    else:
+        package = find_package(plugin_name)
+        if package is None:
+            raise AppError(ErrorCode.NOT_FOUND, f"插件 {plugin_name} 不在插件目录里", status_code=404)
+        if package.legacy or not package.skill_names:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"插件 {plugin_name} 没有可导入的技能组件",
+                status_code=422,
+            )
+        directory = package.directory
+        skill_path = package.skill_path
+        skill_names = package.skill_names
 
     source = plugin_skill_source(plugin_name)
     imported: list[str] = []
-    for directory_name in spec.skill_names:
-        path = spec.directory / "skills" / directory_name / "SKILL.md"
+    for directory_name in skill_names:
+        path = directory / skill_path / directory_name / "SKILL.md"
         try:
             if path.stat().st_size > MAX_SKILL_FILE_BYTES:
                 raise AppError(

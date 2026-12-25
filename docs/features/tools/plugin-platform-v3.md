@@ -1,8 +1,9 @@
 # Prism 插件平台设计（v3，Dify 蓝本）
 
-> 状态：P0 文档完成；P1 清单与包已完成；P2 运行时核心已落地（SDK、长驻进程、
-> tool/hook 调用与工具分派、requirements 安装到每包 `.venv`）；P3 的 v3 Apps
-> （同源 ESM）已接入现有侧栏应用接口。流式响应、模型调用钩子与其余组件类型待补。
+> 状态：P0 文档完成；P1 清单与包已完成；P2 运行时已落地（SDK、长驻进程、
+> tool/hook 调用与工具分派、requirements 安装到每包 `.venv`、空闲回收）；
+> P3 的 v3 Apps（同源 ESM）已接入现有侧栏应用接口。流式响应、模型调用钩子
+> 与其余组件类型待补。
 >
 > 蓝本：Dify Plugin（`manifest.yaml` + 多插件类型 + 插件守护进程 + 每插件独立虚拟环境 + Python SDK）。
 >
@@ -380,7 +381,7 @@ v3 不改变这一点。插件包的 `requirements.txt` 也由平台超管在安
 | --- | --- | --- |
 | **P0 文档** | 本文档；确认 manifest 字段与信任边界 | 评审通过，字段表无歧义 |
 | **P1 清单与包** | ✅ v3 manifest 解析与校验；组件描述文件解析；v2 兼容适配；包结构校验；测试 | `pytest` 覆盖合法/非法清单、多组件、v2 映射、路径校验 |
-| **P2 运行时** | 🚧 `prism_plugin` SDK；`PluginSupervisor` 长驻进程、JSON-RPC、超时/崩溃；tool 与 hook 调用；v3 组件注册与 executor 分派；requirements 安装到每包 `.venv`。待补：流式、空闲回收、模型调用钩子 | 一个 v3 示例插件可注册、调用、超时；旧 v2 插件回归通过；流式待补 |
+| **P2 运行时** | 🚧 `prism_plugin` SDK；`PluginSupervisor` 长驻进程、JSON-RPC、超时/崩溃、空闲回收；tool 与 hook 调用；v3 组件注册与 executor 分派；requirements 安装到每包 `.venv`。待补：流式、模型调用钩子 | 一个 v3 示例插件可注册、调用、超时；旧 v2 插件回归通过；流式待补 |
 | **P3 类型扩展** | 🚧 `app`（同源 ESM）已接入；待补：`model`、`iframe` 应用、`channel`、`datasource`、`trigger`；模型调用钩子 | 每类至少一个示例插件与集成测试 |
 | **P4 分发与信任** | 远程目录、签名/哈希、版本兼容声明、锁定依赖；包管理 UI | 安装/升级/回滚/签名校验测试；文档更新 |
 

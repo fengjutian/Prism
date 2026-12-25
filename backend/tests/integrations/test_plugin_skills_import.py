@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from app.core.config import settings
 
@@ -48,6 +49,27 @@ def _write_skill_plugin(root: Path, name: str = "skiller") -> Path:
     return directory
 
 
+def _write_v3_skill_plugin(root: Path, name: str = "skiller_v3") -> Path:
+    directory = root / name
+    directory.mkdir(parents=True)
+    manifest = {
+        "apiVersion": "prism.plugin/v3",
+        "id": name,
+        "version": "1.0.0",
+        "runtime": {"entrypoint": "main"},
+        "components": {"skills": "skills/"},
+    }
+    (directory / "manifest.yaml").write_text(yaml.safe_dump(manifest, sort_keys=False), encoding="utf-8")
+    (directory / "main.py").write_text("from prism_plugin import Plugin\n", encoding="utf-8")
+    for skill, desc in (("gamma", "丙技能"), ("delta", "丁技能")):
+        skill_dir = directory / "skills" / skill
+        skill_dir.mkdir(parents=True)
+        (skill_dir / "SKILL.md").write_text(
+            SKILL_MD.format(name=skill, desc=desc, body=f"{skill} 的做法"), encoding="utf-8"
+        )
+    return directory
+
+
 def _import(client, name: str = "skiller"):
     return client.post(f"/api/v1/tools/plugins/{name}/skills/import")
 
@@ -63,6 +85,17 @@ def test_import_creates_disabled_skills(client, plugin_dir):
     # 技能会进 system prompt，没人读过内容前不该默认生效
     assert skills["alpha"]["enabled"] is False
     assert skills["alpha"]["package_source"] == "plugin:skiller"
+
+
+def test_import_v3_plugin_skills(client, plugin_dir):
+    _write_v3_skill_plugin(plugin_dir)
+    response = _import(client, "skiller_v3")
+    assert response.status_code == 201, response.text
+    assert sorted(response.json()["imported"]) == ["delta", "gamma"]
+
+    skills = {item["name"]: item for item in client.get("/api/v1/skills").json()["items"]}
+    assert skills["gamma"]["package_source"] == "plugin:skiller_v3"
+    assert skills["gamma"]["enabled"] is False
 
 
 def test_reimport_updates_the_same_plugin_skills(client, plugin_dir):

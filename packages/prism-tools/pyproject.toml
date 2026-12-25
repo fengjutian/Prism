@@ -4,14 +4,25 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prism-tools"
-version = "0.1.0"
+version = "0.2.0"
 description = "Prism tool registry, discovery and host-controlled file operations"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+office = ["python-docx>=1.2", "openpyxl>=3.1", "python-pptx>=1", "pypdf>=6", "Pillow>=11", "defusedxml>=0.7", "icalendar>=6", "PyMuPDF>=1.26"]
+media = ["prism-tools[office]"]
+ocr = ["prism-tools[office]", "rapidocr>=3", "onnxruntime>=1.20"]
+developer = ["Pillow>=11", "pypdf>=6", "defusedxml>=0.7", "jsonschema>=4"]
+browser = ["Pillow>=11", "pypdf>=6", "playwright>=1.50"]
+workflow = ["PyYAML>=6"]
+mcp = ["mcp>=2.3,<3"]
+all = ["prism-tools[office,ocr,developer,browser,workflow,mcp]"]
+
 [project.scripts]
 prism-tools = "prism_tools.cli:main"
+prism-tools-mcp = "prism_tools.server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -200,6 +200,10 @@ class PluginProcess:
     def alive(self) -> bool:
         return self.process is not None and self.process.returncode is None and not self._closed
 
+    @property
+    def is_idle(self) -> bool:
+        return not self._pending
+
     async def start(self) -> None:
         if self.process is not None:
             return
@@ -390,6 +394,32 @@ class PluginSupervisor:
     def __init__(self, sdk_path: Path | None = None) -> None:
         self.sdk_path = sdk_path or default_sdk_path()
         self._processes: dict[str, PluginProcess] = {}
+        self._idle_tasks: dict[str, asyncio.Task[None]] = {}
+
+    @property
+    def active_packages(self) -> tuple[str, ...]:
+        return tuple(self._processes)
+
+    def _cancel_idle(self, package_id: str) -> None:
+        task = self._idle_tasks.pop(package_id, None)
+        if task is not None and not task.done():
+            task.cancel()
+
+    def _schedule_idle(self, package: PluginPackage) -> None:
+        self._cancel_idle(package.id)
+        delay = package.runtime.idle_timeout_seconds
+        if delay <= 0 or package.id not in self._processes:
+            return
+        self._idle_tasks[package.id] = asyncio.create_task(self._idle_close(package.id, delay))
+
+    async def _idle_close(self, package_id: str, delay: float) -> None:
+        await asyncio.sleep(delay)
+        process = self._processes.get(package_id)
+        if process is None or not process.is_idle:
+            return
+        self._processes.pop(package_id, None)
+        await process.close()
+        self._idle_tasks.pop(package_id, None)
 
     async def _process(self, package: PluginPackage) -> PluginProcess:
         if package.legacy:
@@ -398,6 +428,7 @@ class PluginSupervisor:
                 f"插件 {package.id} 是 v2 插件，不能走 v3 运行时",
                 status_code=500,
             )
+        self._cancel_idle(package.id)
         existing = self._processes.get(package.id)
         if existing is not None and existing.alive:
             return existing
@@ -409,6 +440,7 @@ class PluginSupervisor:
         return process
 
     async def _drop(self, package_id: str) -> None:
+        self._cancel_idle(package_id)
         process = self._processes.pop(package_id, None)
         if process is not None:
             await process.close()
@@ -424,36 +456,40 @@ class PluginSupervisor:
         timeout: float | None = None,
     ) -> Any:
         process = await self._process(package)
+        self._cancel_idle(package.id)
         effective_timeout = timeout or tool.timeout_seconds or package.runtime.timeout_seconds
         try:
-            result = await process.request(
-                "invoke",
-                {
-                    "component": "tool",
-                    "id": tool.id,
-                    "arguments": arguments,
-                    "config": dict(config or {}),
-                    "context": dict(context or {}),
-                },
-                timeout=effective_timeout,
-            )
-        except TimeoutError as exc:
-            await self._drop(package.id)
-            raise AppError(
-                ErrorCode.TOOL_TIMEOUT,
-                f"插件 {package.id} 执行超时（{effective_timeout:g}s）",
-                status_code=504,
-            ) from exc
-        if isinstance(result, dict) and result.get("ok") is False:
-            message = str(result.get("error") or "插件返回失败")
-            raise AppError(
-                ErrorCode.TOOL_EXECUTION_FAILED,
-                f"插件返回错误：{message}",
-                status_code=502,
-            )
-        if isinstance(result, dict) and result.get("ok") is True:
-            return result.get("result")
-        return result
+            try:
+                result = await process.request(
+                    "invoke",
+                    {
+                        "component": "tool",
+                        "id": tool.id,
+                        "arguments": arguments,
+                        "config": dict(config or {}),
+                        "context": dict(context or {}),
+                    },
+                    timeout=effective_timeout,
+                )
+            except TimeoutError as exc:
+                await self._drop(package.id)
+                raise AppError(
+                    ErrorCode.TOOL_TIMEOUT,
+                    f"插件 {package.id} 执行超时（{effective_timeout:g}s）",
+                    status_code=504,
+                ) from exc
+            if isinstance(result, dict) and result.get("ok") is False:
+                message = str(result.get("error") or "插件返回失败")
+                raise AppError(
+                    ErrorCode.TOOL_EXECUTION_FAILED,
+                    f"插件返回错误：{message}",
+                    status_code=502,
+                )
+            if isinstance(result, dict) and result.get("ok") is True:
+                return result.get("result")
+            return result
+        finally:
+            self._schedule_idle(package)
 
     async def invoke_hook(
         self,
@@ -467,35 +503,45 @@ class PluginSupervisor:
         timeout: float | None = None,
     ) -> dict[str, Any]:
         process = await self._process(package)
+        self._cancel_idle(package.id)
         effective_timeout = timeout or hook.timeout_seconds or 2.0
         try:
-            result = await process.request(
-                "invoke",
-                {
-                    "component": "hook",
-                    "id": hook.id,
-                    "event": event,
-                    "payload": payload,
-                    "config": dict(config or {}),
-                    "context": dict(context or {}),
-                },
-                timeout=effective_timeout,
-            )
-        except TimeoutError as exc:
-            await self._drop(package.id)
-            raise AppError(
-                ErrorCode.TOOL_TIMEOUT,
-                f"钩子 {package.id} 执行超时（{effective_timeout:g}s）",
-                status_code=504,
-            ) from exc
-        if not isinstance(result, dict):
-            raise AppError(ErrorCode.PLUGIN_ERROR, "钩子返回的不是对象", status_code=502)
-        if result.get("ok") is False:
-            message = str(result.get("error") or "钩子返回失败")
-            raise AppError(ErrorCode.PLUGIN_ERROR, f"钩子返回错误：{message}", status_code=502)
-        return result
+            try:
+                result = await process.request(
+                    "invoke",
+                    {
+                        "component": "hook",
+                        "id": hook.id,
+                        "event": event,
+                        "payload": payload,
+                        "config": dict(config or {}),
+                        "context": dict(context or {}),
+                    },
+                    timeout=effective_timeout,
+                )
+            except TimeoutError as exc:
+                await self._drop(package.id)
+                raise AppError(
+                    ErrorCode.TOOL_TIMEOUT,
+                    f"钩子 {package.id} 执行超时（{effective_timeout:g}s）",
+                    status_code=504,
+                ) from exc
+            if not isinstance(result, dict):
+                raise AppError(ErrorCode.PLUGIN_ERROR, "钩子返回的不是对象", status_code=502)
+            if result.get("ok") is False:
+                message = str(result.get("error") or "钩子返回失败")
+                raise AppError(ErrorCode.PLUGIN_ERROR, f"钩子返回错误：{message}", status_code=502)
+            return result
+        finally:
+            self._schedule_idle(package)
 
     async def close(self) -> None:
+        idle_tasks = list(self._idle_tasks.values())
+        self._idle_tasks.clear()
+        for task in idle_tasks:
+            task.cancel()
+        if idle_tasks:
+            await asyncio.gather(*idle_tasks, return_exceptions=True)
         processes = list(self._processes.values())
         self._processes.clear()
         for process in processes:
