@@ -47,6 +47,7 @@ from app.api.v1.execution.run_checkpoints import router as run_checkpoints_route
 from app.api.v1.execution.terminal import router as terminal_router
 from app.api.v1.execution.terminal_sessions import router as terminal_sessions_router
 from app.api.v1.execution.workflow_agent_runs import router as workflow_agent_runs_router
+from app.api.v1.execution.workflow_cancellations import router as workflow_cancellations_router
 from app.api.v1.execution.workflow_definitions import router as workflow_definitions_router
 from app.api.v1.execution.workflow_executions import router as workflow_executions_router
 from app.api.v1.governance.abac import router as abac_router
@@ -64,6 +65,7 @@ from app.api.v1.identity.oauth import router as oauth_router
 from app.api.v1.identity.preference import router as preference_router
 from app.api.v1.identity.profile import router as profile_router
 from app.api.v1.identity.team import router as team_router
+from app.api.v1.identity.team_sessions import router as team_sessions_router
 from app.api.v1.identity.tenant import router as tenant_router
 from app.api.v1.identity.user_groups import router as user_groups_router
 from app.api.v1.integrations.bot_creator import router as bot_creator_router
@@ -150,6 +152,8 @@ def register_routers(app: FastAPI) -> None:
     # 鉴权由端点自己严格条件化（见 api/v1/operations/setup.py 的模块说明）。
     app.include_router(setup_router)
     app.include_router(team_router)
+    # 团队会话端点紧跟团队本体：拆分前它们就在同一个模块里，顺序不能变。
+    app.include_router(team_sessions_router)
     app.include_router(user_groups_router)
     app.include_router(invitation_router)
     app.include_router(impersonation_router)
@@ -166,6 +170,8 @@ def register_routers(app: FastAPI) -> None:
     app.include_router(workflow_agent_runs_router)
     app.include_router(workflow_definitions_router)
     app.include_router(workflow_executions_router)
+    # 取消记录 / outbox 端点紧跟执行端点：拆分前它们就在同一个模块里，顺序不能变。
+    app.include_router(workflow_cancellations_router)
     app.include_router(cron_router)
     app.include_router(evaluations_router)
     app.include_router(executor_jobs_router)

@@ -103,7 +103,7 @@ def alert_history(
             .where(EvaluationAlert.rule_id == rule.id)
             .order_by(EvaluationAlert.created_at.desc())
             .limit(30)
-        )
+        ).all()
         if rule
         else []
     )

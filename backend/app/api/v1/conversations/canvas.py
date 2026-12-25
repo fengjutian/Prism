@@ -10,6 +10,7 @@ from app.api.deps import require_permission
 from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, Principal
+from app.db.result import affected_rows
 from app.db.session import get_db
 from app.models.entities import CanvasRevision, CanvasWorkspace, Conversation
 from app.services.governance import abac
@@ -97,7 +98,7 @@ def save_canvas(
                 .filter_by(**keys, revision=payload.revision)
                 .values(files=files, revision=payload.revision + 1)
             )
-            if changed.rowcount != 1:
+            if affected_rows(changed) != 1:
                 raise conflict
             db.add(CanvasRevision(**keys, revision=payload.revision, files=previous))
             db.execute(

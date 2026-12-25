@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
-from app.api.deps import principal_actor, require_permission
+from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_POLICY, Principal
@@ -18,7 +18,11 @@ from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.grounding.quality import quality_metrics
 
-router = APIRouter(prefix="/grounding")
+# 这些端点原先挂在 run 模块的 router 下面（那个 router 带 /api/v1 前缀、
+# runs 标签与 get_principal 依赖）。拆到 app/api/router.py 直接注册后，
+# 父级的那三样不会自动继承，必须在这里自己声明，否则路径会变成裸
+# /grounding/*、标签消失、鉴权依赖也没了。
+router = APIRouter(prefix="/api/v1/grounding", tags=["runs"], dependencies=[Depends(get_principal)])
 
 
 class Decision(BaseModel):

@@ -7,13 +7,18 @@ import {join} from "node:path";
 const library = "../backend/app/agent_templates/library";
 
 it("中英文内置角色都有完整的推荐任务", () => {
-  const templates = ["zh", "en"].flatMap(lang =>
+  const templates = ["zh", "en"].flatMap((lang) =>
     readdirSync(join(library, lang), {recursive: true, encoding: "utf8"})
-      .filter(file => file.endsWith(".md")).map(file => join(library, lang, file)));
+      .filter((file) => file.endsWith(".md"))
+      .map((file) => join(library, lang, file)),
+  );
   expect(templates.length).toBeGreaterThan(500);
   for (const path of templates) {
     const source = readFileSync(path, "utf8");
-    const name = source.match(/^name: (.+)$/m)?.[1].trim().replace(/^["']|["']$/g, "");
+    const name = source
+      .match(/^name: (.+)$/m)?.[1]
+      .trim()
+      .replace(/^["']|["']$/g, "");
     expect(name, path).toBeTruthy();
     const task = taskForAgent({name});
     expect(task.title, path).not.toContain("试点方案");
@@ -33,7 +38,7 @@ it("自定义角色保留专业背景并补全短提示", () => {
 
 it("内置快捷提示补齐输入和交付要求", () => {
   const {experts} = JSON.parse(readFileSync(join(library, "experts.json"), "utf8"));
-  const agents = Object.values(experts).filter(agent => agent.quick_prompts?.length);
+  const agents = Object.values(experts).filter((agent) => agent.quick_prompts?.length);
   expect(agents.length).toBeGreaterThanOrEqual(31);
   for (const agent of agents) {
     const {title, prompt} = taskForAgent({...agent, name: agent.name || agent.quick_prompts[0].title});

@@ -615,10 +615,13 @@ export const api = {
   ) => request<Team>(`/teams/${encodeURIComponent(id)}`, {method: "PATCH", body: JSON.stringify(data)}),
   deleteTeam: (id: string) => request<void>(`/teams/${encodeURIComponent(id)}`, {method: "DELETE"}),
   runTeam: (id: string, message: string, conversationId?: string) =>
-    request<SendMessageResponse | {approval_id: string; tool: string}>(`/teams/${encodeURIComponent(id)}/runs`, {
-      method: "POST",
-      body: JSON.stringify({message, conversation_id: conversationId}),
-    }),
+    request<SendMessageResponse | {approval_id: string; tool: string}>(
+      `/teams/${encodeURIComponent(id)}/runs`,
+      {
+        method: "POST",
+        body: JSON.stringify({message, conversation_id: conversationId}),
+      },
+    ),
   userGroups: () => request<UserGroup[]>("/user-groups"),
   createUserGroup: (data: {name: string; description?: string}) =>
     request<UserGroupDetail>("/user-groups", {method: "POST", body: JSON.stringify(data)}),

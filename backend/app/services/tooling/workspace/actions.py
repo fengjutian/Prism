@@ -470,7 +470,12 @@ async def run_snapshot(files: dict[str, bytes], script: str, *, output: str | No
             workspace_dir=root,
             require_offline=True,
         )
-        result = {"status": run.status, "exit_code": run.exit_code, "stdout": run.stdout, "stderr": run.stderr}
+        result: dict[str, str | int | None | bytes] = {
+            "status": run.status,
+            "exit_code": run.exit_code,
+            "stdout": run.stdout,
+            "stderr": run.stderr,
+        }
         if persistent and run.status == "succeeded" and run.exit_code == 0:
             result["_project"] = await asyncio.to_thread(project_snapshot, root / "project")
         if output and run.status == "succeeded" and run.exit_code == 0:

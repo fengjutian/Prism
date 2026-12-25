@@ -858,8 +858,7 @@ class _Hooks(Hooks):
                 # 模型自己给出的「未能确认」结论比通用话术有用，不能被门禁吃掉。
                 # 措辞有两种：验收标准逐项汇报里的「待确认」，自检纠正里的「未能确认」。
                 if reason == "pending_criteria" and any(
-                    marker in result.answer
-                    for marker in ("待确认", "未能确认", "无法确认", "不能确认")
+                    marker in result.answer for marker in ("待确认", "未能确认", "无法确认", "不能确认")
                 ):
                     answer += "\n" + result.answer
             elif reason == "tokens":
