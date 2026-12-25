@@ -315,6 +315,35 @@ def test_data_center_tools(client, agent, root):
     assert (root / "a.csv").read_bytes() == (root / "b.csv").read_bytes()
 
 
+def test_advanced_gateway(client, agent, root):
+    (root / "sample.txt").write_bytes(b"content")
+    allow(client, agent, ["file.inventory"])
+    assert invoke(client, agent, "file.inventory", files=["sample.txt"])["result"]["total_bytes"] == 7
+    assert invoke(client, agent, "file.inventory", files=["../outside.txt"])["status"] != "succeeded"
+    steps = ["start", "finish"]
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    allow(client, agent, ["diagram.flow", "mail.draft", "calendar.create", "file.classify"])
+    for name, args in [
+        ("diagram.flow", {"steps": steps}),
+        ("mail.draft", {"recipient": "test@example.org", "subject": "Topic", "text": "Body"}),
+        (
+            "calendar.create",
+            {"title": "Task", "start": "2026-01-01T10:00Z", "end": "2026-01-01T11:00Z", "location": "room"},
+        ),
+        ("file.classify", {"files": ["sample.txt"]}),
+    ]:
+        result = invoke(client, agent, name, **args)
+        assert result["status"] == "succeeded", result
+        with SessionLocal() as db:
+            assert ArtifactStore(db).resolve_input(result["result"]["artifact_id"]).stat().st_size
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "read"
+        db.commit()
+    assert not invoke(client, agent, "diagram.flow", steps=steps)["allowed"]
+
+
 def test_local_document_copies(root, agent):
     grant = local_directory_grant_key(agent["id"])
     done = set()
