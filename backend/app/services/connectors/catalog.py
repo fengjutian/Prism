@@ -222,8 +222,7 @@ def _validate_url_template(
     if not allowed_hosts:
         raise AppError(
             ErrorCode.INTERNAL_ERROR,
-            f"连接器 {kind} 用 mcp_url_template 时必须声明 allowed_hosts"
-            "（否则等于允许把 MCP 请求打到任意地址）",
+            f"连接器 {kind} 用 mcp_url_template 时必须声明 allowed_hosts（否则等于允许把 MCP 请求打到任意地址）",
         )
     if "://" not in template:
         raise AppError(
@@ -239,8 +238,7 @@ def _validate_url_template(
     if "{" in authority:
         raise AppError(
             ErrorCode.INTERNAL_ERROR,
-            f"连接器 {kind} 的 mcp_url_template 的主机名不能是占位符"
-            "（主机必须固定，否则 allowed_hosts 形同虚设）",
+            f"连接器 {kind} 的 mcp_url_template 的主机名不能是占位符（主机必须固定，否则 allowed_hosts 形同虚设）",
         )
     skeleton = urlparse(_TEMPLATE_FIELD_PATTERN.sub("x", template))
     if skeleton.scheme not in {"http", "https"} or not skeleton.netloc:

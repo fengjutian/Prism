@@ -142,6 +142,14 @@ def register(db: Session) -> None:
         schema = _object(props)
         if name == "ocr.binarize":
             props["threshold"] = {"type": "integer", "minimum": 0, "maximum": 255}
+        if name in {"data.pivot", "data.quantiles"}:
+            props["column"] = _string(1024)
+        if name == "data.pivot":
+            props["row"] = _string(1024)
+        if name in {"file.group_extensions", "knowledge.index", "knowledge.search", "knowledge.similar"}:
+            props["paths"] = {**_list(_string(512), 200), "uniqueItems": True}
+        if name == "data.join":
+            props["paths"] = {**_list(_string(512), 2), "minItems": 2, "uniqueItems": True}
         if name in quality_catalog.TOOLS:
             quality_catalog.constrain(name, props)
         if name in {"api.request", "api.assert_response"}:

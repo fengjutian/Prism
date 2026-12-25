@@ -140,10 +140,7 @@ export function ToolAccessPanel({
     workflowReview: [t("工作流分析"), t("只检查工作流定义，不执行其中的步骤。")],
     fileInsights: [t("文件结构检查"), t("只读校验文件清单、识别文件签名并统计扩展名。")],
     textInsights: [t("文本整理"), fileWarning],
-    knowledgeInsights: [
-      t("知识库索引分析"),
-      t("只读分块、建立倒排索引、检索排序和计算文档相似度。"),
-    ],
+    knowledgeInsights: [t("知识库索引分析"), t("只读分块、建立倒排索引、检索排序和计算文档相似度。")],
     dataInsights: [t("数据质量分析"), t("只读统计缺失值、主键冲突，透视、连接和分位数分析。")],
     apiInsights: [t("API 安全审查"), t("离线检查 OpenAPI 认证方案、服务地址和响应矩阵。")],
     pdfInsights: [t("PDF 结构检查"), t("只读检查链接、字体、页面尺寸和疑似空白页。")],

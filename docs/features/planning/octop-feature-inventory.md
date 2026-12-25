@@ -12,14 +12,14 @@
 <!-- inventory-metrics:start -->
 | 维度 | Octop（v1.0.3b9 / 1fad0751） | 本项目 |
 |---|---|---|
-| 后端 Python 文件 | 757 | 607 |
-| 后端代码行 | 195,068 | 121,776 |
+| 后端 Python 文件 | 757 | 608 |
+| 后端代码行 | 195,068 | 121,999 |
 | API 端点 | 693（99 个路由文件） | 544（143 个文件、94 个 router） |
-| 前端 | dashboard（React）+ desktop + mobile | 402 个 ts/tsx、130,004 行、33 个视图 |
+| 前端 | dashboard（React）+ desktop + mobile | 402 个 ts/tsx、130,057 行、33 个视图 |
 | 内建工具 | 主仓 6 个插件目录（26 个内置插件已移出主仓） | 56 个（artifact.list / artifact.read / browser.capture_layout / browser.capture_state / browser.click / browser.dom_tree / browser.eval_js / browser.explain_click / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.inspect_assets / browser.navigate / browser.network_summary / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.set_viewport / browser.type / browser.wait / browser.wait_for_stable / current_time / desktop.backend_status / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.read_document / local_directory.stat / office.exec / spawn_subagent / spawn_subagents / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
-| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 318 个测试文件、3,518 个用例函数（参数化展开前）+ 84 条 Rust 单测 |
+| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 319 个测试文件、3,534 个用例函数（参数化展开前）+ 84 条 Rust 单测 |
 
-**结论先行**：后端代码是对方的 62%（195,068 vs 121,776 行，差 1.6 倍），API 端点 78%（693 vs 544），用例数 60%（5,853 vs 3,518）。
+**结论先行**：后端代码是对方的 63%（195,068 vs 121,999 行，差 1.6 倍），API 端点 78%（693 vs 544），用例数 60%（5,853 vs 3,534）。
 差距**不在产品内容**（旧口径「44% 是内容与生态」已随 v1.0.3b9 失效，见 §0.1），而在 Agent 运行时的广度、API 面与测试厚度——这三样只能逐条补，不能靠搬运。
 <!-- inventory-metrics:end -->
 
@@ -171,7 +171,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 连接器目录 / 凭据 / OAuth | `infra/connectors`（54 文件、14,665 行）、`api/routers/connectors` | 🟡 **机制已做完**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 工具级与 Agent 级白名单 / CLI / 前端面板，默认关）；**缺的是内容**：catalog 只有 21 条元数据（已从 Octop 直迁 10 条），Octop 是 38 个内置连接器。见 [connectors.md](../integrations/connectors.md) |
+| 连接器目录 / 凭据 / OAuth | `infra/connectors`（54 文件、14,665 行）、`api/routers/connectors` | 🟡 **机制已做完**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 工具级与 Agent 级白名单 / CLI / 前端面板，默认关）；**缺的是内容**：catalog 只有 24 条元数据（从 Octop 直迁 10 条 + 接厂商官方远程 MCP 3 条），Octop 是 38 个内置连接器。见 [connectors.md](../integrations/connectors.md) |
 | 实例互联（远程 Agent、HTTP 隧道、聊天中转） | `infra/bridge`（10 文件）、`api/routers/bridge` | ✅ **P0/P1/P2 已实现**（默认关；配对/hello/远程 Agent/消息流式/断开重连/审计/前端连接页/CLI/按连接限流/心跳与延迟/远程审批），见 [instance-bridge.md](../integrations/instance-bridge.md) |
 
 ## 10. 认证、用户与权限
@@ -234,7 +234,7 @@
 | 状态 | 数量 | 说明 |
 |---|---|---|
 | ✅ 已有 | 74 | 对话、会话模式、会话分叉、**会话历史版本化**、上下文摘要、**上下文 token 分项**、payload 旁路、Agent CRUD、子代理、工具治理、MCP、执行器、HITL、知识库（解析/引用/读取门/扫描件 OCR）、索引队列、长期记忆及迁移、cron、**规则驱动主动关怀**、流式与续传、认证、多租户、限流、评测、OTel、审计链、**多上游路由与熔断**、用量与 token 口径、CLI、**插件市场与 UI 渲染宿主**、**技能包与 SkillHub**、**内置成品技能（Office 文档）**、**管理员后台**、**偏好设置**、**MCP 服务器管理 / 市场**、**存储后端抽象**、**二进制守卫与图片中间件**、**技能管理工具**、**代码仓库操作**、**多渠道网关（钉钉/企业微信/公众号文本）与渠道推送**、**专家目录（内容库 + 专家包机制 + 头像）**、**备份自动调度与远端镜像**、**服务端 i18n**、**运行时配置管理**、**版本信息与更新检查**、**人设运行时切换**、**工具目录 catalog**、**WS 网关（含前端接入）**、**斜杠命令多渠道分发与结果卡片**、**OAuth / LDAP 登录**、**用户邀请与角色管理**、**SSO Cookie 会话 + CSRF**、**模型能力配置界面**、**产物内容检索与全文索引**、**Ollama 下载管理**、**提供商预设与 Anthropic 适配**、**受控命令控制台与终端会话**、**实例互联 Bridge（连接页 / CLI / 限流 / 心跳 / 远程审批）**、**文件上传/原件、ONNX 独立推理、媒体生成、OpenAPI 元数据、Octop UI 渲染协议、扁平路由等价覆盖**等 |
-| 🟡 部分 | 4 | **机制有、内容或末期没跟完**：连接器（机制全做完，catalog 21 条 vs 对方 38 个；对方 22 个是进程内 gateway 适配器，不搬）、浏览器（P3 的 record-replay 与代理出口）、语音（实时滚动转写与音色管理已做，缺多供应商 provider 管理）、机器人创建器（扫码链路与二维码已做，真实飞书环境未联调） |
+| 🟡 部分 | 4 | **机制有、内容或末期没跟完**：连接器（机制全做完，catalog 24 条 vs 对方 38 个；13 条直接接厂商官方远程 MCP——含百度地图 / 飞书 / 钉钉，Octop 当年写的是进程内适配器、厂商后来自己出了官方 MCP；对方余下 19 个仍是纯 gateway 适配器，不搬）、浏览器（P3 的 record-replay 与代理出口）、语音（实时滚动转写与音色管理已做，缺多供应商 provider 管理）、机器人创建器（扫码链路与二维码已做，真实飞书环境未联调） |
 | ❌ 没有 | 4 | 远程桌面、远程 Android、ACP、Codex OAuth |
 
 > 数字由 `scripts/count_inventory.py` 按表格行统计；改完表格重跑一次即可。

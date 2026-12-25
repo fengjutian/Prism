@@ -60,7 +60,7 @@
 
 | 对象 | 落点 | 理由 |
 |---|---|---|
-| 目录（21 条元数据：kind / 名称 / 分类 / `auth_kind` / 图标 / 凭证字段 / 是否支持 OAuth / MCP 模式） | **仓库里的 JSON**（`backend/app/connector_catalog.json`），随代码发布 | 内容跟版本走，不需要迁移，也不该让运维在数据库里改 |
+| 目录（24 条元数据：kind / 名称 / 分类 / `auth_kind` / 图标 / 凭证字段 / 是否支持 OAuth / MCP 模式） | **仓库里的 JSON**（`backend/app/connector_catalog.json`），随代码发布 | 内容跟版本走，不需要迁移，也不该让运维在数据库里改 |
 | 实例（一次具体连接） | 新表 `connector_instances(TenantScoped)` | 用户数据，要迁移、要审计、要跨租户隔离 |
 
 ```text
@@ -233,7 +233,7 @@ Octop 的 `catalog.json` 有 **38** 条，分三种模式（语义见 `Octop/src
 | `internal` | Octop 自托管的 `/api/internal/mcp` | ❌ 那是 Octop 的服务 |
 | `stdio` | `npx` 拉厂商的 MCP 包 | ❌ 我们的目录只放远程地址 |
 
-本仓已从 Octop 搬过来 **10 个**（目录 11 → 21）：
+本仓已从 Octop 直迁过来 **10 个**（目录 11 → 21；再接厂商官方 MCP 的 3 个见 §4.11）：
 
 | kind | 厂商 | 授权方式 | 关键配置 |
 |---|---|---|---|
@@ -260,11 +260,84 @@ Octop 的 `catalog.json` 有 **38** 条，分三种模式（语义见 `Octop/src
 （`https://<issuer>/.well-known/oauth-authorization-server`），并把 `oauth_discovery` 打开，
 发现失败时回落到目录里的固定端点。
 
-没搬的 28 个里绝大多数是 Octop 的 `gateway` 模式——那是厂商 REST API 的长期适配负担，
-见 §5「不做 gateway 模式」。两个例外：
+### 4.11 厂商后来自己出了官方远程 MCP（目录 21 → 24）
+
+Octop 当年为这些厂商写的是**进程内 REST→MCP 适配器**；现在厂商自己提供了远程 MCP，
+那就直接接官方的——适配成本转给厂商，我们一行适配器都不用维护。
+
+| kind | 厂商 | Octop 当年的做法 | 我们现在接的 | 授权方式 |
+|---|---|---|---|---|
+| `baidu-map` | 百度地图 | `gateway/adapters/baidu_map.py` | `https://mcp.map.baidu.com/mcp` | api_key（AK 走 `?ak=`） |
+| `feishu` | 飞书 | `gateway/adapters/…`（`larksuite/cli`） | `https://mcp.feishu.cn/mcp` | oauth2（公开客户端） |
+| `dingtalk` | 钉钉 | `gateway/adapters/dingtalk_cli.py` | `mcp-gw.dingtalk.com`（端点按服务签发） | api_key |
+
+三个端点都用**我们客户端的真实请求方式**探过（POST + `Accept: application/json, text/event-stream`
++ `initialize` JSON-RPC 体），不是看文档猜的：
+
+| 端点 | 探针结果 |
+|---|---|
+| `mcp.map.baidu.com/mcp?ak=…` | HTTP 200 + 完整 initialize 响应（`protocolVersion 2025-06-18` + capabilities） |
+| `mcp.feishu.cn/mcp` | HTTP 401 `{"code":-32010,"message":"oauth required"}` → 标准 MCP + OAuth |
+| `mcp-gw.dingtalk.com/server/<服务>?key=…` | HTTP 200 + initialize，`serverInfo.name` 随服务标识变 |
+
+> 探针方法要记牢：**GET 探 MCP 端点会得到 405 / 406，那恰恰说明端点活着**（streamable-http 只收 POST）；
+> 只有 404 才是真的没有。
+
+**飞书走的是 RFC 9728 而不是 RFC 8414**：它的 `/.well-known/oauth-authorization-server` 不在
+`mcp.feishu.cn` 下，而在 **路径作用域的 issuer** `https://accounts.feishu.cn/mcp` 下
+（`https://accounts.feishu.cn/.well-known/oauth-authorization-server/mcp`）。
+它发布的元数据是：
+
+- `authorization_endpoint` = `https://accounts.feishu.cn/oauth/v2/mcp/authorize`
+- `token_endpoint` = `https://accounts.feishu.cn/oauth/v3/token`
+- `registration_endpoint` = `https://open.feishu.cn/open-apis/app/v1/dcr`（DCR）
+- `token_endpoint_auth_methods_supported` = `["none"]` → **公开客户端**，换 token 不带 secret
+- `code_challenge_methods_supported` = `["S256"]` → PKCE
+
+入口是 protected-resource 元数据：`https://mcp.feishu.cn/.well-known/oauth-protected-resource/mcp`
+里的 `authorization_servers` 指向 `https://accounts.feishu.cn/mcp`——我们的
+`discover_oauth_metadata` 本来就走这条路（RFC 9728），所以飞书**零新增代码**接上。
+
+飞书的 OAuth 两个端点也用我们客户端的真实请求方式验过：
+
+| 请求 | 结果 |
+|---|---|
+| POST `accounts.feishu.cn/oauth/v3/token`（form 编码，`grant_type=authorization_code` + 假 code） | HTTP 400 `invalid_grant`「授权码不存在」→ **参数被正确解析**，格式可用 |
+| GET `accounts.feishu.cn/oauth/v2/mcp/authorize`（带 `client_id` / `code_challenge`） | HTTP 302 → 飞书登录页 |
+
+**平台超管要配的东西**：飞书是公开客户端（`token_auth_style=none`），换 token 不带 secret，
+所以只需要在开放平台建一个**自建应用**、拿到 `client_id`（`cli_` 开头）、把本平台的回调地址
+加进该应用的「重定向 URL」白名单，然后：
+
+```bash
+CONNECTOR_OAUTH_CLIENTS='{"feishu": {"client_id": "cli_xxx"}}'
+```
+
+`client_secret` 可以留空——我们不会把它发出去。
+
+### 4.12 「端点由厂商按用户签发」怎么表达：模板 + 主机白名单
+
+钉钉的 MCP 广场（`https://mcp.dingtalk.com`）按**企业 + 服务**签发端点，
+形如 `https://mcp-gw.dingtalk.com/server/dingtalk-docs?key=…`——目录里放不了固定地址。
+
+为此目录模型加了两个字段：
+
+- `mcp_url_template`：端点模板，占位符 `{字段名}` 从凭证渲染（与 `mcp_url` 二选一）；
+- `allowed_hosts`：渲染结果允许的主机名（精确或子域）。**模板条目必须声明它**——
+  没有它就等于允许用户把 MCP 请求打到任意地址（SSRF）。主机名也不允许是占位符，
+  否则白名单形同虚设。
+
+钉钉这条因此长这样：模板 `https://mcp-gw.dingtalk.com/server/{service}`、
+白名单 `["mcp-gw.dingtalk.com"]`、令牌走 `?key=`。用户填两个字段——
+「服务标识」（从 `/server/` 后面取）与「Key」（从 `?key=` 后面取）。
+
+没接的 23 个里绝大多数是 Octop 的 `gateway` 模式——那是厂商 REST API 的长期适配负担，
+见 §5「不做 gateway 模式」。剩下的例外：
 
 - `youdao-note`（有道云笔记）：厂商只提供**旧版 SSE 传输**，我们的 MCP 客户端是 streamable-http；
-- `dify`：端点由用户自填，目录里放不了固定 `mcp_url`。
+- `dify`：端点由用户自填且**主机不固定**——`mcp_url_template` 要求主机名固定且有白名单，
+  自建实例（任意主机）不满足这个前提，要等「允许自填实例地址」另立项；
+- `open-computer-use`：Octop 自托管的 `/api/internal/mcp`。
 
 ## 5. 边界（明确不做）
 
@@ -298,7 +371,7 @@ Octop 的 `catalog.json` 有 **38** 条，分三种模式（语义见 `Octop/src
 
 | 期 | 内容 | 前置 | 状态 |
 |---|---|---|---|
-| P0 | 目录 JSON（21 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 | ✅ 后端已实现（默认关） |
+| P0 | 目录 JSON（24 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 | ✅ 后端已实现（默认关） |
 | P1 | OAuth start/callback + 刷新 + 前端连接器页（共享实例二次确认） | P0 | ✅ 已实现 |
 | P2 | 连接器级工具白名单、按 Agent 授权、CLI | P1 | ✅ 设置页的连接器卡片支持修改两类白名单，CLI 可管理 |
 
@@ -306,7 +379,7 @@ Octop 的 `catalog.json` 有 **38** 条，分三种模式（语义见 `Octop/src
 
 | 关注点 | 位置 |
 |---|---|
-| 目录（21 条元数据，随代码发布） | `backend/app/connector_catalog.json` |
+| 目录（24 条元数据，随代码发布） | `backend/app/connector_catalog.json` |
 | 目录加载与校验 | `backend/app/services/connectors/catalog.py` |
 | 实例 / 作用域 / 凭证加解密 / 执行期解析 | `backend/app/services/connectors/instances.py` |
 | OAuth：state / PKCE / 换码 / 刷新 | `backend/app/services/connectors/oauth.py` |

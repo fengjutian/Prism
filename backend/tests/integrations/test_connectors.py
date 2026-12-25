@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import dataclasses
 import json
 import time
 
@@ -144,6 +145,154 @@ def test_catalog_public_client_oauth_connectors():
         assert entry.token_url.startswith("https://")
 
 
+def test_catalog_has_official_vendor_remote_mcp_connectors():
+    """厂商自己出了官方远程 MCP：目录指向它，不必自己写适配器。"""
+    baidu = catalog_mod.get_entry("baidu-map")
+    assert baidu is not None
+    assert baidu.auth_kind == "api_key"
+    assert baidu.mcp_url == "https://mcp.map.baidu.com/mcp"
+    assert baidu.token_query_param == "ak"
+    assert baidu.token_credential == "ak"
+    assert baidu.quick_auth_url.startswith("https://lbs.baidu.com/")
+
+    feishu = catalog_mod.get_entry("feishu")
+    assert feishu is not None
+    assert feishu.auth_kind == "oauth2"
+    assert feishu.mcp_url == "https://mcp.feishu.cn/mcp"
+    assert feishu.token_auth_style == "none"
+    assert feishu.oauth_discovery is True
+    assert feishu.oauth_issuer == "https://accounts.feishu.cn/mcp"
+    assert feishu.oauth_resource == "https://mcp.feishu.cn/mcp"
+    assert "mcp-tool:docs:search-doc" in feishu.default_scopes.split()
+
+
+def test_catalog_dingtalk_endpoint_is_a_template_with_host_allowlist():
+    """钉钉端点按「企业 + 服务」签发 → 目录放模板；主机必须固定且在白名单里。"""
+    dingtalk = catalog_mod.get_entry("dingtalk")
+    assert dingtalk is not None
+    assert dingtalk.mcp_url == ""
+    assert dingtalk.mcp_url_template == "https://mcp-gw.dingtalk.com/server/{service}"
+    assert dingtalk.allowed_hosts == ("mcp-gw.dingtalk.com",)
+    assert dingtalk.token_query_param == "key"
+    assert dingtalk.token_credential == "key"
+    assert {field.key for field in dingtalk.credential_fields} == {"service", "key"}
+
+
+def test_feishu_oauth_metadata_is_discoverable():
+    """飞书走 RFC 9728：protected-resource 元数据把授权服务器指到 accounts.feishu.cn。"""
+    entry = catalog_mod.get_entry("feishu")
+    assert entry is not None
+    protected = {
+        "resource": "https://mcp.feishu.cn/mcp",
+        "authorization_servers": ["https://accounts.feishu.cn/mcp"],
+    }
+    server = {
+        "issuer": "https://accounts.feishu.cn/mcp",
+        "authorization_endpoint": "https://accounts.feishu.cn/oauth/v2/mcp/authorize",
+        "token_endpoint": "https://accounts.feishu.cn/oauth/v3/token",
+        "registration_endpoint": "https://open.feishu.cn/open-apis/app/v1/dcr",
+        "response_types_supported": ["code"],
+        "grant_types_supported": ["authorization_code", "refresh_token"],
+        "token_endpoint_auth_methods_supported": ["none"],
+        "code_challenge_methods_supported": ["S256"],
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/.well-known/oauth-protected-resource/mcp":
+            return httpx.Response(200, json=protected)
+        if request.url.path == "/.well-known/oauth-authorization-server/mcp":
+            return httpx.Response(200, json=server)
+        return httpx.Response(404)
+
+    oauth.set_oauth_transport(httpx.MockTransport(handler))
+    try:
+        meta = asyncio.run(oauth.discover_oauth_metadata(entry))
+    finally:
+        oauth.set_oauth_transport(None)
+    assert meta.authorization_endpoint == "https://accounts.feishu.cn/oauth/v2/mcp/authorize"
+    assert meta.token_endpoint == "https://accounts.feishu.cn/oauth/v3/token"
+    assert meta.registration_endpoint == "https://open.feishu.cn/open-apis/app/v1/dcr"
+
+
+def _reject_bad_catalog(tmp_path, monkeypatch, entry: dict) -> None:
+    """写一份只有一条记录的坏目录，断言加载被拒。"""
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"connectors": [entry]}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(settings, "connector_catalog_path", str(bad))
+    catalog_mod.clear_catalog_cache()
+    try:
+        with pytest.raises(AppError):
+            catalog_mod.load_catalog()
+    finally:
+        catalog_mod.clear_catalog_cache()
+
+
+def test_catalog_rejects_template_without_host_allowlist(tmp_path, monkeypatch):
+    """没有主机白名单 = 允许把 MCP 请求打到任意地址，必须拒。"""
+    _reject_bad_catalog(
+        tmp_path,
+        monkeypatch,
+        {
+            "kind": "x-tpl",
+            "name_zh": "X",
+            "name_en": "X",
+            "auth_kind": "api_key",
+            "token_query_param": "key",
+            "mcp_url_template": "https://example.com/server/{service}",
+            "credential_fields": [{"key": "service", "label_zh": "s", "label_en": "s"}],
+        },
+    )
+
+
+def test_catalog_rejects_template_with_placeholder_host(tmp_path, monkeypatch):
+    """主机名不能是占位符——那样白名单就绕过去了。"""
+    _reject_bad_catalog(
+        tmp_path,
+        monkeypatch,
+        {
+            "kind": "x-tpl2",
+            "name_zh": "X",
+            "name_en": "X",
+            "auth_kind": "api_key",
+            "token_query_param": "key",
+            "mcp_url_template": "https://{host}/server/{service}",
+            "allowed_hosts": ["example.com"],
+            "credential_fields": [{"key": "service", "label_zh": "s", "label_en": "s"}],
+        },
+    )
+
+
+def test_catalog_rejects_template_with_unknown_placeholder(tmp_path, monkeypatch):
+    """占位符必须对应目录声明的凭证字段，否则运行时拼不出来。"""
+    _reject_bad_catalog(
+        tmp_path,
+        monkeypatch,
+        {
+            "kind": "x-tpl3",
+            "name_zh": "X",
+            "name_en": "X",
+            "auth_kind": "api_key",
+            "token_query_param": "key",
+            "mcp_url_template": "https://example.com/server/{missing}",
+            "allowed_hosts": ["example.com"],
+            "credential_fields": [{"key": "service", "label_zh": "s", "label_en": "s"}],
+        },
+    )
+
+
+def test_catalog_rejects_entry_without_any_endpoint(tmp_path, monkeypatch):
+    _reject_bad_catalog(
+        tmp_path,
+        monkeypatch,
+        {
+            "kind": "x-none",
+            "name_zh": "X",
+            "name_en": "X",
+            "auth_kind": "none",
+        },
+    )
+
+
 def test_catalog_rejects_unknown_token_auth_style(tmp_path, monkeypatch):
     bad = tmp_path / "bad-style.json"
     bad.write_text(
@@ -213,6 +362,47 @@ def test_build_spec_adds_query_params_from_other_credentials():
     assert spec.headers["Authorization"] == "Bearer ltok"
     assert "company_from=co_1" in spec.url
     assert "preset=meta" in spec.url
+
+
+def test_build_spec_puts_baidu_map_ak_in_query():
+    entry = catalog_mod.get_entry("baidu-map")
+    assert entry is not None
+    spec = instances_mod.build_spec(_instance("baidu-map", {"ak": "BAIDUKEY"}), entry)
+    assert spec.url == "https://mcp.map.baidu.com/mcp?ak=BAIDUKEY"
+    assert spec.headers == {}
+
+
+def test_build_spec_renders_dingtalk_template_endpoint():
+    entry = catalog_mod.get_entry("dingtalk")
+    assert entry is not None
+    spec = instances_mod.build_spec(_instance("dingtalk", {"service": "dingtalk-docs", "key": "DK"}), entry)
+    assert spec.url == "https://mcp-gw.dingtalk.com/server/dingtalk-docs?key=DK"
+
+
+def test_build_spec_rejects_dingtalk_without_service():
+    entry = catalog_mod.get_entry("dingtalk")
+    assert entry is not None
+    with pytest.raises(AppError) as exc:
+        instances_mod.build_spec(_instance("dingtalk", {"key": "DK"}), entry)
+    assert exc.value.status_code == 422
+
+
+def test_build_spec_rejects_dingtalk_path_traversal():
+    entry = catalog_mod.get_entry("dingtalk")
+    assert entry is not None
+    with pytest.raises(AppError) as exc:
+        instances_mod.build_spec(_instance("dingtalk", {"service": "../../secret", "key": "DK"}), entry)
+    assert exc.value.status_code == 422
+
+
+def test_build_spec_rejects_endpoint_host_outside_the_allowlist():
+    """白名单是硬边界：目录允许的主机之外一律拒绝。"""
+    entry = catalog_mod.get_entry("dingtalk")
+    assert entry is not None
+    narrowed = dataclasses.replace(entry, allowed_hosts=("mcp.dingtalk.com",))
+    with pytest.raises(AppError) as exc:
+        instances_mod.build_spec(_instance("dingtalk", {"service": "dingtalk-docs", "key": "DK"}), narrowed)
+    assert exc.value.status_code == 422
 
 
 def test_build_spec_rejects_missing_token_for_query_only_connector():

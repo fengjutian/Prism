@@ -487,6 +487,97 @@
       "oauth_discovery": true,
       "oauth_issuer": "https://agent.qcc.com",
       "oauth_resource": "https://agent.qcc.com/mcp/company/stream"
+    },
+    {
+      "kind": "baidu-map",
+      "name_zh": "百度地图",
+      "name_en": "Baidu Maps",
+      "description_zh": "地点检索、路线规划、地理编码与天气查询。走服务端 API Key。",
+      "description_en": "Place search, routing, geocoding and weather via a server-side API key.",
+      "category": "travel",
+      "auth_kind": "api_key",
+      "mcp_url": "https://mcp.map.baidu.com/mcp",
+      "token_query_param": "ak",
+      "token_credential": "ak",
+      "quick_auth_url": "https://lbs.baidu.com/apiconsole/agentplan",
+      "doc_url": "https://lbs.baidu.com/docs/ai?title=mcpserver/quickstart",
+      "icon": "car",
+      "header_name": "",
+      "header_prefix": "",
+      "credential_fields": [
+        {
+          "key": "ak",
+          "label_zh": "API Key（AK）",
+          "label_en": "API Key (AK)",
+          "field_type": "text",
+          "required": true,
+          "placeholder_zh": "百度地图开放平台创建的服务器端 AK",
+          "placeholder_en": "The server-side AK from the Baidu Maps Open Platform"
+        }
+      ]
+    },
+    {
+      "kind": "feishu",
+      "name_zh": "飞书",
+      "name_en": "Feishu",
+      "description_zh": "飞书云文档、多维表格、日程与群聊消息。走 OAuth 授权。",
+      "description_en": "Feishu Docs, Base, Calendar and group messaging via OAuth.",
+      "category": "communication",
+      "auth_kind": "oauth2",
+      "mcp_url": "https://mcp.feishu.cn/mcp",
+      "doc_url": "https://open.feishu.cn/document/mcp_open_tools/end-user-use-remote-mcp-server",
+      "quick_auth_url": "",
+      "icon": "message-square",
+      "header_name": "Authorization",
+      "header_prefix": "Bearer ",
+      "credential_fields": [],
+      "authorize_url": "https://accounts.feishu.cn/oauth/v2/mcp/authorize",
+      "token_url": "https://accounts.feishu.cn/oauth/v3/token",
+      "token_auth_style": "none",
+      "default_scopes": "mcp-tool:common:get-user mcp-tool:common:search-user mcp-tool:common:fetch-file-v2 mcp-tool:docs:search-doc mcp-tool:docs:create-doc mcp-tool:docs:fetch-doc mcp-tool:docs:update-doc mcp-tool:docs:get-comments mcp-tool:docs:add-comments mcp-tool:docs:list-docs-v2 mcp-tool:im:search-groups mcp-tool:im:get-group-members mcp-tool:im:get-messages mcp-tool:im:get-thread-messages mcp-tool:im:search-messages mcp-tool:im:get-read-status offline_access",
+      "oauth_discovery": true,
+      "oauth_issuer": "https://accounts.feishu.cn/mcp",
+      "oauth_resource": "https://mcp.feishu.cn/mcp"
+    },
+    {
+      "kind": "dingtalk",
+      "name_zh": "钉钉",
+      "name_en": "DingTalk",
+      "description_zh": "钉钉文档、AI 表格、日历、待办与通讯录。走 MCP 广场签发的服务端点。",
+      "description_en": "DingTalk Docs, AI Tables, Calendar, To-Do and contacts via a marketplace-issued MCP endpoint.",
+      "category": "communication",
+      "auth_kind": "api_key",
+      "mcp_url_template": "https://mcp-gw.dingtalk.com/server/{service}",
+      "allowed_hosts": [
+        "mcp-gw.dingtalk.com"
+      ],
+      "token_query_param": "key",
+      "token_credential": "key",
+      "quick_auth_url": "https://mcp.dingtalk.com",
+      "doc_url": "https://open.dingtalk.com/document/development/openclaw-invokes-dingtalk-mcp",
+      "icon": "message-square",
+      "header_name": "",
+      "header_prefix": "",
+      "credential_fields": [
+        {
+          "key": "service",
+          "label_zh": "服务标识",
+          "label_en": "Service ID",
+          "field_type": "text",
+          "required": true,
+          "placeholder_zh": "MCP Server 地址里 /server/ 后面的那段，如 dingtalk-docs",
+          "placeholder_en": "The segment after /server/ in the MCP Server URL, e.g. dingtalk-docs"
+        },
+        {
+          "key": "key",
+          "label_zh": "Key",
+          "label_en": "Key",
+          "field_type": "password",
+          "required": true,
+          "placeholder_zh": "MCP Server 地址里 key= 后面的那段",
+          "placeholder_en": "The value after key= in the MCP Server URL"
+        }
+      ]
     }
   ]
 }

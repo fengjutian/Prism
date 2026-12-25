@@ -581,8 +581,19 @@ def test_insight_tools_gateway(client, agent, root):
     book = Workbook()
     book.active.merge_cells("A1:B1")
     book.save(root / "book.xlsx")
-    allow(client, agent, ["data.missing", "file.detect_type", "excel.merged_ranges"])
+    allow(
+        client,
+        agent,
+        ["data.missing", "data.pivot", "data.quantiles", "file.detect_type", "excel.merged_ranges"],
+    )
     assert invoke(client, agent, "data.missing", path="sample.csv")["result"] == {"key": 0, "val": 0}
+    pivot = invoke(client, agent, "data.pivot", path="sample.csv", row="key", column="val")["result"]
+    assert pivot["items"] == [
+        {"row": "x", "column": "1", "count": 1},
+        {"row": "x", "column": "2", "count": 1},
+    ]
+    quantiles = invoke(client, agent, "data.quantiles", path="sample.csv", column="val")["result"]
+    assert quantiles["median"] == 1.5
     assert invoke(client, agent, "file.detect_type", path="image.bin")["result"] == {"type": "png"}
     merged = invoke(client, agent, "excel.merged_ranges", path="book.xlsx")["result"]
     assert merged["items"][0]["range"] == "A1:B1"

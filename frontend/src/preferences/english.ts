@@ -3482,11 +3482,20 @@ export const english = new Map<string, string>([
     "Profile missing values and duplicate keys, and run pivot, join and quantile analysis without changing inputs.",
   ],
   ["API 安全审查", "API security review"],
-  ["离线检查 OpenAPI 认证方案、服务地址和响应矩阵。", "Inspect OpenAPI security schemes, servers and response matrices offline."],
+  [
+    "离线检查 OpenAPI 认证方案、服务地址和响应矩阵。",
+    "Inspect OpenAPI security schemes, servers and response matrices offline.",
+  ],
   ["PDF 结构检查", "PDF structure checks"],
-  ["只读检查链接、字体、页面尺寸和疑似空白页。", "Inspect links, fonts, page sizes and likely blank pages without changing the file."],
+  [
+    "只读检查链接、字体、页面尺寸和疑似空白页。",
+    "Inspect links, fonts, page sizes and likely blank pages without changing the file.",
+  ],
   ["Word 结构检查", "Word structure checks"],
-  ["只读提取修订、占位符、脚注和书签。", "Extract revisions, placeholders, footnotes and bookmarks without changing the file."],
+  [
+    "只读提取修订、占位符、脚注和书签。",
+    "Extract revisions, placeholders, footnotes and bookmarks without changing the file.",
+  ],
   ["Excel 结构检查", "Excel structure checks"],
   [
     "只读检查命名范围、合并单元格、公式错误和外部引用。",
