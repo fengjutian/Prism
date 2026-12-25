@@ -9,7 +9,7 @@ from app.db.session import SessionLocal
 from app.models.entities import KnowledgeChunkTerm, KnowledgeChunkVectorBucket, ToolDefinition
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.knowledge_base import knowledge
-from app.services.knowledge_base.chunking import chunk_text
+from app.services.knowledge_base.chunking import chunk_document, chunk_text
 from app.services.knowledge_base.embeddings import LocalHashEmbedding, cosine
 from app.services.knowledge_base.knowledge import KNOWLEDGE_TOOL_NAME, ensure_knowledge_tool
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
@@ -55,6 +55,22 @@ def test_chunk_text_keeps_short_text_whole():
 
 def test_chunk_text_empty():
     assert chunk_text("   ") == []
+
+
+def test_chunk_document_groups_by_heading_and_list_item():
+    groups = chunk_document("# 步骤\n1. 打开设置\n2. 保存配置\n", size=120, overlap=0)
+    assert [group.reason for group in groups] == ["item", "item"]
+    assert groups[0].section == "步骤"
+    assert "打开设置" in groups[0].text
+    assert "保存配置" not in groups[0].text
+    assert "保存配置" in groups[1].text
+
+
+def test_parent_text_deduplicates_chunk_overlap():
+    groups = chunk_document("第一段内容。\n\n第二段内容。\n\n第三段内容。", size=10, overlap=4)
+    assert len(groups) == 1
+    assert len(groups[0].chunks) > 1
+    assert groups[0].text.count("内容") == 3
 
 
 def test_embeddings_are_deterministic_and_normalised():
@@ -113,6 +129,25 @@ def test_search_returns_relevant_chunk_first(client):
     body = response.json()
     assert body["count"] >= 1
     assert "预算" in body["hits"][0]["text"]
+
+
+def test_search_returns_parent_passage_and_matched_child(client):
+    base = _create_base(client, chunk_size=120, chunk_overlap=0)
+    content = "# 预算\n第一段关于差旅报销。" + "甲" * 100 + "\n\n第二段关于采购审批。" + "乙" * 100
+    document = _add_doc(client, base["id"], content=content)
+    assert document["chunk_count"] > 2
+
+    hits = client.post(
+        f"/api/v1/knowledge-bases/{base['id']}/search",
+        json={"query": "采购审批"},
+    ).json()["hits"]
+    assert hits
+    hit = hits[0]
+    assert hit["parent_seq"] == 0
+    assert hit["parent_reason"] == "section"
+    assert "差旅报销" in hit["text"]
+    assert "采购审批" in hit["matched_text"]
+    assert hit["matched_text"] != hit["text"]
 
 
 def test_vector_index_recalls_without_keywords_beyond_scan_limit(client, monkeypatch):
@@ -289,7 +324,8 @@ def test_chunk_preview_and_correction_reembed_only_the_changed_chunk(client, mon
     assert client.get(path + "/chunks").json()["items"] == [corrected, *original_items[1:]]
     assert client.get(f"{path}/passages/0", params={"chunk_id": first["id"]}).status_code == 404
     hits = client.post(root + "/search", json={"query": "audit protocol"}).json()["hits"]
-    assert hits[0]["text"] == corrected_text
+    assert hits[0]["matched_text"] == corrected_text
+    assert corrected_text in hits[0]["text"]
 
 
 def test_knowledge_counts_and_passage_context(client, tenant_key):
