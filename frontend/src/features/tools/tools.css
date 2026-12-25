@@ -177,6 +177,56 @@
   margin-bottom: 0;
 }
 
+.access-panel {
+  display: grid;
+  grid-template-columns: 182px minmax(0, 1fr);
+  gap: 18px;
+}
+.tool-center-nav {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  gap: 4px;
+  max-height: max(320px, calc(100dvh - 220px));
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+}
+.tool-center-nav > b {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 8px;
+}
+.tool-center-nav > .ui-btn {
+  flex: none;
+  justify-content: space-between;
+  min-height: 30px;
+}
+.tool-center-nav [aria-pressed="false"] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.tool-center-main { min-width: 0; }
+.tool-center-preview {
+  max-height: 64px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (max-width: 960px) {
+  .access-panel { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .tool-center-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    align-items: center;
+    border: 0;
+    padding-bottom: 6px;
+    white-space: nowrap;
+  }
+}
 .access-panel .access-agent {
   width: 220px;
   max-width: 100%;

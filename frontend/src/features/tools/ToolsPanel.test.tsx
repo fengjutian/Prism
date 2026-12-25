@@ -188,6 +188,33 @@ afterEach(() => {
 });
 
 describe("工具授权", () => {
+  it("默认打开工具中心，分类内只预选可用的只读工具", async () => {
+    const rows = ["video.info", "image.info", "image.crop", "word.read", "image.unknown"].map((name) => ({
+      name,
+      description: "demo",
+      execution_type: "builtin",
+      enabled: true,
+      allowed: false,
+      reason: "policy",
+      read_only: name === "image.unknown" ? undefined : name !== "image.crop",
+      missing_dependencies: name === "video.info" ? ["ffprobe"] : [],
+      requires_approval: name === "image.crop",
+    }));
+    mocks.agentTools.mockResolvedValueOnce({items: rows as never[], total: rows.length});
+    await render();
+    expect(document.querySelector("#tab-policy")?.textContent).toContain("工具中心");
+    clickByText("图片与音视频");
+    const main = document.querySelector(".tool-center-main");
+    expect(main?.textContent).not.toContain("word.read");
+    expect(main?.textContent).toContain("ffprobe");
+    expect(main?.textContent).toContain("需审批");
+    clickByText("预选只读项");
+    expect(document.querySelector(".tool-center-preview")?.textContent).toBe("将允许：image.info");
+    expect(mocks.changeToolAccess).not.toHaveBeenCalled();
+    clickByText("文档与表格");
+    expect(document.querySelector(".tool-center-preview")).toBeNull();
+    expect(main?.textContent).toContain("word.read");
+  });
   it.each([
     ["Python 开发", "shell.python.test"],
     ["Rust 开发", "shell.rust.test"],

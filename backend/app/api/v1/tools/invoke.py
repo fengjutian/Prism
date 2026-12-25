@@ -7,6 +7,7 @@ HTTP 请求翻译成一次调用，并把产物索引一起返回。
 
 from __future__ import annotations
 
+import shutil
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends
@@ -36,9 +37,46 @@ from app.services.governance.policy import PolicyEngine
 from app.services.tooling.builtin import scoped
 from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.core.offload import ARTIFACT_TOOL_NAMES
+from app.services.tooling.office import local_catalog, secure_archive
 from app.services.tooling.workspace.shell import shell_config
 
 router = APIRouter()
+
+
+class ToolCenterItem(AgentToolRead):
+    read_only: bool
+    requires_approval: bool
+    missing_dependencies: list[str]
+
+
+def _dependencies(tools):
+    """Probe only host programs used by the corresponding registered builtins, once per page."""
+    missing = {}
+    checked = {}
+    for tool in tools:
+        if tool.execution_type != "builtin":
+            continue
+        name = tool.name
+        programs = ()
+        if name in local_catalog.ARCHIVES:
+            if "7-Zip" not in checked:
+                try:
+                    secure_archive.binary()
+                    checked["7-Zip"] = True
+                except AppError:
+                    checked["7-Zip"] = False
+            programs = ("7-Zip",)
+        elif name.startswith("video.") and name in local_catalog.TOOLS:
+            programs = ("ffprobe",) if name == "video.info" else ("ffprobe", "ffmpeg")
+        elif name.startswith("shell.go."):
+            programs = ("go",)
+        elif name.startswith("shell.rust."):
+            programs = ("cargo",)
+        for executable in programs:
+            if executable not in checked:
+                checked[executable] = bool(shutil.which(executable))
+        missing[name] = [exe for exe in programs if not checked[exe]]
+    return missing
 
 
 @router.get("/agents/{agent_id}/replication-preflight")
@@ -107,7 +145,7 @@ def replication_preflight(
 
 @router.get(
     "/agents/{agent_id}/tools",
-    response_model=Page[AgentToolRead],
+    response_model=Page[ToolCenterItem],
     responses=CONFLICT_ERRORS,
 )
 def list_agent_tools(
@@ -125,10 +163,17 @@ def list_agent_tools(
 
     engine = PolicyEngine(db)
     items = []
+    missing = _dependencies(tools)
     for tool in tools:
+        metadata = {
+            "read_only": tool.read_only,
+            "requires_approval": bool(tool.requires_approval or tool.approval_flow_id),
+            "missing_dependencies": missing.get(tool.name, []),
+        }
         if not tool.enabled:
             items.append(
-                AgentToolRead(
+                ToolCenterItem(
+                    **metadata,
                     name=tool.name,
                     description=tool.description,
                     execution_type=tool.execution_type,
@@ -139,6 +184,8 @@ def list_agent_tools(
             )
             continue
         decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
+        if decision.approval_flow_id:
+            metadata["requires_approval"] = True
         config = shell_config(db, agent_id) if tool.name == "shell.exec" else {}
         description = tool.description
         if tool.execution_type == "builtin" and tool.name in scoped.TOOLS:
@@ -146,7 +193,8 @@ def list_agent_tools(
             if choices:
                 description += " · " + ", ".join(choices)
         items.append(
-            AgentToolRead(
+            ToolCenterItem(
+                **metadata,
                 name=tool.name,
                 description=description,
                 execution_type=tool.execution_type,
@@ -158,8 +206,8 @@ def list_agent_tools(
                 shell_runtime=config.get("runtime"),
             )
         )
-    return Page[AgentToolRead](
-        items=as_read(AgentToolRead, items), total=total, limit=page.limit, offset=page.offset
+    return Page[ToolCenterItem](
+        items=as_read(ToolCenterItem, items), total=total, limit=page.limit, offset=page.offset
     )
 
 

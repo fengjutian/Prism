@@ -102,7 +102,7 @@ export function ToolsPanel({
   const [agentTools, setAgentTools] = useState<AgentTool[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState(target.has("tool") ? "policy" : "registered");
+  const [activeTab, setActiveTab] = useState(target.has("tool") || agentId ? "policy" : "registered");
   const [failed, setFailed] = useState({plugins: false, hooks: false, mcp: false});
   const {
     configOpen,
@@ -824,7 +824,7 @@ export function ToolsPanel({
           {
             key: "policy",
             icon: <ShieldCheck className="workspace-tab-icon" aria-hidden="true" />,
-            label: t("策略与审计"),
+            label: t("工具中心"),
             children: (
               <div className="workspace-tabs-pane">
                 <Tabs

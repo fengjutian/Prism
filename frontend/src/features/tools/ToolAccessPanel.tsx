@@ -239,6 +239,28 @@ function group(tool: AgentTool) {
   return tool.name.includes(".") ? tool.name.split(".")[0] : "";
 }
 
+function categoryOf(row: AgentTool) {
+  if (row.execution_type === "plugin" || row.execution_type === "mcp") return "extensions";
+  if (row.name === "workspace.export_zip") return "archives";
+  if (
+    row.name.startsWith("workspace.preview.") ||
+    row.name.startsWith("workspace.check_") ||
+    row.name.startsWith("workspace.compare_")
+  )
+    return "web";
+  const prefix = row.name.split(/[._]/)[0];
+  if (["local", "workspace", "artifact", "file", "send"].includes(prefix)) return "files";
+  if (["pdf", "word", "excel", "ppt", "office"].includes(prefix)) return "office";
+  if (["zip", "tar", "rar", "archive7z", "gzip"].includes(prefix)) return "archives";
+  if (["media", "video", "audio", "image", "voice"].includes(prefix)) return "media";
+  if (["browser", "web", "http"].includes(prefix)) return "web";
+  if (["code", "shell", "git"].includes(prefix)) return "dev";
+  if (["data", "database", "csv", "json", "base64", "chart"].includes(prefix)) return "data";
+  if (["agent", "run", "cronjob", "spawn", "task", "write", "ask"].includes(prefix)) return "agents";
+  if (["knowledge", "memory", "kb"].includes(prefix)) return "knowledge";
+  return "other";
+}
+
 export function ToolAccessPanel({
   agents,
   agentId,
@@ -264,6 +286,22 @@ export function ToolAccessPanel({
   const [query, search] = useState(initialQuery);
   const [filter, select] = useState("all");
   const [family, choose] = useState("*");
+  const [category, browse] = useState("all");
+  const [mode, setMode] = useState("all");
+  const categories = {
+    all: t("全部分类"),
+    files: t("文件与目录"),
+    office: t("文档与表格"),
+    archives: t("压缩与解压"),
+    media: t("图片与音视频"),
+    web: t("网页与浏览器"),
+    dev: t("软件开发"),
+    data: t("数据与数据库"),
+    agents: t("智能体与任务"),
+    knowledge: t("知识与记忆"),
+    extensions: t("外部扩展"),
+    other: t("通用与其他"),
+  };
   const [kit, setKit] = useState<keyof typeof kitTools>();
   const fileWarning = t("读取授权目录内的文件，编辑结果保存为新产物，不覆盖原文件。");
   const executionWarning = t("项目脚本可访问目录外文件和网络，每次执行仍需审批。");
@@ -293,29 +331,45 @@ export function ToolAccessPanel({
   const [selected, check] = useState<string[]>([]);
   const [issues, report] = useState<string[]>([]);
   const keyword = query.trim().toLowerCase();
-  const scope = kit
+  const catalog = kit
     ? tools.filter((row) => row.execution_type === "builtin" && kitTools[kit].includes(row.name))
-    : tools;
-  const groups = Array.from(new Set(scope.map(group))).sort();
+    : tools.filter((row) => category === "all" || categoryOf(row) === category);
+  const groups = Array.from(new Set(catalog.map(group))).sort();
+  const missing = (row: AgentTool) => !!row.missing_dependencies?.length;
+  const scope = catalog.filter(
+    (row) =>
+      (family === "*" || family === group(row)) &&
+      (mode === "all" ||
+        (mode === "read" && row.read_only === true) ||
+        (mode === "write" && row.read_only === false) ||
+        (mode === "approval" && row.requires_approval) ||
+        (mode === "missing" && missing(row))) &&
+      [
+        row.name,
+        row.description,
+        row.execution_type,
+        row.reason,
+        categories[categoryOf(row)],
+        ...(row.missing_dependencies ?? []),
+      ].some((value) => value?.toLowerCase().includes(keyword)),
+  );
   const counts = scope.reduce<Record<string, number>>((acc, row) => {
     const key = status(row);
     acc[key] = (acc[key] ?? 0) + 1;
     return acc;
   }, {});
-  const visible = scope.filter(
-    (row) =>
-      (filter === "all" || filter === status(row)) &&
-      (family === "*" || family === group(row)) &&
-      [row.name, row.description, row.execution_type, row.reason].some((value) =>
-        value?.toLowerCase().includes(keyword),
-      ),
-  );
+  const visible = scope.filter((row) => filter === "all" || filter === status(row));
+  const pending = visible.filter((row) => status(row) === "deny" && !missing(row));
+  const readPending = pending.filter((row) => row.read_only === true);
   const editable = (row: AgentTool) => row.enabled && !row.policy_blocked;
   const selectedRows = visible.filter((row) => selected.includes(row.name) && editable(row));
   const allow = selectedRows.filter((row) => !row.allowed);
   const deny = selectedRows.filter((row) => row.allowed);
   function clear() {
     setKit(undefined);
+    browse("all");
+    setMode("all");
+    report([]);
     check([]);
     choose("*");
     search("");
@@ -360,7 +414,11 @@ export function ToolAccessPanel({
       key: "name",
       render: (_, row) => (
         <div className="access-name">
-          <b>{row.name}</b>
+          <div>
+            <b>{row.name}</b>{" "}
+            {row.read_only !== undefined && <Tag>{row.read_only ? t("只读工具") : t("写入或执行")}</Tag>}
+            {row.requires_approval && <Tag color="warning">{t("需审批")}</Tag>}
+          </div>
           <Tooltip title={row.description}>
             <span className="muted">{row.description}</span>
           </Tooltip>
@@ -388,6 +446,13 @@ export function ToolAccessPanel({
       render: (_, row) => (
         <div className="access-reason">
           {issues.includes(row.name) && <Tag color="warning">{t("未生效")}</Tag>}
+          {missing(row) && (
+            <div>
+              <Tag color="warning">
+                {t("缺少 {0}，安装后刷新检查。", row.missing_dependencies?.join(", ") ?? "")}
+              </Tag>
+            </div>
+          )}
           {row.reason}
         </div>
       ),
@@ -415,70 +480,36 @@ export function ToolAccessPanel({
   ];
   return (
     <section className="access-panel">
-      <div className="policy-toolbar">
-        <AutoComplete
-          id="agent-select"
-          aria-label={t("选择智能体")}
-          placeholder={t("搜索智能体")}
-          value={agentQuery ?? activeName}
-          disabled={busy}
-          className="access-agent"
-          onFocus={(event) => event.currentTarget.select()}
-          onBlur={() => setAgentQuery(undefined)}
-          onChange={setAgentQuery}
-          onSelect={(value) => {
-            const target = options.find((option) => option.value === value);
-            setAgentQuery(undefined);
-            if (target) onAgent(target.id);
-          }}
-          options={options.filter(
-            (option) =>
-              !agentSearch ||
-              option.value.toLowerCase().includes(agentSearch) ||
-              option.id.toLowerCase().includes(agentSearch),
-          )}
-        />
-        <div className="access-search">
-          <Input
-            allowClear
-            prefix={<Search size={15} />}
-            value={query}
-            aria-label={t("搜索工具")}
-            placeholder={t("搜索工具名称、描述或类型")}
-            onChange={(e) => {
-              search(e.target.value);
-              check([]);
-            }}
-          />
-        </div>
-        <Select
-          aria-label={t("工具分组")}
-          value={family || "__other"}
-          style={{width: 164}}
-          options={[
-            {value: "*", label: t("全部分组")},
-            ...groups.map((value) => ({value: value || "__other", label: value || t("其他")})),
-          ]}
-          onChange={(value) => {
-            choose(value === "__other" ? "" : value);
-            check([]);
-          }}
-        />
-        <Button
-          icon={<RefreshCw size={15} />}
-          aria-label={t("刷新")}
-          disabled={busy}
-          onClick={() => {
-            check([]);
-            report([]);
-            void reload(agentId);
-          }}
-        />
-      </div>
-      <div className="access-actions">
-        <Inline size={6} wrap>
-          <b>{t("工具包")}</b>
-          {(Object.keys(kits) as (keyof typeof kits)[]).map((key) => (
+      <aside className="tool-center-nav">
+        <b>{t("业务分类")}</b>
+        {Object.entries(categories).map(([key, label]) => {
+          const count = key === "all" ? tools.length : tools.filter((row) => categoryOf(row) === key).length;
+          if (!count && key !== "all") return null;
+          const active = !kit && category === key;
+          return (
+            <Button
+              key={key}
+              size="small"
+              type={active ? "primary" : "default"}
+              disabled={busy}
+              aria-pressed={active}
+              onClick={() => {
+                clear();
+                browse(key);
+              }}
+            >
+              {label}
+              <span>{count}</span>
+            </Button>
+          );
+        })}
+        <b>{t("工具包")}</b>
+        {(Object.keys(kits) as (keyof typeof kits)[]).map((key) => {
+          const count = tools.filter(
+            (row) => row.execution_type === "builtin" && kitTools[key].includes(row.name),
+          ).length;
+          if (!count && kit !== key) return null;
+          return (
             <Button
               key={key}
               size="small"
@@ -487,117 +518,229 @@ export function ToolAccessPanel({
               type={kit === key ? "primary" : "default"}
               onClick={() => {
                 clear();
-                report([]);
                 if (kit !== key) setKit(key);
               }}
             >
               {kits[key][0]}
+              <span>{count}</span>
             </Button>
-          ))}
-        </Inline>
-        {kit && writable && (
-          <Button
-            size="small"
-            disabled={busy || !visible.some((row) => status(row) === "deny")}
-            onClick={() => {
-              check(visible.filter((row) => status(row) === "deny").map((row) => row.name));
+          );
+        })}
+      </aside>
+      <div className="tool-center-main">
+        <div className="policy-toolbar">
+          <AutoComplete
+            id="agent-select"
+            aria-label={t("选择智能体")}
+            placeholder={t("搜索智能体")}
+            value={agentQuery ?? activeName}
+            disabled={busy}
+            className="access-agent"
+            onFocus={(event) => event.currentTarget.select()}
+            onBlur={() => setAgentQuery(undefined)}
+            onChange={setAgentQuery}
+            onSelect={(value) => {
+              const target = options.find((option) => option.value === value);
+              setAgentQuery(undefined);
+              if (target) onAgent(target.id);
             }}
-          >
-            {t("仅选择待授权项")}
-          </Button>
-        )}
-      </div>
-      {kit && (
-        <div role="status" className="access-reason">
-          <b>{kits[kit][1]}</b>{" "}
-          {t(
-            "待授权 {0} 项，已放行 {1} 项，受限或停用 {2} 项，未注册 {3} 项",
-            counts.deny ?? 0,
-            counts.allow ?? 0,
-            (counts.blocked ?? 0) + (counts.off ?? 0),
-            kitTools[kit].length - scope.length,
-          )}
-          {allow.length > 0 && <div>{t("将允许：{0}", allow.map((row) => row.name).join(", "))}</div>}
-        </div>
-      )}
-      <div className="access-actions">
-        <Inline size={6} wrap>
-          {[
-            ["all", t("全部工具")],
-            ["allow", t("已放行")],
-            ["deny", t("未放行")],
-            ["blocked", t("受限制")],
-            ["off", t("已停用")],
-          ].map(([value, label]) => (
-            <Button
-              key={value}
-              size="small"
-              type={filter === value ? "primary" : "default"}
-              aria-pressed={filter === value}
-              onClick={() => {
-                select(value);
+            options={options.filter(
+              (option) =>
+                !agentSearch ||
+                option.value.toLowerCase().includes(agentSearch) ||
+                option.id.toLowerCase().includes(agentSearch),
+            )}
+          />
+          <div className="access-search">
+            <Input
+              allowClear
+              prefix={<Search size={15} />}
+              value={query}
+              aria-label={t("搜索工具")}
+              placeholder={t("搜索工具名称、描述或类型")}
+              onChange={(e) => {
+                search(e.target.value);
                 check([]);
               }}
-            >
-              {label} {value === "all" ? scope.length : (counts[value] ?? 0)}
-            </Button>
-          ))}
-        </Inline>
-        {selectedRows.length > 0 && writable ? (
-          <Inline wrap size={6}>
-            <span>{t("已选 {0} 项", selectedRows.length)}</span>
-            <Button size="small" disabled={busy || !allow.length} onClick={() => void apply(allow, "allow")}>
-              {t("批量允许")} ({allow.length})
-            </Button>
-            <Button
-              size="small"
-              danger
-              disabled={busy || !deny.length}
-              onClick={() => void apply(deny, "deny")}
-            >
-              {t("批量拒绝")} ({deny.length})
-            </Button>
-            <Button size="small" disabled={busy} onClick={() => check([])}>
-              {t("取消选择")}
-            </Button>
-          </Inline>
-        ) : (
+            />
+          </div>
+          <Select
+            aria-label={t("工具分组")}
+            value={family || "__other"}
+            style={{width: 164}}
+            options={[
+              {value: "*", label: t("全部分组")},
+              ...groups.map((value) => ({value: value || "__other", label: value || t("其他")})),
+            ]}
+            onChange={(value) => {
+              choose(value === "__other" ? "" : value);
+              check([]);
+            }}
+          />
+          <Select
+            aria-label={t("操作筛选")}
+            style={{width: 145}}
+            value={mode}
+            options={[
+              {value: "all", label: t("全部操作")},
+              {value: "read", label: t("只读工具")},
+              {value: "write", label: t("写入或执行")},
+              {value: "approval", label: t("需审批")},
+              {value: "missing", label: t("缺少组件")},
+            ]}
+            onChange={(value) => {
+              setMode(value);
+              check([]);
+              select("all");
+            }}
+          />
+          <Button
+            icon={<RefreshCw size={15} />}
+            aria-label={t("刷新")}
+            disabled={busy}
+            onClick={() => {
+              check([]);
+              report([]);
+              void reload(agentId);
+            }}
+          />
+        </div>
+        <div className="access-actions">
           <Inline size={6} wrap>
-            {(kit || query || family !== "*" || filter !== "all") && (
-              <Button size="small" onClick={clear}>
-                {t("清除筛选")}
-              </Button>
+            <b>{kit ? kits[kit][0] : categories[category as keyof typeof categories]}</b>
+            {t("匹配 {0} 项", visible.length)}
+            {visible.some((row) => missing(row) && status(row) === "deny") && (
+              <span className="muted">{t("已跳过缺少组件的待授权工具。")}</span>
             )}
-            {!kit && writable && visible.some(editable) && (
+          </Inline>
+          {writable && (
+            <Inline size={6} wrap>
               <Button
                 size="small"
-                disabled={busy}
-                onClick={() => check(visible.filter(editable).map((row) => row.name))}
+                disabled={busy || !readPending.length}
+                onClick={() => check(readPending.map((row) => row.name))}
               >
-                {t("选择可修改的 {0} 项", visible.filter(editable).length)}
+                {t("预选只读项")}
               </Button>
+              <Button
+                size="small"
+                disabled={busy || !pending.length}
+                onClick={() => {
+                  check(pending.map((row) => row.name));
+                }}
+              >
+                {t("仅选择待授权项")}
+              </Button>
+            </Inline>
+          )}
+        </div>
+        {kit && (
+          <div role="status" className="access-reason">
+            <b>{kits[kit][1]}</b>{" "}
+            {t(
+              "待授权 {0} 项，已放行 {1} 项，受限或停用 {2} 项，未注册 {3} 项",
+              counts.deny ?? 0,
+              counts.allow ?? 0,
+              (counts.blocked ?? 0) + (counts.off ?? 0),
+              kitTools[kit].length - catalog.length,
             )}
-          </Inline>
+          </div>
         )}
+        {allow.length > 0 && (
+          <div className="tool-center-preview">
+            {t("将允许：{0}", allow.map((row) => row.name).join(", "))}
+          </div>
+        )}
+        <div className="access-actions">
+          <Inline size={6} wrap>
+            {[
+              ["all", t("全部工具")],
+              ["allow", t("已放行")],
+              ["deny", t("未放行")],
+              ["blocked", t("受限制")],
+              ["off", t("已停用")],
+            ].map(([value, label]) => (
+              <Button
+                key={value}
+                size="small"
+                type={filter === value ? "primary" : "default"}
+                aria-pressed={filter === value}
+                onClick={() => {
+                  select(value);
+                  check([]);
+                }}
+              >
+                {label} {value === "all" ? scope.length : (counts[value] ?? 0)}
+              </Button>
+            ))}
+          </Inline>
+          {selectedRows.length > 0 && writable ? (
+            <Inline wrap size={6}>
+              <span>{t("已选 {0} 项", selectedRows.length)}</span>
+              <Button
+                size="small"
+                disabled={busy || !allow.length}
+                onClick={() => void apply(allow, "allow")}
+              >
+                {t("批量允许")} ({allow.length})
+              </Button>
+              <Button
+                size="small"
+                danger
+                disabled={busy || !deny.length}
+                onClick={() => void apply(deny, "deny")}
+              >
+                {t("批量拒绝")} ({deny.length})
+              </Button>
+              <Button size="small" disabled={busy} onClick={() => check([])}>
+                {t("取消选择")}
+              </Button>
+            </Inline>
+          ) : (
+            <Inline size={6} wrap>
+              {(kit ||
+                category !== "all" ||
+                mode !== "all" ||
+                query ||
+                family !== "*" ||
+                filter !== "all") && (
+                <Button size="small" onClick={clear}>
+                  {t("清除筛选")}
+                </Button>
+              )}
+              {!kit && writable && visible.some(editable) && (
+                <Button
+                  size="small"
+                  disabled={busy}
+                  onClick={() => check(visible.filter(editable).map((row) => row.name))}
+                >
+                  {t("选择可修改的 {0} 项", visible.filter(editable).length)}
+                </Button>
+              )}
+            </Inline>
+          )}
+        </div>
+        <Table<AgentTool>
+          rowKey="name"
+          size="small"
+          rowSelection={
+            writable
+              ? {
+                  selectedRowKeys: selected,
+                  onChange: (keys) => check(keys),
+                  getCheckboxProps: (row) => ({disabled: busy || !editable(row)}),
+                }
+              : undefined
+          }
+          columns={columns}
+          dataSource={visible}
+          pagination={false}
+          scroll={{x: 680, y: "max(280px, calc(100dvh - 405px))"}}
+          locale={{
+            emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有匹配的工具")} />,
+          }}
+        />
       </div>
-      <Table<AgentTool>
-        rowKey="name"
-        size="small"
-        rowSelection={
-          writable
-            ? {
-                selectedRowKeys: selected,
-                onChange: (keys) => check(keys),
-                getCheckboxProps: (row) => ({disabled: busy || !editable(row)}),
-              }
-            : undefined
-        }
-        columns={columns}
-        dataSource={visible}
-        pagination={false}
-        scroll={{x: 680, y: "max(280px, calc(100dvh - 405px))"}}
-        locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("没有匹配的工具")} />}}
-      />
     </section>
   );
 }

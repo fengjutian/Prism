@@ -1,6 +1,26 @@
 from app.db.session import SessionLocal
 from app.models.entities import PolicyRule
 from app.services.governance.policy import PolicyEngine
+from app.services.tooling.workspace import project_shell
+
+
+def test_center_metadata(client, agent, monkeypatch):
+    with SessionLocal() as db:
+        project_shell.register(db)
+        db.commit()
+    monkeypatch.setattr("app.api.v1.tools.invoke.shutil.which", lambda name: None)
+    items = []
+    while True:
+        page = client.get(f"/api/v1/agents/{agent['id']}/tools?limit=200&offset={len(items)}").json()
+        items.extend(page["items"])
+        if not page["items"] or len(items) >= page["total"]:
+            break
+    rows = {item["name"]: item for item in items}
+    assert rows["video.info"]["read_only"]
+    assert rows["video.info"]["missing_dependencies"] == ["ffprobe"]
+    assert rows["video.trim"]["missing_dependencies"] == ["ffprobe", "ffmpeg"]
+    assert not rows["video.trim"]["read_only"]
+    assert rows["shell.go.build"]["requires_approval"]
 
 
 def test_panel_rules_are_reversible_and_agent_specific(client, agent, echo_tool):
