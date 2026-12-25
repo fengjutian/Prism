@@ -95,7 +95,6 @@ def test_agent_session_value_is_validated():
         dsl.load({"nodes": [{"id": "a", "kind": "agent", "agent": "x", "prompt": "p", "session": "global"}]})
 
 
-
 def test_error_exposes_the_host_error_contract():
     with pytest.raises(dsl.WorkflowSpecError) as excinfo:
         dsl.load({"nodes": []})

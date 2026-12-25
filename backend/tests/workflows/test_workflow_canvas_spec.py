@@ -27,9 +27,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
-
 import prism_workflow_dsl as dsl
+import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 CANVAS_SPEC_PATH = REPO / "frontend" / "canvas-spec.fixture.json"

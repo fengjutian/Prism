@@ -7,9 +7,8 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import httpx
-import pytest
-
 import prism_workflow_dsl as dsl
+import pytest
 from prism_workflow_dsl import WorkflowSpecError, load
 
 from app.core.config import settings

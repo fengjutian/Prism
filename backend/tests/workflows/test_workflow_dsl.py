@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 import time
 
+import prism_workflow_dsl as dsl
 import pytest
 from sqlalchemy import select
 
@@ -18,8 +19,6 @@ from app.models.entities import Conversation, WorkflowExecution, WorkflowNodeRes
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelReply, StreamDone, ToolCall
 from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
-
-import prism_workflow_dsl as dsl
 from app.workflows import graph, nodes
 
 
@@ -673,8 +672,6 @@ def test_agent_nodes_use_separate_conversations_by_default(client, agent, monkey
     detail = _detail(client, _run(client, workflow["id"])["id"])
     assert detail["status"] == "succeeded"
     assert detail["node_outputs"]["a"]["conversation_id"] != detail["node_outputs"]["b"]["conversation_id"]
-
-
 
 
 def test_loop_node_iterates_over_the_input_list(client):

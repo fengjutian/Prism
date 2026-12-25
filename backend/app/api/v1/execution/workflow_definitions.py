@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import prism_workflow_dsl as dsl
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,8 +25,6 @@ from app.schemas.workflow import (
     WorkflowSpecValidateRequest,
 )
 from app.services.audit.service import AuditService
-import prism_workflow_dsl as dsl
-
 from app.workflows.templates import TEMPLATES
 
 _PAGE_SIZE = 50

@@ -5,9 +5,10 @@ import re
 from collections import Counter
 from graphlib import TopologicalSorter
 
+import prism_workflow_dsl as dsl
+
 from app.services.tooling.developer_catalog import WINDOWS
 from app.services.tooling.workspace.local_directory import read_local_bytes
-import prism_workflow_dsl as dsl
 
 
 def _read(path, grant):

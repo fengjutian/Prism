@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import prism_workflow_dsl as dsl
 from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, object_session
@@ -50,10 +51,8 @@ from app.models.workflow import (
     WorkflowOutboxEvent,
 )
 from app.services.operations.leader_lease import leader_lease
-import prism_workflow_dsl as dsl
-
-from app.workflows import nodes
 from app.workflows import execution as execution_mod
+from app.workflows import nodes
 from app.workflows.execution import (
     KIND_AGENT_RUN,
     STATUS_PENDING,
