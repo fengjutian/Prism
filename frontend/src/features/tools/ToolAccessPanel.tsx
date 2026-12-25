@@ -243,6 +243,11 @@ const kitTools = {
     "site.diff_image",
     "site.regression",
     "site.report",
+    "site.repair_plan",
+    "site.repair_verify",
+    "site.delivery_check",
+    "site.seo_check",
+    "site.accessibility",
     "site.assets",
   ],
   workflowReview: [

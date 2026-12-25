@@ -1,0 +1,39 @@
+{
+  "name": "网站修复复验",
+  "nodes": [
+    {
+      "id": "verify",
+      "kind": "tool",
+      "agent": "{{input.agent}}",
+      "tool": "site.repair_verify",
+      "input": {
+        "reference": "{{input.reference}}",
+        "before": "{{input.before}}",
+        "candidate": "{{input.candidate}}"
+      },
+      "next": "summary"
+    },
+    {
+      "id": "delivery",
+      "kind": "tool",
+      "agent": "{{input.agent}}",
+      "tool": "site.delivery_check",
+      "input": {
+        "path": "{{input.candidate}}"
+      },
+      "next": "summary"
+    },
+    {
+      "id": "summary",
+      "kind": "noop",
+      "input": {
+        "verification": "{{verify.result}}",
+        "delivery": "{{delivery.result}}"
+      }
+    }
+  ],
+  "output": {
+    "verified": "{{verify.result.passed}}",
+    "ready": "{{delivery.result.passed}}"
+  }
+}

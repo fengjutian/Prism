@@ -56,7 +56,20 @@ _METRICS = r"""() => {
    }
    items.push({key:i?key+' ['+i+']':key,rect:[r.x,r.y,r.width,r.height].map(Math.round),style});
  }
- return {items,scroll_width:root.scrollWidth,scroll_height:root.scrollHeight,
+ const meta=name=>document.querySelector('meta[name="'+name+'" i]')?.content.trim();
+ const seo={
+   missing_title:!document.title.trim(),
+   missing_description:!meta('description'),
+   missing_viewport:!meta('viewport'),
+   missing_h1:!Array.from(document.querySelectorAll('h1')).some(e=>e.textContent.trim())
+ };
+ const accessibility={
+   missing_language:!root.lang.trim(),
+   images_without_alt:document.querySelectorAll('img:not([alt]):not([role="presentation"]):not([role="none"])').length,
+   unlabeled_controls:Array.from(document.querySelectorAll('select,textarea,input:not([type=hidden]):not([type=submit]):not([type=reset]):not([type=button]):not([type=image])'))
+     .filter(e=>!e.labels?.length&&!e.getAttribute('aria-label')?.trim()&&!e.getAttribute('aria-labelledby')?.trim()).length
+ };
+ return {items,seo,accessibility,scroll_width:root.scrollWidth,scroll_height:root.scrollHeight,
  overflow:Math.max(0,root.scrollWidth-innerWidth),
  broken_images:Array.from(document.images).filter(e=>!e.naturalWidth).length};
 }"""
@@ -168,10 +181,12 @@ def _tokens(facts):
 def _layout(left, right, limit):
     a, b = ({item["key"]: item for item in f["items"]} for f in (left, right))
     changes = []
+    largest = 0
     for key in sorted(a.keys() & b.keys()):
         delta = [y - x for x, y in zip(a[key]["rect"], b[key]["rect"], strict=True)]
         styles = {k: [v, b[key]["style"][k]] for k, v in a[key]["style"].items() if v != b[key]["style"][k]}
         shift = max(map(abs, delta))
+        largest = max(largest, shift)
         if styles or shift > limit:
             changes.append({"key": key, "delta": delta, "max_shift": shift, "styles": styles})
     changes.sort(key=lambda r: -r["max_shift"])
@@ -181,7 +196,7 @@ def _layout(left, right, limit):
         "matched": len(a.keys() & b.keys()),
         "changes": changes[:10],
         "total_changes": len(changes),
-        "max_shift": changes[0]["max_shift"] if changes else 0,
+        "max_shift": largest,
     }
 
 
@@ -223,6 +238,9 @@ def _pixels(left, right, a):
 
 def _check(browser, sources, viewport, a, op, files):
     right, actual = _capture(browser, sources[-1], viewport)
+    if op in ("accessibility", "seo_check"):
+        checks = actual["seo" if op == "seo_check" else "accessibility"]
+        return {"passed": not any(checks.values()), "checks": checks}
     if op == "snapshot":
         return "png", _png(right)
     if op == "layout":
@@ -236,6 +254,10 @@ def _check(browser, sources, viewport, a, op, files):
         "broken_images": actual["broken_images"],
     }
     result["passed"] = not any((result["overflow"], result["missing"], result["broken_images"]))
+    if op == "delivery_check":
+        result.update(seo=actual["seo"], accessibility=actual["accessibility"])
+        result["passed"] &= not any(actual["seo"].values()) and not any(actual["accessibility"].values())
+        return result
     if op == "responsive":
         return result
     left, baseline = _capture(browser, sources[0], viewport)
@@ -267,8 +289,70 @@ def _check(browser, sources, viewport, a, op, files):
     return result
 
 
+def _repair_plan(report):
+    tasks = []
+    for view in report["views"]:
+        layout = view["layout"]
+        fixes = {
+            k: view[k] for k in ("baseline_incomplete", "missing", "broken_images", "overflow") if view.get(k)
+        }
+        if layout["added"] or layout["removed"]:
+            fixes["structure"] = {key: layout[key] for key in ("added", "removed")}
+        if layout["changes"]:
+            fixes["align"] = [
+                {
+                    "selector": change["key"],
+                    "adjust_xywh": [-v for v in change["delta"]],
+                    "target_styles": {k: pair[0] for k, pair in change["styles"].items()},
+                }
+                for change in layout["changes"]
+            ]
+        if not view["pixels"]["within_budget"]:
+            fixes["inspect_regions"] = view["pixels"]["hotspots"]
+        if fixes:
+            tasks.append({"viewport": view["viewport"], "passed": view["passed"], "fixes": fixes})
+    return {"passed": report["passed"], "tasks": tasks}
+
+
+def _verify(before, after):
+    views = []
+    for old, new in zip(before["views"], after["views"], strict=True):
+
+        def metrics(row):
+            return {
+                "pixels": row["pixels"]["changed_pixels"],
+                "shift": row["layout"]["max_shift"],
+                "overflow": row["overflow"],
+                "broken_images": row["broken_images"],
+                "missing": len(row["missing"]),
+                "failed": int(not row["passed"]),
+            }
+
+        previous, current = metrics(old), metrics(new)
+        views.append(
+            {
+                "viewport": new["viewport"],
+                "before": previous,
+                "after": current,
+                "improved": [k for k in previous if current[k] < previous[k]],
+                "regressed": [k for k in previous if current[k] > previous[k]],
+            }
+        )
+    return {
+        "passed": after["passed"] and not any(v["regressed"] for v in views),
+        "meets_thresholds": after["passed"],
+        "views": views,
+    }
+
+
 def _review(browser, op, a, sources):
-    sizes = SIZES if op in ("report", "regression", "responsive") else [a["viewport"]]
+    if op == "repair_plan":
+        return _repair_plan(_review(browser, "regression", a, sources))
+    if op == "repair_verify":
+        return _verify(*(_review(browser, "regression", a, [sources[0], src]) for src in sources[1:]))
+    if op in ("seo_check", "accessibility"):
+        return _check(browser, sources, SIZES[-1], a, op, {})
+    sizes = SIZES if op in ("report", "regression", "responsive", "delivery_check") else [a["viewport"]]
     files = {}
     results = [_check(browser, sources, size, a, op, files) for size in sizes]
     if len(results) == 1:
@@ -304,6 +388,12 @@ def process(op, a, grant):
         raise AppError(ErrorCode.TOOL_TIMEOUT, "页面检查超时，请稍后重试。", status_code=504)
     try:
         paths = [a["path"]] if "path" in a else [a["reference"], a["candidate"]]
+        if op == "repair_verify":
+            paths.insert(1, a["before"])
+        if op in ("repair_verify", "repair_plan", "report", "regression") and any(
+            PurePosixPath(path).suffix.lower() not in _HTML for path in paths
+        ):
+            raise ValueError
         if PurePosixPath(paths[-1]).suffix.lower() not in _HTML:
             raise ValueError
         sources = [_source(p, grant) for p in paths]

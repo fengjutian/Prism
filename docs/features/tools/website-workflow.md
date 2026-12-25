@@ -24,6 +24,22 @@
 - workflow-review 接收 path，如 workflow.json。并行分析执行层次、工具和输入需求以及配置风险，不运行被检查的工作流。层次表示依赖关系，实际执行受分支和审批影响。
 - api-regression 接收 path 和 cases，分别指向本地 OpenAPI 定义与测试用例。先检查响应示例，有可用示例且无问题时才生成测试报告。
 
+## 修复复验
+
+先调用 site.repair_plan，传入 reference 和 candidate 两个 HTML 相对路径。按视口查看 fixes。adjust_xywh 依次表示元素的横坐标、纵坐标、宽、高需要调整的像素数，target_styles 给出目标样式。先处理资源和溢出，再调整布局。工具不会改写代码。
+
+保存修复前版本后，把 [复验工作流](site-repair.json) 复制到新建工作流的 JSON 编辑器。为执行 Agent 授权 site.repair_verify 和 site.delivery_check。运行输入示例为
+
+```json
+{"agent":"替换为执行 Agent ID","reference":"reference/index.html","before":"old/index.html","candidate":"new/index.html"}
+```
+
+两个检查并行执行。verified 要求修复后达到阈值且每个视口的变化像素数、最大偏移、溢出、损坏图片数和已记录缺失资源数均未增加。ready 要求三个视口没有溢出和已检测到的资源问题，且通过以下两项基础检查。两个值都为真才建议进入人工验收。
+
+- site.seo_check 检查标题、描述、viewport 和一级标题。
+- site.accessibility 检查页面语言、图片替代文本属性与常见表单标签。仅做静态筛查，无法判定内容质量或完整的无障碍合规性。
+
+
 ## 工具参数
 
 |工具|用途|主要参数|目录权限|

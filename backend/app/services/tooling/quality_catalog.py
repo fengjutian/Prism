@@ -1,6 +1,11 @@
 """Local website checks and workflow analysis. No arbitrary code or network targets."""
 
 TOOLS = {
+    "site.repair_plan": ("按视口定位复刻偏差并生成修复清单", "reference candidate", True),
+    "site.repair_verify": ("对比修复前后页面与参考页的差异", "reference before candidate", True),
+    "site.delivery_check": ("检查三种视口的交付质量与页面元数据", "path", True),
+    "site.seo_check": ("检查标题描述主标题与移动视口声明", "path", True),
+    "site.accessibility": ("检查语言图片替代文本和表单标签", "path", True),
     "site.snapshot": ("生成本地静态网页指定视口截图", "path viewport", False),
     "site.layout": ("提取元素位置字号颜色与间距", "path viewport", True),
     "site.design_tokens": ("从页面提取颜色字体间距等设计变量CSS", "path viewport", False),
@@ -22,6 +27,7 @@ TOOLS = {
 RENDER = {n for n in TOOLS if n.startswith("site.") and n != "site.assets"}
 PATH = {"type": "string", "minLength": 1, "maxLength": 512}
 FIELDS = {
+    "before": PATH,
     "reference": PATH,
     "candidate": PATH,
     "viewport": {

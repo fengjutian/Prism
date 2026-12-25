@@ -62,6 +62,19 @@ def test_site_review(project):
     assert call("layout_diff", **pair, viewport=view)["max_shift"] == 22
     assert call("diff_image", **pair, viewport=view)[0] == "png"
     assert not call("regression", **pair)["passed"]
+    plan = call("repair_plan", **pair)
+    assert plan["tasks"][0]["fixes"]["align"][0]["adjust_xywh"][0] == -22
+    repaired = call("repair_verify", reference="a.html", before="b.html", candidate="a.html")
+    assert repaired["passed"] and all("shift" in row["improved"] for row in repaired["views"])
+    worse = call("repair_verify", **pair, before="a.html", max_shift=40, max_ratio=1)
+    assert worse["meets_thresholds"] and not worse["passed"]
+    assert call("seo_check", path="a.html")["checks"]["missing_title"]
+    assert call("accessibility", path="a.html")["checks"]["missing_language"]
+    (root / "ready.html").write_text(
+        '<html lang="en"><title>Hello</title><meta name="description" content="hello">'
+        '<meta name="viewport" content="width=device-width"><h1>Hello</h1></html>'
+    )
+    assert call("delivery_check", path="ready.html")["passed"]
     with zipfile.ZipFile(io.BytesIO(call("report", **pair)[1])) as report:
         assert len(report.namelist()) == 11
         assert len(json.loads(report.read("report.json"))["views"]) == 3
