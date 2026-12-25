@@ -34,9 +34,11 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.security import ALL_PERMISSIONS, READ
 from app.services.tooling.core.registry import assert_valid_schema
 
 logger = logging.getLogger(__name__)
@@ -81,6 +83,13 @@ GROUP_PATTERN = re.compile(r"^[a-z0-9-]{1,64}$")
 
 # 目录里的最大清单大小——清单是配置，不是数据。
 MAX_MANIFEST_BYTES = 256 * 1024
+
+# 侧栏应用：只允许同源托管在 ui/ 子树下的单文件 ESM，不接受远程地址。
+APP_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
+MAX_APPS = 20
+MAX_APP_ENTRY_BYTES = 4 * 1024 * 1024
+MAX_APP_NAME_CHARS = 64
+MAX_APP_DESCRIPTION_CHARS = 200
 
 
 def parse_version(text: str) -> tuple[int, int, int] | None:
@@ -137,6 +146,35 @@ class ConfigField:
 
 
 @dataclass(frozen=True)
+class PluginApp:
+    """插件贡献的一个侧栏应用。入口只能是 ui/ 子树下的同源 ESM。"""
+
+    app_id: str
+    name: str
+    labels: dict[str, str]
+    description: str
+    icon: str
+    entry: str
+    permission: str
+    order: int
+
+    def to_dict(self, plugin: str, version: str) -> dict[str, Any]:
+        return {
+            "id": self.app_id,
+            "name": self.name,
+            "labels": dict(self.labels),
+            "description": self.description,
+            "icon": self.icon,
+            "entry": self.entry,
+            "entry_url": f"/tools/plugins/{quote(plugin, safe='')}/ui/{quote(self.entry, safe='/')}",
+            "permission": self.permission,
+            "order": self.order,
+            "plugin": plugin,
+            "version": version,
+        }
+
+
+@dataclass(frozen=True)
 class PluginSpec:
     """一份合法的插件清单。"""
 
@@ -161,6 +199,7 @@ class PluginSpec:
     skill_names: tuple[str, ...] = field(default_factory=tuple)
     # kind=hook 时订阅的事件
     hook_events: tuple[str, ...] = field(default_factory=tuple)
+    apps: tuple[PluginApp, ...] = field(default_factory=tuple)
 
     def to_dict(self) -> dict[str, Any]:
         """给前端看的描述。不含命令行——那是运维配置，不必暴露给界面。"""
@@ -185,6 +224,7 @@ class PluginSpec:
             "skills": list(self.skill_names),
             "hooks": list(self.hook_events),
             "ui": ui,
+            "apps": [app.to_dict(self.name, self.version) for app in self.apps],
         }
 
     def default_config(self) -> dict[str, Any]:
@@ -446,6 +486,7 @@ def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
         raise AppError(ErrorCode.VALIDATION_ERROR, "kind=hook 的插件必须在清单里用 entry 指定入口文件")
 
     ui_entry, renderer = _read_ui(data.get("ui"), directory, kind)
+    apps = _read_apps(data.get("apps"), directory)
 
     config_fields = _read_config_fields(data.get("config_fields"))
 
@@ -477,6 +518,7 @@ def _build_spec(data: dict[str, Any], directory: Path) -> PluginSpec:
         entry=entry,
         skill_names=_read_skill_names(directory, kind),
         hook_events=_read_hook_events(data, kind),
+        apps=apps,
     )
 
 
@@ -517,6 +559,79 @@ def _read_ui(ui: Any, directory: Path, kind: str) -> tuple[str, str]:
         )
         renderer = ""
     return ui_entry, renderer
+
+
+def _read_apps(raw: Any, directory: Path) -> tuple[PluginApp, ...]:
+    """校验清单顶层的 ``apps``（侧栏应用）。
+
+    只支持同源 ``esm``：入口必须在 ``ui/`` 子树下、文件存在且不超过 4 MB。
+    ``iframe`` / 远程 URL 一律拒绝——那会绕过本仓的静态资源与鉴权边界。
+    """
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "插件清单的 apps 必须是数组")
+    if len(raw) > MAX_APPS:
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"插件清单的 apps 最多 {MAX_APPS} 项")
+    apps: list[PluginApp] = []
+    seen: set[str] = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "apps 的每一项必须是对象")
+        app_id = str(item.get("id") or "").strip()
+        if not APP_ID_PATTERN.match(app_id):
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"app id 不合法：{app_id!r}")
+        if app_id in seen:
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"app id 重复：{app_id}")
+        seen.add(app_id)
+        name = str(item.get("name") or app_id).strip()[:MAX_APP_NAME_CHARS]
+        if not name:
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"app {app_id} 缺少 name")
+        mode = str(item.get("mode") or "esm").strip().lower()
+        if mode != "esm":
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"app {app_id} 不支持 {mode!r}；只支持同源 esm")
+        entry = _safe_relative_path(item.get("entry"))
+        if entry is None or not entry.startswith("ui/"):
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"app {app_id} 的 entry 必须在 ui/ 目录下")
+        target = directory / entry
+        if not target.is_file():
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"app {app_id} 的 entry 指向的文件不存在：{entry}")
+        if target.stat().st_size > MAX_APP_ENTRY_BYTES:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                f"app {app_id} 的入口超过 {MAX_APP_ENTRY_BYTES // (1024 * 1024)} MB",
+            )
+        permission = str(item.get("permission") or READ).strip()
+        if permission not in ALL_PERMISSIONS:
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"app {app_id} 的 permission 不合法：{permission!r}")
+        labels: dict[str, str] = {}
+        raw_labels = item.get("labels")
+        if raw_labels is not None:
+            if not isinstance(raw_labels, dict):
+                raise AppError(ErrorCode.VALIDATION_ERROR, f"app {app_id} 的 labels 必须是对象")
+            for locale, value in raw_labels.items():
+                if isinstance(locale, str) and isinstance(value, str):
+                    clean_locale, clean_value = locale.strip(), value.strip()[:MAX_APP_NAME_CHARS]
+                    if clean_locale and clean_value:
+                        labels[clean_locale] = clean_value
+        description = str(item.get("description") or "").strip()[:MAX_APP_DESCRIPTION_CHARS]
+        icon = str(item.get("icon") or "").strip()[:MAX_APP_NAME_CHARS]
+        raw_order = item.get("order", 100)
+        order = raw_order if isinstance(raw_order, int) and not isinstance(raw_order, bool) else 100
+        apps.append(
+            PluginApp(
+                app_id=app_id,
+                name=name[:MAX_APP_NAME_CHARS],
+                labels=labels,
+                description=description,
+                icon=icon,
+                entry=entry[3:],
+                permission=permission,
+                order=order,
+            )
+        )
+    apps.sort(key=lambda app: (app.order, app.app_id))
+    return tuple(apps)
 
 
 def _load_manifest(directory: Path) -> PluginSpec | None:

@@ -40,6 +40,8 @@ from app.services.integrations.mcp_client import McpError
 from app.services.integrations.mcp_pool import get_mcp_pool
 from app.services.integrations.mcp_servers import TRANSPORT_HTTP, known_server_names, resolve_mcp_server
 from app.services.integrations.plugins import find_plugin, run_plugin
+from app.services.plugins.discovery import find_package
+from app.services.plugins.runtime import supervisor as plugin_supervisor
 from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.ask_user import ASK_USER_TOOL, run_ask_user
 from app.services.tooling.builtin.backend_status import backend_status
@@ -368,6 +370,54 @@ async def _execute_plugin(
             f"工具 {tool.name} 是插件类型，但缺少 config.plugin",
             status_code=500,
         )
+
+    # v3 插件按包 + 组件寻址；v2 没有 component，继续走原来的按次子进程路径。
+    component_name = str(config.get("component") or "").strip()
+    if component_name:
+        if directory_restricted:
+            raise AppError(
+                ErrorCode.POLICY_DENIED,
+                "v3 插件需要长驻进程与 SDK，暂不支持在隔离执行器中运行",
+                status_code=403,
+            )
+        package = find_package(plugin_name)
+        if package is None:
+            raise AppError(
+                ErrorCode.TOOL_EXECUTION_FAILED,
+                f"插件 {plugin_name} 不在插件目录里（插件只能由运维放置）",
+                status_code=500,
+            )
+        if package.legacy:
+            raise AppError(
+                ErrorCode.TOOL_EXECUTION_FAILED,
+                f"插件 {plugin_name} 是 v2 插件，不接受 component 配置",
+                status_code=500,
+            )
+        component = next((item for item in package.tools if item.id == component_name), None)
+        if component is None:
+            raise AppError(
+                ErrorCode.TOOL_EXECUTION_FAILED,
+                f"插件 {plugin_name} 没有工具组件 {component_name}",
+                status_code=500,
+            )
+        timeout = float(tool.timeout_seconds or component.timeout_seconds or package.runtime.timeout_seconds)
+        if component.timeout_seconds is not None:
+            timeout = min(timeout, component.timeout_seconds)
+        with span("plugin.run", **{"plugin.name": plugin_name}) as current:
+            result = await plugin_supervisor().invoke_tool(
+                package,
+                component,
+                arguments,
+                config=tool_config,
+                context={
+                    "agent_id": agent_id,
+                    "tenant_id": getattr(tool, "tenant_id", None),
+                    "tool_name": tool.name,
+                },
+                timeout=timeout,
+            )
+            current.set_attribute("plugin.name", plugin_name)
+        return result
 
     spec = find_plugin(plugin_name)
     if spec is None:

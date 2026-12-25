@@ -918,10 +918,15 @@ HTTP 状态码只表示请求本身是否被处理；策略拒绝不是 API 错�
 | `tool.result` | `{ tool, status, error_code, result, renderer }`——`renderer` 是前端渲染器名（空串 = 默认） |
 | `run.limit_reached` | `{ reason, used, limit }`——硬上限截断（`reason` = `duration` / `tool_calls`）；随后仍会有 `completed` |
 | `completed` | `{ run_id, user_message, assistant_message }` |
-| `error` | `{ code, message }` |
+| `error` | `{ code, message, resumable? }` |
 
 鉴权、配额与会话存在性在**建立流之前**校验，因此那几类失败仍是 401/403/404/429；
 一旦开始推送，后续错误只能以 `error` 事件表达（HTTP 状态已是 200）。
+
+模型暂时性中断（`model_timeout` / `model_unavailable` / `model_provider_error` /
+`rate_limited`）会保留最新安全断点；这类 `error` 事件带 `resumable: true`，可用
+`POST /conversations/{id}/runs/{run_id}/recover` 从该模型边界续跑同一次运行，
+不重放已完成的工具调用。其他失败清掉断点，不返回 `resumable`。
 
 运行本身在独立任务里执行：客户端断开只退订，运行继续跑完并落库。
 

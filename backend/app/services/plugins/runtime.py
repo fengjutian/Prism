@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -179,9 +180,7 @@ class PluginProcess:
         while self._pending:
             _, future = self._pending.popitem()
             if not future.done():
-                future.set_exception(
-                    AppError(ErrorCode.PLUGIN_ERROR, message, status_code=502)
-                )
+                future.set_exception(AppError(ErrorCode.PLUGIN_ERROR, message, status_code=502))
 
     async def _send(self, message: dict[str, Any]) -> None:
         if not self.alive or self.process is None or self.process.stdin is None:
@@ -241,10 +240,8 @@ class PluginProcess:
             try:
                 await asyncio.wait_for(process.wait(), timeout=2)
             except TimeoutError:
-                try:
+                with contextlib.suppress(ProcessLookupError):
                     process.kill()
-                except ProcessLookupError:
-                    pass
                 try:
                     await asyncio.wait_for(process.wait(), timeout=5)
                 except TimeoutError:

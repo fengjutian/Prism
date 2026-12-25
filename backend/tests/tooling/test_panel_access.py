@@ -54,6 +54,22 @@ def test_center_metadata(client, agent, monkeypatch):
             assert rows[name]["access_kit"] == family.kit
             assert rows[name]["category"] == family.category
             assert rows[name]["access_kit_size"] == metadata.KIT_SIZES[family.kit]
+            assert rows[name]["access_kits"] == metadata.ACCESS_KITS[name]
+    assert rows["shell.environment"]["access_kits"] == {
+        "development": 21,
+        "checks": 14,
+        "python": 16,
+        "rust": 16,
+        "go": 12,
+        "java": 13,
+    }
+    assert metadata.ACCESS_KITS["local_directory.edit"] == {"files": 15, "website": 39}
+    assert metadata.ACCESS_KITS["shell.task.cancel"] == {"development": 21, "checks": 14}
+    assert metadata.ACCESS_KITS["git.status"] == {"git": 12}
+    assert metadata.ACCESS_KITS["database.query"] == {"sqlite": 9}
+    assert metadata.ACCESS_KITS["workspace.export_zip"] == {"website": 39}
+    assert metadata.ACCESS_KITS["shell.gradle.build"] == {"java": 13}
+    assert "git.commit" not in metadata.ACCESS_KITS
     for name, kit in {
         "browser.tabs": "pageAudit",
         "browser.web_colors": "designAudit",

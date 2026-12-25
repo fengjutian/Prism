@@ -16357,6 +16357,10 @@ export interface components {
              * @default 0
              */
             access_kit_size: number;
+            /** Access Kits */
+            access_kits?: {
+                [key: string]: number;
+            } | null;
             /** Read Only */
             read_only: boolean;
             /** Requires Approval */

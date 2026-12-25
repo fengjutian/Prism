@@ -4,10 +4,13 @@ from collections import Counter
 
 from app.services.tooling import api_examples, developer_catalog, quality_catalog
 from app.services.tooling.office import advanced_catalog, local_catalog, pro_catalog
+from app.services.tooling.project_kits import PROJECT_KITS
 from app.services.tooling.tool_family import ToolFamily
 
 # Classification is shared across tiers. Kit membership is specific to a catalog.
 CATEGORIES = {
+    "workspace": "workspace",
+    "local_directory": "workspace",
     "browser": "browser",
     "git": "git",
     "database": "data",
@@ -143,4 +146,17 @@ for tools, grouping, overrides in CATALOGS:
         aliases = CUSTOM_SEARCH.get(name, (description, term))
         SEARCH_ALIASES[name] = (*aliases, keywords) if keywords else aliases
 
-KIT_SIZES = Counter(item.kit for item in FAMILY_BY_NAME.values())
+KITS_BY_NAME = {name: (family.kit,) for name, family in FAMILY_BY_NAME.items()}
+for kits, members in PROJECT_KITS.items():
+    if not kits or len(set(kits)) != len(kits):
+        raise ValueError(f"Invalid tool kit membership: {kits}")
+    for name, phrases in members.items():
+        if name in KITS_BY_NAME:
+            raise ValueError(f"Duplicate builtin tool: {name}")
+        category = "archives" if name == "workspace.export_zip" else CATEGORIES[name.split(".", 1)[0]]
+        FAMILY_BY_NAME[name] = ToolFamily(category, kits[0], "")
+        KITS_BY_NAME[name] = kits
+        SEARCH_ALIASES[name] = phrases
+
+KIT_SIZES = Counter(kit for memberships in KITS_BY_NAME.values() for kit in memberships)
+ACCESS_KITS = {name: {kit: KIT_SIZES[kit] for kit in memberships} for name, memberships in KITS_BY_NAME.items()}

@@ -22,6 +22,7 @@ from app.schemas.dto import PluginRead, PluginSkillImportRead, ToolRead
 from app.services.audit.service import AuditService
 from app.services.integrations.plugin_skills import import_plugin_skills
 from app.services.integrations.plugins import discover_plugins, find_plugin
+from app.services.plugins.discovery import find_package
 from app.services.tooling.core.registry import ToolRegistry
 
 router = APIRouter()
@@ -121,6 +122,96 @@ def register_plugin(
     db.commit()
     db.refresh(tool)
     return tool
+
+
+@router.post(
+    "/tools/plugins/{name}/components/{component}/register",
+    response_model=ToolRead,
+    status_code=status.HTTP_201_CREATED,
+    responses=CONFLICT_ERRORS,
+)
+def register_plugin_component(
+    name: str,
+    component: str,
+    principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+    db: Session = Depends(get_db),
+):
+    """把 v3 插件包里的一个工具组件注册进当前租户。
+
+    工具名是 ``<包 id>.<组件 id>``，避免多个包出现同名组件时在租户工具表里冲突。
+    v2 插件继续使用 ``/tools/plugins/{name}/register``。
+    """
+    package = find_package(name)
+    if package is None:
+        raise AppError(
+            ErrorCode.NOT_FOUND,
+            f"插件 {name} 不在插件目录里（插件只能由运维放置）",
+            status_code=404,
+        )
+    if package.legacy:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"插件 {name} 是 v2 插件，请使用 /tools/plugins/{name}/register",
+            status_code=422,
+        )
+    tool = next((item for item in package.tools if item.id == component), None)
+    if tool is None:
+        raise AppError(
+            ErrorCode.NOT_FOUND,
+            f"插件 {name} 没有工具组件 {component}",
+            status_code=404,
+        )
+
+    full_name = package.tool_full_name(tool)
+    registry = ToolRegistry(db)
+    if registry.get_by_name(full_name) is not None:
+        raise AppError(ErrorCode.CONFLICT, f"工具 {full_name} 已存在", status_code=409)
+
+    plugin_config: dict[str, object] = {
+        "plugin": package.id,
+        "component": tool.id,
+        "version": package.version,
+    }
+    if tool.renderer:
+        plugin_config["renderer"] = tool.renderer
+    if tool.ui_entry:
+        plugin_config["ui_entry"] = tool.ui_entry
+
+    permissions = [
+        *[f"network:{item}" for item in package.permissions.network],
+        *[f"filesystem:{item}" for item in package.permissions.filesystem],
+        *[f"secret:{item}" for item in package.permissions.secrets],
+    ]
+    tool_definition = ToolDefinition(
+        name=full_name,
+        description=tool.description,
+        input_schema=tool.input_schema,
+        permissions=permissions,
+        timeout_seconds=tool.timeout_seconds or package.runtime.timeout_seconds,
+        execution_type="plugin",
+        config=plugin_config,
+        enabled=True,
+        read_only=tool.read_only,
+        requires_approval=tool.requires_approval,
+    )
+    db.add(tool_definition)
+    AuditService(db).record(
+        action="tool.register",
+        actor=principal_actor(principal),
+        resource=f"tool:{full_name}",
+        decision="allow",
+        reason="注册 v3 插件工具组件",
+        detail={
+            "execution_type": "plugin",
+            "plugin": package.id,
+            "component": tool.id,
+            "version": package.version,
+            "permissions": permissions,
+        },
+    )
+    db.commit()
+    db.refresh(tool_definition)
+    return tool_definition
 
 
 @router.post(

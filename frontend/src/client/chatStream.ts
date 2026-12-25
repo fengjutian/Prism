@@ -25,7 +25,7 @@ export interface StreamHandlers {
   onCompleted?(payload: {run_id: string; user_message: Message; assistant_message: Message}): void;
   onEnd?(status: string, reason?: string): void;
   onApprovalRequired?(approvalId: string, tool: string): void;
-  onError?(code: string, message: string): void;
+  onError?(code: string, message: string, resumable?: boolean): void;
 }
 
 function handleSseChunk(chunk: string, handlers: StreamHandlers) {
@@ -87,7 +87,11 @@ function handleSseChunk(chunk: string, handlers: StreamHandlers) {
     notifyPendingApproval(payload);
     handlers.onApprovalRequired?.(String(payload.approval_id ?? ""), String(payload.tool ?? ""));
   } else if (event === "error")
-    handlers.onError?.(String(payload.code ?? "error"), String(payload.message ?? ""));
+    handlers.onError?.(
+      String(payload.code ?? "error"),
+      String(payload.message ?? ""),
+      payload.resumable === true,
+    );
 }
 
 async function consumeSse(body: ReadableStream<Uint8Array>, handlers: StreamHandlers): Promise<void> {

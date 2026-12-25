@@ -26,6 +26,7 @@ from app.models.entities import Run, RunEvent
 from app.services.agents import task_recovery
 from tests.fixtures.checkpoint_run import (
     capture_checkpoint,
+    capture_timeout_checkpoint,
     install_recovery_provider,
     restore_running,
 )
@@ -147,3 +148,30 @@ def test_checkpoint_claimed_by_a_killed_worker_is_still_recoverable(client, conv
         assert row.status == "succeeded"
         recovered = db.query(RunEvent).filter(RunEvent.run_id == run_id, RunEvent.type == "run.recovered").all()
     assert len(recovered) == 1, "接管只能发生一次"
+
+
+def test_model_timeout_failure_keeps_a_recoverable_checkpoint(client, conversation, monkeypatch):
+    """模型超时不算整轮作废：断点保留，并能从最新安全边界继续。"""
+
+    run_id, checkpoint, iteration = capture_timeout_checkpoint(client, conversation, monkeypatch)
+    assert checkpoint is not None and iteration is not None
+
+    with SessionLocal() as db:
+        row = db.get(Run, run_id)
+        assert row is not None
+        assert row.status == "failed"
+        assert row.error_code == "model_timeout"
+        assert row.checkpoint is not None
+        assert row.checkpoint_iteration == iteration
+        assert task_recovery.recoverable(row), "模型超时后保留的断点应当可续跑"
+
+    install_recovery_provider(monkeypatch)
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/runs/{run_id}/recover")
+    assert response.status_code == 200, response.text
+    assert response.json() == {"state": "succeeded"}
+
+    with SessionLocal() as db:
+        row = db.get(Run, run_id)
+        assert row is not None
+        assert row.status == "succeeded"
+        assert row.error_code is None

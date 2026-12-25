@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
 from app.models.entities import Run
@@ -63,6 +64,46 @@ def capture_checkpoint(
             raise ValueError("worker exited")
 
     monkeypatch.setattr(agent_runtime_module, "get_model_provider", CrashingProvider)
+    with client.stream(
+        "POST",
+        f"/api/v1/conversations/{conversation['id']}/messages/stream",
+        json={"content": "开始"},
+    ) as response:
+        response.read()
+    assert captured, "流没有跑到写断点的位置"
+    return captured[0]
+
+
+def capture_timeout_checkpoint(
+    client: TestClient,
+    conversation: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[str, list[Any], int]:
+    """模型在一次安全断点之后超时，返回 (run_id, checkpoint, iteration)。"""
+
+    captured: list[tuple[str, list[Any], int]] = []
+
+    class TimedOutProvider(ModelProvider):
+        async def stream(
+            self,
+            *,
+            model: str,
+            messages: list[dict[str, Any]],
+            tools: list[dict[str, Any]] | None = None,
+        ) -> AsyncIterator[StreamEvent]:
+            yield TextDelta(text="写了一半")
+            run_id = run_id_var.get()
+            assert run_id is not None
+            with SessionLocal() as db:
+                row = db.get(Run, run_id)
+                assert row is not None
+                checkpoint = row.checkpoint
+                iteration = row.checkpoint_iteration
+                assert checkpoint is not None and iteration is not None
+                captured.append((run_id, checkpoint, iteration))
+            raise AppError(ErrorCode.MODEL_TIMEOUT, "模型响应超时")
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", TimedOutProvider)
     with client.stream(
         "POST",
         f"/api/v1/conversations/{conversation['id']}/messages/stream",

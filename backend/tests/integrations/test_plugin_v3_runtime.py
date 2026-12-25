@@ -10,6 +10,8 @@ import pytest
 import yaml
 
 from app.core.errors import AppError, ErrorCode
+from app.services.integrations.plugins import PluginSpec
+from app.services.plugins.legacy import legacy_package
 from app.services.plugins.manifest import load_manifest
 from app.services.plugins.runtime import PluginSupervisor
 
@@ -145,9 +147,6 @@ def test_timeout_kills_the_plugin_process(tmp_path):
 
 
 def test_legacy_package_is_rejected(tmp_path):
-    from app.services.plugins.legacy import legacy_package
-    from app.services.integrations.plugins import PluginSpec
-
     spec = PluginSpec(
         name="legacy",
         description="",

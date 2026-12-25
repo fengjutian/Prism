@@ -76,7 +76,8 @@ export function dispatchWsEvent(event: WsEvent, handlers: StreamHandlers): void 
   else if (type === "run.waiting_approval") {
     notifyPendingApproval(event);
     handlers.onApprovalRequired?.(String(event.approval_id ?? ""), String(event.tool ?? ""));
-  } else if (type === "error") handlers.onError?.(String(event.code ?? "error"), String(event.message ?? ""));
+  } else if (type === "error")
+    handlers.onError?.(String(event.code ?? "error"), String(event.message ?? ""), event.resumable === true);
 }
 
 export interface WsSendOptions {

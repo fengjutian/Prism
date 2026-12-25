@@ -18,11 +18,29 @@
 |developer_catalog|169|9|浏览器、桌面、本地开发、Git 和 SQLite 各按功能分包|
 |api_examples|12|1|本地 API 测试|
 |office/local_catalog.BASE_TOOLS|78|13|文件、表格、基础文档、图片、视频及归档格式|
-|合计|460|47|仅统计已接入统一元数据的工具|
+|project_kits|129|10|开发语言、基础 Git、SQLite 和跨模块组合包|
+|合计|589|57|工具按完整名称去重，共 627 条工具包成员关系|
 
 浏览器目录中的 browser.web_ 系列归入设计审查，其他成员归入页面检查。api_examples 与 developer_catalog.LOCAL 下的 API 工具分别属于本地测试和契约检查。zip.to_tar 与 gzip 工具保留在 TAR 工具包。历史搜索用语由 CUSTOM_TERMS 和 CUSTOM_SEARCH 保留，例如 unzip 可以找到 zip.extract。
 
-单个工具可同时用于多个任务。网站开发、项目开发等跨模块组合包仍使用原有名单，避免迁移时改变组合授权范围。
+## 组合工具包
+
+在 backend/app/services/tooling/project_kits.py 中，每个工具只声明一次，外层元组指定全部授权包，内层字典记录工具名与搜索短语。空元组沿用常规名称匹配。加入组合包不会自动授予调用权限。
+
+|工具包|成员数|
+|---|---:|
+|Python|16|
+|Rust|16|
+|Java（Maven、Gradle）|13|
+|Go|12|
+|Git 只读|12|
+|SQLite 只读|9|
+|网站开发|39|
+|项目文件编辑|15|
+|本机开发|21|
+|项目验证|14|
+
+26 个工具由多个包共享。例如 shell.environment 同时属于四种语言、本机开发和项目验证。各包分别计算成员数，选中一个包不会连带选中其他包的其余工具。shell.exec 和 git.commit 不在这些授权包内。
 
 同一命名空间可跨目录。以 PDF 为例，pdf.bookmarks 和 pdf.render 都归入 office 分类，前者属于 pdfPro，后者属于 pdfPlus。给其中一个工具包授权不会选中另一包的成员。新增工具时先确认目标工具包，再选择目录。搜索别名使用描述和按点、下划线拆分的工具名。
 
@@ -35,6 +53,6 @@
 
 ## 生效范围
 
-启动时生成分类前缀、搜索别名和工具包成员索引。工具中心接口 GET /api/v1/agents/{agent_id}/tools 返回 access_kit 和 access_kit_size。总数按目录定义计算，独立于当前分页。只有目录内完整名称匹配且执行类型为 builtin 的工具能进入对应授权包。插件与 MCP 保留原分类和权限。
+启动时生成分类前缀、搜索别名和工具包成员索引。工具中心接口 GET /api/v1/agents/{agent_id}/tools 用 access_kits 返回当前工具所属各包和对应总数。例如 local_directory.edit 返回 {"files":15,"website":39}。原 access_kit 和 access_kit_size 保留给单包客户端，只显示首个归属。总数按目录定义计算，独立于当前分页。只有目录内完整名称匹配且执行类型为 builtin 的工具能进入对应授权包。插件与 MCP 保留原分类和权限。
 
 发布时先更新后端，随后更新前端。旧后端没有返回分组信息的工具会从动态工具包中隐藏，仍可通过单项授权操作。原有授权记录保持不变。

@@ -78,7 +78,7 @@ from app.services.agents.run_state import RunState, accumulate_usage
 from app.services.agents.run_tool_execution import assistant_tool_call_message, attach_workspace_images, run_tool
 from app.services.agents.run_tools import directory_messages, moderated_tool_result_message
 from app.services.agents.task_assist import assess_criteria, criteria_count, guide_task, retry_stream
-from app.services.agents.task_recovery import MARK, invalidate, snapshot
+from app.services.agents.task_recovery import MARK, invalidate, recoverable, snapshot
 from app.services.agents.task_review import inspect_file, observe, reflect, review_turn
 from app.services.agents.team_runtime import launching
 from app.services.agents.work_handoff import capture, evidence_notice, handoff, unsupported, visual_check
@@ -1096,7 +1096,12 @@ class HarnessRun:
             save_stream_draft(self._db, self._state, "".join(chunks))
             code = getattr(exc, "code", "internal_error")
             message = getattr(exc, "message", "服务器内部错误")
-            yield {"type": "error", "code": code, "message": message}
+            yield {
+                "type": "error",
+                "code": code,
+                "message": message,
+                "resumable": recoverable(self._state.run),
+            }
 
     def _frame(self, event: Any) -> dict[str, Any] | None:
         state = self._state
@@ -1141,7 +1146,12 @@ class HarnessRun:
         if isinstance(event, RunFinished):
             user_message, assistant_message = self._ctx.data["messages"]
             if state.run.status == "failed":
-                return {"type": "error", "code": state.run.error_code, "message": assistant_message.content}
+                return {
+                    "type": "error",
+                    "code": state.run.error_code,
+                    "message": assistant_message.content,
+                    "resumable": recoverable(state.run),
+                }
             return {
                 "type": "completed",
                 "run_id": state.run_id,

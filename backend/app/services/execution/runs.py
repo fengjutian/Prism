@@ -125,6 +125,13 @@ class RunRecorder:
         )
 
 
+# 模型侧的暂时性中断：保留安全断点，允许用户从最新模型边界继续同一次运行。
+# 配置错误 / 非法请求等确定性失败不在此列，避免把不可恢复的故障也挂成可续跑。
+RESUMABLE_MODEL_ERRORS = frozenset(
+    {"model_timeout", "model_unavailable", "model_provider_error", "rate_limited"}
+)
+
+
 def finalize_failure(
     db: Session,
     *,
@@ -149,7 +156,11 @@ def finalize_failure(
 
     cancelled = error_code == "run_cancelled"
     run.status = STATUS_CANCELLED if cancelled else STATUS_FAILED
-    if run.checkpoint and "_safe_model_boundary" in run.checkpoint[0]:
+    if (
+        run.checkpoint
+        and "_safe_model_boundary" in run.checkpoint[0]
+        and error_code not in RESUMABLE_MODEL_ERRORS
+    ):
         run.checkpoint = None
         run.checkpoint_iteration = None
     run.error_code = error_code

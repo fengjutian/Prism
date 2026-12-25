@@ -10,7 +10,6 @@ _PREFIXES = {
     "media": ("media.", "voice."),
     "data": ("csv.", "json.", "base64_", "chart_"),
     "office": ("office.",),
-    "workspace": ("workspace.", "local_directory."),
     "artifacts": ("artifact.", "send_file_to_user"),
     "knowledge": ("knowledge_", "memory_", "knowledge.", "memory.", "kb."),
     "agents": ("agent.", "agent_list", "spawn_subagent", "ask_user_question", "write_todos", "run.", "task."),

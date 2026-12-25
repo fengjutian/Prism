@@ -18,6 +18,7 @@ from app.services.agents.chat_limits import ceiling, controls, private_turn
 from app.services.agents.run_checkpoint import restore_run
 from app.services.agents.team_runtime import launching
 from app.services.execution.run_stream import get_run_hub
+from app.services.execution.runs import RESUMABLE_MODEL_ERRORS
 
 _load_agent_harness = partial(import_module, "app.services.agents.agent_harness")
 _load_agent_runtime = partial(import_module, "app.services.agents.agent_runtime")
@@ -141,7 +142,9 @@ def recoverable(run):
         return False
     marker = run.checkpoint[0].get(MARK, {})
     if run.status == "failed":
-        return bool(marker and run.error_code == "budget_exhausted" and run.checkpoint[0].get("_budget_stop"))
+        if marker and run.error_code == "budget_exhausted" and run.checkpoint[0].get("_budget_stop"):
+            return True
+        return bool(marker) and run.error_code in RESUMABLE_MODEL_ERRORS
     return run.status == "running" and dead_worker(marker.get("host"), marker.get("pid"))
 
 
@@ -211,11 +214,12 @@ async def recover(db, run):
     checkpoint = list(run.checkpoint)
     checkpoint[0] = {**checkpoint[0], MARK: {**info, "pid": os.getpid()}}
     checkpoint[0].pop("_budget_stop", None)
+    claim_status = "failed" if (stopped or run.status == "failed") else "running"
     claimed = db.execute(
         update(Run)
         .where(
             Run.id == run.id,
-            Run.status == ("failed" if stopped else "running"),
+            Run.status == claim_status,
             Run.checkpoint_iteration == iteration,
             Run.checkpoint[0][MARK]["pid"].as_integer() == info["pid"],
         )

@@ -514,6 +514,7 @@ export interface Tool {
 export interface AgentTool {
   access_kit?: string | null;
   access_kit_size?: number;
+  access_kits?: Record<string, number> | null;
   category?: string;
   read_only?: boolean;
   requires_approval?: boolean;

@@ -884,7 +884,7 @@ export const useChat = create<ChatState>((set, get) => ({
         if (!options?.onApprovalRequired) ui.setNotice(tr("等待人工审批"));
         options?.onApprovalRequired?.(tool, approvalId);
       },
-      onError: (code, message) => {
+      onError: (code, message, resumable) => {
         if (!settled && runs.get(conversationId) === run)
           runNotice(conversationId, runId, code === "run_cancelled" ? "cancelled" : "failed");
         settled = true;
@@ -894,6 +894,7 @@ export const useChat = create<ChatState>((set, get) => ({
           (["model_unavailable", "model_provider_error"].includes(code) &&
             /超时|总截止时间|timed? out|deadline|timeout/i.test(message));
         updateRun({
+          recoverableRunId: resumable && runId ? runId : null,
           interruptedReply: {
             conversationId,
             prompt: run.pendingText,
@@ -943,6 +944,7 @@ export const useChat = create<ChatState>((set, get) => ({
       if (runId && (!(error instanceof ApiError) || error.status === 0)) {
         // Only replay the existing run. Resending the prompt could repeat a write.
         let detail = tr("回复中断，已保留收到的内容。");
+        let resumable = false;
         for (let attempt = 0; attempt < 3; attempt++) {
           if (attempt) await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
           if (runs.get(conversationId) !== run || run.stopping) break;
@@ -952,9 +954,10 @@ export const useChat = create<ChatState>((set, get) => ({
               onCompleted: applyCompleted,
               onApprovalRequired: handlers.onApprovalRequired,
               onLimitReached: handlers.onLimitReached,
-              onError: (code, message) => {
+              onError: (code, message, canResume) => {
                 terminal = true;
                 detail = message || code;
+                resumable = canResume === true;
               },
               onEnd: (status, reason) => {
                 if (status === "running" || status === "succeeded") return;
@@ -971,7 +974,7 @@ export const useChat = create<ChatState>((set, get) => ({
           if (settled) return !failed;
           if (terminal) break;
         }
-        handlers.onError?.("replay_failed", detail);
+        handlers.onError?.("replay_failed", detail, resumable);
         return false;
       }
       ui.handle(error);

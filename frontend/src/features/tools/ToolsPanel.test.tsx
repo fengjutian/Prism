@@ -296,6 +296,12 @@ describe("工具授权", () => {
       "tar.extract": "tar",
       "zip.extract": "zip",
       "video.info": "video",
+      "shell.python.test": "python",
+      "shell.go.test": "go",
+      "shell.maven.test": "java",
+      "shell.rust.test": "rust",
+      "git.branches": "git",
+      "database.query": "sqlite",
       "site.snapshot": "websiteReview",
       "workflow.validate": "workflowReview",
       "file.snapshot": "filePro",
@@ -411,6 +417,14 @@ describe("工具授权", () => {
       name,
       description: "test",
       execution_type: name === "shell.environment" ? "plugin" : "builtin",
+      access_kits:
+        name === "shell.exec"
+          ? null
+          : name === "shell.build"
+            ? {development: 21}
+            : name === "shell.scripts"
+              ? {development: 21, checks: 14}
+              : {checks: 14},
       reason: "policy",
       enabled: name !== "shell.lint",
       policy_blocked: name === "shell.typecheck",
@@ -424,6 +438,11 @@ describe("工具授权", () => {
     expect(panel?.textContent).toContain("待授权 1 项，已放行 1 项，受限或停用 2 项");
     expect(panel?.textContent).not.toContain("shell.exec");
     expect(panel?.textContent).not.toContain("shell.environment");
+    expect(panel?.textContent).toContain("未注册 10 项");
+    clickByText("本机开发");
+    expect(panel?.textContent).toContain("shell.scripts");
+    expect(panel?.textContent).toContain("未注册 19 项");
+    clickByText("项目验证");
     clickByText("仅选择待授权项");
     expect(panel?.textContent).toContain("将允许：shell.test");
     expect(mocks.changeToolAccess).not.toHaveBeenCalled();

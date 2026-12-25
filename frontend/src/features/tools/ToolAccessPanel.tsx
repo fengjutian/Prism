@@ -6,176 +6,6 @@ import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent, AgentTool} from "../../types";
 
-const projectFiles = [
-  "code.symbols",
-  "code.definition",
-  "code.references",
-  "code.syntax_check",
-  "local_directory.list",
-  "local_directory.read",
-  "local_directory.read_many",
-  "local_directory.stat",
-  "local_directory.glob",
-  "local_directory.grep",
-  "local_directory.edit",
-  "local_directory.modify",
-  "local_directory.create",
-  "local_directory.mkdir",
-  "local_directory.move",
-];
-const projectInfo = [
-  "shell.capabilities",
-  "shell.which",
-  "shell.environment",
-  "shell.project.detect",
-  "shell.scripts",
-];
-const backgroundTasks = [
-  "shell.task.start",
-  "shell.task.list",
-  "shell.task.status",
-  "shell.task.output",
-  "shell.task.wait",
-  "shell.task.cancel",
-];
-const staticKitTools = {
-  website: [
-    ...projectFiles,
-    "browser.navigate",
-    "browser.dom_tree",
-    "browser.capture_layout",
-    "browser.screenshot",
-    "browser.set_viewport",
-    "browser.inspect_assets",
-    "browser.compare_screenshots",
-    "browser.wait_for_stable",
-    "browser.network_summary",
-    "browser.console_logs",
-    "browser.failed_requests",
-    "browser.slow_requests",
-    "workspace.preview.bundle",
-    "workspace.preview.start",
-    "workspace.preview.status",
-    "workspace.preview.stop",
-    "workspace.preview.diagnose",
-    "workspace.preview_refresh",
-    "workspace.compare_layout",
-    "workspace.check_responsive",
-    "workspace.check_accessibility",
-    "workspace.trace_style",
-    "workspace.verify_links",
-    "workspace.export_zip",
-  ],
-  files: projectFiles,
-
-  git: [
-    "git.status",
-    "git.log",
-    "git.diff",
-    "git.show",
-    "git.branches",
-    "git.tags",
-    "git.tracked_files",
-    "git.staged_files",
-    "git.conflicts",
-    "git.untracked_files",
-    "git.deleted_files",
-    "git.changed_files",
-  ],
-  python: [
-    "shell.environment",
-    "shell.which",
-    "shell.project.detect",
-    "shell.python.test",
-    "shell.python.coverage",
-    "shell.python.last_failed",
-    "shell.python.lint_stats",
-    "shell.python.deps_check",
-    "shell.python.fmt_check",
-    "shell.python.collect",
-    "shell.python.packages",
-    "shell.python.slow_tests",
-    "shell.python.pytest",
-    "shell.python.build",
-    "shell.python.lint",
-    "shell.python.typecheck",
-  ],
-  java: [
-    "shell.environment",
-    "shell.which",
-    "shell.project.detect",
-    "shell.maven.validate",
-    "shell.maven.compile",
-    "shell.maven.test",
-    "shell.maven.package",
-    "shell.maven.verify",
-    "shell.gradle.classes",
-    "shell.gradle.test",
-    "shell.gradle.build",
-    "shell.gradle.tasks",
-    "shell.gradle.dependencies",
-  ],
-  go: [
-    "shell.environment",
-    "shell.which",
-    "shell.project.detect",
-    "shell.go.build",
-    "shell.go.test",
-    "shell.go.modules",
-    "shell.go.verify",
-    "shell.go.collect",
-    "shell.go.benchmark",
-    "shell.go.coverage",
-    "shell.go.vet",
-    "shell.go.packages",
-  ],
-  rust: [
-    "shell.environment",
-    "shell.which",
-    "shell.project.detect",
-    "shell.rust.check",
-    "shell.rust.tree",
-    "shell.rust.duplicates",
-    "shell.rust.all_targets",
-    "shell.rust.doc",
-    "shell.rust.doctest",
-    "shell.rust.build",
-    "shell.rust.test",
-    "shell.rust.release",
-    "shell.rust.features",
-    "shell.rust.collect",
-    "shell.rust.clippy",
-    "shell.rust.fmt_check",
-  ],
-
-  sqlite: [
-    "database.tables",
-    "database.schema",
-    "database.indexes",
-    "database.count",
-    "database.storage",
-    "database.quick_check",
-    "database.foreign_keys",
-    "database.query",
-    "database.explain",
-  ],
-  development: [
-    ...projectInfo,
-    "shell.install",
-    "shell.build",
-    "shell.port.allocate",
-    "shell.dev.start",
-    "shell.dev.restart",
-    "shell.dev.health",
-    "shell.dev.diagnose",
-    ...backgroundTasks,
-    "shell.dev.logs",
-    "shell.dev.status",
-    "shell.dev.stop",
-  ],
-  checks: [...projectInfo, ...backgroundTasks, "shell.test", "shell.typecheck", "shell.lint"],
-};
-
 interface Props {
   agents: Agent[];
   agentId: string;
@@ -353,9 +183,7 @@ export function ToolAccessPanel({
   const keyword = query.trim().toLowerCase();
   const inKit = (row: AgentTool, key: keyof typeof kits) =>
     row.execution_type === "builtin" &&
-    (Object.hasOwn(staticKitTools, key)
-      ? staticKitTools[key as keyof typeof staticKitTools].includes(row.name)
-      : row.access_kit === key);
+    (row.access_kits ? Object.hasOwn(row.access_kits, key) : row.access_kit === key);
   const catalog = kit
     ? tools.filter((row) => inKit(row, kit))
     : tools.filter((row) => category === "all" || categoryOf(row) === category);
@@ -672,9 +500,8 @@ export function ToolAccessPanel({
               (counts.blocked ?? 0) + (counts.off ?? 0),
               Math.max(
                 0,
-                (staticKitTools[kit as keyof typeof staticKitTools]?.length ??
-                  catalog[0]?.access_kit_size ??
-                  catalog.length) - catalog.length,
+                (catalog[0]?.access_kits?.[kit] ?? catalog[0]?.access_kit_size ?? catalog.length) -
+                  catalog.length,
               ),
             )}
           </div>
