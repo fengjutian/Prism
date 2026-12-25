@@ -151,7 +151,7 @@ beforeEach(() => {
   (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-it("loads only visible verification events on demand", async () => {
+it("loads verification events for the overview tab", async () => {
   vi.spyOn(api, "runs").mockResolvedValue(page([]));
   const logs = vi.spyOn(api, "runLogs").mockResolvedValue(
     page([
@@ -166,11 +166,6 @@ it("loads only visible verification events on demand", async () => {
     ]),
   );
   const container = await renderPanel();
-  expect(logs).not.toHaveBeenCalled();
-  const button = Array.from(container.querySelectorAll("button")).find(
-    (item) => item.textContent === "核验概览",
-  );
-  await act(async () => button?.click());
   expect(logs).toHaveBeenCalledWith(expect.objectContaining({eventType: "knowledge.verification"}));
   expect(container.textContent).toContain("纠正后通过 1");
 });

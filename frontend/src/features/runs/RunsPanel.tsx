@@ -317,12 +317,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
         }
       >
         <div className="run-audit-actions">
-          <Tabs
-            className="run-audit-tabs"
-            activeKey={auditTab}
-            onChange={setAuditTab}
-            items={auditTabs}
-          />
+          <Tabs className="run-audit-tabs" activeKey={auditTab} onChange={setAuditTab} items={auditTabs} />
         </div>
         <div className="run-filters run-history-filters">
           <Select

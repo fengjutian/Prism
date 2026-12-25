@@ -6,9 +6,7 @@ import {PreferencesProvider} from "../../preferences/Preferences";
 import type {Agent} from "../../types";
 import {GroundingConsole} from "./GroundingConsole";
 
-vi.mock("../../stores/auth", () => ({useAuth: () => true}));
-
-it("loads incidents and switches to the selected agent's quality history", async () => {
+it("loads incidents in incidents mode and the selected agent's quality history in quality mode", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
   const container = document.createElement("div");
@@ -29,18 +27,24 @@ it("loads incidents and switches to the selected agent's quality history", async
           ]
         : [],
   );
+  const agents = [{id: "agent1", name: "A"} as Agent];
   const onError = vi.fn();
   try {
     await act(async () =>
       root.render(
         <PreferencesProvider>
-          <GroundingConsole agents={[{id: "agent1", name: "A"} as Agent]} onError={onError} />
+          <GroundingConsole key="incidents" agents={agents} onError={onError} mode="incidents" active />
         </PreferencesProvider>,
       ),
     );
-    await act(async () => container.querySelectorAll("button")[0].click());
     expect(container.textContent).toContain("run-123");
-    await act(async () => container.querySelectorAll("button")[1].click());
+    await act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <GroundingConsole key="quality" agents={agents} onError={onError} mode="quality" active />
+        </PreferencesProvider>,
+      ),
+    );
     expect(request).toHaveBeenLastCalledWith("/grounding/quality/agent1?offset=0");
     expect(container.textContent).toContain("4.00%");
     expect(container.textContent).not.toContain("run-123");

@@ -7,12 +7,14 @@
 from __future__ import annotations
 
 import time
+from collections import deque
 from types import SimpleNamespace
 
 import pytest
 
 from app.core.config import settings
-from app.services.browser import sessions as browser_sessions, tools
+from app.services.browser import sessions as browser_sessions
+from app.services.browser import tools
 
 
 def _seed(
@@ -233,7 +235,7 @@ def test_manual_browser_lifecycle(client, monkeypatch, tmp_path):
     monkeypatch.setattr(browser_sessions, "profile_directory", lambda: tmp_path)
     monkeypatch.setattr(browser_sessions, "_require_octop_browser", lambda: None)
     monkeypatch.setattr(tools, "_require_dependency", lambda: None)
-    monkeypatch.setattr(browser_sessions, "_history", browser_sessions.deque(maxlen=200))
+    monkeypatch.setattr(browser_sessions, "_history", deque(maxlen=200))
 
     async def stop(*, kill):
         assert kill

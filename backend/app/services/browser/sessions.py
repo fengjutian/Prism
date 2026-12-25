@@ -36,6 +36,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import partial
 from importlib import import_module
+from pathlib import Path
 from typing import Any
 
 from app.core.config import settings
@@ -51,11 +52,12 @@ def recent_sessions(tenant: str) -> list[dict[str, Any]]:
     return [row for row in _history if row["tenant"] == tenant][:50]
 
 
-def profile_directory():
+def profile_directory() -> Path:
     # Octop 1.0.1 uses its own default manager unless explicitly overridden.
+    browser = _load_octop_browser()
     if settings.browser_profiles_dir.strip():
         return profiles_root()
-    return _load_octop_browser().settings.profiles_dir
+    return browser.settings.profiles_dir
 
 
 def frame_revision(frame: str) -> str:

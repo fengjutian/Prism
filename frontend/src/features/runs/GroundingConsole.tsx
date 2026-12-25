@@ -140,76 +140,76 @@ export function GroundingConsole({agents, onError, mode, active = true}: Props) 
   const label = (k: string) => (en ? k.replaceAll("_", " ") : (names[k] ?? k));
   return (
     <Card
-          size="small"
-          className="run-review-card"
-          title={triage ? (en ? "Review queue" : "人工复核队列") : en ? "Version history" : "版本质量历史"}
-        >
-          <div className="run-filters">
-            <Select
-              aria-label={triage ? "Status" : "Agent"}
-              value={filter}
-              onChange={(v) => select(String(v))}
-              options={
-                triage
-                  ? Object.entries(states).map(([value, text]) => ({value, label: en ? value : text}))
-                  : agents.map((a) => ({value: a.id, label: a.name}))
-              }
-            />
-            {!triage && (
-              <Select
-                aria-label={en ? "Metric" : "质量指标"}
-                value={metric}
-                onChange={(v) => setMetric(String(v))}
-                options={Object.keys(names).map((value) => ({value, label: label(value)}))}
+      size="small"
+      className="run-review-card"
+      title={triage ? (en ? "Review queue" : "人工复核队列") : en ? "Version history" : "版本质量历史"}
+    >
+      <div className="run-filters">
+        <Select
+          aria-label={triage ? "Status" : "Agent"}
+          value={filter}
+          onChange={(v) => select(String(v))}
+          options={
+            triage
+              ? Object.entries(states).map(([value, text]) => ({value, label: en ? value : text}))
+              : agents.map((a) => ({value: a.id, label: a.name}))
+          }
+        />
+        {!triage && (
+          <Select
+            aria-label={en ? "Metric" : "质量指标"}
+            value={metric}
+            onChange={(v) => setMetric(String(v))}
+            options={Object.keys(names).map((value) => ({value, label: label(value)}))}
+          />
+        )}
+        <Button size="small" disabled={!page} onClick={() => setPage(page - 1)}>
+          {en ? "Previous" : "上一页"}
+        </Button>
+        <Button size="small" disabled={rows?.length !== 50} onClick={() => setPage(page + 1)}>
+          {en ? "Next" : "下一页"}
+        </Button>
+        {!rows ? (
+          <span className="muted">{en ? "Loading…" : "加载中…"}</span>
+        ) : !rows.length ? (
+          <span className="muted">{en ? "No records" : "暂无记录"}</span>
+        ) : null}
+      </div>
+      {triage &&
+        (rows as Incident[] | undefined)?.map((item) => (
+          <Triage
+            key={item.run_id + item.revision}
+            item={item}
+            onError={onError}
+            reload={() => setReload((n) => n + 1)}
+          />
+        ))}
+      {reports.map((report) => {
+        const value = report.metrics[metric];
+        return (
+          <section key={report.date + report.version_id}>
+            <div className="run-filters">
+              <span>{time(report.date, en ? "en" : "zh-CN")}</span>
+              <code>{report.version_id.slice(0, 12)}</code>
+              <strong>{value == null ? "—" : `${(value * 100).toFixed(2)}%`}</strong>
+              <Tag>{report.failed.length ? (en ? "Blocked" : "未通过") : en ? "Passed" : "通过"}</Tag>
+            </div>
+            <div style={{height: 6, background: "rgba(127,127,127,.14)"}}>
+              <div
+                style={{
+                  height: 6,
+                  width: `${(value ?? 0) * 100}%`,
+                  background: report.failed.includes(metric) ? "#d97706" : "#0d9488",
+                }}
               />
-            )}
-            <Button size="small" disabled={!page} onClick={() => setPage(page - 1)}>
-              {en ? "Previous" : "上一页"}
-            </Button>
-            <Button size="small" disabled={rows?.length !== 50} onClick={() => setPage(page + 1)}>
-              {en ? "Next" : "下一页"}
-            </Button>
-            {!rows ? (
-              <span className="muted">{en ? "Loading…" : "加载中…"}</span>
-            ) : !rows.length ? (
-              <span className="muted">{en ? "No records" : "暂无记录"}</span>
-            ) : null}
-          </div>
-          {triage &&
-            (rows as Incident[] | undefined)?.map((item) => (
-              <Triage
-                key={item.run_id + item.revision}
-                item={item}
-                onError={onError}
-                reload={() => setReload((n) => n + 1)}
-              />
-            ))}
-          {reports.map((report) => {
-            const value = report.metrics[metric];
-            return (
-              <section key={report.date + report.version_id}>
-                <div className="run-filters">
-                  <span>{time(report.date, en ? "en" : "zh-CN")}</span>
-                  <code>{report.version_id.slice(0, 12)}</code>
-                  <strong>{value == null ? "—" : `${(value * 100).toFixed(2)}%`}</strong>
-                  <Tag>{report.failed.length ? (en ? "Blocked" : "未通过") : en ? "Passed" : "通过"}</Tag>
-                </div>
-                <div style={{height: 6, background: "rgba(127,127,127,.14)"}}>
-                  <div
-                    style={{
-                      height: 6,
-                      width: `${(value ?? 0) * 100}%`,
-                      background: report.failed.includes(metric) ? "#d97706" : "#0d9488",
-                    }}
-                  />
-                </div>
-                <p>
-                  {en ? "Claims" : "声明数"} {report.counts.claims} · {en ? "Tasks" : "任务数"}{" "}
-                  {report.counts.tasks} {report.failed.map(label).join(" / ")}
-                </p>
-              </section>
-            );
-          })}
+            </div>
+            <p>
+              {en ? "Claims" : "声明数"} {report.counts.claims} · {en ? "Tasks" : "任务数"}{" "}
+              {report.counts.tasks} {report.failed.map(label).join(" / ")}
+            </p>
+          </section>
+        );
+      })}
     </Card>
   );
 }

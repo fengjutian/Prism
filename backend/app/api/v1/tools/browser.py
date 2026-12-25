@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import base64
+from contextlib import suppress
 from typing import Any
 
 from fastapi import APIRouter, Depends, Response
@@ -52,10 +53,8 @@ def browser_management(
     writable = principal.can(WRITE_TOOLS)
     root = None
     if browser_enabled() and writable:
-        try:
+        with suppress(ImportError):
             root = sessions.profile_directory()
-        except ImportError:
-            pass
     environments = []
     if root is not None:
         agents = db.execute(select(Agent.id, Agent.name).order_by(Agent.name)).all()
