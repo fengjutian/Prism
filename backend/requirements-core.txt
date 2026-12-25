@@ -40,15 +40,13 @@ PyYAML==6.0.4
 # rapidocr 已经会带上 pillow，但这里显式钉住版本——缩放是这条链路的硬依赖。
 pillow==13.0.0
 
-# ---- 本地独立包：IM 渠道网关 ----
-# 源码在 gateway/，契约与边界见 docs/features/integrations/im-gateway-package.md。
+# ---- 本地独立包（统一放在 packages/ 下） ----
+# 渠道网关、Agent Loop、记忆库、SQLite 写队列、工具注册表都在 packages/。
 # 注意：pip 的 -e 路径按**当前工作目录**解析，不是按本文件所在目录。
 # 所以要在 backend/ 下安装（CI 与 scripts/dev.py 也从这里安装默认清单）。
-# 镜像里 WORKDIR /app，gateway 复制到
-# /gateway，`../gateway` 正好命中。
-# Agent Loop 独立包，源码在 harness/，边界见 docs/features/agents/agent-harness.md。
--e ../harness
--e ../gateway
--e ../memory
+# 镜像里 WORKDIR /app，packages 复制到 /packages，`../packages/<name>` 正好命中。
+-e ../packages/harness
+-e ../packages/gateway
+-e ../packages/memory
 -e ../packages/sqlite-write-queue
 -e ../packages/prism-tools

@@ -21,7 +21,7 @@ htmlcov/
 # pytest 的 junit xml 报告（统计用例数用，不入库）
 pytest-*.xml
 # pytest 的 tmp_path 基目录（默认在系统临时目录；若系统临时目录不可写，
-# Python 会回落到 cwd，于是生成在仓库里——memory/tmp* 与 pytest-of-*/
+# Python 会回落到 cwd，于是生成在仓库里——packages/memory/tmp* 与 pytest-of-*/
 # 都被仓库的自动提交机制扫进过版本库）
 pytest-of-*/
 

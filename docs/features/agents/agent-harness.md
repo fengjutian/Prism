@@ -1,6 +1,6 @@
 # Agent Harness（可独立搬走的循环）
 
-> 状态：已落地。循环已抽成独立包 `prism-harness`（`harness/`），平台接线在 `app/services/agents/agent_harness.py`。
+> 状态：已落地。循环已抽成独立包 `prism-harness`（`packages/harness/`），平台接线在 `app/services/agents/agent_harness.py`。
 > 形态借鉴 [pi](https://github.com/earendil-works/pi) 的 `agentLoop`：
 > **一条 async generator 循环 + 几个命名清楚的钩子 + 一层薄外壳**。
 
@@ -20,7 +20,7 @@
 ## 2. 分层
 
 ```
-harness/src/prism_harness/   ← 零平台依赖，只 import 标准库
+packages/harness/src/prism_harness/   ← 零平台依赖，只 import 标准库
 ├── types.py    ToolCall / Reply / ToolOutcome / RunResult
 ├── events.py   RunStarted … RunFinished（事件是唯一出口）
 ├── context.py  RunContext（消息、工具、轮次、上层口袋）
@@ -36,7 +36,7 @@ backend/app/services/agents/agent_harness.py ← 适配器：ORM → RunContext�
 ```
 
 **依赖方向是单向的**：平台可以 import harness，harness 不知道平台存在。
-`harness/tests/test_harness.py` 里有一条测试专门守着这条线（扫源码里有没有 `from app.`）。
+`packages/harness/tests/test_harness.py` 里有一条测试专门守着这条线（扫源码里有没有 `from app.`）。
 
 ## 3. 两个入口，一条循环
 
@@ -118,11 +118,11 @@ async for frame in HarnessRun(self, db, state).stream():
 
 ## 7. 独立包边界
 
-循环已抽成仓库顶层 `harness/` 下的 `prism-harness` 分发包：
+循环已抽成 `packages/harness/` 下的 `prism-harness` 分发包：
 
 - 包内只 import 标准库，`pyproject.toml` 的 `dependencies = []`；
-- backend 通过 [requirements-core.txt](../../../backend/requirements-core.txt) 的 `-e ../harness` 使用它，
-  镜像里对应 `backend/Dockerfile` 的 `COPY harness /harness`；
+- backend 通过 [requirements-core.txt](../../../backend/requirements-core.txt) 的 `-e ../packages/harness` 使用它，
+  镜像里对应 `backend/Dockerfile` 的 `COPY packages/harness /packages/harness`；
 - 包自带 `tests/test_harness.py`，其中 `test_package_does_not_import_host` 扫描源码，
   确认没有 `from app.` / `import app.`；
 - 包的 ruff / mypy / pytest 由 CI 的 `harness` job 与 `scripts/check_all.py` 独立运行。
@@ -133,7 +133,7 @@ async for frame in HarnessRun(self, db, state).stream():
 ## 8. 验证
 
 ```bash
-cd harness
+cd packages/harness
 ruff check .
 mypy
 pytest

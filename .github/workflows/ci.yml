@@ -85,7 +85,7 @@ jobs:
         run: pytest --cov=app --cov-report=term-missing:skip-covered --cov-fail-under=85
       # 独立包有自己的契约测试与「不许 import FastAPI/SQLAlchemy」的边界检查。
       - name: Gateway package (lint + tests)
-        working-directory: gateway
+        working-directory: packages/gateway
         run: |
           ruff check .
           mypy
@@ -147,14 +147,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: memory
+        working-directory: packages/memory
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
           enable-cache: true
-          cache-dependency-glob: memory/pyproject.toml
+          cache-dependency-glob: packages/memory/pyproject.toml
       - run: uv sync --locked
       - name: Lint and format check
         run: |
@@ -164,7 +164,7 @@ jobs:
         run: uv run mypy
       - name: Test
         # --with 只临时加一个依赖，不碰 vendored 目录里的任何文件
-        # （memory/ 是上游整包搬运，改它会破坏 zero-diff 规则）。
+        # （packages/memory/ 是上游整包搬运，改它会破坏 zero-diff 规则）。
         # 300 秒是单条用例的上限：这条 job 没有别的超时保护，
         # 一条挂死的用例会一直空转到 job 级超时。
         run: uv run --with pytest-timeout==2.4.0 pytest -q --cov=prism_memory --cov-report=term-missing --timeout=300
@@ -218,14 +218,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: harness
+        working-directory: packages/harness
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: harness/pyproject.toml
+          cache-dependency-path: packages/harness/pyproject.toml
       - name: Install package test dependencies
         run: pip install -e ".[test]"
       - name: Lint and type check
@@ -350,7 +350,7 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      # requirements.txt 里的 `-e ../gateway` 是相对 backend/ 写的；这一层把
+      # requirements.txt 里的 `-e ../packages/gateway` 是相对 backend/ 写的；这一层把
       # 工作目录定在 backend，否则从仓库根安装会解析到仓库外面。
       - name: Install backend dependencies
         working-directory: backend

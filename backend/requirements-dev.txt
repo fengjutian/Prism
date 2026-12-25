@@ -4,7 +4,7 @@ pytest==9.0.3
 ruff==0.12.3
 # 仅测试用：在无 Redis 服务的环境里验证限流器
 fakeredis==2.40.0
-# 独立包 gateway/ 的类型检查（CI 的 Gateway package 步骤会跑 mypy）。
+# 独立包 packages/gateway/ 的类型检查（CI 的 Gateway package 步骤会跑 mypy）。
 mypy==1.14.1
 # mypy 的类型存根：PyYAML 本身不带 py.typed，主后端的 mypy 棘轮需要它。
 # 升级时同步收紧基线（存根变化会让部分错误消失或换位置）。

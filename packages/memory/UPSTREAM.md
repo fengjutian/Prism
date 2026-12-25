@@ -46,11 +46,11 @@ Deliberately **not** renamed in this import:
    tar -xzf /tmp/octop-memory.tar.gz -C /tmp
    ```
 
-2. Re-vendor into a scratch directory and diff it against `memory/`:
+2. Re-vendor into a scratch directory and diff it against `packages/memory/`:
 
    ```bash
    python scripts/vendor_upstream.py --source /tmp/octop-memory-<version> --target /tmp/memory-next
-   diff -r /tmp/memory-next memory | grep -v '^Only in memory' || true
+   diff -r /tmp/memory-next packages/memory | grep -v '^Only in packages/memory' || true
    ```
 
 3. Expected diff = the upstream release changes only. Anything else is a local edit that
@@ -83,7 +83,7 @@ database file` — in `test_migration_rename_preview.py`, `test_cli_migration_gc
 `test_backend_parity.py` and `test_server.py`. They are an environment defect, not a port
 defect, and they vanish once `TEMP`/`TMP` point at a writable directory. Python 3.12's
 `tempfile.gettempdir()` falls back to the current directory in that situation, which also
-plants pytest's `tmp_path` tree inside the checkout (`memory/pytest-of-*/`); the repository
+plants pytest's `tmp_path` tree inside the checkout (`packages/memory/pytest-of-*/`); the repository
 `.gitignore` excludes that pattern.
 
 The 4 failures are platform assumptions in the upstream tests, not porting defects:

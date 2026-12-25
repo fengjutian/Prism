@@ -345,7 +345,9 @@
 
 1. ~~存储后端的 S3 / OSS / MinIO 实现~~（已落地：S3 兼容后端 + SigV4，见 [storage-backends.md](../operations/storage-backends.md) §3.5.1；WebDAV 之前已落地）
 2. 语音、本地模型（需要外部服务）；多渠道网关的下一步是个人微信（非官方协议，不建议）、Slack 与富媒体
-3. 私有化部署（仓库目前只有开发态 `docker-compose.yml`，无 Helm / 私有化部署脚本）
+3. 私有化部署（**单副本 Helm 基线已落地**：`deploy/helm/prism`，含 Ingress / PDB / 迁移 Job / values / README，
+   见 [private-deployment.md](../operations/private-deployment.md)；**余下的是多副本改造**——11 个进程内循环的清盘与租约
+   化、浏览器会话外置、PVC 共享，属于大工程，目标版本 V1.5）
 4. ~~已立项的九项~~（审批超时/多级审批、头像、脚本节点、专家市场、通用流程引擎、
    impersonation、语义缓存、Prompt 防火墙）**均已实现**，状态见
    [planned-backlog.md](planned-backlog.md) §0

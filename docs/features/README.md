@@ -72,7 +72,7 @@
 | L2 网关服务凭据安全评审 | ✅ 第一轮完成：方法/路径绑定、body 上限、no-store、轮换双 key；残留网络策略/mTLS | [im-gateway-security-review.md](integrations/im-gateway-security-review.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](models/local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（清单 v2 / 三种 kind / 市场与版本升级 / 每 Agent 配置 / 插件自带前端 / 钩子运行时 / 内置供给 23 个 / Octop `octop_ui` 包络兼容） | [plugin-protocol.md](tools/plugin-protocol.md) | 本次改动 |
-| 插件平台 v3（Dify 蓝本） | 🚧 P1 完成；P2 运行时完成（SDK / 长驻进程 / tool 与 hook 分派 / 每包 venv 依赖安装 / 空闲回收 / v3 工具钩子接入）；v3 技能导入、同源 ESM Apps 与市场安装/上传/升级已接入；流式、模型钩子与其余类型待补 | [plugin-platform-v3.md](tools/plugin-platform-v3.md) | 本次改动 |
+| 插件平台 v3（Dify 蓝本） | ✅ v3.0 已交付（清单/发现、SDK、长驻运行时、tool/hook/skill/同源 ESM app、每包 venv、市场安装/上传/升级、管理列表与按组件注册）；v3.x 待补：流式、模型调用钩子、model/channel/datasource/trigger、iframe、签名 | [plugin-platform-v3.md](tools/plugin-platform-v3.md) | 本次改动 |
 | 钩子插件（kind=hook） | ✅ 已实现（`before_tool` / `after_tool`，租户级启用，失败放行） | [plugin-hooks.md](tools/plugin-hooks.md) | 本次改动 |
 | 插件扩充第二批（`http_request` / `pii_redact` / `chart_card` / `csv_sql` / `text_diff` / `cron_describe` / `webhook_send` / `ip_calc` / `url_toolkit` / `path_guard`） | ✅ 已实现 | [plugin-expansion-plan.md](tools/plugin-expansion-plan.md) | 本次改动 |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](tools/local-skill-import.md) | `face629` |

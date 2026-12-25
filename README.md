@@ -108,8 +108,8 @@ docker compose up --build
 | --- | --- |
 | [backend/](backend/) | Python、FastAPI、SQLAlchemy 和 Alembic，负责 Agent 运行、认证和数据管理 |
 | [frontend/](frontend/) | React、TypeScript 和 Vite 工作区，共享组件位于 [@prism/ui](frontend/packages/ui/) |
-| [gateway/](gateway/) | 消息渠道网关 |
-| [harness/](harness/) | 平台无关的 Agent Loop（`prism-harness` 独立包） |
+| [packages/gateway/](packages/gateway/) | 消息渠道网关 |
+| [packages/harness/](packages/harness/) | 平台无关的 Agent Loop（`prism-harness` 独立包） |
 | [rust-executor/](rust-executor/) | 隔离执行器 |
 | [scripts/](scripts/) | 开发启动、检查和维护脚本 |
 
@@ -133,4 +133,4 @@ npm run build
 
 ## 许可证
 
-Prism 采用 [Apache License 2.0](LICENSE)。仓库随附的第三方组件保留各自的许可证与版权声明，详见 [Octop](Octop/LICENSE)、[memory](memory/LICENSE) 和 [Agent 模板](backend/app/agent_templates/LICENSE)。
+Prism 采用 [Apache License 2.0](LICENSE)。仓库随附的第三方组件保留各自的许可证与版权声明，详见 [Octop](Octop/LICENSE)、[memory](packages/memory/LICENSE) 和 [Agent 模板](backend/app/agent_templates/LICENSE)。

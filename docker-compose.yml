@@ -1,6 +1,6 @@
 services:
   backend:
-    # 上下文是仓库根：backend 依赖独立包 gateway/（见 backend/Dockerfile）。
+    # 上下文是仓库根：backend 依赖 packages/ 下的独立包（见 backend/Dockerfile）。
     build:
       context: .
       dockerfile: backend/Dockerfile

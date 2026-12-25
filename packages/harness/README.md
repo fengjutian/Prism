@@ -4,7 +4,7 @@
 包内零第三方依赖，只 import 标准库；模型、工具、存储、审批、配额全部由宿主注入。
 
 ```
-harness/src/prism_harness/
+packages/harness/src/prism_harness/
 ├── types.py    Reply / ToolCall / ToolOutcome / RunResult
 ├── events.py   RunStarted … RunFinished（事件是唯一出口）
 ├── context.py  RunContext（消息、工具、轮次、上层口袋）
@@ -17,8 +17,8 @@ harness/src/prism_harness/
 ## 安装
 
 ```bash
-pip install -e harness
-pip install -e "harness[test]"   # pytest + ruff + mypy
+pip install -e packages/harness
+pip install -e "packages/harness[test]"   # pytest + ruff + mypy
 ```
 
 ## 最小用法
@@ -65,14 +65,14 @@ asyncio.run(main())
 - **只有一条循环**：流式与非流式消费的是同一条事件流，非流式只是把 `RunFinished` 之前的
   事件收干。
 - **事件是唯一出口**：观察运行过程请订阅事件，不要改循环。
-- **零平台依赖**：`harness/tests/test_harness.py` 会扫描源码，确保没有 `from app.` /
+- **零平台依赖**：`packages/harness/tests/test_harness.py` 会扫描源码，确保没有 `from app.` /
   `import app.`。宿主（Prism 后端）的接线在 `backend/app/services/agents/agent_harness.py`。
 - **收尾顺序**：`on_finish` 在 `RunFinished` 发出之前 await 完，消费者收到「完成」时状态已落好。
 
 ## 验证
 
 ```bash
-cd harness
+cd packages/harness
 ruff check .
 mypy
 pytest

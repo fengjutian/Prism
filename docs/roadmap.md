@@ -184,11 +184,11 @@ Chatscope，JSON 编辑继续使用 Monaco。
 
 ## 独立记忆库（prism-memory）
 
-把 octop-memory 1.0.8（MIT）整包搬进本仓，成为与 `gateway/` 平级的独立包，取代现有的
+把 octop-memory 1.0.8（MIT）整包搬进本仓，成为与 `packages/gateway/` 平级的独立包，取代现有的
 单表 + 词法召回实现。设计、迁移与验收见 [features/knowledge/memory-library.md](features/knowledge/memory-library.md)。
 
-- [x] M0 搬运：`memory/prism_memory` 源码 + 测试 + 改名 + 包边界；上游测试断言零改动通过
-      （本地实测 1510 passed / 289 skipped / 4 个 Windows 平台断言失败，见 `memory/UPSTREAM.md`）。
+- [x] M0 搬运：`packages/memory/src/prism_memory` 源码 + 测试 + 改名 + 包边界；上游测试断言零改动通过
+      （本地实测 1510 passed / 289 skipped / 4 个 Windows 平台断言失败，见 `packages/memory/UPSTREAM.md`）。
 - [x] M1 读路径：backend 召回/保存/检索改调 `MemoryService`；旧 `memories` 表数据迁移后删除
       （迁移脚本 `backend/scripts/migrate_memories.py`；旧表待 `--drop-old`）。
 - [x] M2 捕获与提炼：对话结束落 RawEvent，后台 worker 增量提炼，候选晋升 + journal
@@ -207,8 +207,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
 项目以**宿主机本地运行**为标准路径（见本文开头）。Docker 验证不作为当前阻断项，
 只登记为待办；其余三项在真实环境跑过一次才算交付完成。
 
-- [ ] **Docker 构建**（暂缓）：`backend/Dockerfile` 已加 `COPY memory /memory`、
-      `backend/requirements.txt` 已加 `-e ../memory`，但镜像未实际构建过；一旦启用容器，
+- [ ] **Docker 构建**（暂缓）：`backend/Dockerfile` 已加 `COPY packages/memory /packages/memory`、
+      `backend/requirements.txt` 已加 `-e ../packages/memory`，但镜像未实际构建过；一旦启用容器，
       先验证 `docker compose build backend` 能装上 `prism-memory` 并启动。
 - [ ] **PostgreSQL 路径**：`tests/knowledge` 与 `memory_maintenance` 的 PG 分支目前只有
       skip 用例，未在真实 PG 上跑过；`.hmpkg` 与快照在 PG 下明确拒绝（已测）。
@@ -221,7 +221,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 
 ### 类型检查棘轮（mypy）
 
-主后端此前没有任何类型检查关卡：`gateway/` 和 `memory/` 两个独立包都跑 `mypy`，
+主后端此前没有任何类型检查关卡：`packages/gateway/` 和 `packages/memory/` 两个独立包都跑 `mypy`，
 反而是 8 万多行、400 多个端点的主应用裸奔。直接上「必须 0 错误」不现实——
 2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
 主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。

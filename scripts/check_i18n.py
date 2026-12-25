@@ -16,6 +16,18 @@ def main() -> int:
         ref = "HEAD^"
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / "base.zip"
+        # 渠道网关已经从 gateway/src 迁到 packages/gateway/src；比较基线时
+        # 兼容迁移前后的两个位置，只归档该 ref 里真实存在的那个。
+        paths = ["frontend/src", "backend/app"]
+        for candidate in ("gateway/src", "packages/gateway/src"):
+            probe = subprocess.run(
+                ["git", "cat-file", "-e", f"{ref}:{candidate}"],
+                cwd=ROOT,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            if probe.returncode == 0:
+                paths.append(candidate)
         subprocess.run(
             [
                 "git",
@@ -24,9 +36,7 @@ def main() -> int:
                 "-o",
                 str(archive),
                 ref,
-                "frontend/src",
-                "backend/app",
-                "gateway/src",
+                *paths,
             ],
             cwd=ROOT,
             check=True,

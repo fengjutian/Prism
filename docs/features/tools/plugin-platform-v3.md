@@ -1,9 +1,11 @@
 # Prism 插件平台设计（v3，Dify 蓝本）
 
-> 状态：P0 文档完成；P1 清单与包已完成；P2 运行时已落地（SDK、长驻进程、
-> tool/hook 调用与工具分派、requirements 安装到每包 `.venv`、空闲回收）；
-> P3 的 v3 Apps（同源 ESM）与 v3 工具钩子已接入现有接口；v3 包可通过现有市场
-> 接口浏览、安装、上传与升级。流式响应、模型调用钩子与其余组件类型待补。
+> 状态：v3.0 已交付——清单与发现、SDK、长驻运行时、tool/hook/skill/同源 ESM app、
+> 每包 venv 依赖安装、空闲回收、市场安装/上传/升级、插件管理列表与按组件注册、
+> 租户级启用与既有治理链。
+>
+> 后续（v3.x，不在本次交付范围）：流式响应、模型调用钩子、`model`/`channel`/
+> `datasource`/`trigger` 组件、`iframe` 应用、签名与依赖锁定。
 >
 > 蓝本：Dify Plugin（`manifest.yaml` + 多插件类型 + 插件守护进程 + 每插件独立虚拟环境 + Python SDK）。
 >
@@ -363,7 +365,8 @@ v3 不改变这一点。插件包的 `requirements.txt` 也由平台超管在安
 
 ## 12. 前端扩展
 
-- 包管理页：按插件展示组件、版本、权限、安装状态、升级/回滚入口。
+- 包管理页：按插件展示组件、版本、权限、安装状态、升级/回滚入口；v3 包在列表中
+  展开成工具/钩子/技能条目，工具条目通过 `package` + `component` 注册。
 - 工具渲染：继续支持内置渲染器与包内 ESM 渲染器；`octop_ui` 兼容保留。
 - 独立应用：当前为同源 `esm`（受信任插件、入口限定 `ui/` 子树、按权限过滤）；`iframe` 沙箱与 postMessage 桥接留到后续。
 - 配置界面由组件描述文件的 `config_fields` 驱动，Secret 字段用专用输入控件，读取只返回掩码。
@@ -397,7 +400,8 @@ P2 的实现位置：
 - SDK：`packages/prism-plugin-sdk/`（`prism_plugin.plugin`；工具/钩子基类与 JSON-RPC 进程循环）；
 - 运行时：`backend/app/services/plugins/runtime.py`（`PluginSupervisor` / `PluginProcess`）；
 - 注册：`POST /api/v1/tools/plugins/{name}/components/{component}/register`
-  （`backend/app/api/v1/tools/plugins.py`）；
+  （`backend/app/api/v1/tools/plugins.py`）；`GET /api/v1/tools/plugins`
+  会把 v3 工具/钩子/技能展开成管理界面条目，前端按 `package` + `component` 注册；
 - 执行分派：`backend/app/services/tooling/core/executor.py` 的 `_execute_plugin`，
   按 `config.component` 走 v3，v2 保持原路径；
 - 市场：`backend/app/services/integrations/plugin_market.py` 统一用 v3 发现层读取

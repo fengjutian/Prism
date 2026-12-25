@@ -10,7 +10,7 @@
 pip install "octop-gateway==1.0.7"
 ```
 
-在桥接进程的环境中配置以下变量，然后从仓库根目录运行 `python gateway/discord_bridge.py`：
+在桥接进程的环境中配置以下变量，然后从仓库根目录运行 `python packages/gateway/discord_bridge.py`：
 
 | 环境变量 | 值 |
 |---|---|

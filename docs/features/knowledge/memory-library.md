@@ -7,8 +7,8 @@
 
 ## 0. 结论
 
-把 octop-memory 1.0.8 的源码**整包搬进本仓**，成为与 `gateway/` 平级的独立包
-`memory/`（发行名 `prism-memory`，导入名 `prism_memory`）。只做两件改造：
+把 octop-memory 1.0.8 的源码**整包搬进本仓**，成为与 `packages/gateway/` 平级的独立包
+`packages/memory/`（发行名 `prism-memory`，导入名 `prism_memory`）。只做两件改造：
 
 1. **改名**：`octop_memory` → `prism_memory`，`octop-memory` → `prism-memory`，
    `octopmemory` → `prismmemory`（Docker/CLI/插件标识随之）；
@@ -113,12 +113,12 @@ USER.md/MEMORY.md 怎么做会话快照”放在 **octop-harness** 里。这三�
 | 包不读宿主配置、不建连接 | 连接、DSN、LLM 全部由宿主构造后注入 |
 | 包不做鉴权 / 租户 / 审计 | 这些留在 backend，命名空间由宿主决定 |
 | `py.typed` + `mypy --strict` | 与上游一致，CI 跑 `mypy` |
-| 保留 MIT 头 | 每个搬运文件的版权头不改；仓库根加 `memory/NOTICE` |
+| 保留 MIT 头 | 每个搬运文件的版权头不改；仓库根加 `packages/memory/NOTICE` |
 
 ## 5. 目录
 
 ```text
-memory/                          # 与 gateway/ 平级的独立包
+packages/memory/                 # 与 packages/gateway/ 平级的独立包
   pyproject.toml                 # name = "prism-memory"，src layout，hatchling（沿用上游）
   uv.lock                        # 与上游一致的锁定结果，CI 用 --locked
   README.md / README_CN.md       # 上游文档 + 顶部“搬运副本”横幅
@@ -291,7 +291,7 @@ unavailable / stale / too_large，直接沿用上游状态机），候选列表�
 
 | 期 | 验收（可执行） |
 |---|---|
-| **M0** 搬运 | `cd memory && mypy --strict src && ruff check src tests && pytest` 与上游同版本 CI 结果一致（同 pass / skip 数）；`pip show prism-memory` 的 Requires 为空；边界测试通过 |
+| **M0** 搬运 | `cd packages/memory && mypy --strict src && ruff check src tests && pytest` 与上游同版本 CI 结果一致（同 pass / skip 数）；`pip show prism-memory` 的 Requires 为空；边界测试通过 |
 | **M1** 读路径 | `pytest backend/tests/knowledge/test_memory.py`（改写后）覆盖：保存→召回→注入、命名空间隔离、租户+Agent 合并去重、失败降级；旧 `memories` 数据迁移后召回结果与迁移前人工对照一致 |
 | **M2** 捕获提炼 | 一轮对话产生 RawEvent；重复捕获幂等；提炼失败不推进游标；候选晋升生成 AtomCard + journal；用量报表出现提炼调用 |
 | **M3** 强记忆 | USER.md 冲突事实软失效旧原子并生成替换候选；不确定时不失效；对账状态机六种状态可展示 |
@@ -309,11 +309,11 @@ M0 的核心验收是“**上游测试断言零改动**”。一旦要改断言�
 | mypy | strict 通过（131 个源文件，零 issue） |
 | pytest | **1510 passed / 289 skipped / 4 failed**；skip 全是未配 `TEST_POSTGRES_DSN` 的 PG 用例 |
 | 包边界 | `tests/test_prism_boundary.py` 2 条：禁止 `app/backend/gateway` 导入；裸 import 不拉起 fastapi/sqlalchemy |
-| 4 个失败 | 均为上游测试里的 POSIX/Windows 平台假设，未改断言；其中 3 条在未改名的上游检出上同样失败。逐条原因见 `memory/UPSTREAM.md` |
+| 4 个失败 | 均为上游测试里的 POSIX/Windows 平台假设，未改断言；其中 3 条在未改名的上游检出上同样失败。逐条原因见 `packages/memory/UPSTREAM.md` |
 
 一个环境注意点：这台机器在仓库目录下运行时写用户 `%TEMP%` 会被拒绝，pytest 的
 `basetemp` 会回落到仓库内，SQLite 随后报 `unable to open database file`。
-跑包内测试时把 `TMPDIR/TEMP/TMP` 指到 `memory/.tmp/` 并加 `--basetemp=.tmp/pytest`。
+跑包内测试时把 `TMPDIR/TEMP/TMP` 指到 `packages/memory/.tmp/` 并加 `--basetemp=.tmp/pytest`。
 这不是包的问题，CI（Linux）不需要这一步。
 
 ### M1 实测（backend 读路径已切到独立库）
@@ -611,7 +611,7 @@ JSON、一键复制，并管理**终端令牌**。
 
 ## 13. 风险
 
-1. **上游演进速度快**（1.0.x 迭代密集）。缓解：`memory/UPSTREAM.md` 记录 tag + commit，
+1. **上游演进速度快**（1.0.x 迭代密集）。缓解：`packages/memory/UPSTREAM.md` 记录 tag + commit，
    本地改动只允许“改名”一类；每次同步跑改名脚本 + 上游测试，冲突时以上游为准。
 2. **测试依赖比运行时重**。上游 94 个测试需要 `langgraph`、`mcp`、`fastapi`、`psycopg`
    等 dev 依赖；CI 要多装一组 dev extra，构建时间上升。缓解：把 checkpoint/CLI/server
@@ -646,7 +646,7 @@ JSON、一键复制，并管理**终端令牌**。
 
 | 项 | 状态 | 备注 |
 |---|---|---|
-| Docker 构建 | 暂缓 | `backend/Dockerfile` 已 `COPY memory /memory`，`requirements.txt` 已 `-e ../memory`；镜像未构建过 |
+| Docker 构建 | 暂缓 | `backend/Dockerfile` 已 `COPY packages/memory /packages/memory`，`requirements.txt` 已 `-e ../packages/memory`；镜像未构建过 |
 | PostgreSQL | 未验证 | PG 维护分支只有 skip 用例；`.hmpkg` / 快照在 PG 下明确拒绝（已测） |
 | 浏览器复核 | 未做 | 待审、情景与日志、详情抽屉、MCP 令牌管理只过了 `tsc` + vitest |
 | 迁移演练 | 未做 | `migrate_memories --apply --drop-old` 未在真实 `memories` 数据上跑过 |

@@ -62,7 +62,7 @@ Adapter  backend/app/services/agents/agent_harness.py
   _Hooks       trim / budget / limits → Hooks
   ORM → RunContext; loop events → SSE frames
         │  import（单向）
-Kernel   backend/app/harness/  (stdlib only)
+Kernel   packages/harness/  (stdlib only)
   RunContext · ModelPort / ToolPort · Hooks
   Events · LoopConfig · agent_loop()`;
 
@@ -157,19 +157,19 @@ yield RunFinished(result)`;
 
   <section id="harness">
     <h2>Agent Harness</h2>
-    <p>Agent Harness 是把「模型 ⇄ 工具」循环从 <code>AgentRuntime</code> 里抽出来的内核：一条 async generator 主循环、两个 Protocol 端口、一组钩子和一条事件流。内核在 <code>backend/app/harness/</code>，零平台依赖，只 import 标准库；平台接线在 <code>backend/app/services/agents/agent_harness.py</code>。依赖是单向的——平台 import harness，harness 不知道平台存在。</p>
+    <p>Agent Harness 是把「模型 ⇄ 工具」循环从 <code>AgentRuntime</code> 里抽出来的内核：一条 async generator 主循环、两个 Protocol 端口、一组钩子和一条事件流。内核在 <code>packages/harness/</code>，零平台依赖，只 import 标准库；平台接线在 <code>backend/app/services/agents/agent_harness.py</code>。依赖是单向的——平台 import harness，harness 不知道平台存在。</p>
     <CodeBlock lang="text" title="harness layers" code={harnessLayers} />
     <p>循环本身只处理「模型 ⇄ 工具」的调度；ORM、模型网关、治理策略、审批与 SSE 都留在适配层。流式与非流式消费的是<strong>同一条</strong> <code>agent_loop()</code>：<code>run()</code> 只等到 <code>RunFinished</code>，<code>stream()</code> 把每个事件翻译成 SSE 帧。</p>
     <div class="docs-table-wrap">
       <table>
         <thead><tr><th>抽象</th><th>位置</th><th>职责</th></tr></thead>
         <tbody>
-          <tr><td><code>RunContext</code></td><td><code>harness/context.py</code></td><td>一次运行的可变状态：消息、工具声明、轮次，以及上层自用的 <code>data</code> 口袋</td></tr>
-          <tr><td><code>ModelPort</code></td><td><code>harness/ports.py</code></td><td>永远流式的模型端口，产出文本 / 思考增量与完整回复</td></tr>
-          <tr><td><code>ToolPort</code></td><td><code>harness/ports.py</code></td><td>一次调用返回一个结果；审批挂起用 <code>ToolApprovalInterrupt</code> 表达</td></tr>
-          <tr><td><code>Hooks</code></td><td><code>harness/hooks.py</code></td><td>循环内决策点：裁剪、预算、工具前后、收尾，全部有默认实现</td></tr>
-          <tr><td><code>Events</code></td><td><code>harness/events.py</code></td><td>循环唯一对外可见面：<code>TurnStarted</code>、<code>TextDelta</code>、<code>ToolFinished</code>、<code>RunFinished</code> 等</td></tr>
-          <tr><td><code>LoopConfig</code></td><td><code>harness/loop.py</code></td><td>依赖与上限：模型、工具、钩子、轮次、时长、工具次数、重复调用</td></tr>
+          <tr><td><code>RunContext</code></td><td><code>packages/harness/context.py</code></td><td>一次运行的可变状态：消息、工具声明、轮次，以及上层自用的 <code>data</code> 口袋</td></tr>
+          <tr><td><code>ModelPort</code></td><td><code>packages/harness/ports.py</code></td><td>永远流式的模型端口，产出文本 / 思考增量与完整回复</td></tr>
+          <tr><td><code>ToolPort</code></td><td><code>packages/harness/ports.py</code></td><td>一次调用返回一个结果；审批挂起用 <code>ToolApprovalInterrupt</code> 表达</td></tr>
+          <tr><td><code>Hooks</code></td><td><code>packages/harness/hooks.py</code></td><td>循环内决策点：裁剪、预算、工具前后、收尾，全部有默认实现</td></tr>
+          <tr><td><code>Events</code></td><td><code>packages/harness/events.py</code></td><td>循环唯一对外可见面：<code>TurnStarted</code>、<code>TextDelta</code>、<code>ToolFinished</code>、<code>RunFinished</code> 等</td></tr>
+          <tr><td><code>LoopConfig</code></td><td><code>packages/harness/loop.py</code></td><td>依赖与上限：模型、工具、钩子、轮次、时长、工具次数、重复调用</td></tr>
         </tbody>
       </table>
     </div>
@@ -393,7 +393,7 @@ yield RunFinished(result)`;
       <table>
         <thead><tr><th>关注点</th><th>路径</th><th>看什么</th></tr></thead>
         <tbody>
-          <tr><td>Agent 循环内核</td><td><code>backend/app/harness/</code></td><td><code>context.py</code>、<code>ports.py</code>、<code>hooks.py</code>、<code>events.py</code>、<code>loop.py</code></td></tr>
+          <tr><td>Agent 循环内核</td><td><code>packages/harness/</code></td><td><code>context.py</code>、<code>ports.py</code>、<code>hooks.py</code>、<code>events.py</code>、<code>loop.py</code></td></tr>
           <tr><td>运行时适配</td><td><code>backend/app/services/agents/</code></td><td><code>agent_harness.py</code>、<code>agent_runtime.py</code>、<code>run_preparation.py</code>、<code>run_checkpoint.py</code></td></tr>
           <tr><td>模型网关</td><td><code>backend/app/services/model_providers/</code></td><td>上游注册表、路由、重试、熔断与配额</td></tr>
           <tr><td>工具与治理</td><td><code>backend/app/services/tooling/</code>、<code>backend/app/services/governance/</code></td><td>工具网关、策略、审批、内容规则、分级与留存</td></tr>
@@ -406,7 +406,7 @@ yield RunFinished(result)`;
         </tbody>
       </table>
     </div>
-    <p>建议的阅读顺序是：先看 <code>harness/</code> 弄清一次循环的事件边界，再看 <code>services/agents/agent_harness.py</code> 看平台如何接线，最后进入工具网关与模型网关。</p>
+    <p>建议的阅读顺序是：先看 <code>packages/harness/</code> 弄清一次循环的事件边界，再看 <code>services/agents/agent_harness.py</code> 看平台如何接线，最后进入工具网关与模型网关。</p>
   </section>
 
   <section id="tradeoffs">

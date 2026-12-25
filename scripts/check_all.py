@@ -43,9 +43,9 @@ BACKEND = ROOT / "backend"
 FRONTEND = ROOT / "frontend"
 RUST_EXECUTOR = ROOT / "rust-executor"
 SDK = ROOT / "sdk" / "python"
-GATEWAY = ROOT / "gateway"
-HARNESS = ROOT / "harness"
-MEMORY = ROOT / "memory"
+GATEWAY = ROOT / "packages" / "gateway"
+HARNESS = ROOT / "packages" / "harness"
+MEMORY = ROOT / "packages" / "memory"
 IS_WINDOWS = os.name == "nt"
 
 
@@ -84,7 +84,7 @@ def _temp_env() -> dict[str, str]:
        只是临时文件没地方放（``memory`` 包一度因此多出 6 条假失败）。
     2. **别把临时文件落在仓库里**：系统临时目录不可写时，Python 3.12 的
        ``tempfile.gettempdir()`` 会回落到 cwd，pytest 的 ``tmp_path`` 于是
-       生成在仓库内（``memory/pytest-of-*/``），会被仓库的自动提交机制扫进版本库。
+       生成在仓库内（``packages/memory/pytest-of-*/``），会被仓库的自动提交机制扫进版本库。
 
     这里**无条件**改写而不是「探测到不可写才改」：同一台机器上，
     ``uv`` 托管的 Python 能写系统 TEMP，venv 里的 Python 不能——同一个解释器
@@ -191,11 +191,11 @@ def build_gates(fast: bool) -> list[Gate]:
         Gate("SDK lint", [py, "-m", "ruff", "check", str(SDK)], ROOT, env=common),
         Gate("SDK 格式", [py, "-m", "ruff", "format", "--check", str(SDK)], ROOT, env=common),
         # 网关是独立包，但 CI 装依赖时跟 backend 一起（requirements-dev.txt 里
-        # 有 -e ../gateway），所以这里复用 backend 的虚拟环境，行为与 CI 一致。
+        # 有 -e ../packages/gateway），所以这里复用 backend 的虚拟环境，行为与 CI 一致。
         Gate("网关包 lint", [py, "-m", "ruff", "check", "."], GATEWAY, env=common),
         Gate("网关包类型（mypy）", [py, "-m", "mypy"], GATEWAY, env=common),
         Gate("网关包测试（pytest）", [py, "-m", "pytest", "-q"], GATEWAY, slow=True, env=common),
-        # Agent Loop 独立包：同样复用 backend 虚拟环境（requirements 里有 -e ../harness）。
+        # Agent Loop 独立包：同样复用 backend 虚拟环境（requirements 里有 -e ../packages/harness）。
         Gate("Harness 包 lint", [py, "-m", "ruff", "check", "."], HARNESS, env=common),
         Gate("Harness 包类型（mypy）", [py, "-m", "mypy"], HARNESS, env=common),
         Gate("Harness 包测试（pytest）", [py, "-m", "pytest", "-q"], HARNESS, slow=True, env=common),

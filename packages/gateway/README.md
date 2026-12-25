@@ -12,8 +12,8 @@ IM 渠道网关：把钉钉 / 企业微信 / 微信公众号收敛成一套**宿
 `[server]` extra（独立进程形态）才引入 FastAPI：
 
 ```bash
-pip install -e gateway
-pytest gateway/tests
+pip install -e packages/gateway
+pytest packages/gateway/tests
 ```
 
 ## 最小用法
