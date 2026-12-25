@@ -129,10 +129,12 @@ def _database_revisions(config: Config, url) -> tuple[set[str], set[str]]:
 
 
 def _backup_sqlite(path: Path, heads: set[str]) -> None:
-    backup = path.with_suffix(f".before-{'-'.join(sorted(heads))}.sqlite3")
-    if backup.exists():
+    directory = path.parent / "backups" / "database"
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    backup = directory / f"{path.stem}.before-{'-'.join(sorted(heads))}.sqlite3"
+    if backup.is_file() and backup.stat().st_size:
         return
-    with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+    with NamedTemporaryFile(dir=directory, delete=False) as temporary:
         pending = Path(temporary.name)
     try:
         with closing(sqlite3.connect(str(path))) as source, closing(sqlite3.connect(str(pending))) as target:

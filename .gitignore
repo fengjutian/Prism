@@ -75,3 +75,4 @@ certs/
 
 # Local database backups before migrations
 /backend/agent_platform.before-*.sqlite3
+/backend/backups/database/

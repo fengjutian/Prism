@@ -22,6 +22,25 @@ from app.db.session import Base, engine
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 
 
+def test_sqlite_migration_snapshot_directory(tmp_path):
+    database = tmp_path / "project.v1.db"
+    with sqlite3.connect(database) as db:
+        db.execute("CREATE TABLE notes (id INTEGER)")
+        db.execute("INSERT INTO notes VALUES (1)")
+    db.close()
+    migrate._backup_sqlite(database, {"b", "a"})
+    snapshot = tmp_path / "backups/database/project.v1.before-a-b.sqlite3"
+    assert not list(tmp_path.glob("*.sqlite3"))
+    assert list(snapshot.parent.iterdir()) == [snapshot]
+    with sqlite3.connect(database) as db:
+        db.execute("INSERT INTO notes VALUES (2)")
+    db.close()
+    migrate._backup_sqlite(database, {"a", "b"})
+    with sqlite3.connect(snapshot) as backup:
+        assert backup.execute("SELECT id FROM notes").fetchall() == [(1,)]
+    backup.close()
+
+
 def test_run_migrations_always_backs_up_before_upgrade(monkeypatch):
     """Web/CLI/服务模式共用同一个保护顺序，不再依赖桌面环境变量。"""
     config = object()
