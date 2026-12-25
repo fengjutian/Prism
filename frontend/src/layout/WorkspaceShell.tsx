@@ -125,6 +125,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     return () => strip.removeEventListener("wheel", scrollWithWheel);
   }, [compact, view]);
   useEffect(() => {
+    if (!me) return;
     let alive = true;
     void api
       .pluginApps()
@@ -143,7 +144,9 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     view === "chat"
       ? (activeAgent?.name ?? titleFor(location.pathname))
       : view === "plugin-app"
-        ? (currentPluginApp ? pluginAppLabel(currentPluginApp) : t("插件应用"))
+        ? currentPluginApp
+          ? pluginAppLabel(currentPluginApp)
+          : t("插件应用")
         : titleFor(location.pathname);
   // 个人资料不在侧边导航里（入口在账号菜单），但它确实属于「账号」这一类。
   const currentGroup =
@@ -171,17 +174,15 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         children: group.items
           .filter(
             (item) =>
-              !hiddenNavItemSet.has(item.id) && (!item.permission || me?.permissions.includes(item.permission)),
+              !hiddenNavItemSet.has(item.id) &&
+              (!item.permission || me?.permissions.includes(item.permission)),
           )
           .map((item) => ({key: item.id, icon: item.icon, label: t(item.label)})),
       }))
       .filter((group) => group.children.length > 0),
-    ...(pluginAppItems.length
-      ? [{key: "插件应用", label: t("插件应用"), children: pluginAppItems}]
-      : []),
+    ...(pluginAppItems.length ? [{key: "插件应用", label: t("插件应用"), children: pluginAppItems}] : []),
   ];
-  const selectedKeys =
-    view === "plugin-app" && currentPluginAppKey ? [currentPluginAppKey] : [view];
+  const selectedKeys = view === "plugin-app" && currentPluginAppKey ? [currentPluginAppKey] : [view];
 
   const closeMobile = () => setDrawerOpen(false);
   // 评测 Agent 不再单独折叠，和普通 Agent 一起出现在右侧「所有智能体」抽屉里。
@@ -494,9 +495,11 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
               </div>
               <h1>
                 <span className="workspace-title-icon" aria-hidden="true">
-                  {view === "plugin-app"
-                    ? <Blocks size={18} aria-hidden="true" />
-                    : navItems.find((item) => item.id === view)?.icon}
+                  {view === "plugin-app" ? (
+                    <Blocks size={18} aria-hidden="true" />
+                  ) : (
+                    navItems.find((item) => item.id === view)?.icon
+                  )}
                 </span>
                 {t(title)}
               </h1>

@@ -80,6 +80,7 @@ def legacy_package(spec: PluginSpec) -> PluginPackage:
         skill_names=skill_names,
         skill_path=skill_path,
         other_components=(),
+        apps=spec.apps,
         directory=spec.directory,
         legacy=True,
         raw=spec.to_dict(),

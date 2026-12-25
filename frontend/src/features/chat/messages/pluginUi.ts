@@ -18,7 +18,7 @@
 import * as React from "react";
 import * as ReactDOM from "react-dom/client";
 import {Fragment, jsx, jsxs} from "react/jsx-runtime";
-import {api, request, tokenStore} from "../../../api";
+import {api, type request, tokenStore} from "../../../api";
 import {getApiBase} from "../../../client/config";
 
 export interface PluginRendererProps {
@@ -177,12 +177,7 @@ const appModules = new Map<string, Promise<PluginAppComponent>>();
  * 入口必须是平台托管的同源路径（后端已经校验过 ui/ 子树与大小）；
  * 这里再拒绝绝对 URL、其它域名和路径穿越，避免绕过静态资源边界。
  */
-export function loadPluginApp(
-  plugin: string,
-  appId: string,
-  entryUrl: string,
-  version = "",
-): Promise<PluginAppComponent> {
+export function loadPluginApp(plugin: string, appId: string, entryUrl: string): Promise<PluginAppComponent> {
   const key = keyOf(plugin, appId);
   const existing = appModules.get(key);
   if (existing) return existing;
@@ -196,12 +191,12 @@ export function loadPluginApp(
     }
     installGlobals();
     const url = `${getApiBase().replace(/\/$/, "")}${entryUrl}`;
-    const source = await defaultFetchSource(url);
+    const source = await (loader.fetchSource ?? defaultFetchSource)(url);
     const blob = new Blob([source], {type: "text/javascript"});
     const blobUrl = URL.createObjectURL(blob);
     let module: unknown;
     try {
-      module = await defaultImportModule(blobUrl);
+      module = await (loader.importModule ?? defaultImportModule)(blobUrl);
     } finally {
       URL.revokeObjectURL(blobUrl);
     }

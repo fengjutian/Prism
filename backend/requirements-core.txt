@@ -49,3 +49,4 @@ pillow==13.0.0
 -e ../gateway
 -e ../memory
 -e ../packages/sqlite-write-queue
+-e ../packages/prism-tools

@@ -55,6 +55,33 @@ def _write_package(root: Path) -> Path:
     )
 
 
+def _write_app_package(root: Path) -> Path:
+    manifest = {
+        "apiVersion": "prism.plugin/v3",
+        "id": "visual_v3",
+        "version": "0.1.0",
+        "runtime": {"entrypoint": "main"},
+        "components": {"apps": ["apps/dashboard.yaml"]},
+    }
+    app = {
+        "id": "dashboard",
+        "name": "Dashboard",
+        "labels": {"zh": "仪表盘", "en": "Dashboard"},
+        "entry": "ui/app/index.js",
+        "permission": "read",
+        "order": 10,
+    }
+    return _write(
+        root / "visual_v3",
+        {
+            "manifest.yaml": yaml.safe_dump(manifest, sort_keys=False),
+            "main.py": "from prism_plugin import Plugin\n",
+            "apps/dashboard.yaml": yaml.safe_dump(app, sort_keys=False),
+            "ui/app/index.js": "export default function App(){ return null }\n",
+        },
+    )
+
+
 @pytest.fixture
 def plugin_root(tmp_path, monkeypatch):
     root = tmp_path / "plugins"
@@ -88,6 +115,20 @@ def test_register_v3_component_twice_conflicts(client, plugin_root):
 def test_register_unknown_v3_component_returns_404(client, plugin_root):
     _write_package(plugin_root)
     assert client.post("/api/v1/tools/plugins/runtime_demo/components/nope/register").status_code == 404
+
+
+def test_v3_app_is_listed_and_its_asset_served(client, plugin_root):
+    _write_app_package(plugin_root)
+
+    response = client.get("/api/v1/tools/plugins/apps")
+    assert response.status_code == 200
+    app = next(item for item in response.json() if item["plugin"] == "visual_v3")
+    assert app["id"] == "dashboard"
+    assert app["entry_url"] == "/tools/plugins/visual_v3/ui/app/index.js"
+
+    asset = client.get("/api/v1" + app["entry_url"])
+    assert asset.status_code == 200
+    assert "export default function App" in asset.text
 
 
 def test_execute_plugin_v3_tool(plugin_root):

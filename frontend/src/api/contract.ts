@@ -110,6 +110,7 @@ import type {
   PersonaList,
   PersonaPreview,
   Plugin,
+  PluginApp,
   PluginConfig,
   PluginConfigField,
   PluginHookBinding,
@@ -266,6 +267,7 @@ type _Persona = Expect<Extends<DeepDefined<S["PersonaRead"]>, Persona>>;
 type _PersonaList = Expect<Extends<DeepDefined<S["PersonaListRead"]>, PersonaList>>;
 type _PersonaPreview = Expect<Extends<DeepDefined<S["PersonaPreviewRead"]>, PersonaPreview>>;
 type _Plugin = Expect<Extends<DeepDefined<S["PluginRead"]>, Plugin>>;
+type _PluginApp = Expect<Extends<DeepDefined<S["PluginAppRead"]>, PluginApp>>;
 type _PluginConfig = Expect<Extends<DeepDefined<S["PluginConfigRead"]>, PluginConfig>>;
 type _PluginConfigField = Expect<Extends<DeepDefined<S["PluginConfigFieldRead"]>, PluginConfigField>>;
 type _PluginHookBinding = Expect<Extends<DeepDefined<S["PluginHookBindingRead"]>, PluginHookBinding>>;

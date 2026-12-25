@@ -21,7 +21,7 @@ from fastapi.responses import Response
 from app.api.deps import get_principal, require_permission
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, Principal
-from app.services.integrations.plugins import find_plugin
+from app.services.plugins.discovery import find_package
 
 router = APIRouter(
     prefix="/api/v1",
@@ -81,13 +81,14 @@ def get_plugin_ui_asset(
     _principal: Principal = Depends(require_permission(READ)),
 ):
     """取插件前端的一个文件。读权限即可——界面资源不是执行能力。"""
-    spec = find_plugin(name)
-    if spec is None:
+    package = find_package(name)
+    if package is None:
         raise AppError(ErrorCode.NOT_FOUND, f"插件 {name} 不在插件目录里", status_code=404)
-    if not spec.ui_entry and not spec.apps:
+    has_ui = bool(package.apps) or any(tool.ui_entry for tool in package.tools)
+    if not has_ui:
         raise AppError(ErrorCode.NOT_FOUND, f"插件 {name} 没有自带前端", status_code=404)
 
-    target = _resolve_asset(spec.directory, path)
+    target = _resolve_asset(package.directory, path)
     if target is None:
         raise AppError(ErrorCode.NOT_FOUND, "资源不存在", status_code=404)
 

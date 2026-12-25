@@ -6,6 +6,7 @@ COPY gateway /gateway
 # 记忆库同样是独立包，`-e ../memory` 相对 /app 解析到 /memory。
 COPY memory /memory
 COPY packages/sqlite-write-queue /packages/sqlite-write-queue
+COPY packages/prism-tools /packages/prism-tools
 COPY backend/requirements*.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 # 启动时会执行 Alembic 迁移，因此迁移脚本与配置必须进镜像。

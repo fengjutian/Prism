@@ -1,7 +1,8 @@
 # Prism 插件平台设计（v3，Dify 蓝本）
 
 > 状态：P0 文档完成；P1 清单与包已完成；P2 运行时核心已落地（SDK、长驻进程、
-> tool/hook 调用与工具分派）。venv 依赖安装、流式响应与模型调用钩子待补。
+> tool/hook 调用与工具分派）；P3 的 v3 Apps（同源 ESM）已接入现有侧栏应用接口。
+> venv 依赖安装、流式响应、模型调用钩子与其余组件类型待补。
 >
 > 蓝本：Dify Plugin（`manifest.yaml` + 多插件类型 + 插件守护进程 + 每插件独立虚拟环境 + Python SDK）。
 >
@@ -223,7 +224,7 @@ timeout_seconds: 3
 | `tool` | Agent / 工作流 | 一个可调用动作（参数 Schema、结果） | P1 |
 | `hook` | 宿主事件循环 | 在事件点检查、拒绝、改写 | P1（工具事件）/ P2（模型事件） |
 | `skill` | Agent 启动/技能库 | `skills/<name>/SKILL.md` | P1 |
-| `app` | Dashboard 侧边栏/独立路由 | 一个独立前端页面 | P3 |
+| `app` | Dashboard 侧边栏/独立路由 | 一个同源 ESM 前端页面（当前与 v2 共用模型） | P3（ESM 已接入；iframe 后续） |
 | `model` | 模型网关 | LLM/Embedding/Rerank/TTS 等供应商适配 | P2 |
 | `channel` | 消息网关 | 新 IM 通道实现 | P3 |
 | `datasource` | 知识库 | 外部文档导入 | P3 |
@@ -314,7 +315,7 @@ v3 不改变这一点。插件包的 `requirements.txt` 也由平台超管在安
 - **依赖供应链**：Phase 1 先记录 `requirements.txt` 与安装日志；P4 引入锁定/哈希、签名包和可选离线安装。
 - **插件读宿主文件/联网**：进程隔离不是文件系统隔离。manifest 的 `permissions` 是声明，不是强制；文档必须如实说明。需要更强隔离时用 `executor` 容器或后续 WASM。
 - **密钥泄露**：插件拿不到主进程环境变量；Secret 只在调用时按需注入；钩子先于 Secret 解析。
-- **前端应用**：`iframe` 模式不加 `allow-same-origin`，用 `postMessage` 代理宿主请求；`esm` 模式仅受信任插件，与 Octop 的既有约束保持一致。
+- **前端应用**：当前复用 v2 的同源 `esm` 模型（入口限定 `ui/` 子树、文件大小上限、按权限过滤）；`iframe` 沙箱与 `postMessage` 桥接作为后续能力，不在本期开放。
 - **钩子绕过**：默认不启用；改写参数重新过 Schema；失败放行只适用于附加检查，强约束用 `PolicyEngine`。
 - **资源耗尽**：单次超时、输出上限、最大并发、内存声明；后续由 supervisor 执行内存上限。
 
@@ -360,7 +361,7 @@ v3 不改变这一点。插件包的 `requirements.txt` 也由平台超管在安
 
 - 包管理页：按插件展示组件、版本、权限、安装状态、升级/回滚入口。
 - 工具渲染：继续支持内置渲染器与包内 ESM 渲染器；`octop_ui` 兼容保留。
-- 独立应用：`iframe`（默认，沙箱 + postMessage + 短期受限 Cookie）与 `esm`（受信任）；权限按租户/用户判定。
+- 独立应用：当前为同源 `esm`（受信任插件、入口限定 `ui/` 子树、按权限过滤）；`iframe` 沙箱与 postMessage 桥接留到后续。
 - 配置界面由组件描述文件的 `config_fields` 驱动，Secret 字段用专用输入控件，读取只返回掩码。
 
 ## 13. 兼容与迁移
@@ -378,7 +379,7 @@ v3 不改变这一点。插件包的 `requirements.txt` 也由平台超管在安
 | **P0 文档** | 本文档；确认 manifest 字段与信任边界 | 评审通过，字段表无歧义 |
 | **P1 清单与包** | ✅ v3 manifest 解析与校验；组件描述文件解析；v2 兼容适配；包结构校验；测试 | `pytest` 覆盖合法/非法清单、多组件、v2 映射、路径校验 |
 | **P2 运行时** | 🚧 `prism_plugin` SDK；`PluginSupervisor` 长驻进程、JSON-RPC、超时/崩溃；tool 与 hook 调用；v3 组件注册与 executor 分派。待补：venv 依赖安装、流式、空闲回收、模型调用钩子 | 一个 v3 示例插件可注册、调用、超时；旧 v2 插件回归通过；流式与依赖安装待补 |
-| **P3 类型扩展** | `model`、`app`、`channel`、`datasource`、`trigger`；模型调用钩子；前端应用 | 每类至少一个示例插件与集成测试 |
+| **P3 类型扩展** | 🚧 `app`（同源 ESM）已接入；待补：`model`、`iframe` 应用、`channel`、`datasource`、`trigger`；模型调用钩子 | 每类至少一个示例插件与集成测试 |
 | **P4 分发与信任** | 远程目录、签名/哈希、版本兼容声明、锁定依赖；包管理 UI | 安装/升级/回滚/签名校验测试；文档更新 |
 
 P1 的实现位置：

@@ -166,21 +166,20 @@ def test_generic_components_are_preserved(tmp_path):
         {
             "id": "board",
             "name": {"en": "Board"},
-            "mode": "iframe",
-            "entry": "ui/board/index.html",
+            "entry": "ui/board/index.js",
         }
     )
-    files["ui/board/index.html"] = "<html></html>"
+    files["ui/board/index.js"] = "export default function Board(){ return null }\n"
     manifest = _manifest()
     manifest["components"]["apps"] = ["apps/board.yaml"]
     files["manifest.yaml"] = yaml.safe_dump(manifest, sort_keys=False)
 
     package = load_manifest(_write(tmp_path / "weather_suite", files))
-    app = package.other_components[0]
-    assert app.type == "app"
-    assert app.id == "board"
-    assert app.entry == "ui/board/index.html"
-    assert app.raw["mode"] == "iframe"
+    assert len(package.apps) == 1
+    app = package.apps[0]
+    assert app.app_id == "board"
+    assert app.entry == "board/index.js"
+    assert package.other_components == ()
 
 
 def test_v2_plugin_maps_to_legacy_package(root, tmp_path):

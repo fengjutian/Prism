@@ -14,7 +14,7 @@ import "./plugin-app.css";
 
 export function PluginAppPage() {
   const {plugin = "", app = ""} = useParams();
-  const {t, language} = usePreferences();
+  const {t} = usePreferences();
   const [meta, setMeta] = useState<PluginApp | null>(null);
   const [Component, setComponent] = useState<PluginAppComponent | null>(null);
   const [error, setError] = useState("");
@@ -34,7 +34,7 @@ export function PluginAppPage() {
           return;
         }
         setMeta(found);
-        return loadPluginApp(found.plugin, found.id, found.entry_url, found.version).then((component) => {
+        return loadPluginApp(found.plugin, found.id, found.entry_url).then((component) => {
           if (alive) setComponent(() => component);
         });
       })
@@ -63,10 +63,7 @@ export function PluginAppPage() {
 
   return (
     <div className="plugin-app-page">
-      <PluginUiBoundary
-        key={`${plugin}:${app}`}
-        fallback={<Empty description={t("插件应用渲染失败")} />}
-      >
+      <PluginUiBoundary key={`${plugin}:${app}`} fallback={<Empty description={t("插件应用渲染失败")} />}>
         <Component
           plugin={plugin}
           app={app}

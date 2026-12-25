@@ -3,40 +3,19 @@
 from __future__ import annotations
 
 import csv
-import hashlib
 import io
 import json
 import math
 from pathlib import Path
+
+from prism_tools.files import inspect_files as inspect_bytes
 
 from app.services.tooling.office import local_office
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 
 def inspect_files(op, args, grant):
-    if op == "checksum":
-        body = read_local_bytes(args["path"], grant_key=grant)
-        return {"bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()}
-    if op == "compare":
-        left, right = (read_local_bytes(p, grant_key=grant) for p in args["paths"])
-        offset = None
-        if left != right:
-            offset = next(
-                (i for i, (x, y) in enumerate(zip(left, right, strict=False)) if x != y),
-                min(len(left), len(right)),
-            )
-        return {"equal": offset is None, "first_difference": offset, "sizes": [len(left), len(right)]}
-    if op != "duplicates":
-        raise ValueError
-    groups = {}
-    remaining = 32 * 1024**2
-    for path in args["files"]:
-        body = read_local_bytes(path, grant_key=grant)
-        remaining -= len(body)
-        if remaining < 0:
-            raise ValueError
-        groups.setdefault(hashlib.sha256(body).hexdigest(), []).append(path)
-    return {"groups": [paths for paths in groups.values() if len(paths) > 1], "checked": len(args["files"])}
+    return inspect_bytes(op, args, lambda path: read_local_bytes(path, grant_key=grant))
 
 
 def _unique(pairs):

@@ -10,8 +10,9 @@
 from __future__ import annotations
 
 import json
-import re
 from typing import Any
+
+import prism_tools
 
 from app.services.knowledge_base.embeddings import EmbeddingProvider, cosine
 from app.services.tooling import metadata
@@ -20,13 +21,6 @@ TOOL_SEARCH_NAME = "tool_search"
 
 # 模型看到的占位描述：告诉它「这个工具存在，但要先 tool_search」。
 DEFERRED_SUFFIX = "\n\n[Deferred reference: call tool_search before use.]"
-
-# 拉丁词按整词、CJK 按单字——与 octop-harness 的 decision/select.py 同口径。
-# 下划线 / 点 / 连字符都当分隔符：`conn-github.create_issue` 要能被 `create issue` 命中。
-_TOKEN_RE = re.compile(r"[A-Za-z0-9]+|[\u4e00-\u9fff]+")
-_NAME_WEIGHT = 3
-_DESCRIPTION_WEIGHT = 1
-
 # Only rank existing candidates. An alias never supplies a new tool or grants access.
 _INTENTS = metadata.SEARCH_ALIASES
 
@@ -138,30 +132,9 @@ def tool_search_spec(top_k: int = 5) -> dict[str, Any]:
     }
 
 
-def _tokens(text: str) -> set[str]:
-    found: set[str] = set()
-    for token in _TOKEN_RE.findall(text or ""):
-        if "\u4e00" <= token[0] <= "\u9fff":
-            found.update(ch for ch in token if "\u4e00" <= ch <= "\u9fff")
-        elif len(token) >= 2:
-            found.add(token.lower())
-    return found
-
-
 def score(query: str, spec: dict[str, Any]) -> int:
-    """名字命中权重 3、描述命中权重 1。"""
-    wanted = _tokens(query)
-    if not wanted:
-        return 0
     function = _function(spec)
-    name = str(function.get("name") or "").lower()
-    normalized = " ".join(query.lower().split())
-    if name == normalized:
-        return 1000
-    intent = any(phrase in normalized for phrase in _INTENTS.get(name, ()))
-    name_hits = len(wanted & _tokens(name))
-    description_hits = len(wanted & _tokens(str(function.get("description") or "")))
-    return name_hits * _NAME_WEIGHT + description_hits * _DESCRIPTION_WEIGHT + (20 if intent else 0)
+    return prism_tools.score(query, str(function.get("name") or ""), str(function.get("description") or ""))
 
 
 def search(catalog: list[dict[str, Any]], query: str, *, limit: int = 5) -> tuple[list[dict[str, Any]], bool]:

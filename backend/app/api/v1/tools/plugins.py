@@ -22,7 +22,7 @@ from app.schemas.dto import PluginAppRead, PluginRead, PluginSkillImportRead, To
 from app.services.audit.service import AuditService
 from app.services.integrations.plugin_skills import import_plugin_skills
 from app.services.integrations.plugins import discover_plugins, find_plugin
-from app.services.plugins.discovery import find_package
+from app.services.plugins.discovery import discover_packages, find_package
 from app.services.tooling.core.registry import ToolRegistry
 
 router = APIRouter()
@@ -60,10 +60,10 @@ def list_plugin_apps(
 ):
     """列出当前用户可打开的插件侧栏应用。"""
     apps: list[dict[str, object]] = []
-    for spec in discover_plugins():
-        for app in spec.apps:
+    for package in discover_packages():
+        for app in package.apps:
             if principal.can(app.permission):
-                apps.append(app.to_dict(spec.name, spec.version))
+                apps.append(app.to_dict(package.id, package.version))
     apps.sort(key=lambda item: (int(item["order"]), str(item["plugin"]), str(item["id"])))
     return apps
 

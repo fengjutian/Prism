@@ -731,6 +731,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tools/plugins/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Plugin Apps
+         * @description 列出当前用户可打开的插件侧栏应用。
+         */
+        get: operations["list_plugin_apps_api_v1_tools_plugins_apps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tools/plugins/{name}/register": {
         parameters: {
             query?: never;
@@ -748,6 +768,29 @@ export interface paths {
          *     还要显式加 allow 规则才能调用。
          */
         post: operations["register_plugin_api_v1_tools_plugins__name__register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tools/plugins/{name}/components/{component}/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register Plugin Component
+         * @description 把 v3 插件包里的一个工具组件注册进当前租户。
+         *
+         *     工具名是 ``<包 id>.<组件 id>``，避免多个包出现同名组件时在租户工具表里冲突。
+         *     v2 插件继续使用 ``/tools/plugins/{name}/register``。
+         */
+        post: operations["register_plugin_component_api_v1_tools_plugins__name__components__component__register_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12348,6 +12391,8 @@ export interface components {
              * @default
              */
             section: string;
+            /** Parent Seq */
+            parent_seq?: number | null;
             /** Id */
             id: string;
         };
@@ -13069,6 +13114,8 @@ export interface components {
              * @default
              */
             section: string;
+            /** Parent Seq */
+            parent_seq?: number | null;
         };
         /** KnowledgeSearchDiagnostics */
         KnowledgeSearchDiagnostics: {
@@ -13173,6 +13220,18 @@ export interface components {
              * @default
              */
             section: string;
+            /**
+             * Matched Text
+             * @default
+             */
+            matched_text: string;
+            /** Parent Seq */
+            parent_seq?: number | null;
+            /**
+             * Parent Reason
+             * @default
+             */
+            parent_reason: string;
         };
         /** KnowledgeSearchHitDiagnostics */
         KnowledgeSearchHitDiagnostics: {
@@ -14581,6 +14640,60 @@ export interface components {
             total: components["schemas"]["UsageOverviewRead"];
         };
         /**
+         * PluginAppRead
+         * @description 一个插件侧栏应用。入口只能是同源 ui/ 子树下的 ESM。
+         */
+        PluginAppRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Labels */
+            labels?: {
+                [key: string]: string;
+            };
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Icon
+             * @default
+             */
+            icon: string;
+            /**
+             * Entry
+             * @default
+             */
+            entry: string;
+            /**
+             * Entry Url
+             * @default
+             */
+            entry_url: string;
+            /**
+             * Permission
+             * @default read
+             */
+            permission: string;
+            /**
+             * Order
+             * @default 100
+             */
+            order: number;
+            /**
+             * Plugin
+             * @default
+             */
+            plugin: string;
+            /**
+             * Version
+             * @default
+             */
+            version: string;
+        };
+        /**
          * PluginConfigFieldRead
          * @description 插件声明的一个「每 Agent 配置」字段。
          *
@@ -14720,6 +14833,8 @@ export interface components {
              */
             installed: boolean;
             ui?: components["schemas"]["PluginUi"];
+            /** Apps */
+            apps?: components["schemas"]["PluginAppRead"][];
         };
         /**
          * PluginSkillImportRead
@@ -19838,6 +19953,47 @@ export interface operations {
             };
         };
     };
+    list_plugin_apps_api_v1_tools_plugins_apps_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginAppRead"][];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     register_plugin_api_v1_tools_plugins__name__register_post: {
         parameters: {
             query?: never;
@@ -19847,6 +20003,68 @@ export interface operations {
             };
             path: {
                 name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolRead"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    register_plugin_component_api_v1_tools_plugins__name__components__component__register_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                name: string;
+                component: string;
             };
             cookie?: never;
         };

@@ -1,10 +1,3 @@
-"""Shared namespace defaults used by builtin tool catalogs."""
+"""Compatibility imports from the standalone prism-tools package."""
 
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class ToolFamily:
-    category: str
-    kit: str
-    keywords: str
+from prism_tools.tool_family import ToolFamily as ToolFamily
