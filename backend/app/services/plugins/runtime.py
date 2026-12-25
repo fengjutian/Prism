@@ -8,13 +8,16 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.integrations import plugins as v2
 from app.services.plugins.models import HookComponent, PluginPackage, ToolComponent
@@ -24,6 +27,130 @@ logger = logging.getLogger(__name__)
 PROTOCOL_VERSION = "prism.plugin/3"
 START_TIMEOUT_SECONDS = 10.0
 MAX_MESSAGE_BYTES = 4 * 1024 * 1024
+VENV_DIRNAME = ".venv"
+REQUIREMENTS_MARKER = ".prism-requirements.sha256"
+INSTALL_TIMEOUT_SECONDS = 300.0
+ERROR_TAIL_CHARS = 400
+
+_environment_locks: dict[str, asyncio.Lock] = {}
+
+
+def _venv_python_path(package: PluginPackage) -> Path:
+    venv = package.directory / VENV_DIRNAME
+    if os.name == "nt":
+        return venv / "Scripts" / "python.exe"
+    return venv / "bin" / "python"
+
+
+def _tail(text: str) -> str:
+    return text.strip()[-ERROR_TAIL_CHARS:]
+
+
+async def _run_command(
+    argv: list[str],
+    *,
+    cwd: Path,
+    timeout: float,
+) -> tuple[int, str, str]:
+    def run() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            argv,
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+
+    try:
+        completed = await asyncio.to_thread(run)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise AppError(
+            ErrorCode.PLUGIN_ERROR,
+            f"插件环境命令执行失败：{exc}",
+            status_code=500,
+        ) from exc
+    return completed.returncode, completed.stdout, completed.stderr
+
+
+async def ensure_plugin_environment(package: PluginPackage) -> None:
+    """为声明了 requirements.txt 的 v3 插件准备独立虚拟环境。
+
+    虚拟环境建在插件目录的 ``.venv`` 下；依赖安装由平台超管放进来的清单触发，
+    租户管理员不能修改。``PLUGIN_INSTALL_DEPENDENCIES=false`` 时只复用已有环境，
+    不会联网安装。
+    """
+    if package.legacy or not package.requirements:
+        return
+
+    lock = _environment_locks.setdefault(package.id, asyncio.Lock())
+    async with lock:
+        venv_python = _venv_python_path(package)
+        if not venv_python.is_file():
+            if not settings.plugin_install_dependencies:
+                raise AppError(
+                    ErrorCode.PLUGIN_ERROR,
+                    f"插件 {package.id} 声明了 {package.requirements}，但没有虚拟环境且未启用依赖安装",
+                    status_code=500,
+                )
+            code, _stdout, stderr = await _run_command(
+                [sys.executable, "-m", "venv", str(package.directory / VENV_DIRNAME)],
+                cwd=package.directory,
+                timeout=INSTALL_TIMEOUT_SECONDS,
+            )
+            if code != 0 or not venv_python.is_file():
+                raise AppError(
+                    ErrorCode.PLUGIN_ERROR,
+                    f"创建插件 {package.id} 虚拟环境失败：{_tail(stderr)}",
+                    status_code=500,
+                )
+
+        requirements_path = package.directory / package.requirements
+        try:
+            digest = hashlib.sha256(requirements_path.read_bytes()).hexdigest()
+        except OSError as exc:
+            raise AppError(
+                ErrorCode.PLUGIN_ERROR,
+                f"读取插件 {package.id} 的 {package.requirements} 失败：{exc}",
+                status_code=500,
+            ) from exc
+
+        marker = package.directory / VENV_DIRNAME / REQUIREMENTS_MARKER
+        try:
+            installed = marker.read_text(encoding="utf-8").strip()
+        except OSError:
+            installed = ""
+        if installed == digest:
+            return
+
+        if not settings.plugin_install_dependencies:
+            raise AppError(
+                ErrorCode.PLUGIN_ERROR,
+                f"插件 {package.id} 的依赖尚未安装，且未启用依赖安装",
+                status_code=500,
+            )
+        code, _stdout, stderr = await _run_command(
+            [
+                str(venv_python),
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "-r",
+                str(requirements_path),
+            ],
+            cwd=package.directory,
+            timeout=INSTALL_TIMEOUT_SECONDS,
+        )
+        if code != 0:
+            raise AppError(
+                ErrorCode.PLUGIN_ERROR,
+                f"安装插件 {package.id} 的依赖失败：{_tail(stderr)}",
+                status_code=500,
+            )
+        marker.write_text(digest, encoding="utf-8")
 
 
 def default_sdk_path() -> Path:
@@ -76,6 +203,7 @@ class PluginProcess:
     async def start(self) -> None:
         if self.process is not None:
             return
+        await ensure_plugin_environment(self.package)
         python = _python_executable(self.package)
         entrypoint = self.package.runtime.entrypoint
         try:

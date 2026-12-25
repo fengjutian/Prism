@@ -305,6 +305,9 @@ class Settings(BaseSettings):
     # （backend/market/plugins）。市场里的条目**只读可浏览**，
     # 安装/上传需要平台超管——见 docs/features/tools/plugin-protocol.md。
     plugin_market_dir: str = ""
+    # v3 插件有 requirements.txt 时，是否允许在首次启动前创建独立虚拟环境并安装依赖。
+    # 安装插件本身只有平台超管能做；这里控制的只是把平台超管放进来的依赖装进包自己的 .venv。
+    plugin_install_dependencies: bool = True
     # 单个插件允许返回的最大字节数
     plugin_max_output_bytes: int = 65536
     # 历史装不下时用摘要替代"整条丢弃"；只在超过预算的 trigger_ratio 时触发

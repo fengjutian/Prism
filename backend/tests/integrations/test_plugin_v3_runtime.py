@@ -9,11 +9,17 @@ from pathlib import Path
 import pytest
 import yaml
 
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.integrations.plugins import PluginSpec
 from app.services.plugins.legacy import legacy_package
 from app.services.plugins.manifest import load_manifest
-from app.services.plugins.runtime import PluginSupervisor
+from app.services.plugins.runtime import (
+    REQUIREMENTS_MARKER,
+    PluginSupervisor,
+    _venv_python_path,
+    ensure_plugin_environment,
+)
 
 SCHEMA = {"type": "object", "properties": {"text": {"type": "string"}}}
 
@@ -142,6 +148,33 @@ def test_timeout_kills_the_plugin_process(tmp_path):
             assert excinfo.value.code == ErrorCode.TOOL_TIMEOUT
         finally:
             await supervisor.close()
+
+    asyncio.run(scenario())
+
+
+def test_requirements_create_venv_and_install_marker(tmp_path):
+    directory = _package(tmp_path)
+    (directory / "requirements.txt").write_text("", encoding="utf-8")
+    package = load_manifest(directory)
+    assert package.requirements == "requirements.txt"
+
+    asyncio.run(ensure_plugin_environment(package))
+
+    assert _venv_python_path(package).is_file()
+    assert (directory / ".venv" / REQUIREMENTS_MARKER).is_file()
+
+
+def test_dependency_install_can_be_disabled(tmp_path, monkeypatch):
+    directory = _package(tmp_path)
+    (directory / "requirements.txt").write_text("", encoding="utf-8")
+    package = load_manifest(directory)
+    monkeypatch.setattr(settings, "plugin_install_dependencies", False)
+
+    async def scenario():
+        with pytest.raises(AppError) as excinfo:
+            await ensure_plugin_environment(package)
+        assert excinfo.value.code == ErrorCode.PLUGIN_ERROR
+        assert "未启用依赖安装" in excinfo.value.message
 
     asyncio.run(scenario())
 
