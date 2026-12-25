@@ -110,12 +110,22 @@ def approve(client, request):
 
 def test_detection_and_policy(client, agent, project):
     tools = invoke(client, agent, "capabilities")["result"]["tools"]
-    assert len(tools) == 49 and not tools["shell.build"]["allowed"]
+    assert len(tools) == 59 and not tools["shell.build"]["allowed"]
     for name in (
         "shell.python.deps_check",
         "shell.python.fmt_check",
         "shell.python.collect",
         "shell.go.build",
+        "shell.python.coverage",
+        "shell.python.last_failed",
+        "shell.python.lint_stats",
+        "shell.rust.release",
+        "shell.rust.features",
+        "shell.rust.collect",
+        "shell.go.modules",
+        "shell.go.verify",
+        "shell.go.collect",
+        "shell.go.benchmark",
         "shell.go.test",
         "shell.go.coverage",
         "shell.go.vet",

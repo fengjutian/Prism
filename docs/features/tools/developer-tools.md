@@ -12,6 +12,21 @@ Go 开发工具包要求授权根目录有 go.mod，审批绑定该目录的 go.
 
 ## 本机执行
 
+以下十项分别授权。Python 覆盖率会写入 .coverage，失败重跑无匹配用例时 pytest 会返回退出码 5。Go 模块校验使用 go mod verify，可能下载模块元数据或更新 go.sum。单次基准适合快速检查，耗时不宜作为稳定性能指标。
+
+| 工具 | 固定命令 | 用途 |
+| --- | --- | --- |
+| shell.python.coverage | `python -m pytest -q --cov=. --cov-report=term-missing` | 运行 pytest 并显示覆盖率和未覆盖行，需要 pytest-cov |
+| shell.python.last_failed | `python -m pytest -q --last-failed --last-failed-no-failures=none` | 仅重跑 pytest 缓存中失败的测试，无记录时不运行 |
+| shell.python.lint_stats | `python -m ruff check --statistics .` | 按规则统计 Ruff 代码问题 |
+| shell.rust.release | `cargo build --offline --release` | 离线构建 Rust 发布版本 |
+| shell.rust.features | `cargo tree --offline -e features` | 离线查看 Rust 依赖启用的特性 |
+| shell.rust.collect | `cargo test --offline -- --list` | 离线编译并列出 Rust 测试，可能执行自定义测试程序 |
+| shell.go.modules | `go list -mod=readonly -m all` | 列出 Go 模块依赖和版本 |
+| shell.go.verify | `go mod verify` | 校验 Go 模块缓存中的依赖文件 |
+| shell.go.collect | `go test -mod=readonly -list=. ./...` | 列出 Go 顶层测试和基准，可能执行初始化代码 |
+| shell.go.benchmark | `go test -mod=readonly -run="^$" -bench=. -benchmem -benchtime=1x ./...` | 执行 Go 单次基准测试并统计内存分配 |
+
 仅用于可信项目。选择工作目录、授予编辑权限并保存本机受控执行模式，再为 Agent 授权所需的工具。每个工具不接收参数，提交后先核对命令和目录。变更目录、执行配置或项目清单会使旧审批失效。审批绑定清单，不能保证所有源文件未被修改。本机程序可访问目录外文件和网络，不需要授予任意 shell.exec。
 
 | 工具 | 固定操作 |

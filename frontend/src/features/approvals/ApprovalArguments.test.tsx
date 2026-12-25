@@ -54,6 +54,16 @@ it("shows the local directory and complete multiline command only for local shel
     "shell.python.test",
     "shell.rust.build",
     "shell.go.test",
+    "shell.python.coverage",
+    "shell.python.last_failed",
+    "shell.python.lint_stats",
+    "shell.rust.release",
+    "shell.rust.features",
+    "shell.rust.collect",
+    "shell.go.modules",
+    "shell.go.verify",
+    "shell.go.collect",
+    "shell.go.benchmark",
   ]) {
     const html = renderToStaticMarkup(
       <PreferencesProvider>

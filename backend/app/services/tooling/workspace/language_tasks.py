@@ -10,6 +10,9 @@ from app.core.errors import AppError, ErrorCode
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 PYTHON = {
+    "shell.python.coverage": "-m pytest -q --cov=. --cov-report=term-missing",
+    "shell.python.last_failed": "-m pytest -q --last-failed --last-failed-no-failures=none",
+    "shell.python.lint_stats": "-m ruff check --statistics .",
     "shell.python.packages": "-m pip --disable-pip-version-check list --format=freeze",
     "shell.python.slow_tests": "-m pytest -q --durations=10 --durations-min=0",
     "shell.python.deps_check": "-m pip --disable-pip-version-check check",
@@ -22,6 +25,9 @@ PYTHON = {
     "shell.python.typecheck": "-m mypy .",
 }
 RUST = {
+    "shell.rust.release": "cargo build --offline --release",
+    "shell.rust.features": "cargo tree --offline -e features",
+    "shell.rust.collect": "cargo test --offline -- --list",
     "shell.rust.duplicates": "cargo tree --offline --workspace --duplicates",
     "shell.rust.all_targets": "cargo check --offline --workspace --all-targets",
     "shell.rust.tree": "cargo tree --offline",
@@ -34,6 +40,10 @@ RUST = {
     "shell.rust.fmt_check": "cargo fmt --all -- --check",
 }
 GO = {
+    "shell.go.modules": "go list -mod=readonly -m all",
+    "shell.go.verify": "go mod verify",
+    "shell.go.collect": "go test -mod=readonly -list=. ./...",
+    "shell.go.benchmark": 'go test -mod=readonly -run="^$" -bench=. -benchmem -benchtime=1x ./...',
     "shell.go.build": "go build -mod=readonly ./...",
     "shell.go.test": "go test -mod=readonly -count=1 ./...",
     "shell.go.coverage": "go test -mod=readonly -cover ./...",
@@ -41,6 +51,16 @@ GO = {
     "shell.go.packages": "go list -mod=readonly ./...",
 }
 TOOLS = {
+    "shell.python.coverage": "本机审批后运行 pytest 并显示覆盖率和未覆盖行，需要 pytest-cov。",
+    "shell.python.last_failed": "本机审批后仅重跑 pytest 缓存中失败的测试，无记录时不运行。",
+    "shell.python.lint_stats": "本机审批后按规则统计 Ruff 代码问题。",
+    "shell.rust.release": "本机审批后离线构建 Rust 发布版本。",
+    "shell.rust.features": "本机审批后离线查看 Rust 依赖启用的特性。",
+    "shell.rust.collect": "本机审批后离线编译并列出 Rust 测试，可能执行自定义测试程序。",
+    "shell.go.modules": "本机审批后列出 Go 模块依赖和版本，可能联网下载依赖。",
+    "shell.go.verify": "本机审批后校验 Go 模块缓存中的依赖文件，可能联网下载依赖。",
+    "shell.go.collect": "本机审批后列出 Go 顶层测试和基准，可能执行初始化代码，可能联网下载依赖。",
+    "shell.go.benchmark": "本机审批后执行 Go 单次基准测试并统计内存分配，可能联网下载依赖。",
     "shell.go.build": "本机审批后构建 Go 模块全部包，可能联网下载依赖。",
     "shell.go.test": "本机审批后运行 Go 测试，禁用测试结果缓存，可能联网下载依赖。",
     "shell.go.coverage": "本机审批后统计 Go 测试覆盖率，可能联网下载依赖。",
