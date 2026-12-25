@@ -20,13 +20,6 @@ from dataclasses import replace
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy.orm import Session
-
-from app.core import runtime_config
-from app.core.config import settings
-from app.core.errors import AppError, ErrorCode
-from app.core.request_context import principal_key_id_var
-from app.core.telemetry import span
 from prism_harness import (
     BudgetInfo,
     Hooks,
@@ -57,6 +50,13 @@ from prism_harness import (
     ToolOutcome as HarnessOutcome,
 )
 from prism_harness.events import ModelRetry
+from sqlalchemy.orm import Session
+
+from app.core import runtime_config
+from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
+from app.core.request_context import principal_key_id_var
+from app.core.telemetry import span
 from app.models.entities import Message, ToolArtifact
 from app.schemas.dto import MessageRead
 from app.services.agents import agent_runtime, semantic_cache

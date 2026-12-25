@@ -443,10 +443,17 @@ def _literal(node: ast.AST | None) -> str | None:
 def _scan_backend_copy(root: Path = BACKEND_DIR.parent) -> set[str]:
     """扫出后端（与本仓独立包）里所有「面向用户的文案」：AppError message、兜底文案、审计 reason。"""
     found: set[str] = set()
-    gateway = root / "gateway" / "src"
-    for path in [*(root / "backend" / "app").rglob("*.py"), *gateway.rglob("*.py")]:
+    # 渠道网关已迁到 packages/gateway/src；比较历史基线时兼容迁移前的位置。
+    gateway_roots = tuple(
+        candidate
+        for candidate in (root / "gateway" / "src", root / "packages" / "gateway" / "src")
+        if candidate.is_dir()
+    )
+    gateway_files = [path for gateway_root in gateway_roots for path in gateway_root.rglob("*.py")]
+    for path in [*(root / "backend" / "app").rglob("*.py"), *gateway_files]:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         docs = _docstring_nodes(tree)
+        in_gateway = any(gateway_root in path.parents for gateway_root in gateway_roots)
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
                 func = node.func
@@ -489,9 +496,9 @@ def _scan_backend_copy(root: Path = BACKEND_DIR.parent) -> set[str]:
                 if path.name in {"error_handlers.py", "middleware.py"} and HAS_CJK.search(node.value):
                     found.add(node.value)
                 # 独立包里的中文常量基本都是抛给宿主的文案（验签失败、解密失败…）。
-                if gateway in path.parents and HAS_CJK.search(node.value):
+                if in_gateway and HAS_CJK.search(node.value):
                     found.add(node.value)
-            elif isinstance(node, ast.JoinedStr) and gateway in path.parents:
+            elif isinstance(node, ast.JoinedStr) and in_gateway:
                 template = _template_of(node)
                 if HAS_CJK.search(template):
                     found.add(template)
