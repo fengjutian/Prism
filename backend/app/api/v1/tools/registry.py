@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, status
-from sqlalchemy import case, or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.contracts import CONFLICT_ERRORS
@@ -21,6 +21,7 @@ from app.db.session import get_db
 from app.models.entities import ToolDefinition
 from app.schemas.dto import Page, ToolCreate, ToolRead, ToolUpdate
 from app.services.audit.service import AuditService
+from app.services.tooling.core.categories import tool_classification
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.core.registry import ToolRegistry, assert_valid_schema
 from app.services.tooling.core.validation import assert_approval_flow, assert_tool_config
@@ -81,29 +82,15 @@ def list_tools(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    name = ToolDefinition.name
-    groups = (
-        ("browser", name.startswith("browser.")),
-        ("workspace", or_(name.startswith("workspace."), name.startswith("local_directory.", autoescape=True))),
-        ("artifacts", or_(name.startswith("artifact."), name == "send_file_to_user")),
-        ("git", name.startswith("git.")),
-        (
-            "knowledge",
-            or_(name.startswith("knowledge_", autoescape=True), name.startswith("memory_", autoescape=True)),
-        ),
-        ("agents", name.in_(["agent_list", "spawn_subagent", "ask_user_question", "write_todos"])),
-        ("automation", name.startswith("cronjob.")),
-        ("skills", name.startswith("skill.")),
-        ("web", name.startswith("web_", autoescape=True)),
-        ("office", name.startswith("office.")),
-        ("execution", ToolDefinition.execution_type == "executor"),
-        ("integrations", ToolDefinition.execution_type.in_(["mcp", "plugin"])),
-    )
-    classification = case(*[(condition, key) for key, condition in groups], else_="general")
+    classification = tool_classification()
     filters = [classification == category] if category else []
     total = count_rows(db, ToolDefinition, *filters)
     rows = db.execute(
-        select(ToolDefinition, classification).where(*filters).order_by(name).limit(page.limit).offset(page.offset)
+        select(ToolDefinition, classification)
+        .where(*filters)
+        .order_by(ToolDefinition.name)
+        .limit(page.limit)
+        .offset(page.offset)
     )
     return Page[ToolRead](
         items=[_tool_read(item).model_copy(update={"category": key}) for item, key in rows],

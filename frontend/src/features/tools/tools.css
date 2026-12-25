@@ -198,10 +198,21 @@
   font-size: 12px;
   padding: 8px;
 }
-.tool-center-nav > .ui-btn {
+.tool-center-nav > .ui-button {
   flex: none;
-  justify-content: space-between;
   min-height: 30px;
+}
+.tool-center-nav > .ui-button > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.tool-center-nav > .ui-button > span > span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: .8;
 }
 .tool-center-nav [aria-pressed="false"] {
   border-color: transparent;

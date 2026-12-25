@@ -45,6 +45,9 @@ import "./tools.css";
 /** 已注册工具每页条数：工具会随插件/内建能力持续增长，列表必须能翻页。 */
 const TOOL_PAGE_SIZE = 10;
 const toolCategories: Record<string, string> = {
+  archives: "压缩与解压",
+  media: "图片与音视频",
+  data: "数据与数据库",
   browser: "浏览器",
   workspace: "工作区与文件",
   artifacts: "产物",

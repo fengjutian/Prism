@@ -512,6 +512,7 @@ export interface Tool {
 
 /** 某个 Agent 视角下的工具可用性。 */
 export interface AgentTool {
+  category?: string;
   read_only?: boolean;
   requires_approval?: boolean;
   missing_dependencies?: string[];

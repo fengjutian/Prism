@@ -17,6 +17,11 @@ def test_center_metadata(client, agent, monkeypatch):
             break
     rows = {item["name"]: item for item in items}
     assert rows["video.info"]["read_only"]
+    assert rows["video.info"]["category"] == "media"
+    assert rows["zip.list"]["category"] == "archives"
+    registered = client.get("/api/v1/tools?category=archives&limit=200").json()["items"]
+    assert "zip.list" in {item["name"] for item in registered}
+    assert all(rows[item["name"]]["category"] == "archives" for item in registered)
     assert rows["video.info"]["missing_dependencies"] == ["ffprobe"]
     assert rows["video.trim"]["missing_dependencies"] == ["ffprobe", "ffmpeg"]
     assert not rows["video.trim"]["read_only"]

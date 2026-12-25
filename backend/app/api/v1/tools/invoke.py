@@ -35,6 +35,7 @@ from app.services.execution.run_analysis import tool_snapshot
 from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.builtin import scoped
+from app.services.tooling.core.categories import tool_classification
 from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.core.offload import ARTIFACT_TOOL_NAMES
 from app.services.tooling.office import local_catalog, secure_archive
@@ -44,6 +45,7 @@ router = APIRouter()
 
 
 class ToolCenterItem(AgentToolRead):
+    category: str
     read_only: bool
     requires_approval: bool
     missing_dependencies: list[str]
@@ -157,15 +159,19 @@ def list_agent_tools(
     get_or_404(db, Agent, agent_id, "Agent")
 
     total = count_rows(db, ToolDefinition)
-    tools = db.scalars(
-        select(ToolDefinition).order_by(ToolDefinition.name).limit(page.limit).offset(page.offset)
+    tools = db.execute(
+        select(ToolDefinition, tool_classification())
+        .order_by(ToolDefinition.name)
+        .limit(page.limit)
+        .offset(page.offset)
     ).all()
 
     engine = PolicyEngine(db)
     items = []
-    missing = _dependencies(tools)
-    for tool in tools:
+    missing = _dependencies([tool for tool, _ in tools])
+    for tool, category in tools:
         metadata = {
+            "category": category,
             "read_only": tool.read_only,
             "requires_approval": bool(tool.requires_approval or tool.approval_flow_id),
             "missing_dependencies": missing.get(tool.name, []),

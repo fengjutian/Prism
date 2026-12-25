@@ -239,7 +239,28 @@ function group(tool: AgentTool) {
   return tool.name.includes(".") ? tool.name.split(".")[0] : "";
 }
 
+const businessGroups = {
+  artifacts: "files",
+  workspace: "files",
+  office: "office",
+  archives: "archives",
+  media: "media",
+  browser: "web",
+  web: "web",
+  execution: "dev",
+  git: "dev",
+  data: "data",
+  agents: "agents",
+  automation: "agents",
+  knowledge: "knowledge",
+  skills: "extensions",
+  integrations: "extensions",
+  general: "other",
+} as const;
+
 function categoryOf(row: AgentTool) {
+  if (row.category && Object.hasOwn(businessGroups, row.category))
+    return businessGroups[row.category as keyof typeof businessGroups];
   if (row.execution_type === "plugin" || row.execution_type === "mcp") return "extensions";
   if (row.name === "workspace.export_zip") return "archives";
   if (
@@ -361,6 +382,9 @@ export function ToolAccessPanel({
   const visible = scope.filter((row) => filter === "all" || filter === status(row));
   const pending = visible.filter((row) => status(row) === "deny" && !missing(row));
   const readPending = pending.filter((row) => row.read_only === true);
+  const selectable = visible.filter((row) =>
+    row.allowed ? row.enabled && !row.policy_blocked : status(row) === "deny" && !missing(row),
+  );
   const editable = (row: AgentTool) => row.enabled && !row.policy_blocked;
   const selectedRows = visible.filter((row) => selected.includes(row.name) && editable(row));
   const allow = selectedRows.filter((row) => !row.allowed);
@@ -560,6 +584,7 @@ export function ToolAccessPanel({
               placeholder={t("搜索工具名称、描述或类型")}
               onChange={(e) => {
                 search(e.target.value);
+                select("all");
                 check([]);
               }}
             />
@@ -574,6 +599,7 @@ export function ToolAccessPanel({
             ]}
             onChange={(value) => {
               choose(value === "__other" ? "" : value);
+              select("all");
               check([]);
             }}
           />
@@ -708,13 +734,9 @@ export function ToolAccessPanel({
                   {t("清除筛选")}
                 </Button>
               )}
-              {!kit && writable && visible.some(editable) && (
-                <Button
-                  size="small"
-                  disabled={busy}
-                  onClick={() => check(visible.filter(editable).map((row) => row.name))}
-                >
-                  {t("选择可修改的 {0} 项", visible.filter(editable).length)}
+              {!kit && writable && selectable.length > 0 && (
+                <Button size="small" disabled={busy} onClick={() => check(selectable.map((row) => row.name))}>
+                  {t("选择可修改的 {0} 项", selectable.length)}
                 </Button>
               )}
             </Inline>
