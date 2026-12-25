@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import ToolDefinition
-from app.services.tooling import developer_catalog
+from app.services.tooling import api_examples, developer_catalog
 from app.services.tooling.office import advanced_catalog, pro_catalog
 
 ARCHIVES = {
@@ -63,6 +63,7 @@ TOOLS = {
     **advanced_catalog.TOOLS,
     **pro_catalog.TOOLS,
     **developer_catalog.LOCAL,
+    **api_examples.TOOLS,
     **ARCHIVES,
     **DATA_TOOLS,
     "tar.create": ("打包 TAR 或 TAR.GZ", "files compression", False),
@@ -143,6 +144,7 @@ FIELDS: dict[str, Any] = {
     **advanced_catalog.FIELDS,
     **pro_catalog.FIELDS,
     **developer_catalog.FIELDS,
+    **api_examples.FIELDS,
     "output": {"type": "string", "enum": ["csv", "tsv", "json", "jsonl", "xlsx"]},
     "columns": {**_list(_string(128), 100), "uniqueItems": True},
     "field": _string(128),
@@ -202,6 +204,8 @@ def register(db: Session) -> None:
         if name == "video.resize":
             props.update(width=_int(1920, 16))
         schema = _object(props)
+        if name in {"api.request", "api.assert_response"}:
+            props.update(api_examples.EXTRA)
         if name in ARCHIVES:
             if name != "zip_aes.create":
                 schema["required"].remove("password_ref")
@@ -219,7 +223,9 @@ def register(db: Session) -> None:
                 name=name,
                 description=desc
                 + (
-                    "。仅限管理员绑定的 Windows 窗口，需审批。"
+                    "。仅限本 Agent 的临时 Mock 服务。"
+                    if name in api_examples.LIVE
+                    else "。仅限管理员绑定的 Windows 窗口，需审批。"
                     if native
                     else "。只读授权目录。"
                     if read

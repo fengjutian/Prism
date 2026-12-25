@@ -68,6 +68,95 @@ def allow(client, agent, names):
         assert set(names) <= {spec["function"]["name"] for spec in specs}
 
 
+def test_api_lab_gateway(client, agent, root):
+    examples = {
+        "GET /users/{id} 200 application/json": {"items": [{"name": "Ada"}]},
+        "GET /users/{id} 404 application/json": {"error": "not found"},
+        "POST /users 201 application/json": {"created": True},
+    }
+    (root / "examples.json").write_text(json.dumps(examples))
+    tests = [
+        {
+            "method": "GET",
+            "route": "/users/7",
+            "expected_status": 200,
+            "pointer": "/items/0/name",
+            "expected": "Ada",
+        },
+        {"method": "GET", "route": "/users/7", "response_status": 404, "expected_status": 404},
+        {"method": "POST", "route": "/users", "body": {"name": "demo"}, "expected_status": 201},
+        {"method": "GET", "route": "/missing", "expected_status": 404},
+    ]
+    (root / "cases.json").write_text(json.dumps(tests))
+    doc = {
+        "openapi": "3.0.3",
+        "components": {"schemas": {"Name": {"type": "string"}}},
+        "paths": {
+            "/demo": {
+                "get": {
+                    "responses": {
+                        "200": {
+                            "content": {
+                                "application/json": {
+                                    "example": 42,
+                                    "schema": {"$ref": "#/components/schemas/Name"},
+                                }
+                            }
+                        },
+                        "404": {},
+                    }
+                }
+            }
+        },
+    }
+    (root / "api.json").write_text(json.dumps(doc))
+
+    def run(op, **args):
+        return invoke(client, agent, "api." + op, **args)
+
+    assert not run("mock_start", path="examples.json")["allowed"]
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    allow(client, agent, local_catalog.api_examples.TOOLS)
+    assert run("mock_routes", path="../unsafe.json")["status"] != "succeeded"
+    assert len(run("mock_routes", path="examples.json")["result"]["routes"]) == 3
+    assert run("example_check", path="api.json")["result"]["issues"][0]["issue"] == "type"
+    assert run("example_gaps", path="api.json")["result"]["issues"][0]["status"] == "404"
+    opened = run("mock_start", path="examples.json")
+    assert opened["status"] == "succeeded", opened
+    sid = opened["result"]["service_id"]
+    try:
+        assert run("mock_status")["result"]["running"]
+        assert run("mock_start", path="examples.json")["status"] != "succeeded"
+        assert run("request", service_id=sid, method="GET", route="/users/7")["result"]["body"] == {
+            "items": [{"name": "Ada"}]
+        }
+        assert run("assert_response", service_id=sid, **tests[0])["result"]["passed"]
+        assert run("request", service_id=sid, method="GET", route="http://example.test/")["status"] != "succeeded"
+        report = run("test_suite", service_id=sid, cases="cases.json")["result"]
+        assert (report["passed"], report["failed"]) == (3, 1)
+        history = run("mock_history", service_id=sid)["result"]["requests"]
+        assert len(history) == 6 and "Ada" not in json.dumps(history)
+        for op, params in [("test_report", {"cases": "cases.json"}), ("test_template", {})]:
+            result = run(op, path="examples.json", **params)
+            assert result["status"] == "succeeded", result
+            with SessionLocal() as db:
+                value = json.loads(ArtifactStore(db).resolve_input(result["result"]["artifact_id"]).read_bytes())
+            if op == "test_report":
+                assert value["passed"] == 3
+            else:
+                assert len(value) == 3
+    finally:
+        assert not run("mock_stop", service_id=sid)["result"]["running"]
+    assert not run("mock_status")["result"]["running"]
+    assert run("request", service_id=sid, method="GET", route="/users/7")["status"] != "succeeded"
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "read"
+        db.commit()
+    assert not run("mock_start", path="examples.json")["allowed"]
+
+
 def test_local_file_policy(client, agent, root):
     (root / "bad.pdf").write_bytes(b"bad")
     assert not invoke(client, agent, "pdf.info", path="bad.pdf")["allowed"]
@@ -489,6 +578,7 @@ def test_local_document_copies(root, agent):
         and n not in local_catalog.advanced_catalog.TOOLS
         and n not in local_catalog.pro_catalog.TOOLS
         and n not in local_catalog.developer_catalog.LOCAL
+        and n not in local_catalog.api_examples.TOOLS
         and not n.startswith(("video.", "zip.", "tar.", "gzip."))
     }
 

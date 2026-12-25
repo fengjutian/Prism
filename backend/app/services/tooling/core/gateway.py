@@ -76,7 +76,7 @@ from app.services.knowledge_base.knowledge import (
     search_chunks,
 )
 from app.services.memory_store.tools import MEMORY_TOOL_NAMES, ensure_memory_tools, run_memory_tool
-from app.services.tooling import developer_catalog, window_scope
+from app.services.tooling import api_examples, api_lab, developer_catalog, window_scope
 from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.agents import (
     ACCESS_TOOL,
@@ -786,7 +786,12 @@ class ToolGateway:
                         ErrorCode.POLICY_DENIED, "生成文档或媒体产物需要本地目录编辑权限。", status_code=403
                     )
                 grant = project_shell.grant_for(self._db, agent_id or "")
-                result = await local_files.execute(self._db, invocation.id, run_id, tool.name, arguments, grant)
+                if tool.name in api_examples.LIVE:
+                    result = await asyncio.to_thread(api_lab.execute, agent_id, grant, tool.name, arguments)
+                else:
+                    result = await local_files.execute(
+                        self._db, invocation.id, run_id, tool.name, arguments, grant
+                    )
             elif tool.execution_type == "builtin" and tool.name in sqlite_tools.TOOLS:
                 grant = project_shell.grant_for(self._db, agent_id or "")
                 result = await asyncio.wait_for(

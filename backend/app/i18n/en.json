@@ -1,4 +1,7 @@
 {
+  "请检查本地 API 示例、路由、用例及文件大小。": "Check the local API examples, routes, cases and file size.",
+  "当前 Agent 已有 Mock 服务，请先停止。": "Stop this agent's existing mock service first.",
+  "Mock 服务已失效或不属于当前 Agent。": "The mock service has expired or belongs to another agent.",
   "窗口操作需要审批，请在 Agent 对话中发起。": "Window actions require approval. Start them in an Agent conversation.",
   "未绑定可用的 Windows 窗口或审批配置无效": "No available Windows window is bound or approval settings are invalid.",
   "窗口操作未完成，请检查绑定和窗口状态。": "Window operation failed. Check the binding and window state.",
