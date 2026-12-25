@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 # API 契约版本。与 `frontend/package.json` 的 `version`、`main.py` 里
 # `FastAPI(version=...)` 保持一致。
-API_VERSION = "0.11.0"
+API_VERSION = "0.12.0"
 
 # 源码形态下 git 仓库根目录：`backend/app/core/version.py` 往上四级。
 _REPO_ROOT = Path(__file__).resolve().parents[3]

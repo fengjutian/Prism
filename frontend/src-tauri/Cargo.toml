@@ -1,6 +1,6 @@
 [package]
 name = "agent-platform-desktop"
-version = "0.11.0"
+version = "0.12.0"
 description = "Native desktop client for the Prism"
 authors = ["Prism"]
 edition = "2021"

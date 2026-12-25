@@ -36,7 +36,7 @@ _load_export = partial(import_module, "opentelemetry.sdk.metrics.export")
 
 logger = logging.getLogger(__name__)
 
-SERVICE_VERSION = "0.11.0"
+SERVICE_VERSION = "0.12.0"
 _TRACER_NAME = "agent_platform"
 
 _initialized = False

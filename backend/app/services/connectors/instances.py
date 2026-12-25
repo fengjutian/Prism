@@ -16,10 +16,11 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -230,6 +231,74 @@ def _append_query(url: str, params: dict[str, str]) -> str:
     return f"{url}{separator}{urlencode(params)}"
 
 
+def _host_allowed(host: str, allowed: tuple[str, ...]) -> bool:
+    """主机名是否落在目录声明的白名单里（精确匹配或子域）。"""
+    target = host.lower().rstrip(".")
+    return any(target == item or target.endswith(f".{item}") for item in allowed)
+
+
+def _render_endpoint(entry: ConnectorEntry, credentials: dict[str, str]) -> str:
+    """算出这个实例实际要连的 MCP 端点。
+
+    目录给固定地址（``mcp_url``）就直接用；给模板（``mcp_url_template``）就按凭证
+    里的字段填进去——用于「厂商按用户/企业签发端点」的服务（钉钉 MCP 广场）。
+
+    模板条目必须在目录里声明 ``allowed_hosts``，渲染结果的主机要落在白名单内：
+    否则用户可以把 MCP 请求打到任意地址（SSRF）。主机名不允许是占位符——
+    那样白名单就绕过去了。
+    """
+    if not entry.mcp_url_template:
+        return entry.mcp_url
+    template = entry.mcp_url_template
+    values = {
+        field.key: str(credentials.get(field.key) or "").strip()
+        for field in entry.credential_fields
+        if str(credentials.get(field.key) or "").strip()
+    }
+    used = sorted(set(re.findall(r"\{([A-Za-z_][A-Za-z0-9_]*)\}", template)))
+    missing = [name for name in used if not values.get(name)]
+    if missing:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"连接器 {entry.kind} 缺少端点参数：{'、'.join(missing)}",
+            status_code=422,
+        )
+    try:
+        url = template.format_map(values)
+    except (KeyError, IndexError, ValueError):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"连接器 {entry.kind} 的端点模板无法渲染",
+            status_code=422,
+        ) from None
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"连接器 {entry.kind} 的端点不是 http(s) 绝对地址",
+            status_code=422,
+        )
+    if parsed.username or parsed.password or parsed.fragment:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"连接器 {entry.kind} 的端点不允许包含用户名、密码或片段",
+            status_code=422,
+        )
+    if not _host_allowed(parsed.hostname, entry.allowed_hosts):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"连接器 {entry.kind} 的端点主机不在允许列表里：{parsed.hostname}",
+            status_code=422,
+        )
+    if ".." in parsed.path:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            f"连接器 {entry.kind} 的端点路径不合法",
+            status_code=422,
+        )
+    return url
+
+
 def build_spec(
     instance: ConnectorInstance, entry: ConnectorEntry, *, access_token: str | None = None
 ) -> McpServerSpec:
@@ -253,8 +322,8 @@ def build_spec(
         )
 
     headers: dict[str, str] = {}
-    url = entry.mcp_url
     credentials = decrypt_credentials(instance)
+    url = _render_endpoint(entry, credentials)
     if entry.header_name or entry.token_query_param:
         token = access_token
         if token is None:

@@ -34,6 +34,9 @@ AUTH_KINDS = frozenset({AUTH_OAUTH2, AUTH_API_KEY, AUTH_PERSONAL_TOKEN, AUTH_NON
 
 _KIND_PATTERN = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 
+# 端点模板里的占位符：{字段名}，字段名要落在目录声明的凭证字段里。
+_TEMPLATE_FIELD_PATTERN = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
 # 令牌端点的客户端凭据传递方式。
 TOKEN_AUTH_STYLE_POST = "post"
 TOKEN_AUTH_STYLE_BASIC = "basic"
@@ -68,6 +71,13 @@ class ConnectorEntry:
     mcp_url: str
     doc_url: str
     icon: str
+    # 端点模板：占位符 ``{字段名}`` 从凭证渲染。与 ``mcp_url`` 二选一。
+    # 用于「厂商按用户/企业签发端点」的服务（如钉钉 MCP 广场），目录里放不下
+    # 固定地址，但主机名是固定的——那部分不允许是占位符。
+    mcp_url_template: str = ""
+    # 自填端点时允许的主机名（精确或子域匹配）。模板条目**必须**声明：
+    # 没有它就等于允许用户把 MCP 请求打到任意地址（SSRF）。
+    allowed_hosts: tuple[str, ...] = ()
     # 去哪儿拿凭证：手动粘贴 token 的连接器（personal_token / api_key）需要这个链接，
     # 否则用户只能自己上搜索引擎找。OAuth 连接器留空（走授权页）。
     quick_auth_url: str = ""
@@ -179,6 +189,67 @@ def _parse_pairs(item: dict[str, Any], key: str, *, where: str) -> tuple[tuple[s
     return tuple((str(name), str(value)) for name, value in raw.items())
 
 
+def _parse_hosts(item: dict[str, Any], *, where: str) -> tuple[str, ...]:
+    raw = item.get("allowed_hosts") or []
+    if not isinstance(raw, list):
+        raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器目录 {where} 的 allowed_hosts 不是数组")
+    hosts: list[str] = []
+    for value in raw:
+        if not isinstance(value, str):
+            raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器目录 {where} 的 allowed_hosts 项不是字符串")
+        host = value.strip().lower().rstrip(".")
+        if not host:
+            raise AppError(ErrorCode.INTERNAL_ERROR, f"连接器目录 {where} 的 allowed_hosts 里有空主机名")
+        hosts.append(host)
+    return tuple(dict.fromkeys(hosts))
+
+
+def _validate_url_template(
+    kind: str,
+    template: str,
+    allowed_hosts: tuple[str, ...],
+    credential_fields: tuple[CredentialField, ...],
+) -> None:
+    """校验端点模板：占位符要有对应凭证字段，主机名固定且在白名单里。"""
+    used = set(_TEMPLATE_FIELD_PATTERN.findall(template))
+    known = {field.key for field in credential_fields}
+    unknown = sorted(used - known)
+    if unknown:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器 {kind} 的 mcp_url_template 引用了未声明的凭证字段：{unknown}",
+        )
+    if not allowed_hosts:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器 {kind} 用 mcp_url_template 时必须声明 allowed_hosts"
+            "（否则等于允许把 MCP 请求打到任意地址）",
+        )
+    if "://" not in template:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器 {kind} 的 mcp_url_template 必须是 http(s) 绝对地址",
+        )
+    authority = template.split("://", 1)[1].split("/", 1)[0]
+    if not authority:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器 {kind} 的 mcp_url_template 缺少主机名",
+        )
+    if "{" in authority:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器 {kind} 的 mcp_url_template 的主机名不能是占位符"
+            "（主机必须固定，否则 allowed_hosts 形同虚设）",
+        )
+    skeleton = urlparse(_TEMPLATE_FIELD_PATTERN.sub("x", template))
+    if skeleton.scheme not in {"http", "https"} or not skeleton.netloc:
+        raise AppError(
+            ErrorCode.INTERNAL_ERROR,
+            f"连接器 {kind} 的 mcp_url_template 必须是 http(s) 绝对地址（当前 {template!r}）",
+        )
+
+
 def _parse_entry(item: Any) -> ConnectorEntry:
     if not isinstance(item, dict):
         raise AppError(ErrorCode.INTERNAL_ERROR, "连接器目录里有一条不是对象")
@@ -195,9 +266,27 @@ def _parse_entry(item: Any) -> ConnectorEntry:
             f"连接器 {kind} 的 auth_kind={auth_kind!r} 不在 {sorted(AUTH_KINDS)} 里",
         )
     hosted = bool(item.get("hosted", False))
-    mcp_url = str(item.get("mcp_url") or "").strip() if hosted else _require_text(item, "mcp_url", where=kind)
-    if hosted and mcp_url:
-        raise AppError(ErrorCode.INTERNAL_ERROR, f"托管连接器 {kind} 不能同时声明 mcp_url")
+    mcp_url = str(item.get("mcp_url") or "").strip()
+    mcp_url_template = str(item.get("mcp_url_template") or "").strip()
+    allowed_hosts = _parse_hosts(item, where=kind)
+    credential_fields = _parse_credentials(item, where=kind)
+    if hosted:
+        if mcp_url or mcp_url_template:
+            raise AppError(
+                ErrorCode.INTERNAL_ERROR,
+                f"托管连接器 {kind} 不能同时声明 mcp_url / mcp_url_template",
+            )
+    else:
+        if mcp_url and mcp_url_template:
+            raise AppError(
+                ErrorCode.INTERNAL_ERROR,
+                f"连接器 {kind} 不能同时声明 mcp_url 和 mcp_url_template",
+            )
+        if not mcp_url and not mcp_url_template:
+            raise AppError(
+                ErrorCode.INTERNAL_ERROR,
+                f"连接器 {kind} 必须声明 mcp_url 或 mcp_url_template",
+            )
     if mcp_url:
         parsed = urlparse(mcp_url)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
@@ -205,6 +294,8 @@ def _parse_entry(item: Any) -> ConnectorEntry:
                 ErrorCode.INTERNAL_ERROR,
                 f"连接器 {kind} 的 mcp_url 必须是 http(s) 绝对地址（当前 {mcp_url!r}）",
             )
+    if mcp_url_template:
+        _validate_url_template(kind, mcp_url_template, allowed_hosts, credential_fields)
     header_name = str(item.get("header_name") or "").strip()
     token_query_param = str(item.get("token_query_param") or "").strip()
     if auth_kind in {AUTH_API_KEY, AUTH_PERSONAL_TOKEN} and not header_name and not token_query_param:
@@ -248,6 +339,8 @@ def _parse_entry(item: Any) -> ConnectorEntry:
         category=str(item.get("category") or "other"),
         auth_kind=auth_kind,
         mcp_url=mcp_url,
+        mcp_url_template=mcp_url_template,
+        allowed_hosts=allowed_hosts,
         doc_url=str(item.get("doc_url") or ""),
         quick_auth_url=str(item.get("quick_auth_url") or ""),
         icon=str(item.get("icon") or "plug"),
@@ -266,7 +359,7 @@ def _parse_entry(item: Any) -> ConnectorEntry:
         extra_authorize_params=_parse_pairs(item, "extra_authorize_params", where=kind),
         extra_headers=_parse_pairs(item, "extra_headers", where=kind),
         query_params_from_credentials=_parse_pairs(item, "query_params_from_credentials", where=kind),
-        credential_fields=_parse_credentials(item, where=kind),
+        credential_fields=credential_fields,
     )
 
 
