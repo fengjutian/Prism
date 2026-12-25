@@ -262,7 +262,7 @@ connector_instances ┘（新增）
 
 | 关注点 | 位置 |
 |---|---|
-| 目录（10 条元数据，随代码发布） | `backend/app/connector_catalog.json` |
+| 目录（11 条元数据，随代码发布） | `backend/app/connector_catalog.json` |
 | 目录加载与校验 | `backend/app/services/connectors/catalog.py` |
 | 实例 / 作用域 / 凭证加解密 / 执行期解析 | `backend/app/services/connectors/instances.py` |
 | OAuth：state / PKCE / 换码 / 刷新 | `backend/app/services/connectors/oauth.py` |

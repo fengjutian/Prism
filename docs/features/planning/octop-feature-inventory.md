@@ -13,13 +13,13 @@
 | 维度 | Octop（v1.0.3b9 / 1fad0751） | 本项目 |
 |---|---|---|
 | 后端 Python 文件 | 757 | 573 |
-| 后端代码行 | 195,068 | 116,694 |
+| 后端代码行 | 195,068 | 116,923 |
 | API 端点 | 693（99 个路由文件） | 542（143 个文件、94 个 router） |
-| 前端 | dashboard（React）+ desktop + mobile | 400 个 ts/tsx、128,525 行、33 个视图 |
+| 前端 | dashboard（React）+ desktop + mobile | 400 个 ts/tsx、128,891 行、33 个视图 |
 | 内建工具 | 主仓 6 个插件目录（26 个内置插件已移出主仓） | 56 个（artifact.list / artifact.read / browser.capture_layout / browser.capture_state / browser.click / browser.dom_tree / browser.eval_js / browser.explain_click / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.inspect_assets / browser.navigate / browser.network_summary / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.set_viewport / browser.type / browser.wait / browser.wait_for_stable / current_time / desktop.backend_status / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.read_document / local_directory.stat / office.exec / spawn_subagent / spawn_subagents / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
-| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 311 个测试文件、3,478 个用例函数（参数化展开前）+ 84 条 Rust 单测 |
+| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 311 个测试文件、3,479 个用例函数（参数化展开前）+ 84 条 Rust 单测 |
 
-**结论先行**：后端代码是对方的 60%（195,068 vs 116,694 行，差 1.7 倍），API 端点 78%（693 vs 542），用例数 59%（5,853 vs 3,478）。
+**结论先行**：后端代码是对方的 60%（195,068 vs 116,923 行，差 1.7 倍），API 端点 78%（693 vs 542），用例数 59%（5,853 vs 3,479）。
 差距**不在产品内容**（旧口径「44% 是内容与生态」已随 v1.0.3b9 失效，见 §0.1），而在 Agent 运行时的广度、API 面与测试厚度——这三样只能逐条补，不能靠搬运。
 <!-- inventory-metrics:end -->
 
@@ -171,7 +171,7 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 连接器目录 / 凭据 / OAuth | `infra/connectors`（54 文件、14,665 行）、`api/routers/connectors` | 🟡 **机制已做完**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 工具级与 Agent 级白名单 / CLI / 前端面板，默认关）；**缺的是内容**：catalog 只有 10 条元数据，Octop 是 36 个内置连接器。见 [connectors.md](../integrations/connectors.md) |
+| 连接器目录 / 凭据 / OAuth | `infra/connectors`（54 文件、14,665 行）、`api/routers/connectors` | 🟡 **机制已做完**（目录 / 实例 / 两种作用域 / 加密凭证 / 执行期解析 / OAuth 授权与刷新 / 工具级与 Agent 级白名单 / CLI / 前端面板，默认关）；**缺的是内容**：catalog 只有 11 条元数据，Octop 是 36 个内置连接器。见 [connectors.md](../integrations/connectors.md) |
 | 实例互联（远程 Agent、HTTP 隧道、聊天中转） | `infra/bridge`（10 文件）、`api/routers/bridge` | ✅ **P0/P1/P2 已实现**（默认关；配对/hello/远程 Agent/消息流式/断开重连/审计/前端连接页/CLI/按连接限流/心跳与延迟/远程审批），见 [instance-bridge.md](../integrations/instance-bridge.md) |
 
 ## 10. 认证、用户与权限
