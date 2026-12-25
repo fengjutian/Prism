@@ -1,3 +1,4 @@
+import {Clock3, Globe, History, Monitor, Plus, RefreshCw, ScanEye, Unplug} from "lucide-react";
 import {useCallback, useEffect, useState} from "react";
 import {Tabs, Input, Select, Button, Card, Empty, List, Modal, Inline, Tag, Text, Spin} from "@prism/ui";
 import {ArtifactImage} from "@shared/app/ArtifactImage";
@@ -156,7 +157,12 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   }
 
   const startButton = (
-    <Button type="primary" disabled={busy || !choices.length} onClick={() => openLaunch()}>
+    <Button
+      type="primary"
+      icon={<Plus size={16} />}
+      disabled={busy || !choices.length}
+      onClick={() => openLaunch()}
+    >
       {t("启动浏览器")}
     </Button>
   );
@@ -187,43 +193,46 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
         const screenshot = item.last_screenshot;
         const artifactId = screenshot?.artifact_id;
         return (
-          <Card
-            size="small"
-            style={{marginBottom: 12}}
-            title={
-              <Inline wrap>
-                <b>{item.profile}</b>
-                {item.agent_id ? <Tag color="blue">{item.agent_id}</Tag> : <Tag>{t("共享")}</Tag>}
-              </Inline>
-            }
-            extra={
-              <Inline wrap>
-                <Tag>
-                  {t("已运行")} {duration(item.uptime_seconds)}
-                </Tag>
-                <Tag color={item.idle_seconds >= 60 ? "orange" : "green"}>
-                  {t("空闲")} {duration(item.idle_seconds)}
-                </Tag>
-              </Inline>
-            }
-          >
-            <Inline direction="vertical" size={4} style={{width: "100%"}}>
-              <Text>
-                {t("最近动作")}：{item.last_action ?? t("（还没动作）")}
-              </Text>
-              {item.last_url && (
-                <Text type="secondary" ellipsis style={{maxWidth: "100%"}}>
-                  {t("当前页面")}：{item.last_url}
-                </Text>
-              )}
-              {item.last_screenshot && (
-                <Text type="secondary">
-                  {t("最近截图")}：{item.last_screenshot.path ?? "-"}
-                </Text>
-              )}
-            </Inline>
-            <Inline wrap style={{marginTop: 12}}>
-              <Button disabled={!info?.writable} onClick={() => setLiveProfile(item.profile)}>
+          <li className="browser-session">
+            <div className="browser-session-identity">
+              <span className="browser-session-icon">
+                <Globe size={20} aria-hidden />
+              </span>
+              <div className="browser-session-copy">
+                <div className="browser-session-name">
+                  <strong title={item.profile}>{item.profile}</strong>
+                  <Tag>
+                    {info?.environments.find((env) => env.profile === item.profile)?.name ||
+                      item.agent_id ||
+                      t("共享")}
+                  </Tag>
+                </div>
+                {item.last_url && <span title={item.last_url}>{item.last_url}</span>}
+                {screenshot?.path && (
+                  <span title={screenshot.path}>
+                    {t("最近截图")}：{screenshot.path}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="browser-session-action">
+              <span>{t("最近动作")}</span>
+              <strong>{item.last_action ?? t("（还没动作）")}</strong>
+            </div>
+            <div className="browser-session-times">
+              <span>
+                {t("已运行")} {duration(item.uptime_seconds)}
+              </span>
+              <span className={item.idle_seconds >= 60 ? "is-idle" : undefined}>
+                {t("空闲")} {duration(item.idle_seconds)}
+              </span>
+            </div>
+            <div className="browser-session-controls">
+              <Button
+                icon={<ScanEye size={15} />}
+                disabled={!info?.writable}
+                onClick={() => setLiveProfile(item.profile)}
+              >
                 {t("实时预览")}
               </Button>
               {artifactId && (
@@ -233,11 +242,17 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
                   {t("查看大图")}
                 </Button>
               )}
-              <Button danger disabled={busy || !info?.writable} onClick={() => void close(item.profile)}>
+              <Button
+                danger
+                type="text"
+                icon={<Unplug size={15} />}
+                disabled={busy || !info?.writable}
+                onClick={() => void close(item.profile)}
+              >
                 {t("断开")}
               </Button>
-            </Inline>
-          </Card>
+            </div>
+          </li>
         );
       }}
     />
@@ -347,32 +362,35 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   return (
     <div className="workspace-page browser-sessions-page">
       <div className="browser-toolbar">
-        <Inline wrap>
-          <Tag color={info?.ready ? "green" : "orange"}>
+        <div className="browser-status">
+          <span className="browser-enabled" data-enabled={!!info?.enabled}>
             {info?.enabled ? t("功能已启用") : info ? t("功能未启用") : t("状态未知")}
-          </Tag>
-          <Text type="secondary">{t("每 5 秒自动刷新")}</Text>
-        </Inline>
+          </span>
+          <span>{t("每 5 秒自动刷新")}</span>
+        </div>
         <Inline>
-          <Button disabled={busy || loading} onClick={reload}>
+          <Button icon={<RefreshCw size={15} />} disabled={busy || loading} onClick={reload}>
             {t("刷新")}
           </Button>
           {startButton}
         </Inline>
       </div>
       <div className="browser-metrics">
-        <Card size="small">
-          <Text type="secondary">{t("运行中")}</Text>
+        <div>
+          <Monitor size={17} aria-hidden />
+          {t("运行中")}
           <strong>{info ? items.length : "—"}</strong>
-        </Card>
-        <Card size="small">
-          <Text type="secondary">{t("空闲至少 1 分钟")}</Text>
+        </div>
+        <div>
+          <Clock3 size={17} aria-hidden />
+          {t("空闲至少 1 分钟")}
           <strong>{info ? idle : "—"}</strong>
-        </Card>
-        <Card size="small">
-          <Text type="secondary">{t("近期已断开")}</Text>
+        </div>
+        <div>
+          <History size={17} aria-hidden />
+          {t("近期已断开")}
           <strong>{info?.history.length ?? "—"}</strong>
-        </Card>
+        </div>
       </div>
       <Tabs
         activeKey={tab}

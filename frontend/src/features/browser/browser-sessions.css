@@ -1,30 +1,162 @@
 .workspace-page.browser-sessions-page {
   background: var(--surface);
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
-
 .browser-toolbar,
-.browser-guide {
+.browser-guide,
+.browser-status,
+.browser-status span,
+.browser-metrics,
+.browser-metrics > div,
+.browser-session-name,
+.browser-session-identity,
+.browser-session-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+}
+.browser-toolbar,
+.browser-guide,
+.browser-session-controls,
+.browser-metrics {
   flex-wrap: wrap;
+}
+.browser-toolbar {
   justify-content: space-between;
+}
+.browser-status,
+.browser-metrics,
+.browser-session {
+  font-size: 13px;
+  color: var(--muted);
+}
+.browser-status .browser-enabled {
+  color: var(--ink);
+  font-weight: 600;
+}
+.browser-status .browser-enabled::before {
+  content: "";
+  background: var(--muted);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.browser-enabled[data-enabled="true"]::before {
+  background: var(--success);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 12%, transparent);
+}
+.browser-status :where(span + span) {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
 }
 .browser-guide {
   flex-direction: column;
-  padding: 12px;
+  padding: 20px;
   line-height: 1.6;
 }
 .browser-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 18px 0;
+  background: var(--subtle);
+  border-radius: 9px;
+  padding: 14px 18px;
+  gap: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.browser-metrics > div {
+  padding: 0 24px;
+  border-left: 1px solid var(--line);
+}
+.browser-metrics > div:first-child {
+  padding-left: 0;
+  border: 0;
+}
+.browser-metrics svg:first-child {
+  color: var(--accent);
 }
 .browser-metrics strong {
-  display: block;
-  font-size: 26px;
-  margin-top: 6px;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.2;
+}
+.browser-sessions-page .ui-tabs-nav {
+  padding: 0;
+  background: transparent;
+  min-height: 42px;
+}
+.browser-sessions-page .ui-tabs-pane {
+  padding-top: 14px;
+}
+.browser-sessions-page .ui-list-items {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.browser-session {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(120px, 0.7fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: left;
+}
+.browser-session-icon {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 10px;
+}
+.browser-session-copy,
+.browser-session-action,
+.browser-session-times {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  line-height: 1.4;
+}
+.browser-session-identity,
+.browser-session-name {
+  min-width: 0;
+}
+.browser-session-name strong,
+.browser-session-copy > span,
+.browser-session-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.browser-session-name strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+.browser-session-name > span {
+  max-width: 42%;
+  flex-shrink: 0;
+}
+.browser-session-action strong {
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.browser-session-times {
+  font-variant-numeric: tabular-nums;
+}
+.browser-session-times span:first-child {
+  color: var(--ink);
+}
+.browser-session-times .is-idle {
+  color: var(--warn-ink-soft);
+}
+.browser-session-controls {
+  gap: 6px;
 }
 .browser-stack {
   display: grid;
@@ -32,9 +164,45 @@
   gap: 12px;
   overflow-wrap: anywhere;
 }
-@media (max-width: 560px) {
+@container (max-width: 960px) {
+  .browser-session {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 14px;
+  }
+  .browser-session-times {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .browser-session-controls {
+    justify-self: end;
+  }
+}
+@container (max-width: 620px) {
+  .browser-session {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+    gap: 10px;
+  }
+  .browser-session-times,
+  .browser-session-action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    grid-area: auto;
+  }
+  .browser-session-controls {
+    justify-self: start;
+  }
   .browser-metrics {
-    gap: 4px;
-    font-size: 12px;
+    padding: 12px;
+    gap: 12px 18px;
+  }
+  .browser-metrics > div {
+    border: 0;
+    padding: 0;
+    gap: 6px;
+  }
+  .browser-status {
+    flex-wrap: wrap;
   }
 }
