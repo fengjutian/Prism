@@ -18,7 +18,14 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_TOOLS, Principal
 from app.db.session import get_db
 from app.models.entities import ToolDefinition
-from app.schemas.dto import PluginAppRead, PluginRead, PluginSkillImportRead, PluginUi, ToolRead
+from app.schemas.dto import (
+    PluginAppRead,
+    PluginConfigFieldRead,
+    PluginRead,
+    PluginSkillImportRead,
+    PluginUi,
+    ToolRead,
+)
 from app.services.audit.service import AuditService
 from app.services.integrations.plugin_skills import import_plugin_skills
 from app.services.integrations.plugins import discover_plugins, find_plugin
@@ -58,7 +65,9 @@ def _v3_package_entries(
                 timeout_seconds=tool.timeout_seconds or package.runtime.timeout_seconds,
                 read_only=tool.read_only,
                 requires_approval=tool.requires_approval,
-                config_fields=[item.to_dict() for item in tool.config_fields],
+                config_fields=[
+                    PluginConfigFieldRead.model_validate(item.to_dict()) for item in tool.config_fields
+                ],
                 installed=(package.id, tool.id) in registered,
                 ui=PluginUi(renderer=tool.renderer, entry=tool.ui_entry),
                 package=package.id,
