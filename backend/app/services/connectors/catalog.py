@@ -34,6 +34,14 @@ AUTH_KINDS = frozenset({AUTH_OAUTH2, AUTH_API_KEY, AUTH_PERSONAL_TOKEN, AUTH_NON
 
 _KIND_PATTERN = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 
+# 令牌端点的客户端凭据传递方式。
+TOKEN_AUTH_STYLE_POST = "post"
+TOKEN_AUTH_STYLE_BASIC = "basic"
+TOKEN_AUTH_STYLE_NONE = "none"
+TOKEN_AUTH_STYLES = frozenset(
+    {TOKEN_AUTH_STYLE_POST, TOKEN_AUTH_STYLE_BASIC, TOKEN_AUTH_STYLE_NONE}
+)
+
 
 @dataclass(frozen=True)
 class CredentialField:
@@ -62,6 +70,9 @@ class ConnectorEntry:
     mcp_url: str
     doc_url: str
     icon: str
+    # 去哪儿拿凭证：手动粘贴 token 的连接器（personal_token / api_key）需要这个链接，
+    # 否则用户只能自己上搜索引擎找。OAuth 连接器留空（走授权页）。
+    quick_auth_url: str = ""
     # 凭证怎么变成请求头：`header_name: header_prefix + 凭证`
     header_name: str = ""
     header_prefix: str = ""
@@ -69,6 +80,8 @@ class ConnectorEntry:
     authorize_url: str = ""
     token_url: str = ""
     # 令牌端点怎么带客户端凭据：post（默认）/ basic（HTTP Basic，Notion / Figma 这类）
+    # / none（公开客户端，只带 client_id，不带 secret——Ardot / 滴答清单这类只支持
+    # token_endpoint_auth_method=none 的厂商）
     token_auth_style: str = "post"
     default_scopes: str = ""
     # OAuth metadata discovery (RFC 8414 / RFC 9728). Fixed endpoints above remain
@@ -106,6 +119,7 @@ class ConnectorEntry:
             "category": self.category,
             "auth_kind": self.auth_kind,
             "doc_url": self.doc_url,
+            "quick_auth_url": self.quick_auth_url,
             "icon": self.icon,
             "credential_fields": [
                 {
@@ -222,10 +236,10 @@ def _parse_entry(item: Any) -> ConnectorEntry:
                 ErrorCode.INTERNAL_ERROR,
                 f"连接器 {kind} 是 oauth2，既没有 authorize_url / token_url，也没有开启 oauth_discovery",
             )
-        if token_auth_style not in {"post", "basic"}:
+        if token_auth_style not in TOKEN_AUTH_STYLES:
             raise AppError(
                 ErrorCode.INTERNAL_ERROR,
-                f"连接器 {kind} 的 token_auth_style={token_auth_style!r} 只能是 post / basic",
+                f"连接器 {kind} 的 token_auth_style={token_auth_style!r} 只能是 post / basic / none",
             )
     return ConnectorEntry(
         kind=kind,
@@ -237,6 +251,7 @@ def _parse_entry(item: Any) -> ConnectorEntry:
         auth_kind=auth_kind,
         mcp_url=mcp_url,
         doc_url=str(item.get("doc_url") or ""),
+        quick_auth_url=str(item.get("quick_auth_url") or ""),
         icon=str(item.get("icon") or "plug"),
         header_name=header_name,
         header_prefix=str(item.get("header_prefix") or ""),

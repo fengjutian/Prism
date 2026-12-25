@@ -349,6 +349,13 @@ export function ConnectorsPanel({onError}: {onError?: (error: unknown) => void} 
               }
             />
           )}
+          {entry?.quick_auth_url && (
+            <Text type="secondary">
+              <a href={entry.quick_auth_url} target="_blank" rel="noopener noreferrer">
+                {t("去厂商页面获取凭证")}
+              </a>
+            </Text>
+          )}
           {entry?.credential_fields.map((field) => (
             <label key={field.key}>
               <span>{field.label}</span>

@@ -28,7 +28,12 @@ import httpx
 
 from app.core.config import ConnectorOAuthClient, settings
 from app.core.errors import AppError, ErrorCode
-from app.services.connectors.catalog import ConnectorEntry, require_entry
+from app.services.connectors.catalog import (
+    TOKEN_AUTH_STYLE_BASIC,
+    TOKEN_AUTH_STYLE_NONE,
+    ConnectorEntry,
+    require_entry,
+)
 from app.services.governance import secrets as secrets_service
 
 STATE_VERSION = 1
@@ -318,9 +323,20 @@ def build_authorize_url(client: OAuthClient, *, redirect_uri: str, state: str, c
 
 
 def _basic_auth(client: OAuthClient) -> httpx.BasicAuth | None:
-    if client.entry.token_auth_style != "basic":
+    if client.entry.token_auth_style != TOKEN_AUTH_STYLE_BASIC:
         return None
     return httpx.BasicAuth(client.client_id, client.client_secret)
+
+
+def _client_secret_form(client: OAuthClient) -> dict[str, str]:
+    """令牌端点要带的客户端凭据。
+
+    ``token_auth_style=none`` 是**公开客户端**：只带 ``client_id``，不带 secret
+    （Ardot / 滴答清单这类厂商的元数据只声明 ``token_endpoint_auth_method=none``）。
+    """
+    if client.entry.token_auth_style == TOKEN_AUTH_STYLE_NONE:
+        return {}
+    return {"client_secret": client.client_secret}
 
 
 def _token_payload(data: dict[str, Any], *, now: float | None = None) -> dict[str, str]:
@@ -359,7 +375,7 @@ async def exchange_code(
         form["resource"] = client.resource
     basic = _basic_auth(client)
     if basic is None:
-        form["client_secret"] = client.client_secret
+        form.update(_client_secret_form(client))
     async with httpx.AsyncClient(timeout=15, transport=_transport(transport)) as http:
         response = await http.post(
             client.token_url,
@@ -397,7 +413,7 @@ async def refresh_access_token(
         form["resource"] = client.resource
     basic = _basic_auth(client)
     if basic is None:
-        form["client_secret"] = client.client_secret
+        form.update(_client_secret_form(client))
     async with httpx.AsyncClient(timeout=15, transport=_transport(transport)) as http:
         response = await http.post(
             client.token_url,

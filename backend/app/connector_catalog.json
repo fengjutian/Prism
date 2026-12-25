@@ -220,6 +220,250 @@
       "token_url": "https://connect.stripe.com/oauth/token",
       "token_auth_style": "post",
       "default_scopes": "read_write"
+    },
+    {
+      "kind": "tencent-docs",
+      "name_zh": "腾讯文档",
+      "name_en": "Tencent Docs",
+      "description_zh": "读写腾讯文档、智能表格与空间文件。用个人 MCP Token 连接。",
+      "description_en": "Read and write Tencent Docs, Smart Sheets and workspace files with a personal MCP token.",
+      "category": "office",
+      "auth_kind": "personal_token",
+      "mcp_url": "https://docs.qq.com/openapi/mcp",
+      "doc_url": "https://developer.cloud.tencent.com/mcp/server/11803",
+      "quick_auth_url": "https://docs.qq.com/open/auth/mcp.html",
+      "icon": "file-text",
+      "header_name": "Authorization",
+      "header_prefix": "",
+      "credential_fields": [
+        {
+          "key": "token",
+          "label_zh": "MCP Token",
+          "label_en": "MCP token",
+          "field_type": "password",
+          "required": true,
+          "placeholder_zh": "打开授权页登录后复制的 Token",
+          "placeholder_en": "Token copied from the authorization page"
+        }
+      ]
+    },
+    {
+      "kind": "tencent-weiyun",
+      "name_zh": "腾讯微云",
+      "name_en": "Tencent Weiyun",
+      "description_zh": "官方 MCP：网盘列表、上传、下载、分享与文件管理。",
+      "description_en": "Official MCP: list, upload, download, share and manage cloud files.",
+      "category": "office",
+      "auth_kind": "personal_token",
+      "mcp_url": "https://www.weiyun.com/api/v3/mcpserver",
+      "doc_url": "https://www.weiyun.com/act/openclaw",
+      "quick_auth_url": "https://www.weiyun.com/act/openclaw",
+      "icon": "cloud",
+      "header_name": "WyHeader",
+      "header_prefix": "mcp_token=",
+      "credential_fields": [
+        {
+          "key": "token",
+          "label_zh": "MCP Token",
+          "label_en": "MCP token",
+          "field_type": "password",
+          "required": true,
+          "placeholder_zh": "微云 Skill 配置页里的 MCP Token",
+          "placeholder_en": "MCP token from the Weiyun skill setup page"
+        }
+      ]
+    },
+    {
+      "kind": "tencent-meeting",
+      "name_zh": "腾讯会议",
+      "name_en": "Tencent Meeting",
+      "description_zh": "会议管理、查询、录制与智能纪要。",
+      "description_en": "Manage meetings, recordings and AI summaries.",
+      "category": "office",
+      "auth_kind": "personal_token",
+      "mcp_url": "https://mcp.meeting.tencent.com/mcp/wemeet-open/v1",
+      "doc_url": "https://meeting.tencent.com/ai-skill.html",
+      "quick_auth_url": "https://meeting.tencent.com/ai-skill.html",
+      "icon": "video",
+      "header_name": "X-Tencent-Meeting-Token",
+      "header_prefix": "",
+      "extra_headers": {
+        "X-Skill-Version": "v1.0.1"
+      },
+      "credential_fields": [
+        {
+          "key": "token",
+          "label_zh": "Token",
+          "label_en": "Token",
+          "field_type": "password",
+          "required": true,
+          "placeholder_zh": "授权页登录腾讯会议后复制的 Token",
+          "placeholder_en": "Token copied after signing in to Tencent Meeting"
+        }
+      ]
+    },
+    {
+      "kind": "kdocs",
+      "name_zh": "金山文档",
+      "name_en": "KDocs (WPS Cloud Docs)",
+      "description_zh": "官方 MCP：检索、读写与编辑金山文档、智能文档、表格、收集表与个人知识库。",
+      "description_en": "Official MCP: search, read, create and edit KDocs documents, spreadsheets, forms and knowledge bases.",
+      "category": "office",
+      "auth_kind": "personal_token",
+      "mcp_url": "https://mcp-center.wps.cn/skill_hub/mcp",
+      "doc_url": "https://www.kdocs.cn/latest",
+      "quick_auth_url": "https://mcp-center.wps.cn/kdocs-auth/auth-guide",
+      "icon": "table",
+      "header_name": "Authorization",
+      "header_prefix": "Bearer ",
+      "extra_headers": {
+        "X-Skill-Version": "1.6.14"
+      },
+      "credential_fields": [
+        {
+          "key": "token",
+          "label_zh": "访问 Token",
+          "label_en": "Access token",
+          "field_type": "password",
+          "required": true,
+          "placeholder_zh": "WPS 个人账号授权后得到的 Token",
+          "placeholder_en": "Token issued to a personal WPS account"
+        }
+      ]
+    },
+    {
+      "kind": "tencent-lexiang",
+      "name_zh": "腾讯乐享",
+      "name_en": "Tencent Lexiang",
+      "description_zh": "知识库检索、阅读、创建与文档管理。需要企业标识与访问令牌。",
+      "description_en": "Search, read, create and manage knowledge-base documents. Needs a company id and an access token.",
+      "category": "office",
+      "auth_kind": "api_key",
+      "mcp_url": "https://mcp.lexiang-app.com/mcp?preset=meta",
+      "doc_url": "https://qclaw.qq.com/docs/211858629271314432",
+      "quick_auth_url": "https://lexiangla.com/ai/claw",
+      "icon": "library",
+      "header_name": "Authorization",
+      "header_prefix": "Bearer ",
+      "token_credential": "token",
+      "query_params_from_credentials": {
+        "company_from": "company_from"
+      },
+      "credential_fields": [
+        {
+          "key": "token",
+          "label_zh": "访问令牌",
+          "label_en": "Access token",
+          "field_type": "password",
+          "required": true,
+          "placeholder_zh": "乐享凭证页里的访问令牌",
+          "placeholder_en": "Access token from the Lexiang credentials page"
+        },
+        {
+          "key": "company_from",
+          "label_zh": "企业标识（company_from）",
+          "label_en": "Company id (company_from)",
+          "field_type": "text",
+          "required": true,
+          "placeholder_zh": "乐享凭证页里的企业标识",
+          "placeholder_en": "Company id from the Lexiang credentials page"
+        }
+      ]
+    },
+    {
+      "kind": "didi",
+      "name_zh": "滴滴",
+      "name_en": "DiDi",
+      "description_zh": "网约车预估与叫车、地点检索与出行路线规划。",
+      "description_en": "Ride estimates and booking, place search and trip routing.",
+      "category": "travel",
+      "auth_kind": "api_key",
+      "mcp_url": "https://mcp.didichuxing.com/mcp-servers",
+      "doc_url": "https://mcp.didichuxing.com/api",
+      "quick_auth_url": "https://mcp.didichuxing.com",
+      "icon": "car",
+      "token_query_param": "key",
+      "token_credential": "token",
+      "credential_fields": [
+        {
+          "key": "token",
+          "label_zh": "MCP Key",
+          "label_en": "MCP key",
+          "field_type": "password",
+          "required": true,
+          "placeholder_zh": "滴滴开发者控制台激活的个人 MCP Key",
+          "placeholder_en": "Personal MCP key from the DiDi developer console"
+        }
+      ]
+    },
+    {
+      "kind": "tencent-ardot",
+      "name_zh": "腾讯设计 Ardot",
+      "name_en": "Tencent Ardot",
+      "description_zh": "腾讯设计平台官方 MCP：设计稿读写、设计系统与导出。走 OAuth 授权。",
+      "description_en": "Official Tencent design platform MCP: drafts, design systems and export. Authorize with OAuth.",
+      "category": "office",
+      "auth_kind": "oauth2",
+      "mcp_url": "https://ardot.tencent.com/mcp",
+      "doc_url": "https://docs.ardot.tencent.com/ardot-mcp/introduction.html",
+      "quick_auth_url": "",
+      "icon": "pen-tool",
+      "header_name": "Authorization",
+      "header_prefix": "Bearer ",
+      "credential_fields": [],
+      "authorize_url": "https://ardot.tencent.com/oauth/authorize",
+      "token_url": "https://ardot.tencent.com/oauth/token",
+      "token_auth_style": "none",
+      "default_scopes": "mcp:use",
+      "oauth_discovery": true,
+      "oauth_issuer": "https://ardot.tencent.com",
+      "oauth_resource": "https://ardot.tencent.com/mcp"
+    },
+    {
+      "kind": "openalex",
+      "name_zh": "OpenAlex",
+      "name_en": "OpenAlex",
+      "description_zh": "官方 MCP：检索学术文献、引文、研究实体与统计分析。走 OAuth 授权。",
+      "description_en": "Official MCP: scholarly works, citations, research entities and statistics. Authorize with OAuth.",
+      "category": "knowledge",
+      "auth_kind": "oauth2",
+      "mcp_url": "https://mcp.openalex.org/mcp",
+      "doc_url": "https://help.openalex.org/access/connector/",
+      "quick_auth_url": "",
+      "icon": "graduation-cap",
+      "header_name": "Authorization",
+      "header_prefix": "Bearer ",
+      "credential_fields": [],
+      "authorize_url": "https://mcp.openalex.org/authorize",
+      "token_url": "https://mcp.openalex.org/oauth/token",
+      "token_auth_style": "none",
+      "default_scopes": "openalex:query",
+      "oauth_discovery": true,
+      "oauth_issuer": "https://mcp.openalex.org",
+      "oauth_resource": "https://mcp.openalex.org/mcp"
+    },
+    {
+      "kind": "dida365",
+      "name_zh": "滴答清单",
+      "name_en": "TickTick",
+      "description_zh": "官方 MCP：任务、清单、习惯与专注记录。走 OAuth 授权。",
+      "description_en": "Official MCP: tasks, lists, habits and focus records. Authorize with OAuth.",
+      "category": "productivity",
+      "auth_kind": "oauth2",
+      "mcp_url": "https://mcp.dida365.com",
+      "doc_url": "https://help.dida365.com/articles/7438132116019216384",
+      "quick_auth_url": "",
+      "icon": "check-square",
+      "header_name": "Authorization",
+      "header_prefix": "Bearer ",
+      "credential_fields": [],
+      "authorize_url": "https://dida365.com/oauth/authorize",
+      "token_url": "https://api.dida365.com/oauth/token",
+      "token_auth_style": "none",
+      "default_scopes": "tasks:read tasks:write",
+      "oauth_discovery": true,
+      "oauth_issuer": "https://dida365.com",
+      "oauth_resource": "https://mcp.dida365.com/"
     }
   ]
 }

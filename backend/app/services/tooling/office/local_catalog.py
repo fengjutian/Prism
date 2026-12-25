@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import ToolDefinition
-from app.services.tooling import api_examples, developer_catalog
+from app.services.tooling import api_examples, developer_catalog, quality_catalog
 from app.services.tooling.office import advanced_catalog, pro_catalog
 
 ARCHIVES = {
@@ -64,6 +64,7 @@ TOOLS = {
     **pro_catalog.TOOLS,
     **developer_catalog.LOCAL,
     **api_examples.TOOLS,
+    **quality_catalog.TOOLS,
     **ARCHIVES,
     **DATA_TOOLS,
     "tar.create": ("打包 TAR 或 TAR.GZ", "files compression", False),
@@ -145,6 +146,7 @@ FIELDS: dict[str, Any] = {
     **pro_catalog.FIELDS,
     **developer_catalog.FIELDS,
     **api_examples.FIELDS,
+    **quality_catalog.FIELDS,
     "output": {"type": "string", "enum": ["csv", "tsv", "json", "jsonl", "xlsx"]},
     "columns": {**_list(_string(128), 100), "uniqueItems": True},
     "field": _string(128),
@@ -204,6 +206,8 @@ def register(db: Session) -> None:
         if name == "video.resize":
             props.update(width=_int(1920, 16))
         schema = _object(props)
+        if name in quality_catalog.TOOLS:
+            quality_catalog.constrain(name, props)
         if name in {"api.request", "api.assert_response"}:
             props.update(api_examples.EXTRA)
         if name in ARCHIVES:

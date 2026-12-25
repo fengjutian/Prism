@@ -1,8 +1,10 @@
-"""Built-in workflow templates (currently the research pipeline)."""
+"""Built-in templates for research and quality checks."""
 
 from __future__ import annotations
 
 from typing import Any
+
+from app.workflows.quality_templates import QUALITY_TEMPLATES
 
 
 def research_workflow_spec() -> dict[str, Any]:
@@ -91,7 +93,8 @@ TEMPLATES: list[dict[str, Any]] = [
         ),
         "parameters": ["topic", "researcher_agent", "analyst_agent", "writer_agent"],
         "spec": research_workflow_spec(),
-    }
+    },
+    *QUALITY_TEMPLATES,
 ]
 
 __all__ = ["TEMPLATES", "research_workflow_spec"]

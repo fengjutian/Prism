@@ -19,6 +19,7 @@ import json
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from urllib.parse import urlencode
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -214,6 +215,21 @@ def _validate_credentials(entry: ConnectorEntry, credentials: dict[str, str]) ->
     return cleaned
 
 
+def _token_from_credentials(entry: ConnectorEntry, credentials: dict[str, str]) -> str:
+    """取令牌：目录指定了字段就用它，否则优先 ``token``，再否则取第一个字段。"""
+    if entry.token_credential:
+        return str(credentials.get(entry.token_credential) or "")
+    return str(credentials.get("token") or next(iter(credentials.values()), ""))
+
+
+def _append_query(url: str, params: dict[str, str]) -> str:
+    """往地址上追加 query 参数；地址已经有 query 就用 ``&`` 接。"""
+    if not params:
+        return url
+    separator = "&" if "?" in url else "?"
+    return f"{url}{separator}{urlencode(params)}"
+
+
 def build_spec(
     instance: ConnectorInstance, entry: ConnectorEntry, *, access_token: str | None = None
 ) -> McpServerSpec:
@@ -237,23 +253,36 @@ def build_spec(
         )
 
     headers: dict[str, str] = {}
-    if entry.header_name:
+    url = entry.mcp_url
+    credentials = decrypt_credentials(instance)
+    if entry.header_name or entry.token_query_param:
         token = access_token
         if token is None:
-            credentials = decrypt_credentials(instance)
-            token = str(credentials.get("token") or next(iter(credentials.values()), ""))
+            token = _token_from_credentials(entry, credentials)
         if not token:
             raise AppError(
                 ErrorCode.TOOL_EXECUTION_FAILED,
                 f"连接器 {instance.name} 没有可用凭证，需要重新授权",
                 status_code=400,
             )
-        headers[entry.header_name] = f"{entry.header_prefix}{token}"
+        if entry.header_name:
+            headers[entry.header_name] = f"{entry.header_prefix}{token}"
+        if entry.token_query_param:
+            # 少数厂商把令牌放在 query（如滴滴 key=...）。
+            url = _append_query(url, {entry.token_query_param: token})
+    if entry.query_params_from_credentials:
+        # 其余凭证字段进 query（如乐享的 company_from）。
+        params = {
+            param: str(credentials.get(field_key) or "")
+            for param, field_key in entry.query_params_from_credentials
+        }
+        url = _append_query(url, {key: value for key, value in params.items() if value})
+    headers.update(dict(entry.extra_headers))
     return McpServerSpec(
         name=server_name(instance.id, instance.kind),
         description=entry.display_name(),
         command="",
-        url=entry.mcp_url,
+        url=url,
         headers=headers,
     )
 

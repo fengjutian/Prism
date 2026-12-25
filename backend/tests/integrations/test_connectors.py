@@ -76,6 +76,153 @@ def test_catalog_has_official_slack_oauth_connector():
     assert {"search:read.public", "channels:history", "files:read"} <= set(slack.default_scopes.split())
 
 
+def test_catalog_has_octop_migrated_connectors():
+    """从 Octop 迁过来的连接器：目录里必须在，且指向厂商的官方远程 MCP。"""
+    expected = {
+        "tencent-docs": ("personal_token", "https://docs.qq.com/openapi/mcp"),
+        "tencent-weiyun": ("personal_token", "https://www.weiyun.com/api/v3/mcpserver"),
+        "tencent-meeting": ("personal_token", "https://mcp.meeting.tencent.com/mcp/wemeet-open/v1"),
+        "kdocs": ("personal_token", "https://mcp-center.wps.cn/skill_hub/mcp"),
+        "tencent-lexiang": ("api_key", "https://mcp.lexiang-app.com/mcp?preset=meta"),
+        "didi": ("api_key", "https://mcp.didichuxing.com/mcp-servers"),
+        "tencent-ardot": ("oauth2", "https://ardot.tencent.com/mcp"),
+        "openalex": ("oauth2", "https://mcp.openalex.org/mcp"),
+        "dida365": ("oauth2", "https://mcp.dida365.com"),
+    }
+    for kind, (auth_kind, mcp_url) in expected.items():
+        entry = catalog_mod.get_entry(kind)
+        assert entry is not None, f"目录里少了 {kind}"
+        assert entry.auth_kind == auth_kind
+        assert entry.mcp_url == mcp_url
+        assert entry.quick_auth_url or entry.auth_kind == "oauth2"
+
+
+def test_catalog_declares_vendor_specific_headers_and_query():
+    """厂商自定义的请求头 / query 参数要写进目录，否则拼装出来连不上。"""
+    meeting = catalog_mod.get_entry("tencent-meeting")
+    assert meeting is not None
+    assert meeting.header_name == "X-Tencent-Meeting-Token"
+    assert dict(meeting.extra_headers) == {"X-Skill-Version": "v1.0.1"}
+
+    kdocs = catalog_mod.get_entry("kdocs")
+    assert kdocs is not None
+    assert kdocs.header_prefix == "Bearer "
+    assert dict(kdocs.extra_headers) == {"X-Skill-Version": "1.6.14"}
+
+    weiyun = catalog_mod.get_entry("tencent-weiyun")
+    assert weiyun is not None
+    assert weiyun.header_name == "WyHeader"
+    assert weiyun.header_prefix == "mcp_token="
+
+    didi = catalog_mod.get_entry("didi")
+    assert didi is not None
+    assert didi.token_query_param == "key"
+    assert didi.header_name == ""
+
+    lexiang = catalog_mod.get_entry("tencent-lexiang")
+    assert lexiang is not None
+    assert dict(lexiang.query_params_from_credentials) == {"company_from": "company_from"}
+    assert lexiang.token_credential == "token"
+
+
+def test_catalog_public_client_oauth_connectors():
+    """只支持公开客户端的厂商：token_auth_style=none，且开了元数据发现。"""
+    for kind, issuer in (
+        ("tencent-ardot", "https://ardot.tencent.com"),
+        ("openalex", "https://mcp.openalex.org"),
+        ("dida365", "https://dida365.com"),
+    ):
+        entry = catalog_mod.get_entry(kind)
+        assert entry is not None
+        assert entry.auth_kind == "oauth2"
+        assert entry.token_auth_style == "none"
+        assert entry.oauth_discovery is True
+        assert entry.oauth_issuer == issuer
+        assert entry.authorize_url.startswith("https://")
+        assert entry.token_url.startswith("https://")
+
+
+def test_catalog_rejects_unknown_token_auth_style(tmp_path, monkeypatch):
+    bad = tmp_path / "bad-style.json"
+    bad.write_text(
+        json.dumps(
+            {
+                "connectors": [
+                    {
+                        "kind": "x-style",
+                        "name_zh": "X",
+                        "name_en": "X",
+                        "auth_kind": "oauth2",
+                        "mcp_url": "https://example.com/mcp",
+                        "authorize_url": "https://example.com/authorize",
+                        "token_url": "https://example.com/token",
+                        "token_auth_style": "mtls",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(settings, "connector_catalog_path", str(bad))
+    catalog_mod.clear_catalog_cache()
+    try:
+        with pytest.raises(AppError):
+            catalog_mod.load_catalog()
+    finally:
+        catalog_mod.clear_catalog_cache()
+
+
+def _instance(kind: str, credentials: dict[str, str]) -> ConnectorInstance:
+    """造一条带密文凭证的实例（不落库），供 build_spec 之类的纯函数用。"""
+    instance = ConnectorInstance(scope="personal", created_by="dev-1", kind=kind, name=f"{kind}-inst")
+    instance.id = f"inst-{kind}"
+    instance.credentials_ct = instances_mod.encrypt_credentials(instance.id, credentials)
+    return instance
+
+
+def test_build_spec_assembles_vendor_extra_headers():
+    entry = catalog_mod.get_entry("tencent-meeting")
+    assert entry is not None
+    spec = instances_mod.build_spec(_instance("tencent-meeting", {"token": "mtk"}), entry)
+    assert spec.url == "https://mcp.meeting.tencent.com/mcp/wemeet-open/v1"
+    assert spec.headers["X-Tencent-Meeting-Token"] == "mtk"
+    assert spec.headers["X-Skill-Version"] == "v1.0.1"
+
+
+def test_build_spec_applies_header_prefix():
+    entry = catalog_mod.get_entry("tencent-weiyun")
+    assert entry is not None
+    spec = instances_mod.build_spec(_instance("tencent-weiyun", {"token": "wtok"}), entry)
+    assert spec.headers["WyHeader"] == "mcp_token=wtok"
+
+
+def test_build_spec_puts_token_in_query():
+    entry = catalog_mod.get_entry("didi")
+    assert entry is not None
+    spec = instances_mod.build_spec(_instance("didi", {"token": "dkey"}), entry)
+    assert spec.url == "https://mcp.didichuxing.com/mcp-servers?key=dkey"
+    assert spec.headers == {}
+
+
+def test_build_spec_adds_query_params_from_other_credentials():
+    entry = catalog_mod.get_entry("tencent-lexiang")
+    assert entry is not None
+    spec = instances_mod.build_spec(
+        _instance("tencent-lexiang", {"token": "ltok", "company_from": "co_1"}), entry
+    )
+    assert spec.headers["Authorization"] == "Bearer ltok"
+    assert "company_from=co_1" in spec.url
+    assert "preset=meta" in spec.url
+
+
+def test_build_spec_rejects_missing_token_for_query_only_connector():
+    entry = catalog_mod.get_entry("didi")
+    assert entry is not None
+    with pytest.raises(AppError) as exc:
+        instances_mod.build_spec(_instance("didi", {}), entry)
+    assert exc.value.status_code == 400
+
+
 def test_catalog_rejects_bad_entries(tmp_path, monkeypatch):
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"connectors": [{"kind": "BadKind", "name_zh": "x"}]}), encoding="utf-8")
@@ -373,6 +520,16 @@ def _enable_slack(monkeypatch):
     )
 
 
+def _enable_public_client(monkeypatch):
+    """公开客户端：只有 client_id，没有 secret（Ardot / 滴答清单这类厂商）。"""
+    monkeypatch.setattr(
+        settings,
+        "connector_oauth_clients",
+        {"openalex": ConnectorOAuthClient(client_id="oa-cid", client_secret="")},
+        raising=False,
+    )
+
+
 def _start_url(client, instance_id: str) -> str:
     response = client.get(
         "/api/v1/connectors/notion/oauth/start",
@@ -465,6 +622,45 @@ def test_oauth_callback_stores_tokens(client, enabled, monkeypatch):
         assert row.status == "connected"
         assert instances_mod.decrypt_credentials(row)["token"] == "at-1"
         assert row.expires_at is not None
+
+
+def test_oauth_callback_omits_client_secret_for_public_client(client, enabled, monkeypatch):
+    """公开客户端（token_auth_style=none）：换 token 时不能带 client_secret。"""
+    _enable_public_client(monkeypatch)
+    created = _create(client, kind="openalex", name="OpenAlex", credentials={})
+    start = client.get(
+        "/api/v1/connectors/openalex/oauth/start",
+        params={"instance_id": created.json()["id"]},
+        follow_redirects=False,
+    )
+    assert start.status_code == 302, start.text
+    state = httpx.URL(start.headers["location"]).params["state"]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "/.well-known/" in url:
+            # 元数据发现走不通时退回目录里的固定端点（设计好的降级路径）。
+            return httpx.Response(404, json={})
+        assert url == "https://mcp.openalex.org/oauth/token"
+        body = request.content.decode()
+        assert "client_secret" not in body
+        assert "client_id=oa-cid" in body
+        return httpx.Response(200, json={"access_token": "oa-at", "expires_in": 3600})
+
+    oauth.set_oauth_transport(httpx.MockTransport(handler))
+    try:
+        response = client.get(
+            "/api/v1/connectors/oauth/callback",
+            params={"code": "c1", "state": state},
+            follow_redirects=False,
+        )
+    finally:
+        oauth.set_oauth_transport(None)
+
+    assert response.status_code == 303, response.text
+    with SessionLocal() as db:
+        row = db.scalars(select(ConnectorInstance)).one()
+        assert instances_mod.decrypt_credentials(row)["token"] == "oa-at"
 
 
 def test_oauth_callback_rejects_tampered_state(client, enabled, monkeypatch):

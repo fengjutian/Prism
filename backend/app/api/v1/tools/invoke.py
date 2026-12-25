@@ -19,6 +19,7 @@ from app.api.contracts import CONFLICT_ERRORS, INVOKE_ERRORS
 from app.api.deps import require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.pagination import PageParams
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import INVOKE_TOOLS, READ, Principal
@@ -62,7 +63,11 @@ def _dependencies(tools):
             continue
         name = tool.name
         programs = ()
-        if name in local_catalog.ARCHIVES:
+        if name in local_catalog.quality_catalog.RENDER:
+            checked["Playwright"] = find_spec("playwright") is not None
+            checked["BROWSER_ENABLED"] = settings.browser_enabled
+            programs = ("Playwright", "BROWSER_ENABLED")
+        elif name in local_catalog.ARCHIVES:
             if "7-Zip" not in checked:
                 try:
                     secure_archive.binary()

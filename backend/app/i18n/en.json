@@ -1,4 +1,8 @@
 {
+  "参考截图尺寸必须与比较视口一致。": "The reference image must match the viewport dimensions.",
+  "请先启用浏览器功能。": "Enable browser support first.",
+  "页面检查超时，请稍后重试。": "Page inspection timed out. Try again later.",
+  "请安装 Playwright 和 Chromium。": "Install Playwright and Chromium.",
   "请检查本地 API 示例、路由、用例及文件大小。": "Check the local API examples, routes, cases and file size.",
   "当前 Agent 已有 Mock 服务，请先停止。": "Stop this agent's existing mock service first.",
   "Mock 服务已失效或不属于当前 Agent。": "The mock service has expired or belongs to another agent.",

@@ -18,6 +18,8 @@ export interface Connector {
   category: string;
   auth_kind: string;
   doc_url: string;
+  /** 去哪儿拿凭证（手动粘贴 token 的连接器需要；OAuth 连接器为空）。 */
+  quick_auth_url: string;
   icon: string;
   credential_fields: ConnectorCredentialField[];
 }

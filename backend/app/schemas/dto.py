@@ -1849,6 +1849,8 @@ class ConnectorRead(BaseModel):
     category: str = "other"
     auth_kind: str
     doc_url: str = ""
+    # 去哪儿拿凭证（手动粘贴 token 的连接器需要；OAuth 连接器留空）
+    quick_auth_url: str = ""
     icon: str = "plug"
     credential_fields: list[ConnectorCredentialFieldRead] = Field(default_factory=list)
 

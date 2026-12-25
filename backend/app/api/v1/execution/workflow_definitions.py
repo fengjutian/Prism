@@ -86,6 +86,7 @@ def list_workflow_templates(_principal: Principal = Depends(require_permission(R
                 "name": item["name"],
                 "description": item["description"],
                 "parameters": item["parameters"],
+                "sample_input": item.get("sample_input", dict.fromkeys(item["parameters"], "")),
                 "spec": item["spec"],
             }
             for item in TEMPLATES

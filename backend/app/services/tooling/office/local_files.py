@@ -9,7 +9,15 @@ from pathlib import Path
 
 from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
-from app.services.tooling import api_examples, api_lab, developer_catalog, developer_local
+from app.services.tooling import (
+    api_examples,
+    api_lab,
+    developer_catalog,
+    developer_local,
+    quality_catalog,
+    site_review,
+    workflow_review,
+)
 from app.services.tooling.office import (
     advanced_catalog,
     advanced_local,
@@ -24,6 +32,9 @@ from app.services.tooling.workspace.local_directory import read_local_bytes
 
 
 def process(name, args, grant):
+    if name in quality_catalog.TOOLS:
+        prefix, op = name.split(".")
+        return (site_review if prefix == "site" else workflow_review).process(op, args, grant)
     if name in api_examples.TOOLS:
         return api_lab.execute(None, grant, name, args)
     if name in developer_catalog.LOCAL:
