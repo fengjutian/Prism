@@ -11,7 +11,7 @@ class RegistryTests(unittest.TestCase):
 
     def test_memberships(self):
         self.assertEqual(len(self.registry.list()), 633)
-        self.assertEqual(len(KIT_SIZES), 57)
+        self.assertEqual(len(KIT_SIZES), 67)
         for kit, size in KIT_SIZES.items():
             self.assertEqual(len(self.registry.list(kit=kit)), size)
         self.assertEqual(ACCESS_KITS["local_directory.edit"], {"files": 15, "website": 39})

@@ -6,7 +6,7 @@
 #
 # 与 OCR 配置共用同一个推理运行时版本。
 #
-# 安装：pip install -r backend/requirements-onnx.txt
+# 在 backend 目录安装：python -m pip install -r requirements/onnx.txt
 # 启用：KNOWLEDGE_EMBEDDING_BACKEND=onnx
 #       KNOWLEDGE_ONNX_MODEL_PATH / KNOWLEDGE_ONNX_TOKENIZER_PATH 指向模型文件
 #

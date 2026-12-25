@@ -7,6 +7,9 @@ import hashlib
 import tempfile
 from pathlib import Path
 
+from prism_tools import execution as prism_execution
+from prism_tools import extensions as prism_extensions
+
 from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
 from app.services.tooling import (
@@ -32,6 +35,14 @@ from app.services.tooling.workspace.local_directory import read_local_bytes
 
 
 def process(name, args, grant):
+    if name in prism_extensions.TOOLS:
+        return prism_execution.execute(
+            name,
+            args,
+            read_bytes=lambda path: read_local_bytes(path, grant_key=grant),
+            repository=None,
+            secret=None,
+        )
     if name in quality_catalog.TOOLS:
         prefix, op = name.split(".")
         return (site_review if prefix == "site" else workflow_review).process(op, args, grant)

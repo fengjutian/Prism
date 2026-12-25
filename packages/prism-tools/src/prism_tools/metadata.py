@@ -2,7 +2,15 @@
 
 from collections import Counter
 
-from . import advanced_catalog, api_examples, developer_catalog, local_catalog, pro_catalog, quality_catalog
+from . import (
+    advanced_catalog,
+    api_examples,
+    developer_catalog,
+    extensions,
+    local_catalog,
+    pro_catalog,
+    quality_catalog,
+)
 from .project_kits import PROJECT_KITS
 from .tool_family import ToolFamily
 
@@ -14,6 +22,8 @@ CATEGORIES = {
     "git": "git",
     "database": "data",
     "data": "data",
+    "text": "data",
+    "knowledge": "knowledge",
     "desktop": "execution",
     "shell": "execution",
     "code": "execution",
@@ -78,6 +88,14 @@ CUSTOM_TERMS = {
     "zip_aes.extract": "encrypted zip extract",
     "gzip.decompress": "gunzip",
 }
+
+
+# Standalone capabilities are declared once in extensions.py. Their namespace
+# still maps to one shared Insights kit, so hosts can authorize them by module.
+for _name, (_description, _) in extensions.TOOLS.items():
+    _prefix = _name.split(".", 1)[0]
+    FAMILY_BY_NAME[_name] = ToolFamily(extensions.GROUPS[_prefix], _prefix + "Insights", "")
+    SEARCH_ALIASES[_name] = (_description, _name.replace(".", " ").replace("_", " "))
 
 
 def _families(**kits: str) -> dict[str, ToolFamily]:

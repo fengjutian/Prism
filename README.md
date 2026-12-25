@@ -113,6 +113,17 @@ docker compose up --build
 | [rust-executor/](rust-executor/) | 隔离执行器 |
 | [scripts/](scripts/) | 开发启动、检查和维护脚本 |
 
+**后端依赖**　请在 `backend/` 目录执行 pip 命令，确保本地包路径 `../packages/` 指向仓库内的源码。默认安装使用 `python -m pip install -r requirements.txt`。
+
+| 安装用途 | 清单 | 包含的依赖 |
+|---|---|---|
+| 默认运行 | `requirements.txt` | core、ocr、browser、channels |
+| 开发测试 | `requirements/dev.txt` | 默认运行依赖及测试、检查工具 |
+| 桌面打包 | `requirements/desktop.txt` | 默认运行依赖及 PyInstaller |
+| 可选扩展 | `requirements/onnx.txt`、`requirements/window.txt` | 分别提供 ONNX 嵌入和 Windows 窗口操作 |
+
+各模块版本在 [requirements 目录](backend/requirements/) 维护。OCR 和 ONNX 共用 `onnx-runtime.txt`。
+
 **后端测试**　先激活开发脚本创建的虚拟环境，再运行以下命令。
 
 ```bash

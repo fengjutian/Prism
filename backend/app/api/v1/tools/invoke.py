@@ -79,6 +79,17 @@ def _dependencies(tools):
                 except AppError:
                     checked["7-Zip"] = False
             programs = ("7-Zip",)
+        elif name in local_catalog.EXTENSIONS and name.split(".", 1)[0] in {
+            "pdf",
+            "word",
+            "excel",
+            "ppt",
+            "ocr",
+        }:
+            checked["pypdf"] = find_spec("pypdf") is not None
+            checked["Pillow"] = find_spec("PIL") is not None
+            checked["defusedxml"] = find_spec("defusedxml") is not None
+            programs = ("pypdf", "Pillow", "defusedxml")
         elif name.startswith("video.") and name in local_catalog.TOOLS:
             programs = ("ffprobe",) if name == "video.info" else ("ffprobe", "ffmpeg")
         elif name.startswith("audio.") and name in local_catalog.TOOLS:

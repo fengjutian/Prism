@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from prism_tools import extensions
 from prism_tools.local_catalog import ARCHIVES as ARCHIVES
 from prism_tools.local_catalog import BASE_TOOLS as BASE_TOOLS
 from prism_tools.local_catalog import DATA_TOOLS as DATA_TOOLS
@@ -33,6 +34,10 @@ def archive_arguments(name, args):
     return args
 
 
+EXTENSIONS = {
+    name: (description, keys, name not in extensions.ARTIFACTS)
+    for name, (description, keys) in extensions.TOOLS.items()
+}
 TOOLS = {
     **advanced_catalog.TOOLS,
     **pro_catalog.TOOLS,
@@ -40,6 +45,7 @@ TOOLS = {
     **api_examples.TOOLS,
     **quality_catalog.TOOLS,
     **BASE_TOOLS,
+    **EXTENSIONS,
 }
 READ = {name for name, (_, _, read) in TOOLS.items() if read}
 
@@ -78,6 +84,15 @@ FIELDS: dict[str, Any] = {
     "member": _string(400),
     "path": _string(512),
     "paths": _list(_string(512), 8),
+    "query": _string(100),
+    "key": _string(128),
+    "degrees": {"type": "number", "minimum": -45, "maximum": 45},
+    "manifest": {
+        "type": "object",
+        "minProperties": 1,
+        "maxProperties": 200,
+        "additionalProperties": _string(400),
+    },
     "page": _int(500),
     "pages": _list(_int(500), 100),
     "angle": {"type": "integer", "enum": [90, 180, 270]},
@@ -125,6 +140,8 @@ def register(db: Session) -> None:
         if name == "video.resize":
             props.update(width=_int(1920, 16))
         schema = _object(props)
+        if name == "ocr.binarize":
+            props["threshold"] = {"type": "integer", "minimum": 0, "maximum": 255}
         if name in quality_catalog.TOOLS:
             quality_catalog.constrain(name, props)
         if name in {"api.request", "api.assert_response"}:

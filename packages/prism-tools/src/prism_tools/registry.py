@@ -24,21 +24,13 @@ class ToolDefinition:
 
 
 def _definitions():
-    for name, (description, fields) in extensions.TOOLS.items():
-        prefix = name.split(".")[0]
-        if name in FAMILY_BY_NAME:
-            raise ValueError(f"Duplicate extension: {name}")
-        yield ToolDefinition(
-            name,
-            extensions.GROUPS[prefix],
-            (prefix + "Insights",),
-            (description, name.replace(".", " ")),
-            description,
-            tuple(fields.split()),
-            True,
-            True,
-        )
     declarations = {name: spec for tools, _, _ in CATALOGS for name, spec in tools.items()}
+    declarations.update(
+        {
+            name: (description, fields, name not in extensions.ARTIFACTS)
+            for name, (description, fields) in extensions.TOOLS.items()
+        }
+    )
     for name, family in FAMILY_BY_NAME.items():
         desc, fields, read_only = declarations.get(name, ("", None, None))
         if name in developer_catalog.BROWSER:

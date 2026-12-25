@@ -3,7 +3,7 @@
 GROUPS = {
     "file": "workspace",
     "text": "data",
-    "knowledge": "data",
+    "knowledge": "knowledge",
     "data": "data",
     "api": "execution",
     "pdf": "office",
@@ -12,6 +12,17 @@ GROUPS = {
     "ppt": "office",
     "ocr": "office",
 }
+# These tools return (extension, bytes): hosts persist the result as an artifact.
+ARTIFACTS = frozenset(
+    {
+        "text.normalize",
+        "text.unique_lines",
+        "ocr.deskew",
+        "ocr.binarize",
+        "ocr.autocrop",
+        "ocr.contrast",
+    }
+)
 TOOLS = {
     "file.verify_manifest": ("校验文件清单", "manifest"),
     "file.detect_type": ("文件签名识别", "path"),
