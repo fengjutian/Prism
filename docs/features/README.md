@@ -165,6 +165,7 @@
 | 浏览器运行诊断（控制台 / 失败请求 / 慢请求） | ✅ 已实现（需 `BROWSER_ENABLED`） | [browser-diagnostics.md](tools/browser-diagnostics.md) | `93c0d4d5` |
 | 授权项目代码导航（Tree-sitter 符号 / 定义 / 引用） | ✅ 已实现（默认关） | [code-navigation.md](tools/code-navigation.md) | `11697339` |
 | Python / Rust / SQLite / Git 工具 | ✅ 已实现（默认关） | [developer-tools.md](tools/developer-tools.md) | `51436abd` |
+| 本机文档与媒体工具（PDF / Word / Excel / PPT / 图片 / 视频） | ✅ 已实现（按名称单独授权；需本地目录授权 + 编辑权限） | [local-media.md](tools/local-media.md) | `97be33bb` |
 | Prism 工具能力矩阵（110 项，离线重算快照） | 📚 只读快照 | [tool-matrix.md](tools/tool-matrix.md) | `b70faa6b` |
 | 工具缺口、重叠与交付顺序 | 📋 计划 | [tool-roadmap.md](tools/tool-roadmap.md) | `1926ec95` |
 
