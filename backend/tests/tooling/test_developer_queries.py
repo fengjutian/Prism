@@ -3,6 +3,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import zipfile
 from contextlib import closing
 from types import SimpleNamespace
 
@@ -84,6 +85,61 @@ def test_local_file_policy(client, agent, root):
         assert not managed.workspace_tools(name, SimpleNamespace(), SimpleNamespace(), SimpleNamespace())
 
 
+def test_zip_gateway(client, agent, root):
+    def run(op, **args):
+        return invoke(client, agent, "zip." + op, **args)
+
+    def body(output):
+        with SessionLocal() as db:
+            return ArtifactStore(db).resolve_input(output["artifact_id"]).read_bytes()
+
+    (root / "docs").mkdir()
+    (root / "docs/说明.txt").write_text("内容", encoding="utf-8")
+    (root / "extra.txt").write_bytes(b"extra")
+    assert not run("list", path="demo.zip")["allowed"]
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    allow(client, agent, [name for name in local_catalog.TOOLS if name.startswith("zip.")])
+    created = run("create", files=["docs/说明.txt"])
+    assert created["status"] == "succeeded", created
+    original = body(created["result"])
+    (root / "demo.zip").write_bytes(original)
+    assert run("verify", path="demo.zip")["result"] == {"ok": True, "files": 1}
+    assert run("read_text", path="demo.zip", member="docs/说明.txt")["result"]["text"] == "内容"
+    assert run("add", path="demo.zip", files=["docs/说明.txt"])["status"] != "succeeded"
+    added = run("add", path="demo.zip", files=["extra.txt"])
+    (root / "copy.zip").write_bytes(body(added["result"]))
+    assert len(run("list", path="copy.zip")["result"]["items"]) == 2
+    extracted = run("extract", path="copy.zip")
+    assert extracted["status"] == "succeeded", extracted
+    assert {i["filename"]: body(i) for i in extracted["result"]["items"]} == {
+        "docs/说明.txt": "内容".encode(),
+        "extra.txt": b"extra",
+    }
+    assert len(run("extract", path="copy.zip", members=["extra.txt"])["result"]["items"]) == 1
+    removed = run("remove", path="copy.zip", members=["extra.txt"])
+    with zipfile.ZipFile(io.BytesIO(body(removed["result"]))) as z:
+        assert z.namelist() == ["docs/说明.txt"]
+    assert (root / "demo.zip").read_bytes() == original
+    for names in (["../bad"], ["/absolute"], ["C:/bad"], ["same", "SAME"], ["one", "one/two"]):
+        with zipfile.ZipFile(root / "bad.zip", "w") as z:
+            for n in names:
+                z.writestr(n, b"x")
+        assert run("extract", path="bad.zip")["status"] != "succeeded"
+    with zipfile.ZipFile(root / "bad.zip", "w") as z:
+        z.writestr("bad.txt", b"original")
+    bad = root / "bad.zip"
+    bad.write_bytes(bad.read_bytes().replace(b"original", b"modified"))
+    assert run("verify", path="bad.zip")["status"] != "succeeded"
+    assert run("create", files=["../outside"])["status"] != "succeeded"
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "read"
+        db.commit()
+    assert run("list", path="demo.zip")["allowed"]
+    assert not run("extract", path="demo.zip")["allowed"]
+
+
 def test_local_document_copies(root, agent):
     grant = local_directory_grant_key(agent["id"])
     done = set()
@@ -141,7 +197,7 @@ def test_local_document_copies(root, agent):
     rotated = run("pdf.rotate", path=page, pages=[1], angle=90)
     merged = run("pdf.merge", paths=[pdf, rotated])
     assert run("pdf.info", path=merged)["pages"] == 3
-    assert done == {n for n in local_catalog.TOOLS if not n.startswith("video.")}
+    assert done == {n for n in local_catalog.TOOLS if not n.startswith(("video.", "zip."))}
 
 
 @pytest.mark.skipif(not shutil.which("ffprobe") or not shutil.which("ffmpeg"), reason="FFmpeg required")

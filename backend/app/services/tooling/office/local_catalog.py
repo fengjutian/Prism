@@ -10,6 +10,13 @@ from sqlalchemy.orm import Session
 from app.models.entities import ToolDefinition
 
 TOOLS = {
+    "zip.list": ("ZIP 列出文件名和压缩前后大小", "path", True),
+    "zip.verify": ("ZIP 逐文件校验 CRC 完整性", "path", True),
+    "zip.read_text": ("ZIP 预览指定成员的 UTF-8 文本", "path member", True),
+    "zip.create": ("ZIP 按相对路径打包项目文件", "files", False),
+    "zip.extract": ("ZIP 解压指定文件或全部文件到产物中心，省略 members 提取全部", "path members", False),
+    "zip.add": ("ZIP 追加项目文件到压缩包副本", "path files", False),
+    "zip.remove": ("ZIP 从副本移除指定文件", "path members", False),
     "pdf.info": ("PDF 页数和页面尺寸", "path", True),
     "pdf.text": ("PDF 按页提取文本", "path page", True),
     "pdf.select": ("PDF 提取或重排页面", "path pages", False),
@@ -69,6 +76,9 @@ def _object(props: dict) -> dict:
 
 
 FIELDS: dict[str, Any] = {
+    "files": {**_list(_string(400), 200), "uniqueItems": True},
+    "members": {**_list(_string(400), 200), "uniqueItems": True},
+    "member": _string(400),
     "path": _string(512),
     "paths": _list(_string(512), 8),
     "page": _int(500),
@@ -103,6 +113,10 @@ def register(db: Session) -> None:
             props.update(width=_int(50), height=_int(200))
         if name == "video.resize":
             props.update(width=_int(1920, 16))
+        schema = _object(props)
+        if name == "zip.extract":
+            schema["required"] = ["path"]
+            props["members"] = {**props["members"], "maxItems": 50}
         db.add(
             ToolDefinition(
                 name=name,
@@ -111,7 +125,7 @@ def register(db: Session) -> None:
                 enabled=True,
                 read_only=read,
                 requires_approval=False,
-                input_schema=_object(props),
+                input_schema=schema,
                 timeout_seconds=90,
             )
         )

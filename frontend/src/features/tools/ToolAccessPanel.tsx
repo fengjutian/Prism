@@ -167,6 +167,7 @@ const kitTools = {
   ],
   ppt: ["ppt.info", "ppt.read", "ppt.notes", "ppt.create", "ppt.append", "ppt.replace"],
   image: ["image.info", "image.resize", "image.crop", "image.rotate", "image.convert", "image.join"],
+  zip: ["zip.list", "zip.verify", "zip.read_text", "zip.create", "zip.extract", "zip.add", "zip.remove"],
   video: ["video.info", "video.frame", "video.trim", "video.resize", "video.mute", "video.gif"],
   sqlite: [
     "database.tables",
@@ -258,6 +259,7 @@ export function ToolAccessPanel({
     excel: [t("Excel 表格"), fileWarning],
     ppt: [t("PPT 演示"), fileWarning],
     image: [t("图片处理"), fileWarning],
+    zip: [t("ZIP 压缩包"), fileWarning],
     video: [t("视频处理"), fileWarning],
     java: [t("Java 开发"), executionWarning],
     sqlite: [t("SQLite 只读"), t("可查询授权目录内的数据库副本，查询结果可能包含敏感业务数据。")],

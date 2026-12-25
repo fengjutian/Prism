@@ -1,4 +1,5 @@
 {
+  "ZIP 操作失败，请检查成员名称、格式、完整性和大小限制。": "ZIP operation failed. Check member names, format, integrity and size limits.",
   "生成文档或媒体产物需要本地目录编辑权限。": "Creating document or media artifacts requires local directory edit access.",
   "请检查输入文件及 FFmpeg、FFprobe 是否可用。": "Check the input file and availability of FFmpeg and FFprobe.",
   "处理失败，请检查文件格式、大小、页码或操作参数。": "Processing failed. Check the format, size, page number and arguments.",

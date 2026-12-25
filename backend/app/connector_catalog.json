@@ -153,20 +153,16 @@
       "description_en": "Jira and Confluence via OAuth.",
       "category": "productivity",
       "auth_kind": "oauth2",
-      "mcp_url": "https://mcp.atlassian.com/v1/sse",
-      "doc_url": "https://support.atlassian.com/atlassian-rovo-mcp-server/",
+      "mcp_url": "https://mcp.atlassian.com/v2/mcp",
+      "doc_url": "https://support.atlassian.com/atlassian-rovo-mcp-server/docs/getting-started-with-the-atlassian-remote-mcp-server/",
       "icon": "layers",
       "header_name": "Authorization",
       "header_prefix": "Bearer ",
       "credential_fields": [],
-      "authorize_url": "https://auth.atlassian.com/authorize",
-      "token_url": "https://auth.atlassian.com/oauth/token",
+      "authorize_url": "https://mcp.atlassian.com/v1/authorize",
+      "token_url": "https://mcp.atlassian.com/v1/token",
       "token_auth_style": "post",
-      "default_scopes": "read:jira-work write:jira-work offline_access",
-      "extra_authorize_params": {
-        "audience": "api.atlassian.com",
-        "prompt": "consent"
-      }
+      "default_scopes": "read:jira-work write:jira-work offline_access"
     },
     {
       "kind": "figma",
