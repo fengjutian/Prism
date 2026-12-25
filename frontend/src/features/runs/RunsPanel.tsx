@@ -241,14 +241,14 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
   ];
 
   const eventColumns: TableColumnsType<RunEvent> = [
-    {title: t("序号"), dataIndex: "seq", width: 64},
+    {title: t("序号"), dataIndex: "seq", width: 56},
     {
       title: t("事件"),
       dataIndex: "type",
-      width: 180,
+      width: 160,
       render: (value) => <Text code>{String(value)}</Text>,
     },
-    {title: t("时间"), dataIndex: "created_at", width: 190, render: (value) => time(String(value), language)},
+    {title: t("时间"), dataIndex: "created_at", width: 180, render: (value) => time(String(value), language)},
     {
       title: t("载荷"),
       dataIndex: "payload",
@@ -344,7 +344,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
       <Drawer
         open={!!selected}
         className="run-detail-drawer"
-        width={680}
+        width="min(880px, 100vw)"
         onClose={() => setSelected(null)}
         title={t("运行详情")}
         extra={
@@ -418,7 +418,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
             )}
             <Heading level={5}>{t("事件流")}</Heading>
             <Table<RunEvent>
-              scroll={{x: 560}}
+              scroll={{x: 760}}
               rowKey="id"
               size="small"
               columns={eventColumns}

@@ -1731,7 +1731,7 @@ button.artifact-thumb:hover {
   display: flex;
   flex: 0 0 auto;
   justify-content: flex-end;
-  padding: 14px 24px;
+  padding: 8px 24px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
@@ -1983,6 +1983,9 @@ button.artifact-thumb:hover {
   display: flex;
   gap: 6px;
 }
+.run-detail-drawer .ui-drawer-head {
+  padding: 10px 16px;
+}
 .run-detail-drawer .ui-drawer-body {
   padding: 0;
   overflow: hidden;
@@ -1991,7 +1994,7 @@ button.artifact-thumb:hover {
   height: 100%;
   overflow: auto;
   overflow-wrap: anywhere;
-  padding: 20px;
+  padding: 16px 20px;
 }
 .run-detail-content > .ui-tag {
   display: flex;
@@ -2033,6 +2036,30 @@ button.artifact-thumb:hover {
   flex: 1 0 100%;
   min-width: 0;
 }
+/* 人工复核队列 / 版本质量历史：工具栏压成一行，空态并入工具栏，不再额外占一行。 */
+.run-review-card.ui-card > .ui-card-head {
+  padding: 8px 14px;
+}
+.run-review-card.ui-card > .ui-card-head .ui-card-head-title {
+  font-size: 14px;
+}
+.run-review-card.ui-card > .ui-card-body {
+  padding: 10px 14px 12px;
+}
+.run-review-card.ui-card > .ui-card-body > .run-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+}
+.run-review-card.ui-card > .ui-card-body > .run-filters > .ui-select {
+  width: 170px;
+  max-width: 100%;
+}
+.run-review-card.ui-card > .ui-card-body > .run-filters > .ui-button {
+  flex: none;
+}
 .run-history-filters .ui-input-search,
 .run-history-filters .ui-select-trigger {
   height: 34px;
@@ -2052,11 +2079,15 @@ button.artifact-thumb:hover {
 /* 事件载荷是整段 JSON：等宽、可滚动，别把表格撑成一条竖线 */
 .run-payload {
   margin: 0;
-  max-height: 150px;
+  max-height: 96px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--subtle) 65%, var(--surface));
   overflow: auto;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 11.5px;
+  line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

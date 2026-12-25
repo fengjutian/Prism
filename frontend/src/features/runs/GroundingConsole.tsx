@@ -157,6 +157,7 @@ export function GroundingConsole({agents, onError}: Props) {
       {mode && (!triage || admin) && (
         <Card
           size="small"
+          className="run-review-card"
           title={triage ? (en ? "Review queue" : "人工复核队列") : en ? "Version history" : "版本质量历史"}
         >
           <div className="run-filters">
@@ -184,12 +185,12 @@ export function GroundingConsole({agents, onError}: Props) {
             <Button size="small" disabled={rows?.length !== 50} onClick={() => setPage(page + 1)}>
               {en ? "Next" : "下一页"}
             </Button>
+            {!rows ? (
+              <span className="muted">{en ? "Loading…" : "加载中…"}</span>
+            ) : !rows.length ? (
+              <span className="muted">{en ? "No records" : "暂无记录"}</span>
+            ) : null}
           </div>
-          {!rows ? (
-            <p>{en ? "Loading…" : "加载中…"}</p>
-          ) : !rows.length ? (
-            <p>{en ? "No records" : "暂无记录"}</p>
-          ) : null}
           {triage &&
             (rows as Incident[] | undefined)?.map((item) => (
               <Triage

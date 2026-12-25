@@ -31,7 +31,9 @@ import contextlib
 import hashlib
 import logging
 import time
-from dataclasses import dataclass
+from collections import deque
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from functools import partial
 from importlib import import_module
 from typing import Any
@@ -40,6 +42,20 @@ from app.core.config import settings
 from app.services.browser.profiles import profiles_root, screenshots_root
 
 _load_octop_browser = partial(import_module, "octop_browser")
+_load_profiles = partial(import_module, "octop_browser.profile")
+launch_headless: ContextVar[bool | None] = ContextVar("launch_headless", default=None)
+_history: deque[dict[str, Any]] = deque(maxlen=200)
+
+
+def recent_sessions(tenant: str) -> list[dict[str, Any]]:
+    return [row for row in _history if row["tenant"] == tenant][:50]
+
+
+def profile_directory():
+    # Octop 1.0.1 uses its own default manager unless explicitly overridden.
+    if settings.browser_profiles_dir.strip():
+        return profiles_root()
+    return _load_octop_browser().settings.profiles_dir
 
 
 def frame_revision(frame: str) -> str:
@@ -83,7 +99,10 @@ async def preview_frame(
             result = await lease.session.click(
                 x=int(x * viewport["clientWidth"]), y=int(y * viewport["clientHeight"])
             )
-        return frame if result.success else None
+        if result.success:
+            await record_action(profile, action="browser.session.click")
+            return frame
+        return None
 
 
 logger = logging.getLogger(__name__)
@@ -113,6 +132,7 @@ class Lease:
     last_url: str | None = None
     # 最近一次截图的产物（artifact_id / path），面板用它连到产物中心。
     last_screenshot: dict[str, Any] | None = None
+    actions: deque[dict[str, Any]] = field(default_factory=lambda: deque(maxlen=30))
 
 
 _LEASES: dict[str, Lease] = {}
@@ -181,12 +201,15 @@ def _settings_for(profile: str) -> Any:
     shots = screenshots_root() / profile
     shots.mkdir(parents=True, exist_ok=True)
     profiles_root().mkdir(parents=True, exist_ok=True)
+    headless = launch_headless.get()
+    if headless is None:
+        headless = settings.browser_headless
     return OctopSettings(
         profiles_dir=profiles_root(),
         screenshots_dir=shots,
         chrome_bin=(settings.browser_chrome_bin or None),
         idle_timeout_minutes=0.0,
-        browser_mode="headless" if settings.browser_headless else "headed",
+        browser_mode="headless" if headless else "headed",
     )
 
 
@@ -198,7 +221,8 @@ async def _create(profile: str) -> Any:
         "启动浏览器会话",
         extra={"fields": {"profile": profile, "mode": cfg.browser_mode}},
     )
-    return await BrowserSession.create(profile=profile, settings=cfg)
+    manager = _load_profiles().ProfileManager(base_dir=profile_directory())
+    return await BrowserSession.create(profile=profile, settings=cfg, profile_manager=manager)
 
 
 async def _alive(session: Any) -> bool:
@@ -217,7 +241,19 @@ async def _close(session: Any, profile: str) -> None:
     except Exception:
         logger.warning("关闭浏览器会话失败", extra={"fields": {"profile": profile}}, exc_info=True)
     finally:
-        _LEASES.pop(profile, None)
+        lease = _LEASES.pop(profile, None)
+        if lease is not None:
+            _history.appendleft(
+                {
+                    "tenant": lease.tenant_id,
+                    "profile": profile,
+                    "agent_id": lease.agent_id,
+                    "started_at": lease.started_at,
+                    "ended_at": time.time(),
+                    "actions": list(lease.actions),
+                    "last_screenshot": lease.last_screenshot,
+                }
+            )
 
 
 async def _evict_oldest() -> None:
@@ -285,6 +321,8 @@ async def record_action(
             return
         lease.last_used = time.monotonic()
         lease.last_action = action
+        if screenshot is None or not lease.actions or lease.actions[-1]["action"] != action:
+            lease.actions.append({"at": time.time(), "action": action})
         if url:
             lease.last_url = url
         if screenshot is not None:

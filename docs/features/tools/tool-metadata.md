@@ -12,6 +12,8 @@ prism-tools 0.3.0 的 696 项工具定义中，504 项提供独立执行入口�
 
 首批接入的是 site 和 workflow 两个命名空间。在 packages/prism-tools/src/prism_tools/quality_catalog.py 的 TOOLS 中声明工具名、描述、参数键和只读属性，在后端相应适配模块补充 FIELDS 与参数约束，然后实现处理函数并测试。已有命名空间内的工具自动继承分类、授权工具包和搜索关键词。特殊搜索词可以在 KEYWORD_OVERRIDES 中按完整工具名覆盖。
 
+需要后端执行器的宿主平台工具在 packages/prism-tools/src/prism_tools/host_catalog.py 中声明名称、描述、参数键、只读属性和分类。它们不提供独立执行入口，默认不进入一键授权包，需要在工具中心单项授权。
+
 例如 site.visual_diff 接收参考页面和候选页面，输出像素差异。如何根据差异判断设计问题写入技能，何时重试或汇总报告交给工作流，是否调整交付目标由 Agent 根据用户要求决定。
 
 ## 已接入的工具目录

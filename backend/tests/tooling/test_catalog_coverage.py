@@ -1,6 +1,5 @@
-from sqlalchemy import select
-
 from prism_tools import ToolRegistry
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.db.session import SessionLocal

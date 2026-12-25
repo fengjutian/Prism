@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.config import settings
-from app.services.browser import sessions as browser_sessions
+from app.services.browser import sessions as browser_sessions, tools
 
 
 def _seed(
@@ -217,3 +217,41 @@ def test_owns_checks_tenant():
     assert browser_sessions.owns("default", "t-default-a-agent-1") is True
     assert browser_sessions.owns("other", "t-default-a-agent-1") is False
     assert browser_sessions.owns("default", "t-default-a-missing") is False
+
+
+def test_management_disabled_and_invalid_agent(client, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", False)
+    assert not client.get("/api/v1/browser/management").json()["enabled"]
+    assert client.post("/api/v1/browser/sessions", json={}).status_code == 403
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    assert client.post("/api/v1/browser/sessions", json={"agent_id": "missing"}).status_code == 404
+
+
+def test_manual_browser_lifecycle(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    monkeypatch.setattr(settings, "browser_allowed_hosts", "example.com")
+    monkeypatch.setattr(browser_sessions, "profile_directory", lambda: tmp_path)
+    monkeypatch.setattr(browser_sessions, "_require_octop_browser", lambda: None)
+    monkeypatch.setattr(tools, "_require_dependency", lambda: None)
+    monkeypatch.setattr(browser_sessions, "_history", browser_sessions.deque(maxlen=200))
+
+    async def stop(*, kill):
+        assert kill
+
+    async def create(profile):
+        assert browser_sessions.launch_headless.get() is False
+        (tmp_path / profile).mkdir()
+        return SimpleNamespace(close=stop)
+
+    monkeypatch.setattr(browser_sessions, "_create", create)
+    route = "/api/v1/browser/sessions"
+    assert client.post(route, json={"url": "https://blocked.test"}).status_code == 403
+    assert not browser_sessions.lease_profiles()
+    response = client.post(route, json={"headless": False})
+    assert response.json() == {"profile": "t-default-a-shared"}
+    assert client.post(route, json={}).status_code == 409
+    assert client.delete(route + "/t-default-a-shared").status_code == 200
+    data = client.get("/api/v1/browser/management").json()
+    assert data["environments"][0]["saved"]
+    assert data["history"][0]["actions"][0]["action"] == "browser.session.start"
+    assert not browser_sessions.recent_sessions("other")

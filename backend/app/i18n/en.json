@@ -1,4 +1,9 @@
 {
+  "浏览器工具未启用（BROWSER_ENABLED=false）": "Browser tools are disabled (BROWSER_ENABLED=false)",
+  "初始网址无效": "Invalid start URL",
+  "该浏览器环境正在使用中": "This browser profile is already in use",
+  "浏览器启动或导航失败，请检查 Chrome 和网址": "Browser launch or navigation failed. Check Chrome and the URL.",
+  "手动启动浏览器会话": "Manually started a browser session",
   "托管连接器 {kind} 不能同时声明 mcp_url / mcp_url_template": "Managed connector {kind} cannot also declare mcp_url or mcp_url_template",
   "连接器 {entry.kind} 的端点不允许包含用户名、密码或片段": "The endpoint for connector {entry.kind} cannot contain a username, password or fragment",
   "连接器 {entry.kind} 的端点不是 http(s) 绝对地址": "The endpoint for connector {entry.kind} is not an absolute HTTP(S) URL",

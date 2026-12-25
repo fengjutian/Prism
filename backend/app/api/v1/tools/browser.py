@@ -20,18 +20,127 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import principal_actor, require_permission
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_TOOLS, Principal
 from app.core.tenancy import current_tenant
 from app.db.session import get_db
+from app.models.entities import Agent
 from app.services.audit.service import AuditService
-from app.services.browser import sessions
-from app.services.browser.profiles import browser_enabled
+from app.services.browser import sessions, tools
+from app.services.browser.profiles import allowed_hosts, browser_enabled, profile_name
 
 router = APIRouter()
+
+
+class BrowserLaunch(BaseModel):
+    agent_id: str | None = Field(default=None, min_length=1, max_length=36)
+    url: str | None = Field(default=None, max_length=4096)
+    headless: bool | None = None
+
+
+@router.get("/browser/management")
+def browser_management(
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    tenant = current_tenant()
+    writable = principal.can(WRITE_TOOLS)
+    root = None
+    if browser_enabled() and writable:
+        try:
+            root = sessions.profile_directory()
+        except ImportError:
+            pass
+    environments = []
+    if root is not None:
+        agents = db.execute(select(Agent.id, Agent.name).order_by(Agent.name)).all()
+        for agent_id, name in [(None, None), *agents]:
+            profile = profile_name(tenant_id=tenant, agent_id=agent_id)
+            directory = root / profile
+            environments.append(
+                {
+                    "profile": profile,
+                    "agent_id": agent_id,
+                    "name": name,
+                    "saved": directory.is_dir(),
+                    "cookies": any(
+                        (directory / path).is_file()
+                        for path in (
+                            "Default/Network/Cookies",
+                            "Default/Cookies",
+                        )
+                    ),
+                }
+            )
+    return {
+        "enabled": browser_enabled(),
+        "writable": writable,
+        "ready": root is not None,
+        "headless": settings.browser_headless,
+        "limit": max(1, settings.browser_max_sessions),
+        "timeout": settings.browser_idle_timeout_minutes,
+        "hosts": allowed_hosts() if writable else (),
+        "chrome": settings.browser_chrome_bin if writable else "",
+        "environments": environments,
+        "history": sessions.recent_sessions(tenant),
+    }
+
+
+@router.post("/browser/sessions")
+async def launch_browser_session(
+    body: BrowserLaunch,
+    principal: Principal = Depends(require_permission(WRITE_TOOLS)),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    if not browser_enabled():
+        raise AppError(ErrorCode.POLICY_DENIED, "浏览器工具未启用（BROWSER_ENABLED=false）", status_code=403)
+    tenant = current_tenant()
+    if body.agent_id is not None and db.get(Agent, body.agent_id) is None:
+        raise AppError(ErrorCode.NOT_FOUND, "目标 Agent 不存在", status_code=404)
+    profile = profile_name(tenant_id=tenant, agent_id=body.agent_id)
+    tools._require_dependency()
+    try:
+        url = tools._checked_url({"url": body.url}) if body.url else None
+    except ValueError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "初始网址无效", status_code=422) from exc
+    async with sessions.action_guard(profile):
+        if profile in sessions.lease_profiles():
+            raise AppError(ErrorCode.CONFLICT, "该浏览器环境正在使用中", status_code=409)
+        token = sessions.launch_headless.set(body.headless)
+        try:
+            session = await sessions.get_session(profile, tenant_id=tenant, agent_id=body.agent_id)
+            if url:
+                result = await session.navigate(url=url)
+                if not result.success:
+                    raise RuntimeError("navigate")
+                await tools._after_action(session, profile, tools.BROWSER_NAVIGATE_TOOL)
+            else:
+                await sessions.record_action(profile, action="browser.session.start")
+        except AppError:
+            raise
+        except Exception as exc:
+            if sessions.owns(tenant, profile):
+                await sessions.close_session(profile)
+            raise AppError(
+                ErrorCode.TOOL_EXECUTION_FAILED, "浏览器启动或导航失败，请检查 Chrome 和网址", status_code=502
+            ) from exc
+        finally:
+            sessions.launch_headless.reset(token)
+    AuditService(db).record(
+        action="browser.session.start",
+        actor=principal_actor(principal),
+        resource=f"browser:{profile}",
+        decision="allow",
+        reason="手动启动浏览器会话",
+        detail={"tenant": tenant, "profile": profile, "headless": body.headless},
+    )
+    db.commit()
+    return {"profile": profile}
 
 
 class BrowserScreenshotRead(BaseModel):
