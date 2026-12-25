@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useLayoutEffect, useRef, useState} from "react";
 import {App, AutoComplete, Button, Empty, Inline, Input, Select, Spin, Table, Tag, Tooltip} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {RefreshCw, Search} from "lucide-react";
@@ -74,6 +74,34 @@ function categoryOf(row: AgentTool) {
   return "other";
 }
 
+// Fit whole rows in each independently scrolling pane. Taller content can still wrap.
+function useAccessRowSizes() {
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = panel.current?.querySelector<HTMLElement>(".tool-center-nav");
+    const table = panel.current?.querySelector<HTMLElement>(".ui-table-scroll");
+    const header = table?.querySelector("thead");
+    if (!nav || !table || !header || typeof ResizeObserver === "undefined") return;
+
+    const resize = () => {
+      const panes = [
+        {element: nav, height: nav.clientHeight, minimum: 30, gap: 4},
+        {element: table, height: table.clientHeight - header.getBoundingClientRect().height, minimum: 64, gap: 0},
+      ];
+      for (const {element, height, minimum, gap} of panes) {
+        const rows = Math.floor((height + gap) / (minimum + gap));
+        if (rows < 2) element.style.removeProperty("--access-row-height");
+        else element.style.setProperty("--access-row-height", `${(height + gap) / rows - gap}px`);
+      }
+    };
+    const observer = new ResizeObserver(resize);
+    for (const element of [nav, table, header]) observer.observe(element);
+    resize();
+    return () => observer.disconnect();
+  }, []);
+  return panel;
+}
+
 export function ToolAccessPanel({
   agents,
   agentId,
@@ -87,6 +115,7 @@ export function ToolAccessPanel({
   initialQuery,
 }: Props) {
   const {t} = usePreferences();
+  const panel = useAccessRowSizes();
   const {message} = App.useApp();
   const [agentQuery, setAgentQuery] = useState<string>();
   const [applyEffect, setApplyEffect] = useState<"allow" | "deny" | "">("");
@@ -350,7 +379,7 @@ export function ToolAccessPanel({
     },
   ];
   return (
-    <section className="access-panel">
+    <section ref={panel} className="access-panel">
       <aside className="tool-center-nav">
         {loading ? (
           <div role="status" className="tool-center-nav-loading">
