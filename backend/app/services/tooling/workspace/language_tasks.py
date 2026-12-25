@@ -10,6 +10,8 @@ from app.core.errors import AppError, ErrorCode
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 PYTHON = {
+    "shell.python.packages": "-m pip --disable-pip-version-check list --format=freeze",
+    "shell.python.slow_tests": "-m pytest -q --durations=10 --durations-min=0",
     "shell.python.deps_check": "-m pip --disable-pip-version-check check",
     "shell.python.fmt_check": "-m ruff format --check .",
     "shell.python.collect": "-m pytest --collect-only -q",
@@ -20,6 +22,8 @@ PYTHON = {
     "shell.python.typecheck": "-m mypy .",
 }
 RUST = {
+    "shell.rust.duplicates": "cargo tree --offline --workspace --duplicates",
+    "shell.rust.all_targets": "cargo check --offline --workspace --all-targets",
     "shell.rust.tree": "cargo tree --offline",
     "shell.rust.doc": "cargo doc --offline --no-deps",
     "shell.rust.doctest": "cargo test --offline --doc",
@@ -30,6 +34,10 @@ RUST = {
     "shell.rust.fmt_check": "cargo fmt --all -- --check",
 }
 TOOLS = {
+    "shell.python.packages": "本机审批后列出当前 Python 环境已安装的包名和版本。",
+    "shell.python.slow_tests": "本机审批后运行 pytest 并报告最慢的 10 个测试阶段。",
+    "shell.rust.duplicates": "本机审批后离线列出 Rust 工作区中存在多个版本的依赖。",
+    "shell.rust.all_targets": "本机审批后离线检查 Rust 工作区全部目标，包括测试、示例和基准。",
     "shell.python.deps_check": "本机审批后检查当前 Python 环境已安装依赖的兼容性。",
     "shell.python.fmt_check": "本机审批后检查 Python 格式，需要预装 Ruff。",
     "shell.python.collect": "本机审批后收集 pytest 用例，可能执行导入和插件代码。",

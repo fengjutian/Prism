@@ -19,6 +19,10 @@
 | shell.python.deps_check | python -m pip --disable-pip-version-check check（检查当前 Python 环境已安装依赖的兼容性） |
 | shell.python.fmt_check | python -m ruff format --check .（检查 Python 格式，需要预装 Ruff） |
 | shell.python.collect | python -m pytest --collect-only -q（收集 pytest 用例，可能执行导入和插件代码） |
+| shell.python.packages | python -m pip --disable-pip-version-check list --format=freeze（列出当前 Python 环境已安装的包名和版本） |
+| shell.python.slow_tests | python -m pytest -q --durations=10 --durations-min=0（运行 pytest 并报告最慢的 10 个测试阶段） |
+| shell.rust.duplicates | cargo tree --offline --workspace --duplicates（离线列出 Rust 工作区中存在多个版本的依赖） |
+| shell.rust.all_targets | cargo check --offline --workspace --all-targets（离线检查 Rust 工作区全部目标，包括测试、示例和基准） |
 | shell.rust.tree | cargo tree --offline（离线查看 Rust 依赖树） |
 | shell.rust.doc | cargo doc --offline --no-deps（离线生成 Rust 项目文档） |
 | shell.rust.doctest | cargo test --offline --doc（离线运行 Rust 文档示例测试） |

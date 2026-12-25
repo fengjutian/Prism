@@ -110,11 +110,15 @@ def approve(client, request):
 
 def test_detection_and_policy(client, agent, project):
     tools = invoke(client, agent, "capabilities")["result"]["tools"]
-    assert len(tools) == 40 and not tools["shell.build"]["allowed"]
+    assert len(tools) == 44 and not tools["shell.build"]["allowed"]
     for name in (
         "shell.python.deps_check",
         "shell.python.fmt_check",
         "shell.python.collect",
+        "shell.python.packages",
+        "shell.python.slow_tests",
+        "shell.rust.duplicates",
+        "shell.rust.all_targets",
         "shell.rust.tree",
         "shell.rust.doc",
         "shell.rust.doctest",
