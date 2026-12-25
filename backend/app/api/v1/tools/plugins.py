@@ -59,13 +59,15 @@ def list_plugin_apps(
     principal: Principal = Depends(require_permission(READ)),
 ):
     """列出当前用户可打开的插件侧栏应用。"""
-    apps: list[dict[str, object]] = []
+    visible: list[tuple[int, str, str, dict[str, object]]] = []
     for package in discover_packages():
         for app in package.apps:
             if principal.can(app.permission):
-                apps.append(app.to_dict(package.id, package.version))
-    apps.sort(key=lambda item: (int(item["order"]), str(item["plugin"]), str(item["id"])))
-    return apps
+                visible.append(
+                    (app.order, package.id, app.app_id, app.to_dict(package.id, package.version))
+                )
+    visible.sort(key=lambda item: (item[0], item[1], item[2]))
+    return [item[3] for item in visible]
 
 
 @router.post(
