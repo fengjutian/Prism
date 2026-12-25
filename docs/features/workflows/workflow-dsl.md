@@ -101,11 +101,11 @@ output:
 
 ## 4. 执行：一个节点，一次提交
 
-`backend/app/workflows/`：
+`backend/app/workflows/`（DSL 本身已抽成独立包 `packages/workflow-dsl/`）：
 
 | 文件 | 职责 |
 |---|---|
-| `dsl.py` | 解析、校验（kind/引用/环）、糖展开、`{{path}}` 解析、条件求值、mermaid |
+| `packages/workflow-dsl/src/prism_workflow_dsl/__init__.py` | 解析、校验（kind/引用/环）、糖展开、`{{path}}` 解析、条件求值、mermaid |
 | `nodes.py` | 十一种节点的执行器（只做事，不管重试与调度） |
 | `http_node.py` | HTTP 节点：SSRF 防护、超时、响应截断 |
 | `graph.py` | 就绪判定、跳过传播、重试、审批挂起、提交与续跑 |

@@ -5,6 +5,7 @@ WORKDIR /app
 COPY packages/harness /packages/harness
 COPY packages/gateway /packages/gateway
 COPY packages/memory /packages/memory
+COPY packages/workflow-dsl /packages/workflow-dsl
 COPY packages/sqlite-write-queue /packages/sqlite-write-queue
 COPY packages/prism-tools /packages/prism-tools
 COPY backend/requirements*.txt ./

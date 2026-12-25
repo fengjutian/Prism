@@ -128,7 +128,7 @@ render(tool)            office.exec 生成 docx 报告 + xlsx 证据表
 
 四条设计约束：
 
-1. **节点数上限 50**（`workflows/dsl.py:54`），所以子问题数必须收敛：6 路子问题 ×
+1. **节点数上限 50**（`packages/workflow-dsl/src/prism_workflow_dsl/__init__.py`），所以子问题数必须收敛：6 路子问题 ×
    每个 2–3 个节点 + 汇聚 + 成文 ≈ 25 个节点，留余量。
 2. **`extract` 每个源独立开 agent 节点**（默认不共用会话，见 `workflow-dsl.md` §3）。
    让多个来源同处一个上下文，等于让 A 页面的不可信文本污染对 B 页面的判断。

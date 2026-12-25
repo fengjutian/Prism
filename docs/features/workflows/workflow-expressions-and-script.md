@@ -1,7 +1,7 @@
 # 工作流表达式增强与沙箱脚本节点
 
 > 状态：已实现。对标清单「表达式增强 + 沙箱脚本节点」。
-> 代码：`workflows/dsl.py`（表达式）、`workflows/nodes.py`（script 节点）、
+> 代码：`packages/workflow-dsl/src/prism_workflow_dsl/__init__.py`（表达式）、`workflows/nodes.py`（script 节点）、
 > `workflows/graph.py`（审批后重跑）。
 
 ## 1. 问题
@@ -117,8 +117,9 @@ Agent 让模型做——贵、慢、不确定。
 
 ## 5. 验证
 
-- `backend/tests/workflows/test_workflow_expressions.py`：函数/方法/下标/三元、模板内表达式、
+- `packages/workflow-dsl/tests/test_expressions.py`：函数/方法/下标/三元、模板内表达式、
   旧语法兼容、危险写法（`__import__` / `open` / 推导式 / lambda / 私有属性）被拒。
 - `backend/tests/workflows/test_workflow_script.py`：默认关闭、审批后重跑、拒绝不执行、
   免审批直跑、非对象 JSON 包装、非 JSON 输出失败、stderr 透出、定义校验。
-- 原有 `test_workflow_dsl.py` 55 条全部通过（含 `.0` 历史路径兼容）。
+- 原有 `test_workflow_dsl.py` 集成用例全部通过（含 `.0` 历史路径兼容）；纯 DSL 用例已迁到
+  `packages/workflow-dsl/tests/`。

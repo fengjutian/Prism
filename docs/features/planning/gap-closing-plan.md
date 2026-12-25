@@ -208,7 +208,7 @@
 - 硬编码规模（AST 精确统计，排除 docstring）：后端含中文的字符串字面量 **1979 处**；
   其中 **`AppError(message=)` 含中文 293 处，分布在 82 个文件**（真正面向用户的错误文案）。
   另有 `api/error_handlers.py:80/90/99` 与 `api/middleware.py:77` 的 4 处兜底文案。
-  其余大量中文是**内容数据**（`persona/mbti_profiles.py` 244 处、`workflows/dsl.py` 140 处），
+  其余大量中文是**内容数据**（`persona/mbti_profiles.py` 244 处、`packages/workflow-dsl/src/prism_workflow_dsl/__init__.py` 140 处），
   **不是 UI 文案，不该 i18n**。
 - 审计 `reason` 是自由文本且硬编码中文（`services/channels/service.py:207/267/290`）。
 - 前端已有 i18n 可对齐：`frontend/src/preferences/english.ts`（**682 条** `[中文原文, English]` Map）

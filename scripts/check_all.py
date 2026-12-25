@@ -46,6 +46,7 @@ SDK = ROOT / "sdk" / "python"
 GATEWAY = ROOT / "packages" / "gateway"
 HARNESS = ROOT / "packages" / "harness"
 MEMORY = ROOT / "packages" / "memory"
+WORKFLOW_DSL = ROOT / "packages" / "workflow-dsl"
 IS_WINDOWS = os.name == "nt"
 
 
@@ -199,6 +200,10 @@ def build_gates(fast: bool) -> list[Gate]:
         Gate("Harness 包 lint", [py, "-m", "ruff", "check", "."], HARNESS, env=common),
         Gate("Harness 包类型（mypy）", [py, "-m", "mypy"], HARNESS, env=common),
         Gate("Harness 包测试（pytest）", [py, "-m", "pytest", "-q"], HARNESS, slow=True, env=common),
+        # 工作流 DSL 独立包：同样复用 backend 虚拟环境（requirements 里有 -e ../packages/workflow-dsl）。
+        Gate("Workflow DSL 包 lint", [py, "-m", "ruff", "check", "."], WORKFLOW_DSL, env=common),
+        Gate("Workflow DSL 包类型（mypy）", [py, "-m", "mypy"], WORKFLOW_DSL, env=common),
+        Gate("Workflow DSL 包测试（pytest）", [py, "-m", "pytest", "-q"], WORKFLOW_DSL, slow=True, env=common),
         # 记忆包是 vendored 的 octop-memory：自己的 pyproject + 自己的 venv，
         # CI 用 uv（PEP 735 dependency-groups，pip 不认）。
         Gate("记忆包 lint（ruff）", ["uv", "run", "ruff", "check", "src", "tests"], MEMORY, env=common),
