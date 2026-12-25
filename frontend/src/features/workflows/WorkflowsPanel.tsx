@@ -148,45 +148,55 @@ export function WorkflowsPanel({
     () => JSON.parse(initialSpecText) as Record<string, unknown>,
   );
   const [canvasName, setCanvasName] = useState(t("审批后发布"));
-  const [templates,setTemplates]=useState<WorkflowTemplate[]>([]);
-  const [choosing,setChoosing]=useState(false);
-  const [templateId,setTemplateId]=useState("");
-  const [boundAgent,setBoundAgent]=useState("");
-  const pickedTemplate=templates.find(row=>row.id===templateId);
-  const templateLabels:Record<string,[string,string]>={
-    "site-regression":[t("网站复刻验收"),t("比较三种视口，未通过时生成差异报告。")],
-    "site-batch":[t("多页面响应式巡检"),t("逐页检查溢出及资源加载，最多十页。")],
-    "workflow-review":[t("工作流运行前检查"),t("检查步骤顺序、工具需求与运行风险。")],
-    "api-regression":[t("本地 API 回归测试"),t("校验响应示例后运行本地接口用例。")],
-    "market-research":[t("市场调研流水线"),t("并行调研、汇总、审批与成文。")],
+  const [templates, setTemplates] = useState<WorkflowTemplate[]>([]);
+  const [choosing, setChoosing] = useState(false);
+  const [templateId, setTemplateId] = useState("");
+  const [boundAgent, setBoundAgent] = useState("");
+  const pickedTemplate = templates.find((row) => row.id === templateId);
+  const templateLabels: Record<string, [string, string]> = {
+    "site-regression": [t("网站复刻验收"), t("比较三种视口，未通过时生成差异报告。")],
+    "site-batch": [t("多页面响应式巡检"), t("逐页检查溢出及资源加载，最多十页。")],
+    "workflow-review": [t("工作流运行前检查"), t("检查步骤顺序、工具需求与运行风险。")],
+    "api-regression": [t("本地 API 回归测试"), t("校验响应示例后运行本地接口用例。")],
+    "market-research": [t("市场调研流水线"), t("并行调研、汇总、审批与成文。")],
   };
-  useEffect(()=>{
-    let active=true;
-    if(api.workflowTemplates)void api.workflowTemplates().then(({items})=>{
-      if(active)setTemplates(items);
-    }).catch(onError);
-    return ()=>{active=false};
-  },[onError]);
+  useEffect(() => {
+    let active = true;
+    if (api.workflowTemplates)
+      void api
+        .workflowTemplates()
+        .then(({items}) => {
+          if (active) setTemplates(items);
+        })
+        .catch(onError);
+    return () => {
+      active = false;
+    };
+  }, [onError]);
 
-  function applyTemplate(){
-    if(!pickedTemplate)return;
-    const agent=agentFilter?.id||boundAgent;
-    const title=templateLabels[pickedTemplate.id]?.[0]??pickedTemplate.name;
-    const spec=JSON.parse(JSON.stringify(pickedTemplate.spec,(key,value)=>
-      agent&&key==="agent"&&value==="{{input.agent}}"?agent:value));
-    spec.name=title;
+  function applyTemplate() {
+    if (!pickedTemplate) return;
+    const agent = agentFilter?.id || boundAgent;
+    const title = templateLabels[pickedTemplate.id]?.[0] ?? pickedTemplate.name;
+    const spec = JSON.parse(
+      JSON.stringify(pickedTemplate.spec, (key, value) =>
+        agent && key === "agent" && value === "{{input.agent}}" ? agent : value,
+      ),
+    );
+    spec.name = title;
     setName(title);
-    setSpecText(JSON.stringify(spec,null,2));
+    setSpecText(JSON.stringify(spec, null, 2));
     setChoosing(false);
   }
 
-  function exampleFor(spec?:Record<string,unknown>){
-    const first=(value?:Record<string,unknown>)=>Array.isArray(value?.nodes)?value.nodes[0]?.id:undefined;
-    const template=templates.find(row=>first(spec)&&first(row.spec)===first(spec));
-    if(!template?.sample_input)return "{}";
-    const draft={...template.sample_input};
-    if(!JSON.stringify(spec).includes("{{input.agent}}"))delete draft.agent;
-    return JSON.stringify(draft,null,2);
+  function exampleFor(spec?: Record<string, unknown>) {
+    const first = (value?: Record<string, unknown>) =>
+      Array.isArray(value?.nodes) ? value.nodes[0]?.id : undefined;
+    const template = templates.find((row) => first(spec) && first(row.spec) === first(spec));
+    if (!template?.sample_input) return "{}";
+    const draft = {...template.sample_input};
+    if (!JSON.stringify(spec).includes("{{input.agent}}")) delete draft.agent;
+    return JSON.stringify(draft, null, 2);
   }
 
   const current = useMemo(
@@ -671,11 +681,18 @@ export function WorkflowsPanel({
               <Card size="small">
                 <div className="stack">
                   <Inline wrap>
-                    <Button disabled={!templates.length||busy} onClick={()=>{
-                      setTemplateId(templates.find(row=>row.id==="site-regression")?.id??templates[0]?.id??"");
-                      setBoundAgent(agentFilter?.id??agents[0]?.id??"");
-                      setChoosing(true);
-                    }}>{t("套用工作流模板")}</Button>
+                    <Button
+                      disabled={!templates.length || busy}
+                      onClick={() => {
+                        setTemplateId(
+                          templates.find((row) => row.id === "site-regression")?.id ?? templates[0]?.id ?? "",
+                        );
+                        setBoundAgent(agentFilter?.id ?? agents[0]?.id ?? "");
+                        setChoosing(true);
+                      }}
+                    >
+                      {t("套用工作流模板")}
+                    </Button>
                   </Inline>
                   <FormItem label={t("名称")}>
                     <Input
@@ -786,20 +803,44 @@ export function WorkflowsPanel({
       >
         {showDiagram && <WorkflowDiagram key={mermaid} source={mermaid} />}
       </Modal>
-      <Modal open={choosing} title={t("选择内置模板")} okText={t("使用此模板")} onCancel={()=>setChoosing(false)} onOk={applyTemplate}>
+      <Modal
+        open={choosing}
+        title={t("选择内置模板")}
+        okText={t("使用此模板")}
+        onCancel={() => setChoosing(false)}
+        onOk={applyTemplate}
+      >
         <div className="stack">
-          <Select aria-label={t("选择内置模板")} value={templateId} onChange={setTemplateId}
-            options={templates.map(row=>({value:row.id,label:templateLabels[row.id]?.[0]??row.name}))}/>
-          {pickedTemplate&&<>
-            <Text>{templateLabels[templateId]?.[1]??pickedTemplate.description}</Text>
-            {pickedTemplate.parameters.includes("agent")&&
-              <FormItem label={t("执行 Agent")}>
-                <Select aria-label={t("执行 Agent")} disabled={!!agentFilter} value={boundAgent} onChange={setBoundAgent}
-                 options={(agentFilter?[agentFilter]:agents).map(row=>({value:row.id,label:row.name}))}/>
-              </FormItem>}
-            <strong>{t("模板输入示例")}</strong>
-            <pre className="mono">{exampleFor(pickedTemplate.spec)}</pre>
-          </>}
+          <Select
+            aria-label={t("选择内置模板")}
+            value={templateId}
+            onChange={setTemplateId}
+            options={templates.map((row) => ({
+              value: row.id,
+              label: templateLabels[row.id]?.[0] ?? row.name,
+            }))}
+          />
+          {pickedTemplate && (
+            <>
+              <Text>{templateLabels[templateId]?.[1] ?? pickedTemplate.description}</Text>
+              {pickedTemplate.parameters.includes("agent") && (
+                <FormItem label={t("执行 Agent")}>
+                  <Select
+                    aria-label={t("执行 Agent")}
+                    disabled={!!agentFilter}
+                    value={boundAgent}
+                    onChange={setBoundAgent}
+                    options={(agentFilter ? [agentFilter] : agents).map((row) => ({
+                      value: row.id,
+                      label: row.name,
+                    }))}
+                  />
+                </FormItem>
+              )}
+              <strong>{t("模板输入示例")}</strong>
+              <pre className="mono">{exampleFor(pickedTemplate.spec)}</pre>
+            </>
+          )}
           <small className="muted">{t("将替换当前 JSON 草稿，不会自动保存或运行。")}</small>
         </div>
       </Modal>

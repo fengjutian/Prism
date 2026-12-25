@@ -59,10 +59,10 @@ def _lint(spec):
         if node.kind == "loop" and node.get("max") is None:
             flag("implicit_loop_limit")
         step = node.get("step") if node.kind == "loop" else node.spec
-        if step.get("kind",node.kind) == "tool" and not step.get("agent"):
+        if step.get("kind", node.kind) == "tool" and not step.get("agent"):
             flag("no_agent_binding")
         if (
-            step.get("kind",node.kind) == "tool"
+            step.get("kind", node.kind) == "tool"
             and str(step.get("tool")).startswith("desktop.")
             and step.get("tool") in WINDOWS
         ):

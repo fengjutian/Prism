@@ -9057,33 +9057,6 @@ export interface components {
              */
             default_expert: boolean;
         };
-        /**
-         * AgentToolRead
-         * @description 某个 Agent 视角下的工具可用性（注册状态 + 策略裁决）。
-         */
-        AgentToolRead: {
-            /** Name */
-            name: string;
-            /** Description */
-            description: string;
-            /** Execution Type */
-            execution_type: string;
-            /** Enabled */
-            enabled: boolean;
-            /** Allowed */
-            allowed: boolean;
-            /** Reason */
-            reason: string;
-            /**
-             * Policy Blocked
-             * @default false
-             */
-            policy_blocked: boolean;
-            /** Shell Mode */
-            shell_mode?: ("disabled" | "isolated" | "workspace" | "local" | "native") | null;
-            /** Shell Runtime */
-            shell_runtime?: ("node" | "python") | null;
-        };
         /** AgentUpdate */
         AgentUpdate: {
             /** Name */
@@ -10488,6 +10461,11 @@ export interface components {
              * @default
              */
             doc_url: string;
+            /**
+             * Quick Auth Url
+             * @default
+             */
+            quick_auth_url: string;
             /**
              * Icon
              * @default plug
@@ -14006,17 +13984,6 @@ export interface components {
             /** Offset */
             offset: number;
         };
-        /** Page[AgentToolRead] */
-        Page_AgentToolRead_: {
-            /** Items */
-            items: components["schemas"]["AgentToolRead"][];
-            /** Total */
-            total: number;
-            /** Limit */
-            limit: number;
-            /** Offset */
-            offset: number;
-        };
         /** Page[ApiKeyRead] */
         Page_ApiKeyRead_: {
             /** Items */
@@ -14252,6 +14219,17 @@ export interface components {
         Page_ToolArtifactRead_: {
             /** Items */
             items: components["schemas"]["ToolArtifactRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Page[ToolCenterItem] */
+        Page_ToolCenterItem_: {
+            /** Items */
+            items: components["schemas"]["ToolCenterItem"][];
             /** Total */
             total: number;
             /** Limit */
@@ -16346,6 +16324,38 @@ export interface components {
             description: string;
             /** Tool Names */
             tool_names?: string[];
+        };
+        /** ToolCenterItem */
+        ToolCenterItem: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Execution Type */
+            execution_type: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Allowed */
+            allowed: boolean;
+            /** Reason */
+            reason: string;
+            /**
+             * Policy Blocked
+             * @default false
+             */
+            policy_blocked: boolean;
+            /** Shell Mode */
+            shell_mode?: ("disabled" | "isolated" | "workspace" | "local" | "native") | null;
+            /** Shell Runtime */
+            shell_runtime?: ("node" | "python") | null;
+            /** Category */
+            category: string;
+            /** Read Only */
+            read_only: boolean;
+            /** Requires Approval */
+            requires_approval: boolean;
+            /** Missing Dependencies */
+            missing_dependencies: string[];
         };
         /** ToolCreate */
         ToolCreate: {
@@ -20224,7 +20234,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Page_AgentToolRead_"];
+                    "application/json": components["schemas"]["Page_ToolCenterItem_"];
                 };
             };
             /** @description 资源不存在 */

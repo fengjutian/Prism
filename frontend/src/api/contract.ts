@@ -15,7 +15,6 @@ import type {
   AgentTemplate,
   AgentTemplateDivision,
   AgentTemplateList,
-  AgentTool,
   AgentVersion,
   ApprovalFlow,
   ApprovalFlowStep,
@@ -172,7 +171,6 @@ type _AgentRestoreResult = Expect<Extends<DeepDefined<S["AgentRestoreResult"]>, 
 type _AgentTemplate = Expect<Extends<DeepDefined<S["AgentTemplateRead"]>, AgentTemplate>>;
 type _AgentTemplateDivision = Expect<Extends<DeepDefined<S["AgentTemplateDivisionRead"]>, AgentTemplateDivision>>;
 type _AgentTemplateList = Expect<Extends<DeepDefined<S["AgentTemplateListRead"]>, AgentTemplateList>>;
-type _AgentTool = Expect<Extends<DeepDefined<S["AgentToolRead"]>, AgentTool>>;
 type _AgentVersion = Expect<Extends<DeepDefined<S["AgentVersionRead"]>, AgentVersion>>;
 type _ApprovalFlow = Expect<Extends<DeepDefined<S["ApprovalFlowRead"]>, ApprovalFlow>>;
 type _ApprovalFlowStep = Expect<Extends<DeepDefined<S["ApprovalFlowStepRead"]>, ApprovalFlowStep>>;

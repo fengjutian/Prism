@@ -1,7 +1,7 @@
 """Compare authorized static page snapshots, with no outbound requests or page scripts."""
 
-import io
 import base64
+import io
 import json
 import mimetypes
 import re
@@ -144,12 +144,12 @@ def _capture(browser, src, viewport):
           document.body.getBoundingClientRect();
         }""")
         for _ in range(20):
-            if page.evaluate("document.fonts.status")== "loaded":
+            if page.evaluate("document.fonts.status") == "loaded":
                 break
             page.wait_for_timeout(50)
         facts = page.evaluate(_METRICS)
         facts["missing"] = sorted(missing)[:20]
-        pic = base64.b64decode(ctx.new_cdp_session(page).send("Page.captureScreenshot",{"format":"png"})["data"])
+        pic = base64.b64decode(ctx.new_cdp_session(page).send("Page.captureScreenshot", {"format": "png"})["data"])
         return Image.open(io.BytesIO(pic)).convert("RGB"), facts
     finally:
         ctx.close()

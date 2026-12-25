@@ -7,17 +7,17 @@ import type {
 } from "../types";
 import {request} from "./transport";
 
-export type WorkflowTemplate={
-  id:string;
-  name:string;
-  description:string;
-  parameters:string[];
-  sample_input?: Record<string,unknown>;
-  spec:Record<string,unknown>;
+export type WorkflowTemplate = {
+  id: string;
+  name: string;
+  description: string;
+  parameters: string[];
+  sample_input?: Record<string, unknown>;
+  spec: Record<string, unknown>;
 };
 
 export const workflowsApi = {
-  workflowTemplates:()=>request<{items:WorkflowTemplate[]}>("/workflow-templates"),
+  workflowTemplates: () => request<{items: WorkflowTemplate[]}>("/workflow-templates"),
   cronJobs: (agentId: string) => request<Page<CronJob>>(`/agents/${agentId}/cron`),
   createCronJob: (agentId: string, data: {name: string; prompt: string; schedule: string}) =>
     request<CronJob>(`/agents/${agentId}/cron`, {method: "POST", body: JSON.stringify(data)}),

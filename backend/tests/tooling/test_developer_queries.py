@@ -157,6 +157,33 @@ def test_api_lab_gateway(client, agent, root):
     assert not run("mock_start", path="examples.json")["allowed"]
 
 
+def test_quality_gateway(client, agent, root):
+    path = "workflow.json"
+    spec = {"name": "demo", "nodes": [{"id": "first", "kind": "noop"}]}
+    (root / path).write_text(json.dumps(spec))
+    assert not invoke(client, agent, "workflow.validate", path=path)["allowed"]
+    allow(client, agent, ["workflow.validate", "workflow.requirements", "workflow.lint", "workflow.plan"])
+    assert invoke(client, agent, "workflow.validate", path=path)["result"]["valid"]
+    assert invoke(client, agent, "workflow.validate", path="../workflow.json")["status"] != "succeeded"
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    allow(client, agent, ["workflow.diagram"])
+    result = invoke(client, agent, "workflow.diagram", path=path)["result"]
+    with SessionLocal() as db:
+        assert b"first" in ArtifactStore(db).resolve_input(result["artifact_id"]).read_bytes()
+    response = client.post("/api/v1/workflow-templates/workflow-review/definitions")
+    assert response.status_code == 201, response.text
+    run = client.post(
+        f"/api/v1/workflow-definitions/{response.json()['id']}/runs",
+        json={"input": {"agent": agent["id"], "path": path}},
+    )
+    assert run.status_code == 202, run.text
+    detail = client.get(f"/api/v1/workflow-executions/{run.json()['id']}").json()
+    assert detail["status"] == "succeeded", detail
+    assert "summary" in detail["node_outputs"]
+
+
 def test_local_file_policy(client, agent, root):
     (root / "bad.pdf").write_bytes(b"bad")
     assert not invoke(client, agent, "pdf.info", path="bad.pdf")["allowed"]
