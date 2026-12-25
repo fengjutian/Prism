@@ -4,6 +4,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from . import diagnostics
 from .registry import ToolRegistry
 from .transport import encode
 
@@ -13,8 +14,11 @@ def main():
     parser.add_argument("query", nargs="?")
     parser.add_argument("--kit")
     parser.add_argument("--limit", type=int, default=10)
-    parser.add_argument("--describe")
-    parser.add_argument("--run", metavar="TOOL")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--describe")
+    modes.add_argument("--run", metavar="TOOL")
+    modes.add_argument("--doctor", action="store_true")
+    modes.add_argument("--install", choices=diagnostics.GROUPS)
     parser.add_argument("--args", default="{}", help="Arguments as JSON, or - for stdin")
     parser.add_argument("--input", action="append", default=[], metavar="NAME=FILE")
     parser.add_argument("--repository", type=Path, help="Trusted Git checkout, selected by the operator")
@@ -22,7 +26,12 @@ def main():
     registry = ToolRegistry(repository=args.repository)
     if args.limit < 0:
         parser.error("limit must be non-negative")
-    if args.run:
+    if args.install:
+        diagnostics.install(args.install)
+        return
+    if args.doctor:
+        result = diagnostics.health(registry)
+    elif args.run:
         files = {}
         for pair in args.input:
             key, sep, path = pair.partition("=")

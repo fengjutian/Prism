@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from . import developer_catalog, execution
+from . import developer_catalog, execution, extensions
 from .metadata import CATALOGS, FAMILY_BY_NAME, KITS_BY_NAME, SEARCH_ALIASES
 from .search import score
 
@@ -24,6 +24,20 @@ class ToolDefinition:
 
 
 def _definitions():
+    for name, (description, fields) in extensions.TOOLS.items():
+        prefix = name.split(".")[0]
+        if name in FAMILY_BY_NAME:
+            raise ValueError(f"Duplicate extension: {name}")
+        yield ToolDefinition(
+            name,
+            extensions.GROUPS[prefix],
+            (prefix + "Insights",),
+            (description, name.replace(".", " ")),
+            description,
+            tuple(fields.split()),
+            True,
+            True,
+        )
     declarations = {name: spec for tools, _, _ in CATALOGS for name, spec in tools.items()}
     for name, family in FAMILY_BY_NAME.items():
         desc, fields, read_only = declarations.get(name, ("", None, None))

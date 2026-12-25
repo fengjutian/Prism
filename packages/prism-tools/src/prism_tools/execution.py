@@ -3,8 +3,8 @@
 from functools import partial
 from importlib import import_module
 
-from . import advanced_catalog, developer_catalog, local_catalog, pro_catalog, quality_catalog
-from .engines import bundle, git_ops, local_zip, secure_archive, sqlite_tools, workflow_review
+from . import advanced_catalog, developer_catalog, extensions, local_catalog, pro_catalog, quality_catalog
+from .engines import bundle, git_ops, insights, local_zip, secure_archive, sqlite_tools, workflow_review
 from .files import inspect_files
 from .metadata import KITS_BY_NAME
 
@@ -13,6 +13,7 @@ _LOADERS = {
     module: partial(import_module, f"prism_tools.engines.{module}")
     for module in (
         "base",
+        "inspection",
         "advanced_local",
         "pro_local",
         "developer_local",
@@ -32,7 +33,8 @@ def _load(module, extra):
 
 def portable(name):
     return (
-        name in local_catalog.BASE_TOOLS
+        name in extensions.TOOLS
+        or name in local_catalog.BASE_TOOLS
         or name in advanced_catalog.TOOLS
         or name in pro_catalog.TOOLS
         or name in quality_catalog.TOOLS
@@ -56,6 +58,12 @@ def _check_files(name, a):
 
 def dispatch(name, a, reader, repository, secret):
     kind, op = name.split(".", 1)
+    if name in extensions.TOOLS:
+        if set(a) != set(extensions.TOOLS[name][1].split()):
+            raise ValueError("Check required fields with --describe")
+        if kind in {"pdf", "word", "excel", "ppt", "ocr"}:
+            return _load("inspection", "office").inspect_document(name, a, reader)
+        return insights.analyze(name, a, reader)
     if kind == "git":
         if repository is None:
             raise PermissionError("Select a trusted repository when creating the registry")

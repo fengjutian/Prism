@@ -117,7 +117,7 @@
 
 > 实现说明见 [workflow-expressions-and-script.md](../workflows/workflow-expressions-and-script.md)。
 > 表达式仍是 AST 白名单 + 必定停机；script 节点在隔离执行器里跑 Python，
-> 默认需审批、有超时/资源上限、默认禁网。测试：`test_workflow_expressions.py`、
+> 默认需审批、有超时/资源上限、默认禁网。测试：`packages/workflow-dsl/tests/test_expressions.py`、
 > `test_workflow_script.py`。
 
 **现状**：[workflow-dsl.md](../workflows/workflow-dsl.md) §7 明确「不做图灵完备」「节点只能调

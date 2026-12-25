@@ -1,6 +1,18 @@
 """Standalone capabilities. Adding a declaration never changes host grants."""
-GROUPS = dict(file="workspace",text="data",knowledge="data",data="data",api="execution",pdf="office",word="office",excel="office",ppt="office",ocr="office")
-TOOLS={
+
+GROUPS = {
+    "file": "workspace",
+    "text": "data",
+    "knowledge": "data",
+    "data": "data",
+    "api": "execution",
+    "pdf": "office",
+    "word": "office",
+    "excel": "office",
+    "ppt": "office",
+    "ocr": "office",
+}
+TOOLS = {
     "file.verify_manifest": ("校验文件清单", "manifest"),
     "file.detect_type": ("文件签名识别", "path"),
     "file.group_extensions": ("文件扩展名统计", "paths"),
