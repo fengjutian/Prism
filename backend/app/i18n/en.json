@@ -1,5 +1,5 @@
 {
-  "授权根目录缺少对应的 Python 或 Rust 项目清单。": "The authorized root has no matching Python or Rust project manifest.",
+  "授权根目录缺少对应的 Python、Rust 或 Go 项目清单。": "The authorized root has no matching Python, Rust or Go project manifest.",
   "请使用授权目录内有效的非 WAL 模式 SQLite 副本，并检查表名和列名。": "Use a valid non-WAL SQLite copy in the authorized directory and check the table and column names.",
   "当前 SQLite 组件不支持内存快照。": "The current SQLite library does not support in-memory snapshots.",
   "请提供 HEAD 或 7 至 64 位十六进制提交 ID。": "Provide HEAD or a 7–64 character hexadecimal commit ID.",

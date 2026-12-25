@@ -1,4 +1,14 @@
-# Python、Rust、SQLite 和 Git 工具
+# Python、Rust、Go、SQLite 和 Git 工具
+
+Go 开发工具包要求授权根目录有 go.mod，审批绑定该目录的 go.mod、go.sum、go.work 和 go.work.sum。命令使用 -mod=readonly，可能下载依赖或工具链、写入缓存及 go.sum。测试会执行项目代码。仅支持模块根目录，工作区中的其他模块不保证包含在 ./... 中。
+
+| 工具 | 命令 | 用途 |
+| --- | --- | --- |
+| shell.go.build | `go build -mod=readonly ./...` | 构建 Go 模块全部包 |
+| shell.go.test | `go test -mod=readonly -count=1 ./...` | 运行 Go 测试，禁用测试结果缓存 |
+| shell.go.coverage | `go test -mod=readonly -cover ./...` | 统计 Go 测试覆盖率 |
+| shell.go.vet | `go vet -mod=readonly ./...` | 运行 Go 静态检查 |
+| shell.go.packages | `go list -mod=readonly ./...` | 列出 Go 模块中的包 |
 
 ## 本机执行
 

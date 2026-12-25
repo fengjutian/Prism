@@ -110,11 +110,16 @@ def approve(client, request):
 
 def test_detection_and_policy(client, agent, project):
     tools = invoke(client, agent, "capabilities")["result"]["tools"]
-    assert len(tools) == 44 and not tools["shell.build"]["allowed"]
+    assert len(tools) == 49 and not tools["shell.build"]["allowed"]
     for name in (
         "shell.python.deps_check",
         "shell.python.fmt_check",
         "shell.python.collect",
+        "shell.go.build",
+        "shell.go.test",
+        "shell.go.coverage",
+        "shell.go.vet",
+        "shell.go.packages",
         "shell.python.packages",
         "shell.python.slow_tests",
         "shell.rust.duplicates",
@@ -136,8 +141,10 @@ def test_detection_and_policy(client, agent, project):
     assert invoke(client, agent, "scripts")["status"] != "succeeded"
 
 
-@pytest.mark.parametrize("language", ["python", "rust"])
+@pytest.mark.parametrize("language", ["python", "rust", "go"])
 def test_language_projects_without_node_manifest(client, agent, project, submit, language):
+    if language == "go" and not shutil.which("go"):
+        pytest.skip("requires Go")
     if language == "rust" and not shutil.which("cargo"):
         pytest.skip("requires Rust")
     (project / "package.json").unlink()
@@ -148,6 +155,16 @@ def test_language_projects_without_node_manifest(client, agent, project, submit,
         (project / "test_demo.py").write_text(
             "import unittest\nfrom pathlib import Path\n"
             "class Demo(unittest.TestCase):\n    def test_demo(self): Path('proof').touch()\n"
+        )
+    elif language == "go":
+        assert invoke(client, agent, "which", program="go")["result"]["available"]
+        manifest = project / "go.mod"
+        manifest.write_text("module example.org/demo\n\ngo 1.20\n")
+        (project / "demo_test.go").write_text(
+            'package demo\nimport ("testing"; "os")\n'
+            "func TestDemo(t *testing.T) {\n"
+            '    if err := os.WriteFile("proof", nil, 0600); err != nil { t.Fatal(err) }\n'
+            "}\n"
         )
     else:
         manifest = project / "Cargo.toml"

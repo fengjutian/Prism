@@ -63,7 +63,7 @@ SCRIPTS = {
 }
 EXEC = {"shell.install", "shell.task.start", *SCRIPTS, *language_tasks.TOOLS}
 WRITES = EXEC | {"shell.port.allocate", "shell.dev.stop", "shell.task.cancel"}
-PROGRAMS = ("node", "npm", "pnpm", "yarn", "bun", "python", "python3", "pip", "uv", "cargo", "git")
+PROGRAMS = ("node", "npm", "pnpm", "yarn", "bun", "python", "python3", "pip", "uv", "cargo", "git", "go")
 LOCKS = {
     "pnpm-lock.yaml": "pnpm",
     "yarn.lock": "yarn",
@@ -96,6 +96,20 @@ def register(db: Session) -> None:
     if current_tenant() != DEFAULT_TENANT:
         return
     sqlite_tools.register(db)
+    which = db.scalar(
+        select(ToolDefinition).where(
+            ToolDefinition.name == "shell.which", ToolDefinition.execution_type == "builtin"
+        )
+    )
+    if which:
+        schema = which.input_schema or {}
+        props = schema.get("properties", {})
+        program = props.get("program", {})
+        if program.get("enum") == list(PROGRAMS[:-1]):
+            which.input_schema = {
+                **schema,
+                "properties": {**props, "program": {**program, "enum": list(PROGRAMS)}},
+            }
     existing = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(TOOLS))))
     for name, description in TOOLS.items():
         if name in existing:
@@ -224,6 +238,7 @@ def detect(grant: str) -> dict:
         "package.json": "node",
         **dict.fromkeys(language_tasks.PYTHON_FILES, "python"),
         "Cargo.toml": "rust",
+        "go.mod": "go",
         "index.html": "static",
     }
     kinds = sorted({kind for path, kind in markers.items() if _regular(root / path)})

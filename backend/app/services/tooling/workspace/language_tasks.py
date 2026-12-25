@@ -1,4 +1,4 @@
-"""Closed command sets for user-approved Python and Rust project checks."""
+"""Closed command sets for user-approved Python, Rust and Go project checks."""
 
 from __future__ import annotations
 
@@ -33,7 +33,19 @@ RUST = {
     "shell.rust.clippy": "cargo clippy --offline",
     "shell.rust.fmt_check": "cargo fmt --all -- --check",
 }
+GO = {
+    "shell.go.build": "go build -mod=readonly ./...",
+    "shell.go.test": "go test -mod=readonly -count=1 ./...",
+    "shell.go.coverage": "go test -mod=readonly -cover ./...",
+    "shell.go.vet": "go vet -mod=readonly ./...",
+    "shell.go.packages": "go list -mod=readonly ./...",
+}
 TOOLS = {
+    "shell.go.build": "本机审批后构建 Go 模块全部包，可能联网下载依赖。",
+    "shell.go.test": "本机审批后运行 Go 测试，禁用测试结果缓存，可能联网下载依赖。",
+    "shell.go.coverage": "本机审批后统计 Go 测试覆盖率，可能联网下载依赖。",
+    "shell.go.vet": "本机审批后运行 Go 静态检查，可能联网下载依赖。",
+    "shell.go.packages": "本机审批后列出 Go 模块中的包，可能联网下载依赖。",
     "shell.python.packages": "本机审批后列出当前 Python 环境已安装的包名和版本。",
     "shell.python.slow_tests": "本机审批后运行 pytest 并报告最慢的 10 个测试阶段。",
     "shell.rust.duplicates": "本机审批后离线列出 Rust 工作区中存在多个版本的依赖。",
@@ -65,8 +77,17 @@ def _python(root: Path) -> str:
 
 
 def plan(name: str, root: Path, grant: str) -> dict:
-    markers = PYTHON_FILES if name in PYTHON else ("Cargo.toml",)
-    files = (*markers, "Cargo.lock") if name in RUST else markers
+    if name in GO:
+        markers = ("go.mod",)
+        files = (*markers, "go.sum", "go.work", "go.work.sum")
+        command = GO[name]
+    elif name in RUST:
+        markers = ("Cargo.toml",)
+        files = (*markers, "Cargo.lock")
+        command = RUST[name]
+    else:
+        markers = files = PYTHON_FILES
+        command = f"{_python(root)} {PYTHON[name]}"
     digests = {}
     for file in files:
         if (root / file).is_file():
@@ -74,7 +95,6 @@ def plan(name: str, root: Path, grant: str) -> dict:
             digests[file] = hashlib.sha256(data).hexdigest()
     if not any(file in digests for file in markers):
         raise AppError(
-            ErrorCode.TOOL_ARGUMENTS_INVALID, "授权根目录缺少对应的 Python 或 Rust 项目清单。", status_code=422
+            ErrorCode.TOOL_ARGUMENTS_INVALID, "授权根目录缺少对应的 Python、Rust 或 Go 项目清单。", status_code=422
         )
-    command = f"{_python(root)} {PYTHON[name]}" if name in PYTHON else RUST[name]
     return {"command": command, "manifests": digests}

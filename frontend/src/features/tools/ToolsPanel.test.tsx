@@ -191,12 +191,14 @@ describe("工具授权", () => {
   it.each([
     ["Python 开发", "shell.python.test"],
     ["Rust 开发", "shell.rust.test"],
+    ["Go 开发", "shell.go.test"],
     ["SQLite 只读", "database.query"],
     ["Git 只读", "git.branches"],
   ])("%s 仅预选本组开发工具", async (group, tool) => {
     const rows = [
       "shell.python.test",
       "shell.rust.test",
+      "shell.go.test",
       "database.query",
       "git.branches",
       "git.commit",

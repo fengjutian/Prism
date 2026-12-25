@@ -700,6 +700,7 @@ export const english = new Map<string, string>([
   ["Git 只读", "Read-only Git"],
   ["Python 开发", "Python development"],
   ["Rust 开发", "Rust development"],
+  ["Go 开发", "Go development"],
   ["SQLite 只读", "Read-only SQLite"],
   [
     "可查看仓库状态、历史、差异、分支、标签和文件路径。",
