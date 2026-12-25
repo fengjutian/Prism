@@ -9,6 +9,7 @@ import subprocess
 import tarfile
 import zipfile
 from contextlib import closing
+from importlib.util import find_spec
 from types import SimpleNamespace
 
 import pytest
@@ -155,6 +156,40 @@ def test_api_lab_gateway(client, agent, root):
         db.get(Agent, agent["id"]).local_directory_access = "read"
         db.commit()
     assert not run("mock_start", path="examples.json")["allowed"]
+
+
+@pytest.mark.skipif(find_spec("playwright") is None, reason="Requires Playwright")
+def test_site_workflows(client, agent, root, monkeypatch):
+    monkeypatch.setattr(settings, "browser_enabled", True)
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    allow(client, agent, ["site.assets", "site.regression", "site.report", "site.responsive"])
+    (root / "a.html").write_text("<h1>Hello</h1>")
+    (root / "b.html").write_text("<h1 style='margin-left:80px'>Hello</h1>")
+
+    def execute(key, **args):
+        created = client.post(f"/api/v1/workflow-templates/{key}/definitions")
+        assert created.status_code == 201, created.text
+        run = client.post(
+            f"/api/v1/workflow-definitions/{created.json()['id']}/runs",
+            json={"input": {"agent": agent["id"], **args}},
+        )
+        assert run.status_code == 202, run.text
+        detail = client.get(f"/api/v1/workflow-executions/{run.json()['id']}").json()
+        assert detail["status"] == "succeeded", detail
+        return detail["node_outputs"]
+
+    for candidate, passed in [("b.html", False), ("a.html", True)]:
+        nodes = execute("site-regression", reference="a.html", candidate=candidate, max_ratio=0.01, max_shift=4)
+        assert nodes["visual_check"]["result"]["passed"] is passed
+        if not passed:
+            with SessionLocal() as db:
+                report = ArtifactStore(db).resolve_input(nodes["evidence"]["result"]["artifact_id"])
+                assert zipfile.is_zipfile(report)
+        else:
+            assert "accepted" in nodes
+    assert len(execute("site-batch", pages=["a.html", "b.html"])["responsive_pages"]["items"]) == 2
 
 
 def test_quality_gateway(client, agent, root):

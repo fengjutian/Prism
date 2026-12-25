@@ -207,9 +207,7 @@ def test_build_spec_puts_token_in_query():
 def test_build_spec_adds_query_params_from_other_credentials():
     entry = catalog_mod.get_entry("tencent-lexiang")
     assert entry is not None
-    spec = instances_mod.build_spec(
-        _instance("tencent-lexiang", {"token": "ltok", "company_from": "co_1"}), entry
-    )
+    spec = instances_mod.build_spec(_instance("tencent-lexiang", {"token": "ltok", "company_from": "co_1"}), entry)
     assert spec.headers["Authorization"] == "Bearer ltok"
     assert "company_from=co_1" in spec.url
     assert "preset=meta" in spec.url
