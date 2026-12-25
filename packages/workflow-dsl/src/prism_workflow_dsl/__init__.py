@@ -5,7 +5,7 @@
 工作流的价值在于「同一件事跑第二遍还是同一个形状」。所以定义必须是**数据**：
 存得进数据库、比得了 diff、校验得了引用。这里的 `WorkflowSpec` 就是这份数据。
 
-## 六个节点 + 一个图语义
+## 节点类型 + 一个图语义
 
 节点只描述「做什么」：`agent` / `tool` / `branch` / `loop` / `approval` / `noop`。
 **并行不设专门节点**——一个节点出两条边就是并行，一个节点进两条边就是汇聚
@@ -35,8 +35,6 @@ from dataclasses import dataclass, field
 from functools import partial
 from importlib import import_module
 from typing import Any
-
-from app.core.errors import AppError, ErrorCode
 
 _load_yaml = partial(import_module, "yaml")
 
@@ -72,16 +70,16 @@ _PATH_PART = re.compile(r"^([A-Za-z_]\w*)((?:\[[^\]]*\])*)$")
 _BRACKET = re.compile(r"\[([^\]]*)\]")
 
 
-class WorkflowSpecError(AppError):
-    """定义不合法。422 而不是 500：这是调用方的输入问题。"""
+class WorkflowSpecError(Exception):
+    """定义不合法。宿主通常把它映射为 HTTP 422（code=validation_error）。"""
+
+    code = "validation_error"
+    status_code = 422
 
     def __init__(self, message: str, *, details: dict[str, Any] | None = None) -> None:
-        super().__init__(
-            ErrorCode.VALIDATION_ERROR,
-            message,
-            status_code=422,
-            details=details,
-        )
+        super().__init__(message)
+        self.message = message
+        self.details = details
 
 
 @dataclass(frozen=True)
@@ -230,7 +228,7 @@ def parse_text(text: str) -> dict[str, Any]:
     else:
         try:
             yaml = _load_yaml()
-        except ImportError as exc:  # pragma: no cover - requirements 里已固定 PyYAML
+        except ImportError as exc:  # pragma: no cover - YAML 支持是可选依赖
             raise WorkflowSpecError("YAML 写法需要安装 PyYAML") from exc
         try:
             parsed = yaml.safe_load(stripped)
@@ -803,3 +801,27 @@ def to_mermaid(spec: WorkflowSpec) -> str:
         label = f'|"{edge.port}"|' if edge.port else ""
         lines.append(f"    n_{edge.source} -->{label} n_{edge.target}")
     return "\n".join(lines)
+
+
+__all__ = [
+    "DEFAULT_PORT",
+    "FORM_FIELD_TYPES",
+    "HTTP_METHODS",
+    "MAX_FORM_FIELDS",
+    "MAX_HTTP_URL_CHARS",
+    "MAX_LOOP_ITERATIONS",
+    "MAX_NODES",
+    "MAX_SCRIPT_CODE_CHARS",
+    "MAX_SCRIPT_TIMEOUT_SECONDS",
+    "NODE_KINDS",
+    "Edge",
+    "Node",
+    "WorkflowSpec",
+    "WorkflowSpecError",
+    "evaluate",
+    "evaluate_value",
+    "load",
+    "parse_text",
+    "resolve",
+    "to_mermaid",
+]

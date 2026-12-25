@@ -50,7 +50,9 @@ from app.models.workflow import (
     WorkflowOutboxEvent,
 )
 from app.services.operations.leader_lease import leader_lease
-from app.workflows import dsl, nodes
+import prism_workflow_dsl as dsl
+
+from app.workflows import nodes
 from app.workflows import execution as execution_mod
 from app.workflows.execution import (
     KIND_AGENT_RUN,
@@ -166,7 +168,7 @@ def advance(execution_id: str) -> dict[str, Any]:
 
         try:
             picked = _advance_once(session, execution)
-        except AppError as exc:
+        except (AppError, dsl.WorkflowSpecError) as exc:
             session.rollback()
             execution = _load(session, execution_id)
             _fail(execution, exc.code, exc.message)

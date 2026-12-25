@@ -35,7 +35,8 @@ from app.models.workflow import WorkflowExecution
 from app.services.agents.agent_runtime import AgentRuntime
 from app.services.execution.executor_client import ExecutorClient
 from app.services.tooling.core.gateway import ToolGateway
-from app.workflows import dsl
+import prism_workflow_dsl as dsl
+
 from app.workflows.http_node import HttpPolicyError, fetch_http
 
 logger = logging.getLogger(__name__)

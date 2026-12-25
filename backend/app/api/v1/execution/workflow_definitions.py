@@ -24,7 +24,8 @@ from app.schemas.workflow import (
     WorkflowSpecValidateRequest,
 )
 from app.services.audit.service import AuditService
-from app.workflows import dsl
+import prism_workflow_dsl as dsl
+
 from app.workflows.templates import TEMPLATES
 
 _PAGE_SIZE = 50

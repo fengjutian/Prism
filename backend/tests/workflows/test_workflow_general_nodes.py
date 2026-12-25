@@ -9,9 +9,11 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
+import prism_workflow_dsl as dsl
+from prism_workflow_dsl import WorkflowSpecError, load
+
 from app.core.config import settings
-from app.workflows import dsl, graph, http_node
-from app.workflows.dsl import WorkflowSpecError, load
+from app.workflows import graph, http_node
 from app.workflows.http_node import HttpPolicyError, fetch_http
 
 

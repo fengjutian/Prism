@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.workflows import dsl
+import prism_workflow_dsl as dsl
 
 
 def test_functions_and_methods():

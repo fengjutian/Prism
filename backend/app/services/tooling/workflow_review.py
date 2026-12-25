@@ -7,7 +7,7 @@ from graphlib import TopologicalSorter
 
 from app.services.tooling.developer_catalog import WINDOWS
 from app.services.tooling.workspace.local_directory import read_local_bytes
-from app.workflows import dsl
+import prism_workflow_dsl as dsl
 
 
 def _read(path, grant):

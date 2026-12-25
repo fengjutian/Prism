@@ -23,6 +23,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from prism_workflow_dsl import WorkflowSpecError
+
 from app.core.errors import AppError, ErrorCode
 from app.core.i18n import translate
 from app.core.request_context import request_id_var
@@ -80,6 +82,14 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     return error_response(exc.status_code, exc.code, exc.message, exc.details, exc.headers)
 
 
+async def workflow_spec_error_handler(request: Request, exc: WorkflowSpecError) -> JSONResponse:
+    logger.info(
+        "request failed with WorkflowSpecError",
+        extra={"fields": {"path": request.url.path, "status": exc.status_code, "code": exc.code}},
+    )
+    return error_response(exc.status_code, exc.code, exc.message, exc.details)
+
+
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     code = _STATUS_TO_CODE.get(exc.status_code, "http_error")
     message = exc.detail if isinstance(exc.detail, str) else "请求失败"
@@ -106,6 +116,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, app_error_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(WorkflowSpecError, workflow_spec_error_handler)  # type: ignore[arg-type]
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, validation_exception_handler)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, unhandled_exception_handler)

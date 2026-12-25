@@ -13,13 +13,14 @@ import pytest
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, WorkflowExecution, WorkflowNodeResult, WorkflowOutboxEvent
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelReply, StreamDone, ToolCall
 from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
-from app.workflows import dsl, graph, nodes
+
+import prism_workflow_dsl as dsl
+from app.workflows import graph, nodes
 
 
 def test_join_any_and_failure_policy_round_trip():
@@ -1033,5 +1034,5 @@ def test_unknown_workflow_backend_does_not_leave_orphan_executions(client, monke
 def test_graph_module_rejects_unknown_kind_directly():
     """执行入口自己也要挡住坏定义：不能假设「一定是从接口进来的」。"""
     workflow = type("W", (), {"spec": {"nodes": [{"id": "a", "kind": "x"}]}, "version": 1, "id": "w"})
-    with pytest.raises(AppError):
+    with pytest.raises(dsl.WorkflowSpecError):
         graph.start(object(), workflow())

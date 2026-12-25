@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from app.workflows import dsl
+import prism_workflow_dsl as dsl
 
 REPO = Path(__file__).resolve().parents[3]
 CANVAS_SPEC_PATH = REPO / "frontend" / "canvas-spec.fixture.json"
