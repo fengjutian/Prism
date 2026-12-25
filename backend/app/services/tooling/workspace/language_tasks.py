@@ -1,4 +1,4 @@
-"""Closed command sets for user-approved Python, Rust and Go project checks."""
+"""Closed command sets for user-approved language project checks."""
 
 from __future__ import annotations
 
@@ -50,7 +50,31 @@ GO = {
     "shell.go.vet": "go vet -mod=readonly ./...",
     "shell.go.packages": "go list -mod=readonly ./...",
 }
+MAVEN = {
+    "shell.maven.validate": "-B -ntp validate",
+    "shell.maven.compile": "-B -ntp compile",
+    "shell.maven.test": "-B -ntp test",
+    "shell.maven.package": "-B -ntp package",
+    "shell.maven.verify": "-B -ntp verify",
+}
+GRADLE = {
+    "shell.gradle.classes": "--no-daemon --console=plain classes",
+    "shell.gradle.test": "--no-daemon --console=plain test",
+    "shell.gradle.build": "--no-daemon --console=plain build",
+    "shell.gradle.tasks": "--no-daemon --console=plain tasks",
+    "shell.gradle.dependencies": "--no-daemon --console=plain dependencies",
+}
 TOOLS = {
+    "shell.maven.validate": "本机审批后使用 Maven 校验项目配置，可能执行项目脚本并联网。",
+    "shell.maven.compile": "本机审批后使用 Maven 编译主源码，可能执行项目脚本并联网。",
+    "shell.maven.test": "本机审批后使用 Maven 运行单元测试，可能执行项目脚本并联网。",
+    "shell.maven.package": "本机审批后使用 Maven 打包项目，可能执行项目脚本并联网。",
+    "shell.maven.verify": "本机审批后使用 Maven 运行验证阶段，可能执行项目脚本并联网。",
+    "shell.gradle.classes": "本机审批后使用 Gradle 编译主类及资源，可能执行项目脚本并联网。",
+    "shell.gradle.test": "本机审批后使用 Gradle 运行测试，可能执行项目脚本并联网。",
+    "shell.gradle.build": "本机审批后使用 Gradle 构建并检查项目，可能执行项目脚本并联网。",
+    "shell.gradle.tasks": "本机审批后使用 Gradle 列出可用任务，可能执行项目脚本并联网。",
+    "shell.gradle.dependencies": "本机审批后使用 Gradle 查看依赖树，可能执行项目脚本并联网。",
     "shell.python.coverage": "本机审批后运行 pytest 并显示覆盖率和未覆盖行，需要 pytest-cov。",
     "shell.python.last_failed": "本机审批后仅重跑 pytest 缓存中失败的测试，无记录时不运行。",
     "shell.python.lint_stats": "本机审批后按规则统计 Ruff 代码问题。",
@@ -97,7 +121,39 @@ def _python(root: Path) -> str:
 
 
 def plan(name: str, root: Path, grant: str) -> dict:
-    if name in GO:
+    if name in MAVEN or name in GRADLE:
+        if name in MAVEN:
+            markers = ("pom.xml",)
+            wrapper = "mvnw.cmd" if os.name == "nt" else "mvnw"
+            files = (
+                *markers,
+                wrapper,
+                ".mvn/wrapper/maven-wrapper.properties",
+                ".mvn/wrapper/maven-wrapper.jar",
+                ".mvn/maven.config",
+                ".mvn/jvm.config",
+                ".mvn/extensions.xml",
+            )
+            program, options = "mvn", MAVEN[name]
+        else:
+            markers = ("build.gradle", "build.gradle.kts")
+            wrapper = "gradlew.bat" if os.name == "nt" else "gradlew"
+            files = (
+                *markers,
+                wrapper,
+                "settings.gradle",
+                "settings.gradle.kts",
+                "gradle.properties",
+                "gradle/wrapper/gradle-wrapper.properties",
+                "gradle/wrapper/gradle-wrapper.jar",
+                "gradle/libs.versions.toml",
+                "gradle.lockfile",
+            )
+            program, options = "gradle", GRADLE[name]
+        if (root / wrapper).is_file():
+            program = f".{os.sep}{wrapper}"
+        command = f"{program} {options}"
+    elif name in GO:
         markers = ("go.mod",)
         files = (*markers, "go.sum", "go.work", "go.work.sum")
         command = GO[name]
@@ -115,6 +171,6 @@ def plan(name: str, root: Path, grant: str) -> dict:
             digests[file] = hashlib.sha256(data).hexdigest()
     if not any(file in digests for file in markers):
         raise AppError(
-            ErrorCode.TOOL_ARGUMENTS_INVALID, "授权根目录缺少对应的 Python、Rust 或 Go 项目清单。", status_code=422
+            ErrorCode.TOOL_ARGUMENTS_INVALID, "授权根目录缺少对应的项目清单或构建文件。", status_code=422
         )
     return {"command": command, "manifests": digests}

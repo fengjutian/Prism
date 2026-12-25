@@ -1,4 +1,21 @@
-# Python、Rust、Go、SQLite 和 Git 工具
+# Java、Python、Rust、Go、SQLite 和 Git 工具
+
+## Java 开发
+
+授权根目录需包含 pom.xml 或 build.gradle、build.gradle.kts。安装兼容的 JDK，优先使用项目自带的 Maven 或 Gradle Wrapper，否则从 PATH 查找 mvn 或 gradle。shell.which 仅检查 PATH。使用本机受控执行，逐项授权并审批。即使列出任务也可能执行构建脚本、访问目录外文件、下载依赖或工具链，仅用于可信项目。审批校验根构建文件及常用 Wrapper 文件，不覆盖所有子模块与插件。
+
+| 工具 | 默认命令 | 功能 |
+| --- | --- | --- |
+| shell.maven.validate | `mvn -B -ntp validate` | Maven 校验项目配置 |
+| shell.maven.compile | `mvn -B -ntp compile` | Maven 编译主源码 |
+| shell.maven.test | `mvn -B -ntp test` | Maven 运行单元测试 |
+| shell.maven.package | `mvn -B -ntp package` | Maven 打包项目 |
+| shell.maven.verify | `mvn -B -ntp verify` | Maven 运行验证阶段 |
+| shell.gradle.classes | `gradle --no-daemon --console=plain classes` | Gradle 编译主类及资源 |
+| shell.gradle.test | `gradle --no-daemon --console=plain test` | Gradle 运行测试 |
+| shell.gradle.build | `gradle --no-daemon --console=plain build` | Gradle 构建并检查项目 |
+| shell.gradle.tasks | `gradle --no-daemon --console=plain tasks` | Gradle 列出可用任务 |
+| shell.gradle.dependencies | `gradle --no-daemon --console=plain dependencies` | Gradle 查看依赖树 |
 
 Go 开发工具包要求授权根目录有 go.mod，审批绑定该目录的 go.mod、go.sum、go.work 和 go.work.sum。命令使用 -mod=readonly，可能下载依赖或工具链、写入缓存及 go.sum。测试会执行项目代码。仅支持模块根目录，工作区中的其他模块不保证包含在 ./... 中。
 

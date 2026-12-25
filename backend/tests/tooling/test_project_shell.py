@@ -110,12 +110,22 @@ def approve(client, request):
 
 def test_detection_and_policy(client, agent, project):
     tools = invoke(client, agent, "capabilities")["result"]["tools"]
-    assert len(tools) == 59 and not tools["shell.build"]["allowed"]
+    assert len(tools) == 69 and not tools["shell.build"]["allowed"]
     for name in (
         "shell.python.deps_check",
         "shell.python.fmt_check",
         "shell.python.collect",
         "shell.go.build",
+        "shell.maven.validate",
+        "shell.maven.compile",
+        "shell.maven.test",
+        "shell.maven.package",
+        "shell.maven.verify",
+        "shell.gradle.classes",
+        "shell.gradle.test",
+        "shell.gradle.build",
+        "shell.gradle.tasks",
+        "shell.gradle.dependencies",
         "shell.python.coverage",
         "shell.python.last_failed",
         "shell.python.lint_stats",
@@ -149,6 +159,30 @@ def test_detection_and_policy(client, agent, project):
     assert not invoke(client, agent, "build")["allowed"]
     (project / "package.json").write_text("{")
     assert invoke(client, agent, "scripts")["status"] != "succeeded"
+
+
+@pytest.mark.parametrize(
+    "kind,manifest,script",
+    [
+        ("maven", "pom.xml", "mvnw.cmd" if os.name == "nt" else "mvnw"),
+        ("gradle", "build.gradle.kts", "gradlew.bat" if os.name == "nt" else "gradlew"),
+    ],
+)
+def test_java_wrapper_approval(client, agent, project, submit, kind, manifest, script):
+    enable(client, agent)
+    (project / "package.json").unlink()
+    (project / manifest).write_text("fixture")
+    assert kind in invoke(client, agent, "project.detect")["result"]["projects"]
+    assert invoke(client, agent, "which", program="java")["result"]["program"] == "java"
+    wrapper = project / script
+    wrapper.write_text("@echo ran>proof\n" if os.name == "nt" else "#!/bin/sh\necho ran > proof\n")
+    wrapper.chmod(0o755)
+    request = submit(kind + ".test")
+    wrapper.write_text(wrapper.read_text() + "\n")
+    approve(client, request)
+    assert not (project / "proof").exists()
+    approve(client, submit(kind + ".test"))
+    assert (project / "proof").exists()
 
 
 @pytest.mark.parametrize("language", ["python", "rust", "go"])

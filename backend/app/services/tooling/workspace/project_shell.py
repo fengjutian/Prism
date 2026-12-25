@@ -63,7 +63,8 @@ SCRIPTS = {
 }
 EXEC = {"shell.install", "shell.task.start", *SCRIPTS, *language_tasks.TOOLS}
 WRITES = EXEC | {"shell.port.allocate", "shell.dev.stop", "shell.task.cancel"}
-PROGRAMS = ("node", "npm", "pnpm", "yarn", "bun", "python", "python3", "pip", "uv", "cargo", "git", "go")
+_ORIGINAL_PROGRAMS = ("node", "npm", "pnpm", "yarn", "bun", "python", "python3", "pip", "uv", "cargo", "git")
+PROGRAMS = (*_ORIGINAL_PROGRAMS, "go", "java", "javac", "mvn", "gradle")
 LOCKS = {
     "pnpm-lock.yaml": "pnpm",
     "yarn.lock": "yarn",
@@ -105,7 +106,7 @@ def register(db: Session) -> None:
         schema = which.input_schema or {}
         props = schema.get("properties", {})
         program = props.get("program", {})
-        if program.get("enum") == list(PROGRAMS[:-1]):
+        if program.get("enum") in (list(_ORIGINAL_PROGRAMS), [*_ORIGINAL_PROGRAMS, "go"]):
             which.input_schema = {
                 **schema,
                 "properties": {**props, "program": {**program, "enum": list(PROGRAMS)}},
@@ -239,6 +240,9 @@ def detect(grant: str) -> dict:
         **dict.fromkeys(language_tasks.PYTHON_FILES, "python"),
         "Cargo.toml": "rust",
         "go.mod": "go",
+        "pom.xml": "maven",
+        "build.gradle": "gradle",
+        "build.gradle.kts": "gradle",
         "index.html": "static",
     }
     kinds = sorted({kind for path, kind in markers.items() if _regular(root / path)})
