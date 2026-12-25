@@ -998,6 +998,9 @@ export interface KnowledgeSearchHit {
   seq: number;
   score: number;
   text: string;
+  matched_text?: string;
+  parent_seq?: number | null;
+  parent_reason?: string;
 
   citation?: string;
 }
@@ -1006,6 +1009,7 @@ export interface KnowledgePassage {
   seq: number;
   text: string;
   page_number?: number | null;
+  parent_seq?: number | null;
 }
 
 export interface KnowledgeChunk extends KnowledgePassage {

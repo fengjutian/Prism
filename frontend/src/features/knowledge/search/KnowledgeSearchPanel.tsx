@@ -175,6 +175,12 @@ export function KnowledgeSearchPanel({
                   </Button>
                 </Inline>
                 <pre className="payload">{hit.text}</pre>
+                {hit.matched_text && hit.matched_text !== hit.text && (
+                  <Disclosure>
+                    <DisclosureSummary>{t("命中子段")}</DisclosureSummary>
+                    <pre className="payload">{hit.matched_text}</pre>
+                  </Disclosure>
+                )}
                 {passage?.hit === hit && (
                   <section aria-label={t("文档上下文")}>
                     {passage.items.map((item) => (

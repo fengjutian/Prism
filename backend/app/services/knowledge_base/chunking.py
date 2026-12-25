@@ -183,7 +183,8 @@ def _structural_blocks(text: str):
                         continue
                     break
                 indent = len(following) - len(following.lstrip())
-                if indent > base_indent or (indent > 0 and not _heading(following) and not _LIST_ITEM.match(following)):
+                continuation = indent > 0 and not _heading(following) and not _LIST_ITEM.match(following)
+                if indent > base_indent or continuation:
                     block.append(following)
                     index += 1
                     continue

@@ -1,4 +1,5 @@
 export const english = new Map<string, string>([
+  ["命中子段", "Matched passage"],
   ["通过 {0} / {1}", "Passed {0} / {1}"],
   ["外部操作核验", "External action review"],
   ["查看待核验调用", "View calls for review"],
