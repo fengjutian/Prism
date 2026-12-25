@@ -3,6 +3,7 @@ from app.models.entities import PolicyRule
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling import quality_catalog
 from app.services.tooling.core import search
+from app.services.tooling.office import advanced_catalog, pro_catalog
 from app.services.tooling.workspace import project_shell
 
 
@@ -27,6 +28,26 @@ def test_center_metadata(client, agent, monkeypatch):
         assert rows[name]["access_kit_size"] == sum(row["access_kit"] == kit for row in items)
         assert rows[name]["read_only"] == read_only
         assert description in search._INTENTS[name]
+    groups = {
+        "file": "workspace",
+        "diagram": "drawing",
+        "visio": "drawing",
+        "mail": "communication",
+        "calendar": "communication",
+        "audio": "media",
+        "image": "media",
+        "video": "media",
+    }
+    for catalog, tier in [(pro_catalog, "Pro"), (advanced_catalog, "Plus")]:
+        for name, (description, _, read_only) in catalog.TOOLS.items():
+            prefix = name.split(".")[0]
+            kit = prefix + tier
+            assert rows[name]["category"] == groups.get(prefix, "office")
+            assert rows[name]["access_kit"] == kit
+            assert rows[name]["access_kit_size"] == sum(row["access_kit"] == kit for row in items)
+            assert rows[name]["read_only"] == read_only
+            assert search._INTENTS[name] == (description, name.replace(".", " ").replace("_", " "))
+
     assert rows["video.info"]["access_kit"] is None
     assert rows["video.info"]["read_only"]
     assert rows["video.info"]["category"] == "media"

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import yaml
 
@@ -55,7 +55,7 @@ GENERIC_SECTIONS = {
 HOOK_EVENTS = v2.HOOK_EVENTS
 
 
-def _fail(message: str) -> None:
+def _fail(message: str) -> NoReturn:
     raise AppError(ErrorCode.VALIDATION_ERROR, message)
 
 
@@ -419,7 +419,12 @@ def _parse_hooks(items: Any, directory: Path) -> tuple[HookComponent, ...]:
     return tuple(hooks)
 
 
-def _parse_generic_section(items: Any, directory: Path, section: str, component_type: str) -> tuple[GenericComponent, ...]:
+def _parse_generic_section(
+    items: Any,
+    directory: Path,
+    section: str,
+    component_type: str,
+) -> tuple[GenericComponent, ...]:
     if items is None:
         return ()
     if not isinstance(items, list):

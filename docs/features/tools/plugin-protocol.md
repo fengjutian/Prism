@@ -3,6 +3,9 @@
 > 对标对象：Octop `infra/agents/plugins`（33 文件）+ `bundled/`（26 个内置插件）
 > 状态：**已实现**（协议 v2 + 三种 kind + 市场与版本升级 + 每 Agent 配置
 > + 插件自带前端 + 钩子运行时；内置供给 23 个）
+>
+> **v3 正在设计**：以 Dify 插件为蓝本的多组件包、长驻运行时与 SDK，见
+> [plugin-platform-v3.md](plugin-platform-v3.md)。本文档继续描述 v2，v3 实施期间两条路径共存。
 
 ## 1. 问题
 

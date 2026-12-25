@@ -72,6 +72,7 @@
 | L2 网关服务凭据安全评审 | ✅ 第一轮完成：方法/路径绑定、body 上限、no-store、轮换双 key；残留网络策略/mTLS | [im-gateway-security-review.md](integrations/im-gateway-security-review.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](models/local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（清单 v2 / 三种 kind / 市场与版本升级 / 每 Agent 配置 / 插件自带前端 / 钩子运行时 / 内置供给 23 个 / Octop `octop_ui` 包络兼容） | [plugin-protocol.md](tools/plugin-protocol.md) | 本次改动 |
+| 插件平台 v3（Dify 蓝本） | 🚧 设计中；P1 清单与包已完成（`manifest.yaml` / 多组件 / v2 适配 / 组件描述文件） | [plugin-platform-v3.md](tools/plugin-platform-v3.md) | 本次改动 |
 | 钩子插件（kind=hook） | ✅ 已实现（`before_tool` / `after_tool`，租户级启用，失败放行） | [plugin-hooks.md](tools/plugin-hooks.md) | 本次改动 |
 | 插件扩充第二批（`http_request` / `pii_redact` / `chart_card` / `csv_sql` / `text_diff` / `cron_describe` / `webhook_send` / `ip_calc` / `url_toolkit` / `path_guard`） | ✅ 已实现 | [plugin-expansion-plan.md](tools/plugin-expansion-plan.md) | 本次改动 |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](tools/local-skill-import.md) | `face629` |

@@ -269,195 +269,6 @@ const staticKitTools = {
     "api.json_diff",
     "api.infer",
   ],
-  filePro: [
-    "file.snapshot",
-    "file.restore",
-    "file.incremental",
-    "file.sync_plan",
-    "file.tree",
-    "file.manifest",
-    "file.replace_batch",
-    "file.find_large",
-    "file.find_empty",
-    "file.sequence",
-    "file.flatten",
-    "file.concat_text",
-  ],
-  pdfPro: [
-    "pdf.bookmarks",
-    "pdf.set_bookmarks",
-    "pdf.annotations",
-    "pdf.annotate",
-    "pdf.fields",
-    "pdf.fill",
-    "pdf.redact",
-    "pdf.highlight",
-    "pdf.split",
-    "pdf.searchable",
-  ],
-  wordPro: [
-    "word.toc",
-    "word.style",
-    "word.page_break",
-    "word.comment",
-    "word.comments",
-    "word.mail_merge",
-    "word.margins",
-    "word.landscape",
-    "word.page_numbers",
-    "word.links",
-    "word.table_csv",
-    "word.statistics",
-  ],
-  excelPro: [
-    "excel.pivot",
-    "excel.groupby",
-    "excel.join",
-    "excel.lookup",
-    "excel.deduplicate",
-    "excel.conditional_format",
-    "excel.split",
-    "excel.compare",
-    "excel.clean",
-    "excel.dashboard",
-    "excel.protect",
-    "excel.transpose",
-    "excel.profile",
-    "excel.sort",
-    "excel.hide",
-    "excel.print",
-  ],
-  pptPro: [
-    "ppt.masters",
-    "ppt.palette",
-    "ppt.align",
-    "ppt.chart",
-    "ppt.merge",
-    "ppt.duplicate",
-    "ppt.delete",
-    "ppt.reorder",
-    "ppt.background",
-    "ppt.numbers",
-    "ppt.textbox",
-    "ppt.notes_export",
-  ],
-  visioPro: [
-    "visio.create",
-    "visio.read",
-    "visio.add_shape",
-    "visio.connect",
-    "visio.layout",
-    "visio.export",
-  ],
-  diagramPro: [
-    "diagram.uml",
-    "diagram.er",
-    "diagram.swimlane",
-    "diagram.organization",
-    "diagram.gantt",
-    "diagram.network",
-    "diagram.architecture",
-    "diagram.mermaid",
-  ],
-  convertPro: [
-    "convert.markdown_html",
-    "convert.html_text",
-    "convert.html_word",
-    "convert.word_html",
-    "convert.text_epub",
-    "convert.epub_text",
-    "convert.text_odt",
-    "convert.odt_text",
-    "convert.text_rtf",
-    "convert.excel_html",
-    "convert.csv_excel",
-    "convert.ppt_html",
-  ],
-  ocrPro: [
-    "ocr.layout",
-    "ocr.invoice",
-    "ocr.contact",
-    "ocr.table",
-    "ocr.batch",
-    "ocr.json",
-    "ocr.low_confidence",
-    "ocr.search",
-    "ocr.overlay",
-    "ocr.markdown",
-  ],
-  imagePro: [
-    "image.remove_background",
-    "image.trim",
-    "image.pad",
-    "image.exif",
-    "image.strip",
-    "image.batch_resize",
-    "image.grayscale",
-    "image.blur",
-    "image.sharpen",
-    "image.pixelate",
-    "image.palette",
-    "image.difference",
-    "image.icon",
-    "image.print_sheet",
-  ],
-  filePlus: [
-    "file.inventory",
-    "file.rename_batch",
-    "file.classify",
-    "file.split",
-    "file.merge",
-    "file.transcode",
-    "file.text_diff",
-  ],
-  pdfPlus: [
-    "pdf.render",
-    "pdf.ocr",
-    "pdf.tables",
-    "pdf.watermark",
-    "pdf.number",
-    "pdf.compress",
-    "pdf.delete_pages",
-  ],
-  wordPlus: ["word.template", "word.headings", "word.header_footer", "word.picture", "word.compare"],
-  excelPlus: [
-    "excel.freeze",
-    "excel.filter",
-    "excel.style",
-    "excel.chart",
-    "excel.validation",
-    "excel.formulas",
-    "excel.stack",
-  ],
-  pptPlus: ["ppt.set_notes", "ppt.picture", "ppt.table", "ppt.template", "ppt.outline"],
-  convertPlus: [
-    "convert.office_pdf",
-    "convert.word_markdown",
-    "convert.markdown_word",
-    "convert.ppt_markdown",
-    "convert.pdf_text",
-  ],
-  imagePlus: [
-    "image.watermark",
-    "image.contact_sheet",
-    "image.compress",
-    "image.enhance",
-    "image.flip",
-    "image.ocr",
-  ],
-  videoPlus: ["video.concat", "video.speed", "video.transcode", "video.audio", "video.crop", "video.rotate"],
-  audioPlus: [
-    "audio.info",
-    "audio.convert",
-    "audio.trim",
-    "audio.concat",
-    "audio.volume",
-    "audio.normalize",
-    "audio.denoise",
-  ],
-  diagramPlus: ["diagram.flow", "diagram.sequence", "diagram.mindmap", "diagram.drawio"],
-  mailPlus: ["mail.read", "mail.attachments", "mail.export_attachments", "mail.draft"],
-  calendarPlus: ["calendar.read", "calendar.create", "calendar.conflicts", "calendar.merge"],
   tables: [
     "data.inspect",
     "data.convert",
@@ -727,12 +538,7 @@ export function ToolAccessPanel({
     extensions: t("外部扩展"),
     other: t("通用与其他"),
   };
-  const kitTools = {
-    ...staticKitTools,
-    websiteReview: tools.filter((row) => row.access_kit === "websiteReview").map((row) => row.name),
-    workflowReview: tools.filter((row) => row.access_kit === "workflowReview").map((row) => row.name),
-  };
-  const [kit, setKit] = useState<keyof typeof kitTools>();
+  const [kit, setKit] = useState<keyof typeof kits>();
   const fileWarning = t("读取授权目录内的文件，编辑结果保存为新产物，不覆盖原文件。");
   const executionWarning = t("项目脚本可访问目录外文件和网络，每次执行仍需审批。");
   const kits = {
@@ -797,8 +603,13 @@ export function ToolAccessPanel({
   const [selected, check] = useState<string[]>([]);
   const [issues, report] = useState<string[]>([]);
   const keyword = query.trim().toLowerCase();
+  const inKit = (row: AgentTool, key: keyof typeof kits) =>
+    row.execution_type === "builtin" &&
+    (Object.hasOwn(staticKitTools, key)
+      ? staticKitTools[key as keyof typeof staticKitTools].includes(row.name)
+      : row.access_kit === key);
   const catalog = kit
-    ? tools.filter((row) => row.execution_type === "builtin" && kitTools[kit].includes(row.name))
+    ? tools.filter((row) => inKit(row, kit))
     : tools.filter((row) => category === "all" || categoryOf(row) === category);
   const groups = Array.from(new Set(catalog.map(group))).sort();
   const missing = (row: AgentTool) => !!row.missing_dependencies?.length;
@@ -974,9 +785,7 @@ export function ToolAccessPanel({
         })}
         <b>{t("工具包")}</b>
         {(Object.keys(kits) as (keyof typeof kits)[]).map((key) => {
-          const count = tools.filter(
-            (row) => row.execution_type === "builtin" && kitTools[key].includes(row.name),
-          ).length;
+          const count = tools.filter((row) => inKit(row, key)).length;
           if (!count && kit !== key) return null;
           return (
             <Button
@@ -1115,8 +924,9 @@ export function ToolAccessPanel({
               (counts.blocked ?? 0) + (counts.off ?? 0),
               Math.max(
                 0,
-                (catalog.find((row) => row.access_kit === kit)?.access_kit_size ?? kitTools[kit].length) -
-                  catalog.length,
+                (staticKitTools[kit as keyof typeof staticKitTools]?.length ??
+                  catalog[0]?.access_kit_size ??
+                  catalog.length) - catalog.length,
               ),
             )}
           </div>

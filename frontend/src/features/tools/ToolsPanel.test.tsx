@@ -270,6 +270,32 @@ describe("工具授权", () => {
     ["SQLite 只读", "database.query"],
     ["Git 只读", "git.branches"],
   ])("%s 仅预选本组开发工具", async (group, tool) => {
+    const accessKits: Record<string, string> = {
+      "site.snapshot": "websiteReview",
+      "workflow.validate": "workflowReview",
+      "file.snapshot": "filePro",
+      "pdf.bookmarks": "pdfPro",
+      "word.toc": "wordPro",
+      "excel.pivot": "excelPro",
+      "ppt.masters": "pptPro",
+      "visio.create": "visioPro",
+      "diagram.uml": "diagramPro",
+      "convert.markdown_html": "convertPro",
+      "ocr.layout": "ocrPro",
+      "image.remove_background": "imagePro",
+      "file.inventory": "filePlus",
+      "pdf.render": "pdfPlus",
+      "word.template": "wordPlus",
+      "excel.freeze": "excelPlus",
+      "ppt.set_notes": "pptPlus",
+      "convert.office_pdf": "convertPlus",
+      "image.watermark": "imagePlus",
+      "video.concat": "videoPlus",
+      "audio.info": "audioPlus",
+      "diagram.flow": "diagramPlus",
+      "mail.read": "mailPlus",
+      "calendar.read": "calendarPlus",
+    };
     const rows = [
       "shell.python.test",
       "shell.rust.test",
@@ -328,8 +354,7 @@ describe("工具授权", () => {
       "shell.exec",
     ].map((name) => ({
       name,
-      access_kit:
-        name === "site.snapshot" ? "websiteReview" : name === "workflow.validate" ? "workflowReview" : null,
+      access_kit: accessKits[name] ?? null,
       description: "test",
       execution_type: "builtin",
       reason: "policy",

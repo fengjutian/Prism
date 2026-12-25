@@ -7,13 +7,11 @@ from app.services.tooling import metadata
 
 _PREFIXES = {
     "archives": ("workspace.export_zip", "archive7z.", "zip_aes.", "zip.", "tar.", "gzip.", "rar."),
-    "media": ("image.", "audio.", "video.", "media.", "voice."),
+    "media": ("media.", "voice."),
     "data": ("data.", "database.", "csv.", "json.", "base64_", "chart_"),
-    "office": ("office.", "pdf.", "excel.", "word.", "ppt.", "convert.", "ocr."),
-    "drawing": ("diagram.", "visio."),
-    "communication": ("mail.", "calendar."),
+    "office": ("office.",),
     "browser": ("browser.",),
-    "workspace": ("workspace.", "local_directory.", "file."),
+    "workspace": ("workspace.", "local_directory."),
     "artifacts": ("artifact.", "send_file_to_user"),
     "git": ("git.",),
     "knowledge": ("knowledge_", "memory_", "knowledge.", "memory.", "kb."),
@@ -25,8 +23,8 @@ _PREFIXES = {
 }
 
 
-for namespace, family in metadata.FAMILIES.items():
-    _PREFIXES[family.category] = (*_PREFIXES.get(family.category, ()), namespace + ".")
+for namespace, category in metadata.CATEGORIES.items():
+    _PREFIXES[category] = (*_PREFIXES.get(category, ()), namespace + ".")
 
 
 def tool_classification():

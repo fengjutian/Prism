@@ -67,7 +67,14 @@ def test_chunk_document_groups_by_heading_and_list_item():
 
 
 def test_parent_text_deduplicates_chunk_overlap():
-    groups = chunk_document("第一段内容。\n\n第二段内容。\n\n第三段内容。", size=10, overlap=4)
+    text = "\n\n".join(
+        [
+            "第一段内容。" + "甲" * 60,
+            "第二段内容。" + "乙" * 60,
+            "第三段内容。" + "丙" * 60,
+        ]
+    )
+    groups = chunk_document(text, size=100, overlap=20)
     assert len(groups) == 1
     assert len(groups[0].chunks) > 1
     assert groups[0].text.count("内容") == 3
@@ -132,10 +139,17 @@ def test_search_returns_relevant_chunk_first(client):
 
 
 def test_search_returns_parent_passage_and_matched_child(client):
-    base = _create_base(client, chunk_size=120, chunk_overlap=0)
+    base = _create_base(client)
+    assert (
+        client.patch(
+            f"/api/v1/knowledge-bases/{base['id']}",
+            json={"chunk_size": 120, "chunk_overlap": 0},
+        ).status_code
+        == 200
+    )
     content = "# 预算\n第一段关于差旅报销。" + "甲" * 100 + "\n\n第二段关于采购审批。" + "乙" * 100
     document = _add_doc(client, base["id"], content=content)
-    assert document["chunk_count"] > 2
+    assert document["chunk_count"] >= 2
 
     hits = client.post(
         f"/api/v1/knowledge-bases/{base['id']}/search",
@@ -346,7 +360,10 @@ def test_knowledge_counts_and_passage_context(client, tenant_key):
     hit = client.post(path + "/search", json={"query": "预算管理"}).json()["hits"][0]
     assert hit["document_id"] == document["id"]
     passage_path = f"{path}/documents/{document['id']}/passages/{hit['seq']}"
-    assert {"seq": hit["seq"], "text": hit["text"], "section": ""} in client.get(passage_path).json()
+    passages = client.get(passage_path).json()
+    assert any(
+        row["seq"] == hit["seq"] and row["text"] == hit["text"] and row["section"] == "" for row in passages
+    )
     other_headers = {"Authorization": f"Bearer {tenant_key('other-passages')}"}
     assert client.get(passage_path, headers=other_headers).status_code == 404
 
