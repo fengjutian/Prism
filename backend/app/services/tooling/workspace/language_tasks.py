@@ -121,6 +121,9 @@ def _python(root: Path) -> str:
 
 
 def plan(name: str, root: Path, grant: str) -> dict:
+    # 各分支的清单长度不同（maven/gradle/go/rust/python），统一按变长元组标注
+    markers: tuple[str, ...]
+    files: tuple[str, ...]
     if name in MAVEN or name in GRADLE:
         if name in MAVEN:
             markers = ("pom.xml",)

@@ -3,6 +3,7 @@ import json
 import tempfile
 import threading
 from pathlib import Path
+from types import ModuleType
 
 from PIL import Image, ImageEnhance, ImageOps
 
@@ -12,7 +13,9 @@ from app.services.tooling.office import local_visual
 try:
     import pymupdf
 except ImportError:
-    pymupdf = None
+    # 缺依赖时放一个空模块占位：调用方照样在这里抛 AttributeError，
+    # 但模块名对 mypy 始终是 ModuleType，调用点不用再写 Optional 判空。
+    pymupdf = ModuleType("pymupdf")
 
 _pdf_lock = threading.Lock()
 

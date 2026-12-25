@@ -152,12 +152,12 @@ def _inspect(conn: sqlite3.Connection, name: str, args: dict) -> dict:
         return {"plan": [row[3] for row in conn.execute("EXPLAIN QUERY PLAN " + sql, values)]}
     if name != "database.query":
         raise _invalid()
-    rows: list[list[Any]] = []
+    result_rows: list[list[Any]] = []
     for row in conn.execute(sql, values):
-        if len(rows) == limit:
-            return {"columns": columns, "rows": rows, "truncated": True}
-        rows.append([_value(v) for v in row])
-    return {"columns": columns, "rows": rows, "truncated": False}
+        if len(result_rows) == limit:
+            return {"columns": columns, "rows": result_rows, "truncated": True}
+        result_rows.append([_value(v) for v in row])
+    return {"columns": columns, "rows": result_rows, "truncated": False}
 
 
 def inspect(name: str, args: dict, grant: str) -> dict:
