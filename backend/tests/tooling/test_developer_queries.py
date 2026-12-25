@@ -1,3 +1,4 @@
+import base64
 import gzip
 import io
 import os
@@ -12,16 +13,18 @@ from types import SimpleNamespace
 import pytest
 from openpyxl import load_workbook
 from PIL import Image
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
-from app.models.entities import Agent
+from app.models.entities import Agent, ToolInvocation
 from app.services.agents.run_tools import available_tool_specs
 from app.services.artifacts.service import ArtifactStore
 from app.services.git import inspect_refs
+from app.services.governance import secrets
 from app.services.tooling.builtin.git import ensure_git_tools, run_git_tool
-from app.services.tooling.office import local_catalog, local_files
+from app.services.tooling.office import local_catalog, local_files, secure_archive
 from app.services.tooling.workspace import managed, project_shell, sqlite_tools
 from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
@@ -193,6 +196,76 @@ def test_tar_gzip_gateway(client, agent, root):
     assert not run("tar.extract", path="again.tar")["allowed"]
 
 
+def test_archive_binary_missing(monkeypatch):
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    monkeypatch.delenv("ProgramFiles", raising=False)
+    monkeypatch.setattr(shutil, "which", lambda _: None)
+    with pytest.raises(AppError):
+        secure_archive.binary()
+
+
+@pytest.mark.parametrize("kind,ext", [("archive7z", "7z"), ("zip_aes", "zip")])
+def test_protected_archive(client, agent, root, monkeypatch, kind, ext):
+    try:
+        secure_archive.binary()
+    except AppError:
+        pytest.skip("requires full 7-Zip")
+    monkeypatch.setattr(settings, "secrets_key", base64.b64encode(b"k" * 32).decode())
+    password = "fixture-secret-123" if kind == "zip_aes" else "测试密码-123"
+    ref = "{{secret:ArchiveKey}}"
+    with SessionLocal() as db:
+        actor = db.get(Agent, agent["id"])
+        actor.local_directory_access = "edit"
+        secrets.upsert_secret(db, name="ArchiveKey", value=password)
+        secrets.upsert_secret(db, name="UnicodeKey", value="测试密码-123")
+        secrets.upsert_secret(db, name="WrongKey", value="not-correct")
+        actor.secret_names = ["ArchiveKey", "WrongKey", "UnicodeKey"]
+        db.commit()
+    allow(client, agent, [n for n in local_catalog.ARCHIVES if n.startswith(kind + ".")])
+
+    def run(op, **kwargs):
+        result = invoke(client, agent, kind + "." + op, **kwargs)
+        assert password not in str(result)
+        return result
+
+    (root / "docs").mkdir()
+    member = "docs/测试.txt"
+    (root / member).write_text("hello", encoding="utf-8")
+    for bad in [password, "{{secret:Unauthorized}}"]:
+        assert run("create", files=[member], password_ref=bad)["status"] != "succeeded"
+    if kind == "zip_aes":
+        assert run("create", files=[member])["status"] != "succeeded"
+        assert run("create", files=[member], password_ref="{{secret:UnicodeKey}}")["status"] != "succeeded"
+    else:
+        plain = run("create", files=[member])
+        assert plain["status"] == "succeeded"
+        with SessionLocal() as db:
+            (root / "plain.7z").write_bytes(
+                ArtifactStore(db).resolve_input(plain["result"]["artifact_id"]).read_bytes()
+            )
+        assert run("verify", path="plain.7z")["result"]["ok"]
+    result = run("create", files=[member], password_ref=ref)
+    assert result["status"] == "succeeded", result
+    path = "example." + ext
+    with SessionLocal() as db:
+        raw = ArtifactStore(db).resolve_input(result["result"]["artifact_id"]).read_bytes()
+        (root / path).write_bytes(raw)
+        calls = db.scalars(select(ToolInvocation).where(ToolInvocation.tool_name == kind + ".create")).all()
+        assert calls and all(password not in str(c.arguments) for c in calls)
+        assert any(ref in str(c.arguments) for c in calls)
+    assert run("list", path=path, password_ref=ref)["result"]["items"][0]["encrypted"]
+    assert run("verify", path=path, password_ref=ref)["result"]["ok"]
+    assert run("verify", path=path, password_ref="{{secret:WrongKey}}")["status"] != "succeeded"
+    assert run("extract", path=path)["status"] != "succeeded"
+    assert run("read_text", path=path, password_ref=ref, member=member)["result"]["text"] == "hello"
+    extracted = run("extract", path=path, password_ref=ref, members=[member])["result"]["items"]
+    assert extracted[0]["filename"] == member
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).secret_names = []
+        db.commit()
+    assert run("extract", path=path, password_ref=ref)["status"] != "succeeded"
+
+
 def test_local_document_copies(root, agent):
     grant = local_directory_grant_key(agent["id"])
     done = set()
@@ -250,7 +323,11 @@ def test_local_document_copies(root, agent):
     rotated = run("pdf.rotate", path=page, pages=[1], angle=90)
     merged = run("pdf.merge", paths=[pdf, rotated])
     assert run("pdf.info", path=merged)["pages"] == 3
-    assert done == {n for n in local_catalog.TOOLS if not n.startswith(("video.", "zip.", "tar.", "gzip."))}
+    assert done == {
+        n
+        for n in local_catalog.TOOLS
+        if n not in local_catalog.ARCHIVES and not n.startswith(("video.", "zip.", "tar.", "gzip."))
+    }
 
 
 @pytest.mark.skipif(not shutil.which("ffprobe") or not shutil.which("ffmpeg"), reason="FFmpeg required")

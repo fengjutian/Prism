@@ -1,5 +1,23 @@
 # 本机文档与媒体工具
 
+## 7z、RAR 和加密 ZIP
+
+创建 AES ZIP 时请使用可打印 ASCII 密码。需要中文密码或隐藏文件名时，建议创建加密 7z。
+
+在「7z 归档」「RAR 读取」「加密 ZIP」中授权。需要完整的 7-Zip 控制台程序，Windows 可放在 `%LOCALAPPDATA%\Prism\tools\7-Zip`（7z.exe 和 7z.dll），或安装到 Program Files。其他环境需把 7zz 或 7z 加入服务 PATH。7-Zip 不提供 RAR 编码，本组 RAR 仅支持单卷读取。
+
+将已知密码保存在 Prism 凭据中并绑定给 Agent。password_ref 只接受完整的 `{{secret:ARCHIVE_PASSWORD}}` 引用。不要在对话或工具参数中填写密码明文。创建加密 ZIP 使用 AES-256，文件名可见。7z 创建时传入凭据还会加密文件名，省略则创建普通 7z。
+
+| 工具 | 参数 |
+| --- | --- |
+| archive7z.create、zip_aes.create | `{"files":["docs/a.txt"],"password_ref":"{{secret:ARCHIVE_PASSWORD}}"}` |
+| archive7z.list、rar.list、zip_aes.list | path，列出名称、大小和加密状态。未加密文件名可以不提供密码 |
+| archive7z.verify、rar.verify、zip_aes.verify | path，解码检查全部文件，验证加密内容需要已授权凭据 |
+| archive7z.read_text、rar.read_text、zip_aes.read_text | path、member，预览单个 UTF-8 文本 |
+| archive7z.extract、rar.extract、zip_aes.extract | path，可选 members 文件名数组，省略则全部提取为独立产物 |
+
+例如 `rar.extract` 使用 `{"path":"sample.rar","members":["docs/a.txt"],"password_ref":"{{secret:ARCHIVE_PASSWORD}}"}`。每个输入、输出文件最多 16 MiB，展开合计最多 32 MiB、最多 50 个文件。拒绝链接、非普通文件、分卷和冲突路径。只对可信归档使用。读取授权可查看、预览、校验，解压和创建还需要编辑权限。
+
 ## TAR 与 GZIP
 
 在「TAR 与 GZIP」工具包分别授权。查看、文本预览和校验只需读取权限，其余操作需要编辑权限。所有结果写入产物中心，原件不变。路径使用项目相对路径。

@@ -315,6 +315,7 @@ class ToolGateway:
     ) -> ToolCallOutcome:
         audit = AuditService(self._db)
         # 审批通过的重放会带上原 invocation id：复用那条记录，避免一次逻辑调用留两行
+        arguments = local_catalog.archive_arguments(tool_name, arguments)
         invocation = self._db.get(ToolInvocation, invocation_id) if invocation_id else None
         if invocation and invocation.status in {"running", STATUS_SUCCEEDED}:
             raise AppError(ErrorCode.CONFLICT, "此工具请求已执行或正在执行，请查看原调用结果。", status_code=409)

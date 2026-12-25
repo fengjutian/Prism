@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from sqlalchemy import select
@@ -9,7 +10,42 @@ from sqlalchemy.orm import Session
 
 from app.models.entities import ToolDefinition
 
+ARCHIVES = {
+    "archive7z.create": ("7z 创建", "files password_ref", False),
+    "archive7z.list": ("7z 查看文件清单", "path password_ref", True),
+    "archive7z.read_text": ("7z 预览 UTF-8 文本", "path member password_ref", True),
+    "archive7z.verify": ("7z 校验文件完整性", "path password_ref", True),
+    "archive7z.extract": ("7z 解压到产物中心", "path members password_ref", False),
+    "rar.list": ("RAR 查看文件清单", "path password_ref", True),
+    "rar.read_text": ("RAR 预览 UTF-8 文本", "path member password_ref", True),
+    "rar.verify": ("RAR 校验文件完整性", "path password_ref", True),
+    "rar.extract": ("RAR 解压到产物中心", "path members password_ref", False),
+    "zip_aes.create": ("加密 ZIP 创建", "files password_ref", False),
+    "zip_aes.list": ("加密 ZIP 查看文件清单", "path password_ref", True),
+    "zip_aes.read_text": ("加密 ZIP 预览 UTF-8 文本", "path member password_ref", True),
+    "zip_aes.verify": ("加密 ZIP 校验文件完整性", "path password_ref", True),
+    "zip_aes.extract": ("加密 ZIP 解压到产物中心", "path members password_ref", False),
+}
+PASSWORD_PATTERN = r"^\{\{secret:[A-Za-z][A-Za-z0-9_.-]{0,119}\}\}$"
+
+
+def archive_arguments(name, args):
+    """Keep invalid plaintext credentials out of invocation and approval records."""
+    if name not in ARCHIVES:
+        return args
+    allowed = ARCHIVES[name][1].split()
+    if not set(args).issubset(allowed):
+        return {"invalid_argument": True}
+    if "password_ref" in args and not re.fullmatch(PASSWORD_PATTERN, str(args["password_ref"])):
+        return {"invalid_password_ref": True}
+    for key, value in args.items():
+        if key != "password_ref" and "{{secret:" in str(value):
+            return {"invalid_argument": True}
+    return args
+
+
 TOOLS = {
+    **ARCHIVES,
     "tar.create": ("打包 TAR 或 TAR.GZ", "files compression", False),
     "tar.list": ("查看 TAR 文件列表", "path", True),
     "tar.read_text": ("预览 TAR 内 UTF-8 文本", "path member", True),
@@ -85,6 +121,7 @@ def _object(props: dict) -> dict:
 
 
 FIELDS: dict[str, Any] = {
+    "password_ref": {"type": "string", "pattern": PASSWORD_PATTERN, "description": "{{secret:ARCHIVE_PASSWORD}}"},
     "compression": {"type": "string", "enum": ["none", "gzip"]},
     "files": {**_list(_string(400), 200), "uniqueItems": True},
     "members": {**_list(_string(400), 200), "uniqueItems": True},
@@ -124,6 +161,15 @@ def register(db: Session) -> None:
         if name == "video.resize":
             props.update(width=_int(1920, 16))
         schema = _object(props)
+        if name in ARCHIVES:
+            if name != "zip_aes.create":
+                schema["required"].remove("password_ref")
+            for field in ("files", "members"):
+                if field in props:
+                    props[field] = {**props[field], "maxItems": 50}
+            if "members" in props:
+                schema["required"].remove("members")
+            desc += "。密码仅通过 password_ref 引用已绑定凭据"
         if name in {"zip.extract", "tar.extract"}:
             schema["required"] = ["path"]
             props["members"] = {**props["members"], "maxItems": 50}

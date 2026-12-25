@@ -45,7 +45,7 @@ def process(name, args, grant):
 
 
 async def execute(db, invocation_id, run_id, name, args, grant):
-    if name.startswith(("zip.", "tar.", "gzip.")):
+    if name.startswith(("zip.", "tar.", "gzip.", "archive7z.", "rar.", "zip_aes.")):
         return await local_zip.execute(db, invocation_id, run_id, name, args, grant)
     try:
         result = await asyncio.wait_for(asyncio.to_thread(process, name, args, grant), timeout=85)

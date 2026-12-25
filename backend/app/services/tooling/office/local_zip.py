@@ -18,6 +18,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
 from app.services.storage.keys import safe_relative_path
+from app.services.tooling.office import secure_archive
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 _LIMIT = 16 * 1024**2
@@ -248,7 +249,12 @@ async def execute(db, invocation_id, run_id, name, args, grant):
             handler = _gzip_file
         elif name.startswith("tar.") or name == "zip.to_tar":
             handler = _tar_operation
-        result = await asyncio.wait_for(asyncio.to_thread(handler, name, args, grant), timeout=85)
+        if name.partition(".")[0] in secure_archive.FORMATS:
+            result = await asyncio.wait_for(
+                asyncio.to_thread(secure_archive.process, name, args, grant, _validate), timeout=85
+            )
+        else:
+            result = await asyncio.wait_for(asyncio.to_thread(handler, name, args, grant), timeout=85)
         if isinstance(result, dict):
             return result
         if sum(len(body) for _, body in result) > settings.executor_max_total_artifact_bytes:
@@ -280,4 +286,4 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         {"artifact_id": row.id, "filename": row.path, "size": item.size}
         for row, item in zip(rows, outputs, strict=True)
     ]
-    return {"items": items} if name in {"zip.extract", "tar.extract"} else items[0]
+    return {"items": items} if name.endswith(".extract") else items[0]

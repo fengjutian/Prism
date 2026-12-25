@@ -1,4 +1,7 @@
 {
+  "创建加密 ZIP 请使用可打印 ASCII 密码。中文密码可改用 7z 格式。": "Use a printable ASCII password to create an encrypted ZIP. For Chinese passwords, use 7z.",
+  "请安装完整的 7-Zip 并确认服务可找到 7z 或 7zz。": "Install full 7-Zip and make 7z or 7zz available to the service.",
+  "加密成员需要已授权的密码凭据引用。": "Encrypted members require an authorized password secret reference.",
   "压缩包操作失败，请检查成员名称、格式、完整性和大小限制。": "Archive operation failed. Check member names, format, integrity and size limits.",
   "生成文档或媒体产物需要本地目录编辑权限。": "Creating document or media artifacts requires local directory edit access.",
   "请检查输入文件及 FFmpeg、FFprobe 是否可用。": "Check the input file and availability of FFmpeg and FFprobe.",
