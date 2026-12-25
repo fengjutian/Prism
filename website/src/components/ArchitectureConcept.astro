@@ -113,6 +113,7 @@ const governanceSteps = copy.governanceSteps.map(([title, sub], index) => ({
 ---
 
 <figure class="concept-diagram">
+  <div class="diagram-scroll">
   <svg viewBox="0 0 1240 700" role="img" aria-label={copy.label} xmlns="http://www.w3.org/2000/svg">
     <defs>
       <marker id="arch-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -203,6 +204,7 @@ const governanceSteps = copy.governanceSteps.map(([title, sub], index) => ({
     <circle cx="1004" cy="258" r="3" fill="var(--green2)" />
     <circle cx="1004" cy="483" r="3" fill="var(--green2)" />
   </svg>
+  </div>
   <figcaption>{copy.caption}</figcaption>
 </figure>
 
@@ -211,11 +213,22 @@ const governanceSteps = copy.governanceSteps.map(([title, sub], index) => ({
     margin: 26px 0 8px;
   }
 
+  .diagram-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
   svg {
     display: block;
     width: 100%;
     height: auto;
     font-family: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  @media (max-width: 720px) {
+    .diagram-scroll svg {
+      min-width: 760px;
+    }
   }
 
   .plane {

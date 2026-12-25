@@ -1,0 +1,20 @@
+{
+  "groups": [
+    { "id": "docs", "zh": "文档", "en": "Documentation" },
+    { "id": "security", "zh": "安全与治理", "en": "Security & governance" },
+    { "id": "gateway", "zh": "网关与执行", "en": "Gateway & execution" }
+  ],
+  "docs": [
+    { "slug": "architecture", "zh": "架构设计", "en": "Architecture", "group": "docs", "updated": "2026-12" },
+    { "slug": "security", "zh": "安全基线", "en": "Security baseline", "group": "security", "updated": "2026-12" },
+    { "slug": "prompt-injection", "zh": "提示词注入防护", "en": "Prompt injection", "group": "security", "updated": "2026-12" },
+    { "slug": "gates", "zh": "门禁与审批", "en": "Gates & approvals", "group": "security", "updated": "2026-12" },
+    { "slug": "visibility", "zh": "执行可视化", "en": "Execution visibility", "group": "security", "updated": "2026-12" },
+    { "slug": "data-security", "zh": "数据安全", "en": "Data security", "group": "security", "updated": "2026-12" },
+    { "slug": "grounding", "zh": "幻觉治理", "en": "Hallucination control", "group": "security", "updated": "2026-12" },
+    { "slug": "gateway", "zh": "AI 网关", "en": "AI gateway", "group": "gateway", "updated": "2026-12" },
+    { "slug": "model-switching", "zh": "动态模型切换", "en": "Dynamic model switching", "group": "gateway", "updated": "2026-12" },
+    { "slug": "intent-routing", "zh": "意图变换", "en": "Intent transformation", "group": "gateway", "updated": "2026-12" },
+    { "slug": "sandbox", "zh": "沙盒", "en": "Sandbox", "group": "gateway", "updated": "2026-12" }
+  ]
+}

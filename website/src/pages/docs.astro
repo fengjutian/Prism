@@ -5,6 +5,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import CodeBlock from '../components/CodeBlock.astro';
+import { docGroupLabel, docGroups, docHref, docLabel, docsInGroup } from '../docs';
 import '../styles/docs.css';
 
 const quickstart = `git clone https://github.com/fengjutian/Prism.git prism
@@ -143,6 +144,8 @@ const sections = [
     <GuideIndex />
     <div class="wrap docs-shell">
       <aside class="docs-nav" aria-label="文档目录">
+        <strong>搜索</strong>
+        <a href="/docs/search">搜索文档</a>
         {sections.map(({ group, items }) => (
           <>
             <strong>{group}</strong>
@@ -150,22 +153,16 @@ const sections = [
           </>
         ))}
         <strong>深入阅读</strong>
-        <a href="/docs/architecture">架构设计</a>
-        <strong>安全与治理</strong>
-        <a href="/docs/security">安全基线</a>
-        <a href="/docs/prompt-injection">提示词注入防护</a>
-        <a href="/docs/gates">门禁与审批</a>
-        <a href="/docs/visibility">执行可视化</a>
-        <a href="/docs/data-security">数据安全</a>
-        <a href="/docs/grounding">幻觉治理</a>
-        <strong>网关与执行</strong>
-        <a href="/docs/gateway">AI 网关</a>
-        <a href="/docs/model-switching">动态模型切换</a>
-        <a href="/docs/intent-routing">意图变换</a>
-        <a href="/docs/sandbox">沙盒</a>
+        {docsInGroup('docs').map((doc) => <a href={docHref(doc.slug, 'zh')}>{docLabel(doc, 'zh')}</a>)}
+        {docGroups.filter((group) => group.id !== 'docs').map((group) => (
+          <>
+            <strong>{docGroupLabel(group, 'zh')}</strong>
+            {docsInGroup(group.id).map((doc) => <a href={docHref(doc.slug, 'zh')}>{docLabel(doc, 'zh')}</a>)}
+          </>
+        ))}
       </aside>
 
-      <article class="docs-body">
+      <article class="docs-body" data-pagefind-body>
         <section id="setup">
           <h2>快速开始</h2>
           <p>Prism 可以完全跑在你自己的机器或基础设施上。</p>

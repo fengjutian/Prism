@@ -1,0 +1,214 @@
+---
+import { Search } from 'lucide-react';
+
+interface Props {
+  lang?: 'zh' | 'en';
+}
+
+const { lang = 'zh' } = Astro.props;
+const en = lang === 'en';
+---
+
+<div class="docs-search" data-lang={lang}>
+  <label class="search-box" for="doc-search-input">
+    <Search size={18} aria-hidden="true" />
+    <input
+      id="doc-search-input"
+      type="search"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder={en ? 'Search titles, sections and code…' : '搜索标题、章节与代码…'}
+      aria-label={en ? 'Search documentation' : '搜索文档'}
+    />
+  </label>
+  <p id="doc-search-status" class="search-status" aria-live="polite">
+    {en ? 'Type a keyword to search the documentation.' : '输入关键词搜索文档。'}
+  </p>
+  <div id="doc-search-results" class="search-results"></div>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('.docs-search');
+  if (root) {
+    const en = root.dataset.lang === 'en';
+    const input = root.querySelector<HTMLInputElement>('#doc-search-input');
+    const results = root.querySelector<HTMLElement>('#doc-search-results');
+    const status = root.querySelector<HTMLElement>('#doc-search-status');
+    const defaultStatus = en ? 'Type a keyword to search the documentation.' : '输入关键词搜索文档。';
+    const missingIndex = en
+      ? 'The search index is not available yet. Run npm run build first.'
+      : '搜索索引尚未生成，请先运行 npm run build。';
+    let engine: Promise<any> | null = null;
+    let timer: number | undefined;
+    let request = 0;
+
+    function getEngine() {
+      if (!engine) {
+        const url = '/pagefind/pagefind.js';
+        engine = import(/* @vite-ignore */ url);
+      }
+      return engine;
+    }
+
+    function setStatus(text: string) {
+      if (status) status.textContent = text;
+    }
+
+    function renderEmpty() {
+      if (results) results.replaceChildren();
+    }
+
+    async function run(query: string) {
+      const current = ++request;
+      const value = query.trim();
+      if (!value) {
+        renderEmpty();
+        setStatus(defaultStatus);
+        return;
+      }
+
+      let pagefind: any;
+      try {
+        pagefind = await getEngine();
+      } catch {
+        renderEmpty();
+        setStatus(missingIndex);
+        return;
+      }
+
+      try {
+        const search = await pagefind.search(value, { excerptLength: 36 });
+        const rows = await Promise.all(
+          search.results.slice(0, 40).map((result: { data: () => Promise<any> }) => result.data()),
+        );
+        if (current !== request) return;
+        const filtered = rows
+          .filter((row: any) => (en ? row.url.startsWith('/en/') : !row.url.startsWith('/en/')))
+          .slice(0, 20);
+        renderEmpty();
+        if (!filtered.length) {
+          setStatus(en ? 'No results.' : '没有找到结果。');
+          return;
+        }
+        setStatus(en ? `${filtered.length} result(s)` : `找到 ${filtered.length} 条结果`);
+        for (const row of filtered) {
+          const link = document.createElement('a');
+          link.className = 'search-result';
+          link.href = row.url;
+          const title = document.createElement('strong');
+          title.textContent = row.meta?.title ?? row.url;
+          const excerpt = document.createElement('span');
+          excerpt.innerHTML = row.excerpt ?? '';
+          link.append(title, excerpt);
+          results?.append(link);
+        }
+      } catch {
+        renderEmpty();
+        setStatus(missingIndex);
+      }
+    }
+
+    input?.addEventListener('input', () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void run(input.value);
+        const url = new URL(window.location.href);
+        if (input.value.trim()) url.searchParams.set('q', input.value.trim());
+        else url.searchParams.delete('q');
+        window.history.replaceState(null, '', url);
+      }, 160);
+    });
+
+    const initial = new URLSearchParams(window.location.search).get('q');
+    if (initial && input) {
+      input.value = initial;
+      void run(initial);
+    }
+  }
+</script>
+
+<style>
+  .docs-search {
+    padding-top: 8px;
+  }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    cursor: text;
+  }
+
+  .search-box:focus-within {
+    border-color: var(--green2);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 14%, transparent);
+  }
+
+  .search-box :global(svg) {
+    flex: none;
+    color: var(--muted);
+  }
+
+  .search-box input {
+    width: 100%;
+    height: 48px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+  }
+
+  .search-box input::placeholder {
+    color: var(--muted);
+  }
+
+  .search-status {
+    margin: 12px 2px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .search-results {
+    display: grid;
+    gap: 10px;
+  }
+
+  .search-results :global(.search-result) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--green) 2%, transparent);
+  }
+
+  .search-results :global(.search-result:hover) {
+    border-color: var(--green2);
+    background: color-mix(in srgb, var(--green) 6%, transparent);
+  }
+
+  .search-results :global(.search-result strong) {
+    color: var(--ink);
+    font-size: 15px;
+  }
+
+  .search-results :global(.search-result span) {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .search-results :global(.search-result mark) {
+    padding: 0 2px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--green) 28%, transparent);
+    color: var(--ink);
+  }
+</style>

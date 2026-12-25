@@ -5,6 +5,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import SiteHeader from '../../components/SiteHeader.astro';
 import SiteFooter from '../../components/SiteFooter.astro';
 import CodeBlock from '../../components/CodeBlock.astro';
+import { docGroupLabel, docGroups, docHref, docLabel, docsInGroup } from '../../docs';
 import '../../styles/docs.css';
 
 const quickstart = `git clone https://github.com/fengjutian/Prism.git prism
@@ -148,6 +149,8 @@ const sections = [
     <GuideIndex en />
     <div class="wrap docs-shell">
       <aside class="docs-nav" aria-label="Documentation contents">
+        <strong>Search</strong>
+        <a href="/en/docs/search">Search docs</a>
         {sections.map(({ group, items }) => (
           <>
             <strong>{group}</strong>
@@ -155,22 +158,16 @@ const sections = [
           </>
         ))}
         <strong>Deep dives</strong>
-        <a href="/en/docs/architecture">Architecture</a>
-        <strong>Security &amp; governance</strong>
-        <a href="/en/docs/security">Security baseline</a>
-        <a href="/en/docs/prompt-injection">Prompt injection</a>
-        <a href="/en/docs/gates">Gates &amp; approvals</a>
-        <a href="/en/docs/visibility">Execution visibility</a>
-        <a href="/en/docs/data-security">Data security</a>
-        <a href="/en/docs/grounding">Hallucination control</a>
-        <strong>Gateway &amp; execution</strong>
-        <a href="/en/docs/gateway">AI gateway</a>
-        <a href="/en/docs/model-switching">Dynamic model switching</a>
-        <a href="/en/docs/intent-routing">Intent transformation</a>
-        <a href="/en/docs/sandbox">Sandbox</a>
+        {docsInGroup('docs').map((doc) => <a href={docHref(doc.slug, 'en')}>{docLabel(doc, 'en')}</a>)}
+        {docGroups.filter((group) => group.id !== 'docs').map((group) => (
+          <>
+            <strong>{docGroupLabel(group, 'en')}</strong>
+            {docsInGroup(group.id).map((doc) => <a href={docHref(doc.slug, 'en')}>{docLabel(doc, 'en')}</a>)}
+          </>
+        ))}
       </aside>
 
-      <article class="docs-body">
+      <article class="docs-body" data-pagefind-body>
         <section id="setup">
           <h2>Quickstart</h2>
           <p>Prism runs entirely on your own machine or infrastructure.</p>

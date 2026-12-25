@@ -1,0 +1,20 @@
+---
+import DocPageLayout from '../../components/DocPageLayout.astro';
+import DocsSearch from '../../components/DocsSearch.astro';
+---
+
+<DocPageLayout
+  title="搜索文档 — Prism 文档"
+  description="搜索 Prism 文档：架构、安全、网关、沙盒、可视化与评测。"
+  kicker="DOCUMENTATION / SEARCH"
+  heading="搜索文档"
+  intro="按标题、章节和代码搜索中文文档。"
+  lang="zh"
+  alternate="/en/docs/search"
+  active="search"
+  sections={[]}
+>
+  <div data-pagefind-ignore>
+    <DocsSearch lang="zh" />
+  </div>
+</DocPageLayout>

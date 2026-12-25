@@ -1,9 +1,11 @@
 ---
+import { Search } from 'lucide-react';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SiteHeader from './SiteHeader.astro';
 import SiteFooter from './SiteFooter.astro';
 import '../styles/docs.css';
 import { guides } from '../guides';
+import { docBySlug, docGroupLabel, docGroups, docHref, docLabel, docs, docsInGroup } from '../docs';
 
 interface SectionLink {
   id: string;
@@ -18,19 +20,7 @@ interface Props {
   intro: string;
   lang?: 'zh' | 'en';
   alternate: string;
-  active:
-    | 'architecture'
-    | 'security'
-    | 'prompt-injection'
-    | 'gates'
-    | 'visibility'
-    | 'data-security'
-    | 'grounding'
-    | 'gateway'
-    | 'model-switching'
-    | 'intent-routing'
-    | 'sandbox'
-    | typeof guides[number]['slug'];
+  active: string;
   sections: SectionLink[];
   /** GitHub 上的源文档，作为“权威版本”入口 */
   source?: string;
@@ -40,35 +30,17 @@ const { title, description, kicker, heading, intro, lang = 'zh', alternate, acti
 const en = lang === 'en';
 const prefix = en ? '/en' : '';
 const docsHref = `${prefix}/docs`;
-const archHref = `${prefix}/docs/architecture`;
-const secHref = `${prefix}/docs/security`;
-const injectionHref = `${prefix}/docs/prompt-injection`;
-const gatesHref = `${prefix}/docs/gates`;
-const visibilityHref = `${prefix}/docs/visibility`;
-const dataSecurityHref = `${prefix}/docs/data-security`;
-const groundingHref = `${prefix}/docs/grounding`;
-const gatewayHref = `${prefix}/docs/gateway`;
-const modelSwitchingHref = `${prefix}/docs/model-switching`;
-const intentRoutingHref = `${prefix}/docs/intent-routing`;
-const sandboxHref = `${prefix}/docs/sandbox`;
+const activeDoc = docBySlug.get(active);
+const activeIndex = docs.findIndex((doc) => doc.slug === active);
+const prevDoc = activeIndex > 0 ? docs[activeIndex - 1] : undefined;
+const nextDoc = activeIndex >= 0 && activeIndex < docs.length - 1 ? docs[activeIndex + 1] : undefined;
+const updated = activeDoc?.updated ?? '2026-12';
 
 const labels = en
   ? {
       docs: 'Documentation',
       quickstart: 'Quickstart',
-      architecture: 'Architecture',
-      securityGroup: 'Security & governance',
-      security: 'Security baseline',
-      promptInjection: 'Prompt injection',
-      gates: 'Gates & approvals',
-      visibility: 'Execution visibility',
-      dataSecurity: 'Data security',
-      grounding: 'Hallucination control',
-      gatewayGroup: 'Gateway & execution',
-      gateway: 'AI gateway',
-      modelSwitching: 'Dynamic model switching',
-      intentRouting: 'Intent transformation',
-      sandbox: 'Sandbox',
+      search: 'Search docs',
       onThisPage: 'On this page',
       reference: 'Reference',
       tools: 'Tool governance',
@@ -77,23 +49,13 @@ const labels = en
       back: 'All documentation',
       source: 'View source on GitHub',
       updated: 'Last reviewed',
+      previous: 'Previous',
+      next: 'Next',
     }
   : {
       docs: '文档',
       quickstart: '快速开始',
-      architecture: '架构设计',
-      securityGroup: '安全与治理',
-      security: '安全基线',
-      promptInjection: '提示词注入防护',
-      gates: '门禁与审批',
-      visibility: '执行可视化',
-      dataSecurity: '数据安全',
-      grounding: '幻觉治理',
-      gatewayGroup: '网关与执行',
-      gateway: 'AI 网关',
-      modelSwitching: '动态模型切换',
-      intentRouting: '意图变换',
-      sandbox: '沙盒',
+      search: '搜索文档',
       onThisPage: '本页',
       reference: '参考',
       tools: '工具治理',
@@ -102,6 +64,8 @@ const labels = en
       back: '所有文档',
       source: '在 GitHub 查看源文档',
       updated: '最近校对',
+      previous: '上一篇',
+      next: '下一篇',
     };
 ---
 
@@ -117,35 +81,42 @@ const labels = en
         <p>{intro}</p>
         <div class="docs-hero-links">
           {source && <a href={source}>{labels.source}</a>}
-          <span class="docs-updated">{labels.updated} · 2026-12</span>
+          <span class="docs-updated">{labels.updated} · {updated}</span>
         </div>
       </div>
     </section>
 
     <div class="wrap docs-shell">
       <aside class="docs-nav" aria-label={en ? 'Documentation contents' : '文档目录'}>
+        <a class:list={['docs-search-link', { 'is-active-page': active === 'search' }]} href={`${docsHref}/search`} aria-label={labels.search}>
+          <Search size={14} aria-hidden="true" /> {labels.search}
+        </a>
+
         <strong>{labels.docs}</strong>
         <a href={docsHref}>{labels.quickstart}</a>
-        <a href={archHref} class:list={[{ 'is-active-page': active === 'architecture' }]}>{labels.architecture}</a>
-
-        <strong>{labels.securityGroup}</strong>
-        <a href={secHref} class:list={[{ 'is-active-page': active === 'security' }]}>{labels.security}</a>
-        <a href={injectionHref} class:list={[{ 'is-active-page': active === 'prompt-injection' }]}>{labels.promptInjection}</a>
-        <a href={gatesHref} class:list={[{ 'is-active-page': active === 'gates' }]}>{labels.gates}</a>
-        <a href={visibilityHref} class:list={[{ 'is-active-page': active === 'visibility' }]}>{labels.visibility}</a>
-        <a href={dataSecurityHref} class:list={[{ 'is-active-page': active === 'data-security' }]}>{labels.dataSecurity}</a>
-        <a href={groundingHref} class:list={[{ 'is-active-page': active === 'grounding' }]}>{labels.grounding}</a>
-
-        <strong>{labels.gatewayGroup}</strong>
-        <a href={gatewayHref} class:list={[{ 'is-active-page': active === 'gateway' }]}>{labels.gateway}</a>
-        <a href={modelSwitchingHref} class:list={[{ 'is-active-page': active === 'model-switching' }]}>{labels.modelSwitching}</a>
-        <a href={intentRoutingHref} class:list={[{ 'is-active-page': active === 'intent-routing' }]}>{labels.intentRouting}</a>
-        <a href={sandboxHref} class:list={[{ 'is-active-page': active === 'sandbox' }]}>{labels.sandbox}</a>
-
-        <strong>{labels.onThisPage}</strong>
-        {sections.map((section) => (
-          <a href={`#${section.id}`} data-section={section.id}>{section.label}</a>
+        {docsInGroup('docs').map((doc) => (
+          <a href={docHref(doc.slug, lang)} class:list={[{ 'is-active-page': active === doc.slug }]}
+             aria-current={active === doc.slug ? 'page' : undefined}>{docLabel(doc, lang)}</a>
         ))}
+
+        {docGroups.filter((group) => group.id !== 'docs').map((group) => (
+          <>
+            <strong>{docGroupLabel(group, lang)}</strong>
+            {docsInGroup(group.id).map((doc) => (
+              <a href={docHref(doc.slug, lang)} class:list={[{ 'is-active-page': active === doc.slug }]}
+                 aria-current={active === doc.slug ? 'page' : undefined}>{docLabel(doc, lang)}</a>
+            ))}
+          </>
+        ))}
+
+        {sections.length > 0 && (
+          <>
+            <strong>{labels.onThisPage}</strong>
+            {sections.map((section) => (
+              <a href={`#${section.id}`} data-section={section.id}>{section.label}</a>
+            ))}
+          </>
+        )}
 
         <strong>{en ? 'Practical guides' : '实战指南'}</strong>
         {guides.map(g => (
@@ -159,8 +130,24 @@ const labels = en
         <a href={`${docsHref}#api`}>{labels.api}</a>
       </aside>
 
-      <article class="docs-body">
+      <article class="docs-body" data-pagefind-body>
         <slot />
+        {activeDoc && (prevDoc || nextDoc) && (
+          <nav class="docs-pager" aria-label={en ? 'Documentation navigation' : '文档导航'}>
+            {prevDoc ? (
+              <a href={docHref(prevDoc.slug, lang)} rel="prev">
+                <span>{labels.previous}</span>
+                <strong>{docLabel(prevDoc, lang)}</strong>
+              </a>
+            ) : <span />}
+            {nextDoc ? (
+              <a href={docHref(nextDoc.slug, lang)} rel="next" class="is-next">
+                <span>{labels.next}</span>
+                <strong>{docLabel(nextDoc, lang)}</strong>
+              </a>
+            ) : <span />}
+          </nav>
+        )}
       </article>
     </div>
   </main>
@@ -209,6 +196,59 @@ const labels = en
 
   :global(html[data-theme="light"]) .docs-hero-links .docs-updated {
     color: #7b9487;
+  }
+
+  .docs-search-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .docs-search-link:hover {
+    color: var(--ink);
+    border-color: var(--green2);
+  }
+
+  .docs-pager {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 48px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+  }
+
+  .docs-pager a {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+
+  .docs-pager a:hover {
+    border-color: var(--green2);
+    background: color-mix(in srgb, var(--green) 5%, transparent);
+  }
+
+  .docs-pager a.is-next {
+    text-align: right;
+  }
+
+  .docs-pager span {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .docs-pager strong {
+    font-size: 14px;
   }
 </style>
 

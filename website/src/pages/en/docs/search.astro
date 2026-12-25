@@ -1,0 +1,20 @@
+---
+import DocPageLayout from '../../../components/DocPageLayout.astro';
+import DocsSearch from '../../../components/DocsSearch.astro';
+---
+
+<DocPageLayout
+  title="Search documentation — Prism docs"
+  description="Search Prism documentation: architecture, security, gateway, sandbox, visibility and evaluation."
+  kicker="DOCUMENTATION / SEARCH"
+  heading="Search documentation"
+  intro="Search titles, sections and code across the English documentation."
+  lang="en"
+  alternate="/docs/search"
+  active="search"
+  sections={[]}
+>
+  <div data-pagefind-ignore>
+    <DocsSearch lang="en" />
+  </div>
+</DocPageLayout>

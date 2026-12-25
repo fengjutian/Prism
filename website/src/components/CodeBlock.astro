@@ -18,15 +18,22 @@ const { code, lang = 'bash', title } = Astro.props;
 </div>
 
 <script>
+  const en = document.documentElement.lang === 'en';
+  const copyLabel = en ? 'Copy' : '复制';
+  const copiedLabel = en ? 'Copied' : '已复制';
+  const failedLabel = en ? 'Copy failed' : '复制失败';
+
   document.querySelectorAll<HTMLButtonElement>('.code-copy').forEach((button) => {
+    button.textContent = copyLabel;
+    button.setAttribute('aria-label', en ? 'Copy code' : '复制代码');
     button.addEventListener('click', async () => {
       const code = button.closest('.code-block')?.querySelector('code')?.textContent ?? '';
       try {
         await navigator.clipboard.writeText(code);
-        button.textContent = '已复制';
-        window.setTimeout(() => (button.textContent = '复制'), 1600);
+        button.textContent = copiedLabel;
+        window.setTimeout(() => (button.textContent = copyLabel), 1600);
       } catch {
-        button.textContent = '复制失败';
+        button.textContent = failedLabel;
       }
     });
   });

@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro check && astro build",
+    "build": "astro check && astro build && pagefind --site dist && node scripts/check-docs.mjs",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "check:docs": "node scripts/check-docs.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.9",
@@ -24,6 +25,7 @@
     "@astrojs/check": "^0.9.12",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
+    "pagefind": "^1.6.0",
     "typescript": "^5.9.3"
   }
 }
