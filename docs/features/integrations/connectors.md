@@ -60,7 +60,7 @@
 
 | 对象 | 落点 | 理由 |
 |---|---|---|
-| 目录（20 条元数据：kind / 名称 / 分类 / `auth_kind` / 图标 / 凭证字段 / 是否支持 OAuth / MCP 模式） | **仓库里的 JSON**（`backend/app/connector_catalog.json`），随代码发布 | 内容跟版本走，不需要迁移，也不该让运维在数据库里改 |
+| 目录（21 条元数据：kind / 名称 / 分类 / `auth_kind` / 图标 / 凭证字段 / 是否支持 OAuth / MCP 模式） | **仓库里的 JSON**（`backend/app/connector_catalog.json`），随代码发布 | 内容跟版本走，不需要迁移，也不该让运维在数据库里改 |
 | 实例（一次具体连接） | 新表 `connector_instances(TenantScoped)` | 用户数据，要迁移、要审计、要跨租户隔离 |
 
 ```text
@@ -233,7 +233,7 @@ Octop 的 `catalog.json` 有 **38** 条，分三种模式（语义见 `Octop/src
 | `internal` | Octop 自托管的 `/api/internal/mcp` | ❌ 那是 Octop 的服务 |
 | `stdio` | `npx` 拉厂商的 MCP 包 | ❌ 我们的目录只放远程地址 |
 
-本仓已从 Octop 搬过来 **9 个**（目录 11 → 20）：
+本仓已从 Octop 搬过来 **10 个**（目录 11 → 21）：
 
 | kind | 厂商 | 授权方式 | 关键配置 |
 |---|---|---|---|
@@ -246,6 +246,7 @@ Octop 的 `catalog.json` 有 **38** 条，分三种模式（语义见 `Octop/src
 | `tencent-ardot` | 腾讯设计 Ardot | oauth2 | 公开客户端（`token_auth_style=none`）+ RFC 8414 发现 |
 | `openalex` | OpenAlex | oauth2 | 同上 |
 | `dida365` | 滴答清单 | oauth2 | 同上 |
+| `qcc` | 企查查 | oauth2 | 同上（Octop 标 `internal`，但端点是公网远程 MCP，元数据齐全，故判为可迁） |
 
 为这次迁移补齐的四处能力（目录模型里早就声明了，但此前没人消费）：
 
@@ -253,13 +254,13 @@ Octop 的 `catalog.json` 有 **38** 条，分三种模式（语义见 `Octop/src
 - `token_query_param`：令牌放在 query 而不是请求头（滴滴的 `?key=`）；
 - `query_params_from_credentials`：其余凭证字段进 query（乐享的 `company_from`）；
 - `token_auth_style=none`：**公开客户端**换 token 时不带 `client_secret`
-  （Ardot / 滴答清单 / OpenAlex 的元数据只声明 `token_endpoint_auth_method=none`）。
+  （Ardot / 滴答清单 / OpenAlex / 企查查的元数据只声明 `token_endpoint_auth_method=none`）。
 
-三个 OAuth 连接器的端点不是抄来的：全部按 RFC 8414 实时核对过厂商元数据
+四个 OAuth 连接器的端点不是抄来的：全部按 RFC 8414 实时核对过厂商元数据
 （`https://<issuer>/.well-known/oauth-authorization-server`），并把 `oauth_discovery` 打开，
 发现失败时回落到目录里的固定端点。
 
-没搬的 29 个里绝大多数是 Octop 的 `gateway` 模式——那是厂商 REST API 的长期适配负担，
+没搬的 28 个里绝大多数是 Octop 的 `gateway` 模式——那是厂商 REST API 的长期适配负担，
 见 §5「不做 gateway 模式」。两个例外：
 
 - `youdao-note`（有道云笔记）：厂商只提供**旧版 SSE 传输**，我们的 MCP 客户端是 streamable-http；
@@ -297,7 +298,7 @@ Octop 的 `catalog.json` 有 **38** 条，分三种模式（语义见 `Octop/src
 
 | 期 | 内容 | 前置 | 状态 |
 |---|---|---|---|
-| P0 | 目录 JSON（20 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 | ✅ 后端已实现（默认关） |
+| P0 | 目录 JSON（21 个）+ 实例 CRUD（**personal 与 tenant 两种 scope**）+ 加密凭证 + remote MCP + `sync-tools` + 状态 + 解析优先级 + 审计 | 无 | ✅ 后端已实现（默认关） |
 | P1 | OAuth start/callback + 刷新 + 前端连接器页（共享实例二次确认） | P0 | ✅ 已实现 |
 | P2 | 连接器级工具白名单、按 Agent 授权、CLI | P1 | ✅ 设置页的连接器卡片支持修改两类白名单，CLI 可管理 |
 
@@ -305,7 +306,7 @@ Octop 的 `catalog.json` 有 **38** 条，分三种模式（语义见 `Octop/src
 
 | 关注点 | 位置 |
 |---|---|
-| 目录（20 条元数据，随代码发布） | `backend/app/connector_catalog.json` |
+| 目录（21 条元数据，随代码发布） | `backend/app/connector_catalog.json` |
 | 目录加载与校验 | `backend/app/services/connectors/catalog.py` |
 | 实例 / 作用域 / 凭证加解密 / 执行期解析 | `backend/app/services/connectors/instances.py` |
 | OAuth：state / PKCE / 换码 / 刷新 | `backend/app/services/connectors/oauth.py` |

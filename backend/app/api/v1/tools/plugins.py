@@ -18,14 +18,89 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_TOOLS, Principal
 from app.db.session import get_db
 from app.models.entities import ToolDefinition
-from app.schemas.dto import PluginAppRead, PluginRead, PluginSkillImportRead, ToolRead
+from app.schemas.dto import PluginAppRead, PluginRead, PluginSkillImportRead, PluginUi, ToolRead
 from app.services.audit.service import AuditService
 from app.services.integrations.plugin_skills import import_plugin_skills
 from app.services.integrations.plugins import discover_plugins, find_plugin
 from app.services.plugins.discovery import discover_packages, find_package
+from app.services.plugins.models import PluginPackage
 from app.services.tooling.core.registry import ToolRegistry
 
 router = APIRouter()
+
+
+def _v3_permissions(package: PluginPackage) -> list[str]:
+    return [
+        *[f"network:{item}" for item in package.permissions.network],
+        *[f"filesystem:{item}" for item in package.permissions.filesystem],
+        *[f"secret:{item}" for item in package.permissions.secrets],
+    ]
+
+
+def _v3_package_entries(
+    package: PluginPackage,
+    registered: set[tuple[str, str]],
+) -> list[PluginRead]:
+    """把 v3 包展开成管理界面能识别的条目。"""
+    permissions = _v3_permissions(package)
+    entries: list[PluginRead] = []
+    for tool in package.tools:
+        entries.append(
+            PluginRead(
+                name=package.tool_full_name(tool),
+                description=tool.description,
+                version=package.version,
+                kind="tool",
+                icon=package.icon,
+                group=package.group,
+                input_schema=tool.input_schema,
+                permissions=permissions,
+                timeout_seconds=tool.timeout_seconds or package.runtime.timeout_seconds,
+                read_only=tool.read_only,
+                requires_approval=tool.requires_approval,
+                config_fields=[item.to_dict() for item in tool.config_fields],
+                installed=(package.id, tool.id) in registered,
+                ui=PluginUi(renderer=tool.renderer, entry=tool.ui_entry),
+                package=package.id,
+                component=tool.id,
+            )
+        )
+    if package.hooks:
+        entries.append(
+            PluginRead(
+                name=package.id,
+                description=package.description,
+                version=package.version,
+                kind="hook",
+                icon=package.icon,
+                group=package.group,
+                input_schema={},
+                permissions=permissions,
+                timeout_seconds=package.runtime.timeout_seconds,
+                read_only=True,
+                requires_approval=False,
+                package=package.id,
+            )
+        )
+    if package.skill_names:
+        entries.append(
+            PluginRead(
+                name=package.id,
+                description=package.description,
+                version=package.version,
+                kind="skill",
+                icon=package.icon,
+                group=package.group,
+                input_schema={},
+                permissions=permissions,
+                timeout_seconds=package.runtime.timeout_seconds,
+                read_only=True,
+                requires_approval=False,
+                skills=list(package.skill_names),
+                package=package.id,
+            )
+        )
+    return entries
 
 
 @router.get("/tools/plugins", response_model=list[PluginRead])
@@ -42,7 +117,10 @@ def list_plugins(
     # 「这个插件已经装上了」——插件目录里恰好有个和内置工具同名的
     # 插件时，前端会显示已安装，点注册却拿到 409。
     registered = {
-        (row.config or {}).get("plugin")
+        (
+            str((row.config or {}).get("plugin") or ""),
+            str((row.config or {}).get("component") or ""),
+        )
         for row in db.scalars(select(ToolDefinition).where(ToolDefinition.execution_type == "plugin")).all()
     }
     result = []
@@ -50,7 +128,11 @@ def list_plugins(
         data = spec.to_dict()
         # 侧栏应用按权限过滤：没权限的 app 不返回元数据。
         data["apps"] = [app for app in data["apps"] if principal.can(app["permission"])]
-        result.append(PluginRead(**data, installed=spec.name in registered))
+        result.append(PluginRead(**data, installed=(spec.name, "") in registered))
+    for package in discover_packages():
+        if package.legacy:
+            continue
+        result.extend(_v3_package_entries(package, registered))
     return result
 
 

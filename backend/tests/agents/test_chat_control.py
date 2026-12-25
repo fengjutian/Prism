@@ -1,4 +1,4 @@
-from app.harness.types import ToolCall, ToolOutcome
+from prism_harness.types import ToolCall, ToolOutcome
 from app.services.agents.capability_plan import CapabilityPlan
 from app.services.agents.chat_control import WorkCheck
 

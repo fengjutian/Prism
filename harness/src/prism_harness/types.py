@@ -1,8 +1,8 @@
 """harness 的基础数据形状。
 
-这里刻意**不**复用 `app.models` / `app.schemas` 的任何类型：
+这里刻意**不**复用宿主 ORM / DTO 的任何类型：
 包内只认识「消息字典」「工具调用」「工具结果」三样东西，
-平台侧用适配器把它们翻译成 ORM 与 DTO。
+宿主侧用适配器把它们翻译成 ORM 与 DTO。
 """
 
 from __future__ import annotations

@@ -88,6 +88,7 @@ def test_catalog_has_octop_migrated_connectors():
         "tencent-ardot": ("oauth2", "https://ardot.tencent.com/mcp"),
         "openalex": ("oauth2", "https://mcp.openalex.org/mcp"),
         "dida365": ("oauth2", "https://mcp.dida365.com"),
+        "qcc": ("oauth2", "https://agent.qcc.com/mcp/company/stream"),
     }
     for kind, (auth_kind, mcp_url) in expected.items():
         entry = catalog_mod.get_entry(kind)
@@ -131,6 +132,7 @@ def test_catalog_public_client_oauth_connectors():
         ("tencent-ardot", "https://ardot.tencent.com"),
         ("openalex", "https://mcp.openalex.org"),
         ("dida365", "https://dida365.com"),
+        ("qcc", "https://agent.qcc.com"),
     ):
         entry = catalog_mod.get_entry(kind)
         assert entry is not None

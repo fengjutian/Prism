@@ -90,7 +90,7 @@ pydantic 也会把字段名记进去，而赋值往往会被还原、**字段名
 | `max_tool_calls_per_run` | 一次运行**真正执行**的工具次数，0 = 关闭 | 超出的调用不执行、回一条 error 结果，然后收尾 |
 | `max_repeated_tool_calls` | 同一工具 + 同一组参数连续出现次数，0 = 关闭 | 超限的调用不再执行，本次运行提前结束 |
 
-这四者在 `app/harness/loop.py` 的 `LoopConfig` 上都是显式参数：harness 不认识
+这四者在 `harness/src/prism_harness/loop.py` 的 `LoopConfig` 上都是显式参数：harness 不认识
 `settings`，适配器（`agent_harness._config()`）负责把运行时配置换算成它们。
 
 **轮次与 token 预算要成对调。** 预算按「每次模型请求的上下文 token」**累加**：

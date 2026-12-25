@@ -117,6 +117,24 @@ def test_register_unknown_v3_component_returns_404(client, plugin_root):
     assert client.post("/api/v1/tools/plugins/runtime_demo/components/nope/register").status_code == 404
 
 
+def test_v3_component_appears_in_plugin_list(client, plugin_root):
+    _write_package(plugin_root)
+
+    entry = next(
+        item for item in client.get("/api/v1/tools/plugins").json() if item["name"] == "runtime_demo.echo"
+    )
+    assert entry["package"] == "runtime_demo"
+    assert entry["component"] == "echo"
+    assert entry["kind"] == "tool"
+    assert entry["installed"] is False
+
+    assert client.post("/api/v1/tools/plugins/runtime_demo/components/echo/register").status_code == 201
+    entry = next(
+        item for item in client.get("/api/v1/tools/plugins").json() if item["name"] == "runtime_demo.echo"
+    )
+    assert entry["installed"] is True
+
+
 def test_v3_app_is_listed_and_its_asset_served(client, plugin_root):
     _write_app_package(plugin_root)
 

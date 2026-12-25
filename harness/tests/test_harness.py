@@ -1,6 +1,6 @@
-"""`app.harness` 的行为契约。
+"""`prism_harness` 的行为契约。
 
-这个文件**只 import 标准库与 app.harness**：包一旦偷偷依赖平台内部，
+这个文件**只 import 标准库与 prism_harness**：包一旦偷偷依赖宿主内部，
 这里会先炸。
 """
 
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app.harness import (
+from prism_harness import (
     BudgetInfo,
     Hooks,
     LimitReached,
@@ -512,8 +512,8 @@ def test_text_delta_events_are_forwarded():
 # ---------------------------------------------------------------------------
 
 
-def test_package_does_not_import_app():
-    root = Path(__file__).resolve().parents[2] / "app" / "harness"
+def test_package_does_not_import_host():
+    root = Path(__file__).resolve().parents[1] / "src" / "prism_harness"
     offenders = [
         path.name
         for path in root.glob("*.py")

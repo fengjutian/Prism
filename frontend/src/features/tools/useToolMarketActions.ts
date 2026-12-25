@@ -52,7 +52,7 @@ export function useToolMarketActions({
   const uninstallMcp = (name: string) => mutate(() => api.uninstallMcpServer(name), reloadMcp);
   const installPlugin = (plugin: Plugin) =>
     mutate(
-      () => api.registerPlugin(plugin.name),
+      () => api.registerPlugin(plugin.package || plugin.name, plugin.component),
       async () => {
         await Promise.all([reloadPlugins(), reloadTools()]);
         await reloadAgentTools();

@@ -58,8 +58,13 @@ export const toolingApi = {
 
   plugins: () => request<Plugin[]>("/tools/plugins"),
   pluginApps: () => request<PluginApp[]>("/tools/plugins/apps"),
-  registerPlugin: (name: string) =>
-    request<Tool>(`/tools/plugins/${encodeURIComponent(name)}/register`, {method: "POST"}),
+  registerPlugin: (name: string, component?: string) =>
+    component
+      ? request<Tool>(
+          `/tools/plugins/${encodeURIComponent(name)}/components/${encodeURIComponent(component)}/register`,
+          {method: "POST"},
+        )
+      : request<Tool>(`/tools/plugins/${encodeURIComponent(name)}/register`, {method: "POST"}),
   /** kind=skill 的插件：把它的 SKILL.md 导进当前租户的技能库。 */
   importPluginSkills: (name: string) =>
     request<{plugin: string; imported: string[]}>(

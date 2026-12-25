@@ -464,6 +464,29 @@
       "oauth_discovery": true,
       "oauth_issuer": "https://dida365.com",
       "oauth_resource": "https://mcp.dida365.com/"
+    },
+    {
+      "kind": "qcc",
+      "name_zh": "企查查",
+      "name_en": "Qichacha",
+      "description_zh": "企业工商与经营数据查询。走 OAuth 授权。",
+      "description_en": "Company registration and business data via OAuth.",
+      "category": "professional",
+      "auth_kind": "oauth2",
+      "mcp_url": "https://agent.qcc.com/mcp/company/stream",
+      "doc_url": "https://agent.qcc.com/",
+      "quick_auth_url": "",
+      "icon": "briefcase",
+      "header_name": "Authorization",
+      "header_prefix": "Bearer ",
+      "credential_fields": [],
+      "authorize_url": "https://agent.qcc.com/oauth/authorize",
+      "token_url": "https://agent.qcc.com/oauth/token",
+      "token_auth_style": "none",
+      "default_scopes": "mcp:tools",
+      "oauth_discovery": true,
+      "oauth_issuer": "https://agent.qcc.com",
+      "oauth_resource": "https://agent.qcc.com/mcp/company/stream"
     }
   ]
 }

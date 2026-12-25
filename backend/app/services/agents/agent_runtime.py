@@ -262,7 +262,7 @@ class AgentRuntime:
     ) -> AsyncIterator[dict[str, Any]]:
         """逐事件产出，最后落库。
 
-        与非流式入口跑的是**同一条循环**（`app.harness.agent_loop`），
+        与非流式入口跑的是**同一条循环**（`prism_harness.agent_loop`），
         这里只负责把事件翻译成 SSE 帧——事件编码集中在适配器一处。
         """
         state = await prepare_run(

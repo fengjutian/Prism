@@ -1,6 +1,6 @@
 # Agent Harness（可独立搬走的循环）
 
-> 状态：已落地。循环在 `app/harness/`，平台接线在 `app/services/agents/agent_harness.py`。
+> 状态：已落地。循环已抽成独立包 `prism-harness`（`harness/`），平台接线在 `app/services/agents/agent_harness.py`。
 > 形态借鉴 [pi](https://github.com/earendil-works/pi) 的 `agentLoop`：
 > **一条 async generator 循环 + 几个命名清楚的钩子 + 一层薄外壳**。
 
@@ -20,7 +20,7 @@
 ## 2. 分层
 
 ```
-app/harness/                 ← 零平台依赖，只 import 标准库
+harness/src/prism_harness/   ← 零平台依赖，只 import 标准库
 ├── types.py    ToolCall / Reply / ToolOutcome / RunResult
 ├── events.py   RunStarted … RunFinished（事件是唯一出口）
 ├── context.py  RunContext（消息、工具、轮次、上层口袋）
@@ -30,13 +30,13 @@ app/harness/                 ← 零平台依赖，只 import 标准库
 ├── loop.py     agent_loop() —— 唯一那条循环；run_loop() 是「收干」
 └── errors.py   HarnessError / ToolApprovalInterrupt
 
-app/services/agents/agent_harness.py ← 适配器：ORM → RunContext，
+backend/app/services/agents/agent_harness.py ← 适配器：ORM → RunContext，
                                 Gateway → ModelPort，_run_tool → ToolPort，
                                 事件 → RunEvent + SSE 帧
 ```
 
 **依赖方向是单向的**：平台可以 import harness，harness 不知道平台存在。
-`tests/agents/test_harness.py` 里有一条测试专门守着这条线（扫源码里有没有 `from app.`）。
+`harness/tests/test_harness.py` 里有一条测试专门守着这条线（扫源码里有没有 `from app.`）。
 
 ## 3. 两个入口，一条循环
 
@@ -116,23 +116,33 @@ async for frame in HarnessRun(self, db, state).stream():
 `repeated_tool_call_limit` 默认 40。运维可在「运行时配置」里按租户调整，
 见 [runtime-settings.md](../operations/runtime-settings.md) §3.2。
 
-## 7. 怎么整体搬走
+## 7. 独立包边界
 
-包内没有任何平台 import，所以搬走只要两步：
+循环已抽成仓库顶层 `harness/` 下的 `prism-harness` 分发包：
 
-```bash
-git mv backend/app/harness packages/agent-harness/agent_harness
-# 加一个 pyproject.toml（setuptools，零依赖），把 import 改成 agent_harness
-```
+- 包内只 import 标准库，`pyproject.toml` 的 `dependencies = []`；
+- backend 通过 [requirements-core.txt](../../../backend/requirements-core.txt) 的 `-e ../harness` 使用它，
+  镜像里对应 `backend/Dockerfile` 的 `COPY harness /harness`；
+- 包自带 `tests/test_harness.py`，其中 `test_package_does_not_import_host` 扫描源码，
+  确认没有 `from app.` / `import app.`；
+- 包的 ruff / mypy / pytest 由 CI 的 `harness` job 与 `scripts/check_all.py` 独立运行。
 
-`tests/agents/test_harness.py` 只依赖标准库与这个包，可以直接跟着搬。
-这也是为什么它现在敢放在 `backend/app/` 里面：**位置在 backend，依赖不在 backend**。
+要把循环用到别的宿主，只需实现 `ModelPort` / `ToolPort` 两个 Protocol，并按需覆盖 `Hooks`。
+平台的 ORM、审批、配额、SSE 都在适配器里，不进入包。
 
 ## 8. 验证
 
 ```bash
+cd harness
+ruff check .
+mypy
+pytest
+```
+
+后端接线回归：
+
+```bash
 cd backend
-.venv/Scripts/python.exe -m pytest tests/agents/test_harness.py -q   # 24 条，纯内存
 .venv/Scripts/python.exe -m pytest tests/agents/test_agent_tool_loop.py -q  # 适配器接线
 .venv/Scripts/python.exe -m pytest -q                         # 全量回归
 ```

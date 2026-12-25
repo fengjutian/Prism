@@ -1,15 +1,15 @@
-"""与平台无关的 Agent Loop（harness）。
+"""与平台无关的 Agent Loop（prism_harness）。
 
 设计要点
 --------
 * **只有一条循环**：`agent_loop()` 是个 async generator。流式入口转发它的事件，
   非流式入口把它跑到头取结果——不存在第二份「流式专用循环」。
 * **零平台依赖**：这个包只 import 标准库。ORM、DB、配额、审批、SSE
-  全部由适配器（`app.services.agents.agent_harness`）注入。
+  全部由宿主的适配器注入。
 * **事件是唯一出口**：想观察运行过程就订阅事件，而不是改循环。
 
-因此它是可以整体搬走的：把目录挪到任何仓库，加一个 pyproject 就是一个
-独立分发包；`tests/agents/test_harness.py` 会检查 Harness 不导入 `app`。
+宿主（Prism 后端）的接线在 `backend/app/services/agents/agent_harness.py`；
+`tests/test_harness.py` 会扫描源码，确认包内不导入宿主模块。
 """
 
 from __future__ import annotations

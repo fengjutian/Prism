@@ -1,8 +1,8 @@
-"""把平台状态接到 `app.harness` 上。
+"""把平台状态接到 `prism_harness` 上。
 
 分层约定
 --------
-* `app.harness` 只认识「消息 / 工具调用 / 事件」，不认识 ORM、DB、SSE；
+* `prism_harness` 只认识「消息 / 工具调用 / 事件」，不认识 ORM、DB、SSE；
 * 本文件负责翻译：ORM 状态 → `RunContext`，`ModelPort`/`ToolPort` → 网关与工具链，
   循环事件 → RunEvent + SSE 帧；
 * **策略不在这里**：预算、轮次、审批仍然是平台的规则，只是从循环体挪进了钩子。
@@ -27,7 +27,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var
 from app.core.telemetry import span
-from app.harness import (
+from prism_harness import (
     BudgetInfo,
     Hooks,
     LimitReached,
@@ -47,16 +47,16 @@ from app.harness import (
     agent_loop,
     limit_reached_message,
 )
-from app.harness import (
+from prism_harness import (
     TextDelta as HarnessDelta,
 )
-from app.harness import (
+from prism_harness import (
     ToolCall as HarnessToolCall,
 )
-from app.harness import (
+from prism_harness import (
     ToolOutcome as HarnessOutcome,
 )
-from app.harness.events import ModelRetry
+from prism_harness.events import ModelRetry
 from app.models.entities import Message, ToolArtifact
 from app.schemas.dto import MessageRead
 from app.services.agents import agent_runtime, semantic_cache

@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from app.harness.types import Message, ToolOutcome
+from prism_harness.types import Message, ToolOutcome
 
 ACCESS = "agent.explain_tool_access"
 SEARCH = "tool_search"

@@ -2,6 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 # 构建上下文是**仓库根**：网关是独立包，必须和 requirements 一起进来。
 # requirements.txt 里的 `-e ../gateway` 相对 /app 解析，正好是 /gateway。
+COPY harness /harness
 COPY gateway /gateway
 # 记忆库同样是独立包，`-e ../memory` 相对 /app 解析到 /memory。
 COPY memory /memory

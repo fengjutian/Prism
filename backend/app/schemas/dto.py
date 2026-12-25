@@ -526,6 +526,9 @@ class PluginRead(BaseModel):
     installed: bool = False
     ui: PluginUi = Field(default_factory=PluginUi)
     apps: list[PluginAppRead] = Field(default_factory=list)
+    # v3 多组件包：工具条目带组件 id，包 id 放在 package；v2 两个字段都是空串。
+    package: str = ""
+    component: str = ""
 
 
 class PluginConfigRead(BaseModel):

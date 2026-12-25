@@ -214,6 +214,27 @@ jobs:
       - run: npm run build
       - run: npm run ui:verify
 
+  harness:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: harness
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: harness/pyproject.toml
+      - name: Install package test dependencies
+        run: pip install -e ".[test]"
+      - name: Lint and type check
+        run: |
+          ruff check .
+          mypy
+      - name: Test
+        run: pytest
+
   sqlite-write-queue:
     runs-on: ubuntu-latest
     steps:

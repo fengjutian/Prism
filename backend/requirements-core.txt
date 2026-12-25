@@ -46,6 +46,8 @@ pillow==13.0.0
 # 所以要在 backend/ 下安装（CI 与 scripts/dev.py 也从这里安装默认清单）。
 # 镜像里 WORKDIR /app，gateway 复制到
 # /gateway，`../gateway` 正好命中。
+# Agent Loop 独立包，源码在 harness/，边界见 docs/features/agents/agent-harness.md。
+-e ../harness
 -e ../gateway
 -e ../memory
 -e ../packages/sqlite-write-queue

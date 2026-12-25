@@ -109,6 +109,7 @@ docker compose up --build
 | [backend/](backend/) | Python、FastAPI、SQLAlchemy 和 Alembic，负责 Agent 运行、认证和数据管理 |
 | [frontend/](frontend/) | React、TypeScript 和 Vite 工作区，共享组件位于 [@prism/ui](frontend/packages/ui/) |
 | [gateway/](gateway/) | 消息渠道网关 |
+| [harness/](harness/) | 平台无关的 Agent Loop（`prism-harness` 独立包） |
 | [rust-executor/](rust-executor/) | 隔离执行器 |
 | [scripts/](scripts/) | 开发启动、检查和维护脚本 |
 

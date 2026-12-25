@@ -2,8 +2,8 @@
 
 > 状态：P0 文档完成；P1 清单与包已完成；P2 运行时已落地（SDK、长驻进程、
 > tool/hook 调用与工具分派、requirements 安装到每包 `.venv`、空闲回收）；
-> P3 的 v3 Apps（同源 ESM）与 v3 工具钩子已接入现有接口。流式响应、模型调用钩子
-> 与其余组件类型待补。
+> P3 的 v3 Apps（同源 ESM）与 v3 工具钩子已接入现有接口；v3 包可通过现有市场
+> 接口浏览、安装、上传与升级。流式响应、模型调用钩子与其余组件类型待补。
 >
 > 蓝本：Dify Plugin（`manifest.yaml` + 多插件类型 + 插件守护进程 + 每插件独立虚拟环境 + Python SDK）。
 >
@@ -331,7 +331,8 @@ v3 不改变这一点。插件包的 `requirements.txt` 也由平台超管在安
 ## 10. 市场与分发
 
 - 本地市场目录继续作为真相来源：`backend/market/plugins` 或 `PLUGIN_MARKET_DIR`。
-- 安装是复制包并准备虚拟环境；升级先解压到临时目录校验，再整体替换，失败保留旧版本。
+- 市场同时识别 v2 `plugin.json` 与 v3 `manifest.yaml`；安装是复制包并准备虚拟环境；
+  升级先解压到临时目录校验，再整体替换，失败保留旧版本。
 - 版本比较继续用数值三元组；插件清单可声明 `prism` 兼容范围（后续字段），不兼容时拒绝安装并给出明确原因。
 - P4 对齐 Dify/Octop 的远程目录模式：只允许同源的下载地址，目录有大小和超时限制；签名作为可选的信任链。
 - 包上传继续逐个成员校验路径，拒绝符号链接与路径逃逸。
@@ -399,6 +400,8 @@ P2 的实现位置：
   （`backend/app/api/v1/tools/plugins.py`）；
 - 执行分派：`backend/app/services/tooling/core/executor.py` 的 `_execute_plugin`，
   按 `config.component` 走 v3，v2 保持原路径；
+- 市场：`backend/app/services/integrations/plugin_market.py` 统一用 v3 发现层读取
+  v2/v3 包；v3 包可走现有安装、上传、升级与卸载接口；
 - 测试：`backend/tests/integrations/test_plugin_v3_runtime.py`、
   `test_plugin_v3_api.py`，以及 `packages/prism-plugin-sdk/tests/`。
 

@@ -605,6 +605,9 @@ export interface Plugin {
   ui?: {renderer?: string; entry?: string};
   /** 插件贡献的侧栏应用；后端已按权限过滤。 */
   apps?: PluginApp[];
+  /** v3 多组件包：工具条目的包 id 与组件 id；v2 为空。 */
+  package?: string;
+  component?: string;
 }
 
 /**

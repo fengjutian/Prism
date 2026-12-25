@@ -9,7 +9,7 @@ from collections import deque
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
 
-from app.harness.types import ToolCall, ToolOutcome
+from prism_harness.types import ToolCall, ToolOutcome
 from app.services.conversations.todos import normalize_todos
 
 

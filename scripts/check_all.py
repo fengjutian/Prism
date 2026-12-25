@@ -14,7 +14,7 @@
     python scripts/check_all.py --fast     # 跳过 pytest / vitest / cargo test
     python scripts/check_all.py --fix      # 先自动修（ruff format、biome format）再检查
 
-覆盖 CI 的全部 job：backend（含 gateway 子包）、frontend、sdk、rust-executor、memory，
+覆盖 CI 的全部 job：backend（含 gateway 子包）、frontend、sdk、rust-executor、memory、harness，
 外加文档清单 / 文档契约 / 前后端类型契约三道仓库级门禁。MySQL 那条需要真实 MySQL 8 实例，
 本地跑不了，只有 CI 的 mysql job 会验。稳定性专项（崩溃一致性 + 业务并发）也单独跑一遍，
 与 CI 的 stability job 对齐。
@@ -44,6 +44,7 @@ FRONTEND = ROOT / "frontend"
 RUST_EXECUTOR = ROOT / "rust-executor"
 SDK = ROOT / "sdk" / "python"
 GATEWAY = ROOT / "gateway"
+HARNESS = ROOT / "harness"
 MEMORY = ROOT / "memory"
 IS_WINDOWS = os.name == "nt"
 
@@ -194,6 +195,10 @@ def build_gates(fast: bool) -> list[Gate]:
         Gate("网关包 lint", [py, "-m", "ruff", "check", "."], GATEWAY, env=common),
         Gate("网关包类型（mypy）", [py, "-m", "mypy"], GATEWAY, env=common),
         Gate("网关包测试（pytest）", [py, "-m", "pytest", "-q"], GATEWAY, slow=True, env=common),
+        # Agent Loop 独立包：同样复用 backend 虚拟环境（requirements 里有 -e ../harness）。
+        Gate("Harness 包 lint", [py, "-m", "ruff", "check", "."], HARNESS, env=common),
+        Gate("Harness 包类型（mypy）", [py, "-m", "mypy"], HARNESS, env=common),
+        Gate("Harness 包测试（pytest）", [py, "-m", "pytest", "-q"], HARNESS, slow=True, env=common),
         # 记忆包是 vendored 的 octop-memory：自己的 pyproject + 自己的 venv，
         # CI 用 uv（PEP 735 dependency-groups，pip 不认）。
         Gate("记忆包 lint（ruff）", ["uv", "run", "ruff", "check", "src", "tests"], MEMORY, env=common),
