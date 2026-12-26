@@ -267,7 +267,9 @@ EXECUTOR_EGRESS_SOCKET=/run/prism/egress.sock
 - 缺少 socket、socket 不是 Unix socket、或宿主没有 `socat` 时显式失败，
   不退回禁网。
 - socket 目录必须只允许执行器用户访问（建议 `0700`）；代理没有认证，不能把
-  它放到 world-writable 目录。
+  它放到 world-writable 目录。默认 compose 配置没有为 socket 挂共享卷；
+  使用 bwrap 白名单时，在宿主机直接启动代理，或把宿主机目录同时挂给代理和执行器，
+  并让两边看到相同的 `EXECUTOR_EGRESS_SOCKET`。
 - **OCI 目前仍不支持 allowlist**：OCI 需要一个能拉起 loopback 的容器准备步骤
   以及 rootfs 内的 `socat`/`/bin/sh`，留给后续阶段。
 

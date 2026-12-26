@@ -1,7 +1,7 @@
 # Rust Executor — V0.3 沙箱执行器
 
 把一条 `ExecutionRequest` 放进沙箱执行，返回结构化的 `ExecutionResult`。
-它**不是** Sandbox 本身：隔离由沙箱后端提供（Docker / gVisor / bwrap /
+它**不是** Sandbox 本身：隔离由沙箱后端提供（Docker / gVisor / bwrap / OCI /
 Firecracker），Rust 只负责拼参数、看超时、收输出、扫产物。
 
 ## 用法

@@ -271,14 +271,12 @@ impl NetworkPolicy {
                 Ok(())
             }
             NetworkMode::Allowlist => {
-                if self.egress_network.trim().is_empty() {
+                let has_container_network =
+                    !self.egress_network.trim().is_empty() && !self.proxy.trim().is_empty();
+                if !has_container_network && self.proxy_socket.is_none() {
                     return Err(SandboxError::InvalidRequest(
-                        "network.mode=allowlist 时必须提供 egress_network".to_string(),
-                    ));
-                }
-                if self.proxy.trim().is_empty() {
-                    return Err(SandboxError::InvalidRequest(
-                        "network.mode=allowlist 时必须提供 proxy".to_string(),
+                        "network.mode=allowlist 时必须提供 proxy_socket，或同时提供 egress_network 与 proxy"
+                            .to_string(),
                     ));
                 }
                 for (name, value) in [
@@ -461,6 +459,15 @@ mod tests {
             socket_in_none.validate(),
             Err(SandboxError::InvalidRequest(_))
         ));
+        let socket_only = SandboxRequest {
+            network: NetworkPolicy {
+                mode: NetworkMode::Allowlist,
+                proxy_socket: Some(PathBuf::from("/run/prism/egress.sock")),
+                ..NetworkPolicy::default()
+            },
+            ..request(dir.clone())
+        };
+        assert!(socket_only.validate().is_ok());
         let _ = fs::remove_dir_all(dir);
     }
 }

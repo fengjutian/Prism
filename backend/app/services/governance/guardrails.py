@@ -9,28 +9,49 @@
 * 内置一组常用 PII / 密钥正则（`PRESET_RULES`），但创建策略时仍由用户显式选择；
 * 事件表只记规则名、方向、动作、内容哈希与长度，**不存原文**；
 * 数据面（工具结果 / 知识片段 / 附件）用同一套策略，见 `check_surface`；
-* 没有接外部分类器：它需要额外服务与超时降级，先留接口边界，不假装做了。
+* 检查以 Rail 为单位声明与编排（`stage` / `surface` / `action` / `timeout` /
+  `failure_policy`），结果按 deny-overrides 合并，见 ``rails.py``；
+* 支持 `kind="model"` 的模型 rail：按 rail 固定模型、超时与失败策略。模型失败时
+  按 rail 的 `failure_policy` 放行或拦截；为空时回落到全局 `guardrail_fail_open`。
+  模型 rail 只能走 ``acheck``（异步管线），同步 ``check`` 遇到它会按失败策略处理，
+  **不会静默跳过**。
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import json
 import logging
 import re
+import time
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core.request_context import run_id_var
+from app.core.request_context import principal_var, run_id_var
 from app.models.entities import GuardrailEvent, GuardrailPolicy
 from app.services.audit.service import AuditService
 from app.services.governance import sensitivity
+from app.services.governance.rails import (
+    STAGES,
+    GuardrailHit,
+    RailContext,
+    RailSpec,
+    RailVerdict,
+    merge_action,
+)
 from app.services.governance.semantic_injection import SemanticResult, semantic_scan
+from app.services.model_providers.gateway import Gateway
+from app.services.usage_reporting.quota import QuotaScope
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +60,11 @@ logger = logging.getLogger(__name__)
 SURFACES = {"tool_result", "knowledge", "attachment", "memory", "summary", "mem_write"}
 DIRECTIONS = {"input", "output", *SURFACES}
 ACTIONS = {"block", "redact", "log"}
+
+# 模型 rail 只支持对话两侧：数据面检查点大多是同步工具函数，模型 rail 需要
+# 异步网关与计费上下文；先限制范围，避免出现「配置了却从不执行」的策略。
+_MODEL_DIRECTIONS = {"input", "output"}
+_MODEL_ACTIONS = {"block", "log"}
 
 # 内置正则只作为「创建策略时的起点」；策略里存的是展开后的 JSON，
 # 运行时不依赖这份常量，避免以后改预设把历史策略的行为偷偷改掉。
@@ -82,21 +108,13 @@ PRESET_RULES: dict[str, list[dict[str, str]]] = {
 _REDACTED = "[REDACTED]"
 
 
-@dataclass(frozen=True)
-class GuardrailHit:
-    policy_id: str | None
-    policy_name: str
-    direction: str
-    action: str
-    rule: str
-
-
 @dataclass
 class GuardrailResult:
     action: str = "pass"  # pass | log | redact | block
     text: str = ""
     hits: list[GuardrailHit] = field(default_factory=list)
     semantic: SemanticResult | None = None
+    trace: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def blocked(self) -> bool:
@@ -128,6 +146,35 @@ def validate_rules(rules: Any) -> list[dict[str, str]]:
             raise ValueError(f"规则「{name}」正则无效：{exc}") from exc
         normalized.append({"name": name, "pattern": pattern, **({"flags": flags} if flags else {})})
     return normalized
+
+
+def validate_model_config(config: Any) -> dict[str, Any]:
+    """校验并归一化模型 rail 的 config。"""
+    if not isinstance(config, dict):
+        raise ValueError("模型 rail 的 config 必须是对象")
+    prompt = str(config.get("prompt", "")).strip()
+    if not prompt:
+        raise ValueError("模型 rail 必须提供 config.prompt")
+    if len(prompt) > 2000:
+        raise ValueError("config.prompt 不能超过 2000 字")
+    categories = config.get("categories") or []
+    if not isinstance(categories, list) or len(categories) > 20:
+        raise ValueError("config.categories 必须是最多 20 项的数组")
+    normalized_categories: list[dict[str, str]] = []
+    for item in categories:
+        if not isinstance(item, dict):
+            raise ValueError("categories 每项必须是对象")
+        name = str(item.get("name", "")).strip()
+        description = str(item.get("description", "")).strip()
+        if not name or len(name) > 80:
+            raise ValueError("categories.name 必填且不超过 80 字")
+        if len(description) > 500:
+            raise ValueError("categories.description 不能超过 500 字")
+        normalized_categories.append({"name": name, "description": description})
+    max_chars = config.get("max_chars", 8000)
+    if not isinstance(max_chars, int) or isinstance(max_chars, bool) or not 100 <= max_chars <= 20000:
+        raise ValueError("config.max_chars 必须是 100-20000 的整数")
+    return {"prompt": prompt, "categories": normalized_categories, "max_chars": max_chars}
 
 
 def _flags(flags: str) -> int:
@@ -208,6 +255,421 @@ def check_memory_write(db: Session, text: str, level: str | None = None) -> None
         raise AppError(ErrorCode.GUARDRAIL_BLOCKED, "长期记忆未通过内容审核", status_code=400)
 
 
+# ---------------------------------------------------------------------------
+# Rail 实现
+# ---------------------------------------------------------------------------
+
+
+class _BaseRail:
+    def __init__(self, spec: RailSpec) -> None:
+        self.spec = spec
+
+
+class InjectionRail(_BaseRail):
+    """内置提示注入规则；命中即按当前模式构造 verdict。"""
+
+    def run(self, ctx: RailContext) -> RailVerdict:
+        hit = injection_hit(ctx.original_text, ctx.direction)
+        ctx.state["injection_hit"] = hit is not None
+        if hit is None:
+            return RailVerdict()
+        if not ctx.simulate:
+            security_event(ctx.db, hit, ctx.original_text, ctx.run_id)
+        verdict = RailVerdict(action=hit.action, hits=[hit])
+        if hit.action == "block":
+            verdict.text = ""
+        return verdict
+
+
+class SemanticRail(_BaseRail):
+    """本地 ONNX 语义注入检测；只在没有内置命中（或模拟）时参与判定。"""
+
+    def run(self, ctx: RailContext) -> RailVerdict:
+        if ctx.direction == "output":
+            return RailVerdict()
+        if ctx.state.get("injection_hit") and not ctx.simulate:
+            return RailVerdict()
+        semantic = semantic_scan(ctx.text)
+        ctx.state["semantic"] = semantic
+        if not semantic.matched or ctx.state.get("injection_hit"):
+            return RailVerdict()
+        enforce = settings.prompt_injection_mode == "enforce" and settings.prompt_semantic_mode == "enforce"
+        action = "block" if enforce and ctx.direction in SURFACES else "log"
+        hit = GuardrailHit(None, "semantic", ctx.direction, action, f"semantic.{semantic.category}")
+        if not ctx.simulate:
+            security_event(ctx.db, hit, ctx.original_text, ctx.run_id)
+        verdict = RailVerdict(action=action, hits=[hit])
+        if action == "block":
+            verdict.text = ""
+        return verdict
+
+
+def _effective_action(policy_action: str, *, direction: str, escalation: bool) -> str:
+    action = "redact" if escalation and policy_action == "log" else policy_action
+    if direction == "mem_write" and action == "redact":
+        action = "block"
+    return action
+
+
+class RegexPolicyRail(_BaseRail):
+    """一条租户正则策略。策略内规则按顺序对当前文本逐条脱敏。"""
+
+    def __init__(self, policy: GuardrailPolicy) -> None:
+        self.policy = policy
+        super().__init__(
+            RailSpec(
+                name=policy.name,
+                kind="regex",
+                stage=STAGES.get(policy.direction, policy.direction),
+                surfaces=frozenset({policy.direction}),
+                action=policy.action,
+                failure_policy=policy.failure_policy or "",
+                priority=100,
+                policy_id=policy.id,
+            )
+        )
+
+    def run(self, ctx: RailContext) -> RailVerdict:
+        policy = self.policy
+        escalation = sensitivity.rank(ctx.sensitivity_level) >= sensitivity.rank("L3")
+        text = ctx.text
+        hits: list[GuardrailHit] = []
+        for rule in _rules_of(policy):
+            regex = _compile(rule["pattern"], rule.get("flags", ""))
+            if not regex.search(text):
+                continue
+            action = _effective_action(policy.action, direction=ctx.direction, escalation=escalation)
+            hit = GuardrailHit(policy.id, policy.name, ctx.direction, action, rule["name"])
+            hits.append(hit)
+            if not ctx.simulate:
+                _record_event(ctx.db, hit, ctx.original_text, ctx.run_id)
+            if action == "redact":
+                text = regex.sub(_REDACTED, text)
+        if hits and not ctx.simulate:
+            decision = {"block": "deny", "redact": "redact"}.get(hits[0].action, "allow")
+            _audit(ctx.db, policy, ctx.direction, decision, hits, ctx.run_id)
+        return RailVerdict(
+            action=merge_action([hit.action for hit in hits]),
+            text=text if hits else None,
+            hits=hits,
+        )
+
+
+def _model_prompt(config: dict[str, Any]) -> str:
+    prompt = str(config.get("prompt") or "判断输入内容是否违反给定的安全策略。").strip()
+    lines = [prompt]
+    categories = config.get("categories") or []
+    if categories:
+        lines.append("可选类别：")
+        for item in categories:
+            name = str(item.get("name", ""))
+            description = str(item.get("description", ""))
+            lines.append(f"- {name}：{description}" if description else f"- {name}")
+    lines.append('只输出一个 JSON 对象，不要 Markdown、不要解释：{"block": true|false, "rule": "命中的类别或一句话原因"}')
+    return "\n".join(lines)
+
+
+def parse_model_verdict(text: str) -> tuple[bool, str] | None:
+    """解析模型 rail 的 JSON 判定；无法解析返回 None，由失败策略决定后续。"""
+    match = re.search(r"\{.*\}", text or "", re.DOTALL)
+    if not match:
+        return None
+    try:
+        payload = json.loads(match.group(0))
+    except ValueError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    blocked = payload.get("block", payload.get("unsafe"))
+    if not isinstance(blocked, bool):
+        verdict = str(payload.get("verdict", "")).lower()
+        if verdict in {"block", "unsafe", "deny"}:
+            blocked = True
+        elif verdict in {"pass", "safe", "allow"}:
+            blocked = False
+        else:
+            return None
+    rule = str(payload.get("rule") or payload.get("reason") or "model").strip()[:80]
+    return blocked, rule or "model"
+
+
+async def _invoke_guardrail_model(
+    db: Session,
+    *,
+    model: str,
+    messages: list[dict[str, Any]],
+    tenant_id: str,
+) -> Any:
+    """通过统一模型网关调用 rail 模型；测试可替换本函数注入脚本化 provider。"""
+    principal = principal_var.get()
+    scope = QuotaScope(
+        key_id=getattr(principal, "key_id", None),
+        user_id=getattr(principal, "user_id", None),
+        agent_id=None,
+        tenant_id=tenant_id or getattr(principal, "tenant_id", ""),
+    )
+    gateway = Gateway(scope=scope, db=db, run_id=f"guardrail_{uuid4().hex}")
+    return await gateway.generate(model=model, messages=messages, tools=None)
+
+
+class ModelPolicyRail(_BaseRail):
+    """模型 rail：按 rail 固定模型/超时/失败策略，只能由异步 pipeline 执行。"""
+
+    def __init__(self, policy: GuardrailPolicy) -> None:
+        self.policy = policy
+        config = policy.config if isinstance(policy.config, dict) else {}
+        super().__init__(
+            RailSpec(
+                name=policy.name,
+                kind="model",
+                stage=STAGES.get(policy.direction, policy.direction),
+                surfaces=frozenset({policy.direction}),
+                action=policy.action,
+                timeout_seconds=policy.timeout_seconds or settings.guardrail_model_timeout_seconds,
+                failure_policy=policy.failure_policy or "",
+                priority=200,
+                policy_id=policy.id,
+            )
+        )
+        self.config = config
+
+    def run(self, ctx: RailContext) -> RailVerdict:
+        raise RuntimeError("model rail requires the async pipeline")
+
+    async def arun(self, ctx: RailContext) -> RailVerdict:
+        config = self.config
+        model = self.policy.model or settings.model_name
+        messages = [
+            {"role": "system", "content": _model_prompt(config)},
+            {"role": "user", "content": ctx.original_text[: int(config.get("max_chars", 8000))]},
+        ]
+        reply = await _invoke_guardrail_model(
+            ctx.db, model=model, messages=messages, tenant_id=getattr(self.policy, "tenant_id", "")
+        )
+        parsed = parse_model_verdict(getattr(reply, "text", ""))
+        if parsed is None:
+            raise ValueError("模型 rail 输出无法解析")
+        blocked, rule = parsed
+        if not blocked:
+            return RailVerdict()
+        action = self.policy.action
+        hit = GuardrailHit(self.policy.id, self.policy.name, ctx.direction, action, rule)
+        if not ctx.simulate:
+            _record_event(ctx.db, hit, ctx.original_text, ctx.run_id)
+            _audit(ctx.db, self.policy, ctx.direction, "deny" if action == "block" else "allow", [hit], ctx.run_id)
+        return RailVerdict(action=action, hits=[hit])
+
+
+def _build_rails(db: Session, direction: str) -> list[Any]:
+    rails: list[Any] = []
+    if direction != "output":
+        rails.append(
+            InjectionRail(
+                RailSpec(
+                    name="prompt_injection",
+                    kind="builtin",
+                    stage=STAGES.get(direction, direction),
+                    surfaces=frozenset({direction}),
+                    action="block",
+                    failure_policy="fail_open",
+                    priority=10,
+                    short_circuit=True,
+                )
+            )
+        )
+        rails.append(
+            SemanticRail(
+                RailSpec(
+                    name="semantic_injection",
+                    kind="semantic",
+                    stage=STAGES.get(direction, direction),
+                    surfaces=frozenset({direction}),
+                    action="block",
+                    failure_policy="fail_open",
+                    priority=20,
+                )
+            )
+        )
+    if not settings.guardrail_enabled:
+        return rails
+    policies = db.scalars(
+        select(GuardrailPolicy)
+        .where(GuardrailPolicy.enabled.is_(True), GuardrailPolicy.direction == direction)
+        .order_by(GuardrailPolicy.created_at.asc())
+    ).all()
+    for policy in policies:
+        if getattr(policy, "kind", "regex") == "model":
+            rails.append(ModelPolicyRail(policy))
+        else:
+            rails.append(RegexPolicyRail(policy))
+    return rails
+
+
+def _failure_action(rail: Any, ctx: RailContext) -> str:
+    if ctx.direction == "mem_write":
+        return "block"
+    if sensitivity.rank(ctx.sensitivity_level) >= sensitivity.rank("L4"):
+        return "block"
+    policy = rail.spec.failure_policy
+    if policy == "fail_closed":
+        return "block"
+    if policy == "fail_open":
+        return "log"
+    return "log" if settings.guardrail_fail_open else "block"
+
+
+def _failure_verdict(rail: Any, ctx: RailContext, error: Exception) -> RailVerdict:
+    logger.warning(
+        "guardrail rail failed",
+        extra={"fields": {"direction": ctx.direction, "rail": rail.spec.name, "kind": rail.spec.kind}},
+    )
+    action = _failure_action(rail, ctx)
+    if action == "block":
+        hit = GuardrailHit(rail.spec.policy_id, rail.spec.name, ctx.direction, "block", "engine_error")
+        if not ctx.simulate:
+            _record_event(ctx.db, hit, ctx.original_text, ctx.run_id)
+        return RailVerdict(action="block", hits=[hit], text="")
+    return RailVerdict(action="log")
+
+
+def _run_sync_with_timeout(rail: Any, ctx: RailContext, timeout: float) -> RailVerdict:
+    pool = ThreadPoolExecutor(max_workers=1)
+    future = pool.submit(rail.run, ctx)
+    try:
+        return future.result(timeout=timeout)
+    except FutureTimeoutError as exc:
+        raise TimeoutError(f"rail {rail.spec.name} timed out after {timeout}s") from exc
+    finally:
+        pool.shutdown(wait=False)
+
+
+def _apply_verdict(
+    rail: Any,
+    ctx: RailContext,
+    verdict: RailVerdict,
+    current: str,
+    hits: list[GuardrailHit],
+    actions: list[str],
+    trace: list[dict[str, Any]],
+    started: float,
+) -> tuple[str, bool]:
+    for hit in verdict.hits:
+        hits.append(hit)
+    if verdict.text is not None:
+        current = verdict.text
+    actions.append(verdict.action)
+    trace.append(
+        {
+            "rail": rail.spec.name,
+            "kind": rail.spec.kind,
+            "stage": rail.spec.stage,
+            "action": verdict.action,
+            "ms": round((time.perf_counter() - started) * 1000, 2),
+        }
+    )
+    return current, bool(rail.spec.short_circuit and verdict.action == "block")
+
+
+def _context(
+    db: Session,
+    text: str,
+    direction: str,
+    run_id: str | None,
+    level: str,
+    simulate: bool,
+) -> RailContext:
+    return RailContext(
+        db=db,
+        text=text,
+        original_text=text,
+        direction=direction,
+        stage=STAGES.get(direction, direction),
+        sensitivity_level=level,
+        simulate=simulate,
+        run_id=run_id,
+    )
+
+
+def _run_rails_sync(
+    db: Session,
+    text: str,
+    direction: str,
+    run_id: str | None,
+    level: str,
+    simulate: bool,
+) -> GuardrailResult:
+    ctx = _context(db, text, direction, run_id, level, simulate)
+    current = text
+    hits: list[GuardrailHit] = []
+    actions: list[str] = []
+    trace: list[dict[str, Any]] = []
+    for rail in _build_rails(db, direction):
+        ctx.text = current
+        started = time.perf_counter()
+        if rail.spec.kind == "model":
+            verdict = _failure_verdict(rail, ctx, RuntimeError("model rail requires the async pipeline"))
+        else:
+            try:
+                if rail.spec.timeout_seconds:
+                    verdict = _run_sync_with_timeout(rail, ctx, rail.spec.timeout_seconds)
+                else:
+                    verdict = rail.run(ctx)
+            except Exception as exc:  # noqa: BLE001 - 失败策略决定放行或拦截
+                verdict = _failure_verdict(rail, ctx, exc)
+        current, stopped = _apply_verdict(rail, ctx, verdict, current, hits, actions, trace, started)
+        if stopped:
+            break
+    return GuardrailResult(
+        text=current,
+        action=merge_action(actions),
+        hits=hits,
+        semantic=ctx.state.get("semantic"),
+        trace=trace,
+    )
+
+
+async def _run_rails_async(
+    db: Session,
+    text: str,
+    direction: str,
+    run_id: str | None,
+    level: str,
+    simulate: bool,
+) -> GuardrailResult:
+    ctx = _context(db, text, direction, run_id, level, simulate)
+    current = text
+    hits: list[GuardrailHit] = []
+    actions: list[str] = []
+    trace: list[dict[str, Any]] = []
+    for rail in _build_rails(db, direction):
+        ctx.text = current
+        started = time.perf_counter()
+        if rail.spec.kind == "model":
+            timeout = rail.spec.timeout_seconds or settings.guardrail_model_timeout_seconds
+            try:
+                verdict = await asyncio.wait_for(rail.arun(ctx), timeout=timeout)
+            except Exception as exc:  # noqa: BLE001 - 失败策略决定放行或拦截
+                verdict = _failure_verdict(rail, ctx, exc)
+        else:
+            try:
+                if rail.spec.timeout_seconds:
+                    verdict = _run_sync_with_timeout(rail, ctx, rail.spec.timeout_seconds)
+                else:
+                    verdict = rail.run(ctx)
+            except Exception as exc:  # noqa: BLE001 - 失败策略决定放行或拦截
+                verdict = _failure_verdict(rail, ctx, exc)
+        current, stopped = _apply_verdict(rail, ctx, verdict, current, hits, actions, trace, started)
+        if stopped:
+            break
+    return GuardrailResult(
+        text=current,
+        action=merge_action(actions),
+        hits=hits,
+        semantic=ctx.state.get("semantic"),
+        trace=trace,
+    )
+
+
 def check(
     db: Session,
     text: str,
@@ -217,100 +679,33 @@ def check(
     sensitivity_level: str | None = None,
     simulate: bool = False,
 ) -> GuardrailResult:
-    """先检测指令覆盖，再应用启用的租户规则。
+    """同步检查入口：运行内置 / 语义 / 正则 rail。
 
-    `sensitivity_level` 是数据面才传的参数（V0.5 / FR-5）：
-
-    - **L3 起把 `log` 升级为 `redact`**：只记录等于什么都不做，而机密数据外泄后
-      再补一条日志没有意义；
-    - **L4 强制 fail-closed**：规则引擎出错时不再按 `GUARDRAIL_FAIL_OPEN` 放行。
+    模型 rail 不能同步执行，遇到时按该 rail 的失败策略处理（不静默跳过）。
+    受信任的调用方若可能配置模型 rail，应使用 ``acheck``。
     """
     if not text or direction not in DIRECTIONS:
         return GuardrailResult(text=text)
     run_id = run_id or run_id_var.get()
-    builtin = injection_hit(text, direction)
-    semantic = None
-    if direction != "output" and (not builtin or simulate):
-        semantic = semantic_scan(text)
-        if semantic.matched and not builtin:
-            enforce = settings.prompt_injection_mode == "enforce" and settings.prompt_semantic_mode == "enforce"
-            action = "block" if enforce and direction in SURFACES else "log"
-            builtin = GuardrailHit(None, "semantic", direction, action, f"semantic.{semantic.category}")
-    hits: list[GuardrailHit] = []
-    final_action = "pass"
-    if builtin:
-        if not simulate:
-            security_event(db, builtin, text, run_id)
-        hits.append(builtin)
-        final_action = builtin.action
-        if builtin.action == "block":
-            return GuardrailResult(text="", action="block", hits=hits, semantic=semantic)
-    if not settings.guardrail_enabled:
-        return GuardrailResult(text=text, action=final_action, hits=hits, semantic=semantic)
-
-    policies = db.scalars(
-        select(GuardrailPolicy)
-        .where(GuardrailPolicy.enabled.is_(True), GuardrailPolicy.direction == direction)
-        .order_by(GuardrailPolicy.created_at.asc())
-    ).all()
-
     level = sensitivity.normalize_or(sensitivity_level, sensitivity.LOWEST)
-    # L3 起「只记录」不再够用：机密内容的命中默认要脱敏。
-    escalate = sensitivity.rank(level) >= sensitivity.rank("L3")
-    fail_closed = sensitivity.rank(level) >= sensitivity.rank("L4")
-    redacted = text
-    try:
-        for policy in policies:
-            policy_hits: list[GuardrailHit] = []
-            for rule in _rules_of(policy):
-                regex = _compile(rule["pattern"], rule.get("flags", ""))
-                if not regex.search(redacted):
-                    continue
-                # L3+ 把「只记录」升级成「脱敏」：机密数据只记日志等于没处理。
-                action = "redact" if escalate and policy.action == "log" else policy.action
-                if direction == "mem_write" and action == "redact":
-                    action = "block"
-                hit = GuardrailHit(
-                    policy_id=policy.id,
-                    policy_name=policy.name,
-                    direction=direction,
-                    action=action,
-                    rule=rule["name"],
-                )
-                hits.append(hit)
-                policy_hits.append(hit)
-                if not simulate:
-                    _record_event(db, hit, text, run_id)
-                if action == "block":
-                    final_action = "block"
-                elif action == "redact":
-                    redacted = regex.sub(_REDACTED, redacted)
-                    if final_action != "block":
-                        final_action = "redact"
-                elif action == "log" and final_action == "pass":
-                    final_action = "log"
-            if policy_hits and not simulate:
-                decision = {"block": "deny", "redact": "redact"}.get(policy_hits[0].action, "allow")
-                _audit(db, policy, direction, decision, policy_hits, run_id)
-    except Exception:
-        logger.exception("guardrail check failed", extra={"fields": {"direction": direction}})
-        if (
-            settings.guardrail_fail_open
-            and not fail_closed
-            and direction != "mem_write"
-            and final_action == "pass"
-        ):
-            return GuardrailResult(text=text, action="log", hits=hits, semantic=semantic)
-        hit = GuardrailHit(
-            policy_id=None,
-            policy_name="engine",
-            direction=direction,
-            action="block",
-            rule="engine_error",
-        )
-        return GuardrailResult(text=text, action="block", hits=[*hits, hit], semantic=semantic)
+    return _run_rails_sync(db, text, direction, run_id, level, simulate)
 
-    return GuardrailResult(text=redacted, action=final_action, hits=hits, semantic=semantic)
+
+async def acheck(
+    db: Session,
+    text: str,
+    direction: str,
+    *,
+    run_id: str | None = None,
+    sensitivity_level: str | None = None,
+    simulate: bool = False,
+) -> GuardrailResult:
+    """异步检查入口：在同步 rail 之外执行模型 rail，并按 rail 超时与失败策略收敛。"""
+    if not text or direction not in DIRECTIONS:
+        return GuardrailResult(text=text)
+    run_id = run_id or run_id_var.get()
+    level = sensitivity.normalize_or(sensitivity_level, sensitivity.LOWEST)
+    return await _run_rails_async(db, text, direction, run_id, level, simulate)
 
 
 def _rules_of(policy: GuardrailPolicy) -> list[dict[str, str]]:

@@ -423,6 +423,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      # bwrap 白名单的启动计划测试用 socat 作为宿主依赖；没有它时测试会跳过。
+      - run: sudo apt-get update && sudo apt-get install -y socat
       - run: cargo build --locked --manifest-path rust-executor/Cargo.toml
       # 隔离参数（--network none / --cap-drop ALL / 只读根等）由单元测试锁住，
       # 不跑测试等于没有这道防线。

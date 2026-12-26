@@ -482,6 +482,8 @@ class Settings(BaseSettings):
     prompt_semantic_threshold: float = Field(default=0.75, ge=0, le=1)
     # 规则引擎内部错误时的默认动作：true=放行并记事件，false=拒绝。
     guardrail_fail_open: bool = True
+    # 模型 rail 的默认超时（秒）；单条策略可用 timeout_seconds 覆盖。
+    guardrail_model_timeout_seconds: float = Field(default=15.0, ge=0.1, le=120)
     # 命中后是否额外写审计（事件表始终写；审计用于跨系统追溯）。
     guardrail_audit_enabled: bool = True
     # ---- 通用流程节点（V1.2：http / form / delay / subflow）----

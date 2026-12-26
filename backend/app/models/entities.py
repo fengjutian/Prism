@@ -1469,8 +1469,16 @@ class GuardrailPolicy(TenantScoped):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     direction: Mapped[str] = mapped_column(String(24), nullable=False, default="input")
+    # regex：按 rules 做正则检查；model：按 config.prompt 调模型判定。
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default="regex", server_default="regex")
     action: Mapped[str] = mapped_column(String(10), nullable=False, default="block")
     rules: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
+    # 模型 rail 的固定模型与提示词配置；regex rail 保持空对象。
+    config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict, server_default=text("('{}')"))
+    model: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    timeout_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # 空串表示回落到全局 guardrail_fail_open。
+    failure_policy: Mapped[str] = mapped_column(String(16), nullable=False, default="", server_default="")
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)

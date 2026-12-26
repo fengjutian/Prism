@@ -1681,26 +1681,57 @@ class SemanticCacheStatsRead(BaseModel):
 GuardrailDirection = Literal[
     "input", "output", "tool_result", "knowledge", "attachment", "memory", "summary", "mem_write"
 ]
+GuardrailPolicyKind = Literal["regex", "model"]
+GuardrailFailurePolicy = Literal["", "fail_open", "fail_closed"]
 
 
 class GuardrailPolicyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     direction: GuardrailDirection = "input"
     action: Literal["block", "redact", "log"] = "block"
-    rules: list[dict[str, Any]] = Field(min_length=1, max_length=50)
+    kind: GuardrailPolicyKind = "regex"
+    rules: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+    config: dict[str, Any] = Field(default_factory=dict)
+    model: str = Field(default="", max_length=120)
+    timeout_seconds: float | None = Field(default=None, ge=0.1, le=120)
+    failure_policy: GuardrailFailurePolicy = ""
     enabled: bool = True
+
+    @model_validator(mode="after")
+    def validate_kind(self) -> "GuardrailPolicyCreate":
+        if self.kind == "regex" and not self.rules:
+            raise ValueError("正则 rail 必须提供至少一条规则")
+        if self.kind == "model":
+            if self.direction not in ("input", "output"):
+                raise ValueError("模型 rail 只支持 input / output")
+            if self.action not in ("block", "log"):
+                raise ValueError("模型 rail 只支持 block / log 动作")
+        return self
 
 
 class GuardrailPolicyUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     direction: GuardrailDirection | None = None
     action: Literal["block", "redact", "log"] | None = None
-    rules: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=50)
+    rules: list[dict[str, Any]] | None = Field(default=None, max_length=50)
+    config: dict[str, Any] | None = None
+    model: str | None = Field(default=None, max_length=120)
+    timeout_seconds: float | None = Field(default=None, ge=0.1, le=120)
+    failure_policy: GuardrailFailurePolicy | None = None
     enabled: bool | None = None
 
     @model_validator(mode="after")
     def reject_explicit_nulls(self) -> "GuardrailPolicyUpdate":
-        for field in ("name", "direction", "action", "rules", "enabled"):
+        for field in (
+            "name",
+            "direction",
+            "action",
+            "rules",
+            "config",
+            "model",
+            "failure_policy",
+            "enabled",
+        ):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} 不可为 null")
         return self
@@ -1712,7 +1743,12 @@ class GuardrailPolicyRead(BaseModel):
     name: str
     direction: str
     action: str
+    kind: str = "regex"
     rules: list[dict[str, Any]]
+    config: dict[str, Any] = Field(default_factory=dict)
+    model: str = ""
+    timeout_seconds: float | None = None
+    failure_policy: str = ""
     enabled: bool
     created_at: UtcDatetime
     updated_at: UtcDatetime

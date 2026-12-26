@@ -99,6 +99,25 @@ def _checked_rules(rules: list[dict]) -> list[dict[str, str]]:
         raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
 
 
+def _model_parts(payload: GuardrailPolicyCreate) -> tuple[list[dict], dict, str]:
+    if payload.direction not in ("input", "output"):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "模型 rail 只支持 input / output", status_code=422)
+    if payload.action not in ("block", "log"):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "模型 rail 只支持 block / log 动作", status_code=422)
+    try:
+        config = guardrails.validate_model_config(payload.config)
+    except ValueError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
+    model = payload.model.strip() or settings.model_name
+    if not model:
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "模型 rail 必须指定 model，或在服务端配置 MODEL_NAME",
+            status_code=422,
+        )
+    return [], config, model
+
+
 @router.post(
     "/guardrails/policies",
     response_model=GuardrailPolicyRead,
@@ -109,14 +128,23 @@ def create_guardrail_policy(
     principal: Principal = Depends(require_permission(WRITE_POLICY)),
     db: Session = Depends(get_db),
 ):
-    rules = _checked_rules(payload.rules)
+    if payload.kind == "model":
+        rules, config, model = _model_parts(payload)
+    else:
+        rules = _checked_rules(payload.rules)
+        config, model = {}, ""
     if db.scalar(select(GuardrailPolicy.id).where(GuardrailPolicy.name == payload.name)):
         raise AppError(ErrorCode.CONFLICT, "同名策略已存在", status_code=409)
     policy = GuardrailPolicy(
         name=payload.name,
         direction=payload.direction,
         action=payload.action,
+        kind=payload.kind,
         rules=rules,
+        config=config,
+        model=model,
+        timeout_seconds=payload.timeout_seconds,
+        failure_policy=payload.failure_policy,
         enabled=payload.enabled,
     )
     db.add(policy)
@@ -127,7 +155,12 @@ def create_guardrail_policy(
         resource=f"guardrail:{policy.id}",
         decision="allow",
         reason="创建内容审核策略",
-        detail={"name": policy.name, "direction": policy.direction, "action": policy.action},
+        detail={
+            "name": policy.name,
+            "direction": policy.direction,
+            "action": policy.action,
+            "kind": policy.kind,
+        },
     )
     db.commit()
     db.refresh(policy)
@@ -143,8 +176,27 @@ def update_guardrail_policy(
 ):
     policy = get_or_404(db, GuardrailPolicy, policy_id, "GuardrailPolicy")
     data = payload.model_dump(exclude_unset=True)
-    if "rules" in data and data["rules"] is not None:
-        data["rules"] = _checked_rules(data["rules"])
+    if policy.kind == "model":
+        if "rules" in data:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "模型 rail 不使用 rules", status_code=422)
+        final_direction = data.get("direction", policy.direction)
+        if final_direction not in ("input", "output"):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "模型 rail 只支持 input / output", status_code=422)
+        final_action = data.get("action", policy.action)
+        if final_action not in ("block", "log"):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "模型 rail 只支持 block / log 动作", status_code=422)
+        if "config" in data and data["config"] is not None:
+            try:
+                data["config"] = guardrails.validate_model_config(data["config"])
+            except ValueError as exc:
+                raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
+    else:
+        if "rules" in data and data["rules"] is not None:
+            data["rules"] = _checked_rules(data["rules"])
+        if data.get("config"):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "正则 rail 不使用 config", status_code=422)
+        if data.get("model"):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "正则 rail 不使用 model", status_code=422)
     for key, value in data.items():
         setattr(policy, key, value)
     db.flush()
@@ -159,6 +211,21 @@ def update_guardrail_policy(
     db.commit()
     db.refresh(policy)
     return policy
+
+
+@router.get("/guardrails/rail-types")
+def guardrail_rail_types(_principal: Principal = Depends(require_permission(READ))):
+    """声明式 rail 的种类与阶段；界面与集成方据此构造策略。"""
+    return {
+        "stages": guardrails.STAGES,
+        "actions": sorted(guardrails.ACTIONS),
+        "failure_policies": ["fail_closed", "fail_open"],
+        "kinds": {
+            "regex": {"directions": sorted(guardrails.DIRECTIONS), "requires": ["rules"]},
+            "model": {"directions": sorted(guardrails._MODEL_DIRECTIONS), "requires": ["model", "config.prompt"]},
+        },
+        "async_only": ["model"],
+    }
 
 
 @router.delete(
@@ -250,14 +317,14 @@ class GuardrailSimulation(BaseModel):
 
 
 @router.post("/guardrails/simulate")
-def simulate_guardrails(
+async def simulate_guardrails(
     payload: GuardrailSimulation,
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     if not payload.text.strip():
         raise AppError(ErrorCode.VALIDATION_ERROR, "请输入待检测文本", status_code=422)
-    result = guardrails.check(
+    result = await guardrails.acheck(
         db,
         payload.text,
         payload.direction,
@@ -268,5 +335,6 @@ def simulate_guardrails(
         "action": result.action,
         "hits": [{"rule": hit.rule, "action": hit.action, "policy": hit.policy_name} for hit in result.hits],
         "semantic": result.semantic,
+        "trace": result.trace,
         "threshold": settings.prompt_semantic_threshold,
     }

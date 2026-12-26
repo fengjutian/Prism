@@ -539,7 +539,7 @@ class _ModelPort:
                         buffered[:] = [reply.text]
                         buffered_reasoning.clear()
                     if self._check_output and not reply.tool_calls:
-                        result = guardrails.check(self._db, reply.text, "output", run_id=state.run_id)
+                        result = await guardrails.acheck(self._db, reply.text, "output", run_id=state.run_id)
                         if result.blocked:
                             state.recorder.event(
                                 "guardrail.blocked",

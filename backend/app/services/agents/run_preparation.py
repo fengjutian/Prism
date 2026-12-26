@@ -329,7 +329,7 @@ async def prepare_run(
 ) -> RunState:
     # 输入审核发生在落库与建 Run 之前：被拦下的请求不该留下一条用户消息。
     # 脱敏则改写 content，后续历史里保留的是脱敏版本。
-    guard = guardrails.check(db, user_content, "input")
+    guard = await guardrails.acheck(db, user_content, "input")
     if guard.blocked:
         # 拦截发生在建 Run 之前；命中事件要单独提交，否则异常处理回滚会把它一起丢掉。
         db.commit()
