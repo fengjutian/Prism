@@ -13,7 +13,11 @@ from pathlib import Path
 import pytest
 
 from app.core.config import settings
-from app.services.execution.executor_client import _default_user, _executor_command
+from app.services.execution.executor_client import (
+    _default_user,
+    _executor_command,
+    _executor_environment,
+)
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "fake_executor.py"
 EXECUTOR_COMMAND = f'"{Path(sys.executable).as_posix()}" "{FIXTURE.as_posix()}"'
@@ -353,6 +357,25 @@ def test_executor_command_accepts_plain_windows_path(monkeypatch):
     """Windows 路径里的反斜杠不能被 shlex 吃掉。"""
     monkeypatch.setattr(settings, "executor_command", sys.executable)
     assert _executor_command() == [sys.executable]
+
+
+def test_executor_environment_forwards_sandbox_settings(monkeypatch):
+    monkeypatch.setattr(settings, "executor_egress_socket", "/run/prism/egress.sock")
+    monkeypatch.setattr(settings, "executor_oci_runtime", "/usr/bin/crun")
+    monkeypatch.setattr(
+        settings,
+        "executor_oci_rootfs_manifest",
+        '{"python:3.12-slim": "/srv/rootfs/python"}',
+    )
+    monkeypatch.setattr(settings, "executor_oci_seccomp", "/etc/prism/seccomp.json")
+    env = _executor_environment()
+    assert env["EXECUTOR_EGRESS_SOCKET"] == "/run/prism/egress.sock"
+    assert env["EXECUTOR_OCI_RUNTIME"] == "/usr/bin/crun"
+    assert (
+        env["EXECUTOR_OCI_ROOTFS_MANIFEST"]
+        == '{"python:3.12-slim": "/srv/rootfs/python"}'
+    )
+    assert env["EXECUTOR_OCI_SECCOMP"] == "/etc/prism/seccomp.json"
 
 
 # ---------------------------------------------------------------------------

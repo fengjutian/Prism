@@ -168,13 +168,14 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 
 | 变更 | 文件 |
 | --- | --- |
-| 代理 Unix socket 配置与监听 | `backend/app/services/execution/egress_proxy.py` |
+| 代理 Unix socket 配置与 HTTP/SOCKS5 监听 | `backend/app/services/execution/egress_proxy.py` |
 | 环境变量示例 | `backend/.env.example` |
 | 网络策略新增宿主 socket | `packages/sandbox/src/spec.rs` |
 | bwrap 中继计划 | `packages/sandbox/src/backend/bubblewrap.rs` |
 | 共享网络校验/中继脚本 | `packages/sandbox/src/backend/net.rs` |
 | OCI 中继配置 | `packages/sandbox/src/backend/oci.rs` |
 | light 路径传 socket | `rust-executor/src/light.rs` |
+| Docker 注入 ALL_PROXY | `rust-executor/src/docker.rs` |
 | 设计文档 | 本文件 |
 
 ## 9. 许可证与归属

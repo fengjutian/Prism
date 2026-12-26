@@ -21,7 +21,7 @@
 
 | 属性 | 含义 |
 |---|---|
-| `kind` | `builtin` / `semantic` / `regex` / `model` |
+| `kind` | `builtin` / `semantic` / `regex` / `model` / `grounding` |
 | `stage` | 检查阶段：`input` / `output` / `retrieval` / `execution` / `memory` |
 | `surface` | 作用面，沿用并扩展既有 `SURFACES`（见 2.2） |
 | `action` | `block` / `redact` / `log` |
@@ -45,14 +45,16 @@
 | `input` | input | 调用模型前 |
 | `output` | output | 回复落库前 |
 | `tool_result` | execution | 工具结果进入上下文前 |
+| `tool_args` | execution | 工具入参进入执行前（网关处检查） |
 | `knowledge` | retrieval | 知识片段进入上下文前 |
 | `attachment` | input | 附件解析文本进入上下文前 |
 | `memory` | retrieval | 记忆片段进入上下文前 |
 | `summary` | retrieval | 会话摘要进入上下文前 |
 | `mem_write` | memory | 写入长期记忆前 |
 
-模型 rail 目前**只支持 `input` / `output`**：数据面检查点多为同步工具函数，尚未接入
-异步网关与计费上下文。正则/语义 rail 覆盖全部作用面。
+模型 rail 目前**只支持 `input` / `output`**，grounding rail **只支持 `output`**：
+数据面检查点多为同步工具函数，尚未接入异步网关与计费上下文。正则/语义 rail 覆盖
+全部作用面；`tool_args` 由工具网关在 Schema 校验后、执行前调用。
 
 ### 2.3 三种动作
 
@@ -99,6 +101,18 @@ config / model / timeout_seconds / failure_policy / enabled）。
 - 每次调用走统一模型网关（配额 / 计费 / 熔断），并带 `guardrail_` 前缀的 run_id。
 - 模型 rail 只允许 `block` / `log` 动作；`redact` 需要模型返回可脱敏片段，暂不支持。
 
+### 2.4.1 Grounding rail
+
+`kind="grounding"` 只作用于 `output`，用于判断回答是否被检索/工具证据支撑：
+
+- 运行时由 `agent_harness` 传入 `state.review_evidence`（知识片段 + 工具回执）与
+  `state.user_content`；没有证据时该 rail 直接跳过，不调用模型。
+- 模型提示包含问题、证据与回答，返回同样的 `{"block": ..., "rule": ...}` JSON。
+- 配置与模型 rail 相同，但 `config.prompt` 可选（默认提示已内置）；模型、超时与
+  失败策略均按 rail 固定。
+- 与既有 `online_review` 互补：`online_review` 是 Agent 级证据闸门，grounding rail
+  是可租户配置、可审计、可模拟的策略层检查。
+
 ### 2.5 失败策略与分级
 
 - `failure_policy` 为空时回落到全局 `GUARDRAIL_FAIL_OPEN`（默认放行并记 `log`）。
@@ -119,9 +133,12 @@ config / model / timeout_seconds / failure_policy / enabled）。
 | 预设 | `GET /api/v1/guardrails/presets` |
 | rail 类型与阶段 | `GET /api/v1/guardrails/rail-types` |
 | 策略列表/新建/改/删 | `GET/POST /api/v1/guardrails/policies`、`PATCH/DELETE .../{id}` |
+| 策略导出 / 导入 | `GET /api/v1/guardrails/policies/export`、`POST .../policies/import` |
+| 策略版本快照 | `GET/POST /api/v1/guardrails/policy-snapshots`、`GET .../{id}`、`POST .../{id}/restore` |
+| 平台策略模板 | `GET /api/v1/guardrails/policy-templates`、`POST .../{template_id}/apply` |
 | 命中事件 | `GET /api/v1/guardrails/events?limit=&direction=` |
 | 统计 | `GET /api/v1/guardrails/stats?days=7` |
-| 模拟（不落事件） | `POST /api/v1/guardrails/simulate`（返回 `trace`） |
+| 模拟（不落事件） | `POST /api/v1/guardrails/simulate`（可带 `evidence` / `question`，返回 `trace`） |
 
 写策略需要 `write:policy`（admin）；读需要 `read`。侧栏「组织与权限 → 内容审核」
 提供策略表格（启用开关、编辑、删除）与命中事件表。模型 rail 目前通过 API 配置，
@@ -141,12 +158,13 @@ GUARDRAIL_AUDIT_ENABLED=true
 
 ## 3. 边界（明确不做）
 
-- 模型 rail 只覆盖 `input` / `output`；数据面暂不跑模型 rail。
+- 模型 rail 只覆盖 `input` / `output`；grounding rail 只覆盖 `output`，数据面暂不跑模型 rail。
+- grounding rail 只在调用方提供证据时运行；没有证据直接跳过，不会凭空判定。
+- `tool_args` 只做内容特征扫描，不替代工具 JSON Schema 校验与策略/审批。
 - 不做图片 OCR 审核：图片走视觉模型，文本规则覆盖不到。
-- 不做 grounding / 事实校验，也不做工具**入参**校验（工具策略与审批仍负责「能不能执行」）。
 - 不替代工具策略与网络白名单：guardrail 管「文本内容」，不管「能不能执行」。
-- 不做跨租户共享规则：策略按租户隔离；平台级模板需要另做。
-- 声明式策略的导入/导出与版本快照尚未实现。
+- 不做跨租户共享规则：策略按租户隔离；平台模板是代码内置，租户复制后各自覆盖。
+- 没有证据依据时的强制拒答仍由 `online_review`（Agent 级）负责。
 
 ## 4. 验证
 
@@ -156,5 +174,11 @@ GUARDRAIL_AUDIT_ENABLED=true
 - `backend/tests/governance/test_rails_pipeline.py`：deny-overrides、逐 rail 失败策略、
   模型策略 CRUD 与校验、模型 rail 拦截输入、失败策略（fail-open/fail-closed）、
   同步 `check` 对模型 rail 不静默跳过、`simulate` 返回 trace。
+- `backend/tests/governance/test_policy_documents.py`：导出/导入往返、replace 语义、
+  非法文档无副作用、快照创建/恢复、模板幂等应用、导出按租户隔离。
+- `backend/tests/governance/test_rail_extensions.py`：grounding rail 校验与证据传入、
+  无证据跳过、`tool_args` 在工具执行前拦截。
+- `backend/tests/governance/test_guardrail_eval_suite.py`：读取
+  `backend/evals/guardrails.json`，按 PII / 密钥 / 越狱 / 工具参数四类断言行为。
 - 输出拦截前先 `commit` 事件，失败运行的 `finalize_failure` 回滚不会吞掉命中记录。
 - 前端 `GuardrailsPanel.test.tsx` 覆盖页签与只读权限提示。

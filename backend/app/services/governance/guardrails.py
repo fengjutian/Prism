@@ -346,7 +346,7 @@ def normalize_policy_document(item: Any) -> dict[str, Any]:
         config, model = {}, ""
     timeout = item.get("timeout_seconds")
     if timeout is not None:
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0.1 <= float(timeout) <= 120:
+        if isinstance(timeout, bool) or not isinstance(timeout, int | float) or not 0.1 <= float(timeout) <= 120:
             raise ValueError("timeout_seconds 必须在 0.1-120 之间")
         timeout = float(timeout)
     failure = str(item.get("failure_policy") or "")

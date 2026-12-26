@@ -242,7 +242,7 @@
 | 评测 | 评测 runner 与套件 | `evals/` |
 | Agent Studio | 单 Agent 工作台：七分区配置（含头像 / 欢迎语 / 快捷提示）+ 未保存差异 + **真实 SSE 预览** + 工具可用性 + 运行事件 + **只读组成图** + **嵌入按 Agent 过滤的工作流画布** + 版本/灰度发布；只扩展 `PATCH /agents`，不新增端点 | `frontend/src/features/studio/AgentStudio.tsx`、`frontend/src/features/studio/AgentCompositionGraph.tsx`、`frontend/src/features/workflows/WorkflowsPanel.tsx`、`frontend/src/pages/agents/StudioPage.tsx` |
 | 语义缓存 | 按 Agent opt-in + 全局开关；无工具/无记忆/无附件/无图片才缓存；配置指纹 + TTL + 后台清理；命中事件与统计 | `services/agents/semantic_cache.py`、`api/v1/governance/governance.py`、`frontend/src/features/studio/AgentStudio.tsx` |
-| 内容审核 | 声明式 Rail 管线（stage/surface/action/timeout/failure_policy，deny-overrides）；租户级策略（block / redact / log）+ 正则/PII/密钥/注入预设 + **模型 rail**（固定模型、超时、逐 rail 失败策略）；输出流式先缓冲再检查；事件只存哈希与长度 | `services/governance/rails.py`、`services/governance/guardrails.py`、`api/v1/governance/governance.py`、`frontend/src/features/guardrails/GuardrailsPanel.tsx` |
+| 内容审核 | 声明式 Rail 管线（stage/surface/action/timeout/failure_policy，deny-overrides）；租户级策略（block / redact / log）+ 正则/PII/密钥/注入预置 + **模型 rail**（固定模型、超时、逐 rail 失败策略）+ **grounding rail** + **tool_args 入参扫描**；策略导出/导入、版本快照与平台模板；输出流式先缓冲再检查；事件只存哈希与长度；`backend/evals/guardrails.json` 回归集 | `services/governance/rails.py`、`services/governance/guardrails.py`、`api/v1/governance/governance.py`、`services/tooling/core/gateway.py`、`frontend/src/features/guardrails/GuardrailsPanel.tsx` |
 | 前端 | 23 个视图、模式切换、窄屏适配 | `frontend/src/` |
 | 桌面客户端 | Tauri 2 壳（自绘标题栏、命令面板、服务器地址切换、桌面登录页）；Sidecar 内置后端仍为实验性 | `frontend/src-tauri/`、`frontend/src/desktop/`、`frontend/scripts/desktop-dev.mjs` |
 | SDK / CLI | 零依赖 Python SDK（传输层可注入）+ `agent-platform` 命令（agents / chat / runs / usage / secrets / workflow） | `sdk/python/agent_platform/` |

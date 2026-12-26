@@ -470,7 +470,11 @@ def guardrail_rail_types(_principal: Principal = Depends(require_permission(READ
         "kinds": {
             "regex": {"directions": sorted(guardrails.DIRECTIONS), "requires": ["rules"]},
             "model": {"directions": sorted(guardrails._MODEL_DIRECTIONS), "requires": ["model", "config.prompt"]},
-            "grounding": {"directions": ["output"], "requires": ["model", "evidence"], "config_prompt": "optional"},
+            "grounding": {
+                "directions": ["output"],
+                "requires": ["model", "evidence"],
+                "config_prompt": "optional",
+            },
         },
         "async_only": ["model", "grounding"],
     }

@@ -178,6 +178,25 @@ def _executor_command() -> list[str]:
     return parts
 
 
+def _executor_environment() -> dict[str, str]:
+    """把构造沙箱所需的设置显式传给执行器子进程。
+
+    这些值可能只出现在 backend/.env 里；Pydantic 读取 .env 不会自动写入
+    当前进程的环境，因此只靠继承会让 Rust executor 看不到它们。
+    """
+    env = os.environ.copy()
+    overrides = {
+        "EXECUTOR_EGRESS_SOCKET": settings.executor_egress_socket,
+        "EXECUTOR_OCI_RUNTIME": settings.executor_oci_runtime,
+        "EXECUTOR_OCI_ROOTFS_MANIFEST": settings.executor_oci_rootfs_manifest,
+        "EXECUTOR_OCI_SECCOMP": settings.executor_oci_seccomp,
+    }
+    for key, value in overrides.items():
+        if value:
+            env[key] = value
+    return env
+
+
 def _default_user() -> str:
     """容器内默认用户。
 
@@ -368,6 +387,7 @@ class ExecutorClient:
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                     limit=_stream_line_limit(),
+                    env=_executor_environment(),
                 )
             except FileNotFoundError as exc:
                 raise AppError(

@@ -828,6 +828,12 @@ class Settings(BaseSettings):
     # Pre-created isolated Docker network containing only the egress proxy.
     # Required for allowlist mode so workloads cannot bypass HTTP_PROXY via bridge networking.
     executor_egress_network: str = ""
+    # bwrap/OCI allowlist 使用的宿主 egress proxy Unix socket，必须与代理进程看到同一路径。
+    executor_egress_socket: str = ""
+    # 以下三项随子进程环境传给 Rust executor，避免只写在 backend/.env 时丢失。
+    executor_oci_runtime: str = "crun"
+    executor_oci_rootfs_manifest: str = ""
+    executor_oci_seccomp: str = ""
     # 持久化 executor 任务队列。同步 ExecutorClient API 保持兼容；该队列供长任务和
     # 客户端断线后继续执行使用。
     executor_job_worker_enabled: bool = False
