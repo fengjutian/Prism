@@ -11,6 +11,13 @@ vi.mock("../../api", async (original) => ({
   ...(await original<typeof import("../../api")>()),
   request: vi.fn(),
 }));
+vi.mock("../../preferences/Preferences", () => ({
+  usePreferences: () => ({
+    language: "zh-CN",
+    t: (text: string, ...values: unknown[]) =>
+      text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)])),
+  }),
+}));
 const rows = [
   {role: "user", content: "one", id: "first"},
   {role: "assistant", content: "two", id: "second"},

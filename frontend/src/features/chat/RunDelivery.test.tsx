@@ -6,6 +6,13 @@ import type {Run, RunEvent, ToolInvocation} from "../../types";
 import {deliverySummary, RunDelivery} from "./RunDelivery";
 
 vi.mock("../../api", () => ({request: vi.fn()}));
+vi.mock("../../preferences/Preferences", () => ({
+  usePreferences: () => ({
+    language: "zh-CN",
+    t: (text: string, ...values: unknown[]) =>
+      text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)])),
+  }),
+}));
 const run = {
   id: "r",
   status: "succeeded",

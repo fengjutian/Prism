@@ -9,6 +9,14 @@ import type {Conversation, WorkflowExecutionDetail} from "../../types";
 import {previewDocument, replaceFragment} from "./CanvasEdit";
 import {assignProject, canvasKey, cleanLocal, goalSpec, instructions, skillDraft} from "./projectState";
 
+vi.mock("../../preferences/Preferences", () => ({
+  usePreferences: () => ({
+    language: "zh-CN",
+    t: (text: string, ...values: unknown[]) =>
+      text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)])),
+  }),
+}));
+
 it("prioritizes blockers and cites evidence when the answer includes sources", () => {
   expect(nextSteps("执行失败，代码异常")[0][0]).toBe("排查阻塞");
   expect(nextSteps("报告 https://example.org")[0][0]).toBe("复核证据");

@@ -3,6 +3,14 @@ import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
 import {CanvasEdit, previewDocument} from "./CanvasEdit";
 
+vi.mock("../../preferences/Preferences", () => ({
+  usePreferences: () => ({
+    language: "zh-CN",
+    t: (text: string, ...values: unknown[]) =>
+      text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)])),
+  }),
+}));
+
 it("formats Markdown and line breaks while keeping preview content inert", () => {
   const html = previewDocument(
     "第一行\n第二行\n\n1. **重点**\n2. [说明](https://example.com)\n\n<script>bad()</script>",
