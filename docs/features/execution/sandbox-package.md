@@ -1,6 +1,7 @@
 # 独立沙箱包（prism-sandbox）
 
-> 状态：**设计稿**（先文档，确认后开发）
+> 状态：**M0 已落地**（设计文档 + `packages/sandbox` 核心、supervisor、bwrap/Docker 启动计划）；
+> 尚未接入 `rust-executor`，OCI 驱动在 M2
 > 计划位置：`packages/sandbox`（Rust crate，发行名 `prism-sandbox`，导入名 `prism_sandbox`）
 > 关联文档：[执行器沙箱后端](executor-sandbox-backends.md)、[网络白名单](executor-network-allowlist.md)、
 > [Firecracker 后端](executor-firecracker.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
@@ -82,19 +83,24 @@ backend ──(JSON 协议)──▶ agent-executor ──▶ prism-sandbox
 
 ## 4. 核心模型
 
-包只有三类公开对象：`SandboxRequest`、`LaunchPlan`、`Execution`。
+包的核心对象是 `SandboxRequest`、`BackendSpec`、`LaunchPlan`、`Execution`。
 后端（backend）负责把「业务任务」翻译成 `SandboxRequest`；包不猜业务。
 
 ### 4.1 请求
 
 ```rust
 pub struct SandboxRequest {
+    pub id: Option<String>,             // 可选的宿主标识，用于标签/命名
     pub argv: Vec<String>,              // 程序与参数，逐项传递，不经过 shell
     pub workspace: PathBuf,             // 宿主上的工作目录，挂到 /workspace
     pub inputs: Vec<InputMount>,        // 只读输入：source -> 沙箱内相对路径
     pub limits: Limits,                 // 超时、内存、CPU、PID、输出上限
     pub network: NetworkPolicy,         // 默认禁网；后续接代理
-    pub backend: BackendSpec,           // 由服务端配置决定，模型不能自带
+}
+
+pub enum BackendSpec {                  // 宿主级配置，不在请求里，也不来自模型
+    Bubblewrap,
+    Docker { image: String, user: Option<String>, runtime: Option<String> },
 }
 ```
 
@@ -118,11 +124,11 @@ pub struct LaunchPlan {
     pub args: Vec<OsString>,
     pub env: Vec<(OsString, OsString)>,
     pub cwd: Option<PathBuf>,
-    pub cleanup: Option<Cleanup>,       // 超时/退出后的清理动作
+    pub cleanup: Vec<CommandSpec>,      // 超时/退出后的清理命令（如 docker rm -f）
 }
 
 pub struct Execution {
-    pub status: Status,                 // Succeeded / Failed / TimedOut / Unavailable
+    pub status: Status,                 // Succeeded / Failed / TimedOut
     pub exit_code: Option<i32>,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
@@ -149,13 +155,23 @@ pub trait SandboxBackend {
 pub fn execute(
     backend: &dyn SandboxBackend,
     request: &SandboxRequest,
-    sink: Option<&dyn OutputSink>,
+    sink: Option<Arc<dyn OutputSink>>,
+) -> Result<Execution, SandboxError>;
+
+pub fn run(                             // 便捷入口：按 BackendSpec 选 driver 再 execute
+    spec: &BackendSpec,
+    request: &SandboxRequest,
+    sink: Option<Arc<dyn OutputSink>>,
 ) -> Result<Execution, SandboxError>;
 ```
 
 `execute` 是同步 API：`agent-executor` 可以在自己的异步运行时里
 `spawn_blocking`，`prism-shell` 可以直接用。包不绑 tokio，避免把运行时
 选择带进独立包。
+
+`execute` 返回 `Err(Unavailable)` 表示后端不可用，返回
+`Ok(Execution { status: TimedOut, .. })` 表示进程已启动但超时被终止；
+两者由宿主分别映射到既有的 `sandbox_unavailable` 和超时结果。
 
 ## 5. 后端与默认策略
 
@@ -188,14 +204,17 @@ Docker daemon 又保留容器隔离语义的关键路径。
 
 ### 5.3 bwrap 驱动
 
-- 只读绑定系统目录，workspace 以可写绑定挂到 `/workspace`，输入只读绑定；
-- 默认不配置网络命名空间，也不创建网卡；需要时由宿主提供代理通道
-  （后续用 Unix socket，见 §6.4）；
-- `--die-with-parent`、非 root、丢弃 capability、干净环境变量；
-- seccomp / Landlock 按宿主提供或后续内置 profile；**未启用 seccomp 的
-  bwrap 只适用于可信/半可信工具链，不承担多租户不可信代码**；
-- v1 的资源限制只保证超时与输出上限；内存/CPU/PID 的 cgroup 约束是
-  必须补的能力（未补之前，请求要求这些上限时后端必须拒绝，不能忽略）。
+- 只读绑定系统目录，workspace 以可写绑定挂到 `/workspace`，清空环境变量；
+- 用 `--unshare-all` 建立独立命名空间，因此默认没有网络；需要白名单时由
+  宿主提供代理通道（后续用 Unix socket，见 §6.4）；
+- `--die-with-parent`、丢弃 capability；进程以当前非特权用户运行；
+- **v1 不自带 seccomp / Landlock profile**：未加 seccomp 的 bwrap
+  只适用于可信/半可信工具链，不承担多租户不可信代码；
+- **v1 不支持输入挂载**（bubblewrap 的挂载点语义与输入目录不一致）；
+  需要输入的任务使用 OCI/Docker 后端；
+- **v1 的资源限制只保证超时与输出上限**；内存/CPU/PID 的 cgroup 约束是
+  必须补的能力（未补之前，请求要求这些上限时后端返回 `Unsupported`，
+  不能忽略）。能力声明见 `Capabilities`。
 
 ### 5.4 OCI 驱动
 
@@ -277,7 +296,7 @@ Docker daemon 又保留容器隔离语义的关键路径。
 
 | 阶段 | 内容 | 退出条件 |
 |---|---|---|
-| M0 | 包骨架、核心类型、校验、supervisor、bwrap / Docker 的启动计划生成 | 包内单测通过；不接执行器 |
+| M0 ✅ | 包骨架、核心类型、校验、supervisor、bwrap / Docker 的启动计划生成 | 包内单测通过（Windows 17 条；Linux 另有一条 bwrap 真实启动冒烟）；不接执行器 |
 | M1 | `agent-executor` 接入 bwrap；`--check` 报告能力；桌面 shell 默认改 native | 现有执行器回归通过；无 Docker 可跑轻量 Shell |
 | M2 | OCI 驱动（crun/runc/runsc）与 rootfs 解析；cgroup 资源限制；后端无关代理通道 | 同一任务可在 bwrap/oci/docker 下过契约测试 |
 | M3 | 桌面原生驱动迁移进包；统一超时/输出/清理 | 两个二进制共用一套 supervisor |

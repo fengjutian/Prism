@@ -97,7 +97,7 @@
 | 执行器网络白名单（出口代理实现） | ✅ 已实现 | [executor-network-allowlist.md](execution/executor-network-allowlist.md) | `a5fb73c` + `d74f8c8` |
 | 沙箱后端可切换（Docker / gVisor） | ✅ 已实现（Firecracker 另见下条） | [executor-sandbox-backends.md](execution/executor-sandbox-backends.md) | `a5fb73c` |
 | Firecracker 微虚拟机后端 | ✅ 已实现（需 Linux + KVM；端到端未在真实 KVM 上验证） | [executor-firecracker.md](execution/executor-firecracker.md) | 见文档 §5 |
-| 独立沙箱包 `prism-sandbox`（Rust crate；轻量后端 + Docker 选项） | 📝 设计稿（先文档，确认后开发） | [sandbox-package.md](execution/sandbox-package.md) | 本次改动 |
+| 独立沙箱包 `prism-sandbox`（Rust crate；轻量后端 + Docker 选项） | 🚧 M0 已实现（包内核、supervisor、bwrap/Docker 启动计划；未接执行器） | [sandbox-package.md](execution/sandbox-package.md) | 本次改动 |
 | 执行中流式日志 | ✅ 已实现 | [executor-streaming-logs.md](execution/executor-streaming-logs.md) | `f25e2c1` |
 | 用量报表 XLSX 导出 | ✅ 已实现 | [usage-xlsx-export.md](operations/usage-xlsx-export.md) | `c791b3c` |
 | 工作区搜索 | ✅ 已实现 | [workspace-search.md](knowledge/workspace-search.md) | `4669682` |

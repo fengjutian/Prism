@@ -1,0 +1,16 @@
+[package]
+name = "prism-sandbox"
+version = "0.1.0"
+edition = "2021"
+description = "Host-agnostic sandbox runtime for Prism"
+license = "MIT"
+readme = "README.md"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+serde_json = "1"

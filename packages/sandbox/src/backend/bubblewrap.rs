@@ -1,0 +1,264 @@
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
+use std::process::Command;
+
+use crate::backend::{Availability, Capabilities, LaunchPlan, SandboxBackend};
+use crate::error::SandboxError;
+use crate::spec::{NetworkMode, SandboxRequest};
+
+/// Environment variable that overrides the `bwrap` executable.
+pub const BWRAP_ENV: &str = "PRISM_SANDBOX_BWRAP";
+
+const SYSTEM_RO_BINDS: &[&str] = &[
+    "/usr",
+    "/bin",
+    "/lib",
+    "/lib64",
+    "/sbin",
+    "/etc/ld.so.cache",
+];
+
+/// Linux lightweight backend backed by bubblewrap.
+#[derive(Debug, Clone)]
+pub struct BubblewrapBackend {
+    program: PathBuf,
+}
+
+impl Default for BubblewrapBackend {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl BubblewrapBackend {
+    pub fn new() -> Self {
+        Self {
+            program: program_from_env(BWRAP_ENV, "bwrap"),
+        }
+    }
+
+    pub fn with_program(program: impl Into<PathBuf>) -> Self {
+        Self {
+            program: program.into(),
+        }
+    }
+}
+
+impl SandboxBackend for BubblewrapBackend {
+    fn name(&self) -> &'static str {
+        "bubblewrap"
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        Capabilities {
+            memory_limit: false,
+            cpu_limit: false,
+            pids_limit: false,
+            network_none: true,
+            network_allowlist: false,
+            inputs: false,
+        }
+    }
+
+    fn probe(&self) -> Availability {
+        #[cfg(not(target_os = "linux"))]
+        {
+            Availability::Missing("bubblewrap 后端只支持 Linux".to_string())
+        }
+        #[cfg(target_os = "linux")]
+        {
+            match Command::new(&self.program).arg("--version").output() {
+                Ok(output) if output.status.success() => Availability::Ready,
+                Ok(output) => Availability::Missing(format!(
+                    "bwrap --version 执行失败：{}",
+                    String::from_utf8_lossy(&output.stderr).trim()
+                )),
+                Err(err) => Availability::Missing(format!("找不到 bwrap：{err}")),
+            }
+        }
+    }
+
+    fn plan(&self, request: &SandboxRequest) -> Result<LaunchPlan, SandboxError> {
+        if !request.inputs.is_empty() {
+            return Err(SandboxError::Unsupported(
+                "bubblewrap 后端 v1 不支持输入文件挂载，请改用 OCI/Docker 后端".to_string(),
+            ));
+        }
+        if request.limits.memory_mb.is_some()
+            || request.limits.cpus.is_some()
+            || request.limits.pids_limit.is_some()
+        {
+            return Err(SandboxError::Unsupported(
+                "bubblewrap 后端 v1 还不能强制内存/CPU/PID 上限，请改用 OCI/Docker 后端"
+                    .to_string(),
+            ));
+        }
+        if request.network.mode != NetworkMode::None {
+            return Err(SandboxError::Unsupported(
+                "bubblewrap 后端 v1 只支持禁网，不支持网络白名单".to_string(),
+            ));
+        }
+
+        Ok(LaunchPlan {
+            program: self.program.clone(),
+            args: build_args(request),
+            env: Vec::new(),
+            cwd: None,
+            cleanup: Vec::new(),
+        })
+    }
+}
+
+fn program_from_env(key: &str, default: &str) -> PathBuf {
+    std::env::var_os(key)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(default))
+}
+
+fn build_args(request: &SandboxRequest) -> Vec<OsString> {
+    let mut args: Vec<OsString> = Vec::new();
+    for arg in [
+        "--die-with-parent",
+        "--unshare-all",
+        "--clearenv",
+        "--setenv",
+        "PATH",
+        "/usr/local/bin:/usr/bin:/bin",
+        "--setenv",
+        "HOME",
+        "/tmp",
+        "--setenv",
+        "PYTHONDONTWRITEBYTECODE",
+        "1",
+        "--cap-drop",
+        "ALL",
+        "--dev",
+        "/dev",
+        "--proc",
+        "/proc",
+        "--tmpfs",
+        "/tmp",
+    ] {
+        args.push(OsString::from(arg));
+    }
+    for path in SYSTEM_RO_BINDS {
+        if Path::new(path).exists() {
+            args.push(OsString::from("--ro-bind"));
+            args.push(OsString::from(path));
+            args.push(OsString::from(path));
+        }
+    }
+    args.push(OsString::from("--bind"));
+    args.push(request.workspace.as_os_str().to_os_string());
+    args.push(OsString::from("/workspace"));
+    args.push(OsString::from("--chdir"));
+    args.push(OsString::from("/workspace"));
+    args.push(OsString::from("--"));
+    args.extend(request.argv.iter().map(OsString::from));
+    args
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spec::{InputMount, Limits, NetworkPolicy};
+
+    fn request() -> SandboxRequest {
+        SandboxRequest {
+            id: None,
+            argv: vec!["sh".to_string(), "-c".to_string(), "echo hi".to_string()],
+            workspace: std::env::temp_dir(),
+            inputs: Vec::new(),
+            limits: Limits::default(),
+            network: NetworkPolicy::none(),
+        }
+    }
+
+    #[test]
+    fn plan_contains_isolation_flags() {
+        let backend = BubblewrapBackend::with_program("bwrap");
+        let plan = backend.plan(&request()).unwrap();
+        let joined = plan
+            .args
+            .iter()
+            .map(|arg| arg.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" ");
+        for flag in [
+            "--die-with-parent",
+            "--unshare-all",
+            "--clearenv",
+            "--cap-drop ALL",
+            "--dev /dev",
+            "--proc /proc",
+            "--tmpfs /tmp",
+            "--bind",
+            "/workspace",
+            "--chdir",
+            "--",
+        ] {
+            assert!(joined.contains(flag), "missing {flag}: {joined}");
+        }
+        assert_eq!(plan.program, PathBuf::from("bwrap"));
+        assert!(plan.cleanup.is_empty());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn runs_a_command_when_bwrap_is_available() {
+        let backend = BubblewrapBackend::new();
+        if backend.probe() != Availability::Ready {
+            return;
+        }
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join(format!("bwrap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let request = SandboxRequest {
+            argv: vec![
+                "/bin/sh".to_string(),
+                "-c".to_string(),
+                "printf hi".to_string(),
+            ],
+            workspace: dir.clone(),
+            ..request()
+        };
+        let execution = crate::execute(&backend, &request, None).unwrap();
+        assert_eq!(execution.status, crate::Status::Succeeded);
+        assert_eq!(execution.stdout, b"hi");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn plan_rejects_limits_inputs_and_allowlist() {
+        let backend = BubblewrapBackend::with_program("bwrap");
+
+        let mut limits = request();
+        limits.limits.memory_mb = Some(512);
+        assert!(matches!(
+            backend.plan(&limits),
+            Err(SandboxError::Unsupported(_))
+        ));
+
+        let mut inputs = request();
+        inputs.inputs.push(InputMount {
+            source: PathBuf::from("/tmp/input.csv"),
+            target: "input/input.csv".to_string(),
+        });
+        assert!(matches!(
+            backend.plan(&inputs),
+            Err(SandboxError::Unsupported(_))
+        ));
+
+        let mut network = request();
+        network.network = NetworkPolicy::allowlist("egress", "http://proxy:3128");
+        assert!(matches!(
+            backend.plan(&network),
+            Err(SandboxError::Unsupported(_))
+        ));
+    }
+}

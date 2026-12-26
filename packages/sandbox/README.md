@@ -1,0 +1,75 @@
+# prism-sandbox
+
+Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变成隔离环境里的一个进程，
+并统一超时、输出上限、进程树清理和后端能力探测。隔离本身由成熟组件提供，
+本包不实现 namespace、seccomp、cgroup 或 VMM。
+
+设计文档见 [docs/features/execution/sandbox-package.md](../../docs/features/execution/sandbox-package.md)。
+
+## 状态（0.1.0 / M0）
+
+- 统一请求模型：`SandboxRequest` / `Limits` / `NetworkPolicy` / `InputMount`
+- 同步 supervisor：超时、stdout/stderr 流式回调与截断、整组进程清理、清理命令兜底
+- 后端启动计划：
+  - `BubblewrapBackend`：Linux、无 daemon；v1 暂不支持输入挂载、cgroup 限额和网络白名单
+  - `DockerBackend`：Docker/Podman 作为显式选项；保留现有容器隔离参数，
+    支持只读输入、资源上限、网络白名单和 `--runtime=runsc`
+
+后续：OCI runtime（crun/runc/runsc）直连、执行器接入、桌面原生后端迁移。
+根目录 `rust-executor` 暂未依赖本包，接入计划见设计文档 §7/§8。
+
+## 构建与测试
+
+```bash
+cargo test --manifest-path packages/sandbox/Cargo.toml
+```
+
+Linux 上如果安装了 `bwrap`，测试会额外验证真实启动；没有安装时只跑参数与守护进程测试。
+Docker 运行时用例不会自动启动容器，避免在开发机上依赖 daemon。
+
+## 最小用法
+
+```rust
+use std::sync::Arc;
+use prism_sandbox::{
+    run, BackendSpec, Limits, NetworkPolicy, OutputSink, SandboxRequest, Stream,
+};
+
+struct Logs;
+
+impl OutputSink for Logs {
+    fn push(&self, _stream: Stream, bytes: &[u8]) {
+        eprint!("{}", String::from_utf8_lossy(bytes));
+    }
+}
+
+let request = SandboxRequest {
+    id: Some("demo".into()),
+    argv: vec!["sh".into(), "-c".into(), "echo hello".into()],
+    workspace: std::env::temp_dir(),
+    inputs: Vec::new(),
+    limits: Limits::default(),
+    network: NetworkPolicy::none(),
+};
+
+let sink: Arc<dyn OutputSink> = Arc::new(Logs);
+let execution = run(&BackendSpec::Bubblewrap, &request, Some(sink))?;
+assert!(execution.status == prism_sandbox::Status::Succeeded);
+```
+
+切换到 Docker 只改后端配置和镜像：
+
+```rust
+let spec = BackendSpec::Docker {
+    image: "python:3.12-slim".into(),
+    user: Some("65534:65534".into()),
+    runtime: None,
+};
+```
+
+## 边界
+
+- 本包不读取租户、审批、数据库或 HTTP 协议；这些仍由 backend / `agent-executor` 负责。
+- 后端不可用、缺能力时返回错误，**不自动降级**。
+- 镜像、rootfs、内核等宿主路径必须由宿主解析，不能来自模型参数。
+- 跨平台：核心 API 可在 Windows/macOS 编译；Linux 轻量后端在非 Linux 上按不可用处理。

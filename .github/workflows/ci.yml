@@ -427,6 +427,8 @@ jobs:
       # 隔离参数（--network none / --cap-drop ALL / 只读根等）由单元测试锁住，
       # 不跑测试等于没有这道防线。
       - run: cargo test --locked --manifest-path rust-executor/Cargo.toml
+      # 独立沙箱包先于执行器接入；包内单测锁住隔离参数与 supervisor 行为。
+      - run: cargo test --locked --manifest-path packages/sandbox/Cargo.toml
 
   compose:
     runs-on: ubuntu-latest
