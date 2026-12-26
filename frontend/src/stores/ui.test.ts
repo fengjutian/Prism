@@ -62,6 +62,21 @@ describe("ui store", () => {
     }
   });
 
+  it("does not restart the error timeout for an identical repeated error", () => {
+    vi.useFakeTimers();
+    try {
+      useUi.setState({error: "", errorKind: "", notice: "", onUnauthorized: null});
+      const ui = useUi.getState();
+      ui.setError("same");
+      vi.advanceTimersByTime(5000);
+      ui.setError("same");
+      vi.advanceTimersByTime(1000);
+      expect(useUi.getState().error).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   beforeEach(() => {
     useUi.setState({error: "", errorKind: "", notice: "", onUnauthorized: null});
   });

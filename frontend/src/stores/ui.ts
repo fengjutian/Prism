@@ -36,6 +36,8 @@ export const useUi = create<UiState>((set, get) => ({
   onUnauthorized: null,
   setUnauthorizedHandler: (handler) => set({onUnauthorized: handler}),
   setError: (message) => {
+    const current = get();
+    if (message && current.error === message && current.errorKind === "other") return;
     clearTimeout(errorTimer);
     errorTimer = message ? setTimeout(get().clearError, ERROR_DURATION_MS) : undefined;
     set({error: message, errorKind: message ? "other" : ""});

@@ -5267,4 +5267,6 @@ export const english = new Map<string, string>([
   ["{0} 字符", "{0} chars"],
   ["{0} 条", "{0} items"],
   ["未配置", "Not configured"],
+  ["页面出错了", "Something went wrong"],
+  ["当前页面渲染失败。可以重试，或返回对话继续使用。", "This page failed to render. Try again, or return to the conversation."],
 ]);

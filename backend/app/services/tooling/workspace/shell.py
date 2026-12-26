@@ -52,7 +52,7 @@ def _default_shell_mode() -> str:
     keep the historical isolated default so existing server deployments do not
     suddenly depend on a desktop helper.
     """
-    if settings.desktop_shell_command:
+    if settings.desktop_shell_command and settings.desktop_shell_command.strip():
         return "native"
     if (
         getattr(sys, "frozen", False)

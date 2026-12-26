@@ -57,6 +57,7 @@ export function Tabs({
               key={item.key}
               value={item.key}
               disabled={item.disabled}
+              aria-controls={`panel-${item.key}`}
               render={<button type="button" id={`tab-${item.key}`} disabled={item.disabled} />}
               className="ui-tabs-tab"
             >
@@ -72,6 +73,7 @@ export function Tabs({
           <BaseTabs.Panel
             key={item.key}
             id={`panel-${item.key}`}
+            aria-labelledby={`tab-${item.key}`}
             value={item.key}
             className="ui-tabs-pane"
             keepMounted

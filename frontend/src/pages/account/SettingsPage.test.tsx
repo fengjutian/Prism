@@ -1,3 +1,4 @@
+import axe from "axe-core";
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {act} from "react";
 import {createRoot} from "react-dom/client";
@@ -158,5 +159,18 @@ describe("设置页的左侧目录", () => {
 
   it("非法分区回落到「连接」，不渲染空面板", () => {
     expect(renderAt("/settings?section=nope")).toContain("服务器连接");
+  });
+
+  it("appearance settings pass an axe scan", async () => {
+    const {host, root} = await mountAt("/settings?section=appearance");
+    try {
+      const result = await axe.run(host, {
+        rules: {region: {enabled: false}, "color-contrast": {enabled: false}},
+      });
+      expect(result.violations).toEqual([]);
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
   });
 });

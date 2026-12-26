@@ -9,6 +9,8 @@ import {useWorkspace} from "./stores/workspace";
 import {useChat} from "./stores/chat";
 import {useProfile} from "./stores/profile";
 import {WorkspaceShell} from "./layout/WorkspaceShell";
+import {ErrorBoundary} from "./shared/ErrorBoundary";
+import {ErrorFallback} from "./shared/ErrorFallback";
 import {TitleBar} from "./desktop/TitleBar";
 import {CommandPalette} from "./desktop/CommandPalette";
 import {useServerStatus} from "./desktop/useServerStatus";
@@ -177,7 +179,9 @@ function ProtectedLayout() {
     );
   return (
     <WorkspaceShell>
-      <Outlet />
+      <ErrorBoundary fallback={(reset) => <ErrorFallback compact onReset={reset} />}>
+        <Outlet />
+      </ErrorBoundary>
     </WorkspaceShell>
   );
 }
@@ -312,13 +316,15 @@ export default function App() {
   return (
     <UiLocaleProvider locale={language === "en" ? enUS : zhCN}>
       <BrowserRouter>
-        <div className="app-frame">
-          <TitleBar />
-          <div className="app-content">
-            <AppRoutes />
-            <CommandPalette />
+        <ErrorBoundary fallback={(reset) => <ErrorFallback onReset={reset} />}>
+          <div className="app-frame">
+            <TitleBar />
+            <div className="app-content">
+              <AppRoutes />
+              <CommandPalette />
+            </div>
           </div>
-        </div>
+        </ErrorBoundary>
       </BrowserRouter>
     </UiLocaleProvider>
   );
