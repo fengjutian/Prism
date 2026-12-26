@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from app.services.skills_catalog.skill_paths import render_skill_paths
 from app.services.tooling.office import evidence as office_evidence
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -28,7 +29,9 @@ def _load(monkeypatch):
 
 def test_research_bundle_path_is_consistent():
     assert SCRIPT.is_file()
-    assert office_evidence.RESEARCH_BUNDLE_SCRIPT in SKILL.read_text(encoding="utf-8")
+    assert office_evidence.RESEARCH_BUNDLE_SCRIPT in render_skill_paths(
+        SKILL.read_text(encoding="utf-8")
+    )
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
     assert office_evidence.RESEARCH_BUNDLE_SCRIPT in dockerfile
     assert "docker/executor-office/evidence/render_research_bundle.py" in dockerfile

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from app.services.skills_catalog.skill_paths import render_skill_paths
 from app.services.tooling.office import templates as office_templates
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -25,7 +26,9 @@ def _load():
 def test_inspect_deck_path_is_consistent():
     assert SCRIPT.is_file()
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
-    assert office_templates.DECK_INSPECTION_SCRIPT in SKILL.read_text(encoding="utf-8")
+    assert office_templates.DECK_INSPECTION_SCRIPT in render_skill_paths(
+        SKILL.read_text(encoding="utf-8")
+    )
     assert office_templates.DECK_INSPECTION_SCRIPT in dockerfile
     assert "docker/executor-office/templates/inspect_deck.py" in dockerfile
 

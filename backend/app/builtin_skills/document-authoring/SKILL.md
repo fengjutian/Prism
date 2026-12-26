@@ -33,17 +33,17 @@ description: Write long-form enterprise documents (proposal / report / weekly / 
 
 | id | 路径 | 结构 |
 | --- | --- | --- |
-| `report` | `/opt/oaos/templates/docx/report.docx` | 封面 + 页眉 + 页脚页码 + 三级标题样式 |
-| `proposal` | `/opt/oaos/templates/docx/proposal.docx` | 封面 + 页眉 + 页脚页码；章节按上面的骨架自己写 |
-| `weekly` | `/opt/oaos/templates/docx/weekly.docx` | 单页，四个小节标题已就位 |
-| `minutes` | `/opt/oaos/templates/docx/minutes.docx` | 单页，议题/结论/待办（带表头的表格）/下次议程 |
+| `report` | `{{DOCX_TEMPLATE_REPORT_PATH}}` | 封面 + 页眉 + 页脚页码 + 三级标题样式 |
+| `proposal` | `{{DOCX_TEMPLATE_PROPOSAL_PATH}}` | 封面 + 页眉 + 页脚页码；章节按上面的骨架自己写 |
+| `weekly` | `{{DOCX_TEMPLATE_WEEKLY_PATH}}` | 单页，四个小节标题已就位 |
+| `minutes` | `{{DOCX_TEMPLATE_MINUTES_PATH}}` | 单页，议题/结论/待办（带表头的表格）/下次议程 |
 
 **只用模板给的样式名**，不要设 `font.name`、不要设字号、不要设行距：
 
 ```python
 from docx import Document
 
-doc = Document("/opt/oaos/templates/docx/proposal.docx")
+doc = Document("{{DOCX_TEMPLATE_PROPOSAL_PATH}}")
 doc.add_heading("2. 目标", level=1)          # 样式名必须叫 Heading 1/2/3
 doc.add_paragraph("……", style="Body Text")   # 正文样式名固定为 Body Text
 ```
@@ -123,7 +123,7 @@ python3 /workspace/append.py
   渲染 12 页不会让模型看到 12 页，只会让平台丢掉其中 8 张。
 - 每次用新的预览目录（已存在会直接失败）：
   ```sh
-  python3 /opt/oaos/office-documents/render.py /workspace/output/report.docx /workspace/output/report-pages
+  python3 {{OFFICE_RENDER_SCRIPT}} /workspace/output/report.docx /workspace/output/report-pages
   ```
 - **看到图才算看过**。如果你没有收到页面图片（平台没回灌），就写
   "文件已重新打开校验，版面未做目视核对"，**不要**写"已逐页检查"。

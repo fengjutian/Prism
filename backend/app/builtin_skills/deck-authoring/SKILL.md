@@ -24,7 +24,7 @@ description: Build a 16:9 PowerPoint deck from a corporate master — outline fi
 母版在镜像里，路径固定：
 
 ```text
-/opt/oaos/templates/pptx/corp-16x9.pptx     16:9、中文字体、企业配色、页脚
+{{PPTX_TEMPLATE_CORP_16X9_PATH}}     16:9、中文字体、企业配色、页脚
 ```
 
 版式索引（**只允许这四个**，其余索引在不同母版里不一致）：
@@ -41,7 +41,7 @@ description: Build a 16:9 PowerPoint deck from a corporate master — outline fi
 from pptx import Presentation
 from pptx.util import Inches
 
-deck = Presentation("/opt/oaos/templates/pptx/corp-16x9.pptx")
+deck = Presentation("{{PPTX_TEMPLATE_CORP_16X9_PATH}}")
 # 母版已是 16:9；仍然显式设一次，防止母版被换掉
 deck.slide_width = Inches(13.333)
 deck.slide_height = Inches(7.5)
@@ -80,7 +80,7 @@ for i, slide in enumerate(deck.slides, 1):
 也可以直接跑平台自检脚本，输出 JSON（含 `over_budget_pages`）：
 
 ```sh
-python3 /opt/oaos/office-templates/inspect_deck.py /workspace/output/deck.pptx
+python3 {{DECK_INSPECTION_SCRIPT}} /workspace/output/deck.pptx
 ```
 
 ## 四、图表：原生优先，截图禁止
@@ -92,14 +92,14 @@ python3 /opt/oaos/office-templates/inspect_deck.py /workspace/output/deck.pptx
 | 表格数据 | 原生表格 `shapes.add_table(...)` |
 
 - **绝不**贴 Excel 截图：投影糊，且在任何编辑里都是死图。
-- 渲染图表前先跑 `python3 /opt/oaos/charts/render_chart.py --check`；不可用就退回原生图表，
+- 渲染图表前先跑 `python3 {{CHART_RENDER_SCRIPT}} --check`；不可用就退回原生图表，
   不要手写 matplotlib。
 - 原生图表会跟着母版主题色走，不要逐系列手调颜色。
 - 图表页必须有结论句（放在标题或图下第一行），图不解释等于没放。
 - 不想手写 python-pptx 图表代码时，用镜像脚本按同一份 chart spec 追加原生图表页：
 
 ```sh
-python3 /opt/oaos/charts/add_chart_slide.py /workspace/output/deck.pptx /workspace/chart-spec.json /workspace/output/deck.pptx --title "营收趋势"
+python3 {{ADD_CHART_SLIDE_SCRIPT}} /workspace/output/deck.pptx /workspace/chart-spec.json /workspace/output/deck.pptx --title "营收趋势"
 ```
 
 ## 五、讲稿：每页都要有
@@ -113,7 +113,7 @@ slide.notes_slide.notes_text_frame.text = "这一页回答'为什么现在做'�
 
 ## 六、核对：一次最多看 4 页
 
-- 渲染：`python3 /opt/oaos/office-documents/render.py /workspace/output/deck.pptx /workspace/output/deck-pages`
+- 渲染：`python3 {{OFFICE_RENDER_SCRIPT}} /workspace/output/deck.pptx /workspace/output/deck-pages`
 - 平台一次工具调用**最多回灌 4 张图**。所以按页数选关键页：
 
 | 页数 | 看哪几页 |

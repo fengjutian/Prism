@@ -60,14 +60,14 @@ description: Run a sourceable market research task — decompose the question, s
   由固定脚本生成，你写的样子每轮都不一样，报告里的 `[e-003]` 就对不上了：
 
 ```sh
-python3 /opt/oaos/evidence/render_evidence.py --check        # 先确认可用
+python3 {{EVIDENCE_RENDER_SCRIPT}} --check        # 先确认可用
 cat > /workspace/evidence.json <<'JSON'
 {"question": "……", "as_of": "2026-12-06T16:00:00+08:00",
  "items": [{"id": "e-001", "question_id": "q1", "claim": "……",
             "quote": "……", "source_url": "https://……",
             "fetched_at": "……", "confidence": "medium", "status": "single_source"}]}
 JSON
-python3 /opt/oaos/evidence/render_evidence.py /workspace/evidence.json /workspace/output/evidence.xlsx
+python3 {{EVIDENCE_RENDER_SCRIPT}} /workspace/evidence.json /workspace/output/evidence.xlsx
 ```
 
 - 脚本会在渲染前校验：缺 `id` / 缺 `claim` / 缺 `source_url` / `status` 不在枚举里 / id 重复，
@@ -104,7 +104,7 @@ python3 /opt/oaos/evidence/render_evidence.py /workspace/evidence.json /workspac
 `methodology.md`、`evidence.json` 写到 `/workspace/research/`，再一起渲染：
 
 ```sh
-python3 /opt/oaos/evidence/render_research_bundle.py \
+python3 {{RESEARCH_BUNDLE_SCRIPT}} \
   --report /workspace/research/report.md \
   --summary /workspace/research/summary.md \
   --methodology /workspace/research/methodology.md \

@@ -9,26 +9,26 @@ description: Render data charts from a JSON spec inside the Office executor — 
 插画不在这里。渲染器由执行器镜像提供，`office.exec` 调用它——不需要额外工具：
 
 ```sh
-python3 /opt/oaos/charts/render_chart.py --check        # 先确认图表环境
-python3 /opt/oaos/charts/render_diagram.py --check      # 示意图需要 Graphviz
+python3 {{CHART_RENDER_SCRIPT}} --check        # 先确认图表环境
+python3 {{DIAGRAM_RENDER_SCRIPT}} --check      # 示意图需要 Graphviz
 ```
 
 示意图用 DOT 文本交给 Graphviz 渲染：
 
 ```sh
-python3 /opt/oaos/charts/render_diagram.py /workspace/diagram.dot /workspace/output/diagram.png
+python3 {{DIAGRAM_RENDER_SCRIPT}} /workspace/diagram.dot /workspace/output/diagram.png
 ```
 
 插入到 PPT 时，数据可能被修改的图用**原生图表**，不想手写 python-pptx 代码时用：
 
 ```sh
-python3 /opt/oaos/charts/add_chart_slide.py deck.pptx chart-spec.json out.pptx --title "营收趋势"
+python3 {{ADD_CHART_SLIDE_SCRIPT}} deck.pptx chart-spec.json out.pptx --title "营收趋势"
 ```
 
 图片图表（已渲染的 PNG）追加整页：
 
 ```sh
-python3 /opt/oaos/charts/add_picture_slide.py deck.pptx /workspace/input/chart.png out.pptx --title "营收趋势" --caption "结论一句话"
+python3 {{ADD_PICTURE_SLIDE_SCRIPT}} deck.pptx /workspace/input/chart.png out.pptx --title "营收趋势" --caption "结论一句话"
 ```
 
 `--check` 打印 `charts available` 才能画；打印 `charts unavailable` 就明确告诉用户
@@ -63,7 +63,7 @@ cat > /workspace/chart-spec.json <<'JSON'
   "output": {"dpi": 200}
 }
 JSON
-python3 /opt/oaos/charts/render_chart.py /workspace/chart-spec.json /workspace/output/chart.png
+python3 {{CHART_RENDER_SCRIPT}} /workspace/chart-spec.json /workspace/output/chart.png
 ```
 
 字段：

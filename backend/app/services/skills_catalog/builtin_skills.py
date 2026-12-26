@@ -37,6 +37,7 @@ from app.services.git.repositories import git_enabled
 from app.services.knowledge_base.knowledge import ensure_knowledge_tool
 from app.services.memory_store.tools import ensure_memory_tools
 from app.services.skills_catalog.skill_import import parse_skill_markdown
+from app.services.skills_catalog.skill_paths import render_skill_paths
 from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.agents import ensure_access_tool, ensure_agent_list_tool
 from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
@@ -118,7 +119,7 @@ def discover_builtin_skills() -> list[BuiltinSkill]:
         if not skill_file.is_file():
             continue
         try:
-            create = parse_skill_markdown(skill_file.read_text(encoding="utf-8"))
+            create = parse_skill_markdown(render_skill_paths(skill_file.read_text(encoding="utf-8")))
         except (OSError, UnicodeDecodeError, AppError) as exc:
             logger.warning(
                 "内置技能文件无效，已跳过",

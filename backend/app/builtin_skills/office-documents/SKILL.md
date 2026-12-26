@@ -19,7 +19,7 @@ description: Create, edit, inspect and render Word documents, Excel workbooks an
 
 ```sh
 python3 -c "import docx, openpyxl, pptx" && echo office-python-ok
-python3 /opt/oaos/office-documents/render.py --check
+python3 {{OFFICE_RENDER_SCRIPT}} --check
 ```
 
 - **编辑**需要执行器环境里有 `python-docx`、`openpyxl`、`python-pptx`。导入失败就明确告诉用户缺哪个包，
@@ -66,7 +66,7 @@ python3 /workspace/build.py
 只有 `--check` 报告渲染器可用时才做预览。每次用一个新的预览目录（已存在会直接失败）：
 
 ```sh
-python3 /opt/oaos/office-documents/render.py /workspace/output/report.docx /workspace/output/report-pages
+python3 {{OFFICE_RENDER_SCRIPT}} /workspace/output/report.docx /workspace/output/report-pages
 ```
 
 预览目录里会有 `document.pdf` 和 `page-*.png`。打开这些图检查表格、换行和溢出，再把成品交给用户。
@@ -85,7 +85,7 @@ python3 /opt/oaos/office-documents/render.py /workspace/output/report.docx /work
 | `png_id` | `/workspace/input/chart.png` |
 
 要画**数据图表**，别在这里手写 matplotlib：用 `chart-authoring` 技能的规格脚本
-（`/opt/oaos/charts/render_chart.py`），渲染出的 PNG 产物再通过 `png_id` 挂进文档或幻灯片。
+（`{{CHART_RENDER_SCRIPT}}`），渲染出的 PNG 产物再通过 `png_id` 挂进文档或幻灯片。
 
 用户直接上传的附件会被解析成文本注入上下文，**不是**可编辑的原始文件：要把上传件变成成品，
 按解析出来的内容重新生成，而不是指望在容器里改那个附件。

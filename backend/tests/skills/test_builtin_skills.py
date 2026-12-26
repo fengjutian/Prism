@@ -26,6 +26,7 @@ from app.services.skills_catalog.builtin_skills import (
     ensure_builtin_skills,
 )
 from app.services.skills_catalog.skill_import import parse_skill_markdown
+from app.services.skills_catalog.skill_paths import render_skill_paths
 from app.services.tooling.office.execution import (
     OFFICE_EXEC_TOOL_NAME,
     OFFICE_RENDER_SCRIPT,
@@ -239,7 +240,7 @@ def test_skill_markdown_declares_the_expected_name():
 
 
 def test_render_script_path_is_consistent_across_skill_dockerfile_and_code():
-    skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    skill_text = render_skill_paths((SKILL_DIR / "SKILL.md").read_text(encoding="utf-8"))
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
 
     assert OFFICE_RENDER_SCRIPT in skill_text
@@ -283,8 +284,12 @@ def test_task_skills_are_seeded_disabled_and_gated_on_office_image(monkeypatch):
 
 def test_task_skill_texts_stay_within_their_layer(monkeypatch):
     """平台契约（模板路径、校验纪律）写进技能正文；工具细节留在 office-documents。"""
-    document = (SKILLS_ROOT / "document-authoring" / "SKILL.md").read_text(encoding="utf-8")
-    deck = (SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8")
+    document = render_skill_paths(
+        (SKILLS_ROOT / "document-authoring" / "SKILL.md").read_text(encoding="utf-8")
+    )
+    deck = render_skill_paths(
+        (SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8")
+    )
 
     # 都引用同一个模板根与同一个渲染脚本（否则模型会自己编路径）
     for text in (document, deck):

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from app.services.skills_catalog.skill_paths import render_skill_paths
 from app.services.tooling.office import evidence as office_evidence
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -57,7 +58,7 @@ def _payload(*items, **overrides) -> dict:
 
 
 def test_render_script_path_is_consistent_across_skill_dockerfile_and_code():
-    skill_text = SKILL.read_text(encoding="utf-8")
+    skill_text = render_skill_paths(SKILL.read_text(encoding="utf-8"))
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
 
     assert SCRIPT.is_file()

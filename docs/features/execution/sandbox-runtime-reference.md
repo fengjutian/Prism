@@ -77,6 +77,7 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 5. OCI 计划在 allowlist 模式下挂 tmpfs `/run/prism`、只读 bind socket，并要求 rootfs 内存在 `socat` 与 `/bin/sh`；同样用 `/bin/sh -c` 包装中继并注入代理环境变量。
 6. 如果 allowlist 模式下没有 socket、socket 不是 Unix socket、或缺少所需工具，显式失败，不退回禁网，也不退回 Docker。
 7. 代理同时支持 SOCKS5（无认证），沙箱内中继额外监听 `127.0.0.1:1080`；环境变量额外设置 `ALL_PROXY`/`all_proxy` 为 `socks5h://127.0.0.1:1080`。Docker 后端也注入同样的 `ALL_PROXY`。
+8. 后端 Settings 显式把 `EXECUTOR_EGRESS_SOCKET` 与 `EXECUTOR_OCI_*` 传给 executor 子进程，保证只写在 `backend/.env` 时也能被 Rust executor 读到。
 
 本次实现与 srt 的一处有意差异：srt 的宿主代理监听 TCP，因此还需要在宿主启动 `socat` 桥接 Unix socket；我们的 `egress_proxy` 是自有进程，可以直接监听 Unix socket，省掉宿主侧桥接进程，减少一个需要清理的进程和竞态。这是对 srt 设计的适配，不是逐行移植。
 
@@ -176,6 +177,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 | OCI 中继配置 | `packages/sandbox/src/backend/oci.rs` |
 | light 路径传 socket | `rust-executor/src/light.rs` |
 | Docker 注入 ALL_PROXY | `rust-executor/src/docker.rs` |
+| 后端 Settings 与子进程环境 | `backend/app/core/config.py`、`backend/app/services/execution/executor_client.py` |
 | 设计文档 | 本文件 |
 
 ## 9. 许可证与归属

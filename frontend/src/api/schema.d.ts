@@ -1226,6 +1226,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/browser/management": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Browser Management */
+        get: operations["browser_management_api_v1_browser_management_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/browser/sessions": {
         parameters: {
             query?: never;
@@ -1239,7 +1256,8 @@ export interface paths {
          */
         get: operations["list_browser_sessions_api_v1_browser_sessions_get"];
         put?: never;
-        post?: never;
+        /** Launch Browser Session */
+        post: operations["launch_browser_session_api_v1_browser_sessions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1295,6 +1313,23 @@ export interface paths {
          * @description 按 profile 名关闭会话。跨租户或不存在一律 404——不要让调用方能探测别的租户。登录态（profile 目录）留在磁盘上，下次调用会重新打开。
          */
         delete: operations["close_browser_session_api_v1_browser_sessions__profile__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/browser/sessions/{profile}/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Browser Preview Input */
+        post: operations["browser_preview_input_api_v1_browser_sessions__profile__input_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5036,6 +5071,149 @@ export interface paths {
         head?: never;
         /** Update Guardrail Policy */
         patch: operations["update_guardrail_policy_api_v1_guardrails_policies__policy_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/guardrails/policies/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Guardrail Policies
+         * @description 导出当前租户的声明式策略，可落文件后跨环境导入。
+         */
+        get: operations["export_guardrail_policies_api_v1_guardrails_policies_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardrails/policies/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Guardrail Policies */
+        post: operations["import_guardrail_policies_api_v1_guardrails_policies_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardrails/policy-snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Guardrail Policy Snapshots */
+        get: operations["list_guardrail_policy_snapshots_api_v1_guardrails_policy_snapshots_get"];
+        put?: never;
+        /** Create Guardrail Policy Snapshot */
+        post: operations["create_guardrail_policy_snapshot_api_v1_guardrails_policy_snapshots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardrails/policy-snapshots/{snapshot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Guardrail Policy Snapshot */
+        get: operations["get_guardrail_policy_snapshot_api_v1_guardrails_policy_snapshots__snapshot_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardrails/policy-snapshots/{snapshot_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Guardrail Policy Snapshot */
+        post: operations["restore_guardrail_policy_snapshot_api_v1_guardrails_policy_snapshots__snapshot_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardrails/policy-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Guardrail Policy Templates */
+        get: operations["list_guardrail_policy_templates_api_v1_guardrails_policy_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardrails/policy-templates/{template_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Guardrail Policy Template */
+        post: operations["apply_guardrail_policy_template_api_v1_guardrails_policy_templates__template_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardrails/rail-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Guardrail Rail Types
+         * @description 声明式 rail 的种类与阶段；界面与集成方据此构造策略。
+         */
+        get: operations["guardrail_rail_types_api_v1_guardrails_rail_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/guardrails/events": {
@@ -9977,6 +10155,15 @@ export interface components {
             /** Y */
             y: number;
         };
+        /** BrowserLaunch */
+        BrowserLaunch: {
+            /** Agent Id */
+            agent_id?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Headless */
+            headless?: boolean | null;
+        };
         /**
          * BrowserScreenshotRead
          * @description 最近一次截图对应的产物。
@@ -11911,22 +12098,66 @@ export interface components {
              * @default input
              * @enum {string}
              */
-            direction: "input" | "output" | "tool_result" | "knowledge" | "attachment" | "memory" | "summary" | "mem_write";
+            direction: "input" | "output" | "tool_result" | "tool_args" | "knowledge" | "attachment" | "memory" | "summary" | "mem_write";
             /**
              * Action
              * @default block
              * @enum {string}
              */
             action: "block" | "redact" | "log";
+            /**
+             * Kind
+             * @default regex
+             * @enum {string}
+             */
+            kind: "regex" | "model" | "grounding";
             /** Rules */
-            rules: {
+            rules?: {
                 [key: string]: unknown;
             }[];
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /** Timeout Seconds */
+            timeout_seconds?: number | null;
+            /**
+             * Failure Policy
+             * @default
+             * @enum {string}
+             */
+            failure_policy: "" | "fail_open" | "fail_closed";
             /**
              * Enabled
              * @default true
              */
             enabled: boolean;
+        };
+        /**
+         * GuardrailPolicyImport
+         * @description 声明式策略导入文档；``replace`` 为 true 时删除文档里没有的既有策略。
+         */
+        GuardrailPolicyImport: {
+            /**
+             * Format Version
+             * @default 1
+             * @constant
+             */
+            format_version: 1;
+            /**
+             * Replace
+             * @default false
+             */
+            replace: boolean;
+            /** Policies */
+            policies: {
+                [key: string]: unknown;
+            }[];
         };
         /** GuardrailPolicyRead */
         GuardrailPolicyRead: {
@@ -11938,10 +12169,31 @@ export interface components {
             direction: string;
             /** Action */
             action: string;
+            /**
+             * Kind
+             * @default regex
+             */
+            kind: string;
             /** Rules */
             rules: {
                 [key: string]: unknown;
             }[];
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /** Timeout Seconds */
+            timeout_seconds?: number | null;
+            /**
+             * Failure Policy
+             * @default
+             */
+            failure_policy: string;
             /** Enabled */
             enabled: boolean;
             /**
@@ -11955,18 +12207,76 @@ export interface components {
              */
             updated_at: string;
         };
+        /** GuardrailPolicySnapshotCreate */
+        GuardrailPolicySnapshotCreate: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** GuardrailPolicySnapshotDetail */
+        GuardrailPolicySnapshotDetail: {
+            /** Id */
+            id: string;
+            /** Version */
+            version: number;
+            /** Note */
+            note: string;
+            /** Policy Count */
+            policy_count: number;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** GuardrailPolicySnapshotRead */
+        GuardrailPolicySnapshotRead: {
+            /** Id */
+            id: string;
+            /** Version */
+            version: number;
+            /** Note */
+            note: string;
+            /** Policy Count */
+            policy_count: number;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** GuardrailPolicyUpdate */
         GuardrailPolicyUpdate: {
             /** Name */
             name?: string | null;
             /** Direction */
-            direction?: ("input" | "output" | "tool_result" | "knowledge" | "attachment" | "memory" | "summary" | "mem_write") | null;
+            direction?: ("input" | "output" | "tool_result" | "tool_args" | "knowledge" | "attachment" | "memory" | "summary" | "mem_write") | null;
             /** Action */
             action?: ("block" | "redact" | "log") | null;
             /** Rules */
             rules?: {
                 [key: string]: unknown;
             }[] | null;
+            /** Config */
+            config?: {
+                [key: string]: unknown;
+            } | null;
+            /** Model */
+            model?: string | null;
+            /** Timeout Seconds */
+            timeout_seconds?: number | null;
+            /** Failure Policy */
+            failure_policy?: ("" | "fail_open" | "fail_closed") | null;
             /** Enabled */
             enabled?: boolean | null;
         };
@@ -11979,13 +12289,22 @@ export interface components {
              * @default knowledge
              * @enum {string}
              */
-            direction: "input" | "output" | "tool_result" | "knowledge" | "attachment" | "memory" | "summary" | "mem_write";
+            direction: "input" | "output" | "tool_result" | "tool_args" | "knowledge" | "attachment" | "memory" | "summary" | "mem_write";
             /**
              * Level
              * @default L1
              * @enum {string}
              */
             level: "L1" | "L2" | "L3" | "L4";
+            /** Evidence */
+            evidence?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -14835,6 +15154,16 @@ export interface components {
             ui?: components["schemas"]["PluginUi"];
             /** Apps */
             apps?: components["schemas"]["PluginAppRead"][];
+            /**
+             * Package
+             * @default
+             */
+            package: string;
+            /**
+             * Component
+             * @default
+             */
+            component: string;
         };
         /**
          * PluginSkillImportRead
@@ -15041,6 +15370,66 @@ export interface components {
             preferences?: {
                 [key: string]: unknown;
             };
+        };
+        /** PreviewCopy */
+        PreviewCopy: {
+            /** Revision */
+            revision: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "copy";
+        };
+        /** PreviewKey */
+        PreviewKey: {
+            /** Revision */
+            revision: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "key";
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "Enter" | "Backspace" | "Tab" | "Escape" | "Delete" | "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown" | "Home" | "End" | "PageUp" | "PageDown" | "SelectAll";
+            /**
+             * Shift
+             * @default false
+             */
+            shift: boolean;
+        };
+        /** PreviewText */
+        PreviewText: {
+            /** Revision */
+            revision: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "text";
+            /** Text */
+            text: string;
+        };
+        /** PreviewWheel */
+        PreviewWheel: {
+            /** Revision */
+            revision: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "wheel";
+            /** Dx */
+            dx: number;
+            /** Dy */
+            dy: number;
         };
         /**
          * ProfileRead
@@ -21430,6 +21819,49 @@ export interface operations {
             };
         };
     };
+    browser_management_api_v1_browser_management_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_browser_sessions_api_v1_browser_sessions_get: {
         parameters: {
             query?: never;
@@ -21449,6 +21881,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrowserSessionRead"][];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    launch_browser_session_api_v1_browser_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowserLaunch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description 请求参数校验失败 */
@@ -21583,6 +22062,55 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    browser_preview_input_api_v1_browser_sessions__profile__input_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                profile: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewText"] | components["schemas"]["PreviewKey"] | components["schemas"]["PreviewWheel"] | components["schemas"]["PreviewCopy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
                     };
                 };
             };
@@ -35647,6 +36175,308 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GuardrailPolicyRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_guardrail_policies_api_v1_guardrails_policies_export_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_guardrail_policies_api_v1_guardrails_policies_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardrailPolicyImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_guardrail_policy_snapshots_api_v1_guardrails_policy_snapshots_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailPolicySnapshotRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_guardrail_policy_snapshot_api_v1_guardrails_policy_snapshots_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardrailPolicySnapshotCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailPolicySnapshotRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_guardrail_policy_snapshot_api_v1_guardrails_policy_snapshots__snapshot_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailPolicySnapshotDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_guardrail_policy_snapshot_api_v1_guardrails_policy_snapshots__snapshot_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_guardrail_policy_templates_api_v1_guardrails_policy_templates_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_guardrail_policy_template_api_v1_guardrails_policy_templates__template_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guardrail_rail_types_api_v1_guardrails_rail_types_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

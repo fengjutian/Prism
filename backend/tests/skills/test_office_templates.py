@@ -19,6 +19,7 @@ from docx.oxml.ns import qn
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.util import Inches
 
+from app.services.skills_catalog.skill_paths import render_skill_paths
 from app.services.tooling.office import templates as office_templates
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -60,8 +61,12 @@ def test_builder_and_backend_agree_on_template_root():
 
 
 def test_skill_texts_reference_every_template_path():
-    document_text = (SKILLS_ROOT / "document-authoring" / "SKILL.md").read_text(encoding="utf-8")
-    deck_text = (SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8")
+    document_text = render_skill_paths(
+        (SKILLS_ROOT / "document-authoring" / "SKILL.md").read_text(encoding="utf-8")
+    )
+    deck_text = render_skill_paths(
+        (SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8")
+    )
 
     for path in office_templates.docx_template_paths().values():
         assert path in document_text, f"文档技能正文缺少模板路径 {path}"

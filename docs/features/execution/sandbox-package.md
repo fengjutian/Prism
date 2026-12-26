@@ -323,6 +323,9 @@ Docker daemon 又保留容器隔离语义的关键路径。
    与 `oci` 纳入离线后端集合（docker / gvisor / bwrap / oci）；插件隔离与
    受目录保护的 workspace shell 不再强制依赖 Docker。bwrap 仍不支持输入挂载；
    同时需要输入、allowlist 和命令级策略的任务仍应使用 docker / gvisor。
+7. 后端 Settings 会把 `EXECUTOR_EGRESS_SOCKET`、`EXECUTOR_OCI_RUNTIME`、
+   `EXECUTOR_OCI_ROOTFS_MANIFEST`、`EXECUTOR_OCI_SECCOMP` 显式传给 executor
+   子进程；只写在 `backend/.env` 也能生效，不依赖 Pydantic 自动导出环境变量。
 
 ## 8. 分期
 

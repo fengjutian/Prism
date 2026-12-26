@@ -18,6 +18,7 @@ import pytest
 from PIL import Image
 from pptx import Presentation
 
+from app.services.skills_catalog.skill_paths import render_skill_paths
 from app.services.tooling.office import charts as office_charts
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -55,7 +56,7 @@ def _spec(**overrides) -> dict:
 
 
 def test_render_script_path_is_consistent_across_skill_dockerfile_and_code():
-    skill_text = SKILL.read_text(encoding="utf-8")
+    skill_text = render_skill_paths(SKILL.read_text(encoding="utf-8"))
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
 
     assert SCRIPT.is_file()
@@ -69,7 +70,7 @@ def test_render_script_path_is_consistent_across_skill_dockerfile_and_code():
 
 def test_skill_references_the_spec_contract_fields():
     """技能正文必须写清字段与退出码，否则模型只能猜规格。"""
-    text = SKILL.read_text(encoding="utf-8")
+    text = render_skill_paths(SKILL.read_text(encoding="utf-8"))
     for field in ("kind", "columns", "rows", "series", "theme", "dpi"):
         assert f"`{field}`" in text
     # 数字纪律：不编数据
@@ -210,7 +211,7 @@ def _load_diagram_script():
 
 
 def test_diagram_script_path_is_consistent_across_skill_dockerfile_and_code():
-    skill_text = SKILL.read_text(encoding="utf-8")
+    skill_text = render_skill_paths(SKILL.read_text(encoding="utf-8"))
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
 
     assert DIAGRAM_SCRIPT.is_file()
@@ -239,7 +240,7 @@ def _load_add_chart_script():
 
 
 def test_add_chart_slide_script_path_is_consistent():
-    skill_text = SKILL.read_text(encoding="utf-8")
+    skill_text = render_skill_paths(SKILL.read_text(encoding="utf-8"))
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
     assert ADD_CHART_SCRIPT.is_file()
     assert office_charts.ADD_CHART_SLIDE_SCRIPT in skill_text
@@ -282,7 +283,7 @@ def _load_add_picture_script():
 
 
 def test_add_picture_slide_script_path_is_consistent():
-    skill_text = SKILL.read_text(encoding="utf-8")
+    skill_text = render_skill_paths(SKILL.read_text(encoding="utf-8"))
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
     assert ADD_PICTURE_SCRIPT.is_file()
     assert office_charts.ADD_PICTURE_SLIDE_SCRIPT in skill_text
