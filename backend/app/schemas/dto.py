@@ -1679,9 +1679,17 @@ class SemanticCacheStatsRead(BaseModel):
 
 # 内容审核的作用面：input/output 是对话两侧，其余三个是数据面（FR-5）。
 GuardrailDirection = Literal[
-    "input", "output", "tool_result", "knowledge", "attachment", "memory", "summary", "mem_write"
+    "input",
+    "output",
+    "tool_result",
+    "tool_args",
+    "knowledge",
+    "attachment",
+    "memory",
+    "summary",
+    "mem_write",
 ]
-GuardrailPolicyKind = Literal["regex", "model"]
+GuardrailPolicyKind = Literal["regex", "model", "grounding"]
 GuardrailFailurePolicy = Literal["", "fail_open", "fail_closed"]
 
 
@@ -1706,6 +1714,11 @@ class GuardrailPolicyCreate(BaseModel):
                 raise ValueError("模型 rail 只支持 input / output")
             if self.action not in ("block", "log"):
                 raise ValueError("模型 rail 只支持 block / log 动作")
+        if self.kind == "grounding":
+            if self.direction != "output":
+                raise ValueError("grounding rail 只支持 output")
+            if self.action not in ("block", "log"):
+                raise ValueError("grounding rail 只支持 block / log 动作")
         return self
 
 
@@ -1765,6 +1778,32 @@ class GuardrailEventRead(BaseModel):
     content_chars: int
     run_id: str | None
     created_at: UtcDatetime
+
+
+class GuardrailPolicyImport(BaseModel):
+    """声明式策略导入文档；``replace`` 为 true 时删除文档里没有的既有策略。"""
+
+    format_version: Literal[1] = 1
+    replace: bool = False
+    policies: list[dict[str, Any]] = Field(min_length=1, max_length=200)
+
+
+class GuardrailPolicySnapshotCreate(BaseModel):
+    note: str = Field(default="", max_length=200)
+
+
+class GuardrailPolicySnapshotRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    version: int
+    note: str
+    policy_count: int
+    created_by: str
+    created_at: UtcDatetime
+
+
+class GuardrailPolicySnapshotDetail(GuardrailPolicySnapshotRead):
+    payload: list[dict[str, Any]]
 
 
 # ---------------------------------------------------------------------------

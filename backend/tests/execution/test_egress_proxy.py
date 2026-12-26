@@ -544,7 +544,7 @@ def test_unix_socket_path_rejects_regular_file(tmp_path):
 
 def test_socks5_connect_forwards_allowlisted_target():
     async def scenario() -> None:
-        upstream, upstream_port = await _fake_http_upstream()
+        upstream, upstream_port = await _fake_tunnel_upstream()
         proxy = EgressProxy(_proxy_config("127.0.0.0/8", upstream_port))
         server = await proxy.start()
         assert isinstance(server, asyncio.Server)
@@ -618,7 +618,7 @@ def test_socks5_rejects_missing_no_auth_method():
 )
 def test_unix_socket_accepts_socks5(tmp_path):
     async def scenario() -> None:
-        upstream, upstream_port = await _fake_http_upstream()
+        upstream, upstream_port = await _fake_tunnel_upstream()
         socket_path = tmp_path / "egress.sock"
         proxy = EgressProxy(
             ProxyConfig(

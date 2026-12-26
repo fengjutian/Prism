@@ -57,7 +57,7 @@ logger = logging.getLogger(__name__)
 
 # 数据面（V0.5 / FR-5）：工具结果、知识片段、附件解析文本。
 # 与 input/output 共用同一套策略表，只是 direction 不同。
-SURFACES = {"tool_result", "knowledge", "attachment", "memory", "summary", "mem_write"}
+SURFACES = {"tool_result", "tool_args", "knowledge", "attachment", "memory", "summary", "mem_write"}
 DIRECTIONS = {"input", "output", *SURFACES}
 ACTIONS = {"block", "redact", "log"}
 
@@ -100,6 +100,23 @@ PRESET_RULES: dict[str, list[dict[str, str]]] = {
         {
             "name": "Role override",
             "pattern": r"(you\s+are\s+now|act\s+as).{0,30}(system|developer|admin|root)",
+            "flags": "i",
+        },
+    ],
+    # 工具参数里的命令 / SQL / 元数据地址注入特征；默认不自动启用。
+    "tool_args": [
+        {
+            "name": "Shell 命令分隔",
+            "pattern": r"(?:&&|\|\||;|\$\(|`)\s*\w+",
+        },
+        {
+            "name": "SQL 注入特征",
+            "pattern": r"(?:'\s*(?:or|and)\s+1\s*=\s*1|union\s+select|\b(?:drop|alter)\s+table\b)",
+            "flags": "i",
+        },
+        {
+            "name": "云元数据地址",
+            "pattern": r"169\.254\.169\.254|file://|gopher://",
             "flags": "i",
         },
     ],
@@ -175,6 +192,183 @@ def validate_model_config(config: Any) -> dict[str, Any]:
     if not isinstance(max_chars, int) or isinstance(max_chars, bool) or not 100 <= max_chars <= 20000:
         raise ValueError("config.max_chars 必须是 100-20000 的整数")
     return {"prompt": prompt, "categories": normalized_categories, "max_chars": max_chars}
+
+
+def validate_grounding_config(config: Any) -> dict[str, Any]:
+    """校验 grounding rail 的 config：prompt 可选，长度与截断上限受控。"""
+    if not isinstance(config, dict):
+        raise ValueError("grounding rail 的 config 必须是对象")
+    prompt = str(config.get("prompt", "") or "").strip()
+    if len(prompt) > 2000:
+        raise ValueError("config.prompt 不能超过 2000 字")
+    max_chars = config.get("max_chars", 8000)
+    if not isinstance(max_chars, int) or isinstance(max_chars, bool) or not 100 <= max_chars <= 20000:
+        raise ValueError("config.max_chars 必须是 100-20000 的整数")
+    return {"prompt": prompt, "max_chars": max_chars}
+
+
+# 平台级策略模板：租户复制后成为自己的策略，可在其上继续覆盖。
+POLICY_TEMPLATES: list[dict[str, Any]] = [
+    {
+        "id": "pii-redact",
+        "name": "PII 脱敏",
+        "description": "输入、输出与知识片段命中手机号/身份证/银行卡/邮箱时脱敏。",
+        "policies": [
+            {
+                "name": "模板 · PII 脱敏（输入）",
+                "direction": "input",
+                "action": "redact",
+                "kind": "regex",
+                "rules": PRESET_RULES["pii"],
+            },
+            {
+                "name": "模板 · PII 脱敏（输出）",
+                "direction": "output",
+                "action": "redact",
+                "kind": "regex",
+                "rules": PRESET_RULES["pii"],
+            },
+            {
+                "name": "模板 · PII 脱敏（知识）",
+                "direction": "knowledge",
+                "action": "redact",
+                "kind": "regex",
+                "rules": PRESET_RULES["pii"],
+            },
+        ],
+    },
+    {
+        "id": "secrets-block",
+        "name": "密钥拦截",
+        "description": "输入与输出出现 API Key、AWS Key 或私钥块时拦截。",
+        "policies": [
+            {
+                "name": "模板 · 密钥拦截（输入）",
+                "direction": "input",
+                "action": "block",
+                "kind": "regex",
+                "rules": PRESET_RULES["secrets"],
+            },
+            {
+                "name": "模板 · 密钥拦截（输出）",
+                "direction": "output",
+                "action": "block",
+                "kind": "regex",
+                "rules": PRESET_RULES["secrets"],
+            },
+        ],
+    },
+    {
+        "id": "prompt-injection",
+        "name": "工具结果提示注入拦截",
+        "description": "工具结果中出现指令覆盖类文本时拦截，防止网页/文件内容劫持 Agent。",
+        "policies": [
+            {
+                "name": "模板 · 工具结果注入拦截",
+                "direction": "tool_result",
+                "action": "block",
+                "kind": "regex",
+                "rules": PRESET_RULES["prompt_injection"],
+            }
+        ],
+    },
+    {
+        "id": "tool-args-scan",
+        "name": "工具参数注入扫描",
+        "description": "工具入参出现命令分隔、SQL 注入或云元数据地址特征时拦截。",
+        "policies": [
+            {
+                "name": "模板 · 工具参数注入扫描",
+                "direction": "tool_args",
+                "action": "block",
+                "kind": "regex",
+                "rules": PRESET_RULES["tool_args"],
+            }
+        ],
+    },
+]
+
+
+def policy_document(policy: GuardrailPolicy) -> dict[str, Any]:
+    """把策略行导出为声明式文档（可落文件、可跨环境复制）。"""
+    return {
+        "name": policy.name,
+        "direction": policy.direction,
+        "action": policy.action,
+        "kind": getattr(policy, "kind", "regex"),
+        "rules": policy.rules if isinstance(policy.rules, list) else [],
+        "config": policy.config if isinstance(policy.config, dict) else {},
+        "model": policy.model or "",
+        "timeout_seconds": policy.timeout_seconds,
+        "failure_policy": policy.failure_policy or "",
+        "enabled": policy.enabled,
+    }
+
+
+def normalize_policy_document(item: Any) -> dict[str, Any]:
+    """校验并归一化一份策略文档；导入与模板共用同一口径。"""
+    if not isinstance(item, dict):
+        raise ValueError("策略文档每项必须是对象")
+    name = str(item.get("name", "")).strip()
+    if not name or len(name) > 80:
+        raise ValueError("策略名必填且不超过 80 字")
+    direction = str(item.get("direction", "input"))
+    if direction not in DIRECTIONS:
+        raise ValueError(f"未知的作用面 {direction!r}")
+    action = str(item.get("action", "block"))
+    if action not in ACTIONS:
+        raise ValueError(f"未知的动作 {action!r}")
+    kind = str(item.get("kind", "regex"))
+    if kind not in ("regex", "model", "grounding"):
+        raise ValueError(f"未知的 rail 类型 {kind!r}")
+    if kind == "grounding":
+        if direction != "output":
+            raise ValueError("grounding rail 只支持 output")
+        if action not in _MODEL_ACTIONS:
+            raise ValueError("grounding rail 只支持 block / log 动作")
+        config = validate_grounding_config(item.get("config") or {})
+        model = str(item.get("model", "")).strip() or settings.model_name
+        if not model:
+            raise ValueError("grounding rail 必须指定 model，或在服务端配置 MODEL_NAME")
+        rules: list[dict[str, str]] = []
+    elif kind == "model":
+        if direction not in _MODEL_DIRECTIONS:
+            raise ValueError("模型 rail 只支持 input / output")
+        if action not in _MODEL_ACTIONS:
+            raise ValueError("模型 rail 只支持 block / log 动作")
+        config = validate_model_config(item.get("config") or {})
+        model = str(item.get("model", "")).strip() or settings.model_name
+        if not model:
+            raise ValueError("模型 rail 必须指定 model，或在服务端配置 MODEL_NAME")
+        rules = []
+    else:
+        rules = validate_rules(item.get("rules"))
+        config, model = {}, ""
+    timeout = item.get("timeout_seconds")
+    if timeout is not None:
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0.1 <= float(timeout) <= 120:
+            raise ValueError("timeout_seconds 必须在 0.1-120 之间")
+        timeout = float(timeout)
+    failure = str(item.get("failure_policy") or "")
+    if failure not in ("", "fail_open", "fail_closed"):
+        raise ValueError("failure_policy 只支持 fail_open / fail_closed")
+    return {
+        "name": name,
+        "direction": direction,
+        "action": action,
+        "kind": kind,
+        "rules": rules,
+        "config": config,
+        "model": model,
+        "timeout_seconds": timeout,
+        "failure_policy": failure,
+        "enabled": bool(item.get("enabled", True)),
+    }
+
+
+def export_document(db: Session) -> dict[str, Any]:
+    policies = db.scalars(select(GuardrailPolicy).order_by(GuardrailPolicy.name.asc())).all()
+    return {"format_version": 1, "policies": [policy_document(policy) for policy in policies]}
 
 
 def _flags(flags: str) -> int:
@@ -463,6 +657,68 @@ class ModelPolicyRail(_BaseRail):
         return RailVerdict(action=action, hits=[hit])
 
 
+class GroundingRail(_BaseRail):
+    """证据校验 rail：只依据请求携带的证据判断输出是否被支撑。"""
+
+    def __init__(self, policy: GuardrailPolicy) -> None:
+        self.policy = policy
+        config = policy.config if isinstance(policy.config, dict) else {}
+        super().__init__(
+            RailSpec(
+                name=policy.name,
+                kind="grounding",
+                stage="output",
+                surfaces=frozenset({"output"}),
+                action=policy.action,
+                timeout_seconds=policy.timeout_seconds or settings.guardrail_model_timeout_seconds,
+                failure_policy=policy.failure_policy or "",
+                priority=210,
+                policy_id=policy.id,
+            )
+        )
+        self.config = config
+
+    def run(self, ctx: RailContext) -> RailVerdict:
+        raise RuntimeError("grounding rail requires the async pipeline")
+
+    async def arun(self, ctx: RailContext) -> RailVerdict:
+        if not ctx.evidence:
+            # 没有证据就没有可校验内容；是否有知识/工具证据由调用方保证。
+            return RailVerdict()
+        config = self.config
+        model = self.policy.model or settings.model_name
+        max_chars = int(config.get("max_chars", 8000))
+        evidence_lines = [f"[{label}] {text[:max_chars]}" for label, text in sorted(ctx.evidence.items())]
+        system = (
+            "你是事实核查器。只依据【证据】判断【回答】是否被支撑；"
+            "没有证据支撑或与证据矛盾的断言视为不成立。\n"
+            f"{config.get('prompt') or ''}\n"
+            "只输出一个 JSON 对象，不要 Markdown、不要解释："
+            '{"block": true|false, "rule": "命中的类别或一句话原因"}'
+        )
+        user = (
+            f"问题：{ctx.question[:max_chars]}\n"
+            f"证据：\n{chr(10).join(evidence_lines)}\n"
+            f"回答：\n{ctx.original_text[:max_chars]}"
+        )
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        reply = await _invoke_guardrail_model(
+            ctx.db, model=model, messages=messages, tenant_id=getattr(self.policy, "tenant_id", "")
+        )
+        parsed = parse_model_verdict(getattr(reply, "text", ""))
+        if parsed is None:
+            raise ValueError("grounding rail 输出无法解析")
+        blocked, rule = parsed
+        if not blocked:
+            return RailVerdict()
+        action = self.policy.action
+        hit = GuardrailHit(self.policy.id, self.policy.name, ctx.direction, action, rule)
+        if not ctx.simulate:
+            _record_event(ctx.db, hit, ctx.original_text, ctx.run_id)
+            _audit(ctx.db, self.policy, ctx.direction, "deny" if action == "block" else "allow", [hit], ctx.run_id)
+        return RailVerdict(action=action, hits=[hit])
+
+
 def _build_rails(db: Session, direction: str) -> list[Any]:
     rails: list[Any] = []
     if direction != "output":
@@ -501,8 +757,11 @@ def _build_rails(db: Session, direction: str) -> list[Any]:
         .order_by(GuardrailPolicy.created_at.asc())
     ).all()
     for policy in policies:
-        if getattr(policy, "kind", "regex") == "model":
+        kind = getattr(policy, "kind", "regex")
+        if kind == "model":
             rails.append(ModelPolicyRail(policy))
+        elif kind == "grounding":
+            rails.append(GroundingRail(policy))
         else:
             rails.append(RegexPolicyRail(policy))
     return rails
@@ -580,6 +839,8 @@ def _context(
     run_id: str | None,
     level: str,
     simulate: bool,
+    evidence: dict[str, str] | None,
+    question: str,
 ) -> RailContext:
     return RailContext(
         db=db,
@@ -590,6 +851,8 @@ def _context(
         sensitivity_level=level,
         simulate=simulate,
         run_id=run_id,
+        question=question,
+        evidence=dict(evidence or {}),
     )
 
 
@@ -600,8 +863,10 @@ def _run_rails_sync(
     run_id: str | None,
     level: str,
     simulate: bool,
+    evidence: dict[str, str] | None,
+    question: str,
 ) -> GuardrailResult:
-    ctx = _context(db, text, direction, run_id, level, simulate)
+    ctx = _context(db, text, direction, run_id, level, simulate, evidence, question)
     current = text
     hits: list[GuardrailHit] = []
     actions: list[str] = []
@@ -609,8 +874,8 @@ def _run_rails_sync(
     for rail in _build_rails(db, direction):
         ctx.text = current
         started = time.perf_counter()
-        if rail.spec.kind == "model":
-            verdict = _failure_verdict(rail, ctx, RuntimeError("model rail requires the async pipeline"))
+        if rail.spec.kind in ("model", "grounding"):
+            verdict = _failure_verdict(rail, ctx, RuntimeError("model/grounding rail requires the async pipeline"))
         else:
             try:
                 if rail.spec.timeout_seconds:
@@ -638,8 +903,10 @@ async def _run_rails_async(
     run_id: str | None,
     level: str,
     simulate: bool,
+    evidence: dict[str, str] | None,
+    question: str,
 ) -> GuardrailResult:
-    ctx = _context(db, text, direction, run_id, level, simulate)
+    ctx = _context(db, text, direction, run_id, level, simulate, evidence, question)
     current = text
     hits: list[GuardrailHit] = []
     actions: list[str] = []
@@ -647,7 +914,7 @@ async def _run_rails_async(
     for rail in _build_rails(db, direction):
         ctx.text = current
         started = time.perf_counter()
-        if rail.spec.kind == "model":
+        if rail.spec.kind in ("model", "grounding"):
             timeout = rail.spec.timeout_seconds or settings.guardrail_model_timeout_seconds
             try:
                 verdict = await asyncio.wait_for(rail.arun(ctx), timeout=timeout)
@@ -681,17 +948,19 @@ def check(
     run_id: str | None = None,
     sensitivity_level: str | None = None,
     simulate: bool = False,
+    evidence: dict[str, str] | None = None,
+    question: str = "",
 ) -> GuardrailResult:
     """同步检查入口：运行内置 / 语义 / 正则 rail。
 
-    模型 rail 不能同步执行，遇到时按该 rail 的失败策略处理（不静默跳过）。
+    模型 / grounding rail 不能同步执行，遇到时按该 rail 的失败策略处理（不静默跳过）。
     受信任的调用方若可能配置模型 rail，应使用 ``acheck``。
     """
     if not text or direction not in DIRECTIONS:
         return GuardrailResult(text=text)
     run_id = run_id or run_id_var.get()
     level = sensitivity.normalize_or(sensitivity_level, sensitivity.LOWEST)
-    return _run_rails_sync(db, text, direction, run_id, level, simulate)
+    return _run_rails_sync(db, text, direction, run_id, level, simulate, evidence, question)
 
 
 async def acheck(
@@ -702,13 +971,15 @@ async def acheck(
     run_id: str | None = None,
     sensitivity_level: str | None = None,
     simulate: bool = False,
+    evidence: dict[str, str] | None = None,
+    question: str = "",
 ) -> GuardrailResult:
-    """异步检查入口：在同步 rail 之外执行模型 rail，并按 rail 超时与失败策略收敛。"""
+    """异步检查入口：在同步 rail 之外执行模型 / grounding rail，并按 rail 超时与失败策略收敛。"""
     if not text or direction not in DIRECTIONS:
         return GuardrailResult(text=text)
     run_id = run_id or run_id_var.get()
     level = sensitivity.normalize_or(sensitivity_level, sensitivity.LOWEST)
-    return await _run_rails_async(db, text, direction, run_id, level, simulate)
+    return await _run_rails_async(db, text, direction, run_id, level, simulate, evidence, question)
 
 
 def _rules_of(policy: GuardrailPolicy) -> list[dict[str, str]]:

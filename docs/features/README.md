@@ -98,7 +98,7 @@
 | 沙箱后端可切换（Docker / gVisor） | ✅ 已实现（Firecracker 另见下条） | [executor-sandbox-backends.md](execution/executor-sandbox-backends.md) | `a5fb73c` |
 | Firecracker 微虚拟机后端 | ✅ 已实现（需 Linux + KVM；端到端未在真实 KVM 上验证） | [executor-firecracker.md](execution/executor-firecracker.md) | 见文档 §5 |
 | 独立沙箱包 `prism-sandbox`（Rust crate；轻量后端 + Docker 选项） | 🚧 bwrap 与 oci 已接入；桌面 Shell 默认 native；bwrap/OCI 白名单已接入；executor 仍默认 Docker | [sandbox-package.md](execution/sandbox-package.md) | 本次改动 |
-| 借鉴 sandbox-runtime（srt）| 🚧 bwrap/OCI 网络白名单已实现；SOCKS5/Windows/违规事件待做 | [sandbox-runtime-reference.md](execution/sandbox-runtime-reference.md) | 本次改动 |
+| 借鉴 sandbox-runtime（srt）| 🚧 bwrap/OCI 网络白名单与 SOCKS5 已实现；Windows/违规事件待做 | [sandbox-runtime-reference.md](execution/sandbox-runtime-reference.md) | 本次改动 |
 | 执行中流式日志 | ✅ 已实现 | [executor-streaming-logs.md](execution/executor-streaming-logs.md) | `f25e2c1` |
 | 用量报表 XLSX 导出 | ✅ 已实现 | [usage-xlsx-export.md](operations/usage-xlsx-export.md) | `c791b3c` |
 | 工作区搜索 | ✅ 已实现 | [workspace-search.md](knowledge/workspace-search.md) | `4669682` |

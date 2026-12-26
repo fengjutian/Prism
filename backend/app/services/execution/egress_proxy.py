@@ -834,7 +834,11 @@ class EgressProxy:
             host = socket.inet_ntop(socket.AF_INET6, await reader.readexactly(16))
         elif address_type == 3:
             length = (await reader.readexactly(1))[0]
-            host = (await reader.readexactly(length)).decode("ascii")
+            raw_host = await reader.readexactly(length)
+            try:
+                host = raw_host.decode("ascii")
+            except UnicodeDecodeError as exc:
+                raise ValueError("SOCKS5 域名不是 ASCII") from exc
         else:
             writer.write(_socks_reply(0x08))
             await writer.drain()

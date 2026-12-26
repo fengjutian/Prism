@@ -1504,6 +1504,21 @@ class GuardrailEvent(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
 
 
+class GuardrailPolicySnapshot(TenantScoped):
+    """租户策略的一份可回滚快照（声明式策略的版本记录）。"""
+
+    __tablename__ = "guardrail_policy_snapshots"
+    __table_args__ = (UniqueConstraint("tenant_id", "version", name="uq_guardrail_snapshot_version"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    note: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    payload: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    policy_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_by: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+
+
 # ---------------------------------------------------------------------------
 # 以下是「半成品缺口补齐」批次新增的表（见 docs/features/planning/gap-closing-plan.md §7.1）。
 # 集中放在这里、并且**只由一处落迁移**：迁移链是线性单链，

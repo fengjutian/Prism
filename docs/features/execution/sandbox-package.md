@@ -215,7 +215,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
 - 只读绑定系统目录，workspace 以可写绑定挂到 `/workspace`，清空环境变量；
 - 用 `--unshare-all` 建立独立命名空间，因此默认没有网络；需要白名单时
   把宿主 egress proxy 的 Unix socket 只读 bind 进沙箱，并用沙箱内 `socat`
-  把 `127.0.0.1:3128` 转发过去，见
+  把 `127.0.0.1:3128`（HTTP）与 `127.0.0.1:1080`（SOCKS5）转发过去，
+  环境变量 `HTTP(S)_PROXY` 与 `ALL_PROXY` 分别指向它们，见
   [srt 借鉴](sandbox-runtime-reference.md)；
 - `--die-with-parent`、丢弃 capability；进程以当前非特权用户运行；
 - **v1 不自带 seccomp / Landlock profile**：未加 seccomp 的 bwrap
@@ -246,7 +247,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
   不启用 seccomp（由部署策略决定是否接受）；
 - 网络白名单使用宿主 egress proxy 的 Unix socket：OCI 配置挂 tmpfs
   `/run/prism` 并只读 bind socket，沙箱内用 `socat` 监听
-  `127.0.0.1:3128`；rootfs 必须自带 `socat` 和 `/bin/sh`，否则显式拒绝。
+  `127.0.0.1:3128`（HTTP）与 `127.0.0.1:1080`（SOCKS5）；rootfs 必须自带
+  `socat` 和 `/bin/sh`，否则显式拒绝。
 - OCI allowlist 已在 runc 与 crun 的 rootless + network namespace 路径手工验证；
   rootful 与 `systemd-run` 限额组合尚未单独验证。
 
@@ -320,7 +322,7 @@ Docker daemon 又保留容器隔离语义的关键路径。
 6. Python 侧的 `offline_executor_available` / `require_offline` 已把 `bwrap`
    与 `oci` 纳入离线后端集合（docker / gvisor / bwrap / oci）；插件隔离与
    受目录保护的 workspace shell 不再强制依赖 Docker。bwrap 仍不支持输入挂载；
-   同时需要输入、allowlist 和完整 SOCKS/命令级策略的任务仍应使用 docker / gvisor。
+   同时需要输入、allowlist 和命令级策略的任务仍应使用 docker / gvisor。
 
 ## 8. 分期
 

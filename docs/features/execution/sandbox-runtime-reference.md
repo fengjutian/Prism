@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap 与 OCI 的网络白名单中继已实现；SOCKS5、Windows 与违规事件仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap 与 OCI 的网络白名单中继、SOCKS5 已实现；Windows 与违规事件仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -76,12 +76,12 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 4. `rust-executor` 的 light 路径读取 `EXECUTOR_EGRESS_SOCKET`，传给 bwrap 请求。
 5. OCI 计划在 allowlist 模式下挂 tmpfs `/run/prism`、只读 bind socket，并要求 rootfs 内存在 `socat` 与 `/bin/sh`；同样用 `/bin/sh -c` 包装中继并注入代理环境变量。
 6. 如果 allowlist 模式下没有 socket、socket 不是 Unix socket、或缺少所需工具，显式失败，不退回禁网，也不退回 Docker。
+7. 代理同时支持 SOCKS5（无认证），沙箱内中继额外监听 `127.0.0.1:1080`；环境变量额外设置 `ALL_PROXY`/`all_proxy` 为 `socks5h://127.0.0.1:1080`。Docker 后端也注入同样的 `ALL_PROXY`。
 
 本次实现与 srt 的一处有意差异：srt 的宿主代理监听 TCP，因此还需要在宿主启动 `socat` 桥接 Unix socket；我们的 `egress_proxy` 是自有进程，可以直接监听 Unix socket，省掉宿主侧桥接进程，减少一个需要清理的进程和竞态。这是对 srt 设计的适配，不是逐行移植。
 
 ### 3.2 当前仍不提供
 
-- **SOCKS5**：现有代理只做 HTTP/CONNECT。SSH、git-over-SSH 等通过 SOCKS 的流量仍会被拒绝。
 - **按命令白名单与代理认证**：当前代理使用全局 allowlist，不校验调用者身份；同一台机器上的其他进程如果拿得到 socket，也可以使用它。
 - **Windows WFP/token/ACL 搬运**：需要先确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线；本阶段不动 Windows 实现。
 - **违规事件**：当前不把代理拒绝或 seccomp 事件结构化成执行结果字段。
@@ -100,6 +100,8 @@ rust-executor
 
 OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 socket 文件只读 bind 到 `/run/prism/egress.sock`，进程参数包一层 `/bin/sh -c ... exec "$@"`。OCI 不需要宿主侧 socat，但 rootfs 必须自带 `socat` 和 `/bin/sh`。
 
+两种后端的中继都同时监听 `127.0.0.1:3128`（HTTP）和 `127.0.0.1:1080`（SOCKS5），并分别通过 `HTTP(S)_PROXY` 与 `ALL_PROXY` 暴露给沙箱进程。
+
 - 宿主 egress proxy 同时提供 TCP（Docker 容器网络）和 Unix socket（bwrap）。
 - bwrap 的 network namespace 中只有 loopback；用户命令无法绕过代理直连外网。
 - 代理仍按 `EXECUTOR_EGRESS_ALLOWLIST` 做全局域名/IP/端口判断。
@@ -110,7 +112,7 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
 1. **socket 目录是权限边界**。代理无认证，部署时必须把 socket 放在执行器用户可访问、其他不可信本地用户不可访问的目录中。建议目录权限 `0700`、socket 仅属主可读。不要把 socket 放在 world-writable 的公共目录。
 2. **socket 路径由宿主/运维配置**，不来自模型或任务参数。模型只能提交网络白名单规则，不能指定宿主代理路径。
 3. **allowlist 模式必须和网络命名空间同时成立**。`bwrap --unshare-all` 保证没有外部网卡；如果未来引入不隔离网络的后端，不能只靠 `HTTP_PROXY` 环境变量就声称“有白名单”。
-4. **没有 SOCKS5 时不是完整白名单**：只设置 HTTP(S) 代理变量会让使用 SOCKS 的工具失败；这是显式限制，不是静默降级。
+4. **SOCKS5 已支持，但不会自动配置所有客户端**：代理提供 SOCKS5 并注入 `ALL_PROXY`；SSH 等不读取标准代理环境变量的程序仍需要调用方显式配置。
 5. **loopback 仍可被用户程序使用**：用户可以在沙箱内启动自己的本地服务；这不是越界，但代理监听器本身也只监听 loopback，且没有认证。沙箱内程序可读 `/run/prism/egress.sock` 并使用代理。
 6. **代理规则仍是全局的**。本阶段没有按命令归属，因此违规事件只能以代理日志而非结构化执行事件呈现。
 7. **依赖 `socat`**：它属于宿主工具链的一部分。bwrap 已把 `/usr`、`/bin` 等只读 bind 进沙箱，因此宿主标准路径下的 `socat` 在沙箱内可见；如果部署把 socat 放在非标准路径，必须确保它在沙箱的 bind 路径或 PATH 中。
@@ -126,7 +128,7 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - 现有 bwrap 禁网、输入拒绝、systemd-run 限额测试保持通过。
 - `egress_proxy`：
   - Unix socket 监听能完成一次允许目标的 HTTP 请求；
-  - 非白名单目标仍被拒绝；
+  - SOCKS5 握手、允许目标的 CONNECT、非白名单目标的拒绝以及 Unix socket 上的 SOCKS5 都有测试；
   - TCP 监听行为不变。
 - 执行器：
   - light 路径把 `EXECUTOR_EGRESS_SOCKET` 传入 `NetworkPolicy`；
@@ -157,7 +159,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 ## 7. 后续阶段
 
 1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 路径和 `systemd-run` 限额组合尚未单独验证。
-2. **SOCKS5 / 按命令白名单**：参考 srt 的 HTTP+SOCKS 双代理和 `Proxy-Authorization` 归属设计。需要先确定代理认证与宿主凭据格式。
+2. **按命令白名单 / 代理认证**：参考 srt 的 `Proxy-Authorization` 归属设计。需要先确定代理认证与宿主凭据格式；SOCKS5 本身已实现。
 3. **Windows 原生加固**：选择性搬运 `srt-win-src` 的 WFP、写受限 token、ACL 状态恢复。若直接复制源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：把代理拒绝、路径拒绝等事件写入结构化执行结果，并接入审计/UI。
 5. **Docker 默认切换**：在 bwrap/OCI 的网络能力补齐后，再评估默认后端和 `auto` 策略。本阶段不改变默认，避免已有 allowlist 部署在无 OCI 时失效。

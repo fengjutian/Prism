@@ -29,7 +29,7 @@ docker run --rm --init --name agent-exec-<uuid> --network none ...
 自定义网络这几种，**没有「只允许访问这些域名」**。
 
 所以「白名单」这件事**不可能由 Docker 执行**，必须由别的东西执行——一个
-**出口代理**：容器把 HTTP(S) 流量指向代理，代理逐个目标判定放行与否。
+**出口代理**：容器把 HTTP(S) 与 SOCKS5 流量指向代理，代理逐个目标判定放行与否。
 
 这带来两个必须回答的问题：
 
@@ -90,13 +90,18 @@ match job.network.mode.as_str() {
 }
 ```
 
-allowlist 模式再注入四个环境变量（大小写都注入，因为不同客户端
+allowlist 模式再注入 HTTP(S) 与 SOCKS5 环境变量（大小写都注入，因为不同客户端
 认的键不一样）：
 
 ```rust
 for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
     args.push("-e");
     args.push(format!("{key}={proxy}"));
+}
+// 同一 TCP 端口的 SOCKS5；ALL_PROXY 使用 socks5h，由代理解析域名
+for key in ["ALL_PROXY", "all_proxy"] {
+    args.push("-e");
+    args.push(format!("{key}={socks5h_proxy}"));
 }
 ```
 
@@ -151,7 +156,10 @@ for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
 - 上游连不上 → `502 Bad Gateway`；
 - `CONNECT`（HTTPS 隧道）→ 回 `200 Connection Established` 后双向转发；
 - 普通 HTTP → 改写成 origin-form，转发前剔除 `Proxy-Authorization`
-  与 hop-by-hop 头（含 `Connection` 头里显式点名的头）。
+  与 hop-by-hop 头（含 `Connection` 头里显式点名的头）；
+- SOCKS5（无认证）→ 握手后 `CONNECT`；非白名单目标回 `0x02`，DNS 失败回
+  `0x04`，不支持的命令回 `0x07`。HTTP 与 SOCKS5 在同一个 TCP/Unix 监听上按
+  首字节自动区分。
 
 ### 3.4 显式失败，不悄悄降级
 
@@ -260,7 +268,8 @@ EXECUTOR_EGRESS_SOCKET=/run/prism/egress.sock
 - 代理进程在同一个 `EXECUTOR_EGRESS_SOCKET` 路径上额外监听 Unix socket；TCP
   监听保留给 Docker。
 - 执行器在 bwrap 沙箱内只读 bind 该 socket，并启动 `socat` 把
-  `127.0.0.1:3128` 转到它；沙箱的 network namespace 仍没有外部网卡。
+  `127.0.0.1:3128`（HTTP）和 `127.0.0.1:1080`（SOCKS5）转到它；沙箱的
+  network namespace 仍没有外部网卡。
 - 由于协议层目前仍要求 allowlist 请求带 `proxy` / `egress_network`，bwrap
   部署也要保留这两项配置；但 bwrap 实际不读 `egress_network`，也不使用
   `proxy` 的 TCP 地址，而是使用上面的 socket。

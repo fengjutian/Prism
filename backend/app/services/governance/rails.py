@@ -19,6 +19,7 @@ STAGES: dict[str, str] = {
     "input": "input",
     "output": "output",
     "tool_result": "execution",
+    "tool_args": "execution",
     "knowledge": "retrieval",
     "attachment": "input",
     "memory": "retrieval",
@@ -62,6 +63,9 @@ class RailContext:
     sensitivity_level: str
     simulate: bool = False
     run_id: str | None = None
+    # 证据校验 rail 使用：question 是用户问题，evidence 是 label -> 证据文本。
+    question: str = ""
+    evidence: dict[str, str] = field(default_factory=dict)
     state: dict[str, Any] = field(default_factory=dict)
 
 

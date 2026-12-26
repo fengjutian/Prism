@@ -69,7 +69,7 @@ echo '{
 | mode | 行为 | 必填字段 |
 |---|---|---|
 | `none`（默认） | `--network none`，完全断网 | — |
-| `allowlist` | `--network bridge` + 注入 `HTTP_PROXY`/`HTTPS_PROXY` | `allowlist`（非空）与 `proxy`（`http://host:port`） |
+| `allowlist` | 隔离 egress 网络 + 注入 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` | `allowlist`（非空）与 `proxy`（`http://host:port`） |
 
 `allowlist` 模式下**两个字段都必须给**：只给白名单不给代理 = 「允许出网但没有把关」，
 这种配置要显式失败，不能默默放行。
@@ -78,8 +78,8 @@ echo '{
 一律拒绝——CIDR 与端口由出口代理按解析后的地址处理，混进协议层会让两层规则语义不一致。
 
 Docker 本身没有域名级放行能力，所以「白名单」实际由**出口代理**执行：
-执行器只负责把容器的 HTTP(S) 流量指向代理，并且**不把白名单明文注入容器**
-（容器里能看到的东西就等于模型能看到的东西）。见
+执行器把容器的 HTTP(S) 流量指向代理，并用同一监听的 SOCKS5 设置 `ALL_PROXY`，
+并且**不把白名单明文注入容器**（容器里能看到的东西就等于模型能看到的东西）。见
 `docs/features/execution/executor-network-allowlist.md`。
 
 ### 沙箱后端（`sandbox`）

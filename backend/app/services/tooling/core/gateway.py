@@ -54,7 +54,7 @@ from app.services.connectors.instances import resolve_connector_server
 from app.services.execution.executor_client import ExecutorLogLine
 from app.services.execution.run_analysis import analyze
 from app.services.execution.runs import explain_stop
-from app.services.governance import abac, guardrails
+from app.services.governance import abac, guardrails, sensitivity
 from app.services.governance.approvals import (
     APPROVAL_PENDING,
     default_steps,
@@ -271,6 +271,21 @@ def enforce_task_scope(
         break
 
 
+def enforce_tool_argument_guardrail(
+    db: Session, tool_name: str, arguments: dict[str, Any], run_id: str
+) -> None:
+    """工具入参级内容检查：命令 / SQL / 元数据地址等注入特征在进入执行前拦下。"""
+    payload = json.dumps(arguments, ensure_ascii=False, sort_keys=True, default=str)
+    result = guardrails.check_surface(db, payload, "tool_args", level=sensitivity.run_level(), run_id=run_id)
+    if result.blocked:
+        raise AppError(
+            ErrorCode.POLICY_DENIED,
+            "工具参数未通过内容审核",
+            status_code=403,
+            details={"surface": "tool_args", "rules": sorted({hit.rule for hit in result.hits})},
+        )
+
+
 class ToolGateway:
     def __init__(self, db: Session) -> None:
         self._db = db
@@ -419,6 +434,7 @@ class ToolGateway:
                     if snapshot != desktop:
                         raise desktop_shell.changed()
             registry.validate_arguments(tool, arguments)
+            enforce_tool_argument_guardrail(self._db, tool_name, arguments, run_id)
             if tool_name in scoped.TOOLS and tool.execution_type == "builtin":
                 scoped.resolve(agent_id, tool_name, arguments)
             dispatch = False
@@ -464,6 +480,7 @@ class ToolGateway:
                 )
                 # 钩子是第三方代码：改写后必须重新过 Schema，不能成为绕过校验的后门。
                 registry.validate_arguments(tool, arguments)
+                enforce_tool_argument_guardrail(self._db, tool_name, arguments, run_id)
             if tool_name in project_shell.EXEC:
                 if not self._db.get(Run, run_id):
                     raise AppError(
