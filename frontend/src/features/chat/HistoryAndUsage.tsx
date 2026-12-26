@@ -33,7 +33,7 @@ export function CanvasHistory({
           if (!signal.aborted) {
             list(v);
             choose(v[0]);
-            if (!v.length) report("尚无历史版本");
+            if (!v.length) report(t("尚无历史版本"));
           }
         })
         .catch((e) => {
@@ -60,10 +60,10 @@ export function CanvasHistory({
           toggle(true);
         }}
       >
-        历史版本
+        {t("历史版本")}
       </Button>
-      <Drawer title="画布历史版本" open={open} onClose={() => toggle(false)}>
-        <p>保留最近 20 个历史快照。恢复会替换全部画布文件，并保存为新版本。</p>
+      <Drawer title={t("画布历史版本")} open={open} onClose={() => toggle(false)}>
+        <p>{t("保留最近 20 个历史快照。恢复会替换全部画布文件，并保存为新版本。")}</p>
         <div className="smart-task">
           {versions.map((v) => (
             <Button
@@ -89,7 +89,7 @@ export function CanvasHistory({
           ) : (
             <>
               <Popconfirm
-                title={"恢复 v" + revision + " 的全部文件？"}
+                title={t("恢复 v{0} 的全部文件？", revision)}
                 onConfirm={() => {
                   if (!disabled) {
                     restore(files);
@@ -97,9 +97,9 @@ export function CanvasHistory({
                   }
                 }}
               >
-                <Button disabled={disabled}>恢复此版本</Button>
+                <Button disabled={disabled}>{t("恢复此版本")}</Button>
               </Popconfirm>
-              {files.length === 0 && <p>空画布</p>}
+              {files.length === 0 && <p>{t("空画布")}</p>}
               {files.map((f) => (
                 <section key={f.name}>
                   <strong>{f.name}</strong>
@@ -163,19 +163,24 @@ export function ContextUsage({runId}: {runId: string}) {
             <Spin size="small" /> {t("读取用量…")}
           </>
         ) : (
-          "暂无上下文预算数据"
+          t("暂无上下文预算数据")
         )}
       </small>
     );
   return (
     <div>
-      <strong>最近请求 · 消息预算 {Math.round((100 * used) / total)}%</strong>
+      <strong>{t("最近请求 · 消息预算 {0}%", Math.round((100 * used) / total))}</strong>
       <div className="chat-run-meter">
         <div style={{width: Math.min(100, (100 * used) / total) + "%"}} />
       </div>
       <small>
-        {used.toLocaleString()} / {total.toLocaleString()} · 剩余 {Math.max(0, total - used).toLocaleString()}{" "}
-        {tokens ? "Token（估算）" : "字符"}，不含工具定义
+        {t(
+          "{0} / {1} · 剩余 {2} {3}，不含工具定义",
+          used.toLocaleString(),
+          total.toLocaleString(),
+          Math.max(0, total - used).toLocaleString(),
+          tokens ? t("Token（估算）") : t("字符"),
+        )}
       </small>
     </div>
   );

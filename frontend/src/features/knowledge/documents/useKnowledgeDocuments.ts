@@ -12,6 +12,7 @@ export function useKnowledgeDocuments(selectedId: string, onError: (err: unknown
   const [documentOffset, setDocumentOffset] = useState(0);
   const [documentTotal, setDocumentTotal] = useState(0);
   const documentRequest = useRef(0);
+  const documentsError = useRef(false);
   const [failedOnly, setFailedOnly] = useState(false);
   const documentView = useRef({folder, documentOffset, failedOnly});
 
@@ -38,8 +39,12 @@ export function useKnowledgeDocuments(selectedId: string, onError: (err: unknown
         setDocuments(page.items);
         setFolders(children);
         setDocumentTotal(page.total);
+        documentsError.current = false;
       } catch (err) {
-        if (requestId === documentRequest.current) onError(err);
+        if (requestId === documentRequest.current && !documentsError.current) {
+          documentsError.current = true;
+          onError(err);
+        }
       }
     },
     [onError],

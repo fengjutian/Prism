@@ -1,4 +1,4 @@
-import {lazy, Suspense, useCallback, useEffect, useMemo, useState} from "react";
+import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {usePolling} from "../../shared/usePolling";
 import {
   Alert,
@@ -143,6 +143,8 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
   const [jobs, setJobs] = useState<CrawlJob[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [detail, setDetail] = useState<CrawlJobDetail | null>(null);
+  const jobsError = useRef(false);
+  const detailError = useRef(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
@@ -180,11 +182,17 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
       const page = await api.crawlJobs();
       setJobs(page.items);
       setUnavailable(false);
+      jobsError.current = false;
       // 不自动选中第一条：详情由「查看」显式打开，避免点击后看不出反馈。
       setSelectedId((current) => (page.items.some((item) => item.id === current) ? current : ""));
     } catch (err) {
-      if ((err as {status?: number}).status === 404) setUnavailable(true);
-      else onError(err);
+      if ((err as {status?: number}).status === 404) {
+        setUnavailable(true);
+        jobsError.current = false;
+      } else if (!jobsError.current) {
+        jobsError.current = true;
+        onError(err);
+      }
     } finally {
       setLoading(false);
     }
@@ -206,8 +214,14 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
           }
         }
         setDetail(next);
+        detailError.current = false;
       } catch (err) {
-        if ((err as {status?: number}).status !== 404) onError(err);
+        if ((err as {status?: number}).status === 404) {
+          detailError.current = false;
+        } else if (!detailError.current) {
+          detailError.current = true;
+          onError(err);
+        }
       }
     },
     [onError],

@@ -130,6 +130,7 @@ export function KnowledgePanel({
     source: "original_file" | "existing_text" | "submitted_text";
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const basesError = useRef(false);
 
   // 知识库的写权限与 Agent 同一档（后端用 write:agents 校验）
   const canWrite = me?.permissions.includes("write:agents") ?? false;
@@ -162,8 +163,12 @@ export function KnowledgePanel({
   const reloadBases = useCallback(async () => {
     try {
       setBases((await api.knowledgeBases()).items);
+      basesError.current = false;
     } catch (err) {
-      onError(err);
+      if (!basesError.current) {
+        basesError.current = true;
+        onError(err);
+      }
     } finally {
       setLoading(false);
     }

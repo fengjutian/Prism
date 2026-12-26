@@ -26,7 +26,8 @@ type Snapshot = {
 type Facts = {artifacts: {id: string; path: string}[]; images_attached: number; images_skipped: number};
 type Check = {tool: string; status: string; ok?: boolean; matched?: boolean};
 
-function Delivery({runId, en}: {runId: string; en: boolean}) {
+function Delivery({runId}: {runId: string}) {
+  const {t} = usePreferences();
   const [facts, setFacts] = useState<Facts | null>();
   const [checks, setChecks] = useState<Check[] | null>();
   useEffect(() => {
@@ -62,7 +63,7 @@ function Delivery({runId, en}: {runId: string; en: boolean}) {
     <>
       {facts && (
         <div>
-          {en ? "Artifacts" : "交付产物"} · {facts.artifacts.length}
+          {t("交付产物")} · {facts.artifacts.length}
           {facts.artifacts.length > 0 && (
             <ul>
               {facts.artifacts.map((a) => (
@@ -72,33 +73,26 @@ function Delivery({runId, en}: {runId: string; en: boolean}) {
           )}
           {facts.images_attached + facts.images_skipped > 0 && (
             <div>
-              {en ? "Images sent to model" : "已送入模型的图片"} {facts.images_attached} ·{" "}
-              {en ? "Skipped" : "跳过"} {facts.images_skipped}
+              {t("已送入模型的图片")} {facts.images_attached} · {t("跳过")} {facts.images_skipped}
             </div>
           )}
         </div>
       )}
       {checks && (
         <div>
-          {en ? "Preview checks" : "预览检查"} ·{" "}
+          {t("预览检查")} ·{" "}
           {checks.length === 0 ? (
-            en ? (
-              "No records"
-            ) : (
-              "暂无记录"
-            )
+            t("暂无记录")
           ) : (
             <>
-              {en ? "Passed" : "通过"} {passed.length} · {en ? "Failed" : "未通过"} {failed.length} ·{" "}
-              {en ? "Inconclusive" : "未判定"} {checks.length - passed.length - failed.length}
+              {t("通过")} {passed.length} · {t("未通过")} {failed.length} · {t("未判定")}{" "}
+              {checks.length - passed.length - failed.length}
               {failed.length > 0 && <p>{[...new Set(failed.map((c) => c.tool))].join(", ")}</p>}
             </>
           )}
         </div>
       )}
-      {(facts === null || checks === null) && (
-        <small>{en ? "Some run records are unavailable." : "部分运行记录无法读取。"}</small>
-      )}
+      {(facts === null || checks === null) && <small>{t("部分运行记录无法读取。")}</small>}
     </>
   );
 }
@@ -112,8 +106,7 @@ export function ConversationActivity({
   tools: ToolResultEntry[];
   disabled: boolean;
 }) {
-  const {language} = usePreferences();
-  const en = language === "en";
+  const {t} = usePreferences();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Snapshot | null>();
   const [revision, refresh] = useState(0);
@@ -175,9 +168,9 @@ export function ConversationActivity({
     }
     if (await state.executeSlash(spec)) setOpen(false);
   }
-  const title = en ? "Conversation activity" : "会话概览";
+  const title = t("会话概览");
   const run = status?.run;
-  const failed = tools.filter((t) => ["failed", "error", "denied"].includes(t.status));
+  const failed = tools.filter((tool) => ["failed", "error", "denied"].includes(tool.status));
   const successes = tools.filter((t) => t.status === "succeeded").length;
   const current = progress?.tool && !progress.status ? progress.tool : null;
   return (
@@ -190,7 +183,7 @@ export function ConversationActivity({
         icon={<Activity size={16} />}
         onClick={() => setOpen(true)}
       >
-        {busy && progress ? (en ? "Turn " : "第 ") + progress.turn + (en ? "" : " 轮") : null}
+        {busy && progress ? t("第 {0} 轮", progress.turn) : null}
       </Button>
       <Drawer
         open={open}
@@ -205,82 +198,70 @@ export function ConversationActivity({
           <section>
             <h3>
               <Layers size={16} aria-hidden="true" />
-              {en ? "Context" : "上下文"}
+              {t("上下文")}
             </h3>
             <div className="activity-budget">
               {open && run?.run_id && <ContextUsage key={run.run_id} runId={run.run_id} />}
             </div>
             <dl className="activity-counts">
               <div>
-                <dt>{en ? "Messages" : "消息"}</dt>
+                <dt>{t("消息")}</dt>
                 <dd>{messages.length.toLocaleString()}</dd>
               </div>
               <div>
-                <dt>{en ? "Characters" : "正文字符"}</dt>
+                <dt>{t("正文字符")}</dt>
                 <dd>{totals.chars.toLocaleString()}</dd>
               </div>
               <div>
-                <dt>{en ? "Attachments" : "附件"}</dt>
+                <dt>{t("附件")}</dt>
                 <dd>{totals.files.toLocaleString()}</dd>
               </div>
             </dl>
             {status && (
               <div className="activity-row">
-                <span>{en ? "Summarized messages" : "摘要覆盖消息"}</span>
+                <span>{t("摘要覆盖消息")}</span>
                 <b>
                   {status.summary_message_count} / {status.message_count}
                 </b>
               </div>
             )}
-            {!busy && status === undefined && <small>{en ? "Loading…" : "正在读取…"}</small>}
+            {!busy && status === undefined && <small>{t("正在读取…")}</small>}
             {status === null && (
               <Button size="small" onClick={() => refresh((n) => n + 1)}>
-                {en ? "Reload status" : "重新读取状态"}
+                {t("重新读取状态")}
               </Button>
             )}
             {confirming ? (
               <>
-                <small>
-                  {en
-                    ? "May call the model once. Original messages are retained."
-                    : "可能调用一次模型，原始消息会保留。"}
-                </small>
+                <small>{t("可能调用一次模型，原始消息会保留。")}</small>
                 <div>
                   <Button
                     type="primary"
                     disabled={disabled || busy || !messages.length}
                     onClick={() => void compact()}
                   >
-                    {en ? "Confirm compaction" : "确认压缩"}
+                    {t("确认压缩")}
                   </Button>
                   <Button type="text" onClick={() => setConfirming(false)}>
-                    {en ? "Cancel" : "取消"}
+                    {t("取消")}
                   </Button>
                 </div>
               </>
             ) : (
               <Button disabled={disabled || busy || !messages.length} onClick={() => setConfirming(true)}>
-                {en ? "Compact context" : "压缩上下文"}
+                {t("压缩上下文")}
               </Button>
             )}
-            {commandError && <small role="alert">{en ? "Command unavailable" : "压缩命令不可用"}</small>}
+            {commandError && <small role="alert">{t("压缩命令不可用")}</small>}
           </section>
           <section>
             <h3>
               <Activity size={16} aria-hidden="true" />
-              {busy ? (en ? "Live progress" : "实时进度") : en ? "Latest run" : "最近运行"}
+              {busy ? t("实时进度") : t("最近运行")}
             </h3>
             {busy && started && (
               <div role="status">
-                {elapsed}s ·{" "}
-                {current ??
-                  (progress?.output === "answer"
-                    ? en
-                      ? "Writing"
-                      : "生成回答"
-                    : en
-                      ? "Processing"
-                      : "处理中")}
+                {elapsed}s · {current ?? (progress?.output === "answer" ? t("生成回答") : t("处理中"))}
               </div>
             )}
             {!busy && run && (
@@ -292,38 +273,33 @@ export function ConversationActivity({
                     }
                   >
                     {run.status === "succeeded"
-                      ? en
-                        ? "Succeeded"
-                        : "运行成功"
+                      ? t("运行成功")
                       : run.status === "failed"
-                        ? en
-                          ? "Failed"
-                          : "运行失败"
+                        ? t("运行失败")
                         : run.status}
                   </Tag>
                   {run.error_code}
                   {run.duration_ms != null && (
                     <span>
-                      {en ? "Duration" : "耗时"} {(run.duration_ms / 1000).toFixed(1)} s
+                      {t("耗时")} {(run.duration_ms / 1000).toFixed(1)} s
                     </span>
                   )}
                 </div>
                 <div className="activity-row">
-                  <span>{en ? "Reported tokens" : "已上报 Token"}</span>
+                  <span>{t("已上报 Token")}</span>
                   <span>
-                    {en ? "Input" : "输入"} <b>{run.prompt_tokens?.toLocaleString() ?? "—"}</b> ·{" "}
-                    {en ? "Output" : "输出"} <b>{run.completion_tokens?.toLocaleString() ?? "—"}</b>
+                    {t("输入")} <b>{run.prompt_tokens?.toLocaleString() ?? "—"}</b> · {t("输出")}{" "}
+                    <b>{run.completion_tokens?.toLocaleString() ?? "—"}</b>
                   </span>
                 </div>
-                {run.run_id && <Delivery key={run.run_id} runId={run.run_id} en={en} />}
+                {run.run_id && <Delivery key={run.run_id} runId={run.run_id} />}
               </>
             )}
             {interrupted && <div>{interrupted.message}</div>}
             {tools.length > 0 && (
               <>
                 <div>
-                  {en ? "Tool results" : "工具结果"} · {en ? "Succeeded" : "成功"} {successes} ·{" "}
-                  {en ? "Failed or denied" : "失败或拒绝"} {failed.length}
+                  {t("工具结果")} · {t("成功")} {successes} · {t("失败或拒绝")} {failed.length}
                 </div>
                 <ol style={{margin: 0, paddingInlineStart: 24, maxHeight: "32vh", overflowY: "auto"}}>
                   {tools.map((tool, i) => (
@@ -346,7 +322,7 @@ export function ConversationActivity({
                   ))}
                   {current && (
                     <li>
-                      {current} · {en ? "Running" : "执行中"}
+                      {current} · {t("执行中")}
                     </li>
                   )}
                 </ol>
@@ -356,12 +332,12 @@ export function ConversationActivity({
           <section>
             <h3>
               <ShieldCheck size={16} aria-hidden="true" />
-              {en ? "Latest reply verification" : "最后一条回复核验"}
+              {t("最后一条回复核验")}
             </h3>
             {!busy && !interrupted && last?.role === "assistant" && last.verification ? (
               <VerificationSummary value={last.verification} />
             ) : (
-              <small>{en ? "No verification record for this reply." : "当前回复暂无核验记录。"}</small>
+              <small>{t("当前回复暂无核验记录。")}</small>
             )}
           </section>
         </div>

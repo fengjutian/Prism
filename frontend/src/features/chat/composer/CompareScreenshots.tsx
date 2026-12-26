@@ -17,7 +17,7 @@ type Evidence = {
 };
 
 export function CompareScreenshots({conversationId, agentId}: {conversationId: string; agentId: string}) {
-  const {t, language} = usePreferences();
+  const {t} = usePreferences();
   const [images, setImages] = useState<Artifact[]>([]);
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
@@ -84,7 +84,6 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
       active = false;
     };
   }, [agentId, declaration]);
-  const en = language === "en";
   if (!images.length)
     return (
       <div className="artifact-pane shot-compare">
@@ -102,14 +101,8 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
               </>
             )}
           </div>
-          <strong>{status ? t(status) : en ? "No screenshots to compare" : "暂无可对比的截图"}</strong>
-          {!status && (
-            <p>
-              {en
-                ? "Ask the agent to capture the original site and local preview at the same viewport size, then return here."
-                : "请让 Agent 在相同窗口尺寸下分别截取原站和本地预览，再回到这里对比。"}
-            </p>
-          )}
+          <strong>{status ? t(status) : t("暂无可对比的截图")}</strong>
+          {!status && <p>{t("请让 Agent 在相同窗口尺寸下分别截取原站和本地预览，再回到这里对比。")}</p>}
         </div>
       </div>
     );
@@ -117,14 +110,10 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
     <div className="artifact-pane shot-compare">
       <div className="shot-heading">
         <ArrowLeftRight size={18} aria-hidden="true" />
-        <strong>{en ? "Screenshot comparison" : "截图对比"}</strong>
-        <span>{en ? `${images.length} available` : `${images.length} 张可选`}</span>
+        <strong>{t("截图对比")}</strong>
+        <span>{t("{0} 张可选", images.length)}</span>
       </div>
-      {images.length === 1 && (
-        <div role="status">
-          {en ? "One more image is needed for comparison." : "当前只有一张图片，再生成一张即可对比。"}
-        </div>
-      )}
+      {images.length === 1 && <div role="status">{t("当前只有一张图片，再生成一张即可对比。")}</div>}
       <div className="shot-pair">
         {(
           [
