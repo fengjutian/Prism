@@ -4,6 +4,14 @@ import {expect, it, vi} from "vitest";
 import {useChat} from "../../stores/chat";
 import {ChatCanvas} from "./SmartTask";
 
+vi.mock("../../preferences/Preferences", () => ({
+  usePreferences: () => ({
+    language: "zh-CN",
+    t: (text: string, ...values: unknown[]) =>
+      text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)])),
+  }),
+}));
+
 it("follows streamed answers, preserves edits and quotes without sending", async () => {
   (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
   const host = document.body.appendChild(document.createElement("div"));

@@ -668,6 +668,25 @@ class Settings(BaseSettings):
     browser_allowed_hosts: str = ""
     # 进程内并存的浏览器会话上限，超出时先回收最久未用的一个。
     browser_max_sessions: int = 4
+    # ---- 电脑操作（computer.*）----
+    # 是否注册「操作本机桌面」的工具（截屏 / 列窗口 / 键鼠输入）。
+    # **默认关闭**：这组工具能把键盘输入与鼠标点击送到用户的真实桌面上，
+    # 等于把 Agent 变成远程输入设备，属于最高一级的执行能力，
+    # 必须由运维显式打开。见 docs/features/tools/computer-control.md。
+    computer_enabled: bool = False
+    # 截屏最长边（像素）。超过就等比缩小——一张 4K 截图的 base64 体积
+    # 会直接顶穿模型的图片输入上限。
+    computer_max_screen_edge: int = 1920
+    # 单次截屏允许的最大字节数（原始位图）。超过就拒绝，不静默截断。
+    computer_max_capture_bytes: int = 32 * 1024 * 1024
+    # 授权有效期（秒）。授权是**有界**的：到期自动失效，
+    # 撤销（revoke）立刻失效，不存在「一次授权永久有效」。
+    computer_authorize_ttl_seconds: int = 300
+    # 键鼠输入类操作是否每次都要人批。**默认开启**（True = 要批）。
+    computer_require_approval: bool = True
+    # 允许被操作的窗口标题白名单（逗号分隔，大小写不敏感的子串匹配）。
+    # **留空 = 不限制窗口**，仅在 computer_enabled 显式打开时才生效。
+    computer_allowed_windows: str = ""
     # ---- 联网检索（web_search / web_fetch）----
     # 和 browser.* 的分工：浏览器是「把页面跑起来看」，联网工具是
     # 「读公开网页的文本」。知识库/记忆没有答案时，后者成本低得多，

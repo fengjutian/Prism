@@ -59,7 +59,7 @@ from app.core.request_context import principal_key_id_var
 from app.core.telemetry import span
 from app.models.entities import Message, ToolArtifact
 from app.schemas.dto import MessageRead
-from app.services.agents import agent_runtime, semantic_cache
+from app.services.agents import agent_runtime, goal_loop, risk_gate, semantic_cache
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.chat_control import WorkCheck, accept_steering, pending, signature
 from app.services.agents.chat_limits import ceiling, private_turn, unavailable
@@ -215,6 +215,11 @@ class _ModelPort:
         independent = (explicit or delivery["auto_review"]) and not reviewer
         if independent:
             messages = await plan_for_run(self._gateway, state, self._ctx, messages)
+            # 分阶段推进时，把「当前阶段 + 它的验收条件」摆到模型面前。
+            # 没有阶段就退回原来的一次性复核路径（goal_loop.plan_of 返回空）。
+            stage_text = goal_loop.stage_prompt(goal_loop.plan_of(self._ctx))
+            if stage_text and messages and messages[0]["role"] == "system":
+                messages[0]["content"] += "\n" + stage_text
         fallback = plan.phase == "fallback"
         criteria = criteria_count(self._ctx.data["delivery"].get("goal") or state.user_message.content)
         review = bool(self._ctx.data.get("replan") or self._ctx.data.get("unverified"))
@@ -433,14 +438,32 @@ class _ModelPort:
                     if independent and not reply.tool_calls and not fallback and self._ctx.run_id not in pending:
                         buffered.clear()
                         buffered_reasoning.clear()
-                        checked = await check_draft(self._gateway, state, self._ctx, reply)
-                        if checked is None:
-                            self._ctx.data["correcting"] = True
-                            accumulate_usage(state, reply)
-                            state.estimated_tokens += estimate_tokens(messages)
-                            yield ModelDone(_to_harness_reply(replace(reply, text="")))
-                            continue
-                        reply = checked
+                        goal = goal_loop.plan_of(self._ctx)
+                        if goal.get("stages"):
+                            # 分阶段推进：阶段验收说了算。没通过就在预算内再补一轮，
+                            # 挡住了或撞到上限就停下来，并说清为什么停。
+                            decision = await goal_loop.advance(self._gateway, state, self._ctx, reply)
+                            if decision.get("action") == "continue":
+                                self._ctx.data["correcting"] = True
+                                accumulate_usage(state, reply)
+                                state.estimated_tokens += estimate_tokens(messages)
+                                yield ModelDone(_to_harness_reply(replace(reply, text="")))
+                                continue
+                            reason = str(decision.get("reason") or "")
+                            if reason not in ("all_passed", "no_plan"):
+                                self._ctx.data["stop_reason"] = reason
+                                reply = replace(
+                                    reply, text=reply.text + "\n\n" + goal_loop.stop_notice(reason)
+                                )
+                        else:
+                            checked = await check_draft(self._gateway, state, self._ctx, reply)
+                            if checked is None:
+                                self._ctx.data["correcting"] = True
+                                accumulate_usage(state, reply)
+                                state.estimated_tokens += estimate_tokens(messages)
+                                yield ModelDone(_to_harness_reply(replace(reply, text="")))
+                                continue
+                            reply = checked
                         buffered.append(reply.text)
                     if reviewer:
                         buffered_reasoning.clear()
@@ -560,6 +583,36 @@ class _Hooks(Hooks):
     async def before_tool_call(self, ctx: RunContext, call: HarnessToolCall) -> HarnessOutcome | None:
         invalidate(self._db, self._state, ctx)
         await pause_boundary(self._db, self._state, ctx.turn, "tool")
+        # 主动风险干预（backlog 231）：权限变了、要做的动作不可逆或对外、
+        # 或者预算快用完了——都在**执行之前**停下来，把原因和处置选项交给人。
+        # 停下来走的是既有 HITL 审批链：批准后续跑并执行这次调用，
+        # 拒绝则把「被拒绝」回灌给模型。现场与审计因此不用另造一套。
+        risk = risk_gate.inspect(ctx, self._state, call.name, plan=goal_loop.plan_of(ctx))
+        if risk.get("risk"):
+            approval_id = risk_gate.request_approval(
+                self._db,
+                ctx,
+                self._state,
+                call.name,
+                risk,
+                arguments=call.arguments,
+            )
+            stage = goal_loop.current_stage(goal_loop.plan_of(ctx))
+            risk_gate.acknowledge(
+                ctx,
+                stage_id=str(stage.get("id")) if stage else "",
+                tool_name=call.name,
+            )
+            raise ToolApprovalInterrupt(
+                turn=ctx.turn,
+                tool_name=call.name,
+                payload=ApprovalRequired(
+                    run_id=ctx.run_id,
+                    approval_id=approval_id,
+                    tool_name=call.name,
+                    iteration=ctx.turn,
+                ),
+            )
         plan = ctx.data["plan"]
         work = ctx.data["work_check"]
         if unavailable(self._state.run, call.name):
