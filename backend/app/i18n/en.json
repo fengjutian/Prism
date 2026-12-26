@@ -868,5 +868,20 @@
   "没有有效的 {scope} 授权，请先用 computer.authorize 申请一条": "No active {scope} grant; request one with computer.authorize first",
   "当前有多条 {scope} 授权，请显式指定 grant_id": "Several {scope} grants are active; pass grant_id explicitly",
   "未知的电脑操作工具：{name}": "Unknown computer tool: {name}",
-  "电脑操作工具未启用（settings.computer_enabled 为 false）": "Computer tools are disabled (settings.computer_enabled is false)"
+  "电脑操作工具未启用（settings.computer_enabled 为 false）": "Computer tools are disabled (settings.computer_enabled is false)",
+  "grounding rail 只支持 block / log 动作": "A grounding rail only supports block or log actions",
+  "grounding rail 只支持 output": "A grounding rail only supports output",
+  "创建内容审核策略快照": "Create a content moderation policy snapshot",
+  "导入内容审核策略": "Import a content moderation policy",
+  "工具参数未通过内容审核": "The tool arguments failed content moderation",
+  "应用内容审核策略模板": "Apply a content moderation policy template",
+  "恢复内容审核策略快照": "Restore a content moderation policy snapshot",
+  "模型 rail 不使用 rules": "A model rail does not use rules",
+  "模型 rail 只支持 block / log 动作": "A model rail only supports block or log actions",
+  "模型 rail 只支持 input / output": "A model rail only supports input or output",
+  "模型 rail 必须指定 model，或在服务端配置 MODEL_NAME": "A model rail must specify a model, or MODEL_NAME must be configured on the server",
+  "正则 rail 不使用 config": "A regex rail does not use config",
+  "正则 rail 不使用 model": "A regex rail does not use model",
+  "策略名重复：{doc['name']}": "Duplicate policy name: {doc['name']}",
+  "策略模板不存在": "The policy template does not exist"
 }

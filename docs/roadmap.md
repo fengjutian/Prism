@@ -176,7 +176,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
   - 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值）
     —— ✅ 已实现，见 [features/models/semantic-cache.md](features/models/semantic-cache.md)
   - Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器）
-    —— ✅ 已实现（规则引擎；外部分类器未接），见 [features/governance/guardrails.md](features/governance/guardrails.md)
+    —— ✅ 已实现（规则引擎 + 模型 rail；第三方 HTTP 分类器未接），见 [features/governance/guardrails.md](features/governance/guardrails.md)
 
 统一约束：默认关闭、先审计后生效、租户隔离不例外、迁移可回滚。
 完成一项时更新 [features/planning/planned-backlog.md](features/planning/planned-backlog.md) 的状态与

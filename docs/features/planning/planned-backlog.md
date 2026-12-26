@@ -19,7 +19,7 @@
 | 6 | 通用流程引擎（画布之外） | V1.2 ✅ 已实现 | #4、工作流 DSL | 高 |
 | 7 | 跨租户 impersonation | V1.2 ✅ 已实现 | 平台超管（已有）、审计锚定（已有） | 高 |
 | 8 | 语义缓存 | V1.2 ✅ 已实现 | embedding 能力（本地哈希向量已有） | 中高 |
-| 9 | Prompt 防火墙 / 内容审核 | V1.2 ✅ 已实现 | 无（规则引擎，分类器未接） | 中 |
+| 9 | Prompt 防火墙 / 内容审核 | V1.2 ✅ 已实现 | 无（规则引擎 + 模型 rail 已接；第三方 HTTP 分类器未接） | 中 |
 
 排序原则：
 
@@ -271,7 +271,10 @@ delay 到点续跑；子流程深度超限被拒；旧定义版本仍可重放�
 
 > 实现说明见 [guardrails.md](../governance/guardrails.md)。租户级 policies + events；
 > input 在调模型前、output 在落库前检查；存在 output 策略时流式先缓冲，
-> 拦截不会先漏出文本。外部分类器未接。测试：`test_guardrails.py`。
+> 拦截不会先漏出文本。规则引擎之外已接入模型 rail（走统一网关，按 rail 固定
+> 模型 / 超时 / 失败策略）与 grounding rail；**第三方 HTTP 分类器仍未接**。
+> 测试：`test_guardrails.py`、`test_rails_pipeline.py`、`test_policy_documents.py`、
+> `test_rail_extensions.py`、`test_guardrail_eval_suite.py`。
 
 **现状**：[ai-gateway.md](../models/ai-gateway.md) 明确不做（「属于安全域，与配额/路由混在一起
 会让两层都不可测」）。

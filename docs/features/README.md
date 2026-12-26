@@ -279,7 +279,7 @@
 | V1.2 | 通用流程引擎（HTTP / form / delay / subflow） | #4 + 工作流 DSL | ✅ 已实现，见 [workflow-general-nodes.md](workflows/workflow-general-nodes.md) |
 | V1.2 | 跨租户 impersonation | 平台超管 + 审计锚定（已有） | 📋 已立项，见 §7 |
 | V1.2 | 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值） | embedding 能力 | ✅ 已实现，见 [semantic-cache.md](models/semantic-cache.md) |
-| V1.2 | Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器） | 规则引擎 | ✅ 已实现（规则引擎；外部分类器未接），见 [guardrails.md](governance/guardrails.md) |
+| V1.2 | Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器） | 规则引擎 | ✅ 已实现（规则引擎 + 模型 rail + grounding rail；第三方 HTTP 分类器未接），见 [guardrails.md](governance/guardrails.md) |
 | V1.3 | 企业任务 P0：写文档 / 做 PPT（技能拆分、模板、分次续写、逐页核对） | 执行器 Office 镜像（已有） | 📋 设计稿，见 [tasks/](tasks/) |
 | V1.3 | 企业任务 P1：图表与示意图（镜像 charts 变体）、市场调研（证据表 + 工作流） | 镜像增量、`web_fetch` 补抓取时间与内容指纹 | 📋 设计稿，见 [tasks/](tasks/) |
 

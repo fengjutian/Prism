@@ -336,7 +336,7 @@ def watch_admin_key(line: str) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="统一启动后端 + 前端（并可选启用 Docker 执行器）",
+        description="统一启动后端 + 前端（并可选启用隔离执行器）",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("--backend-port", type=int, default=8000)

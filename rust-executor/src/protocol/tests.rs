@@ -68,9 +68,9 @@ fn valid_request_becomes_job() {
     assert_eq!(job.memory_mb, 256);
     assert_eq!(job.max_artifacts, 5);
     assert!(!job.user.is_empty());
-    // 缺省即禁网 + Docker 后端：与 v1 的行为一致
+    // 缺省即禁网 + auto 后端（显式 docker 由部署配置指定）
     assert_eq!(job.network.mode, "none");
-    assert_eq!(job.sandbox.backend, "docker");
+    assert_eq!(job.sandbox.backend, "auto");
 }
 
 #[test]
