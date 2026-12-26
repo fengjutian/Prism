@@ -68,7 +68,7 @@ if mode != "allowlist":
 | `EXECUTOR_NETWORK_MODE` | `none` | `none`（完全禁网）或 `allowlist` |
 | `EXECUTOR_EGRESS_ALLOWLIST` | 空 | 白名单条目（逗号分隔） |
 | `EXECUTOR_NETWORK_PROXY` | 空 | 出口代理地址 `http://host:port` |
-| `EXECUTOR_EGRESS_SOCKET` | 空 | 可选的代理 Unix socket 路径；bwrap 等非 Docker 后端使用 |
+| `EXECUTOR_EGRESS_SOCKET` | 空 | 可选的代理 Unix socket 路径；bwrap/OCI 等非 Docker 后端使用 |
 
 **白名单只有一个来源**：`EXECUTOR_EGRESS_ALLOWLIST`。
 出口代理读它执行放行；后端也读它（`config.py:153`）填进请求，
@@ -248,9 +248,9 @@ EXECUTOR_NETWORK_PROXY=http://egress-proxy:3128
 `EXECUTOR_NETWORK_MODE` 默认 `none`，不配代理就完全禁网。
 升级不会让任何现有部署突然开始出网。
 
-### 6.5 bwrap 等没有 Docker 共享网络的后端
+### 6.5 bwrap / OCI 等没有 Docker 共享网络的后端
 
-Docker 后端的 allowlist 依赖预创建的隔离网络。bwrap 没有这张网络，它使用
+Docker 后端的 allowlist 依赖预创建的隔离网络。bwrap 和 OCI 没有这张网络，它们使用
 **宿主 egress proxy 的 Unix socket**：
 
 ```env
@@ -273,8 +273,8 @@ EXECUTOR_EGRESS_SOCKET=/run/prism/egress.sock
 - **OCI 也支持同一套 socket 中继**，前提是 rootfs 内安装了 `socat` 且存在
   `/bin/sh`。OCI 配置会把 `/run/prism` 挂成 tmpfs，再只读 bind 宿主 socket；
   沙箱内仍通过 `socat` 监听 `127.0.0.1:3128`。缺少这些工具时 OCI allowlist
-  会显式失败。已在 runc 的 rootless + network namespace 路径手工验证；
-  crun/rootful 路径尚未单独验证。
+  会显式失败。已在 runc/crun 的 rootless + network namespace 路径手工验证；
+  rootful 与 `systemd-run` 限额组合尚未单独验证。
 
 设计原因和与 srt 的对照见
 [sandbox-runtime-reference.md](sandbox-runtime-reference.md)。

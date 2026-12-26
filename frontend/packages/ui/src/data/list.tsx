@@ -22,13 +22,13 @@ function ListItemMeta({
   avatar?: ReactNode;
 }) {
   return (
-    <div className="ui-list-meta">
+    <span className="ui-list-meta">
       {avatar && <span className="ui-list-avatar">{avatar}</span>}
-      <div className="ui-list-meta-body">
-        {title && <div className="ui-list-meta-title">{title}</div>}
-        {description && <div className="ui-list-meta-description">{description}</div>}
-      </div>
-    </div>
+      <span className="ui-list-meta-body">
+        {title && <span className="ui-list-meta-title">{title}</span>}
+        {description && <span className="ui-list-meta-description">{description}</span>}
+      </span>
+    </span>
   );
 }
 function ListItemBase({actions, onClick, className, children, style}: ListItemProps) {

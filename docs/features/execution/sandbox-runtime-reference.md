@@ -60,11 +60,11 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 
 这部分与我们的 Windows `native` 模式目前使用的 AppContainer + Job Object + 临时 `icacls` 相比，在**出网限制、ACL 崩溃恢复和已知绕过说明**上更完整。但它也引入了持久账户和安装步骤，不能在不做产品决策的情况下直接整体替换。
 
-## 3. 本阶段的范围
+## 3. 已实现范围
 
-### 3.1 本阶段要做的
+### 3.1 已实现
 
-第一阶段只解决 **bwrap 网络白名单**，目标是不需要 Docker 也能把沙箱网络限制在宿主代理之后：
+先打通 **bwrap 网络白名单**，随后用同一套中继补齐 OCI，目标是不需要 Docker 也能把沙箱网络限制在宿主代理之后：
 
 1. `egress_proxy` 增加 Unix socket 监听。环境变量 `EXECUTOR_EGRESS_SOCKET` 指定路径，TCP 监听继续保留给 Docker 后端。
 2. `prism-sandbox` 的 `NetworkPolicy` 增加宿主代理 Unix socket 路径。
@@ -74,17 +74,17 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
    - 给沙箱进程设置 `HTTP_PROXY` / `HTTPS_PROXY` 等变量；
    - 用 `/bin/sh -c` 包一层启动中继，然后把原始 argv 作为位置参数 `exec` 过去。
 4. `rust-executor` 的 light 路径读取 `EXECUTOR_EGRESS_SOCKET`，传给 bwrap 请求。
-5. 如果 allowlist 模式下没有 socket、socket 不是 Unix socket、或宿主没有 `socat`，显式失败，不退回禁网，也不退回 Docker。
+5. OCI 计划在 allowlist 模式下挂 tmpfs `/run/prism`、只读 bind socket，并要求 rootfs 内存在 `socat` 与 `/bin/sh`；同样用 `/bin/sh -c` 包装中继并注入代理环境变量。
+6. 如果 allowlist 模式下没有 socket、socket 不是 Unix socket、或缺少所需工具，显式失败，不退回禁网，也不退回 Docker。
 
-本阶段与 srt 的一处有意差异：srt 的宿主代理监听 TCP，因此还需要在宿主启动 `socat` 桥接 Unix socket；我们的 `egress_proxy` 是自有进程，可以直接监听 Unix socket，省掉宿主侧桥接进程，减少一个需要清理的进程和竞态。这是对 srt 设计的适配，不是逐行移植。
+本次实现与 srt 的一处有意差异：srt 的宿主代理监听 TCP，因此还需要在宿主启动 `socat` 桥接 Unix socket；我们的 `egress_proxy` 是自有进程，可以直接监听 Unix socket，省掉宿主侧桥接进程，减少一个需要清理的进程和竞态。这是对 srt 设计的适配，不是逐行移植。
 
-### 3.2 本阶段明确不做的
+### 3.2 当前仍不提供
 
-- **OCI allowlist 的 rootfs 契约**：需要 rootfs 中有 `socat` 和 `/bin/sh`；缺少时显式拒绝。OCI 的 loopback 在已验证的 runc 路径中可用（不依赖 prestart hook）。
 - **SOCKS5**：现有代理只做 HTTP/CONNECT。SSH、git-over-SSH 等通过 SOCKS 的流量仍会被拒绝。
 - **按命令白名单与代理认证**：当前代理使用全局 allowlist，不校验调用者身份；同一台机器上的其他进程如果拿得到 socket，也可以使用它。
 - **Windows WFP/token/ACL 搬运**：需要先确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线；本阶段不动 Windows 实现。
-- **违规事件**：本阶段不把代理拒绝或 seccomp 事件结构化成执行结果字段。
+- **违规事件**：当前不把代理拒绝或 seccomp 事件结构化成执行结果字段。
 
 ## 4. 数据流（bwrap / OCI）
 
@@ -145,7 +145,7 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
 - 结果：loopback 可用，数据经 Unix socket 到达宿主，bwrap 退出码为 0
 - 对照：在新 network namespace 中不拉起 loopback 时 `connect(127.0.0.1)` 报 `ENETUNREACH`；bubblewrap 路径能工作
 
-OCI 路径也用 runc 做过手工验证：
+OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 
 - rootless user namespace + network namespace；
 - rootfs 通过 bind 挂载宿主工具链；
@@ -156,7 +156,7 @@ OCI 路径也用 runc 做过手工验证：
 
 ## 7. 后续阶段
 
-1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 验证 rootless + network namespace；crun 和 rootful 路径尚未单独验证。
+1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 路径和 `systemd-run` 限额组合尚未单独验证。
 2. **SOCKS5 / 按命令白名单**：参考 srt 的 HTTP+SOCKS 双代理和 `Proxy-Authorization` 归属设计。需要先确定代理认证与宿主凭据格式。
 3. **Windows 原生加固**：选择性搬运 `srt-win-src` 的 WFP、写受限 token、ACL 状态恢复。若直接复制源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：把代理拒绝、路径拒绝等事件写入结构化执行结果，并接入审计/UI。

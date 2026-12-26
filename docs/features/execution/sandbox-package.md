@@ -247,8 +247,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
 - 网络白名单使用宿主 egress proxy 的 Unix socket：OCI 配置挂 tmpfs
   `/run/prism` 并只读 bind socket，沙箱内用 `socat` 监听
   `127.0.0.1:3128`；rootfs 必须自带 `socat` 和 `/bin/sh`，否则显式拒绝。
-- OCI allowlist 已在 runc 的 rootless + network namespace 路径手工验证；
-  crun/rootful 路径尚未单独验证。
+- OCI allowlist 已在 runc 与 crun 的 rootless + network namespace 路径手工验证；
+  rootful 与 `systemd-run` 限额组合尚未单独验证。
 
 ### 5.5 Docker 驱动
 
@@ -341,8 +341,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
   `runc` 1.3 与 `crun` 对同构 OCI 配置做过 rootless + `systemd-run --scope` 的
   手动冒烟（含只读输入与资源上限）；bwrap 网络白名单已用 bubblewrap 0.9 +
   socat 1.8 做过 Unix socket bind + 沙箱内转发 + loopback 连通的手动冒烟；
-  OCI allowlist 已用 runc 的 rootless + network namespace 路径验证 tmpfs
-  `/run/prism` + socket 文件 bind + 容器内 socat 中继；crun/rootful 尚未验证；
+  OCI allowlist 已用 runc/crun 的 rootless + network namespace 路径验证 tmpfs
+  `/run/prism` + socket 文件 bind + 容器内 socat 中继；rootful 尚未验证；
   CI 尚只跑单测；
 - **契约测试**：同一个 SandboxRequest 在不同后端下验证
   workspace 可写、输入只读、网络默认断开、超时返回、输出上限、

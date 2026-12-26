@@ -39,7 +39,8 @@ bwrap 白名单的中继参数有单元测试；开发时已在 WSL 用 bubblewr
 验证 Unix socket bind、沙箱内转发和 loopback 连通。
 OCI 配置有单元测试；本机（Windows）不运行真实 runtime。仓库开发时已在 WSL 用
 `runc` 1.3 与 `crun` 对同构配置做过 rootless + systemd scope 的手动冒烟，
-CI 目前只跑单测。
+OCI allowlist 还额外用 runc/crun 的 rootless + network namespace 验证了 tmpfs
+`/run/prism`、socket 文件 bind 和容器内 socat 中继；CI 目前只跑单测。
 Docker 运行时用例不会自动启动容器，避免在开发机上依赖 daemon。
 
 ## 最小用法
