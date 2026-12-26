@@ -94,13 +94,20 @@ async fn main() -> ExitCode {
     };
 
     // 后端选择：未知后端在协议层已拦，这里再兜一层。
-    let backend = match sandbox::backend_for(&job.sandbox) {
-        Some(backend) => backend,
-        None => {
-            return emit_rejected(
-                "invalid_request",
-                format!("未知的沙箱后端：{}", job.sandbox.backend),
-            )
+    let backend = if job.sandbox.backend == "oci" {
+        match sandbox::oci_backend_for_job(&job) {
+            Ok(backend) => backend,
+            Err(reason) => return emit_rejected("sandbox_unavailable", reason),
+        }
+    } else {
+        match sandbox::backend_for(&job.sandbox) {
+            Some(backend) => backend,
+            None => {
+                return emit_rejected(
+                    "invalid_request",
+                    format!("未知的沙箱后端：{}", job.sandbox.backend),
+                )
+            }
         }
     };
     // **不预先探测 Docker 是否可用**：Docker 不可用时 `docker run` 自己会返回 125，
@@ -157,7 +164,7 @@ fn check() -> ExitCode {
     let available = docker::docker_available();
     // 逐个后端给出可用性；`firecracker` 还要看 /dev/kvm 与 guest 镜像，
     // 所以它自己走 preflight，而不是复用 docker 的探测结果。
-    let backends: Vec<serde_json::Value> = ["docker", "gvisor", "bwrap", "firecracker"]
+    let mut backends: Vec<serde_json::Value> = ["docker", "gvisor", "bwrap", "firecracker"]
         .iter()
         .filter_map(|name| {
             let spec = protocol::SandboxSpec {
@@ -167,6 +174,10 @@ fn check() -> ExitCode {
                 .map(|(name, ok)| serde_json::json!({"backend": name, "available": ok}))
         })
         .collect();
+    backends.push(serde_json::json!({
+        "backend": "oci",
+        "available": sandbox::oci_available(),
+    }));
     let any_ready = backends
         .iter()
         .any(|item| item["available"] == serde_json::Value::Bool(true));

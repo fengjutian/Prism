@@ -566,7 +566,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
   ];
 
   return (
-    <div className="workspace-page crawler-page">
+    <div className="workspace-page crawler-page" aria-busy={loading || undefined}>
       <header className="crawler-header">
         <div>
           <p className="muted">

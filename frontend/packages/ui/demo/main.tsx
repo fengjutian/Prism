@@ -75,6 +75,7 @@ function Playground() {
                 <option value="catppuccin-latte">Catppuccin Latte</option>
                 <option value="catppuccin-mocha">Catppuccin Mocha</option>
                 <option value="forest">Forest</option>
+                <option value="emerald">Emerald</option>
                 <option value="ocean">Ocean</option>
                 <option value="sakura">Sakura</option>
                 <option value="terminal">Retro terminal</option>

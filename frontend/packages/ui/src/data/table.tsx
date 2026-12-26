@@ -512,7 +512,11 @@ export function Table<T extends object>(props: TableProps<T>) {
   };
 
   return (
-    <div className={cx("ui-table-wrap", size && `ui-table-${size}`, className)} style={style}>
+    <div
+      className={cx("ui-table-wrap", size && `ui-table-${size}`, className)}
+      style={style}
+      aria-busy={loading === true || loading === "skeleton" || undefined}
+    >
       {(globalFilter || columnVisibility?.chooser) && (
         <div className="ui-table-toolbar">
           {globalFilter && (

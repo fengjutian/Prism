@@ -20,6 +20,9 @@
 //! 或者让 trait 退化成「能执行任意东西」。所以 [`Backend`] 用枚举分派，
 //! 微虚拟机走自己的驱动，但**对 `main.rs` 暴露同一张脸**（名字、预检、可用性）。
 
+use std::collections::HashMap;
+use std::path::PathBuf;
+
 use prism_sandbox::{Availability as LightAvailability, SandboxBackend as LightSandboxBackend};
 
 use crate::protocol::{Job, SandboxSpec};
@@ -208,6 +211,85 @@ pub fn check_backend(spec: &SandboxSpec) -> Option<(String, bool)> {
     Some((backend.name().to_string(), backend.ready()))
 }
 
+const OCI_RUNTIME_ENV: &str = "EXECUTOR_OCI_RUNTIME";
+const OCI_MANIFEST_ENV: &str = "EXECUTOR_OCI_ROOTFS_MANIFEST";
+
+/// Build the OCI backend for one job by resolving `job.image` against the
+/// host-prepared rootfs manifest. The model cannot provide a rootfs path.
+pub fn oci_backend_for_job(job: &Job) -> Result<Backend, String> {
+    let runtime = std::env::var(OCI_RUNTIME_ENV)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "crun".to_string());
+    let rootfs = oci_rootfs_for_image(&job.image)?;
+    Ok(Backend::Light(Box::new(prism_sandbox::OciBackend::new(
+        runtime,
+        rootfs,
+        Some(job.user.clone()),
+    ))))
+}
+
+/// Whether at least one configured OCI toolchain can be used on this host.
+pub fn oci_available() -> bool {
+    let Ok(manifest) = oci_manifest() else {
+        return false;
+    };
+    let Some(rootfs) = manifest.values().next() else {
+        return false;
+    };
+    let runtime = std::env::var(OCI_RUNTIME_ENV)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "crun".to_string());
+    matches!(
+        prism_sandbox::OciBackend::new(runtime, rootfs.clone(), None).probe(),
+        LightAvailability::Ready
+    )
+}
+
+fn oci_rootfs_for_image(image: &str) -> Result<PathBuf, String> {
+    let manifest = oci_manifest()?;
+    manifest.get(image).cloned().ok_or_else(|| {
+        format!("OCI 后端没有为镜像 {image} 准备 rootfs（请在 {OCI_MANIFEST_ENV} 中登记）")
+    })
+}
+
+fn oci_manifest() -> Result<HashMap<String, PathBuf>, String> {
+    let path = std::env::var(OCI_MANIFEST_ENV)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| format!("未配置 {OCI_MANIFEST_ENV}，OCI 后端不可用"))?;
+    let raw = std::fs::read_to_string(&path)
+        .map_err(|err| format!("读取 OCI rootfs 清单 {path} 失败：{err}"))?;
+    parse_oci_manifest(&raw, &path)
+}
+
+fn parse_oci_manifest(raw: &str, source: &str) -> Result<HashMap<String, PathBuf>, String> {
+    let value: serde_json::Value = serde_json::from_str(raw)
+        .map_err(|err| format!("OCI rootfs 清单 {source} 不是合法 JSON：{err}"))?;
+    let object = value
+        .as_object()
+        .ok_or_else(|| format!("OCI rootfs 清单 {source} 必须是 镜像 -> rootfs 的对象"))?;
+    let mut manifest = HashMap::with_capacity(object.len());
+    for (image, rootfs) in object {
+        let rootfs = rootfs
+            .as_str()
+            .ok_or_else(|| format!("OCI rootfs 清单中 {image} 的路径不是字符串"))?;
+        let rootfs = PathBuf::from(rootfs);
+        if !rootfs.is_absolute() || !rootfs.is_dir() {
+            return Err(format!(
+                "OCI rootfs 清单中 {image} 的路径不是存在的绝对目录：{}",
+                rootfs.display()
+            ));
+        }
+        manifest.insert(image.clone(), rootfs);
+    }
+    if manifest.is_empty() {
+        return Err("OCI rootfs 清单为空".to_string());
+    }
+    Ok(manifest)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -339,5 +421,25 @@ mod tests {
             .expect("docker exposes container args")
             .build_run_args(&job(), "agent-exec-test");
         assert!(args.contains(&"python:3.12-slim".to_string()));
+    }
+
+    #[test]
+    fn parses_and_validates_oci_manifest() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join(format!("oci-manifest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let rootfs = dir.join("rootfs");
+        std::fs::create_dir_all(&rootfs).unwrap();
+        let raw = serde_json::json!({"python:3.12-slim": rootfs.to_string_lossy()}).to_string();
+        let manifest = parse_oci_manifest(&raw, "test").unwrap();
+        assert_eq!(manifest.get("python:3.12-slim"), Some(&rootfs));
+
+        assert!(parse_oci_manifest("{", "test").is_err());
+        assert!(parse_oci_manifest("[]", "test").is_err());
+        assert!(parse_oci_manifest(r#"{"x": "/no/such/rootfs"}"#, "test").is_err());
+        assert!(parse_oci_manifest("{}", "test").is_err());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

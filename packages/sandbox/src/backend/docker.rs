@@ -118,6 +118,7 @@ impl SandboxBackend for DockerBackend {
             env: Vec::new(),
             cwd: None,
             cleanup: vec![cleanup],
+            cleanup_paths: Vec::new(),
         })
     }
 }

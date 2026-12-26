@@ -256,7 +256,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
   ];
 
   return (
-    <div className="workspace-page bridge-page">
+    <div className="workspace-page bridge-page" aria-busy={loading || undefined}>
       <div className="bridge-sections">
         {disabledReason ? (
           <Alert type="info" showIcon message={t("实例互联暂不可用")} description={disabledReason} />

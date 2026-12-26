@@ -1,5 +1,6 @@
 import {Tooltip} from "@prism/ui";
 import {Handle, Position, type NodeProps} from "@prism/ui";
+import {usePreferences} from "../../preferences/Preferences";
 import {nodeTitle, PORT_FALSE, PORT_TRUE} from "./workflowGraph";
 
 /**
@@ -15,6 +16,7 @@ import {nodeTitle, PORT_FALSE, PORT_TRUE} from "./workflowGraph";
  * 必须落在 then / else 上。端口画错，后端会 422——所以端口不能省。
  */
 export default function WorkflowNodeCard({data, selected}: NodeProps) {
+  const {t} = usePreferences();
   const {kind, spec} = data as {kind: string; spec: Record<string, unknown>};
   const isBranch = kind === "branch";
   const title = nodeTitle(kind, spec);
@@ -33,7 +35,7 @@ export default function WorkflowNodeCard({data, selected}: NodeProps) {
       {isBranch ? (
         <>
           <Handle type="source" position={Position.Right} id={PORT_TRUE} className="wf-handle wf-handle-true">
-            <span className="wf-handle-label">是</span>
+            <span className="wf-handle-label">{t("是")}</span>
           </Handle>
           <Handle
             type="source"
@@ -41,7 +43,7 @@ export default function WorkflowNodeCard({data, selected}: NodeProps) {
             id={PORT_FALSE}
             className="wf-handle wf-handle-false"
           >
-            <span className="wf-handle-label">否</span>
+            <span className="wf-handle-label">{t("否")}</span>
           </Handle>
         </>
       ) : (

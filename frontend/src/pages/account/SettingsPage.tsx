@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import {Alert, Button, Switch, Text} from "@prism/ui";
+import {Button, Card, Switch, Text} from "@prism/ui";
 import {AppearancePreferences} from "../../preferences/AppearancePreferences";
 import {usePreferences} from "../../preferences/Preferences";
 import {useServerStatus} from "../../desktop/useServerStatus";
@@ -23,7 +23,7 @@ import {ArtifactDirectorySettings} from "../../features/client/LocalDirectorySet
 import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 import {ConnectorsPanel} from "../../features/connectors/ConnectorsPanel";
 import {VoiceProfilesPanel} from "../../features/voice/VoiceProfilesPanel";
-import {loadClientInfo} from "../../desktop/runtime";
+import {isMacOS, loadClientInfo} from "../../desktop/runtime";
 import type {NativeClientInfo} from "../../desktop/runtime";
 import {navigation} from "../../routes/navigation";
 import "../../desktop/settings.css";
@@ -59,9 +59,26 @@ interface SectionItem {
   icon: ReactNode;
 }
 
+/** 快捷键行：左侧动作与说明，右侧按顺序排列的键帽。 */
+function ShortcutRow({label, hint, keys}: {label: string; hint: string; keys: string[]}) {
+  return (
+    <li className="settings-shortcut-row">
+      <div className="settings-shortcut-copy">
+        <span className="settings-shortcut-label">{label}</span>
+        <small>{hint}</small>
+      </div>
+      <span className="settings-shortcut-keys">
+        {keys.map((key) => (
+          <kbd key={key}>{key}</kbd>
+        ))}
+      </span>
+    </li>
+  );
+}
+
 /** 偏好设置页：语言与主题会同步到服务端，换设备登录也跟着走。 */
 export function SettingsPage() {
-  const {t, synced, hiddenNavItems, setHiddenNavItems} = usePreferences();
+  const {t, hiddenNavItems, setHiddenNavItems} = usePreferences();
   const server = useServerStatus();
   const [serverOpen, setServerOpen] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -172,13 +189,10 @@ export function SettingsPage() {
         </div>
       </div>
       <AppearancePreferences />
-      <Alert
-        type={synced ? "success" : "info"}
-        showIcon
-        message={synced ? t("已同步到服务端") : t("当前只保存在这台设备的浏览器里")}
-      />
     </>
   );
+
+  const shortcutModifier = isMacOS() ? "⌘" : "Ctrl";
 
   const shortcuts = (
     <>
@@ -188,23 +202,39 @@ export function SettingsPage() {
         </span>
         <div>
           <h2>{t("快捷键")}</h2>
-          <p>{t("用键盘在桌面工作区里快速移动。")}</p>
+          <p>{t("应用、对话与终端里的常用键盘操作。")}</p>
         </div>
       </div>
-      <ul className="settings-shortcuts">
-        <li>
-          <span>{t("搜索或跳转")}</span>
-          <kbd>Ctrl / ⌘ K</kbd>
-        </li>
-        <li>
-          <span>{t("关闭弹层")}</span>
-          <kbd>Esc</kbd>
-        </li>
-        <li>
-          <span>{t("发送消息")}</span>
-          <kbd>Enter</kbd>
-        </li>
-      </ul>
+      <div className="settings-shortcut-grid">
+        <Card size="small" title={t("通用")} className="settings-shortcut-general">
+          <ul className="settings-shortcut-list">
+            <ShortcutRow
+              label={t("搜索或跳转")}
+              hint={t("打开全局搜索与命令面板。")}
+              keys={[shortcutModifier, "K"]}
+            />
+          </ul>
+        </Card>
+        <Card size="small" title={t("对话")} className="settings-shortcut-chat">
+          <ul className="settings-shortcut-list">
+            <ShortcutRow
+              label={t("查找当前对话")}
+              hint={t("在当前会话中查找消息。")}
+              keys={[shortcutModifier, "F"]}
+            />
+            <ShortcutRow label={t("发送消息")} hint={t("发送当前输入的消息。")} keys={["Enter"]} />
+            <ShortcutRow label={t("消息换行")} hint={t("在消息中换行，不发送。")} keys={["Shift", "Enter"]} />
+            <ShortcutRow label={t("关闭弹层")} hint={t("关闭对话框、菜单或查找栏。")} keys={["Esc"]} />
+          </ul>
+        </Card>
+        <Card size="small" title={t("终端")} className="settings-shortcut-terminal">
+          <ul className="settings-shortcut-list">
+            <ShortcutRow label={t("执行命令")} hint={t("在终端输入框执行白名单命令。")} keys={["Enter"]} />
+            <ShortcutRow label={t("命令历史")} hint={t("在终端输入框中翻看命令历史。")} keys={["↑", "↓"]} />
+            <ShortcutRow label={t("补全命令")} hint={t("在终端输入框中补全命令。")} keys={["Tab"]} />
+          </ul>
+        </Card>
+      </div>
     </>
   );
 

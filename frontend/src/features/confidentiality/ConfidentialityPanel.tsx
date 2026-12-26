@@ -167,7 +167,7 @@ export function ConfidentialityPanel({
   ];
 
   return (
-    <div className="workspace-page confidentiality-page">
+    <div className="workspace-page confidentiality-page" aria-busy={loading || undefined}>
       <div className="confidentiality-notices">
         <Alert
           type="info"

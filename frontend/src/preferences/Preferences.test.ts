@@ -179,6 +179,7 @@ describe("主题", () => {
     ["catppuccin-latte", "light"],
     ["catppuccin-mocha", "dark"],
     ["forest", "dark"],
+    ["emerald", "light"],
     ["ocean", "dark"],
     ["sakura", "light"],
     ["terminal", "dark"],

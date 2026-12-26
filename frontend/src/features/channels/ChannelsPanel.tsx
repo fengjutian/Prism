@@ -434,7 +434,7 @@ export function ChannelsPanel({
   ];
 
   return (
-    <div className="workspace-page channels-page">
+    <div className="workspace-page channels-page" aria-busy={loading || undefined}>
       <Card
         size="small"
         title={t("渠道（钉钉 / 企业微信 / 微信公众号）")}

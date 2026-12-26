@@ -136,7 +136,7 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   );
 
   return (
-    <div className="workspace-page browser-sessions-page">
+    <div className="workspace-page browser-sessions-page" aria-busy={loading || undefined}>
       <div className="browser-toolbar">
         <div className="browser-status">
           <span className="browser-enabled" data-enabled={!!info?.enabled}>

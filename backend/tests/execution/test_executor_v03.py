@@ -272,7 +272,8 @@ def test_firecracker_backend_is_passed_through(monkeypatch):
     assert seen["sandbox"] == {"backend": "firecracker"}
 
 
-def test_bwrap_is_passed_through_and_can_run_offline(monkeypatch):
+@pytest.mark.parametrize("backend", ["bwrap", "oci"])
+def test_light_backend_is_passed_through_and_can_run_offline(monkeypatch, backend):
     seen: dict = {}
 
     async def fake_invoke(self, payload, timeout_seconds, *, on_log=None):
@@ -290,7 +291,7 @@ def test_bwrap_is_passed_through_and_can_run_offline(monkeypatch):
         }
 
     monkeypatch.setattr(settings, "executor_enabled", True)
-    monkeypatch.setattr(settings, "executor_sandbox_backend", "bwrap")
+    monkeypatch.setattr(settings, "executor_sandbox_backend", backend)
     monkeypatch.setattr(settings, "executor_network_mode", "none")
     monkeypatch.setattr(ExecutorClient, "_invoke", fake_invoke)
 
@@ -304,7 +305,7 @@ def test_bwrap_is_passed_through_and_can_run_offline(monkeypatch):
             require_offline=True,
         )
     )
-    assert seen["sandbox"] == {"backend": "bwrap"}
+    assert seen["sandbox"] == {"backend": backend}
     assert offline_executor_available()
 
 

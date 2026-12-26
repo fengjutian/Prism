@@ -36,6 +36,7 @@ export function PreferenceControls() {
           {value: "catppuccin-latte", label: "Catppuccin Latte"},
           {value: "catppuccin-mocha", label: "Catppuccin Mocha"},
           {value: "forest", label: t("森林绿")},
+          {value: "emerald", label: t("翡翠绿")},
           {value: "ocean", label: t("海洋蓝")},
           {value: "sakura", label: t("樱花粉")},
           {value: "terminal", label: t("复古终端")},

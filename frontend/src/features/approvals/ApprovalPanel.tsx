@@ -276,7 +276,7 @@ export function ApprovalPanel({
   }
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-page" aria-busy={loading || undefined}>
       <Tabs
         className="workspace-tabs"
         lazy

@@ -321,7 +321,7 @@ export function GuardrailsPanel({
   ];
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-page" aria-busy={loading || eventsLoading || undefined}>
       <Tabs
         className="workspace-tabs"
         lazy

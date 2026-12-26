@@ -21,7 +21,11 @@ export function Card({
   children?: ReactNode;
 }) {
   return (
-    <section className={cx("ui-card", `ui-card-${size}`, className)} style={style}>
+    <section
+      className={cx("ui-card", `ui-card-${size}`, className)}
+      style={style}
+      aria-busy={loading || undefined}
+    >
       {(title || extra) && (
         <header className="ui-card-head">
           <div className="ui-card-head-title">{title}</div>

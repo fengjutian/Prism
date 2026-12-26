@@ -417,6 +417,17 @@ fn accepts_bwrap_backend() {
 }
 
 #[test]
+fn accepts_oci_backend() {
+    let dir = workspace();
+    let mut req = request(&dir);
+    req.sandbox = SandboxSpec {
+        backend: "oci".to_string(),
+    };
+    let job = req.into_job().unwrap();
+    assert_eq!(job.sandbox.backend, "oci");
+}
+
+#[test]
 fn accepts_firecracker_backend() {
     let dir = workspace();
     let mut req = request(&dir);

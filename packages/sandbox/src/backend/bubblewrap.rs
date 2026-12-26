@@ -1,20 +1,15 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "linux")]
-use std::process::{Command, Stdio};
+use std::process::Command;
 
+use crate::backend::systemd;
 use crate::backend::{Availability, Capabilities, LaunchPlan, SandboxBackend};
 use crate::error::SandboxError;
-use crate::spec::{Limits, NetworkMode, SandboxRequest};
+use crate::spec::{NetworkMode, SandboxRequest};
 
 /// Environment variable that overrides the `bwrap` executable.
 pub const BWRAP_ENV: &str = "PRISM_SANDBOX_BWRAP";
-/// Environment variable that overrides the `systemd-run` executable.
-#[cfg(target_os = "linux")]
-pub const SYSTEMD_RUN_ENV: &str = "PRISM_SANDBOX_SYSTEMD_RUN";
-#[cfg(target_os = "linux")]
-static SYSTEMD_RUNNER: std::sync::OnceLock<Result<SystemdRunner, String>> =
-    std::sync::OnceLock::new();
 
 const SYSTEM_RO_BINDS: &[&str] = &[
     "/usr",
@@ -57,7 +52,7 @@ impl SandboxBackend for BubblewrapBackend {
     }
 
     fn capabilities(&self) -> Capabilities {
-        let limits = systemd_runner().is_ok();
+        let limits = systemd::runner().is_ok();
         Capabilities {
             memory_limit: limits,
             cpu_limit: limits,
@@ -99,18 +94,16 @@ impl SandboxBackend for BubblewrapBackend {
         }
 
         let bwrap_args = build_args(request);
-        let wants_limits = request.limits.memory_mb.is_some()
-            || request.limits.cpus.is_some()
-            || request.limits.pids_limit.is_some();
+        let wants_limits = systemd::limits_requested(&request.limits);
         let (program, args) = if wants_limits {
-            let runner = systemd_runner().map_err(|reason| {
+            let runner = systemd::runner().map_err(|reason| {
                 SandboxError::Unsupported(format!(
                     "bubblewrap 后端需要 systemd-run 才能强制内存/CPU/PID 上限：{reason}"
                 ))
             })?;
             (
                 runner.program.clone(),
-                systemd_wrapper_args(&runner, &request.limits, &self.program, bwrap_args),
+                systemd::wrap(&runner, &request.limits, &self.program, bwrap_args),
             )
         } else {
             (self.program.clone(), bwrap_args)
@@ -122,6 +115,7 @@ impl SandboxBackend for BubblewrapBackend {
             env: Vec::new(),
             cwd: None,
             cleanup: Vec::new(),
+            cleanup_paths: Vec::new(),
         })
     }
 }
@@ -131,109 +125,6 @@ fn program_from_env(key: &str, default: &str) -> PathBuf {
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(default))
-}
-
-#[derive(Debug, Clone)]
-struct SystemdRunner {
-    program: PathBuf,
-    user: bool,
-}
-
-fn systemd_runner() -> Result<SystemdRunner, String> {
-    #[cfg(target_os = "linux")]
-    {
-        SYSTEMD_RUNNER.get_or_init(probe_systemd_runner).clone()
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        Err("bubblewrap 只在 Linux 上支持资源上限".to_string())
-    }
-}
-
-#[cfg(target_os = "linux")]
-fn probe_systemd_runner() -> Result<SystemdRunner, String> {
-    let program = program_from_env(SYSTEMD_RUN_ENV, "systemd-run");
-    let user = unsafe { libc::geteuid() } != 0;
-    let mut command = Command::new(&program);
-    if user {
-        command.arg("--user");
-    }
-    command.args([
-        "--scope",
-        "--quiet",
-        "--collect",
-        "-p",
-        "MemoryMax=64M",
-        "-p",
-        "MemorySwapMax=0",
-        "-p",
-        "TasksMax=64",
-        "-p",
-        "CPUQuota=100%",
-        "--",
-        "/bin/sh",
-        "-c",
-        "true",
-    ]);
-    let output = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|err| format!("无法执行 systemd-run：{err}"))?;
-    if output.status.success() {
-        Ok(SystemdRunner { program, user })
-    } else {
-        Err(format!(
-            "systemd-run 探测失败：{}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ))
-    }
-}
-
-fn push(args: &mut Vec<OsString>, value: impl Into<OsString>) {
-    args.push(value.into());
-}
-
-fn systemd_wrapper_args(
-    runner: &SystemdRunner,
-    limits: &Limits,
-    program: &Path,
-    program_args: Vec<OsString>,
-) -> Vec<OsString> {
-    let mut args: Vec<OsString> = Vec::new();
-    if runner.user {
-        push(&mut args, "--user");
-    }
-    for arg in ["--scope", "--quiet", "--collect"] {
-        push(&mut args, arg);
-    }
-    if let Some(memory_mb) = limits.memory_mb {
-        push(&mut args, "-p");
-        push(
-            &mut args,
-            format!("MemoryMax={}", u64::from(memory_mb) * 1024 * 1024),
-        );
-        push(&mut args, "-p");
-        push(&mut args, "MemorySwapMax=0");
-    }
-    if let Some(pids) = limits.pids_limit {
-        push(&mut args, "-p");
-        push(&mut args, format!("TasksMax={pids}"));
-    }
-    if let Some(cpus) = limits.cpus {
-        push(&mut args, "-p");
-        push(&mut args, format!("CPUQuota={}%", cpu_percent(cpus)));
-    }
-    push(&mut args, "--");
-    push(&mut args, program.as_os_str());
-    args.extend(program_args);
-    args
-}
-
-fn cpu_percent(cpus: f32) -> u64 {
-    let percent = (f64::from(cpus) * 100.0).round();
-    percent.max(1.0) as u64
 }
 
 fn build_args(request: &SandboxRequest) -> Vec<OsString> {
@@ -374,49 +265,10 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn wraps_limits_with_systemd_run() {
-        let runner = SystemdRunner {
-            program: PathBuf::from("systemd-run"),
-            user: true,
-        };
-        let limits = Limits {
-            timeout_secs: 60,
-            memory_mb: Some(512),
-            cpus: Some(1.5),
-            pids_limit: Some(128),
-            max_output_bytes: 1024,
-        };
-        let args = systemd_wrapper_args(
-            &runner,
-            &limits,
-            Path::new("/usr/bin/bwrap"),
-            vec![OsString::from("--unshare-all")],
-        );
-        let joined = args
-            .iter()
-            .map(|arg| arg.to_string_lossy())
-            .collect::<Vec<_>>()
-            .join(" ");
-        for expected in [
-            "--user",
-            "--scope",
-            "--quiet",
-            "--collect",
-            "MemoryMax=536870912",
-            "MemorySwapMax=0",
-            "TasksMax=128",
-            "CPUQuota=150%",
-            "-- /usr/bin/bwrap --unshare-all",
-        ] {
-            assert!(joined.contains(expected), "missing {expected}: {joined}");
-        }
-    }
-
     #[cfg(target_os = "linux")]
     #[test]
     fn plan_uses_systemd_runner_when_limits_are_available() {
-        if systemd_runner().is_err() {
+        if systemd::runner().is_err() {
             return;
         }
         let backend = BubblewrapBackend::with_program("bwrap");

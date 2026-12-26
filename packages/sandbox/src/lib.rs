@@ -21,6 +21,7 @@ mod supervisor;
 
 pub use backend::bubblewrap::BubblewrapBackend;
 pub use backend::docker::DockerBackend;
+pub use backend::oci::OciBackend;
 pub use backend::{
     driver, Availability, BackendSpec, Capabilities, CommandSpec, LaunchPlan, SandboxBackend,
 };

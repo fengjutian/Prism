@@ -162,7 +162,12 @@ function CanvasInner({
         target: edge.target,
         sourceHandle: edge.sourceHandle ?? DEFAULT_PORT,
         targetHandle: edge.targetHandle ?? "in",
-        branchPort: edge.label === "是" ? PORT_TRUE : edge.label === "否" ? PORT_FALSE : undefined,
+        branchPort:
+          edge.sourceHandle === PORT_TRUE
+            ? PORT_TRUE
+            : edge.sourceHandle === PORT_FALSE
+              ? PORT_FALSE
+              : undefined,
       })),
     }),
     [nodes, edges],
@@ -284,12 +289,21 @@ function CanvasInner({
       ),
     [graph, name, initialSpec.output],
   );
+  const displayEdges = useMemo(
+    () =>
+      edges.map((edge) => ({
+        ...edge,
+        label:
+          edge.sourceHandle === PORT_TRUE ? t("是") : edge.sourceHandle === PORT_FALSE ? t("否") : edge.label,
+      })),
+    [edges, t],
+  );
 
   return (
     <div className="wf-canvas" ref={wrapRef}>
       <ReactFlow
         nodes={nodes}
-        edges={edges}
+        edges={displayEdges}
         nodeTypes={nodeTypes}
         onNodesChange={(changes) => setNodes((prev) => applyLocalChanges(prev, changes))}
         onEdgesChange={(changes) => setEdges((prev) => applyLocalChanges(prev, changes))}

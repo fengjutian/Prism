@@ -8,6 +8,8 @@ use crate::spec::SandboxRequest;
 
 pub mod bubblewrap;
 pub mod docker;
+pub mod oci;
+mod systemd;
 
 /// Result of probing whether a backend can run on this host.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,6 +49,8 @@ pub struct LaunchPlan {
     pub cwd: Option<PathBuf>,
     /// Best-effort cleanup commands, run after the child exits or is killed.
     pub cleanup: Vec<CommandSpec>,
+    /// Temporary host paths removed after cleanup commands.
+    pub cleanup_paths: Vec<PathBuf>,
 }
 
 impl LaunchPlan {
@@ -57,6 +61,7 @@ impl LaunchPlan {
             env: Vec::new(),
             cwd: None,
             cleanup: Vec::new(),
+            cleanup_paths: Vec::new(),
         }
     }
 }
@@ -79,6 +84,13 @@ pub enum BackendSpec {
         #[serde(default)]
         runtime: Option<String>,
     },
+    /// OCI runtime (crun / runc / runsc) run directly against a prepared rootfs.
+    Oci {
+        runtime: String,
+        rootfs: PathBuf,
+        #[serde(default)]
+        user: Option<String>,
+    },
 }
 
 /// Build the driver described by `spec`.
@@ -94,6 +106,15 @@ pub fn driver(spec: &BackendSpec) -> Box<dyn SandboxBackend> {
                 .with_user(user.clone())
                 .with_runtime(runtime.clone()),
         ),
+        BackendSpec::Oci {
+            runtime,
+            rootfs,
+            user,
+        } => Box::new(oci::OciBackend::new(
+            runtime.clone(),
+            rootfs.clone(),
+            user.clone(),
+        )),
     }
 }
 

@@ -316,7 +316,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
   ];
 
   return (
-    <div className="workspace-page runs-page">
+    <div className="workspace-page runs-page" aria-busy={loading || undefined}>
       <Card
         size="small"
         title={t("运行记录")}
@@ -332,7 +332,13 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
         }
       >
         <div className="run-audit-actions">
-          <Tabs className="run-audit-tabs" lazy activeKey={auditTab} onChange={setAuditTab} items={auditTabs} />
+          <Tabs
+            className="run-audit-tabs"
+            lazy
+            activeKey={auditTab}
+            onChange={setAuditTab}
+            items={auditTabs}
+          />
         </div>
         <div className="run-filters run-history-filters">
           <Select

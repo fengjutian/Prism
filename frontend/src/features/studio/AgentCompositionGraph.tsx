@@ -14,6 +14,8 @@ import {
   type NodeTypes,
 } from "@prism/ui";
 import {Bot, Cpu, KeyRound, ListChecks, MessageSquareText, Sparkles, Wrench} from "lucide-react";
+import {usePreferences} from "../../preferences/Preferences";
+import {tr} from "../../preferences/translator";
 import type {Agent, AgentTool} from "../../types";
 import "./compositionGraph.css";
 
@@ -115,64 +117,64 @@ export function buildCompositionGraph(
   const allowedTools = tools.filter((tool) => tool.allowed && tool.enabled);
   const toolsNode: CompositionNodeData =
     toolsState === "loading"
-      ? {role: "tools", title: "工具", section: "tools", value: "加载中"}
+      ? {role: "tools", title: tr("工具"), section: "tools", value: tr("加载中")}
       : toolsState === "error"
-        ? {role: "tools", title: "工具", section: "tools", value: "加载失败"}
+        ? {role: "tools", title: tr("工具"), section: "tools", value: tr("加载失败")}
         : {
             role: "tools",
-            title: "工具",
+            title: tr("工具"),
             section: "tools",
             count: allowedTools.length,
-            value: `${allowedTools.length} 个已放行`,
+            value: tr("{0} 个已放行", allowedTools.length),
             detail:
               allowedTools
                 .slice(0, 3)
                 .map((tool) => tool.name)
-                .join("、") || "没有已放行工具",
+                .join(tr("、")) || tr("没有已放行工具"),
           };
   const categories: CompositionNodeData[] = [
     {
       role: "model",
-      title: "模型",
-      value: draft.model || "未设置",
+      title: tr("模型"),
+      value: draft.model || tr("未设置"),
       section: "prompt",
     },
     {
       role: "prompt",
-      title: "系统提示词",
+      title: tr("系统提示词"),
       section: "prompt",
-      value: `${draft.system_prompt.length} 字符`,
+      value: tr("{0} 字符", draft.system_prompt.length),
       detail: firstLine(draft.system_prompt),
     },
     {
       role: "skills",
-      title: "技能",
+      title: tr("技能"),
       section: "capabilities",
       count: draft.skill_names.length,
-      value: `${draft.skill_names.length} 个`,
-      detail: draft.skill_names.slice(0, 3).join("、") || "未绑定",
+      value: tr("{0} 个", draft.skill_names.length),
+      detail: draft.skill_names.slice(0, 3).join(tr("、")) || tr("未绑定"),
     },
     toolsNode,
     {
       role: "secrets",
-      title: "凭据",
+      title: tr("凭据"),
       section: "capabilities",
       count: draft.secret_names.length,
-      value: `${draft.secret_names.length} 个`,
-      detail: draft.secret_names.slice(0, 3).join("、") || "未绑定",
+      value: tr("{0} 个", draft.secret_names.length),
+      detail: draft.secret_names.slice(0, 3).join(tr("、")) || tr("未绑定"),
     },
     {
       role: "quick",
-      title: "快捷提示",
+      title: tr("快捷提示"),
       section: "identity",
       count: draft.quick_prompts.length,
-      value: `${draft.quick_prompts.length} 条`,
+      value: tr("{0} 条", draft.quick_prompts.length),
       detail:
         draft.quick_prompts
           .slice(0, 3)
           .map((item) => item.title)
           .filter(Boolean)
-          .join("、") || "未配置",
+          .join(tr("、")) || tr("未配置"),
     },
   ];
 
@@ -228,9 +230,11 @@ export function AgentCompositionGraph({
   toolsState?: CompositionToolsState;
   onOpenSection?: (section: string) => void;
 }) {
+  const {language} = usePreferences();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: language refreshes translated node labels.
   const graph = useMemo(
     () => buildCompositionGraph(agent, draft, tools, toolsState),
-    [agent, draft, tools, toolsState],
+    [agent, draft, tools, toolsState, language],
   );
 
   return (

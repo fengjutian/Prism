@@ -273,7 +273,7 @@ export function TasksPage() {
   const selectedCheckPrompt = selectedAgent ? (checkDrafts[selectedAgent.id] ?? selectedCheckOriginal) : "";
 
   return (
-    <div className="workspace-page tasks-page">
+    <div className="workspace-page tasks-page" aria-busy={loading || undefined}>
       <header>
         <h2>{t("任务")}</h2>
         <p>{t("选择任务，按需修改内容，再到对话中确认发送。")}</p>

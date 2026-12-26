@@ -152,19 +152,39 @@ pub(crate) fn run_plan(
     }
 
     let started = Instant::now();
-    let mut child = command.spawn().map_err(|source| SandboxError::Spawn {
-        program: plan.program.display().to_string(),
-        source,
-    })?;
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(source) => {
+            remove_cleanup_paths(&plan);
+            return Err(SandboxError::Spawn {
+                program: plan.program.display().to_string(),
+                source,
+            });
+        }
+    };
 
-    let stdout_pipe = child.stdout.take().ok_or_else(|| {
-        let _ = child.kill();
-        SandboxError::Io(std::io::Error::other("stdout pipe unavailable"))
-    })?;
-    let stderr_pipe = child.stderr.take().ok_or_else(|| {
-        let _ = child.kill();
-        SandboxError::Io(std::io::Error::other("stderr pipe unavailable"))
-    })?;
+    let stdout_pipe = match child.stdout.take() {
+        Some(pipe) => pipe,
+        None => {
+            kill_process_tree(&mut child);
+            run_cleanup(&plan);
+            let _ = child.wait();
+            return Err(SandboxError::Io(std::io::Error::other(
+                "stdout pipe unavailable",
+            )));
+        }
+    };
+    let stderr_pipe = match child.stderr.take() {
+        Some(pipe) => pipe,
+        None => {
+            kill_process_tree(&mut child);
+            run_cleanup(&plan);
+            let _ = child.wait();
+            return Err(SandboxError::Io(std::io::Error::other(
+                "stderr pipe unavailable",
+            )));
+        }
+    };
 
     let capture = Arc::new(Mutex::new(Capture::default()));
     let stdout_handle = spawn_reader(
@@ -309,6 +329,21 @@ fn run_cleanup(plan: &LaunchPlan) {
             .stderr(Stdio::null())
             .status();
     }
+    remove_cleanup_paths(plan);
+}
+
+fn remove_cleanup_paths(plan: &LaunchPlan) {
+    for path in &plan.cleanup_paths {
+        match std::fs::symlink_metadata(path) {
+            Ok(metadata) if metadata.is_dir() => {
+                let _ = std::fs::remove_dir_all(path);
+            }
+            Ok(_) => {
+                let _ = std::fs::remove_file(path);
+            }
+            Err(_) => {}
+        }
+    }
 }
 
 #[cfg(test)]
@@ -443,5 +478,24 @@ mod tests {
         canceller.join().unwrap();
         assert_eq!(execution.status, Status::Aborted);
         assert!(started.elapsed() < Duration::from_secs(4));
+    }
+
+    #[test]
+    fn removes_cleanup_paths_after_exit() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join(format!("cleanup-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut plan = successful_plan();
+        plan.cleanup_paths.push(dir.clone());
+        let execution = run_plan(plan, &limits(5, 1024), None, None).unwrap();
+        assert_eq!(execution.status, Status::Succeeded);
+        assert!(
+            !dir.exists(),
+            "cleanup path was not removed: {}",
+            dir.display()
+        );
     }
 }

@@ -329,37 +329,109 @@
   stroke-width: 1.75;
 }
 
-.settings-shortcuts {
+.settings-shortcut-grid {
   display: grid;
-  gap: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "general chat"
+    "terminal chat";
+  align-items: start;
+  gap: 14px;
+}
+
+.settings-shortcut-general {
+  grid-area: general;
+}
+
+.settings-shortcut-chat {
+  grid-area: chat;
+}
+
+.settings-shortcut-terminal {
+  grid-area: terminal;
+}
+
+.settings-shortcut-list {
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.settings-shortcuts li {
+.settings-shortcut-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 9px 0;
+  padding: 11px 0;
   border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 12px;
 }
 
-.settings-shortcuts li:last-child {
+.settings-shortcut-row:first-child {
+  padding-top: 0;
+}
+
+.settings-shortcut-row:last-child {
+  padding-bottom: 0;
   border-bottom: 0;
 }
 
-.settings-shortcuts kbd {
-  padding: 3px 7px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--subtle);
+.settings-shortcut-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.settings-shortcut-copy .settings-shortcut-label {
   color: var(--ink);
-  font-family: inherit;
-  font-size: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.settings-shortcut-copy small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.settings-shortcut-keys {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.settings-shortcut-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-bottom-color: color-mix(in srgb, var(--line) 78%, var(--ink));
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 70%, transparent);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  .settings-shortcut-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "general"
+      "chat"
+      "terminal";
+  }
+
+  .settings-shortcut-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
 }
 
 .settings-about {

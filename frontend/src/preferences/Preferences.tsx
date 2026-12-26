@@ -99,6 +99,7 @@ const LIGHT_THEMES = new Set<ResolvedTheme>([
   "sakura",
   "paper",
   "colorblind-safe",
+  "emerald",
 ]);
 
 export function PreferencesProvider({children}: {children: ReactNode}) {

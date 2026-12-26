@@ -59,7 +59,7 @@ describe("设置页的左侧目录", () => {
     // 默认只渲染「连接」；其余分区的内容不该同时出现在 DOM 里。
     expect(html).toContain("服务器连接");
     expect(html).not.toContain("外观与语言");
-    expect(html).not.toContain("用键盘在桌面工作区里快速移动。");
+    expect(html).not.toContain("应用、对话与终端里的常用键盘操作。");
   });
 
   it("默认停在「连接」，不会一进来就落在空内容上", () => {
@@ -70,7 +70,11 @@ describe("设置页的左侧目录", () => {
 
   it("URL 的 section 决定初始分区", () => {
     expect(renderAt("/settings?section=appearance")).toContain("外观与语言");
-    expect(renderAt("/settings?section=shortcuts")).toContain("Ctrl / ⌘ K");
+    const shortcutsHtml = renderAt("/settings?section=shortcuts");
+    expect(shortcutsHtml).toContain("查找当前对话");
+    expect(shortcutsHtml).toContain("执行命令");
+    expect(shortcutsHtml).toContain("<kbd>Ctrl</kbd>");
+    expect(shortcutsHtml).toContain("<kbd>K</kbd>");
     const aboutHtml = renderAt("/settings?section=about");
     expect(aboutHtml).toContain("Prism Desktop");
     expect(aboutHtml).toContain("检查服务端更新");

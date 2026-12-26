@@ -154,12 +154,12 @@ pub struct NetworkPolicy {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SandboxSpec {
-    /// 后端名：`docker`（默认）、`gvisor`、`firecracker` 或 `bwrap`。
+    /// 后端名：`docker`（默认）、`gvisor`、`firecracker`、`bwrap` 或 `oci`。
     ///
     /// `firecracker` 是 **microVM**，不是容器运行时：它没有 docker 参数可拼，
     /// 执行走 `firecracker.rs` 自己的驱动。详见
     /// `docs/features/execution/executor-firecracker.md`。
-    /// `bwrap` 走独立沙箱包的 Linux 轻量后端（无 daemon），
+    /// `bwrap` 与 `oci` 走独立沙箱包的 Linux 轻量后端（无 daemon），
     /// 详见 `docs/features/execution/sandbox-package.md`。
     #[serde(default = "default_sandbox_backend")]
     pub backend: String,
@@ -550,8 +550,9 @@ fn check_sandbox(spec: SandboxSpec) -> Result<SandboxSpec, ProtocolError> {
         "gvisor" => Ok(SandboxSpec { backend }),
         "firecracker" => Ok(SandboxSpec { backend }),
         "bwrap" => Ok(SandboxSpec { backend }),
+        "oci" => Ok(SandboxSpec { backend }),
         other => Err(ProtocolError::new(format!(
-            "未知的沙箱后端：{other}（只支持 docker / gvisor / bwrap / firecracker）"
+            "未知的沙箱后端：{other}（只支持 docker / gvisor / bwrap / oci / firecracker）"
         ))),
     }
 }

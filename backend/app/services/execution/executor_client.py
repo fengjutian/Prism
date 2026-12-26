@@ -297,7 +297,7 @@ class ExecutorClient:
         network = network_policy()
         backend = settings.executor_sandbox_backend
         if require_offline and (
-            network["mode"] != "none" or backend not in {"docker", "gvisor", "bwrap"} or inputs
+            network["mode"] != "none" or backend not in {"docker", "gvisor", "bwrap", "oci"} or inputs
         ):
             raise AppError(ErrorCode.POLICY_DENIED, "目录隔离要求禁网且无额外宿主机挂载", status_code=403)
         owns_workspace = workspace_dir is None

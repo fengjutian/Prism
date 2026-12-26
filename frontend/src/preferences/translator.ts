@@ -18,6 +18,7 @@ export type Theme =
   | "catppuccin-latte"
   | "catppuccin-mocha"
   | "forest"
+  | "emerald"
   | "ocean"
   | "sakura"
   | "terminal"
@@ -42,6 +43,7 @@ const THEMES: readonly Theme[] = [
   "catppuccin-latte",
   "catppuccin-mocha",
   "forest",
+  "emerald",
   "ocean",
   "sakura",
   "terminal",
