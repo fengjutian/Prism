@@ -3,6 +3,8 @@ import {ChevronDown, ChevronUp, Eye, EyeOff, PanelRightClose, PanelsTopLeft, Spa
 import "./chat-canvas.css";
 import {useState} from "react";
 import {api} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
+import {tr} from "../../preferences/translator";
 import {CanvasEdit, type Fragment} from "./CanvasEdit";
 import {Markdown} from "./messages/markdown";
 import {useChat} from "../../stores/chat";
@@ -12,14 +14,14 @@ import type {Agent, Conversation, Message} from "../../types";
 export function nextSteps(text: string) {
   const options: string[][] = [];
   if (/未完成|失败|报错|阻塞|error|failed/i.test(text))
-    options.push(["排查阻塞", "列出上一步失败的原因、已生效操作和安全的恢复步骤，先不要重复执行。"]);
+    options.push([tr("排查阻塞"), tr("列出上一步失败的原因、已生效操作和安全的恢复步骤，先不要重复执行。")]);
   if (/\x60\x60\x60|代码|函数|测试/.test(text))
-    options.push(["补充测试", "针对上面的实现给出边界用例、测试代码和预期结果。"]);
+    options.push([tr("补充测试"), tr("针对上面的实现给出边界用例、测试代码和预期结果。")]);
   if (/https?:|数据|调研|报告|来源/.test(text))
-    options.push(["复核证据", "逐项核对关键断言与原始来源，区分已验证、冲突和证据不足。"]);
+    options.push([tr("复核证据"), tr("逐项核对关键断言与原始来源，区分已验证、冲突和证据不足。")]);
   options.push(
-    ["检查遗漏", "对照最初需求逐项核对上面的结果，列出遗漏和下一步。"],
-    ["整理行动项", "将上面的建议整理成有依赖顺序和验收标准的行动清单。"],
+    [tr("检查遗漏"), tr("对照最初需求逐项核对上面的结果，列出遗漏和下一步。")],
+    [tr("整理行动项"), tr("将上面的建议整理成有依赖顺序和验收标准的行动清单。")],
   );
   return options.slice(0, 2);
 }
@@ -67,7 +69,7 @@ export function routeDraft(text: string, agents: Agent[], models: string[], acti
             (m) => !light.test(m) && /pro|reason|opus|sonnet|thinking|large|gpt-5|deepseek-r1/i.test(m),
           )
         : undefined;
-  return {label: hits.map(([name]) => name).join(" · ") || "问答", depth, expert, model};
+  return {label: hits.map(([name]) => tr(name)).join(" · ") || tr("问答"), depth, expert, model};
 }
 
 type Props = {
@@ -92,6 +94,7 @@ export function SmartTask({
   changeModel,
   messages,
 }: Props) {
+  const {t} = usePreferences();
   const agents = useWorkspace((s) => s.agents);
   const [expanded, show] = useState(false);
   const [models, setModels] = useState<string[]>([]);
@@ -104,7 +107,7 @@ export function SmartTask({
     const options = nextSteps(answer.content);
     return (
       <div className="smart-task chat-suggestions">
-        <small>下一步</small>
+        <small>{t("下一步")}</small>
         {options.map(([label, prompt]) => (
           <Button
             key={label}
@@ -158,7 +161,7 @@ export function SmartTask({
         current.messages.at(-1)?.id !== plan.id
       )
         return;
-      current.setInput("请执行刚才确认的计划，逐项核对结果，遇到需要额外授权的操作先请求审批。");
+      current.setInput(t("请执行刚才确认的计划，逐项核对结果，遇到需要额外授权的操作先请求审批。"));
     } finally {
       setWorking(false);
     }
@@ -167,9 +170,9 @@ export function SmartTask({
     <div className="smart-task chat-suggestions">
       {plan ? (
         <>
-          <small>审阅上方计划，确认后可编辑执行指令再发送。</small>
+          <small>{t("审阅上方计划，确认后可编辑执行指令再发送。")}</small>
           <Button size="small" disabled={disabled || working} onClick={() => void accept()}>
-            确认计划并切换执行
+            {t("确认计划并切换执行")}
           </Button>
         </>
       ) : (
@@ -187,11 +190,10 @@ export function SmartTask({
                 void api
                   .enabledModels()
                   .then((r) => setModels(r.models))
-                  .catch(() => setNote("无法读取可用模型"));
+                  .catch(() => setNote(t("无法读取可用模型")));
             }}
           >
-            智能路由 · {depth}
-            {label}{" "}
+            {t("智能路由 · {0}{1}", t(depth), label)}{" "}
             {expanded ? (
               <ChevronUp size={14} aria-hidden="true" />
             ) : (
@@ -202,12 +204,12 @@ export function SmartTask({
             <>
               {mode !== "plan" && (
                 <Button size="small" disabled={disabled} onClick={() => changeMode("plan")}>
-                  先制定计划
+                  {t("先制定计划")}
                 </Button>
               )}
               {model && model !== currentModel && (
                 <Button size="small" title={model} disabled={disabled} onClick={() => changeModel(model)}>
-                  建议切换至 {model}
+                  {t("建议切换至 {0}", model)}
                 </Button>
               )}
               {expert && expert.id !== active && (
@@ -217,7 +219,7 @@ export function SmartTask({
                   disabled={disabled || working}
                   onClick={() => void move(expert)}
                 >
-                  仅转移草稿至 {expert.name} 的新会话
+                  {t("仅转移草稿至 {0} 的新会话", expert.name)}
                 </Button>
               )}
             </>
@@ -242,6 +244,7 @@ export function ChatCanvas({
   agent?: string;
   remote?: {text: string | null; save: (value: string | null) => void};
 }) {
+  const {t} = usePreferences();
   const stream = useChat((s) => s.streamText);
   const latest =
     stream ||
@@ -281,17 +284,17 @@ export function ChatCanvas({
   const [copy, setCopy] = useState("");
   const [clearing, confirmClear] = useState(false);
   return (
-    <aside className="chat-canvas" aria-label="对话画布">
+    <aside className="chat-canvas" aria-label={t("对话画布")}>
       <header className="canvas-heading">
         {close && !remote && (
           <Button size="small" type="text" icon={<PanelRightClose size={15} />} onClick={close}>
-            收起
+            {t("收起")}
           </Button>
         )}
         {close && (
           <strong>
             <PanelsTopLeft size={16} aria-hidden="true" />
-            对话画布
+            {t("对话画布")}
           </strong>
         )}
         <Button
@@ -301,23 +304,23 @@ export function ChatCanvas({
           aria-pressed={markdown}
           onClick={() => preview(!markdown)}
         >
-          {markdown ? "返回编辑" : "Markdown 实时预览"}
+          {markdown ? t("返回编辑") : t("Markdown 实时预览")}
         </Button>
       </header>
       <small className="canvas-hint" role={failed ? "alert" : undefined}>
         {failed
-          ? "浏览器保存失败，请复制备份"
+          ? t("浏览器保存失败，请复制备份")
           : draft === null
-            ? "跟随最新回答，编辑后停止同步"
+            ? t("跟随最新回答，编辑后停止同步")
             : remote
-              ? "编辑将自动同步至服务端"
+              ? t("编辑将自动同步至服务端")
               : storageKey
-                ? "编辑已保存在本机浏览器"
-                : "临时编辑，切换会话前请复制"}
+                ? t("编辑已保存在本机浏览器")
+                : t("临时编辑，切换会话前请复制")}
       </small>
       <div className="canvas-editor" hidden={markdown}>
         <Input.TextArea
-          aria-label="画布内容"
+          aria-label={t("画布内容")}
           rows={18}
           value={text}
           onChange={(event) => save(event.target.value)}
@@ -328,21 +331,25 @@ export function ChatCanvas({
         />
       </div>
       {markdown && (
-        <section className="canvas-markdown" aria-label="Markdown 预览">
-          {text.trim() ? <Markdown content={text} /> : <small className="canvas-hint">暂无内容可预览</small>}
+        <section className="canvas-markdown" aria-label={t("Markdown 预览")}>
+          {text.trim() ? (
+            <Markdown content={text} />
+          ) : (
+            <small className="canvas-hint">{t("暂无内容可预览")}</small>
+          )}
         </section>
       )}
       <CanvasEdit text={text} part={part} agent={agent} apply={save} />
       {remote && draft !== null && (
         <Button size="small" onClick={() => save(null)}>
-          跟随最新回答（保留文件）
+          {t("跟随最新回答（保留文件）")}
         </Button>
       )}
       {!remote &&
         draft !== null &&
         (clearing ? (
           <div className="smart-task">
-            <small>清除画布编辑？</small>
+            <small>{t("清除画布编辑？")}</small>
             <Button
               size="small"
               onClick={() => {
@@ -350,15 +357,15 @@ export function ChatCanvas({
                 confirmClear(false);
               }}
             >
-              确认恢复
+              {t("确认恢复")}
             </Button>
             <Button size="small" onClick={() => confirmClear(false)}>
-              取消
+              {t("取消")}
             </Button>
           </div>
         ) : (
           <Button size="small" onClick={() => confirmClear(true)}>
-            恢复跟随
+            {t("恢复跟随")}
           </Button>
         ))}
       <div className="smart-task">
@@ -370,7 +377,7 @@ export function ChatCanvas({
             s.setInput([s.input, text].filter(Boolean).join("\n\n"));
           }}
         >
-          引用到输入框
+          {t("引用到输入框")}
         </Button>
         <Button
           size="small"
@@ -378,11 +385,11 @@ export function ChatCanvas({
           onClick={() => {
             void navigator.clipboard
               ?.writeText(text)
-              .then(() => setCopy("已复制"))
-              .catch(() => setCopy("请手动复制"));
+              .then(() => setCopy(t("已复制")))
+              .catch(() => setCopy(t("请手动复制")));
           }}
         >
-          复制 Markdown
+          {t("复制 Markdown")}
         </Button>
         <small role="status">{copy}</small>
       </div>

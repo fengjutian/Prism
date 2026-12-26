@@ -188,6 +188,22 @@
 > 回答走 `POST /api/v1/approvals/{id}/answer`，**不执行工具本体**，
 > 答案作为那次调用的结果回灌。没有交互通道时返回「自行选默认值并说明假设」。
 
+### 1.14 电脑操作（授权桌面）
+
+| 工具 | 作用 | 只读 | 默认放行 | 注册方式 | 实现 |
+|---|---|---|---|---|---|
+| `computer.list_windows` | 列出本机顶层窗口（标题 / 类名 / 进程号 / 位置 / 前台标记） | ✅ | ❌ | `COMPUTER_ENABLED=true` | `services/tooling/builtin/computer.py` |
+| `computer.screenshot` | 截整屏或指定窗口当前显示的内容 | ✅ | ❌ | 同上 | 同上 |
+| `computer.analyze` | 对截图做视觉理解（文字 / 控件 / 表格 / 异常 / 不确定区域） | ✅ | ❌ | 同上 | 同上 |
+| `computer.authorize` | 申请一条有界授权（作用域 / 窗口 / TTL） | ✅ | ❌ | 同上 | 同上 |
+| `computer.revoke` | 撤销一条授权 | ✅ | ❌ | 同上 | 同上 |
+| `computer.click` | 鼠标点击 | ❌ | ❌ | 同上（恒 `requires_approval=true`） | 同上 |
+| `computer.type` | 输入文本 | ❌ | ❌ | 同上（恒 `requires_approval=true`） | 同上 |
+| `computer.key` | 按键 / 组合键 | ❌ | ❌ | 同上（恒 `requires_approval=true`） | 同上 |
+
+> 默认关闭（`COMPUTER_ENABLED=false`）时**一个都不注册**。截屏与键鼠分开授权，
+> 键鼠三类恒需人工审批。详见 [computer-control.md](computer-control.md)。
+
 ## 2. 需要手工注册的内置实现
 
 只剩一个名字**执行器认识**，但不会自动播种，必须管理员在「工具」页注册

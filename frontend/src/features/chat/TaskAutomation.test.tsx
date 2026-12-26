@@ -1,11 +1,19 @@
 import {Button} from "@prism/ui";
 import {act} from "react";
 import {createRoot} from "react-dom/client";
-import {expect, it} from "vitest";
+import {expect, it, vi} from "vitest";
 import type {Run, RunEvent} from "../../types";
 import {phaseName, scriptsOf} from "./TaskAutomation";
 import {ChatToolbar} from "./ChatToolbar";
 import {deliverySummary} from "./RunDelivery";
+
+vi.mock("../../preferences/Preferences", () => ({
+  usePreferences: () => ({
+    language: "zh-CN",
+    t: (text: string, ...values: unknown[]) =>
+      text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)])),
+  }),
+}));
 
 it("shows the layout label on hover over its toolbar icon", async () => {
   const host = document.body.appendChild(document.createElement("div"));

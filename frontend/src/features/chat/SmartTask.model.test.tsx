@@ -1,9 +1,17 @@
-﻿import {act} from "react";
+import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
 import {api} from "../../api";
 import type {Conversation} from "../../types";
 import {SmartTask} from "./SmartTask";
+
+vi.mock("../../preferences/Preferences", () => ({
+  usePreferences: () => ({
+    language: "zh-CN",
+    t: (text: string, ...values: unknown[]) =>
+      text.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)])),
+  }),
+}));
 
 it.each([false, true])("only suggests a different model (existing chat: %s)", async (existing) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

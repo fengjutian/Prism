@@ -2,6 +2,7 @@ import {Button, Input, Popconfirm} from "@prism/ui";
 import {FileText, PanelRightClose, Plus} from "lucide-react";
 import {useEffect, useRef, useState} from "react";
 import {request} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
 import type {Message} from "../../types";
 import {ChatCanvas} from "./SmartTask";
 import {CanvasHistory} from "./HistoryAndUsage";
@@ -21,6 +22,7 @@ export function CanvasFiles({
   messages: Message[];
   close?: () => void;
 }) {
+  const {t} = usePreferences();
   const path = "/conversations/" + encodeURIComponent(id) + "/canvas";
   const cache = storageKey + ":pending";
   const [files, show] = useState<FileDraft[] | null>(null);
@@ -50,7 +52,7 @@ export function CanvasFiles({
     saving.current = true;
     const data = current.current;
     try {
-      note("同步中…");
+      note(t("同步中…"));
       const saved = await request<Snapshot>(path, {method: "PUT", body: JSON.stringify(data)});
       if (!alive.current) return;
       if (current.current.files === data.files) {
@@ -61,7 +63,7 @@ export function CanvasFiles({
         } catch {
           warn(true);
         }
-        note("已同步 · v" + saved.revision);
+        note(t("已同步 · v{0}", saved.revision));
       } else {
         current.current = {...current.current, revision: saved.revision};
         backup();
@@ -70,7 +72,7 @@ export function CanvasFiles({
     } catch (e) {
       if (alive.current) {
         block(true);
-        note("未同步，请复制备份再加载服务端版本。" + String(e));
+        note(t("未同步，请复制备份再加载服务端版本。{0}", String(e)));
       }
     } finally {
       saving.current = false;
@@ -82,7 +84,7 @@ export function CanvasFiles({
     backup();
     if (blocked) return;
     dirty.current = true;
-    note("等待同步…");
+    note(t("等待同步…"));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), 550);
   }
@@ -112,15 +114,16 @@ export function CanvasFiles({
           show(pending.files);
           if (remote.revision !== pending.revision) {
             block(true);
-            note("版本冲突，已保留本机草稿。请复制备份后加载服务端版本。");
+            note(t("版本冲突，已保留本机草稿。请复制备份后加载服务端版本。"));
           } else void flush();
           return;
         }
         current.current = remote;
         show(remote.files);
         block(false);
-        note("已同步 · v" + remote.revision);
-        if (!remote.revision && legacy !== null && reload === 0) update([{name: "草稿.md", text: legacy}]);
+        note(t("已同步 · v{0}", remote.revision));
+        if (!remote.revision && legacy !== null && reload === 0)
+          update([{name: t("草稿{0}.md", ""), text: legacy}]);
         else
           try {
             localStorage.removeItem(cache);
@@ -132,12 +135,12 @@ export function CanvasFiles({
         if (!valid) return;
         const local = pending ?? {
           revision: 0,
-          files: legacy === null ? [] : [{name: "草稿.md", text: legacy}],
+          files: legacy === null ? [] : [{name: t("草稿{0}.md", ""), text: legacy}],
         };
         current.current = local;
         show(local.files);
         block(true);
-        note("服务端暂不可用，本机编辑未同步。" + String(e));
+        note(t("服务端暂不可用，本机编辑未同步。{0}", String(e)));
       });
     return () => {
       valid = false;
@@ -148,7 +151,7 @@ export function CanvasFiles({
   }, [path, cache, storageKey, reload]);
   const collapse = close && (
     <Button size="small" type="text" icon={<PanelRightClose size={15} />} onClick={close}>
-      收起
+      {t("收起")}
     </Button>
   );
   if (!files)
@@ -156,7 +159,7 @@ export function CanvasFiles({
       <div className="canvas-files">
         <div className="canvas-file-tabs">
           {collapse}
-          <small role="status">加载画布…</small>
+          <small role="status">{t("加载画布…")}</small>
         </div>
       </div>
     );
@@ -195,17 +198,17 @@ export function CanvasFiles({
           ))}
           <small role="status">
             {notice}
-            {fallback ? " · 本地存储不可用，请及时复制" : ""}
+            {fallback ? t(" · 本地存储不可用，请及时复制") : ""}
           </small>
         </div>
         <div className="canvas-file-actions">
           <Input
             size="small"
-            aria-label="文件名"
+            aria-label={t("文件名")}
             prefix={<FileText size={15} aria-hidden="true" />}
             value={name}
             maxLength={100}
-            placeholder="文件名，如 notes.md"
+            placeholder={t("文件名，如 notes.md")}
             onChange={(e) => rename(e.target.value)}
           />
           <Button
@@ -218,7 +221,7 @@ export function CanvasFiles({
               rename("");
             }}
           >
-            新建
+            {t("新建")}
           </Button>
           {file && (
             <>
@@ -230,17 +233,17 @@ export function CanvasFiles({
                   rename("");
                 }}
               >
-                重命名
+                {t("重命名")}
               </Button>
               <Popconfirm
-                title={"删除 " + file.name + "？"}
+                title={t("删除 {0}？", file.name)}
                 onConfirm={() => {
                   update(files.filter((f) => f !== file));
                   bump((n) => n + 1);
                   select(Math.max(0, index - 1));
                 }}
               >
-                <Button size="small">删除</Button>
+                <Button size="small">{t("删除")}</Button>
               </Popconfirm>
             </>
           )}
@@ -254,16 +257,16 @@ export function CanvasFiles({
                 void flush();
               }}
             >
-              重试同步
+              {t("重试同步")}
             </Button>
             <Popconfirm
-              title="放弃本地修改并读取服务端文件？"
+              title={t("放弃本地修改并读取服务端文件？")}
               onConfirm={() => {
                 select(0);
                 refresh((n) => n + 1);
               }}
             >
-              <Button size="small">加载服务端版本</Button>
+              <Button size="small">{t("加载服务端版本")}</Button>
             </Popconfirm>
           </div>
         )}
@@ -278,7 +281,7 @@ export function CanvasFiles({
           save: (text) => {
             if (text === null) {
               if (files.length >= 20) {
-                note("已达 20 个文件上限，请先释放一个标签");
+                note(t("已达 20 个文件上限，请先释放一个标签"));
                 return;
               }
               select(files.length);
@@ -286,7 +289,7 @@ export function CanvasFiles({
             }
             if (file) update(files.map((f) => (f === file ? {...f, text} : f)));
             else {
-              const title = Array.from({length: 21}, (_, i) => "草稿" + (i || "") + ".md").find(
+              const title = Array.from({length: 21}, (_, i) => t("草稿{0}.md", i || "")).find(
                 (n) => !files.some((f) => f.name === n),
               );
               if (title) {

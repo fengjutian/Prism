@@ -2,6 +2,7 @@ import {Button, Drawer, Tooltip} from "@prism/ui";
 import {ChevronUp, Ellipsis, Maximize, Minimize, SlidersHorizontal} from "lucide-react";
 import {Children, isValidElement, type ReactNode, useEffect, useRef, useState} from "react";
 import {isTauri} from "../../desktop/runtime";
+import {usePreferences} from "../../preferences/Preferences";
 import {useUi} from "../../stores/ui";
 import "./toolbar.css";
 import {BrowserMonitor} from "./BrowserMonitor";
@@ -68,6 +69,7 @@ export function ChatToolbar({
   agent?: string;
   onCanvasWidth?: (width: number) => void;
 }) {
+  const {t} = usePreferences();
   const key = "prism:layout:" + owner;
   const [prefs, set] = useState(() => load(key));
   useEffect(() => {
@@ -124,7 +126,7 @@ export function ChatToolbar({
     try {
       if (owner) localStorage.setItem(key, JSON.stringify(next));
     } catch {
-      useUi.getState().setNotice("当前布局仅在本次使用中生效");
+      useUi.getState().setNotice(t("当前布局仅在本次使用中生效"));
     }
   }
   const nodes: ReactNode[] = [];
@@ -136,7 +138,7 @@ export function ChatToolbar({
       aria-pressed={full}
       onClick={() => void toggle()}
     >
-      {full ? "退出全屏" : "全屏"}
+      {full ? t("退出全屏") : t("全屏")}
     </Button>,
   );
   const order = prefs.order.filter((i) => !!nodes[i] && !prefs.hidden.includes(i));
@@ -160,43 +162,43 @@ export function ChatToolbar({
             : iconAction(
                 isValidElement<{children?: ReactNode}>(node) && typeof node.props.children === "string"
                   ? node.props.children
-                  : names[i],
+                  : t(names[i]),
                 node,
               )}
         </div>
       ))}
       {agent && (
         <div style={{order: 18}} hidden={!more && (prefs.minimal || width < 900)}>
-          {iconAction("浏览器画面", <BrowserMonitor key={agent} agent={agent} />)}
+          {iconAction(t("浏览器画面"), <BrowserMonitor key={agent} agent={agent} />)}
         </div>
       )}
       {overflow > 0 && (
         <div style={{order: 20}}>
           {iconAction(
-            more ? "收起" : "更多",
+            more ? t("收起") : t("更多"),
             <Button
               icon={more ? <ChevronUp /> : <Ellipsis />}
               size="small"
               aria-expanded={more}
               onClick={() => expand(!more)}
             >
-              {more ? "收起" : "更多 · " + overflow}
+              {more ? t("收起") : t("更多 · {0}", overflow)}
             </Button>,
           )}
         </div>
       )}
       <div style={{order: 21}}>
         {iconAction(
-          "布局",
+          t("布局"),
           <Button icon={<SlidersHorizontal />} size="small" onClick={() => settings(true)}>
-            布局
+            {t("布局")}
           </Button>,
         )}
       </div>
-      <Drawer title="对话布局与工具栏" open={open} onClose={() => settings(false)}>
+      <Drawer title={t("对话布局与工具栏")} open={open} onClose={() => settings(false)}>
         <div className="chat-tools">
           <Button aria-pressed={prefs.minimal} onClick={() => save({...prefs, minimal: !prefs.minimal})}>
-            {prefs.minimal ? "退出极简模式" : "极简模式"}
+            {prefs.minimal ? t("退出极简模式") : t("极简模式")}
           </Button>
           {(["sessions", "canvas", "editor"] as const).map((k, i) => {
             const min = [170, 26, 0][i],
@@ -204,7 +206,7 @@ export function ChatToolbar({
               step = [20, 3, 40][i];
             return (
               <div className="layout-item" key={k}>
-                <strong>{["会话栏宽度", "画布抽屉宽度", "输入框高度"][i]}</strong>
+                <strong>{[t("会话栏宽度"), t("画布抽屉宽度"), t("输入框高度")][i]}</strong>
                 <Button
                   size="small"
                   disabled={prefs[k] <= min}
@@ -212,7 +214,7 @@ export function ChatToolbar({
                 >
                   −
                 </Button>
-                <span>{prefs[k] ? prefs[k] + (i === 1 ? "%" : "px") : "自动"}</span>
+                <span>{prefs[k] ? prefs[k] + (i === 1 ? "%" : "px") : t("自动")}</span>
                 <Button
                   size="small"
                   disabled={prefs[k] >= max}
@@ -223,7 +225,7 @@ export function ChatToolbar({
               </div>
             );
           })}
-          <small>排在前面的工具优先显示，空间不足时其余工具移到“更多”。</small>
+          <small>{t("排在前面的工具优先显示，空间不足时其余工具移到“更多”。")}</small>
           {prefs.order.map((id, i) => {
             const hidden = prefs.hidden.includes(id);
             function move(delta: number) {
@@ -234,12 +236,12 @@ export function ChatToolbar({
             }
             return (
               <div key={id} className="layout-item">
-                <span>{names[id]}</span>
+                <span>{t(names[id])}</span>
                 <Button size="small" disabled={!i} onClick={() => move(-1)}>
-                  上移
+                  {t("上移")}
                 </Button>
                 <Button size="small" disabled={i === names.length - 1} onClick={() => move(1)}>
-                  下移
+                  {t("下移")}
                 </Button>
                 <Button
                   size="small"
@@ -251,12 +253,12 @@ export function ChatToolbar({
                     })
                   }
                 >
-                  {hidden ? "显示" : "隐藏"}
+                  {hidden ? t("显示") : t("隐藏")}
                 </Button>
               </div>
             );
           })}
-          <Button onClick={() => save(defaults)}>恢复默认布局</Button>
+          <Button onClick={() => save(defaults)}>{t("恢复默认布局")}</Button>
         </div>
       </Drawer>
     </div>

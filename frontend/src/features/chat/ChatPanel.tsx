@@ -167,7 +167,7 @@ export function ChatPanel({
   mode,
   approvalId,
 }: ChatPanelProps) {
-  const {t, language} = usePreferences();
+  const {t} = usePreferences();
   const downloadWord = useWordDownload();
   const agentsLoading = useAgentsLoading();
   const agentsFailed = useWorkspace((state) => state.loadFailed);
@@ -363,13 +363,13 @@ export function ChatPanel({
           />
           {conversation && (
             <Button size="small" type="text" onClick={() => patchDesk(conversation.id, {correction: id})}>
-              {language === "en" ? "Correct" : "纠错"}
+              {t("纠错")}
             </Button>
           )}
         </>
       );
     },
-    [messages, conversation, busy, preparing, language],
+    [messages, conversation, busy, preparing, t],
   );
   const firstPrompt = (
     messages.find((message) => message.role === "user" && message.content.trim())?.content ?? pendingText
@@ -749,7 +749,7 @@ export function ChatPanel({
                   icon={<Focus size={16} />}
                   onClick={() => focusChat(!focusMode)}
                 >
-                  {focusMode ? "退出专注" : "专注"}
+                  {focusMode ? t("退出专注") : t("专注")}
                 </Button>
                 <Button
                   size="small"
@@ -757,7 +757,7 @@ export function ChatPanel({
                   aria-pressed={reading}
                   onClick={() => readChat(!reading)}
                 >
-                  {reading ? "退出阅读" : "阅读"}
+                  {reading ? t("退出阅读") : t("阅读")}
                 </Button>
                 <Button
                   size="small"
@@ -765,7 +765,7 @@ export function ChatPanel({
                   icon={<PanelsTopLeft size={16} />}
                   onClick={() => setCanvas(canvasOpen ? null : conversation.id)}
                 >
-                  画布
+                  {t("画布")}
                 </Button>
                 <ChatTools
                   key={`tools-${conversation.id}`}
@@ -1061,17 +1061,13 @@ export function ChatPanel({
             )}
             {!busy && recoverableRunId && (
               <div className="run-watch">
-                <small role="status">
-                  {language === "en"
-                    ? "Task interrupted. Resume from the saved step?"
-                    : "任务已中断，可从已保存的步骤继续。"}
-                </small>
+                <small role="status">{t("任务已中断，可从已保存的步骤继续。")}</small>
                 <Button
                   size="small"
                   disabled={preparing || messagesLoading}
                   onClick={() => void resumeCheckpoint(conversation, recoverableRunId)}
                 >
-                  {language === "en" ? "Recover" : "断点续跑"}
+                  {t("断点续跑")}
                 </Button>
               </div>
             )}
@@ -1119,7 +1115,7 @@ export function ChatPanel({
                       <>
                         {hasToolActivity && (
                           <Button size="small" onClick={() => setToolDrawerConversationId(conversation.id)}>
-                            执行详情
+                            {t("执行详情")}
                           </Button>
                         )}
                         {activeRun && (
