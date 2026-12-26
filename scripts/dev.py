@@ -7,7 +7,7 @@
 用法::
 
     python scripts/dev.py                    # 8000 + 5173
-    python scripts/dev.py --executor         # 额外构建并启用 Docker 执行器
+    python scripts/dev.py --executor         # 额外构建并启用隔离执行器（默认 auto）
     python scripts/dev.py --backend-only     # 只起后端
     python scripts/dev.py --frontend-only    # 只起前端
     python scripts/dev.py --python C:/Python312/python.exe --no-setup
@@ -214,7 +214,7 @@ def prepare_executor(env: dict[str, str]) -> None:
     if detail:
         say(f"    --check：{detail}")
     if probe.returncode != 0:
-        say("    警告：Docker 未就绪；executor 工具会返回 executor_not_available")
+        say("    警告：当前没有可用沙箱后端；executor 工具会返回 sandbox_unavailable")
 
 
 # ---------------------------------------------------------------------------
@@ -474,7 +474,7 @@ def main() -> int:
         if frontend_proc is not None:
             say(f"  前端    http://localhost:{args.frontend_port}")
         if args.executor:
-            say("  执行器  已启用（需要 Docker daemon 正在运行）")
+            say("  执行器  已启用（默认 auto：OCI → bwrap → Docker）")
         if args.terminal_local:
             say("  终端    宿主直跑（非隔离，仅个人开发机）")
         say("  按 Ctrl+C 停止全部进程")

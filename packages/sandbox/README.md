@@ -25,8 +25,9 @@ Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变�
     allowlist 需要 rootfs 内 `socat` 与 `/bin/sh`，通过宿主 Unix socket 中继
 
 `rust-executor` 已通过路径依赖接入本包，并把 `bwrap` 与 `oci` 注册为新后端
-（`sandbox.backend = "bwrap"` / `"oci"`）；Docker 仍是默认后端。OCI 的
-`image -> rootfs` 映射由宿主清单提供，见执行器 README。桌面原生后端迁移仍在后续。
+（`sandbox.backend = "bwrap"` / `"oci"`）；默认 `auto` 按任务优先 OCI → bwrap →
+Docker。OCI 的 `image -> rootfs` 映射由宿主清单提供，见执行器 README。
+桌面原生后端迁移仍在后续。
 
 ## 构建与测试
 

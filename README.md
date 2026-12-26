@@ -100,7 +100,7 @@ docker compose up --build
 | 接入自己的客户端 | [API 契约](docs/api-contract.md) · [Python SDK](sdk/python/) |
 | 理解服务分工和数据存储 | [架构](docs/architecture.md) · [数据模型](docs/data-model.md) |
 
-代码执行默认关闭。需要在本地测试隔离执行时，先安装 Rust 工具链并启动 Docker，再运行 `python scripts/dev.py --executor`。开放给其他用户前，请阅读[执行器安全评审](docs/security-review-executor.md)，确认文件挂载、网络访问和工具审批策略。
+代码执行默认关闭。需要在本地测试隔离执行时，安装 Rust 工具链并运行 `python scripts/dev.py --executor`；默认 `auto` 会优先使用已配置的 OCI rootfs 或 bwrap，没有可用轻量后端时再落到 Docker（此时仍需要 Docker）。开放给其他用户前，请阅读[执行器安全评审](docs/security-review-executor.md)，确认文件挂载、网络访问和工具审批策略。
 
 ## 参与开发
 
