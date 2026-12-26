@@ -1,4 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
+import {act} from "react";
+import {createRoot} from "react-dom/client";
 import {renderToStaticMarkup} from "react-dom/server";
 import {MemoryRouter} from "react-router-dom";
 import {PreferencesProvider} from "../../preferences/Preferences";
@@ -18,6 +20,22 @@ function renderAt(url: string): string {
       </PreferencesProvider>
     </MemoryRouter>,
   );
+}
+
+async function mountAt(url: string) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={[url]}>
+        <PreferencesProvider>
+          <SettingsPage />
+        </PreferencesProvider>
+      </MemoryRouter>,
+    ),
+  );
+  return {host, root};
 }
 
 beforeEach(() => {
@@ -66,49 +84,69 @@ describe("设置页的左侧目录", () => {
     expect(renderAt("/settings?tab=appearance")).toContain("外观与语言");
   });
 
-  it("外观分区提供界面字体选择", () => {
+  it("外观分区提供界面字体选择", async () => {
     localStorage.setItem("agent-platform.font-family", "noto-sans-sc");
-    const html = renderAt("/settings?section=appearance");
-    expect(html).toContain("界面字体");
-    expect(html).toContain("思源黑体");
+    const {host, root} = await mountAt("/settings?section=appearance");
+    try {
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]')).find(
+        (el) => el.textContent === "界面字体",
+      );
+      expect(tab).toBeDefined();
+      await act(async () => tab?.click());
+      expect(host.textContent).toContain("界面字体");
+      expect(host.textContent).toContain("思源黑体");
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
   });
 
-  it("外观分区提供全部主题", () => {
-    const html = renderAt("/settings?section=appearance");
-    for (const label of [
-      "跟随系统",
-      "浅色",
-      "深色",
-      "深黑蓝",
-      "石墨黑",
-      "暖阳米白",
-      "深邃紫",
-      "高对比",
-      "Solarized Light",
-      "Solarized Dark",
-      "Nord 极夜",
-      "Dracula",
-      "Tokyo Night",
-      "Catppuccin Latte",
-      "Catppuccin Mocha",
-      "森林绿",
-      "海洋蓝",
-      "樱花粉",
-      "复古终端",
-      "OLED 纯黑",
-      "纸张阅读",
-      "色觉友好",
-    ]) {
-      expect(html).toContain(`>${label}</span>`);
+  it("外观分区提供全部主题", async () => {
+    const {host, root} = await mountAt("/settings?section=appearance");
+    try {
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]')).find(
+        (el) => el.textContent === "主题",
+      );
+      expect(tab).toBeDefined();
+      await act(async () => tab?.click());
+      for (const label of [
+        "跟随系统",
+        "浅色",
+        "深色",
+        "深黑蓝",
+        "石墨黑",
+        "暖阳米白",
+        "深邃紫",
+        "高对比",
+        "Solarized Light",
+        "Solarized Dark",
+        "Nord 极夜",
+        "Dracula",
+        "Tokyo Night",
+        "Catppuccin Latte",
+        "Catppuccin Mocha",
+        "森林绿",
+        "海洋蓝",
+        "樱花粉",
+        "复古终端",
+        "OLED 纯黑",
+        "纸张阅读",
+        "色觉友好",
+      ]) {
+        expect(host.textContent).toContain(label);
+      }
+      expect(host.innerHTML).toContain('value="midnight"');
+      expect(host.innerHTML).toContain('value="graphite"');
+      expect(host.innerHTML).toContain('value="warm"');
+      expect(host.innerHTML).toContain('value="deep-purple"');
+      expect(host.innerHTML).toContain('value="high-contrast"');
+      expect(host.innerHTML).toContain('value="solarized-light"');
+      expect(host.innerHTML).toContain('value="catppuccin-mocha"');
+      expect(host.innerHTML).toContain('value="colorblind-safe"');
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
     }
-    expect(html).toContain('value="midnight"');
-    expect(html).toContain('value="graphite"');
-    expect(html).toContain('value="warm"');
-    expect(html).toContain('value="deep-purple"');
-    expect(html).toContain('value="high-contrast"');
-    expect(html).toContain('value="solarized-light"');
-    expect(html).toContain('value="catppuccin-mocha"');
-    expect(html).toContain('value="colorblind-safe"');
   });
 
   it("非法分区回落到「连接」，不渲染空面板", () => {

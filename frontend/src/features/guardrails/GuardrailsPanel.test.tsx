@@ -3,19 +3,10 @@ import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {api} from "../../api";
 import * as transport from "../../client/transport";
-import {renderToStaticMarkup} from "react-dom/server";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import {GuardrailsPanel} from "./GuardrailsPanel";
 import {ScopeEditor} from "./TaskScopePanel";
 import {SimulationPanel} from "./SimulationPanel";
-
-function render(canManage = false): string {
-  return renderToStaticMarkup(
-    <PreferencesProvider>
-      <GuardrailsPanel canManage={canManage} onError={() => undefined} />
-    </PreferencesProvider>,
-  );
-}
 
 beforeEach(() => {
   localStorage.clear();
@@ -138,12 +129,42 @@ describe("内容审核面板", () => {
       container.remove();
     }
   });
-  it("渲染安全概览、策略与事件", () => {
-    const html = render();
-    expect(html).toContain("安全概览");
-    expect(html).toContain("审核策略");
-    expect(html).toContain("命中事件");
-    expect(html).toContain("只记录规则名");
+  it("渲染安全概览、策略与事件", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.spyOn(api, "guardrailPolicies").mockResolvedValue([]);
+    vi.spyOn(api, "guardrailEvents").mockResolvedValue({items: []});
+    vi.spyOn(transport, "request").mockResolvedValue({
+      days: 7,
+      total: 0,
+      risk: {high: 0, medium: 0, low: 0},
+      directions: {},
+      injection_mode: "enforce",
+      policies_enabled: false,
+      audit_enabled: true,
+    });
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    try {
+      await act(async () => {
+        root.render(
+          <PreferencesProvider>
+            <GuardrailsPanel canManage onError={() => undefined} />
+          </PreferencesProvider>,
+        );
+      });
+      expect(host.textContent).toContain("安全概览");
+      expect(host.textContent).toContain("审核策略");
+      expect(host.textContent).toContain("命中事件");
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]')).find(
+        (el) => el.textContent === "命中事件",
+      );
+      expect(tab).toBeDefined();
+      await act(async () => tab?.click());
+      expect(host.textContent).toContain("只记录规则名");
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
   });
 
   it("统计请求失败后可刷新，点击来源只加载对应事件", async () => {
@@ -190,9 +211,38 @@ describe("内容审核面板", () => {
     }
   });
 
-  it("只读角色看到权限说明，且没有新建按钮", () => {
-    const html = render(false);
-    expect(html).toContain("只能查看策略");
-    expect(html).not.toContain("新建策略");
+  it("只读角色看到权限说明，且没有新建按钮", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.spyOn(api, "guardrailPolicies").mockResolvedValue([]);
+    vi.spyOn(transport, "request").mockResolvedValue({
+      days: 7,
+      total: 0,
+      risk: {high: 0, medium: 0, low: 0},
+      directions: {},
+      injection_mode: "enforce",
+      policies_enabled: false,
+      audit_enabled: true,
+    });
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    try {
+      await act(async () => {
+        root.render(
+          <PreferencesProvider>
+            <GuardrailsPanel canManage={false} onError={() => undefined} />
+          </PreferencesProvider>,
+        );
+      });
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]')).find(
+        (el) => el.textContent === "审核策略",
+      );
+      expect(tab).toBeDefined();
+      await act(async () => tab?.click());
+      expect(host.textContent).toContain("只能查看策略");
+      expect(host.textContent).not.toContain("新建策略");
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
   });
 });

@@ -191,6 +191,7 @@ export function ConfidentialityPanel({
       </div>
       <Tabs
         className="workspace-tabs"
+        lazy
         defaultActiveKey="classification"
         items={[
           {
