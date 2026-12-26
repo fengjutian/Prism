@@ -32,6 +32,7 @@ from app.services.governance.approvals import APPROVAL_PENDING, expiry_from_now
 
 RISK_NONE = ""
 RISK_PERMISSION = "permission_drift"
+RISK_AUTHORIZATION = "needs_authorization"
 RISK_HIGH = "high_risk"
 RISK_BUDGET = "budget_anomaly"
 
@@ -55,6 +56,11 @@ OUTBOUND_TOOLS = frozenset({"channel.push", "channel.send", "channel.message"})
 _OPTIONS: dict[str, list[dict[str, str]]] = {
     RISK_PERMISSION: [
         {"id": "replan", "label": "按当前权限重新规划"},
+        {"id": "stop", "label": "停止并保留现场"},
+    ],
+    RISK_AUTHORIZATION: [
+        {"id": "grant", "label": "授权这一步"},
+        {"id": "skip", "label": "跳过这一步"},
         {"id": "stop", "label": "停止并保留现场"},
     ],
     RISK_HIGH: [
@@ -163,6 +169,30 @@ def _budget_anomaly(state: RunState, plan: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _plan_authorization(plan: dict[str, Any], tool_name: str) -> dict[str, Any]:
+    """计划里这一步被标记为「需要额外授权」→ 执行前先问人。
+
+    这是 backlog 224 的那半句：「涉及额外授权时先暂停」。
+    标记来自两处：模型自己声明的，以及「这个工具根本不在本轮可用清单里」。
+    """
+    for step in plan.get("steps") or []:
+        if not isinstance(step, dict) or not step.get("needs_authorization"):
+            continue
+        if step.get("tool") != tool_name:
+            continue
+        return {
+            "risk": RISK_AUTHORIZATION,
+            "reason": "这一步在执行计划里被标记为需要额外授权",
+            "detail": {
+                "tool": tool_name,
+                "stage": step.get("stage"),
+                "purpose": step.get("purpose"),
+            },
+            "options": _OPTIONS[RISK_AUTHORIZATION],
+        }
+    return _no_risk()
+
+
 def inspect(
     ctx: RunContext,
     state: RunState,
@@ -173,11 +203,16 @@ def inspect(
     """执行前的风险检查。
 
     返回 ``{"risk": "", ...}`` 表示没有风险。检查顺序是
-    **权限 → 高风险 → 预算**：权限不对的话，后面两条的结论都没意义。
+    **权限 → 额外授权 → 高风险 → 预算**：权限不对的话，
+    后面三条的结论都没意义；额外授权比「动作危险」更具体，所以在前。
     """
     drift = _permission_drift(ctx, tool_name)
     if drift["risk"]:
         return drift
+    if plan:
+        authorization = _plan_authorization(plan, tool_name)
+        if authorization["risk"]:
+            return authorization
     stage = goal_plan.current_stage(plan) if plan else None
     stage_id = str(stage.get("id")) if stage else ""
     high = _high_risk(ctx, tool_name, stage_id=stage_id)

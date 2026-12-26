@@ -359,6 +359,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
     <div className="workspace-page admin-page">
       <Tabs
         className="workspace-tabs"
+        lazy
         activeKey={activeTab}
         onChange={setActiveTab}
         tabBarExtraContent={

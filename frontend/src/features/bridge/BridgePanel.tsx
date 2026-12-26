@@ -258,6 +258,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
 
         <Tabs
           className="workspace-tabs bridge-tabs"
+          lazy
           items={[
             {
               key: "connections",

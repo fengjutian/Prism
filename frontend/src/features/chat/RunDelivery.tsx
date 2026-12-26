@@ -82,9 +82,7 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
   const lines = [tr("验收结论 · {0}", verdict), ...issues];
   const audit = latest("feature.audit");
   if (audit && Array.isArray(audit.issues)) {
-    lines.push(
-      tr("静态检查 · {0} 个已读写文件，{1} 项待核实（仅供排查）", audit.files, audit.issues.length),
-    );
+    lines.push(tr("静态检查 · {0} 个已读写文件，{1} 项待核实（仅供排查）", audit.files, audit.issues.length));
     for (const item of audit.issues)
       lines.push(
         tr(
@@ -106,8 +104,7 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
   if (latest("tool.arguments_normalized")) lines.push(tr("已按工具参数类型校正输入"));
   const criteria = latest("task.acceptance")?.criteria;
   const scope = latest("project.scope");
-  if (Array.isArray(scope?.stack))
-    lines.push(tr("技术栈 · {0}", scope.stack.join(" / ") || tr("未识别")));
+  if (Array.isArray(scope?.stack)) lines.push(tr("技术栈 · {0}", scope.stack.join(" / ") || tr("未识别")));
   if (Array.isArray(scope?.paths) && scope.paths.length)
     lines.push(tr("可能受影响 · {0}", scope.paths.join("、")));
   const coverage = latest("task.coverage");
@@ -148,8 +145,7 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
       pre.read ? tr("可用") : tr("未提供"),
       pre.write ? tr("可用") : tr("未提供"),
     );
-    if (pre.script)
-      line += tr(" · {0} {1}", pre.script, pre.script_available ? tr("可用") : tr("不可用"));
+    if (pre.script) line += tr(" · {0} {1}", pre.script, pre.script_available ? tr("可用") : tr("不可用"));
     lines.push(line);
   }
   if (final)
@@ -195,13 +191,7 @@ export function deliverySummary(run: Run, events: RunEvent[], calls: ToolInvocat
         return [tr("视觉比较通过 · {0}", p.tool)];
       case "task.project_check":
         return [
-          tr(
-            "#{0} npm run {1} · {2} · 退出码 {3}",
-            e.seq,
-            p.script,
-            p.status,
-            p.exit_code ?? tr("未知"),
-          ),
+          tr("#{0} npm run {1} · {2} · 退出码 {3}", e.seq, p.script, p.status, p.exit_code ?? tr("未知")),
         ];
       case "task.validation":
         return [tr("#{0} {1} · {2}", e.seq, p.tool, p.passed ? tr("通过") : tr("未通过"))];
@@ -364,7 +354,11 @@ export function RunDelivery({
             <DisclosureSummary>{t("查看待办（剩余 {0} 项）", steps.length - completed)}</DisclosureSummary>
             {steps.map((step) => (
               <p key={step.key}>
-                {step.status === "completed" ? t("已完成") : step.status === "in_progress" ? t("已开始") : t("待处理")}{" "}
+                {step.status === "completed"
+                  ? t("已完成")
+                  : step.status === "in_progress"
+                    ? t("已开始")
+                    : t("待处理")}{" "}
                 · {step.content}
               </p>
             ))}
@@ -398,9 +392,7 @@ export function RunDelivery({
           <DisclosureSummary>{t("执行过程（{0}）", calls.length)}</DisclosureSummary>
           {Array.from(groups, ([name, items]) => (
             <Disclosure key={name}>
-              <DisclosureSummary>
-                {t("{0} · {1} 次", name, items.length)}
-              </DisclosureSummary>
+              <DisclosureSummary>{t("{0} · {1} 次", name, items.length)}</DisclosureSummary>
               {items.map((item) => (
                 <p key={item.id}>
                   {item.tool_name} · {item.status} · {item.started_at} {item.error_code}

@@ -4,7 +4,7 @@ import json
 import time
 from dataclasses import replace
 
-from app.services.agents import goal_loop, goal_plan
+from app.services.agents import autonomous_plan, goal_loop, goal_plan, task_tree
 from app.services.agents.chat_limits import controls
 from app.services.agents.execution_policy import select_model
 from app.services.agents.model_eval import evaluate
@@ -32,12 +32,18 @@ async def plan_for_run(gateway, state, ctx, messages):
             "从当前目标逐条提取可验证验收标准，覆盖所有明确功能、约束、交付物和验证要求。"
             "每条写明验收对象、可观察结果及验证方法。不要添加未要求的功能。最多24条，超出时合并相关项且保留细节。"
             "如果目标能分成几个先后阶段，就按顺序给出 stages（每段带标题与自己的验收条件，"
-            "阶段数不超过 8，依赖用前面阶段的序号表示）；拆不出阶段时只给 criteria。"
+            "阶段数不超过 8，依赖用前面阶段的序号表示）；"
+            "同时给出 steps（执行路径：按顺序列出每一步要用的工具与目的，工具名只能从可用工具里挑）；"
+            "还能再拆出父子子任务时给出 tree（深度不超过 4）。"
+            "拆不出阶段时只给 criteria。"
             "仅当缺少不可推断的关键输入或授权时提出一个必要问题。"
-            '格式 {"stages":[{"title":"…","criteria":["…"],"depends_on":[]}],"criteria":["…"],"question":""}。',
+            '格式 {"stages":[{"title":"…","criteria":["…"],"depends_on":[]}],'
+            '"steps":[{"tool":"…","purpose":"…","stage":"…"}],'
+            '"tree":{"title":"…","children":[]},"criteria":["…"],"question":""}。',
             {
                 "goal": d.get("goal") or state.user_message.content[:8000],
                 "prior": d.get("prior", []),
+                "tools": [str(spec.get("function", {}).get("name") or "") for spec in (ctx.tools or [])][:48],
             },
             model=select_model(state, d, "planning"),
         )
@@ -66,6 +72,17 @@ async def plan_for_run(gateway, state, ctx, messages):
         if stages:
             plan = goal_plan.new_plan(d.get("goal") or state.user_message.content[:8000])
             plan["stages"] = stages
+            plan["tree"] = task_tree.parse_tree(result)
+            steps = autonomous_plan.parse_steps(result)
+            available = [str(spec.get("function", {}).get("name") or "") for spec in (ctx.tools or [])]
+            gaps = autonomous_plan.authorization_gaps(steps, [name for name in available if name])
+            flagged = {gap.get("index") for gap in gaps}
+            for step in steps:
+                # 「需要额外授权」只有这一个出口：模型显式标记的，
+                # 加上「工具根本不在本轮可用清单里」的。
+                if step.get("index") in flagged:
+                    step["needs_authorization"] = True
+            plan["steps"] = steps
             plan["started_at"] = time.monotonic()
             plan["insufficient_rounds"] = 0
             goal_loop.attach(ctx, plan)

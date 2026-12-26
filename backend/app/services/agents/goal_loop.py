@@ -22,7 +22,7 @@ from typing import Any
 
 from prism_harness.context import RunContext
 
-from app.services.agents import goal_plan, stage_acceptance
+from app.services.agents import autonomous_plan, goal_plan, stage_acceptance
 from app.services.agents.execution_policy import select_model
 from app.services.agents.model_eval import evaluate
 from app.services.agents.run_state import RunState
@@ -93,6 +93,16 @@ def stage_prompt(plan: dict[str, Any]) -> str:
     if criteria:
         lines.append("本阶段的验收条件（逐条给出证据才能算通过）：")
         lines.extend(f"- {item}" for item in criteria[:10])
+    steps = [
+        step
+        for step in (plan.get("steps") or [])
+        if isinstance(step, dict) and step.get("stage") in (None, "", stage.get("id"))
+    ]
+    if steps:
+        rendered = autonomous_plan.render_steps(steps)
+        if rendered:
+            lines.append("计划中的执行顺序：")
+            lines.append(rendered)
     summary = goal_plan.plan_summary(plan)
     if summary["total"] > 1:
         lines.append(f"（共 {summary['total']} 个阶段，已通过 {summary['passed']} 个）")

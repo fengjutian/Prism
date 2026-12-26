@@ -256,6 +256,7 @@ export function OrganizationPanel({
     <div className="workspace-page">
       <Tabs
         className="workspace-tabs"
+        lazy
         activeKey={activeTab}
         onChange={setActiveTab}
         tabBarExtraContent={

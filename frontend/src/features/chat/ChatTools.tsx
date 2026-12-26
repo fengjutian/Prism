@@ -49,6 +49,7 @@ export function RunWatch({runId}: {runId: string}) {
   const last = useRef(Date.now());
   const next = useRef(0);
   const alive = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new runId resets the stall timer and subscription.
   useEffect(() => {
     alive.current = true;
     last.current = Date.now();
@@ -79,7 +80,12 @@ export function RunWatch({runId}: {runId: string}) {
       const run = await request<Run>(`/runs/${encodeURIComponent(runId)}`, {
         signal: AbortSignal.timeout(15000),
       });
-      if (alive.current && mark === last.current && run.status === "succeeded" && (await recoverCompletedRun(runId)))
+      if (
+        alive.current &&
+        mark === last.current &&
+        run.status === "succeeded" &&
+        (await recoverCompletedRun(runId))
+      )
         return;
       if (alive.current && mark === last.current)
         setStatus(

@@ -32,6 +32,7 @@ export function WorkflowDiagram({source}: {source: string}) {
   return (
     <Tabs
       className="workflow-diagram-tabs"
+      lazy
       items={[
         {
           key: "workflow-preview",

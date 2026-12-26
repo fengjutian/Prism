@@ -133,25 +133,27 @@ def _normalize_depends(raw: object, ids: list[str], original_to_id: dict[int, st
 def _break_cycles(stages: list[dict[str, Any]]) -> bool:
     """打断阶段依赖里的环。返回是否真的改过。
 
-    做法是反复做拓扑剥离：剩下的就是环上的点，砍掉其中一条入边即可。
-    砍边而不是丢弃整个计划，是因为环往往来自模型的一处笔误，
-    丢掉整份计划会让这次运行退回到「没有阶段」的旧路径。
+    做法是反复做拓扑剥离：能剥的都剥掉，剩下的就是环上的点，
+    从最后一个点砍掉一条入边。砍边而不是丢弃整个计划，是因为环往往
+    来自模型的一处笔误，丢掉整份计划会让这次运行退回到「没有阶段」的旧路径。
+
+    **每一轮一定会减少一条边**，所以必然终止——这里不写成「本轮有没有进展」
+    的判断：剥离本身每轮都有进展，用它当终止条件会死循环。
     """
     changed = False
     while True:
         resolved = {s["id"] for s in stages if not s.get("depends_on")}
-        progressed = False
-        for stage in stages:
-            deps = stage.get("depends_on") or []
-            if stage["id"] in resolved:
-                continue
-            if all(dep in resolved for dep in deps):
-                resolved.add(stage["id"])
-                progressed = True
-        if progressed:
-            continue
-        # 剩下的都是环上的点，砍掉最后一个点的一条入边。
-        stuck = [s for s in stages if s["id"] not in resolved]
+        # 反复剥离：某个阶段的依赖全部已解决 → 它也解决了。
+        while True:
+            newly = [
+                stage
+                for stage in stages
+                if stage["id"] not in resolved and all(dep in resolved for dep in (stage.get("depends_on") or []))
+            ]
+            if not newly:
+                break
+            resolved.update(stage["id"] for stage in newly)
+        stuck = [stage for stage in stages if stage["id"] not in resolved]
         if not stuck:
             return changed
         target = stuck[-1]
@@ -159,10 +161,9 @@ def _break_cycles(stages: list[dict[str, Any]]) -> bool:
         if deps:
             target["depends_on"] = deps[1:]
             changed = True
-        else:
-            target["depends_on"] = []
-            resolved.add(target["id"])
-    return changed
+            continue
+        target["depends_on"] = []
+        resolved.add(target["id"])
 
 
 def parse_stages(payload: object, *, max_stages: int = MAX_STAGES) -> list[dict[str, Any]]:
@@ -242,11 +243,16 @@ def ready_stages(plan: dict[str, Any]) -> list[str]:
 
 
 def current_stage(plan: dict[str, Any]) -> dict[str, Any] | None:
-    """当前该推进的阶段：优先取 RUNNING 的，其次取第一个就绪的。"""
+    """当前该推进的阶段。
+
+    顺序是 RUNNING → REPAIR → 第一个就绪的阶段。REPAIR 排在就绪阶段前面：
+    上一次没通过的那个阶段要先补做完，不能跳过它去开下一个。
+    """
     stages = plan.get("stages") or []
-    for stage in stages:
-        if stage.get("status") == RUNNING:
-            return stage
+    for status in (RUNNING, REPAIR):
+        for stage in stages:
+            if stage.get("status") == status:
+                return stage
     ready = ready_stages(plan)
     if not ready:
         return None
@@ -298,7 +304,7 @@ def plan_status(plan: dict[str, Any]) -> str:
         return "blocked"
     if REPAIR in statuses:
         return "repair"
-    if RUNNING in statuses:
+    if RUNNING in statuses or PASSED in statuses:
         return "executing"
     return "planning"
 
@@ -359,6 +365,8 @@ def render_plan(plan: dict[str, Any]) -> str:
     只写「现在该做什么、凭什么算过」，不写指令——这段文字会被拼进
     system 提示词，写成祈使句等于让模型把这段当成用户命令。
     """
+    if not isinstance(plan, dict):
+        return ""
     stages = plan.get("stages") or []
     if not stages:
         return ""

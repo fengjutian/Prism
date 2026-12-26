@@ -579,6 +579,7 @@ export function WorkflowsPanel({
       )}
       <Tabs
         className="workspace-tabs"
+        lazy
         activeKey={activeTab}
         onChange={(key) => {
           setActiveTab(key);

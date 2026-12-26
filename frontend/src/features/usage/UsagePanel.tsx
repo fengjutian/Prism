@@ -179,6 +179,7 @@ export function UsagePanel({onError}: {onError: (err: unknown) => void}) {
       {overview ? (
         <Tabs
           className="workspace-tabs usage-tabs"
+          lazy
           items={[
             {
               key: "usage-overview",

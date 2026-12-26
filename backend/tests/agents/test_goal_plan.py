@@ -93,20 +93,17 @@ def test_parse_stages_breaks_a_dependency_cycle():
     assert len(stages) == 2
     for stage in stages:
         assert stage["id"] not in stage["depends_on"]
-    assert goal_plan.ready_stages({"stages": stages}) == ["s1"]
+    # 被砍掉依赖的那个阶段变成就绪的那个。
+    assert goal_plan.ready_stages({"stages": stages}) == ["s2"]
 
 
 def test_parse_stages_caps_the_stage_count():
-    stages = goal_plan.parse_stages(
-        _payload(*[{"title": f"阶段{i}"} for i in range(20)]), max_stages=3
-    )
+    stages = goal_plan.parse_stages(_payload(*[{"title": f"阶段{i}"} for i in range(20)]), max_stages=3)
     assert len(stages) == 3
 
 
 def test_parse_stages_accepts_a_json_string_and_survives_junk():
-    assert goal_plan.parse_stages('{"stages": [{"title": "从字符串来的"}]}')[0]["title"] == (
-        "从字符串来的"
-    )
+    assert goal_plan.parse_stages('{"stages": [{"title": "从字符串来的"}]}')[0]["title"] == ("从字符串来的")
     for junk in (None, 42, [], "不是 json", {"stages": "不是列表"}):
         assert goal_plan.parse_stages(junk) == []
 
@@ -214,9 +211,7 @@ def test_exceeded_ignores_zero_limits():
 
 def test_render_plan_lists_stages_and_criteria():
     plan = goal_plan.new_plan("目标")
-    plan["stages"] = goal_plan.parse_stages(
-        _payload({"title": "甲", "criteria": ["甲做完了"]}, {"title": "乙"})
-    )
+    plan["stages"] = goal_plan.parse_stages(_payload({"title": "甲", "criteria": ["甲做完了"]}, {"title": "乙"}))
     goal_plan.set_stage(plan, "s1", status=goal_plan.PASSED)
     text = goal_plan.render_plan(plan)
     assert "已通过" in text

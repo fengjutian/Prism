@@ -203,6 +203,7 @@ export function ChatArtifacts({
       >
         <Tabs
           className="artifact-drawer-tabs"
+          lazy
           size="small"
           defaultActiveKey="artifacts"
           items={[

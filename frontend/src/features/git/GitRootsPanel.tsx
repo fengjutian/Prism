@@ -150,6 +150,7 @@ export function GitRootsPanel({onError}: {onError: (err: unknown) => void}) {
 
       <Tabs
         className="workspace-tabs"
+        lazy
         items={[
           {
             key: "git-roots",

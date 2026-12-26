@@ -324,6 +324,7 @@ export function GuardrailsPanel({
     <div className="workspace-page">
       <Tabs
         className="workspace-tabs"
+        lazy
         activeKey={activeTab}
         onChange={setActiveTab}
         items={[
