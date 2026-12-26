@@ -15,6 +15,7 @@ import {
   FolderOpen,
   FolderPlus,
   ListTree,
+  Network,
   Pencil,
   Plus,
   RefreshCw,
@@ -71,6 +72,7 @@ export function KnowledgePanel({
   const [chatAgentId, setChatAgentId] = useState("");
   const [bases, setBases] = useState<KnowledgeBase[]>([]);
   const [selectedId, setSelectedId] = useState(initialFocus?.base.id ?? "");
+  const [graphTargetId, setGraphTargetId] = useState("");
   const {
     documents,
     setDocuments,
@@ -123,6 +125,7 @@ export function KnowledgePanel({
     sensitivity: SensitivityLevel;
   } | null>(null);
   const searchSection = useRef<HTMLElement>(null);
+  const graphSection = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [reindexNotice, setReindexNotice] = useState<{
     baseId: string;
@@ -183,6 +186,7 @@ export function KnowledgePanel({
     setFailedOnly(false);
     setFolder(null);
     setDocumentOffset(0);
+    setGraphTargetId("");
     setSelectedId(initialFocus.base.id);
   }, [initialFocus, setDocumentOffset, setFailedOnly, setFolder]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Reset edit drafts when the selected base changes.
@@ -193,6 +197,14 @@ export function KnowledgePanel({
     setTextDocument(null);
     setSyncTarget(null);
   }, [selectedId]);
+  useEffect(() => {
+    if (!graphTargetId || graphTargetId !== selectedId) return;
+    const timer = window.setTimeout(() => {
+      graphSection.current?.scrollIntoView?.({block: "start"});
+      setGraphTargetId("");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [graphTargetId, selectedId]);
   const {importSummary, dismissImportSummary, submitSources} = useKnowledgeImport(
     reloadDocuments,
     reloadBases,
@@ -229,6 +241,15 @@ export function KnowledgePanel({
     setFailedOnly(failed);
     setFolder(null);
     setDocumentOffset(0);
+    setGraphTargetId("");
+    setSelectedId(base.id);
+  }
+
+  function openGraph(base: KnowledgeBase) {
+    setFailedOnly(false);
+    setFolder(null);
+    setDocumentOffset(0);
+    setGraphTargetId(base.id);
     setSelectedId(base.id);
   }
 
@@ -818,6 +839,15 @@ export function KnowledgePanel({
                   >
                     {t(canWrite ? (empty ? "添加资料" : "管理文档") : "查看文档")}
                   </Button>
+                  <Button
+                    type="text"
+                    size="small"
+                    className="knowledge-open-graph"
+                    icon={<Network size={15} aria-hidden="true" />}
+                    onClick={() => openGraph(base)}
+                  >
+                    {t("知识图谱")}
+                  </Button>
                   {canWrite && (
                     <>
                       <Button
@@ -868,7 +898,10 @@ export function KnowledgePanel({
             </span>
           )
         }
-        onClose={() => setSelectedId("")}
+        onClose={() => {
+          setGraphTargetId("");
+          setSelectedId("");
+        }}
       >
         {selected && (
           <div className="knowledge-drawer-content" key={selected.id}>
@@ -1221,7 +1254,9 @@ export function KnowledgePanel({
               sectionRef={searchSection}
               onError={onError}
             />
-            <KnowledgeGraphPanel key={`graph-${selected.id}`} baseId={selected.id} onError={onError} />
+            <div ref={graphSection} className="knowledge-graph-anchor">
+              <KnowledgeGraphPanel key={`graph-${selected.id}`} baseId={selected.id} onError={onError} />
+            </div>
           </div>
         )}
       </Drawer>

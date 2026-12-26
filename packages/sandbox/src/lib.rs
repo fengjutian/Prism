@@ -13,6 +13,7 @@
 //! network policy stay in the host.
 
 mod backend;
+mod control;
 mod error;
 mod output;
 mod spec;
@@ -23,7 +24,8 @@ pub use backend::docker::DockerBackend;
 pub use backend::{
     driver, Availability, BackendSpec, Capabilities, CommandSpec, LaunchPlan, SandboxBackend,
 };
+pub use control::{CancelToken, ExecutionOptions};
 pub use error::SandboxError;
 pub use output::{OutputSink, Stream};
 pub use spec::{InputMount, Limits, NetworkMode, NetworkPolicy, SandboxRequest};
-pub use supervisor::{execute, run, Execution, Status};
+pub use supervisor::{execute, execute_with, run, run_with, Execution, Status};

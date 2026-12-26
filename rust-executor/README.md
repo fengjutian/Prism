@@ -1,15 +1,15 @@
 # Rust Executor — V0.3 沙箱执行器
 
 把一条 `ExecutionRequest` 放进沙箱执行，返回结构化的 `ExecutionResult`。
-它**不是** Sandbox 本身：隔离由沙箱后端提供（Docker / gVisor），Rust 只负责
-拼参数、看超时、收输出、扫产物。
+它**不是** Sandbox 本身：隔离由沙箱后端提供（Docker / gVisor / bwrap /
+Firecracker），Rust 只负责拼参数、看超时、收输出、扫产物。
 
 ## 用法
 
 ```bash
 cargo build --release
 
-# 健康检查：不执行任何东西，只探测 Docker 与默认值
+# 健康检查：不执行任何东西，探测后端可用性与默认值
 ./target/release/agent-executor --check
 
 # 执行：stdin 一个 JSON，stdout 一串 NDJSON
@@ -84,8 +84,12 @@ Docker 本身没有域名级放行能力，所以「白名单」实际由**出�
 
 ### 沙箱后端（`sandbox`）
 
-`backend` 取值 `docker`（默认）或 `gvisor`。**未知后端直接拒绝**，不会悄悄退回 Docker——
-那会让运维以为自己在用更强的隔离。
+`backend` 取值 `docker`（默认）、`gvisor`、`bwrap` 或 `firecracker`。
+**未知后端直接拒绝**，不会悄悄退回 Docker——那会让运维以为自己在用更强的隔离。
+
+`bwrap` 由独立包 [`packages/sandbox`](../packages/sandbox/) 提供：Linux、无 daemon，
+内存/CPU/PID 上限依赖 `systemd-run --scope`；当前不支持输入挂载、网络白名单
+和自带 seccomp。需要这些能力时仍用 docker/gvisor，或等 OCI 驱动接入。
 
 ### 输出（NDJSON）
 

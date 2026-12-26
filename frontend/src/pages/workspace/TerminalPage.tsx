@@ -1,4 +1,4 @@
-import {Alert, Button, CopyButton, Modal, Select, Spin, Tag, Tooltip, UnstyledButton} from "@prism/ui";
+import {Alert, Button, CopyButton, Input, Modal, Select, Spin, Tag, Tooltip, UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useVisibleInterval} from "../../shared/useVisibleInterval";
 import {
@@ -785,7 +785,7 @@ export function TerminalPage() {
           <span className="terminal-prompt terminal-input-prompt" aria-hidden="true">
             {prompt}
           </span>
-          <input
+          <Input
             ref={inputRef}
             className="terminal-command"
             value={command}

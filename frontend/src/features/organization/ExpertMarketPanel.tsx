@@ -1,5 +1,5 @@
-import {useCallback, useEffect, useRef, useState} from "react";
-import {Alert, Button, Empty, Popconfirm, Inline, Table, Tag, Text} from "@prism/ui";
+import {useCallback, useEffect, useState} from "react";
+import {Alert, Button, Empty, FilePicker, Popconfirm, Inline, Table, Tag, Text} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {PackagePlus, Upload} from "lucide-react";
 import {api, publishExpertPackage} from "../../api";
@@ -27,7 +27,6 @@ export function ExpertMarketPanel({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -55,7 +54,6 @@ export function ExpertMarketPanel({
       onError(error);
     } finally {
       setBusy("");
-      if (fileInput.current) fileInput.current.value = "";
     }
   }
 
@@ -183,23 +181,19 @@ export function ExpertMarketPanel({
       </Text>
       {canPublish && (
         <Inline style={{marginBottom: 12}}>
-          <input
-            ref={fileInput}
-            type="file"
+          <FilePicker
             accept="application/json,.json"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0];
+            disabled={busy === "publish"}
+            onFiles={(files) => {
+              const file = files[0];
               if (file) void publish(file);
             }}
+            trigger={(open) => (
+              <Button icon={<Upload size={15} />} loading={busy === "publish"} onClick={open}>
+                {t("发布专家包")}
+              </Button>
+            )}
           />
-          <Button
-            icon={<Upload size={15} />}
-            loading={busy === "publish"}
-            onClick={() => fileInput.current?.click()}
-          >
-            {t("发布专家包")}
-          </Button>
         </Inline>
       )}
       {notice && <Alert type="success" showIcon style={{marginBottom: 12}} message={notice} />}

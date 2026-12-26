@@ -15,6 +15,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.result import affected_rows
 from app.db.session import SessionLocal
@@ -118,6 +119,7 @@ async def process_graph_job(
             aliases = graph_aliases.resolve_map(db, base_id)
             extract = extractor or graph_extract.extract_chunk
             failed_documents = 0
+            last_failure = ""
             for document in documents:
                 chunks = list(
                     db.scalars(
@@ -152,6 +154,11 @@ async def process_graph_job(
                                 text=chunk.text,
                             )
                         except Exception as exc:  # noqa: BLE001 - 单片段失败不拖垮整份文档
+                            if isinstance(exc, AppError) and exc.code == ErrorCode.MODEL_NOT_CONFIGURED:
+                                state.status = graph.DOC_FAILED
+                                state.error = str(exc)[:MAX_ERROR_LENGTH]
+                                db.commit()
+                                raise
                             logger.warning(
                                 "knowledge graph extraction failed",
                                 extra={
@@ -228,6 +235,7 @@ async def process_graph_job(
                     state.status = graph.DOC_FAILED
                     state.error = (errors[-1] if errors else "图谱抽取失败")[:MAX_ERROR_LENGTH]
                     failed_documents += 1
+                    last_failure = state.error
                 else:
                     state.status = graph.DOC_READY
                     state.error = (
@@ -240,11 +248,17 @@ async def process_graph_job(
 
             job = db.get(KnowledgeGraphJob, job_id)
             assert job is not None
-            job.status = graph.JOB_SUCCEEDED
+            all_failed = bool(documents) and failed_documents == len(documents)
+            job.status = graph.JOB_FAILED if all_failed else graph.JOB_SUCCEEDED
             job.finished_at = now_utc()
             if failed_documents:
                 job.error = f"{failed_documents} of {len(documents)} documents failed"
+                if all_failed and last_failure:
+                    job.error = f"{job.error}: {last_failure}"
+                job.error = job.error[:MAX_ERROR_LENGTH]
             db.commit()
+            if all_failed:
+                return {"status": "failed", "error": job.error}
             return {"status": "succeeded"}
     except Exception as exc:  # noqa: BLE001 - worker 结束后把失败写回任务
         logger.warning("knowledge graph job failed", exc_info=True)

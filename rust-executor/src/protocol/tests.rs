@@ -406,6 +406,17 @@ fn rejects_unknown_sandbox_backend() {
 }
 
 #[test]
+fn accepts_bwrap_backend() {
+    let dir = workspace();
+    let mut req = request(&dir);
+    req.sandbox = SandboxSpec {
+        backend: "bwrap".to_string(),
+    };
+    let job = req.into_job().unwrap();
+    assert_eq!(job.sandbox.backend, "bwrap");
+}
+
+#[test]
 fn accepts_firecracker_backend() {
     let dir = workspace();
     let mut req = request(&dir);

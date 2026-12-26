@@ -1,7 +1,7 @@
-import {useId, useState} from "react";
+import {useState} from "react";
 import {Eraser, Plus} from "lucide-react";
 import {Checkbox} from "@prism/ui";
-import {Button, Input, Select, BasicTable} from "@prism/ui";
+import {AutoComplete, Button, Input, Select, BasicTable} from "@prism/ui";
 import type {CapabilityBlock, ModelCapabilities, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import "./model-capabilities.css";
@@ -197,7 +197,6 @@ export function ModelCapabilitiesEditor({
   effortHints: Record<string, string[]>;
 }) {
   const {t} = usePreferences();
-  const id = useId();
   const [newModel, setNewModel] = useState("");
 
   const rows = [...new Set([...models, ...Object.keys(draft.models)])];
@@ -329,21 +328,16 @@ export function ModelCapabilitiesEditor({
             onChange={(value) => patchDefault({mode: isCapabilityMode(value) ? value : "auto"})}
           />
         </label>
-        <label className="model-capabilities-field">
+        <div className="model-capabilities-field">
           {t("推理档位")}
-          <Input
-            list={`${id}-default-effort`}
+          <AutoComplete
+            options={(effortHints[defaultCaps.adapter ?? ""] ?? []).map((effort) => ({value: effort}))}
             value={defaultCaps.effort ?? ""}
             maxLength={64}
             aria-label={t("推理档位")}
-            onChange={(event) => patchDefault({effort: event.target.value})}
+            onChange={(value) => patchDefault({effort: value})}
           />
-          <datalist id={`${id}-default-effort`}>
-            {(effortHints[defaultCaps.adapter ?? ""] ?? []).map((effort) => (
-              <option key={effort} value={effort} />
-            ))}
-          </datalist>
-        </label>
+        </div>
       </div>
       {(defaultCaps.embedding || defaultCaps.rerank) && (
         <p className="model-capabilities-warning" role="status">
@@ -389,10 +383,9 @@ export function ModelCapabilitiesEditor({
               </tr>
             </thead>
             <tbody>
-              {rows.map((model, index) => {
+              {rows.map((model) => {
                 const active = draft.models[model] != null;
                 const value = draft.models[model] ?? normalizeCapabilities(draft.default ?? {});
-                const hintId = `${id}-model-effort-${index}`;
                 return (
                   <tr
                     key={model}
@@ -464,19 +457,14 @@ export function ModelCapabilitiesEditor({
                       />
                     </td>
                     <td>
-                      <Input
-                        list={hintId}
+                      <AutoComplete
+                        options={(effortHints[value.adapter ?? ""] ?? []).map((effort) => ({value: effort}))}
                         value={value.effort ?? ""}
                         maxLength={64}
                         disabled={!active}
                         aria-label={`${model} ${t("推理档位")}`}
-                        onChange={(event) => patchModel(model, {effort: event.target.value})}
+                        onChange={(next) => patchModel(model, {effort: next})}
                       />
-                      <datalist id={hintId}>
-                        {(effortHints[value.adapter ?? ""] ?? []).map((effort) => (
-                          <option key={effort} value={effort} />
-                        ))}
-                      </datalist>
                     </td>
                   </tr>
                 );

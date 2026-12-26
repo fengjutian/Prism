@@ -2,7 +2,7 @@ import {useState} from "react";
 import {FolderOpen, RefreshCw} from "lucide-react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {Modal} from "@prism/ui";
+import {Checkbox, Modal} from "@prism/ui";
 import {Button} from "@prism/ui";
 import type {KnowledgeFolderSyncEntry} from "../../../types";
 import {planFolderSync, sha256} from "./folderSync";
@@ -183,15 +183,14 @@ export function KnowledgeFolderSync({
                     <li key={item.id}>{item.sync_relative_path}</li>
                   ))}
                 </ul>
-                <label className="knowledge-sync-remove">
-                  <input
-                    type="checkbox"
-                    checked={removeMissing}
-                    disabled={busy}
-                    onChange={(event) => setRemoveMissing(event.target.checked)}
-                  />
+                <Checkbox
+                  className="knowledge-sync-remove"
+                  checked={removeMissing}
+                  disabled={busy}
+                  onChange={(event) => setRemoveMissing(event.target.checked)}
+                >
                   {t("同时从知识库移除以上文档")}
-                </label>
+                </Checkbox>
               </>
             )}
             <Button

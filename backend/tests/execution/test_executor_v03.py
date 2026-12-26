@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.execution.executor_client import ExecutorClient, network_policy
+from app.services.tooling.isolated_plugin import offline_executor_available
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
@@ -269,6 +270,42 @@ def test_firecracker_backend_is_passed_through(monkeypatch):
         )
     )
     assert seen["sandbox"] == {"backend": "firecracker"}
+
+
+def test_bwrap_is_passed_through_and_can_run_offline(monkeypatch):
+    seen: dict = {}
+
+    async def fake_invoke(self, payload, timeout_seconds, *, on_log=None):
+        seen.update(payload)
+        return {
+            "schema_version": "2",
+            "status": "succeeded",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": "",
+            "stdout_truncated": False,
+            "stderr_truncated": False,
+            "duration_ms": 1,
+            "artifacts": [],
+        }
+
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    monkeypatch.setattr(settings, "executor_sandbox_backend", "bwrap")
+    monkeypatch.setattr(settings, "executor_network_mode", "none")
+    monkeypatch.setattr(ExecutorClient, "_invoke", fake_invoke)
+
+    asyncio.run(
+        ExecutorClient().run(
+            tool_name="run_shell",
+            runtime="shell",
+            command="echo hi",
+            image="python:3.12-slim",
+            timeout_seconds=5,
+            require_offline=True,
+        )
+    )
+    assert seen["sandbox"] == {"backend": "bwrap"}
+    assert offline_executor_available()
 
 
 # ---------------------------------------------------------------------------

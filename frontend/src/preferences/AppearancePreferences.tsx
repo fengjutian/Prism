@@ -1,6 +1,5 @@
-import {useId} from "react";
 import {Check} from "lucide-react";
-import {Tabs} from "@prism/ui";
+import {RadioGroup, RadioGroupItem, Tabs} from "@prism/ui";
 import {usePreferences} from "./Preferences";
 
 function PreferenceCards<Value extends string>({
@@ -14,23 +13,23 @@ function PreferenceCards<Value extends string>({
   options: readonly {value: Value; label: string; lang?: string}[];
   onChange: (value: Value) => void;
 }) {
-  const name = useId();
   return (
-    <div className="appearance-options" role="radiogroup" aria-label={label}>
+    <RadioGroup
+      className="appearance-options"
+      aria-label={label}
+      value={value}
+      onValueChange={(next) => {
+        if (next) onChange(next as Value);
+      }}
+    >
       {options.map((option) => (
         <label className="appearance-option" key={option.value}>
-          <input
-            type="radio"
-            name={name}
-            value={option.value}
-            checked={value === option.value}
-            onChange={() => onChange(option.value)}
-          />
+          <RadioGroupItem value={option.value} />
           <span lang={option.lang}>{option.label}</span>
           <Check size={17} aria-hidden="true" />
         </label>
       ))}
-    </div>
+    </RadioGroup>
   );
 }
 

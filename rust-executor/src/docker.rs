@@ -425,6 +425,7 @@ fn isolation_args_for(job: &Job, name: &str, podman: bool) -> Vec<String> {
     args
 }
 
+#[derive(Debug)]
 pub(crate) enum Outcome {
     Succeeded(Option<i32>),
     Failed(Option<i32>),
@@ -467,9 +468,12 @@ pub async fn run_with_backend(
     let stdout_path = log_dir.join("stdout.log");
     let stderr_path = log_dir.join("stderr.log");
 
-    let outcome = match backend.container() {
-        Some(container) => execute(job, name, &stdout_path, &stderr_path, container, sink).await,
-        None => crate::firecracker::execute(job, name, &stdout_path, &stderr_path, sink).await,
+    let outcome = if let Some(container) = backend.container() {
+        execute(job, name, &stdout_path, &stderr_path, container, sink).await
+    } else if let Some(light) = backend.light() {
+        crate::light::execute(job, name, &stdout_path, &stderr_path, light, sink)
+    } else {
+        crate::firecracker::execute(job, name, &stdout_path, &stderr_path, sink).await
     };
 
     let (stdout, stdout_truncated, stdout_binary) = read_capped(&stdout_path, job.max_output_bytes);
@@ -613,14 +617,14 @@ async fn execute(
     outcome
 }
 
-fn env_u64(name: &str, default: u64) -> u64 {
+pub(crate) fn env_u64(name: &str, default: u64) -> u64 {
     std::env::var(name)
         .ok()
         .and_then(|value| value.trim().parse().ok())
         .unwrap_or(default)
 }
 
-fn workspace_usage(root: &Path) -> (u64, u64) {
+pub(crate) fn workspace_usage(root: &Path) -> (u64, u64) {
     let mut bytes = 0u64;
     let mut files = 0u64;
     let mut pending = vec![(root.to_path_buf(), 0usize)];
@@ -764,7 +768,7 @@ where
 ///
 /// 所以这里把没解码完的尾部字节留着，等下一个 chunk 再接；只有真的出现非法
 /// 字节才判定为二进制。
-struct StreamDecoder {
+pub(crate) struct StreamDecoder {
     /// 上一 chunk 末尾没解码完的字节（不完整的多字节字符）。
     carry: Vec<u8>,
     /// 已经解出来、但还没凑够一行的文本。
@@ -786,7 +790,7 @@ impl StreamDecoder {
         Self::with_limit(usize::MAX)
     }
 
-    fn with_limit(max_line_bytes: usize) -> Self {
+    pub(crate) fn with_limit(max_line_bytes: usize) -> Self {
         Self {
             carry: Vec::new(),
             pending: String::new(),
@@ -797,7 +801,7 @@ impl StreamDecoder {
     }
 
     /// 喂一段原始字节，返回可以送进日志的完整行（不含换行）。
-    fn push(&mut self, chunk: &[u8]) -> Vec<String> {
+    pub(crate) fn push(&mut self, chunk: &[u8]) -> Vec<String> {
         let mut lines = Vec::new();
         if self.binary || self.truncated {
             // 已经是二进制或已超日志上限：后续内容一律丢弃，绝不把字节带进日志。
@@ -837,7 +841,7 @@ impl StreamDecoder {
     }
 
     /// 流结束：冲掉剩下的内容（可能还有半行、半个字符）。
-    fn finish(&mut self) -> Vec<String> {
+    pub(crate) fn finish(&mut self) -> Vec<String> {
         let mut lines = Vec::new();
         if self.binary || self.truncated {
             return lines;

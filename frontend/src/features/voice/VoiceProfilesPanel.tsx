@@ -1,9 +1,11 @@
 import {useCallback, useEffect, useState} from "react";
-import {App, Button, Card, FormItem, Input, Popconfirm, Switch, Tag, Text} from "@prism/ui";
+import {Mic, Plus, Volume2} from "lucide-react";
+import {App, Button, Card, Empty, FormItem, Input, Popconfirm, Switch, Tag, Text} from "@prism/ui";
 import {api} from "../../api";
 import type {VoiceProfile} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {useUi} from "../../stores/ui";
+import "./voice.css";
 
 export function VoiceProfilesPanel() {
   const {t} = usePreferences();
@@ -12,6 +14,7 @@ export function VoiceProfilesPanel() {
   const [items, setItems] = useState<VoiceProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState("");
   const [name, setName] = useState("");
   const [providerVoice, setProviderVoice] = useState("alloy");
   const [language, setLanguage] = useState("zh");
@@ -52,102 +55,148 @@ export function VoiceProfilesPanel() {
   }
 
   async function makeDefault(item: VoiceProfile) {
+    setBusy(`default:${item.id}`);
     try {
       await api.updateVoiceProfile(item.id, {is_default: true});
       await reload();
     } catch (error) {
       handleError(error);
+    } finally {
+      setBusy("");
     }
   }
 
   async function remove(item: VoiceProfile) {
+    setBusy(`delete:${item.id}`);
     try {
       await api.deleteVoiceProfile(item.id);
       message.success(t("音色已删除。"));
       await reload();
     } catch (error) {
       handleError(error);
+    } finally {
+      setBusy("");
     }
   }
 
   return (
-    <Card size="small" title={t("语音音色")} loading={loading}>
-      <Text type="secondary" style={{display: "block", marginBottom: 12}}>
-        {t("音色是 provider 的 voice 名称；设为默认后，TTS 未显式指定音色时使用它。")}
-      </Text>
-      <div style={{display: "grid", gridTemplateColumns: "1fr 1fr 120px", gap: 12}}>
-        <FormItem label={t("名称")}>
-          <Input
-            value={name}
-            placeholder={t("例如：温暖女声")}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </FormItem>
-        <FormItem label={t("provider voice")}>
-          <Input
-            value={providerVoice}
-            placeholder="alloy"
-            onChange={(event) => setProviderVoice(event.target.value)}
-          />
-        </FormItem>
-        <FormItem label={t("语言")}>
-          <Input value={language} placeholder="zh" onChange={(event) => setLanguage(event.target.value)} />
-        </FormItem>
+    <>
+      <div className="settings-section-head">
+        <span className="settings-section-icon" aria-hidden="true">
+          <Mic size={18} />
+        </span>
+        <div>
+          <h2>{t("语音音色")}</h2>
+          <p>{t("音色是 provider 的 voice 名称；设为默认后，TTS 未显式指定音色时使用它。")}</p>
+        </div>
       </div>
-      <div style={{display: "flex", alignItems: "center", gap: 12, marginBottom: 12}}>
-        <Switch
-          checked={isDefault}
-          checkedChildren={t("默认")}
-          unCheckedChildren={t("普通")}
-          onChange={setIsDefault}
-        />
-        <Button
-          type="primary"
-          loading={saving}
-          disabled={!name.trim() || !providerVoice.trim()}
-          onClick={() => void create()}
-        >
-          {t("添加音色")}
-        </Button>
-      </div>
-      {items.length === 0 ? (
-        <Text type="secondary">{t("还没有自定义音色，将使用 VOICE_TTS_VOICE。")}</Text>
-      ) : (
-        items.map((item) => (
-          <div
-            key={item.id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              padding: "8px 0",
-              borderTop: "1px solid var(--ui-border, #eee)",
-            }}
-          >
-            <div style={{flex: 1}}>
-              <Text strong>{item.name}</Text> <Text code>{item.provider_voice}</Text>
-              {item.language && <Text type="secondary"> · {item.language}</Text>}
-            </div>
-            {item.is_default ? (
-              <Tag color="green">{t("默认")}</Tag>
-            ) : (
-              <Button size="small" onClick={() => void makeDefault(item)}>
-                {t("设为默认")}
-              </Button>
-            )}
-            <Popconfirm
-              title={t("删除这个音色？")}
-              okText={t("删除")}
-              cancelText={t("取消")}
-              onConfirm={() => void remove(item)}
-            >
-              <Button size="small" danger>
-                {t("删除")}
-              </Button>
-            </Popconfirm>
+
+      <div className="voice-panel">
+        <Card size="small" title={t("新建音色")}>
+          <div className="voice-form-grid">
+            <FormItem label={t("名称")} required>
+              <Input
+                value={name}
+                placeholder={t("例如：温暖女声")}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </FormItem>
+            <FormItem label={t("provider voice")} required>
+              <Input
+                value={providerVoice}
+                placeholder="alloy"
+                onChange={(event) => setProviderVoice(event.target.value)}
+              />
+            </FormItem>
+            <FormItem label={t("语言")}>
+              <Input
+                value={language}
+                placeholder="zh"
+                onChange={(event) => setLanguage(event.target.value)}
+              />
+            </FormItem>
           </div>
-        ))
-      )}
-    </Card>
+          <div className="voice-form-actions">
+            <div className="voice-default-toggle">
+              <Switch checked={isDefault} onChange={setIsDefault} />
+              <div className="voice-default-copy">
+                <Text strong>{t("设为默认音色")}</Text>
+                <small>{t("新建后，TTS 未指定音色时将使用它。")}</small>
+              </div>
+            </div>
+            <Button
+              type="primary"
+              icon={<Plus size={16} />}
+              loading={saving}
+              disabled={!name.trim() || !providerVoice.trim()}
+              onClick={() => void create()}
+            >
+              {t("添加音色")}
+            </Button>
+          </div>
+        </Card>
+
+        <Card
+          size="small"
+          title={t("我的音色")}
+          extra={items.length > 0 ? <Tag>{items.length}</Tag> : undefined}
+          loading={loading}
+        >
+          {items.length === 0 ? (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={t("还没有自定义音色，将使用服务端默认音色。")}
+            />
+          ) : (
+            <ul className="voice-list">
+              {items.map((item) => (
+                <li key={item.id} className="voice-item">
+                  <span className="voice-item-icon" aria-hidden="true">
+                    <Volume2 size={17} />
+                  </span>
+                  <div className="voice-item-main">
+                    <div className="voice-item-title">
+                      <Text strong>{item.name}</Text>
+                      {item.is_default && <Tag color="green">{t("默认")}</Tag>}
+                    </div>
+                    <div className="voice-item-meta">
+                      <span>
+                        {t("provider voice")}: <code>{item.provider_voice}</code>
+                      </span>
+                      {item.language && (
+                        <span>
+                          {t("语言")}: {item.language}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="voice-item-actions">
+                    {!item.is_default && (
+                      <Button
+                        size="small"
+                        loading={busy === `default:${item.id}`}
+                        onClick={() => void makeDefault(item)}
+                      >
+                        {t("设为默认")}
+                      </Button>
+                    )}
+                    <Popconfirm
+                      title={t("删除这个音色？")}
+                      okText={t("删除")}
+                      cancelText={t("取消")}
+                      onConfirm={() => void remove(item)}
+                    >
+                      <Button size="small" danger loading={busy === `delete:${item.id}`}>
+                        {t("删除")}
+                      </Button>
+                    </Popconfirm>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </>
   );
 }

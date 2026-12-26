@@ -8,6 +8,7 @@ from uuid import uuid4
 from sqlalchemy import func, select
 
 from app.core.config import settings
+from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_var
 from app.core.security import Principal
 from app.db.session import SessionLocal
@@ -188,6 +189,80 @@ def test_graph_api_build_status_and_search(client, monkeypatch):
     view = client.get(f"/api/v1/knowledge-bases/{base['id']}/graph")
     assert view.status_code == 200, view.text
     assert {node["name"] for node in view.json()["nodes"]} >= {"预算管理", "财务复核"}
+
+
+def test_graph_build_fails_when_every_document_fails(client):
+    base = _create_base(client)
+    _add_doc(client, base["id"])
+
+    async def failing_extract(db, *, model, filename, ordinal, text):
+        raise ValueError("知识图谱抽取返回了无效 JSON")
+
+    with SessionLocal() as db:
+        job = graph.enqueue_graph_job(db, base["id"])
+        db.commit()
+        job_id = job.id
+        base_row = db.get(KnowledgeBase, base["id"])
+        assert base_row is not None
+        tenant_id = base_row.tenant_id
+
+    result = asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=failing_extract))
+    assert result["status"] == "failed"
+    assert "1 of 1 documents failed" in result["error"]
+    assert "无效 JSON" in result["error"]
+
+    with SessionLocal() as db:
+        job_row = db.get(KnowledgeGraphJob, job_id)
+        assert job_row is not None
+        assert job_row.status == graph.JOB_FAILED
+        state = db.scalars(
+            select(KnowledgeGraphDocument).where(KnowledgeGraphDocument.knowledge_base_id == base["id"])
+        ).one()
+        assert state.status == graph.DOC_FAILED
+        stats = graph.graph_stats(db, base["id"])
+        assert stats["built"] is False
+        assert stats["documents_failed"] == 1
+
+
+def test_graph_build_stops_when_model_is_not_configured(client):
+    base = _create_base(client)
+    _add_doc(client, base["id"], content="预算管理需要财务复核。" * 200)
+    calls = 0
+
+    async def unconfigured_extract(db, *, model, filename, ordinal, text):
+        nonlocal calls
+        calls += 1
+        raise AppError(
+            ErrorCode.MODEL_NOT_CONFIGURED,
+            "模型未配置：请设置 MODEL_API_KEY，或配置本地 Ollama 模型",
+            status_code=424,
+        )
+
+    with SessionLocal() as db:
+        job = graph.enqueue_graph_job(db, base["id"])
+        db.commit()
+        job_id = job.id
+        base_row = db.get(KnowledgeBase, base["id"])
+        assert base_row is not None
+        tenant_id = base_row.tenant_id
+        total_chunks = job.total_chunks
+    assert total_chunks > 1
+
+    result = asyncio.run(
+        graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=unconfigured_extract)
+    )
+    assert result["status"] == "failed"
+    assert "模型未配置" in result["error"]
+    assert calls == 1
+
+    with SessionLocal() as db:
+        job_row = db.get(KnowledgeGraphJob, job_id)
+        assert job_row is not None
+        assert job_row.status == graph.JOB_FAILED
+        assert job_row.processed_documents == 0
+        stats = graph.graph_stats(db, base["id"])
+        assert stats["built"] is False
+        assert stats["documents_failed"] == 1
 
 
 def test_graph_parser_keeps_only_valid_entities_and_relations():

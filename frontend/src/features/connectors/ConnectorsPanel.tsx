@@ -1,5 +1,18 @@
 import {useCallback, useEffect, useState} from "react";
-import {confirmDialog, Alert, App, Button, Card, Empty, Input, Modal, Select, Tag, Text} from "@prism/ui";
+import {
+  confirmDialog,
+  Alert,
+  App,
+  Button,
+  Card,
+  Checkbox,
+  Empty,
+  Input,
+  Modal,
+  Select,
+  Tag,
+  Text,
+} from "@prism/ui";
 import {Plug} from "lucide-react";
 import {api} from "../../api";
 import type {Connector, ConnectorInstance} from "../../types";
@@ -338,14 +351,13 @@ export function ConnectorsPanel({onError}: {onError?: (error: unknown) => void} 
               showIcon
               message={t("所有 Agent 都将以这个账号操作第三方系统")}
               description={
-                <label className="connector-confirm">
-                  <input
-                    type="checkbox"
-                    checked={confirmed}
-                    onChange={(event) => setConfirmed(event.target.checked)}
-                  />
+                <Checkbox
+                  className="connector-confirm"
+                  checked={confirmed}
+                  onChange={(event) => setConfirmed(event.target.checked)}
+                >
                   {t("我确认这是公司账号，并接受全租户共享")}
-                </label>
+                </Checkbox>
               }
             />
           )}

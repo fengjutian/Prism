@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Tooltip, Button, Drawer, Grid, Menu, Spin} from "@prism/ui";
+import {Tooltip, Button, Drawer, Grid, Menu, Spin, UnstyledButton} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {MenuItem} from "@prism/ui";
 import {
@@ -323,7 +323,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         key={agent.id}
         className={`agent-more-card ${agent.is_eval ? "is-eval" : ""} ${selected ? "active" : ""}`}
       >
-        <button
+        <UnstyledButton
           type="button"
           className="agent-more-item"
           aria-pressed={selected}
@@ -344,7 +344,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
               <span className="agent-running-dot" aria-hidden="true" />
             </Tooltip>
           )}
-        </button>
+        </UnstyledButton>
         <Button
           type="text"
           size="small"

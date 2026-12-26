@@ -1,6 +1,6 @@
 import {Tooltip, FilePicker} from "@prism/ui";
 import {clarify} from "../conversationHelpers";
-import {Button, UnstyledButton} from "@prism/ui";
+import {Button, Checkbox, UnstyledButton} from "@prism/ui";
 import {useEffect, useId, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
 import type {KeyboardEvent, ReactNode} from "react";
@@ -494,18 +494,17 @@ export function ChatComposer({
                           const checked = selectedBases.includes(base.id);
                           return (
                             <li key={base.id}>
-                              <label className={checked ? "composer-kb-item is-checked" : "composer-kb-item"}>
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  disabled={
-                                    disabled || (!checked && selectedBases.length >= MAX_KNOWLEDGE_BASES)
-                                  }
-                                  onChange={(event) => toggleBase(base.id, event.target.checked)}
-                                />
-                                <span>{base.name}</span>
+                              <Checkbox
+                                className={checked ? "composer-kb-item is-checked" : "composer-kb-item"}
+                                checked={checked}
+                                disabled={
+                                  disabled || (!checked && selectedBases.length >= MAX_KNOWLEDGE_BASES)
+                                }
+                                onChange={(event) => toggleBase(base.id, event.target.checked)}
+                              >
+                                <span className="composer-kb-name">{base.name}</span>
                                 <small>{t("{0} 个片段", base.chunk_count)}</small>
-                              </label>
+                              </Checkbox>
                             </li>
                           );
                         })}

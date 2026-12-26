@@ -147,6 +147,89 @@ it("shows when a queued reindex will use existing text instead of the original",
   }
 });
 
+it("opens the drawer at the knowledge graph panel from a card", async () => {
+  vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const created_at = "2026-01-01T00:00:00Z";
+  const base: KnowledgeBase = {
+    id: "kb",
+    name: "wiki",
+    description: "",
+    embedding_model: "local-hash-v1",
+    chunk_count: 1,
+    created_at,
+  };
+  const doc: KnowledgeDocument = {
+    id: "doc",
+    knowledge_base_id: base.id,
+    name: "a.txt",
+    chunk_count: 1,
+    created_at,
+    index_status: "ready",
+  };
+  vi.spyOn(api, "knowledgeBases").mockResolvedValue({items: [base], total: 1, limit: 50, offset: 0});
+  vi.spyOn(api, "knowledgeDocuments").mockResolvedValue({items: [doc], total: 1, limit: 50, offset: 0});
+  vi.spyOn(api, "knowledgeFolders").mockResolvedValue([]);
+  vi.spyOn(api, "knowledgeGraphStatus").mockResolvedValue({
+    job: null,
+    stats: {
+      built: false,
+      documents_total: 1,
+      documents_ready: 1,
+      documents_pending: 0,
+      documents_failed: 0,
+      entities: 0,
+      relations: 0,
+    },
+  });
+  vi.spyOn(api, "knowledgeGraphCommunities").mockResolvedValue([]);
+  vi.spyOn(api, "knowledgeGraphAliases").mockResolvedValue([]);
+  const scrollIntoView = vi.fn();
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = scrollIntoView;
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <PreferencesProvider>
+            <KnowledgePanel
+              me={{permissions: ["write:agents"]} as Me}
+              initialFocus={null}
+              onError={vi.fn()}
+            />
+          </PreferencesProvider>
+        </MemoryRouter>,
+      ),
+    );
+    const button = document.querySelector<HTMLButtonElement>("button.knowledge-open-graph");
+    expect(button).not.toBeNull();
+    await act(async () => {
+      button?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(document.querySelector(".knowledge-drawer-content")).not.toBeNull();
+    expect(document.querySelector('section[aria-label="知识图谱"]')).not.toBeNull();
+    expect(scrollIntoView).toHaveBeenCalledWith({block: "start"});
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    Element.prototype.scrollIntoView = originalScrollIntoView;
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("previews imports and retries only the files that did not submit", async () => {
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
   vi.stubGlobal(

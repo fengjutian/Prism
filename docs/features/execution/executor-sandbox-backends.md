@@ -2,7 +2,9 @@
 
 > 对标对象：Octop「沙箱运行时可替换（gVisor / Firecracker）」（V0.3 Execution 补齐项）
 > 状态：**已实现**（Docker 与 gVisor 两个容器后端；microVM 后端 Firecracker
-> 走另一条执行模型，见 [executor-firecracker.md](executor-firecracker.md)）
+> 走另一条执行模型，见 [executor-firecracker.md](executor-firecracker.md)；
+> Linux 轻量后端 bwrap 由独立沙箱包提供，见
+> [sandbox-package.md](sandbox-package.md)）
 > 目标版本：V0.3
 
 ## 1. 问题
@@ -100,7 +102,7 @@ fn build_args(&self, job: &Job, name: &str) -> Vec<String> {
 
 **未知后端绝不悄悄退回 Docker。** 那会让运维以为自己在用 gVisor，
 实际跑的是普通容器——这是**比报错严重得多**的失败模式。
-错误信息会直接写出「只支持 docker / gvisor」。
+错误信息会直接写出「只支持 docker / gvisor / bwrap / firecracker」。
 
 ### 3.4 preflight：只给「错误发生在 docker 之外」的后端用
 
@@ -148,13 +150,16 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
   "default_user": "0:0",
   "sandbox_backends": [
     {"backend": "docker", "available": true},
-    {"backend": "gvisor", "available": false}
+    {"backend": "gvisor", "available": false},
+    {"backend": "bwrap", "available": false},
+    {"backend": "firecracker", "available": false}
   ]
 }
 ```
 
 `gvisor` 的 `available` 走的是 `preflight` 判定——
-运维不用自己去猜「runsc 到底装没装」。
+运维不用自己去猜「runsc 到底装没装」。`bwrap` 的可用性由独立沙箱包探测
+（`bwrap`、`systemd-run` 与资源限制能力），不需要 Docker daemon。
 
 ## 4. 边界（不做什么）
 
@@ -162,6 +167,9 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
   进程模型（microVM），没有 `docker run` 参数可拼。后续已单独实现
   [executor-firecracker.md](executor-firecracker.md)：`Backend` 枚举分派，
   微虚拟机走自己的 vsock 驱动，容器 trait 保持窄。
+- **这个 trait 也不覆盖 bwrap**。bwrap 不是 Docker 参数，而是独立沙箱包
+  （`prism-sandbox`）里的另一个后端；执行器通过 `Backend::Light` 分支接入，
+  超时、日志、产物与工作区配额语义保持不变。
 - **不做后端自动降级**。gVisor 不可用就报错，**不退回 Docker**。
   静默降级会让隔离强度低于运维预期。
 - **不做按工具/按租户选后端**。后端是**服务级**配置。

@@ -384,10 +384,11 @@ def graph_stats(
     if allowed_ids is not None:
         relation_statement = relation_statement.where(KnowledgeGraphRelation.document_id.in_(allowed_ids))
     relation_count = db.scalar(select(func.count()).select_from(relation_statement.subquery())) or 0
+    documents_ready = states.count(DOC_READY)
     return {
-        "built": bool(states),
+        "built": documents_ready > 0,
         "documents_total": int(document_total),
-        "documents_ready": states.count(DOC_READY),
+        "documents_ready": documents_ready,
         "documents_partial": 0,
         "documents_pending": states.count(DOC_PENDING) + states.count(DOC_PROCESSING),
         "documents_failed": states.count(DOC_FAILED),

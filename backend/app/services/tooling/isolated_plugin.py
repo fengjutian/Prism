@@ -27,7 +27,7 @@ _BOOTSTRAP = (
 def offline_executor_available() -> bool:
     return (
         settings.executor_enabled
-        and settings.executor_sandbox_backend in {"docker", "gvisor"}
+        and settings.executor_sandbox_backend in {"docker", "gvisor", "bwrap"}
         and (settings.executor_network_mode or "none").strip().lower() == "none"
     )
 

@@ -5,6 +5,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::backend::{Availability, BackendSpec, LaunchPlan, SandboxBackend};
+use crate::control::{CancelToken, ExecutionOptions};
 use crate::error::SandboxError;
 use crate::output::{OutputSink, Stream};
 use crate::spec::{Limits, SandboxRequest};
@@ -15,6 +16,8 @@ pub enum Status {
     Succeeded,
     Failed,
     TimedOut,
+    /// The host asked the supervisor to stop (see [`CancelToken`]).
+    Aborted,
 }
 
 /// Result returned to the host.
@@ -40,13 +43,29 @@ pub fn execute(
     request: &SandboxRequest,
     sink: Option<Arc<dyn OutputSink>>,
 ) -> Result<Execution, SandboxError> {
+    execute_with(
+        backend,
+        request,
+        ExecutionOptions::new().with_sink_opt(sink),
+    )
+}
+
+/// Execute a request with optional streaming and cancellation hooks.
+///
+/// The backend is probed before the launch plan is built. Requests that need
+/// capabilities the backend does not support are rejected by `plan`.
+pub fn execute_with(
+    backend: &dyn SandboxBackend,
+    request: &SandboxRequest,
+    options: ExecutionOptions,
+) -> Result<Execution, SandboxError> {
     request.validate()?;
     match backend.probe() {
         Availability::Ready => {}
         Availability::Missing(reason) => return Err(SandboxError::Unavailable(reason)),
     }
     let plan = backend.plan(request)?;
-    run_plan(plan, &request.limits, sink)
+    run_plan(plan, &request.limits, options.sink, options.cancel)
 }
 
 /// Select the driver described by `spec` and execute the request.
@@ -55,8 +74,17 @@ pub fn run(
     request: &SandboxRequest,
     sink: Option<Arc<dyn OutputSink>>,
 ) -> Result<Execution, SandboxError> {
+    run_with(spec, request, ExecutionOptions::new().with_sink_opt(sink))
+}
+
+/// Select the driver and execute with optional hooks.
+pub fn run_with(
+    spec: &BackendSpec,
+    request: &SandboxRequest,
+    options: ExecutionOptions,
+) -> Result<Execution, SandboxError> {
     let backend = crate::backend::driver(spec);
-    execute(backend.as_ref(), request, sink)
+    execute_with(backend.as_ref(), request, options)
 }
 
 #[derive(Default)]
@@ -103,6 +131,7 @@ pub(crate) fn run_plan(
     plan: LaunchPlan,
     limits: &Limits,
     sink: Option<Arc<dyn OutputSink>>,
+    cancel: Option<CancelToken>,
 ) -> Result<Execution, SandboxError> {
     let mut command = Command::new(&plan.program);
     command
@@ -155,14 +184,24 @@ pub(crate) fn run_plan(
 
     let deadline = started + Duration::from_secs(limits.timeout_secs);
     let mut timed_out = false;
+    let mut aborted = false;
+    let mut cleaned = false;
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
             Ok(None) => {
+                if cancel.as_ref().is_some_and(|token| token.is_cancelled()) {
+                    aborted = true;
+                    kill_process_tree(&mut child);
+                    run_cleanup(&plan);
+                    cleaned = true;
+                    break child.wait()?;
+                }
                 if Instant::now() >= deadline {
                     timed_out = true;
                     kill_process_tree(&mut child);
                     run_cleanup(&plan);
+                    cleaned = true;
                     break child.wait()?;
                 }
                 thread::sleep(Duration::from_millis(10));
@@ -175,7 +214,7 @@ pub(crate) fn run_plan(
             }
         }
     };
-    if !timed_out {
+    if !cleaned {
         run_cleanup(&plan);
     }
     let _ = stdout_handle.join();
@@ -186,6 +225,8 @@ pub(crate) fn run_plan(
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let (status, exit_code) = if timed_out {
         (Status::TimedOut, None)
+    } else if aborted {
+        (Status::Aborted, None)
     } else if status.success() {
         (Status::Succeeded, status.code())
     } else {
@@ -318,7 +359,7 @@ mod tests {
 
     #[test]
     fn captures_output_and_exit_code() {
-        let execution = run_plan(successful_plan(), &limits(5, 1024), None).unwrap();
+        let execution = run_plan(successful_plan(), &limits(5, 1024), None, None).unwrap();
         assert_eq!(execution.status, Status::Succeeded);
         assert_eq!(execution.exit_code, Some(0));
         assert!(
@@ -340,7 +381,7 @@ mod tests {
             plan.args = vec!["/C".into(), "echo 0123456789".into()];
             plan
         };
-        let execution = run_plan(plan, &limits(5, 4), None).unwrap();
+        let execution = run_plan(plan, &limits(5, 4), None, None).unwrap();
         assert_eq!(execution.status, Status::Succeeded);
         assert!(execution.stdout_truncated);
         assert!(execution.stdout.len() <= 4);
@@ -349,7 +390,7 @@ mod tests {
     #[test]
     fn times_out_and_kills_the_child() {
         let started = Instant::now();
-        let execution = run_plan(long_running_plan(), &limits(1, 1024), None).unwrap();
+        let execution = run_plan(long_running_plan(), &limits(1, 1024), None, None).unwrap();
         assert_eq!(execution.status, Status::TimedOut);
         assert!(started.elapsed() < Duration::from_secs(4));
     }
@@ -375,6 +416,7 @@ mod tests {
             successful_plan(),
             &limits(5, 1024),
             Some(recorder.clone() as Arc<dyn OutputSink>),
+            None,
         )
         .unwrap();
         assert_eq!(execution.status, Status::Succeeded);
@@ -383,5 +425,23 @@ mod tests {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         assert!(String::from_utf8_lossy(&bytes).contains("hello"));
+    }
+
+    #[test]
+    fn cancellation_aborts_the_child() {
+        let token = CancelToken::new();
+        let canceller = {
+            let token = token.clone();
+            thread::spawn(move || {
+                thread::sleep(Duration::from_millis(100));
+                token.cancel();
+            })
+        };
+        let started = Instant::now();
+        let execution =
+            run_plan(long_running_plan(), &limits(10, 1024), None, Some(token)).unwrap();
+        canceller.join().unwrap();
+        assert_eq!(execution.status, Status::Aborted);
+        assert!(started.elapsed() < Duration::from_secs(4));
     }
 }

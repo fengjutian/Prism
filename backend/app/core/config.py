@@ -804,7 +804,8 @@ class Settings(BaseSettings):
     executor_max_concurrency: int = 2
     # 工具超时之外，再给执行器多少秒收尾（杀容器、写结果）。
     executor_grace_seconds: float = 10.0
-    # 沙箱后端：docker（默认）、gvisor 或 firecracker（microVM）。
+    # 沙箱后端：docker（默认）、gvisor、bwrap（Linux 轻量）或 firecracker（microVM）。
+    # bwrap 需要系统 bwrap；资源上限依赖 systemd-run，不支持输入挂载与网络白名单。
     # firecracker 需要 Linux + /dev/kvm + 内核镜像 + initramfs，
     # 对应 AGENT_EXECUTOR_FC_* 环境变量；没配好时执行器显式拒绝，不降级。
     executor_sandbox_backend: str = "docker"

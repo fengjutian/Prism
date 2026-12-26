@@ -2,7 +2,7 @@ import {Checkbox, Textarea} from "@prism/ui";
 import {useEffect, useMemo, useState} from "react";
 import {ArrowRight, Plus, Trash2} from "lucide-react";
 import {api} from "../../api";
-import {Button, Modal, Input, BasicTable} from "@prism/ui";
+import {AutoComplete, Button, Modal, Input, BasicTable} from "@prism/ui";
 import {App, Select as ModelSelect, Tabs, Tag} from "@prism/ui";
 import type {LocalModelProvider, ModelFailoverPolicy, ModelFailoverRule, ProviderPreset} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
@@ -384,19 +384,14 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
                 <section className="knowledge-list-panel default-model-panel">
                   <h3>{t("默认模型")}</h3>
                   <div className="knowledge-list-toolbar">
-                    <Input
-                      list="default-model-options"
+                    <AutoComplete
+                      options={modelOptions.map((model) => ({value: model}))}
                       value={defaultModel}
                       maxLength={120}
                       aria-label={t("默认模型")}
                       placeholder={t("例如 local:deepseek:deepseek-v4-pro")}
-                      onChange={(event) => setDefaultModel(event.target.value)}
+                      onChange={(value) => setDefaultModel(value)}
                     />
-                    <datalist id="default-model-options">
-                      {modelOptions.map((model) => (
-                        <option key={model} value={model} />
-                      ))}
-                    </datalist>
                     <Button variant="primary" disabled={savingDefault} onClick={() => void saveDefault()}>
                       {savingDefault ? t("保存中…") : t("保存默认模型")}
                     </Button>

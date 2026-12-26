@@ -374,23 +374,32 @@
   font-family: var(--terminal-mono);
   font-size: 13px;
 }
-.terminal-command {
+.terminal-command.ui-input-wrap {
   flex: 1 1 auto;
+  width: auto;
   min-width: 0;
   height: 34px;
   padding: 0;
   border: 0;
-  outline: 0;
+  border-radius: 0;
   background: transparent;
+  box-shadow: none;
+}
+.terminal-command.ui-input-wrap:focus-within {
+  border-color: transparent;
+  box-shadow: none;
+}
+.terminal-command .ui-input {
+  height: 34px;
   color: var(--ink);
   font-family: var(--terminal-mono);
   font-size: 13px;
   caret-color: var(--accent);
 }
-.terminal-command::placeholder {
+.terminal-command .ui-input::placeholder {
   color: color-mix(in srgb, var(--muted) 78%, transparent);
 }
-.terminal-command:disabled {
+.terminal-command .ui-input:disabled {
   opacity: 0.6;
 }
 .terminal-kbd {

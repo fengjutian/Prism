@@ -7,9 +7,17 @@ export type FilePickerProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"
   children?: ReactNode;
   directory?: boolean;
   onFiles: (files: File[]) => void;
+  trigger?: ReactNode | ((open: () => void) => ReactNode);
 };
-export function FilePicker({children = "Choose files", directory, onFiles, ...props}: FilePickerProps) {
+export function FilePicker({
+  children = "Choose files",
+  directory,
+  onFiles,
+  trigger,
+  ...props
+}: FilePickerProps) {
   const ref = useRef<HTMLInputElement>(null);
+  const open = () => ref.current?.click();
   return (
     <>
       <input
@@ -18,15 +26,26 @@ export function FilePicker({children = "Choose files", directory, onFiles, ...pr
         hidden
         type="file"
         {...(directory ? {webkitdirectory: ""} : {})}
-        onChange={(event) => onFiles(Array.from(event.target.files ?? []))}
+        onChange={(event) => {
+          onFiles(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }}
       />
-      <Button
-        disabled={props.disabled}
-        icon={directory ? <FolderOpen size={15} /> : <UploadCloud size={15} />}
-        onClick={() => ref.current?.click()}
-      >
-        {children}
-      </Button>
+      {trigger !== undefined ? (
+        typeof trigger === "function" ? (
+          trigger(open)
+        ) : (
+          trigger
+        )
+      ) : (
+        <Button
+          disabled={props.disabled}
+          icon={directory ? <FolderOpen size={15} /> : <UploadCloud size={15} />}
+          onClick={open}
+        >
+          {children}
+        </Button>
+      )}
     </>
   );
 }

@@ -1,7 +1,7 @@
 # 独立沙箱包（prism-sandbox）
 
-> 状态：**M0 已落地**（设计文档 + `packages/sandbox` 核心、supervisor、bwrap/Docker 启动计划）；
-> 尚未接入 `rust-executor`，OCI 驱动在 M2
+> 状态：**M0 已落地，M1 进行中**（包已接入 `rust-executor`，`bwrap` 作为新后端可用；
+> Docker 仍是默认后端，桌面默认切换与 OCI 驱动待完成）
 > 计划位置：`packages/sandbox`（Rust crate，发行名 `prism-sandbox`，导入名 `prism_sandbox`）
 > 关联文档：[执行器沙箱后端](executor-sandbox-backends.md)、[网络白名单](executor-network-allowlist.md)、
 > [Firecracker 后端](executor-firecracker.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
@@ -128,7 +128,7 @@ pub struct LaunchPlan {
 }
 
 pub struct Execution {
-    pub status: Status,                 // Succeeded / Failed / TimedOut
+    pub status: Status,                 // Succeeded / Failed / TimedOut / Aborted
     pub exit_code: Option<i32>,
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
@@ -173,6 +173,11 @@ pub fn run(                             // 便捷入口：按 BackendSpec 选 dr
 `Ok(Execution { status: TimedOut, .. })` 表示进程已启动但超时被终止；
 两者由宿主分别映射到既有的 `sandbox_unavailable` 和超时结果。
 
+需要流式输出之外的钩子时使用 `execute_with` / `run_with` 和
+`ExecutionOptions { sink, cancel }`。`CancelToken` 由宿主主动触发（例如
+工作区配额监控），supervisor 在两次 `try_wait` 之间检查并杀掉进程树，
+返回 `Status::Aborted`；原因由宿主自己保存。
+
 ## 5. 后端与默认策略
 
 ### 5.1 目标后端
@@ -212,9 +217,10 @@ Docker daemon 又保留容器隔离语义的关键路径。
   只适用于可信/半可信工具链，不承担多租户不可信代码；
 - **v1 不支持输入挂载**（bubblewrap 的挂载点语义与输入目录不一致）；
   需要输入的任务使用 OCI/Docker 后端；
-- **v1 的资源限制只保证超时与输出上限**；内存/CPU/PID 的 cgroup 约束是
-  必须补的能力（未补之前，请求要求这些上限时后端返回 `Unsupported`，
-  不能忽略）。能力声明见 `Capabilities`。
+- **资源上限通过 `systemd-run --scope` 强制**（MemoryMax / MemorySwapMax /
+  TasksMax / CPUQuota）。systemd-run 不可用时，请求要求这些上限时后端返回
+  `Unsupported`，不忽略；`Capabilities` 会随探测结果变化。
+- 仍待补：输入挂载、网络白名单、自带 seccomp/Landlock profile。
 
 ### 5.4 OCI 驱动
 
@@ -283,21 +289,25 @@ Docker daemon 又保留容器隔离语义的关键路径。
 
 1. `rust-executor/Cargo.toml` 增加路径依赖；包先独立存在，再逐个接入
    后端，避免一次性重写 Docker/Firecracker 逻辑；
-2. 执行器保留 JSON 协议和结果映射，先把 `bubblewrap` 作为新后端接进来，
-   再接 `oci`；`docker` 驱动与现有 `docker.rs` 做行为对照；
+2. 执行器保留 JSON 协议和结果映射；`bubblewrap` 已作为新后端接入
+   （`sandbox.backend = "bwrap"`），仍只在无输入、无网络白名单的任务上可用；
+   `docker` 驱动与现有 `docker.rs` 做行为对照；
 3. `Job.image` 的语义由宿主解析为 macOS/Windows 上的容器镜像或 Linux 上的
    rootfs；模型不能指定宿主路径；
 4. 协议层新增后端名时沿用两道校验：未知后端拒绝、不可用后端拒绝；
    需要能力协商，避免 `deny_unknown_fields` 式的强耦合升级；
 5. 默认值调整单独提交：桌面 Shell 默认 `native`；executor 在 Linux 上
    默认轻量后端。已有 Agent 的显式配置保留，不静默改写。
+6. Python 侧的 `offline_executor_available` / `require_offline` 目前仍只认
+   `docker` / `gvisor`；bwrap 先在一般 executor 任务上可用，插件隔离与
+   受目录保护的 workspace shell 继续走 Docker/gVisor，待单独验证后再放宽。
 
 ## 8. 分期
 
 | 阶段 | 内容 | 退出条件 |
 |---|---|---|
-| M0 ✅ | 包骨架、核心类型、校验、supervisor、bwrap / Docker 的启动计划生成 | 包内单测通过（Windows 17 条；Linux 另有一条 bwrap 真实启动冒烟）；不接执行器 |
-| M1 | `agent-executor` 接入 bwrap；`--check` 报告能力；桌面 shell 默认改 native | 现有执行器回归通过；无 Docker 可跑轻量 Shell |
+| M0 ✅ | 包骨架、核心类型、校验、supervisor、bwrap / Docker 的启动计划生成 | 包内单测通过（Windows 20 条；Linux 另有 bwrap 冒烟）；不接执行器 |
+| M1 🚧 | `agent-executor` 接入 bwrap；`--check` 报告 bwrap；桌面 shell 默认改 native | 执行器回归通过（bwrap 接入已完成）；桌面默认切换另提 |
 | M2 | OCI 驱动（crun/runc/runsc）与 rootfs 解析；cgroup 资源限制；后端无关代理通道 | 同一任务可在 bwrap/oci/docker 下过契约测试 |
 | M3 | 桌面原生驱动迁移进包；统一超时/输出/清理 | 两个二进制共用一套 supervisor |
 | M4 | microVM 视角的驱动整理；强隔离后端能力声明 | 现有 firecracker 回归通过；不要求重写 |
@@ -318,8 +328,9 @@ Docker daemon 又保留容器隔离语义的关键路径。
 
 ## 10. 边界与风险
 
-- **bwrap 的资源与 seccomp 能力有限**：它单独不提供 cgroup；未补 cgroup /
-  seccomp 前，不能拿它承载多租户不可信代码。轻量默认可以是 bwrap，但
+- **bwrap 的资源与 seccomp 能力有限**：资源上限依赖 `systemd-run --scope`，
+  没有 systemd-run 时请求限额会被拒绝；它没有自带 seccomp，也仍不支持输入
+  挂载与网络白名单。未补这些能力前，不能拿它承载多租户不可信代码。
   强隔离场景仍应指向 OCI+runsc 或 microVM。
 - **OCI runtime 的 rootfs 供应链**：rootfs 的构建、digest、分发和清理是
   新的一层运维责任，不能从模型请求直接取路径。

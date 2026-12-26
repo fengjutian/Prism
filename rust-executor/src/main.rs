@@ -19,6 +19,7 @@ mod firecracker;
 #[cfg(target_os = "linux")]
 mod guest;
 mod hex;
+mod light;
 mod protocol;
 mod sandbox;
 
@@ -156,7 +157,7 @@ fn check() -> ExitCode {
     let available = docker::docker_available();
     // 逐个后端给出可用性；`firecracker` 还要看 /dev/kvm 与 guest 镜像，
     // 所以它自己走 preflight，而不是复用 docker 的探测结果。
-    let backends: Vec<serde_json::Value> = ["docker", "gvisor", "firecracker"]
+    let backends: Vec<serde_json::Value> = ["docker", "gvisor", "bwrap", "firecracker"]
         .iter()
         .filter_map(|name| {
             let spec = protocol::SandboxSpec {
@@ -166,9 +167,9 @@ fn check() -> ExitCode {
                 .map(|(name, ok)| serde_json::json!({"backend": name, "available": ok}))
         })
         .collect();
-    let firecracker_ready = backends
+    let any_ready = backends
         .iter()
-        .any(|item| item["backend"] == "firecracker" && item["available"] == true);
+        .any(|item| item["available"] == serde_json::Value::Bool(true));
     let payload = serde_json::json!({
         "schema_version": SCHEMA_VERSION,
         "docker_available": available,
@@ -185,7 +186,7 @@ fn check() -> ExitCode {
         let _ = out.flush();
     }
 
-    if available || firecracker_ready {
+    if any_ready {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)

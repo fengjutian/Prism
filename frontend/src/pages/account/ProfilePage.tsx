@@ -7,10 +7,10 @@ import {UnstyledButton} from "@prism/ui";
  *   2. 角色、登录方式、租户是身份事实，只读；
  *   3. 头像与 Agent 头像同一套校验（PNG/JPEG/WebP、大小与边长上限）。
  */
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useState} from "react";
 import {ImageOff, Mail, Trash2, Upload, UserRound} from "lucide-react";
 import {api} from "../../api";
-import {Alert, App, Button, FormItem, Input, Text} from "@prism/ui";
+import {Alert, App, Button, FilePicker, FormItem, Input, Text} from "@prism/ui";
 import {BUILTIN_AVATAR_CATEGORIES, BUILTIN_AVATARS, BuiltinAvatar, builtinAvatarFile} from "@prism/ui";
 import {UserAvatar} from "@shared/app/UserAvatar";
 import {useAuth} from "../../stores/auth";
@@ -57,7 +57,6 @@ export function ProfilePage() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarCategory, setAvatarCategory] = useState<(typeof BUILTIN_AVATAR_CATEGORIES)[number]>("机器人");
   const [error, setError] = useState("");
-  const avatarInput = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     void load().catch((reason) => {
@@ -102,7 +101,6 @@ export function ProfilePage() {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setAvatarBusy(false);
-      if (avatarInput.current) avatarInput.current.value = "";
     }
   }
 
@@ -159,22 +157,22 @@ export function ProfilePage() {
       <header className="profile-hero">
         <div className="profile-hero-avatar">
           <UserAvatar size={88} title={profile.name} />
-          <UnstyledButton
-            type="button"
-            className="profile-avatar-edit"
-            disabled={avatarBusy}
-            aria-label={t("更换头像")}
-            onClick={() => avatarInput.current?.click()}
-          >
-            <Upload size={14} aria-hidden="true" />
-          </UnstyledButton>
-          <input
-            ref={avatarInput}
-            hidden
-            type="file"
+          <FilePicker
             accept="image/png,image/jpeg,image/webp"
             aria-label={t("上传头像")}
-            onChange={(event) => void upload(event.target.files?.[0])}
+            disabled={avatarBusy}
+            onFiles={(files) => void upload(files[0])}
+            trigger={(open) => (
+              <UnstyledButton
+                type="button"
+                className="profile-avatar-edit"
+                disabled={avatarBusy}
+                aria-label={t("更换头像")}
+                onClick={open}
+              >
+                <Upload size={14} aria-hidden="true" />
+              </UnstyledButton>
+            )}
           />
         </div>
         <div className="profile-hero-meta">
@@ -191,13 +189,17 @@ export function ProfilePage() {
           </Text>
         </div>
         <div className="profile-hero-actions">
-          <Button
-            icon={<Upload size={15} aria-hidden="true" />}
+          <FilePicker
+            accept="image/png,image/jpeg,image/webp"
+            aria-label={t("上传头像")}
             disabled={avatarBusy}
-            onClick={() => avatarInput.current?.click()}
-          >
-            {t("更换头像")}
-          </Button>
+            onFiles={(files) => void upload(files[0])}
+            trigger={(open) => (
+              <Button icon={<Upload size={15} aria-hidden="true" />} disabled={avatarBusy} onClick={open}>
+                {t("更换头像")}
+              </Button>
+            )}
+          />
           <Button
             danger
             icon={<Trash2 size={15} aria-hidden="true" />}

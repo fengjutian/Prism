@@ -20,6 +20,8 @@
 //! 或者让 trait 退化成「能执行任意东西」。所以 [`Backend`] 用枚举分派，
 //! 微虚拟机走自己的驱动，但**对 `main.rs` 暴露同一张脸**（名字、预检、可用性）。
 
+use prism_sandbox::{Availability as LightAvailability, SandboxBackend as LightSandboxBackend};
+
 use crate::protocol::{Job, SandboxSpec};
 
 /// 一个**容器**沙箱后端。
@@ -73,6 +75,8 @@ pub enum Backend {
     Container(Box<dyn SandboxBackend>),
     /// 微虚拟机，执行走 `firecracker.rs`。
     MicroVm(FirecrackerBackend),
+    /// 独立沙箱包的轻量后端（当前为 bubblewrap），执行走 `light.rs`。
+    Light(Box<dyn LightSandboxBackend>),
 }
 
 impl Backend {
@@ -81,6 +85,7 @@ impl Backend {
         match self {
             Backend::Container(backend) => backend.name(),
             Backend::MicroVm(_) => FirecrackerBackend.name(),
+            Backend::Light(backend) => backend.name(),
         }
     }
 
@@ -92,6 +97,7 @@ impl Backend {
         match self {
             Backend::Container(backend) => backend.available(),
             Backend::MicroVm(_) => crate::firecracker::preflight().is_ok(),
+            Backend::Light(backend) => matches!(backend.probe(), LightAvailability::Ready),
         }
     }
 
@@ -100,17 +106,29 @@ impl Backend {
         match self {
             Backend::Container(backend) => backend.preflight(),
             Backend::MicroVm(_) => crate::firecracker::preflight(),
+            Backend::Light(backend) => match backend.probe() {
+                LightAvailability::Ready => Ok(()),
+                LightAvailability::Missing(reason) => Err(reason),
+            },
         }
     }
 
     /// 容器后端才有的「拼 docker 参数」能力。
     ///
-    /// 微虚拟机返回 `None`，
+    /// 微虚拟机与轻量后端返回 `None`，
     /// 不要用 `Option` 兜底成「随手当 docker 跑」。
     pub fn container(&self) -> Option<&dyn SandboxBackend> {
         match self {
             Backend::Container(backend) => Some(backend.as_ref()),
-            Backend::MicroVm(_) => None,
+            Backend::MicroVm(_) | Backend::Light(_) => None,
+        }
+    }
+
+    /// 独立沙箱包的轻量后端。
+    pub fn light(&self) -> Option<&dyn LightSandboxBackend> {
+        match self {
+            Backend::Light(backend) => Some(backend.as_ref()),
+            Backend::Container(_) | Backend::MicroVm(_) => None,
         }
     }
 
@@ -136,6 +154,9 @@ pub fn backend_for(spec: &SandboxSpec) -> Option<Backend> {
         "docker" => Some(Backend::Container(Box::new(DockerBackend))),
         "gvisor" => Some(Backend::Container(Box::new(GvisorBackend))),
         "firecracker" => Some(Backend::MicroVm(FirecrackerBackend)),
+        "bwrap" => Some(Backend::Light(Box::new(
+            prism_sandbox::BubblewrapBackend::new(),
+        ))),
         _ => None,
     }
 }
@@ -241,6 +262,15 @@ mod tests {
         // 微虚拟机不是容器后端：不能拿到 docker 参数
         assert!(!firecracker.is_container());
         assert!(firecracker.container().is_none());
+
+        let bwrap = backend_for(&SandboxSpec {
+            backend: "bwrap".to_string(),
+        })
+        .expect("bwrap backend");
+        assert_eq!(bwrap.name(), "bwrap");
+        assert!(!bwrap.is_container());
+        assert!(bwrap.container().is_none());
+        assert!(bwrap.light().is_some());
 
         assert!(backend_for(&SandboxSpec {
             backend: "podman".to_string()

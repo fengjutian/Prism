@@ -6,17 +6,21 @@ Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变�
 
 设计文档见 [docs/features/execution/sandbox-package.md](../../docs/features/execution/sandbox-package.md)。
 
-## 状态（0.1.0 / M0）
+## 状态（0.1.0 / M0 + 执行器接入）
 
 - 统一请求模型：`SandboxRequest` / `Limits` / `NetworkPolicy` / `InputMount`
-- 同步 supervisor：超时、stdout/stderr 流式回调与截断、整组进程清理、清理命令兜底
+- 同步 supervisor：超时、stdout/stderr 流式回调与截断、整组进程清理、清理命令兜底；
+  `ExecutionOptions` 支持 `CancelToken`（宿主可按工作区配额等信号主动中止）
 - 后端启动计划：
-  - `BubblewrapBackend`：Linux、无 daemon；v1 暂不支持输入挂载、cgroup 限额和网络白名单
+  - `BubblewrapBackend`：Linux、无 daemon；内存/CPU/PID 上限通过
+    `systemd-run --scope` 强制（需要可用的 systemd-run）；仍不支持输入挂载、
+    网络白名单和自带 seccomp
   - `DockerBackend`：Docker/Podman 作为显式选项；保留现有容器隔离参数，
     支持只读输入、资源上限、网络白名单和 `--runtime=runsc`
 
-后续：OCI runtime（crun/runc/runsc）直连、执行器接入、桌面原生后端迁移。
-根目录 `rust-executor` 暂未依赖本包，接入计划见设计文档 §7/§8。
+`rust-executor` 已通过路径依赖接入本包，并把 `bwrap` 注册为新的后端
+（`sandbox.backend = "bwrap"`）；Docker 仍是默认后端。OCI runtime
+（crun/runc/runsc）直连与桌面原生后端迁移仍在后续。
 
 ## 构建与测试
 
@@ -25,6 +29,7 @@ cargo test --manifest-path packages/sandbox/Cargo.toml
 ```
 
 Linux 上如果安装了 `bwrap`，测试会额外验证真实启动；没有安装时只跑参数与守护进程测试。
+资源上限的 systemd-run 参数有单元测试；真实 `bwrap + systemd-run` 冒烟依赖 Linux 环境。
 Docker 运行时用例不会自动启动容器，避免在开发机上依赖 daemon。
 
 ## 最小用法
