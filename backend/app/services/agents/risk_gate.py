@@ -10,10 +10,17 @@
 - **高风险操作**：不可逆或对外的动作（执行任意命令、把文件搬走、
   操作真实桌面、把消息发到真人所在的地方）——审批链只看「要不要人批」，
   不看「这个阶段有没有为它准备好」；
-- **预算异常**：token 快烧完了，或者剩下的预算已经不够跑完剩下的阶段。
+- **预算异常**：剩下的预算已经不够跑完剩下的阶段。
 
 三者都用同一条原则：**先停下来问，再继续**。停下来不是拒绝——
 停下来是把「为什么停」和「你可以选什么」交给人。
+
+**闸门只在分阶段模式下生效。** 没有阶段就是一次性运行，
+闸门没有「这一步是不是这个阶段该做的」这个上下文可依据，
+而误伤的代价和分阶段模式一样高（多一次人工暂停，还会把本来能跑完的
+交付卡成 `waiting_approval`）。所以没有计划时不介入：
+这是有意取舍——宁可少拦，不可误伤。平台原有的策略引擎与审批链
+在一次性运行里照常工作，它们的判断没有被削弱。
 """
 
 from __future__ import annotations
@@ -26,7 +33,7 @@ from sqlalchemy.orm import Session
 from app.core import runtime_config
 from app.models.entities import ToolApproval
 from app.services.agents import goal_plan
-from app.services.agents.completion_gate import TEST_TOOLS, WRITE_TOOLS
+from app.services.agents.completion_gate import WRITE_TOOLS
 from app.services.agents.run_state import RunState
 from app.services.governance.approvals import APPROVAL_PENDING, expiry_from_now
 
@@ -38,19 +45,23 @@ RISK_BUDGET = "budget_anomaly"
 
 #: 不可逆或对外的工具。普通写操作不在这里——它们已经走审批链了，
 #: 再拦一道只会让人多点一次。
-HIGH_RISK_TOOLS = frozenset(
-    {
-        "shell.exec",
-        "local_directory.move",
-        "workspace.run_script",
-        "workspace.managed_run",
-    }
-)
+HOST_COMMAND_TOOLS = frozenset({"shell.exec"})
+FILE_MOVE_TOOLS = frozenset({"local_directory.move"})
+HIGH_RISK_TOOLS = HOST_COMMAND_TOOLS | FILE_MOVE_TOOLS
 #: 会操作真实桌面的工具（键鼠输入）。电脑控制能力默认关，
 #: 一旦打开就是最高一级的执行能力，必须逐次过风险闸。
 DESKTOP_INPUT_TOOLS = frozenset({"computer.click", "computer.type", "computer.key"})
 #: 对外发消息（发到真人所在的地方）。
 OUTBOUND_TOOLS = frozenset({"channel.push", "channel.send", "channel.message"})
+#: 在托管工作区 / 沙箱里跑脚本。它们有边界（工作区内、沙箱内、无网），
+#: 而且平台的自动验收就靠它们跑测试与构建，所以**不拦**。
+SCRIPT_TOOLS = frozenset({"workspace.run_script", "workspace.managed_run"})
+
+#: 会触发人工暂停的风险类别。
+#:
+#: `execute`（跑脚本）与 `write`（普通写）不在其中：前者有沙箱与策略规则兜底，
+#: 后者本来就走审批链。拦它们等于把既有流程全变成「先点一次再说」。
+GATED_CLASSES = frozenset({"desktop_input", "outbound", "irreversible"})
 
 #: 处置选项。给的是「人能看懂的选择」，不是错误码。
 _OPTIONS: dict[str, list[dict[str, str]]] = {
@@ -83,7 +94,7 @@ def risk_class(tool_name: str) -> str:
         return "outbound"
     if tool_name in HIGH_RISK_TOOLS:
         return "irreversible"
-    if tool_name in TEST_TOOLS:
+    if tool_name in SCRIPT_TOOLS:
         return "execute"
     if tool_name in WRITE_TOOLS:
         return "write"
@@ -94,13 +105,29 @@ def _no_risk() -> dict[str, Any]:
     return {"risk": RISK_NONE, "reason": "", "detail": {}, "options": []}
 
 
-def _permission_drift(ctx: RunContext, tool_name: str) -> dict[str, Any]:
-    """计划是按当时的权限做的，现在这个工具不在那批里。"""
-    planned = ctx.data.get("planned_tools")
-    if not isinstance(planned, list) or not planned:
+def _available_tools(state: RunState) -> set[str]:
+    """本次运行现在能用的工具。"""
+    return set(
+        goal_plan.available_tools(getattr(state, "tool_names", None), getattr(state, "deferred_specs", None))
+    )
+
+
+def _spent_tokens(state: RunState) -> int:
+    """已经花掉的 token（口径与平台一致，见 `goal_plan.spent_tokens`）。"""
+    return goal_plan.spent_tokens(state)
+
+
+def _permission_drift(plan: dict[str, Any], state: RunState, tool_name: str) -> dict[str, Any]:
+    """计划里声明要用的工具，现在不在可用清单里。"""
+    steps = [step for step in (plan.get("steps") or []) if isinstance(step, dict)]
+    if not any(str(step.get("tool") or "") == tool_name for step in steps):
         return _no_risk()
-    if tool_name in planned:
+    available = _available_tools(state)
+    if not available or tool_name in available:
         return _no_risk()
+    planned = plan.get("planned_tools")
+    if not isinstance(planned, list):
+        planned = []
     return {
         "risk": RISK_PERMISSION,
         "reason": "执行期间工具权限发生变化，计划里的工具现在不可用",
@@ -116,7 +143,7 @@ def _high_risk(ctx: RunContext, tool_name: str, *, stage_id: str) -> dict[str, A
     连续十次执行同一条命令会被问十次。
     """
     kind = risk_class(tool_name)
-    if not kind or kind == "write":
+    if kind not in GATED_CLASSES:
         return _no_risk()
     acks = ctx.data.setdefault("risk_acks", [])
     key = f"{stage_id}:{kind}:{tool_name}"
@@ -131,24 +158,21 @@ def _high_risk(ctx: RunContext, tool_name: str, *, stage_id: str) -> dict[str, A
 
 
 def _budget_anomaly(state: RunState, plan: dict[str, Any]) -> dict[str, Any]:
-    """预算快烧完了，或者剩下的预算不够跑完剩下的阶段。"""
+    """剩下的预算已经不够跑完剩下的阶段。
+
+    只判这一档，不判「快到 90% 了」：平台自己的 `max_tokens_per_run`
+    已经是硬保险丝（超了直接停），再插一道人工暂停只会把本来能跑完的
+    运行卡成待审批。有价值的是**外推**——按已通过阶段的平均消耗算，
+    剩下的阶段根本跑不完，这时候该由人决定「缩小范围」还是「停」。
+    """
     limit = int(runtime_config.get_setting("max_tokens_per_run") or 0)
     if limit <= 0:
         return _no_risk()
-    used = int(state.estimated_tokens or 0)
-    if used >= limit * 9 // 10:
-        return {
-            "risk": RISK_BUDGET,
-            "reason": "本次运行的 token 预算即将耗尽",
-            "detail": {"used": used, "limit": limit, "scope": "total"},
-            "options": _OPTIONS[RISK_BUDGET],
-        }
-    summary = goal_plan.plan_summary(plan) if plan else {}
+    used = _spent_tokens(state)
+    summary = goal_plan.plan_summary(plan)
     remaining = int(summary.get("total", 0)) - int(summary.get("passed", 0))
-    if remaining <= 0:
-        return _no_risk()
     passed = int(summary.get("passed", 0))
-    if passed <= 0:
+    if remaining <= 0 or passed <= 0 or used <= 0:
         return _no_risk()
     # 每个已通过阶段平均烧了多少 token → 剩下这些阶段大概还要多少。
     per_stage = used / passed
@@ -205,26 +229,30 @@ def inspect(
     返回 ``{"risk": "", ...}`` 表示没有风险。检查顺序是
     **权限 → 额外授权 → 高风险 → 预算**：权限不对的话，
     后面三条的结论都没意义；额外授权比「动作危险」更具体，所以在前。
+
+    没有阶段（一次性运行）时一律不拦——理由见模块说明。
     """
-    drift = _permission_drift(ctx, tool_name)
+    active: dict[str, Any] = plan if isinstance(plan, dict) else {}
+    if not active.get("stages"):
+        return _no_risk()
+    drift = _permission_drift(active, state, tool_name)
     if drift["risk"]:
         return drift
-    if plan:
-        authorization = _plan_authorization(plan, tool_name)
-        if authorization["risk"]:
-            return authorization
-    stage = goal_plan.current_stage(plan) if plan else None
+    authorization = _plan_authorization(active, tool_name)
+    if authorization["risk"]:
+        return authorization
+    stage = goal_plan.current_stage(active)
     stage_id = str(stage.get("id")) if stage else ""
     high = _high_risk(ctx, tool_name, stage_id=stage_id)
     if high["risk"]:
         return high
-    return _budget_anomaly(state, plan or {})
+    return _budget_anomaly(state, active)
 
 
 def acknowledge(ctx: RunContext, *, stage_id: str, tool_name: str) -> None:
     """记录一次处置：本阶段内不再重复拦同一类风险。"""
     kind = risk_class(tool_name)
-    if not kind:
+    if kind not in GATED_CLASSES:
         return
     acks = ctx.data.setdefault("risk_acks", [])
     key = f"{stage_id}:{kind}:{tool_name}"

@@ -2,7 +2,10 @@
 
 三类风险各自的触发条件与处置：
 权限漂移（计划里的工具现在不可用）、高风险动作（不可逆 / 对外 / 操作真实桌面）、
-预算异常（快烧完了 / 剩下的预算不够跑完剩下的阶段）。
+预算异常（剩下的预算不够跑完剩下的阶段）。
+
+还有一条**边界**必须钉住：闸门只在分阶段模式下生效。
+一次性运行（没有阶段）不拦任何东西——平台原有的策略引擎与审批链照常工作。
 """
 
 from __future__ import annotations
@@ -28,12 +31,17 @@ class _Run:
 class _State:
     """只带风险闸真正用到的那几个字段。"""
 
-    def __init__(self, *, tokens: int = 0) -> None:
+    def __init__(self, *, tokens: int = 0, tools: list[str] | None = None) -> None:
         self.run = _Run()
         self.run_id = "run-1"
         self.recorder = _Recorder()
         self.estimated_tokens = tokens
+        self.prompt_tokens = None
+        self.completion_tokens = None
+        self.tokens_complete = True
         self.user_message = type("M", (), {"content": "目标"})()
+        self.tool_names = list(tools or [])
+        self.deferred_specs: list[dict] = []
 
 
 class _Ctx:
@@ -53,39 +61,68 @@ def _plan(*stages: str) -> dict[str, Any]:
     return plan
 
 
+def _step(tool: str, *, needs_authorization: bool = False, purpose: str = "") -> dict[str, Any]:
+    return {
+        "index": 1,
+        "tool": tool,
+        "purpose": purpose,
+        "stage": "s1",
+        "needs_authorization": needs_authorization,
+        "status": "pending",
+    }
+
+
 def test_risk_class_labels_the_dangerous_tools():
     assert risk_gate.risk_class("shell.exec") == "irreversible"
+    assert risk_gate.risk_class("local_directory.move") == "irreversible"
     assert risk_gate.risk_class("computer.type") == "desktop_input"
     assert risk_gate.risk_class("channel.push") == "outbound"
-    # 跑脚本既在「不可逆」这组里，也在「执行」这组里；不可逆优先。
-    assert risk_gate.risk_class("workspace.run_script") == "irreversible"
+    # 跑脚本在托管工作区/沙箱里跑，有边界，而且平台的自动验收就靠它，
+    # 所以归到「执行」而不是「不可逆」——不可逆那组会被闸门拦下来。
+    assert risk_gate.risk_class("workspace.run_script") == "execute"
     assert risk_gate.risk_class("local_directory.edit") == "write"
     assert risk_gate.risk_class("current_time") == ""
 
 
-def test_no_plan_means_no_permission_drift():
+def test_a_one_shot_run_is_never_gated():
+    """没有阶段 = 一次性运行：闸门不介入，既有流程一步都不许变。"""
     ctx = _Ctx()
-    risk = risk_gate.inspect(ctx, _State(), "current_time")
-    assert risk["risk"] == risk_gate.RISK_NONE
+    for tool in ("shell.exec", "local_directory.move", "computer.type", "channel.push", "local_directory.edit"):
+        assert risk_gate.inspect(ctx, _State(), tool)["risk"] == risk_gate.RISK_NONE
 
 
-def test_a_tool_outside_the_planned_set_is_a_permission_drift():
-    ctx = _Ctx(planned_tools=["local_directory.read"])
-    risk = risk_gate.inspect(ctx, _State(), "shell.exec")
+def test_a_planned_tool_that_is_no_longer_available_is_a_permission_drift():
+    plan = _plan("阶段一")
+    plan["steps"] = [_step("shell.exec")]
+    ctx = _Ctx()
+    state = _State(tools=["local_directory.read"])
+    risk = risk_gate.inspect(ctx, state, "shell.exec", plan=plan)
     assert risk["risk"] == risk_gate.RISK_PERMISSION
     assert risk["options"]
 
 
-def test_a_planned_tool_is_not_a_permission_drift():
-    ctx = _Ctx(planned_tools=["shell.exec"])
-    risk = risk_gate.inspect(ctx, _State(), "shell.exec")
+def test_a_planned_tool_that_is_still_available_is_not_a_permission_drift():
+    plan = _plan("阶段一")
+    plan["steps"] = [_step("shell.exec")]
+    ctx = _Ctx()
+    state = _State(tools=["shell.exec", "local_directory.read"])
     # 权限没变，但 shell.exec 本身是高风险动作 → 换一类风险，不是权限漂移。
+    risk = risk_gate.inspect(ctx, state, "shell.exec", plan=plan)
+    assert risk["risk"] == risk_gate.RISK_HIGH
+
+
+def test_a_tool_the_plan_never_mentioned_is_not_a_permission_drift():
+    plan = _plan("阶段一")
+    plan["steps"] = [_step("local_directory.read")]
+    ctx = _Ctx()
+    state = _State(tools=["local_directory.read"])
+    risk = risk_gate.inspect(ctx, state, "shell.exec", plan=plan)
     assert risk["risk"] == risk_gate.RISK_HIGH
 
 
 def test_a_high_risk_tool_pauses_once_per_stage():
     ctx = _Ctx()
-    state = _State()
+    state = _State(tools=["shell.exec"])
     plan = _plan("阶段一")
     first = risk_gate.inspect(ctx, state, "shell.exec", plan=plan)
     assert first["risk"] == risk_gate.RISK_HIGH
@@ -97,25 +134,39 @@ def test_a_high_risk_tool_pauses_once_per_stage():
 
 def test_ordinary_write_tools_are_not_risk_gated():
     ctx = _Ctx()
-    risk = risk_gate.inspect(ctx, _State(), "local_directory.edit")
+    plan = _plan("阶段一")
+    risk = risk_gate.inspect(ctx, _State(tools=["local_directory.edit"]), "local_directory.edit", plan=plan)
+    assert risk["risk"] == risk_gate.RISK_NONE
+
+
+def test_running_a_managed_script_is_not_risk_gated():
+    """平台的自动验收靠跑测试与构建；拦它等于把交付流程全变成人工确认。"""
+    ctx = _Ctx()
+    plan = _plan("阶段一")
+    risk = risk_gate.inspect(ctx, _State(tools=["workspace.run_script"]), "workspace.run_script", plan=plan)
     assert risk["risk"] == risk_gate.RISK_NONE
 
 
 def test_desktop_input_is_high_risk():
     ctx = _Ctx()
-    risk = risk_gate.inspect(ctx, _State(), "computer.type")
+    plan = _plan("阶段一")
+    risk = risk_gate.inspect(ctx, _State(tools=["computer.type"]), "computer.type", plan=plan)
     assert risk["risk"] == risk_gate.RISK_HIGH
     assert risk["detail"]["class"] == "desktop_input"
 
 
-def test_a_near_exhausted_budget_is_a_budget_anomaly(monkeypatch):
+def test_a_near_exhausted_budget_is_not_a_risk(monkeypatch):
+    """平台自己就是硬保险丝（超预算直接停），闸门不重复拦。
+
+    拦在这里会把本来能跑完的运行卡成 `waiting_approval`。
+    """
     monkeypatch.setattr(
         risk_gate.runtime_config, "get_setting", lambda key, *a, **k: 1000 if key == "max_tokens_per_run" else 0
     )
     ctx = _Ctx()
-    risk = risk_gate.inspect(ctx, _State(tokens=950), "current_time")
-    assert risk["risk"] == risk_gate.RISK_BUDGET
-    assert risk["detail"]["scope"] == "total"
+    plan = _plan("甲", "乙")
+    risk = risk_gate.inspect(ctx, _State(tokens=950), "current_time", plan=plan)
+    assert risk["risk"] == risk_gate.RISK_NONE
 
 
 def test_a_budget_that_cannot_finish_the_plan_is_a_budget_anomaly(monkeypatch):
@@ -137,6 +188,25 @@ def test_a_budget_that_cannot_finish_the_plan_is_a_budget_anomaly(monkeypatch):
     assert risk["detail"]["scope"] == "projection"
 
 
+def test_reported_tokens_are_used_instead_of_the_estimate(monkeypatch):
+    """「已花多少」按真实用量算，不按估算值算。
+
+    估算值把「这一轮要发的提示词」也算进去了，拿它当「已花」会得出
+    「刚开工就快超预算」的结论。
+    """
+    monkeypatch.setattr(
+        risk_gate.runtime_config, "get_setting", lambda key, *a, **k: 1000 if key == "max_tokens_per_run" else 0
+    )
+    ctx = _Ctx()
+    plan = _plan("已完成的", "还要三个")
+    goal_plan.set_stage(plan, "s1", status=goal_plan.PASSED)
+    state = _State(tokens=5000)
+    state.prompt_tokens = 100
+    state.completion_tokens = 50
+    risk = risk_gate.inspect(ctx, state, "current_time", plan=plan)
+    assert risk["risk"] == risk_gate.RISK_NONE
+
+
 def test_a_healthy_budget_is_not_a_risk(monkeypatch):
     monkeypatch.setattr(
         risk_gate.runtime_config, "get_setting", lambda key, *a, **k: 1000 if key == "max_tokens_per_run" else 0
@@ -149,7 +219,8 @@ def test_a_healthy_budget_is_not_a_risk(monkeypatch):
 
 def test_describe_carries_the_reason_and_the_options():
     ctx = _Ctx()
-    risk = risk_gate.inspect(ctx, _State(), "shell.exec")
+    plan = _plan("阶段一")
+    risk = risk_gate.inspect(ctx, _State(tools=["shell.exec"]), "shell.exec", plan=plan)
     text = risk_gate.describe(risk)
     assert "不可逆" in text or "对外" in text
     assert "可选处置" in text
@@ -158,17 +229,8 @@ def test_describe_carries_the_reason_and_the_options():
 def test_a_step_marked_as_needing_authorization_pauses_before_it_runs():
     ctx = _Ctx()
     plan = _plan("甲")
-    plan["steps"] = [
-        {
-            "index": 1,
-            "tool": "shell.exec",
-            "purpose": "跑一条命令",
-            "stage": "s1",
-            "needs_authorization": True,
-            "status": "pending",
-        }
-    ]
-    risk = risk_gate.inspect(ctx, _State(), "shell.exec", plan=plan)
+    plan["steps"] = [_step("shell.exec", needs_authorization=True, purpose="跑一条命令")]
+    risk = risk_gate.inspect(ctx, _State(tools=["shell.exec"]), "shell.exec", plan=plan)
     assert risk["risk"] == risk_gate.RISK_AUTHORIZATION
     assert risk["detail"]["purpose"] == "跑一条命令"
     assert any(item["id"] == "grant" for item in risk["options"])
@@ -177,27 +239,19 @@ def test_a_step_marked_as_needing_authorization_pauses_before_it_runs():
 def test_a_step_without_authorization_does_not_pause():
     ctx = _Ctx()
     plan = _plan("甲")
-    plan["steps"] = [
-        {
-            "index": 1,
-            "tool": "current_time",
-            "purpose": "看时间",
-            "stage": "s1",
-            "needs_authorization": False,
-            "status": "pending",
-        }
-    ]
-    risk = risk_gate.inspect(ctx, _State(), "current_time", plan=plan)
+    plan["steps"] = [_step("current_time")]
+    risk = risk_gate.inspect(ctx, _State(tools=["current_time"]), "current_time", plan=plan)
     assert risk["risk"] == risk_gate.RISK_NONE
 
 
 def test_request_approval_records_the_risk_and_redacts_typed_text():
     ctx = _Ctx()
-    state = _State()
-    risk = risk_gate.inspect(ctx, state, "computer.type")
+    state = _State(tools=["computer.type"])
+    plan = _plan("阶段一")
+    risk = risk_gate.inspect(ctx, state, "computer.type", plan=plan)
     assert risk["risk"] == risk_gate.RISK_HIGH
     # 参数里带的是用户正在输入的内容，落库前必须脱敏。
-    approval_id = risk_gate._redacted_arguments("computer.type", {"text": "我的密码"})
-    assert approval_id["text"] != "我的密码"
-    assert "字符" in approval_id["text"]
+    redacted = risk_gate._redacted_arguments("computer.type", {"text": "我的密码"})
+    assert redacted["text"] != "我的密码"
+    assert "字符" in redacted["text"]
     assert risk_gate._redacted_arguments("shell.exec", {"cmd": "ls"}) == {"cmd": "ls"}

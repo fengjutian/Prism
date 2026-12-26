@@ -87,6 +87,11 @@ from app.services.tooling.builtin.agents import (
     run_agent_list,
 )
 from app.services.tooling.builtin.ask_user import ASK_USER_TOOL, ensure_ask_user_tool
+from app.services.tooling.builtin.computer import (
+    COMPUTER_TOOL_NAMES,
+    ensure_computer_tools,
+    run_computer_tool,
+)
 from app.services.tooling.builtin.cron import CRON_TOOL_NAMES, ensure_cron_tools, run_cron_tool
 from app.services.tooling.builtin.current_time import CURRENT_TIME_TOOL, ensure_current_time_tool
 from app.services.tooling.builtin.delivery import (
@@ -378,6 +383,9 @@ class ToolGateway:
             ensure_cron_tools(self._db)
         if tool_name == ASK_USER_TOOL:
             ensure_ask_user_tool(self._db)
+        # 电脑操作工具由总开关控制：关着时一个都不注册，这里也不会补注册。
+        if tool_name in COMPUTER_TOOL_NAMES:
+            ensure_computer_tools(self._db)
         # 这两类工具在启动时按租户播种；新租户 / 首次调用时兜底一次。
         if tool_name == SPAWN_TOOL_NAME:
             ensure_spawn_tool(self._db)
@@ -978,6 +986,17 @@ class ToolGateway:
                 else:
                     write_file = create_local_file if tool.name == CREATE_TOOL_NAME else modify_local_file
                     result = write_file(arguments, grant_key=grant_key, before_write=record_checkpoint)
+            elif tool.execution_type == "builtin" and tool.name in COMPUTER_TOOL_NAMES:
+                # 电脑操作在网关这里分发：执行层的内建实现拿不到 db 会话，
+                # 而产物登记与审计要用。键鼠三类恒走审批链（工具自带
+                # requires_approval），授权缺失时直接拒绝。
+                result = await run_computer_tool(
+                    self._db,
+                    arguments,
+                    name=tool.name,
+                    run_id=run_id,
+                    invocation_id=invocation.id,
+                )
             else:
                 # 连接器工具：服务器地址与凭证在数据库里，执行层拿不到会话，
                 # 所以由网关解析好后传下去（见 services/connectors/instances.py）。

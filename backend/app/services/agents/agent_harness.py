@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import re
@@ -55,7 +56,7 @@ from sqlalchemy.orm import Session
 from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core.request_context import principal_key_id_var
+from app.core.request_context import principal_key_id_var, run_id_var
 from app.core.telemetry import span
 from app.models.entities import Message, ToolArtifact
 from app.schemas.dto import MessageRead
@@ -82,11 +83,13 @@ from app.services.agents.task_recovery import MARK, invalidate, recoverable, sna
 from app.services.agents.task_review import inspect_file, observe, reflect, review_turn
 from app.services.agents.team_runtime import launching
 from app.services.agents.work_handoff import capture, evidence_notice, handoff, unsupported, visual_check
+from app.services.computer import vision as computer_vision
 from app.services.conversations.context import context_breakdown
 from app.services.governance import guardrails
 from app.services.governance.approvals import ApprovalRequired
 from app.services.grounding.checks import collect_receipt
 from app.services.model_providers.gateway import Gateway
+from app.services.model_providers.model_connection import require_vision_route
 from app.services.model_providers.model_gateway import (
     ModelReply,
     StreamDone,
@@ -101,6 +104,55 @@ from app.services.tooling.core.gateway import ToolCallOutcome
 from app.services.usage_reporting.quota import estimate_tokens
 
 logger = logging.getLogger(__name__)
+
+#: 屏幕视觉理解的提示词（backlog 234）。
+#:
+#: 只描述**看得见**的东西，不猜、不补全——看不清就写进 `uncertain`。
+#: 这一点比「尽量多识别」重要：模型编出来的控件会让后续的键鼠操作打空。
+_SCREEN_VISION_PROMPT = (
+    "你是屏幕阅读助手。只描述截图里看得见的内容，不要猜测、不要补全看不清的部分。"
+    "逐项给出：text（屏幕上的文字）、controls（可交互控件及其位置）、"
+    "tables（表格结构与行列）、anomalies（报错、异常、明显的布局问题）、"
+    "uncertain（看不清或无法确定的部分）。"
+    '只输出 JSON：{"text":[],"controls":[],"tables":[],"anomalies":[],"uncertain":[]}'
+)
+
+
+def _strip_code_fence(text: str) -> str:
+    """去掉模型偶尔加上的 ```json 围栏。"""
+    stripped = text.strip()
+    if not stripped.startswith("```"):
+        return stripped
+    body = stripped[3:]
+    if "\n" in body:
+        head, _, tail = body.partition("\n")
+        # 第一行是语言标记（json / ```），不是内容。
+        return tail.rsplit("```", 1)[0].strip() if head.strip().lower() in {"json", ""} else body.strip()
+    return body.rsplit("```", 1)[0].strip()
+
+
+def _parse_vision_reply(text: str) -> dict[str, Any]:
+    """把视觉模型的回复收口成固定结构。
+
+    没按 JSON 返回时**不丢内容**：原文进 `text`，并在 `uncertain` 里标明
+    「未经结构化」——模型描述的内容通常仍然有用，谎称「没有内容」才是错的。
+    """
+    raw = (text or "").strip()
+    if not raw:
+        result = computer_vision.normalize_analysis({})
+        result["error"] = "empty_analysis"
+        return result
+    try:
+        payload = json.loads(_strip_code_fence(raw))
+    except (ValueError, TypeError):
+        payload = None
+    if isinstance(payload, dict):
+        return computer_vision.normalize_analysis(payload)
+    result = computer_vision.normalize_analysis({})
+    result["text"] = [raw[:4000]]
+    result["uncertain"] = ["模型没有按约定返回 JSON，这里是原文，未经结构化"]
+    result["raw"] = raw[:4000]
+    return result
 
 
 def _to_harness_reply(reply: ModelReply) -> Reply:
@@ -985,6 +1037,7 @@ class HarnessRun:
             agent_id=state.agent.id if state.agent else None,
             key_id=principal_key_id_var.get(),
         )
+        self._register_screen_analyzer(gateway)
         return LoopConfig(
             model=_ModelPort(
                 gateway,
@@ -1010,6 +1063,44 @@ class HarnessRun:
             ),
             repeated_tool_call_limit=int(runtime_config.get_setting("max_repeated_tool_calls")),
         )
+
+    def _register_screen_analyzer(self, gateway: Gateway) -> None:
+        """把屏幕分析器注册进 `services/computer/vision.py`。
+
+        模型网关在 harness 里，工具层拿不到——所以视觉理解用**回调注入**：
+        工具层把 PNG 与提示词交给这里注册的分析器，它去调模型。
+
+        能力总开关关着时不注册：没有 `computer.analyze` 这个工具，
+        注册一个分析器纯属浪费。
+        """
+        if not settings.computer_enabled:
+            return
+
+        async def analyzer(png: bytes, prompt: str) -> dict[str, Any]:
+            return await self._screen_analyzer(gateway, png, prompt)
+
+        computer_vision.register_analyzer(analyzer)
+
+    async def _screen_analyzer(self, gateway: Gateway, png: bytes, prompt: str) -> dict[str, Any]:
+        """屏幕视觉理解：把截图交给视觉模型，返回结构化观察。"""
+        state = self._state
+        if run_id_var.get() != state.run_id:
+            # 分析器是**全局一个槽位**：别的运行占着的时候宁可明确失败，
+            # 也不能拿错模型去看这张屏幕。
+            return {"error": "run_mismatch"}
+        delivery = self._ctx.data.get("delivery") or {}
+        model = select_model(state, delivery, "vision")
+        try:
+            require_vision_route(model)
+        except AppError as exc:
+            return {"error": "vision_unavailable", "raw": exc.message}
+        data_uri = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": _SCREEN_VISION_PROMPT},
+            {"role": "user", "content": prompt or _SCREEN_VISION_PROMPT, "image_urls": [data_uri]},
+        ]
+        reply = await gateway.generate(model=model, messages=messages, tools=None)
+        return _parse_vision_reply(getattr(reply, "text", "") or "")
 
     def _cache_hit(self):
         if complex_request(self._state.user_message.content):

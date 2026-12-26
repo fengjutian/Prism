@@ -1,0 +1,204 @@
+# 目标驱动执行（阶段 / 任务树 / 阶段验收 / 风险闸）
+
+> 状态：**已实现**（默认随「独立复核」链路生效；拆不出阶段时退回原来的一次性复核路径）
+> 关联：[agent-harness.md](agent-harness.md)（执行循环）、[hitl.md](../workflows/hitl.md)（风险暂停走的审批链）、
+> [ai-chat-backlog.md](../planning/ai-chat-backlog.md)（backlog 编号 223 / 224 / 225 / 230 / 231）
+
+## 1. 问题
+
+平台原来已经有「验收标准抽取 → 独立复核 → 受限续跑」这条链路
+（`services/agents/continuation.py`），但它是**一次性**的：
+
+- 标准一次性抽出、一次性核对，「前半段做到了、后半段没做」和
+  「整件事都做完了」在结果里长得一样；
+- 补跑几轮算合适、几轮算失控，没有能对账的口径；
+- 停下时说不出「卡在哪个阶段、哪些条件没过」；
+- 计划里要用某个工具，但那个工具不在本轮可用清单里——没人拦它。
+
+backlog 的 223 / 224 / 225 / 230 / 231 要的就是这五件事。
+
+## 2. 方案
+
+五件事共用**同一份状态**（`ctx.data["goal_plan"]`），而不是各写一套：
+
+| 编号 | 能力 | 落在哪 |
+|---|---|---|
+| 223 | 目标持续执行与验收循环 | `services/agents/goal_loop.py` |
+| 224 | AI 自主规划执行路径（列出工具与顺序；需额外授权先暂停） | `services/agents/autonomous_plan.py` |
+| 225 | 任务树递归拆解（父子子任务、依赖、汇总进度） | `services/agents/task_tree.py` |
+| 230 | 阶段自动验收（逐条给证据才算通过） | `services/agents/stage_acceptance.py` |
+| 231 | 主动风险干预（权限漂移 / 需授权 / 高风险 / 预算异常） | `services/agents/risk_gate.py` |
+
+共享契约在 `services/agents/goal_plan.py`。
+
+## 3. 数据契约
+
+```jsonc
+{
+  "version": 1,
+  "goal": "用户这次要的原始目标",
+  "stages": [                 // 230 的对象：阶段
+    {
+      "id": "s1",
+      "title": "先把表建好",
+      "criteria": ["表结构建好", "字段类型正确"],   // 可检查的通过条件
+      "depends_on": [],       // 前置阶段 id
+      "status": "pending|running|passed|repair|blocked|skipped",
+      "attempts": 0,
+      "verdict": "pass|repair|blocked|insufficient",
+      "evidence": [],         // 已经拿到的证据
+      "note": ""
+    }
+  ],
+  "tree": { },                // 225 的任务树（父 → 子，深度 ≤ 4、节点 ≤ 60）
+  "steps": [                  // 224 的执行路径
+    {"index": 1, "tool": "…", "purpose": "…", "stage": "s1",
+     "needs_authorization": false, "status": "pending"}
+  ],
+  "limits": {"turns": 0, "cost": 0, "seconds": 0},   // 0 = 不设限
+  "repair_rounds": 0,             // 已经补跑了几轮
+  "planned_tools": [],             // 做计划时的可用工具名单（权限漂移的基准）
+  "attempts": 0,
+  "status": "planning|executing|repair|passed|blocked"
+}
+```
+
+上限在建计划时就写进去（跟平台口径一致）：
+
+| 上限 | 取值 | 含义 |
+|---|---|---|
+| `turns` | `MAX_REPAIR_ROUNDS`（3） | 同一个目标最多补跑几轮 |
+| `cost` | `max_tokens_per_run` | 本次运行的 token 预算 |
+| `seconds` | `max_run_seconds` | 本次运行的挂钟时长（0 = 不设限） |
+
+`turns` 记的是**补跑轮次**而不是总轮次：总轮次由 harness 的 `max_turns` 管着
+（那是运行级保险丝），这里管的是「这个阶段反复没过时重跑了几次」——
+那才是目标级的边界，也是「持续执行但有尽头」的落点。
+
+**一次模型调用**同时产出阶段、执行路径与任务树（`continuation.plan_for_run`）。
+拿不到可用阶段就退回原来的一次性复核路径——分阶段是**增强**，不是前提。
+
+## 4. 阶段验收：判据是证据，不是模型的自我陈述
+
+`stage_acceptance.decide()` 是纯函数，把「模型返回的复核结果」收口成阶段判定：
+
+| 模型返回 | 判定 | 为什么 |
+|---|---|---|
+| pass + 全部条件有证据覆盖 | `pass` | 唯一的放行路径 |
+| pass + 有条件没覆盖 | `repair` | 缺证据不能算通过 |
+| pass + 没说覆盖了哪几条 | `insufficient` | 无从判断，不能放行 |
+| repair 但说不出缺什么 | `insufficient` | 同上 |
+| blocked | `blocked` | 需要人介入，后面别自己往下走 |
+| 阶段没有验收条件 | `insufficient` | 没有可核对的东西 |
+
+**证据不足就不会进入下一阶段**——这是 230 的核心承诺。
+
+## 5. 风险闸：在执行之前停
+
+`risk_gate.inspect()` 按四类风险检查，检查顺序是
+**权限漂移 → 需额外授权 → 高风险动作 → 预算异常**：
+
+| 风险 | 触发条件 |
+|---|---|
+| `permission_drift` | 计划里声明要用的工具，现在不在「本次运行的可用清单」里（执行期间权限变了） |
+| `needs_authorization` | 计划里这一步被标记为需要额外授权（模型声明的，或工具根本不在可用清单里） |
+| `high_risk` | 不可逆 / 对外 / 操作真实桌面的动作（`shell.exec`、`local_directory.move`、`computer.*`、`channel.*`） |
+| `budget_anomaly` | 按已通过阶段的平均消耗算，剩下的预算不够跑完剩下的阶段 |
+
+停下来走的是**既有 HITL 审批链**：建一条 `ToolApproval`、抛 `ApprovalRequired`，
+运行保存检查点后挂起；批准则从检查点续跑并执行这次调用，拒绝则把「被拒绝」
+回灌给模型。**现场、检查点、审计全都现成**，没有另造一套。
+
+处置选项会一并展示（「授权这一步 / 跳过这一步 / 停止并保留现场」）。
+
+键鼠输入类工具的参数（`text`）在审批记录里**脱敏**——审批只需要知道
+「要做什么」，不需要知道「打了什么字」。
+
+### 5.1 闸门只在分阶段模式下生效
+
+**没有阶段就不拦。** 一次性运行（拆不出阶段）里闸门完全不介入。
+
+理由不是「省事」，是误伤代价不对称：
+
+- 分阶段模式下闸门有依据——「这一步是不是这个阶段该做的」「计划里有没有授权」；
+- 一次性模式下这两问都答不上来，闸门只能凭「工具看起来危险」就拦；
+- 而误伤的代价是把本来能跑完的交付卡成 `waiting_approval`。
+
+第一版就是踩了这个坑：闸门对**所有**运行生效，把平台的自动验收
+（跑测试脚本 `workspace.run_script`）和恢复流程里的文件搬移
+（`local_directory.move`）判成高风险，于是两个既有用例直接变红。
+现在闸门只在有阶段时生效，这两个用例的行为与改动前逐字节一致。
+
+### 5.2 两档预算，只判外推那一档
+
+平台自己已经是硬保险丝：`max_tokens_per_run` 超了直接停（`budget_exhausted`）。
+闸门**不再重复拦**「快到 90% 了」——那会把本来能跑完的运行卡成待审批。
+
+闸门只判**外推**：按已通过阶段的平均消耗算，剩下这些阶段根本跑不完。
+这时候该由人决定「缩小范围」还是「停」，这才是风险闸该管的事。
+
+「已花多少」按**真实用量**算（模型报了真实 token 就用真实值），
+不用估算值——估算值把「这一轮要发的提示词」也算进去了，拿它当「已花」
+会得出「刚开工就快超预算」的结论。
+
+### 5.3 跑脚本不算高风险
+
+`workspace.run_script` / `workspace.managed_run` 在托管工作区或沙箱里跑，
+有边界（工作区内、沙箱内、无网），而且平台的自动验收就靠它们跑测试与构建。
+把它们拦下来等于把交付流程全变成人工确认，所以归到「执行」类，不拦。
+
+被拦的是「不可逆」（`shell.exec`、`local_directory.move`）、
+「对外」（`channel.*`）和「操作真实桌面」（`computer.*`）。
+
+## 6. 保留现场
+
+计划**不建表**：每次变更都以 `task.goal_plan` 事件写进运行事件流
+（`RunEvent.payload` 是 JSON 列）。进程重启、审批续跑之后可以从事件流里
+读回最后一份计划。
+
+这也是为什么不需要一条 Alembic 迁移——迁移链是线性单链，并发开发时
+多一条迁移就多一次冲突。
+
+停止时一定有话说清楚（`goal_loop.stop_notice`）：卡在哪个阶段、
+为什么停、可以怎么办。
+
+## 7. 边界（明确不做）
+
+- **不做无限续跑**：补跑轮次 / 费用 / 时长上限都接平台配置，撞了就硬停；
+- **不做无限拆解**：阶段 ≤ 8、任务树深度 ≤ 4 / 节点 ≤ 60、单个阶段条件 ≤ 12；
+- **不把模型的自述当证据**：草稿里写「已完成」而工具记录里没有对应调用，
+  阶段就判成 repair 或 insufficient；
+- **不做「模型说通过就通过」**：模型不报覆盖情况时一律判 insufficient；
+- **不在一次性运行里乱拦**：没有阶段就没有闸门（见 §5.1）——
+  宁可少拦，不可误伤既有流程。
+
+## 8. 实现位置
+
+| 关注点 | 位置 |
+|---|---|
+| 共享契约（阶段 / 上限 / 状态 / 事件流） | `backend/app/services/agents/goal_plan.py` |
+| 持续执行循环 | `backend/app/services/agents/goal_loop.py` |
+| 阶段验收 | `backend/app/services/agents/stage_acceptance.py` |
+| 风险闸 | `backend/app/services/agents/risk_gate.py` |
+| 任务树 | `backend/app/services/agents/task_tree.py` |
+| 执行路径 | `backend/app/services/agents/autonomous_plan.py` |
+| 模型 JSON 评估（阶段验收与独立复核共用） | `backend/app/services/agents/model_eval.py` |
+| 接线 | `backend/app/services/agents/continuation.py`、`agent_harness.py` |
+| 测试 | `backend/tests/agents/test_goal_plan.py`、`test_stage_acceptance.py`、`test_risk_gate.py`、`test_goal_loop.py` |
+
+## 9. 验收
+
+- `tests/agents/test_goal_plan.py`：阶段解析（畸形输入 / 环 / 悬空依赖 / 截断）、
+  就绪判断、状态流转、上限计算、事件流往返；
+- `tests/agents/test_stage_acceptance.py`：`decide()` 的每一条分支，
+  特别是「模型说通过但没证据」必须判成 repair / insufficient；
+- `tests/agents/test_risk_gate.py`：四类风险的触发与不触发、处置选项、
+  键鼠参数脱敏，以及**「一次性运行不拦任何工具」这条边界**；
+- `tests/agents/test_goal_loop.py`：通过 → 推进、没通过 → 再补一轮、
+  连续两轮没证据 → 停、补跑轮次撞上限 → 停。
+
+回归护栏（这三个用例在第一版闸门设计下会红，是这次改设计的直接原因）：
+`tests/agents/test_delivery_checks.py::test_autocheck_gateway`（自动验收跑测试脚本）、
+`tests/agents/test_delivery_limits.py::test_budget_resume`（预算耗尽要报
+`budget_exhausted`，不是待审批）、`tests/conversations/test_streaming_api.py`
+（恢复流程里的文件搬移）。

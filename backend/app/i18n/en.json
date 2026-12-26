@@ -864,5 +864,9 @@
   "读取插件 {package.id} 的 {package.requirements} 失败：{exc}": "Failed to read {package.requirements} of plugin {package.id}: {exc}",
   "钩子 {package.id} 执行超时（{effective_timeout:f'g'}s）": "Hook {package.id} timed out ({effective_timeout:f'g'}s)",
   "钩子返回的不是对象": "The hook did not return an object",
-  "钩子返回错误：{message}": "The hook returned an error: {message}"
+  "钩子返回错误：{message}": "The hook returned an error: {message}",
+  "没有有效的 {scope} 授权，请先用 computer.authorize 申请一条": "No active {scope} grant; request one with computer.authorize first",
+  "当前有多条 {scope} 授权，请显式指定 grant_id": "Several {scope} grants are active; pass grant_id explicitly",
+  "未知的电脑操作工具：{name}": "Unknown computer tool: {name}",
+  "电脑操作工具未启用（settings.computer_enabled 为 false）": "Computer tools are disabled (settings.computer_enabled is false)"
 }

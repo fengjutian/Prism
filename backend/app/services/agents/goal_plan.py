@@ -21,6 +21,7 @@ backlog 的 223（目标持续执行与验收循环）、225（任务树递归�
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from sqlalchemy import select
@@ -65,9 +66,54 @@ def new_plan(goal: str) -> dict[str, Any]:
         "steps": [],
         # 上限：0 表示该项不设限。
         "limits": {"turns": 0, "cost": 0, "seconds": 0},
+        # 补跑轮次：同一个阶段反复没过时重跑的次数上限由 `limits["turns"]` 管。
+        "repair_rounds": 0,
+        # 计划开始时的可用工具名单（权限漂移的基准）。
+        "planned_tools": [],
         "attempts": 0,
         "status": "planning",
     }
+
+
+def spent_tokens(state: Any) -> int:
+    """这次运行已经花掉的 token。
+
+    与平台自己的口径一致：模型报了真实值就用真实值，没上报才用预估值
+    （预估值偏大，宁可早停）。把估算值当「已花」会把「还没开始花」
+    算成「快花完了」——那是误判，不是保守。
+    """
+    prompt = getattr(state, "prompt_tokens", None)
+    if getattr(state, "tokens_complete", True) and prompt is not None:
+        return int(prompt or 0) + int(getattr(state, "completion_tokens", 0) or 0)
+    return int(getattr(state, "estimated_tokens", 0) or 0)
+
+
+def available_tools(
+    tool_names: Iterable[str] | None,
+    deferred_specs: Iterable[Mapping[str, Any]] | None,
+) -> list[str]:
+    """本次运行能用的工具名单。
+
+    「能用」= 直接暴露给模型的工具 + 渐进式加载里被降级成一句话的那些
+    （它们随时可以被模型请求出来，不算不可用）。
+
+    顺序稳定：先按暴露顺序，再追加延迟加载的。重复的只留第一次。
+    """
+    names: list[str] = []
+    seen: set[str] = set()
+    for name in tool_names or []:
+        text = str(name or "")
+        if text and text not in seen:
+            seen.add(text)
+            names.append(text)
+    for spec in deferred_specs or []:
+        if not isinstance(spec, dict):
+            continue
+        text = str((spec.get("function") or {}).get("name") or "")
+        if text and text not in seen:
+            seen.add(text)
+            names.append(text)
+    return names
 
 
 def _extract_items(payload: object) -> list[object]:

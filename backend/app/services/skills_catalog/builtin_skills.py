@@ -40,6 +40,7 @@ from app.services.skills_catalog.skill_import import parse_skill_markdown
 from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.agents import ensure_access_tool, ensure_agent_list_tool
 from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
+from app.services.tooling.builtin.computer import ensure_computer_tools
 from app.services.tooling.builtin.cron import ensure_cron_tools
 from app.services.tooling.builtin.current_time import ensure_current_time_tool
 from app.services.tooling.builtin.delivery import ensure_deliver_tool
@@ -270,6 +271,8 @@ def ensure_builtin_capabilities(db: Session, tenant_id: str | None = None) -> li
         ensure_cron_tools(db)
         # 提问工具：每次调用都会暂停等人工回答（requires_approval）。
         ensure_ask_user_tool(db)
+        # 电脑操作工具：默认总开关关闭，此时一个都不注册（函数内部自己判）。
+        ensure_computer_tools(db)
         return ensure_builtin_skills(db)
     finally:
         if token is not None:

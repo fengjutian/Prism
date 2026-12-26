@@ -107,7 +107,6 @@ export function AppearancePreferences() {
   return (
     <Tabs
       className="settings-preferences"
-      lazy
       size="small"
       items={sections.map(({key, label, content}) => ({
         key: `appearance-${key}`,

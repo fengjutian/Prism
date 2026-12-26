@@ -25,6 +25,7 @@
 |---|---|---|---|
 | 会话模式 Ask / Plan / Craft | ✅ 已实现 | [conversation-modes.md](conversations/conversation-modes.md) | `68287ff` |
 | Agent Harness（可独立搬走的循环） | ✅ 已实现 | [agent-harness.md](agents/agent-harness.md) | 本次改动 |
+| 目标持续执行与验收循环（阶段推进 / 任务树 / 自主规划 / 阶段验收 / 风险干预） | ✅ 已实现 | [goal-driven-execution.md](agents/goal-driven-execution.md) | 本次改动 |
 | 定时任务 cron | ✅ 已实现 | [cron.md](workflows/cron.md) | `b99d2b2` |
 | 人工审批 HITL（含多级审批、超时自动拒绝） | ✅ 已实现 | [hitl.md](workflows/hitl.md) | `e5bf6e3` + 本次改动 |
 | Agent 自定义头像 | ✅ 已实现 | [agent-avatars.md](agents/agent-avatars.md) | 本次改动 |
@@ -114,6 +115,7 @@
 | Agent 人设（MBTI 16 型） | ✅ 已实现（创建时生效，不做运行时切换） | [persona-mbti.md](agents/persona-mbti.md) | `1987cd1` |
 | 代码仓库操作（状态 / 差异 / 暂存 / 提交） | ✅ 已实现（默认关闭；`GIT_REPOSITORY_ROOTS` 或「组织与权限 → 仓库目录」划定范围） | [git-integration.md](tools/git-integration.md) | 本次改动 |
 | 浏览器自动化（octop-browser 独立库） | ✅ P0/P1/P2 已实现，P3 部分（默认关闭；14 个工具 + 可选 `eval_js`（双开关 + 审批）+ 跳转守卫 + 会话面板 `/browser`） | [browser-automation.md](tools/browser-automation.md) | 本次改动 |
+| 授权电脑操作与屏幕视觉理解 | ✅ 已实现（默认关闭；8 个工具，有界可撤销授权 + 键鼠恒需人批 + 平台窗口白名单） | [computer-control.md](tools/computer-control.md) | 本次改动 |
 | 联网检索（web_search / web_fetch） | ✅ 已实现（默认放行；`web_fetch` 开箱可用，`web_search` 需配搜索服务） | [web-search.md](tools/web-search.md) | 本次改动 |
 | 工具清单（全量内置工具 / 开关 / 与 Octop 的差距） | ✅ 已整理 | [tool-inventory.md](tools/tool-inventory.md) | 本次改动 |
 | 工具补齐（搬运 octop-harness；ls/glob/grep/edit/memory_get/write_todos/send_file_to_user/agent_list/cronjob.*/ask_user_question 已实现） | ✅ P0/P1/P2 已实现 | [tool-expansion-plan.md](tools/tool-expansion-plan.md) | 本次改动 |

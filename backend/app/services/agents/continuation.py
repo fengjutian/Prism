@@ -4,6 +4,7 @@ import json
 import time
 from dataclasses import replace
 
+from app.core import runtime_config
 from app.services.agents import autonomous_plan, goal_loop, goal_plan, task_tree
 from app.services.agents.chat_limits import controls
 from app.services.agents.execution_policy import select_model
@@ -19,6 +20,18 @@ def shrink(messages, recorder, turn):
     messages[:] = outcome.messages
     recorder.event("context.continued", iteration=turn, saved_chars=outcome.saved_chars)
     return True
+
+
+def available_tools(state) -> list[str]:
+    """本次运行能用的工具名单。
+
+    含渐进式加载里被降级的那批：它们随时能被模型请求出来，
+    不算「不可用」——按不可用处理会让计划凭空多出一堆「需授权」的步骤。
+    """
+    return goal_plan.available_tools(
+        getattr(state, "tool_names", None),
+        getattr(state, "deferred_specs", None),
+    )
 
 
 async def plan_for_run(gateway, state, ctx, messages):
@@ -43,7 +56,7 @@ async def plan_for_run(gateway, state, ctx, messages):
             {
                 "goal": d.get("goal") or state.user_message.content[:8000],
                 "prior": d.get("prior", []),
-                "tools": [str(spec.get("function", {}).get("name") or "") for spec in (ctx.tools or [])][:48],
+                "tools": available_tools(state)[:48],
             },
             model=select_model(state, d, "planning"),
         )
@@ -74,8 +87,8 @@ async def plan_for_run(gateway, state, ctx, messages):
             plan["stages"] = stages
             plan["tree"] = task_tree.parse_tree(result)
             steps = autonomous_plan.parse_steps(result)
-            available = [str(spec.get("function", {}).get("name") or "") for spec in (ctx.tools or [])]
-            gaps = autonomous_plan.authorization_gaps(steps, [name for name in available if name])
+            available = available_tools(state)
+            gaps = autonomous_plan.authorization_gaps(steps, available)
             flagged = {gap.get("index") for gap in gaps}
             for step in steps:
                 # 「需要额外授权」只有这一个出口：模型显式标记的，
@@ -85,7 +98,18 @@ async def plan_for_run(gateway, state, ctx, messages):
             plan["steps"] = steps
             plan["started_at"] = time.monotonic()
             plan["insufficient_rounds"] = 0
-            goal_loop.attach(ctx, plan)
+            plan["repair_rounds"] = 0
+            # 执行上限：补跑轮次、token 费用、运行时长，都跟平台的口径一致。
+            # 没有上限的循环不是「持续执行」，是「跑到天荒地老」。
+            goal_plan.set_limits(
+                plan,
+                {
+                    "turns": goal_loop.MAX_REPAIR_ROUNDS,
+                    "cost": int(runtime_config.get_setting("max_tokens_per_run") or 0),
+                    "seconds": int(runtime_config.get_setting("max_run_seconds") or 0),
+                },
+            )
+            goal_loop.attach(ctx, plan, state)
             goal_plan.persist(state.recorder, plan)
     extra = {"criteria": d["criteria"], "missing": d.get("missing", []), "question": d["question"]}
     if messages and messages[0]["role"] == "system":

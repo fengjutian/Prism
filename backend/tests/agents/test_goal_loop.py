@@ -59,6 +59,8 @@ class _State:
         self.tokens_complete = True
         self.provider_id = ""
         self.usage_source = ""
+        self.tool_names: list[str] = []
+        self.deferred_specs: list[dict] = []
 
 
 class _Ctx:
@@ -171,10 +173,44 @@ def test_the_budget_limit_stops_the_loop():
     assert decision["reason"] == "turns"
 
 
+def test_the_repair_rounds_are_capped():
+    ctx = _Ctx(delivery={})
+    plan = _plan(["甲"])
+    ctx.data["goal_plan"] = plan
+    goal_plan.set_limits(plan, {"turns": goal_loop.MAX_REPAIR_ROUNDS})
+    replies = [_reply({"verdict": "repair", "covered": [], "missing": ["还差点"]})] * (
+        goal_loop.MAX_REPAIR_ROUNDS + 1
+    )
+    gateway = _Gateway(replies)
+    for _ in range(goal_loop.MAX_REPAIR_ROUNDS - 1):
+        decision = _run(goal_loop.advance(gateway, _State(), ctx, _Reply("再补一轮")))
+        assert decision["action"] == "continue"
+    decision = _run(goal_loop.advance(gateway, _State(), ctx, _Reply("再补一轮")))
+    assert decision["action"] == "stop"
+    assert decision["reason"] == "turns"
+
+
+def test_a_passing_stage_still_respects_the_cost_limit():
+    """顺利推进时也要判上限：费用上限不能只在「要补做」时才生效。"""
+    ctx = _Ctx(delivery={})
+    plan = _plan(["甲", "乙"])
+    ctx.data["goal_plan"] = plan
+    goal_plan.set_limits(plan, {"cost": 10})
+    state = _State()
+    state.prompt_tokens = 20
+    state.completion_tokens = 0
+    gateway = _Gateway([_reply({"verdict": "pass", "covered": [1], "missing": []})])
+    decision = _run(goal_loop.advance(gateway, state, ctx, _Reply("做完了")))
+    assert decision["action"] == "stop"
+    assert decision["reason"] == "cost"
+    # 阶段确实过了，不能因为预算见底就把它改回「待补做」。
+    assert goal_plan.stage_by_id(plan, "s1")["status"] == goal_plan.PASSED
+
+
 def test_stage_prompt_names_the_current_stage_and_its_criteria():
     ctx = _Ctx()
     plan = _plan(["甲", "乙"])
-    goal_loop.attach(ctx, plan)
+    goal_loop.attach(ctx, plan, _State())
     text = goal_loop.stage_prompt(plan)
     assert "甲" in text
     assert "甲做完了" in text
@@ -183,9 +219,12 @@ def test_stage_prompt_names_the_current_stage_and_its_criteria():
 
 def test_attach_records_the_tool_names_the_plan_was_made_against():
     ctx = _Ctx()
-    ctx.tools = [{"function": {"name": "local_directory.read"}}, {"function": {"name": "echo"}}]
-    goal_loop.attach(ctx, _plan(["甲"]))
-    assert ctx.data["planned_tools"] == ["local_directory.read", "echo"]
+    state = _State()
+    state.tool_names = ["local_directory.read", "echo"]
+    # 渐进式加载里被降级的工具随时能请求出来，也算「可用」。
+    state.deferred_specs = [{"function": {"name": "workspace.run_script"}}]
+    goal_loop.attach(ctx, _plan(["甲"]), state)
+    assert ctx.data["planned_tools"] == ["local_directory.read", "echo", "workspace.run_script"]
 
 
 def test_stop_notice_says_why_it_stopped():

@@ -31,6 +31,10 @@ from app.services.agents.run_state import RunState
 #: 第一次可能只是这一轮没产出证据，第二次还拿不到就不是证据的问题了。
 MAX_INSUFFICIENT_ROUNDS = 2
 
+#: 同一个阶段最多补跑几轮。补跑是「再试一次」，不是「一直试」：
+#: 超过这个数就停下来，把现场交给人。
+MAX_REPAIR_ROUNDS = 3
+
 _PLAN_PROMPT = (
     "把用户目标拆成若干个**可验收的阶段**，按执行顺序排列。"
     "每个阶段写明：标题、可检查的验收条件（写清验收对象与可观察结果）、"
@@ -62,6 +66,7 @@ async def build_plan(gateway: Any, state: RunState, ctx: RunContext) -> dict[str
     plan["stages"] = goal_plan.parse_stages(raw)
     plan["started_at"] = time.monotonic()
     plan["insufficient_rounds"] = 0
+    plan["repair_rounds"] = 0
     return plan
 
 
@@ -71,15 +76,19 @@ def plan_of(ctx: RunContext) -> dict[str, Any]:
     return plan if isinstance(plan, dict) else {}
 
 
-def attach(ctx: RunContext, plan: dict[str, Any]) -> dict[str, Any]:
+def attach(ctx: RunContext, plan: dict[str, Any], state: RunState) -> dict[str, Any]:
     """把计划挂到运行上下文里，并记下这次运行开始时的工具名单。
 
     工具名单是「权限漂移」的基准：计划是按这批工具做的，
     执行到一半出现名单之外的工具，就说明权限变了。
     """
     ctx.data["goal_plan"] = plan
-    names = [str(spec.get("function", {}).get("name") or "") for spec in ctx.tools or []]
-    ctx.data["planned_tools"] = [name for name in names if name]
+    names = goal_plan.available_tools(
+        getattr(state, "tool_names", None),
+        getattr(state, "deferred_specs", None),
+    )
+    ctx.data["planned_tools"] = list(names)
+    plan["planned_tools"] = list(names)
     return plan
 
 
@@ -112,24 +121,29 @@ def stage_prompt(plan: dict[str, Any]) -> str:
 def budget_stop(plan: dict[str, Any], state: RunState, ctx: RunContext) -> str:
     """检查执行上限。返回停止原因，``""`` 表示还能继续。
 
-    轮次按**本次运行**算（含续跑后的轮次），费用按累计 token 算，
+    轮次按**补跑轮次**算（同一个阶段补了几轮），费用按累计 token 算，
     时间按本次运行挂钟时长算。
+
+    为什么轮次不是「总共跑了几轮」：整个运行的总轮次由 harness 的
+    `max_turns` 管着，那是运行级的保险丝；这里要管的是**这个阶段
+    反复补了几轮**——那是目标级的边界，也是「持续执行但有尽头」的落点。
     """
     limits = plan.get("limits") or {}
     started = plan.get("started_at")
     seconds = max(0.0, time.monotonic() - float(started)) if isinstance(started, int | float) else 0.0
+    rounds = int(plan.get("repair_rounds") or 0)
     reason = goal_plan.exceeded(
         limits,
-        turns=max(0, ctx.turn - ctx.start_turn + 1),
-        cost=int(state.estimated_tokens or 0),
+        turns=rounds,
+        cost=goal_plan.spent_tokens(state),
         seconds=seconds,
     )
     if reason:
         state.recorder.event(
             "task.goal_stop",
             reason=reason,
-            turns=max(0, ctx.turn - ctx.start_turn + 1),
-            cost=int(state.estimated_tokens or 0),
+            turns=rounds,
+            cost=goal_plan.spent_tokens(state),
             seconds=int(seconds),
         )
     return reason
@@ -140,7 +154,7 @@ _STOP_NOTICES: dict[str, str] = {
     "blocked": "已停下：当前阶段需要你决定或授权，未继续执行。现场已保留，可以接着说下一步。",
     "insufficient_evidence": "已停下：连续两轮都拿不到这个阶段的验收证据，未继续执行。",
     "no_ready_stage": "已停下：后面的阶段都还卡着，未继续执行。",
-    "turns": "已停下：本次运行的轮次上限已到，未继续执行。现场已保留。",
+    "turns": "已停下：补跑轮次上限已到，未继续执行。现场已保留。",
     "cost": "已停下：本次运行的 token 预算已用尽，未继续执行。现场已保留。",
     "seconds": "已停下：本次运行时长上限已到，未继续执行。现场已保留。",
 }
@@ -149,6 +163,38 @@ _STOP_NOTICES: dict[str, str] = {
 def stop_notice(reason: str) -> str:
     """停止原因对应的一句话。未知原因给个兜底，不吞掉信息。"""
     return _STOP_NOTICES.get(reason, "已停下：本次运行没有继续执行，现场已保留。")
+
+
+def _budget_decision(
+    plan: dict[str, Any],
+    state: RunState,
+    ctx: RunContext,
+    stage_id: str,
+    verdict: str,
+    *,
+    keep_status: bool = False,
+) -> dict[str, Any] | None:
+    """撞到执行上限时给出停止决定；没撞到返回 None。
+
+    单独抽出来是因为「阶段过了」和「阶段要补做」两条路都要判上限：
+    只在补做路径上判的话，费用与时长的上限在顺利推进时根本不会生效。
+
+    ``keep_status=True`` 用于「阶段已经通过」的场景：这时不能把阶段
+    改回待补做——它确实过了，只是后面没有预算了。
+    """
+    reason = budget_stop(plan, state, ctx)
+    if not reason:
+        return None
+    if not keep_status:
+        goal_plan.set_stage(
+            plan,
+            stage_id,
+            status=goal_plan.REPAIR,
+            verdict=verdict,
+            evidence=[f"因上限停止：{reason}"],
+        )
+    goal_plan.persist(state.recorder, plan)
+    return {"action": "stop", "reason": reason, "status": "repair"}
 
 
 async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) -> dict[str, Any]:
@@ -190,6 +236,10 @@ async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) ->
         goal_plan.persist(state.recorder, plan)
         if goal_plan.plan_status(plan) == "passed":
             return {"action": "stop", "reason": "all_passed", "status": "passed"}
+        # 阶段过了但预算已经见底：照样要停下来问人，不能「顺手把下一个也做了」。
+        budget = _budget_decision(plan, state, ctx, stage_id, verdict, keep_status=True)
+        if budget:
+            return budget
         return {"action": "continue", "stage": goal_plan.ready_stages(plan)[:1]}
 
     if verdict == stage_acceptance.VERDICT_BLOCKED:
@@ -222,17 +272,11 @@ async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) ->
         goal_plan.persist(state.recorder, plan)
         return {"action": "stop", "reason": "insufficient_evidence", "status": "blocked"}
 
-    stop_reason = budget_stop(plan, state, ctx)
-    if stop_reason:
-        goal_plan.set_stage(
-            plan,
-            stage_id,
-            status=goal_plan.REPAIR,
-            verdict=verdict,
-            evidence=[f"因上限停止：{stop_reason}"],
-        )
-        goal_plan.persist(state.recorder, plan)
-        return {"action": "stop", "reason": stop_reason, "status": "repair"}
+    # 补跑轮次 +1 再判上限：接下来这一轮就是第 N+1 次补跑。
+    plan["repair_rounds"] = int(plan.get("repair_rounds") or 0) + 1
+    budget = _budget_decision(plan, state, ctx, stage_id, verdict)
+    if budget:
+        return budget
 
     goal_plan.set_stage(
         plan,
