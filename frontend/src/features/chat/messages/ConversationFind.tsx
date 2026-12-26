@@ -35,7 +35,7 @@ export function ConversationFind({
   messages: readonly Message[];
   prefix: string;
 }) {
-  const en = usePreferences().language === "en";
+  const {t} = usePreferences();
   const seed = useTasks((s) => s.byId[id]?.findQuery);
   const [query, setQuery] = useState("");
   const [role, filter] = useState("");
@@ -125,12 +125,12 @@ export function ConversationFind({
     document.querySelector<HTMLTextAreaElement>(".chat-workspace .composer textarea")?.focus();
   }
   return (
-    <section className="chat-find" aria-label={en ? "Find in conversation" : "查找当前对话"}>
+    <section className="chat-find" aria-label={t("查找当前对话")}>
       <div className="chat-find-line">
         <Input
           ref={input}
-          aria-label={en ? "Find text" : "查找内容"}
-          placeholder={en ? "Find in this conversation" : "查找当前对话 · Enter 下一条"}
+          aria-label={t("查找内容")}
+          placeholder={t("查找当前对话 · Enter 下一条")}
           maxLength={150}
           value={query}
           onChange={(e) => {
@@ -150,31 +150,25 @@ export function ConversationFind({
           }}
         />
         <small role="status">
-          {hits.length
-            ? cursor + 1 + " / " + hits.length
-            : query.trim()
-              ? en
-                ? "No matches"
-                : "无匹配"
-              : ""}
+          {hits.length ? cursor + 1 + " / " + hits.length : query.trim() ? t("无匹配") : ""}
         </small>
         <Button
           size="small"
-          aria-label={en ? "Previous" : "上一条"}
+          aria-label={t("上一条")}
           icon={<ChevronUp size={15} />}
           disabled={!hit}
           onClick={() => step(-1)}
         />
         <Button
           size="small"
-          aria-label={en ? "Next" : "下一条"}
+          aria-label={t("下一条")}
           icon={<ChevronDown size={15} />}
           disabled={!hit}
           onClick={() => step(1)}
         />
         <Button
           size="small"
-          aria-label={en ? "Close search" : "关闭查找"}
+          aria-label={t("关闭查找")}
           icon={<X size={15} />}
           onClick={close}
         />
@@ -191,12 +185,12 @@ export function ConversationFind({
               move(0);
             }}
           >
-            {(en ? ["All", "Questions", "Answers"] : ["全部", "提问", "回答"])[i]}
+            {[t("全部"), t("提问"), t("回答")][i]}
           </Button>
         ))}
         {hit && (
           <Button size="small" onClick={quote}>
-            {en ? "Quote excerpt" : "引用片段"}
+            {t("引用片段")}
           </Button>
         )}
       </div>

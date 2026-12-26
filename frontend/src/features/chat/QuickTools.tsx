@@ -1,4 +1,4 @@
-﻿import {Button, PopoverPrimitive as Popover} from "@prism/ui";
+import {Button, PopoverPrimitive as Popover} from "@prism/ui";
 import {
   Activity,
   BookOpen,
@@ -33,19 +33,18 @@ interface Props {
 
 export function QuickTools(props: Props) {
   const [open, setOpen] = useState(false);
-  const {language} = usePreferences();
-  const en = language === "en";
-  const title = en ? "Quick tools" : "常用工具";
+  const {t} = usePreferences();
+  const title = t("常用工具");
   const tools = [
-    {label: en ? "Workbench" : "成果工作台", icon: PackageOpen, action: props.workbench},
-    {label: en ? "Run details" : "执行详情", icon: Activity, action: props.details},
-    {label: en ? "History" : "会话历史", icon: History, action: props.history},
-    {label: en ? "Canvas" : "画布", icon: PanelsTopLeft, action: props.toggleCanvas, active: props.canvas},
-    {label: en ? "Reading" : "阅读", icon: BookOpen, action: props.toggleReading, active: props.reading},
-    {label: en ? "Focus" : "专注", icon: Focus, action: props.toggleFocus, active: props.focused},
-    {label: en ? "New chat" : "新建会话", icon: MessageSquarePlus, action: props.createConversation},
-    {label: en ? "Fork chat" : "分叉会话", icon: GitFork, action: props.fork},
-    {label: en ? "Distill memory" : "提炼记忆", icon: Sparkles, action: props.distill},
+    {label: t("成果工作台"), icon: PackageOpen, action: props.workbench},
+    {label: t("执行详情"), icon: Activity, action: props.details},
+    {label: t("会话历史"), icon: History, action: props.history},
+    {label: t("画布"), icon: PanelsTopLeft, action: props.toggleCanvas, active: props.canvas},
+    {label: t("阅读"), icon: BookOpen, action: props.toggleReading, active: props.reading},
+    {label: t("专注"), icon: Focus, action: props.toggleFocus, active: props.focused},
+    {label: t("新建会话"), icon: MessageSquarePlus, action: props.createConversation},
+    {label: t("分叉会话"), icon: GitFork, action: props.fork},
+    {label: t("提炼记忆"), icon: Sparkles, action: props.distill},
   ];
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>

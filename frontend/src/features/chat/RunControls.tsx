@@ -12,14 +12,15 @@ import {planInstruction, sameResults} from "./conversationHelpers";
 
 import "./RunCard.css";
 
-function RunCard({children, label, en}: {children: ReactNode; label: string; en: boolean}) {
+function RunCard({children, label}: {children: ReactNode; label: string}) {
+  const {t} = usePreferences();
   const card = useRef<HTMLDivElement>(null);
   const drag = useRef<{id: number; x: number; y: number} | null>(null);
   const [mini, minimize] = useState(false);
   const [position, move] = useState<{left: number; top: number}>();
   const [size, resize] = useState<{width: number; height: number}>();
   const sizing = useRef<{id: number; x: number; y: number; rect: DOMRect} | null>(null);
-  const action = mini ? (en ? "Restore task" : "还原任务卡片") : en ? "Minimize task" : "最小化任务卡片";
+  const action = mini ? t("还原任务卡片") : t("最小化任务卡片");
   useLayoutEffect(() => {
     const node = card.current;
     if (!node || typeof ResizeObserver === "undefined") return;
@@ -51,7 +52,7 @@ function RunCard({children, label, en}: {children: ReactNode; label: string; en:
       <div className="run-card-heading">
         <div
           className="run-card-grip"
-          title={en ? "Drag to move" : "拖动卡片"}
+          title={t("拖动卡片")}
           onPointerDown={(event) => {
             if (event.button !== 0 || drag.current || sizing.current || !card.current) return;
             const rect = card.current.getBoundingClientRect();
@@ -68,7 +69,7 @@ function RunCard({children, label, en}: {children: ReactNode; label: string; en:
           }}
         >
           <GripHorizontal size={16} />
-          {mini ? label : en ? "Task progress" : "任务进度"}
+          {mini ? label : t("任务进度")}
         </div>
         <Button
           type="text"
@@ -88,7 +89,7 @@ function RunCard({children, label, en}: {children: ReactNode; label: string; en:
           <div
             key={edge}
             className={`run-card-resize ${edge}`}
-            title={en ? "Drag to resize" : "拖动调整大小"}
+            title={t("拖动调整大小")}
             onPointerDown={(event) => {
               if (event.button !== 0 || !card.current || sizing.current || drag.current) return;
               event.currentTarget.setPointerCapture(event.pointerId);
@@ -125,8 +126,7 @@ function RunCard({children, label, en}: {children: ReactNode; label: string; en:
 }
 
 export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEntry[]; pause?: ReactNode}) {
-  const {language} = usePreferences();
-  const en = language === "en";
+  const {t} = usePreferences();
   const active = useChat((s) => s.activeRun);
   const run = active?.conversationId === id ? active.id : null;
   const stopping = useChat((s) => s.stopping);
@@ -210,10 +210,10 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
     try {
       let document = "";
       if (file) {
-        if (file.size > 31000) throw new Error("请追加 31 KB 以内的 UTF-8 文本文件");
+        if (file.size > 31000) throw new Error(t("请追加 31 KB 以内的 UTF-8 文本文件"));
         document =
           file.name + "\n" + new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer());
-        if (document.includes("\0")) throw new Error("不支持二进制文件");
+        if (document.includes("\0")) throw new Error(t("不支持二进制文件"));
       }
       await request<void>(`/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(run)}/steer`, {
         method: "POST",
@@ -229,14 +229,10 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
       switchTo("");
       replaceGoal(false);
       edit(false);
-      setNotice(en ? "Received for the next turn." : "已接收，将按补充要求继续。");
+      setNotice(t("已接收，将按补充要求继续。"));
     } catch (error) {
       setNotice(
-        error instanceof Error
-          ? error.message
-          : en
-            ? "Delivery not confirmed. Draft retained."
-            : "未确认送达，草稿已保留。",
+        error instanceof Error ? error.message : t("未确认送达，草稿已保留。"),
       );
     } finally {
       setSending(false);
@@ -244,9 +240,8 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
   }
   return (
     <RunCard
-      en={en}
       label={
-        total ? `${en ? "Task plan" : "任务计划"} ${completed}/${total}` : run ? phase : en ? "Task" : "任务"
+        total ? `${t("任务计划")} ${completed}/${total}` : run ? phase : t("任务")
       }
     >
       {total > 0 && !done && (
@@ -259,20 +254,18 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
           <div className="chat-run-stats">
             {run && (
               <span className="chat-status-chip" role="status" title={phase}>
-                {stopping ? "停止中" : phase}
+                {stopping ? t("停止中") : phase}
               </span>
             )}
             {run && !total && (
               <small>
-                {en ? "Turn " : "执行轮次 "}
-                {turn || 1} · {en ? "Tool results " : "工具结果 "}
-                {tools.length}
+                {t("执行轮次 {0}", turn || 1)} · {t("工具结果 {0}", tools.length)}
               </small>
             )}
             {total > 0 && (
               <div className="chat-run-plan" style={done && !expanded ? {display: "none"} : undefined}>
                 <strong>
-                  {en ? "Task plan" : "任务计划"} {completed}/{total}
+                  {t("任务计划")} {completed}/{total}
                 </strong>
                 <div className="chat-run-meter" aria-hidden="true">
                   <div style={{width: `${percent}%`}} />
@@ -283,23 +276,15 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                     <>
                       <b>
                         {current && run
-                          ? en
-                            ? "Current"
-                            : "当前"
+                          ? t("当前")
                           : current
-                            ? en
-                              ? "Unfinished"
-                              : "未完成"
-                            : en
-                              ? "Next"
-                              : "待办"}
+                            ? t("未完成")
+                            : t("待办")}
                       </b>
                       {focus.content}
                     </>
-                  ) : en ? (
-                    "All steps completed"
                   ) : (
-                    "全部步骤已完成"
+                    t("全部步骤已完成")
                   )}
                 </span>
               </div>
@@ -313,14 +298,10 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                 onClick={() => setExpanded((value) => !value)}
               >
                 {expanded
-                  ? en
-                    ? "Collapse plan"
-                    : "收起计划"
+                  ? t("收起计划")
                   : done
-                    ? "查看已完成计划"
-                    : en
-                      ? "Expand plan"
-                      : "展开计划"}
+                    ? t("查看已完成计划")
+                    : t("展开计划")}
               </Button>
             )}
             {plan && (
@@ -333,13 +314,12 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                   setExpanded(true);
                 }}
               >
-                {side && expanded ? "转为内嵌" : "侧栏计划"}
+                {side && expanded ? t("转为内嵌") : t("侧栏计划")}
               </Button>
             )}
             {last && (!total || expanded) && (
               <small>
-                {en ? "Last check" : "最近一次检查"} ·{" "}
-                {verified ? (en ? "Passed" : "通过") : en ? "Unverified" : "未通过或待确认"}
+                {t("最近一次检查")} · {verified ? t("通过") : t("未通过或待确认")}
               </small>
             )}
           </div>
@@ -358,7 +338,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
               setNotice("");
             }}
           >
-            {en ? "Add instructions" : "补充要求"}
+            {t("补充要求")}
           </Button>
         )}
       </div>
@@ -366,15 +346,11 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
         <div className={side ? "chat-run-details plan-sidebar" : "chat-run-details"} ref={details}>
           {side && (
             <Button size="small" onClick={() => setExpanded(false)}>
-              收起侧栏
+              {t("收起侧栏")}
             </Button>
           )}
           {run && total > 0 && (
-            <small>
-              {en ? "Turn " : "执行轮次 "}
-              {turn || 1} · {en ? "Tool results " : "工具结果 "}
-              {tools.length}
-            </small>
+            <small>{t("执行轮次 {0}", turn || 1)} · {t("工具结果 {0}", tools.length)}</small>
           )}
           <TodosView
             result={plan.result}
@@ -391,7 +367,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                     icon={open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                     onClick={() => inspect(open ? undefined : key)}
                   >
-                    {en ? `View records (${entries.length})` : `查看记录（${entries.length}）`}
+                    {t("查看记录（{0}）", entries.length)}
                   </Button>
                   {open &&
                     entries.map((entry, j) => (
@@ -424,9 +400,9 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                   edit(true);
                 }}
               >
-                修改未完成计划
+                {t("修改未完成计划")}
               </Button>
-              <span>选择起点</span>
+              <span>{t("选择起点")}</span>
               {todos.map((_, i) => (
                 <Button
                   size="small"
@@ -447,7 +423,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                   edit(true);
                 }}
               >
-                从第 {Math.min(from, total - 1) + 1} 步重新执行…
+                {t("从第 {0} 步重新执行…", Math.min(from, total - 1) + 1)}
               </Button>
               <Button
                 size="small"
@@ -464,18 +440,18 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                   edit(true);
                 }}
               >
-                跳过所选步骤…
+                {t("跳过所选步骤…")}
               </Button>
             </div>
           )}
         </div>
       )}
       {repeated && (
-        <small role="status">同一工具连续三次返回相同结果，可能未取得进展。请检查后暂停或补充要求。</small>
+        <small role="status">{t("同一工具连续三次返回相同结果，可能未取得进展。请检查后暂停或补充要求。")}</small>
       )}
       {loop && (
         <small role="status">
-          {en ? "Repeated failed calls were blocked." : "已拦截连续失败的相同工具调用。"}
+          {t("已拦截连续失败的相同工具调用。")}
         </small>
       )}
       {editing && (
@@ -483,23 +459,23 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
           {run && (
             <div className="chat-tools-nav">
               <Button size="small" disabled={sending} aria-pressed={goal} onClick={() => replaceGoal(!goal)}>
-                {goal ? "将替换最终目标 · 取消" : "改为替换最终目标"}
+                {goal ? t("将替换最终目标 · 取消") : t("改为替换最终目标")}
               </Button>
               <Select
                 disabled={sending}
                 value={model}
                 options={[
-                  {value: "", label: "保持当前模型"},
+                  {value: "", label: t("保持当前模型")},
                   ...models.map((value) => ({value, label: value})),
                 ]}
                 onChange={switchTo}
               />
               <FilePicker disabled={sending} onFiles={(files) => attach(files[0])}>
-                <Button size="small">追加文本文件（31 KB）</Button>
+                <Button size="small">{t("追加文本文件（31 KB）")}</Button>
               </FilePicker>
               {file && (
                 <Button size="small" onClick={() => attach(undefined)}>
-                  移除 {file.name}
+                  {t("移除 {0}", file.name)}
                 </Button>
               )}
             </div>
@@ -509,13 +485,11 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
             rows={text.includes("\n") ? 4 : 2}
             disabled={sending}
             maxLength={2000}
-            aria-label={en ? "Additional instructions" : "补充要求内容"}
-            placeholder={
-              en ? "Applies next turn. Running tools will finish." : "下一轮生效，正在执行的工具会先完成。"
-            }
+            aria-label={t("补充要求内容")}
+            placeholder={t("下一轮生效，正在执行的工具会先完成。")}
             onChange={(e) => setText(e.target.value)}
           />
-          {run && text.length > 2000 && <small>补充要求超过 2000 字，请缩短后提交。</small>}
+          {run && text.length > 2000 && <small>{t("补充要求超过 2000 字，请缩短后提交。")}</small>}
           <div>
             {run && (
               <Button
@@ -523,15 +497,15 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                 disabled={sending || stopping || !text.trim() || !!model || !!file || goal}
                 onClick={() => {
                   if (!enqueue(id, text, true)) {
-                    setNotice("队列已满，最多 20 条。");
+                    setNotice(t("队列已满，最多 20 条。"));
                     return;
                   }
                   setText("");
                   edit(false);
-                  setNotice("已加入发送队列，可在对话工具中管理。");
+                  setNotice(t("已加入发送队列，可在对话工具中管理。"));
                 }}
               >
-                加入队列
+                {t("加入队列")}
               </Button>
             )}
             {!run && (
@@ -553,7 +527,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                   }
                 }}
               >
-                确认发送
+                {t("确认发送")}
               </Button>
             )}
             {run ? (
@@ -563,13 +537,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                 disabled={!canSubmit || text.length > 2000 || sending || stopping}
                 onClick={() => void submit()}
               >
-                {sending
-                  ? en
-                    ? "Waiting for next turn…"
-                    : "等待下一轮接收…"
-                  : en
-                    ? "Send instructions"
-                    : "发送补充要求"}
+                {sending ? t("等待下一轮接收…") : t("发送补充要求")}
               </Button>
             ) : (
               <Button
@@ -583,7 +551,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                   edit(false);
                 }}
               >
-                {en ? "Move to composer" : "移到输入框"}
+                {t("移到输入框")}
               </Button>
             )}
             <Button
@@ -595,7 +563,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                 setNotice("");
               }}
             >
-              {en ? "Close" : "收起"}
+              {t("收起")}
             </Button>
           </div>
         </>
