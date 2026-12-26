@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；第一阶段（egress proxy Unix socket + bwrap 网络中继）已实现；OCI 与 Windows 的搬运仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap 与 OCI 的网络白名单中继已实现；SOCKS5、Windows 与违规事件仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -80,13 +80,13 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 
 ### 3.2 本阶段明确不做的
 
-- **OCI allowlist**：OCI 的 network namespace 不会自动把 loopback 拉起；并且需要 rootfs 中有 `socat`/`/bin/sh`。这两点需要单独的 rootfs 契约和循环接口方案。本阶段 OCI 继续显式拒绝 allowlist，不假装支持。
+- **OCI allowlist 的 rootfs 契约**：需要 rootfs 中有 `socat` 和 `/bin/sh`；缺少时显式拒绝。OCI 的 loopback 在已验证的 runc 路径中可用（不依赖 prestart hook）。
 - **SOCKS5**：现有代理只做 HTTP/CONNECT。SSH、git-over-SSH 等通过 SOCKS 的流量仍会被拒绝。
 - **按命令白名单与代理认证**：当前代理使用全局 allowlist，不校验调用者身份；同一台机器上的其他进程如果拿得到 socket，也可以使用它。
 - **Windows WFP/token/ACL 搬运**：需要先确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线；本阶段不动 Windows 实现。
 - **违规事件**：本阶段不把代理拒绝或 seccomp 事件结构化成执行结果字段。
 
-## 4. 数据流（bwrap 阶段）
+## 4. 数据流（bwrap / OCI）
 
 ```
 rust-executor
@@ -97,6 +97,8 @@ rust-executor
           └─ user command
               HTTP_PROXY=http://127.0.0.1:3128
 ```
+
+OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 socket 文件只读 bind 到 `/run/prism/egress.sock`，进程参数包一层 `/bin/sh -c ... exec "$@"`。OCI 不需要宿主侧 socat，但 rootfs 必须自带 `socat` 和 `/bin/sh`。
 
 - 宿主 egress proxy 同时提供 TCP（Docker 容器网络）和 Unix socket（bwrap）。
 - bwrap 的 network namespace 中只有 loopback；用户命令无法绕过代理直连外网。
@@ -143,12 +145,18 @@ rust-executor
 - 结果：loopback 可用，数据经 Unix socket 到达宿主，bwrap 退出码为 0
 - 对照：在新 network namespace 中不拉起 loopback 时 `connect(127.0.0.1)` 报 `ENETUNREACH`；bubblewrap 路径能工作
 
-## 7. 后续阶段（不阻塞本阶段）
+OCI 路径也用 runc 做过手工验证：
 
-1. **OCI allowlist**：需要解决 OCI 容器内 loopback 未拉起的问题，并约定 rootfs 中 `socat`/`/bin/sh` 的可用性。可选方向：
-   - 在 OCI 配置中增加 prestart hook 拉起 loopback；
-   - 或由 rootfs 提供一个带网络初始化能力的小型中继；
-   - 两种方案都要单独验证 rootless/rootful 和 `systemd-run` 限额路径。
+- rootless user namespace + network namespace；
+- rootfs 通过 bind 挂载宿主工具链；
+- `/run/prism` tmpfs + 宿主 socket 文件只读 bind；
+- rootfs 内 socat 监听 `127.0.0.1:3128`，转发到 `/run/prism/egress.sock`；
+- 客户端 `connect(127.0.0.1:3128)` 成功，退出码 0；
+- 无 hook 时 loopback 仍可用；带 `ip link set lo up` 的 prestart hook 在 rootless 下反而因权限失败，因此最终实现不使用 hook。
+
+## 7. 后续阶段
+
+1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 验证 rootless + network namespace；crun 和 rootful 路径尚未单独验证。
 2. **SOCKS5 / 按命令白名单**：参考 srt 的 HTTP+SOCKS 双代理和 `Proxy-Authorization` 归属设计。需要先确定代理认证与宿主凭据格式。
 3. **Windows 原生加固**：选择性搬运 `srt-win-src` 的 WFP、写受限 token、ACL 状态恢复。若直接复制源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：把代理拒绝、路径拒绝等事件写入结构化执行结果，并接入审计/UI。
@@ -162,6 +170,8 @@ rust-executor
 | 环境变量示例 | `backend/.env.example` |
 | 网络策略新增宿主 socket | `packages/sandbox/src/spec.rs` |
 | bwrap 中继计划 | `packages/sandbox/src/backend/bubblewrap.rs` |
+| 共享网络校验/中继脚本 | `packages/sandbox/src/backend/net.rs` |
+| OCI 中继配置 | `packages/sandbox/src/backend/oci.rs` |
 | light 路径传 socket | `rust-executor/src/light.rs` |
 | 设计文档 | 本文件 |
 

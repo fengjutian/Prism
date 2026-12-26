@@ -1248,7 +1248,6 @@
   font-size: 14px;
 }
 .ui-list-item.is-clickable {
-  cursor: pointer;
   border-radius: 8px;
   padding-inline: 8px;
   margin-inline: -8px;
@@ -1257,13 +1256,25 @@
 .ui-list-item.is-clickable:hover {
   background: var(--subtle);
 }
-.ui-list-item.is-clickable:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
 .ui-list-item-main {
   min-width: 0;
   flex: 1;
+}
+.ui-list-item-trigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ui-list-item-trigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 .ui-list-item-actions {
   list-style: none;

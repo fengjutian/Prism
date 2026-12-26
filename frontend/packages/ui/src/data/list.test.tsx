@@ -4,7 +4,7 @@ import {expect, it, vi} from "vitest";
 import {Button} from "../form/button";
 import {List} from "./list";
 
-it("activates a clickable list item with Enter and ignores action clicks", async () => {
+it("activates a clickable list item from its main button and ignores action clicks", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
@@ -30,12 +30,9 @@ it("activates a clickable list item with Enter and ignores action clicks", async
         />,
       );
     });
-    const item = host.querySelector<HTMLElement>(".ui-list-item");
-    expect(item?.getAttribute("role")).toBe("button");
-    expect(item?.tabIndex).toBe(0);
-    await act(async () => {
-      item?.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
-    });
+    const trigger = host.querySelector<HTMLButtonElement>(".ui-list-item-trigger");
+    expect(trigger).not.toBeNull();
+    await act(async () => trigger?.click());
     expect(activate).toHaveBeenCalledOnce();
     await act(async () => host.querySelector<HTMLButtonElement>(".ui-list-item-actions button")?.click());
     expect(action).toHaveBeenCalledOnce();

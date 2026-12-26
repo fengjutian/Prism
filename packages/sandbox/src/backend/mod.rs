@@ -8,6 +8,7 @@ use crate::spec::SandboxRequest;
 
 pub mod bubblewrap;
 pub mod docker;
+mod net;
 pub mod oci;
 mod systemd;
 

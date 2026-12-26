@@ -1,10 +1,9 @@
 use std::ffi::OsString;
-#[cfg(target_os = "linux")]
-use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "linux")]
 use std::process::Command;
 
+use crate::backend::net;
 use crate::backend::systemd;
 use crate::backend::{Availability, Capabilities, LaunchPlan, SandboxBackend};
 use crate::error::SandboxError;
@@ -12,10 +11,6 @@ use crate::spec::{NetworkMode, SandboxRequest};
 
 /// Environment variable that overrides the `bwrap` executable.
 pub const BWRAP_ENV: &str = "PRISM_SANDBOX_BWRAP";
-
-const EGRESS_SOCKET_GUEST: &str = "/run/prism/egress.sock";
-const EGRESS_PROXY_URL: &str = "http://127.0.0.1:3128";
-const EGRESS_RELAY_SCRIPT: &str = r#"socat TCP4-LISTEN:3128,reuseaddr,fork UNIX-CONNECT:/run/prism/egress.sock </dev/null >/dev/null 2>&1 & exec "$@""#;
 
 const SYSTEM_RO_BINDS: &[&str] = &[
     "/usr",
@@ -102,7 +97,7 @@ impl SandboxBackend for BubblewrapBackend {
             }
             #[cfg(target_os = "linux")]
             {
-                let socket = validate_proxy_socket(request)?;
+                let socket = net::validate_proxy_socket(request)?;
                 if !socat_available() {
                     return Err(SandboxError::Unsupported(
                         "bubblewrap 网络白名单需要宿主安装 socat".to_string(),
@@ -162,28 +157,6 @@ fn socat_available() -> bool {
     false
 }
 
-#[cfg(target_os = "linux")]
-fn validate_proxy_socket(request: &SandboxRequest) -> Result<PathBuf, SandboxError> {
-    let socket = request.network.proxy_socket.as_ref().ok_or_else(|| {
-        SandboxError::Unavailable(
-            "bubblewrap 网络白名单需要宿主提供 Unix socket（proxy_socket）".to_string(),
-        )
-    })?;
-    let metadata = std::fs::metadata(socket).map_err(|err| {
-        SandboxError::Unavailable(format!(
-            "bubblewrap 网络白名单的代理 socket 不可用：{}（{err}）",
-            socket.display()
-        ))
-    })?;
-    if !metadata.file_type().is_socket() {
-        return Err(SandboxError::Unavailable(format!(
-            "bubblewrap 网络白名单的代理路径不是 Unix socket：{}",
-            socket.display()
-        )));
-    }
-    Ok(socket.to_path_buf())
-}
-
 fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> {
     let mut args: Vec<OsString> = Vec::new();
     for arg in [
@@ -214,13 +187,13 @@ fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> 
         for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
             args.push(OsString::from("--setenv"));
             args.push(OsString::from(key));
-            args.push(OsString::from(EGRESS_PROXY_URL));
+            args.push(OsString::from(net::EGRESS_PROXY_URL));
         }
         args.push(OsString::from("--dir"));
         args.push(OsString::from("/run/prism"));
         args.push(OsString::from("--ro-bind"));
         args.push(socket.as_os_str().to_os_string());
-        args.push(OsString::from(EGRESS_SOCKET_GUEST));
+        args.push(OsString::from(net::EGRESS_SOCKET_GUEST));
     }
     for path in SYSTEM_RO_BINDS {
         if Path::new(path).exists() {
@@ -236,9 +209,10 @@ fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> 
     args.push(OsString::from("/workspace"));
     args.push(OsString::from("--"));
     if bridge.is_some() {
-        for arg in ["/bin/sh", "-c", EGRESS_RELAY_SCRIPT, "prism-sandbox"] {
-            args.push(OsString::from(arg));
-        }
+        args.push(OsString::from("/bin/sh"));
+        args.push(OsString::from("-c"));
+        args.push(OsString::from(net::relay_script("socat")));
+        args.push(OsString::from("prism-sandbox"));
     }
     args.extend(request.argv.iter().map(OsString::from));
     args

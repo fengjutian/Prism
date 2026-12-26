@@ -1,14 +1,14 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[cfg(any(target_os = "linux", test))]
 use serde_json::{json, Value};
-#[cfg(any(target_os = "linux", test))]
-use std::path::Path;
 
 #[cfg(target_os = "linux")]
 use crate::backend::systemd;
 use crate::backend::{Availability, Capabilities, LaunchPlan, SandboxBackend};
 use crate::error::SandboxError;
+#[cfg(any(target_os = "linux", test))]
+use crate::spec::NetworkMode;
 use crate::spec::SandboxRequest;
 
 /// OCI runtime backend that runs a prepared rootfs without a container daemon.
@@ -40,6 +40,23 @@ impl OciBackend {
     }
 }
 
+#[cfg(any(target_os = "linux", test))]
+#[derive(Debug, Clone)]
+pub(crate) struct OciNetworkRelay {
+    pub(crate) socket: PathBuf,
+    pub(crate) socat: &'static str,
+}
+
+fn socat_in_rootfs(rootfs: &Path) -> Option<&'static str> {
+    ["/usr/bin/socat", "/usr/local/bin/socat", "/bin/socat"]
+        .into_iter()
+        .find(|path| rootfs.join(path.trim_start_matches('/')).is_file())
+}
+
+fn oci_allowlist_supported(rootfs: &Path) -> bool {
+    socat_in_rootfs(rootfs).is_some() && rootfs.join("bin/sh").is_file()
+}
+
 impl SandboxBackend for OciBackend {
     fn name(&self) -> &'static str {
         "oci"
@@ -52,7 +69,7 @@ impl SandboxBackend for OciBackend {
             cpu_limit: limits,
             pids_limit: limits,
             network_none: true,
-            network_allowlist: false,
+            network_allowlist: cfg!(target_os = "linux") && oci_allowlist_supported(&self.rootfs),
             inputs: true,
         }
     }
@@ -126,11 +143,6 @@ impl SandboxBackend for OciBackend {
         }
         #[cfg(target_os = "linux")]
         {
-            if request.network.mode != crate::spec::NetworkMode::None {
-                return Err(SandboxError::Unsupported(
-                    "OCI 后端 v1 只支持禁网，不支持网络白名单".to_string(),
-                ));
-            }
             if !self.rootfs.is_absolute() {
                 return Err(SandboxError::InvalidRequest(format!(
                     "OCI rootfs 必须是绝对路径：{}",
@@ -149,6 +161,25 @@ impl SandboxBackend for OciBackend {
                     rootfs.display()
                 )));
             }
+            let relay = match request.network.mode {
+                NetworkMode::Allowlist => {
+                    let socket = crate::backend::net::validate_proxy_socket(request)?;
+                    let socat = socat_in_rootfs(&rootfs).ok_or_else(|| {
+                        SandboxError::Unsupported(
+                            "OCI 网络白名单需要 rootfs 内安装 socat（/usr/bin/socat、\
+                             /usr/local/bin/socat 或 /bin/socat）"
+                                .to_string(),
+                        )
+                    })?;
+                    if !rootfs.join("bin/sh").is_file() {
+                        return Err(SandboxError::Unsupported(
+                            "OCI 网络白名单需要 rootfs 内的 /bin/sh".to_string(),
+                        ));
+                    }
+                    Some(OciNetworkRelay { socket, socat })
+                }
+                NetworkMode::None => None,
+            };
 
             let host_uid = unsafe { libc::geteuid() };
             let host_gid = unsafe { libc::getegid() };
@@ -188,6 +219,7 @@ impl SandboxBackend for OciBackend {
                 gid,
                 apply_resources,
                 seccomp.as_ref(),
+                relay.as_ref(),
             );
             let bundle = create_bundle(&config)?;
             let state = bundle.join("state");
@@ -358,6 +390,7 @@ pub(crate) fn config_json(
     gid: u32,
     apply_resources: bool,
     seccomp: Option<&Value>,
+    relay: Option<&OciNetworkRelay>,
 ) -> Value {
     let mut mounts = vec![
         json!({
@@ -404,6 +437,20 @@ pub(crate) fn config_json(
             "destination": format!("/workspace/{}", input.target),
             "type": "bind",
             "source": input.source.to_string_lossy(),
+            "options": ["rbind", "ro", "rprivate"]
+        }));
+    }
+    if let Some(relay) = relay {
+        mounts.push(json!({
+            "destination": "/run/prism",
+            "type": "tmpfs",
+            "source": "tmpfs",
+            "options": ["nosuid", "noexec", "nodev", "mode=755"]
+        }));
+        mounts.push(json!({
+            "destination": crate::backend::net::EGRESS_SOCKET_GUEST,
+            "type": "bind",
+            "source": relay.socket.to_string_lossy(),
             "options": ["rbind", "ro", "rprivate"]
         }));
     }
@@ -476,18 +523,37 @@ pub(crate) fn config_json(
         ]),
     );
 
+    let process_args = match relay {
+        Some(relay) => {
+            let mut args = vec![
+                "/bin/sh".to_string(),
+                "-c".to_string(),
+                crate::backend::net::relay_script(relay.socat),
+                "prism-sandbox".to_string(),
+            ];
+            args.extend(request.argv.iter().cloned());
+            args
+        }
+        None => request.argv.clone(),
+    };
+    let mut env = vec![
+        "PATH=/usr/local/bin:/usr/bin:/bin".to_string(),
+        "HOME=/tmp".to_string(),
+        "PYTHONDONTWRITEBYTECODE=1".to_string(),
+        "LANG=C.UTF-8".to_string(),
+    ];
+    if relay.is_some() {
+        for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
+            env.push(format!("{key}={}", crate::backend::net::EGRESS_PROXY_URL));
+        }
+    }
     json!({
         "ociVersion": "1.0.2",
         "process": {
             "terminal": false,
             "user": {"uid": uid, "gid": gid},
-            "args": request.argv,
-            "env": [
-                "PATH=/usr/local/bin:/usr/bin:/bin",
-                "HOME=/tmp",
-                "PYTHONDONTWRITEBYTECODE=1",
-                "LANG=C.UTF-8"
-            ],
+            "args": process_args,
+            "env": env,
             "cwd": "/workspace",
             "capabilities": {
                 "bounding": [],
@@ -547,6 +613,7 @@ mod tests {
             65534,
             true,
             None,
+            None,
         );
         assert_eq!(config["ociVersion"], "1.0.2");
         assert_eq!(config["process"]["cwd"], "/workspace");
@@ -589,6 +656,7 @@ mod tests {
             0,
             true,
             Some(&profile),
+            None,
         );
         assert_eq!(
             config["linux"]["seccomp"]["defaultAction"],
@@ -626,6 +694,7 @@ mod tests {
             0,
             false,
             None,
+            None,
         );
         assert!(config["linux"].get("resources").is_none());
         let types: Vec<&str> = config["linux"]["namespaces"]
@@ -662,6 +731,7 @@ mod tests {
             0,
             true,
             None,
+            None,
         );
         let mounts = config["mounts"].as_array().unwrap();
         let input = mounts
@@ -670,6 +740,50 @@ mod tests {
             .expect("input mount");
         assert_eq!(input["source"], "/tmp/input.csv");
         assert_eq!(input["options"], json!(["rbind", "ro", "rprivate"]));
+    }
+
+    #[test]
+    fn config_routes_allowlist_through_host_socket() {
+        let mut request = request();
+        request.network = NetworkPolicy {
+            mode: NetworkMode::Allowlist,
+            proxy_socket: Some(PathBuf::from("/run/prism/egress.sock")),
+            ..NetworkPolicy::default()
+        };
+        let relay = OciNetworkRelay {
+            socket: PathBuf::from("/run/prism/egress.sock"),
+            socat: "/usr/bin/socat",
+        };
+        let config = config_json(
+            &request,
+            Path::new("/rootfs"),
+            false,
+            0,
+            0,
+            0,
+            0,
+            true,
+            None,
+            Some(&relay),
+        );
+        assert_eq!(config["process"]["args"][0], "/bin/sh");
+        assert!(config["process"]["args"][2]
+            .as_str()
+            .unwrap()
+            .contains("socat TCP4-LISTEN:3128"));
+        let env = config["process"]["env"].as_array().unwrap();
+        assert!(env
+            .iter()
+            .any(|value| value == "HTTP_PROXY=http://127.0.0.1:3128"));
+        let mounts = config["mounts"].as_array().unwrap();
+        assert!(mounts
+            .iter()
+            .any(|mount| mount["destination"] == "/run/prism" && mount["type"] == "tmpfs"));
+        assert!(mounts.iter().any(|mount| {
+            mount["destination"] == "/run/prism/egress.sock"
+                && mount["type"] == "bind"
+                && mount["source"] == "/run/prism/egress.sock"
+        }));
     }
 
     #[test]
@@ -727,5 +841,51 @@ mod tests {
         std::fs::remove_dir_all(bundle).unwrap();
         assert!(!bundle.exists());
         let _ = std::fs::remove_dir_all(rootfs);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn plan_routes_allowlist_through_rootfs_socat() {
+        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join(format!("oci-allow-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let rootfs = base.join("rootfs");
+        std::fs::create_dir_all(rootfs.join("usr/bin")).unwrap();
+        std::fs::create_dir_all(rootfs.join("bin")).unwrap();
+        std::fs::write(rootfs.join("usr/bin/socat"), b"").unwrap();
+        std::fs::write(rootfs.join("bin/sh"), b"").unwrap();
+        let socket_dir = base.join("socket");
+        std::fs::create_dir_all(&socket_dir).unwrap();
+        let socket = socket_dir.join("egress.sock");
+        let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+
+        let backend = OciBackend::new("runc", rootfs.clone(), None, None);
+        let mut request = request();
+        request.limits.memory_mb = None;
+        request.limits.cpus = None;
+        request.limits.pids_limit = None;
+        request.network = NetworkPolicy {
+            mode: NetworkMode::Allowlist,
+            proxy_socket: Some(socket),
+            ..NetworkPolicy::default()
+        };
+        let plan = backend.plan(&request).unwrap();
+        let bundle = &plan.cleanup_paths[0];
+        let value: Value =
+            serde_json::from_str(&std::fs::read_to_string(bundle.join("config.json")).unwrap())
+                .unwrap();
+        assert_eq!(value["process"]["args"][0], "/bin/sh");
+        let env = value["process"]["env"].as_array().unwrap();
+        assert!(env
+            .iter()
+            .any(|item| item == "HTTP_PROXY=http://127.0.0.1:3128"));
+        let mounts = value["mounts"].as_array().unwrap();
+        assert!(mounts
+            .iter()
+            .any(|mount| mount["destination"] == "/run/prism/egress.sock"));
+        std::fs::remove_dir_all(bundle).unwrap();
+        let _ = std::fs::remove_dir_all(base);
     }
 }

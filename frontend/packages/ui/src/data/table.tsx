@@ -1,30 +1,6 @@
 import {useMemo, useRef, useState} from "react";
 import type {CSSProperties, ReactNode} from "react";
-import {
-  cellSelectionFeature,
-  cellSpanningFeature,
-  columnFilteringFeature,
-  columnGroupingFeature,
-  columnOrderingFeature,
-  columnPinningFeature,
-  columnResizingFeature,
-  columnSizingFeature,
-  columnVisibilityFeature,
-  createExpandedRowModel,
-  createFilteredRowModel,
-  createGroupedRowModel,
-  createPaginatedRowModel,
-  createSortedRowModel,
-  globalFilteringFeature,
-  rowAggregationFeature,
-  rowExpandingFeature,
-  rowPaginationFeature,
-  rowPinningFeature,
-  rowSelectionFeature,
-  rowSortingFeature,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table";
+import {useTable} from "@tanstack/react-table";
 import type {
   ColumnDef,
   ColumnFiltersState,
@@ -36,133 +12,29 @@ import type {
   RowPinningState,
   RowSelectionState,
   SortingState,
-  Updater,
 } from "@tanstack/react-table";
 import {useVirtualizer} from "@tanstack/react-virtual";
-import {ArrowDown, ArrowUp, ChevronLeft, ChevronRight} from "lucide-react";
+import {ArrowDown, ArrowUp} from "lucide-react";
 import {Input} from "../form/input";
-import {Select} from "../form/select";
 import {cx} from "../internal/cx";
 import {useUiLocale} from "../internal/locale";
-import type {Size} from "../internal/types";
 import {Empty} from "./empty";
+import {Pagination} from "./pagination";
 import {Skeleton} from "./skeleton";
 import {Spin} from "./spin";
+import {columnKeyOf, features, type PrismMeta, resolveUpdater, type TableProps} from "./tableModel";
 
-export type TableFilterFn<T> = (value: unknown, record: T, filterValue: unknown) => boolean;
-
-export type ColumnType<T> = {
-  title?: ReactNode;
-  dataIndex?: keyof T | string;
-  key?: string;
-  width?: number | string;
-  minWidth?: number;
-  maxWidth?: number;
-  align?: "left" | "right" | "center";
-  render?: (value: any, record: T, index: number) => ReactNode;
-  ellipsis?: boolean | {tooltip?: boolean};
-  sorter?: boolean | ((a: T, b: T) => number);
-  filterable?: boolean;
-  filterFn?: TableFilterFn<T>;
-  searchable?: boolean;
-  hidden?: boolean;
-  fixed?: "left" | "right";
-  resizable?: boolean;
-  groupable?: boolean;
-  aggregate?: (records: T[]) => unknown;
-  aggregatedRender?: (value: unknown, records: T[]) => ReactNode;
-  editable?: boolean;
-};
-
-export type TableColumnsType<T = any> = ColumnType<T>[];
-export type TableSort = {key: string; order: "asc" | "desc"};
-export type TableFilters = Record<string, unknown>;
-export type TablePagination =
-  | false
-  | {
-      current?: number;
-      pageSize?: number;
-      total?: number;
-      onChange?: (page: number, pageSize: number) => void;
-      pageSizeOptions?: number[];
-      showTotal?: (total: number) => ReactNode;
-      client?: boolean;
-    };
-
-export type TableProps<T> = {
-  columns: TableColumnsType<T>;
-  dataSource?: T[];
-  rowKey: keyof T | ((record: T) => string);
-  loading?: boolean | "skeleton";
-  pagination?: TablePagination;
-  scroll?: {x?: number | string; y?: number | string};
-  locale?: {emptyText?: ReactNode};
-  onRow?: (record: T, index: number) => {onClick?: () => void};
-  rowClassName?: (record: T, index: number) => string;
-  rowSelection?: {
-    selectedRowKeys: string[];
-    onChange: (keys: string[], rows: T[]) => void;
-    getCheckboxProps?: (record: T) => {disabled?: boolean};
-  };
-  sorting?: {value?: TableSort[]; onChange?: (value: TableSort[]) => void; multiple?: boolean};
-  filters?: {value?: TableFilters; onChange?: (value: TableFilters) => void; manual?: boolean};
-  globalFilter?: {value?: string; onChange?: (value: string) => void; manual?: boolean; placeholder?: string};
-  columnVisibility?: {
-    value?: ColumnVisibilityState;
-    onChange?: (value: ColumnVisibilityState) => void;
-    chooser?: boolean;
-  };
-  columnOrder?: {value?: string[]; onChange?: (value: string[]) => void};
-  resizableColumns?: boolean;
-  expandable?: {
-    expandedRowRender: (record: T) => ReactNode;
-    expandedRowKeys?: string[];
-    onExpandedRowsChange?: (keys: string[]) => void;
-  };
-  grouping?: {value?: string[]; onChange?: (value: string[]) => void; manual?: boolean};
-  rowPinning?: {top?: string[]; bottom?: string[]; onChange?: (value: RowPinningState) => void};
-  virtual?: false | {height: number; rowHeight?: number; overscan?: number};
-  onCellChange?: (record: T, columnKey: string, value: string) => void;
-  size?: Size;
-  style?: CSSProperties;
-  className?: string;
-  "aria-label"?: string;
-};
-
-type PrismMeta<T> = {source?: ColumnType<T>; expand?: boolean};
-
-function columnKeyOf<T>(column: ColumnType<T>, index: number) {
-  return String(column.key ?? column.dataIndex ?? index);
-}
-
-function resolveUpdater<T>(updater: Updater<T>, current: T): T {
-  return typeof updater === "function" ? (updater as (value: T) => T)(current) : updater;
-}
-
-const features = tableFeatures({
-  cellSelectionFeature,
-  cellSpanningFeature,
-  columnFilteringFeature,
-  globalFilteringFeature,
-  columnGroupingFeature,
-  rowAggregationFeature,
-  rowExpandingFeature,
-  rowPaginationFeature,
-  rowPinningFeature,
-  columnOrderingFeature,
-  columnPinningFeature,
-  columnSizingFeature,
-  columnResizingFeature,
-  columnVisibilityFeature,
-  rowSelectionFeature,
-  rowSortingFeature,
-  filteredRowModel: createFilteredRowModel(),
-  groupedRowModel: createGroupedRowModel(),
-  sortedRowModel: createSortedRowModel(),
-  expandedRowModel: createExpandedRowModel(),
-  paginatedRowModel: createPaginatedRowModel(),
-});
-
+export type {
+  ColumnType,
+  TableColumnsType,
+  TableFilterFn,
+  TableFilters,
+  TablePagination,
+  TableProps,
+  TableSort,
+} from "./tableModel";
+export {Pagination} from "./pagination";
+export type {PaginationProps} from "./pagination";
 export function Table<T extends object>(props: TableProps<T>) {
   const {
     columns,
@@ -738,91 +610,6 @@ export function Table<T extends object>(props: TableProps<T>) {
           showTotal={pageBar.showTotal}
         />
       )}
-    </div>
-  );
-}
-
-export type PaginationProps = {
-  current: number;
-  pageSize: number;
-  total: number;
-  onChange: (page: number, pageSize: number) => void;
-  pageSizeOptions?: number[];
-  showTotal?: (total: number) => ReactNode;
-  className?: string;
-};
-
-function pageWindow(current: number, pages: number): (number | "gap")[] {
-  if (pages <= 7) return Array.from({length: pages}, (_, index) => index + 1);
-  const wanted = new Set([1, pages, current - 1, current, current + 1]);
-  const visible = [...wanted].filter((page) => page >= 1 && page <= pages).sort((a, b) => a - b);
-  const out: (number | "gap")[] = [];
-  visible.forEach((page, index) => {
-    if (index > 0 && page - visible[index - 1] > 1) out.push("gap");
-    out.push(page);
-  });
-  return out;
-}
-
-export function Pagination({
-  current,
-  pageSize,
-  total,
-  onChange,
-  pageSizeOptions = [10, 20, 50],
-  showTotal,
-  className,
-}: PaginationProps) {
-  const locale = useUiLocale();
-  const pages = Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
-  const safeCurrent = Math.min(Math.max(1, current), pages);
-  const go = (page: number) => onChange(Math.min(Math.max(1, page), pages), pageSize);
-  return (
-    <div className={cx("ui-pagination", className)}>
-      {showTotal && <span className="ui-pagination-total">{showTotal(total)}</span>}
-      <Select
-        className="ui-pagination-size"
-        value={pageSize}
-        label={locale.pageSize}
-        size="small"
-        onChange={(value) => onChange(1, Number(value))}
-        options={pageSizeOptions.map((option) => ({value: option, label: locale.pageSizeOption(option)}))}
-      />
-      <button
-        type="button"
-        className="ui-pagination-step"
-        onClick={() => go(safeCurrent - 1)}
-        disabled={safeCurrent <= 1}
-        aria-label={locale.prevPage}
-      >
-        <ChevronLeft size={16} />
-      </button>
-      {pageWindow(safeCurrent, pages).map((item, index) =>
-        item === "gap" ? (
-          <span key={`gap-${index}`} className="ui-pagination-gap">
-            …
-          </span>
-        ) : (
-          <button
-            key={item}
-            type="button"
-            className={cx("ui-pagination-page", item === safeCurrent && "is-active")}
-            aria-current={item === safeCurrent ? "page" : undefined}
-            onClick={() => go(item)}
-          >
-            {item}
-          </button>
-        ),
-      )}
-      <button
-        type="button"
-        className="ui-pagination-step"
-        onClick={() => go(safeCurrent + 1)}
-        disabled={safeCurrent >= pages}
-        aria-label={locale.nextPage}
-      >
-        <ChevronRight size={16} />
-      </button>
     </div>
   );
 }

@@ -80,6 +80,8 @@
 | 图标 | 14（行内）· 16（按钮内）· 22（卡片头像 glyph） | |
 | 过渡 | `0.15s` 或 `0.18s`，只过渡 `background / border-color / box-shadow / color / transform` | |
 
+> 组件默认档位（保持现状）：`Button` / `Select` / `CopyButton` 默认 `small`；`Input` / `Card` / `Table` / `List` / `Tabs` / `Switch` 默认 `middle`。组合使用时请显式传 `size`，不要依赖不同组件的默认值。
+>
 > 2026-12 已把全库 49 处半像素字号统一收敛到整数档：`10.5 → 11`、`11.5 → 12`、`12.5 → 13`、`13.5 → 14`（向上取整）。半像素字号在不同 DPI 下字宽不一致，是这个界面“有的地方糊、有的地方锐”的主因，新增代码不要再引入。
 >
 > 同批清掉了 4 个一次性圆角：`11 → 12`（`.brand b`）、`13 → 12`（`.settings-about-mark`）、`15 → 16`（`.command-dialog`）、`18 → 16`（`.login-card`）。剩下的 5 / 7 / 9 / 10 / 14 各自成体系，见第 7 节。

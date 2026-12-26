@@ -1,0 +1,49 @@
+#[cfg(target_os = "linux")]
+use std::path::PathBuf;
+
+#[cfg(target_os = "linux")]
+use crate::error::SandboxError;
+#[cfg(target_os = "linux")]
+use crate::spec::SandboxRequest;
+
+/// Fixed location of the host proxy socket inside a sandbox.
+pub(crate) const EGRESS_SOCKET_GUEST: &str = "/run/prism/egress.sock";
+/// Loopback URL that the in-sandbox relay listens on.
+pub(crate) const EGRESS_PROXY_URL: &str = "http://127.0.0.1:3128";
+
+/// Validate the host-provided proxy socket before constructing a launch plan.
+#[cfg(target_os = "linux")]
+pub(crate) fn validate_proxy_socket(request: &SandboxRequest) -> Result<PathBuf, SandboxError> {
+    use std::os::unix::fs::FileTypeExt;
+
+    let socket = request.network.proxy_socket.as_ref().ok_or_else(|| {
+        SandboxError::Unavailable("网络白名单需要宿主提供 Unix socket（proxy_socket）".to_string())
+    })?;
+    if !socket.is_absolute() {
+        return Err(SandboxError::Unavailable(format!(
+            "网络白名单的代理 socket 必须是绝对路径：{}",
+            socket.display()
+        )));
+    }
+    let metadata = std::fs::metadata(socket).map_err(|err| {
+        SandboxError::Unavailable(format!(
+            "网络白名单的代理 socket 不可用：{}（{err}）",
+            socket.display()
+        ))
+    })?;
+    if !metadata.file_type().is_socket() {
+        return Err(SandboxError::Unavailable(format!(
+            "网络白名单的代理路径不是 Unix socket：{}",
+            socket.display()
+        )));
+    }
+    Ok(socket.to_path_buf())
+}
+
+/// Start the in-sandbox relay and then replace the shell with the user command.
+pub(crate) fn relay_script(socat: &str) -> String {
+    format!(
+        "{socat} TCP4-LISTEN:3128,reuseaddr,fork UNIX-CONNECT:{EGRESS_SOCKET_GUEST} \
+         </dev/null >/dev/null 2>&1 & exec \"$@\""
+    )
+}

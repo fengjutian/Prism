@@ -811,7 +811,7 @@ class Settings(BaseSettings):
     # 网络白名单走 EXECUTOR_EGRESS_SOCKET 指定的宿主 Unix socket。
     # oci 需要宿主预置 rootfs（EXECUTOR_OCI_ROOTFS_MANIFEST）与 crun/runc/runsc；
     # rootless 下资源上限依赖 systemd-run；seccomp 可由 EXECUTOR_OCI_SECCOMP 提供；
-    # 暂不支持网络白名单。
+    # 网络白名单走 EXECUTOR_EGRESS_SOCKET，rootfs 需含 socat 与 /bin/sh。
     # firecracker 需要 Linux + /dev/kvm + 内核镜像 + initramfs，
     # 对应 AGENT_EXECUTOR_FC_* 环境变量；没配好时执行器显式拒绝，不降级。
     executor_sandbox_backend: str = "docker"

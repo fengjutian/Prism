@@ -270,8 +270,11 @@ EXECUTOR_EGRESS_SOCKET=/run/prism/egress.sock
   它放到 world-writable 目录。默认 compose 配置没有为 socket 挂共享卷；
   使用 bwrap 白名单时，在宿主机直接启动代理，或把宿主机目录同时挂给代理和执行器，
   并让两边看到相同的 `EXECUTOR_EGRESS_SOCKET`。
-- **OCI 目前仍不支持 allowlist**：OCI 需要一个能拉起 loopback 的容器准备步骤
-  以及 rootfs 内的 `socat`/`/bin/sh`，留给后续阶段。
+- **OCI 也支持同一套 socket 中继**，前提是 rootfs 内安装了 `socat` 且存在
+  `/bin/sh`。OCI 配置会把 `/run/prism` 挂成 tmpfs，再只读 bind 宿主 socket；
+  沙箱内仍通过 `socat` 监听 `127.0.0.1:3128`。缺少这些工具时 OCI allowlist
+  会显式失败。已在 runc 的 rootless + network namespace 路径手工验证；
+  crun/rootful 路径尚未单独验证。
 
 设计原因和与 srt 的对照见
 [sandbox-runtime-reference.md](sandbox-runtime-reference.md)。
