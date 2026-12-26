@@ -3,6 +3,7 @@ import {marked} from "marked";
 import "./canvas-preview.css";
 import {useState} from "react";
 import {api} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
 
 export type Fragment = {start: number; end: number; source: string};
 export function replaceFragment(text: string, part: Fragment, next: string) {
@@ -67,6 +68,7 @@ export function CanvasEdit({
   agent?: string;
   apply: (next: string) => void;
 }) {
+  const {t} = usePreferences();
   const [request, setRequest] = useState("");
   const [proposal, setProposal] = useState<{part: Fragment; value: string} | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,7 +87,7 @@ export function CanvasEdit({
           "\n选区数据：" +
           JSON.stringify(text.slice(part.start, part.end)),
       );
-      if (!res.assistant_message.content.trim()) throw new Error("未收到替换内容");
+      if (!res.assistant_message.content.trim()) throw new Error(t("未收到替换内容"));
       setProposal({part, value: res.assistant_message.content});
     } catch (e) {
       setError(String(e));
@@ -97,26 +99,26 @@ export function CanvasEdit({
     <>
       {part && part.source === text && agent && !proposal && (
         <>
-          <small>已选 {part.end - part.start} 字符。选区及要求将发送到当前智能体的新只读会话。</small>
+          <small>{t("已选 {0} 字符。选区及要求将发送到当前智能体的新只读会话。", part.end - part.start)}</small>
           <Input
-            placeholder="例如：精简这段文字"
+            placeholder={t("例如：精简这段文字")}
             value={request}
             onChange={(e) => setRequest(e.target.value)}
           />
           <Button disabled={busy || !request.trim()} onClick={() => void edit()}>
-            {busy ? "改写中…" : "AI 改写选区"}
+            {busy ? t("改写中…") : t("AI 改写选区")}
           </Button>
         </>
       )}
       {error && <small role="alert">{error}</small>}
       {proposal && (
         <>
-          <strong>修改对比</strong>
+          <strong>{t("修改对比")}</strong>
           <del style={{whiteSpace: "pre-wrap", background: "#e55a5a20"}}>
             {proposal.part.source.slice(proposal.part.start, proposal.part.end)}
           </del>
           <ins style={{whiteSpace: "pre-wrap", background: "#24a35d20"}}>{proposal.value}</ins>
-          {text !== proposal.part.source && <small>原文已变化，请拒绝后重新选取。</small>}
+          {text !== proposal.part.source && <small>{t("原文已变化，请拒绝后重新选取。")}</small>}
           <div className="smart-task">
             <Button
               disabled={text !== proposal.part.source}
@@ -129,28 +131,28 @@ export function CanvasEdit({
                 }
               }}
             >
-              接受修改
+              {t("接受修改")}
             </Button>
-            <Button onClick={() => setProposal(null)}>拒绝</Button>
+            <Button onClick={() => setProposal(null)}>{t("拒绝")}</Button>
           </div>
         </>
       )}
       <Button aria-haspopup="dialog" onClick={() => toggle(true)}>
-        HTML 实时预览
+        {t("HTML 实时预览")}
       </Button>
       <Modal
         open={preview}
-        title="HTML 实时预览"
+        title={t("HTML 实时预览")}
         className="canvas-preview-modal"
         width="min(960px, 94vw)"
         footer={null}
         onCancel={() => toggle(false)}
       >
         <div style={{display: "grid", gap: 10}}>
-          <small style={{color: "var(--muted)"}}>隔离静态预览，禁用脚本、表单和外部资源。</small>
+          <small style={{color: "var(--muted)"}}>{t("隔离静态预览，禁用脚本、表单和外部资源。")}</small>
           {preview && (
             <iframe
-              title="HTML 隔离预览"
+              title={t("HTML 隔离预览")}
               sandbox=""
               referrerPolicy="no-referrer"
               style={{

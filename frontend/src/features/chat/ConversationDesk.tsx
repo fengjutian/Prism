@@ -2,6 +2,7 @@ import {Button, Input, downloadText} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {useChat} from "../../stores/chat";
+import {usePreferences} from "../../preferences/Preferences";
 import type {Conversation, Message} from "../../types";
 import {patchDesk} from "./taskState";
 import {DiscoverScripts} from "./TaskAutomation";
@@ -48,6 +49,7 @@ export function ConversationDesk({
   close: () => void;
   owner: string;
 }) {
+  const {t} = usePreferences();
   const rows = useChat((s) => s.messages);
   const busy = useChat((s) => s.busy);
   const input = useChat((s) => s.input);
@@ -76,7 +78,7 @@ export function ConversationDesk({
     (m) => ["user", "assistant"].includes(m.role) && m.content.toLowerCase().includes(q.trim().toLowerCase()),
   );
   const selected = rows.filter((m) => ids.includes(m.id));
-  const output = selected.map((m) => (m.role === "user" ? "提问" : "回答") + "\n" + m.content).join("\n\n");
+  const output = selected.map((m) => (m.role === "user" ? t("提问") : t("回答")) + "\n" + m.content).join("\n\n");
   async function action(fn: () => Promise<void>) {
     wait(true);
     report("");
@@ -92,7 +94,7 @@ export function ConversationDesk({
     void action(async () => {
       const updated = await request<Controls>(path, {method: "PUT", body: JSON.stringify(next)});
       set(updated);
-      report("已保存，从下次运行生效。");
+      report(t("已保存，从下次运行生效。"));
     });
   }
   function append(value: string) {
@@ -109,7 +111,7 @@ export function ConversationDesk({
       input,
     );
     if (!source) {
-      report("请先填写草稿或等待回答。");
+      report(t("请先填写草稿或等待回答。"));
       return;
     }
     show("");
@@ -132,7 +134,7 @@ export function ConversationDesk({
               report("");
             }}
           >
-            {k}
+            {t(k)}
           </Button>
         ))}
       </div>
@@ -149,8 +151,9 @@ export function ConversationDesk({
       {section === "检查" && (
         <>
           <small>
-            每次额外调用一次模型。使用最近 8 条未排除的提问（每条前 700 字）及草稿或最近回答前 9800
-            字。不会自动修改原回答。
+            {t(
+              "每次额外调用一次模型。使用最近 8 条未排除的提问（每条前 700 字）及草稿或最近回答前 9800 字。不会自动修改原回答。",
+            )}
           </small>
           <div className="chat-tools-nav">
             {(["conflicts", "coverage", "reflect"] as const).map((kind, i) => (
@@ -160,16 +163,16 @@ export function ConversationDesk({
                 disabled={working || busy || !options}
                 onClick={() => void action(() => review(kind))}
               >
-                {["草稿冲突检测", "回答完整性检查", "反思并生成纠正版"][i]}
+                {[t("草稿冲突检测"), t("回答完整性检查"), t("反思并生成纠正版")][i]}
               </Button>
             ))}
           </div>
-          {working && <small>正在检查…</small>}
+          {working && <small>{t("正在检查…")}</small>}
           {result && (
             <>
               <Input.TextArea value={result} rows={12} onChange={(e) => show(e.target.value)} />
               <Button disabled={busy} onClick={() => append(result)}>
-                追加到草稿
+                {t("追加到草稿")}
               </Button>
             </>
           )}
@@ -182,13 +185,13 @@ export function ConversationDesk({
             aria-pressed={options.temporary}
             onClick={() => save({...options, temporary: !options.temporary})}
           >
-            临时无记忆 · {options.temporary ? "已开启" : "已关闭"}
+            {t("临时无记忆 · {0}", options.temporary ? t("已开启") : t("已关闭"))}
           </Button>
           <small>
-            会话设置对后续运行生效。临时模式或存在排除项时，暂停长期记忆读写和摘要注入。仍保存聊天记录，其他消息中的引用及手动锁定内容仍可能发送。
+            {t("会话设置对后续运行生效。临时模式或存在排除项时，暂停长期记忆读写和摘要注入。仍保存聊天记录，其他消息中的引用及手动锁定内容仍可能发送。")}
           </small>
           <strong>
-            历史消息 {rows.length} · 排除 {options.excluded.length} · 其余按模型预算裁剪
+            {t("历史消息 {0} · 排除 {1} · 其余按模型预算裁剪", rows.length, options.excluded.length)}
           </strong>
           <div className="chat-tools-nav">
             <Button
@@ -196,34 +199,34 @@ export function ConversationDesk({
               disabled={busy || working || !ids.length}
               onClick={() => save({...options, excluded: Array.from(new Set([...options.excluded, ...ids]))})}
             >
-              排除所选
+              {t("排除所选")}
             </Button>
             <Button
               size="small"
               disabled={busy || working || !ids.length}
               onClick={() => save({...options, excluded: options.excluded.filter((id) => !ids.includes(id))})}
             >
-              恢复所选
+              {t("恢复所选")}
             </Button>
             <Button
               size="small"
               disabled={busy || working || !options.excluded.length}
               onClick={() => save({...options, excluded: []})}
             >
-              清空排除
+              {t("清空排除")}
             </Button>
           </div>
         </>
       )}
       {(section === "目录" || section === "上下文") && (
         <>
-          <Input value={q} placeholder="搜索提问与回答" onChange={(e) => filter(e.target.value)} />
+          <Input value={q} placeholder={t("搜索提问与回答")} onChange={(e) => filter(e.target.value)} />
           <div className="chat-tools-nav">
             <Button size="small" onClick={() => select(visible.map((m) => m.id))}>
-              全选匹配
+              {t("全选匹配")}
             </Button>
             <Button size="small" onClick={() => select([])}>
-              清空 ({ids.length})
+              {t("清空 ({0})", ids.length)}
             </Button>
             <Button
               size="small"
@@ -231,11 +234,11 @@ export function ConversationDesk({
               onClick={() =>
                 void action(async () => {
                   await navigator.clipboard.writeText(output);
-                  report("已复制");
+                  report(t("已复制"));
                 })
               }
             >
-              复制
+              {t("复制")}
             </Button>
             <Button
               size="small"
@@ -249,7 +252,7 @@ export function ConversationDesk({
                 )
               }
             >
-              引用
+              {t("引用")}
             </Button>
             <Button
               size="small"
@@ -275,18 +278,18 @@ export function ConversationDesk({
                     );
                   localStorage.setItem(key, JSON.stringify([...next, ...marks]));
                   window.dispatchEvent(new Event("chat-shelf"));
-                  report("新增书签 " + next.length);
+                  report(t("新增书签 {0}", next.length));
                 })
               }
             >
-              加书签
+              {t("加书签")}
             </Button>
             <Button
               size="small"
               disabled={!output}
               onClick={() => downloadText(output, "conversation.md", "text/markdown;charset=utf-8")}
             >
-              导出 Markdown
+              {t("导出 Markdown")}
             </Button>
           </div>
           {visible.map((m, i) => (
@@ -296,11 +299,11 @@ export function ConversationDesk({
                 aria-pressed={ids.includes(m.id)}
                 onClick={() => select(ids.includes(m.id) ? ids.filter((id) => id !== m.id) : [...ids, m.id])}
               >
-                {ids.includes(m.id) ? "已选" : "选择"}
+                {ids.includes(m.id) ? t("已选") : t("选择")}
               </Button>
               <span title={m.content.slice(0, 1000)}>
-                {i + 1} · {m.role === "user" ? "问" : "答"}{" "}
-                {options?.excluded.includes(m.id) ? "[已排除]" : ""} {m.content.slice(0, 95)}
+                {i + 1} · {m.role === "user" ? t("问") : t("答")}{" "}
+                {options?.excluded.includes(m.id) ? t("[已排除]") : ""} {m.content.slice(0, 95)}
               </span>
               <Button
                 size="small"
@@ -310,7 +313,7 @@ export function ConversationDesk({
                   close();
                 }}
               >
-                定位
+                {t("定位")}
               </Button>
             </div>
           ))}
@@ -330,44 +333,44 @@ function Budget({
   apply: (c: Controls) => void;
   disabled: boolean;
 }) {
+  const {t} = usePreferences();
   const [value, edit] = useState(options);
   return (
     <section className="chat-tools-row">
-      <strong>持续工作与独立复核</strong>
+      <strong>{t("持续工作与独立复核")}</strong>
       <Button
         size="small"
         aria-pressed={!!value.project_mode}
         onClick={() => edit({...value, project_mode: !value.project_mode})}
       >
-        {value.project_mode ? "关闭项目模式" : "开启项目模式"}
+        {value.project_mode ? t("关闭项目模式") : t("开启项目模式")}
       </Button>
       <small>
-        项目模式允许自动列出授权目录前两层，分析技术栈和相关路径，并在代码变更后生成单元测试。回归测试使用下方配置的脚本和文件。开启独立复核可检查需求覆盖率。
+        {t("项目模式允许自动列出授权目录前两层，分析技术栈和相关路径，并在代码变更后生成单元测试。回归测试使用下方配置的脚本和文件。开启独立复核可检查需求覆盖率。")}
       </small>
       <Button
         size="small"
         aria-pressed={!!value.unattended}
         onClick={() => edit({...value, unattended: !value.unattended})}
       >
-        {value.unattended ? "关闭无人值守" : "开启无人值守"}
+        {value.unattended ? t("关闭无人值守") : t("开启无人值守")}
       </Button>
       <small>
-        允许服务重启后从同机安全断点继续。临时对话、排除上下文、待审批和写入状态不明时不自动恢复。
+        {t("允许服务重启后从同机安全断点继续。临时对话、排除上下文、待审批和写入状态不明时不自动恢复。")}
       </small>
       <small>
-        使用当前模型单独生成验收标准并复核草稿，会额外消耗 Token。配置专用知识复核的 Agent
-        优先使用原有规则。遇到审批、阻塞或预算上限时停止。
+        {t("使用当前模型单独生成验收标准并复核草稿，会额外消耗 Token。配置专用知识复核的 Agent 优先使用原有规则。遇到审批、阻塞或预算上限时停止。")}
       </small>
       <Button
         size="small"
         aria-pressed={!!value.independent_review}
         onClick={() => edit({...value, independent_review: !value.independent_review})}
       >
-        {value.independent_review ? "关闭独立复核" : "开启独立复核"}
+        {value.independent_review ? t("关闭独立复核") : t("开启独立复核")}
       </Button>
       {value.independent_review && (
         <div className="chat-tools-nav">
-          <small>遗漏补做上限</small>
+          <small>{t("遗漏补做上限")}</small>
           {[0, 1, 2, 3, 4, 5].map((n) => (
             <Button
               size="small"
@@ -375,16 +378,16 @@ function Budget({
               type={(value.continuations ?? 0) === n ? "primary" : "text"}
               onClick={() => edit({...value, continuations: n})}
             >
-              {n ? n + " 轮" : "仅复核"}
+              {n ? t("{0} 轮", n) : t("仅复核")}
             </Button>
           ))}
         </div>
       )}
-      <strong>每次运行上限</strong>
-      <small>0 沿用服务端设置，不能提高系统上限。运行时间在执行边界检查。</small>
+      <strong>{t("每次运行上限")}</strong>
+      <small>{t("0 沿用服务端设置，不能提高系统上限。运行时间在执行边界检查。")}</small>
       {(["seconds", "turns", "calls"] as const).map((key, i) => (
         <div key={key}>
-          {["秒数", "模型轮次", "工具调用次数"][i]}
+          {[t("秒数"), t("模型轮次"), t("工具调用次数")][i]}
           <Input
             type="number"
             min={0}
@@ -393,18 +396,18 @@ function Budget({
           />
         </div>
       ))}
-      <strong>修改后自动验收</strong>
+      <strong>{t("修改后自动验收")}</strong>
       {value.project_mode && (
         <>
-          <strong>本地预览交互验收</strong>
+          <strong>{t("本地预览交互验收")}</strong>
           <small>
-            填写 CSS 选择器，按顺序点击并检查目标元素可见。仅用于已授权的本地预览，避免提交或删除操作。
+            {t("填写 CSS 选择器，按顺序点击并检查目标元素可见。仅用于已授权的本地预览，避免提交或删除操作。")}
           </small>
           {(value.check_steps ?? []).map((step, i) => (
             <div key={i}>
               <Input
-                aria-label={"点击目标 " + (i + 1)}
-                placeholder="点击目标，如 #open"
+                aria-label={t("点击目标 {0}", i + 1)}
+                placeholder={t("点击目标，如 #open")}
                 value={step.target ?? ""}
                 onChange={(e) =>
                   edit({
@@ -416,8 +419,8 @@ function Budget({
                 }
               />
               <Input
-                aria-label={"可见元素 " + (i + 1)}
-                placeholder="预期可见，如 #panel"
+                aria-label={t("可见元素 {0}", i + 1)}
+                placeholder={t("预期可见，如 #panel")}
                 value={step.selector}
                 onChange={(e) =>
                   edit({
@@ -432,7 +435,7 @@ function Budget({
                 size="small"
                 onClick={() => edit({...value, check_steps: value.check_steps?.filter((_, j) => i !== j)})}
               >
-                移除
+                {t("移除")}
               </Button>
             </div>
           ))}
@@ -449,7 +452,7 @@ function Budget({
               })
             }
           >
-            添加交互步骤
+            {t("添加交互步骤")}
           </Button>
         </>
       )}
@@ -464,8 +467,7 @@ function Budget({
         }
       />
       <small>
-        本会话修改后，使用隔离执行器运行 npm 脚本。检查失败时 AI 可修复再检查，最多自动检查 3
-        次。本地目录需编辑授权和 workspace.run_script 策略许可。
+        {t("本会话修改后，使用隔离执行器运行 npm 脚本。检查失败时 AI 可修复再检查，最多自动检查 3 次。本地目录需编辑授权和 workspace.run_script 策略许可。")}
       </small>
       <div className="chat-tools-nav">
         {["", "test", "check", "build"].map((script) => (
@@ -475,15 +477,15 @@ function Budget({
             type={(value.test_script ?? "") === script ? "primary" : "text"}
             onClick={() => edit({...value, test_script: script})}
           >
-            {script || "关闭"}
+            {script || t("关闭")}
           </Button>
         ))}
       </div>
       {value.test_script && (
         <>
-          <small>验收文件，每行一个项目相对路径，必须包含 package.json（最多 128 个）。</small>
+          <small>{t("验收文件，每行一个项目相对路径，必须包含 package.json（最多 128 个）。")}</small>
           <Input.TextArea
-            aria-label="验收文件"
+            aria-label={t("验收文件")}
             placeholder={"package.json\nsrc/index.js\ntest/index.js"}
             rows={5}
             value={(value.test_files ?? []).join("\n")}
@@ -506,7 +508,7 @@ function Budget({
           })
         }
       >
-        保存预算
+        {t("保存预算")}
       </Button>
     </section>
   );

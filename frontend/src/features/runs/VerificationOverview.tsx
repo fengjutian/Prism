@@ -5,8 +5,7 @@ import {usePreferences} from "../../preferences/Preferences";
 import type {RunEvent} from "../../types";
 
 export function VerificationOverview({onError}: {onError: (error: unknown) => void}) {
-  const {language} = usePreferences();
-  const en = language === "en";
+  const {t} = usePreferences();
   const [events, setEvents] = useState<RunEvent[]>();
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -30,33 +29,33 @@ export function VerificationOverview({onError}: {onError: (error: unknown) => vo
       {events ? (
         <>
           <span>
-            {en ? "Latest visible checks" : "最近可见核验"} · {events.length}
+            {t("最近可见核验")} · {events.length}
           </span>
           <Tag>
-            {en ? "Verified" : "直接通过"} {count("verified")}
+            {t("直接通过")} {count("verified")}
           </Tag>
           <Tag>
-            {en ? "Corrected" : "纠正后通过"} {count("corrected")}
+            {t("纠正后通过")} {count("corrected")}
           </Tag>
           <Tag>
-            {en ? "Insufficient evidence" : "证据不足"} {count("missing_evidence")}
+            {t("证据不足")} {count("missing_evidence")}
           </Tag>
           <Tag>
-            {en ? "Rejected" : "未通过"} {count("rejected")}
+            {t("未通过")} {count("rejected")}
           </Tag>
           <Tag>
-            {en ? "Unavailable" : "核验异常"} {count("unavailable")}
+            {t("核验异常")} {count("unavailable")}
           </Tag>
           <Button size="small" disabled={busy} onClick={() => void load()}>
-            {en ? "Refresh" : "刷新"}
+            {t("刷新")}
           </Button>
         </>
       ) : busy ? (
         <span role="status" className="muted">
-          <Spin size="small" /> {en ? "Loading…" : "加载中…"}
+          <Spin size="small" /> {t("加载中…")}
         </span>
       ) : (
-        <span className="muted">{en ? "Verification overview unavailable" : "核验概览暂不可用"}</span>
+        <span className="muted">{t("核验概览暂不可用")}</span>
       )}
     </section>
   );

@@ -5,6 +5,7 @@ import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
 import {useChat} from "../../stores/chat";
 import type {Conversation} from "../../types";
+import {usePreferences} from "../../preferences/Preferences";
 import {patchDesk} from "./taskState";
 
 type Kind = "pin" | "bookmark" | "favorite" | "lock";
@@ -19,6 +20,7 @@ function subscribe(fn: () => void) {
   };
 }
 function useLocal<T>(key: string) {
+  const {t} = usePreferences();
   const raw = useSyncExternalStore(
     subscribe,
     () => {
@@ -42,7 +44,7 @@ function useLocal<T>(key: string) {
       localStorage.setItem(key, JSON.stringify(next));
       window.dispatchEvent(new Event("chat-shelf"));
     } catch {
-      useUi.getState().setError("本地存储不可用，请检查浏览器空间");
+      useUi.getState().setError(t("本地存储不可用，请检查浏览器空间"));
     }
   }
   return [list, save] as const;
@@ -63,6 +65,7 @@ export function MessageMark({
   text: string;
   answer: boolean;
 }) {
+  const {t} = usePreferences();
   const {owner, marks, save} = useMarks();
   const [open, toggle] = useState(false);
   if (!owner) return null;
@@ -72,7 +75,7 @@ export function MessageMark({
     if (chat?.id !== cid) return;
     const existing = marked.find((m) => m.kind === kind);
     if (!existing && kind === "lock" && marks.filter((m) => m.cid === cid && m.kind === "lock").length >= 5) {
-      useUi.getState().setNotice("最多锁定 5 条消息，请先解除一条。");
+      useUi.getState().setNotice(t("最多锁定 5 条消息，请先解除一条。"));
       return;
     }
     if (existing) save(marks.filter((m) => m !== existing));
@@ -92,7 +95,11 @@ export function MessageMark({
   }
   return (
     <Popover.Root open={open} onOpenChange={toggle}>
-      <Popover.Trigger className="mark-trigger" aria-label="消息标记" title="置顶、书签与收藏">
+      <Popover.Trigger
+        className="mark-trigger"
+        aria-label={t("消息标记")}
+        title={t("置顶、书签与收藏")}
+      >
         <Bookmark size={15} fill={marked.length ? "currentColor" : "none"} />
       </Popover.Trigger>
       <Popover.Portal>
@@ -118,17 +125,17 @@ export function MessageMark({
                 toggle(false);
               }}
             >
-              引用整条回复
+              {t("引用整条回复")}
             </Button>
             {(["pin", "bookmark", "favorite", "lock"] as const)
               .filter((k) => answer || k !== "favorite")
               .map((k) => (
                 <Button key={k} size="small" type="text" onClick={() => change(k)}>
-                  {marked.some((m) => m.kind === k) ? "取消" : ""}
-                  {labels[k]}
+                  {marked.some((m) => m.kind === k) ? t("取消") : ""}
+                  {t(labels[k])}
                 </Button>
               ))}
-            <small>锁定后每次普通对话附带前 1500 字，最多 5 条。</small>
+            <small>{t("锁定后每次普通对话附带前 1500 字，最多 5 条。")}</small>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -136,6 +143,7 @@ export function MessageMark({
   );
 }
 export function ChatShelf({chat}: {chat: Conversation}) {
+  const {t} = usePreferences();
   const {owner, marks, save} = useMarks();
   const pin = marks.find((m) => m.kind === "pin" && m.cid === chat.id);
   const locked = marks.filter((m) => m.kind === "lock" && m.cid === chat.id);
@@ -144,7 +152,7 @@ export function ChatShelf({chat}: {chat: Conversation}) {
     <>
       {locked.length > 0 && (
         <div className="smart-task">
-          <small>随消息发送 · 已锁定 {locked.length}/5</small>
+          <small>{t("随消息发送 · 已锁定 {0}/5", locked.length)}</small>
           {locked.map((m, i) => (
             <Button
               size="small"
@@ -152,7 +160,7 @@ export function ChatShelf({chat}: {chat: Conversation}) {
               title={m.text}
               onClick={() => save(marks.filter((item) => item !== m))}
             >
-              解除 {i + 1} · {m.text.slice(0, 12)}
+              {t("解除 {0} · {1}", i + 1, m.text.slice(0, 12))}
             </Button>
           ))}
         </div>
@@ -165,7 +173,7 @@ export function ChatShelf({chat}: {chat: Conversation}) {
           </Button>
           <Button
             size="small"
-            aria-label="取消置顶"
+            aria-label={t("取消置顶")}
             type="text"
             icon={<X size={14} />}
             onClick={() => save(marks.filter((m) => m !== pin))}
@@ -182,6 +190,7 @@ export function SavedMessages({
   agent: string;
   navigate: (cid: string, mid: string) => void;
 }) {
+  const {t} = usePreferences();
   const {marks, save} = useMarks();
   const [q, search] = useState("");
   const [kind, filter] = useState<Kind>("bookmark");
@@ -193,31 +202,33 @@ export function SavedMessages({
   );
   return (
     <>
-      <small>当前智能体 · 标记与收藏保存在本机浏览器。书签保存前 240 字，收藏保存回答全文。</small>
+      <small>
+        {t("当前智能体 · 标记与收藏保存在本机浏览器。书签保存前 240 字，收藏保存回答全文。")}
+      </small>
       <div className="chat-tools-nav">
         {(["bookmark", "favorite", "pin", "lock"] as const).map((k) => (
           <Button key={k} type={kind === k ? "primary" : "text"} size="small" onClick={() => filter(k)}>
-            {labels[k]}
+            {t(labels[k])}
           </Button>
         ))}
       </div>
-      <Input placeholder="搜索内容或主题" value={q} onChange={(e) => search(e.target.value)} />
-      {!rows.length && <small>没有匹配的记录。可从消息下方的书签图标添加。</small>}
+      <Input placeholder={t("搜索内容或主题")} value={q} onChange={(e) => search(e.target.value)} />
+      {!rows.length && <small>{t("没有匹配的记录。可从消息下方的书签图标添加。")}</small>}
       {rows.map((row) => (
         <section key={row.cid + row.mid} className="chat-tools-row">
           <pre className="run-data">{row.text}</pre>
           <Input
-            placeholder="添加主题"
+            placeholder={t("添加主题")}
             value={row.tag}
             maxLength={60}
             onChange={(e) => save(marks.map((m) => (m === row ? {...m, tag: e.target.value} : m)))}
           />
           <div className="chat-tools-nav">
             <Button size="small" onClick={() => navigate(row.cid, row.mid)}>
-              定位原文
+              {t("定位原文")}
             </Button>
             <Button size="small" onClick={() => save(marks.filter((m) => m !== row))}>
-              移除
+              {t("移除")}
             </Button>
           </div>
         </section>

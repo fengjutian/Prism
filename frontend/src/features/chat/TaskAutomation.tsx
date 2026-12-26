@@ -2,16 +2,18 @@ import {Button, Drawer, Input, Popconfirm} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../api";
 import {useChat} from "../../stores/chat";
+import {usePreferences} from "../../preferences/Preferences";
+import {tr} from "../../preferences/translator";
 import type {RunProgress} from "../../client/runProgress";
 
 export function phaseName(p: RunProgress | undefined | null) {
   if (p?.tool && !p.status)
-    return (/test|check|verify|validate|run_script/.test(p.tool) ? "验证" : "执行") + " · " + p.tool;
-  if (p?.capabilities?.phase === "replan") return "调整计划";
-  if (p?.capabilities?.phase === "fallback") return "整理结果";
-  if (p?.output === "reasoning") return "思考中";
-  if (p?.output === "answer") return "生成回答";
-  return p?.turn ? "规划中" : "等待响应";
+    return (/test|check|verify|validate|run_script/.test(p.tool) ? tr("验证") : tr("执行")) + " · " + p.tool;
+  if (p?.capabilities?.phase === "replan") return tr("调整计划");
+  if (p?.capabilities?.phase === "fallback") return tr("整理结果");
+  if (p?.output === "reasoning") return tr("思考中");
+  if (p?.output === "answer") return tr("生成回答");
+  return p?.turn ? tr("规划中") : tr("等待响应");
 }
 type Step = {content: string; status: string};
 export function PlanEditor({
@@ -23,6 +25,7 @@ export function PlanEditor({
   apply: (s: string) => void;
   disabled: boolean;
 }) {
+  const {t} = usePreferences();
   const [open, set] = useState(false);
   const [steps, update] = useState<string[]>([]);
   const [original, remember] = useState("");
@@ -44,38 +47,38 @@ export function PlanEditor({
   return (
     <>
       <Button size="small" disabled={disabled} onClick={start}>
-        编辑步骤
+        {t("编辑步骤")}
       </Button>
-      <Drawer title="编辑任务计划" open={open} onClose={() => set(false)}>
+      <Drawer title={t("编辑任务计划")} open={open} onClose={() => set(false)}>
         <div className="chat-tools">
           {todos
-            .filter((t) => t.status === "completed")
-            .map((t, i) => (
-              <small key={i}>已完成 · {t.content}</small>
+            .filter((todo) => todo.status === "completed")
+            .map((todo, i) => (
+              <small key={i}>{t("已完成 · {0}", todo.content)}</small>
             ))}
           {steps.map((s, i) => (
             <div className="plan-editor-row" key={i}>
               <Input
-                aria-label={"步骤 " + (i + 1)}
+                aria-label={t("步骤 {0}", i + 1)}
                 value={s}
                 onChange={(e) => update(steps.map((v, j) => (j === i ? e.target.value : v)))}
               />
               <Button size="small" disabled={!i} onClick={() => move(i, -1)}>
-                上移
+                {t("上移")}
               </Button>
               <Button size="small" disabled={i === steps.length - 1} onClick={() => move(i, 1)}>
-                下移
+                {t("下移")}
               </Button>
               <Button size="small" onClick={() => update(steps.filter((_, j) => i !== j))}>
-                删除
+                {t("删除")}
               </Button>
             </div>
           ))}
           <Button disabled={steps.length >= 20} onClick={() => update([...steps, ""])}>
-            新增步骤
+            {t("新增步骤")}
           </Button>
-          {changed && <Button onClick={start}>计划已变化，载入最新步骤</Button>}
-          <small>先生成补充要求，确认发送后由 Agent 更新待办。{draft.length}/2000</small>
+          {changed && <Button onClick={start}>{t("计划已变化，载入最新步骤")}</Button>}
+          <small>{t("先生成补充要求，确认发送后由 Agent 更新待办。{0}/2000", draft.length)}</small>
           <Button
             type="primary"
             disabled={
@@ -86,7 +89,7 @@ export function PlanEditor({
               set(false);
             }}
           >
-            生成调整指令
+            {t("生成调整指令")}
           </Button>
         </div>
       </Drawer>
@@ -103,6 +106,7 @@ type Queue = {
   notice: string;
 };
 export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
+  const {t} = usePreferences();
   const [state, set] = useState<Queue>();
   const [draft, type] = useState("");
   const [working, wait] = useState(false);
@@ -155,14 +159,14 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
   }
   return (
     <section className="chat-tools-row">
-      <strong>服务端队列 · {state?.items.length ?? 0}/20</strong>
+      <strong>{t("服务端队列 · {0}/20", state?.items.length ?? 0)}</strong>
       <small>
-        只发送已保存的文字，不附带本机锁定内容。手动启动当前批次，关闭客户端仍可继续。中断或审批时暂停，重启后先核对记录。
+        {t("只发送已保存的文字，不附带本机锁定内容。手动启动当前批次，关闭客户端仍可继续。中断或审批时暂停，重启后先核对记录。")}
       </small>
       <Input.TextArea
         rows={2}
         maxLength={12000}
-        aria-label="服务端待发送内容"
+        aria-label={t("服务端待发送内容")}
         value={draft}
         disabled={working}
         onChange={(e) => type(e.target.value)}
@@ -173,7 +177,7 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
           disabled={!draft.trim() || working || !state || !!state.due || state.items.length >= 20}
           onClick={() => void change("add")}
         >
-          保存到服务端
+          {t("保存到服务端")}
         </Button>
         <Button
           size="small"
@@ -182,14 +186,14 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
           }
           onClick={() => void change("start")}
         >
-          启动批次
+          {t("启动批次")}
         </Button>
         {!!state?.items.length &&
           !state.running &&
           !state.notice &&
           (state.due ? (
             <Button size="small" disabled={working} onClick={() => void change("pause")}>
-              取消定时 · {new Date(state.due * 1000).toLocaleString()}
+              {t("取消定时 · {0}", new Date(state.due * 1000).toLocaleString())}
             </Button>
           ) : (
             [1, 15, 60].map((n) => (
@@ -199,17 +203,17 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
                 disabled={working}
                 onClick={() => void change("schedule", undefined, n * 60)}
               >
-                {n} 分钟后启动
+                {t("{0} 分钟后启动", n)}
               </Button>
             ))
           ))}
         {state?.running && (
           <Button size="small" disabled={working || state.paused} onClick={() => void change("pause")}>
-            {state.paused ? "本条结束后暂停" : "暂停后续"}
+            {state.paused ? t("本条结束后暂停") : t("暂停后续")}
           </Button>
         )}
         <Button size="small" onClick={() => refresh((n) => n + 1)}>
-          刷新队列
+          {t("刷新队列")}
         </Button>
         <Button
           size="small"
@@ -219,7 +223,7 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
             if (chat.conversation?.id === id) void chat.open(chat.conversation);
           }}
         >
-          重新载入对话
+          {t("重新载入对话")}
         </Button>
       </div>
       {error && <small role="alert">{error}</small>}
@@ -227,21 +231,21 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
       {state?.items.map((m, i) => (
         <div key={m.id}>
           <p>
-            {m.id === state.running ? "执行中 · " : i + 1 + ". "}
+            {m.id === state.running ? t("执行中 · ") : i + 1 + ". "}
             {m.text}
           </p>
           {!state.running && !state.notice && !state.due && (
             <Button size="small" disabled={working} onClick={() => void change("remove", m.id)}>
-              移除
+              {t("移除")}
             </Button>
           )}
           {!i && (state.notice || state.running) && (
             <Popconfirm
-              title="核对过执行记录？仅移除本条，不撤销已执行操作。"
+              title={t("核对过执行记录？仅移除本条，不撤销已执行操作。")}
               onConfirm={() => void change("acknowledge", m.id)}
             >
               <Button size="small" disabled={working}>
-                核对后移除中断项
+                {t("核对后移除中断项")}
               </Button>
             </Popconfirm>
           )}
@@ -260,17 +264,18 @@ export function scriptsOf(source: string) {
   );
 }
 export function DiscoverScripts({agent, choose}: {agent: string; choose: (value: string) => void}) {
+  const {t} = usePreferences();
   const [scripts, list] = useState<string[]>([]);
   const [note, report] = useState("");
   async function inspect() {
     list([]);
-    report("正在读取根目录 package.json…");
+    report(t("正在读取根目录 package.json…"));
     try {
       const blob = await api.workspaceFile(agent, "package.json");
-      if (blob.size > 512000) throw new Error("清单过大，请手动配置");
+      if (blob.size > 512000) throw new Error(t("清单过大，请手动配置"));
       const result = scriptsOf(await blob.text());
       list(result);
-      report(result.length ? "选择已发现的脚本，再补全依赖文件。" : "未找到支持的 npm 脚本");
+      report(result.length ? t("选择已发现的脚本，再补全依赖文件。") : t("未找到支持的 npm 脚本"));
     } catch (e) {
       report(String(e));
     }
@@ -278,7 +283,7 @@ export function DiscoverScripts({agent, choose}: {agent: string; choose: (value:
   return (
     <>
       <Button size="small" onClick={() => void inspect()}>
-        自动发现检查脚本
+        {t("自动发现检查脚本")}
       </Button>
       <small>{note}</small>
       <div className="chat-tools-nav">

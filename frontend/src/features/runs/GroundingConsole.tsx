@@ -47,7 +47,8 @@ const states: Record<string, string> = {
 };
 
 function Triage({item, onError, reload}: {item: Incident; reload: () => void; onError: Props["onError"]}) {
-  const en = usePreferences().language === "en";
+  const {t, language} = usePreferences();
+  const en = language === "en";
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState("");
@@ -73,9 +74,12 @@ function Triage({item, onError, reload}: {item: Incident; reload: () => void; on
       : item.status === "reviewing"
         ? ["resolved", "dismissed", "open"]
         : ["open"];
-  const labels: Record<string, string> = en
-    ? {reviewing: "Claim", resolved: "Resolve", dismissed: "False positive", open: "Reopen"}
-    : {reviewing: "认领", resolved: "确认解决", dismissed: "标为误报", open: "重新打开"};
+  const labels: Record<string, string> = {
+    reviewing: t("认领"),
+    resolved: t("确认解决"),
+    dismissed: t("标为误报"),
+    open: t("重新打开"),
+  };
   return (
     <article>
       <p>
@@ -85,8 +89,8 @@ function Triage({item, onError, reload}: {item: Incident; reload: () => void; on
       {item.note && <p>{item.note}</p>}
       <div className="run-filters">
         <Input
-          aria-label={en ? "Review note" : "处置说明"}
-          placeholder={en ? "Reason or corrective action" : "填写复核依据或整改内容"}
+          aria-label={t("处置说明")}
+          placeholder={t("填写复核依据或整改内容")}
           value={note}
           maxLength={1000}
           onChange={(e) => setNote(e.target.value)}
@@ -108,7 +112,8 @@ function Triage({item, onError, reload}: {item: Incident; reload: () => void; on
 }
 
 export function GroundingConsole({agents, onError, mode, active = true}: Props) {
-  const en = usePreferences().language === "en";
+  const {t, language} = usePreferences();
+  const en = language === "en";
   const triage = mode === "incidents";
   const [filter, setFilter] = useState(triage ? "open" : (agents[0]?.id ?? ""));
   const [page, setPage] = useState(0);
@@ -141,44 +146,44 @@ export function GroundingConsole({agents, onError, mode, active = true}: Props) 
     };
   }, [active, mode, filter, page, reload, triage, onError]);
   const reports = triage ? [] : ((rows ?? []) as Report[]);
-  const label = (k: string) => (en ? k.replaceAll("_", " ") : (names[k] ?? k));
+  const label = (k: string) => (names[k] ? t(names[k]) : k);
   return (
     <Card
       size="small"
       className="run-review-card"
-      title={triage ? (en ? "Review queue" : "人工复核队列") : en ? "Version history" : "版本质量历史"}
+      title={triage ? t("人工复核队列") : t("版本质量历史")}
     >
       <div className="run-filters">
         <Select
-          aria-label={triage ? "Status" : "Agent"}
+          aria-label={triage ? t("状态") : t("智能体")}
           value={filter}
           onChange={(v) => select(String(v))}
           options={
             triage
-              ? Object.entries(states).map(([value, text]) => ({value, label: en ? value : text}))
+              ? Object.entries(states).map(([value, text]) => ({value, label: t(text)}))
               : agents.map((a) => ({value: a.id, label: a.name}))
           }
         />
         {!triage && (
           <Select
-            aria-label={en ? "Metric" : "质量指标"}
+            aria-label={t("质量指标")}
             value={metric}
             onChange={(v) => setMetric(String(v))}
             options={Object.keys(names).map((value) => ({value, label: label(value)}))}
           />
         )}
         <Button size="small" disabled={!page} onClick={() => setPage(page - 1)}>
-          {en ? "Previous" : "上一页"}
+          {t("上一页")}
         </Button>
         <Button size="small" disabled={rows?.length !== 50} onClick={() => setPage(page + 1)}>
-          {en ? "Next" : "下一页"}
+          {t("下一页")}
         </Button>
         {!rows ? (
           <span role="status" className="muted">
-            <Spin size="small" /> {en ? "Loading…" : "加载中…"}
+            <Spin size="small" /> {t("加载中…")}
           </span>
         ) : !rows.length ? (
-          <span className="muted">{en ? "No records" : "暂无记录"}</span>
+          <span className="muted">{t("暂无记录")}</span>
         ) : null}
       </div>
       {triage &&
@@ -198,7 +203,7 @@ export function GroundingConsole({agents, onError, mode, active = true}: Props) 
               <span>{time(report.date, en ? "en" : "zh-CN")}</span>
               <code>{report.version_id.slice(0, 12)}</code>
               <strong>{value == null ? "—" : `${(value * 100).toFixed(2)}%`}</strong>
-              <Tag>{report.failed.length ? (en ? "Blocked" : "未通过") : en ? "Passed" : "通过"}</Tag>
+              <Tag>{report.failed.length ? t("未通过") : t("通过")}</Tag>
             </div>
             <div style={{height: 6, background: "rgba(127,127,127,.14)"}}>
               <div
@@ -210,8 +215,8 @@ export function GroundingConsole({agents, onError, mode, active = true}: Props) 
               />
             </div>
             <p>
-              {en ? "Claims" : "声明数"} {report.counts.claims} · {en ? "Tasks" : "任务数"}{" "}
-              {report.counts.tasks} {report.failed.map(label).join(" / ")}
+              {t("声明数")} {report.counts.claims} · {t("任务数")} {report.counts.tasks}{" "}
+              {report.failed.map(label).join(" / ")}
             </p>
           </section>
         );

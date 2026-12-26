@@ -1,0 +1,272 @@
+﻿New frontend i18n findings: 260
+python.exe : features/chat/CanvasEdit.tsx:90 Missing translation 未收到替换内容
+所在位置 行:1 字符: 129
++ ... ew($false); & backend\.venv\Scripts\python.exe scripts\check_i18n.py  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (features/chat/C...slation 未收到替换内容:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+features/chat/CanvasEdit.tsx:102 Missing translation 已选 {0} 字符。选区及要求将发送到当前智能体的新只读会话。
+features/chat/CanvasEdit.tsx:104 Missing translation 例如：精简这段文字
+features/chat/CanvasEdit.tsx:109 Missing translation 改写中…
+features/chat/CanvasEdit.tsx:109 Missing translation AI 改写选区
+features/chat/CanvasEdit.tsx:116 Missing translation 修改对比
+features/chat/CanvasEdit.tsx:121 Missing translation 原文已变化，请拒绝后重新选取。
+features/chat/CanvasEdit.tsx:134 Missing translation 接受修改
+features/chat/CanvasEdit.tsx:141 Missing translation HTML 实时预览
+features/chat/CanvasEdit.tsx:145 Missing translation HTML 实时预览
+features/chat/CanvasEdit.tsx:152 Missing translation 隔离静态预览，禁用脚本、表单和外部资源。
+features/chat/CanvasEdit.tsx:155 Missing translation HTML 隔离预览
+features/chat/ChatShelf.tsx:47 Missing translation 本地存储不可用，请检查浏览器空间
+features/chat/ChatShelf.tsx:78 Missing translation 最多锁定 5 条消息，请先解除一条。
+features/chat/ChatShelf.tsx:100 Missing translation 消息标记
+features/chat/ChatShelf.tsx:101 Missing translation 置顶、书签与收藏
+features/chat/ChatShelf.tsx:128 Missing translation 引用整条回复
+features/chat/ChatShelf.tsx:138 Missing translation 锁定后每次普通对话附带前 1500 字，最多 5 条。
+features/chat/ChatShelf.tsx:155 Missing translation 随消息发送 · 已锁定 {0}/5
+features/chat/ChatShelf.tsx:163 Missing translation 解除 {0} · {1}
+features/chat/ChatShelf.tsx:176 Missing translation 取消置顶
+features/chat/ChatShelf.tsx:206 Missing translation 当前智能体 · 标记与收藏保存在本机浏览器。书签保存前 240 字，收藏保存回答全文。
+features/chat/ChatShelf.tsx:215 Missing translation 搜索内容或主题
+features/chat/ChatShelf.tsx:216 Missing translation 没有匹配的记录。可从消息下方的书签图标添加。
+features/chat/ChatShelf.tsx:221 Missing translation 添加主题
+features/chat/ChatShelf.tsx:228 Missing translation 定位原文
+features/chat/ConversationDesk.tsx:114 Missing translation 请先填写草稿或等待回答。
+features/chat/ConversationDesk.tsx:154 Missing translation 每次额外调用一次模型。使用最近 8 条未排除的提问（每条前 700 字）及草稿或最近回答前 9800 字。不会自动修改原
+回答。
+features/chat/ConversationDesk.tsx:166 Missing translation 草稿冲突检测
+features/chat/ConversationDesk.tsx:166 Missing translation 回答完整性检查
+features/chat/ConversationDesk.tsx:166 Missing translation 反思并生成纠正版
+features/chat/ConversationDesk.tsx:170 Missing translation 正在检查…
+features/chat/ConversationDesk.tsx:175 Missing translation 追加到草稿
+features/chat/ConversationDesk.tsx:188 Missing translation 临时无记忆 · {0}
+features/chat/ConversationDesk.tsx:188 Missing translation 已开启
+features/chat/ConversationDesk.tsx:188 Missing translation 已关闭
+features/chat/ConversationDesk.tsx:191 Missing translation 会话设置对后续运行生效。临时模式或存在排除项时，暂停长期记忆读写和摘要注入。仍保存聊天记录，其他消息中的引用及手动锁定内
+容仍可能发送。
+features/chat/ConversationDesk.tsx:194 Missing translation 历史消息 {0} · 排除 {1} · 其余按模型预算裁剪
+features/chat/ConversationDesk.tsx:202 Missing translation 排除所选
+features/chat/ConversationDesk.tsx:209 Missing translation 恢复所选
+features/chat/ConversationDesk.tsx:216 Missing translation 清空排除
+features/chat/ConversationDesk.tsx:223 Missing translation 搜索提问与回答
+features/chat/ConversationDesk.tsx:226 Missing translation 全选匹配
+features/chat/ConversationDesk.tsx:229 Missing translation 清空 ({0})
+features/chat/ConversationDesk.tsx:255 Missing translation 引用
+features/chat/ConversationDesk.tsx:281 Missing translation 新增书签 {0}
+features/chat/ConversationDesk.tsx:285 Missing translation 加书签
+features/chat/ConversationDesk.tsx:292 Missing translation 导出 Markdown
+features/chat/ConversationDesk.tsx:302 Missing translation 已选
+features/chat/ConversationDesk.tsx:305 Missing translation 问
+features/chat/ConversationDesk.tsx:305 Missing translation 答
+features/chat/ConversationDesk.tsx:306 Missing translation [已排除]
+features/chat/ConversationDesk.tsx:316 Missing translation 定位
+features/chat/ConversationDesk.tsx:340 Missing translation 持续工作与独立复核
+features/chat/ConversationDesk.tsx:346 Missing translation 关闭项目模式
+features/chat/ConversationDesk.tsx:346 Missing translation 开启项目模式
+features/chat/ConversationDesk.tsx:349 Missing translation 项目模式允许自动列出授权目录前两层，分析技术栈和相关路径，并在代码变更后生成单元测试。回归测试使用下方配置的脚本和文件。
+开启独立复核可检查需求覆盖率。
+features/chat/ConversationDesk.tsx:356 Missing translation 关闭无人值守
+features/chat/ConversationDesk.tsx:356 Missing translation 开启无人值守
+features/chat/ConversationDesk.tsx:359 Missing translation 允许服务重启后从同机安全断点继续。临时对话、排除上下文、待审批和写入状态不明时不自动恢复。
+features/chat/ConversationDesk.tsx:362 Missing translation 使用当前模型单独生成验收标准并复核草稿，会额外消耗 Token。配置专用知识复核的 Agent 优先使用原有规则。遇到审
+批、阻塞或预算上限时停止。
+features/chat/ConversationDesk.tsx:369 Missing translation 关闭独立复核
+features/chat/ConversationDesk.tsx:369 Missing translation 开启独立复核
+features/chat/ConversationDesk.tsx:373 Missing translation 遗漏补做上限
+features/chat/ConversationDesk.tsx:381 Missing translation 仅复核
+features/chat/ConversationDesk.tsx:386 Missing translation 每次运行上限
+features/chat/ConversationDesk.tsx:387 Missing translation 0 沿用服务端设置，不能提高系统上限。运行时间在执行边界检查。
+features/chat/ConversationDesk.tsx:390 Missing translation 秒数
+features/chat/ConversationDesk.tsx:390 Missing translation 模型轮次
+features/chat/ConversationDesk.tsx:399 Missing translation 修改后自动验收
+features/chat/ConversationDesk.tsx:402 Missing translation 本地预览交互验收
+features/chat/ConversationDesk.tsx:404 Missing translation 填写 CSS 选择器，按顺序点击并检查目标元素可见。仅用于已授权的本地预览，避免提交或删除操作。
+features/chat/ConversationDesk.tsx:409 Missing translation 点击目标 {0}
+features/chat/ConversationDesk.tsx:410 Missing translation 点击目标，如 #open
+features/chat/ConversationDesk.tsx:422 Missing translation 可见元素 {0}
+features/chat/ConversationDesk.tsx:423 Missing translation 预期可见，如 #panel
+features/chat/ConversationDesk.tsx:455 Missing translation 添加交互步骤
+features/chat/ConversationDesk.tsx:470 Missing translation 本会话修改后，使用隔离执行器运行 npm 脚本。检查失败时 AI 可修复再检查，最多自动检查 3 次。本地目录需编辑授权
+和 workspace.run_script 策略许可。
+features/chat/ConversationDesk.tsx:486 Missing translation 验收文件，每行一个项目相对路径，必须包含 package.json（最多 128 个）。
+features/chat/ConversationDesk.tsx:488 Missing translation 验收文件
+features/chat/ConversationDesk.tsx:511 Missing translation 保存预算
+features/chat/GoalDesk.tsx:29 Missing translation 已完成步骤 · web_search 成功 {0} 次 · web_fetch 成功 {1} 次。
+features/chat/GoalDesk.tsx:31 Missing translation 工具调用记录不代表结论正确，请复查引用原文。
+features/chat/GoalDesk.tsx:32 Missing translation 未记录网页正文读取，不能确认已核对原文。
+features/chat/GoalDesk.tsx:140 Missing translation 已加入草稿，尚未发送
+features/chat/GoalDesk.tsx:158 Missing translation 任务已启动，本地索引保存失败。请记下执行 ID {0}
+features/chat/GoalDesk.tsx:169 Missing translation 当前账号或浏览器存储不可用。
+features/chat/GoalDesk.tsx:172 Missing translation 项目空间 · {0}
+features/chat/GoalDesk.tsx:172 Missing translation 未加入
+features/chat/GoalDesk.tsx:174 Missing translation 项目按账号和智能体在本机保存。项目要求随普通聊天消息及新后台任务发送。修改后对项目内所有会话生效。
+features/chat/GoalDesk.tsx:193 Missing translation 选择已有项目或输入新名称
+features/chat/GoalDesk.tsx:204 Missing translation 项目指令，例如术语、交付格式、必须验证的内容
+features/chat/GoalDesk.tsx:213 Missing translation 项目要求已保存
+features/chat/GoalDesk.tsx:217 Missing translation 保存并加入项目
+features/chat/GoalDesk.tsx:227 Missing translation 已退出项目
+features/chat/GoalDesk.tsx:231 Missing translation 退出项目
+features/chat/GoalDesk.tsx:243 Missing translation 后台任务
+features/chat/GoalDesk.tsx:255 Missing translation 深度研究
+features/chat/GoalDesk.tsx:255 Missing translation 事实核查
+features/chat/GoalDesk.tsx:255 Missing translation Goal 目标
+features/chat/GoalDesk.tsx:264 Missing translation 输入目标或待核查内容
+features/chat/GoalDesk.tsx:275 Missing translation 明确交付物和验收标准，列出执行计划
+features/chat/GoalDesk.tsx:276 Missing translation 按原始目标完成计划，保存结果并报告阻塞
+features/chat/GoalDesk.tsx:277 Missing translation 检查结果，修正缺漏并重新验证
+features/chat/GoalDesk.tsx:283 Missing translation 按目标拆分
+features/chat/GoalDesk.tsx:290 Missing translation 每行一个子任务，最多 12 步
+features/chat/GoalDesk.tsx:293 Missing translation 已允许执行，切回只读
+features/chat/GoalDesk.tsx:293 Missing translation 当前只读，允许执行工具操作
+features/chat/GoalDesk.tsx:296 Missing translation 每阶段最多修正
+features/chat/GoalDesk.tsx:305 Missing translation {0} 次
+features/chat/GoalDesk.tsx:310 Missing translation 每步由独立只读会话验收。未通过时只修正缺口并复核，遇到阻塞或达到上限即停止。每步最多 {0} 次智能体运行，工具执行沿用上方权限。
+features/chat/GoalDesk.tsx:318 Missing translation {0}。每步独立创建会话，使用当前 Agent 的工具权限与模型，可能产生多次调用费用。联网依赖可用的只读检索工具。
+features/chat/GoalDesk.tsx:321 Missing translation 研究拆题 → 多源检索 → 反证核查 → 报告 → 目标复核
+features/chat/GoalDesk.tsx:323 Missing translation 提取断言 → 搜索证据 → 核查表 → 目标复核
+features/chat/GoalDesk.tsx:324 Missing translation 顺序执行各步，最后只读复核目标
+features/chat/GoalDesk.tsx:331 Missing translation 创建工作流并后台运行
+features/chat/GoalDesk.tsx:336 Missing translation 本会话的后台记录
+features/chat/GoalDesk.tsx:352 Missing translation 读取中
+features/chat/GoalDesk.tsx:360 Missing translation 目标复核 · {0}
+features/chat/GoalDesk.tsx:360 Missing translation 模型未提供明确判定，请人工验收
+features/chat/GoalDesk.tsx:383 Missing translation 查看独立结果
+features/chat/GoalDesk.tsx:397 Missing translation 打开步骤会话
+features/chat/GoalDesk.tsx:402 Missing translation 重试失败步骤并继续后续任务？
+features/chat/GoalDesk.tsx:403 Missing translation 已成功步骤会保留。请先核实失败步骤是否已写入数据，重试可能重复写入或产生费用。
+features/chat/GoalDesk.tsx:416 Missing translation 重试中…
+features/chat/GoalDesk.tsx:416 Missing translation 单独重试
+features/chat/GoalDesk.tsx:425 Missing translation 引用最终报告
+features/chat/GoalDesk.tsx:431 Missing translation 已填入待核查内容，请审阅后启动
+features/chat/GoalDesk.tsx:434 Missing translation 核查结论
+features/chat/GoalDesk.tsx:446 Missing translation 检查目标缺口
+features/chat/GoalDesk.tsx:449 Missing translation 自动生成的 Skill 草稿
+features/chat/GoalDesk.tsx:450 Missing translation 包含目标和步骤，复制前请移除敏感信息。不会自动安装。
+features/chat/GoalDesk.tsx:460 Missing translation 已复制 SKILL.md
+features/chat/GoalDesk.tsx:464 Missing translation 复制 SKILL.md
+features/chat/RunDelivery.tsx:51 Missing translation 已达到次数上限
+features/chat/RunDelivery.tsx:53 Missing translation 未完成项没有减少
+features/chat/RunDelivery.tsx:54 Missing translation 请查看执行轨迹
+features/chat/RunDelivery.tsx:56 Missing translation 已停止自动补跑 · {0}
+features/chat/RunDelivery.tsx:57 Missing translation  · 当时剩余 {0} 项
+features/chat/RunDelivery.tsx:60 Missing translation 第 {0} 次自动补跑
+features/chat/RunDelivery.tsx:60 Missing translation 补充步骤
+features/chat/RunDelivery.tsx:61 Missing translation 复查遗漏
+features/chat/RunDelivery.tsx:75 Missing translation 运行未成功
+features/chat/RunDelivery.tsx:77 Missing translation 已有检查通过，待核对交付范围
+features/chat/RunDelivery.tsx:80 Missing translation 证据不足，需人工确认
+features/chat/RunDelivery.tsx:81 Missing translation 验收结论 · {0}
+features/chat/RunDelivery.tsx:85 Missing translation 静态检查 · {0} 个已读写文件，{1} 项待核实（仅供排查）
+features/chat/RunDelivery.tsx:93 Missing translation  第 {0} 行
+features/chat/RunDelivery.tsx:100 Missing translation 本地交互验收 · {0}
+features/chat/RunDelivery.tsx:102 Missing translation 步骤 {0} · {1}
+features/chat/RunDelivery.tsx:104 Missing translation 模型输出截断后已续写
+features/chat/RunDelivery.tsx:105 Missing translation 已按工具参数类型校正输入
+features/chat/RunDelivery.tsx:109 Missing translation 技术栈 · {0}
+features/chat/RunDelivery.tsx:109 Missing translation 未识别
+features/chat/RunDelivery.tsx:111 Missing translation 可能受影响 · {0}
+features/chat/RunDelivery.tsx:115 Missing translation 需求覆盖 · {0}/{1} · {2}%
+features/chat/RunDelivery.tsx:123 Missing translation 已写入单元测试
+features/chat/RunDelivery.tsx:124 Missing translation 检测到重复结果，已要求调整策略
+features/chat/RunDelivery.tsx:125 Missing translation 已从断点恢复
+features/chat/RunDelivery.tsx:126 Missing translation 已记录安全断点
+features/chat/RunDelivery.tsx:127 Missing translation 模型限流，已等待重试
+features/chat/RunDelivery.tsx:131 Missing translation 验收标准 · {0}
+features/chat/RunDelivery.tsx:135 Missing translation 独立复核 · {0}
+features/chat/RunDelivery.tsx:137 Missing translation 继续补做
+features/chat/RunDelivery.tsx:137 Missing translation 待核实
+features/chat/RunDelivery.tsx:140 Missing translation 缺漏 · {0}
+features/chat/RunDelivery.tsx:143 Missing translation 上下文接续 · 最近精简 {0} 字符
+features/chat/RunDelivery.tsx:145 Missing translation 执行前工具检查 · 读取 {0} · 写入 {1}
+features/chat/RunDelivery.tsx:151 Missing translation 不可用
+features/chat/RunDelivery.tsx:156 Missing translation 写入 {0} 次 · 检查 {1} 次 · 修复提示 {2} 次 · 待办 {3} 项
+features/chat/RunDelivery.tsx:169 Missing translation 第 {0} 轮交接 · 剩余 {1} 步 · 写入 {2} 次
+features/chat/RunDelivery.tsx:170 Missing translation  · 视觉复测待完成
+features/chat/RunDelivery.tsx:172 Missing translation  · 未完成子任务 {0}
+features/chat/RunDelivery.tsx:177 Missing translation 故障分析 · {0} · {1} {2} · 第 {3} 次失败
+features/chat/RunDelivery.tsx:186 Missing translation 运行模型已切换 · {0}
+features/chat/RunDelivery.tsx:188 Missing translation 最终目标已更新
+features/chat/RunDelivery.tsx:190 Missing translation 已拦截缺少证据的完成声明
+features/chat/RunDelivery.tsx:192 Missing translation 原命令复测通过 · {0}
+features/chat/RunDelivery.tsx:194 Missing translation 视觉比较通过 · {0}
+features/chat/RunDelivery.tsx:197 Missing translation #{0} npm run {1} · {2} · 退出码 {3}
+features/chat/RunDelivery.tsx:208 Missing translation #{0} 产物 {1} · {2}
+features/chat/RunDelivery.tsx:213 Missing translation  · 可选 {0}
+features/chat/RunDelivery.tsx:221 Missing translation #{0} 目标偏移预警 · {1}
+features/chat/RunDelivery.tsx:225 Missing translation 检测到限制写入的要求与实际操作冲突
+features/chat/RunDelivery.tsx:226 Missing translation 请核对原始需求
+features/chat/RunDelivery.tsx:235 Missing translation 异常 · {0}
+features/chat/RunDelivery.tsx:281 Missing translation 正在读取检查点…
+features/chat/RunDelivery.tsx:289 Missing translation 没有本地文件检查点
+features/chat/RunDelivery.tsx:315 Missing translation # 工作交接
+features/chat/RunDelivery.tsx:317 Missing translation ## 执行计划
+features/chat/RunDelivery.tsx:319 Missing translation ## 验证与待处理项
+features/chat/RunDelivery.tsx:321 Missing translation ## 运行记录
+features/chat/RunDelivery.tsx:323 Missing translation 记录不完整，请核对运行历史。
+features/chat/RunDelivery.tsx:337 Missing translation {0} 秒
+features/chat/RunDelivery.tsx:340 Missing translation Token 暂无统计
+features/chat/RunDelivery.tsx:341 Missing translation 费用待结算或未定价
+features/chat/RunDelivery.tsx:345 Missing translation # 交付报告
+features/chat/RunDelivery.tsx:348 Missing translation 部分轨迹，记录不完整
+features/chat/RunDelivery.tsx:350 Missing translation 文件 · {0}{1}
+features/chat/RunDelivery.tsx:350 Missing translation （冲突）
+features/chat/RunDelivery.tsx:360 Missing translation {0} · 已完成 {1}/{2}
+features/chat/RunDelivery.tsx:362 Missing translation 已载入的待办
+features/chat/RunDelivery.tsx:362 Missing translation 待办进度
+features/chat/RunDelivery.tsx:368 Missing translation 正在处理 · {0}
+features/chat/RunDelivery.tsx:370 Missing translation 查看待办（剩余 {0} 项）
+features/chat/RunDelivery.tsx:373 Missing translation 已完成
+features/chat/RunDelivery.tsx:373 Missing translation 已开始
+features/chat/RunDelivery.tsx:373 Missing translation 待处理
+features/chat/RunDelivery.tsx:382 Missing translation 部分记录 · 
+features/chat/RunDelivery.tsx:393 Missing translation 会话上限 · {0} 秒 / {1} 轮 / {2} 次工具调用
+features/chat/RunDelivery.tsx:404 Missing translation 执行过程（{0}）
+features/chat/RunDelivery.tsx:408 Missing translation {0} · {1} 次
+features/chat/RunDelivery.tsx:420 Missing translation 验收证据与异常诊断（{0}）
+features/chat/RunDelivery.tsx:427 Missing translation 查看文件修改与差异
+features/chat/RunDelivery.tsx:433 Missing translation 导出交付报告
+features/chat/RunDelivery.tsx:439 Missing translation 导出交接文档
+features/chat/RunDelivery.tsx:442 Missing translation 文件审查仅覆盖有检查点的授权目录写入。导出报告包含已加载的文件名，不含源码。
+features/chat/RunDelivery.tsx:447 Missing translation 统一差异
+features/chat/RunDelivery.tsx:447 Missing translation 并排对比
+features/chat/RunDelivery.tsx:451 Missing translation 撤销本轮全部有检查点的文件写入？本轮新建的文件将删除。
+features/chat/RunDelivery.tsx:460 Missing translation 已撤销 {0} 个文件的修改
+features/chat/RunDelivery.tsx:470 Missing translation 撤销本轮文件修改
+features/chat/RunDelivery.tsx:481 Missing translation 已回滚
+features/chat/RunDelivery.tsx:483 Missing translation 冲突
+features/chat/RunDelivery.tsx:486 Missing translation 修改
+features/chat/RunDelivery.tsx:491 Missing translation 修改前
+features/chat/RunDelivery.tsx:492 Missing translation 修改后
+features/chat/TaskAutomation.tsx:11 Missing translation 验证
+features/chat/TaskAutomation.tsx:12 Missing translation 调整计划
+features/chat/TaskAutomation.tsx:13 Missing translation 整理结果
+features/chat/TaskAutomation.tsx:14 Missing translation 思考中
+features/chat/TaskAutomation.tsx:16 Missing translation 规划中
+features/chat/TaskAutomation.tsx:16 Missing translation 等待响应
+features/chat/TaskAutomation.tsx:50 Missing translation 编辑步骤
+features/chat/TaskAutomation.tsx:52 Missing translation 编辑任务计划
+features/chat/TaskAutomation.tsx:57 Missing translation 已完成 · {0}
+features/chat/TaskAutomation.tsx:62 Missing translation 步骤 {0}
+features/chat/TaskAutomation.tsx:78 Missing translation 新增步骤
+features/chat/TaskAutomation.tsx:80 Missing translation 计划已变化，载入最新步骤
+features/chat/TaskAutomation.tsx:81 Missing translation 先生成补充要求，确认发送后由 Agent 更新待办。{0}/2000
+features/chat/TaskAutomation.tsx:92 Missing translation 生成调整指令
+features/chat/TaskAutomation.tsx:162 Missing translation 服务端队列 · {0}/20
+features/chat/TaskAutomation.tsx:164 Missing translation 只发送已保存的文字，不附带本机锁定内容。手动启动当前批次，关闭客户端仍可继续。中断或审批时暂停，重启后先核对记录。
+features/chat/TaskAutomation.tsx:169 Missing translation 服务端待发送内容
+features/chat/TaskAutomation.tsx:180 Missing translation 保存到服务端
+features/chat/TaskAutomation.tsx:189 Missing translation 启动批次
+features/chat/TaskAutomation.tsx:196 Missing translation 取消定时 · {0}
+features/chat/TaskAutomation.tsx:206 Missing translation {0} 分钟后启动
+features/chat/TaskAutomation.tsx:212 Missing translation 本条结束后暂停
+features/chat/TaskAutomation.tsx:212 Missing translation 暂停后续
+features/chat/TaskAutomation.tsx:216 Missing translation 刷新队列
+features/chat/TaskAutomation.tsx:226 Missing translation 重新载入对话
+features/chat/TaskAutomation.tsx:234 Missing translation 执行中 · 
+features/chat/TaskAutomation.tsx:244 Missing translation 核对过执行记录？仅移除本条，不撤销已执行操作。
+features/chat/TaskAutomation.tsx:248 Missing translation 核对后移除中断项
+features/chat/TaskAutomation.tsx:272 Missing translation 正在读取根目录 package.json…
+features/chat/TaskAutomation.tsx:275 Missing translation 清单过大，请手动配置
+features/chat/TaskAutomation.tsx:278 Missing translation 选择已发现的脚本，再补全依赖文件。
+features/chat/TaskAutomation.tsx:278 Missing translation 未找到支持的 npm 脚本
+features/chat/TaskAutomation.tsx:286 Missing translation 自动发现检查脚本
