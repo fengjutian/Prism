@@ -259,8 +259,8 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   );
   const profiles = (
     <div className="browser-stack">
-      <Card size="small" title={t("启动配置")}>
-        <div className="browser-stack">
+      <Card size="small" title={t("启动配置")} className="browser-config">
+        <div className="browser-config-body">
           {notice && <b>{notice}</b>}
           {info && (
             <Inline wrap>
@@ -280,35 +280,43 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
               </Text>
             </>
           )}
+          {info?.ready && (
+            <Text type="secondary">
+              {t("断开后保留本地环境。Cookie 文件不能证明登录仍有效，请在实时预览中确认。")}
+            </Text>
+          )}
         </div>
       </Card>
-      {info?.ready && (
-        <Text type="secondary">
-          {t("断开后保留本地环境。Cookie 文件不能证明登录仍有效，请在实时预览中确认。")}
-        </Text>
+      {!!info?.environments.length && (
+        <ul className="browser-env-list">
+          {info.environments.map((env) => (
+            <li key={env.profile} className="browser-env">
+              <span className="browser-env-icon">
+                <Globe size={18} aria-hidden />
+              </span>
+              <div className="browser-env-copy">
+                <div className="browser-env-title">
+                  <strong>{env.name || t("共享")}</strong>
+                  <Tag>
+                    {running.has(env.profile) ? t("运行中") : env.saved ? t("已保存环境") : t("未创建")}
+                  </Tag>
+                  {env.cookies && <Tag color="blue">{t("存在 Cookie 文件")}</Tag>}
+                </div>
+                <span className="browser-env-profile">{env.profile}</span>
+              </div>
+              <div className="browser-env-action">
+                {running.has(env.profile) ? (
+                  <Button onClick={() => setLiveProfile(env.profile)}>{t("实时预览")}</Button>
+                ) : (
+                  <Button disabled={busy} onClick={() => openLaunch(env)}>
+                    {env.saved ? t("复用环境") : t("启动浏览器")}
+                  </Button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
-      {info?.environments.map((env) => (
-        <Card
-          key={env.profile}
-          size="small"
-          title={env.name || t("共享")}
-          extra={
-            running.has(env.profile) ? (
-              <Button onClick={() => setLiveProfile(env.profile)}>{t("实时预览")}</Button>
-            ) : (
-              <Button disabled={busy} onClick={() => openLaunch(env)}>
-                {env.saved ? t("复用环境") : t("启动浏览器")}
-              </Button>
-            )
-          }
-        >
-          <Inline wrap>
-            <Text>{env.profile}</Text>
-            <Tag>{running.has(env.profile) ? t("运行中") : env.saved ? t("已保存环境") : t("未创建")}</Tag>
-            {env.cookies && <Tag color="blue">{t("存在 Cookie 文件")}</Tag>}
-          </Inline>
-        </Card>
-      ))}
     </div>
   );
   const history = (
@@ -322,41 +330,58 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
         </p>
       )}
       {!loading && !info?.history.length && <Empty description={t("暂无已断开的会话")} />}
-      {info?.history.map((row) => {
-        const id = row.last_screenshot?.artifact_id;
-        return (
-          <Card
-            key={row.started_at}
-            size="small"
-            title={row.profile}
-            extra={<Tag>{duration(row.ended_at - row.started_at)}</Tag>}
-          >
-            <Inline wrap>
-              <span>
-                {new Date(row.started_at * 1000).toLocaleString()} —{" "}
-                {new Date(row.ended_at * 1000).toLocaleString()}
-              </span>
-              <Button
-                disabled={!row.actions.length}
-                onClick={() => setExpanded(expanded === row.started_at ? null : row.started_at)}
-              >
-                {t("操作记录（{0}）", row.actions.length)}
-              </Button>
-              {id && (
-                <Button onClick={() => setPreview({id, path: row.last_screenshot?.path ?? "screenshot.png"})}>
-                  {t("最近截图")}
-                </Button>
-              )}
-            </Inline>
-            {expanded === row.started_at &&
-              row.actions.map((event) => (
-                <div key={event.at}>
-                  {new Date(event.at * 1000).toLocaleTimeString()} · {event.action}
+      {!!info?.history.length && (
+        <ul className="browser-history-list">
+          {info.history.map((row) => {
+            const id = row.last_screenshot?.artifact_id;
+            const open = expanded === row.started_at;
+            return (
+              <li key={row.started_at} className="browser-history">
+                <span className="browser-history-icon">
+                  <History size={18} aria-hidden />
+                </span>
+                <div className="browser-history-copy">
+                  <div className="browser-history-title">
+                    <strong>{row.profile}</strong>
+                    <Tag>{duration(row.ended_at - row.started_at)}</Tag>
+                  </div>
+                  <span className="browser-history-meta">
+                    {new Date(row.started_at * 1000).toLocaleString()} —{" "}
+                    {new Date(row.ended_at * 1000).toLocaleString()}
+                  </span>
                 </div>
-              ))}
-          </Card>
-        );
-      })}
+                <div className="browser-history-actions">
+                  <Button
+                    size="small"
+                    disabled={!row.actions.length}
+                    onClick={() => setExpanded(open ? null : row.started_at)}
+                  >
+                    {t("操作记录（{0}）", row.actions.length)}
+                  </Button>
+                  {id && (
+                    <Button
+                      size="small"
+                      onClick={() => setPreview({id, path: row.last_screenshot?.path ?? "screenshot.png"})}
+                    >
+                      {t("最近截图")}
+                    </Button>
+                  )}
+                </div>
+                {open && (
+                  <ol className="browser-history-events">
+                    {row.actions.map((event) => (
+                      <li key={event.at}>
+                        <span>{new Date(event.at * 1000).toLocaleTimeString()}</span>
+                        <span>{event.action}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
   return (
