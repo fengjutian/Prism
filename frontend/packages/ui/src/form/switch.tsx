@@ -1,7 +1,20 @@
 import {Switch as BaseSwitch} from "@base-ui/react/switch";
-import type {ReactNode} from "react";
+import type {ComponentProps, ReactNode} from "react";
 import {cx} from "../internal/cx";
 import type {Size} from "../internal/types";
+
+export type SwitchProps = Omit<
+  ComponentProps<typeof BaseSwitch.Root>,
+  "checked" | "className" | "onCheckedChange"
+> & {
+  checked?: boolean;
+  className?: string;
+  onChange?: (checked: boolean) => void;
+  loading?: boolean;
+  checkedChildren?: ReactNode;
+  unCheckedChildren?: ReactNode;
+  size?: Size;
+};
 
 export function Switch({
   checked,
@@ -11,21 +24,16 @@ export function Switch({
   checkedChildren,
   unCheckedChildren,
   size,
-}: {
-  checked?: boolean;
-  onChange?: (checked: boolean) => void;
-  disabled?: boolean;
-  loading?: boolean;
-  checkedChildren?: ReactNode;
-  unCheckedChildren?: ReactNode;
-  size?: Size;
-}) {
+  className,
+  ...rest
+}: SwitchProps) {
   return (
     <BaseSwitch.Root
+      {...rest}
       checked={checked}
       disabled={disabled || loading}
       onCheckedChange={onChange}
-      className={cx("ui-switch", checked && "is-checked", `ui-switch-${size ?? "middle"}`)}
+      className={cx("ui-switch", checked && "is-checked", `ui-switch-${size ?? "middle"}`, className)}
     >
       <span className="ui-switch-track">
         <BaseSwitch.Thumb className="ui-switch-thumb" />

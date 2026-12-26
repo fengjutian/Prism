@@ -1,7 +1,18 @@
 import {Checkbox as BaseCheckbox} from "@base-ui/react/checkbox";
 import {Check, Minus} from "lucide-react";
-import type {ReactNode} from "react";
+import type {ComponentProps} from "react";
 import {cx} from "../internal/cx";
+
+export type CheckboxProps = Omit<
+  ComponentProps<typeof BaseCheckbox.Root>,
+  "checked" | "className" | "onCheckedChange" | "indeterminate"
+> & {
+  checked?: boolean;
+  className?: string;
+  onChange?: (event: {target: {checked: boolean}}) => void;
+  onCheckedChange?: (checked: boolean) => void;
+  indeterminate?: boolean;
+};
 
 export function Checkbox({
   checked,
@@ -11,20 +22,14 @@ export function Checkbox({
   disabled,
   children,
   className,
-}: {
-  checked?: boolean;
-  onChange?: (event: {target: {checked: boolean}}) => void;
-  onCheckedChange?: (checked: boolean) => void;
-  indeterminate?: boolean;
-  disabled?: boolean;
-  children?: ReactNode;
-  className?: string;
-}) {
+  ...rest
+}: CheckboxProps) {
   return (
     // Base UI renders the associated hidden checkbox input inside Root at runtime.
     // biome-ignore lint/a11y/noLabelWithoutControl: association is supplied by Base UI.
     <label className={cx("ui-checkbox", disabled && "is-disabled", className)}>
       <BaseCheckbox.Root
+        {...rest}
         className="ui-checkbox-control"
         checked={checked}
         indeterminate={indeterminate}

@@ -33,7 +33,31 @@ function ListItemMeta({
 }
 function ListItemBase({actions, onClick, className, children, style}: ListItemProps) {
   return (
-    <li className={cx("ui-list-item", onClick && "is-clickable", className)} style={style} onClick={onClick}>
+    <li
+      className={cx("ui-list-item", onClick && "is-clickable", className)}
+      style={style}
+      onClick={
+        onClick
+          ? (event) => {
+              if (event.target instanceof Element && event.target.closest(".ui-list-item-actions")) return;
+              onClick();
+            }
+          : undefined
+      }
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.target !== event.currentTarget) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+    >
       <div className="ui-list-item-main">{children}</div>
       {actions && actions.length > 0 && (
         <ul className="ui-list-item-actions">

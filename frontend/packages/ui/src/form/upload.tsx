@@ -1,7 +1,8 @@
 /** 从 kit.tsx 拆出的表单分组：对外由 `@prism/ui` 统一导出。 */
-import {useRef, useState} from "react";
-import type {ReactNode} from "react";
+import {cloneElement, isValidElement, useRef, useState} from "react";
+import type {MouseEvent, ReactElement, ReactNode} from "react";
 import {cx} from "../internal/cx";
+import {Button} from "./button";
 
 export type UploadProps = {
   accept?: string;
@@ -16,6 +17,11 @@ export type UploadProps = {
   onFiles?: (files: File[]) => void;
   maxSize?: number;
   onReject?: (file: File, reason: "size") => void;
+};
+
+type UploadTriggerProps = {
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  disabled?: boolean;
 };
 
 export function Upload({
@@ -43,6 +49,31 @@ export function Upload({
     for (const file of accepted) beforeUpload?.(file);
     onFiles?.(accepted);
   };
+  const triggerChild = isValidElement(children) ? (children as ReactElement<UploadTriggerProps>) : null;
+  const triggerProps = triggerChild?.props;
+  const triggerIsButton =
+    triggerChild != null && (triggerChild.type === "button" || triggerChild.type === Button);
+  const trigger =
+    triggerIsButton && triggerChild ? (
+      cloneElement(triggerChild, {
+        onClick: (event) => {
+          triggerProps?.onClick?.(event);
+          if (!disabled) inputRef.current?.click();
+        },
+        disabled: disabled || Boolean(triggerProps?.disabled),
+      })
+    ) : (
+      <button
+        type="button"
+        className="ui-upload-trigger"
+        disabled={disabled}
+        onClick={() => {
+          if (!disabled) inputRef.current?.click();
+        }}
+      >
+        {children}
+      </button>
+    );
   return (
     <div
       role="group"
@@ -73,16 +104,7 @@ export function Upload({
           event.target.value = "";
         }}
       />
-      <button
-        type="button"
-        className="ui-upload-trigger"
-        disabled={disabled}
-        onClick={() => {
-          if (!disabled) inputRef.current?.click();
-        }}
-      >
-        {children}
-      </button>
+      {trigger}
     </div>
   );
 }

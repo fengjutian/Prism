@@ -1,5 +1,5 @@
 import {Popover as BasePopover} from "@base-ui/react/popover";
-import type {ReactNode} from "react";
+import {isValidElement, type ReactNode} from "react";
 import {Button} from "../form/button";
 import {useUiLocale} from "../internal/locale";
 
@@ -23,10 +23,16 @@ export function Popconfirm({
   disabled?: boolean;
 }) {
   const locale = useUiLocale();
+  const child = isValidElement(children) ? children : null;
+  const childIsButton = child != null && (child.type === "button" || child.type === Button);
   return (
     <BasePopover.Root>
-      <BasePopover.Trigger disabled={disabled} render={<span className="ui-popconfirm-anchor" />}>
-        {children}
+      <BasePopover.Trigger
+        disabled={disabled}
+        nativeButton={childIsButton}
+        render={child ?? <span className="ui-popconfirm-anchor" />}
+      >
+        {child ? undefined : children}
       </BasePopover.Trigger>
       <BasePopover.Portal>
         <BasePopover.Positioner sideOffset={10} arrowPadding={12}>
