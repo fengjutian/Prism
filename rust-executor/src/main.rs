@@ -94,13 +94,16 @@ async fn main() -> ExitCode {
     };
 
     // 后端选择：未知后端在协议层已拦，这里再兜一层。
-    let backend = if job.sandbox.backend == "oci" {
-        match sandbox::oci_backend_for_job(&job) {
+    let backend = match job.sandbox.backend.as_str() {
+        "oci" => match sandbox::oci_backend_for_job(&job) {
             Ok(backend) => backend,
             Err(reason) => return emit_rejected("sandbox_unavailable", reason),
-        }
-    } else {
-        match sandbox::backend_for(&job.sandbox) {
+        },
+        "auto" => match sandbox::auto_backend_for_job(&job) {
+            Ok(backend) => backend,
+            Err(reason) => return emit_rejected("sandbox_unavailable", reason),
+        },
+        _ => match sandbox::backend_for(&job.sandbox) {
             Some(backend) => backend,
             None => {
                 return emit_rejected(
@@ -108,7 +111,7 @@ async fn main() -> ExitCode {
                     format!("未知的沙箱后端：{}", job.sandbox.backend),
                 )
             }
-        }
+        },
     };
     // **不预先探测 Docker 是否可用**：Docker 不可用时 `docker run` 自己会返回 125，
     // 由 `classify` 映射成 `executor_unavailable`——那才是准确的错误语义。
@@ -177,6 +180,13 @@ fn check() -> ExitCode {
     backends.push(serde_json::json!({
         "backend": "oci",
         "available": sandbox::oci_available(),
+    }));
+    let auto_ready = backends
+        .iter()
+        .any(|item| item["available"] == serde_json::Value::Bool(true));
+    backends.push(serde_json::json!({
+        "backend": "auto",
+        "available": auto_ready,
     }));
     let any_ready = backends
         .iter()

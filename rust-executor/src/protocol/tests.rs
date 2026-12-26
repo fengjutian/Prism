@@ -439,6 +439,17 @@ fn accepts_firecracker_backend() {
 }
 
 #[test]
+fn accepts_auto_backend() {
+    let dir = workspace();
+    let mut req = request(&dir);
+    req.sandbox = SandboxSpec {
+        backend: "auto".to_string(),
+    };
+    let job = req.into_job().unwrap();
+    assert_eq!(job.sandbox.backend, "auto");
+}
+
+#[test]
 fn accepts_gvisor_backend() {
     let dir = workspace();
     let mut req = request(&dir);

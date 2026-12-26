@@ -2,7 +2,7 @@
 
 > 状态：**M0 / M1 已落地，M2 进行中**（`bwrap` 与 `oci` 已接入 `rust-executor`；
 > 桌面受管环境默认 `native`；bwrap 与 OCI 已支持宿主 Unix socket 网络白名单；
-> Docker 仍是 executor 默认后端；executor 默认切换待完成）
+> executor 默认 `auto`，按任务优先 OCI → bwrap → Docker）
 > 计划位置：`packages/sandbox`（Rust crate，发行名 `prism-sandbox`，导入名 `prism_sandbox`）
 > 关联文档：[执行器沙箱后端](executor-sandbox-backends.md)、[网络白名单](executor-network-allowlist.md)、
 > [Firecracker 后端](executor-firecracker.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
@@ -14,7 +14,7 @@
 - `rust-executor` 里同时有 Docker 参数、执行流程、超时、日志、产物收集、
   Firecracker 的 vsock 驱动，以及桌面端的 bwrap / Seatbelt / AppContainer 实现；
 - 换一个隔离方式要改执行器本体，测试也只能在完整执行器里做；
-- Docker 是默认执行路径，桌面和轻量部署被迫接受一个 daemon +
+- Docker 长期是默认执行路径，桌面和轻量部署被迫接受一个 daemon +
   容器引擎的重量；
 - 桌面 Shell 与 executor 各自维护「起隔离进程」的代码，超时、流式输出、
   进程树清理、能力探测重复实现。
@@ -201,9 +201,13 @@ Docker daemon 又保留容器隔离语义的关键路径。
 
 - **桌面 Shell**：默认 `native`；`local` 只在用户明确信任项目时选择；
   Docker 不是桌面默认前提。
-- **Linux executor**：启用执行器后，默认走 `oci`（crun/runc）或 `bwrap`；
-  Docker 是运维显式配置的选项。需要强隔离时由部署策略要求 `runsc`
-  或 microVM，不静默降级。
+- **Linux executor**：默认 `auto`。每个任务按以下顺序选择：
+  1. 镜像在 OCI rootfs 清单中登记 → OCI（配置了却没配好时显式失败）；
+  2. 任务没有输入且 bwrap 可用（allowlist 还需要 socket/socat）→ bwrap；
+  3. 否则 → Docker。
+  显式配置 `docker` / `bwrap` / `oci` / `gvisor` 时不走 auto，也不会回退。
+  Docker 因此成为显式选项或 auto 的最后兜底。需要强隔离时由部署策略要求
+  `runsc` 或 microVM，不静默降级。
 - **macOS / Windows**：桌面 Shell 用原生沙箱；要运行隔离的 Linux 工具链
   仍需 VM（Docker/Podman/WSL2）或远端 Linux 执行器。包不会假装本地有
   轻量的 Linux 工具链。
@@ -310,17 +314,17 @@ Docker daemon 又保留容器隔离语义的关键路径。
 1. `rust-executor/Cargo.toml` 增加路径依赖；包先独立存在，再逐个接入
    后端，避免一次性重写 Docker/Firecracker 逻辑；
 2. 执行器保留 JSON 协议和结果映射；`bwrap` 与 `oci` 已作为新后端接入
-   （`sandbox.backend = "bwrap"` / `"oci"`）。bwrap 支持网络白名单但仍不能
-   挂载输入；OCI 支持只读输入和网络白名单（rootfs 需含 `socat` 与
-   `/bin/sh`）；`docker` 驱动与现有 `docker.rs` 做行为对照；
+   （`sandbox.backend = "bwrap"` / `"oci"`），并支持 `auto` 策略。bwrap
+   支持网络白名单但仍不能挂载输入；OCI 支持只读输入和网络白名单（rootfs
+   需含 `socat` 与 `/bin/sh`）；`docker` 驱动与现有 `docker.rs` 做行为对照；
 3. `Job.image` 的语义由宿主解析：Docker 用容器镜像，OCI 用
    `EXECUTOR_OCI_ROOTFS_MANIFEST` 中登记的 rootfs；模型不能指定宿主路径；
 4. 协议层新增后端名时沿用两道校验：未知后端拒绝、不可用后端拒绝；
    需要能力协商，避免 `deny_unknown_fields` 式的强耦合升级；
-5. 默认值调整单独提交：桌面 Shell 默认 `native`；executor 在 Linux 上
-   默认轻量后端。已有 Agent 的显式配置保留，不静默改写。
+5. 默认值：桌面 Shell 默认 `native`；executor 默认 `auto`。已有 Agent 和
+   部署的显式 backend 配置保留，不静默改写。
 6. Python 侧的 `offline_executor_available` / `require_offline` 已把 `bwrap`
-   与 `oci` 纳入离线后端集合（docker / gvisor / bwrap / oci）；插件隔离与
+   与 `oci` 纳入离线后端集合（docker / gvisor / bwrap / oci / auto）；插件隔离与
    受目录保护的 workspace shell 不再强制依赖 Docker。bwrap 仍不支持输入挂载；
    同时需要输入、allowlist 和命令级策略的任务仍应使用 docker / gvisor。
 7. 后端 Settings 会把 `EXECUTOR_EGRESS_SOCKET`、`EXECUTOR_OCI_RUNTIME`、
@@ -333,7 +337,7 @@ Docker daemon 又保留容器隔离语义的关键路径。
 |---|---|---|
 | M0 ✅ | 包骨架、核心类型、校验、supervisor、bwrap / Docker 的启动计划生成 | 包内单测通过（Windows 30 条；Linux 另有 bwrap 冒烟）；不接执行器 |
 | M1 ✅ | `agent-executor` 接入 bwrap；`--check` 报告 bwrap；桌面 shell 默认改 native | bwrap 接入与桌面受管默认 native 已完成；服务器保留 isolated |
-| M2 🚧 | OCI 驱动（crun/runc/runsc）与 rootfs 解析；rootless 资源上限；后端无关代理通道 | OCI 与 rootfs 解析已接入；bwrap/OCI 白名单已接入；契约测试待补 |
+| M2 🚧 | OCI 驱动（crun/runc/runsc）与 rootfs 解析；rootless 资源上限；后端无关代理通道；auto 选择 | OCI 与 rootfs 解析已接入；bwrap/OCI 白名单已接入；auto 已接入；契约测试待补 |
 | M3 | 桌面原生驱动迁移进包；统一超时/输出/清理 | 两个二进制共用一套 supervisor |
 | M4 | microVM 视角的驱动整理；强隔离后端能力声明 | 现有 firecracker 回归通过；不要求重写 |
 
@@ -341,6 +345,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
 
 - **包内单测**：请求校验、输入目标逃逸、能力不足拒绝、bwrap/Docker
   启动参数、输出截断、超时杀进程组、清理幂等；
+- **auto 选择**：OCI rootfs 优先、有输入且无 OCI rootfs 时落到 Docker、
+  损坏的 OCI 清单显式失败；
 - **真实环境**：Linux runner 上跑 bwrap（无 Docker）与 OCI runtime；
   Docker 可选；macOS/Windows 只做编译和桌面原生测试。当前开发已在 WSL 用
   `runc` 1.3 与 `crun` 对同构 OCI 配置做过 rootless + `systemd-run --scope` 的

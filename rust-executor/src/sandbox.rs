@@ -214,6 +214,7 @@ pub fn check_backend(spec: &SandboxSpec) -> Option<(String, bool)> {
 const OCI_RUNTIME_ENV: &str = "EXECUTOR_OCI_RUNTIME";
 const OCI_MANIFEST_ENV: &str = "EXECUTOR_OCI_ROOTFS_MANIFEST";
 const OCI_SECCOMP_ENV: &str = "EXECUTOR_OCI_SECCOMP";
+pub(crate) const EGRESS_SOCKET_ENV: &str = "EXECUTOR_EGRESS_SOCKET";
 
 /// Build the OCI backend for one job by resolving `job.image` against the
 /// host-prepared rootfs manifest. The model cannot provide a rootfs path.
@@ -227,6 +228,35 @@ pub fn oci_backend_for_job(job: &Job) -> Result<Backend, String> {
         Some(job.user.clone()),
         seccomp,
     ))))
+}
+
+/// Resolve the explicit `auto` policy for one job.
+///
+/// Order: OCI when the image has a host-prepared rootfs; then bwrap when the
+/// job has no inputs and bwrap (plus allowlist prerequisites) is usable; then
+/// Docker. Explicit backends never fall back through this function.
+pub fn auto_backend_for_job(job: &Job) -> Result<Backend, String> {
+    let manifest_configured = std::env::var(OCI_MANIFEST_ENV)
+        .map(|value| !value.trim().is_empty())
+        .unwrap_or(false);
+    if manifest_configured {
+        let manifest =
+            oci_manifest().map_err(|reason| format!("auto 无法解析 OCI rootfs 清单：{reason}"))?;
+        if manifest.contains_key(&job.image) {
+            return oci_backend_for_job(job);
+        }
+    }
+    if job.inputs.is_empty() {
+        let bwrap = prism_sandbox::BubblewrapBackend::new();
+        let bwrap_ready = matches!(bwrap.probe(), LightAvailability::Ready);
+        let network_ready = job.network.mode != "allowlist"
+            || (std::env::var_os(EGRESS_SOCKET_ENV).is_some_and(|value| !value.is_empty())
+                && bwrap.capabilities().network_allowlist);
+        if bwrap_ready && network_ready {
+            return Ok(Backend::Light(Box::new(bwrap)));
+        }
+    }
+    Ok(Backend::Container(Box::new(DockerBackend)))
 }
 
 /// Whether at least one configured OCI toolchain can be used on this host.
@@ -318,9 +348,12 @@ fn parse_oci_manifest(raw: &str, source: &str) -> Result<HashMap<String, PathBuf
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::NetworkPolicy;
+    use crate::protocol::{InputMount, NetworkPolicy};
     use std::path::PathBuf;
+    use std::sync::Mutex;
     use std::time::Duration;
+
+    static OCI_ENV_LOCK: Mutex<()> = Mutex::new(());
 
     fn job() -> Job {
         Job {
@@ -446,6 +479,71 @@ mod tests {
             .expect("docker exposes container args")
             .build_run_args(&job(), "agent-exec-test");
         assert!(args.contains(&"python:3.12-slim".to_string()));
+    }
+
+    #[test]
+    fn auto_picks_oci_when_image_rootfs_is_configured() {
+        let _guard = OCI_ENV_LOCK.lock().unwrap();
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join(format!("auto-oci-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let rootfs = dir.join("rootfs");
+        std::fs::create_dir_all(&rootfs).unwrap();
+        let manifest = dir.join("manifest.json");
+        std::fs::write(
+            &manifest,
+            serde_json::json!({"python:3.12-slim": rootfs.to_string_lossy()}).to_string(),
+        )
+        .unwrap();
+        let previous = std::env::var_os(OCI_MANIFEST_ENV);
+        std::env::set_var(OCI_MANIFEST_ENV, &manifest);
+        let backend = auto_backend_for_job(&job()).unwrap();
+        match previous {
+            Some(value) => std::env::set_var(OCI_MANIFEST_ENV, value),
+            None => std::env::remove_var(OCI_MANIFEST_ENV),
+        }
+        assert_eq!(backend.name(), "oci");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn auto_falls_back_to_docker_for_input_jobs_without_oci_rootfs() {
+        let _guard = OCI_ENV_LOCK.lock().unwrap();
+        let previous = std::env::var_os(OCI_MANIFEST_ENV);
+        std::env::remove_var(OCI_MANIFEST_ENV);
+        let mut job = job();
+        job.inputs.push(InputMount {
+            source: "/tmp/input.csv".to_string(),
+            target: "input/input.csv".to_string(),
+        });
+        let backend = auto_backend_for_job(&job).unwrap();
+        match previous {
+            Some(value) => std::env::set_var(OCI_MANIFEST_ENV, value),
+            None => std::env::remove_var(OCI_MANIFEST_ENV),
+        }
+        // 有输入时 bwrap 不能承担；未配置 OCI rootfs 时只能落到 Docker。
+        assert_eq!(backend.name(), "docker");
+    }
+
+    #[test]
+    fn auto_reports_an_invalid_oci_manifest() {
+        let _guard = OCI_ENV_LOCK.lock().unwrap();
+        let previous = std::env::var_os(OCI_MANIFEST_ENV);
+        std::env::set_var(
+            OCI_MANIFEST_ENV,
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("target")
+                .join("tmp")
+                .join("no-such-manifest.json"),
+        );
+        let result = auto_backend_for_job(&job());
+        match previous {
+            Some(value) => std::env::set_var(OCI_MANIFEST_ENV, value),
+            None => std::env::remove_var(OCI_MANIFEST_ENV),
+        }
+        assert!(result.is_err());
     }
 
     #[test]

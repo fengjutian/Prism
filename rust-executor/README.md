@@ -84,8 +84,13 @@ Docker 本身没有域名级放行能力，所以「白名单」实际由**出�
 
 ### 沙箱后端（`sandbox`）
 
-`backend` 取值 `docker`（默认）、`gvisor`、`bwrap`、`oci` 或 `firecracker`。
+`backend` 取值 `auto`（默认）、`docker`、`gvisor`、`bwrap`、`oci` 或 `firecracker`。
 **未知后端直接拒绝**，不会悄悄退回 Docker——那会让运维以为自己在用更强的隔离。
+
+`auto` 是服务级策略，按任务选择：镜像在 `EXECUTOR_OCI_ROOTFS_MANIFEST` 中登记
+时使用 OCI（配置不可用时显式失败，不回退）；否则没有输入且 bwrap 可用时用
+bwrap（allowlist 还需要 `EXECUTOR_EGRESS_SOCKET`/`socat`）；否则落到 Docker。
+显式指定的后端不会经过 auto，也不会自动降级。
 
 `bwrap` 与 `oci` 由独立包 [`packages/sandbox`](../packages/sandbox/) 提供：
 

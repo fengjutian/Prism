@@ -385,6 +385,7 @@ def test_executor_environment_forwards_sandbox_settings(monkeypatch):
 
 def _configure_real_binary(monkeypatch, mode: str = "success") -> None:
     monkeypatch.setattr(settings, "executor_enabled", True)
+    monkeypatch.setattr(settings, "executor_sandbox_backend", "docker")
     monkeypatch.setattr(settings, "executor_command", f'"{RUST_BINARY.as_posix()}"')
     monkeypatch.setenv(
         "AGENT_EXECUTOR_DOCKER_BIN",

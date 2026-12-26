@@ -806,7 +806,8 @@ class Settings(BaseSettings):
     executor_max_concurrency: int = 2
     # 工具超时之外，再给执行器多少秒收尾（杀容器、写结果）。
     executor_grace_seconds: float = 10.0
-    # 沙箱后端：docker（默认）、gvisor、bwrap、oci（Linux 轻量）或 firecracker（microVM）。
+    # 沙箱后端：auto（默认，按任务选 OCI → bwrap → Docker）、docker、gvisor、bwrap、
+    # oci（Linux 轻量）或 firecracker（microVM）。显式后端不会回退。
     # bwrap 需要系统 bwrap 与 socat；资源上限依赖 systemd-run，不支持输入挂载；
     # 网络白名单走 EXECUTOR_EGRESS_SOCKET 指定的宿主 Unix socket。
     # oci 需要宿主预置 rootfs（EXECUTOR_OCI_ROOTFS_MANIFEST）与 crun/runc/runsc；
@@ -814,7 +815,7 @@ class Settings(BaseSettings):
     # 网络白名单走 EXECUTOR_EGRESS_SOCKET，rootfs 需含 socat 与 /bin/sh。
     # firecracker 需要 Linux + /dev/kvm + 内核镜像 + initramfs，
     # 对应 AGENT_EXECUTOR_FC_* 环境变量；没配好时执行器显式拒绝，不降级。
-    executor_sandbox_backend: str = "docker"
+    executor_sandbox_backend: str = "auto"
     # 网络策略：none（默认，完全禁网）或 allowlist（经出口代理按白名单出网）。
     # 两者都由运维在服务端配置决定，模型与工具定义不能自带。
     executor_network_mode: str = "none"

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.core.errors import AppError, ErrorCode
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.execution.executor_client import ExecutorClient, network_policy
@@ -201,6 +201,11 @@ def test_network_allowlist_requires_isolated_egress_network(monkeypatch):
     assert exc.value.code == ErrorCode.EXECUTOR_ERROR
 
 
+def test_default_sandbox_backend_is_auto(monkeypatch):
+    monkeypatch.delenv("EXECUTOR_SANDBOX_BACKEND", raising=False)
+    assert Settings(_env_file=None).executor_sandbox_backend == "auto"
+
+
 def test_sandbox_backend_is_sent_to_executor(monkeypatch):
     seen: dict = {}
 
@@ -272,7 +277,7 @@ def test_firecracker_backend_is_passed_through(monkeypatch):
     assert seen["sandbox"] == {"backend": "firecracker"}
 
 
-@pytest.mark.parametrize("backend", ["bwrap", "oci"])
+@pytest.mark.parametrize("backend", ["bwrap", "oci", "auto"])
 def test_light_backend_is_passed_through_and_can_run_offline(monkeypatch, backend):
     seen: dict = {}
 

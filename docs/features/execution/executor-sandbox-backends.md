@@ -4,7 +4,7 @@
 > 状态：**已实现**（Docker 与 gVisor 两个容器后端；microVM 后端 Firecracker
 > 走另一条执行模型，见 [executor-firecracker.md](executor-firecracker.md)；
 > Linux 轻量后端 bwrap 与 OCI runtime（crun/runc/runsc）由独立沙箱包提供，见
-> [sandbox-package.md](sandbox-package.md)）
+> [sandbox-package.md](sandbox-package.md)；默认 `auto` 按任务选择 OCI/bwrap/Docker）
 > 目标版本：V0.3
 
 ## 1. 问题
@@ -71,7 +71,7 @@ pub trait SandboxBackend {
 
 | 后端 | 实现 | 差异 |
 |---|---|---|
-| `docker` | `DockerBackend`（`sandbox.rs:71`） | 默认，隔离靠 Docker 本身 |
+| `docker` | `DockerBackend`（`sandbox.rs:71`） | 显式选项、auto 的最后兜底；隔离靠 Docker 本身 |
 | `gvisor` | `GvisorBackend`（`sandbox.rs:85`） | 额外插入 `--runtime=runsc` |
 
 gVisor 的实现只有三行有效内容：
@@ -129,7 +129,7 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
 ### 3.5 后端由服务端配置决定
 
 `EXECUTOR_SANDBOX_BACKEND`（`backend/app/core/config.py:145`），
-默认 `docker`。后端把它带进请求：
+默认 `auto`。后端把它带进请求：
 
 ```python
 "sandbox": {"backend": settings.executor_sandbox_backend},
@@ -153,7 +153,8 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
     {"backend": "gvisor", "available": false},
     {"backend": "bwrap", "available": false},
     {"backend": "firecracker", "available": false},
-    {"backend": "oci", "available": false}
+    {"backend": "oci", "available": false},
+    {"backend": "auto", "available": true}
   ]
 }
 ```
@@ -163,6 +164,8 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
 `bwrap` 二进制（不需要 Docker daemon）；资源上限能力另看 `systemd-run`，
 请求限额但 systemd-run 不可用时会显式失败。`oci` 由独立沙箱包探测
 runtime、rootfs 清单以及 rootless 下的 systemd-run 限额能力。
+`auto` 的 `available` 表示当前至少有一个普通后端可用；真正的选择按任务进行：
+镜像在 OCI rootfs 清单中登记优先 OCI，其次无输入的 bwrap，最后 Docker。
 
 ## 4. 边界（不做什么）
 
@@ -173,10 +176,10 @@ runtime、rootfs 清单以及 rootless 下的 systemd-run 限额能力。
 - **这个 trait 也不覆盖 bwrap / oci**。它们不是 Docker 参数，而是独立沙箱包
   （`prism-sandbox`）里的其他后端；执行器通过 `Backend::Light` 分支接入，
   超时、日志、产物与工作区配额语义保持不变。
-- **不做后端自动降级**。gVisor 不可用就报错，**不退回 Docker**。
-  静默降级会让隔离强度低于运维预期。
-- **不做按工具/按租户选后端**。后端是**服务级**配置。
-  混成租户级就等于让调用方决定隔离强度。
+- **显式后端不自动降级**。gVisor 不可用就报错，**不退回 Docker**。
+  `auto` 是服务级的显式策略，不是对显式后端的静默降级。
+- **不做按工具/按租户选后端**。后端是**服务级**配置；`auto` 只按服务端配置的
+  策略和任务能力（OCI rootfs、输入挂载）选择。混成租户级就等于让调用方决定隔离强度。
 - **不按后端改隔离参数**。gVisor 后端**继承全部** Docker 隔离参数，
   不因为「反正有 gVisor」就放松 `--cap-drop`、`--read-only`。
 - **不自动安装 runsc**。执行器只检查它在不在，不去改宿主机。
@@ -184,10 +187,11 @@ runtime、rootfs 清单以及 rootless 下的 systemd-run 限额能力。
 
 ## 5. 验证
 
-- `rust-executor/src/sandbox.rs` 单测 4 条：后端选择跟随请求
+- `rust-executor/src/sandbox.rs` 单测覆盖：后端选择跟随请求
   （含未知后端返回 `None`）、gVisor 加 `--runtime=runsc` 且排在 image 之前、
-  gVisor 保留全部 Docker 隔离参数、Docker 后端不带 `--runtime`。
-- `rust-executor/src/protocol.rs` 单测：未知后端被拒。
+  gVisor 保留全部 Docker 隔离参数、Docker 后端不带 `--runtime`、`auto`
+  （OCI rootfs 优先、有输入落到 Docker、损坏清单显式失败）。
+- `rust-executor/src/protocol.rs` 单测：未知后端被拒、`auto` 被接受。
 - `backend/tests/execution/test_executor_v03.py`：请求里确实带上了 `sandbox` 字段。
 
 > **本机没有 Docker 引擎，也没有装 gVisor**。以上都是参数层面的验证，

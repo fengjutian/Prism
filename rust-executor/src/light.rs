@@ -18,9 +18,9 @@ use prism_sandbox::{
 
 use crate::docker::{emit_log_line, env_u64, workspace_usage, LogSinkRef, Outcome, StreamDecoder};
 use crate::protocol::Job;
+use crate::sandbox::EGRESS_SOCKET_ENV;
 
 const WORKSPACE_CHECK_INTERVAL: Duration = Duration::from_millis(250);
-const EGRESS_SOCKET_ENV: &str = "EXECUTOR_EGRESS_SOCKET";
 
 pub(crate) fn execute(
     job: &Job,

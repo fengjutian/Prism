@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap 与 OCI 的网络白名单中继、SOCKS5 已实现；Windows 与违规事件仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap 与 OCI 的网络白名单中继、SOCKS5、auto/默认选择已实现；Windows 与违规事件仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -163,7 +163,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 2. **按命令白名单 / 代理认证**：参考 srt 的 `Proxy-Authorization` 归属设计。需要先确定代理认证与宿主凭据格式；SOCKS5 本身已实现。
 3. **Windows 原生加固**：选择性搬运 `srt-win-src` 的 WFP、写受限 token、ACL 状态恢复。若直接复制源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：把代理拒绝、路径拒绝等事件写入结构化执行结果，并接入审计/UI。
-5. **Docker 默认切换**：在 bwrap/OCI 的网络能力补齐后，再评估默认后端和 `auto` 策略。本阶段不改变默认，避免已有 allowlist 部署在无 OCI 时失效。
+5. **auto / 默认切换（已实现）**：backend 默认改为 `auto`，按任务优先选择 OCI（镜像有登记 rootfs）→ bwrap（无输入且可用，allowlist 还需 socket/socat）→ Docker。显式后端不回退。
 
 ## 8. 代码映射
 
@@ -178,6 +178,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 | light 路径传 socket | `rust-executor/src/light.rs` |
 | Docker 注入 ALL_PROXY | `rust-executor/src/docker.rs` |
 | 后端 Settings 与子进程环境 | `backend/app/core/config.py`、`backend/app/services/execution/executor_client.py` |
+| auto 后端选择 | `rust-executor/src/sandbox.rs`、`rust-executor/src/main.rs` |
 | 设计文档 | 本文件 |
 
 ## 9. 许可证与归属

@@ -551,8 +551,9 @@ fn check_sandbox(spec: SandboxSpec) -> Result<SandboxSpec, ProtocolError> {
         "firecracker" => Ok(SandboxSpec { backend }),
         "bwrap" => Ok(SandboxSpec { backend }),
         "oci" => Ok(SandboxSpec { backend }),
+        "auto" => Ok(SandboxSpec { backend }),
         other => Err(ProtocolError::new(format!(
-            "未知的沙箱后端：{other}（只支持 docker / gvisor / bwrap / oci / firecracker）"
+            "未知的沙箱后端：{other}（只支持 docker / gvisor / bwrap / oci / auto / firecracker）"
         ))),
     }
 }
