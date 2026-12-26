@@ -55,11 +55,12 @@ export function DataTable<T extends object>({
   const [requested, setRequested] = useState<{rows: T[]; total: number; loading: boolean} | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const viewStateKey = JSON.stringify(viewState);
+  const stableViewState = useMemo(() => JSON.parse(viewStateKey) as DataTableViewState, [viewStateKey]);
   useEffect(() => {
     if (!request) return;
     const controller = new AbortController();
     setRequested((current) => ({rows: current?.rows ?? [], total: current?.total ?? 0, loading: true}));
-    request({...viewState, search: searchValue ?? localSearch}, controller.signal).then(
+    request({...stableViewState, search: searchValue ?? localSearch}, controller.signal).then(
       (result) => setRequested({...result, loading: false}),
       (error) => {
         if (!controller.signal.aborted) {
@@ -73,7 +74,7 @@ export function DataTable<T extends object>({
       },
     );
     return () => controller.abort();
-  }, [request, viewStateKey, searchValue, localSearch, onRequestError]);
+  }, [request, stableViewState, searchValue, localSearch, onRequestError]);
   const rows = requested?.rows ?? dataSource;
   const query = searchValue ?? localSearch;
   const setQuery = (value: string) => {

@@ -805,7 +805,8 @@ class Settings(BaseSettings):
     # 工具超时之外，再给执行器多少秒收尾（杀容器、写结果）。
     executor_grace_seconds: float = 10.0
     # 沙箱后端：docker（默认）、gvisor、bwrap、oci（Linux 轻量）或 firecracker（microVM）。
-    # bwrap 需要系统 bwrap；资源上限依赖 systemd-run，不支持输入挂载与网络白名单。
+    # bwrap 需要系统 bwrap 与 socat；资源上限依赖 systemd-run，不支持输入挂载；
+    # 网络白名单走 EXECUTOR_EGRESS_SOCKET 指定的宿主 Unix socket。
     # oci 需要宿主预置 rootfs（EXECUTOR_OCI_ROOTFS_MANIFEST）与 crun/runc/runsc；
     # rootless 下资源上限依赖 systemd-run；seccomp 可由 EXECUTOR_OCI_SECCOMP 提供；
     # 暂不支持网络白名单。
