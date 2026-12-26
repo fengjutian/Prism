@@ -1,8 +1,8 @@
 # 独立沙箱包（prism-sandbox）
 
 > 状态：**M0 / M1 已落地，M2 进行中**（`bwrap` 与 `oci` 已接入 `rust-executor`；
-> 桌面受管环境默认 `native`；Docker 仍是 executor 默认后端；OCI 网络白名单与
-> executor 默认切换待完成）
+> 桌面受管环境默认 `native`；bwrap 已支持宿主 Unix socket 网络白名单；Docker
+> 仍是 executor 默认后端；OCI 网络白名单与 executor 默认切换待完成）
 > 计划位置：`packages/sandbox`（Rust crate，发行名 `prism-sandbox`，导入名 `prism_sandbox`）
 > 关联文档：[执行器沙箱后端](executor-sandbox-backends.md)、[网络白名单](executor-network-allowlist.md)、
 > [Firecracker 后端](executor-firecracker.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
@@ -213,8 +213,10 @@ Docker daemon 又保留容器隔离语义的关键路径。
 ### 5.3 bwrap 驱动
 
 - 只读绑定系统目录，workspace 以可写绑定挂到 `/workspace`，清空环境变量；
-- 用 `--unshare-all` 建立独立命名空间，因此默认没有网络；需要白名单时由
-  宿主提供代理通道（后续用 Unix socket，见 §6.4）；
+- 用 `--unshare-all` 建立独立命名空间，因此默认没有网络；需要白名单时
+  把宿主 egress proxy 的 Unix socket 只读 bind 进沙箱，并用沙箱内 `socat`
+  把 `127.0.0.1:3128` 转发过去，见
+  [srt 借鉴](sandbox-runtime-reference.md)；
 - `--die-with-parent`、丢弃 capability；进程以当前非特权用户运行；
 - **v1 不自带 seccomp / Landlock profile**：未加 seccomp 的 bwrap
   只适用于可信/半可信工具链，不承担多租户不可信代码；
@@ -223,7 +225,7 @@ Docker daemon 又保留容器隔离语义的关键路径。
 - **资源上限通过 `systemd-run --scope` 强制**（MemoryMax / MemorySwapMax /
   TasksMax / CPUQuota）。systemd-run 不可用时，请求要求这些上限时后端返回
   `Unsupported`，不忽略；`Capabilities` 会随探测结果变化。
-- 仍待补：输入挂载、网络白名单、自带 seccomp/Landlock profile。
+- 仍待补：输入挂载、自带 seccomp/Landlock profile。
 
 ### 5.4 OCI 驱动
 
@@ -302,9 +304,9 @@ Docker daemon 又保留容器隔离语义的关键路径。
 1. `rust-executor/Cargo.toml` 增加路径依赖；包先独立存在，再逐个接入
    后端，避免一次性重写 Docker/Firecracker 逻辑；
 2. 执行器保留 JSON 协议和结果映射；`bwrap` 与 `oci` 已作为新后端接入
-   （`sandbox.backend = "bwrap"` / `"oci"`）。bwrap 仍只在无输入、无网络
-   白名单的任务上可用；OCI 支持只读输入，但同样暂不支持网络白名单；
-   `docker` 驱动与现有 `docker.rs` 做行为对照；
+   （`sandbox.backend = "bwrap"` / `"oci"`）。bwrap 支持网络白名单但仍不能
+   挂载输入；OCI 支持只读输入但暂不支持网络白名单；`docker` 驱动与现有
+   `docker.rs` 做行为对照；
 3. `Job.image` 的语义由宿主解析：Docker 用容器镜像，OCI 用
    `EXECUTOR_OCI_ROOTFS_MANIFEST` 中登记的 rootfs；模型不能指定宿主路径；
 4. 协议层新增后端名时沿用两道校验：未知后端拒绝、不可用后端拒绝；
@@ -314,15 +316,16 @@ Docker daemon 又保留容器隔离语义的关键路径。
 6. Python 侧的 `offline_executor_available` / `require_offline` 已把 `bwrap`
    与 `oci` 纳入离线后端集合（docker / gvisor / bwrap / oci）；插件隔离与
    受目录保护的 workspace shell 不再强制依赖 Docker。bwrap 仍不支持输入挂载，
-   两者都还不支持网络白名单；相关任务仍应使用 docker / gvisor。
+   OCI 暂不支持网络白名单；同时需要输入与 allowlist 的任务仍应使用
+   docker / gvisor。
 
 ## 8. 分期
 
 | 阶段 | 内容 | 退出条件 |
 |---|---|---|
-| M0 ✅ | 包骨架、核心类型、校验、supervisor、bwrap / Docker 的启动计划生成 | 包内单测通过（Windows 28 条；Linux 另有 bwrap 冒烟）；不接执行器 |
+| M0 ✅ | 包骨架、核心类型、校验、supervisor、bwrap / Docker 的启动计划生成 | 包内单测通过（Windows 29 条；Linux 另有 bwrap 冒烟）；不接执行器 |
 | M1 ✅ | `agent-executor` 接入 bwrap；`--check` 报告 bwrap；桌面 shell 默认改 native | bwrap 接入与桌面受管默认 native 已完成；服务器保留 isolated |
-| M2 🚧 | OCI 驱动（crun/runc/runsc）与 rootfs 解析；rootless 资源上限；后端无关代理通道 | OCI 与 rootfs 解析已接入；网络白名单/契约测试待补 |
+| M2 🚧 | OCI 驱动（crun/runc/runsc）与 rootfs 解析；rootless 资源上限；后端无关代理通道 | OCI 与 rootfs 解析已接入；bwrap 白名单已接入；OCI 白名单/契约测试待补 |
 | M3 | 桌面原生驱动迁移进包；统一超时/输出/清理 | 两个二进制共用一套 supervisor |
 | M4 | microVM 视角的驱动整理；强隔离后端能力声明 | 现有 firecracker 回归通过；不要求重写 |
 
@@ -333,7 +336,9 @@ Docker daemon 又保留容器隔离语义的关键路径。
 - **真实环境**：Linux runner 上跑 bwrap（无 Docker）与 OCI runtime；
   Docker 可选；macOS/Windows 只做编译和桌面原生测试。当前开发已在 WSL 用
   `runc` 1.3 与 `crun` 对同构 OCI 配置做过 rootless + `systemd-run --scope` 的
-  手动冒烟（含只读输入与资源上限）；CI 尚只跑单测；
+  手动冒烟（含只读输入与资源上限）；bwrap 网络白名单已用 bubblewrap 0.9 +
+  socat 1.8 做过 Unix socket bind + 沙箱内转发 + loopback 连通的手动冒烟；
+  CI 尚只跑单测；
 - **契约测试**：同一个 SandboxRequest 在不同后端下验证
   workspace 可写、输入只读、网络默认断开、超时返回、输出上限、
   `/workspace/output` 可读；
@@ -346,7 +351,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
 
 - **bwrap 的资源与 seccomp 能力有限**：资源上限依赖 `systemd-run --scope`，
   没有 systemd-run 时请求限额会被拒绝；它没有自带 seccomp，也仍不支持输入
-  挂载与网络白名单。未补这些能力前，不能拿它承载多租户不可信代码。
+  挂载。网络白名单已通过宿主 Unix socket + 沙箱内 socat 实现，但仍依赖宿主
+  代理和 `socat`。未补这些能力前，不能拿它承载多租户不可信代码。
   强隔离场景仍应指向 OCI+runsc 或 microVM。
 - **OCI runtime 的 rootfs 供应链**：rootfs 的构建、digest、分发和清理是
   新的一层运维责任，不能从模型请求直接取路径。

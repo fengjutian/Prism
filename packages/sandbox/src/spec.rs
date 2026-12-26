@@ -259,7 +259,10 @@ impl NetworkPolicy {
     fn validate(&self) -> Result<(), SandboxError> {
         match self.mode {
             NetworkMode::None => {
-                if !self.egress_network.is_empty() || !self.proxy.is_empty() || self.proxy_socket.is_some() {
+                if !self.egress_network.is_empty()
+                    || !self.proxy.is_empty()
+                    || self.proxy_socket.is_some()
+                {
                     return Err(SandboxError::InvalidRequest(
                         "network.mode=none 时不能同时提供 egress_network、proxy 或 proxy_socket"
                             .to_string(),

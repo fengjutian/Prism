@@ -1,7 +1,7 @@
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
 #[cfg(target_os = "linux")]
 use std::os::unix::fs::FileTypeExt;
+use std::path::{Path, PathBuf};
 #[cfg(target_os = "linux")]
 use std::process::Command;
 
@@ -236,12 +236,7 @@ fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> 
     args.push(OsString::from("/workspace"));
     args.push(OsString::from("--"));
     if bridge.is_some() {
-        for arg in [
-            "/bin/sh",
-            "-c",
-            EGRESS_RELAY_SCRIPT,
-            "prism-sandbox",
-        ] {
+        for arg in ["/bin/sh", "-c", EGRESS_RELAY_SCRIPT, "prism-sandbox"] {
             args.push(OsString::from(arg));
         }
     }
@@ -395,7 +390,10 @@ mod tests {
             )),
             "{joined}"
         );
-        assert!(joined.contains("HTTP_PROXY http://127.0.0.1:3128"), "{joined}");
+        assert!(
+            joined.contains("HTTP_PROXY http://127.0.0.1:3128"),
+            "{joined}"
+        );
         assert!(joined.contains("socat TCP4-LISTEN:3128"), "{joined}");
         assert!(joined.contains("/bin/sh -c"), "{joined}");
         let _ = std::fs::remove_dir_all(dir);

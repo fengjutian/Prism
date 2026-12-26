@@ -504,7 +504,10 @@ def test_unix_socket_listener_forwards_allowlisted_target(tmp_path):
     assert b"fake-upstream-ok" in response
 
 
-@pytest.mark.skipif(os.name == "nt" or not hasattr(socket, "AF_UNIX"), reason="Unix socket 路径检查只在 POSIX 上验证")
+@pytest.mark.skipif(
+    os.name == "nt" or not hasattr(socket, "AF_UNIX"),
+    reason="Unix socket 路径检查只在 POSIX 上验证",
+)
 def test_unix_socket_path_rejects_regular_file(tmp_path):
     path = tmp_path / "not-a-socket"
     path.write_text("plain-file", encoding="utf8")

@@ -68,6 +68,7 @@ if mode != "allowlist":
 | `EXECUTOR_NETWORK_MODE` | `none` | `none`（完全禁网）或 `allowlist` |
 | `EXECUTOR_EGRESS_ALLOWLIST` | 空 | 白名单条目（逗号分隔） |
 | `EXECUTOR_NETWORK_PROXY` | 空 | 出口代理地址 `http://host:port` |
+| `EXECUTOR_EGRESS_SOCKET` | 空 | 可选的代理 Unix socket 路径；bwrap 等非 Docker 后端使用 |
 
 **白名单只有一个来源**：`EXECUTOR_EGRESS_ALLOWLIST`。
 出口代理读它执行放行；后端也读它（`config.py:153`）填进请求，
@@ -246,3 +247,29 @@ EXECUTOR_NETWORK_PROXY=http://egress-proxy:3128
 
 `EXECUTOR_NETWORK_MODE` 默认 `none`，不配代理就完全禁网。
 升级不会让任何现有部署突然开始出网。
+
+### 6.5 bwrap 等没有 Docker 共享网络的后端
+
+Docker 后端的 allowlist 依赖预创建的隔离网络。bwrap 没有这张网络，它使用
+**宿主 egress proxy 的 Unix socket**：
+
+```env
+EXECUTOR_EGRESS_SOCKET=/run/prism/egress.sock
+```
+
+- 代理进程在同一个 `EXECUTOR_EGRESS_SOCKET` 路径上额外监听 Unix socket；TCP
+  监听保留给 Docker。
+- 执行器在 bwrap 沙箱内只读 bind 该 socket，并启动 `socat` 把
+  `127.0.0.1:3128` 转到它；沙箱的 network namespace 仍没有外部网卡。
+- 由于协议层目前仍要求 allowlist 请求带 `proxy` / `egress_network`，bwrap
+  部署也要保留这两项配置；但 bwrap 实际不读 `egress_network`，也不使用
+  `proxy` 的 TCP 地址，而是使用上面的 socket。
+- 缺少 socket、socket 不是 Unix socket、或宿主没有 `socat` 时显式失败，
+  不退回禁网。
+- socket 目录必须只允许执行器用户访问（建议 `0700`）；代理没有认证，不能把
+  它放到 world-writable 目录。
+- **OCI 目前仍不支持 allowlist**：OCI 需要一个能拉起 loopback 的容器准备步骤
+  以及 rootfs 内的 `socat`/`/bin/sh`，留给后续阶段。
+
+设计原因和与 srt 的对照见
+[sandbox-runtime-reference.md](sandbox-runtime-reference.md)。

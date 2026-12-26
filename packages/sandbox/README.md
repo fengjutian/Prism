@@ -13,8 +13,9 @@ Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变�
   `ExecutionOptions` 支持 `CancelToken`（宿主可按工作区配额等信号主动中止）
 - 后端启动计划：
   - `BubblewrapBackend`：Linux、无 daemon；内存/CPU/PID 上限通过
-    `systemd-run --scope` 强制（需要可用的 systemd-run）；仍不支持输入挂载、
-    网络白名单和自带 seccomp
+    `systemd-run --scope` 强制（需要可用的 systemd-run）；网络白名单通过宿主
+    Unix socket + 沙箱内 `socat` 中继支持（需要 `EXECUTOR_EGRESS_SOCKET` 与宿主
+    `socat`）；仍不支持输入挂载和自带 seccomp
   - `DockerBackend`：Docker/Podman 作为显式选项；保留现有容器隔离参数，
     支持只读输入、资源上限、网络白名单和 `--runtime=runsc`
   - `OciBackend`：直接调用 `crun` / `runc` / `runsc` 运行宿主预置的 rootfs，
@@ -34,6 +35,8 @@ cargo test --manifest-path packages/sandbox/Cargo.toml
 
 Linux 上如果安装了 `bwrap`，测试会额外验证真实启动；没有安装时只跑参数与守护进程测试。
 资源上限的 systemd-run 参数有单元测试；真实 `bwrap + systemd-run` 冒烟依赖 Linux 环境。
+bwrap 白名单的中继参数有单元测试；开发时已在 WSL 用 bubblewrap 0.9 + socat 1.8
+验证 Unix socket bind、沙箱内转发和 loopback 连通。
 OCI 配置有单元测试；本机（Windows）不运行真实 runtime。仓库开发时已在 WSL 用
 `runc` 1.3 与 `crun` 对同构配置做过 rootless + systemd scope 的手动冒烟，
 CI 目前只跑单测。

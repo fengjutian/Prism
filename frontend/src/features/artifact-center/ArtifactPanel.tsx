@@ -258,7 +258,6 @@ export function ArtifactPanel({
                 <code>config.inputs</code> {t("里的")} <code>argument</code>）。
               </>
             }
-            trigger={["hover", "focus", "click"]}
           >
             <Button
               type="text"
