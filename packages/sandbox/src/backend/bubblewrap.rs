@@ -1,6 +1,8 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 #[cfg(target_os = "linux")]
+use std::os::unix::fs::FileTypeExt;
+#[cfg(target_os = "linux")]
 use std::process::Command;
 
 use crate::backend::systemd;
@@ -10,6 +12,10 @@ use crate::spec::{NetworkMode, SandboxRequest};
 
 /// Environment variable that overrides the `bwrap` executable.
 pub const BWRAP_ENV: &str = "PRISM_SANDBOX_BWRAP";
+
+const EGRESS_SOCKET_GUEST: &str = "/run/prism/egress.sock";
+const EGRESS_PROXY_URL: &str = "http://127.0.0.1:3128";
+const EGRESS_RELAY_SCRIPT: &str = r#"socat TCP4-LISTEN:3128,reuseaddr,fork UNIX-CONNECT:/run/prism/egress.sock </dev/null >/dev/null 2>&1 & exec "$@""#;
 
 const SYSTEM_RO_BINDS: &[&str] = &[
     "/usr",
@@ -58,7 +64,7 @@ impl SandboxBackend for BubblewrapBackend {
             cpu_limit: limits,
             pids_limit: limits,
             network_none: true,
-            network_allowlist: false,
+            network_allowlist: cfg!(target_os = "linux") && socat_available(),
             inputs: false,
         }
     }
@@ -87,13 +93,27 @@ impl SandboxBackend for BubblewrapBackend {
                 "bubblewrap 后端 v1 不支持输入文件挂载，请改用 OCI/Docker 后端".to_string(),
             ));
         }
-        if request.network.mode != NetworkMode::None {
-            return Err(SandboxError::Unsupported(
-                "bubblewrap 后端 v1 只支持禁网，不支持网络白名单".to_string(),
-            ));
-        }
+        let bridge = if request.network.mode == NetworkMode::Allowlist {
+            #[cfg(not(target_os = "linux"))]
+            {
+                return Err(SandboxError::Unsupported(
+                    "bubblewrap 后端只支持 Linux 的网络白名单".to_string(),
+                ));
+            }
+            #[cfg(target_os = "linux")]
+            {
+                if !socat_available() {
+                    return Err(SandboxError::Unsupported(
+                        "bubblewrap 网络白名单需要宿主安装 socat".to_string(),
+                    ));
+                }
+                Some(validate_proxy_socket(request)?)
+            }
+        } else {
+            None
+        };
 
-        let bwrap_args = build_args(request);
+        let bwrap_args = build_args(request, bridge.as_deref());
         let wants_limits = systemd::limits_requested(&request.limits);
         let (program, args) = if wants_limits {
             let runner = systemd::runner().map_err(|reason| {
@@ -127,7 +147,43 @@ fn program_from_env(key: &str, default: &str) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(default))
 }
 
-fn build_args(request: &SandboxRequest) -> Vec<OsString> {
+#[cfg(target_os = "linux")]
+fn socat_available() -> bool {
+    Command::new("socat")
+        .arg("-V")
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn socat_available() -> bool {
+    false
+}
+
+#[cfg(target_os = "linux")]
+fn validate_proxy_socket(request: &SandboxRequest) -> Result<PathBuf, SandboxError> {
+    let socket = request.network.proxy_socket.as_ref().ok_or_else(|| {
+        SandboxError::Unavailable(
+            "bubblewrap 网络白名单需要宿主提供 Unix socket（proxy_socket）".to_string(),
+        )
+    })?;
+    let metadata = std::fs::metadata(socket).map_err(|err| {
+        SandboxError::Unavailable(format!(
+            "bubblewrap 网络白名单的代理 socket 不可用：{}（{err}）",
+            socket.display()
+        ))
+    })?;
+    if !metadata.file_type().is_socket() {
+        return Err(SandboxError::Unavailable(format!(
+            "bubblewrap 网络白名单的代理路径不是 Unix socket：{}",
+            socket.display()
+        )));
+    }
+    Ok(socket.to_path_buf())
+}
+
+fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> {
     let mut args: Vec<OsString> = Vec::new();
     for arg in [
         "--die-with-parent",
@@ -166,6 +222,16 @@ fn build_args(request: &SandboxRequest) -> Vec<OsString> {
     args.push(OsString::from("--chdir"));
     args.push(OsString::from("/workspace"));
     args.push(OsString::from("--"));
+    if bridge.is_some() {
+        for arg in [
+            "/bin/sh",
+            "-c",
+            EGRESS_RELAY_SCRIPT,
+            "prism-sandbox",
+        ] {
+            args.push(OsString::from(arg));
+        }
+    }
     args.extend(request.argv.iter().map(OsString::from));
     args
 }

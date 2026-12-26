@@ -236,6 +236,10 @@ pub struct NetworkPolicy {
     /// Host egress proxy URL.
     #[serde(default)]
     pub proxy: String,
+    /// Host-side Unix socket for the egress proxy. Backends without a shared
+    /// container network (bwrap) use this instead of Docker's isolated bridge.
+    #[serde(default)]
+    pub proxy_socket: Option<PathBuf>,
 }
 
 impl NetworkPolicy {
@@ -248,15 +252,17 @@ impl NetworkPolicy {
             mode: NetworkMode::Allowlist,
             egress_network: egress_network.into(),
             proxy: proxy.into(),
+            proxy_socket: None,
         }
     }
 
     fn validate(&self) -> Result<(), SandboxError> {
         match self.mode {
             NetworkMode::None => {
-                if !self.egress_network.is_empty() || !self.proxy.is_empty() {
+                if !self.egress_network.is_empty() || !self.proxy.is_empty() || self.proxy_socket.is_some() {
                     return Err(SandboxError::InvalidRequest(
-                        "network.mode=none 时不能同时提供 egress_network 或 proxy".to_string(),
+                        "network.mode=none 时不能同时提供 egress_network、proxy 或 proxy_socket"
+                            .to_string(),
                     ));
                 }
                 Ok(())
@@ -433,11 +439,23 @@ mod tests {
                 mode: NetworkMode::Allowlist,
                 egress_network: "egress".to_string(),
                 proxy: String::new(),
+                proxy_socket: None,
             },
             ..request(dir.clone())
         };
         assert!(matches!(
             missing_proxy.validate(),
+            Err(SandboxError::InvalidRequest(_))
+        ));
+        let socket_in_none = SandboxRequest {
+            network: NetworkPolicy {
+                proxy_socket: Some(PathBuf::from("/run/prism/egress.sock")),
+                ..NetworkPolicy::none()
+            },
+            ..request(dir.clone())
+        };
+        assert!(matches!(
+            socket_in_none.validate(),
             Err(SandboxError::InvalidRequest(_))
         ));
         let _ = fs::remove_dir_all(dir);

@@ -1,0 +1,170 @@
+# 借鉴 sandbox-runtime（srt）的设计与搬运计划
+
+> 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
+> 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
+> 许可证：Apache License 2.0，Copyright 2025 Anthropic
+> 状态：设计已定；第一阶段（bwrap 网络中继）已记录在本文件，OCI 与 Windows 的搬运仍在后续阶段
+> 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
+> [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
+
+## 1. 为什么要借鉴
+
+我们当前的沙箱由三层组成：
+
+1. `prism-shell` 负责桌面原生执行（macOS Seatbelt、Windows AppContainer、Linux bwrap）；
+2. `prism-sandbox` 是独立 Rust 包，已经支持 Docker、bwrap、OCI 和 Firecracker；
+3. `rust-executor` 负责协议、任务、超时、日志、产物和工作区配额。
+
+这个分层与 srt 的定位并不相同：srt 是面向单用户开发机的“进程沙箱 + 网络代理”运行时，不处理镜像、rootfs、cgroup、任务编排和产物收集。它的价值在于把**不依赖容器/daemon 的操作系统级限制**做得更完整，尤其是：
+
+- 网络访问通过宿主代理强制，而不是在沙箱里读一个可被绕过的 DNS 配置；
+- Linux 使用 bwrap 的隔离网络命名空间，再用沙箱内的 `socat` 把本地代理端口接到宿主 Unix socket；
+- Windows 使用独立沙箱账户、WFP 出网限制、写受限 token 和 ACL 生命周期管理；
+- 违规事件能被归属到具体命令；
+- 配置失败时明确报错，不悄悄退回更弱模式。
+
+因此，srt 是 `prism-sandbox` 的**后端能力参考**，不是 `rust-executor` 的替代品。借鉴原则仍然是不自研隔离原语，只组合成熟组件和操作系统机制。
+
+## 2. srt 的关键实现（与本项目相关的部分）
+
+### 2.1 Linux 网络
+
+srt 的 Linux 实现在 `src/sandbox/linux-sandbox-utils.ts` 中：
+
+- `bwrap --unshare-net` 创建没有外部网卡的命名空间；
+- 宿主侧用 `socat` 建立 Unix socket 到宿主代理的桥接：
+  - `UNIX-LISTEN:<socket>` → `TCP:<host-proxy>`
+- 沙箱内 bind 这些 Unix socket，并启动监听本地端口的 `socat`：
+  - `127.0.0.1:3128` → HTTP 代理 Unix socket
+  - `127.0.0.1:1080` → SOCKS5 代理 Unix socket
+- 用 `HTTP_PROXY` / `HTTPS_PROXY` 等环境变量把普通 HTTP 客户端导向沙箱内监听器；
+- 宿主代理负责域名白名单、端口、解析后的 IP 和拒绝事件。
+
+这种做法的核心不是 `socat` 本身，而是**把策略执行点放在宿主代理，把网络命名空间做成没有任何直达外网的通道**。沙箱内即使有一个程序不遵守代理环境变量，它也只能访问 loopback，不能直连外网。
+
+### 2.2 代理与违规事件
+
+srt 的代理支持 HTTP(S) 和 SOCKS5，并把每个命令的代理身份编码在 `Proxy-Authorization` 的用户名中，以便把拒绝事件归属到命令。它还记录了路径越界、网络拒绝等行为，供上层展示和审计。
+
+这提示我们：网络白名单不能只回答“是否放行”，还应回答“哪个任务、哪个命令、访问了什么、为什么被拒”。
+
+### 2.3 Windows
+
+srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包含：
+
+- 专用低权限沙箱账户和登录时使用的 broker/runner 两跳启动；
+- 按账户 SID 生效的 WFP 出网限制；
+- `CreateRestrictedToken` 构造的写受限 token；
+- ACL/ACE 与持久化记录，用于异常退出后的恢复；
+- 对 token 替换、系统服务转发等残余风险的行为探针。
+
+这部分与我们的 Windows `native` 模式目前使用的 AppContainer + Job Object + 临时 `icacls` 相比，在**出网限制、ACL 崩溃恢复和已知绕过说明**上更完整。但它也引入了持久账户和安装步骤，不能在不做产品决策的情况下直接整体替换。
+
+## 3. 本阶段的范围
+
+### 3.1 本阶段要做的
+
+第一阶段只解决 **bwrap 网络白名单**，目标是不需要 Docker 也能把沙箱网络限制在宿主代理之后：
+
+1. `egress_proxy` 增加 Unix socket 监听。环境变量 `EXECUTOR_EGRESS_SOCKET` 指定路径，TCP 监听继续保留给 Docker 后端。
+2. `prism-sandbox` 的 `NetworkPolicy` 增加宿主代理 Unix socket 路径。
+3. bwrap 计划在 allowlist 模式下：
+   - 把宿主 Unix socket 只读 bind 到沙箱 `/run/prism/egress.sock`；
+   - 在沙箱内启动 `socat`，把 `127.0.0.1:3128` 转发到该 Unix socket；
+   - 给沙箱进程设置 `HTTP_PROXY` / `HTTPS_PROXY` 等变量；
+   - 用 `/bin/sh -c` 包一层启动中继，然后把原始 argv 作为位置参数 `exec` 过去。
+4. `rust-executor` 的 light 路径读取 `EXECUTOR_EGRESS_SOCKET`，传给 bwrap 请求。
+5. 如果 allowlist 模式下没有 socket、socket 不是 Unix socket、或宿主没有 `socat`，显式失败，不退回禁网，也不退回 Docker。
+
+本阶段与 srt 的一处有意差异：srt 的宿主代理监听 TCP，因此还需要在宿主启动 `socat` 桥接 Unix socket；我们的 `egress_proxy` 是自有进程，可以直接监听 Unix socket，省掉宿主侧桥接进程，减少一个需要清理的进程和竞态。这是对 srt 设计的适配，不是逐行移植。
+
+### 3.2 本阶段明确不做的
+
+- **OCI allowlist**：OCI 的 network namespace 不会自动把 loopback 拉起；并且需要 rootfs 中有 `socat`/`/bin/sh`。这两点需要单独的 rootfs 契约和循环接口方案。本阶段 OCI 继续显式拒绝 allowlist，不假装支持。
+- **SOCKS5**：现有代理只做 HTTP/CONNECT。SSH、git-over-SSH 等通过 SOCKS 的流量仍会被拒绝。
+- **按命令白名单与代理认证**：当前代理使用全局 allowlist，不校验调用者身份；同一台机器上的其他进程如果拿得到 socket，也可以使用它。
+- **Windows WFP/token/ACL 搬运**：需要先确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线；本阶段不动 Windows 实现。
+- **违规事件**：本阶段不把代理拒绝或 seccomp 事件结构化成执行结果字段。
+
+## 4. 数据流（bwrap 阶段）
+
+```
+rust-executor
+  └─ EXECUTOR_EGRESS_SOCKET=/run/prism/egress.sock
+      └─ bwrap --unshare-all
+          ├─ bind /run/prism/egress.sock (ro) ← host egress proxy Unix socket
+          ├─ /bin/sh -c "socat TCP4-LISTEN:3128 ... UNIX-CONNECT:/run/prism/egress.sock & exec \"$@\"" ...
+          └─ user command
+              HTTP_PROXY=http://127.0.0.1:3128
+```
+
+- 宿主 egress proxy 同时提供 TCP（Docker 容器网络）和 Unix socket（bwrap）。
+- bwrap 的 network namespace 中只有 loopback；用户命令无法绕过代理直连外网。
+- 代理仍按 `EXECUTOR_EGRESS_ALLOWLIST` 做全局域名/IP/端口判断。
+- bwrap 的 `/run/prism` 由 `--dir` 创建，socket 文件以只读方式 bind；沙箱内看不到宿主其他路径。
+
+## 5. 安全边界
+
+1. **socket 目录是权限边界**。代理无认证，部署时必须把 socket 放在执行器用户可访问、其他不可信本地用户不可访问的目录中。建议目录权限 `0700`、socket 仅属主可读。不要把 socket 放在 world-writable 的公共目录。
+2. **socket 路径由宿主/运维配置**，不来自模型或任务参数。模型只能提交网络白名单规则，不能指定宿主代理路径。
+3. **allowlist 模式必须和网络命名空间同时成立**。`bwrap --unshare-all` 保证没有外部网卡；如果未来引入不隔离网络的后端，不能只靠 `HTTP_PROXY` 环境变量就声称“有白名单”。
+4. **没有 SOCKS5 时不是完整白名单**：只设置 HTTP(S) 代理变量会让使用 SOCKS 的工具失败；这是显式限制，不是静默降级。
+5. **loopback 仍可被用户程序使用**：用户可以在沙箱内启动自己的本地服务；这不是越界，但代理监听器本身也只监听 loopback，且没有认证。沙箱内程序可读 `/run/prism/egress.sock` 并使用代理。
+6. **代理规则仍是全局的**。本阶段没有按命令归属，因此违规事件只能以代理日志而非结构化执行事件呈现。
+7. **依赖 `socat`**：它属于宿主工具链的一部分。bwrap 已把 `/usr`、`/bin` 等只读 bind 进沙箱，因此宿主标准路径下的 `socat` 在沙箱内可见；如果部署把 socat 放在非标准路径，必须确保它在沙箱的 bind 路径或 PATH 中。
+
+## 6. 验证计划
+
+### 6.1 自动化
+
+- `prism-sandbox`：
+  - NetworkPolicy 在 none 模式拒绝 proxy_socket；
+  - bwrap allowlist 在缺少 socket / 非 socket 文件时显式失败；
+  - 有 socket 且 socat 可用时，计划包含 `/run/prism` bind、relay 命令和代理环境变量；
+  - 现有 bwrap 禁网、输入拒绝、systemd-run 限额测试保持通过。
+- `egress_proxy`：
+  - Unix socket 监听能完成一次允许目标的 HTTP 请求；
+  - 非白名单目标仍被拒绝；
+  - TCP 监听行为不变。
+- 执行器：
+  - light 路径把 `EXECUTOR_EGRESS_SOCKET` 传入 `NetworkPolicy`；
+  - 缺 socket 时 allowlist 失败而不是退回禁网。
+
+### 6.2 手工冒烟（Linux）
+
+本阶段已在 WSL 中用以下组合做过等价手工验证：
+
+- bubblewrap 0.9.0
+- socat 1.8.0.0
+- `--unshare-all`
+- 只读 bind 一个 Unix socket 文件到 `/run/prism/egress.sock`
+- 沙箱内 `socat TCP4-LISTEN:3128 ... UNIX-CONNECT:/run/prism/egress.sock &`
+- 沙箱内 Python 客户端通过 `127.0.0.1:3128` 连到宿主 Unix socket
+- 结果：loopback 可用，数据经 Unix socket 到达宿主，bwrap 退出码为 0
+- 对照：在新 network namespace 中不拉起 loopback 时 `connect(127.0.0.1)` 报 `ENETUNREACH`；bubblewrap 路径能工作
+
+## 7. 后续阶段（不阻塞本阶段）
+
+1. **OCI allowlist**：需要解决 OCI 容器内 loopback 未拉起的问题，并约定 rootfs 中 `socat`/`/bin/sh` 的可用性。可选方向：
+   - 在 OCI 配置中增加 prestart hook 拉起 loopback；
+   - 或由 rootfs 提供一个带网络初始化能力的小型中继；
+   - 两种方案都要单独验证 rootless/rootful 和 `systemd-run` 限额路径。
+2. **SOCKS5 / 按命令白名单**：参考 srt 的 HTTP+SOCKS 双代理和 `Proxy-Authorization` 归属设计。需要先确定代理认证与宿主凭据格式。
+3. **Windows 原生加固**：选择性搬运 `srt-win-src` 的 WFP、写受限 token、ACL 状态恢复。若直接复制源码，必须保留 Apache-2.0 版权声明和 NOTICE。
+4. **违规事件**：把代理拒绝、路径拒绝等事件写入结构化执行结果，并接入审计/UI。
+5. **Docker 默认切换**：在 bwrap/OCI 的网络能力补齐后，再评估默认后端和 `auto` 策略。本阶段不改变默认，避免已有 allowlist 部署在无 OCI 时失效。
+
+## 8. 代码映射
+
+| 变更 | 文件 |
+| --- | --- |
+| 代理 Unix socket 配置与监听 | `backend/app/services/execution/egress_proxy.py` |
+| 环境变量示例 | `backend/.env.example` |
+| 网络策略新增宿主 socket | `packages/sandbox/src/spec.rs` |
+| bwrap 中继计划 | `packages/sandbox/src/backend/bubblewrap.rs` |
+| light 路径传 socket | `rust-executor/src/light.rs` |
+| 设计文档 | 本文件 |
+
+## 9. 许可证与归属
+
+srt 使用 Apache License 2.0。本阶段代码是为 Prism 数据结构重写的 Rust/Python 实现，未逐行复制 srt 源码；但网络中继的架构和启动脚本形态参考了 srt 的公开实现。后续若直接复用 `vendor/srt-win-src` 或 `src/sandbox/*.ts` 的代码片段，必须在对应文件保留版权声明，并在仓库根 `NOTICE` 中说明衍生关系。
