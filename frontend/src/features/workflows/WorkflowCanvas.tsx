@@ -623,7 +623,9 @@ function NodeInspector({
             <Alert
               type="info"
               showIcon
-              message={t("headers / body / max_response_bytes 用 JSON 编辑器写；默认拒绝私网地址且不跟随跳转。")}
+              message={t(
+                "headers / body / max_response_bytes 用 JSON 编辑器写；默认拒绝私网地址且不跟随跳转。",
+              )}
             />
           </>
         )}
@@ -641,7 +643,9 @@ function NodeInspector({
             <Alert
               type="info"
               showIcon
-              message={t("fields 用 JSON 编辑器写：name / label / type(text|textarea|number|boolean|select) / required / options。")}
+              message={t(
+                "fields 用 JSON 编辑器写：name / label / type(text|textarea|number|boolean|select) / required / options。",
+              )}
             />
           </>
         )}

@@ -1,0 +1,313 @@
+# 独立沙箱包（prism-sandbox）
+
+> 状态：**设计稿**（先文档，确认后开发）
+> 计划位置：`packages/sandbox`（Rust crate，发行名 `prism-sandbox`，导入名 `prism_sandbox`）
+> 关联文档：[执行器沙箱后端](executor-sandbox-backends.md)、[网络白名单](executor-network-allowlist.md)、
+> [Firecracker 后端](executor-firecracker.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
+
+## 1. 问题
+
+沙箱能力和它的宿主混在一起：
+
+- `rust-executor` 里同时有 Docker 参数、执行流程、超时、日志、产物收集、
+  Firecracker 的 vsock 驱动，以及桌面端的 bwrap / Seatbelt / AppContainer 实现；
+- 换一个隔离方式要改执行器本体，测试也只能在完整执行器里做；
+- Docker 是默认执行路径，桌面和轻量部署被迫接受一个 daemon +
+  容器引擎的重量；
+- 桌面 Shell 与 executor 各自维护「起隔离进程」的代码，超时、流式输出、
+  进程树清理、能力探测重复实现。
+
+因此把**隔离与启动**抽成一个独立包，让「在哪跑」和「怎么执行任务」分开。
+包提供统一的沙箱接口，执行器只负责协议、策略和任务编排。
+
+## 2. 目标与非目标
+
+### 2.1 目标
+
+1. 新建可独立构建、测试、复用的 Rust crate `prism-sandbox`；
+2. 统一「请求 → 启动计划 → 执行结果」的契约，包住启动、超时、输出上限、
+   进程树清理和能力探测；
+3. 默认走轻量方案：Linux 上不依赖 Docker daemon 也能起沙箱；
+   Docker 保留为一个显式后端选项；
+4. 对不可用的后端显式失败，不自动降级、不悄悄放宽隔离；
+5. 为后续 OCI runtime（crun/runsc）、桌面原生沙箱、microVM 留出统一接口。
+
+### 2.2 非目标
+
+- **不自研隔离引擎**：不实现内核命名空间、seccomp、cgroup、VMM 或容器运行时；
+  只用成熟组件（bubblewrap、crun/runc/runsc、Docker/Podman、Seatbelt、
+  AppContainer 等）。
+- **不负责宿主治理**：租户、审批、审计、策略、任务队列、产物数据库、
+  HTTP/JSON 协议都留在 backend / `rust-executor`。
+- **不实现网络代理**：出口代理和规则判定仍在 backend；本包只接收
+  「禁网 / 指向代理」这类策略，并负责把它落到启动参数上。
+- **v1 不承诺 macOS / Windows 上运行隔离的 Linux 工具链**：
+  桌面 Shell 继续用各平台的原生沙箱；跨平台执行 Linux 工具链仍需要
+  VM（Docker Desktop、Podman machine、WSL2 或远端 Linux 执行器）。
+
+## 3. 包边界
+
+### 3.1 为什么是 Rust crate
+
+- 沙箱启动发生在 `rust-executor` 和 `prism-shell` 两个 Rust 二进制里，
+  共享一个 crate 比让 Python 再实现一遍更直接；
+- 进程组/Job Object、文件描述符、OCI bundle、信号和超时逻辑离系统层近；
+- 包不依赖 Python、FastAPI、数据库或执行器协议，可以在没有 backend 的
+  机器上独立 `cargo test`。
+
+backend 不直接 `import` 本包；它继续通过 `agent-executor` 使用沙箱能力。
+如果以后需要 Python 直接调用，再单独加薄绑定，不在 v1 引入 Python 依赖。
+
+### 3.2 依赖方向
+
+```text
+backend ──(JSON 协议)──▶ agent-executor ──▶ prism-sandbox
+                              │
+桌面 shell ──(请求)──▶ prism-shell ────────▶ prism-sandbox
+```
+
+`prism-sandbox` 不依赖 `agent-executor`、`app.*` 或任何数据库。
+反过来，执行器和桌面 Shell 通过路径依赖使用它。
+
+### 3.3 包负责 / 不负责
+
+| 归包 | 不归包 |
+|---|---|
+| 请求校验（路径、挂载、参数、后端能力） | 租户、权限、审批、审计 |
+| 后端选择、可用性探测、启动计划 | 任务队列、协议版本、JSON 编解码 |
+| 启动子进程、输出流、超时、杀进程树 | 产物登记、内容索引、下载链接 |
+| 只读输入 / 可写 workspace 的挂载契约 | 输入/产物的数据库记录 |
+| 资源上限参数与能力声明 | 网络白名单规则解析与代理实现 |
+| 清理与孤儿资源约定 | 镜像构建、分发与运行时拉取 |
+
+## 4. 核心模型
+
+包只有三类公开对象：`SandboxRequest`、`LaunchPlan`、`Execution`。
+后端（backend）负责把「业务任务」翻译成 `SandboxRequest`；包不猜业务。
+
+### 4.1 请求
+
+```rust
+pub struct SandboxRequest {
+    pub argv: Vec<String>,              // 程序与参数，逐项传递，不经过 shell
+    pub workspace: PathBuf,             // 宿主上的工作目录，挂到 /workspace
+    pub inputs: Vec<InputMount>,        // 只读输入：source -> 沙箱内相对路径
+    pub limits: Limits,                 // 超时、内存、CPU、PID、输出上限
+    pub network: NetworkPolicy,         // 默认禁网；后续接代理
+    pub backend: BackendSpec,           // 由服务端配置决定，模型不能自带
+}
+```
+
+约束：
+
+- `argv` 非空；不拼接 shell 字符串；参数原样传递。
+- `workspace` 必须是绝对路径的存在的目录；`inputs.target` 必须是
+  `/workspace` 下的安全相对路径，拒绝 `..`、绝对路径、盘符、反斜杠和
+  `output` 首段（与既有执行器规则保持一致）。
+- 镜像、rootfs、内核、initramfs 等**宿主资源路径只能由宿主解析**，
+  不能来自模型参数。
+- 每个后端声明自己的能力（镜像、内存上限、CPU 上限、网络白名单等）；
+  请求要求了后端做不到的能力时返回 `InvalidRequest` / `Unsupported`，
+  不忽略。
+
+### 4.2 启动计划与执行结果
+
+```rust
+pub struct LaunchPlan {
+    pub program: PathBuf,               // 例如 bwrap、crun、docker
+    pub args: Vec<OsString>,
+    pub env: Vec<(OsString, OsString)>,
+    pub cwd: Option<PathBuf>,
+    pub cleanup: Option<Cleanup>,       // 超时/退出后的清理动作
+}
+
+pub struct Execution {
+    pub status: Status,                 // Succeeded / Failed / TimedOut / Unavailable
+    pub exit_code: Option<i32>,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+    pub stdout_truncated: bool,
+    pub stderr_truncated: bool,
+    pub duration: Duration,
+}
+```
+
+`stdout` / `stderr` 保留原始字节，**二进制判断、文本解码和展示截断仍留给宿主**
+（既有执行器的 binary guard 规则不变）。输出上限由包在读取管道时执行，
+达到上限后继续排空管道但不再累积，避免子进程因管道写满而卡死。
+
+### 4.3 后端接口
+
+```rust
+pub trait SandboxBackend {
+    fn name(&self) -> &'static str;
+    fn capabilities(&self) -> Capabilities;
+    fn probe(&self) -> Availability;          // Ready / Missing(reason)
+    fn plan(&self, request: &SandboxRequest) -> Result<LaunchPlan, SandboxError>;
+}
+
+pub fn execute(
+    backend: &dyn SandboxBackend,
+    request: &SandboxRequest,
+    sink: Option<&dyn OutputSink>,
+) -> Result<Execution, SandboxError>;
+```
+
+`execute` 是同步 API：`agent-executor` 可以在自己的异步运行时里
+`spawn_blocking`，`prism-shell` 可以直接用。包不绑 tokio，避免把运行时
+选择带进独立包。
+
+## 5. 后端与默认策略
+
+### 5.1 目标后端
+
+| 后端 | 组件 | 需要 Docker | 隔离模型 | 定位 |
+|---|---|---|---|---|
+| `bwrap` | bubblewrap | 否 | namespaces + 只读挂载 + seccomp/Landlock（按能力） | Linux 宿主工具链、轻量 |
+| `oci` | crun / runc / runsc | 否（无 daemon） | OCI 容器；runsc 时为用户态内核 | **Linux executor 的默认轻量档** |
+| `docker` | Docker / Podman CLI | 是（或 Podman） | 沿用现有容器隔离参数 | **显式选项**：兼容现有部署、跨平台 |
+| `native` | Seatbelt / AppContainer / bwrap | 否 | 各平台系统沙箱 | 桌面 Shell |
+| `microvm` | Firecracker / Kata | 否（需 KVM） | 硬件虚拟化 | 服务端强隔离，后续迁移 |
+
+这张表不是「v1 全部实现」，而是包要容纳的边界。v1 先落地核心契约和
+bwrap / Docker 两个驱动；OCI runtime 是紧接着的 P1，因为它是去掉
+Docker daemon 又保留容器隔离语义的关键路径。
+
+### 5.2 默认策略
+
+- **桌面 Shell**：默认 `native`；`local` 只在用户明确信任项目时选择；
+  Docker 不是桌面默认前提。
+- **Linux executor**：启用执行器后，默认走 `oci`（crun/runc）或 `bwrap`；
+  Docker 是运维显式配置的选项。需要强隔离时由部署策略要求 `runsc`
+  或 microVM，不静默降级。
+- **macOS / Windows**：桌面 Shell 用原生沙箱；要运行隔离的 Linux 工具链
+  仍需 VM（Docker/Podman/WSL2）或远端 Linux 执行器。包不会假装本地有
+  轻量的 Linux 工具链。
+- **兼容性**：现有 `docker` / `gvisor` / `firecracker` 行为保持不变，
+  直到对应驱动迁移到包并通过契约测试。
+
+### 5.3 bwrap 驱动
+
+- 只读绑定系统目录，workspace 以可写绑定挂到 `/workspace`，输入只读绑定；
+- 默认不配置网络命名空间，也不创建网卡；需要时由宿主提供代理通道
+  （后续用 Unix socket，见 §6.4）；
+- `--die-with-parent`、非 root、丢弃 capability、干净环境变量；
+- seccomp / Landlock 按宿主提供或后续内置 profile；**未启用 seccomp 的
+  bwrap 只适用于可信/半可信工具链，不承担多租户不可信代码**；
+- v1 的资源限制只保证超时与输出上限；内存/CPU/PID 的 cgroup 约束是
+  必须补的能力（未补之前，请求要求这些上限时后端必须拒绝，不能忽略）。
+
+### 5.4 OCI 驱动
+
+- 宿主预先准备只读 rootfs（可用 `skopeo` / `umoci` 离线解包），执行时
+  不拉镜像、不依赖 daemon；
+- 每次 job 生成 OCI bundle（`config.json`），直接调用
+  `crun` / `runc` / `runsc`；`images` 由宿主解析为 rootfs 路径；
+- 资源限制、seccomp、capability、user namespace、只读根文件系统的语义
+  由 OCI 配置与 runtime 负责；
+- runtime 可切换为 `runsc` 以获得 gVisor 级隔离，不需要另起 Docker。
+
+### 5.5 Docker 驱动
+
+- 行为与当前执行器一致：`--network none`、`--read-only`、
+  `--cap-drop ALL`、`no-new-privileges`、seccomp、资源上限、仅挂 workspace
+  与只读输入；
+- 保留为显式选项；不因为是「旧后端」就删掉，跨平台和现有部署仍需要它；
+- 超时与清理仍遵守现有语义（`docker kill` + `--rm` / 标签清理）。
+
+## 6. 执行与安全契约
+
+### 6.1 能力探测
+
+- 每个后端实现 `probe()`：返回 `Ready` 或可读的 `Missing(reason)`；
+- `--check` / UI 应报告实际可用后端，不靠猜；
+- 配置了一个不可用后端时，执行前失败，错误信息给出缺什么；
+- 不自动换到更弱的后端。`fallback` 只能由运维显式配置，且必须先声明。
+
+### 6.2 启动流程
+
+1. 校验请求（参数、路径、输入目标、能力要求）；
+2. `probe()` 后端；
+3. `plan()` 生成启动计划；
+4. 启动子进程，stdin 为空或按约定关闭，stdout/stderr 分别读取；
+5. 有界累积输出并通知 `OutputSink`；
+6. 到时间杀**整个进程树/容器**，不是只杀直接子进程；
+7. 正常退出或超时后执行清理（临时目录、容器名、孤儿资源）；
+8. 返回 `Execution`，由宿主映射成既有的 `ExecutionResult` 与错误码。
+
+### 6.3 资源与清理
+
+- 超时以「总预算」计：启动、执行、收尾都算在内；
+- 读取管道要有退出条件，避免孙子进程持有管道导致挂死；
+- Unix 用独立进程组/会话 + `kill`；Windows 用 Job Object；容器用
+  `docker kill` 或 runtime 的 `delete --force`；
+- 清理必须是幂等的，drop 时也要兜底；
+- 包不负责产物登记，但保证 `<workspace>/output` 在退出后可读。
+
+### 6.4 网络
+
+- 默认 `none`；不因为宿主有网就让沙箱有网；
+- 后续的白名单用**后端无关的 Unix socket 代理**：沙箱内只挂代理 socket，
+  规则与 DNS 判定在宿主代理（继续沿用现有 egress proxy 的判定链）；
+- 在代理通道完成前，`allowlist` 仍只由现有 Docker/gVisor 路径承担，
+  轻量后端请求 `allowlist` 时应明确拒绝，而不是当作禁网成功执行。
+
+### 6.5 输入、workspace 与产物
+
+- 输入来源只能是宿主登记的产物或受控文件，路径在宿主侧解析；
+- 目标路径双端校验（宿主 + 包），只读挂载，不允许覆盖产物目录；
+- workspace 挂载方式与产物目录约定沿用现有执行器；
+- 软链接/挂载点检查继续放在宿主侧（已有 `checked_root` 规则），
+  包只消费已经校验过的宿主路径。
+
+## 7. 与现有执行器的集成
+
+1. `rust-executor/Cargo.toml` 增加路径依赖；包先独立存在，再逐个接入
+   后端，避免一次性重写 Docker/Firecracker 逻辑；
+2. 执行器保留 JSON 协议和结果映射，先把 `bubblewrap` 作为新后端接进来，
+   再接 `oci`；`docker` 驱动与现有 `docker.rs` 做行为对照；
+3. `Job.image` 的语义由宿主解析为 macOS/Windows 上的容器镜像或 Linux 上的
+   rootfs；模型不能指定宿主路径；
+4. 协议层新增后端名时沿用两道校验：未知后端拒绝、不可用后端拒绝；
+   需要能力协商，避免 `deny_unknown_fields` 式的强耦合升级；
+5. 默认值调整单独提交：桌面 Shell 默认 `native`；executor 在 Linux 上
+   默认轻量后端。已有 Agent 的显式配置保留，不静默改写。
+
+## 8. 分期
+
+| 阶段 | 内容 | 退出条件 |
+|---|---|---|
+| M0 | 包骨架、核心类型、校验、supervisor、bwrap / Docker 的启动计划生成 | 包内单测通过；不接执行器 |
+| M1 | `agent-executor` 接入 bwrap；`--check` 报告能力；桌面 shell 默认改 native | 现有执行器回归通过；无 Docker 可跑轻量 Shell |
+| M2 | OCI 驱动（crun/runc/runsc）与 rootfs 解析；cgroup 资源限制；后端无关代理通道 | 同一任务可在 bwrap/oci/docker 下过契约测试 |
+| M3 | 桌面原生驱动迁移进包；统一超时/输出/清理 | 两个二进制共用一套 supervisor |
+| M4 | microVM 视角的驱动整理；强隔离后端能力声明 | 现有 firecracker 回归通过；不要求重写 |
+
+## 9. 验证
+
+- **包内单测**：请求校验、输入目标逃逸、能力不足拒绝、bwrap/Docker
+  启动参数、输出截断、超时杀进程组、清理幂等；
+- **真实环境**：Linux runner 上跑 bwrap（无 Docker）与 OCI runtime；
+  Docker 可选；macOS/Windows 只做编译和桌面原生测试；
+- **契约测试**：同一个 SandboxRequest 在不同后端下验证
+  workspace 可写、输入只读、网络默认断开、超时返回、输出上限、
+  `/workspace/output` 可读；
+- **失败语义**：缺 bwrap/crun/runc、缺 userns、缺 cgroup、runtime 未注册
+  都要有可读错误，且不得退回更弱后端；
+- 当前 Windows 开发机不能运行 Linux 后端，真实环境用例必须在 CI 或
+  Linux 机器上补跑；未跑过的不写成「已验证」。
+
+## 10. 边界与风险
+
+- **bwrap 的资源与 seccomp 能力有限**：它单独不提供 cgroup；未补 cgroup /
+  seccomp 前，不能拿它承载多租户不可信代码。轻量默认可以是 bwrap，但
+  强隔离场景仍应指向 OCI+runsc 或 microVM。
+- **OCI runtime 的 rootfs 供应链**：rootfs 的构建、digest、分发和清理是
+  新的一层运维责任，不能从模型请求直接取路径。
+- **跨平台差异**：本包的核心 API 可以跨平台编译，但 Linux 轻量后端在
+  macOS/Windows 上不可用是事实，UI 和错误信息要说清楚。
+- **包与执行器版本耦合**：包独立发版后，执行器需固定版本范围；协议仍由
+  执行器负责，避免把 JSON schema 演进带进包。
+- **不重新造轮子**：bwrap/crun/runsc/Docker/Firecracker 是隔离的提供者；
+  包只负责选择、启动、约束和清理。任何「自己实现 namespace/seccomp/VMM」
+  的提议都不在本设计范围内。

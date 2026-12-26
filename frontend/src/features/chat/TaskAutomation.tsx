@@ -156,7 +156,9 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
     <section className="chat-tools-row">
       <strong>{t("服务端队列 · {0}/20", state?.items.length ?? 0)}</strong>
       <small>
-        {t("只发送已保存的文字，不附带本机锁定内容。手动启动当前批次，关闭客户端仍可继续。中断或审批时暂停，重启后先核对记录。")}
+        {t(
+          "只发送已保存的文字，不附带本机锁定内容。手动启动当前批次，关闭客户端仍可继续。中断或审批时暂停，重启后先核对记录。",
+        )}
       </small>
       <Input.TextArea
         rows={2}

@@ -176,7 +176,9 @@ export function GoalDesk({
     <>
       <strong>{t("项目空间 · {0}", current?.name || t("未加入"))}</strong>
       <small>
-        {t("项目按账号和智能体在本机保存。项目要求随普通聊天消息及新后台任务发送。修改后对项目内所有会话生效。")}
+        {t(
+          "项目按账号和智能体在本机保存。项目要求随普通聊天消息及新后台任务发送。修改后对项目内所有会话生效。",
+        )}
       </small>
       <div className="chat-tools-nav">
         {list.map((p) => (
@@ -405,7 +407,9 @@ export function GoalDesk({
                 {active?.status === "failed" && status === "failed" && (
                   <Popconfirm
                     title={t("重试失败步骤并继续后续任务？")}
-                    description={t("已成功步骤会保留。请先核实失败步骤是否已写入数据，重试可能重复写入或产生费用。")}
+                    description={t(
+                      "已成功步骤会保留。请先核实失败步骤是否已写入数据，重试可能重复写入或产生费用。",
+                    )}
                     onConfirm={() =>
                       void perform(async () => {
                         setPending(node);
@@ -427,7 +431,9 @@ export function GoalDesk({
           {done && (
             <>
               <strong>{t("下一步")}</strong>
-              {output?.text && <Button onClick={() => toDraft(output.text ?? "")}>{t("引用最终报告")}</Button>}
+              {output?.text && (
+                <Button onClick={() => toDraft(output.text ?? "")}>{t("引用最终报告")}</Button>
+              )}
               <Button
                 onClick={() => {
                   choose("核查");

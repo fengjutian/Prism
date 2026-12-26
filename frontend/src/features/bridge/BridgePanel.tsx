@@ -290,7 +290,9 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
                     scroll={{x: 760}}
                     locale={{
                       emptyText: (
-                        <Empty description={t("还没有连接。新建一条，填入对端地址与对端管理员签发的 API Key。")} />
+                        <Empty
+                          description={t("还没有连接。新建一条，填入对端地址与对端管理员签发的 API Key。")}
+                        />
                       ),
                     }}
                   />
@@ -304,7 +306,11 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
                 <section className="bridge-tab-panel" aria-label={t("远程 Agent")}>
                   <div className="bridge-tab-toolbar bridge-agent-tools">
                     <Text type="secondary" className="bridge-agent-count">
-                      {t("共 {0} 个 / {1} 条连接", remoteAgents.length, groups.filter((group) => group.connected).length)}
+                      {t(
+                        "共 {0} 个 / {1} 条连接",
+                        remoteAgents.length,
+                        groups.filter((group) => group.connected).length,
+                      )}
                     </Text>
                     <Input
                       allowClear
@@ -324,7 +330,11 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
                     scroll={{x: 760}}
                     locale={{
                       emptyText: (
-                        <Empty description={t("连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）")} />
+                        <Empty
+                          description={t(
+                            "连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）",
+                          )}
+                        />
                       ),
                     }}
                   />

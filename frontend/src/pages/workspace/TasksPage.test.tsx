@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {MemoryRouter, Route, Routes} from "react-router-dom";
 import {expect, it, vi} from "vitest";
 import {api} from "../../api";
+import {PreferencesProvider} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import {useWorkspace} from "../../stores/workspace";
 import type {Agent} from "../../types";
@@ -76,12 +77,14 @@ it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
   try {
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/tasks"]}>
-          <Routes>
-            <Route path="/tasks" element={<TasksPage />} />
-            <Route path="/chat" element={<div>对话页</div>} />
-          </Routes>
-        </MemoryRouter>,
+        <PreferencesProvider>
+          <MemoryRouter initialEntries={["/tasks"]}>
+            <Routes>
+              <Route path="/tasks" element={<TasksPage />} />
+              <Route path="/chat" element={<div>对话页</div>} />
+            </Routes>
+          </MemoryRouter>
+        </PreferencesProvider>,
       );
     });
     const templateCards = ".task-template:not(.task-agent)";
@@ -177,12 +180,14 @@ it("为每个智能体生成任务卡片，在抽屉里查看并开始", async (
   try {
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/tasks"]}>
-          <Routes>
-            <Route path="/tasks" element={<TasksPage />} />
-            <Route path="/chat" element={<div>对话页</div>} />
-          </Routes>
-        </MemoryRouter>,
+        <PreferencesProvider>
+          <MemoryRouter initialEntries={["/tasks"]}>
+            <Routes>
+              <Route path="/tasks" element={<TasksPage />} />
+              <Route path="/chat" element={<div>对话页</div>} />
+            </Routes>
+          </MemoryRouter>
+        </PreferencesProvider>,
       );
     });
     const cards = container.querySelectorAll(".task-agent");
@@ -258,12 +263,14 @@ it("折叠配置相同的重复 Agent，并用短 ID 区分同名 Agent", async 
   try {
     await act(async () => {
       root.render(
-        <MemoryRouter initialEntries={["/tasks"]}>
-          <Routes>
-            <Route path="/tasks" element={<TasksPage />} />
-            <Route path="/chat" element={<div>对话页</div>} />
-          </Routes>
-        </MemoryRouter>,
+        <PreferencesProvider>
+          <MemoryRouter initialEntries={["/tasks"]}>
+            <Routes>
+              <Route path="/tasks" element={<TasksPage />} />
+              <Route path="/chat" element={<div>对话页</div>} />
+            </Routes>
+          </MemoryRouter>
+        </PreferencesProvider>,
       );
     });
     const cards = container.querySelectorAll(".task-agent");

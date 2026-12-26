@@ -180,9 +180,7 @@ function TaskContent({
           size="small"
           disabled={editing && empty}
           icon={editing ? undefined : <Pencil size={13} aria-hidden="true" />}
-          aria-label={
-            editing ? t("完成编辑：{0}", title) : t("编辑任务内容：{0}", title)
-          }
+          aria-label={editing ? t("完成编辑：{0}", title) : t("编辑任务内容：{0}", title)}
           onClick={() => setEditing(!editing)}
         >
           {editing ? t("完成") : t("编辑")}

@@ -189,6 +189,7 @@ export function TeamBoard({
       live = false;
     };
   }, [base, revision, onError]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: abort an in-flight stream when the board path changes.
   useEffect(() => {
     const current = new AbortController();
     controller.current = current;

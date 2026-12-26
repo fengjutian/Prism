@@ -7,12 +7,7 @@ import {useCallback, useEffect, useRef} from "react";
  *
  * The task is responsible for handling its own errors.
  */
-export function usePolling(
-  task: () => Promise<void>,
-  intervalMs: number,
-  enabled = true,
-  immediate = true,
-) {
+export function usePolling(task: () => Promise<void>, intervalMs: number, enabled = true, immediate = true) {
   const taskRef = useRef(task);
   taskRef.current = task;
   const runningRef = useRef(false);
