@@ -59,7 +59,7 @@ from app.core.request_context import principal_key_id_var
 from app.core.telemetry import span
 from app.models.entities import Message, ToolArtifact
 from app.schemas.dto import MessageRead
-from app.services.agents import agent_runtime, goal_loop, risk_gate, semantic_cache
+from app.services.agents import agent_runtime, goal_loop, goal_plan, risk_gate, semantic_cache
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.chat_control import WorkCheck, accept_steering, pending, signature
 from app.services.agents.chat_limits import ceiling, private_turn, unavailable
@@ -452,9 +452,7 @@ class _ModelPort:
                             reason = str(decision.get("reason") or "")
                             if reason not in ("all_passed", "no_plan"):
                                 self._ctx.data["stop_reason"] = reason
-                                reply = replace(
-                                    reply, text=reply.text + "\n\n" + goal_loop.stop_notice(reason)
-                                )
+                                reply = replace(reply, text=reply.text + "\n\n" + goal_loop.stop_notice(reason))
                         else:
                             checked = await check_draft(self._gateway, state, self._ctx, reply)
                             if checked is None:
@@ -597,7 +595,7 @@ class _Hooks(Hooks):
                 risk,
                 arguments=call.arguments,
             )
-            stage = goal_loop.current_stage(goal_loop.plan_of(ctx))
+            stage = goal_plan.current_stage(goal_loop.plan_of(ctx))
             risk_gate.acknowledge(
                 ctx,
                 stage_id=str(stage.get("id")) if stage else "",

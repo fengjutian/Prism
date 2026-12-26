@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   SquareCheck,
 } from "lucide-react";
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {api, request, type SearchHit} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {recoverCompletedRun, useChat} from "../../stores/chat";
@@ -40,16 +40,19 @@ import {GoalDesk} from "./GoalDesk";
 import {ModelCompare} from "./ModelCompare";
 import {SavedMessages} from "./ChatShelf";
 import {useAuth} from "../../stores/auth";
+import {usePolling} from "../../shared/usePolling";
 import {assessmentFor} from "./taskState";
 
 export function RunWatch({runId}: {runId: string}) {
   const {t} = usePreferences();
   const [status, setStatus] = useState("");
+  const last = useRef(Date.now());
+  const next = useRef(0);
+  const alive = useRef(true);
   useEffect(() => {
-    let last = Date.now(),
-      next = 0,
-      alive = true,
-      checking = false;
+    alive.current = true;
+    last.current = Date.now();
+    next.current = 0;
     const unsubscribe = useChat.subscribe((s, prev) => {
       if (
         s.streamText !== prev.streamText ||
@@ -58,42 +61,38 @@ export function RunWatch({runId}: {runId: string}) {
         s.runProgress !== prev.runProgress ||
         s.streamTools !== prev.streamTools
       ) {
-        last = Date.now();
+        last.current = Date.now();
         setStatus("");
       }
     });
-    const timer = setInterval(async () => {
-      if (checking || Date.now() - last < 60000 || Date.now() < next) return;
-      checking = true;
-      next = Date.now() + 30000;
-      const mark = last;
-      setStatus(t("一分钟未收到进展，正在检查运行状态…"));
-      try {
-        const run = await request<Run>(`/runs/${encodeURIComponent(runId)}`, {
-          signal: AbortSignal.timeout(15000),
-        });
-        if (alive && mark === last && run.status === "succeeded" && (await recoverCompletedRun(runId)))
-          return;
-        if (alive && mark === last)
-          setStatus(
-            run.status === "running"
-              ? Date.now() - last >= 180000
-                ? t("超过三分钟没有进展，任务可能卡住。请检查正在运行的工具，确认后再停止。")
-                : t("服务端仍在执行，暂未收到新输出。")
-              : t("服务端状态为 {0}", run.status),
-          );
-      } catch {
-        if (alive && mark === last) setStatus(t("无法确认运行状态，请检查连接。"));
-      } finally {
-        checking = false;
-      }
-    }, 5000);
     return () => {
-      alive = false;
+      alive.current = false;
       unsubscribe();
-      clearInterval(timer);
     };
-  }, [runId, t]);
+  }, [runId]);
+  usePolling(async () => {
+    if (Date.now() - last.current < 60000 || Date.now() < next.current) return;
+    next.current = Date.now() + 30000;
+    const mark = last.current;
+    setStatus(t("一分钟未收到进展，正在检查运行状态…"));
+    try {
+      const run = await request<Run>(`/runs/${encodeURIComponent(runId)}`, {
+        signal: AbortSignal.timeout(15000),
+      });
+      if (alive.current && mark === last.current && run.status === "succeeded" && (await recoverCompletedRun(runId)))
+        return;
+      if (alive.current && mark === last.current)
+        setStatus(
+          run.status === "running"
+            ? Date.now() - last.current >= 180000
+              ? t("超过三分钟没有进展，任务可能卡住。请检查正在运行的工具，确认后再停止。")
+              : t("服务端仍在执行，暂未收到新输出。")
+            : t("服务端状态为 {0}", run.status),
+        );
+    } catch {
+      if (alive.current && mark === last.current) setStatus(t("无法确认运行状态，请检查连接。"));
+    }
+  }, 5000);
   return status ? (
     <div role="status" className="run-watch">
       {status}{" "}

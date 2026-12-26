@@ -340,6 +340,7 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
     <>
       <Tabs
         className="workspace-tabs model-config-tabs"
+        lazy
         items={[
           {
             key: "providers",

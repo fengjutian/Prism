@@ -379,6 +379,7 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
     <div className="workspace-page eval-page">
       <Tabs
         className="workspace-tabs"
+        lazy
         activeKey={tab === "queue" && !writable ? "local" : tab}
         onChange={setTab}
         items={[

@@ -153,6 +153,7 @@ export function MemoryPanel({
     <div className="workspace-page memory-page">
       <Tabs
         className="workspace-tabs memory-tabs"
+        lazy
         activeKey={tab}
         onChange={setTab}
         tabBarExtraContent={

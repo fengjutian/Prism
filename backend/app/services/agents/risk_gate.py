@@ -200,9 +200,7 @@ def acknowledge(ctx: RunContext, *, stage_id: str, tool_name: str) -> None:
 def describe(risk: dict[str, Any]) -> str:
     """把风险写成一句能直接给用户看的话（原因 + 处置选项）。"""
     reason = str(risk.get("reason") or "检测到风险")
-    options = "、".join(
-        str(item.get("label") or "") for item in risk.get("options") or []
-    )
+    options = "、".join(str(item.get("label") or "") for item in risk.get("options") or [])
     if not options:
         return reason
     return f"{reason}（可选处置：{options}）"

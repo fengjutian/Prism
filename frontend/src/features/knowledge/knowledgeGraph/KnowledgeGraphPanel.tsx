@@ -278,6 +278,7 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
       </Card>
 
       <Tabs
+        lazy
         defaultActiveKey="graph"
         items={[
           {

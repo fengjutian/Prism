@@ -202,10 +202,8 @@ def parse_stages(payload: object, *, max_stages: int = MAX_STAGES) -> list[dict[
             }
         )
     ids = [stage["id"] for stage in stages]
-    for position, (index, raw) in enumerate(kept):
-        stages[position]["depends_on"] = _normalize_depends(
-            raw.get("depends_on"), ids, original_to_id
-        )
+    for position, (_index, raw) in enumerate(kept):
+        stages[position]["depends_on"] = _normalize_depends(raw.get("depends_on"), ids, original_to_id)
     _break_cycles(stages)
     return stages
 

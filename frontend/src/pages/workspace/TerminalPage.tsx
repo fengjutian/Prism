@@ -1,5 +1,6 @@
 import {Alert, Button, CopyButton, Modal, Select, Spin, Tag, Tooltip, UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {useVisibleInterval} from "../../shared/useVisibleInterval";
 import {
   CornerDownLeft,
   Download,
@@ -187,11 +188,7 @@ export function TerminalPage() {
   }, [entries]);
 
   // 会话到期倒计时：只在有活跃会话时走时钟。
-  useEffect(() => {
-    if (mode !== "session" || !session) return;
-    const timer = setInterval(() => setClock(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [mode, session]);
+  useVisibleInterval(() => setClock(Date.now()), 1000, mode === "session" && Boolean(session));
 
   const loadSessionHistory = useCallback(
     async (id: string) => {

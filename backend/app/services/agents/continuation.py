@@ -51,11 +51,7 @@ async def plan_for_run(gateway, state, ctx, messages):
         if stages:
             # 有阶段时，验收标准以阶段为准：扁平清单由阶段条件合成，
             # 否则会出现两套口径（阶段说没覆盖、扁平清单说覆盖了）。
-            flattened = [
-                criterion
-                for stage in stages
-                for criterion in (stage.get("criteria") or [])
-            ]
+            flattened = [criterion for stage in stages for criterion in (stage.get("criteria") or [])]
             unique = list(dict.fromkeys(flattened)) or unique
         d["plan_truncated"] = len(unique) > 24 or any(len(item) > 300 for item in unique)
         d["criteria"] = [item[:300] for item in unique[:24]]

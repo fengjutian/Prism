@@ -170,6 +170,7 @@ function Overview({
     <>
       <Tabs
         className="obs-tabs"
+        lazy
         activeKey={tab}
         onChange={setTab}
         tabBarExtraContent={refresh}

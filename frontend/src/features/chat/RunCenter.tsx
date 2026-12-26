@@ -1,8 +1,9 @@
 import {Button, Disclosure, DisclosureSummary, Tag} from "@prism/ui";
-import {useEffect, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {api, request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {tr} from "../../preferences/translator";
+import {usePolling} from "../../shared/usePolling";
 import type {Conversation, Run, RunEvent, ToolInvocation} from "../../types";
 import {notificationsKey} from "./taskState";
 import {RunSnapshots} from "./RunSnapshots";
@@ -18,28 +19,27 @@ export function PauseControl({id, runId}: {id: string; runId: string}) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const path = `/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(runId)}/pause`;
+  const pollId = useRef(0);
   useEffect(() => {
-    if (saving) return;
-    const abort = new AbortController();
-    const check = async () => {
-      try {
-        const result = await request<Gate>(path, {signal: abort.signal});
-        if (!abort.signal.aborted) {
-          setGate(result.state);
-          setError("");
-        }
-      } catch {
-        if (!abort.signal.aborted && gate !== "running") setError(t("暂时无法确认暂停状态。"));
-      }
-    };
-    void check();
-    const timer = setInterval(check, gate === "pausing" ? 1500 : 12000);
     return () => {
-      clearInterval(timer);
-      abort.abort();
+      pollId.current += 1;
     };
-  }, [path, saving, gate, t]);
+  }, []);
+  const check = useCallback(async () => {
+    const current = ++pollId.current;
+    try {
+      const result = await request<Gate>(path);
+      if (current === pollId.current) {
+        setGate(result.state);
+        setError("");
+      }
+    } catch {
+      if (current === pollId.current && gate !== "running") setError(t("暂时无法确认暂停状态。"));
+    }
+  }, [path, gate, t]);
+  usePolling(check, gate === "pausing" ? 1500 : 12000, !saving);
   async function toggle() {
+    pollId.current += 1;
     setSaving(true);
     setError("");
     try {

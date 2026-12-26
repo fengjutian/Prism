@@ -87,6 +87,7 @@ it("keeps run filtering available when MCP fails and refreshes both samples", as
     await act(async () => root.render(<ObservabilityPage />));
     const activeTab = () => host.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
     expect(activeTab()).toBe("Operations dashboard");
+    await click("Recent runs");
     await click("MCP health");
     expect(activeTab()).toBe("MCP health");
     expect(host.textContent).toContain("Could not load tool results");

@@ -279,6 +279,7 @@ export function ApprovalPanel({
     <div className="workspace-page">
       <Tabs
         className="workspace-tabs"
+        lazy
         activeKey={activeTab}
         onChange={(key) => {
           if (key === activeTab) return;

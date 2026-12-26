@@ -100,18 +100,14 @@ def decide(raw: dict[str, Any], *, criteria: list[str]) -> dict[str, Any]:
     gaps: list[str] = []
     if isinstance(missing_raw, list):
         gaps = [
-            str(item).strip()[:MAX_CRITERION]
-            for item in missing_raw
-            if isinstance(item, str) and item.strip()
+            str(item).strip()[:MAX_CRITERION] for item in missing_raw if isinstance(item, str) and item.strip()
         ][:MAX_GAPS]
 
     covered_raw = raw.get("covered")
     covered_provided = isinstance(covered_raw, list) and bool(covered_raw)
     covered: list[int] = []
     if isinstance(covered_raw, list):
-        covered = sorted(
-            {item for item in covered_raw if type(item) is int and 1 <= item <= len(criteria)}
-        )
+        covered = sorted({item for item in covered_raw if type(item) is int and 1 <= item <= len(criteria)})
 
     if verdict == VERDICT_BLOCKED:
         return {

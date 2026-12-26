@@ -1,8 +1,9 @@
 import {Button, Disclosure, DisclosureSummary, downloadText, Popconfirm, Progress} from "@prism/ui";
 import {splitDiff} from "./splitDiff";
-import {useEffect, useState} from "react";
+import {useCallback, useEffect, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
+import {usePolling} from "../../shared/usePolling";
 import {tr} from "../../preferences/translator";
 import type {Run, RunEvent, ToolInvocation} from "../../types";
 
@@ -256,26 +257,19 @@ export function RunDelivery({
   const [stats, setStats] = useState<Resources>();
   const [error, fail] = useState("");
   const path = "/runs/" + encodeURIComponent(run.id);
-  useEffect(() => {
-    let valid = true;
-    async function update() {
-      try {
-        const result = await request<Resources>(path + "/resources");
-        if (valid) {
-          setStats(result);
-          fail("");
-        }
-      } catch (e) {
-        if (valid) fail(String(e));
-      }
+  const loadResources = useCallback(async () => {
+    try {
+      const result = await request<Resources>(path + "/resources");
+      setStats(result);
+      fail("");
+    } catch (e) {
+      fail(String(e));
     }
-    void update();
-    const timer = run.status === "running" ? setInterval(() => void update(), 5000) : undefined;
-    return () => {
-      valid = false;
-      clearInterval(timer);
-    };
-  }, [path, run.status]);
+  }, [path]);
+  useEffect(() => {
+    if (run.status !== "running") void loadResources();
+  }, [loadResources, run.status]);
+  usePolling(loadResources, 5000, run.status === "running");
   async function changes() {
     allowUndo(false);
     report(t("正在读取检查点…"));

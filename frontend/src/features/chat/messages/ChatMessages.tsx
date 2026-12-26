@@ -10,6 +10,7 @@ import type {ReactNode} from "react";
 import {Link} from "react-router-dom";
 import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {downloadMessageAttachment} from "../../../api";
+import {useVisibleInterval} from "../../../shared/useVisibleInterval";
 import {usePreferences} from "../../../preferences/Preferences";
 import {decodeStreamLog, useChat} from "../../../stores/chat";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
@@ -64,10 +65,7 @@ function ThinkingIndicator({
 }) {
   const {t} = usePreferences();
   const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
+  useVisibleInterval(() => setNow(Date.now()), 1000);
   const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
   const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   let activity = t("正在思考…");

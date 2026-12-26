@@ -246,6 +246,7 @@ export function SkillsPanel({
     <div className="skills-layout">
       <Tabs
         className="workspace-tabs"
+        lazy
         defaultActiveKey="skills"
         items={[
           {

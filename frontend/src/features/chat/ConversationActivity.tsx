@@ -8,6 +8,7 @@ import {useChat} from "../../stores/chat";
 import type {ToolResultEntry} from "../../types";
 import {VerificationSummary} from "./messages/VerificationSummary";
 import {ContextUsage} from "./HistoryAndUsage";
+import {useVisibleInterval} from "../../shared/useVisibleInterval";
 import {findSlashCommand, loadSlashCatalog} from "./slash/slashCommands";
 
 type Snapshot = {
@@ -131,13 +132,12 @@ export function ConversationActivity({
       ),
     [messages],
   );
-  useEffect(() => {
-    if (!open || !started || !busy) return;
-    const tick = () => setElapsed(Math.max(0, Math.floor((Date.now() - started) / 1000)));
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, [open, started, busy]);
+  useVisibleInterval(
+    () => setElapsed(Math.max(0, Math.floor((Date.now() - (started ?? 0)) / 1000))),
+    1000,
+    Boolean(open && started && busy),
+    true,
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh on manual request and when the run settles.
   useEffect(() => {
     setStatus(undefined);
