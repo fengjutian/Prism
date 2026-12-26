@@ -55,12 +55,12 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
           if (active) setChecks(r.items.filter((item) => item.selector));
         })
         .catch(() => {
-          if (active) setCode("读取验证记录失败");
+          if (active) setCode(t("读取验证记录失败"));
         });
     return () => {
       active = false;
     };
-  }, [preview]);
+  }, [preview, t]);
   const evidence = checks.filter((c) => c.selector === selector);
   const declaration = evidence.find((c) => c.winning_declaration?.line)?.winning_declaration;
   useEffect(() => {
@@ -77,13 +77,13 @@ export function CompareScreenshots({conversationId, agentId}: {conversationId: s
             if (active) setCode(`${path}:${line}\n${text.split(/\r?\n/)[line - 1] ?? ""}`);
           })
           .catch(() => {
-            if (active) setCode("无法读取当前 CSS 文件");
+            if (active) setCode(t("无法读取当前 CSS 文件"));
           });
     }
     return () => {
       active = false;
     };
-  }, [agentId, declaration]);
+  }, [agentId, declaration, t]);
   if (!images.length)
     return (
       <div className="artifact-pane shot-compare">

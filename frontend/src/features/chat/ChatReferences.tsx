@@ -1,6 +1,7 @@
 import {Button} from "@prism/ui";
 import {useState} from "react";
 import {api} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
 import {useChat} from "../../stores/chat";
 import {useWorkspace} from "../../stores/workspace";
 import type {KnowledgeBase, Message} from "../../types";
@@ -16,6 +17,7 @@ export function ChatReferences({
   attach: (id: string) => void;
   blocked: boolean;
 }) {
+  const {t} = usePreferences();
   const agents = useWorkspace((s) => s.agents);
   const chats = useChat((s) => s.conversations);
   const active = useChat((s) => s.conversation);
@@ -50,7 +52,7 @@ export function ChatReferences({
             size="small"
             key={a.id}
             disabled={blocked || pending}
-            title="新建只读计划会话并转移文字草稿，不自动发送。有附件时请先移除。"
+            title={t("新建只读计划会话并转移文字草稿，不自动发送。有附件时请先移除。")}
             onClick={() =>
               void perform(async () => {
                 const created = await api.createConversation(a.id, "plan");
@@ -62,7 +64,7 @@ export function ChatReferences({
               })
             }
           >
-            新会话 · {a.name}
+            {t("新会话 · {0}", a.name)}
           </Button>
         ))}
       {bases
@@ -78,7 +80,7 @@ export function ChatReferences({
               useChat.getState().setInput(prefix);
             }}
           >
-            挂载库 · {b.name}
+            {t("挂载库 · {0}", b.name)}
           </Button>
         ))}
       {chats
@@ -97,12 +99,12 @@ export function ChatReferences({
               })
             }
           >
-            引用 · {c.title.slice(0, 22)}
+            {t("引用 · {0}", c.title.slice(0, 22))}
           </Button>
         ))}
       {source && (
         <div className="chat-reference-list">
-          <small>{source.title} · 选择最近消息，引用前 4000 字</small>
+          <small>{t("{0} · 选择最近消息，引用前 4000 字", source.title)}</small>
           {source.messages
             .filter((m) => ["user", "assistant"].includes(m.role))
             .map((m) => (
@@ -114,9 +116,9 @@ export function ChatReferences({
                   if (current())
                     useChat.getState().setInput(
                       prefix +
-                        "\n引用《" +
-                        source.title +
-                        "》\n" +
+                        "\n" +
+                        t("引用《{0}》", source.title) +
+                        "\n" +
                         m.content
                           .slice(0, 4000)
                           .split("\n")
@@ -126,7 +128,7 @@ export function ChatReferences({
                     );
                 }}
               >
-                {m.role === "user" ? "问" : "答"} · {m.content.slice(0, 36)}
+                {m.role === "user" ? t("问") : t("答")} · {m.content.slice(0, 36)}
               </Button>
             ))}
         </div>

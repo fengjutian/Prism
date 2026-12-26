@@ -242,7 +242,7 @@ export function ChatComposer({
       {!disabled && !help && mention && (
         <div className="smart-task">
           <FilePicker multiple disabled={files.length >= 3} onFiles={(next) => addFilesRef.current?.(next)}>
-            @ 选择文件
+            {t("@ 选择文件")}
           </FilePicker>
           <ChatReferences
             key={mention[1]}
@@ -274,13 +274,12 @@ export function ChatComposer({
               onClick={() =>
                 setInput(
                   input.slice(0, input.lastIndexOf("@")) +
-                    "请在授权工作目录内读取文件 " +
-                    JSON.stringify(mention[1]) +
+                    t("请在授权工作目录内读取文件 {0}", JSON.stringify(mention[1])) +
                     " ",
                 )
               }
             >
-              引用工作目录路径
+              {t("引用工作目录路径")}
             </Button>
           )}
         </div>

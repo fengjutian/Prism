@@ -218,7 +218,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
       await request<void>(`/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(run)}/steer`, {
         method: "POST",
         body: JSON.stringify({
-          text: text.trim() || (file ? "请结合追加文件继续" : "请使用所选模型继续"),
+          text: text.trim() || (file ? t("请结合追加文件继续") : t("请使用所选模型继续")),
           model: model || undefined,
           goal: goal || undefined,
           document: document || undefined,
@@ -231,19 +231,13 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
       edit(false);
       setNotice(t("已接收，将按补充要求继续。"));
     } catch (error) {
-      setNotice(
-        error instanceof Error ? error.message : t("未确认送达，草稿已保留。"),
-      );
+      setNotice(error instanceof Error ? error.message : t("未确认送达，草稿已保留。"));
     } finally {
       setSending(false);
     }
   }
   return (
-    <RunCard
-      label={
-        total ? `${t("任务计划")} ${completed}/${total}` : run ? phase : t("任务")
-      }
-    >
+    <RunCard label={total ? `${t("任务计划")} ${completed}/${total}` : run ? phase : t("任务")}>
       {total > 0 && !done && (
         <div className="compact-progress" aria-hidden="true">
           <div style={{width: percent + "%"}} />
@@ -274,13 +268,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                 <span className="chat-run-focus" title={focus?.content} role="status">
                   {focus ? (
                     <>
-                      <b>
-                        {current && run
-                          ? t("当前")
-                          : current
-                            ? t("未完成")
-                            : t("待办")}
-                      </b>
+                      <b>{current && run ? t("当前") : current ? t("未完成") : t("待办")}</b>
                       {focus.content}
                     </>
                   ) : (
@@ -297,11 +285,7 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                 icon={expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 onClick={() => setExpanded((value) => !value)}
               >
-                {expanded
-                  ? t("收起计划")
-                  : done
-                    ? t("查看已完成计划")
-                    : t("展开计划")}
+                {expanded ? t("收起计划") : done ? t("查看已完成计划") : t("展开计划")}
               </Button>
             )}
             {plan && (
@@ -350,7 +334,9 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
             </Button>
           )}
           {run && total > 0 && (
-            <small>{t("执行轮次 {0}", turn || 1)} · {t("工具结果 {0}", tools.length)}</small>
+            <small>
+              {t("执行轮次 {0}", turn || 1)} · {t("工具结果 {0}", tools.length)}
+            </small>
           )}
           <TodosView
             result={plan.result}
@@ -431,11 +417,11 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
                 onClick={() => {
                   const index = Math.min(from, total - 1);
                   setText(
-                    "请跳过第 " +
-                      (index + 1) +
-                      " 步「" +
-                      todos[index].content +
-                      "」，更新待办。先检查后续依赖，若无法安全跳过则暂停并说明，不得跳过审批或必要验证。",
+                    t(
+                      "请跳过第 {0} 步「{1}」，更新待办。先检查后续依赖，若无法安全跳过则暂停并说明，不得跳过审批或必要验证。",
+                      index + 1,
+                      todos[index].content,
+                    ),
                   );
                   edit(true);
                 }}
@@ -447,13 +433,11 @@ export function RunControls({id, tools, pause}: {id: string; tools: ToolResultEn
         </div>
       )}
       {repeated && (
-        <small role="status">{t("同一工具连续三次返回相同结果，可能未取得进展。请检查后暂停或补充要求。")}</small>
-      )}
-      {loop && (
         <small role="status">
-          {t("已拦截连续失败的相同工具调用。")}
+          {t("同一工具连续三次返回相同结果，可能未取得进展。请检查后暂停或补充要求。")}
         </small>
       )}
+      {loop && <small role="status">{t("已拦截连续失败的相同工具调用。")}</small>}
       {editing && (
         <>
           {run && (

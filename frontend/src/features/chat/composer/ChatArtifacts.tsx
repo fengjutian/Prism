@@ -163,7 +163,7 @@ export function ChatArtifacts({
   function referencePath(path: string) {
     const chat = useChat.getState();
     focusDraft.current = true;
-    useUi.getState().setNotice(language === "en" ? "Added to draft: @" + path : "已插入聊天输入框 @" + path);
+    useUi.getState().setNotice(t("已插入聊天输入框 @{0}", path));
     chat.setInput((chat.input ? chat.input + "\n" : "") + "@" + path + " ");
     setOpen(false);
   }

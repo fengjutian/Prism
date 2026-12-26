@@ -92,18 +92,18 @@ export function VoiceInput({disabled, onText, onError}: Props) {
   async function openStream(): Promise<WebSocket> {
     const next = new WebSocket(api.voiceStreamUrl());
     await new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(() => reject(new Error("语音流连接超时")), 3000);
+      const timer = window.setTimeout(() => reject(new Error(t("语音流连接超时"))), 3000);
       next.onopen = () => {
         window.clearTimeout(timer);
         resolve();
       };
       next.onerror = () => {
         window.clearTimeout(timer);
-        reject(new Error("语音流连接失败"));
+        reject(new Error(t("语音流连接失败")));
       };
       next.onclose = () => {
         window.clearTimeout(timer);
-        reject(new Error("语音流连接关闭"));
+        reject(new Error(t("语音流连接关闭")));
       };
     });
     return next;

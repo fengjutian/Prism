@@ -216,8 +216,8 @@ function RunActivity({tools, logs}: {tools: readonly string[]; logs: readonly st
       <Collapsible defaultOpen={recent.some((entry) => /fail|error|denied/i.test(entry.status))}>
         <CollapsibleTrigger>
           <strong className="run-activity-title">
-            {t("运行过程")} · {tools.length} 条动态 · {logs.length} 条日志 · {recent.at(-1)?.tool}{" "}
-            {recent.at(-1)?.status} · {groups.size} 类
+            {t("运行过程")} · {t("{0} 条动态", tools.length)} · {t("{0} 条日志", logs.length)} ·{" "}
+            {recent.at(-1)?.tool} {recent.at(-1)?.status} · {t("{0} 类", groups.size)}
           </strong>
         </CollapsibleTrigger>
         <CollapsibleContent keepMounted>
@@ -351,7 +351,7 @@ export const BubbleRow = memo(function BubbleRow({
       {outgoing && !bubble.live && conversationId && renderActions && (
         <CsMessage.Footer>
           <Button size="small" type="text" onClick={() => patchDesk(conversationId, {edit: bubble.id})}>
-            {language === "en" ? "Edit and branch" : "编辑并分叉"}
+            {t("编辑并分叉")}
           </Button>
           <MessageMark cid={conversationId} mid={bubble.id} text={bubble.content} answer={false} />
         </CsMessage.Footer>
@@ -559,7 +559,7 @@ export function ChatMessages({
                 ?.focus();
             }}
           >
-            引用追问{quote.length === 4000 ? "（前 4000 字）" : ""}
+            {quote.length === 4000 ? t("引用追问（前 4000 字）") : t("引用追问")}
           </Button>
         </div>
       )}

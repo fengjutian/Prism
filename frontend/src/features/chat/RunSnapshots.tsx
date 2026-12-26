@@ -1,5 +1,6 @@
 import {Button, Disclosure, DisclosureSummary, downloadText} from "@prism/ui";
 import {useState} from "react";
+import {usePreferences} from "../../preferences/Preferences";
 import {deskOwner} from "./taskState";
 import type {Run, RunEvent} from "../../types";
 type Snapshot = {
@@ -23,6 +24,7 @@ export function RunSnapshots({
   index: number;
   jump: (i: number) => void;
 }) {
+  const {t} = usePreferences();
   const owner = deskOwner();
   const key = "prism:run-snap:" + JSON.stringify([owner, run.id]);
   const [saved, set] = useState<Snapshot[]>(() => {
@@ -39,9 +41,9 @@ export function RunSnapshots({
     try {
       localStorage.setItem(key, JSON.stringify(rows));
       set(rows);
-      report("已更新本机快照");
+      report(t("已更新本机快照"));
     } catch {
-      report("存储空间不足，请删除旧快照");
+      report(t("存储空间不足，请删除旧快照"));
     }
   }
   function capture() {
@@ -66,20 +68,20 @@ export function RunSnapshots({
   return (
     <Disclosure>
       <DisclosureSummary>
-        执行时间线 · {events.length} 个事件 · {saved.length} 个快照
+        {t("执行时间线 · {0} 个事件 · {1} 个快照", events.length, saved.length)}
       </DisclosureSummary>
       <small>
-        快照包含当前运行统计和截至选中节点的事件摘要。本机保留最近 10 份，不包含工具参数或文件内容。
+        {t("快照包含当前运行统计和截至选中节点的事件摘要。本机保留最近 10 份，不包含工具参数或文件内容。")}
       </small>
       <div className="chat-tools-nav">
         <Button size="small" disabled={!owner} onClick={capture}>
-          保存当前快照
+          {t("保存当前快照")}
         </Button>
         <Button size="small" disabled={!offset} onClick={() => move(Math.max(0, offset - 30))}>
-          上一页
+          {t("上一页")}
         </Button>
         <Button size="small" disabled={offset + 30 >= events.length} onClick={() => move(offset + 30)}>
-          下一页
+          {t("下一页")}
         </Button>
       </div>
       {note && <small role="status">{note}</small>}
@@ -98,7 +100,7 @@ export function RunSnapshots({
               }
             }}
           >
-            定位
+            {t("定位")}
           </Button>
           <Button
             size="small"
@@ -106,10 +108,10 @@ export function RunSnapshots({
               downloadText(JSON.stringify(s, null, 2), "snapshot-" + s.seq + ".json", "application/json")
             }
           >
-            导出
+            {t("导出")}
           </Button>
           <Button size="small" onClick={() => update(saved.filter((v) => v !== s))}>
-            删除
+            {t("删除")}
           </Button>
         </div>
       ))}
