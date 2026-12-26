@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.db.session import SessionLocal
+from app.models.entities import ToolApproval
 from app.services.agents import goal_plan, risk_gate
 
 
@@ -244,14 +246,31 @@ def test_a_step_without_authorization_does_not_pause():
     assert risk["risk"] == risk_gate.RISK_NONE
 
 
-def test_request_approval_records_the_risk_and_redacts_typed_text():
+def test_the_approval_carries_the_real_arguments_and_the_call_id():
+    """审批通过后平台会用这条记录里的参数**重放**这次调用。
+
+    所以参数必须原样保存（存脱敏值会让工具按脱敏后的参数执行），
+    而且必须带 `call_id`——续跑靠它精确匹配检查点里那条待执行的调用。
+    """
     ctx = _Ctx()
     state = _State(tools=["computer.type"])
     plan = _plan("阶段一")
     risk = risk_gate.inspect(ctx, state, "computer.type", plan=plan)
     assert risk["risk"] == risk_gate.RISK_HIGH
-    # 参数里带的是用户正在输入的内容，落库前必须脱敏。
-    redacted = risk_gate._redacted_arguments("computer.type", {"text": "我的密码"})
-    assert redacted["text"] != "我的密码"
-    assert "字符" in redacted["text"]
-    assert risk_gate._redacted_arguments("shell.exec", {"cmd": "ls"}) == {"cmd": "ls"}
+    with SessionLocal() as db:
+        approval_id = risk_gate.request_approval(
+            db,
+            ctx,
+            state,
+            "computer.type",
+            risk,
+            arguments={"text": "我的密码"},
+            call_id="call-42",
+        )
+        db.commit()
+        row = db.get(ToolApproval, approval_id)
+    assert row is not None
+    assert row.call_id == "call-42"
+    assert row.arguments == {"text": "我的密码"}
+    assert row.tool_name == "computer.type"
+    assert row.status == risk_gate.APPROVAL_PENDING

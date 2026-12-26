@@ -23,7 +23,14 @@ import {
   rowSortingFeature,
   tableFeatures,
 } from "@tanstack/react-table";
-import type {ColumnVisibilityState, RowPinningState, Updater} from "@tanstack/react-table";
+import type {
+  Column,
+  ColumnVisibilityState,
+  Row,
+  RowPinningState,
+  Table as TanStackTable,
+  Updater,
+} from "@tanstack/react-table";
 import type {Size} from "../internal/types";
 
 export type TableFilterFn<T> = (value: unknown, record: T, filterValue: unknown) => boolean;
@@ -139,3 +146,7 @@ export const features = tableFeatures({
   expandedRowModel: createExpandedRowModel(),
   paginatedRowModel: createPaginatedRowModel(),
 });
+
+export type TableColumn<T extends object> = Column<typeof features, T>;
+export type TableInstance<T extends object> = TanStackTable<typeof features, T>;
+export type TableRowType<T extends object> = Row<typeof features, T>;

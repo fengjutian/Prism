@@ -646,6 +646,7 @@ class _Hooks(Hooks):
                 call.name,
                 risk,
                 arguments=call.arguments,
+                call_id=call.id,
             )
             stage = goal_plan.current_stage(goal_loop.plan_of(ctx))
             risk_gate.acknowledge(

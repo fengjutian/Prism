@@ -365,7 +365,10 @@ def _model_prompt(config: dict[str, Any]) -> str:
             name = str(item.get("name", ""))
             description = str(item.get("description", ""))
             lines.append(f"- {name}：{description}" if description else f"- {name}")
-    lines.append('只输出一个 JSON 对象，不要 Markdown、不要解释：{"block": true|false, "rule": "命中的类别或一句话原因"}')
+    lines.append(
+        '只输出一个 JSON 对象，不要 Markdown、不要解释：'
+        '{"block": true|false, "rule": "命中的类别或一句话原因"}'
+    )
     return "\n".join(lines)
 
 

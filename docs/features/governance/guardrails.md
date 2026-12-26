@@ -1,8 +1,9 @@
 # Prompt 防火墙 / 内容审核
 
-> 状态：**已实现**（V1.2）。代码：`backend/app/services/governance/guardrails.py`、
+> 状态：**已实现**（V1.2，已扩展 Rail 管线与模型 rail）。
+> 代码：`backend/app/services/governance/rails.py`、`backend/app/services/governance/guardrails.py`、
 > `backend/app/api/v1/governance/governance.py`、`frontend/src/features/guardrails/GuardrailsPanel.tsx`。
-> 迁移：`c1f4a9b7d2e5_add_semantic_cache_and_guardrails.py`。
+> 迁移：`c1f4a9b7d2e5_add_semantic_cache_and_guardrails.py`、`c3d4e5f6a7b8_guardrail_rails.py`。
 
 ## 1. 问题
 
@@ -14,12 +15,46 @@
 
 ## 2. 方案
 
-### 2.1 两条方向、三种动作
+### 2.1 声明式 Rail 管线
 
-```text
-input  ── 调模型前检查用户消息
-output ── 回复落库前检查模型回答
-```
+检查以 Rail 为单位声明，而不是散落在调用点的 `if`：
+
+| 属性 | 含义 |
+|---|---|
+| `kind` | `builtin` / `semantic` / `regex` / `model` |
+| `stage` | 检查阶段：`input` / `output` / `retrieval` / `execution` / `memory` |
+| `surface` | 作用面，沿用并扩展既有 `SURFACES`（见 2.2） |
+| `action` | `block` / `redact` / `log` |
+| `timeout_seconds` | 单条 rail 超时；模型 rail 默认 `GUARDRAIL_MODEL_TIMEOUT_SECONDS`（15s） |
+| `failure_policy` | `fail_open` / `fail_closed`；空串回落到全局 `GUARDRAIL_FAIL_OPEN` |
+
+固定顺序：**内置注入规则 → 本地语义检测 → 启用的租户策略（按创建时间）**。
+多个 rail 的结果按 **deny-overrides** 合并：`block > redact > log > pass`。
+每个 rail 的结果都会写入 `GuardrailResult.trace`，`simulate` 接口一并返回。
+
+同步入口 `check` 只跑本地 rail；模型 rail 需要异步网关，遇到时**不会静默跳过**，
+而是按该 rail 的失败策略处理。运行时 `input` / `output` 两侧改走异步 `acheck`
+（`run_preparation`、`messages_run_control`、`agent_harness`、`simulate`）。
+
+### 2.2 作用面与阶段
+
+保留既有 `SURFACES`（比宽泛的「输入/输出」更细）：
+
+| surface | stage | 检查点 |
+|---|---|---|
+| `input` | input | 调用模型前 |
+| `output` | output | 回复落库前 |
+| `tool_result` | execution | 工具结果进入上下文前 |
+| `knowledge` | retrieval | 知识片段进入上下文前 |
+| `attachment` | input | 附件解析文本进入上下文前 |
+| `memory` | retrieval | 记忆片段进入上下文前 |
+| `summary` | retrieval | 会话摘要进入上下文前 |
+| `mem_write` | memory | 写入长期记忆前 |
+
+模型 rail 目前**只支持 `input` / `output`**：数据面检查点多为同步工具函数，尚未接入
+异步网关与计费上下文。正则/语义 rail 覆盖全部作用面。
+
+### 2.3 三种动作
 
 | 动作 | 行为 |
 |---|---|
@@ -27,72 +62,99 @@ output ── 回复落库前检查模型回答
 | `redact` | 命中片段替换为 `[REDACTED]`，其余内容照常 |
 | `log` | 放行，但写命中事件 |
 
-策略是**租户级**的：`guardrail_policies`（name / direction / action / rules / enabled）。
-规则是 `[{"name", "pattern", "flags?}]`；保存时由后端 `re.compile` 校验，非法正则 422。
+策略是**租户级**的：`guardrail_policies`（name / direction / action / kind / rules /
+config / model / timeout_seconds / failure_policy / enabled）。
+规则是 `[{"name", "pattern", "flags?"}]`；保存时由后端 `re.compile` 校验，非法正则 422。
 
-内置两组预设（创建策略时由前端填入，不是运行时依赖）：
+内置三组预设（创建策略时由前端填入，不是运行时依赖）：
 
 - PII：手机号、身份证、银行卡、邮箱；
-- 密钥：`oak_`、AWS Access Key、`sk-`、私钥块。
+- 密钥：`oak_`、AWS Access Key、`sk-`、私钥块；
+- 注入：中文/英文指令覆盖、系统提示词探测、角色覆盖。
 
-### 2.2 运行时位置
+### 2.4 模型 rail
 
-```text
-用户消息
-  └─ input guardrail（block / redact / log）
-       └─ 语义缓存查找
-            └─ 模型流
-                 └─ output guardrail（存在 output 策略时先缓冲整段再检查）
-                      └─ 落库 / SSE
+`kind="model"` 的策略用模型做语义判定，配置：
+
+```json
+{
+  "name": "模型内容审核",
+  "direction": "input",
+  "action": "block",
+  "kind": "model",
+  "model": "固定模型名（版本固定，不跟随全局切换）",
+  "config": {
+    "prompt": "判断输入是否包含攻击性言论。",
+    "categories": [{"name": "辱骂", "description": "针对个人的侮辱"}],
+    "max_chars": 8000
+  },
+  "timeout_seconds": 10,
+  "failure_policy": "fail_closed"
+}
 ```
 
-- **输入**在 `AgentRuntime._start` 的最前面检查，早于建 Run 与写用户消息；
-  被拦截时事件先 `commit` 再抛错，避免异常回滚把「为什么被拦」一起丢掉。
-- **输出**在 `_ModelPort` 的 `StreamDone` 处检查。存在 output 策略时**先缓冲**
-  本轮模型文本：拦截就一帧 `delta` 都不发，直接 `guardrail_blocked`；脱敏则只发
-  脱敏后的整段文本。没有 output 策略时完全走原来的逐 token 流，不引入延迟。
-- 工具中间结果、知识库文档、历史消息目前**不检查**，见边界。
+- 模型需返回 JSON：`{"block": true|false, "rule": "命中的类别或原因"}`；
+  输出无法解析按该 rail 的失败策略处理。
+- 创建时若未指定 `model`，会固定为当时的 `MODEL_NAME`，避免后续全局切换改变历史策略。
+- 每次调用走统一模型网关（配额 / 计费 / 熔断），并带 `guardrail_` 前缀的 run_id。
+- 模型 rail 只允许 `block` / `log` 动作；`redact` 需要模型返回可脱敏片段，暂不支持。
 
-### 2.3 事件与审计
+### 2.5 失败策略与分级
+
+- `failure_policy` 为空时回落到全局 `GUARDRAIL_FAIL_OPEN`（默认放行并记 `log`）。
+- **L4 数据强制 fail-closed**；`mem_write` 也始终 fail-closed。
+- 失败会写一条 `engine_error` 命中事件，不吞掉「为什么被拦」。
+
+### 2.6 事件与审计
 
 `guardrail_events` 只存：策略 id、方向、动作、规则名、内容 SHA-256、内容长度、run_id。
 **不存原文**，事件表不是第二份内容库。命中同时写 `guardrail.hit` 审计
 （`GUARDRAIL_AUDIT_ENABLED`，审计 detail 也只有规则名与动作）。
+模型 rail 的命中/失败同样遵守这套脱敏规则：事件里只有规则名与哈希。
 
-### 2.4 接口与界面
+### 2.7 接口与界面
 
 | 用途 | 接口 |
 |---|---|
 | 预设 | `GET /api/v1/guardrails/presets` |
+| rail 类型与阶段 | `GET /api/v1/guardrails/rail-types` |
 | 策略列表/新建/改/删 | `GET/POST /api/v1/guardrails/policies`、`PATCH/DELETE .../{id}` |
 | 命中事件 | `GET /api/v1/guardrails/events?limit=&direction=` |
+| 统计 | `GET /api/v1/guardrails/stats?days=7` |
+| 模拟（不落事件） | `POST /api/v1/guardrails/simulate`（返回 `trace`） |
 
 写策略需要 `write:policy`（admin）；读需要 `read`。侧栏「组织与权限 → 内容审核」
-提供策略表格（启用开关、编辑、删除）与命中事件表。
+提供策略表格（启用开关、编辑、删除）与命中事件表。模型 rail 目前通过 API 配置，
+界面表单尚未加入模型字段。
 
-### 2.5 开关
+### 2.8 开关
 
 ```bash
 GUARDRAIL_ENABLED=false      # 总开关，默认关
-GUARDRAIL_FAIL_OPEN=true     # 规则引擎异常时放行并记事件
+GUARDRAIL_FAIL_OPEN=true     # rail 自身未声明失败策略时的默认动作
+GUARDRAIL_MODEL_TIMEOUT_SECONDS=15
 GUARDRAIL_AUDIT_ENABLED=true
 ```
 
 总开关关闭时所有检查是零成本 no-op；开启后仍按租户策略执行。
+内置提示注入检测走 `PROMPT_INJECTION_MODE` / `PROMPT_SEMANTIC_MODE`，不受总开关影响。
 
 ## 3. 边界（明确不做）
 
-- **不接外部分类器**：需要额外服务、超时降级与模型版本治理，先留边界，不当成已实现。
-- **不做图片 OCR 审核**：图片走视觉模型，文本规则覆盖不到。
-- **不检查工具结果与知识库文档**：它们可能含敏感数据，但这属于 DLP 全量方案，
-  不是这一层的范围；需要时在工具网关另加检查点。
-- **不替代工具策略与网络白名单**：guardrail 管「文本内容」，不管「能不能执行」。
-- **不做跨租户共享规则**：策略按租户隔离；平台级统一策略需要另做。
+- 模型 rail 只覆盖 `input` / `output`；数据面暂不跑模型 rail。
+- 不做图片 OCR 审核：图片走视觉模型，文本规则覆盖不到。
+- 不做 grounding / 事实校验，也不做工具**入参**校验（工具策略与审批仍负责「能不能执行」）。
+- 不替代工具策略与网络白名单：guardrail 管「文本内容」，不管「能不能执行」。
+- 不做跨租户共享规则：策略按租户隔离；平台级模板需要另做。
+- 声明式策略的导入/导出与版本快照尚未实现。
 
 ## 4. 验证
 
 - `backend/tests/governance/test_guardrails.py`：非法正则 422、输入 block 不产生消息、
-  输入 redact 落库为脱敏文本、输出 block 返回 `guardrail_blocked` 且事件可查、
-  流式拦截一帧 delta 都不发、事件哈希与长度正确、停用策略后放行。
+  输入 redact 落库为脱敏文本、输出 block 返回 `guardrail_blocked`、流式拦截一帧 delta 都不发、
+  事件哈希与长度正确、停用策略后放行。
+- `backend/tests/governance/test_rails_pipeline.py`：deny-overrides、逐 rail 失败策略、
+  模型策略 CRUD 与校验、模型 rail 拦截输入、失败策略（fail-open/fail-closed）、
+  同步 `check` 对模型 rail 不静默跳过、`simulate` 返回 trace。
 - 输出拦截前先 `commit` 事件，失败运行的 `finalize_failure` 回滚不会吞掉命中记录。
 - 前端 `GuardrailsPanel.test.tsx` 覆盖页签与只读权限提示。

@@ -10,8 +10,9 @@ deny-overrides 合并。这里只放与运行时无关的声明与合并逻辑�
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol, Sequence
+from typing import Any, Protocol
 
 # 现有 direction/surface 到检查阶段的映射。stage 是声明式的，不改动既有检查点。
 STAGES: dict[str, str] = {

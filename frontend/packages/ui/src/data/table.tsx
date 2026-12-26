@@ -1,5 +1,5 @@
 import {useMemo, useRef, useState} from "react";
-import type {CSSProperties, ReactNode} from "react";
+import type {CSSProperties} from "react";
 import {useTable} from "@tanstack/react-table";
 import type {
   ColumnDef,
@@ -14,7 +14,6 @@ import type {
   SortingState,
 } from "@tanstack/react-table";
 import {useVirtualizer} from "@tanstack/react-virtual";
-import {ArrowDown, ArrowUp} from "lucide-react";
 import {Input} from "../form/input";
 import {cx} from "../internal/cx";
 import {useUiLocale} from "../internal/locale";
@@ -22,7 +21,16 @@ import {Empty} from "./empty";
 import {Pagination} from "./pagination";
 import {Skeleton} from "./skeleton";
 import {Spin} from "./spin";
-import {columnKeyOf, features, type PrismMeta, resolveUpdater, type TableProps} from "./tableModel";
+import {TableHeader} from "./tableHeader";
+import {TableRow} from "./tableRows";
+import {
+  columnKeyOf,
+  features,
+  resolveUpdater,
+  type PrismMeta,
+  type TableColumn,
+  type TableProps,
+} from "./tableModel";
 
 export type {
   ColumnType,
@@ -274,7 +282,7 @@ export function Table<T extends object>(props: TableProps<T>) {
   const selectionEnabled = Boolean(rowSelection);
   const colSpan = Math.max(1, visibleColumns.length + (selectionEnabled ? 1 : 0));
 
-  const pinnedStyle = (column: (typeof visibleColumns)[number]): CSSProperties => {
+  const pinnedStyle = (column: TableColumn<T>): CSSProperties => {
     const pinned = column.getIsPinned();
     if (!pinned) return {};
     return {
@@ -283,104 +291,6 @@ export function Table<T extends object>(props: TableProps<T>) {
       right: pinned === "end" ? column.getAfter("end") : undefined,
       zIndex: 2,
     };
-  };
-
-  const renderRow = (row: (typeof rows)[number], displayIndex: number) => {
-    const record = row.original;
-    const rowProps = onRow?.(record, displayIndex) ?? {};
-    return (
-      <tbody key={row.id} className={row.getIsPinned() ? `ui-table-pinned-${row.getIsPinned()}` : undefined}>
-        <tr
-          className={cx(rowClassName?.(record, displayIndex), row.getIsGrouped() && "ui-table-group-row")}
-          onClick={rowProps.onClick}
-          style={rowProps.onClick ? {cursor: "pointer"} : undefined}
-        >
-          {selectionEnabled && (
-            <td className="ui-table-select">
-              <input
-                type="checkbox"
-                className="ui-table-checkbox"
-                checked={row.getIsSelected()}
-                disabled={!row.getCanSelect()}
-                aria-label={uiLocale.selectRow}
-                onChange={(event) => row.toggleSelected(event.target.checked)}
-                onClick={(event) => event.stopPropagation()}
-              />
-            </td>
-          )}
-          {row.getVisibleCells().map((cell) => {
-            const meta = cell.column.columnDef.meta as PrismMeta<T> | undefined;
-            const source = meta?.source;
-            if (meta?.expand) {
-              return (
-                <td key={cell.id} className="ui-table-expand-cell">
-                  <button
-                    type="button"
-                    className="ui-table-expand"
-                    aria-expanded={row.getIsExpanded()}
-                    onClick={row.getToggleExpandedHandler()}
-                  >
-                    {row.getIsExpanded() ? "−" : "+"}
-                  </button>
-                </td>
-              );
-            }
-            const raw = cell.getValue();
-            const leafRecords = row.getLeafRows().map((leaf) => leaf.original);
-            let content: ReactNode;
-            if (cell.getIsPlaceholder()) content = null;
-            else if (cell.getIsGrouped()) {
-              content = (
-                <button
-                  type="button"
-                  className="ui-table-group-toggle"
-                  onClick={row.getToggleExpandedHandler()}
-                >
-                  {row.getIsExpanded() ? "−" : "+"} {String(raw ?? "")} ({row.subRows.length})
-                </button>
-              );
-            } else if (cell.getIsAggregated() && source?.aggregatedRender) {
-              content = source.aggregatedRender(raw, leafRecords);
-            } else if (source?.editable && onCellChange) {
-              content = (
-                <input
-                  className="ui-table-cell-input"
-                  defaultValue={raw == null ? "" : String(raw)}
-                  onBlur={(event) => onCellChange(record, cell.column.id, event.target.value)}
-                />
-              );
-            } else content = source?.render ? source.render(raw, record, displayIndex) : (raw as ReactNode);
-            return (
-              <td
-                key={cell.id}
-                className={cx(cell.column.getIsPinned() && "ui-table-cell-pinned")}
-                style={{
-                  textAlign: source?.align,
-                  width:
-                    source?.width ??
-                    (source?.resizable || resizableColumns ? cell.column.getSize() : undefined),
-                  minWidth: source?.resizable || resizableColumns ? cell.column.getSize() : undefined,
-                  ...pinnedStyle(cell.column),
-                }}
-              >
-                {source?.ellipsis ? (
-                  <span className="ui-cell-ellipsis" title={typeof raw === "string" ? raw : undefined}>
-                    {content}
-                  </span>
-                ) : (
-                  content
-                )}
-              </td>
-            );
-          })}
-        </tr>
-        {expandable && row.getIsExpanded() && !row.getIsGrouped() && (
-          <tr className="ui-table-expanded-row">
-            <td colSpan={colSpan}>{expandable.expandedRowRender(record)}</td>
-          </tr>
-        )}
-      </tbody>
-    );
   };
 
   return (
@@ -434,119 +344,15 @@ export function Table<T extends object>(props: TableProps<T>) {
           aria-label={ariaLabel}
           style={scroll?.x ? {minWidth: scroll.x} : undefined}
         >
-          <thead>
-            {table.getHeaderGroups().map((group) => (
-              <tr key={group.id}>
-                {selectionEnabled && (
-                  <th className="ui-table-select">
-                    <input
-                      type="checkbox"
-                      className="ui-table-checkbox"
-                      checked={table.getIsAllRowsSelected()}
-                      aria-label={uiLocale.selectAll}
-                      ref={(node) => {
-                        if (node)
-                          node.indeterminate = table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected();
-                      }}
-                      onChange={() =>
-                        table.toggleAllRowsSelected(!table.getIsAllRowsSelected(), {
-                          deselectAll: table.getIsAllRowsSelected(),
-                        })
-                      }
-                    />
-                  </th>
-                )}
-                {group.headers.map((header) => {
-                  const meta = header.column.columnDef.meta as PrismMeta<T> | undefined;
-                  const source = meta?.source;
-                  const order = header.column.getIsSorted();
-                  return (
-                    <th
-                      key={header.id}
-                      className={cx(header.column.getIsPinned() && "ui-table-cell-pinned")}
-                      draggable={Boolean(columnOrder) && !meta?.expand}
-                      onDragStart={() => {
-                        draggedColumn.current = header.column.id;
-                      }}
-                      onDragOver={(event) => {
-                        if (draggedColumn.current) event.preventDefault();
-                      }}
-                      onDrop={() => {
-                        const from = draggedColumn.current;
-                        const to = header.column.id;
-                        draggedColumn.current = null;
-                        if (!from || from === to) return;
-                        const current = table.getAllLeafColumns().map((column) => column.id);
-                        const targetIndex = current.indexOf(to);
-                        const next = current.filter((id) => id !== from);
-                        next.splice(targetIndex, 0, from);
-                        table.setColumnOrder(next);
-                      }}
-                      style={{
-                        width:
-                          source?.width ??
-                          (meta?.expand
-                            ? 42
-                            : source?.resizable || resizableColumns
-                              ? header.getSize()
-                              : undefined),
-                        minWidth: meta?.expand
-                          ? 42
-                          : source?.resizable || resizableColumns
-                            ? header.getSize()
-                            : undefined,
-                        textAlign: source?.align,
-                        ...pinnedStyle(header.column),
-                      }}
-                      aria-sort={order ? (order === "asc" ? "ascending" : "descending") : undefined}
-                    >
-                      {meta?.expand ? null : header.column.getCanSort() ? (
-                        <button
-                          type="button"
-                          className={cx("ui-table-sort", order && "is-active")}
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
-                          {source?.title}
-                          {order === "desc" ? <ArrowDown size={12} /> : <ArrowUp size={12} />}
-                        </button>
-                      ) : (
-                        source?.title
-                      )}
-                      {header.column.getCanResize() && (
-                        <div
-                          role="separator"
-                          aria-orientation="vertical"
-                          className={cx("ui-table-resizer", header.column.getIsResizing() && "is-resizing")}
-                          onMouseDown={header.getResizeHandler()}
-                          onTouchStart={header.getResizeHandler()}
-                          onDoubleClick={() => header.column.resetSize()}
-                        />
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            ))}
-            {columns.some((column) => column.filterable) && (
-              <tr className="ui-table-filter-row">
-                {selectionEnabled && <th />}
-                {visibleColumns.map((column) => {
-                  const source = (column.columnDef.meta as PrismMeta<T> | undefined)?.source;
-                  return (
-                    <th key={column.id} style={pinnedStyle(column)}>
-                      {source?.filterable && (
-                        <Input
-                          size="small"
-                          value={String(column.getFilterValue() ?? "")}
-                          onChange={(event) => column.setFilterValue(event.target.value)}
-                        />
-                      )}
-                    </th>
-                  );
-                })}
-              </tr>
-            )}
-          </thead>
+          <TableHeader
+            table={table}
+            columns={columns}
+            selectionEnabled={selectionEnabled}
+            resizableColumns={resizableColumns}
+            columnOrder={columnOrder}
+            draggedColumn={draggedColumn}
+            pinnedStyle={pinnedStyle}
+          />
           {dataSource.length === 0 ? (
             <tbody>
               <tr className="ui-table-empty-row">
@@ -580,7 +386,21 @@ export function Table<T extends object>(props: TableProps<T>) {
                   </tr>
                 </tbody>
               )}
-              {renderedRows.map((row, index) => renderRow(row, virtualItems[index]?.index ?? index))}
+              {renderedRows.map((row, index) => (
+                <TableRow
+                  key={row.id}
+                  row={row}
+                  displayIndex={virtualItems[index]?.index ?? index}
+                  selectionEnabled={selectionEnabled}
+                  resizableColumns={resizableColumns}
+                  colSpan={colSpan}
+                  expandable={expandable}
+                  onRow={onRow}
+                  rowClassName={rowClassName}
+                  onCellChange={onCellChange}
+                  pinnedStyle={pinnedStyle}
+                />
+              ))}
               {bottomSpace > 0 && (
                 <tbody aria-hidden="true">
                   <tr>

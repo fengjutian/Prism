@@ -269,20 +269,6 @@ def describe(risk: dict[str, Any]) -> str:
     return f"{reason}（可选处置：{options}）"
 
 
-def _redacted_arguments(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    """审批记录里存一份脱敏后的参数。
-
-    键鼠输入类工具的 `text` 是用户正在输入的内容（可能是密码），
-    不该原样落进审批表——审批只需要知道「要做什么」，不需要知道「打了什么字」。
-    """
-    if tool_name not in DESKTOP_INPUT_TOOLS:
-        return dict(arguments)
-    safe = dict(arguments)
-    if "text" in safe:
-        safe["text"] = f"<{len(str(safe['text']))} 字符>"
-    return safe
-
-
 def request_approval(
     db: Session,
     ctx: RunContext,
@@ -291,11 +277,23 @@ def request_approval(
     risk: dict[str, Any],
     *,
     arguments: dict[str, Any] | None = None,
+    call_id: str = "",
 ) -> str:
     """为一次风险建一条待审批记录，返回 approval_id。
 
     复用既有的 HITL 审批链：审批通过后运行从检查点续跑并执行这次调用，
     拒绝则把「被拒绝」作为工具结果回灌给模型。现场、检查点、审计全都现成。
+
+    **参数原样保存**：审批通过后平台会用这条记录里的参数**重放**这次工具调用
+    （见 `api/v1/governance/approval.py`），存脱敏值会让工具按脱敏后的参数执行。
+    平台对所有工具都是这个口径——审批人有权看到「要执行什么」。
+
+    **``call_id`` 必须带上**：续跑时靠它精确匹配检查点里那条待执行的调用
+    （见 ``ToolApproval.call_id``）。漏了它，续跑会匹配不上、这次调用要么
+    被重复执行要么结果回灌错位。
+
+    ``invocation_id`` 留空是对的：风险闸在**网关派发之前**就拦下了，
+    这时还不存在调用记录，没有可复用的。
     """
     title = describe(risk)[:120]
     approval = ToolApproval(
@@ -304,7 +302,8 @@ def request_approval(
         agent_id=state.run.agent_id,
         conversation_id=state.run.conversation_id,
         tool_name=tool_name,
-        arguments=_redacted_arguments(tool_name, arguments or {}),
+        call_id=call_id or None,
+        arguments=dict(arguments or {}),
         flow_id=None,
         steps=[
             {
