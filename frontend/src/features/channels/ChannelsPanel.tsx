@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
+import {usePolling} from "../../shared/usePolling";
 import {
   CopyButton,
   Alert,
@@ -105,23 +106,25 @@ export function ChannelsPanel({
     void reload();
   }, [reload]);
 
-  useEffect(() => {
-    if (!creatorOpen || !creatorSession || !["starting", "waiting_scan"].includes(creatorSession.status)) {
-      return;
-    }
-    const timer = window.setInterval(() => {
-      api
-        .botCreatorSession(agentId, creatorSession.id)
-        .then((next) => {
-          setCreatorSession(next);
-          if (next.app_id) {
-            setCreatorForm((prev) => ({...prev, app_id: next.app_id}));
-          }
-        })
-        .catch(() => undefined);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [agentId, creatorOpen, creatorSession, creatorSession?.status]);
+  const creatorActive = Boolean(
+    creatorOpen && creatorSession && ["starting", "waiting_scan"].includes(creatorSession.status),
+  );
+  usePolling(
+    async () => {
+      if (!creatorSession) return;
+      try {
+        const next = await api.botCreatorSession(agentId, creatorSession.id);
+        setCreatorSession(next);
+        if (next.app_id) {
+          setCreatorForm((prev) => ({...prev, app_id: next.app_id}));
+        }
+      } catch {
+        // Keep polling while the creator session is still starting.
+      }
+    },
+    2000,
+    creatorActive,
+  );
 
   useEffect(() => {
     let cancelled = false;

@@ -1,5 +1,5 @@
 import {Globe} from "lucide-react";
-import {Button, Card, Inline, Tag, Text} from "@prism/ui";
+import {Button, Card, Empty, Inline, Tag, Text} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import type {BrowserEnvironment, BrowserManagement} from "./types";
 
@@ -78,6 +78,9 @@ export function BrowserEnvironmentList({
             </li>
           ))}
         </ul>
+      )}
+      {info?.ready && !info.environments.length && (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("暂无浏览器环境")} />
       )}
     </div>
   );

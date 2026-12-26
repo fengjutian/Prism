@@ -1058,6 +1058,20 @@ export const english = new Map<string, string>([
   ],
   ["正在加载浏览器环境", "Loading browser profiles"],
   ["无法读取浏览器环境，请刷新重试", "Could not load browser profiles. Refresh to retry."],
+  ["浏览器画面", "Browser view"],
+  ["暂无浏览器环境", "No browser profiles yet"],
+  ["浏览器实时画面", "Live browser view"],
+  ["等待浏览器会话…", "Waiting for a browser session…"],
+  ["返回会话列表", "Back to sessions"],
+  ["等待新画面", "Waiting for a new frame"],
+  [
+    "无法获取画面，请检查会话与浏览器工具权限",
+    "Cannot load the view. Check the session and browser tool permissions.",
+  ],
+  [
+    "仅显示当前 Agent 的会话，可能包含其他对话使用的页面。选择后每 1.5 秒刷新。",
+    "Only sessions for the current agent are shown. They may include pages from other conversations. Refreshes every 1.5 seconds after selection.",
+  ],
   [
     "浏览器功能未启用。请在后端设置 BROWSER_ENABLED=true 并重启服务。",
     "Browser support is disabled. Set BROWSER_ENABLED=true on the server and restart it.",

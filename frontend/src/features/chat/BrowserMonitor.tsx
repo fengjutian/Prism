@@ -46,7 +46,7 @@ export function BrowserMonitor({agent}: {agent: string}) {
         if (response.status === 204) {
           if (live) {
             show("");
-            status("等待新画面");
+            status(t("等待新画面"));
             gotFrame = true;
             setLoading(false);
           }
@@ -63,7 +63,7 @@ export function BrowserMonitor({agent}: {agent: string}) {
       } catch {
         if (live) {
           show("");
-          status("无法获取画面，请检查会话与浏览器工具权限");
+          status(t("无法获取画面，请检查会话与浏览器工具权限"));
           gotFrame = true;
           setLoading(false);
         }
@@ -78,7 +78,7 @@ export function BrowserMonitor({agent}: {agent: string}) {
       clearTimeout(timer);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [agent, open, profile]);
+  }, [agent, open, profile, t]);
   function reset() {
     show("");
     status("");
@@ -89,7 +89,7 @@ export function BrowserMonitor({agent}: {agent: string}) {
   return (
     <>
       <Button size="small" icon={<Monitor size={16} />} onClick={() => set(true)}>
-        浏览器画面
+        {t("浏览器画面")}
       </Button>
       <Drawer
         open={open}
@@ -97,16 +97,16 @@ export function BrowserMonitor({agent}: {agent: string}) {
           reset();
           set(false);
         }}
-        title="浏览器画面"
+        title={t("浏览器画面")}
       >
         <div className="chat-tools">
-          <small>仅显示当前 Agent 的会话，可能包含其他对话使用的页面。选择后每 1.5 秒刷新。</small>
+          <small>{t("仅显示当前 Agent 的会话，可能包含其他对话使用的页面。选择后每 1.5 秒刷新。")}</small>
           {loading && (
             <small role="status">
               <Spin size="small" /> {t("加载中…")}
             </small>
           )}
-          {!profile && !loading && !profiles.length && !note && <span>等待浏览器会话…</span>}
+          {!profile && !loading && !profiles.length && !note && <span>{t("等待浏览器会话…")}</span>}
           {profiles.map(
             (s) =>
               !profile && (
@@ -121,9 +121,11 @@ export function BrowserMonitor({agent}: {agent: string}) {
                 </Button>
               ),
           )}
-          {profile && <Button onClick={reset}>返回会话列表</Button>}
+          {profile && <Button onClick={reset}>{t("返回会话列表")}</Button>}
           {note && <small role="status">{note}</small>}
-          {image && <img style={{width: "100%", objectFit: "contain"}} alt="浏览器实时画面" src={image} />}
+          {image && (
+            <img style={{width: "100%", objectFit: "contain"}} alt={t("浏览器实时画面")} src={image} />
+          )}
         </div>
       </Drawer>
     </>

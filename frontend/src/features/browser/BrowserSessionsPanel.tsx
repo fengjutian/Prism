@@ -1,11 +1,12 @@
 import {Clock3, History, Monitor, Plus, RefreshCw} from "lucide-react";
-import {useCallback, useEffect, useState} from "react";
-import {Button, Inline, Modal, Tabs} from "@prism/ui";
+import {useCallback, useRef, useState} from "react";
+import {Button, Inline, Modal, Skeleton, Tabs} from "@prism/ui";
 import {ArtifactImage} from "@shared/app/ArtifactImage";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {api, request} from "../../api";
 import type {BrowserSession} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
+import {usePolling} from "../../shared/usePolling";
 import {BrowserEnvironmentList} from "./BrowserEnvironmentList";
 import {BrowserHistoryList} from "./BrowserHistoryList";
 import {BrowserSessionList} from "./BrowserSessionList";
@@ -19,7 +20,6 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   const [items, setItems] = useState<BrowserSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [revision, setRevision] = useState(0);
   const [preview, setPreview] = useState<BrowserPreviewTarget | null>(null);
   const [liveProfile, setLiveProfile] = useState<string | null>(null);
 
@@ -30,39 +30,38 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
   const [url, setUrl] = useState("");
   const [mode, setMode] = useState("headless");
   const [expanded, setExpanded] = useState<number | null>(null);
-  const load = useCallback(
-    (alive: () => boolean) => {
-      Promise.all([api.browserSessions(), request<BrowserManagement>("/browser/management")])
-        .then(([rows, management]) => {
-          if (alive()) {
-            setItems(rows);
-            setInfo(management);
-          }
-        })
-        .catch((err) => {
-          if (alive()) onError(err);
-        })
-        .finally(() => {
-          if (alive()) setLoading(false);
-        });
-    },
-    [onError],
-  );
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: revision 是手动刷新信号，效果体内无需读取
-  useEffect(() => {
-    let current = true;
-    load(() => current);
-    const timer = window.setInterval(() => load(() => current), 5000);
-    return () => {
-      current = false;
-      window.clearInterval(timer);
-    };
-  }, [load, revision]);
+  const lastManagement = useRef(0);
+  const forceManagement = useRef(false);
+  const errorReported = useRef(false);
+  const load = useCallback(async () => {
+    const needsManagement = forceManagement.current || Date.now() - lastManagement.current >= 30_000;
+    forceManagement.current = false;
+    try {
+      const [rows, management] = await Promise.all([
+        api.browserSessions(),
+        needsManagement ? request<BrowserManagement>("/browser/management") : Promise.resolve(null),
+      ]);
+      setItems(rows);
+      if (management) {
+        setInfo(management);
+        lastManagement.current = Date.now();
+      }
+      errorReported.current = false;
+    } catch (err) {
+      if (!errorReported.current) {
+        errorReported.current = true;
+        onError(err);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [onError]);
+  const refresh = usePolling(load, 5000);
 
   function reload() {
     setLoading(true);
-    setRevision((value) => value + 1);
+    forceManagement.current = true;
+    void refresh();
   }
 
   async function close(profile: string) {
@@ -156,17 +155,25 @@ export function BrowserSessionsPanel({onError}: {onError: (err: unknown) => void
         <div>
           <Monitor size={17} aria-hidden />
           {t("运行中")}
-          <strong>{info ? items.length : "—"}</strong>
+          {info ? (
+            <strong>{items.length}</strong>
+          ) : (
+            <Skeleton width={28} height={18} style={{marginLeft: "auto"}} />
+          )}
         </div>
         <div>
           <Clock3 size={17} aria-hidden />
           {t("空闲至少 1 分钟")}
-          <strong>{info ? idle : "—"}</strong>
+          {info ? <strong>{idle}</strong> : <Skeleton width={28} height={18} style={{marginLeft: "auto"}} />}
         </div>
         <div>
           <History size={17} aria-hidden />
           {t("近期已断开")}
-          <strong>{info?.history.length ?? "—"}</strong>
+          {info ? (
+            <strong>{info.history.length}</strong>
+          ) : (
+            <Skeleton width={28} height={18} style={{marginLeft: "auto"}} />
+          )}
         </div>
       </div>
       <Tabs

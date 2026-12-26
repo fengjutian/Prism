@@ -1,6 +1,7 @@
 import {UnstyledButton} from "@prism/ui";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {useCallback, useEffect, useRef, useState} from "react";
+import {usePolling} from "../../shared/usePolling";
 import {useNavigate} from "react-router-dom";
 import {Drawer, Empty, Pagination, Table, Tag, Text, Upload} from "@prism/ui";
 import type {TableColumnsType, UploadProps} from "@prism/ui";
@@ -521,14 +522,14 @@ export function KnowledgePanel({
     shownBases.some(
       (item) => (item.document_counts?.pending ?? 0) > 0 || (item.document_counts?.updating ?? 0) > 0,
     ) || allDocuments.some((item) => item.index_status === "pending" || item.update_status === "pending");
-  useEffect(() => {
-    if (!hasPending) return;
-    const timer = setInterval(() => {
-      void reloadBases();
-      if (selectedId) void reloadDocuments(selectedId);
-    }, 2000);
-    return () => clearInterval(timer);
-  }, [selectedId, hasPending, reloadDocuments, reloadBases]);
+  usePolling(
+    async () => {
+      await reloadBases();
+      if (selectedId) await reloadDocuments(selectedId);
+    },
+    2000,
+    hasPending,
+  );
 
   const columns: TableColumnsType<KnowledgeDocument> = [
     {

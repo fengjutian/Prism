@@ -1,4 +1,5 @@
 import {lazy, Suspense, useCallback, useEffect, useMemo, useState} from "react";
+import {usePolling} from "../../shared/usePolling";
 import {
   Alert,
   Button,
@@ -327,14 +328,14 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
     [detail, jobs],
   );
 
-  useEffect(() => {
-    if (!polling) return;
-    const timer = window.setInterval(() => {
-      void loadJobs();
-      if (selectedId) void loadDetail(selectedId);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [loadDetail, loadJobs, polling, selectedId]);
+  usePolling(
+    async () => {
+      await loadJobs();
+      if (selectedId) await loadDetail(selectedId);
+    },
+    2000,
+    polling,
+  );
 
   async function createJob() {
     if (!canWrite || unavailable || busy) return;
