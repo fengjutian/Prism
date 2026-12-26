@@ -1,4 +1,5 @@
 import {translatorFor} from "../../preferences/translator";
+import {usePreferences} from "../../preferences/Preferences";
 import {Button, Disclosure, DisclosureSummary, Select, Table, type TableColumnsType} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../api";
@@ -99,8 +100,9 @@ export function diffRows(left: Summary, right: Summary, en: boolean) {
   return rows;
 }
 
-function Comparison({a, b, en}: {a: string; b: string; en: boolean}) {
-  const t = translatorFor(en ? "en" : "zh-CN");
+function Comparison({a, b}: {a: string; b: string}) {
+  const {t, language} = usePreferences();
+  const en = language === "en";
   const [pair, setPair] = useState<[Summary, Summary]>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -144,8 +146,9 @@ function Comparison({a, b, en}: {a: string; b: string; en: boolean}) {
   );
 }
 
-export function RunDiff({items, en}: {items: Run[]; en: boolean}) {
-  const t = translatorFor(en ? "en" : "zh-CN");
+export function RunDiff({items}: {items: Run[]}) {
+  const {t, language} = usePreferences();
+  const en = language === "en";
   const [a, setA] = useState<Choice>();
   const [b, setB] = useState<Choice>();
   const [revision, refresh] = useState(0);
@@ -203,7 +206,7 @@ export function RunDiff({items, en}: {items: Run[]; en: boolean}) {
           </Button>
         </div>
       </div>
-      {revision > 0 && a && b && <Comparison key={revision} a={a.value} b={b.value} en={en} />}
+      {revision > 0 && a && b && <Comparison key={revision} a={a.value} b={b.value} />}
     </Disclosure>
   );
 }

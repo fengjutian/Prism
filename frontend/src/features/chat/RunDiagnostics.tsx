@@ -1,4 +1,5 @@
-import {type Translate, translatorFor} from "../../preferences/translator";
+import {type Translate} from "../../preferences/translator";
+import {usePreferences} from "../../preferences/Preferences";
 import {Button, Disclosure, DisclosureSummary, Tag} from "@prism/ui";
 import {useState} from "react";
 import type {RunEvent} from "../../types";
@@ -95,16 +96,8 @@ export function diagnoseRun(events: RunEvent[]) {
   return {findings, delivery};
 }
 
-export function RunDiagnostics({
-  events,
-  en,
-  jump,
-}: {
-  events: RunEvent[];
-  en: boolean;
-  jump: (index: number) => void;
-}) {
-  const t = translatorFor(en ? "en" : "zh-CN");
+export function RunDiagnostics({events, jump}: {events: RunEvent[]; jump: (index: number) => void}) {
+  const {t} = usePreferences();
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState(false);
   const {findings, delivery} = diagnoseRun(events);

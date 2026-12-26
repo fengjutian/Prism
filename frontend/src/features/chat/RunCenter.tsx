@@ -2,6 +2,7 @@ import {Button, Disclosure, DisclosureSummary, Tag} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
+import {tr} from "../../preferences/translator";
 import type {Conversation, Run, RunEvent, ToolInvocation} from "../../types";
 import {notificationsKey} from "./taskState";
 import {RunSnapshots} from "./RunSnapshots";
@@ -12,7 +13,7 @@ import {useChat} from "../../stores/chat";
 
 type Gate = {state: "running" | "pausing" | "paused" | "recoverable"};
 export function PauseControl({id, runId}: {id: string; runId: string}) {
-  const en = usePreferences().language === "en";
+  const {t} = usePreferences();
   const [gate, setGate] = useState<Gate["state"]>("running");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -28,8 +29,7 @@ export function PauseControl({id, runId}: {id: string; runId: string}) {
           setError("");
         }
       } catch {
-        if (!abort.signal.aborted && gate !== "running")
-          setError(en ? "Unable to confirm pause status." : "暂时无法确认暂停状态。");
+        if (!abort.signal.aborted && gate !== "running") setError(t("暂时无法确认暂停状态。"));
       }
     };
     void check();
@@ -38,7 +38,7 @@ export function PauseControl({id, runId}: {id: string; runId: string}) {
       clearInterval(timer);
       abort.abort();
     };
-  }, [path, saving, gate, en]);
+  }, [path, saving, gate, t]);
   async function toggle() {
     setSaving(true);
     setError("");
@@ -63,39 +63,23 @@ export function PauseControl({id, runId}: {id: string; runId: string}) {
     <div className="run-watch">
       <small role="status">
         {error ||
-          (saving && gate === "recoverable" && (en ? "Resuming saved work…" : "正在从已保存的步骤恢复…")) ||
+          (saving && gate === "recoverable" && t("正在从已保存的步骤恢复…")) ||
           (gate === "recoverable"
-            ? en
-              ? "Worker stopped after a saved step."
-              : "执行进程已退出，可从已保存的工具结果继续。"
+            ? t("执行进程已退出，可从已保存的工具结果继续。")
             : gate === "paused"
-              ? en
-                ? "Paused on server. Keep the worker running."
-                : "已在服务端暂停，重启服务会丢失暂停现场。"
+              ? t("已在服务端暂停，重启服务会丢失暂停现场。")
               : gate === "pausing"
-                ? en
-                  ? "Waiting for the current step…"
-                  : "等待当前步骤结束后暂停…"
-                : en
-                  ? "Running in background"
-                  : "后台执行中")}
+                ? t("等待当前步骤结束后暂停…")
+                : t("后台执行中"))}
       </small>
       <Button size="small" disabled={saving} onClick={() => void toggle()}>
         {gate === "recoverable"
-          ? en
-            ? "Recover"
-            : "断点续跑"
+          ? t("断点续跑")
           : gate === "running"
-            ? en
-              ? "Pause"
-              : "暂停任务"
+            ? t("暂停任务")
             : gate === "pausing"
-              ? en
-                ? "Cancel pause"
-                : "取消暂停"
-              : en
-                ? "Resume"
-                : "继续任务"}
+              ? t("取消暂停")
+              : t("继续任务")}
       </Button>
     </div>
   );
@@ -116,7 +100,7 @@ export function suggestedTools(input: string) {
 }
 type Check = {name: string; stage: string; reason: string};
 export function PromptPreflight({conversation, input}: {conversation: Conversation; input: string}) {
-  const en = usePreferences().language === "en";
+  const {t} = usePreferences();
   const names = suggestedTools(input).join(",");
   const [checks, setChecks] = useState<Check[]>([]);
   const [failed, setFailed] = useState(false);
@@ -150,56 +134,40 @@ export function PromptPreflight({conversation, input}: {conversation: Conversati
     <div className="run-watch">
       <Disclosure>
         <DisclosureSummary>
-          {en ? "Suggested tool checks" : "可能用到的工具"} ·{" "}
+          {t("可能用到的工具")} ·{" "}
           {failed
-            ? en
-              ? "Unavailable"
-              : "暂时无法预检"
+            ? t("暂时无法预检")
             : limited.length
-              ? (en ? "Needs attention" : "需留意") + " " + limited.length
-              : (en ? "Ready" : "可用") + " " + checks.length}
+              ? `${t("需留意")} ${limited.length}`
+              : `${t("可用")} ${checks.length}`}
         </DisclosureSummary>
         {checks.map((c) => (
           <div key={c.name}>
             <Tag color={c.stage === "ready" ? "success" : "warning"}>{c.name}</Tag>{" "}
-            {c.stage === "ready" ? (en ? "Ready" : "可用") : c.reason}
+            {c.stage === "ready" ? t("可用") : c.reason}
           </div>
         ))}
-        <small>
-          {en
-            ? "Actual calls still require runtime authorization."
-            : "仅按草稿关键词预判，实际调用时仍需通过权限检查。"}
-        </small>
+        <small>{t("仅按草稿关键词预判，实际调用时仍需通过权限检查。")}</small>
       </Disclosure>
     </div>
   );
 }
 
-export function reviewFailure(run: Run, calls: ToolInvocation[], en = false) {
+export function reviewFailure(run: Run, calls: ToolInvocation[]) {
   const failures = calls.filter((c) => ["error", "denied", "failed", "rejected"].includes(c.status));
   const last = failures.at(-1);
   const code = [run.error_code, run.error_message, last?.status, last?.error_code, last?.error_message].join(
     " ",
   );
   const advice = /denied|rejected|approval|permission|授权|权限/i.test(code)
-    ? en
-      ? "Check tool bindings and approval policy before retrying."
-      : "核对工具绑定、权限与审批记录，授权前不要重试。"
+    ? tr("核对工具绑定、权限与审批记录，授权前不要重试。")
     : /timeout|deadline|超时/i.test(code)
-      ? en
-        ? "Check model availability and saved results before continuing."
-        : "检查模型可用性与已保存结果，确认未完成部分后再继续。"
+      ? tr("检查模型可用性与已保存结果，确认未完成部分后再继续。")
       : /quota|budget|limit|配额|超限/i.test(code)
-        ? en
-          ? "Check usage limits and split the task."
-          : "检查预算或配额，拆分超出限制的任务。"
+        ? tr("检查预算或配额，拆分超出限制的任务。")
         : /not_found|no such file|不存在/i.test(code)
-          ? en
-            ? "Verify the file path and work directory."
-            : "检查文件路径和工作目录是否正确。"
-          : en
-            ? "Inspect the last event and verify prior writes before continuing."
-            : "查看最后事件，核实已经发生的写入，再决定如何继续。";
+          ? tr("检查文件路径和工作目录是否正确。")
+          : tr("查看最后事件，核实已经发生的写入，再决定如何继续。");
   return {
     last,
     advice,

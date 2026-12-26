@@ -1,6 +1,6 @@
 import {Button, Disclosure, DisclosureSummary} from "@prism/ui";
 import {useState} from "react";
-import {translatorFor} from "../../preferences/translator";
+import {usePreferences} from "../../preferences/Preferences";
 import type {RunEvent} from "../../types";
 
 type Sample = {index: number; name: string; failed: boolean; ms: number | null; code?: string};
@@ -56,16 +56,8 @@ export function inspectSkillsAndMcp(events: RunEvent[]) {
   return {start, loaded, chars, mounts, services, known: Array.isArray(initial?.skills)};
 }
 
-export function SkillMcpInspector({
-  events,
-  en,
-  jump,
-}: {
-  events: RunEvent[];
-  en: boolean;
-  jump: (index: number) => void;
-}) {
-  const t = translatorFor(en ? "en" : "zh-CN");
+export function SkillMcpInspector({events, jump}: {events: RunEvent[]; jump: (index: number) => void}) {
+  const {t} = usePreferences();
   const [open, setOpen] = useState(false);
   const {start, loaded, chars, mounts, services, known} = inspectSkillsAndMcp(events);
   if (!known && !mounts.size && !services.size) return null;

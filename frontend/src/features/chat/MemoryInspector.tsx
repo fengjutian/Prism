@@ -1,7 +1,7 @@
 import {Button, Disclosure, DisclosureSummary} from "@prism/ui";
 import type {RunEvent} from "../../types";
 
-import {translatorFor} from "../../preferences/translator";
+import {usePreferences} from "../../preferences/Preferences";
 function record(value: unknown) {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -11,22 +11,14 @@ function amount(value: unknown) {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : "—";
 }
 
-export function MemoryInspector({
-  events,
-  en,
-  jump,
-}: {
-  events: RunEvent[];
-  en: boolean;
-  jump: (index: number) => void;
-}) {
+export function MemoryInspector({events, jump}: {events: RunEvent[]; jump: (index: number) => void}) {
+  const {t} = usePreferences();
   const index = events.findIndex((event) => event.type === "run.started");
   if (index < 0) return null;
   const event = events[index];
   const trace = record(event.payload.memory_trace);
   const context = record(event.payload.context);
   const chars = context.system_parts_known === true ? amount(context.memory_chars) : "—";
-  const t = translatorFor(en ? "en" : "zh-CN");
   const states = {
     private: t("本轮跳过记忆检索"),
     disabled: t("长期记忆已关闭"),

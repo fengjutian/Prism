@@ -1,5 +1,5 @@
-import {translatorFor} from "../../preferences/translator";
 import {Button, Disclosure, DisclosureSummary, Progress, Tag} from "@prism/ui";
+import {usePreferences} from "../../preferences/Preferences";
 import {useState} from "react";
 import type {RunEvent} from "../../types";
 
@@ -33,16 +33,9 @@ export function contextSeries(events: RunEvent[], unit: Unit) {
   });
 }
 
-export function ContextInspector({
-  events,
-  en,
-  jump,
-}: {
-  events: RunEvent[];
-  en: boolean;
-  jump: (index: number) => void;
-}) {
-  const t = translatorFor(en ? "en" : "zh-CN");
+export function ContextInspector({events, jump}: {events: RunEvent[]; jump: (index: number) => void}) {
+  const {t, language} = usePreferences();
+  const en = language === "en";
   const [open, setOpen] = useState(false);
   const [choice, choose] = useState<Unit>();
   const [selected, select] = useState<number>();

@@ -1,5 +1,6 @@
 import {Button, Disclosure, DisclosureSummary, Tag} from "@prism/ui";
 import {useState} from "react";
+import {usePreferences} from "../../preferences/Preferences";
 import type {RunEvent} from "../../types";
 
 type Endpoint = {event: RunEvent; index: number};
@@ -74,15 +75,8 @@ export function collectToolSpans(events: RunEvent[]) {
   return {spans, unlinked};
 }
 
-export function ToolSpanTree({
-  events,
-  en,
-  jump,
-}: {
-  events: RunEvent[];
-  en: boolean;
-  jump: (i: number) => void;
-}) {
+export function ToolSpanTree({events, jump}: {events: RunEvent[]; jump: (i: number) => void}) {
+  const {t} = usePreferences();
   const [page, setPage] = useState(0);
   const {spans, unlinked} = collectToolSpans(events);
   const last = Math.max(0, Math.ceil(spans.length / pageSize) - 1);
@@ -91,17 +85,17 @@ export function ToolSpanTree({
   return (
     <Disclosure>
       <DisclosureSummary>
-        {en ? "Model & tool call tree" : "模型与工具调用树"} · {spans.length}
+        {t("模型与工具调用树")} · {spans.length}
       </DisclosureSummary>
       {unlinked > 0 && (
         <small>
-          {en ? "Unlinked events in timeline" : "时间线中未关联的事件"} · {unlinked}
+          {t("时间线中未关联的事件")} · {unlinked}
         </small>
       )}
       {spans.length > 0 && (
         <div>
           <strong>
-            {en ? "Run" : "运行"} · {events[0].run_id.slice(0, 8)}
+            {t("运行")} · {events[0].run_id.slice(0, 8)}
           </strong>
         </div>
       )}
@@ -117,36 +111,30 @@ export function ToolSpanTree({
               overflowWrap: "anywhere",
             }}
           >
-            {model && <Tag>{en ? "Model" : "模型"}</Tag>}
+            {model && <Tag>{t("模型")}</Tag>}
             <strong>{typeof tool === "string" ? tool : "—"}</strong>{" "}
             {complete ? (
               <Tag>{typeof status === "string" ? status : "—"}</Tag>
             ) : (
-              <Tag color="orange">{en ? "Incomplete" : "记录不完整"}</Tag>
+              <Tag color="orange">{t("记录不完整")}</Tag>
             )}{" "}
             {duration === null ? "—" : `${duration} ms`}
             <div style={{display: "flex", gap: 6, flexWrap: "wrap"}}>
               {points.map(({event, index}) => (
                 <Button key={index} size="small" onClick={() => jump(index)}>
                   {event.type === "tool.started" || event.type === "model.request"
-                    ? en
-                      ? "Start"
-                      : "开始"
+                    ? t("开始")
                     : event.type === "tool.interrupted"
-                      ? en
-                        ? "Interrupted"
-                        : "中断"
-                      : en
-                        ? "Result"
-                        : "结果"}{" "}
+                      ? t("中断")
+                      : t("结果")}{" "}
                   #{event.seq}
                 </Button>
               ))}
             </div>
             {children.map((child) => (
               <div key={child.run_id} style={{marginInlineStart: 12, marginBlock: 6}}>
-                ↳ {en ? "Subagent" : "子任务"} {child.index + 1} ·{" "}
-                {en ? child.role : {initial: "首次执行", retry: "重试", review: "复核"}[child.role]}
+                ↳ {t("子任务")} {child.index + 1} ·{" "}
+                {t({initial: "首次执行", retry: "重试", review: "复核"}[child.role])}
                 <div>
                   <code>{child.run_id}</code>
                 </div>
@@ -157,11 +145,11 @@ export function ToolSpanTree({
       {last > 0 && (
         <div className="chat-tools-nav">
           <Button size="small" disabled={!current} onClick={() => setPage(current - 1)}>
-            {en ? "Previous" : "上页"}
+            {t("上页")}
           </Button>
           {current + 1} / {last + 1}
           <Button size="small" disabled={current === last} onClick={() => setPage(current + 1)}>
-            {en ? "Next" : "下页"}
+            {t("下页")}
           </Button>
         </div>
       )}

@@ -1,5 +1,6 @@
 import {Button, Disclosure, DisclosureSummary, Tag} from "@prism/ui";
 import {useState} from "react";
+import {usePreferences} from "../../preferences/Preferences";
 import type {RunEvent} from "../../types";
 import {ToolSpanTree} from "./ToolSpanTree";
 import {RunDiagnostics} from "./RunDiagnostics";
@@ -47,15 +48,15 @@ function describeEvent(event: RunEvent, index: number) {
 
 export function RunObservability({
   events,
-  en,
   truncated,
   jump,
 }: {
   events: RunEvent[];
-  en: boolean;
   truncated: boolean;
   jump: (index: number) => void;
 }) {
+  const {t, language} = usePreferences();
+  const en = language === "en";
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<"all" | "errors" | "checks">("all");
   const [grouped, setGrouped] = useState(false);
@@ -69,19 +70,18 @@ export function RunObservability({
   const current = Math.min(page, last);
   const slice = visible.slice(current * pageSize, (current + 1) * pageSize);
   const labels = {
-    all: [en ? "All" : "全部", rows.length],
-    errors: [en ? "Issues" : "异常", errors.length],
-    checks: [en ? "Checks & fixes" : "验收与修正", checks.length],
+    all: [t("全部"), rows.length],
+    errors: [t("异常"), errors.length],
+    checks: [t("验收与修正"), checks.length],
   };
   return (
     <Disclosure open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <DisclosureSummary>{en ? "Observability" : "可观测中心"}</DisclosureSummary>
+      <DisclosureSummary>{t("可观测中心")}</DisclosureSummary>
       {open && (
         <>
-          {truncated && <small>{en ? "Loaded records only" : "仅统计已加载的记录"}</small>}
+          {truncated && <small>{t("仅统计已加载的记录")}</small>}
           <ContextInspector
             events={events}
-            en={en}
             jump={(index) => {
               jump(index);
               setOpen(false);
@@ -89,7 +89,6 @@ export function RunObservability({
           />
           <MemoryInspector
             events={events}
-            en={en}
             jump={(index) => {
               jump(index);
               setOpen(false);
@@ -97,7 +96,6 @@ export function RunObservability({
           />
           <SkillMcpInspector
             events={events}
-            en={en}
             jump={(index) => {
               jump(index);
               setOpen(false);
@@ -105,7 +103,6 @@ export function RunObservability({
           />
           <RunDiagnostics
             events={events}
-            en={en}
             jump={(index) => {
               jump(index);
               setOpen(false);
@@ -113,7 +110,6 @@ export function RunObservability({
           />
           <ToolSpanTree
             events={events}
-            en={en}
             jump={(index) => {
               jump(index);
               setOpen(false);
@@ -142,19 +138,15 @@ export function RunObservability({
                 setPage(0);
               }}
             >
-              {grouped ? (en ? "Show timeline" : "切换到时间线") : en ? "Group by iteration" : "按轮次分组"}
+              {grouped ? t("切换到时间线") : t("按轮次分组")}
             </Button>
           </div>
-          {!slice.length && <small>{en ? "No matching events" : "没有匹配的事件"}</small>}
+          {!slice.length && <small>{t("没有匹配的事件")}</small>}
           {slice.map(({event, index, round, failed, code, status, tool}, i) => (
             <div key={event.id ?? index} style={{overflowWrap: "anywhere", marginBlock: 6}}>
               {grouped && slice[i - 1]?.round !== round && (
                 <strong style={{display: "block"}}>
-                  {round === null
-                    ? en
-                      ? "Unassigned"
-                      : "未标注轮次"
-                    : (en ? "Iteration " : "轮次 ") + round}
+                  {round === null ? t("未标注轮次") : t("轮次 {0}", round)}
                 </strong>
               )}
               <Button
@@ -173,20 +165,20 @@ export function RunObservability({
               </small>{" "}
               {[event.type, tool, status, code].filter(Boolean).join(" · ")}{" "}
               {typeof event.payload.passed === "boolean" &&
-                (event.payload.passed ? (en ? "Passed" : "通过") : en ? "Failed" : "未通过")}
-              {failed && <Tag color="red">{en ? "Issue" : "异常"}</Tag>}
+                (event.payload.passed ? t("通过") : t("未通过"))}
+              {failed && <Tag color="red">{t("异常")}</Tag>}
             </div>
           ))}
           {last > 0 && (
             <div className="chat-tools-nav">
               <Button size="small" disabled={!current} onClick={() => setPage(current - 1)}>
-                {en ? "Previous page" : "上一页"}
+                {t("上一页")}
               </Button>
               <small>
                 {current + 1} / {last + 1}
               </small>
               <Button size="small" disabled={current === last} onClick={() => setPage(current + 1)}>
-                {en ? "Next page" : "下一页"}
+                {t("下一页")}
               </Button>
             </div>
           )}
