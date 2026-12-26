@@ -15,6 +15,8 @@ import {useNavigate} from "react-router-dom";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {api} from "../../api";
 import type {TaskTemplate} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
+import {tr} from "../../preferences/translator";
 import {useChat} from "../../stores/chat";
 import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
@@ -83,9 +85,9 @@ type TaskSelection = {kind: "template"; id: string} | {kind: "agent"; id: string
 function budgetItems(template: TaskTemplate): string[] {
   const {searches, images, video_seconds: seconds} = template.budget;
   return [
-    searches > 0 ? `搜索 ${searches} 次` : "",
-    images > 0 ? `图片 ${images} 张` : "",
-    seconds > 0 ? `视频 ${seconds} 秒` : "",
+    searches > 0 ? tr("搜索 {0} 次", searches) : "",
+    images > 0 ? tr("图片 {0} 张", images) : "",
+    seconds > 0 ? tr("视频 {0} 秒", seconds) : "",
   ].filter((item) => item !== "");
 }
 
@@ -153,6 +155,7 @@ function TaskContent({
   original: string;
   onChange: (value: string) => void;
 }) {
+  const {t} = usePreferences();
   const [editing, setEditing] = useState(false);
   const lines = prompt.trim().split(/\r?\n/);
   const numbered =
@@ -161,15 +164,15 @@ function TaskContent({
   return (
     <div className="task-prompt">
       <div className="task-prompt-header">
-        <h4>任务内容</h4>
+        <h4>{t("任务内容")}</h4>
         {prompt !== original && (
           <Button
             type="link"
             size="small"
-            aria-label={`恢复模板：${title}`}
+            aria-label={t("恢复模板：{0}", title)}
             onClick={() => onChange(original)}
           >
-            恢复模板
+            {t("恢复模板")}
           </Button>
         )}
         <Button
@@ -177,21 +180,23 @@ function TaskContent({
           size="small"
           disabled={editing && empty}
           icon={editing ? undefined : <Pencil size={13} aria-hidden="true" />}
-          aria-label={(editing ? "完成编辑：" : "编辑任务内容：") + title}
+          aria-label={
+            editing ? t("完成编辑：{0}", title) : t("编辑任务内容：{0}", title)
+          }
           onClick={() => setEditing(!editing)}
         >
-          {editing ? "完成" : "编辑"}
+          {editing ? t("完成") : t("编辑")}
         </Button>
       </div>
       {editing ? (
         <>
           <Textarea
             rows={9}
-            aria-label={`${title}的任务内容`}
+            aria-label={t("{0}的任务内容", title)}
             value={prompt}
             onChange={(event) => onChange(event.target.value)}
           />
-          {empty && <p role="alert">请填写任务内容或恢复模板。</p>}
+          {empty && <p role="alert">{t("请填写任务内容或恢复模板。")}</p>}
         </>
       ) : numbered ? (
         <ol>
@@ -207,6 +212,7 @@ function TaskContent({
 }
 
 export function TasksPage() {
+  const {t} = usePreferences();
   const navigate = useNavigate();
   const storedAgents = useWorkspace((state) => state.agents);
   const agents = dedupeAgents(storedAgents);
@@ -271,12 +277,12 @@ export function TasksPage() {
   return (
     <div className="workspace-page tasks-page">
       <header>
-        <h2>任务</h2>
-        <p>选择任务，按需修改内容，再到对话中确认发送。</p>
+        <h2>{t("任务")}</h2>
+        <p>{t("选择任务，按需修改内容，再到对话中确认发送。")}</p>
       </header>
       <section className="task-section" aria-labelledby="agent-tasks-title">
         <div className="task-section-head">
-          <h2 id="agent-tasks-title">推荐任务</h2>
+          <h2 id="agent-tasks-title">{t("推荐任务")}</h2>
         </div>
         {agents.length ? (
           <div className="task-grid">
@@ -292,27 +298,27 @@ export function TasksPage() {
                   title={task.title}
                   description={checkDrafts[agent.id] ?? task.prompt}
                   meta={[label]}
-                  ariaLabel={`打开任务：${task.title}（${label}）`}
+                  ariaLabel={t("打开任务：{0}（{1}）", task.title, label)}
                   onOpen={() => setSelection({kind: "agent", id: agent.id})}
                 />
               );
             })}
           </div>
         ) : (
-          <p>暂无可用智能体。</p>
+          <p>{t("暂无可用智能体。")}</p>
         )}
       </section>
       <section className="task-section" aria-labelledby="task-templates-title">
         <div className="task-section-head">
-          <h2 id="task-templates-title">通用任务模板</h2>
-          <p>编辑任务内容，选择执行智能体。点击「开始任务」后，在对话框确认并发送。</p>
+          <h2 id="task-templates-title">{t("通用任务模板")}</h2>
+          <p>{t("编辑任务内容，选择执行智能体。点击「开始任务」后，在对话框确认并发送。")}</p>
         </div>
         {loading ? (
           <Spin />
         ) : failed ? (
-          <Alert type="error" showIcon message="任务模板加载失败，请稍后重试。" />
+          <Alert type="error" showIcon message={t("任务模板加载失败，请稍后重试。")} />
         ) : !templates.length ? (
-          <p>暂无可用的任务模板。</p>
+          <p>{t("暂无可用的任务模板。")}</p>
         ) : (
           <div className="task-grid">
             {templates.map((template) => {
@@ -325,7 +331,7 @@ export function TasksPage() {
                   title={template.title}
                   description={template.description}
                   meta={budgetItems(template)}
-                  ariaLabel={`打开任务：${template.title}`}
+                  ariaLabel={t("打开任务：{0}", template.title)}
                   onOpen={() => setSelection({kind: "template", id: template.id})}
                 />
               );
@@ -335,13 +341,13 @@ export function TasksPage() {
       </section>
       <Drawer
         open={selection !== null}
-        title={selectedTask?.title ?? selectedTemplate?.title ?? "任务详情"}
+        title={selectedTask?.title ?? selectedTemplate?.title ?? t("任务详情")}
         width="min(560px, 100vw)"
         onClose={() => setSelection(null)}
       >
         {selectedAgent && selectedTask ? (
           <div className="task-drawer">
-            <p>执行智能体：{agentLabel(selectedAgent)}</p>
+            <p>{t("执行智能体：{0}", agentLabel(selectedAgent))}</p>
             <TaskContent
               title={selectedTask.title}
               prompt={selectedCheckPrompt}
@@ -349,23 +355,25 @@ export function TasksPage() {
               onChange={(value) => setCheckDrafts((current) => ({...current, [selectedAgent.id]: value}))}
             />
             <div className="task-meta">
-              <span>模型</span>
+              <span>{t("模型")}</span>
               <span>{selectedAgent.model}</span>
               <span>
                 {selectedAgent.skill_names?.length
-                  ? `技能 ${selectedAgent.skill_names.length} 项`
-                  : "未绑定技能"}
+                  ? t("技能 {0} 项", selectedAgent.skill_names.length)
+                  : t("未绑定技能")}
               </span>
-              {!!selectedAgent.tool_names?.length && <span>工具 {selectedAgent.tool_names.length} 项</span>}
+              {!!selectedAgent.tool_names?.length && (
+                <span>{t("工具 {0} 项", selectedAgent.tool_names.length)}</span>
+              )}
             </div>
             <Button
               type="primary"
               className="task-start"
-              aria-label={`开始：${selectedTask.title}`}
+              aria-label={t("开始：{0}", selectedTask.title)}
               disabled={!selectedCheckPrompt.trim()}
               onClick={() => start(selectedAgent, selectedCheckPrompt, `agent-task:${selectedAgent.id}`)}
             >
-              开始任务
+              {t("开始任务")}
               <ArrowRight size={16} aria-hidden="true" />
             </Button>
           </div>
@@ -379,20 +387,20 @@ export function TasksPage() {
               onChange={(value) => setDrafts((current) => ({...current, [selectedTemplate.id]: value}))}
             />
             <div className="task-budget">
-              <span>建议预算</span>
+              <span>{t("建议预算")}</span>
               {selectedTemplateBudget.length ? (
                 selectedTemplateBudget.map((item) => <span key={item}>{item}</span>)
               ) : (
-                <span>无需搜索或生成图像、视频</span>
+                <span>{t("无需搜索或生成图像、视频")}</span>
               )}
             </div>
             <div className="task-assignee">
-              <span>执行智能体</span>
+              <span>{t("执行智能体")}</span>
               <Select
-                label={`${selectedTemplate.title}的执行智能体`}
+                label={t("{0}的执行智能体", selectedTemplate.title)}
                 options={options}
                 value={selectedTemplateAgent?.id ?? ""}
-                placeholder={agents.length ? "请选择智能体" : "暂无可用智能体"}
+                placeholder={agents.length ? t("请选择智能体") : t("暂无可用智能体")}
                 disabled={!agents.length}
                 onChange={(id: string) => setChoices((current) => ({...current, [selectedTemplate.id]: id}))}
               />
@@ -400,14 +408,14 @@ export function TasksPage() {
             <Button
               type="primary"
               className="task-start"
-              aria-label={`开始：${selectedTemplate.title}`}
+              aria-label={t("开始：{0}", selectedTemplate.title)}
               disabled={!selectedTemplateAgent || !selectedTemplatePrompt.trim()}
               onClick={() =>
                 selectedTemplateAgent &&
                 start(selectedTemplateAgent, selectedTemplatePrompt, selectedTemplate.id)
               }
             >
-              开始任务
+              {t("开始任务")}
               <ArrowRight size={16} aria-hidden="true" />
             </Button>
           </div>

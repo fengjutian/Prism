@@ -1,12 +1,18 @@
 import {useCallback, useEffect, useRef} from "react";
 
 /**
- * 立即执行一次任务，之后每隔 intervalMs 执行；文档隐藏时不请求，重新可见时立即补一次。
+ * 默认立即执行一次任务，之后每隔 intervalMs 执行；文档隐藏时不请求，重新可见时立即补一次。
+ * 需要由调用方控制首次执行时机时，可传入 immediate=false。
  * 同一时间只允许一个任务在跑，返回的 refresh 可以手动触发一次。
  *
  * The task is responsible for handling its own errors.
  */
-export function usePolling(task: () => Promise<void>, intervalMs: number, enabled = true) {
+export function usePolling(
+  task: () => Promise<void>,
+  intervalMs: number,
+  enabled = true,
+  immediate = true,
+) {
   const taskRef = useRef(task);
   taskRef.current = task;
   const runningRef = useRef(false);
@@ -21,7 +27,7 @@ export function usePolling(task: () => Promise<void>, intervalMs: number, enable
   }, []);
   useEffect(() => {
     if (!enabled) return;
-    void run();
+    if (immediate) void run();
     const timer = window.setInterval(() => {
       if (!document.hidden) void run();
     }, intervalMs);
@@ -33,6 +39,6 @@ export function usePolling(task: () => Promise<void>, intervalMs: number, enable
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [enabled, intervalMs, run]);
+  }, [enabled, intervalMs, run, immediate]);
   return run;
 }

@@ -5,6 +5,7 @@ import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {getApiBase} from "../../client/config";
 import {authedInit, request, tokenStore} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
+import {usePolling} from "../../shared/usePolling";
 
 export function LiveBrowserPreview({profile}: {profile: string}) {
   const {t} = usePreferences();
@@ -14,39 +15,37 @@ export function LiveBrowserPreview({profile}: {profile: string}) {
   const surface = useRef<HTMLButtonElement>(null);
   const queue = useRef(Promise.resolve());
   const generation = useRef(0);
+  const controller = useRef(new AbortController());
   const [draft, setDraft] = useState("");
   const [feedback, setFeedback] = useState("");
   const [clickError, setClickError] = useState("");
   const sessionPath = `/browser/sessions/${encodeURIComponent(profile)}`;
 
   useEffect(() => {
-    const controller = new AbortController();
-    let timer: number | undefined;
-    async function refresh() {
+    return () => controller.current.abort();
+  }, []);
+  usePolling(
+    async () => {
+      const signal = controller.current.signal;
       try {
         const response = await fetch(
           `${getApiBase()}${sessionPath}/frame`,
-          authedInit({signal: controller.signal}, tokenStore.get()),
+          authedInit({signal}, tokenStore.get()),
         );
         if (!response.ok) throw new Error(String(response.status));
         if (response.status !== 204) {
           const image = await response.blob();
-          if (!controller.signal.aborted) {
+          if (!signal.aborted) {
             setFrame({url: URL.createObjectURL(image), revision: response.headers.get("X-Browser-Frame")});
           }
         }
-        if (!controller.signal.aborted)
-          timer = window.setTimeout(() => void refresh(), interactive ? 350 : 1000);
+        if (!signal.aborted) setFailed(false);
       } catch {
-        if (!controller.signal.aborted) setFailed(true);
+        if (!signal.aborted) setFailed(true);
       }
-    }
-    void refresh();
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [sessionPath, interactive]);
+    },
+    interactive ? 350 : 1000,
+  );
 
   useEffect(() => {
     if (frame) return () => URL.revokeObjectURL(frame.url);

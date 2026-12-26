@@ -13,6 +13,7 @@ import {
 import {useEffect, useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
+import {usePolling} from "../../shared/usePolling";
 import {useWorkspace} from "../../stores/workspace";
 import type {Suite, Version} from "./evalLibrary";
 import {EvaluationTrends} from "./EvaluationTrends";
@@ -45,37 +46,22 @@ export function SharedEvaluations({version, onDraft}: {version?: Version; onDraf
   const [cron, setCron] = useState("");
   const [consent, confirm] = useState(false);
   const [publish, setPublish] = useState<Version>();
-  const [_revision, refresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, warn] = useState(false);
   const [offline, failed] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh restarts polling and invalidates pending responses
-  useEffect(() => {
-    let live = true;
-    let timer: ReturnType<typeof setTimeout>;
-    async function poll() {
-      try {
-        const [items, history] = await Promise.all([
-          request<Shared[]>(`${root}/suites`),
-          request<Job[]>(`${root}/jobs`),
-        ]);
-        if (live) {
-          list(items);
-          load(history);
-          failed(false);
-        }
-      } catch {
-        if (live) failed(true);
-      } finally {
-        if (live) timer = setTimeout(poll, 10000);
-      }
+  const refresh = usePolling(async () => {
+    try {
+      const [items, history] = await Promise.all([
+        request<Shared[]>(`${root}/suites`),
+        request<Job[]>(`${root}/jobs`),
+      ]);
+      list(items);
+      load(history);
+      failed(false);
+    } catch {
+      failed(true);
     }
-    void poll();
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [_revision]);
+  }, 10000);
   useEffect(() => {
     let live = true;
     if (selected)
@@ -104,7 +90,7 @@ export function SharedEvaluations({version, onDraft}: {version?: Version; onDraf
     try {
       const created = await request<{id: string}>(root + path, {method: "POST", body: JSON.stringify(body)});
       if (path === "/suites") change(created.id);
-      refresh((n) => n + 1);
+      void refresh();
     } catch {
       warn(true);
     } finally {
@@ -126,7 +112,7 @@ export function SharedEvaluations({version, onDraft}: {version?: Version; onDraf
       size="small"
       title={t("租户评测与后台队列")}
       extra={
-        <Button size="small" onClick={() => refresh((n) => n + 1)}>
+        <Button size="small" onClick={() => void refresh()}>
           {t("刷新")}
         </Button>
       }

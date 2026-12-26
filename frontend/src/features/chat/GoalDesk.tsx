@@ -1,7 +1,8 @@
 import {Button, Disclosure, DisclosureSummary, Input, Popconfirm} from "@prism/ui";
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
+import {usePolling} from "../../shared/usePolling";
 import {useChat} from "../../stores/chat";
 import type {Conversation, WorkflowExecutionDetail} from "../../types";
 import {
@@ -84,6 +85,8 @@ export function GoalDesk({
   const job = jobs[selected];
   const [detail, setDetail] = useState<WorkflowExecutionDetail | null>(null);
   const [pollError, warn] = useState("");
+  const [pollStopped, setPollStopped] = useState(false);
+  const pollId = useRef(0);
   const [skill, edit] = useState<string | null>(null);
   let list: ReturnType<typeof projects> = [];
   let unavailable = !owner;
@@ -96,31 +99,33 @@ export function GoalDesk({
   const [name, rename] = useState(current?.name ?? "");
   const [rules, configure] = useState(current?.rules ?? "");
   const [pending, setPending] = useState("");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh after manual replay or a failed poll.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset workflow detail after a manual replay or job switch.
   useEffect(() => {
+    pollId.current += 1;
     setDetail(null);
     warn("");
     edit(null);
-    if (!job) return;
-    let valid = true;
-    let timer: ReturnType<typeof setTimeout>;
-    async function poll() {
+    setPollStopped(false);
+  }, [job, revision]);
+  const pollingActive = Boolean(job) && (!detail || ["pending", "running", "queued"].includes(detail.status));
+  usePolling(
+    async () => {
+      if (!job) return;
+      const current = ++pollId.current;
       try {
         const row = await api.workflowExecution(job.id);
-        if (!valid) return;
+        if (current !== pollId.current) return;
         setDetail(row);
         warn("");
-        if (["pending", "running", "queued"].includes(row.status)) timer = setTimeout(poll, 3500);
       } catch (e) {
-        if (valid) warn(String(e));
+        if (current !== pollId.current) return;
+        warn(String(e));
+        setPollStopped(true);
       }
-    }
-    void poll();
-    return () => {
-      valid = false;
-      clearTimeout(timer);
-    };
-  }, [job, revision]);
+    },
+    3500,
+    pollingActive && !pollStopped,
+  );
   async function perform(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);

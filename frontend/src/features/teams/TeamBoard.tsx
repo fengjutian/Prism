@@ -1,7 +1,8 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {Alert, Button, Card, Inline, Input, Modal, Select, Tag} from "@prism/ui";
 import {request} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
+import {usePolling} from "../../shared/usePolling";
 import type {Team} from "../../types";
 import {watchTeam} from "./teamStream";
 
@@ -173,6 +174,8 @@ export function TeamBoard({
     };
   }, [settingsPath, onError]);
   const path = `${base}/${encodeURIComponent(id)}`;
+  const controller = useRef(new AbortController());
+  const boardError = useRef(false);
   useEffect(() => {
     let live = true;
     request<Session[]>(`${base}?refresh=${revision}`)
@@ -187,20 +190,27 @@ export function TeamBoard({
     };
   }, [base, revision, onError]);
   useEffect(() => {
-    if (!id) return;
-    let live = true;
-    let timer: number | undefined;
-    const controller = new AbortController();
-    async function poll() {
+    const current = new AbortController();
+    controller.current = current;
+    return () => current.abort();
+  }, [path]);
+  const boardActive =
+    Boolean(id) &&
+    (busy || !board || ["running", "queued", "interrupted", "waiting_approval"].includes(board.status));
+  const refreshBoard = usePolling(
+    async () => {
+      if (!id) return;
+      const signal = controller.current.signal;
       try {
         const snapshot = await request<Board>(`${path}?refresh=${revision}`);
-        if (!live) return;
+        if (signal.aborted) return;
         setBoard(snapshot);
+        boardError.current = false;
         let status = snapshot.status;
         if (["running", "queued", "interrupted"].includes(status)) {
           try {
-            await watchTeam<Board>(path, controller.signal, (current) => {
-              if (live) {
+            await watchTeam<Board>(path, signal, (current) => {
+              if (!signal.aborted) {
                 status = current.status;
                 setBoard(current);
               }
@@ -209,20 +219,21 @@ export function TeamBoard({
             // Reconnect from a fresh authorized snapshot if the stream breaks.
           }
         }
-        if (live && (busy || ["running", "queued", "interrupted", "waiting_approval"].includes(status))) {
-          timer = window.setTimeout(poll, 2000);
-        }
       } catch (error) {
-        if (live) onError(error);
+        if (!signal.aborted && !boardError.current) {
+          boardError.current = true;
+          onError(error);
+        }
       }
-    }
-    void poll();
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [id, path, busy, revision, onError]);
+    },
+    2000,
+    boardActive,
+    false,
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload immediately when the team, run state or manual refresh changes.
+  useEffect(() => {
+    void refreshBoard();
+  }, [id, path, busy, revision, onError, refreshBoard]);
   async function runTeam(text: string) {
     if (!text.trim() || busy) return;
     setBusy(true);

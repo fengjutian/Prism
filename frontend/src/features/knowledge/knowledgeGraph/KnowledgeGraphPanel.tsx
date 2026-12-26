@@ -2,6 +2,7 @@ import {Alert, Button, Card, Empty, Form, Input, Progress, Statistic, Tabs, Tag}
 import {useCallback, useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
+import {usePolling} from "../../../shared/usePolling";
 import type {
   KnowledgeGraphAlias,
   KnowledgeGraphAliasPreview,
@@ -80,11 +81,7 @@ export function KnowledgeGraphPanel({baseId, onError}: {baseId: string; onError:
   const communityJob = status?.community_job ?? null;
   const communityWorking = communityJob?.status === "pending" || communityJob?.status === "running";
 
-  useEffect(() => {
-    if (!working && !communityWorking) return;
-    const timer = window.setTimeout(() => void loadStatus(), 2000);
-    return () => window.clearTimeout(timer);
-  }, [working, communityWorking, loadStatus]);
+  usePolling(loadStatus, 2000, working || communityWorking);
 
   useEffect(() => {
     if (!communityWorking && communityJob?.status === "succeeded") {

@@ -186,53 +186,57 @@ export function Timeline({run}: {run: Run}) {
   const [loading, setLoading] = useState(true);
   const [truncated, setTruncated] = useState(false);
   const [revision, refresh] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Manual refresh resets the event snapshot.
+  const snapshot = useRef<RunEvent[]>([]);
+  const generation = useRef(0);
+  const pendingLoad = useRef(false);
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
+  const loadTimeline = useCallback(async () => {
+    pendingLoad.current = false;
+    const current = generation.current;
+    try {
+      const list = [...snapshot.current];
+      let total = 0;
+      while (list.length < 2000) {
+        const page = await api.runEvents(run.id, {offset: list.length, limit: 200});
+        if (current !== generation.current) return;
+        total = page.total;
+        list.push(...page.items);
+        if (!page.items.length || list.length >= total) break;
+      }
+      const page = await api.toolInvocations({run_id: run.id, limit: 200});
+      if (current !== generation.current) return;
+      if (!snapshot.current.length) seek(Math.max(0, list.length - 1));
+      snapshot.current = list;
+      setEvents(list);
+      setError("");
+      setCalls([...page.items].sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at)));
+      setTruncated(
+        list.length < total ||
+          (list.length >= 2000 && run.status === "running") ||
+          page.total > page.items.length,
+      );
+    } catch (e) {
+      if (current === generation.current) setError(String(e));
+    } finally {
+      if (current === generation.current) setLoading(false);
+      if (pendingLoad.current) {
+        pendingLoad.current = false;
+        window.setTimeout(() => void refreshRef.current(), 0);
+      }
+    }
+  }, [run.id, run.status]);
+  const refreshTimeline = usePolling(loadTimeline, 5000, run.status === "running", false);
+  refreshRef.current = refreshTimeline;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset the snapshot on status changes or manual refresh.
   useEffect(() => {
-    let valid = true;
-    let timer: ReturnType<typeof setTimeout>;
-    let snapshot: RunEvent[] = [];
-    let total = 0;
+    generation.current += 1;
+    snapshot.current = [];
+    pendingLoad.current = true;
     setLoading(true);
     setError("");
     play(false);
-    async function update() {
-      try {
-        const list = [...snapshot];
-        while (list.length < 2000) {
-          const page = await api.runEvents(run.id, {offset: list.length, limit: 200});
-          if (!valid) return;
-          total = page.total;
-          list.push(...page.items);
-          if (!page.items.length || list.length >= total) break;
-        }
-        const page = await api.toolInvocations({run_id: run.id, limit: 200});
-        if (valid) {
-          if (!snapshot.length) seek(Math.max(0, list.length - 1));
-          snapshot = list;
-          setEvents(list);
-          setError("");
-          setCalls([...page.items].sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at)));
-          setTruncated(
-            list.length < total ||
-              (list.length >= 2000 && run.status === "running") ||
-              page.total > page.items.length,
-          );
-        }
-      } catch (e) {
-        if (valid) setError(String(e));
-      } finally {
-        if (valid) {
-          setLoading(false);
-          if (run.status === "running") timer = setTimeout(update, 5000);
-        }
-      }
-    }
-    void update();
-    return () => {
-      valid = false;
-      clearTimeout(timer);
-    };
-  }, [run.id, run.status, revision]);
+    void refreshTimeline();
+  }, [run.id, run.status, revision, refreshTimeline]);
   useEffect(() => {
     if (!playing) return;
     if (index >= events.length - 1) {
@@ -422,35 +426,26 @@ export function RunCenter({
   });
   const conversations = useChat((s) => s.conversations);
   const agent = conversation.agent_id;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Manual refresh restarts polling immediately.
-  useEffect(() => {
-    let valid = true;
-    let timer: ReturnType<typeof setTimeout>;
-    async function poll() {
-      try {
-        const result = await api.runs({
-          ...(allAgents ? {} : {agent_id: agent}),
-          offset,
-          limit: 50,
-          ...(active ? {status: "running"} : {}),
-        });
-        if (valid) {
-          setItems(result.items);
-          count(result.total);
-          setError("");
-        }
-      } catch (e) {
-        if (valid) setError(String(e));
-      } finally {
-        if (valid) timer = setTimeout(poll, 10000);
-      }
+  const loadRuns = useCallback(async () => {
+    try {
+      const result = await api.runs({
+        ...(allAgents ? {} : {agent_id: agent}),
+        offset,
+        limit: 50,
+        ...(active ? {status: "running"} : {}),
+      });
+      setItems(result.items);
+      count(result.total);
+      setError("");
+    } catch (e) {
+      setError(String(e));
     }
-    void poll();
-    return () => {
-      valid = false;
-      clearTimeout(timer);
-    };
-  }, [agent, active, revision, allAgents, offset]);
+  }, [agent, active, allAgents, offset]);
+  const refreshRuns = usePolling(loadRuns, 10000, true, false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: trigger an immediate load when filters or pagination change.
+  useEffect(() => {
+    void refreshRuns();
+  }, [agent, active, revision, allAgents, offset, refreshRuns]);
   async function toggle() {
     try {
       if (!enabled && (await Notification.requestPermission()) !== "granted") {

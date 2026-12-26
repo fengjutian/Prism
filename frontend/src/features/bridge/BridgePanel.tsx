@@ -16,6 +16,7 @@ import {
 } from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api, ApiError} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
 import {readQuestions} from "../approvals/questions";
 import type {BridgeAgent, BridgeAgentGroup, BridgeApprovalGroup, BridgeConnection} from "../../types";
 import "./bridge.css";
@@ -33,6 +34,7 @@ type BridgeAgentRow = BridgeAgent & {connected: boolean};
  *    所以前端不需要知道对端地址，也不需要处理对端的证书/CORS。
  */
 export function BridgePanel({canManage, onError}: {canManage: boolean; onError: (error: unknown) => void}) {
+  const {t} = usePreferences();
   const {message} = App.useApp();
   const [items, setItems] = useState<BridgeConnection[]>([]);
   const [groups, setGroups] = useState<BridgeAgentGroup[]>([]);
@@ -70,8 +72,8 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
         const detail = error.message.replace(/\s*\(req_[^)]*\)\s*$/, "");
         setDisabledReason(
           error.status === 404
-            ? "服务端没有实例互联接口（404）。后端可能仍在运行旧版本，重启后端后再试。"
-            : `${detail}。请确认服务端已设置 BRIDGE_ENABLED=true 并配置 SECRETS_KEY，然后重启。`,
+            ? t("服务端没有实例互联接口（404）。后端可能仍在运行旧版本，重启后端后再试。")
+            : t("{0}。请确认服务端已设置 BRIDGE_ENABLED=true 并配置 SECRETS_KEY，然后重启。", detail),
         );
       } else {
         onError(error);
@@ -79,7 +81,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     } finally {
       setLoading(false);
     }
-  }, [onError]);
+  }, [onError, t]);
 
   useEffect(() => {
     void reload();
@@ -87,7 +89,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
 
   async function create() {
     if (!baseUrl.trim() || !apiKey.trim()) {
-      message.error("对端地址与配对密钥都要填");
+      message.error(t("对端地址与配对密钥都要填"));
       return;
     }
     setSaving(true);
@@ -97,7 +99,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
         base_url: baseUrl.trim(),
         api_key: apiKey.trim(),
       });
-      message.success("连接已建立");
+      message.success(t("连接已建立"));
       setOpen(false);
       setName("");
       setBaseUrl("");
@@ -115,9 +117,9 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     try {
       const result = await api.testBridgeConnection(item.id);
       if (result.ok) {
-        message.success(`对端可用，共 ${result.agents} 个 Agent`);
+        message.success(t("对端可用，共 {0} 个 Agent", result.agents));
       } else {
-        message.warning(result.detail || "对端返回异常");
+        message.warning(result.detail || t("对端返回异常"));
       }
       await reload();
     } catch (error) {
@@ -131,7 +133,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     setBusyId(item.id);
     try {
       await api.deleteBridgeConnection(item.id);
-      message.success("已断开");
+      message.success(t("已断开"));
       await reload();
     } catch (error) {
       onError(error);
@@ -150,7 +152,11 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     try {
       await api.decideBridgeApproval(group.connection_id, approvalId, action, payload);
       message.success(
-        action === "approve" ? "已批准（对端继续执行）" : action === "reject" ? "已拒绝" : "答案已提交",
+        action === "approve"
+          ? t("已批准（对端继续执行）")
+          : action === "reject"
+            ? t("已拒绝")
+            : t("答案已提交"),
       );
       await reload();
     } catch (error) {
@@ -164,32 +170,32 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
 
   const columns: TableColumnsType<BridgeConnection> = [
     {
-      title: "名称",
+      title: t("名称"),
       dataIndex: "name",
       width: 150,
       ellipsis: true,
       render: (value, record) => value || record.peer_base_url,
     },
-    {title: "对端", dataIndex: "peer_base_url", width: 200, ellipsis: true},
+    {title: t("对端"), dataIndex: "peer_base_url", width: 200, ellipsis: true},
     {
-      title: "状态",
+      title: t("状态"),
       dataIndex: "connected",
       width: 90,
       render: (_value, record) =>
-        record.connected ? <Tag color="green">已连接</Tag> : <Tag>{record.status}</Tag>,
+        record.connected ? <Tag color="green">{t("已连接")}</Tag> : <Tag>{record.status}</Tag>,
     },
     {
-      title: "远程 Agent",
+      title: t("远程 Agent"),
       key: "agents",
       width: 100,
       align: "center",
       render: (_value, record) => {
         const group = groups.find((item) => item.connection_id === record.connection_id);
-        return group ? `${group.agents.length} 个` : "—";
+        return group ? t("{0} 个", group.agents.length) : "—";
       },
     },
     {
-      title: "待审批",
+      title: t("待审批"),
       key: "approvals",
       width: 90,
       align: "center",
@@ -199,16 +205,16 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
       },
     },
     {
-      title: "操作",
+      title: t("操作"),
       key: "actions",
       width: 130,
       render: (_value, record) => (
         <Inline>
           <Button size="small" loading={busyId === record.id} onClick={() => void test(record)}>
-            测试
+            {t("测试")}
           </Button>
           <Button size="small" danger disabled={!canManage} onClick={() => void disconnect(record)}>
-            断开
+            {t("断开")}
           </Button>
         </Inline>
       ),
@@ -233,19 +239,19 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     : remoteAgents;
 
   const remoteColumns: TableColumnsType<BridgeAgentRow> = [
-    {title: "连接", dataIndex: "connection_name", width: 180, ellipsis: true},
+    {title: t("连接"), dataIndex: "connection_name", width: 180, ellipsis: true},
     {
-      title: "Agent",
+      title: t("Agent"),
       dataIndex: "name",
       ellipsis: true,
       render: (value, record) => value || record.remote_id,
     },
-    {title: "模型", dataIndex: "model", width: 220, ellipsis: true},
+    {title: t("模型"), dataIndex: "model", width: 220, ellipsis: true},
     {
-      title: "状态",
+      title: t("状态"),
       dataIndex: "connected",
       width: 100,
-      render: (value: boolean) => (value ? <Tag color="green">在线</Tag> : <Tag>未连接</Tag>),
+      render: (value: boolean) => (value ? <Tag color="green">{t("在线")}</Tag> : <Tag>{t("未连接")}</Tag>),
     },
   ];
 
@@ -253,7 +259,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
     <div className="workspace-page bridge-page">
       <div className="bridge-sections">
         {disabledReason ? (
-          <Alert type="info" showIcon message="实例互联暂不可用" description={disabledReason} />
+          <Alert type="info" showIcon message={t("实例互联暂不可用")} description={disabledReason} />
         ) : null}
 
         <Tabs
@@ -262,16 +268,16 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
           items={[
             {
               key: "connections",
-              label: "连接",
+              label: t("连接"),
               children: (
-                <section className="bridge-tab-panel" aria-label="连接">
+                <section className="bridge-tab-panel" aria-label={t("连接")}>
                   <div className="bridge-tab-toolbar">
                     <Button
                       type="primary"
                       disabled={!canManage || Boolean(disabledReason)}
                       onClick={() => setOpen(true)}
                     >
-                      新建连接
+                      {t("新建连接")}
                     </Button>
                   </div>
                   <Table
@@ -284,7 +290,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
                     scroll={{x: 760}}
                     locale={{
                       emptyText: (
-                        <Empty description="还没有连接。新建一条，填入对端地址与对端管理员签发的 API Key。" />
+                        <Empty description={t("还没有连接。新建一条，填入对端地址与对端管理员签发的 API Key。")} />
                       ),
                     }}
                   />
@@ -293,16 +299,16 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
             },
             {
               key: "agents",
-              label: `远程 Agent (${remoteAgents.length})`,
+              label: t("远程 Agent ({0})", remoteAgents.length),
               children: (
-                <section className="bridge-tab-panel" aria-label="远程 Agent">
+                <section className="bridge-tab-panel" aria-label={t("远程 Agent")}>
                   <div className="bridge-tab-toolbar bridge-agent-tools">
                     <Text type="secondary" className="bridge-agent-count">
-                      共 {remoteAgents.length} 个 / {groups.filter((group) => group.connected).length} 条连接
+                      {t("共 {0} 个 / {1} 条连接", remoteAgents.length, groups.filter((group) => group.connected).length)}
                     </Text>
                     <Input
                       allowClear
-                      placeholder="搜索 Agent 或连接"
+                      placeholder={t("搜索 Agent 或连接")}
                       value={keyword}
                       onChange={(event) => setKeyword(event.target.value)}
                       className="bridge-agent-search"
@@ -318,7 +324,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
                     scroll={{x: 760}}
                     locale={{
                       emptyText: (
-                        <Empty description="连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）" />
+                        <Empty description={t("连接建立后，对端的 Agent 会出现在这里（发起侧只读，不可编辑/删除）")} />
                       ),
                     }}
                   />
@@ -329,7 +335,7 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
               ? [
                   {
                     key: "approvals",
-                    label: `远程待审批 (${pendingApprovals.length})`,
+                    label: t("远程待审批 ({0})", pendingApprovals.length),
                     children: (
                       <RemoteApprovalList
                         pendingApprovals={pendingApprovals}
@@ -346,21 +352,24 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
 
         <Modal
           open={open}
-          title="新建连接"
-          okText="建立"
+          title={t("新建连接")}
+          okText={t("建立")}
           confirmLoading={saving}
           onCancel={() => setOpen(false)}
           onOk={() => void create()}
         >
           <Inline direction="vertical" style={{width: "100%"}} size="middle">
-            <FormItem label="名称">
+            <FormItem label={t("名称")}>
               <Input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="例如：总部实例"
+                placeholder={t("例如：总部实例")}
               />
             </FormItem>
-            <FormItem label="对端地址" extra="必须是 https://；内网测试可显式设置 BRIDGE_ALLOW_INSECURE=true">
+            <FormItem
+              label={t("对端地址")}
+              extra={t("必须是 https://；内网测试可显式设置 BRIDGE_ALLOW_INSECURE=true")}
+            >
               <Input
                 value={baseUrl}
                 onChange={(event) => setBaseUrl(event.target.value)}
@@ -368,8 +377,8 @@ export function BridgePanel({canManage, onError}: {canManage: boolean; onError: 
               />
             </FormItem>
             <FormItem
-              label="配对密钥"
-              extra="对端管理员签发的一把 API Key（需要 admin 角色）。只在建连时提交一次。"
+              label={t("配对密钥")}
+              extra={t("对端管理员签发的一把 API Key（需要 admin 角色）。只在建连时提交一次。")}
             >
               <Input
                 value={apiKey}
@@ -406,10 +415,11 @@ function RemoteApprovalList({
     payload?: {answers?: {question: string; answer: string}[]},
   ) => Promise<void>;
 }) {
+  const {t} = usePreferences();
   return (
-    <section className="bridge-tab-panel bridge-approval-panel" aria-label="远程待审批">
+    <section className="bridge-tab-panel bridge-approval-panel" aria-label={t("远程待审批")}>
       {pendingApprovals.length === 0 ? (
-        <Empty description="对端没有等你批的审批" />
+        <Empty description={t("对端没有等你批的审批")} />
       ) : (
         <Inline direction="vertical" style={{width: "100%"}} size="small">
           {pendingApprovals.map(({group, approval}) => (
@@ -446,8 +456,9 @@ function RemoteApprovalItem({
     payload?: {answers?: {question: string; answer: string}[]},
   ) => Promise<void>;
 }) {
+  const {t} = usePreferences();
   const id = String(approval.id ?? "");
-  const tool = String(approval.tool_name ?? approval.tool ?? "工具调用");
+  const tool = String(approval.tool_name ?? approval.tool ?? t("工具调用"));
   const questions = useMemo(
     () =>
       tool === ASK_USER_TOOL ? readQuestions((approval.arguments ?? {}) as Record<string, unknown>) : null,
@@ -501,7 +512,7 @@ function RemoteApprovalItem({
               </Inline>
               <Input
                 value={values[index] ?? ""}
-                placeholder={question.options.length > 0 ? "也可以补充说明" : "输入回答"}
+                placeholder={question.options.length > 0 ? t("也可以补充说明") : t("输入回答")}
                 onChange={(event) => setValues((current) => ({...current, [index]: event.target.value}))}
               />
             </div>
@@ -519,7 +530,7 @@ function RemoteApprovalItem({
               )
             }
           >
-            提交回答
+            {t("提交回答")}
           </Button>
         </Inline>
       ) : (
@@ -532,7 +543,7 @@ function RemoteApprovalItem({
             disabled={!canManage}
             onClick={() => void onDecide(group, id, "approve")}
           >
-            批准
+            {t("批准")}
           </Button>
           <Button
             size="small"
@@ -541,7 +552,7 @@ function RemoteApprovalItem({
             disabled={!canManage}
             onClick={() => void onDecide(group, id, "reject")}
           >
-            拒绝
+            {t("拒绝")}
           </Button>
         </Inline>
       )}

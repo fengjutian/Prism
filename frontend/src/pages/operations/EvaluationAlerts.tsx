@@ -1,7 +1,8 @@
 import {Button, Checkbox, Disclosure, DisclosureSummary, Input, Modal, Tag} from "@prism/ui";
-import {useEffect, useState} from "react";
+import {useState} from "react";
 import {request} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
+import {usePolling} from "../../shared/usePolling";
 
 type Rule = {enabled: boolean; threshold: number; webhook: boolean};
 type History = Rule & {
@@ -27,33 +28,21 @@ export function EvaluationAlerts({suite, agent}: {suite: string; agent: string})
   const [busy, saving] = useState(false);
   const [offline, fail] = useState(false);
   const [error, warn] = useState(false);
-  useEffect(() => {
-    if (busy) return;
-    let active = true;
-    let timer: ReturnType<typeof setTimeout>;
-    async function poll() {
+  usePolling(
+    async () => {
       try {
         const result = await request<History>(path);
-        if (active) {
-          setData(result);
-          fail(false);
-        }
+        setData(result);
+        fail(false);
       } catch {
-        if (active) {
-          fail(true);
-          setData(undefined);
-          edit(undefined);
-        }
-      } finally {
-        if (active) timer = setTimeout(poll, 15000);
+        fail(true);
+        setData(undefined);
+        edit(undefined);
       }
-    }
-    void poll();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [path, busy]);
+    },
+    15000,
+    !busy,
+  );
   async function save(rule: Rule, silence = "keep") {
     if (busy) return;
     saving(true);

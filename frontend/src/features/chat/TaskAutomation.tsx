@@ -1,6 +1,7 @@
 import {Button, Drawer, Input, Popconfirm} from "@prism/ui";
-import {useEffect, useState} from "react";
+import {useState} from "react";
 import {api, request} from "../../api";
+import {usePolling} from "../../shared/usePolling";
 import {useChat} from "../../stores/chat";
 import {usePreferences} from "../../preferences/Preferences";
 import {tr} from "../../preferences/translator";
@@ -111,28 +112,22 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
   const [draft, type] = useState("");
   const [working, wait] = useState(false);
   const [error, report] = useState("");
-  const [revision, refresh] = useState(0);
+  const [watching, setWatching] = useState(true);
   const path = "/conversations/" + encodeURIComponent(id) + "/outbox";
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Manual refresh restarts polling.
-  useEffect(() => {
-    let valid = true;
-    let timer: ReturnType<typeof setTimeout>;
-    async function load() {
+  const refreshQueue = usePolling(
+    async () => {
       try {
         const result = await request<Queue>(path);
-        if (!valid) return;
         set((old) => (!old || result.revision >= old.revision ? result : old));
-        if (result.running || result.due) timer = setTimeout(() => void load(), 2500);
+        setWatching(Boolean(result.running || result.due));
       } catch (e) {
-        if (valid) report(String(e));
+        report(String(e));
+        setWatching(false);
       }
-    }
-    void load();
-    return () => {
-      valid = false;
-      clearTimeout(timer);
-    };
-  }, [path, revision]);
+    },
+    2500,
+    watching,
+  );
   async function change(action: string, item?: string, delay?: number) {
     if (!state || working) return;
     wait(true);
@@ -149,12 +144,12 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
         }),
       });
       set(updated);
+      setWatching(Boolean(updated.running || updated.due));
       if (action === "add") type("");
     } catch (e) {
       report(String(e));
     } finally {
       wait(false);
-      refresh((n) => n + 1);
     }
   }
   return (
@@ -212,7 +207,7 @@ export function ServerQueue({id, busy}: {id: string; busy: boolean}) {
             {state.paused ? t("本条结束后暂停") : t("暂停后续")}
           </Button>
         )}
-        <Button size="small" onClick={() => refresh((n) => n + 1)}>
+        <Button size="small" onClick={() => void refreshQueue()}>
           {t("刷新队列")}
         </Button>
         <Button

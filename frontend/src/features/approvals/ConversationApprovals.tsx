@@ -4,6 +4,7 @@ import {create} from "zustand";
 import {ApiError, api} from "../../api";
 import {notifyPendingApproval} from "../../desktop/approvalNotifications";
 import {usePreferences} from "../../preferences/Preferences";
+import {usePolling} from "../../shared/usePolling";
 import {ApprovalArguments} from "./ApprovalArguments";
 import {Button, Inline} from "@prism/ui";
 import {time} from "../../shared/format";
@@ -39,27 +40,23 @@ export function ConversationApprovals({
   const [latestEvent, setLatestEvent] = useState<RunEvent | null>(null);
   const resumeRunId = resuming?.run_id;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset progress when the resumed run changes.
   useEffect(() => {
     setLatestEvent(null);
-    if (!resumeRunId) return;
-    let active = true;
-    let timer: number | undefined;
-    const poll = async () => {
+  }, [resumeRunId]);
+  usePolling(
+    async () => {
+      if (!resumeRunId) return;
       try {
         const page = await api.runLogs({runId: resumeRunId, eventType: "", limit: 1, offset: 0});
-        if (active) setLatestEvent(page.items[0] ?? null);
+        setLatestEvent(page.items[0] ?? null);
       } catch {
         // The answer request remains the source of truth if progress lookup fails.
-      } finally {
-        if (active) timer = window.setTimeout(() => void poll(), 2500);
       }
-    };
-    void poll();
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [resumeRunId]);
+    },
+    2500,
+    Boolean(resumeRunId),
+  );
 
   const progress = latestEvent?.run_id === resumeRunId ? latestEvent : null;
   const progressTool = progress?.payload.tool;
