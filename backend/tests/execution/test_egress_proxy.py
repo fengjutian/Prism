@@ -268,6 +268,26 @@ async def _proxy_request_unix(path: str, raw: bytes, timeout: float = 5.0) -> by
             await writer.wait_closed()
 
 
+async def _socks_connect_ipv4(
+    reader: asyncio.StreamReader,
+    writer: asyncio.StreamWriter,
+    host: str,
+    port: int,
+) -> bytes:
+    """完成 SOCKS5 无认证握手并发送 IPv4 CONNECT，返回 10 字节应答。"""
+    writer.write(b"\x05\x01\x00")
+    await writer.drain()
+    assert await reader.readexactly(2) == b"\x05\x00"
+    request = (
+        b"\x05\x01\x00\x01"
+        + socket.inet_aton(host)
+        + port.to_bytes(2, "big")
+    )
+    writer.write(request)
+    await writer.drain()
+    return await reader.readexactly(10)
+
+
 def _run(coro) -> bytes:
     return asyncio.run(coro)
 
@@ -518,5 +538,110 @@ def test_unix_socket_path_rejects_regular_file(tmp_path):
         )
         with pytest.raises(OSError):
             await proxy.start_unix()
+
+    asyncio.run(scenario())
+
+
+def test_socks5_connect_forwards_allowlisted_target():
+    async def scenario() -> None:
+        upstream, upstream_port = await _fake_http_upstream()
+        proxy = EgressProxy(_proxy_config("127.0.0.0/8", upstream_port))
+        server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
+        proxy_port = server.sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
+        try:
+            reply = await _socks_connect_ipv4(reader, writer, "127.0.0.1", upstream_port)
+            assert reply[:2] == b"\x05\x00"
+            greeting = await reader.readexactly(len(b"upstream-greeting"))
+            assert greeting == b"upstream-greeting"
+            writer.write(b"ping")
+            await writer.drain()
+            echoed = await reader.readexactly(len(b"echo:ping"))
+            assert echoed == b"echo:ping"
+        finally:
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+            server.close()
+            await server.wait_closed()
+            upstream.close()
+            await upstream.wait_closed()
+
+    asyncio.run(scenario())
+
+
+def test_socks5_denies_non_allowlisted_target():
+    async def scenario() -> None:
+        proxy = EgressProxy(_proxy_config("10.0.0.0/8", 443))
+        server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
+        proxy_port = server.sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
+        try:
+            reply = await _socks_connect_ipv4(reader, writer, "127.0.0.1", 443)
+            assert reply[:2] == b"\x05\x02"
+        finally:
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+            server.close()
+            await server.wait_closed()
+
+    asyncio.run(scenario())
+
+
+def test_socks5_rejects_missing_no_auth_method():
+    async def scenario() -> None:
+        proxy = EgressProxy(_proxy_config("127.0.0.0/8", 443))
+        server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
+        proxy_port = server.sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
+        try:
+            writer.write(b"\x05\x01\x02")
+            await writer.drain()
+            assert await reader.readexactly(2) == b"\x05\xff"
+        finally:
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+            server.close()
+            await server.wait_closed()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or not hasattr(socket, "AF_UNIX"),
+    reason="Unix socket SOCKS5 只在 POSIX 上验证",
+)
+def test_unix_socket_accepts_socks5(tmp_path):
+    async def scenario() -> None:
+        upstream, upstream_port = await _fake_http_upstream()
+        socket_path = tmp_path / "egress.sock"
+        proxy = EgressProxy(
+            ProxyConfig(
+                allowlist="127.0.0.0/8",
+                bind="127.0.0.1",
+                port=0,
+                unix_socket=str(socket_path),
+                allowed_ports=frozenset({upstream_port}),
+            )
+        )
+        server = await proxy.start_unix()
+        reader, writer = await asyncio.open_unix_connection(str(socket_path))
+        try:
+            reply = await _socks_connect_ipv4(reader, writer, "127.0.0.1", upstream_port)
+            assert reply[:2] == b"\x05\x00"
+            greeting = await reader.readexactly(len(b"upstream-greeting"))
+            assert greeting == b"upstream-greeting"
+        finally:
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+            await proxy.close(server)
+            upstream.close()
+            await upstream.wait_closed()
 
     asyncio.run(scenario())

@@ -189,6 +189,11 @@ fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> 
             args.push(OsString::from(key));
             args.push(OsString::from(net::EGRESS_PROXY_URL));
         }
+        for key in ["ALL_PROXY", "all_proxy"] {
+            args.push(OsString::from("--setenv"));
+            args.push(OsString::from(key));
+            args.push(OsString::from(net::EGRESS_SOCKS_URL));
+        }
         args.push(OsString::from("--dir"));
         args.push(OsString::from("/run/prism"));
         args.push(OsString::from("--ro-bind"));
@@ -369,6 +374,11 @@ mod tests {
             "{joined}"
         );
         assert!(joined.contains("socat TCP4-LISTEN:3128"), "{joined}");
+        assert!(joined.contains("socat TCP4-LISTEN:1080"), "{joined}");
+        assert!(
+            joined.contains("ALL_PROXY socks5h://127.0.0.1:1080"),
+            "{joined}"
+        );
         assert!(joined.contains("/bin/sh -c"), "{joined}");
         let _ = std::fs::remove_dir_all(dir);
     }

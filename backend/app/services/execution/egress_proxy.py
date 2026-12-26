@@ -8,16 +8,18 @@
   路由，容器就能绕过任何基于域名的限制。要做到「只有白名单主机可达」，唯一可靠
   的路径是：容器网络没有外网直达路由，所有出网都必须经过一个按白名单放行的出口
   代理，由代理决定放行与否。
-- **方案**：本模块是一个纯标准库（asyncio）实现的 HTTP 正向代理，同时支持
-  ``CONNECT`` 隧道与 absolute-URI 形式的普通 HTTP。代理监听在宿主机（或独立容器）
-  上，执行器容器通过 ``HTTP_PROXY`` / ``HTTPS_PROXY`` / ``ALL_PROXY`` 指向它。
-  配置 ``EXECUTOR_EGRESS_SOCKET`` 时额外监听一个 Unix socket，供 bwrap 等没有
-  Docker 共享网络的轻量后端在沙箱内转发；TCP 监听保持不变。
+- **方案**：本模块是一个纯标准库（asyncio）实现的 HTTP/SOCKS5 正向代理，HTTP
+  同时支持 ``CONNECT`` 隧道与 absolute-URI 形式的普通 HTTP，另支持 SOCKS5
+  CONNECT（无认证）。代理监听在宿主机（或独立容器）上，执行器容器通过
+  ``HTTP_PROXY`` / ``HTTPS_PROXY`` / ``ALL_PROXY`` 指向它。配置
+  ``EXECUTOR_EGRESS_SOCKET`` 时额外监听一个 Unix socket，供 bwrap/OCI 等没有
+  Docker 共享网络的轻量后端在沙箱内转发；TCP 监听保持不变。同一个端口/socket
+  根据首字节自动区分 HTTP 与 SOCKS5。
   代理自己解析目标域名得到 IP，校验 IP 段与端口白名单后，**直接连接已解析的 IP**
   （不再二次解析，防 DNS rebinding），只放行命中的目标。
 - **边界**：
-  - 只做 HTTP/HTTPS（CONNECT）代理，不支持 SOCKS、不解密 TLS、不做内容过滤；
-  - Unix socket 复用同一套判定与 HTTP 处理，不额外增加认证；
+  - 支持 HTTP/HTTPS（CONNECT）与 SOCKS5（无认证），不解密 TLS、不做内容过滤；
+  - Unix socket 复用同一套判定与协议处理，不额外增加认证；
   - 判定逻辑（纯函数）与网络 IO 分离，白名单语义可独立单测；
   - 代理自身不做认证，部署时必须只监听在执行器容器可达的网段；
   - 判定基于「代理自己解析出的 IP + 规则」，不依赖容器的 DNS 配置；
@@ -440,12 +442,15 @@ def _is_ip_literal(host: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
-async def _read_head(reader: asyncio.StreamReader) -> tuple[bytes, bytes]:
+async def _read_head(
+    reader: asyncio.StreamReader, prefix: bytes = b""
+) -> tuple[bytes, bytes]:
     """读取请求头，返回 ``(头部字节, 剩余字节)``。
 
     头部以 ``\\r\\n\\r\\n`` 结束；超过 ``MAX_HEAD_BYTES`` 抛 ``ValueError``。
+    ``prefix`` 是协议探测时已经读出的首字节。
     """
-    buf = bytearray()
+    buf = bytearray(prefix)
     while True:
         chunk = await reader.read(4096)
         if not chunk:
@@ -575,6 +580,11 @@ def _response(status: str, reason: str, body: str) -> bytes:
     return head.encode("latin-1") + payload
 
 
+def _socks_reply(code: int) -> bytes:
+    """构造 SOCKS5 CONNECT 应答；bind 地址填 0.0.0.0。"""
+    return bytes((5, code, 0, 1, 0, 0, 0, 0, 0, 0))
+
+
 # ---------------------------------------------------------------------------
 # 代理服务
 # ---------------------------------------------------------------------------
@@ -649,7 +659,7 @@ def _prepare_unix_socket(path: str) -> None:
 
 
 class EgressProxy:
-    """按白名单放行的 HTTP 正向代理。"""
+    """按白名单放行的 HTTP/SOCKS5 出口代理。"""
 
     def __init__(self, config: ProxyConfig) -> None:
         self._config = config
@@ -699,14 +709,23 @@ class EgressProxy:
     ) -> None:
         """处理一条客户端连接；异常不影响其它连接。"""
         peer = writer.get_extra_info("peername")
+        is_socks = False
         try:
-            await self._handle_session(reader, writer)
+            first = await reader.readexactly(1)
+            is_socks = first == b"\x05"
+            if is_socks:
+                await self._handle_socks5(reader, writer)
+            else:
+                await self._handle_session(reader, writer, prefix=first)
         except (ConnectionResetError, BrokenPipeError, asyncio.IncompleteReadError):
             logger.debug("客户端连接中断 peer=%s", peer)
         except ValueError as exc:
             logger.info("请求非法已拒绝 peer=%s reason=%s", peer, exc)
             with contextlib.suppress(Exception):
-                writer.write(_response("400", "Bad Request", "bad request\n"))
+                if is_socks:
+                    writer.write(_socks_reply(0x01))
+                else:
+                    writer.write(_response("400", "Bad Request", "bad request\n"))
                 await writer.drain()
         except Exception:
             logger.exception("处理代理连接时发生异常 peer=%s", peer)
@@ -719,9 +738,10 @@ class EgressProxy:
         self,
         reader: asyncio.StreamReader,
         writer: asyncio.StreamWriter,
+        prefix: bytes = b"",
     ) -> None:
         """读取并处理一次请求（CONNECT 隧道或普通 HTTP）。"""
-        head, leftover = await _read_head(reader)
+        head, leftover = await _read_head(reader, prefix)
         if not head:
             return
         method, target, version, headers = parse_head(head)
@@ -785,6 +805,88 @@ class EgressProxy:
                 upstream_writer.write(upstream_head + leftover)
                 await upstream_writer.drain()
                 await _relay(reader, writer, upstream_reader, upstream_writer, b"")
+        finally:
+            with contextlib.suppress(Exception):
+                upstream_writer.close()
+                await upstream_writer.wait_closed()
+
+    async def _handle_socks5(
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+    ) -> None:
+        """处理 SOCKS5 CONNECT（无认证），复用同一套目标判定。"""
+        nmethods = (await reader.readexactly(1))[0]
+        methods = await reader.readexactly(nmethods) if nmethods else b""
+        if 0 not in methods:
+            writer.write(b"\x05\xff")
+            await writer.drain()
+            return
+        writer.write(b"\x05\x00")
+        await writer.drain()
+
+        version, command, _, address_type = await reader.readexactly(4)
+        if version != 5:
+            raise ValueError("SOCKS5 版本非法")
+        if address_type == 1:
+            host = socket.inet_ntop(socket.AF_INET, await reader.readexactly(4))
+        elif address_type == 4:
+            host = socket.inet_ntop(socket.AF_INET6, await reader.readexactly(16))
+        elif address_type == 3:
+            length = (await reader.readexactly(1))[0]
+            host = (await reader.readexactly(length)).decode("ascii")
+        else:
+            writer.write(_socks_reply(0x08))
+            await writer.drain()
+            return
+
+        port = int.from_bytes(await reader.readexactly(2), "big")
+        if command != 1:
+            writer.write(_socks_reply(0x07))
+            await writer.drain()
+            return
+
+        decision = await self._decide(host, port)
+        if not decision.allowed or not decision.target_ips:
+            logger.warning(
+                "拒绝目标 method=SOCKS5 host=%s port=%s reason=%s",
+                host,
+                port,
+                decision.reason,
+            )
+            code = 0x04 if decision.reason == "dns-failure" else 0x02
+            writer.write(_socks_reply(code))
+            await writer.drain()
+            return
+
+        target_ip = decision.target_ips[0]
+        try:
+            upstream_reader, upstream_writer = await asyncio.wait_for(
+                asyncio.open_connection(
+                    target_ip,
+                    port,
+                    family=socket.AF_INET6 if ":" in target_ip else socket.AF_INET,
+                ),
+                timeout=self._config.connect_timeout,
+            )
+        except (OSError, TimeoutError) as exc:
+            logger.warning(
+                "连接上游失败 host=%s ip=%s port=%s error=%s",
+                host,
+                target_ip,
+                port,
+                type(exc).__name__,
+            )
+            code = 0x05 if isinstance(exc, ConnectionRefusedError) else 0x04
+            writer.write(_socks_reply(code))
+            await writer.drain()
+            return
+
+        writer.write(_socks_reply(0x00))
+        await writer.drain()
+        logger.info("放行目标 method=SOCKS5 host=%s ip=%s port=%s", host, target_ip, port)
+        try:
+            await _relay(reader, writer, upstream_reader, upstream_writer, b"")
         finally:
             with contextlib.suppress(Exception):
                 upstream_writer.close()

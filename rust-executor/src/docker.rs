@@ -254,6 +254,14 @@ pub fn mount_path(path: &Path) -> String {
     raw.replace('\\', "/")
 }
 
+/// 将 HTTP 代理地址转换为同一监听端的 SOCKS5 URL。
+fn socks_proxy_url(proxy: &str) -> Option<String> {
+    let rest = proxy
+        .strip_prefix("http://")
+        .or_else(|| proxy.strip_prefix("https://"))?;
+    Some(format!("socks5h://{rest}"))
+}
+
 /// 拼出 `docker run ...` 的参数（不含 docker 自身）。
 ///
 /// 单独暴露出来是为了能在没有 Docker 的环境里用单元测试锁住隔离参数。
@@ -403,6 +411,12 @@ fn isolation_args_for(job: &Job, name: &str, podman: bool) -> Vec<String> {
             for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
                 args.push("-e".into());
                 args.push(format!("{key}={proxy}"));
+            }
+            if let Some(socks) = socks_proxy_url(proxy) {
+                for key in ["ALL_PROXY", "all_proxy"] {
+                    args.push("-e".into());
+                    args.push(format!("{key}={socks}"));
+                }
             }
             // 容器内 DNS 走 Docker 内置解析器即可，不需要额外指定。
         }
@@ -1206,6 +1220,10 @@ mod tests {
         );
         assert!(
             joined.contains("http_proxy=http://proxy.internal:3128"),
+            "{joined}"
+        );
+        assert!(
+            joined.contains("ALL_PROXY=socks5h://proxy.internal:3128"),
             "{joined}"
         );
         // 隔离参数不能因为开了网就消失

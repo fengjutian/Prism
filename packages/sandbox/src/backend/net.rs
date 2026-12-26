@@ -8,8 +8,10 @@ use crate::spec::SandboxRequest;
 
 /// Fixed location of the host proxy socket inside a sandbox.
 pub(crate) const EGRESS_SOCKET_GUEST: &str = "/run/prism/egress.sock";
-/// Loopback URL that the in-sandbox relay listens on.
+/// Loopback URL that the in-sandbox HTTP relay listens on.
 pub(crate) const EGRESS_PROXY_URL: &str = "http://127.0.0.1:3128";
+/// Loopback URL that the in-sandbox SOCKS5 relay listens on.
+pub(crate) const EGRESS_SOCKS_URL: &str = "socks5h://127.0.0.1:1080";
 
 /// Validate the host-provided proxy socket before constructing a launch plan.
 #[cfg(target_os = "linux")]
@@ -44,6 +46,9 @@ pub(crate) fn validate_proxy_socket(request: &SandboxRequest) -> Result<PathBuf,
 pub(crate) fn relay_script(socat: &str) -> String {
     format!(
         "{socat} TCP4-LISTEN:3128,reuseaddr,fork UNIX-CONNECT:{EGRESS_SOCKET_GUEST} \
-         </dev/null >/dev/null 2>&1 & exec \"$@\""
+         </dev/null >/dev/null 2>&1 &\n\
+         {socat} TCP4-LISTEN:1080,reuseaddr,fork UNIX-CONNECT:{EGRESS_SOCKET_GUEST} \
+         </dev/null >/dev/null 2>&1 &\n\
+         exec \"$@\""
     )
 }

@@ -546,6 +546,9 @@ pub(crate) fn config_json(
         for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
             env.push(format!("{key}={}", crate::backend::net::EGRESS_PROXY_URL));
         }
+        for key in ["ALL_PROXY", "all_proxy"] {
+            env.push(format!("{key}={}", crate::backend::net::EGRESS_SOCKS_URL));
+        }
     }
     json!({
         "ociVersion": "1.0.2",
@@ -767,14 +770,16 @@ mod tests {
             Some(&relay),
         );
         assert_eq!(config["process"]["args"][0], "/bin/sh");
-        assert!(config["process"]["args"][2]
-            .as_str()
-            .unwrap()
-            .contains("socat TCP4-LISTEN:3128"));
+        let script = config["process"]["args"][2].as_str().unwrap();
+        assert!(script.contains("socat TCP4-LISTEN:3128"));
+        assert!(script.contains("socat TCP4-LISTEN:1080"));
         let env = config["process"]["env"].as_array().unwrap();
         assert!(env
             .iter()
             .any(|value| value == "HTTP_PROXY=http://127.0.0.1:3128"));
+        assert!(env
+            .iter()
+            .any(|value| value == "ALL_PROXY=socks5h://127.0.0.1:1080"));
         let mounts = config["mounts"].as_array().unwrap();
         assert!(mounts
             .iter()
@@ -881,6 +886,9 @@ mod tests {
         assert!(env
             .iter()
             .any(|item| item == "HTTP_PROXY=http://127.0.0.1:3128"));
+        assert!(env
+            .iter()
+            .any(|item| item == "ALL_PROXY=socks5h://127.0.0.1:1080"));
         let mounts = value["mounts"].as_array().unwrap();
         assert!(mounts
             .iter()
