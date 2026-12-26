@@ -184,7 +184,7 @@ pub fn run(                             // 便捷入口：按 BackendSpec 选 dr
 
 | 后端 | 组件 | 需要 Docker | 隔离模型 | 定位 |
 |---|---|---|---|---|
-| `bwrap` | bubblewrap | 否 | namespaces + 只读挂载 + seccomp/Landlock（按能力） | Linux 宿主工具链、轻量 |
+| `bwrap` | bubblewrap | 否 | namespaces + 只读挂载（seccomp/Landlock 待补） | Linux 宿主工具链、轻量 |
 | `oci` | crun / runc / runsc | 否（无 daemon） | OCI 容器；runsc 时为用户态内核 | **Linux executor 的默认轻量档** |
 | `docker` | Docker / Podman CLI | 是（或 Podman） | 沿用现有容器隔离参数 | **显式选项**：兼容现有部署、跨平台 |
 | `native` | Seatbelt / AppContainer / bwrap | 否 | 各平台系统沙箱 | 桌面 Shell |
@@ -298,9 +298,10 @@ Docker daemon 又保留容器隔离语义的关键路径。
    需要能力协商，避免 `deny_unknown_fields` 式的强耦合升级；
 5. 默认值调整单独提交：桌面 Shell 默认 `native`；executor 在 Linux 上
    默认轻量后端。已有 Agent 的显式配置保留，不静默改写。
-6. Python 侧的 `offline_executor_available` / `require_offline` 目前仍只认
-   `docker` / `gvisor`；bwrap 先在一般 executor 任务上可用，插件隔离与
-   受目录保护的 workspace shell 继续走 Docker/gVisor，待单独验证后再放宽。
+6. Python 侧的 `offline_executor_available` / `require_offline` 已把 `bwrap`
+   纳入离线后端集合（docker / gvisor / bwrap）；插件隔离与受目录保护的
+   workspace shell 不再强制依赖 Docker。bwrap 仍不支持输入挂载与网络白名单，
+   相关任务仍应使用 docker / gvisor。
 
 ## 8. 分期
 

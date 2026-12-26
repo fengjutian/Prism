@@ -265,6 +265,45 @@ def test_graph_build_stops_when_model_is_not_configured(client):
         assert stats["documents_failed"] == 1
 
 
+def test_graph_build_uses_configured_default_model(client, monkeypatch):
+    base = _create_base(client)
+    _add_doc(client, base["id"])
+    alias = "local:minimax:MiniMax-M3.1-Flash"
+    models: list[str] = []
+
+    async def capturing_extract(db, *, model, filename, ordinal, text):
+        models.append(model)
+        return await _fake_extract(db, model=model, filename=filename, ordinal=ordinal, text=text)
+
+    monkeypatch.setattr(settings, "knowledge_graph_model", "")
+    monkeypatch.setattr(graph_worker, "effective_default_model", lambda: alias)
+    with SessionLocal() as db:
+        job = graph.enqueue_graph_job(db, base["id"])
+        db.commit()
+        job_id = job.id
+        base_row = db.get(KnowledgeBase, base["id"])
+        assert base_row is not None
+        tenant_id = base_row.tenant_id
+
+    result = asyncio.run(graph_worker.process_graph_job(job_id, tenant_id=tenant_id, extractor=capturing_extract))
+    assert result["status"] == "succeeded"
+    assert models == [alias]
+
+
+def test_graph_summary_and_coreference_use_configured_default_model(monkeypatch):
+    alias = "local:minimax:MiniMax-M3.1-Flash"
+    monkeypatch.setattr(settings, "knowledge_graph_model", "")
+    monkeypatch.setattr(graph_reports, "effective_default_model", lambda: alias)
+    monkeypatch.setattr(graph_coref, "effective_default_model", lambda: alias)
+    assert graph_reports._model_name() == alias
+    assert graph_coref._model_name() == alias
+    assert graph_coref._model_name("explicit-model") == "explicit-model"
+
+    monkeypatch.setattr(settings, "knowledge_graph_model", "graph-only-model")
+    assert graph_reports._model_name() == "graph-only-model"
+    assert graph_worker._model_name() == "graph-only-model"
+
+
 def test_graph_parser_keeps_only_valid_entities_and_relations():
     parsed = graph_extract.parse_extraction(
         """

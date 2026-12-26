@@ -15,11 +15,16 @@ from app.core.tenancy import current_tenant
 from app.models.knowledge import KnowledgeDocument, KnowledgeGraphEntity
 from app.services.governance import abac, sensitivity
 from app.services.model_providers.gateway import Gateway
+from app.services.model_providers.local_catalog import effective_default_model
 from app.services.model_providers.model_gateway import get_model_provider
 from app.services.usage_reporting.quota import QuotaScope
 
 logger = logging.getLogger(__name__)
 MAX_ENTITY_NAMES = 80
+
+
+def _model_name(model: str = "") -> str:
+    return (model or settings.knowledge_graph_model or effective_default_model()).strip()
 
 
 def _visible_names(
@@ -120,7 +125,7 @@ async def suggest_groups(
         "只能在给定名字里选，不要编造；没有明确同义关系就输出 []。\n\n"
         f"实体名：\n{listing}"
     )
-    model_name = (model or settings.knowledge_graph_model or settings.model_name).strip()
+    model_name = _model_name(model)
     try:
         gateway = Gateway(
             scope=QuotaScope(tenant_id=current_tenant()),

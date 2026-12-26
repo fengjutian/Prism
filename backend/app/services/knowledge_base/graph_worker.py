@@ -30,6 +30,7 @@ from app.models.knowledge import (
 )
 from app.services.knowledge_base import graph, graph_aliases, graph_cache, graph_extract, graph_reports
 from app.services.knowledge_base.graph_extract import ChunkGraph
+from app.services.model_providers.local_catalog import effective_default_model
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ GraphExtractor = Callable[..., Awaitable[ChunkGraph]]
 
 
 def _model_name() -> str:
-    return (settings.knowledge_graph_model or settings.model_name).strip()
+    return (settings.knowledge_graph_model or effective_default_model()).strip()
 
 
 def _graph_document(db: Session, base_id: str, document_id: str) -> KnowledgeGraphDocument:

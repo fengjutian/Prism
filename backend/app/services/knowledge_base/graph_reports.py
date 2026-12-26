@@ -30,6 +30,7 @@ from app.models.knowledge import (
 from app.services.governance import abac, sensitivity
 from app.services.knowledge_base.embeddings import lexical_features
 from app.services.model_providers.gateway import Gateway
+from app.services.model_providers.local_catalog import effective_default_model
 from app.services.model_providers.model_gateway import get_model_provider
 from app.services.usage_reporting.quota import QuotaScope
 
@@ -75,7 +76,7 @@ class Community:
 
 
 def _model_name() -> str:
-    return (settings.knowledge_graph_model or settings.model_name).strip()
+    return (settings.knowledge_graph_model or effective_default_model()).strip()
 
 
 def _clip(value: object, limit: int = _MAX_FIELD_CHARS) -> str:

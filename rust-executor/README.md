@@ -90,6 +90,8 @@ Docker 本身没有域名级放行能力，所以「白名单」实际由**出�
 `bwrap` 由独立包 [`packages/sandbox`](../packages/sandbox/) 提供：Linux、无 daemon，
 内存/CPU/PID 上限依赖 `systemd-run --scope`；当前不支持输入挂载、网络白名单
 和自带 seccomp。需要这些能力时仍用 docker/gvisor，或等 OCI 驱动接入。
+旧版执行器不认识 `bwrap`，升级时先升 Rust 二进制，再改
+`EXECUTOR_SANDBOX_BACKEND`。
 
 ### 输出（NDJSON）
 

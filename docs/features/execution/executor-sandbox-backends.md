@@ -158,8 +158,9 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
 ```
 
 `gvisor` 的 `available` 走的是 `preflight` 判定——
-运维不用自己去猜「runsc 到底装没装」。`bwrap` 的可用性由独立沙箱包探测
-（`bwrap`、`systemd-run` 与资源限制能力），不需要 Docker daemon。
+运维不用自己去猜「runsc 到底装没装」。`bwrap` 的 `available` 由独立沙箱包探测
+`bwrap` 二进制（不需要 Docker daemon）；资源上限能力另看 `systemd-run`，
+请求限额但 systemd-run 不可用时会显式失败。
 
 ## 4. 边界（不做什么）
 

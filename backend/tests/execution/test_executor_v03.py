@@ -17,7 +17,6 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.execution.executor_client import ExecutorClient, network_policy
-from app.services.tooling.isolated_plugin import offline_executor_available
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
@@ -25,6 +24,7 @@ from app.services.model_providers.model_gateway import (
     TextDelta,
     ToolCall,
 )
+from app.services.tooling.isolated_plugin import offline_executor_available
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "fake_executor.py"
 EXECUTOR_COMMAND = f'"{Path(sys.executable).as_posix()}" "{FIXTURE.as_posix()}"'
