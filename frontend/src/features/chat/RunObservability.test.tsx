@@ -1,11 +1,18 @@
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
+import {PreferencesProvider} from "../../preferences/Preferences";
 import type {RunEvent} from "../../types";
 import {RunObservability} from "./RunObservability";
 
 it.each([false, true])("keeps original replay positions across filters and pages (en=%s)", async (en) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  localStorage.setItem("agent-platform.language", en ? "en" : "zh-CN");
   const host = document.createElement("div");
   const root = createRoot(host);
   const jump = vi.fn();
@@ -31,7 +38,13 @@ it.each([false, true])("keeps original replay positions across filters and pages
     await act(async () => button?.click());
   }
   try {
-    await act(async () => root.render(<RunObservability events={events} en={en} truncated jump={jump} />));
+    await act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <RunObservability events={events} truncated jump={jump} />
+        </PreferencesProvider>,
+      ),
+    );
     await act(async () => {
       host.querySelector("summary")?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -50,6 +63,7 @@ it.each([false, true])("keeps original replay positions across filters and pages
     expect(jump).toHaveBeenCalledWith(26);
   } finally {
     await act(async () => root.unmount());
+    localStorage.clear();
     vi.unstubAllGlobals();
   }
 });

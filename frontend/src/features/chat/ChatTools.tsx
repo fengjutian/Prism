@@ -190,8 +190,7 @@ export function ChatTools({
   tools: ToolResultEntry[];
   send: (text: string) => Promise<boolean>;
 }) {
-  const {t, language} = usePreferences();
-  const en = language === "en";
+  const {t} = usePreferences();
   const id = conversation.id;
   const owner = useAuth((s) => s.me?.key_id) ?? "";
   const desk = useTasks((s) => s.byId[id] ?? emptyDesk);
@@ -410,7 +409,7 @@ export function ChatTools({
           </nav>
           {error && <div role="alert">{error}</div>}
           {desk.storageFailed && <small role="alert">{t("浏览器存储不可用，当前更改仅临时保留。")}</small>}
-          {page === "library" && <TaskLibrary key={id} conversation={conversation} en={en} />}
+          {page === "library" && <TaskLibrary key={id} conversation={conversation} />}
           {page === "desk" && <ConversationDesk key={id} chat={conversation} close={close} owner={owner} />}
           {page === "saved" && (
             <SavedMessages

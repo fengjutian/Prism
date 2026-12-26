@@ -1,6 +1,7 @@
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
+import {PreferencesProvider} from "../../preferences/Preferences";
 import type {RunEvent} from "../../types";
 import {MemoryInspector} from "./MemoryInspector";
 
@@ -8,6 +9,12 @@ it.each([false, true])(
   "shows only aggregate memory metadata and preserves replay index (en=%s)",
   async (en) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("matchMedia", () => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    localStorage.setItem("agent-platform.language", en ? "en" : "zh-CN");
     const host = document.createElement("div");
     const root = createRoot(host);
     const jump = vi.fn();
@@ -17,7 +24,13 @@ it.each([false, true])(
         {...event, type: "context.trimmed"},
         {...event, payload},
       ];
-      await act(async () => root.render(<MemoryInspector events={events} en={en} jump={jump} />));
+      await act(async () =>
+        root.render(
+          <PreferencesProvider>
+            <MemoryInspector events={events} jump={jump} />
+          </PreferencesProvider>,
+        ),
+      );
     }
     try {
       const context = {system_parts_known: true, memory_chars: 417};
@@ -48,6 +61,7 @@ it.each([false, true])(
       expect(host.textContent).toContain(en ? "skipped" : "跳过");
     } finally {
       await act(async () => root.unmount());
+      localStorage.clear();
       vi.unstubAllGlobals();
     }
   },

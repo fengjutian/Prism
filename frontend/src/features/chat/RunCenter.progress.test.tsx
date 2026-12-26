@@ -13,7 +13,9 @@ vi.mock("../../api", () => ({
     toolInvocations: async () => ({items: [], total: 0}),
   },
 }));
-vi.mock("../../preferences/Preferences", () => ({usePreferences: () => ({language: "zh"})}));
+vi.mock("../../preferences/Preferences", () => ({
+  usePreferences: () => ({language: "zh", t: (text: string) => text}),
+}));
 vi.mock("../../stores/chat", () => ({useChat: () => []}));
 
 it("appends live events and stops fetching after leaving a run", async () => {

@@ -164,8 +164,7 @@ export function RunObservability({
                   : "—"}
               </small>{" "}
               {[event.type, tool, status, code].filter(Boolean).join(" · ")}{" "}
-              {typeof event.payload.passed === "boolean" &&
-                (event.payload.passed ? t("通过") : t("未通过"))}
+              {typeof event.payload.passed === "boolean" && (event.payload.passed ? t("通过") : t("未通过"))}
               {failed && <Tag color="red">{t("异常")}</Tag>}
             </div>
           ))}

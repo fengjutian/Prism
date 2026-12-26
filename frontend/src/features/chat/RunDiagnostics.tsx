@@ -1,4 +1,4 @@
-import {type Translate} from "../../preferences/translator";
+import type {Translate} from "../../preferences/translator";
 import {usePreferences} from "../../preferences/Preferences";
 import {Button, Disclosure, DisclosureSummary, Tag} from "@prism/ui";
 import {useState} from "react";

@@ -5,7 +5,9 @@ import {request} from "../../api";
 import {PauseControl} from "./RunCenter";
 
 vi.mock("../../api", () => ({request: vi.fn(), api: {}}));
-vi.mock("../../preferences/Preferences", () => ({usePreferences: () => ({language: "zh"})}));
+vi.mock("../../preferences/Preferences", () => ({
+  usePreferences: () => ({language: "zh", t: (text: string) => text}),
+}));
 vi.mock("../../stores/chat", () => ({useChat: vi.fn()}));
 
 it("only recovers on click and keeps manual recovery on failure", async () => {

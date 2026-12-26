@@ -1,6 +1,7 @@
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
+import {PreferencesProvider} from "../../preferences/Preferences";
 import type {RunEvent} from "../../types";
 import {diagnoseRun, RunDiagnostics} from "./RunDiagnostics";
 
@@ -44,6 +45,12 @@ it("keeps distinct stop reasons and past evidence gaps when the latest delivery 
 
 it.each([true, false])("jumps to the last failure and does not expose raw inputs (en=%s)", async (en) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  localStorage.setItem("agent-platform.language", en ? "en" : "zh-CN");
   const rootNode = document.createElement("div");
   const root = createRoot(rootNode);
   const jump = vi.fn();
@@ -51,7 +58,13 @@ it.each([true, false])("jumps to the last failure and does not expose raw inputs
     (e, i) => ({...e, seq: 10 + i}),
   );
   try {
-    await act(async () => root.render(<RunDiagnostics events={events} en={en} jump={jump} />));
+    await act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <RunDiagnostics events={events} jump={jump} />
+        </PreferencesProvider>,
+      ),
+    );
     await act(async () => {
       rootNode.querySelector("summary")?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -64,6 +77,7 @@ it.each([true, false])("jumps to the last failure and does not expose raw inputs
     expect(jump).toHaveBeenCalledWith(2);
   } finally {
     await act(async () => root.unmount());
+    localStorage.clear();
     vi.unstubAllGlobals();
   }
 });

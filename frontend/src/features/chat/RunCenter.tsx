@@ -176,7 +176,8 @@ export function reviewFailure(run: Run, calls: ToolInvocation[]) {
   };
 }
 
-export function Timeline({run, en}: {run: Run; en: boolean}) {
+export function Timeline({run}: {run: Run}) {
+  const {t} = usePreferences();
   const [events, setEvents] = useState<RunEvent[]>([]);
   const [calls, setCalls] = useState<ToolInvocation[]>([]);
   const [index, seek] = useState(0);
@@ -242,7 +243,7 @@ export function Timeline({run, en}: {run: Run; en: boolean}) {
     return () => clearTimeout(timer);
   }, [index, playing, events.length]);
   const event = events[index];
-  const report = reviewFailure(run, calls, en);
+  const report = reviewFailure(run, calls);
   const files = events.filter((e) => e.type === "artifact.validation");
   const checks = events.filter((e) => e.type === "task.validation");
   const changes = events.filter((e) => e.type === "task.replan").length;
@@ -252,36 +253,33 @@ export function Timeline({run, en}: {run: Run; en: boolean}) {
     <>
       <div className="chat-tools-nav">
         <strong>
-          {en ? "Trace" : "执行轨迹"} · {run.status}
+          {t("执行轨迹")} · {run.status}
         </strong>
         <Button size="small" disabled={loading} onClick={() => refresh((n) => n + 1)}>
-          {en ? "Reload" : "刷新记录"}
+          {t("刷新记录")}
         </Button>
       </div>
       {error && <small role="alert">{error}</small>}
       {loading ? (
-        <small>{en ? "Loading…" : "加载中…"}</small>
+        <small>{t("加载中…")}</small>
       ) : (
         <>
           <RunDelivery run={run} events={events} calls={calls} truncated={truncated} />
-          {truncated && <small>{en ? "Partial history" : "记录较多，仅展示部分轨迹和工具调用。"}</small>}
+          {truncated && <small>{t("记录较多，仅展示部分轨迹和工具调用。")}</small>}
           {(files.length > 0 || checks.length > 0 || changes > 0 || reflections > 0) && (
             <section className="chat-tools-row">
-              <strong>{en ? "Execution review" : "执行复核"}</strong>
+              <strong>{t("执行复核")}</strong>
               <p>
-                {en ? "Replans requested" : "请求重规划"} {changes} ·{" "}
-                {en ? "Claims challenged" : "成功声明复核"} {reflections}
+                {t("请求重规划")} {changes} · {t("成功声明复核")} {reflections}
               </p>
               {checks.length > 0 && (
                 <p>
-                  {en ? "Tool checks passed" : "工具检查通过"}{" "}
-                  {checks.filter((e) => e.payload.passed === true).length}/{checks.length}
+                  {t("工具检查通过")} {checks.filter((e) => e.payload.passed === true).length}/{checks.length}
                 </p>
               )}
               {files.length > 0 && (
                 <p>
-                  {en ? "File integrity verified" : "文件完整性通过"}{" "}
-                  {files.filter((e) => e.payload.status === "verified").length}/
+                  {t("文件完整性通过")} {files.filter((e) => e.payload.status === "verified").length}/
                   {files.filter((e) => e.payload.status !== "partial").length}
                 </p>
               )}
@@ -296,13 +294,12 @@ export function Timeline({run, en}: {run: Run; en: boolean}) {
           )}
           {failed && (
             <section className="chat-tools-row">
-              <strong>{en ? "Failure review" : "失败复盘"}</strong>
+              <strong>{t("失败复盘")}</strong>
               <p>
                 {run.error_code} {run.error_message}
               </p>
               <p>
-                {en ? "Successful calls" : "工具成功"} {report.successes} · {en ? "Failed" : "失败"}{" "}
-                {report.failures}
+                {t("工具成功")} {report.successes} · {t("失败")} {report.failures}
               </p>
               {report.last && (
                 <p>
@@ -317,7 +314,6 @@ export function Timeline({run, en}: {run: Run; en: boolean}) {
               <RunObservability
                 key={run.id}
                 events={events}
-                en={en}
                 truncated={truncated}
                 jump={(i) => {
                   play(false);
@@ -348,7 +344,7 @@ export function Timeline({run, en}: {run: Run; en: boolean}) {
                     seek(index - 1);
                   }}
                 >
-                  {en ? "Previous" : "上一步"}
+                  {t("上一步")}
                 </Button>
                 <Button
                   size="small"
@@ -358,7 +354,7 @@ export function Timeline({run, en}: {run: Run; en: boolean}) {
                     play(!playing);
                   }}
                 >
-                  {playing ? (en ? "Pause" : "暂停回放") : en ? "Play" : "回放"}
+                  {playing ? t("暂停回放") : t("回放")}
                 </Button>
                 <Button
                   size="small"
@@ -368,16 +364,16 @@ export function Timeline({run, en}: {run: Run; en: boolean}) {
                     seek(index + 1);
                   }}
                 >
-                  {en ? "Next" : "下一步"}
+                  {t("下一步")}
                 </Button>
               </div>
               <Disclosure>
-                <DisclosureSummary>{en ? "Event data" : "事件详情"}</DisclosureSummary>
+                <DisclosureSummary>{t("事件详情")}</DisclosureSummary>
                 <pre className="run-data">{JSON.stringify(event.payload, null, 2)}</pre>
               </Disclosure>
             </section>
           ) : (
-            <small>{en ? "No events" : "暂无事件"}</small>
+            <small>{t("暂无事件")}</small>
           )}
           {calls.map((c) => (
             <Disclosure key={c.id}>
@@ -404,7 +400,7 @@ export function RunCenter({
   conversation: Conversation;
   navigate: (id: string) => Promise<void>;
 }) {
-  const en = usePreferences().language === "en";
+  const {t} = usePreferences();
   const [items, setItems] = useState<Run[]>([]);
   const [selected, select] = useState("");
   const [error, setError] = useState("");
@@ -458,7 +454,7 @@ export function RunCenter({
   async function toggle() {
     try {
       if (!enabled && (await Notification.requestPermission()) !== "granted") {
-        setError(en ? "Notification permission unavailable" : "未获得系统通知权限");
+        setError(t("未获得系统通知权限"));
         return;
       }
       localStorage.setItem(notificationsKey(), enabled ? "no" : "yes");
@@ -481,7 +477,7 @@ export function RunCenter({
             setItems([]);
           }}
         >
-          {allAgents ? "返回当前 Agent" : "全部 Agent"}
+          {allAgents ? t("返回当前 Agent") : t("全部 Agent")}
         </Button>
         <Button
           size="small"
@@ -491,49 +487,41 @@ export function RunCenter({
             select("");
           }}
         >
-          {active ? (en ? "Recent runs" : "最近任务") : en ? "Running only" : "只看运行中"}
+          {active ? t("最近任务") : t("只看运行中")}
         </Button>
         <Button size="small" onClick={() => refresh((n) => n + 1)}>
-          {en ? "Refresh" : "刷新"}
+          {t("刷新")}
         </Button>
         {typeof Notification !== "undefined" && (
           <Button size="small" onClick={() => void toggle()}>
-            {enabled
-              ? en
-                ? "Disable desktop alerts"
-                : "关闭桌面通知"
-              : en
-                ? "Enable desktop alerts"
-                : "开启桌面通知"}
+            {enabled ? t("关闭桌面通知") : t("开启桌面通知")}
           </Button>
         )}
       </div>
       {error && <small role="alert">{error}</small>}
       {run ? (
         <>
-          <Button onClick={() => select("")}>{en ? "Back to list" : "返回任务列表"}</Button>
+          <Button onClick={() => select("")}>{t("返回任务列表")}</Button>
           {run.conversation_id && run.conversation_id !== conversation.id && (
-            <Button onClick={() => void navigate(run.conversation_id ?? "")}>
-              {en ? "Open conversation" : "打开所属会话"}
-            </Button>
+            <Button onClick={() => void navigate(run.conversation_id ?? "")}>{t("打开所属会话")}</Button>
           )}
-          <Timeline key={run.id} run={run} en={en} />
+          <Timeline key={run.id} run={run} />
         </>
       ) : (
         <>
           <div className="chat-tools-nav">
             <strong>
-              {allAgents ? "全部 Agent" : "当前 Agent"} · {total} 次运行
+              {allAgents ? t("全部 Agent") : t("当前 Agent")} · {t("{0} 次运行", total)}
             </strong>
             <Button size="small" disabled={!offset} onClick={() => page(Math.max(0, offset - 50))}>
-              上一页
+              {t("上一页")}
             </Button>
             <Button size="small" disabled={offset + 50 >= total} onClick={() => page(offset + 50)}>
-              下一页
+              {t("下一页")}
             </Button>
           </div>
-          {!active && <RunDiff key={allAgents ? "all" : agent} items={items} en={en} />}
-          {!items.length && <small>{en ? "No runs" : "暂无任务"}</small>}
+          {!active && <RunDiff key={allAgents ? "all" : agent} items={items} />}
+          {!items.length && <small>{t("暂无任务")}</small>}
           {items.map((r) => (
             <div key={r.id} className="chat-tools-row">
               <Button type="link" onClick={() => select(r.id)}>
@@ -544,15 +532,14 @@ export function RunCenter({
                 ).slice(0, 35)}
               </Button>
               <p>
-                {r.status} · {new Date(r.started_at).toLocaleString()} · {r.tool_calls}{" "}
-                {en ? "calls" : "次工具调用"}
+                {r.status} · {new Date(r.started_at).toLocaleString()} · {t("{0} 次工具调用", r.tool_calls)}
               </p>
               <small>
-                {allAgents ? "Agent " + (r.agent_id ?? "系统") + " · " : ""}
-                {r.model} · {r.iterations} 轮 ·{" "}
+                {allAgents ? t("Agent {0} · ", r.agent_id ?? t("系统")) : ""}
+                {r.model} · {t("{0} 轮", r.iterations)} ·{" "}
                 {r.prompt_tokens != null && r.completion_tokens != null
                   ? r.prompt_tokens + r.completion_tokens + " Token"
-                  : "用量待统计"}
+                  : t("用量待统计")}
               </small>
               {r.error_code && <small>{r.error_code}</small>}
             </div>

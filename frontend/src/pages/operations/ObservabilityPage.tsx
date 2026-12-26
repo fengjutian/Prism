@@ -27,7 +27,7 @@ import "./observability.css";
 const size = 10;
 type Health = ReturnType<typeof aggregateMcp>[number];
 export default function ObservabilityPage() {
-  const {t, language} = usePreferences();
+  const {t} = usePreferences();
   const [tab, setTab] = useState("dashboard");
   const [revision, refresh] = useState(0);
   return (
@@ -37,7 +37,6 @@ export default function ObservabilityPage() {
           key={revision}
           tab={tab}
           setTab={setTab}
-          en={language === "en"}
           refresh={<Button onClick={() => refresh((n) => n + 1)}>{t("刷新")}</Button>}
         />
       </DiagnosisJournal>
@@ -46,12 +45,10 @@ export default function ObservabilityPage() {
 }
 
 function Overview({
-  en,
   refresh,
   tab,
   setTab,
 }: {
-  en: boolean;
   refresh: React.ReactNode;
   tab: string;
   setTab: (key: string) => void;
@@ -256,7 +253,7 @@ function Overview({
                     )
                   }
                 >
-                  <RunDiff items={sample} en={en} />
+                  <RunDiff items={sample} />
                   <Table<Run>
                     rowKey="id"
                     columns={columns}
@@ -322,7 +319,7 @@ function Overview({
           {selected.finished_at && selected.agent_id && (
             <EffectReview key={selected.id} runId={selected.id} />
           )}
-          <Timeline key={selected.id} run={selected} en={en} />
+          <Timeline key={selected.id} run={selected} />
         </Drawer>
       )}
     </>

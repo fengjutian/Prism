@@ -1,6 +1,7 @@
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
+import {PreferencesProvider} from "../../preferences/Preferences";
 import type {RunEvent} from "../../types";
 import {inspectSkillsAndMcp, SkillMcpInspector, summarizeCalls} from "./SkillMcpInspector";
 
@@ -39,11 +40,23 @@ it("uses explicit attribution and separates missing timings from zero", () => {
 });
 it.each([false, true])("renders localized aggregate evidence and replays the failure (en=%s)", async (en) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  localStorage.setItem("agent-platform.language", en ? "en" : "zh-CN");
   const host = document.createElement("div");
   const root = createRoot(host);
   const jump = vi.fn();
   try {
-    await act(async () => root.render(<SkillMcpInspector events={events} en={en} jump={jump} />));
+    await act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <SkillMcpInspector events={events} jump={jump} />
+        </PreferencesProvider>,
+      ),
+    );
     await act(async () => {
       host.querySelector("summary")?.click();
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -60,6 +73,7 @@ it.each([false, true])("renders localized aggregate evidence and replays the fai
     expect(jump).toHaveBeenCalledWith(2);
   } finally {
     await act(async () => root.unmount());
+    localStorage.clear();
     vi.unstubAllGlobals();
   }
 });

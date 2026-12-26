@@ -3,7 +3,10 @@ import type {Run, RunEvent} from "../../types";
 import {diffRows, loadRunSummary, summarizeRun} from "./RunDiff";
 
 const mocks = vi.hoisted(() => ({request: vi.fn(), runEvents: vi.fn()}));
-vi.mock("../../api", () => ({request: mocks.request, api: {runEvents: mocks.runEvents}}));
+vi.mock("../../api", async (original) => {
+  const actual = await original<typeof import("../../api")>();
+  return {...actual, request: mocks.request, api: {...actual.api, runEvents: mocks.runEvents}};
+});
 const run = {
   id: "a",
   status: "succeeded",
