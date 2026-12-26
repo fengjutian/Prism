@@ -217,14 +217,54 @@
   margin-bottom: 14px;
 }
 
+.appearance-pane {
+  display: grid;
+  gap: 14px;
+  padding: 16px 20px;
+}
+
+.settings-preferences.ui-tabs-small .ui-tabs-nav {
+  padding: 0 20px;
+}
+
+.appearance-sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .appearance-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  max-width: 630px;
+  max-width: 760px;
   gap: 10px;
 }
 .appearance-options.ui-radio-group {
   display: grid;
+}
+.appearance-options-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.appearance-theme-groups.ui-radio-group {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 18px;
+  max-width: 760px;
+}
+
+.appearance-group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.appearance-group h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
 }
 
 .appearance-option {
@@ -239,6 +279,7 @@
   border-radius: 9px;
   background: var(--surface);
   cursor: pointer;
+  text-align: left;
 }
 
 .appearance-option:hover {
@@ -258,6 +299,21 @@
   width: 1px;
   height: 1px;
   opacity: 0;
+}
+.appearance-option-copy {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.appearance-option-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.appearance-option-copy small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
 }
 .appearance-option svg {
   flex: none;
@@ -335,8 +391,28 @@
   grid-template-areas:
     "general chat"
     "terminal chat";
-  align-items: start;
-  gap: 14px;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.settings-shortcut-grid .ui-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-shortcut-grid .ui-card-head {
+  padding: 14px 24px;
+}
+
+.settings-shortcut-grid .ui-card-head-title {
+  font-size: 16px;
+}
+
+.settings-shortcut-grid .ui-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 24px;
 }
 
 .settings-shortcut-general {
@@ -352,7 +428,9 @@
 }
 
 .settings-shortcut-list {
-  display: grid;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -360,10 +438,11 @@
 
 .settings-shortcut-row {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 11px 0;
+  gap: 16px;
+  padding: 15px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -378,19 +457,19 @@
 
 .settings-shortcut-copy {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
 .settings-shortcut-copy .settings-shortcut-label {
   color: var(--ink);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .settings-shortcut-copy small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -398,23 +477,23 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .settings-shortcut-keys kbd {
   display: inline-grid;
   place-items: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 7px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 9px;
   border: 1px solid var(--line);
   border-bottom-color: color-mix(in srgb, var(--line) 78%, var(--ink));
-  border-radius: 6px;
+  border-radius: 7px;
   background: var(--surface);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 70%, transparent);
   color: var(--ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1;
 }

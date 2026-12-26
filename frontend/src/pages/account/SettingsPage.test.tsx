@@ -99,6 +99,7 @@ describe("设置页的左侧目录", () => {
       await act(async () => tab?.click());
       expect(host.textContent).toContain("界面字体");
       expect(host.textContent).toContain("思源黑体");
+      expect(host.textContent).toContain("当前只保存在这台设备的浏览器里");
     } finally {
       await act(async () => root.unmount());
       host.remove();
@@ -113,6 +114,8 @@ describe("设置页的左侧目录", () => {
       );
       expect(tab).toBeDefined();
       await act(async () => tab?.click());
+      expect(host.textContent).toContain("浅色主题");
+      expect(host.textContent).toContain("深色主题");
       for (const label of [
         "跟随系统",
         "浅色",

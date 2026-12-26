@@ -2586,6 +2586,17 @@ export const english = new Map<string, string>([
   ["界面字体", "Interface font"],
   ["系统默认", "System default"],
   ["思源黑体", "Noto Sans SC"],
+  ["界面与提示信息使用简体中文。", "Use Simplified Chinese for the interface and messages."],
+  ["界面与提示信息使用英文。", "Use English for the interface and messages."],
+  [
+    "根据系统设置自动切换浅色或深色。",
+    "Automatically switch between light and dark based on your system settings.",
+  ],
+  ["浅色主题", "Light themes"],
+  ["深色主题", "Dark themes"],
+  ["使用操作系统默认字体。", "Use the operating system default font."],
+  ["适合英文与数字界面。", "Suited to English and numeric interfaces."],
+  ["优化中英文混排。", "Optimized for mixed Chinese and Latin text."],
   [
     "偏好会保存到服务端，换设备登录也会跟着走。",
     "Preferences are saved to the server and follow you across devices.",

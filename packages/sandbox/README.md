@@ -6,7 +6,7 @@ Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变�
 
 设计文档见 [docs/features/execution/sandbox-package.md](../../docs/features/execution/sandbox-package.md)。
 
-## 状态（0.1.0 / M0 + 执行器接入）
+## 状态（0.1.0 / M0 + 执行器接入 + OCI）
 
 - 统一请求模型：`SandboxRequest` / `Limits` / `NetworkPolicy` / `InputMount`
 - 同步 supervisor：超时、stdout/stderr 流式回调与截断、整组进程清理、清理命令兜底；
@@ -17,10 +17,13 @@ Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变�
     网络白名单和自带 seccomp
   - `DockerBackend`：Docker/Podman 作为显式选项；保留现有容器隔离参数，
     支持只读输入、资源上限、网络白名单和 `--runtime=runsc`
+  - `OciBackend`：直接调用 `crun` / `runc` / `runsc` 运行宿主预置的 rootfs，
+    无 daemon；支持只读输入、资源上限与只读根文件系统。rootless 下资源上限
+    通过 `systemd-run --scope` 强制；当前不支持网络白名单与自带 seccomp
 
-`rust-executor` 已通过路径依赖接入本包，并把 `bwrap` 注册为新的后端
-（`sandbox.backend = "bwrap"`）；Docker 仍是默认后端。OCI runtime
-（crun/runc/runsc）直连与桌面原生后端迁移仍在后续。
+`rust-executor` 已通过路径依赖接入本包，并把 `bwrap` 与 `oci` 注册为新后端
+（`sandbox.backend = "bwrap"` / `"oci"`）；Docker 仍是默认后端。OCI 的
+`image -> rootfs` 映射由宿主清单提供，见执行器 README。桌面原生后端迁移仍在后续。
 
 ## 构建与测试
 
@@ -30,6 +33,9 @@ cargo test --manifest-path packages/sandbox/Cargo.toml
 
 Linux 上如果安装了 `bwrap`，测试会额外验证真实启动；没有安装时只跑参数与守护进程测试。
 资源上限的 systemd-run 参数有单元测试；真实 `bwrap + systemd-run` 冒烟依赖 Linux 环境。
+OCI 配置有单元测试；本机（Windows）不运行真实 runtime。仓库开发时已在 WSL 用
+`runc` 1.3 与 `crun` 对同构配置做过 rootless + systemd scope 的手动冒烟，
+CI 目前只跑单测。
 Docker 运行时用例不会自动启动容器，避免在开发机上依赖 daemon。
 
 ## 最小用法

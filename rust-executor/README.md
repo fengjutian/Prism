@@ -84,14 +84,31 @@ Docker 本身没有域名级放行能力，所以「白名单」实际由**出�
 
 ### 沙箱后端（`sandbox`）
 
-`backend` 取值 `docker`（默认）、`gvisor`、`bwrap` 或 `firecracker`。
+`backend` 取值 `docker`（默认）、`gvisor`、`bwrap`、`oci` 或 `firecracker`。
 **未知后端直接拒绝**，不会悄悄退回 Docker——那会让运维以为自己在用更强的隔离。
 
-`bwrap` 由独立包 [`packages/sandbox`](../packages/sandbox/) 提供：Linux、无 daemon，
-内存/CPU/PID 上限依赖 `systemd-run --scope`；当前不支持输入挂载、网络白名单
-和自带 seccomp。需要这些能力时仍用 docker/gvisor，或等 OCI 驱动接入。
-旧版执行器不认识 `bwrap`，升级时先升 Rust 二进制，再改
-`EXECUTOR_SANDBOX_BACKEND`。
+`bwrap` 与 `oci` 由独立包 [`packages/sandbox`](../packages/sandbox/) 提供：
+
+- `bwrap`：Linux、无 daemon，内存/CPU/PID 上限依赖 `systemd-run --scope`；
+  当前不支持输入挂载、网络白名单和自带 seccomp；
+- `oci`：直接调用 `crun` / `runc` / `runsc`，需要宿主预置 rootfs：
+  - `EXECUTOR_OCI_RUNTIME`：runtime 可执行文件，默认 `crun`；
+  - `EXECUTOR_OCI_ROOTFS_MANIFEST`：JSON 对象，`{"镜像": "/abs/rootfs"}`；
+    镜像未登记或 rootfs 不存在时返回 `sandbox_unavailable`；
+  - 支持只读输入和资源上限；rootless 下资源上限依赖 `systemd-run --scope`；
+  - 暂不支持网络白名单与自带 seccomp。
+
+rootfs 由运维离线准备（例如用 `skopeo` / `umoci` 解包镜像），清单示例：
+
+```json
+{
+  "python:3.12-slim": "/var/lib/prism/rootfs/python-3.12-slim",
+  "office-tools:1": "/var/lib/prism/rootfs/office-tools-1"
+}
+```
+
+需要这些能力时仍用 docker/gvisor。旧版执行器不认识 `bwrap`/`oci`，升级时先升
+Rust 二进制，再改 `EXECUTOR_SANDBOX_BACKEND`。
 
 ### 输出（NDJSON）
 
