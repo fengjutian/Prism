@@ -217,11 +217,6 @@
   margin-bottom: 14px;
 }
 
-.settings-preferences .ui-tabs-nav {
-  margin-bottom: 14px;
-  padding-inline: 0;
-}
-
 .appearance-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));

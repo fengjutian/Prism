@@ -133,9 +133,7 @@
 .crawler-detail-tabs {
   min-width: 0;
 }
-.crawler-detail-tabs .ui-tabs-nav {
-  padding: 0;
-}
+
 .crawler-detail-tabs .ui-tabs-content {
   padding: 16px 0;
 }

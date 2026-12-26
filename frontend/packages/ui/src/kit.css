@@ -1312,6 +1312,26 @@
 .ui-tabs-pane[hidden] {
   display: none;
 }
+.ui-tabs-small .ui-tabs-nav {
+  min-height: 38px;
+  padding: 0;
+  background: transparent;
+}
+.ui-tabs-small .ui-tabs-tab {
+  gap: 6px;
+  margin: 0 20px 0 0;
+  padding: 8px 0 10px;
+  font-size: 13px;
+}
+.ui-tabs-small .ui-tabs-tab svg {
+  width: 15px;
+  height: 15px;
+}
+.ui-tabs-small .ui-tabs-extra {
+  min-height: 38px;
+  margin-inline-start: 12px;
+  font-size: 12px;
+}
 
 /* ---------------- Collapse ---------------- */
 .ui-collapse {

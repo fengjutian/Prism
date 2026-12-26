@@ -1,5 +1,5 @@
 import {Tabs as BaseTabs} from "@base-ui/react/tabs";
-import type {ReactNode} from "react";
+import {useEffect, useState, type ReactNode} from "react";
 import {cx} from "../internal/cx";
 
 export type TabItem = {
@@ -16,6 +16,8 @@ export function Tabs({
   onChange,
   className,
   tabBarExtraContent,
+  size = "middle",
+  lazy = false,
 }: {
   items: TabItem[];
   activeKey?: string;
@@ -23,14 +25,30 @@ export function Tabs({
   onChange?: (key: string) => void;
   className?: string;
   tabBarExtraContent?: ReactNode;
+  /** `small` compacts the tab bar for nested or drawer surfaces. */
+  size?: "small" | "middle";
+  /** Mount a panel only after it is first activated, then keep its state. */
+  lazy?: boolean;
 }) {
   const initial = defaultActiveKey ?? items.find((item) => !item.disabled)?.key ?? items[0]?.key;
+  const [current, setCurrent] = useState(initial);
+  const value = activeKey ?? current ?? initial;
+  const [visited, setVisited] = useState<Set<string>>(() => new Set(activeKey ?? (initial ? [initial] : [])));
+  useEffect(() => {
+    if (!activeKey) return;
+    setVisited((previous) => (previous.has(activeKey) ? previous : new Set(previous).add(activeKey)));
+  }, [activeKey]);
+  function select(key: string) {
+    if (activeKey === undefined) setCurrent(key);
+    setVisited((previous) => (previous.has(key) ? previous : new Set(previous).add(key)));
+    onChange?.(key);
+  }
   return (
     <BaseTabs.Root
-      value={activeKey}
+      value={value}
       defaultValue={initial}
-      onValueChange={onChange}
-      className={cx("ui-tabs", className)}
+      onValueChange={(next) => select(String(next))}
+      className={cx("ui-tabs", size === "small" && "ui-tabs-small", className)}
     >
       <div className="ui-tabs-nav">
         <BaseTabs.List className="ui-tabs-list">
@@ -58,7 +76,7 @@ export function Tabs({
             className="ui-tabs-pane"
             keepMounted
           >
-            {item.children}
+            {!lazy || item.key === value || visited.has(item.key) ? item.children : null}
           </BaseTabs.Panel>
         ))}
       </div>

@@ -421,19 +421,7 @@
 
 .git-detail .ui-tabs-nav {
   flex: none;
-  min-height: 44px;
   padding: 0 12px;
-  background: transparent;
-}
-
-.git-detail .ui-tabs-tab {
-  margin-inline-end: 16px;
-  padding: 12px 0;
-  font-size: 13px;
-}
-
-.git-detail .ui-tabs-tab[data-active]::after {
-  bottom: 0;
 }
 
 .git-diff {

@@ -555,7 +555,7 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
           </section>
 
           <section className="git-pane git-detail">
-            <div className="ui-tabs">
+            <div className="ui-tabs ui-tabs-small">
               <div className="ui-tabs-nav" role="tablist" aria-label={t("改动")}>
                 <div className="ui-tabs-list">
                   <UnstyledButton
@@ -564,6 +564,7 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
                     id="git-tab-changes"
                     aria-selected={tab === "changes"}
                     aria-controls="git-panel-changes"
+                    data-active={tab === "changes" ? "" : undefined}
                     className={`ui-tabs-tab${tab === "changes" ? " is-active" : ""}`}
                     onClick={() => setTab("changes")}
                   >
@@ -578,6 +579,7 @@ export function GitPanel({onError}: {onError: (err: unknown) => void}) {
                     id="git-tab-history"
                     aria-selected={tab === "history"}
                     aria-controls="git-panel-history"
+                    data-active={tab === "history" ? "" : undefined}
                     className={`ui-tabs-tab${tab === "history" ? " is-active" : ""}`}
                     onClick={() => setTab("history")}
                   >

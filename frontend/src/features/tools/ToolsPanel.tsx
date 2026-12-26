@@ -354,6 +354,7 @@ export function ToolsPanel({
     <div className="workspace-page">
       <Tabs
         className="workspace-tabs"
+        lazy
         activeKey={activeTab}
         onChange={setActiveTab}
         tabBarExtraContent={<Tag>{me?.role ?? "?"}</Tag>}
@@ -475,6 +476,7 @@ export function ToolsPanel({
               <Card size="small" className="plugin-card">
                 <Tabs
                   className="plugin-subtabs"
+                  lazy
                   activeKey={pluginTab}
                   onChange={setPluginTab}
                   items={[
@@ -650,6 +652,7 @@ export function ToolsPanel({
               <Card size="small" className="mcp-card">
                 <Tabs
                   className="mcp-subtabs"
+                  lazy
                   activeKey={mcpTab}
                   onChange={setMcpTab}
                   items={[
@@ -839,6 +842,7 @@ export function ToolsPanel({
               <div className="workspace-tabs-pane">
                 <Tabs
                   className="policy-subtabs"
+                  lazy
                   activeKey={policySubTab}
                   onChange={setPolicySubTab}
                   items={[

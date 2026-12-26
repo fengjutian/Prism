@@ -759,6 +759,7 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
             {detail.error && <Alert type="error" showIcon message={detail.error} />}
             <Tabs
               className="crawler-detail-tabs"
+              size="small"
               defaultActiveKey="pages"
               items={[
                 {

@@ -171,6 +171,12 @@ function clickByText(text: string) {
   });
 }
 
+async function openTab(key: string) {
+  await act(async () => {
+    document.querySelector<HTMLButtonElement>(`#tab-${key}`)?.click();
+  });
+}
+
 beforeEach(() => {
   (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
@@ -507,6 +513,7 @@ describe("工具授权", () => {
 describe("插件分区", () => {
   it("显示版本徽标、kind 标签与自带界面标记", async () => {
     await render();
+    await openTab("plugins");
     const html = document.body.innerHTML;
     expect(html).toContain("v1.2.0");
     expect(html).toContain("v1.0.0");
@@ -517,6 +524,8 @@ describe("插件分区", () => {
 
   it("进入页面就拉市场，不必先点搜索", async () => {
     await render();
+    await openTab("plugins");
+    await openTab("market");
     await act(async () => {
       await Promise.resolve();
     });
@@ -526,6 +535,7 @@ describe("插件分区", () => {
 
   it("按 kind 给出不同动作", async () => {
     await render();
+    await openTab("plugins");
     const html = document.body.innerHTML;
     expect(html).toContain("导入技能");
     expect(html).toContain("配置");
@@ -535,6 +545,8 @@ describe("插件分区", () => {
 
   it("市场里标出新版本并给出升级按钮", async () => {
     await render();
+    await openTab("plugins");
+    await openTab("market");
     clickByText("刷新");
     await act(async () => {
       await Promise.resolve();
@@ -548,13 +560,14 @@ describe("插件分区", () => {
 
   it("切换标签后保留市场筛选，且不重新请求市场", async () => {
     await render();
+    await openTab("plugins");
     const tab = document.getElementById("tab-market") as HTMLButtonElement;
     const catalog = document.getElementById("tab-catalog") as HTMLButtonElement;
+    act(() => tab.click());
     const panel = document.getElementById("panel-market")!;
     const search = panel.querySelector("input")!;
     const loads = mocks.marketPlugins.mock.calls.length;
 
-    act(() => tab.click());
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "no-match");
       search.dispatchEvent(new Event("input", {bubbles: true}));
@@ -570,6 +583,8 @@ describe("插件分区", () => {
 
   it("详情抽屉展示功能与输入参数", async () => {
     await render();
+    await openTab("plugins");
+    await openTab("market");
     await act(async () => {
       await Promise.resolve();
     });
@@ -585,6 +600,8 @@ describe("插件分区", () => {
 
   it("升级会调用升级接口", async () => {
     await render();
+    await openTab("plugins");
+    await openTab("market");
     clickByText("刷新");
     await act(async () => {
       await Promise.resolve();
@@ -658,6 +675,7 @@ describe("端点故障与空列表", () => {
   it("确实没有插件时才显示空态", async () => {
     mocks.plugins.mockImplementationOnce(async () => [] as never);
     await render();
+    await openTab("plugins");
     await act(async () => {
       await Promise.resolve();
     });
@@ -671,6 +689,7 @@ describe("端点故障与空列表", () => {
       throw new Error("boom");
     });
     await render();
+    await openTab("plugins");
     await act(async () => {
       await Promise.resolve();
     });
@@ -694,6 +713,7 @@ describe("端点故障与空列表", () => {
       throw new Error("boom");
     });
     await render();
+    await openTab("plugins");
     await act(async () => {
       await Promise.resolve();
     });
@@ -710,6 +730,7 @@ describe("端点故障与空列表", () => {
       throw new Error("boom");
     });
     await render();
+    await openTab("mcp");
     await act(async () => {
       await Promise.resolve();
     });
@@ -746,6 +767,7 @@ describe("已注册工具的介绍与分页", () => {
       offset: 0,
     } as never);
     await render();
+    await openTab("registered");
     await act(async () => {
       await Promise.resolve();
     });
@@ -773,6 +795,7 @@ describe("已注册工具的介绍与分页", () => {
       } as never);
 
     await render();
+    await openTab("registered");
     await act(async () => {
       await Promise.resolve();
     });
