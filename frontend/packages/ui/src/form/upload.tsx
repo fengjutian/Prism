@@ -11,6 +11,7 @@ export type UploadProps = {
   disabled?: boolean;
   beforeUpload?: (file: File) => unknown;
   children?: ReactNode;
+  trigger?: ReactNode;
   className?: string;
   "data-testid"?: string;
   drag?: boolean;
@@ -30,6 +31,7 @@ export function Upload({
   disabled,
   beforeUpload,
   children,
+  trigger: triggerOverride,
   className,
   drag,
   onFiles,
@@ -49,11 +51,14 @@ export function Upload({
     for (const file of accepted) beforeUpload?.(file);
     onFiles?.(accepted);
   };
-  const triggerChild = isValidElement(children) ? (children as ReactElement<UploadTriggerProps>) : null;
+  const triggerContent = triggerOverride ?? children;
+  const triggerChild = isValidElement(triggerContent)
+    ? (triggerContent as ReactElement<UploadTriggerProps>)
+    : null;
   const triggerProps = triggerChild?.props;
   const triggerIsButton =
     triggerChild != null && (triggerChild.type === "button" || triggerChild.type === Button);
-  const trigger =
+  const triggerNode =
     triggerIsButton && triggerChild ? (
       cloneElement(triggerChild, {
         onClick: (event) => {
@@ -71,7 +76,7 @@ export function Upload({
           if (!disabled) inputRef.current?.click();
         }}
       >
-        {children}
+        {triggerContent}
       </button>
     );
   return (
@@ -104,7 +109,7 @@ export function Upload({
           event.target.value = "";
         }}
       />
-      {trigger}
+      {triggerNode}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import {useMemo, useState, type InputHTMLAttributes, type ReactNode} from "react
 import {Button} from "./button";
 import {Popover} from "../overlay/popover";
 import {cx} from "../internal/cx";
+import {useUiLocale} from "../internal/locale";
 
 export type DisabledDate = (date: Date) => boolean;
 export type DatePickerProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> & {
@@ -99,9 +100,10 @@ export function DatePicker({
   format,
   presets,
   className,
-  placeholder = "Select date",
+  placeholder,
   ...props
 }: DatePickerProps) {
+  const locale = useUiLocale();
   const display = value
     ? new Intl.DateTimeFormat(undefined, {
         timeZone: timezone,
@@ -110,7 +112,7 @@ export function DatePicker({
         day: "numeric",
         ...format,
       }).format(parse(value))
-    : placeholder;
+    : (placeholder ?? locale.datePlaceholder);
   return (
     <Popover
       trigger={

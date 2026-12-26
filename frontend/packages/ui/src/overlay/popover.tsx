@@ -5,6 +5,7 @@ import {Search} from "lucide-react";
 import {useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode} from "react";
 import {Input} from "../form/input";
 import {cx} from "../internal/cx";
+import {useUiLocale} from "../internal/locale";
 
 /** Low-level composition API for advanced surfaces that cannot use the convenience Popover wrapper. */
 export const PopoverPrimitive = BasePopover;
@@ -96,12 +97,13 @@ export function CommandMenu({
   defaultOpen,
   onOpenChange,
   commands,
-  placeholder = "Type a command…",
-  emptyText = "No commands found",
+  placeholder,
+  emptyText,
   trigger,
   title,
   shortcut,
 }: CommandMenuProps) {
+  const locale = useUiLocale();
   const [internalOpen, setInternalOpen] = useState(defaultOpen ?? !trigger);
   const actualOpen = open ?? internalOpen;
   const changeOpen = useCallback(
@@ -189,7 +191,7 @@ export function CommandMenu({
         autoFocus
         value={query}
         prefix={<Search size={15} />}
-        placeholder={placeholder}
+        placeholder={placeholder ?? locale.commandPlaceholder}
         onChange={(event) => {
           setQuery(event.target.value);
           setActive(0);
@@ -197,7 +199,7 @@ export function CommandMenu({
       />
       <div className="ui-command-list" role="listbox">
         {visible.length === 0 ? (
-          <div className="ui-command-empty">{emptyText}</div>
+          <div className="ui-command-empty">{emptyText ?? locale.commandEmpty}</div>
         ) : (
           visible.map((item, index) => (
             <button

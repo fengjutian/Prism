@@ -20,9 +20,15 @@ export type SelectProps = {
   size?: Size;
   loading?: boolean;
   id?: string;
+  name?: string;
+  form?: string;
+  required?: boolean;
   label?: string;
   onValueChange?: (value: any) => void;
   "aria-label"?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean | "true" | "false";
+  "data-testid"?: string;
   optionFilterProp?: string;
 };
 
@@ -41,9 +47,15 @@ export function Select({
   size = "small",
   loading,
   id,
+  name,
+  form,
+  required,
   label,
   onValueChange,
   "aria-label": ariaLabel,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
+  "data-testid": testId,
 }: SelectProps) {
   const options = optionsProp ?? itemsProp ?? [];
   const locale = useUiLocale();
@@ -65,6 +77,9 @@ export function Select({
       <BaseSelect.Root
         items={items}
         value={selected as any}
+        name={name}
+        form={form}
+        required={required}
         multiple={multiple}
         disabled={disabled || loading}
         onValueChange={(next) => {
@@ -81,6 +96,9 @@ export function Select({
           id={id}
           className={cx("ui-select-trigger", `ui-select-${size}`)}
           aria-label={ariaLabel ?? label}
+          aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
+          data-testid={testId}
         >
           <BaseSelect.Value className="ui-select-value" placeholder={placeholder}>
             {(selectedValue) => {

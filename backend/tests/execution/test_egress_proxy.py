@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
 import socket
 
 import pytest
@@ -20,6 +21,7 @@ from app.services.execution.egress_proxy import (
     evaluate_target,
     is_allowed,
     is_internal_ip,
+    load_config,
     parse_allowed_ports,
     parse_allowlist,
     resolve_target_ip,
@@ -253,6 +255,19 @@ async def _proxy_request(proxy_port: int, raw: bytes, timeout: float = 5.0) -> b
             await writer.wait_closed()
 
 
+async def _proxy_request_unix(path: str, raw: bytes, timeout: float = 5.0) -> bytes:
+    """通过 Unix socket 向代理发一段原始 HTTP 请求。"""
+    reader, writer = await asyncio.open_unix_connection(path)
+    try:
+        writer.write(raw)
+        await writer.drain()
+        return await asyncio.wait_for(reader.read(), timeout=timeout)
+    finally:
+        writer.close()
+        with contextlib.suppress(Exception):
+            await writer.wait_closed()
+
+
 def _run(coro) -> bytes:
     return asyncio.run(coro)
 
@@ -451,3 +466,54 @@ def test_proxy_socket_accepts_ipv4_localhost():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
         assert sock.getsockname()[1] > 0
+
+
+def test_load_config_reads_unix_socket_path():
+    config = load_config({egress_proxy.ENV_SOCKET: "  /run/prism/egress.sock  "})
+    assert config.unix_socket == "/run/prism/egress.sock"
+
+
+@pytest.mark.skipif(os.name == "nt" or not hasattr(socket, "AF_UNIX"), reason="Unix socket 监听只在 POSIX 上验证")
+def test_unix_socket_listener_forwards_allowlisted_target(tmp_path):
+    async def scenario() -> bytes:
+        upstream, upstream_port = await _fake_http_upstream()
+        socket_path = tmp_path / "egress.sock"
+        proxy = EgressProxy(
+            ProxyConfig(
+                allowlist="127.0.0.0/8",
+                bind="127.0.0.1",
+                port=0,
+                unix_socket=str(socket_path),
+                allowed_ports=frozenset({upstream_port}),
+            )
+        )
+        server = await proxy.start_unix()
+        try:
+            request = (
+                f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{upstream_port}\r\n\r\n"
+            ).encode()
+            return await _proxy_request_unix(str(socket_path), request)
+        finally:
+            await proxy.close(server)
+            upstream.close()
+            await upstream.wait_closed()
+
+    response = _run(scenario())
+    assert b"200 OK" in response
+    assert b"fake-upstream-ok" in response
+
+
+@pytest.mark.skipif(os.name == "nt" or not hasattr(socket, "AF_UNIX"), reason="Unix socket 路径检查只在 POSIX 上验证")
+def test_unix_socket_path_rejects_regular_file(tmp_path):
+    path = tmp_path / "not-a-socket"
+    path.write_text("plain-file", encoding="utf8")
+
+    async def scenario() -> None:
+        proxy = EgressProxy(
+            ProxyConfig(bind="127.0.0.1", port=0, unix_socket=str(path))
+        )
+        with pytest.raises(OSError):
+            await proxy.start_unix()
+
+    asyncio.run(scenario())

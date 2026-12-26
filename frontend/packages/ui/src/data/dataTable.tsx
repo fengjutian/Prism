@@ -33,7 +33,7 @@ export function DataTable<T extends object>({
   description,
   actions,
   searchable = true,
-  searchPlaceholder = "Search",
+  searchPlaceholder,
   searchValue,
   onSearchChange,
   onRefresh,
@@ -54,6 +54,7 @@ export function DataTable<T extends object>({
   const [localSearch, setLocalSearch] = useState("");
   const [requested, setRequested] = useState<{rows: T[]; total: number; loading: boolean} | null>(null);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const viewStateKey = JSON.stringify(viewState);
   useEffect(() => {
     if (!request) return;
     const controller = new AbortController();
@@ -72,7 +73,7 @@ export function DataTable<T extends object>({
       },
     );
     return () => controller.abort();
-  }, [request, viewState, searchValue, localSearch, onRequestError]);
+  }, [request, viewStateKey, searchValue, localSearch, onRequestError]);
   const rows = requested?.rows ?? dataSource;
   const query = searchValue ?? localSearch;
   const setQuery = (value: string) => {
@@ -95,7 +96,7 @@ export function DataTable<T extends object>({
             {searchable && (
               <Input
                 value={query}
-                placeholder={searchPlaceholder}
+                placeholder={searchPlaceholder ?? locale.search}
                 prefix={<Search size={15} />}
                 suffix={
                   query ? (

@@ -20,6 +20,7 @@ use crate::docker::{emit_log_line, env_u64, workspace_usage, LogSinkRef, Outcome
 use crate::protocol::Job;
 
 const WORKSPACE_CHECK_INTERVAL: Duration = Duration::from_millis(250);
+const EGRESS_SOCKET_ENV: &str = "EXECUTOR_EGRESS_SOCKET";
 
 pub(crate) fn execute(
     job: &Job,
@@ -102,6 +103,9 @@ fn request_for(job: &Job) -> SandboxRequest {
             mode: NetworkMode::Allowlist,
             egress_network: job.egress_network.clone().unwrap_or_default(),
             proxy: job.network.proxy.clone().unwrap_or_default(),
+            proxy_socket: std::env::var_os(EGRESS_SOCKET_ENV)
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from),
         },
         _ => NetworkPolicy::none(),
     };

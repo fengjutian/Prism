@@ -11,7 +11,6 @@ export function Tooltip({
   title?: ReactNode;
   children: ReactNode;
   className?: string;
-  trigger?: string | string[];
   openDelay?: number;
 }) {
   const childElement = isValidElement(children) ? children : null;

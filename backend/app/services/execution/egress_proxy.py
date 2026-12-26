@@ -11,10 +11,13 @@
 - **方案**：本模块是一个纯标准库（asyncio）实现的 HTTP 正向代理，同时支持
   ``CONNECT`` 隧道与 absolute-URI 形式的普通 HTTP。代理监听在宿主机（或独立容器）
   上，执行器容器通过 ``HTTP_PROXY`` / ``HTTPS_PROXY`` / ``ALL_PROXY`` 指向它。
+  配置 ``EXECUTOR_EGRESS_SOCKET`` 时额外监听一个 Unix socket，供 bwrap 等没有
+  Docker 共享网络的轻量后端在沙箱内转发；TCP 监听保持不变。
   代理自己解析目标域名得到 IP，校验 IP 段与端口白名单后，**直接连接已解析的 IP**
   （不再二次解析，防 DNS rebinding），只放行命中的目标。
 - **边界**：
   - 只做 HTTP/HTTPS（CONNECT）代理，不支持 SOCKS、不解密 TLS、不做内容过滤；
+  - Unix socket 复用同一套判定与 HTTP 处理，不额外增加认证；
   - 判定逻辑（纯函数）与网络 IO 分离，白名单语义可独立单测；
   - 代理自身不做认证，部署时必须只监听在执行器容器可达的网段；
   - 判定基于「代理自己解析出的 IP + 规则」，不依赖容器的 DNS 配置；
@@ -37,6 +40,7 @@ import logging
 import os
 import signal
 import socket
+import stat
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -48,6 +52,7 @@ logger = logging.getLogger("app.services.execution.egress_proxy")
 ENV_ALLOWLIST = "EXECUTOR_EGRESS_ALLOWLIST"
 ENV_BIND = "EXECUTOR_EGRESS_BIND"
 ENV_PORT = "EXECUTOR_EGRESS_PORT"
+ENV_SOCKET = "EXECUTOR_EGRESS_SOCKET"
 ENV_ALLOWED_PORTS = "EXECUTOR_EGRESS_ALLOWED_PORTS"
 ENV_CONNECT_TIMEOUT = "EXECUTOR_EGRESS_CONNECT_TIMEOUT"
 ENV_LOG_LEVEL = "EXECUTOR_EGRESS_LOG_LEVEL"
@@ -104,6 +109,7 @@ class ProxyConfig:
     allowlist: str = DEFAULT_ALLOWLIST
     bind: str = DEFAULT_BIND
     port: int = DEFAULT_PORT
+    unix_socket: str = ""
     allowed_ports: frozenset[int] = frozenset({80, 443})
     connect_timeout: float = DEFAULT_CONNECT_TIMEOUT
     log_level: str = DEFAULT_LOG_LEVEL
@@ -619,6 +625,29 @@ async def _relay(
             await task_up
 
 
+def _prepare_unix_socket(path: str) -> None:
+    """为固定路径的 Unix socket 清理陈旧文件；仍被监听时直接报错。"""
+    if not path:
+        return
+    try:
+        info = os.stat(path)
+    except FileNotFoundError:
+        return
+    if not stat.S_ISSOCK(info.st_mode):
+        raise OSError(f"{path} 已存在但不是 Unix socket，拒绝覆盖")
+    probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    probe.settimeout(0.2)
+    try:
+        try:
+            probe.connect(path)
+        except OSError:
+            os.unlink(path)
+        else:
+            raise OSError(f"{path} 已有代理在监听，拒绝重复启动")
+    finally:
+        probe.close()
+
+
 class EgressProxy:
     """按白名单放行的 HTTP 正向代理。"""
 
@@ -645,6 +674,16 @@ class EgressProxy:
             self._config.port,
             len(self._rules),
         )
+        return server
+
+    async def start_unix(self) -> asyncio.AbstractServer:
+        """启动 Unix socket 监听；用于没有 Docker 网络命名空间的轻量后端。"""
+        path = self._config.unix_socket.strip()
+        if not path:
+            raise ValueError("未配置 EXECUTOR_EGRESS_SOCKET，不能启动 Unix socket 监听")
+        _prepare_unix_socket(path)
+        server = await asyncio.start_unix_server(self._handle_client, path=path)
+        logger.info("出口代理已监听 unix_socket=%s 规则数=%d", path, len(self._rules))
         return server
 
     async def close(self, server: asyncio.AbstractServer) -> None:
@@ -798,6 +837,7 @@ def load_config(env: Mapping[str, str] | None = None) -> ProxyConfig:
         allowlist=source.get(ENV_ALLOWLIST, DEFAULT_ALLOWLIST) or "",
         bind=(source.get(ENV_BIND) or "").strip() or DEFAULT_BIND,
         port=port,
+        unix_socket=(source.get(ENV_SOCKET) or "").strip(),
         allowed_ports=parse_allowed_ports(source.get(ENV_ALLOWED_PORTS, DEFAULT_ALLOWED_PORTS)),
         connect_timeout=timeout,
         log_level=level,
@@ -808,6 +848,7 @@ async def _serve(config: ProxyConfig) -> None:
     """启动服务并等待退出信号。"""
     proxy = EgressProxy(config)
     server = await proxy.start()
+    unix_server = await proxy.start_unix() if config.unix_socket else None
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -816,6 +857,8 @@ async def _serve(config: ProxyConfig) -> None:
         await stop.wait()
     finally:
         await proxy.close(server)
+        if unix_server is not None:
+            await proxy.close(unix_server)
         logger.info("出口代理已停止")
 
 

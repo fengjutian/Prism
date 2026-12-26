@@ -19,6 +19,9 @@ export type UiLocale = {
   prevPage: string;
   nextPage: string;
   selectPlaceholder: string;
+  datePlaceholder: string;
+  commandPlaceholder: string;
+  commandEmpty: string;
   emptyOptions: string;
   removeOption: (label: string) => string;
   search: string;
@@ -51,6 +54,9 @@ export const zhCN: UiLocale = {
   prevPage: "上一页",
   nextPage: "下一页",
   selectPlaceholder: "请选择",
+  datePlaceholder: "选择日期",
+  commandPlaceholder: "输入命令…",
+  commandEmpty: "没有匹配的命令",
   emptyOptions: "没有可选值",
   removeOption: (label) => `移除 ${label}`,
   search: "搜索",
@@ -83,6 +89,9 @@ export const enUS: UiLocale = {
   prevPage: "Previous page",
   nextPage: "Next page",
   selectPlaceholder: "Select…",
+  datePlaceholder: "Select date",
+  commandPlaceholder: "Type a command…",
+  commandEmpty: "No commands found",
   emptyOptions: "No options",
   removeOption: (label) => `Remove ${label}`,
   search: "Search",

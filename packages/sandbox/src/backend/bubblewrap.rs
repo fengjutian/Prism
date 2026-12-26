@@ -93,7 +93,7 @@ impl SandboxBackend for BubblewrapBackend {
                 "bubblewrap 后端 v1 不支持输入文件挂载，请改用 OCI/Docker 后端".to_string(),
             ));
         }
-        let bridge = if request.network.mode == NetworkMode::Allowlist {
+        let bridge: Option<PathBuf> = if request.network.mode == NetworkMode::Allowlist {
             #[cfg(not(target_os = "linux"))]
             {
                 return Err(SandboxError::Unsupported(
@@ -102,12 +102,13 @@ impl SandboxBackend for BubblewrapBackend {
             }
             #[cfg(target_os = "linux")]
             {
+                let socket = validate_proxy_socket(request)?;
                 if !socat_available() {
                     return Err(SandboxError::Unsupported(
                         "bubblewrap 网络白名单需要宿主安装 socat".to_string(),
                     ));
                 }
-                Some(validate_proxy_socket(request)?)
+                Some(socket)
             }
         } else {
             None
@@ -208,6 +209,18 @@ fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> 
         "/tmp",
     ] {
         args.push(OsString::from(arg));
+    }
+    if let Some(socket) = bridge {
+        for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
+            args.push(OsString::from("--setenv"));
+            args.push(OsString::from(key));
+            args.push(OsString::from(EGRESS_PROXY_URL));
+        }
+        args.push(OsString::from("--dir"));
+        args.push(OsString::from("/run/prism"));
+        args.push(OsString::from("--ro-bind"));
+        args.push(socket.as_os_str().to_os_string());
+        args.push(OsString::from(EGRESS_SOCKET_GUEST));
     }
     for path in SYSTEM_RO_BINDS {
         if Path::new(path).exists() {
@@ -310,7 +323,7 @@ mod tests {
     }
 
     #[test]
-    fn plan_rejects_inputs_and_allowlist() {
+    fn plan_rejects_inputs() {
         let backend = BubblewrapBackend::with_program("bwrap");
 
         let mut inputs = request();
@@ -322,13 +335,70 @@ mod tests {
             backend.plan(&inputs),
             Err(SandboxError::Unsupported(_))
         ));
+    }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn allowlist_requires_a_host_proxy_socket() {
+        let backend = BubblewrapBackend::with_program("bwrap");
+        let mut network = request();
+        network.network = NetworkPolicy::allowlist("egress", "http://proxy:3128");
+        assert!(matches!(
+            backend.plan(&network),
+            Err(SandboxError::Unavailable(_))
+        ));
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn allowlist_is_rejected_off_linux() {
+        let backend = BubblewrapBackend::with_program("bwrap");
         let mut network = request();
         network.network = NetworkPolicy::allowlist("egress", "http://proxy:3128");
         assert!(matches!(
             backend.plan(&network),
             Err(SandboxError::Unsupported(_))
         ));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn allowlist_plan_adds_socket_bind_and_relay() {
+        if !socat_available() {
+            return;
+        }
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join(format!("bwrap-bridge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let socket = dir.join("egress.sock");
+        let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        let backend = BubblewrapBackend::with_program("bwrap");
+        let mut request = request();
+        request.network = NetworkPolicy {
+            proxy_socket: Some(socket.clone()),
+            ..NetworkPolicy::allowlist("egress", "http://proxy:3128")
+        };
+        let plan = backend.plan(&request).unwrap();
+        let joined = plan
+            .args
+            .iter()
+            .map(|arg| arg.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            joined.contains(&format!(
+                "--ro-bind {} /run/prism/egress.sock",
+                socket.display()
+            )),
+            "{joined}"
+        );
+        assert!(joined.contains("HTTP_PROXY http://127.0.0.1:3128"), "{joined}");
+        assert!(joined.contains("socat TCP4-LISTEN:3128"), "{joined}");
+        assert!(joined.contains("/bin/sh -c"), "{joined}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[cfg(target_os = "linux")]
