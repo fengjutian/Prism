@@ -1,7 +1,8 @@
 # 独立沙箱包（prism-sandbox）
 
 > 状态：**M0 / M1 已落地，M2 进行中**（`bwrap` 与 `oci` 已接入 `rust-executor`；
-> Docker 仍是默认后端；OCI 网络白名单与桌面默认切换待完成）
+> 桌面受管环境默认 `native`；Docker 仍是 executor 默认后端；OCI 网络白名单与
+> executor 默认切换待完成）
 > 计划位置：`packages/sandbox`（Rust crate，发行名 `prism-sandbox`，导入名 `prism_sandbox`）
 > 关联文档：[执行器沙箱后端](executor-sandbox-backends.md)、[网络白名单](executor-network-allowlist.md)、
 > [Firecracker 后端](executor-firecracker.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
@@ -238,7 +239,10 @@ Docker daemon 又保留容器隔离语义的关键路径。
   `systemd-run --scope` 上**，OCI 配置不写 `linux.resources`，避免无
   cgroup 权限时 runtime 创建 cgroup 失败；
 - runtime 可切换为 `runsc` 以获得 gVisor 级隔离，不需要另起 Docker；
-- **尚未提供**：网络白名单（OCI 路径只支持禁网）与自带 seccomp profile。
+- seccomp 由宿主 profile 提供：执行器可用 `EXECUTOR_OCI_SECCOMP` 指定，
+  未指定时探测 `/usr/share/containers/seccomp.json` 等宿主文件；都不可用则
+  不启用 seccomp（由部署策略决定是否接受）；
+- **尚未提供**：网络白名单（OCI 路径只支持禁网）。
 
 ### 5.5 Docker 驱动
 
@@ -316,8 +320,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
 
 | 阶段 | 内容 | 退出条件 |
 |---|---|---|
-| M0 ✅ | 包骨架、核心类型、校验、supervisor、bwrap / Docker 的启动计划生成 | 包内单测通过（Windows 26 条；Linux 另有 bwrap 冒烟）；不接执行器 |
-| M1 🚧 | `agent-executor` 接入 bwrap；`--check` 报告 bwrap；桌面 shell 默认改 native | bwrap 接入已完成；桌面默认切换另提 |
+| M0 ✅ | 包骨架、核心类型、校验、supervisor、bwrap / Docker 的启动计划生成 | 包内单测通过（Windows 28 条；Linux 另有 bwrap 冒烟）；不接执行器 |
+| M1 ✅ | `agent-executor` 接入 bwrap；`--check` 报告 bwrap；桌面 shell 默认改 native | bwrap 接入与桌面受管默认 native 已完成；服务器保留 isolated |
 | M2 🚧 | OCI 驱动（crun/runc/runsc）与 rootfs 解析；rootless 资源上限；后端无关代理通道 | OCI 与 rootfs 解析已接入；网络白名单/契约测试待补 |
 | M3 | 桌面原生驱动迁移进包；统一超时/输出/清理 | 两个二进制共用一套 supervisor |
 | M4 | microVM 视角的驱动整理；强隔离后端能力声明 | 现有 firecracker 回归通过；不要求重写 |

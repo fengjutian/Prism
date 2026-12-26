@@ -57,6 +57,11 @@ def test_missing_helper_does_not_grant_host_access(client, agent, project, monke
         assert shell.shell_config(db, agent["id"])["mode"] == "isolated"
 
 
+def test_desktop_shell_configured_defaults_to_native(agent, project):
+    with SessionLocal() as db:
+        assert shell.shell_config(db, agent["id"])["mode"] == "native"
+
+
 class Script(ModelProvider):
     def __init__(self):
         call = ToolCall(id="c", name="shell.exec", arguments={"command": "echo approved > proof.txt"})

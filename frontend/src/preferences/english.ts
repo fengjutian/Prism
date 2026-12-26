@@ -994,6 +994,13 @@ export const english = new Map<string, string>([
   ["模式", "Mode"],
   ["过期", "Expires"],
   ["撤销", "Revoke"],
+  ["代操作会以目标租户身份执行操作", "Impersonation acts as the target tenant"],
+  ["说明为什么需要该租户的访问权限", "Explain why this tenant access is needed"],
+  ["访问模式", "Access mode"],
+  ["有效期（分钟）", "Valid for (minutes)"],
+  ["授权记录", "Grant history"],
+  ["还没有代操作授权。", "No impersonation grants yet."],
+  ["已撤销", "Revoked"],
   [
     "已回滚到 v{0}，但技能 {1} 已停用，不会生效。",
     "Rolled back to v{0}, but skill {1} is disabled and will not take effect.",

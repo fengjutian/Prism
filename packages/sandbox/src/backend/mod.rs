@@ -90,6 +90,8 @@ pub enum BackendSpec {
         rootfs: PathBuf,
         #[serde(default)]
         user: Option<String>,
+        #[serde(default)]
+        seccomp: Option<PathBuf>,
     },
 }
 
@@ -110,10 +112,12 @@ pub fn driver(spec: &BackendSpec) -> Box<dyn SandboxBackend> {
             runtime,
             rootfs,
             user,
+            seccomp,
         } => Box::new(oci::OciBackend::new(
             runtime.clone(),
             rootfs.clone(),
             user.clone(),
+            seccomp.clone(),
         )),
     }
 }

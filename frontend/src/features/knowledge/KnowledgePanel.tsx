@@ -72,7 +72,7 @@ export function KnowledgePanel({
   const [chatAgentId, setChatAgentId] = useState("");
   const [bases, setBases] = useState<KnowledgeBase[]>([]);
   const [selectedId, setSelectedId] = useState(initialFocus?.base.id ?? "");
-  const [graphTargetId, setGraphTargetId] = useState("");
+  const [drawerMode, setDrawerMode] = useState<"documents" | "graph">("documents");
   const {
     documents,
     setDocuments,
@@ -125,7 +125,6 @@ export function KnowledgePanel({
     sensitivity: SensitivityLevel;
   } | null>(null);
   const searchSection = useRef<HTMLElement>(null);
-  const graphSection = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [reindexNotice, setReindexNotice] = useState<{
     baseId: string;
@@ -186,7 +185,7 @@ export function KnowledgePanel({
     setFailedOnly(false);
     setFolder(null);
     setDocumentOffset(0);
-    setGraphTargetId("");
+    setDrawerMode("documents");
     setSelectedId(initialFocus.base.id);
   }, [initialFocus, setDocumentOffset, setFailedOnly, setFolder]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Reset edit drafts when the selected base changes.
@@ -197,14 +196,6 @@ export function KnowledgePanel({
     setTextDocument(null);
     setSyncTarget(null);
   }, [selectedId]);
-  useEffect(() => {
-    if (!graphTargetId || graphTargetId !== selectedId) return;
-    const timer = window.setTimeout(() => {
-      graphSection.current?.scrollIntoView?.({block: "start"});
-      setGraphTargetId("");
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [graphTargetId, selectedId]);
   const {importSummary, dismissImportSummary, submitSources} = useKnowledgeImport(
     reloadDocuments,
     reloadBases,
@@ -241,7 +232,7 @@ export function KnowledgePanel({
     setFailedOnly(failed);
     setFolder(null);
     setDocumentOffset(0);
-    setGraphTargetId("");
+    setDrawerMode("documents");
     setSelectedId(base.id);
   }
 
@@ -249,7 +240,7 @@ export function KnowledgePanel({
     setFailedOnly(false);
     setFolder(null);
     setDocumentOffset(0);
-    setGraphTargetId(base.id);
+    setDrawerMode("graph");
     setSelectedId(base.id);
   }
 
@@ -898,365 +889,371 @@ export function KnowledgePanel({
             </span>
           )
         }
-        onClose={() => {
-          setGraphTargetId("");
-          setSelectedId("");
-        }}
+        onClose={() => setSelectedId("")}
       >
         {selected && (
           <div className="knowledge-drawer-content" key={selected.id}>
-            {(focusedHere?.source || focusedHere?.sourceUnavailable) && (
-              <section className="knowledge-drawer-section">
-                <h2>{focusedHere.document.name}</h2>
-                {focusedHere.sourceUnavailable && (
-                  <p role="status">{t("引用片段已不可用，可能已被重新索引。")}</p>
-                )}
-                {focusedHere.source?.items.map((item) => (
-                  <div key={item.seq}>
-                    <Text strong>
-                      {t("片段 {0}", item.seq)}
-                      {item.page_number && ` · ${t("第 {0} 页", item.page_number)}`}
-                      {item.seq === focusedHere.source?.seq && t("· 引用")}
-                    </Text>
-                    <pre className="payload">{item.text}</pre>
-                  </div>
-                ))}
-                <KnowledgeOriginal
-                  key={focusedHere.document.id}
-                  baseId={selected.id}
-                  id={focusedHere.document.id}
-                  name={focusedHere.document.name}
-                  pageNumber={
-                    focusedHere.source?.items.find((item) => item.seq === focusedHere.source?.seq)
-                      ?.page_number
-                  }
-                />
-              </section>
-            )}
-            <section className="knowledge-drawer-section">
-              <div className="knowledge-drawer-toolbar">
-                <h2>{t("文档")}</h2>
-                {canWrite && (
-                  <Upload {...uploadProps}>
-                    <Button
-                      type="primary"
-                      size="small"
-                      icon={<UploadIcon size={15} aria-hidden="true" />}
-                      loading={busy}
-                      title={t("上传文件")}
-                      aria-label={t("上传文件")}
-                    >
-                      {t("上传文件")}
-                    </Button>
-                  </Upload>
-                )}
-              </div>
-              <div className="knowledge-drawer-actions knowledge-document-tools">
-                {canWrite && selected.chunk_count > 0 && (
-                  <Button
-                    size="small"
-                    type="text"
-                    icon={<DatabaseZap size={15} aria-hidden="true" />}
-                    disabled={busy}
-                    onClick={() => void reindexBase(selected.id)}
-                  >
-                    {t("重建整库向量")}
-                  </Button>
-                )}
-                {!!selected.document_counts?.ready && (
-                  <Button
-                    size="small"
-                    type="text"
-                    icon={<Search size={15} aria-hidden="true" />}
-                    onClick={() => searchSection.current?.scrollIntoView({block: "start"})}
-                  >
-                    {t("检索测试")}
-                  </Button>
-                )}
-                {canWrite && !failedOnly && (
-                  <Button
-                    size="small"
-                    type="text"
-                    icon={<FolderPlus size={15} aria-hidden="true" />}
-                    disabled={busy}
-                    onClick={() =>
-                      setFolderDraft({kind: "create", baseId: selected.id, parent: folder ?? "", path: ""})
-                    }
-                  >
-                    {t("新建文件夹")}
-                  </Button>
-                )}
-                {canWrite && isTauri() && (
-                  <Button
-                    size="small"
-                    type="text"
-                    icon={<FolderOpen size={15} aria-hidden="true" />}
-                    disabled={busy}
-                    onClick={() => {
-                      setBusy(true);
-                      void importDirectory(selected.id)
-                        .catch(onError)
-                        .finally(() => setBusy(false));
-                    }}
-                  >
-                    {t("导入文件夹")}
-                  </Button>
-                )}
-                {canWrite && isTauri() && !failedOnly && (
-                  <Button
-                    size="small"
-                    disabled={busy}
-                    type="text"
-                    icon={<RefreshCw size={15} aria-hidden="true" />}
-                    onClick={() => setSyncTarget({baseId: selected.id, parent: folder ?? ""})}
-                  >
-                    {t("同步本地文件夹")}
-                  </Button>
-                )}
-              </div>
-              <small className="muted">
-                {t("块数")} {selected.chunk_count} · {t("嵌入模型")} {selected.embedding_model}
-              </small>
-              <KnowledgeIndexHistory key={selected.id} baseId={selected.id} />
-              {reindexNotice?.baseId === selected.id && (
-                <div className="knowledge-import-summary">
-                  <span role="status">
-                    {t(
-                      reindexNotice.source === "original_file"
-                        ? "「{0}」已排队，将重新解析原件。"
-                        : reindexNotice.source === "submitted_text"
-                          ? "「{0}」已排队，将为提交的文本建立索引。"
-                          : "「{0}」已排队，将用现有文本重建索引，不重新解析原件或运行 OCR。",
-                      reindexNotice.documentName,
+            {drawerMode === "documents" && (
+              <>
+                {(focusedHere?.source || focusedHere?.sourceUnavailable) && (
+                  <section className="knowledge-drawer-section">
+                    <h2>{focusedHere.document.name}</h2>
+                    {focusedHere.sourceUnavailable && (
+                      <p role="status">{t("引用片段已不可用，可能已被重新索引。")}</p>
                     )}
-                  </span>
-                  <Button size="small" onClick={() => setReindexNotice(null)}>
-                    {t("关闭")}
-                  </Button>
-                </div>
-              )}
-              {summary && (
-                <div role="status" className="knowledge-import-summary">
-                  <strong>
-                    {t("已提交 {0} 项，提交失败 {1} 项", summary.submitted, summary.failed.length)}
-                  </strong>
-                  {summary.remaining > 0 && (
-                    <small className="muted">{t("还有 {0} 项正在提交", summary.remaining)}</small>
-                  )}
-                  <small className="muted">{t("文档是否可检索，请查看下方索引状态。")}</small>
-                  {summary.failed.length > 0 && (
-                    <>
-                      <ul>
-                        {summary.failed.map(({source, reason}) => (
-                          <li key={`${source.name}-${reason}`}>
-                            {source.name} · {reason}
-                          </li>
-                        ))}
-                      </ul>
+                    {focusedHere.source?.items.map((item) => (
+                      <div key={item.seq}>
+                        <Text strong>
+                          {t("片段 {0}", item.seq)}
+                          {item.page_number && ` · ${t("第 {0} 页", item.page_number)}`}
+                          {item.seq === focusedHere.source?.seq && t("· 引用")}
+                        </Text>
+                        <pre className="payload">{item.text}</pre>
+                      </div>
+                    ))}
+                    <KnowledgeOriginal
+                      key={focusedHere.document.id}
+                      baseId={selected.id}
+                      id={focusedHere.document.id}
+                      name={focusedHere.document.name}
+                      pageNumber={
+                        focusedHere.source?.items.find((item) => item.seq === focusedHere.source?.seq)
+                          ?.page_number
+                      }
+                    />
+                  </section>
+                )}
+                <section className="knowledge-drawer-section">
+                  <div className="knowledge-drawer-toolbar">
+                    <h2>{t("文档")}</h2>
+                    {canWrite && (
+                      <Upload {...uploadProps}>
+                        <Button
+                          type="primary"
+                          size="small"
+                          icon={<UploadIcon size={15} aria-hidden="true" />}
+                          loading={busy}
+                          title={t("上传文件")}
+                          aria-label={t("上传文件")}
+                        >
+                          {t("上传文件")}
+                        </Button>
+                      </Upload>
+                    )}
+                  </div>
+                  <div className="knowledge-drawer-actions knowledge-document-tools">
+                    {canWrite && selected.chunk_count > 0 && (
                       <Button
                         size="small"
+                        type="text"
+                        icon={<DatabaseZap size={15} aria-hidden="true" />}
+                        disabled={busy}
+                        onClick={() => void reindexBase(selected.id)}
+                      >
+                        {t("重建整库向量")}
+                      </Button>
+                    )}
+                    {!!selected.document_counts?.ready && (
+                      <Button
+                        size="small"
+                        type="text"
+                        icon={<Search size={15} aria-hidden="true" />}
+                        onClick={() => searchSection.current?.scrollIntoView({block: "start"})}
+                      >
+                        {t("检索测试")}
+                      </Button>
+                    )}
+                    {canWrite && !failedOnly && (
+                      <Button
+                        size="small"
+                        type="text"
+                        icon={<FolderPlus size={15} aria-hidden="true" />}
+                        disabled={busy}
+                        onClick={() =>
+                          setFolderDraft({
+                            kind: "create",
+                            baseId: selected.id,
+                            parent: folder ?? "",
+                            path: "",
+                          })
+                        }
+                      >
+                        {t("新建文件夹")}
+                      </Button>
+                    )}
+                    {canWrite && isTauri() && (
+                      <Button
+                        size="small"
+                        type="text"
+                        icon={<FolderOpen size={15} aria-hidden="true" />}
                         disabled={busy}
                         onClick={() => {
                           setBusy(true);
-                          void submitSources(
-                            summary.baseId,
-                            summary.failed.map((item) => item.source),
-                            summary.submitted,
-                          ).finally(() => setBusy(false));
+                          void importDirectory(selected.id)
+                            .catch(onError)
+                            .finally(() => setBusy(false));
                         }}
                       >
-                        {t("重试失败项")}
+                        {t("导入文件夹")}
                       </Button>
-                    </>
-                  )}
-                  <Button size="small" disabled={busy} onClick={dismissImportSummary}>
-                    {t("关闭导入结果")}
-                  </Button>
-                </div>
-              )}
-              {canWrite && !!selected.document_counts?.ready && chatAgent && (
-                <div className="knowledge-drawer-chat">
-                  <label>
-                    <span>{t("Agent")}</span>
-                    <Select
-                      size="small"
-                      value={chatAgent.id}
-                      label={t("Agent")}
-                      onChange={setChatAgentId}
-                      options={chatAgents.map((agent) => ({value: agent.id, label: agent.name}))}
-                    />
-                  </label>
-                  <Button
-                    size="small"
-                    disabled={busy || chatBusy}
-                    onClick={() => void chatWithBase(selected.id, chatAgent.id)}
-                  >
-                    {t("用此库对话")}
-                  </Button>
-                </div>
-              )}
-              {failedOnly && (
-                <Button size="small" onClick={() => setFailedOnly(false)}>
-                  {t("查看全部文档")}
-                </Button>
-              )}
-              {canWrite && (
-                <Collapsible className="knowledge-import">
-                  <CollapsibleTrigger>{t("粘贴文本导入")}</CollapsibleTrigger>
-                  <CollapsibleContent className="stack">
-                    <Input
-                      value={documentName}
-                      onChange={(event) => setDocumentName(event.target.value)}
-                      placeholder={t("文档名称")}
-                    />
-                    <Input.TextArea
-                      rows={4}
-                      value={documentContent}
-                      onChange={(event) => setDocumentContent(event.target.value)}
-                      placeholder={t("粘贴纯文本内容，服务端自动切块并向量化")}
-                    />
-                    <Button
-                      type="primary"
-                      className="knowledge-import-submit"
-                      disabled={busy || !documentName.trim() || !documentContent.trim()}
-                      onClick={() => void addDocument()}
-                    >
-                      {t("导入文档")}
-                    </Button>
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
-              {!failedOnly && (folders.length > 0 || folder !== null) && (
-                <div className="knowledge-folder-browser">
-                  <nav aria-label={t("知识库目录")}>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<Files size={15} aria-hidden="true" />}
-                      aria-current={folder === null ? "page" : undefined}
-                      onClick={() => browseFolder(null)}
-                    >
-                      {t("全部文档")}
-                    </Button>
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<FolderOpen size={15} aria-hidden="true" />}
-                      aria-current={folder === "" ? "page" : undefined}
-                      onClick={() => browseFolder("")}
-                    >
-                      {t("根目录")}
-                    </Button>
-                    {folderParts.map((part, index) => {
-                      const path = folderParts.slice(0, index + 1).join("/");
-                      return (
-                        <Button
-                          key={path}
-                          type="text"
-                          size="small"
-                          aria-current={folder === path ? "page" : undefined}
-                          onClick={() => browseFolder(path)}
-                        >
-                          {part}
-                        </Button>
-                      );
-                    })}
-                  </nav>
-                  {!!folders.length && (
-                    <div className="knowledge-folder-children">
-                      {folders.map((child) => (
-                        <div key={child.path} className="knowledge-folder-row">
-                          <Button
-                            size="small"
-                            type="text"
-                            disabled={busy}
-                            icon={<FolderOpen size={15} aria-hidden="true" />}
-                            onClick={() => browseFolder(child.path)}
-                          >
-                            {child.name}
-                          </Button>
-                          {canWrite && (
-                            <Button
-                              type="text"
-                              size="small"
-                              title={t("移动文件夹")}
-                              aria-label={t("移动文件夹")}
-                              disabled={busy}
-                              icon={<FolderInput size={15} aria-hidden="true" />}
-                              onClick={() =>
-                                setFolderDraft({
-                                  kind: "moveFolder",
-                                  baseId: selected.id,
-                                  sourcePath: child.path,
-                                  targetBaseId: selected.id,
-                                  path: "",
-                                })
-                              }
-                            />
-                          )}
-                        </div>
-                      ))}
+                    )}
+                    {canWrite && isTauri() && !failedOnly && (
+                      <Button
+                        size="small"
+                        disabled={busy}
+                        type="text"
+                        icon={<RefreshCw size={15} aria-hidden="true" />}
+                        onClick={() => setSyncTarget({baseId: selected.id, parent: folder ?? ""})}
+                      >
+                        {t("同步本地文件夹")}
+                      </Button>
+                    )}
+                  </div>
+                  <small className="muted">
+                    {t("块数")} {selected.chunk_count} · {t("嵌入模型")} {selected.embedding_model}
+                  </small>
+                  <KnowledgeIndexHistory key={selected.id} baseId={selected.id} />
+                  {reindexNotice?.baseId === selected.id && (
+                    <div className="knowledge-import-summary">
+                      <span role="status">
+                        {t(
+                          reindexNotice.source === "original_file"
+                            ? "「{0}」已排队，将重新解析原件。"
+                            : reindexNotice.source === "submitted_text"
+                              ? "「{0}」已排队，将为提交的文本建立索引。"
+                              : "「{0}」已排队，将用现有文本重建索引，不重新解析原件或运行 OCR。",
+                          reindexNotice.documentName,
+                        )}
+                      </span>
+                      <Button size="small" onClick={() => setReindexNotice(null)}>
+                        {t("关闭")}
+                      </Button>
                     </div>
                   )}
-                </div>
-              )}
-              {!loading && !shownDocuments.length ? (
-                <Empty
-                  className="knowledge-documents-empty"
-                  image={folder !== null ? <FolderOpen size={26} /> : <Files size={26} />}
-                  description={t(folder !== null ? "该目录没有直接包含的文档。" : "该知识库还没有文档。")}
-                >
-                  {folder !== null && !failedOnly && (
-                    <Button type="link" size="small" onClick={() => browseFolder(null)}>
+                  {summary && (
+                    <div role="status" className="knowledge-import-summary">
+                      <strong>
+                        {t("已提交 {0} 项，提交失败 {1} 项", summary.submitted, summary.failed.length)}
+                      </strong>
+                      {summary.remaining > 0 && (
+                        <small className="muted">{t("还有 {0} 项正在提交", summary.remaining)}</small>
+                      )}
+                      <small className="muted">{t("文档是否可检索，请查看下方索引状态。")}</small>
+                      {summary.failed.length > 0 && (
+                        <>
+                          <ul>
+                            {summary.failed.map(({source, reason}) => (
+                              <li key={`${source.name}-${reason}`}>
+                                {source.name} · {reason}
+                              </li>
+                            ))}
+                          </ul>
+                          <Button
+                            size="small"
+                            disabled={busy}
+                            onClick={() => {
+                              setBusy(true);
+                              void submitSources(
+                                summary.baseId,
+                                summary.failed.map((item) => item.source),
+                                summary.submitted,
+                              ).finally(() => setBusy(false));
+                            }}
+                          >
+                            {t("重试失败项")}
+                          </Button>
+                        </>
+                      )}
+                      <Button size="small" disabled={busy} onClick={dismissImportSummary}>
+                        {t("关闭导入结果")}
+                      </Button>
+                    </div>
+                  )}
+                  {canWrite && !!selected.document_counts?.ready && chatAgent && (
+                    <div className="knowledge-drawer-chat">
+                      <label>
+                        <span>{t("Agent")}</span>
+                        <Select
+                          size="small"
+                          value={chatAgent.id}
+                          label={t("Agent")}
+                          onChange={setChatAgentId}
+                          options={chatAgents.map((agent) => ({value: agent.id, label: agent.name}))}
+                        />
+                      </label>
+                      <Button
+                        size="small"
+                        disabled={busy || chatBusy}
+                        onClick={() => void chatWithBase(selected.id, chatAgent.id)}
+                      >
+                        {t("用此库对话")}
+                      </Button>
+                    </div>
+                  )}
+                  {failedOnly && (
+                    <Button size="small" onClick={() => setFailedOnly(false)}>
                       {t("查看全部文档")}
                     </Button>
                   )}
-                </Empty>
-              ) : (
-                <Table<KnowledgeDocument>
-                  className="knowledge-document-table"
-                  rowKey="id"
-                  size="small"
-                  columns={columns}
-                  dataSource={shownDocuments}
-                  loading={loading}
-                  pagination={false}
-                  scroll={{x: 820}}
-                  rowClassName={(item) => (focusedHere?.document.id === item.id ? "search-match" : "")}
-                />
-              )}
-              {(documentOffset > 0 || documentTotal > documentPageSize) && (
-                <Pagination
-                  className="knowledge-document-pagination"
-                  current={Math.floor(documentOffset / documentPageSize) + 1}
-                  pageSize={documentPageSize}
-                  pageSizeOptions={[documentPageSize]}
-                  total={documentTotal}
-                  onChange={(page) => {
-                    if (!busy) setDocumentOffset((page - 1) * documentPageSize);
-                  }}
-                />
-              )}
-              {canWrite && (
-                <small className="muted knowledge-file-hint">
-                  {t(
-                    "支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / .ppt / .pptx / 图片，单文件上限 5 MB",
+                  {canWrite && (
+                    <Collapsible className="knowledge-import">
+                      <CollapsibleTrigger>{t("粘贴文本导入")}</CollapsibleTrigger>
+                      <CollapsibleContent className="stack">
+                        <Input
+                          value={documentName}
+                          onChange={(event) => setDocumentName(event.target.value)}
+                          placeholder={t("文档名称")}
+                        />
+                        <Input.TextArea
+                          rows={4}
+                          value={documentContent}
+                          onChange={(event) => setDocumentContent(event.target.value)}
+                          placeholder={t("粘贴纯文本内容，服务端自动切块并向量化")}
+                        />
+                        <Button
+                          type="primary"
+                          className="knowledge-import-submit"
+                          disabled={busy || !documentName.trim() || !documentContent.trim()}
+                          onClick={() => void addDocument()}
+                        >
+                          {t("导入文档")}
+                        </Button>
+                      </CollapsibleContent>
+                    </Collapsible>
                   )}
-                </small>
-              )}
-            </section>
-            {canWrite && (
-              <ManagedIndexPanel key={`index-${selected.id}`} baseId={selected.id} onError={onError} />
+                  {!failedOnly && (folders.length > 0 || folder !== null) && (
+                    <div className="knowledge-folder-browser">
+                      <nav aria-label={t("知识库目录")}>
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<Files size={15} aria-hidden="true" />}
+                          aria-current={folder === null ? "page" : undefined}
+                          onClick={() => browseFolder(null)}
+                        >
+                          {t("全部文档")}
+                        </Button>
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<FolderOpen size={15} aria-hidden="true" />}
+                          aria-current={folder === "" ? "page" : undefined}
+                          onClick={() => browseFolder("")}
+                        >
+                          {t("根目录")}
+                        </Button>
+                        {folderParts.map((part, index) => {
+                          const path = folderParts.slice(0, index + 1).join("/");
+                          return (
+                            <Button
+                              key={path}
+                              type="text"
+                              size="small"
+                              aria-current={folder === path ? "page" : undefined}
+                              onClick={() => browseFolder(path)}
+                            >
+                              {part}
+                            </Button>
+                          );
+                        })}
+                      </nav>
+                      {!!folders.length && (
+                        <div className="knowledge-folder-children">
+                          {folders.map((child) => (
+                            <div key={child.path} className="knowledge-folder-row">
+                              <Button
+                                size="small"
+                                type="text"
+                                disabled={busy}
+                                icon={<FolderOpen size={15} aria-hidden="true" />}
+                                onClick={() => browseFolder(child.path)}
+                              >
+                                {child.name}
+                              </Button>
+                              {canWrite && (
+                                <Button
+                                  type="text"
+                                  size="small"
+                                  title={t("移动文件夹")}
+                                  aria-label={t("移动文件夹")}
+                                  disabled={busy}
+                                  icon={<FolderInput size={15} aria-hidden="true" />}
+                                  onClick={() =>
+                                    setFolderDraft({
+                                      kind: "moveFolder",
+                                      baseId: selected.id,
+                                      sourcePath: child.path,
+                                      targetBaseId: selected.id,
+                                      path: "",
+                                    })
+                                  }
+                                />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {!loading && !shownDocuments.length ? (
+                    <Empty
+                      className="knowledge-documents-empty"
+                      image={folder !== null ? <FolderOpen size={26} /> : <Files size={26} />}
+                      description={t(folder !== null ? "该目录没有直接包含的文档。" : "该知识库还没有文档。")}
+                    >
+                      {folder !== null && !failedOnly && (
+                        <Button type="link" size="small" onClick={() => browseFolder(null)}>
+                          {t("查看全部文档")}
+                        </Button>
+                      )}
+                    </Empty>
+                  ) : (
+                    <Table<KnowledgeDocument>
+                      className="knowledge-document-table"
+                      rowKey="id"
+                      size="small"
+                      columns={columns}
+                      dataSource={shownDocuments}
+                      loading={loading}
+                      pagination={false}
+                      scroll={{x: 820}}
+                      rowClassName={(item) => (focusedHere?.document.id === item.id ? "search-match" : "")}
+                    />
+                  )}
+                  {(documentOffset > 0 || documentTotal > documentPageSize) && (
+                    <Pagination
+                      className="knowledge-document-pagination"
+                      current={Math.floor(documentOffset / documentPageSize) + 1}
+                      pageSize={documentPageSize}
+                      pageSizeOptions={[documentPageSize]}
+                      total={documentTotal}
+                      onChange={(page) => {
+                        if (!busy) setDocumentOffset((page - 1) * documentPageSize);
+                      }}
+                    />
+                  )}
+                  {canWrite && (
+                    <small className="muted knowledge-file-hint">
+                      {t(
+                        "支持 .txt / .md / .csv / .log / .html / .pdf / .docx / .xlsx / .ppt / .pptx / 图片，单文件上限 5 MB",
+                      )}
+                    </small>
+                  )}
+                </section>
+                {canWrite && (
+                  <ManagedIndexPanel key={`index-${selected.id}`} baseId={selected.id} onError={onError} />
+                )}
+                <KnowledgeSearchPanel
+                  key={selected.id}
+                  baseId={selected.id}
+                  sectionRef={searchSection}
+                  onError={onError}
+                />
+              </>
             )}
-            <KnowledgeSearchPanel
-              key={selected.id}
-              baseId={selected.id}
-              sectionRef={searchSection}
-              onError={onError}
-            />
-            <div ref={graphSection} className="knowledge-graph-anchor">
+            {drawerMode === "graph" && (
               <KnowledgeGraphPanel key={`graph-${selected.id}`} baseId={selected.id} onError={onError} />
-            </div>
+            )}
           </div>
         )}
       </Drawer>

@@ -243,7 +243,7 @@ export function SkillsPanel({
   ];
 
   return (
-    <div className="skills-layout">
+    <div className="skills-layout" aria-busy={loading || undefined}>
       <Tabs
         className="workspace-tabs"
         lazy

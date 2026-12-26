@@ -40,6 +40,11 @@ export default defineConfig(({mode}) => {
             if (!id.includes("node_modules")) return;
             if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "react";
             if (/node_modules[\\/](react-router|react-router-dom|@remix-run)[\\/]/.test(id)) return "router";
+            if (/node_modules[\\/]elkjs[\\/]/.test(id)) return "diagram-elk";
+            if (/node_modules[\\/](beautiful-mermaid|mermaid|@mermaid-js)[\\/]/.test(id)) {
+              return "diagram-mermaid";
+            }
+            if (/node_modules[\\/]@xyflow[\\/]/.test(id)) return "diagram-flow";
             return;
           },
         },

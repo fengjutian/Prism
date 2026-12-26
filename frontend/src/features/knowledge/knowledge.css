@@ -633,9 +633,6 @@
   padding-top: 8px;
   border-top: 1px solid var(--border);
 }
-.knowledge-graph-anchor {
-  scroll-margin-top: 12px;
-}
 .knowledge-graph-title-row {
   display: inline-flex;
   align-items: center;

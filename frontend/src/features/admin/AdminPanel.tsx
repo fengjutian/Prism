@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Card,
+  CopyButton,
   Empty,
   FormItem,
   Input,
@@ -60,6 +61,8 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [grants, setGrants] = useState<ImpersonationGrant[]>([]);
+  const [grantsLoading, setGrantsLoading] = useState(false);
+  const [grantBusy, setGrantBusy] = useState("");
   const [impTenant, setImpTenant] = useState("");
   const [impReason, setImpReason] = useState("");
   const [impMode, setImpMode] = useState("read_only");
@@ -69,10 +72,13 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
   const isPlatformAdmin = me?.platform_admin ?? false;
 
   const reloadGrants = useCallback(async () => {
+    setGrantsLoading(true);
     try {
       setGrants(await api.impersonationGrants());
     } catch (err) {
       onError(err);
+    } finally {
+      setGrantsLoading(false);
     }
   }, [onError]);
 
@@ -82,7 +88,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
 
   async function createGrant() {
     if (!impTenant.trim() || impReason.trim().length < 5) return;
-    setBusy(true);
+    setGrantBusy("create");
     try {
       const created = await api.createImpersonationGrant({
         tenant_id: impTenant.trim(),
@@ -96,12 +102,12 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
     } catch (err) {
       onError(err);
     } finally {
-      setBusy(false);
+      setGrantBusy("");
     }
   }
 
   async function revokeGrant(id: string) {
-    setBusy(true);
+    setGrantBusy(id);
     try {
       await api.revokeImpersonationGrant(id);
       setImpToken("");
@@ -109,7 +115,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
     } catch (err) {
       onError(err);
     } finally {
-      setBusy(false);
+      setGrantBusy("");
     }
   }
 
@@ -356,7 +362,7 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
   }
 
   return (
-    <div className="workspace-page admin-page">
+    <div className="workspace-page admin-page" aria-busy={loading || undefined}>
       <Tabs
         className="workspace-tabs"
         lazy
@@ -386,37 +392,37 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
                       </span>
                       <Statistic title={t("启用租户")} value={overview.active_tenants} />
                     </div>
-                    <div className="admin-stat">
+                    <div className="admin-stat admin-stat-warning">
                       <span className="admin-stat-icon">
                         <FileKey2 aria-hidden="true" />
                       </span>
                       <Statistic title={t("密钥")} value={overview.api_keys} />
                     </div>
-                    <div className="admin-stat">
+                    <div className="admin-stat admin-stat-info">
                       <span className="admin-stat-icon">
                         <Users aria-hidden="true" />
                       </span>
                       <Statistic title={t("成员")} value={overview.memberships} />
                     </div>
-                    <div className="admin-stat">
+                    <div className="admin-stat admin-stat-purple">
                       <span className="admin-stat-icon">
                         <Wrench aria-hidden="true" />
                       </span>
                       <Statistic title={t("工具定义")} value={overview.tool_definitions} />
                     </div>
-                    <div className="admin-stat">
+                    <div className="admin-stat admin-stat-sky">
                       <span className="admin-stat-icon">
                         <LayoutDashboard aria-hidden="true" />
                       </span>
                       <Statistic title={t("运行")} value={overview.runs} />
                     </div>
-                    <div className="admin-stat">
+                    <div className="admin-stat admin-stat-rose">
                       <span className="admin-stat-icon">
                         <PackageOpen aria-hidden="true" />
                       </span>
                       <Statistic title={t("产物")} value={overview.artifacts} />
                     </div>
-                    <div className="admin-stat">
+                    <div className="admin-stat admin-stat-danger">
                       <span className="admin-stat-icon">
                         <ScrollText aria-hidden="true" />
                       </span>
@@ -460,87 +466,146 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
             icon: <UserCog className="workspace-tab-icon" aria-hidden="true" />,
             label: t("代操作"),
             children: (
-              <Card size="small">
-                <Text as="p" type="secondary">
-                  {t("以目标租户身份排查问题：必须填原因、限时、只读写与否可调；写操作全部留审计。")}
-                </Text>
-                <div className="stack">
-                  <FormItem label={t("目标租户")}>
-                    <Input
-                      value={impTenant}
-                      onChange={(event) => setImpTenant(event.target.value)}
-                      placeholder="acme"
-                    />
-                  </FormItem>
-                  <FormItem label={t("原因（至少 5 字）")}>
-                    <Input value={impReason} onChange={(event) => setImpReason(event.target.value)} />
-                  </FormItem>
-                  <Inline wrap>
-                    <Select
-                      value={impMode}
-                      onChange={(value) => setImpMode(value)}
-                      options={[
-                        {value: "read_only", label: t("只读")},
-                        {value: "read_write", label: t("读写")},
+              <Card size="small" className="admin-impersonation-card">
+                <div className="admin-impersonation">
+                  <Alert
+                    type="warning"
+                    showIcon
+                    message={t("代操作会以目标租户身份执行操作")}
+                    description={t(
+                      "以目标租户身份排查问题：必须填原因、限时、只读写与否可调；写操作全部留审计。",
+                    )}
+                  />
+                  <div className="admin-impersonation-form">
+                    <div className="admin-impersonation-fields">
+                      <FormItem label={t("目标租户")} required>
+                        <Input
+                          value={impTenant}
+                          onChange={(event) => setImpTenant(event.target.value)}
+                          placeholder={t("租户 ID，例如 acme")}
+                        />
+                      </FormItem>
+                      <FormItem label={t("原因（至少 5 字）")} required>
+                        <Input
+                          value={impReason}
+                          placeholder={t("说明为什么需要该租户的访问权限")}
+                          onChange={(event) => setImpReason(event.target.value)}
+                        />
+                      </FormItem>
+                    </div>
+                    <div className="admin-impersonation-controls">
+                      <FormItem label={t("访问模式")} className="admin-impersonation-mode">
+                        <Select
+                          size="middle"
+                          value={impMode}
+                          onChange={(value) => setImpMode(value)}
+                          options={[
+                            {value: "read_only", label: t("只读")},
+                            {value: "read_write", label: t("读写")},
+                          ]}
+                        />
+                      </FormItem>
+                      <FormItem label={t("有效期（分钟）")} className="admin-impersonation-ttl">
+                        <Input
+                          value={impTtl}
+                          onChange={(event) => setImpTtl(event.target.value)}
+                          inputMode="numeric"
+                        />
+                      </FormItem>
+                      <Button
+                        type="primary"
+                        size="middle"
+                        loading={grantBusy === "create"}
+                        disabled={
+                          !impTenant.trim() ||
+                          impReason.trim().length < 5 ||
+                          (grantBusy !== "" && grantBusy !== "create")
+                        }
+                        onClick={() => void createGrant()}
+                      >
+                        {t("创建代操作令牌")}
+                      </Button>
+                    </div>
+                    {impToken && (
+                      <Alert
+                        type="warning"
+                        showIcon
+                        message={t("令牌只显示一次")}
+                        description={
+                          <Text code className="admin-impersonation-token-code">
+                            {impToken}
+                          </Text>
+                        }
+                        action={<CopyButton value={impToken} label={t("复制令牌")} />}
+                      />
+                    )}
+                  </div>
+                  <section className="admin-impersonation-history">
+                    <div className="admin-impersonation-history-head">
+                      <Heading level={5}>{t("授权记录")}</Heading>
+                      {grants.length > 0 && <Tag>{grants.length}</Tag>}
+                    </div>
+                    <Table<ImpersonationGrant>
+                      rowKey="id"
+                      size="small"
+                      pagination={false}
+                      dataSource={grants}
+                      loading={grantsLoading}
+                      scroll={{x: 620}}
+                      locale={{
+                        emptyText: (
+                          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有代操作授权。")} />
+                        ),
+                      }}
+                      columns={[
+                        {
+                          title: t("租户"),
+                          dataIndex: "tenant_id",
+                          key: "tenant_id",
+                          render: (value: string) => <Text code>{value}</Text>,
+                        },
+                        {title: t("原因"), dataIndex: "reason", key: "reason"},
+                        {
+                          title: t("模式"),
+                          dataIndex: "mode",
+                          key: "mode",
+                          width: 100,
+                          render: (value: string) => (
+                            <Tag color={value === "read_write" ? "orange" : "default"}>
+                              {value === "read_write" ? t("读写") : t("只读")}
+                            </Tag>
+                          ),
+                        },
+                        {
+                          title: t("过期"),
+                          dataIndex: "expires_at",
+                          key: "expires_at",
+                          width: 170,
+                          render: (value: string) => time(value, language),
+                        },
+                        {
+                          title: "",
+                          key: "actions",
+                          width: 90,
+                          align: "right",
+                          render: (_, row) =>
+                            row.revoked_at ? (
+                              <Tag>{t("已撤销")}</Tag>
+                            ) : (
+                              <Button
+                                size="small"
+                                danger
+                                loading={grantBusy === row.id}
+                                disabled={grantBusy !== "" && grantBusy !== row.id}
+                                onClick={() => void revokeGrant(row.id)}
+                              >
+                                {t("撤销")}
+                              </Button>
+                            ),
+                        },
                       ]}
                     />
-                    <Input
-                      value={impTtl}
-                      onChange={(event) => setImpTtl(event.target.value)}
-                      inputMode="numeric"
-                      style={{width: 120}}
-                    />
-                    <Button
-                      type="primary"
-                      loading={busy}
-                      disabled={!impTenant.trim() || impReason.trim().length < 5}
-                      onClick={() => void createGrant()}
-                    >
-                      {t("创建代操作令牌")}
-                    </Button>
-                  </Inline>
-                  {impToken && (
-                    <Alert
-                      type="warning"
-                      showIcon
-                      message={t("令牌只显示一次")}
-                      description={<Text code>{impToken}</Text>}
-                    />
-                  )}
-                  <Table<ImpersonationGrant>
-                    rowKey="id"
-                    size="small"
-                    pagination={false}
-                    dataSource={grants}
-                    columns={[
-                      {title: t("租户"), dataIndex: "tenant_id", key: "tenant_id"},
-                      {title: t("原因"), dataIndex: "reason", key: "reason"},
-                      {title: t("模式"), dataIndex: "mode", key: "mode", width: 100},
-                      {
-                        title: t("过期"),
-                        dataIndex: "expires_at",
-                        key: "expires_at",
-                        width: 170,
-                        render: (value: string) => time(value, language),
-                      },
-                      {
-                        title: "",
-                        key: "actions",
-                        width: 90,
-                        align: "right",
-                        render: (_, row) => (
-                          <Button
-                            size="small"
-                            danger
-                            disabled={busy || !!row.revoked_at}
-                            onClick={() => void revokeGrant(row.id)}
-                          >
-                            {t("撤销")}
-                          </Button>
-                        ),
-                      },
-                    ]}
-                  />
+                  </section>
                 </div>
               </Card>
             ),

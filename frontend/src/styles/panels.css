@@ -1424,22 +1424,59 @@ button.artifact-thumb:hover {
   gap: 14px;
 }
 .admin-stat {
+  --stat-color: var(--muted);
+  --stat-tint: color-mix(in srgb, var(--stat-color) 10%, var(--surface));
+  --stat-line: color-mix(in srgb, var(--stat-color) 26%, var(--card-line));
   position: relative;
   min-height: 132px;
   padding: 20px;
-  border: 1px solid var(--card-line);
+  border: 1px solid var(--stat-line);
   border-radius: 14px;
-  background: color-mix(in srgb, var(--surface) 96%, var(--subtle));
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  background: linear-gradient(135deg, var(--stat-tint) 0%, var(--surface) 58%);
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--stat-color) 70%, transparent),
+    0 1px 2px rgba(15, 23, 42, 0.03);
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease,
     transform 160ms ease;
 }
 .admin-stat:hover {
-  border-color: color-mix(in srgb, var(--accent) 28%, var(--card-line));
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07);
+  border-color: color-mix(in srgb, var(--stat-color) 45%, var(--card-line));
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--stat-color) 70%, transparent),
+    0 10px 28px color-mix(in srgb, var(--stat-color) 18%, transparent);
   transform: translateY(-2px);
+}
+.admin-stat-primary {
+  --stat-color: var(--accent);
+}
+.admin-stat-success {
+  --stat-color: var(--success);
+}
+.admin-stat-warning {
+  --stat-color: var(--warn-ink-soft);
+}
+.admin-stat-info {
+  --stat-color: var(--notice-ink);
+}
+.admin-stat-purple {
+  --stat-color: var(--purple-ink);
+}
+.admin-stat-sky {
+  --stat-color: #0284c7;
+}
+.admin-stat-rose {
+  --stat-color: #be185d;
+}
+.admin-stat-danger {
+  --stat-color: var(--danger);
+}
+:root[data-scheme="dark"] .admin-stat-sky {
+  --stat-color: #38bdf8;
+}
+:root[data-scheme="dark"] .admin-stat-rose {
+  --stat-color: #f472b6;
 }
 .admin-stat-icon {
   display: grid;
@@ -1448,21 +1485,13 @@ button.artifact-thumb:hover {
   height: 34px;
   margin-bottom: 18px;
   border-radius: 10px;
-  color: var(--muted);
-  background: var(--subtle);
+  color: var(--stat-color);
+  background: color-mix(in srgb, var(--stat-color) 13%, var(--surface));
 }
 .admin-stat-icon svg {
   width: 18px;
   height: 18px;
   stroke-width: 1.8;
-}
-.admin-stat-primary .admin-stat-icon {
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-.admin-stat-success .admin-stat-icon {
-  color: #15803d;
-  background: color-mix(in srgb, #22c55e 13%, var(--surface));
 }
 .admin-stat .ui-statistic-title {
   margin-bottom: 5px;
@@ -1491,6 +1520,70 @@ button.artifact-thumb:hover {
   }
   .admin-stat {
     min-height: 112px;
+  }
+}
+
+/* 代操作：说明、表单和授权记录分区展示，避免字段在宽屏上被拉满。 */
+.admin-impersonation {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.admin-impersonation-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-impersonation-fields {
+  display: grid;
+  grid-template-columns: minmax(200px, 320px) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.admin-impersonation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.admin-impersonation-mode {
+  width: 180px;
+  flex: none;
+}
+
+.admin-impersonation-ttl {
+  width: 160px;
+  flex: none;
+}
+
+.admin-impersonation-token-code .ui-code {
+  overflow-wrap: anywhere;
+}
+
+.admin-impersonation-history {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-impersonation-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.admin-impersonation-history-head .ui-heading {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+@media (max-width: 760px) {
+  .admin-impersonation-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

@@ -11,6 +11,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, AgentToolConfig
@@ -43,9 +44,28 @@ def shell_row(db: Session, agent_id: str) -> AgentToolConfig | None:
     return db.scalar(select(AgentToolConfig).filter_by(agent_id=agent_id, tool_name=CONFIG_KEY))
 
 
+def _default_shell_mode() -> str:
+    """Desktop installs default to the OS sandbox; servers keep Docker/gVisor.
+
+    A desktop distribution either sets ``DESKTOP_SHELL_COMMAND`` (dev/custom
+    deployment) or ships the bundled prism-shell sidecar. Without one of those,
+    keep the historical isolated default so existing server deployments do not
+    suddenly depend on a desktop helper.
+    """
+    if settings.desktop_shell_command:
+        return "native"
+    if (
+        getattr(sys, "frozen", False)
+        and os.environ.get("OAOS_DESKTOP_MANAGED") == "1"
+        and getattr(sys, "_MEIPASS", None)
+    ):
+        return "native"
+    return "isolated"
+
+
 def shell_config(db: Session, agent_id: str | None) -> dict:
     row = shell_row(db, agent_id) if agent_id else None
-    return row.config if row else {"mode": "isolated", "runtime": "node"}
+    return row.config if row else {"mode": _default_shell_mode(), "runtime": "node"}
 
 
 def valid_grant(agent: Agent | None, config: dict) -> bool:

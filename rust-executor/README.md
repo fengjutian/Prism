@@ -96,7 +96,9 @@ Docker 本身没有域名级放行能力，所以「白名单」实际由**出�
   - `EXECUTOR_OCI_ROOTFS_MANIFEST`：JSON 对象，`{"镜像": "/abs/rootfs"}`；
     镜像未登记或 rootfs 不存在时返回 `sandbox_unavailable`；
   - 支持只读输入和资源上限；rootless 下资源上限依赖 `systemd-run --scope`；
-  - 暂不支持网络白名单与自带 seccomp。
+  - seccomp：`EXECUTOR_OCI_SECCOMP` 可指定 profile；未指定时自动探测
+    `/usr/share/containers/seccomp.json` 等宿主文件，找不到则不启用；
+  - 暂不支持网络白名单。
 
 rootfs 由运维离线准备（例如用 `skopeo` / `umoci` 解包镜像），清单示例：
 

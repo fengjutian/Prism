@@ -21,6 +21,7 @@ pub struct OciBackend {
     runtime: PathBuf,
     rootfs: PathBuf,
     user: Option<String>,
+    seccomp: Option<PathBuf>,
 }
 
 impl OciBackend {
@@ -28,11 +29,13 @@ impl OciBackend {
         runtime: impl Into<PathBuf>,
         rootfs: impl Into<PathBuf>,
         user: Option<String>,
+        seccomp: Option<PathBuf>,
     ) -> Self {
         Self {
             runtime: runtime.into(),
             rootfs: rootfs.into(),
             user,
+            seccomp,
         }
     }
 }
@@ -57,11 +60,22 @@ impl SandboxBackend for OciBackend {
     fn probe(&self) -> Availability {
         #[cfg(not(target_os = "linux"))]
         {
-            let _ = (&self.rootfs, &self.runtime, &self.user);
+            let _ = (&self.rootfs, &self.runtime, &self.user, &self.seccomp);
             Availability::Missing("OCI 后端只支持 Linux".to_string())
         }
         #[cfg(target_os = "linux")]
         {
+            if let Some(seccomp) = &self.seccomp {
+                if !seccomp.is_file() {
+                    return Availability::Missing(format!(
+                        "OCI seccomp profile 不存在或不是文件：{}",
+                        seccomp.display()
+                    ));
+                }
+                if let Err(err) = read_seccomp_profile(seccomp) {
+                    return Availability::Missing(err.to_string());
+                }
+            }
             if !self.rootfs.is_dir() {
                 return Availability::Missing(format!(
                     "OCI rootfs 不存在或不是目录：{}",
@@ -99,7 +113,13 @@ impl SandboxBackend for OciBackend {
     fn plan(&self, request: &SandboxRequest) -> Result<LaunchPlan, SandboxError> {
         #[cfg(not(target_os = "linux"))]
         {
-            let _ = (request, &self.rootfs, &self.runtime, &self.user);
+            let _ = (
+                request,
+                &self.rootfs,
+                &self.runtime,
+                &self.user,
+                &self.seccomp,
+            );
             Err(SandboxError::Unsupported(
                 "OCI 后端只支持 Linux".to_string(),
             ))
@@ -154,6 +174,10 @@ impl SandboxBackend for OciBackend {
                 None
             };
             let apply_resources = !rootless;
+            let seccomp = match &self.seccomp {
+                Some(path) => Some(read_seccomp_profile(path)?),
+                None => None,
+            };
             let config = config_json(
                 request,
                 &rootfs,
@@ -163,6 +187,7 @@ impl SandboxBackend for OciBackend {
                 uid,
                 gid,
                 apply_resources,
+                seccomp.as_ref(),
             );
             let bundle = create_bundle(&config)?;
             let state = bundle.join("state");
@@ -244,6 +269,29 @@ fn container_id(request: &SandboxRequest) -> String {
     }
 }
 
+#[cfg(any(target_os = "linux", test))]
+fn read_seccomp_profile(path: &Path) -> Result<Value, SandboxError> {
+    let raw = std::fs::read_to_string(path).map_err(|err| {
+        SandboxError::Unavailable(format!(
+            "读取 OCI seccomp profile 失败：{}（{err}）",
+            path.display()
+        ))
+    })?;
+    let value: Value = serde_json::from_str(&raw).map_err(|err| {
+        SandboxError::InvalidRequest(format!(
+            "OCI seccomp profile 不是合法 JSON：{}（{err}）",
+            path.display()
+        ))
+    })?;
+    if !value.is_object() {
+        return Err(SandboxError::InvalidRequest(format!(
+            "OCI seccomp profile 必须是 JSON 对象：{}",
+            path.display()
+        )));
+    }
+    Ok(value)
+}
+
 fn limits_supported() -> bool {
     #[cfg(target_os = "linux")]
     {
@@ -309,6 +357,7 @@ pub(crate) fn config_json(
     uid: u32,
     gid: u32,
     apply_resources: bool,
+    seccomp: Option<&Value>,
 ) -> Value {
     let mut mounts = vec![
         json!({
@@ -388,6 +437,9 @@ pub(crate) fn config_json(
         linux.insert("resources".to_string(), Value::Object(resources));
     }
     linux.insert("namespaces".to_string(), Value::Array(namespaces));
+    if let Some(seccomp) = seccomp {
+        linux.insert("seccomp".to_string(), seccomp.clone());
+    }
     if rootless {
         linux.insert(
             "uidMappings".to_string(),
@@ -494,6 +546,7 @@ mod tests {
             65534,
             65534,
             true,
+            None,
         );
         assert_eq!(config["ociVersion"], "1.0.2");
         assert_eq!(config["process"]["cwd"], "/workspace");
@@ -521,6 +574,47 @@ mod tests {
     }
 
     #[test]
+    fn config_embeds_a_seccomp_profile() {
+        let profile = json!({
+            "defaultAction": "SCMP_ACT_ERRNO",
+            "syscalls": [{"names": ["read"], "action": "SCMP_ACT_ALLOW"}]
+        });
+        let config = config_json(
+            &request(),
+            Path::new("/rootfs"),
+            false,
+            0,
+            0,
+            0,
+            0,
+            true,
+            Some(&profile),
+        );
+        assert_eq!(
+            config["linux"]["seccomp"]["defaultAction"],
+            "SCMP_ACT_ERRNO"
+        );
+    }
+
+    #[test]
+    fn reads_and_validates_seccomp_profile() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join(format!("oci-seccomp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("seccomp.json");
+        std::fs::write(&path, r#"{"defaultAction":"SCMP_ACT_ERRNO"}"#).unwrap();
+        let value = read_seccomp_profile(&path).unwrap();
+        assert_eq!(value["defaultAction"], "SCMP_ACT_ERRNO");
+
+        std::fs::write(&path, "not json").unwrap();
+        assert!(read_seccomp_profile(&path).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn rootless_config_adds_user_namespace_mapping() {
         let config = config_json(
             &request(),
@@ -531,6 +625,7 @@ mod tests {
             0,
             0,
             false,
+            None,
         );
         assert!(config["linux"].get("resources").is_none());
         let types: Vec<&str> = config["linux"]["namespaces"]
@@ -557,7 +652,17 @@ mod tests {
             source: PathBuf::from("/tmp/input.csv"),
             target: "input/input.csv".to_string(),
         });
-        let config = config_json(&request, Path::new("/rootfs"), false, 0, 0, 0, 0, true);
+        let config = config_json(
+            &request,
+            Path::new("/rootfs"),
+            false,
+            0,
+            0,
+            0,
+            0,
+            true,
+            None,
+        );
         let mounts = config["mounts"].as_array().unwrap();
         let input = mounts
             .iter()
@@ -591,7 +696,12 @@ mod tests {
             .join(format!("oci-rootfs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&rootfs);
         std::fs::create_dir_all(&rootfs).unwrap();
-        let backend = OciBackend::new("runc", rootfs.clone(), Some("65534:65534".to_string()));
+        let backend = OciBackend::new(
+            "runc",
+            rootfs.clone(),
+            Some("65534:65534".to_string()),
+            None,
+        );
         let mut request = request();
         // Keep this test independent of systemd-run: no cgroup limits requested.
         request.limits.memory_mb = None;

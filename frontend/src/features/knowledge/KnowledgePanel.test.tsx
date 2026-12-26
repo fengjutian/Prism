@@ -147,7 +147,7 @@ it("shows when a queued reindex will use existing text instead of the original",
   }
 });
 
-it("opens the drawer at the knowledge graph panel from a card", async () => {
+it("shows only the selected section in the drawer", async () => {
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
   vi.stubGlobal(
     "ResizeObserver",
@@ -195,9 +195,6 @@ it("opens the drawer at the knowledge graph panel from a card", async () => {
   });
   vi.spyOn(api, "knowledgeGraphCommunities").mockResolvedValue([]);
   vi.spyOn(api, "knowledgeGraphAliases").mockResolvedValue([]);
-  const scrollIntoView = vi.fn();
-  const originalScrollIntoView = Element.prototype.scrollIntoView;
-  Element.prototype.scrollIntoView = scrollIntoView;
   try {
     await act(async () =>
       root.render(
@@ -220,11 +217,18 @@ it("opens the drawer at the knowledge graph panel from a card", async () => {
     });
     expect(document.querySelector(".knowledge-drawer-content")).not.toBeNull();
     expect(document.querySelector('section[aria-label="知识图谱"]')).not.toBeNull();
-    expect(scrollIntoView).toHaveBeenCalledWith({block: "start"});
+    expect(document.querySelector(".knowledge-document-table")).toBeNull();
+    const documentsButton = document.querySelector<HTMLButtonElement>("button.knowledge-open-documents");
+    expect(documentsButton).not.toBeNull();
+    await act(async () => {
+      documentsButton?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(document.querySelector(".knowledge-document-table")).not.toBeNull();
+    expect(document.querySelector('section[aria-label="知识图谱"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     container.remove();
-    Element.prototype.scrollIntoView = originalScrollIntoView;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }

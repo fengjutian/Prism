@@ -19,7 +19,8 @@ Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变�
     支持只读输入、资源上限、网络白名单和 `--runtime=runsc`
   - `OciBackend`：直接调用 `crun` / `runc` / `runsc` 运行宿主预置的 rootfs，
     无 daemon；支持只读输入、资源上限与只读根文件系统。rootless 下资源上限
-    通过 `systemd-run --scope` 强制；当前不支持网络白名单与自带 seccomp
+    通过 `systemd-run --scope` 强制；seccomp profile 可由宿主提供（未提供则不启用）；
+    当前不支持网络白名单
 
 `rust-executor` 已通过路径依赖接入本包，并把 `bwrap` 与 `oci` 注册为新后端
 （`sandbox.backend = "bwrap"` / `"oci"`）；Docker 仍是默认后端。OCI 的

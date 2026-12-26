@@ -213,19 +213,19 @@ pub fn check_backend(spec: &SandboxSpec) -> Option<(String, bool)> {
 
 const OCI_RUNTIME_ENV: &str = "EXECUTOR_OCI_RUNTIME";
 const OCI_MANIFEST_ENV: &str = "EXECUTOR_OCI_ROOTFS_MANIFEST";
+const OCI_SECCOMP_ENV: &str = "EXECUTOR_OCI_SECCOMP";
 
 /// Build the OCI backend for one job by resolving `job.image` against the
 /// host-prepared rootfs manifest. The model cannot provide a rootfs path.
 pub fn oci_backend_for_job(job: &Job) -> Result<Backend, String> {
-    let runtime = std::env::var(OCI_RUNTIME_ENV)
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "crun".to_string());
+    let runtime = oci_runtime();
     let rootfs = oci_rootfs_for_image(&job.image)?;
+    let seccomp = oci_seccomp_profile();
     Ok(Backend::Light(Box::new(prism_sandbox::OciBackend::new(
         runtime,
         rootfs,
         Some(job.user.clone()),
+        seccomp,
     ))))
 }
 
@@ -237,14 +237,39 @@ pub fn oci_available() -> bool {
     let Some(rootfs) = manifest.values().next() else {
         return false;
     };
-    let runtime = std::env::var(OCI_RUNTIME_ENV)
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "crun".to_string());
     matches!(
-        prism_sandbox::OciBackend::new(runtime, rootfs.clone(), None).probe(),
+        prism_sandbox::OciBackend::new(oci_runtime(), rootfs.clone(), None, oci_seccomp_profile(),)
+            .probe(),
         LightAvailability::Ready
     )
+}
+
+fn oci_runtime() -> String {
+    std::env::var(OCI_RUNTIME_ENV)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "crun".to_string())
+}
+
+fn oci_seccomp_profile() -> Option<PathBuf> {
+    if let Some(raw) = std::env::var_os(OCI_SECCOMP_ENV) {
+        return match raw.to_string_lossy().trim().to_ascii_lowercase().as_str() {
+            "none" | "off" | "0" => None,
+            "" => detect_oci_seccomp(),
+            _ => Some(PathBuf::from(raw)),
+        };
+    }
+    detect_oci_seccomp()
+}
+
+fn detect_oci_seccomp() -> Option<PathBuf> {
+    [
+        "/usr/share/containers/seccomp.json",
+        "/usr/share/containers/common/seccomp.json",
+    ]
+    .into_iter()
+    .map(PathBuf::from)
+    .find(|path| path.is_file())
 }
 
 fn oci_rootfs_for_image(image: &str) -> Result<PathBuf, String> {

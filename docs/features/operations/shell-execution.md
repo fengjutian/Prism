@@ -40,6 +40,6 @@ Agent Studio 为每个 Agent 独立保存执行方式。关闭 Shell 是权限�
 
 ## 升级和验证
 
-保留 `disabled`、`isolated` 和 `workspace` 的历史含义。后两者分别表示 Docker 临时目录和项目挂载。未配置 Agent 继续使用旧默认策略。`local`、`native` 分别表示本机受控执行与系统沙箱。配置由服务端保存，模型参数不能覆盖。现有终端、工作流、插件执行策略保持独立。
+保留 `disabled`、`isolated` 和 `workspace` 的历史含义。后两者分别表示 Docker 临时目录和项目挂载。未配置 Agent 的默认模式按环境选择：桌面受管环境（配置了 `DESKTOP_SHELL_COMMAND`，或使用内置 `prism-shell` sidecar）默认 `native`；独立服务器默认 `isolated`，不突然依赖桌面 helper。`local`、`native` 分别表示本机受控执行与系统沙箱。配置由服务端保存，模型参数不能覆盖。现有终端、工作流、插件执行策略保持独立。
 
 验收应覆盖无 Docker 的本机运行、目录授权失效、切换模式后旧审批失效、拒绝和超时、输出截断、项目写入、沙箱越界和网络限制、旧容器模式回归。每个平台分别验证，单个平台的测试不能代替其他平台的验证。
