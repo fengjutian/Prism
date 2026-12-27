@@ -24,7 +24,13 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("tenant_id", "version", name="uq_guardrail_snapshot_version"),
     )
+    # 模型上 tenant_id / created_at 都是 index=True——迁移必须把这两个索引建出来，
+    # 否则迁移后的库结构与 ORM 漂移（见 tests/platform/test_migrations.py）。
+    op.create_index("ix_guardrail_policy_snapshots_tenant_id", "guardrail_policy_snapshots", ["tenant_id"])
+    op.create_index("ix_guardrail_policy_snapshots_created_at", "guardrail_policy_snapshots", ["created_at"])
 
 
 def downgrade() -> None:
+    op.drop_index("ix_guardrail_policy_snapshots_created_at", table_name="guardrail_policy_snapshots")
+    op.drop_index("ix_guardrail_policy_snapshots_tenant_id", table_name="guardrail_policy_snapshots")
     op.drop_table("guardrail_policy_snapshots")

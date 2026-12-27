@@ -1028,7 +1028,9 @@ mod tests {
             inputs: Vec::new(),
             network: NetworkPolicy::default(),
             egress_network: None,
-            sandbox: SandboxSpec::default(),
+            sandbox: SandboxSpec {
+                backend: "docker".to_string(),
+            },
         }
     }
 
