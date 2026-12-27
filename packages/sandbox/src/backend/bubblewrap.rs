@@ -129,20 +129,45 @@ impl SandboxBackend for BubblewrapBackend {
             None
         };
 
-        let bwrap_args = build_args(request, bridge.as_deref());
         let wants_limits = systemd::limits_requested(&request.limits);
-        let (program, args) = if wants_limits {
-            let runner = systemd::runner().map_err(|reason| {
+        let runner = if wants_limits {
+            Some(systemd::runner().map_err(|reason| {
                 SandboxError::Unsupported(format!(
                     "bubblewrap 后端需要 systemd-run 才能强制内存/CPU/PID 上限：{reason}"
                 ))
-            })?;
-            (
-                runner.program.clone(),
-                systemd::wrap(&runner, &request.limits, &self.program, bwrap_args),
-            )
+            })?)
+        } else {
+            None
+        };
+        let seccomp_path: Option<PathBuf> = {
+            #[cfg(all(
+                target_os = "linux",
+                any(target_arch = "x86_64", target_arch = "aarch64")
+            ))]
+            {
+                Some(crate::seccomp::write_filter()?)
+            }
+            #[cfg(not(all(
+                target_os = "linux",
+                any(target_arch = "x86_64", target_arch = "aarch64")
+            )))]
+            {
+                None
+            }
+        };
+        let bwrap_args = build_args(request, bridge.as_deref(), seccomp_path.is_some());
+        let (bwrap_program, bwrap_args) = if let Some(path) = &seccomp_path {
+            with_seccomp_filter(path, &self.program, bwrap_args)
         } else {
             (self.program.clone(), bwrap_args)
+        };
+        let (program, args) = if let Some(runner) = runner {
+            (
+                runner.program.clone(),
+                systemd::wrap(&runner, &request.limits, &bwrap_program, bwrap_args),
+            )
+        } else {
+            (bwrap_program, bwrap_args)
         };
 
         Ok(LaunchPlan {
@@ -151,9 +176,28 @@ impl SandboxBackend for BubblewrapBackend {
             env: Vec::new(),
             cwd: None,
             cleanup: Vec::new(),
-            cleanup_paths: Vec::new(),
+            cleanup_paths: seccomp_path.into_iter().collect(),
         })
     }
+}
+
+/// Open the BPF file as fd 3 and exec bubblewrap. Opening the file in a shell
+/// after `systemd-run` has started avoids relying on systemd-run preserving an
+/// extra inherited descriptor.
+fn with_seccomp_filter(
+    bpf: &Path,
+    bwrap: &Path,
+    bwrap_args: Vec<OsString>,
+) -> (PathBuf, Vec<OsString>) {
+    let mut args = vec![
+        OsString::from("-c"),
+        OsString::from(r#"exec 3< "$1"; shift; exec "$@""#),
+        OsString::from("prism-seccomp"),
+        bpf.as_os_str().to_os_string(),
+        bwrap.as_os_str().to_os_string(),
+    ];
+    args.extend(bwrap_args);
+    (PathBuf::from("/bin/sh"), args)
 }
 
 fn program_from_env(key: &str, default: &str) -> PathBuf {
@@ -177,7 +221,7 @@ fn socat_available() -> bool {
     false
 }
 
-fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> {
+fn build_args(request: &SandboxRequest, bridge: Option<&Path>, seccomp: bool) -> Vec<OsString> {
     let mut args: Vec<OsString> = Vec::new();
     for arg in [
         "--die-with-parent",
@@ -202,6 +246,10 @@ fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> 
         "/tmp",
     ] {
         args.push(OsString::from(arg));
+    }
+    if seccomp {
+        args.push(OsString::from("--seccomp"));
+        args.push(OsString::from("3"));
     }
     if let Some(socket) = bridge {
         let http_proxy = net::http_proxy_url(request);
@@ -266,6 +314,12 @@ mod tests {
         }
     }
 
+    fn remove_plan_files(plan: &LaunchPlan) {
+        for path in &plan.cleanup_paths {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+
     #[test]
     fn plan_contains_isolation_flags() {
         let backend = BubblewrapBackend::with_program("bwrap");
@@ -291,8 +345,23 @@ mod tests {
         ] {
             assert!(joined.contains(flag), "missing {flag}: {joined}");
         }
+        #[cfg(all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        ))]
+        {
+            assert_eq!(plan.program, PathBuf::from("/bin/sh"));
+            assert!(joined.contains("--seccomp 3"), "missing seccomp: {joined}");
+            assert_eq!(plan.cleanup_paths.len(), 1);
+            assert!(plan.cleanup_paths[0].exists());
+        }
+        #[cfg(not(all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        )))]
         assert_eq!(plan.program, PathBuf::from("bwrap"));
         assert!(plan.cleanup.is_empty());
+        remove_plan_files(&plan);
     }
 
     #[cfg(target_os = "linux")]
@@ -320,6 +389,55 @@ mod tests {
         let execution = crate::execute(&backend, &request, None).unwrap();
         assert_eq!(execution.status, crate::Status::Succeeded);
         assert_eq!(execution.stdout, b"hi");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ))]
+    #[test]
+    fn seccomp_denies_nested_user_namespace() {
+        if !Path::new("/usr/bin/python3").exists() {
+            return;
+        }
+        let backend = BubblewrapBackend::new();
+        if backend.probe() != Availability::Ready {
+            return;
+        }
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join(format!("bwrap-seccomp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = r#"
+import errno, os
+try:
+    os.unshare(os.CLONE_NEWUSER)
+except OSError as exc:
+    assert exc.errno == errno.EPERM, exc.errno
+    print('denied')
+else:
+    raise SystemExit('unshare unexpectedly allowed')
+"#;
+        let request = SandboxRequest {
+            argv: vec![
+                "/usr/bin/python3".to_string(),
+                "-c".to_string(),
+                script.to_string(),
+            ],
+            workspace: dir.clone(),
+            ..request()
+        };
+        let execution = crate::execute(&backend, &request, None).unwrap();
+        assert_eq!(
+            execution.status,
+            crate::Status::Succeeded,
+            "{:?}",
+            execution.stderr
+        );
+        assert_eq!(execution.stdout, b"denied\n");
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -445,6 +563,7 @@ mod tests {
             joined.contains("--ro-bind /tmp/input.csv /workspace/input/input.csv"),
             "{joined}"
         );
+        remove_plan_files(&plan);
     }
 
     #[cfg(target_os = "linux")]
@@ -518,6 +637,7 @@ mod tests {
             "{joined}"
         );
         assert!(joined.contains("/bin/sh -c"), "{joined}");
+        remove_plan_files(&plan);
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -539,6 +659,7 @@ mod tests {
             .join(" ");
         assert!(joined.contains("MemoryMax=67108864"), "{joined}");
         assert!(joined.contains("--unshare-all"), "{joined}");
+        remove_plan_files(&plan);
     }
 
     #[cfg(not(target_os = "linux"))]

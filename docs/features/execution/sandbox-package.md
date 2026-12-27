@@ -36,9 +36,10 @@
 
 ### 2.2 非目标
 
-- **不自研隔离引擎**：不实现内核命名空间、seccomp、cgroup、VMM 或容器运行时；
+- **不自研隔离引擎**：不实现内核命名空间、cgroup、VMM 或容器运行时；
   只用成熟组件（bubblewrap、crun/runc/runsc、Docker/Podman、Seatbelt、
-  AppContainer 等）。
+  AppContainer 等）。bwrap 的 seccomp 过滤器只是通过 bubblewrap 官方
+  `--seccomp` 入口注入的最小 denylist，不构成通用 seccomp 策略引擎。
 - **不负责宿主治理**：租户、审批、审计、策略、任务队列、产物数据库、
   HTTP/JSON 协议都留在 backend / `rust-executor`。
 - **不实现网络代理**：出口代理和规则判定仍在 backend；本包只接收
@@ -187,7 +188,7 @@ pub fn run(                             // 便捷入口：按 BackendSpec 选 dr
 
 | 后端 | 组件 | 需要 Docker | 隔离模型 | 定位 |
 |---|---|---|---|---|
-| `bwrap` | bubblewrap | 否 | namespaces + 只读挂载（seccomp/Landlock 待补） | Linux 宿主工具链、轻量 |
+| `bwrap` | bubblewrap | 否 | namespaces + 只读挂载 + 最小 seccomp denylist（Landlock 待补） | Linux 宿主工具链、轻量 |
 | `oci` | crun / runc / runsc | 否（无 daemon） | OCI 容器；runsc 时为用户态内核 | **Linux executor 的默认轻量档** |
 | `docker` | Docker / Podman CLI | 是（或 Podman） | 沿用现有容器隔离参数 | **显式选项**：兼容现有部署、跨平台 |
 | `native` | Seatbelt / AppContainer / bwrap | 否 | 各平台系统沙箱 | 桌面 Shell |
@@ -227,15 +228,21 @@ Docker daemon 又保留容器隔离语义的关键路径。
   `EXECUTOR_EGRESS_TOKEN` 时 URL 以 job id 为用户名、token 为密码，见
   [srt 借鉴](sandbox-runtime-reference.md)；
 - `--die-with-parent`、丢弃 capability；进程以当前非特权用户运行；
-- **v1 不自带 seccomp / Landlock profile**：未加 seccomp 的 bwrap
-  只适用于可信/半可信工具链，不承担多租户不可信代码；
+- **最小 seccomp denylist**：在 x86_64/aarch64 上默认启用，按启动计划写入
+  权限为 `0600` 的 BPF 临时文件，由 shell 包装器打开为 fd 3 后交给
+  `bwrap --seccomp 3`。`mount`、`ptrace`、`bpf`、`unshare`、`setns`、`kexec`、
+  `keyctl`、`userfaultfd` 等危险 syscall 返回 `EPERM`；普通进程行为保持不变。
+  这是 denylist，不是完整 allowlist，也不替代 Landlock；其他架构目前不注入该过滤器；
+  仅面向 native x86_64/aarch64，32-bit compat 进程会因架构校验被终止；包装器依赖
+  宿主 `/bin/sh`；
 - 输入文件用 `--ro-bind` 挂到 `/workspace/<target>`；bwrap 会在宿主 workspace
   中创建缺失的父目录和空占位文件（OCI 也有同样的挂载点副作用），调用方应使用
   受控的每任务 workspace；
 - **资源上限通过 `systemd-run --scope` 强制**（MemoryMax / MemorySwapMax /
   TasksMax / CPUQuota）。systemd-run 不可用时，请求要求这些上限时后端返回
-  `Unsupported`，不忽略；`Capabilities` 会随探测结果变化。
-- 仍待补：自带 seccomp/Landlock profile。
+  `Unsupported`，不忽略；`Capabilities` 会随探测结果变化。seccomp 包装器位于
+  systemd-run 内层，由 shell 打开 BPF 文件，因此不依赖 systemd-run 传递额外 fd。
+- 仍待补：Landlock profile。
 
 ### 5.4 OCI 驱动
 
@@ -359,12 +366,14 @@ Docker daemon 又保留容器隔离语义的关键路径。
   手动冒烟（含只读输入与资源上限）；bwrap 只读输入绑定已用 bubblewrap 0.9
   验证（目标父目录缺失时 bwrap 会在宿主 workspace 创建占位目录/文件）；bwrap
   网络白名单已用 bubblewrap 0.9 + socat 1.8 做过 Unix socket bind + 沙箱内转发
-  + loopback 连通的手动冒烟；
+  + loopback 连通的手动冒烟；bwrap 最小 seccomp denylist 已在 WSL（Fedora 44，
+  bubblewrap 0.12）用真实 bwrap 验证：40 个单元测试和 1 个 fake
+  `systemd-run` 集成测试通过，沙箱内 `unshare(CLONE_NEWUSER)` 返回 EPERM；
   OCI allowlist 已用 runc/crun 的 rootless + network namespace 路径验证 tmpfs
   `/run/prism` + socket 文件 bind + 容器内 socat 中继；rootful 尚未验证；
   CI 的 rust-executor job（固定 `ubuntu-24.04`）已安装 `bubblewrap` 和 `socat`，
-  包内真实 bwrap 执行、输入挂载与白名单中继测试会实际运行；OCI 真实环境与
-  rootful 仍待补；
+  包内真实 bwrap 执行、输入挂载、白名单中继与 seccomp 测试会实际运行；OCI
+  真实环境与 rootful 仍待补；
 - **契约测试**：同一个 SandboxRequest 在不同后端下验证
   workspace 可写、输入只读、网络默认断开、超时返回、输出上限、
   `/workspace/output` 可读；
@@ -376,9 +385,10 @@ Docker daemon 又保留容器隔离语义的关键路径。
 ## 10. 边界与风险
 
 - **bwrap 的资源与 seccomp 能力有限**：资源上限依赖 `systemd-run --scope`，
-  没有 systemd-run 时请求限额会被拒绝；它没有自带 seccomp。输入挂载和网络
-  白名单已支持，但网络白名单仍依赖宿主代理和 `socat`。未补这些能力前，不能
-  拿它承载多租户不可信代码。强隔离场景仍应指向 OCI+runsc 或 microVM。
+  没有 systemd-run 时请求限额会被拒绝；seccomp 只是最小 denylist，尚未覆盖
+  Landlock 或完整 allowlist。输入挂载和网络白名单已支持，但网络白名单仍依赖
+  宿主代理和 `socat`。这些能力仍不足以承载多租户不可信代码；强隔离场景仍应
+  指向 OCI+runsc 或 microVM。
 - **OCI runtime 的 rootfs 供应链**：rootfs 的构建、digest、分发和清理是
   新的一层运维责任，不能从模型请求直接取路径。
 - **跨平台差异**：本包的核心 API 可以跨平台编译，但 Linux 轻量后端在
@@ -386,5 +396,5 @@ Docker daemon 又保留容器隔离语义的关键路径。
 - **包与执行器版本耦合**：包独立发版后，执行器需固定版本范围；协议仍由
   执行器负责，避免把 JSON schema 演进带进包。
 - **不重新造轮子**：bwrap/crun/runsc/Docker/Firecracker 是隔离的提供者；
-  包只负责选择、启动、约束和清理。任何「自己实现 namespace/seccomp/VMM」
-  的提议都不在本设计范围内。
+  包只负责选择、启动、约束和清理。任何「自己实现 namespace/VMM/容器运行时」
+  的提议都不在本设计范围内；seccomp 只作为 bwrap 参数注入最小 denylist。

@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、按工具与命令前缀收窄、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 与独立事件存储/推送仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、按工具与命令前缀收窄、bwrap 最小 seccomp denylist、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 与独立事件存储/推送仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -127,7 +127,10 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - bwrap allowlist 在缺少 socket / 非 socket 文件时显式失败；
   - 有 socket 且 socat 可用时，计划包含 `/run/prism` bind、relay 命令和带 token 的代理环境变量；
   - 现有 bwrap 禁网、输入只读绑定、systemd-run 限额测试保持通过；
-  - CI 安装 bubblewrap + socat 后，真实 bwrap 执行、输入绑定和 Unix socket 中继测试会实际运行。
+  - x86_64/aarch64 下默认注入最小 seccomp denylist，真实 bwrap 中
+    `unshare(CLONE_NEWUSER)` 返回 EPERM；fake `systemd-run` 外层包装也可启动；
+  - CI 安装 bubblewrap + socat 后，真实 bwrap 执行、输入绑定、白名单中继和
+    seccomp 测试会实际运行。
 - `egress_proxy`：
   - Unix socket 监听能完成一次允许目标的 HTTP 请求；
   - SOCKS5 握手、允许目标的 CONNECT、非白名单目标的拒绝以及 Unix socket 上的 SOCKS5 都有测试；
@@ -177,6 +180,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；WFP 和写受限 token 仍待产品路线确认。若直接复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：代理拒绝已进入结果 `violations`、审计日志、审计详情与网络事件页；路径拒绝、seccomp 事件以及独立事件存储/推送仍待补。
 5. **auto / 默认切换（已实现）**：backend 默认改为 `auto`，按任务优先选择 OCI（镜像有登记 rootfs）→ bwrap（可用，allowlist 还需 socket/socat）→ Docker。显式后端不回退。
+6. **bwrap seccomp（已实现）**：x86_64/aarch64 默认注入最小 denylist，危险 syscall 返回 `EPERM`；包装器保证 systemd-run 不传额外 fd。Landlock 与完整 allowlist 仍未接入，其他架构暂不注入。
 
 ## 8. 代码映射
 

@@ -13,6 +13,7 @@ from app.models.entities import (
     Agent,
     ToolInvocation,
 )
+from app.services.execution import code_mode
 from app.services.governance import guardrails, sensitivity
 from app.services.governance.policy import PolicyEngine
 from app.services.model_providers.model_gateway import (
@@ -137,6 +138,15 @@ def apply_tool_search(
         chars_after=total_chars(head),
     )
     return head, [spec_name(spec) for spec in head], deferred
+
+
+def with_code_mode(specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """按开关把 ``code_mode.run`` 加进本轮工具；它不进 deferred，保证随时可用。"""
+    if not settings.code_mode_enabled:
+        return specs
+    if any(spec_name(spec) == code_mode.CODE_MODE_TOOL_NAME for spec in specs):
+        return specs
+    return [*specs, code_mode.code_mode_spec()]
 
 
 def conversation_has_offloaded(db: Session, *, conversation_id: str) -> bool:

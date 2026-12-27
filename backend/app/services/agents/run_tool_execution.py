@@ -20,6 +20,7 @@ from app.models.entities import (
 )
 from app.services.agents.run_state import RunState
 from app.services.artifacts.workspace_image import collect_workspace_images, to_image_url
+from app.services.execution import code_mode
 from app.services.execution.executor_client import ExecutorLogLine
 from app.services.execution.run_stream import get_run_hub
 from app.services.governance.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
@@ -31,6 +32,7 @@ from app.services.model_providers.model_gateway import (
     ToolCall,
 )
 from app.services.tooling.core.gateway import (
+    STATUS_FAILED,
     STATUS_SUCCEEDED,
     ToolCallOutcome,
     ToolGateway,
@@ -103,8 +105,14 @@ async def run_tool(
     state: RunState,
     call: ToolCall,
     iteration: int,
+    *,
+    nested: bool = False,
 ) -> tuple[ToolCallOutcome, str | None]:
-    """执行一次工具调用。返回结果与「被旁路的结果文本」（未旁路时为 None）。"""
+    """执行一次工具调用。返回结果与「被旁路的结果文本」（未旁路时为 None）。
+
+    ``nested`` 表示这是 Code Mode 里的宿主调用：照样走网关、计费与事件，
+    但不做结果旁路（旁路是给模型看的，代码里拿不到取回提示）。
+    """
     if call.name == TOOL_SEARCH_NAME and state.deferred_specs:
         # tool_search 是**运行内**的动作：只改本轮工具列表，不落库、不过治理链。
         # 被它加载出来的工具下一次调用照常走网关（policy / 配额 / 审批全都不变）。
@@ -119,15 +127,18 @@ async def run_tool(
     state.recorder.event("tool.started", **span)
     started = time.monotonic_ns()
     try:
-        outcome = await ToolGateway(db).invoke(
-            run_id=state.run_id,
-            tool_name=call.name,
-            arguments=call.arguments,
-            agent_id=state.agent.id,
-            conversation_id=state.run.conversation_id,
-            offered_tools=state.tool_names,
-            on_log=tool_log_sink(state, call),
-        )
+        if call.name == code_mode.CODE_MODE_TOOL_NAME:
+            outcome = await _run_code_mode_tool(db, state, call, iteration)
+        else:
+            outcome = await ToolGateway(db).invoke(
+                run_id=state.run_id,
+                tool_name=call.name,
+                arguments=call.arguments,
+                agent_id=state.agent.id,
+                conversation_id=state.run.conversation_id,
+                offered_tools=state.tool_names,
+                on_log=tool_log_sink(state, call),
+            )
     except (Exception, asyncio.CancelledError) as exc:
         state.recorder.event(
             "tool.interrupted",
@@ -172,8 +183,85 @@ async def run_tool(
             tool_name=call.name,
             iteration=iteration,
         )
-    offloaded = maybe_offload(db, state, outcome, iteration=iteration)
+    offloaded = None if nested else maybe_offload(db, state, outcome, iteration=iteration)
     return outcome, offloaded
+
+
+async def _run_code_mode_tool(
+    db: Session,
+    state: RunState,
+    call: ToolCall,
+    iteration: int,
+) -> ToolCallOutcome:
+    """执行 ``code_mode.run``：筛选允许工具、启动 Monty、把嵌套调用交回 ``run_tool``。"""
+
+    def denied(message: str) -> ToolCallOutcome:
+        return ToolCallOutcome(
+            invocation_id="",
+            tool_name=call.name,
+            status=STATUS_FAILED,
+            allowed=False,
+            reason="code_mode_denied",
+            error_code="code_mode_denied",
+            error_message=message,
+        )
+
+    if not settings.code_mode_enabled or call.name not in state.tool_names:
+        return denied("Code Mode 未启用或本轮未提供 code_mode.run。")
+    raw_code = call.arguments.get("code")
+    if not isinstance(raw_code, str) or not raw_code.strip():
+        return denied("code_mode.run 需要非空的 code 参数。")
+    if len(raw_code) > settings.code_mode_max_code_chars:
+        return denied(f"代码过长（上限 {settings.code_mode_max_code_chars} 字符）。")
+    deferred = [str((spec.get("function") or {}).get("name") or "") for spec in state.deferred_specs]
+    allowed = code_mode.allowed_code_mode_tools(
+        db,
+        agent_id=state.agent.id,
+        offered_tools=state.tool_names,
+        deferred_tools=deferred,
+    )
+
+    async def invoke(name: str, arguments: dict[str, Any]) -> Any:
+        current = code_mode.allowed_code_mode_tools(
+            db,
+            agent_id=state.agent.id,
+            offered_tools=state.tool_names,
+            deferred_tools=deferred,
+        )
+        if name not in {item["name"] for item in current}:
+            # 策略/审批配置可能在运行中变化；每次调用前再确认一次，避免把
+            # 「需要审批」的工具送进网关后只留下一段被沙箱吞掉的异常。
+            raise RuntimeError(f"工具 {name} 不在本轮 Code Mode 允许集合内")
+        nested_call = ToolCall(id=f"code-{uuid4().hex}", name=name, arguments=arguments)
+        try:
+            outcome, _ = await run_tool(db, state, nested_call, iteration, nested=True)
+        except ApprovalRequired:
+            raise RuntimeError("该工具需要人工审批，Code Mode 不执行；请直接调用该工具。") from None
+        if outcome.status != STATUS_SUCCEEDED:
+            detail = outcome.error_message or outcome.reason or outcome.status
+            raise RuntimeError(f"工具 {name} 调用失败：{detail}")
+        return outcome.result
+
+    result = await code_mode.run_code_mode(code=raw_code, allowed_tools=allowed, invoke=invoke)
+    if result["ok"]:
+        return ToolCallOutcome(
+            invocation_id="",
+            tool_name=call.name,
+            status=STATUS_SUCCEEDED,
+            allowed=True,
+            reason="",
+            result=result,
+        )
+    return ToolCallOutcome(
+        invocation_id="",
+        tool_name=call.name,
+        status=STATUS_FAILED,
+        allowed=True,
+        reason="",
+        error_code="code_mode_error",
+        error_message=str(result.get("error") or "Code Mode 执行失败"),
+        result=result,
+    )
 
 
 async def attach_workspace_images(

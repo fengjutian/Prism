@@ -102,7 +102,8 @@ Docker 本身没有域名级放行能力，所以「白名单」实际由**出�
 
 - `bwrap`：Linux、无 daemon，内存/CPU/PID 上限依赖 `systemd-run --scope`；
   支持只读输入挂载；网络白名单通过 `EXECUTOR_EGRESS_SOCKET`（宿主 egress proxy
-  的 Unix socket）与宿主 `socat` 在沙箱内转发；当前不支持自带 seccomp；
+  的 Unix socket）与宿主 `socat` 在沙箱内转发；x86_64/aarch64 下默认注入最小
+  seccomp denylist（危险 syscall 返回 EPERM）；
 - `oci`：直接调用 `crun` / `runc` / `runsc`，需要宿主预置 rootfs：
   - `EXECUTOR_OCI_RUNTIME`：runtime 可执行文件，默认 `crun`；
   - `EXECUTOR_OCI_ROOTFS_MANIFEST`：JSON 对象，`{"镜像": "/abs/rootfs"}`；

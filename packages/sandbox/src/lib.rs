@@ -16,6 +16,11 @@ mod backend;
 mod control;
 mod error;
 mod output;
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod seccomp;
 mod spec;
 mod supervisor;
 

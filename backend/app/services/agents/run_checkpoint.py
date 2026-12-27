@@ -25,6 +25,7 @@ from app.services.agents.run_tools import (
     available_tool_specs,
     conversation_has_offloaded,
     read_only_tool_names,
+    with_code_mode,
 )
 from app.services.conversations.context import (
     ContextResult,
@@ -152,6 +153,8 @@ def restore_run(db: Session, run: Run) -> RunState:
     tool_specs, tool_names, deferred_specs = apply_tool_search(
         specs=tool_specs, bound_names=set(agent.tool_names or [])
     )
+    tool_specs = with_code_mode(tool_specs)
+    tool_names = [spec["function"]["name"] for spec in tool_specs]
 
     return RunState(
         agent=effective,

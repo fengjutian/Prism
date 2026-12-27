@@ -1,0 +1,225 @@
+"""Code Mode：用 Monty 沙箱执行模型写的 Python，宿主函数经 ToolGateway 调用工具。
+
+安全边界：
+* 沙箱没有文件系统、网络、环境变量和进程能力，只能调用显式传入的宿主函数；
+* ``call_tool`` 只暴露本轮已授权、默认只读、无需审批的工具；
+* 每次嵌套调用仍由 ``run_tool`` 交给 ``ToolGateway``，schema / 策略 / 配额 / 审计都不绕过。
+
+见 docs/features/execution/code-mode.md。
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from pydantic_monty import AsyncMonty, MontyCrashedError, MontyError, MontyRuntimeError, ResourceLimits
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.services.governance.policy import PolicyEngine
+from app.services.tooling.core.registry import ToolRegistry
+
+logger = logging.getLogger(__name__)
+
+CODE_MODE_TOOL_NAME = "code_mode.run"
+
+#: 内部控制/交互工具，放进代码里只会让流程更难审计。
+_DENIED_TOOLS = frozenset(
+    {
+        CODE_MODE_TOOL_NAME,
+        "ask_user",
+        "spawn_subagent",
+        "spawn_subagents",
+    }
+)
+
+ToolInvoker = Callable[[str, dict[str, Any]], Awaitable[Any]]
+
+
+def code_mode_spec() -> dict[str, Any]:
+    """``code_mode.run`` 的工具 schema。"""
+    return {
+        "type": "function",
+        "function": {
+            "name": CODE_MODE_TOOL_NAME,
+            "description": (
+                "在轻量 Python 沙箱（Monty）里执行一段代码，"
+                "用 call_tool(name, arguments) 编排当前会话已提供的工具。"
+                "适合把多步工具调用合并成一次执行，减少往返。"
+                "沙箱没有文件系统/网络，只能通过 call_tool 访问外部，也不支持第三方包（标准库为子集）。"
+                "可用工具可用 list_tools() 查看；print 输出和最后一个表达式的值会返回。"
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "description": "要执行的 Python 代码。用 call_tool(name, arguments) 调工具。",
+                    }
+                },
+                "required": ["code"],
+                "additionalProperties": False,
+            },
+        },
+    }
+
+
+def allowed_code_mode_tools(
+    db: Session,
+    *,
+    agent_id: str | None,
+    offered_tools: list[str],
+    deferred_tools: list[str] | tuple[str, ...] = (),
+) -> list[dict[str, str]]:
+    """本轮 Code Mode 可以暴露的工具（name + description）。
+
+    筛选条件见文档 §3。默认只读；``CODE_MODE_ALLOW_WRITE`` 打开才放开写工具。
+    需要人工审批（工具标记或策略审批流）的工具不进入 Code Mode。
+    """
+    enabled = {tool.name: tool for tool in ToolRegistry(db).list_enabled()}
+    engine = PolicyEngine(db)
+    deferred = set(deferred_tools)
+    allowed: list[dict[str, str]] = []
+    for name in offered_tools:
+        if name in deferred or name in _DENIED_TOOLS:
+            continue
+        tool = enabled.get(name)
+        if tool is None:
+            continue
+        if tool.requires_approval or tool.approval_flow_id:
+            continue
+        if not settings.code_mode_allow_write and not tool.read_only:
+            continue
+        decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
+        if not decision.allowed or decision.approval_flow_id:
+            continue
+        allowed.append({"name": name, "description": tool.description or ""})
+    return allowed
+
+
+def _clip(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return text[: max(0, limit - 1)] + "…"
+
+
+def _jsonable(value: Any, *, max_chars: int, depth: int = 0) -> Any:
+    """把 Monty 返回值收口成可 JSON 序列化的形状，并限制体积。"""
+    if depth > 8:
+        return _clip(str(value), max_chars)
+    if value is None or isinstance(value, bool | int | float):
+        return value
+    if isinstance(value, str):
+        return _clip(value, max_chars)
+    if isinstance(value, bytes | bytearray):
+        return _clip(bytes(value).decode("utf-8", "replace"), max_chars)
+    if isinstance(value, dict):
+        return {
+            str(key): _jsonable(item, max_chars=max_chars, depth=depth + 1)
+            for key, item in list(value.items())[:200]
+        }
+    if isinstance(value, list | tuple | set | frozenset):
+        return [_jsonable(item, max_chars=max_chars, depth=depth + 1) for item in list(value)[:200]]
+    return _clip(repr(value), max_chars)
+
+
+def _error_text(exc: MontyError) -> str:
+    if isinstance(exc, MontyRuntimeError):
+        return exc.display(format="type-msg")
+    if isinstance(exc, MontyCrashedError):
+        return f"沙箱异常中止：{exc}"
+    return str(exc)
+
+
+async def run_code_mode(
+    *,
+    code: str,
+    allowed_tools: list[dict[str, str]],
+    invoke: ToolInvoker,
+) -> dict[str, Any]:
+    """执行一段 Code Mode 代码。
+
+    ``invoke`` 由调用方提供（通常是 ``run_tool`` 的嵌套调用闭包），
+    负责真正走 ToolGateway 并返回工具结果。
+    """
+    allowed = {item["name"] for item in allowed_tools}
+    descriptions = {item["name"]: item.get("description", "") for item in allowed_tools}
+    stdout: list[str] = []
+    stderr: list[str] = []
+    output_budget = settings.code_mode_max_output_chars
+    output_used = 0
+    calls = 0
+
+    def on_print(stream: str, text: str) -> None:
+        nonlocal output_used
+        remaining = output_budget - output_used
+        if remaining <= 0:
+            return
+        piece = text[:remaining]
+        output_used += len(piece)
+        (stdout if stream == "stdout" else stderr).append(piece)
+
+    async def call_tool(name: str, arguments: dict[str, Any] | None = None, **kwargs: Any) -> Any:
+        nonlocal calls
+        if not isinstance(name, str) or name not in allowed:
+            raise RuntimeError(f"工具不可用或未在本轮 Code Mode 暴露：{name!r}")
+        if arguments is None:
+            payload: dict[str, Any] = {}
+        elif isinstance(arguments, dict):
+            payload = dict(arguments)
+        else:
+            raise RuntimeError("call_tool 的 arguments 必须是对象")
+        payload.update(kwargs)
+        calls += 1
+        if calls > settings.code_mode_max_calls:
+            raise RuntimeError(f"单次 Code Mode 最多调用 {settings.code_mode_max_calls} 次工具")
+        return _jsonable(await invoke(name, payload), max_chars=output_budget)
+
+    async def list_tools() -> list[dict[str, str]]:
+        return [{"name": name, "description": descriptions.get(name, "")} for name in allowed]
+
+    error: str | None = None
+    value: Any = None
+    limits = ResourceLimits(
+        max_memory=int(settings.code_mode_memory_mb) * 1024 * 1024,
+        max_feed_duration_secs=float(settings.code_mode_timeout_seconds),
+        max_recursion_depth=int(settings.code_mode_max_recursion_depth),
+        max_suspensions=int(settings.code_mode_max_calls) * 4 + 8,
+    )
+    request_timeout = float(settings.code_mode_timeout_seconds) + 60.0
+    try:
+        async with AsyncMonty(
+            max_processes=1,
+            max_checkouts_per_worker=1,
+            request_timeout=request_timeout,
+        ) as pool, pool.checkout(limits=limits) as session:
+            value = await session.feed_run(
+                code,
+                external_lookup={"call_tool": call_tool, "list_tools": list_tools},
+                print_callback=on_print,
+            )
+    except MontyError as exc:
+        error = _error_text(exc)
+    except Exception as exc:  # 宿主/worker 启动失败等，不该把整个 run 打挂
+        logger.exception("code mode failed unexpectedly")
+        error = f"Code Mode 执行失败：{exc}"
+
+    result = _jsonable(value, max_chars=output_budget)
+    if error is None:
+        try:
+            serialized = json.dumps(result, ensure_ascii=False)
+        except (TypeError, ValueError):
+            serialized = ""
+        if len(serialized) > output_budget:
+            result = {"truncated": True, "preview": serialized[:output_budget]}
+    return {
+        "ok": error is None,
+        "stdout": "".join(stdout),
+        "stderr": "".join(stderr),
+        "result": result,
+        "error": error,
+        "tool_calls": calls,
+    }

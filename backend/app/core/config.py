@@ -340,6 +340,16 @@ class Settings(BaseSettings):
     tool_search_embedding_failure_threshold: int = 3
     tool_search_embedding_cooldown_seconds: float = 30.0
     tool_search_hybrid_lexical_weight: float = 0.35
+    # Code Mode（Monty 轻量 Python 编排，默认关闭）：模型写一段 Python 编排本会话已授权的工具。
+    # 见 docs/features/execution/code-mode.md。
+    code_mode_enabled: bool = False
+    code_mode_timeout_seconds: float = 10.0
+    code_mode_memory_mb: int = 64
+    code_mode_max_recursion_depth: int = 100
+    code_mode_max_calls: int = 20
+    code_mode_max_output_chars: int = 8000
+    code_mode_max_code_chars: int = 20000
+    code_mode_allow_write: bool = False
 
     @model_validator(mode="after")
     def validate_runtime_budgets(self) -> "Settings":
@@ -365,6 +375,18 @@ class Settings(BaseSettings):
             raise ValueError("subagent batch timeouts must be positive")
         if self.subagent_batch_total_run_budget < self.subagent_batch_max_tasks:
             raise ValueError("subagent batch total run budget must cover every task once")
+        if self.code_mode_timeout_seconds <= 0:
+            raise ValueError("code_mode_timeout_seconds must be positive")
+        if self.code_mode_memory_mb <= 0:
+            raise ValueError("code_mode_memory_mb must be positive")
+        if self.code_mode_max_recursion_depth <= 0:
+            raise ValueError("code_mode_max_recursion_depth must be positive")
+        if self.code_mode_max_calls <= 0:
+            raise ValueError("code_mode_max_calls must be positive")
+        if self.code_mode_max_output_chars <= 0:
+            raise ValueError("code_mode_max_output_chars must be positive")
+        if self.code_mode_max_code_chars <= 0:
+            raise ValueError("code_mode_max_code_chars must be positive")
         return self
 
     # 会话历史版本：每轮对话落库后存一版快照，只保留最近 N 版；<=0 关闭。
