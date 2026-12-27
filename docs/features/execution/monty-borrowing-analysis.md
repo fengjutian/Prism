@@ -1,6 +1,6 @@
 # Monty 借鉴分析：轻量 Python 沙箱与 Code Mode 集成设计
 
-> 状态：**Phase 1（只读工具 Code Mode）与 Phase 3（executor `monty` 运行时）已实现**；见 [code-mode.md](code-mode.md) 与 [executor-monty-runtime.md](executor-monty-runtime.md)。其余阶段仍为设计稿。
+> 状态：**Phase 1（Code Mode，含审批感知快照挂起/恢复）与 Phase 3（executor `monty` 运行时）已实现**；见 [code-mode.md](code-mode.md) 与 [executor-monty-runtime.md](executor-monty-runtime.md)。
 > 参考对象：[pydantic/monty](https://github.com/pydantic/monty)（MIT，Rust 实现的、面向 AI 生成代码的 Python 沙箱）。
 > 本文回答三件事：Monty 有什么值得借、Prism 现有执行链路缺什么、如果要接应该怎么接而不破坏现有安全边界。
 

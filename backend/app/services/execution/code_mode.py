@@ -553,11 +553,11 @@ async def _execute(
                     print_callback=on_print,
                 )
             while not isinstance(snapshot, MontyComplete):
-                target = _approval_target(snapshot, functions, approval_tools)
-                if target is not None:
+                approval_target = _approval_target(snapshot, functions, approval_tools)
+                if approval_target is not None:
                     if on_approval is None:
                         raise RuntimeError("Code Mode 需要人工审批，但没有配置审批处理器")
-                    tool_name, arguments = target
+                    tool_name, arguments = approval_target
                     await on_approval(
                         CodeModePause(
                             tool_name=tool_name,

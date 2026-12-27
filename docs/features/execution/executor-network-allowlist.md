@@ -217,9 +217,9 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
 - `backend/tests/tooling/test_tool_gateway.py`：executor 结果含 `violations` 时
   写一条 `network.egress.denied` 审计记录，并写入 `network_egress_events`；
   `GET /api/v1/network-egress-events` 按 `run_id`/`tool_name`/`host` 返回事件；
-  SSE 游标查询能从指定时间之后取到事件。
+  SSE 游标查询能从指定时间之后取到事件，`Last-Event-ID` 能解析到该事件的游标。
 - `frontend/src/client/networkEventsStream.test.ts`：带认证的 fetch 能解析
-  `network.egress.denied` SSE 帧。
+  `network.egress.denied` SSE 帧；连接关闭后会用 `Last-Event-ID` 重连。
 - `frontend/src/features/tools/ToolsPanel.test.tsx`：打开审计详情并显示
   网络拒绝事件的 host/port、协议、方法与原因；独立网络事件页按
   `network.egress.denied` 加载并订阅推送。
@@ -369,7 +369,9 @@ HTTP/SOCKS5 请求追加一行 JSON：
   `tool_name`、`host` 精确筛选和分页，前端当前取最新 50 条）并直接展示结构化事件。
   `GET /api/v1/network-egress-events/stream` 通过 SSE 推送连接后新增的事件
   （每秒轮询数据库，跨 worker 可用；前端用带 Authorization 的 fetch 读取，不用
-  EventSource），页面收到事件后会去重并插入列表顶部。
+  EventSource），页面收到事件后会去重并插入列表顶部。客户端断线后自动重连并按
+  指数退避等待，重连时带 `Last-Event-ID`；后端按该事件重新定位游标，只补发之后的
+  事件。若 `Last-Event-ID` 不存在或已清理，则从当前时间重新开始。
 - compose 默认关闭主 `egress-proxy` 的事件文件（避免把宿主机路径带进容器）；
   需要一个容器内路径并自行挂卷时，用 override 文件设置
   `EXECUTOR_EGRESS_EVENT_LOG`，例如 `/var/log/prism/egress-events.jsonl`。

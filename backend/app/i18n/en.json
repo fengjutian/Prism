@@ -911,5 +911,6 @@
   "runtime=monty 不使用镜像，请移除 config.image": "runtime=monty does not use an image; remove config.image",
   "runtime=monty 不支持 inputs 文件挂载": "runtime=monty does not support inputs file mounts",
   "runtime=monty 不支持网络策略": "runtime=monty does not support network policies",
-  "runtime=monty 不提供文件系统，不能用于 shell.exec 或工作区目录执行": "runtime=monty has no filesystem and cannot be used for shell.exec or workspace directory execution"
+  "runtime=monty 不提供文件系统，不能用于 shell.exec 或工作区目录执行": "runtime=monty has no filesystem and cannot be used for shell.exec or workspace directory execution",
+  "审批与 Code Mode 快照不匹配，无法续跑": "Approval does not match the Code Mode snapshot; cannot resume"
 }

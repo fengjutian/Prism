@@ -150,7 +150,7 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - executor 结果含 `violations` 时写 `network.egress.denied` 审计记录和
     `network_egress_events` 行，并通过 `GET /api/v1/network-egress-events` 查询；
   - `GET /api/v1/network-egress-events/stream` 以 SSE 推送新事件；前端带认证的
-    fetch 能解析该流；
+    fetch 能解析该流，并用 `Last-Event-ID` 断线重连；
   - 工具审计面板详情展示 `violations` 的 host/port、协议、方法与原因。
 - Windows 桌面沙箱：
   - `cargo test --bin prism-shell` 覆盖 marker 活跃时不被清理、失效 marker 被删除；

@@ -1,10 +1,13 @@
 """Code Mode：Monty 沙箱与工具网关的衔接。"""
 
 import asyncio
+import json
+
+import pytest
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models.entities import PolicyRule, Run, ToolDefinition
+from app.models.entities import PolicyRule, Run, ToolApproval, ToolDefinition, ToolInvocation
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.execution import code_mode
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
@@ -175,6 +178,115 @@ def test_run_code_mode_type_checks_enum_and_array_arguments():
     assert run("await search(mode='fast', ids=['x'])")["ok"] is False
 
 
+def test_run_code_mode_pauses_and_resumes_approved_call():
+    seen: list[tuple[str, dict]] = []
+    pauses: list[code_mode.CodeModePause] = []
+
+    async def invoke(name: str, arguments: dict):
+        seen.append((name, arguments))
+        return {"text": "should-not-run"}
+
+    async def on_approval(pause: code_mode.CodeModePause) -> None:
+        pauses.append(pause)
+        raise code_mode.CodeModePaused("approval")
+
+    tool = {"name": "echo", "description": "回显", "approval_required": True}
+    code = "r = await call_tool('echo', {'text': 'hi'})\nprint(r['text'])\nr['text']"
+    with pytest.raises(code_mode.CodeModePaused):
+        asyncio.run(
+            code_mode.run_code_mode(
+                code=code,
+                allowed_tools=[tool],
+                invoke=invoke,
+                on_approval=on_approval,
+                use_shared_pool=False,
+            )
+        )
+
+    assert seen == []
+    assert len(pauses) == 1
+    pause = pauses[0]
+    assert pause.tool_name == "echo"
+    assert pause.arguments == {"text": "hi"}
+
+    result = asyncio.run(
+        code_mode.resume_code_mode(
+            resume=code_mode.CodeModeResume(
+                snapshot=pause.snapshot,
+                pending_function=pause.function_name,
+                stdout=pause.stdout,
+                stderr=pause.stderr,
+                calls=pause.calls,
+                output_used=pause.output_used,
+            ),
+            allowed_tools=[tool],
+            invoke=invoke,
+            use_shared_pool=False,
+            return_value={"text": "approved"},
+        )
+    )
+
+    assert result["ok"] is True
+    assert result["result"] == "approved"
+    assert "approved" in result["stdout"]
+    assert seen == []
+
+
+def test_resume_code_mode_delivers_rejection_as_exception():
+    seen: list[tuple[str, dict]] = []
+    pauses: list[code_mode.CodeModePause] = []
+
+    async def invoke(name: str, arguments: dict):
+        seen.append((name, arguments))
+        return "should-not-run"
+
+    async def on_approval(pause: code_mode.CodeModePause) -> None:
+        pauses.append(pause)
+        raise code_mode.CodeModePaused("approval")
+
+    tool = {"name": "echo", "description": "回显", "approval_required": True}
+    code = (
+        "result_text = 'none'\n"
+        "try:\n"
+        "    await call_tool('echo', {'text': 'x'})\n"
+        "except RuntimeError:\n"
+        "    result_text = 'rejected'\n"
+        "result_text"
+    )
+    with pytest.raises(code_mode.CodeModePaused):
+        asyncio.run(
+            code_mode.run_code_mode(
+                code=code,
+                allowed_tools=[tool],
+                invoke=invoke,
+                on_approval=on_approval,
+                use_shared_pool=False,
+            )
+        )
+
+    pause = pauses[0]
+    result = asyncio.run(
+        code_mode.resume_code_mode(
+            resume=code_mode.CodeModeResume(
+                snapshot=pause.snapshot,
+                pending_function=pause.function_name,
+                stdout=pause.stdout,
+                stderr=pause.stderr,
+                calls=pause.calls,
+                output_used=pause.output_used,
+            ),
+            allowed_tools=[tool],
+            invoke=invoke,
+            use_shared_pool=False,
+            exception_message="用户拒绝了该工具调用",
+        )
+    )
+
+    assert result["ok"] is True
+    assert result["result"] == "rejected"
+    assert seen == []
+
+
 def test_shared_pool_is_reused_and_closed():
     async def scenario() -> bool:
         first = await code_mode._shared_pool()
@@ -208,10 +320,16 @@ def test_allowed_tools_respects_policy_and_approval(client, agent, echo_tool, al
             )
             == []
         )
-        # 需要人工审批的工具不进入 Code Mode
+        # 需要人工审批的工具默认仍会进入 Code Mode，但标记 approval_required；
+        # 关闭 CODE_MODE_ALLOW_APPROVAL 后才排除。
         tool.requires_approval = True
         db.commit()
+        approved_tools = code_mode.allowed_code_mode_tools(db, agent_id=agent["id"], offered_tools=["echo"])
+        assert [item["name"] for item in approved_tools] == ["echo"]
+        assert approved_tools[0]["approval_required"] is True
+        monkeypatch.setattr(settings, "code_mode_allow_approval", False)
         assert code_mode.allowed_code_mode_tools(db, agent_id=agent["id"], offered_tools=["echo"]) == []
+        monkeypatch.setattr(settings, "code_mode_allow_approval", True)
 
         # 策略拒绝的工具不进入 Code Mode
         tool.requires_approval = False
@@ -219,6 +337,158 @@ def test_allowed_tools_respects_policy_and_approval(client, agent, echo_tool, al
         db.query(PolicyRule).filter_by(tool_name="echo").delete()
         db.commit()
         assert code_mode.allowed_code_mode_tools(db, agent_id=agent["id"], offered_tools=["echo"]) == []
+
+
+def _approval_echo_tool(client, agent) -> dict:
+    response = client.post(
+        "/api/v1/tools",
+        json={
+            "name": "echo",
+            "description": "需要人工审批的回显",
+            "input_schema": {
+                "type": "object",
+                "properties": {"text": {"type": "string"}},
+                "required": ["text"],
+                "additionalProperties": False,
+            },
+            "requires_approval": True,
+        },
+    )
+    assert response.status_code == 201, response.text
+    rule = client.post(
+        "/api/v1/policy-rules",
+        json={"agent_id": agent["id"], "tool_name": "echo", "effect": "allow"},
+    )
+    assert rule.status_code == 201, rule.text
+    return response.json()
+
+
+def test_code_mode_nested_approval_pauses_and_resumes(client, agent, conversation, monkeypatch):
+    monkeypatch.setattr(settings, "code_mode_enabled", True)
+    monkeypatch.setattr(settings, "code_mode_allow_write", True)
+    _approval_echo_tool(client, agent)
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                text="",
+                tool_calls=(
+                    ToolCall(
+                        id="call_code",
+                        name="code_mode.run",
+                        arguments={
+                            "code": (
+                                "r = await call_tool('echo', {'text': 'hi'})\n"
+                                "print(r['text'])\n"
+                                "r['text']"
+                            )
+                        },
+                    ),
+                ),
+            ),
+            ModelReply(text="最终答案"),
+        ]
+    )
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    created = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "帮我回显 hi"},
+    )
+    assert created.status_code == 202, created.text
+    body = created.json()
+    assert body["status"] == "waiting_approval"
+
+    with SessionLocal() as db:
+        run = db.get(Run, body["run_id"])
+        assert run.status == "waiting_approval"
+        assert run.code_mode_state is not None
+        assert run.code_mode_state["tool_name"] == "echo"
+        approval = db.get(ToolApproval, body["approval_id"])
+        assert approval.call_id == run.code_mode_state["call_id"]
+        invocation = db.get(ToolInvocation, approval.invocation_id)
+        assert invocation.status == "pending_approval"
+
+    approved = client.post(f"/api/v1/approvals/{body['approval_id']}/approve", json={})
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["assistant_message"]["content"] == "最终答案"
+
+    with SessionLocal() as db:
+        run = db.get(Run, body["run_id"])
+        assert run.status == "succeeded"
+        assert run.code_mode_state is None
+
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
+    echo_calls = [item for item in invocations["items"] if item["tool_name"] == "echo"]
+    assert len(echo_calls) == 1
+    assert echo_calls[0]["status"] == "succeeded"
+
+    tool_messages = [
+        message for message in provider.calls[1]["messages"] if message.get("role") == "tool"
+    ]
+    code_result = next(
+        json.loads(message["content"]) for message in tool_messages if message.get("name") == "code_mode.run"
+    )
+    assert code_result["status"] == "succeeded"
+    assert code_result["result"]["result"] == "hi"
+
+
+def test_code_mode_nested_approval_rejection_resumes_code(client, agent, conversation, monkeypatch):
+    monkeypatch.setattr(settings, "code_mode_enabled", True)
+    monkeypatch.setattr(settings, "code_mode_allow_write", True)
+    _approval_echo_tool(client, agent)
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                text="",
+                tool_calls=(
+                    ToolCall(
+                        id="call_code",
+                        name="code_mode.run",
+                        arguments={
+                            "code": (
+                                "result_text = 'none'\n"
+                                "try:\n"
+                                "    await call_tool('echo', {'text': 'hi'})\n"
+                                "except RuntimeError:\n"
+                                "    result_text = 'rejected'\n"
+                                "result_text"
+                            )
+                        },
+                    ),
+                ),
+            ),
+            ModelReply(text="最终答案"),
+        ]
+    )
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    created = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "帮我回显 hi"},
+    )
+    assert created.status_code == 202, created.text
+    body = created.json()
+
+    rejected = client.post(
+        f"/api/v1/approvals/{body['approval_id']}/reject",
+        json={"reason": "这次不要调用"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["assistant_message"]["content"] == "最终答案"
+
+    with SessionLocal() as db:
+        run = db.get(Run, body["run_id"])
+        assert run.status == "succeeded"
+        assert run.code_mode_state is None
+
+    tool_messages = [
+        message for message in provider.calls[1]["messages"] if message.get("role") == "tool"
+    ]
+    code_result = next(
+        json.loads(message["content"]) for message in tool_messages if message.get("name") == "code_mode.run"
+    )
+    assert code_result["status"] == "succeeded"
+    assert code_result["result"]["result"] == "rejected"
 
 
 def test_code_mode_nested_calls_count_toward_run_tool_calls(client, conversation, allow_echo, monkeypatch):
