@@ -220,3 +220,32 @@ def test_simulate_returns_trace(client, monkeypatch):
     body = response.json()
     assert body["action"] == "log"
     assert any(entry["rail"] == "模拟策略" for entry in body["trace"])
+
+
+def test_simulate_model_rail_requires_write_policy(client, monkeypatch, make_key):
+    _enable(monkeypatch)
+    viewer = make_key("viewer")
+
+    async def fake(db, *, model, messages, tenant_id):
+        return SimpleNamespace(text='{"block": false, "rule": "ok"}')
+
+    monkeypatch.setattr(guardrails, "_invoke_guardrail_model", fake)
+    headers = {"Authorization": f"Bearer {viewer}"}
+    local = client.post(
+        "/api/v1/guardrails/simulate",
+        json={"text": "hello", "direction": "input"},
+        headers=headers,
+    )
+    assert local.status_code == 200, local.text
+    _model_policy(client, "模拟模型策略")
+    denied = client.post(
+        "/api/v1/guardrails/simulate",
+        json={"text": "hello", "direction": "input"},
+        headers=headers,
+    )
+    assert denied.status_code == 403, denied.text
+    allowed = client.post(
+        "/api/v1/guardrails/simulate",
+        json={"text": "hello", "direction": "input"},
+    )
+    assert allowed.status_code == 200, allowed.text

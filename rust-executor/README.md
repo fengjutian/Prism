@@ -84,7 +84,9 @@ Docker 本身没有域名级放行能力，所以「白名单」实际由**出�
 
 若设置 `EXECUTOR_EGRESS_TOKEN`，执行器会用 job id 作为用户名、token 作为密码写入
 代理 URL；HTTP 走 Basic 认证，SOCKS5 走用户名/密码认证。后端需要把这个变量同时
-传给执行器和出口代理进程。见 `docs/features/execution/executor-network-allowlist.md`。
+传给执行器和出口代理进程。若同时设置 `EXECUTOR_EGRESS_EVENT_LOG`，执行器会读取
+本任务期间新增的拒绝事件，并把按 job id 归属的条目放进结果 `violations`（最多
+100 条，需要 token 才能可信归属）。见 `docs/features/execution/executor-network-allowlist.md`。
 
 ### 沙箱后端（`sandbox`）
 
@@ -153,6 +155,10 @@ stdout 是一串 NDJSON，**每行一个 JSON**：
   "artifacts": [{"path": "report.txt", "size": 14}]
 }
 ```
+
+可选字段 `violations` 只在配置了出口代理 token、事件日志且本任务有拒绝事件时出现；
+没有事件时字段省略。每条包含 `time`、`protocol`、`method`、`user`、`host`、`port`、
+`reason`，最多 100 条。
 
 | status | 含义 |
 |---|---|

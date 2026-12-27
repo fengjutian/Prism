@@ -331,8 +331,13 @@ HTTP/SOCKS5 请求追加一行 JSON：
 - 只在代理按白名单拒绝目标时写入；认证失败、连接上游失败不写入这个文件。
 - `user` 是执行器注入的 job id；未启用 token 认证时为空。
 - 写入失败只记录代理日志，不会把原本的 403/0x02 响应改成其他错误。
-- 文件采用追加写入，不自动轮转；部署时需要管理大小和权限。它目前是审计文件，
-  尚未回传到任务结果或前端事件流。
+- 文件采用追加写入，不自动轮转；部署时需要管理大小和权限。
+- **任务结果**：执行器在任务开始前记录文件偏移，结束后只读新增内容，按
+  `user == job_id` 过滤后写入结果的 `violations` 数组（最多 100 条，最多读
+  1 MiB）。该字段要求 `EXECUTOR_EGRESS_TOKEN` 已配置；未配置 token 时事件仍可
+  作为审计文件存在，但没有可信的 job 归属。
+- Python 侧把 `violations` 解析为 `ExecutorRun.violations`；工具结果中有事件时
+  会带出 `violations` 字段。前端独立事件流/审计表尚未接入。
 - compose 默认关闭主 `egress-proxy` 的事件文件（避免把宿主机路径带进容器）；
   需要一个容器内路径并自行挂卷时，用 override 文件设置
   `EXECUTOR_EGRESS_EVENT_LOG`，例如 `/var/log/prism/egress-events.jsonl`。

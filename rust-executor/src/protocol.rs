@@ -791,6 +791,25 @@ pub fn decode_output(bytes: &[u8]) -> DecodedOutput {
     }
 }
 
+/// 一次被出口代理策略拒绝的目标。只包含归属到当前任务的条目。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EgressViolation {
+    #[serde(default)]
+    pub time: String,
+    #[serde(default)]
+    pub protocol: String,
+    #[serde(default)]
+    pub method: String,
+    #[serde(default)]
+    pub user: String,
+    #[serde(default)]
+    pub host: String,
+    #[serde(default)]
+    pub port: u16,
+    #[serde(default)]
+    pub reason: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExecutionResult {
     pub schema_version: String,
@@ -819,6 +838,9 @@ pub struct ExecutionResult {
     pub stderr_binary: bool,
     pub duration_ms: u64,
     pub artifacts: Vec<Artifact>,
+    /// 出口代理拒绝事件（按 job id 归属）；旧执行器没有此字段时为空。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub violations: Vec<EgressViolation>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<ExecError>,
 }
@@ -838,6 +860,7 @@ impl ExecutionResult {
             stderr_binary: false,
             duration_ms: 0,
             artifacts: Vec::new(),
+            violations: Vec::new(),
             error: Some(ExecError {
                 code: code.to_string(),
                 message: message.into(),

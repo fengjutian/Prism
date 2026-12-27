@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_permission
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core.security import READ, Principal
+from app.core.security import READ, WRITE_POLICY, Principal
 from app.db.session import get_db
-from app.models.entities import GuardrailEvent, now_utc
+from app.models.entities import GuardrailEvent, GuardrailPolicy, now_utc
 from app.schemas.dto import GuardrailDirection, GuardrailEventRead
 from app.services.governance import guardrails
 from app.services.governance.semantic_injection import semantic_status
@@ -97,11 +97,28 @@ class GuardrailSimulation(BaseModel):
 @router.post("/guardrails/simulate")
 async def simulate_guardrails(
     payload: GuardrailSimulation,
-    _principal: Principal = Depends(require_permission(READ)),
+    principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
     if not payload.text.strip():
         raise AppError(ErrorCode.VALIDATION_ERROR, "请输入待检测文本", status_code=422)
+    # 模型 / grounding rail 的模拟会真实调用网关（计费）；本地规则模拟仍只要 READ。
+    if settings.guardrail_enabled:
+        uses_model = db.scalar(
+            select(GuardrailPolicy.id)
+            .where(
+                GuardrailPolicy.enabled.is_(True),
+                GuardrailPolicy.direction == payload.direction,
+                GuardrailPolicy.kind.in_(("model", "grounding")),
+            )
+            .limit(1)
+        )
+        if uses_model is not None and not principal.can(WRITE_POLICY):
+            raise AppError(
+                ErrorCode.FORBIDDEN,
+                "该方向配置了模型 rail，模拟需要 write:policy 权限",
+                status_code=403,
+            )
     result = await guardrails.acheck(
         db,
         payload.text,

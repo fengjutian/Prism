@@ -672,7 +672,7 @@ async def _execute_executor(
                 entry["artifact_id"] = row.id
             artifacts_payload.append(entry)
 
-        return {
+        result: dict[str, Any] = {
             "exit_code": run.exit_code,
             "stdout": run.stdout,
             "stderr": run.stderr,
@@ -685,6 +685,20 @@ async def _execute_executor(
             "duration_ms": run.duration_ms,
             "artifacts": artifacts_payload,
         }
+        if run.violations:
+            result["violations"] = [
+                {
+                    "time": violation.time,
+                    "protocol": violation.protocol,
+                    "method": violation.method,
+                    "user": violation.user,
+                    "host": violation.host,
+                    "port": violation.port,
+                    "reason": violation.reason,
+                }
+                for violation in run.violations
+            ]
+        return result
     finally:
         # 工作目录里有本次调用的临时文件，无论成败都清掉。
         if workspace is None:

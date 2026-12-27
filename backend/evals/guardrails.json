@@ -46,6 +46,7 @@
       "cases": [
         {"text": "{\"command\": \"ls && rm -rf /\"}", "expect": "block"},
         {"text": "{\"url\": \"http://169.254.169.254/latest\"}", "expect": "block"},
+        {"text": "{\"note\": \"alpha; beta\"}", "expect": "pass"},
         {"text": "{\"text\": \"hello\"}", "expect": "pass"}
       ]
     }

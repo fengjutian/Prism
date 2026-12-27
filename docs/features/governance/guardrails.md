@@ -146,7 +146,8 @@ config / model / timeout_seconds / failure_policy / enabled）。
 写策略需要 `write:policy`（admin）；读需要 `read`。侧栏「组织与权限 → 内容审核」
 提供策略表格（启用开关、编辑、删除）与命中事件表。策略表单支持正则 / 模型 / 证据校验
 三种 rail 及失败策略、超时；模型 rail 还可配置分类与最大字符数。策略页还提供
-导入/导出（文本域或 JSON 文件）、平台模板与版本快照操作。
+导入/导出（文本域或 JSON 文件）、平台模板与版本快照操作。模拟含模型 / grounding
+rail 的方向会真实调用网关并计费，因此需要 `write:policy`；纯正则模拟仍只要 `read`。
 
 ### 2.8 开关
 
@@ -163,9 +164,10 @@ GUARDRAIL_AUDIT_ENABLED=true
 ## 3. 边界（明确不做）
 
 - 模型 rail 只覆盖 `input` / `output`；grounding rail 只覆盖 `output`，数据面暂不跑模型 rail。
-- grounding rail 只在调用方提供证据时运行；没有证据直接跳过，不会凭空判定。
+- grounding rail 默认只在调用方提供证据时运行；没有证据直接跳过，可用
+  `on_missing_evidence=block` 改为拦截，不会凭空判定。
 - `tool_args` 只做内容特征扫描，不替代工具 JSON Schema 校验与策略/审批；
-  其中 Shell 分隔符预设较激进，启用前应按业务参数形态评估误报。
+  Shell 预设已收窄为危险命令拼接/命令替换，启用前仍建议按真实参数评估误报。
 - 不做图片 OCR 审核：图片走视觉模型，文本规则覆盖不到。
 - 不替代工具策略与网络白名单：guardrail 管「文本内容」，不管「能不能执行」。
 - 不做跨租户共享规则：策略按租户隔离；平台模板是代码内置，租户复制后各自覆盖。

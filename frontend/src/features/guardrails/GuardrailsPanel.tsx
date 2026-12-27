@@ -739,7 +739,7 @@ export function GuardrailsPanel({
                     value={missingEvidence}
                     onChange={(value) => setMissingEvidence(String(value))}
                     options={[
-                      {value: "skip", label: t("跳过")},
+                      {value: "skip", label: t("跳过（不调用模型）")},
                       {value: "block", label: t("拦截")},
                     ]}
                   />

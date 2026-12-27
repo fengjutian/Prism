@@ -15,6 +15,7 @@
 
 mod artifacts;
 mod docker;
+mod egress_events;
 mod firecracker;
 #[cfg(target_os = "linux")]
 mod guest;

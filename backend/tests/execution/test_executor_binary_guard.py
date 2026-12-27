@@ -57,6 +57,30 @@ def _run(monkeypatch, body: dict[str, Any]):
     return run, seen
 
 
+def test_executor_violations_are_parsed(monkeypatch):
+    run, _ = _run(
+        monkeypatch,
+        _body(
+            violations=[
+                {
+                    "time": "2026-01-01T00:00:00Z",
+                    "protocol": "http",
+                    "method": "GET",
+                    "user": "job-a",
+                    "host": "denied.example",
+                    "port": 443,
+                    "reason": "not-allowlisted",
+                }
+            ]
+        ),
+    )
+    assert len(run.violations) == 1
+    assert run.violations[0].protocol == "http"
+    assert run.violations[0].host == "denied.example"
+    assert run.violations[0].port == 443
+    assert run.violations[0].reason == "not-allowlisted"
+
+
 def test_new_executor_binary_flag_discards_stdout(monkeypatch):
     """新执行器报了二进制：stdout 换成固定说明，原始内容不带走。"""
     run, _ = _run(monkeypatch, _body(stdout="", stdout_binary=True))

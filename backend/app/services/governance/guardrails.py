@@ -106,8 +106,17 @@ PRESET_RULES: dict[str, list[dict[str, str]]] = {
     # 工具参数里的命令 / SQL / 元数据地址注入特征；默认不自动启用。
     "tool_args": [
         {
-            "name": "Shell 命令分隔",
-            "pattern": r"(?:&&|\|\||;|\$\(|`)\s*\w+",
+            "name": "Shell 命令拼接",
+            "pattern": (
+                r"(?:&&|\|\||;)\s*"
+                r"(?:rm|dd|mkfs|curl|wget|nc|ncat|bash|sh|zsh|python3?|perl|"
+                r"powershell|cmd|chmod|chown|crontab|shutdown|reboot)\b"
+            ),
+            "flags": "i",
+        },
+        {
+            "name": "Shell 命令替换",
+            "pattern": r"\$\(|`[^`]+`",
         },
         {
             "name": "SQL 注入特征",

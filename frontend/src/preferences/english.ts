@@ -5346,5 +5346,5 @@ export const english = new Map<string, string>([
   ["下载 JSON", "Download JSON"],
   ["从文件读取", "Read from file"],
   ["无证据时", "When no evidence"],
-  ["跳过", "Skip"],
+  ["跳过（不调用模型）", "Skip (do not call the model)"],
 ]);

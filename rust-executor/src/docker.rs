@@ -510,6 +510,7 @@ pub async fn run_with_backend(
     sink: Option<LogSinkRef>,
 ) -> ExecutionResult {
     let started = Instant::now();
+    let violation_snapshot = crate::egress_events::snapshot();
     let log_dir = std::env::temp_dir().join(format!("agent-executor-logs-{name}"));
     if let Err(err) = std::fs::create_dir_all(&log_dir) {
         return ExecutionResult::rejected("executor_error", format!("无法创建日志目录: {err}"));
@@ -555,6 +556,10 @@ pub async fn run_with_backend(
         job.max_artifact_bytes,
         job.max_total_artifact_bytes,
     );
+    let violations = violation_snapshot
+        .as_ref()
+        .map(|snapshot| crate::egress_events::violations_since(snapshot, &job.job_id))
+        .unwrap_or_default();
 
     let result = ExecutionResult {
         schema_version: SCHEMA_VERSION.to_string(),
@@ -569,6 +574,7 @@ pub async fn run_with_backend(
         stderr_binary,
         duration_ms: started.elapsed().as_millis() as u64,
         artifacts,
+        violations,
         error,
     };
 

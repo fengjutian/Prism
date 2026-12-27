@@ -25,7 +25,7 @@ import shlex
 import shutil
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -68,6 +68,19 @@ class ExecutorLogLine:
 
 
 @dataclass(frozen=True)
+class ExecutorViolation:
+    """被出口代理拒绝的一次目标访问，已按当前 job id 归属。"""
+
+    time: str
+    protocol: str
+    method: str
+    user: str
+    host: str
+    port: int
+    reason: str
+
+
+@dataclass(frozen=True)
 class ExecutorRun:
     status: str
     exit_code: int | None
@@ -81,6 +94,7 @@ class ExecutorRun:
     artifacts: list[ExecutorArtifact]
     workspace_dir: Path
     job_id: str = ""
+    violations: list[ExecutorViolation] = field(default_factory=list)
 
 
 def _is_binary_flag(value: Any) -> bool | None:
@@ -188,6 +202,7 @@ def _executor_environment() -> dict[str, str]:
     overrides = {
         "EXECUTOR_EGRESS_SOCKET": settings.executor_egress_socket,
         "EXECUTOR_EGRESS_TOKEN": settings.executor_egress_token,
+        "EXECUTOR_EGRESS_EVENT_LOG": settings.executor_egress_event_log,
         "EXECUTOR_OCI_RUNTIME": settings.executor_oci_runtime,
         "EXECUTOR_OCI_ROOTFS_MANIFEST": settings.executor_oci_rootfs_manifest,
         "EXECUTOR_OCI_SECCOMP": settings.executor_oci_seccomp,
@@ -531,6 +546,22 @@ class ExecutorClient:
 
         stdout_binary, stdout_text = _resolve_output(body, "stdout", str(body.get("stdout") or ""))
         stderr_binary, stderr_text = _resolve_output(body, "stderr", str(body.get("stderr") or ""))
+        violations: list[ExecutorViolation] = []
+        for item in body.get("violations") or []:
+            if not isinstance(item, dict):
+                continue
+            port = item.get("port")
+            violations.append(
+                ExecutorViolation(
+                    time=str(item.get("time") or ""),
+                    protocol=str(item.get("protocol") or ""),
+                    method=str(item.get("method") or ""),
+                    user=str(item.get("user") or ""),
+                    host=str(item.get("host") or ""),
+                    port=port if isinstance(port, int) else 0,
+                    reason=str(item.get("reason") or ""),
+                )
+            )
 
         return ExecutorRun(
             status=status,
@@ -545,4 +576,5 @@ class ExecutorClient:
             artifacts=artifacts,
             workspace_dir=workspace,
             job_id=str(body.get("job_id") or ""),
+            violations=violations,
         )

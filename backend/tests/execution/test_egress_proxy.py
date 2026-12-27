@@ -300,13 +300,7 @@ async def _socks_connect_ipv4_auth(
     assert await reader.readexactly(2) == b"\x05\x02"
     raw_user = username.encode("utf-8")
     raw_password = password.encode("utf-8")
-    writer.write(
-        b"\x01"
-        + bytes((len(raw_user),))
-        + raw_user
-        + bytes((len(raw_password),))
-        + raw_password
-    )
+    writer.write(b"\x01" + bytes((len(raw_user),)) + raw_user + bytes((len(raw_password),)) + raw_password)
     await writer.drain()
     assert await reader.readexactly(2) == b"\x01\x00"
     request = b"\x05\x01\x00\x01" + socket.inet_aton(host) + port.to_bytes(2, "big")
@@ -689,10 +683,10 @@ def test_http_proxy_requires_configured_token():
             )
         )
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
         proxy_port = server.sockets[0].getsockname()[1]
         request = (
-            f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\n"
-            f"Host: 127.0.0.1:{upstream_port}\r\n\r\n"
+            f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\nHost: 127.0.0.1:{upstream_port}\r\n\r\n"
         ).encode()
         try:
             denied = await _proxy_request(proxy_port, request)
@@ -730,6 +724,7 @@ def test_socks5_requires_username_password_when_token_is_configured():
             )
         )
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
         proxy_port = server.sockets[0].getsockname()[1]
         reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
         try:
@@ -740,9 +735,7 @@ def test_socks5_requires_username_password_when_token_is_configured():
             await writer.wait_closed()
 
             reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
-            reply = await _socks_connect_ipv4_auth(
-                reader, writer, "127.0.0.1", upstream_port, "job-1", "secret"
-            )
+            reply = await _socks_connect_ipv4_auth(reader, writer, "127.0.0.1", upstream_port, "job-1", "secret")
             assert reply[:2] == b"\x05\x00"
             greeting = await reader.readexactly(len(b"upstream-greeting"))
             assert greeting == b"upstream-greeting"
@@ -769,6 +762,7 @@ def test_socks5_rejects_wrong_password_when_token_is_configured():
             )
         )
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
         proxy_port = server.sockets[0].getsockname()[1]
         reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
         try:
@@ -814,6 +808,7 @@ def test_violation_event_log_records_denied_http_target(tmp_path):
             )
         )
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
         proxy_port = server.sockets[0].getsockname()[1]
         request = (
             "GET http://192.0.2.1/hello HTTP/1.1\r\n"
@@ -856,12 +851,11 @@ def test_violation_event_log_records_denied_socks_target(tmp_path):
             )
         )
         server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
         proxy_port = server.sockets[0].getsockname()[1]
         reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
         try:
-            return await _socks_connect_ipv4_auth(
-                reader, writer, "192.0.2.1", 80, "job-2", "secret"
-            )
+            return await _socks_connect_ipv4_auth(reader, writer, "192.0.2.1", 80, "job-2", "secret")
         finally:
             writer.close()
             with contextlib.suppress(Exception):
