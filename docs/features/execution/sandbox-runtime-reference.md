@@ -133,6 +133,8 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
     `unshare(CLONE_NEWUSER)` 返回 EPERM；x86_64 下 32-bit compat 程序不会因架构
     校验被终止且 `unshare` 返回 EPERM；fake `systemd-run` 外层包装也可启动；
   - OCI rootful 已用 crun + python:3.12-slim rootfs 验证资源上限与只读根路径；
+  - `tests/systemd_real.rs` 在可用 user/system bus 环境运行真实
+    `systemd-run --scope` + bwrap 限额测试，当前 WSL 因 bus 不可用显式跳过；
   - executor 在 Landlock 可用时通过自身 helper 施加只读根和可写 workspace/tmp/dev
     规则，实测允许根之外的目录写入被拒绝；
   - CI 安装 bubblewrap + socat 后，真实 bwrap 执行、输入绑定、白名单中继和
