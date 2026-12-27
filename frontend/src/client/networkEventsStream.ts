@@ -7,6 +7,11 @@ export interface NetworkEventStreamHandlers {
   onError?(error: unknown): void;
 }
 
+export interface NetworkEventStreamOptions {
+  reconnect?: boolean;
+  initialRetryMs?: number;
+}
+
 function parseNetworkEvent(block: string): NetworkEgressEvent | null {
   let eventName = "message";
   let data = "";
@@ -28,39 +33,66 @@ function parseNetworkEvent(block: string): NetworkEgressEvent | null {
  *
  * EventSource would be simpler, but it cannot send the Authorization header
  * used by this application. The parser mirrors the chat stream transport.
+ * On disconnect the connection is re-established with Last-Event-ID and a
+ * bounded exponential backoff.
  */
-export function subscribeNetworkEvents(handlers: NetworkEventStreamHandlers): () => void {
+export function subscribeNetworkEvents(
+  handlers: NetworkEventStreamHandlers,
+  options: NetworkEventStreamOptions = {},
+): () => void {
   const controller = new AbortController();
+  const initialRetryMs = options.initialRetryMs ?? 1000;
   let stopped = false;
+  let lastEventId = "";
+  let retryMs = initialRetryMs;
+  let reportedError = false;
 
   const run = async () => {
-    const response = await fetch(
-      `${getApiBase()}/network-egress-events/stream`,
-      authedInit({signal: controller.signal, headers: {Accept: "text/event-stream"}}, tokenStore.get()),
-    );
-    if (!response.ok || !response.body) {
-      throw new Error(`network event stream failed: HTTP ${response.status}`);
-    }
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
     while (!stopped) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, {stream: true});
-      let boundary = buffer.indexOf("\n\n");
-      while (boundary >= 0) {
-        const event = parseNetworkEvent(buffer.slice(0, boundary));
-        buffer = buffer.slice(boundary + 2);
-        if (event) handlers.onEvent(event);
-        boundary = buffer.indexOf("\n\n");
+      try {
+        const headers: Record<string, string> = {Accept: "text/event-stream"};
+        if (lastEventId) headers["Last-Event-ID"] = lastEventId;
+        const response = await fetch(
+          `${getApiBase()}/network-egress-events/stream`,
+          authedInit({signal: controller.signal, headers}, tokenStore.get()),
+        );
+        if (!response.ok || !response.body) {
+          throw new Error(`network event stream failed: HTTP ${response.status}`);
+        }
+        reportedError = false;
+        retryMs = initialRetryMs;
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (!stopped) {
+          const {done, value} = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, {stream: true});
+          let boundary = buffer.indexOf("\n\n");
+          while (boundary >= 0) {
+            const event = parseNetworkEvent(buffer.slice(0, boundary));
+            buffer = buffer.slice(boundary + 2);
+            if (event) {
+              lastEventId = event.id;
+              handlers.onEvent(event);
+            }
+            boundary = buffer.indexOf("\n\n");
+          }
+        }
+      } catch (error) {
+        if (stopped) return;
+        if (!reportedError) {
+          handlers.onError?.(error);
+          reportedError = true;
+        }
       }
+      if (stopped || options.reconnect === false) return;
+      await new Promise((resolve) => setTimeout(resolve, retryMs));
+      retryMs = Math.min(retryMs * 2, 15000);
     }
   };
 
-  void run().catch((error) => {
-    if (!stopped) handlers.onError?.(error);
-  });
+  void run();
 
   return () => {
     stopped = true;

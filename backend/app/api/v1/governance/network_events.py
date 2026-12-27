@@ -6,7 +6,7 @@ import asyncio
 import time
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
@@ -64,6 +64,15 @@ def list_network_egress_events(
     )
 
 
+def _cursor_for_event(event_id: str) -> tuple[datetime, str] | None:
+    """Resolve an SSE Last-Event-ID to a keyset cursor for this tenant."""
+    with SessionLocal() as db:
+        row = db.scalar(select(NetworkEgressEvent).where(NetworkEgressEvent.id == event_id))
+        if row is None:
+            return None
+        return row.created_at, row.id
+
+
 def _fetch_events(cursor_time: datetime, cursor_id: str) -> tuple[list[dict[str, object]], datetime, str]:
     """Read a batch of events after the composite cursor.
 
@@ -95,19 +104,25 @@ def _fetch_events(cursor_time: datetime, cursor_id: str) -> tuple[list[dict[str,
 @router.get("/network-egress-events/stream")
 async def stream_network_egress_events(
     request: Request,
+    last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
     principal: Principal = Depends(require_permission(READ)),
 ):
     """Server-Sent Events stream of newly inserted network deny events.
 
     New events are polled from the database every second, so the same stream
-    works across multiple API workers. The stream starts at connection time;
-    historical rows are available through the list endpoint.
+    works across multiple API workers. A client may send ``Last-Event-ID`` to
+    resume after that event; otherwise the stream starts at connection time.
+    Historical rows are available through the list endpoint.
     """
 
     async def generate():
         tenant_token = set_tenant(principal.tenant_id)
         cursor_time = now_utc()
         cursor_id = ""
+        if last_event_id:
+            resumed = await asyncio.to_thread(_cursor_for_event, last_event_id)
+            if resumed is not None:
+                cursor_time, cursor_id = resumed
         last_keepalive = time.monotonic()
         try:
             while not await request.is_disconnected():

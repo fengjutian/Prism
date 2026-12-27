@@ -19,6 +19,7 @@ from app.models.entities import (
 )
 from app.services.agents import agent_releases
 from app.services.agents.run_state import RunState
+from app.services.agents.run_tool_execution import resume_code_mode_tool
 from app.services.agents.run_tools import (
     amoderated_tool_result_message,
     apply_tool_search,
@@ -31,6 +32,7 @@ from app.services.conversations.context import (
     ContextResult,
 )
 from app.services.conversations.conversation_modes import filter_tool_specs, normalize_mode
+from app.services.execution.code_mode import CODE_MODE_TOOL_NAME
 from app.services.execution.runs import (
     STATUS_RUNNING,
     STATUS_WAITING_APPROVAL,
@@ -230,6 +232,31 @@ async def prepare_approval_resume(
 
     for call in calls:
         offloaded = None
+        code_state = run.code_mode_state
+        if call.name == CODE_MODE_TOOL_NAME and isinstance(code_state, dict):
+            expected_call_id = str(code_state.get("call_id") or "")
+            if decision == "approved" and approved_call_id != expected_call_id:
+                raise AppError(
+                    ErrorCode.CONFLICT,
+                    "审批与 Code Mode 快照不匹配，无法续跑",
+                    status_code=409,
+                )
+            try:
+                resolved, offloaded = await resume_code_mode_tool(
+                    db,
+                    state,
+                    call=call,
+                    iteration=state.start_iteration - 1,
+                    code_state=code_state,
+                    outcome=outcome if decision == "approved" else None,
+                    rejection_message=(reason or "用户拒绝了该工具调用") if decision == "rejected" else None,
+                )
+            except ApprovalRequired as exc:
+                pause_for_approval(db, state, exc)
+                raise
+            run.code_mode_state = None
+            state.messages.append(await amoderated_tool_result_message(db, call, resolved, offloaded))
+            continue
         if outcome is not None and call.id == approved_call_id:
             resolved = outcome
         elif decision == "rejected":

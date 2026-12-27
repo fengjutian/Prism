@@ -153,6 +153,8 @@ def finalize_failure(
         db.add(run)
 
     cancelled = error_code == "run_cancelled"
+    # 失败/取消后，等待审批时的 Code Mode 快照不再有恢复入口，直接清掉。
+    run.code_mode_state = None
     run.status = STATUS_CANCELLED if cancelled else STATUS_FAILED
     if run.checkpoint and "_safe_model_boundary" in run.checkpoint[0] and error_code not in RESUMABLE_MODEL_ERRORS:
         run.checkpoint = None

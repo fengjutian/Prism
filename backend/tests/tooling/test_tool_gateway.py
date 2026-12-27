@@ -11,7 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.api.v1.governance.network_events import _fetch_events
+from app.api.v1.governance.network_events import _cursor_for_event, _fetch_events
 from app.core.config import settings
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import engine
@@ -272,9 +272,11 @@ def test_executor_network_violations_are_audited(client, agent, monkeypatch):
     tenant_token = set_tenant("default")
     try:
         payloads, _, _ = _fetch_events(now_utc() - timedelta(seconds=1), "")
+        cursor = _cursor_for_event(event["id"])
     finally:
         reset_tenant(tenant_token)
     assert any(payload["id"] == event["id"] for payload in payloads)
+    assert cursor is not None and cursor[1] == event["id"]
 
 
 def test_registered_tool_without_implementation_cannot_run(client, agent):

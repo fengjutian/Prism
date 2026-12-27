@@ -104,6 +104,8 @@ def finish_run(
         state.run.provider_id = state.provider_id
     if state.usage_source:
         state.run.usage_source = state.usage_source
+    # 运行结束（成功或失败）后不再需要 Code Mode 的审批快照。
+    state.run.code_mode_state = None
 
     if failure:
         run = state.run

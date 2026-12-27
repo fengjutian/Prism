@@ -352,6 +352,8 @@ class Settings(BaseSettings):
     code_mode_max_workers: int = 2
     code_mode_type_check: bool = True
     code_mode_allow_write: bool = False
+    # 是否把需要人工审批的工具也暴露给 Code Mode（调用时挂起 Monty 快照）。
+    code_mode_allow_approval: bool = True
 
     @model_validator(mode="after")
     def validate_runtime_budgets(self) -> "Settings":

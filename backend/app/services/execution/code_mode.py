@@ -2,8 +2,9 @@
 
 安全边界：
 * 沙箱没有文件系统、网络、环境变量和进程能力，只能调用显式传入的宿主函数；
-* ``call_tool`` / 生成的工具函数只暴露本轮已授权、默认只读、无需审批的工具；
-* 每次嵌套调用仍由 ``run_tool`` 交给 ``ToolGateway``，schema / 策略 / 配额 / 审计都不绕过。
+* ``call_tool`` / 生成的工具函数只暴露本轮已授权、默认只读的工具；
+* 每次嵌套调用仍由 ``run_tool`` 交给 ``ToolGateway``，schema / 策略 / 配额 / 审计都不绕过；
+* 需要人工审批的调用暂停时保存 Monty 快照，审批通过后从快照继续，不重跑前面的代码。
 
 见 docs/features/execution/code-mode.md。
 """
@@ -18,10 +19,14 @@ import keyword
 import logging
 import re
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any
+from uuid import uuid4
 
 from pydantic_monty import (
+    AsyncFunctionSnapshot,
     AsyncMonty,
+    MontyComplete,
     MontyCrashedError,
     MontyError,
     MontyRuntimeError,
@@ -31,8 +36,10 @@ from pydantic_monty import (
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.errors import AppError
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.core.registry import ToolRegistry
+from app.services.tooling.workspace import project_shell
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +56,45 @@ _DENIED_TOOLS = frozenset(
 )
 
 ToolInvoker = Callable[[str, dict[str, Any]], Awaitable[Any]]
+ApprovalHandler = Callable[["CodeModePause"], Awaitable[None]]
+
+_NO_VALUE = object()
+
+
+@dataclass
+class CodeModePause:
+    """一个需要人工审批的嵌套调用；外层据此保存快照并暂停 run。"""
+
+    tool_name: str
+    arguments: dict[str, Any]
+    call_id: str
+    function_name: str
+    snapshot: bytes
+    stdout: str
+    stderr: str
+    calls: int
+    output_used: int
+
+
+@dataclass
+class CodeModeResume:
+    """从已保存的快照恢复 Code Mode 所需的信息。"""
+
+    snapshot: bytes
+    pending_function: str
+    stdout: str = ""
+    stderr: str = ""
+    calls: int = 0
+    output_used: int = 0
+
+
+class CodeModePaused(Exception):
+    """on_approval 抛出：外层 run 需要暂停等待审批，而不是当作执行错误。"""
+
+    def __init__(self, approval: Any) -> None:
+        super().__init__("code mode paused for approval")
+        self.approval = approval
+
 
 # Code Mode 共用一个进程级 worker 池；池绑定到创建它的事件循环。
 # 只在生命周期内单循环的 Web 进程里复用，避免每次调用都重新拉起 worker。
@@ -71,6 +117,7 @@ def code_mode_spec() -> dict[str, Any]:
                 "也可以用 call_tool(name, arguments) 调用。适合把多步工具调用合并成一次执行。"
                 "沙箱没有文件系统/网络，只能通过提供的工具函数访问外部，"
                 "也不支持第三方包（标准库为子集）。"
+                "需要人工审批的工具会在调用处暂停运行，审批通过后从暂停点继续。"
                 "print 会实时输出并随结果返回；最后一个表达式的值作为 result 返回。"
             ),
             "parameters": {
@@ -88,6 +135,28 @@ def code_mode_spec() -> dict[str, Any]:
     }
 
 
+def _needs_approval(tool: Any, decision: Any) -> bool:
+    return bool(
+        tool.requires_approval
+        or tool.approval_flow_id
+        or decision.approval_flow_id
+        or tool.name == "shell.exec"
+        or tool.name in project_shell.EXEC
+    )
+
+
+def tool_requires_approval(db: Session, *, agent_id: str | None, tool_name: str) -> bool:
+    """调用前再确认一次工具此刻是否仍需人工审批（策略可能在运行中变化）。"""
+    try:
+        tool = ToolRegistry(db).get_enabled(tool_name)
+    except AppError:
+        return False
+    decision = PolicyEngine(db).evaluate_tool(agent_id=agent_id, tool=tool)
+    if not decision.allowed:
+        return False
+    return _needs_approval(tool, decision)
+
+
 def allowed_code_mode_tools(
     db: Session,
     *,
@@ -95,10 +164,10 @@ def allowed_code_mode_tools(
     offered_tools: list[str],
     deferred_tools: list[str] | tuple[str, ...] = (),
 ) -> list[dict[str, Any]]:
-    """本轮 Code Mode 可以暴露的工具（name + description + input_schema）。
+    """本轮 Code Mode 可以暴露的工具（name / description / input_schema / approval_required）。
 
-    筛选条件见文档 §3。默认只读；``CODE_MODE_ALLOW_WRITE`` 打开才放开写工具。
-    需要人工审批（工具标记或策略审批流）的工具不进入 Code Mode。
+    默认只读；``CODE_MODE_ALLOW_WRITE`` 打开才放开写工具。
+    需要人工审批的工具在 ``CODE_MODE_ALLOW_APPROVAL`` 打开时进入列表，调用时由外层挂起快照。
     """
     enabled = {tool.name: tool for tool in ToolRegistry(db).list_enabled()}
     engine = PolicyEngine(db)
@@ -110,18 +179,20 @@ def allowed_code_mode_tools(
         tool = enabled.get(name)
         if tool is None:
             continue
-        if tool.requires_approval or tool.approval_flow_id:
-            continue
         if not settings.code_mode_allow_write and not tool.read_only:
             continue
         decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
-        if not decision.allowed or decision.approval_flow_id:
+        if not decision.allowed:
+            continue
+        approval_required = _needs_approval(tool, decision)
+        if approval_required and not settings.code_mode_allow_approval:
             continue
         allowed.append(
             {
                 "name": name,
                 "description": tool.description or "",
                 "input_schema": tool.input_schema or {},
+                "approval_required": approval_required,
             }
         )
     return allowed
@@ -210,7 +281,7 @@ def _type_check_stubs(allowed_tools: list[dict[str, Any]], functions: dict[str, 
         "from typing import Any, Literal",
         "",
         "async def call_tool(name: str, arguments: dict[str, Any] | None = None, **kwargs: Any) -> Any: ...",
-        "async def list_tools() -> list[dict[str, str]]: ...",
+        "async def list_tools() -> list[dict[str, Any]]: ...",
     ]
     for item in allowed_tools:
         schema = item.get("input_schema")
@@ -252,6 +323,36 @@ def _function_names(allowed_tools: list[dict[str, Any]]) -> dict[str, str]:
         used.add(candidate)
         names[tool_name] = candidate
     return names
+
+
+def _approval_target(
+    snapshot: Any,
+    functions: dict[str, str],
+    approval_tools: set[str],
+) -> tuple[str, dict[str, Any]] | None:
+    """若当前挂起点是一次需要审批的工具调用，返回 (工具名, 参数)。"""
+    if not isinstance(snapshot, AsyncFunctionSnapshot):
+        return None
+    function_name = snapshot.function_name
+    if not isinstance(function_name, str):
+        return None
+    if function_name == "call_tool":
+        args = snapshot.args
+        kwargs = snapshot.kwargs
+        name: Any = args[0] if args else kwargs.get("name")
+        arguments: dict[str, Any] = {}
+        if len(args) > 1 and isinstance(args[1], dict):
+            arguments.update(args[1])
+        elif isinstance(kwargs.get("arguments"), dict):
+            arguments.update(kwargs["arguments"])
+        arguments.update({key: value for key, value in kwargs.items() if key not in {"name", "arguments"}})
+        if isinstance(name, str) and name in approval_tools:
+            return name, arguments
+        return None
+    for tool_name, wrapper_name in functions.items():
+        if wrapper_name == function_name and tool_name in approval_tools:
+            return tool_name, dict(snapshot.kwargs)
+    return None
 
 
 async def _close_pool() -> None:
@@ -297,28 +398,37 @@ async def _shared_pool() -> AsyncMonty:
         return pool
 
 
-async def run_code_mode(
+async def _execute(
     *,
-    code: str,
+    code: str | None,
     allowed_tools: list[dict[str, Any]],
     invoke: ToolInvoker,
-    on_output: Callable[[str, str], None] | None = None,
-    use_shared_pool: bool = True,
-    timeout_seconds: float | None = None,
+    on_output: Callable[[str, str], None] | None,
+    on_approval: ApprovalHandler | None,
+    use_shared_pool: bool,
+    timeout_seconds: float | None,
+    resume: CodeModeResume | None = None,
+    return_value: Any = _NO_VALUE,
+    exception_message: str | None = None,
 ) -> dict[str, Any]:
-    """执行一段 Code Mode 代码。
-
-    ``invoke`` 由调用方提供（通常是 ``run_tool`` 的嵌套调用闭包），
-    负责真正走 ToolGateway 并返回工具结果。``on_output`` 收到沙箱的实时 print 输出。
-    """
     allowed = {item["name"] for item in allowed_tools}
     descriptions = {item["name"]: item.get("description", "") for item in allowed_tools}
+    approval_by_name = {item["name"]: bool(item.get("approval_required")) for item in allowed_tools}
     functions = _function_names(allowed_tools)
+    approval_tools = {name for name, required in approval_by_name.items() if required}
     stdout: list[str] = []
     stderr: list[str] = []
     output_budget = settings.code_mode_max_output_chars
     output_used = 0
     calls = 0
+    if resume is not None:
+        if resume.stdout:
+            stdout.append(resume.stdout)
+        if resume.stderr:
+            stderr.append(resume.stderr)
+        output_used = resume.output_used
+        # 暂停时那次嵌套调用在恢复时执行/被拒绝，也算一次工具调用尝试。
+        calls = resume.calls + 1
 
     def on_print(stream: str, text: str) -> None:
         nonlocal output_used
@@ -355,12 +465,13 @@ async def run_code_mode(
         wrapper.__doc__ = descriptions.get(tool_name, "")
         return wrapper
 
-    async def list_tools() -> list[dict[str, str]]:
+    async def list_tools() -> list[dict[str, Any]]:
         return [
             {
                 "name": name,
                 "function": functions.get(name, ""),
                 "description": descriptions.get(name, ""),
+                "approval_required": approval_by_name.get(name, False),
             }
             for name in allowed
         ]
@@ -369,6 +480,25 @@ async def run_code_mode(
     for item in allowed_tools:
         tool_name = item["name"]
         external_lookup[functions[tool_name]] = make_wrapper(tool_name)
+
+    if resume is not None:
+        target = resume.pending_function
+        original = external_lookup.get(target)
+        if original is None:
+            raise RuntimeError("Code Mode 续跑失败：找不到待恢复的工具函数")
+        consumed = {"done": False}
+
+        async def preapproved(*args: Any, **kwargs: Any) -> Any:
+            if not consumed["done"]:
+                consumed["done"] = True
+                if exception_message is not None:
+                    raise RuntimeError(exception_message)
+                if return_value is _NO_VALUE:
+                    raise RuntimeError("Code Mode 续跑缺少工具结果")
+                return _jsonable(return_value, max_chars=output_budget)
+            return await original(*args, **kwargs)
+
+        external_lookup[target] = preapproved
 
     error: str | None = None
     value: Any = None
@@ -384,7 +514,7 @@ async def run_code_mode(
         max_suspensions=int(settings.code_mode_max_calls) * 4 + 8,
     )
     request_timeout = feed_timeout + 60.0
-    type_check = bool(settings.code_mode_type_check)
+    type_check = bool(settings.code_mode_type_check) and resume is None
     stubs = _type_check_stubs(allowed_tools, functions) if type_check else None
     try:
         async with contextlib.AsyncExitStack() as stack:
@@ -401,11 +531,50 @@ async def run_code_mode(
             session = await stack.enter_async_context(
                 pool.checkout(limits=limits, type_check=type_check, type_check_stubs=stubs)
             )
-            value = await session.feed_run(
-                code,
-                external_lookup=external_lookup,
-                print_callback=on_print,
-            )
+            if resume is not None:
+                snapshot = await session.load_snapshot(
+                    resume.snapshot,
+                    external_lookup=external_lookup,
+                    print_callback=on_print,
+                )
+                if (
+                    not isinstance(snapshot, AsyncFunctionSnapshot)
+                    or snapshot.function_name != resume.pending_function
+                ):
+                    raise RuntimeError("Code Mode 续跑失败：快照与待审批调用不匹配")
+                # 先消费掉被审批的那次调用（override 一次性返回结果或抛异常）。
+                snapshot = await snapshot.resume_auto()
+            else:
+                if code is None:
+                    raise RuntimeError("Code Mode 缺少代码")
+                snapshot = await session.feed_start(
+                    code,
+                    external_lookup=external_lookup,
+                    print_callback=on_print,
+                )
+            while not isinstance(snapshot, MontyComplete):
+                target = _approval_target(snapshot, functions, approval_tools)
+                if target is not None:
+                    if on_approval is None:
+                        raise RuntimeError("Code Mode 需要人工审批，但没有配置审批处理器")
+                    tool_name, arguments = target
+                    await on_approval(
+                        CodeModePause(
+                            tool_name=tool_name,
+                            arguments=arguments,
+                            call_id=f"code-{uuid4().hex}",
+                            function_name=str(getattr(snapshot, "function_name", "")),
+                            snapshot=snapshot.dump(),
+                            stdout="".join(stdout),
+                            stderr="".join(stderr),
+                            calls=calls,
+                            output_used=output_used,
+                        )
+                    )
+                snapshot = await snapshot.resume_auto()
+            value = snapshot.output
+    except CodeModePaused:
+        raise
     except MontyError as exc:
         error = _error_text(exc)
     except Exception as exc:  # 宿主/worker 启动失败等，不该把整个 run 打挂
@@ -428,3 +597,52 @@ async def run_code_mode(
         "error": error,
         "tool_calls": calls,
     }
+
+
+async def run_code_mode(
+    *,
+    code: str,
+    allowed_tools: list[dict[str, Any]],
+    invoke: ToolInvoker,
+    on_output: Callable[[str, str], None] | None = None,
+    on_approval: ApprovalHandler | None = None,
+    use_shared_pool: bool = True,
+    timeout_seconds: float | None = None,
+) -> dict[str, Any]:
+    """执行一段 Code Mode 代码。"""
+    return await _execute(
+        code=code,
+        allowed_tools=allowed_tools,
+        invoke=invoke,
+        on_output=on_output,
+        on_approval=on_approval,
+        use_shared_pool=use_shared_pool,
+        timeout_seconds=timeout_seconds,
+    )
+
+
+async def resume_code_mode(
+    *,
+    resume: CodeModeResume,
+    allowed_tools: list[dict[str, Any]],
+    invoke: ToolInvoker,
+    on_output: Callable[[str, str], None] | None = None,
+    on_approval: ApprovalHandler | None = None,
+    use_shared_pool: bool = True,
+    timeout_seconds: float | None = None,
+    return_value: Any = _NO_VALUE,
+    exception_message: str | None = None,
+) -> dict[str, Any]:
+    """从审批暂停点恢复执行；``return_value`` 或 ``exception_message`` 二选一。"""
+    return await _execute(
+        code=None,
+        allowed_tools=allowed_tools,
+        invoke=invoke,
+        on_output=on_output,
+        on_approval=on_approval,
+        use_shared_pool=use_shared_pool,
+        timeout_seconds=timeout_seconds,
+        resume=resume,
+        return_value=return_value,
+        exception_message=exception_message,
+    )

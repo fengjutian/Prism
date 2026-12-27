@@ -1,8 +1,9 @@
 import asyncio
+import base64
 import json
 import logging
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
 from uuid import uuid4
 
@@ -139,6 +140,16 @@ async def run_tool(
                 offered_tools=state.tool_names,
                 on_log=tool_log_sink(state, call),
             )
+    except ApprovalRequired:
+        # Code Mode 在嵌套审批点暂停：外层调用尚未完成，但这是「等待审批」，
+        # 不是执行错误。记一条 pending_approval，供时间线区分。
+        state.recorder.event(
+            "tool.result",
+            **span,
+            duration_ms=(time.monotonic_ns() - started) // 1_000_000,
+            status=STATUS_PENDING_APPROVAL,
+        )
+        raise
     except (Exception, asyncio.CancelledError) as exc:
         state.recorder.event(
             "tool.interrupted",
@@ -187,6 +198,88 @@ async def run_tool(
     return outcome, offloaded
 
 
+def _code_mode_deferred(state: RunState) -> list[str]:
+    return [str((spec.get("function") or {}).get("name") or "") for spec in state.deferred_specs]
+
+
+def _code_mode_outcome(call: ToolCall, result: dict[str, Any]) -> ToolCallOutcome:
+    if result.get("ok"):
+        return ToolCallOutcome(
+            invocation_id="",
+            tool_name=call.name,
+            status=STATUS_SUCCEEDED,
+            allowed=True,
+            reason="",
+            result=result,
+        )
+    return ToolCallOutcome(
+        invocation_id="",
+        tool_name=call.name,
+        status=STATUS_FAILED,
+        allowed=True,
+        reason="",
+        error_code="code_mode_error",
+        error_message=str(result.get("error") or "Code Mode 执行失败"),
+        result=result,
+    )
+
+
+def _code_mode_callbacks(
+    db: Session,
+    state: RunState,
+    iteration: int,
+    allowed: list[dict[str, Any]],
+    deferred: list[str],
+) -> tuple[Callable[[str, dict[str, Any]], Awaitable[Any]], Callable[[code_mode.CodeModePause], Awaitable[None]]]:
+    async def invoke(name: str, arguments: dict[str, Any]) -> Any:
+        current = code_mode.allowed_code_mode_tools(
+            db,
+            agent_id=state.agent.id,
+            offered_tools=state.tool_names,
+            deferred_tools=deferred,
+        )
+        if name not in {item["name"] for item in current}:
+            # 策略/审批配置可能在运行中变化；每次调用前再确认一次。
+            raise RuntimeError(f"工具 {name} 不在本轮 Code Mode 允许集合内")
+        nested_call = ToolCall(id=f"code-{uuid4().hex}", name=name, arguments=arguments)
+        try:
+            outcome, _ = await run_tool(db, state, nested_call, iteration, nested=True)
+        except ApprovalRequired:
+            raise RuntimeError("该工具需要人工审批，Code Mode 不执行；请直接调用该工具。") from None
+        if outcome.status != STATUS_SUCCEEDED:
+            detail = outcome.error_message or outcome.reason or outcome.status
+            raise RuntimeError(f"工具 {name} 调用失败：{detail}")
+        return outcome.result
+
+    async def on_approval(pause: code_mode.CodeModePause) -> None:
+        # 先确认现在仍需要审批；若策略已变化，让沙箱按普通宿主调用继续执行。
+        if not code_mode.tool_requires_approval(db, agent_id=state.agent.id, tool_name=pause.tool_name):
+            return
+        nested_call = ToolCall(id=pause.call_id, name=pause.tool_name, arguments=pause.arguments)
+        try:
+            await run_tool(db, state, nested_call, iteration, nested=True)
+        except ApprovalRequired as exc:
+            state.run.code_mode_state = {
+                "snapshot": base64.b64encode(pause.snapshot).decode("ascii"),
+                "pending_function": pause.function_name,
+                "tool_name": pause.tool_name,
+                "arguments": pause.arguments,
+                "call_id": pause.call_id,
+                "stdout": pause.stdout,
+                "stderr": pause.stderr,
+                "calls": pause.calls,
+                "output_used": pause.output_used,
+                "allowed_tools": allowed,
+            }
+            db.flush()
+            raise code_mode.CodeModePaused(exc) from None
+        # 审批状态在两次检查之间消失：工具已经被 run_tool 执行过一次，不能再让
+        # 沙箱的 resume_auto 重跑一遍。显式中止本次 Code Mode，交给模型重试。
+        raise RuntimeError("工具审批状态已变化，本次 Code Mode 已中止，请重试")
+
+    return invoke, on_approval
+
+
 async def _run_code_mode_tool(
     db: Session,
     state: RunState,
@@ -213,61 +306,82 @@ async def _run_code_mode_tool(
         return denied("code_mode.run 需要非空的 code 参数。")
     if len(raw_code) > settings.code_mode_max_code_chars:
         return denied(f"代码过长（上限 {settings.code_mode_max_code_chars} 字符）。")
-    deferred = [str((spec.get("function") or {}).get("name") or "") for spec in state.deferred_specs]
+    deferred = _code_mode_deferred(state)
     allowed = code_mode.allowed_code_mode_tools(
         db,
         agent_id=state.agent.id,
         offered_tools=state.tool_names,
         deferred_tools=deferred,
     )
-
-    async def invoke(name: str, arguments: dict[str, Any]) -> Any:
-        current = code_mode.allowed_code_mode_tools(
-            db,
-            agent_id=state.agent.id,
-            offered_tools=state.tool_names,
-            deferred_tools=deferred,
-        )
-        if name not in {item["name"] for item in current}:
-            # 策略/审批配置可能在运行中变化；每次调用前再确认一次，避免把
-            # 「需要审批」的工具送进网关后只留下一段被沙箱吞掉的异常。
-            raise RuntimeError(f"工具 {name} 不在本轮 Code Mode 允许集合内")
-        nested_call = ToolCall(id=f"code-{uuid4().hex}", name=name, arguments=arguments)
-        try:
-            outcome, _ = await run_tool(db, state, nested_call, iteration, nested=True)
-        except ApprovalRequired:
-            raise RuntimeError("该工具需要人工审批，Code Mode 不执行；请直接调用该工具。") from None
-        if outcome.status != STATUS_SUCCEEDED:
-            detail = outcome.error_message or outcome.reason or outcome.status
-            raise RuntimeError(f"工具 {name} 调用失败：{detail}")
-        return outcome.result
-
+    invoke, on_approval = _code_mode_callbacks(db, state, iteration, allowed, deferred)
     sink = tool_log_sink(state, call)
-    result = await code_mode.run_code_mode(
-        code=raw_code,
-        allowed_tools=allowed,
-        invoke=invoke,
-        on_output=lambda stream, text: sink(ExecutorLogLine(stream=stream, text=text)),
-    )
-    if result["ok"]:
-        return ToolCallOutcome(
-            invocation_id="",
-            tool_name=call.name,
-            status=STATUS_SUCCEEDED,
-            allowed=True,
-            reason="",
-            result=result,
+    try:
+        result = await code_mode.run_code_mode(
+            code=raw_code,
+            allowed_tools=allowed,
+            invoke=invoke,
+            on_output=lambda stream, text: sink(ExecutorLogLine(stream=stream, text=text)),
+            on_approval=on_approval,
         )
-    return ToolCallOutcome(
-        invocation_id="",
-        tool_name=call.name,
-        status=STATUS_FAILED,
-        allowed=True,
-        reason="",
-        error_code="code_mode_error",
-        error_message=str(result.get("error") or "Code Mode 执行失败"),
-        result=result,
+    except code_mode.CodeModePaused as paused:
+        raise paused.approval from None
+    return _code_mode_outcome(call, result)
+
+
+async def resume_code_mode_tool(
+    db: Session,
+    state: RunState,
+    *,
+    call: ToolCall,
+    iteration: int,
+    code_state: dict[str, Any],
+    outcome: ToolCallOutcome | None,
+    rejection_message: str | None,
+) -> tuple[ToolCallOutcome, str | None]:
+    """从 ``run.code_mode_state`` 恢复被审批暂停的 Code Mode。"""
+    allowed = list(code_state.get("allowed_tools") or [])
+    deferred = _code_mode_deferred(state)
+    invoke, on_approval = _code_mode_callbacks(db, state, iteration, allowed, deferred)
+    resume = code_mode.CodeModeResume(
+        snapshot=base64.b64decode(str(code_state.get("snapshot") or "")),
+        pending_function=str(code_state.get("pending_function") or ""),
+        stdout=str(code_state.get("stdout") or ""),
+        stderr=str(code_state.get("stderr") or ""),
+        calls=int(code_state.get("calls") or 0),
+        output_used=int(code_state.get("output_used") or 0),
     )
+    sink = tool_log_sink(state, call)
+
+    def on_output(stream: str, text: str) -> None:
+        sink(ExecutorLogLine(stream=stream, text=text))
+
+    try:
+        if outcome is not None and outcome.status == STATUS_SUCCEEDED:
+            result = await code_mode.resume_code_mode(
+                resume=resume,
+                allowed_tools=allowed,
+                invoke=invoke,
+                on_output=on_output,
+                on_approval=on_approval,
+                return_value=outcome.result,
+            )
+        else:
+            message = (
+                rejection_message
+                or (outcome.error_message if outcome is not None else None)
+                or "工具调用未成功"
+            )
+            result = await code_mode.resume_code_mode(
+                resume=resume,
+                allowed_tools=allowed,
+                invoke=invoke,
+                on_output=on_output,
+                on_approval=on_approval,
+                exception_message=message,
+            )
+    except code_mode.CodeModePaused as paused:
+        raise paused.approval from None
+    return _code_mode_outcome(call, result), None
 
 
 async def attach_workspace_images(
