@@ -142,4 +142,34 @@ describe("策略库操作", () => {
       host.remove();
     }
   });
+
+  it("支持从文件读取并下载 JSON", async () => {
+    vi.spyOn(api, "guardrailExport").mockResolvedValue({format_version: 1, policies: []});
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:guardrails");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const {host, root} = await renderActions();
+    try {
+      await clickButton("导入 / 导出");
+      await clickButton("导出当前策略");
+      const textarea = document.body.querySelector<HTMLTextAreaElement>("textarea");
+      expect(textarea?.value).toContain('"format_version": 1');
+      await clickButton("下载 JSON");
+      expect(createObjectURL).toHaveBeenCalled();
+      expect(click).toHaveBeenCalled();
+
+      const fileInput = document.body.querySelector<HTMLInputElement>('input[type="file"]');
+      expect(fileInput).toBeDefined();
+      const file = {name: "policies.json", size: 17, text: async () => '{"policies":[]}'};
+      Object.defineProperty(fileInput, "files", {value: [file], configurable: true});
+      await act(async () => {
+        fileInput?.dispatchEvent(new Event("change", {bubbles: true}));
+        await Promise.resolve();
+      });
+      expect(textarea?.value).toBe('{"policies":[]}');
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
 });

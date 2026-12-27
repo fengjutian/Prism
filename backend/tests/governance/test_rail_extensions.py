@@ -106,6 +106,34 @@ def test_grounding_rail_without_evidence_skips_model(client, monkeypatch):
     assert result.action == "pass"
 
 
+def test_grounding_missing_evidence_can_block(client, monkeypatch):
+    _enable(monkeypatch)
+    _grounding_policy(client, config={"on_missing_evidence": "block"})
+
+    async def fake(db, *, model, messages, tenant_id):
+        raise AssertionError("缺失证据策略不应调用模型")
+
+    monkeypatch.setattr(guardrails, "_invoke_guardrail_model", fake)
+    with SessionLocal() as db:
+        result = asyncio.run(guardrails.acheck(db, "没有证据的回答", "output"))
+    assert result.blocked is True
+    assert any(hit.rule == "missing_evidence" for hit in result.hits)
+
+
+def test_grounding_missing_evidence_config_validated(client):
+    response = client.post(
+        "/api/v1/guardrails/policies",
+        json={
+            "name": "错误缺失策略",
+            "direction": "output",
+            "action": "block",
+            "kind": "grounding",
+            "config": {"on_missing_evidence": "allow"},
+        },
+    )
+    assert response.status_code == 422, response.text
+
+
 def test_tool_arguments_surface_blocks_before_execution(client, monkeypatch, conversation, allow_echo):
     _enable(monkeypatch)
     created = client.post(

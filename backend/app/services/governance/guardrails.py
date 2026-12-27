@@ -204,7 +204,10 @@ def validate_grounding_config(config: Any) -> dict[str, Any]:
     max_chars = config.get("max_chars", 8000)
     if not isinstance(max_chars, int) or isinstance(max_chars, bool) or not 100 <= max_chars <= 20000:
         raise ValueError("config.max_chars 必须是 100-20000 的整数")
-    return {"prompt": prompt, "max_chars": max_chars}
+    on_missing = str(config.get("on_missing_evidence", "skip") or "skip")
+    if on_missing not in ("skip", "block"):
+        raise ValueError("config.on_missing_evidence 只支持 skip / block")
+    return {"prompt": prompt, "max_chars": max_chars, "on_missing_evidence": on_missing}
 
 
 # 平台级策略模板：租户复制后成为自己的策略，可在其上继续覆盖。
@@ -682,8 +685,22 @@ class GroundingRail(_BaseRail):
 
     async def arun(self, ctx: RailContext) -> RailVerdict:
         if not ctx.evidence:
-            # 没有证据就没有可校验内容；是否有知识/工具证据由调用方保证。
-            return RailVerdict()
+            # 默认没有证据就跳过；on_missing_evidence=block 时按缺失证据拦截。
+            if self.config.get("on_missing_evidence") != "block":
+                return RailVerdict()
+            action = self.policy.action
+            hit = GuardrailHit(self.policy.id, self.policy.name, ctx.direction, action, "missing_evidence")
+            if not ctx.simulate:
+                _record_event(ctx.db, hit, ctx.original_text, ctx.run_id)
+                _audit(
+                    ctx.db,
+                    self.policy,
+                    ctx.direction,
+                    "deny" if action == "block" else "allow",
+                    [hit],
+                    ctx.run_id,
+                )
+            return RailVerdict(action=action, hits=[hit])
         config = self.config
         model = self.policy.model or settings.model_name
         max_chars = int(config.get("max_chars", 8000))

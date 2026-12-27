@@ -1725,6 +1725,7 @@ export interface GuardrailPolicyConfig {
   prompt?: string;
   categories?: {name: string; description?: string}[];
   max_chars?: number;
+  on_missing_evidence?: "skip" | "block";
 }
 export interface GuardrailPolicy {
   id: string;

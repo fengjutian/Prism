@@ -93,6 +93,7 @@ export function GuardrailsPanel({
   const [prompt, setPrompt] = useState("");
   const [categoriesText, setCategoriesText] = useState("");
   const [maxCharsText, setMaxCharsText] = useState("");
+  const [missingEvidence, setMissingEvidence] = useState("skip");
   const [failurePolicy, setFailurePolicy] = useState("");
   const [timeoutText, setTimeoutText] = useState("");
   const [saving, setSaving] = useState(false);
@@ -147,6 +148,7 @@ export function GuardrailsPanel({
     setPrompt("");
     setCategoriesText("");
     setMaxCharsText("");
+    setMissingEvidence("skip");
     setFailurePolicy("");
     setTimeoutText("");
     setEnabled(true);
@@ -168,6 +170,7 @@ export function GuardrailsPanel({
       policy.config?.categories?.length ? JSON.stringify(policy.config.categories, null, 2) : "",
     );
     setMaxCharsText(policy.config?.max_chars ? String(policy.config.max_chars) : "");
+    setMissingEvidence(policy.config?.on_missing_evidence ?? "skip");
     setFailurePolicy(policy.failure_policy ?? "");
     setTimeoutText(policy.timeout_seconds ? String(policy.timeout_seconds) : "");
     setEnabled(policy.enabled);
@@ -261,6 +264,7 @@ export function GuardrailsPanel({
             prompt: prompt.trim(),
             ...(categories ? {categories} : {}),
             ...(maxChars ? {max_chars: maxChars} : {}),
+            ...(kind === "grounding" ? {on_missing_evidence: missingEvidence} : {}),
           };
     const payload = {
       name: name.trim(),
@@ -729,6 +733,18 @@ export function GuardrailsPanel({
                   onChange={(event) => setMaxCharsText(event.target.value)}
                 />
               </FormItem>
+              {kind === "grounding" && (
+                <FormItem label={t("无证据时")}>
+                  <Select
+                    value={missingEvidence}
+                    onChange={(value) => setMissingEvidence(String(value))}
+                    options={[
+                      {value: "skip", label: t("跳过")},
+                      {value: "block", label: t("拦截")},
+                    ]}
+                  />
+                </FormItem>
+              )}
             </>
           )}
           <FormItem label={t("失败策略")}>

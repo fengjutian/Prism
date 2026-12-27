@@ -5345,4 +5345,6 @@ export const english = new Map<string, string>([
   ["最大字符数必须是 100 到 20000 的整数。", "Max characters must be an integer between 100 and 20000."],
   ["下载 JSON", "Download JSON"],
   ["从文件读取", "Read from file"],
+  ["无证据时", "When no evidence"],
+  ["跳过", "Skip"],
 ]);

@@ -307,4 +307,87 @@ describe("内容审核面板", () => {
       container.remove();
     }
   });
+
+  it("编辑模型策略时回填分类与最大字符数", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const policy = {
+      id: "policy-model",
+      name: "模型策略",
+      direction: "output",
+      action: "block",
+      kind: "model",
+      rules: [],
+      config: {
+        prompt: "判断输出是否违规。",
+        categories: [{name: "辱骂", description: "针对个人的侮辱"}],
+        max_chars: 4000,
+      },
+      model: "guard-model",
+      timeout_seconds: 10,
+      failure_policy: "fail_closed",
+      enabled: true,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    };
+    vi.spyOn(api, "guardrailPolicies").mockResolvedValue([policy]);
+    vi.spyOn(api, "guardrailEvents").mockResolvedValue({items: []});
+    const update = vi.spyOn(api, "updateGuardrailPolicy").mockResolvedValue(policy);
+    vi.spyOn(transport, "request").mockResolvedValue({
+      days: 7,
+      total: 0,
+      risk: {high: 0, medium: 0, low: 0},
+      directions: {},
+      injection_mode: "enforce",
+      policies_enabled: true,
+      audit_enabled: true,
+    });
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    try {
+      await act(async () => {
+        root.render(
+          <PreferencesProvider>
+            <GuardrailsPanel canManage onError={() => undefined} />
+          </PreferencesProvider>,
+        );
+      });
+      const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]')).find(
+        (element) => element.textContent === "审核策略",
+      );
+      await act(async () => tab?.click());
+      const edit = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find(
+        (button) => button.textContent === "编辑",
+      );
+      expect(edit).toBeDefined();
+      await act(async () => edit?.click());
+      expect(document.body.textContent).toContain("分类（JSON 数组）");
+      expect(document.body.textContent).toContain("最大字符数");
+      const categories = Array.from(document.body.querySelectorAll<HTMLTextAreaElement>("textarea")).find(
+        (field) => field.value.includes("辱骂"),
+      );
+      expect(categories?.value).toContain("辱骂");
+      const maxChars = Array.from(document.body.querySelectorAll<HTMLInputElement>("input")).find(
+        (field) => field.value === "4000",
+      );
+      expect(maxChars).toBeDefined();
+      const save = Array.from(document.body.querySelectorAll<HTMLButtonElement>("button")).find(
+        (button) => button.textContent === "保存",
+      );
+      await act(async () => save?.click());
+      expect(update).toHaveBeenCalledWith(
+        "policy-model",
+        expect.objectContaining({
+          name: "模型策略",
+          config: expect.objectContaining({
+            prompt: "判断输出是否违规。",
+            max_chars: 4000,
+            categories: [{name: "辱骂", description: "针对个人的侮辱"}],
+          }),
+        }),
+      );
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
 });

@@ -106,14 +106,15 @@ config / model / timeout_seconds / failure_policy / enabled）。
 `kind="grounding"` 只作用于 `output`，用于判断回答是否被检索/工具证据支撑：
 
 - 运行时由 `agent_harness` 传入 `state.review_evidence`（知识片段 + 工具回执）与
-  `state.user_content`；没有证据时该 rail 直接跳过，不调用模型。
+  `state.user_content`；默认没有证据时该 rail 直接跳过，不调用模型。
 - 模型提示包含问题、证据与回答，返回同样的 `{"block": ..., "rule": ...}` JSON。
-- 配置与模型 rail 相同，但 `config.prompt` 可选（默认提示已内置）；模型、超时与
-  失败策略均按 rail 固定。
+- 配置与模型 rail 相同，但 `config.prompt` 可选（默认提示已内置），另有
+  `config.on_missing_evidence`（`skip` / `block`，默认 `skip`）：设为 `block` 时
+  没有证据会以 `missing_evidence` 规则按策略动作拦截；模型、超时与失败策略均按 rail 固定。
 - 与既有 `online_review` 互补：`online_review` 是 Agent 级证据闸门，grounding rail
   是可租户配置、可审计、可模拟的策略层检查。
 - 策略模拟面板在 `output` 方向提供「问题」「证据」输入，用于验证 grounding rail；
-  证据为空时不触发模型调用。
+  证据为空时不触发模型调用（策略为 `on_missing_evidence=block` 时直接拦截）。
 
 ### 2.5 失败策略与分级
 
