@@ -4,7 +4,7 @@ import asyncio
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models.entities import PolicyRule, ToolDefinition
+from app.models.entities import PolicyRule, Run, ToolDefinition
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.execution import code_mode
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
@@ -187,6 +187,44 @@ def test_allowed_tools_respects_policy_and_approval(client, agent, echo_tool, al
         db.query(PolicyRule).filter_by(tool_name="echo").delete()
         db.commit()
         assert code_mode.allowed_code_mode_tools(db, agent_id=agent["id"], offered_tools=["echo"]) == []
+
+
+def test_code_mode_nested_calls_count_toward_run_tool_calls(client, conversation, allow_echo, monkeypatch):
+    monkeypatch.setattr(settings, "code_mode_enabled", True)
+    monkeypatch.setattr(settings, "code_mode_allow_write", True)
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                text="",
+                tool_calls=(
+                    ToolCall(
+                        id="call_code",
+                        name="code_mode.run",
+                        arguments={
+                            "code": (
+                                "await call_tool('echo', {'text': 'a'})\n"
+                                "await call_tool('echo', {'text': 'b'})\n"
+                                "'done'"
+                            )
+                        },
+                    ),
+                ),
+            ),
+            ModelReply(text="完成"),
+        ]
+    )
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "帮我回显两次"},
+    )
+    assert response.status_code == 200, response.text
+
+    with SessionLocal() as db:
+        run = db.query(Run).filter_by(id=response.json()["run_id"]).one()
+        # 外层 code_mode.run 一次 + 两次嵌套 call_tool
+        assert run.tool_calls == 3
 
 
 def test_code_mode_run_is_offered_and_nested_call_uses_gateway(client, conversation, allow_echo, monkeypatch):

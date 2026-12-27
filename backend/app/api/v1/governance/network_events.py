@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+import asyncio
+import time
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import StreamingResponse
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
 from app.api.helpers import count_rows
 from app.api.pagination import PageParams
+from app.api.sse import sse_event
 from app.core.security import READ, Principal
-from app.db.session import get_db
-from app.models.entities import NetworkEgressEvent
+from app.core.tenancy import reset_tenant, set_tenant
+from app.db.session import SessionLocal, get_db
+from app.models.entities import NetworkEgressEvent, now_utc
 from app.schemas.dto import NetworkEgressEventRead, Page, as_read
 
 router = APIRouter()
@@ -54,4 +61,81 @@ def list_network_egress_events(
         total=total,
         limit=page.limit,
         offset=page.offset,
+    )
+
+
+def _fetch_events(
+    cursor_time: datetime, cursor_id: str
+) -> tuple[list[dict[str, object]], datetime, str]:
+    """Read a batch of events after the composite cursor.
+
+    The SSE loop polls this in a worker thread so a slow database query does
+    not block other streaming clients.
+    """
+    with SessionLocal() as db:
+        rows = db.scalars(
+            select(NetworkEgressEvent)
+            .where(
+                or_(
+                    NetworkEgressEvent.created_at > cursor_time,
+                    and_(
+                        NetworkEgressEvent.created_at == cursor_time,
+                        NetworkEgressEvent.id > cursor_id,
+                    ),
+                )
+            )
+            .order_by(NetworkEgressEvent.created_at.asc(), NetworkEgressEvent.id.asc())
+            .limit(100)
+        ).all()
+        if not rows:
+            return [], cursor_time, cursor_id
+        payloads = [
+            NetworkEgressEventRead.model_validate(row).model_dump(mode="json")
+            for row in rows
+        ]
+        last = rows[-1]
+        return payloads, last.created_at, last.id
+
+
+@router.get("/network-egress-events/stream")
+async def stream_network_egress_events(
+    request: Request,
+    principal: Principal = Depends(require_permission(READ)),
+):
+    """Server-Sent Events stream of newly inserted network deny events.
+
+    New events are polled from the database every second, so the same stream
+    works across multiple API workers. The stream starts at connection time;
+    historical rows are available through the list endpoint.
+    """
+
+    async def generate():
+        tenant_token = set_tenant(principal.tenant_id)
+        cursor_time = now_utc()
+        cursor_id = ""
+        last_keepalive = time.monotonic()
+        try:
+            while not await request.is_disconnected():
+                payloads, cursor_time, cursor_id = await asyncio.to_thread(
+                    _fetch_events, cursor_time, cursor_id
+                )
+                for payload in payloads:
+                    yield sse_event(
+                        {"type": "network.egress.denied", **payload},
+                        event_id=str(payload.get("id", "")),
+                    )
+                if time.monotonic() - last_keepalive >= 15:
+                    yield ": keep-alive\n\n"
+                    last_keepalive = time.monotonic()
+                await asyncio.sleep(1)
+        finally:
+            reset_tenant(tenant_token)
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
     )

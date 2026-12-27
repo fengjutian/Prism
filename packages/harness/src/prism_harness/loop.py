@@ -292,6 +292,11 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             else:
                 outcome = await cfg.tools.invoke(call, turn=turn)
             outcome = await hooks.after_tool_call(ctx, call, outcome)
+            # 工具内部可能产生额外的工具调用（Code Mode 的嵌套 call_tool）。
+            # 这些也应计入整次运行的工具调用预算，否则一次编排就能绕过上限。
+            extra = outcome.data.get("extra_tool_calls", 0) if isinstance(outcome.data, dict) else 0
+            if isinstance(extra, int) and extra > 0:
+                tool_call_count += extra
             denied_now |= _denial_keys(call, outcome)
             outcomes.append(outcome)
             yield ToolFinished(turn, call, outcome)

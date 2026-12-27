@@ -85,6 +85,7 @@ from app.services.agents.team_runtime import launching
 from app.services.agents.work_handoff import capture, evidence_notice, handoff, unsupported, visual_check
 from app.services.computer import vision as computer_vision
 from app.services.conversations.context import context_breakdown
+from app.services.execution.code_mode import CODE_MODE_TOOL_NAME
 from app.services.governance import guardrails
 from app.services.governance.approvals import ApprovalRequired
 from app.services.grounding.checks import collect_receipt
@@ -610,12 +611,22 @@ class _ToolPort:
         except ApprovalRequired as exc:
             # 挂起不是「失败」：转成 harness 的中断信号，由消费者保存检查点。
             raise ToolApprovalInterrupt(turn=turn, tool_name=call.name, payload=exc) from exc
+        extra_calls = 0
+        if call.name == CODE_MODE_TOOL_NAME and isinstance(outcome.result, dict):
+            raw_calls = outcome.result.get("tool_calls", 0)
+            if isinstance(raw_calls, int) and raw_calls > 0:
+                extra_calls = raw_calls
         return HarnessOutcome(
             status=outcome.status,
             result=outcome.result,
             error_code=outcome.error_code,
             error_message=outcome.error_message,
-            data={"renderer": outcome.renderer, "offloaded": offloaded, "raw": outcome},
+            data={
+                "renderer": outcome.renderer,
+                "offloaded": offloaded,
+                "raw": outcome,
+                "extra_tool_calls": extra_calls,
+            },
         )
 
 
