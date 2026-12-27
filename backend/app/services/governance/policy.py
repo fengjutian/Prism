@@ -297,6 +297,9 @@ class PolicyEngine:
         if tool.execution_type == "builtin" and tool.name in DIRECTORY_RESTRICTED_BUILTINS:
             return True
         config = getattr(tool, "config", None) or {}
+        if tool.execution_type == "executor" and str(config.get("runtime") or "") == "monty":
+            # 语言级沙箱没有文件系统、网络和进程能力，天然满足目录隔离。
+            return True
         if tool.execution_type == "executor" and offline_executor_available() and not config.get("inputs"):
             return True
         if tool.execution_type == "plugin":

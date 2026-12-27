@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   tools: vi.fn(async () => ({items: [], total: 0})),
   auditLogs: vi.fn(async () => ({items: [], total: 0})),
   auditActions: vi.fn(async () => [] as string[]),
+  networkEgressEvents: vi.fn(async () => ({items: [], total: 0})),
   plugins: vi.fn(async () => [
     {
       name: "weather_card",
@@ -651,31 +652,22 @@ describe("工具注册", () => {
 
 describe("工具审计", () => {
   it("在独立网络事件页列出拒绝目标", async () => {
-    mocks.auditLogs.mockResolvedValueOnce({
+    mocks.networkEgressEvents.mockResolvedValueOnce({
       items: [
         {
-          id: "audit-network",
+          id: "event-1",
+          audit_log_id: "audit-network",
           run_id: "run-network",
-          request_id: null,
-          actor: "agent:a1",
-          action: "network.egress.denied",
-          resource: "tool:run_shell",
-          decision: "deny",
-          reason: "出口代理拒绝网络目标",
-          detail: {
-            count: 1,
-            violations: [
-              {
-                time: "2026-01-01T00:00:00Z",
-                protocol: "socks5",
-                method: "CONNECT",
-                user: "job-network",
-                host: "blocked.example",
-                port: 443,
-                reason: "not-allowlisted",
-              },
-            ],
-          },
+          invocation_id: "invocation-1",
+          agent_id: "a1",
+          tool_name: "run_shell",
+          job_id: "job-network",
+          event_time: "2026-01-01T00:00:00Z",
+          protocol: "socks5",
+          method: "CONNECT",
+          host: "blocked.example",
+          port: 443,
+          reason: "not-allowlisted",
           created_at: "2026-01-01T00:00:00Z",
         },
       ] as never[],
@@ -689,7 +681,7 @@ describe("工具审计", () => {
     });
     expect(document.body.textContent).toContain("blocked.example:443");
     expect(document.body.textContent).toContain("socks5");
-    expect(mocks.auditLogs).toHaveBeenLastCalledWith({limit: 50, action: "network.egress.denied"});
+    expect(mocks.networkEgressEvents).toHaveBeenLastCalledWith({limit: 50});
   });
 
   it("打开网络拒绝事件的审计详情", async () => {

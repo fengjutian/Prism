@@ -200,7 +200,7 @@ def _type_check_stubs(allowed_tools: list[dict[str, Any]], functions: dict[str, 
         required = set(schema.get("required") or []) if isinstance(schema, dict) else set()
         params: list[str] = []
         valid = isinstance(properties, dict)
-        if valid:
+        if isinstance(properties, dict):
             for prop_name, prop_schema in properties.items():
                 if not isinstance(prop_name, str) or not prop_name.isidentifier() or keyword.iskeyword(prop_name):
                     valid = False
@@ -286,6 +286,7 @@ async def run_code_mode(
     invoke: ToolInvoker,
     on_output: Callable[[str, str], None] | None = None,
     use_shared_pool: bool = True,
+    timeout_seconds: float | None = None,
 ) -> dict[str, Any]:
     """执行一段 Code Mode 代码。
 
@@ -353,13 +354,18 @@ async def run_code_mode(
 
     error: str | None = None
     value: Any = None
+    feed_timeout = (
+        float(timeout_seconds)
+        if timeout_seconds is not None and timeout_seconds > 0
+        else float(settings.code_mode_timeout_seconds)
+    )
     limits = ResourceLimits(
         max_memory=int(settings.code_mode_memory_mb) * 1024 * 1024,
-        max_feed_duration_secs=float(settings.code_mode_timeout_seconds),
+        max_feed_duration_secs=feed_timeout,
         max_recursion_depth=int(settings.code_mode_max_recursion_depth),
         max_suspensions=int(settings.code_mode_max_calls) * 4 + 8,
     )
-    request_timeout = float(settings.code_mode_timeout_seconds) + 60.0
+    request_timeout = feed_timeout + 60.0
     type_check = bool(settings.code_mode_type_check)
     stubs = _type_check_stubs(allowed_tools, functions) if type_check else None
     try:

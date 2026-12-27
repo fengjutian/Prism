@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import shutil
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -33,6 +34,7 @@ from app.services.artifacts.service import (
     resolve_input_mounts,
 )
 from app.services.browser.tools import BROWSER_TOOL_NAMES, browser_enabled, run_browser_tool
+from app.services.execution import code_mode
 from app.services.execution.executor_client import ExecutorClient, ExecutorLogLine, ExecutorRun
 from app.services.execution.executor_policy import validate_image
 from app.services.governance.data_egress import check_destination
@@ -562,6 +564,41 @@ async def _execute_executor(
             status_code=422,
         )
 
+    if runtime == "monty":
+        if config.get("image"):
+            raise AppError(
+                ErrorCode.POLICY_DENIED,
+                "runtime=monty 不使用镜像，请移除 config.image",
+                status_code=403,
+            )
+        if config.get("inputs"):
+            raise AppError(
+                ErrorCode.POLICY_DENIED,
+                "runtime=monty 不支持 inputs 文件挂载",
+                status_code=403,
+            )
+        network = config.get("network")
+        if network and str(network).strip().lower() != "none":
+            raise AppError(
+                ErrorCode.POLICY_DENIED,
+                "runtime=monty 不支持网络策略",
+                status_code=403,
+            )
+        if tool.name == "shell.exec" or directory_restricted:
+            raise AppError(
+                ErrorCode.POLICY_DENIED,
+                "runtime=monty 不提供文件系统，不能用于 shell.exec 或工作区目录执行",
+                status_code=403,
+            )
+        return await _execute_monty(
+            command,
+            timeout=min(
+                float(tool.timeout_seconds or settings.executor_timeout_seconds),
+                settings.executor_timeout_seconds,
+            ),
+            on_log=on_log,
+        )
+
     workspace = None
     selected_image = config.get("image") or settings.executor_image
     if tool.name == "shell.exec" and agent_id and artifact_store is not None:
@@ -703,6 +740,49 @@ async def _execute_executor(
         # 工作目录里有本次调用的临时文件，无论成败都清掉。
         if workspace is None:
             shutil.rmtree(run.workspace_dir, ignore_errors=True)
+
+
+async def _unused_monty_tool(name: str, arguments: dict[str, Any]) -> Any:
+    raise RuntimeError(f"runtime=monty 不提供工具调用：{name}")
+
+
+async def _execute_monty(
+    command: str,
+    *,
+    timeout: float,
+    on_log: Callable[[ExecutorLogLine], None] | None = None,
+) -> dict[str, Any]:
+    """在 Monty 语言级沙箱里执行纯计算 Python（不挂文件、不联网、不调工具）。"""
+
+    def on_output(stream: str, text: str) -> None:
+        if on_log is not None:
+            on_log(ExecutorLogLine(stream=stream, text=text))
+
+    started = time.monotonic()
+    result = await code_mode.run_code_mode(
+        code=command,
+        allowed_tools=[],
+        invoke=_unused_monty_tool,
+        on_output=on_output,
+        timeout_seconds=timeout,
+    )
+    duration_ms = int((time.monotonic() - started) * 1000)
+    stderr = str(result.get("stderr") or "")
+    error = result.get("error")
+    if error:
+        stderr = f"{stderr}\n{error}".strip()
+    return {
+        "exit_code": 0 if result.get("ok") else 1,
+        "stdout": str(result.get("stdout") or ""),
+        "stderr": stderr,
+        "stdout_truncated": False,
+        "stderr_truncated": False,
+        "stdout_binary": False,
+        "stderr_binary": False,
+        "duration_ms": duration_ms,
+        "artifacts": [],
+        "result": result.get("result"),
+    }
 
 
 def _failure_message(run: ExecutorRun) -> str:

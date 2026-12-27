@@ -34,6 +34,7 @@ from app.models.entities import (
     Agent,
     Conversation,
     KnowledgeBase,
+    NetworkEgressEvent,
     Run,
     Team,
     ToolApproval,
@@ -165,6 +166,19 @@ STATUS_DENIED = "denied"
 STATUS_FAILED = "failed"
 # 需要人工审批：没有执行，运行会暂停并落检查点
 STATUS_PENDING_APPROVAL = "pending_approval"
+
+
+def _network_event_text(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _network_event_port(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    return value if isinstance(value, int) else None
 
 
 def _renderer_of(tool: Any) -> str:
@@ -1118,7 +1132,7 @@ class ToolGateway:
         if tool.execution_type == "executor" and isinstance(result, dict):
             violations = result.get("violations")
             if isinstance(violations, list) and violations:
-                audit.record(
+                audit_entry = audit.record(
                     action="network.egress.denied",
                     actor=agent_actor(agent_id),
                     resource=f"tool:{tool_name}",
@@ -1132,6 +1146,26 @@ class ToolGateway:
                     },
                     run_id=run_id,
                 )
+                for violation in violations:
+                    if not isinstance(violation, dict):
+                        continue
+                    raw_port = violation.get("port")
+                    self._db.add(
+                        NetworkEgressEvent(
+                            audit_log_id=audit_entry.id,
+                            run_id=run_id,
+                            invocation_id=invocation.id,
+                            agent_id=agent_id,
+                            tool_name=tool_name,
+                            job_id=_network_event_text(violation.get("user")),
+                            event_time=_network_event_text(violation.get("time")),
+                            protocol=_network_event_text(violation.get("protocol")),
+                            method=_network_event_text(violation.get("method")),
+                            host=_network_event_text(violation.get("host")),
+                            port=_network_event_port(raw_port),
+                            reason=_network_event_text(violation.get("reason")),
+                        )
+                    )
 
         invocation.status = STATUS_SUCCEEDED
         invocation.result = result

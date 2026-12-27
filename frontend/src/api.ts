@@ -34,6 +34,7 @@ import type {
   Approval,
   AuditLog,
   BotCreatorProvider,
+  NetworkEgressEvent,
   BotCreatorSession,
   Channel,
   ChannelKind,
@@ -970,6 +971,22 @@ export const api = {
   auditActions: () => request<string[]>("/audit-logs/actions"),
   /** 校验审计哈希链，指出首个断裂点。 */
   verifyAudit: () => request<AuditVerifyResult>("/audit-logs/verify"),
+  /** 结构化网络拒绝事件；来自工具结果，并关联聚合审计记录。 */
+  networkEgressEvents: (query?: {
+    limit?: number;
+    offset?: number;
+    run_id?: string;
+    tool_name?: string;
+    host?: string;
+  }) => {
+    const params = new URLSearchParams();
+    if (query?.limit !== undefined) params.set("limit", String(query.limit));
+    if (query?.offset !== undefined) params.set("offset", String(query.offset));
+    if (query?.run_id) params.set("run_id", query.run_id);
+    if (query?.tool_name) params.set("tool_name", query.tool_name);
+    if (query?.host) params.set("host", query.host);
+    return request<Page<NetworkEgressEvent>>(`/network-egress-events?${params.toString()}`);
+  },
 
   /**
    * 运行列表：筛选与分页都走服务端。

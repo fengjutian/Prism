@@ -19,7 +19,7 @@ from app.services.execution.executor_policy import validate_network
 from app.services.integrations.mcp_servers import resolve_mcp_server
 from app.services.integrations.plugins import find_plugin
 
-_EXECUTOR_RUNTIMES = frozenset({"shell", "python"})
+_EXECUTOR_RUNTIMES = frozenset({"shell", "python", "monty"})
 _IMAGE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,199}$")
 _COMMAND_ARGUMENT_PATTERN = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
 
@@ -110,9 +110,32 @@ def assert_executor_config(
     if runtime not in _EXECUTOR_RUNTIMES:
         raise AppError(
             ErrorCode.VALIDATION_ERROR,
-            "execution_type=executor 时 config.runtime 必须是 shell 或 python",
+            "execution_type=executor 时 config.runtime 必须是 shell、python 或 monty",
             status_code=422,
         )
+
+    if runtime == "monty":
+        # language-level sandbox：没有文件系统、网络和镜像。配置了这些能力就是
+        # 想让它做做不到的事，必须显式失败，不能静默忽略。
+        if config.get("image"):
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "runtime=monty 不使用镜像，请移除 config.image",
+                status_code=422,
+            )
+        if config.get("inputs"):
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "runtime=monty 不支持 inputs 文件挂载",
+                status_code=422,
+            )
+        network = config.get("network")
+        if network and str(network).strip().lower() != "none":
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "runtime=monty 不支持网络策略",
+                status_code=422,
+            )
 
     image = config.get("image")
     if image is not None and (not isinstance(image, str) or not _IMAGE_PATTERN.match(image)):

@@ -2158,3 +2158,29 @@ class ProactiveDecision(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NetworkEgressEvent(TenantScoped):
+    """从工具结果派生的网络拒绝事件，供网络活动页按事件查询。
+
+    ``audit_logs`` 中的聚合记录和哈希链仍是权威审计来源；本表只保存同一批
+    ``violations`` 的结构化副本，不参与哈希链，也不替代审计记录。
+    """
+
+    __tablename__ = "network_egress_events"
+    __table_args__ = (Index("ix_network_egress_events_tenant_created", "tenant_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    audit_log_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    run_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    invocation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    agent_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    tool_name: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    job_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    event_time: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    protocol: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    host: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    port: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)

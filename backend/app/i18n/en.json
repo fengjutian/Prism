@@ -361,7 +361,7 @@
   "config.inputs 的每一项都要有 argument 与合法的 target": "Each item in config.inputs must have argument and legal target",
   "cron 表达式非法：{exc}": "Illegal cron expression: {exc}",
   "dimension 只能是 {'/'.join(DIMENSIONS)}": "dimension can only be {'/'.join(DIMENSIONS)}",
-  "execution_type=executor 时 config.runtime 必须是 shell 或 python": "When execution_type=executor config.runtime must be shell or python",
+  "execution_type=executor 时 config.runtime 必须是 shell、python 或 monty": "When execution_type=executor config.runtime must be shell, python, or monty",
   "execution_type=mcp 时必须提供 config.server": "config.server must be provided when execution_type=mcp",
   "execution_type=plugin 时必须提供 config.plugin": "config.plugin must be provided when execution_type=plugin",
   "execution_type={tool.execution_type} 没有可用的执行后端": "execution_type={tool.execution_type} No execution backend available",
@@ -907,5 +907,9 @@
   "删除内容审核策略模板": "Delete a content moderation policy template",
   "恢复内容审核策略模板版本": "Restore a content moderation policy template version",
   "设置内容审核策略模板覆盖": "Set a content moderation policy template override",
-  "清除内容审核策略模板覆盖": "Clear a content moderation policy template override"
+  "清除内容审核策略模板覆盖": "Clear a content moderation policy template override",
+  "runtime=monty 不使用镜像，请移除 config.image": "runtime=monty does not use an image; remove config.image",
+  "runtime=monty 不支持 inputs 文件挂载": "runtime=monty does not support inputs file mounts",
+  "runtime=monty 不支持网络策略": "runtime=monty does not support network policies",
+  "runtime=monty 不提供文件系统，不能用于 shell.exec 或工作区目录执行": "runtime=monty has no filesystem and cannot be used for shell.exec or workspace directory execution"
 }

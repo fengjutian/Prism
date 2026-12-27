@@ -72,6 +72,7 @@ agent_loop
             └─ 返回 {ok, stdout, stderr, result, error?}
 ```
 
+- 默认在执行前做类型检查：按工具 JSON Schema 生成函数存根，`CODE_MODE_TYPE_CHECK=true` 时由 Monty 校验；参数类型错误、调用不存在的标准库模块会在运行前以 `MontyTypingError` 返回。
 - 运行在 `AsyncMonty` 的 worker 子进程里，宿主函数（`call_tool` / `list_tools` / 工具包装函数）在后端事件循环上执行。
 - 进程内复用一个 worker 池（`CODE_MODE_MAX_WORKERS`，按事件循环绑定，进程停机时关闭）；每次调用 checkout 一个 session，用完归还。不跨轮次保留解释器状态。
 - `print` 输出通过现有 `tool.log` 事件实时推送到运行流，同时收集进结果。
@@ -89,6 +90,7 @@ agent_loop
 | `CODE_MODE_MAX_OUTPUT_CHARS` | 8000 | stdout / stderr / 结果序列化长度上限 |
 | `CODE_MODE_MAX_CODE_CHARS` | 20000 | 提交代码长度上限 |
 | `CODE_MODE_MAX_WORKERS` | 2 | 共享 Monty worker 池的最大进程数 |
+| `CODE_MODE_TYPE_CHECK` | true | 是否按工具 JSON Schema 生成存根并在执行前做类型检查 |
 | `CODE_MODE_ALLOW_WRITE` | false | 是否允许非只读工具 |
 
 超出软上限时沙箱抛 `TimeoutError` / `MemoryError`；池侧 `request_timeout` 作为硬兜底。嵌套工具调用本身使用现有执行器的超时与资源限制。
@@ -117,5 +119,5 @@ cd backend
 ## 8. 后续
 
 - 审批感知的 Code Mode：遇到需要审批的工具时挂起 session，审批通过后恢复（需要快照签名/版本策略）。
-- 用工具 JSON Schema 做执行前类型检查、生成 `.pyi` 类型存根，替代当前仅按名字生成的包装函数。
-- 评估把纯计算场景接入 Monty 作为 `executor` 的轻量后端（分析稿 Phase 3）。
+- 类型存根目前只覆盖顶层简单类型与 `**kwargs` 回退；后续可细化 union、嵌套对象与工具返回类型。
+- 纯计算场景已通过 executor 的 `monty` 运行时接入，见 [executor-monty-runtime.md](executor-monty-runtime.md)。

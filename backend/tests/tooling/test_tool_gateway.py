@@ -253,6 +253,18 @@ def test_executor_network_violations_are_audited(client, agent, monkeypatch):
     assert entry["detail"]["count"] == 1
     assert entry["detail"]["violations"][0]["host"] == "denied.example"
 
+    events = client.get(
+        "/api/v1/network-egress-events",
+        params={"run_id": body["run_id"], "host": "denied.example", "tool_name": "run_code_audit"},
+    ).json()
+    assert events["total"] == 1
+    event = events["items"][0]
+    assert event["host"] == "denied.example"
+    assert event["port"] == 443
+    assert event["job_id"] == "job-audit"
+    assert event["tool_name"] == "run_code_audit"
+    assert event["audit_log_id"] == entry["id"]
+
 
 def test_registered_tool_without_implementation_cannot_run(client, agent):
     """安全性质：注册 ≠ 获得执行能力。"""

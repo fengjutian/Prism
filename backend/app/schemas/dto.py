@@ -905,6 +905,25 @@ class AuditLogRead(BaseModel):
     created_at: UtcDatetime
 
 
+class NetworkEgressEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    audit_log_id: str | None
+    run_id: str | None
+    invocation_id: str | None
+    agent_id: str | None
+    tool_name: str | None
+    job_id: str | None
+    event_time: str | None
+    protocol: str | None
+    method: str | None
+    host: str | None
+    port: int | None
+    reason: str | None
+    created_at: UtcDatetime
+
+
 class AuditVerifyResult(BaseModel):
     """哈希链校验结果。"""
 

@@ -3,8 +3,7 @@ import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";
-import type {AuditLog} from "../../types";
-import {auditViolations} from "./auditEvents";
+import type {NetworkEgressEvent} from "../../types";
 
 export function NetworkEgressEventsPanel({
   active,
@@ -14,7 +13,7 @@ export function NetworkEgressEventsPanel({
   onError: (error: unknown) => void;
 }) {
   const {t, language} = usePreferences();
-  const [entries, setEntries] = useState<AuditLog[]>([]);
+  const [events, setEvents] = useState<NetworkEgressEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -25,9 +24,9 @@ export function NetworkEgressEventsPanel({
     let stale = false;
     setLoading(true);
     api
-      .auditLogs({limit: 50, action: "network.egress.denied"})
+      .networkEgressEvents({limit: 50})
       .then((page) => {
-        if (!stale) setEntries(page.items);
+        if (!stale) setEvents(page.items);
       })
       .catch((error) => {
         if (!stale) onError(error);
@@ -39,20 +38,6 @@ export function NetworkEgressEventsPanel({
       stale = true;
     };
   }, [active, reloadToken, onError]);
-
-  const events = entries.flatMap((entry) =>
-    auditViolations(entry).map((violation, index) => ({
-      key: `${entry.id}-${index}`,
-      entry,
-      host: String(violation.host ?? "-"),
-      port: String(violation.port ?? "-"),
-      protocol: String(violation.protocol ?? ""),
-      method: String(violation.method ?? ""),
-      user: String(violation.user ?? ""),
-      reason: String(violation.reason ?? ""),
-      when: String(violation.time ?? "") || entry.created_at,
-    })),
-  );
 
   return (
     <>
@@ -69,20 +54,20 @@ export function NetworkEgressEventsPanel({
           emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("暂无网络拒绝事件。")} />,
         }}
         renderItem={(event) => (
-          <List.Item key={event.key}>
+          <List.Item key={event.id}>
             <List.Item.Meta
               title={
                 <Inline size={6} wrap>
-                  <Text code>{`${event.host}:${event.port}`}</Text>
-                  <Tag>{`${event.protocol} ${event.method}`.trim()}</Tag>
-                  <Text type="secondary">{event.entry.resource}</Text>
+                  <Text code>{`${event.host ?? "-"}:${event.port ?? "-"}`}</Text>
+                  <Tag>{`${event.protocol ?? ""} ${event.method ?? ""}`.trim()}</Tag>
+                  <Text type="secondary">{event.tool_name ? `tool:${event.tool_name}` : ""}</Text>
                 </Inline>
               }
               description={[
-                event.reason,
-                event.user ? `${t("任务 ID")} ${event.user}` : "",
-                event.entry.run_id ?? "",
-                time(event.when, language),
+                event.reason ?? "",
+                event.job_id ? `${t("任务 ID")} ${event.job_id}` : "",
+                event.run_id ?? "",
+                time(event.event_time || event.created_at, language),
               ]
                 .filter(Boolean)
                 .join(" · ")}

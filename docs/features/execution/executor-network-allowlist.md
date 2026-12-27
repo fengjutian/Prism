@@ -215,7 +215,8 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   **请求里确实带上了 network 与 sandbox**；按工具子集校验、命令前缀最长匹配、
   命令条目子集校验及每任务规则文件的写入/删除。
 - `backend/tests/tooling/test_tool_gateway.py`：executor 结果含 `violations` 时
-  写一条 `network.egress.denied` 审计记录。
+  写一条 `network.egress.denied` 审计记录，并写入 `network_egress_events`；
+  `GET /api/v1/network-egress-events` 按 `run_id`/`tool_name`/`host` 返回事件。
 - `frontend/src/features/tools/ToolsPanel.test.tsx`：打开审计详情并显示
   网络拒绝事件的 host/port、协议、方法与原因；独立网络事件页按
   `network.egress.denied` 加载并展开拒绝目标。
@@ -355,11 +356,15 @@ HTTP/SOCKS5 请求追加一行 JSON：
   会带出 `violations` 字段。
 - 工具成功执行且结果是 executor 结果时，gateway 会写一条 `AuditLog`：
   `action=network.egress.denied`、`resource=tool:<name>`、`decision=deny`，
-  `detail` 包含 `run_id`、`invocation_id`、`count` 和完整 `violations` 列表。
-  现有工具审计面板能按动作/资源看到该记录，点击「详情」会展示审计字段，并对
-  `violations` 逐条展示协议/方法、`host:port`、原因、job id 和时间。工具中心另有一个
-  「网络拒绝事件」页，读取审计日志（`action=network.egress.denied`，最多 50 条审计
-  记录）并展开其中的 violations，支持刷新；它目前不是独立的推送事件流或专门事件表。
+  `detail` 包含 `run_id`、`invocation_id`、`count` 和完整 `violations` 列表；
+  同时把每条 violation 写入派生表 `network_egress_events`（通过 `audit_log_id`
+  关联聚合审计记录）。该表不参与审计哈希链，审计记录仍是权威来源；迁移为
+  `d4e5f6a7b8c9_add_network_egress_events`。
+- 现有工具审计面板能按动作/资源看到该记录，点击「详情」会展示审计字段，并对
+  `violations` 逐条展示协议/方法、`host:port`、原因、job id 和时间。工具中心另有
+  「网络拒绝事件」页，读取 `GET /api/v1/network-egress-events`（支持 `run_id`、
+  `tool_name`、`host` 精确筛选和分页，前端当前取最新 50 条）并直接展示结构化事件；
+  推送流仍未接入。
 - compose 默认关闭主 `egress-proxy` 的事件文件（避免把宿主机路径带进容器）；
   需要一个容器内路径并自行挂卷时，用 override 文件设置
   `EXECUTOR_EGRESS_EVENT_LOG`，例如 `/var/log/prism/egress-events.jsonl`。

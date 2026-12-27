@@ -688,6 +688,24 @@ export interface AuditLog {
   created_at: string;
 }
 
+/** 从工具结果派生的结构化网络拒绝事件。 */
+export interface NetworkEgressEvent {
+  id: string;
+  audit_log_id: string | null;
+  run_id: string | null;
+  invocation_id: string | null;
+  agent_id: string | null;
+  tool_name: string | null;
+  job_id: string | null;
+  event_time: string | null;
+  protocol: string | null;
+  method: string | null;
+  host: string | null;
+  port: number | null;
+  reason: string | null;
+  created_at: string;
+}
+
 /** 审计哈希链校验结论：broken_at 指出首个断裂点的 seq。 */
 export interface AuditVerifyResult {
   valid: boolean;
