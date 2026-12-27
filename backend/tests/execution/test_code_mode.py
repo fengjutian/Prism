@@ -287,6 +287,62 @@ def test_resume_code_mode_delivers_rejection_as_exception():
     assert seen == []
 
 
+def test_resume_code_mode_rejects_tampered_snapshot_and_version_mismatch():
+    pauses: list[code_mode.CodeModePause] = []
+
+    async def invoke(name: str, arguments: dict):
+        return "should-not-run"
+
+    async def on_approval(pause: code_mode.CodeModePause) -> None:
+        pauses.append(pause)
+        raise code_mode.CodeModePaused("approval")
+
+    tool = {"name": "echo", "description": "回显", "approval_required": True}
+    with pytest.raises(code_mode.CodeModePaused):
+        asyncio.run(
+            code_mode.run_code_mode(
+                code="await call_tool('echo', {'text': 'x'})",
+                allowed_tools=[tool],
+                invoke=invoke,
+                on_approval=on_approval,
+                use_shared_pool=False,
+            )
+        )
+
+    pause = pauses[0]
+    base = {
+        "snapshot": pause.snapshot,
+        "pending_function": pause.function_name,
+        "stdout": pause.stdout,
+        "stderr": pause.stderr,
+        "calls": pause.calls,
+        "output_used": pause.output_used,
+    }
+    tampered = asyncio.run(
+        code_mode.resume_code_mode(
+            resume=code_mode.CodeModeResume(**base, snapshot_sha256="0" * 64),
+            allowed_tools=[tool],
+            invoke=invoke,
+            use_shared_pool=False,
+            return_value="x",
+        )
+    )
+    assert tampered["ok"] is False
+    assert "校验失败" in tampered["error"]
+
+    mismatched = asyncio.run(
+        code_mode.resume_code_mode(
+            resume=code_mode.CodeModeResume(**base, monty_version="0.0.0"),
+            allowed_tools=[tool],
+            invoke=invoke,
+            use_shared_pool=False,
+            return_value="x",
+        )
+    )
+    assert mismatched["ok"] is False
+    assert "版本" in mismatched["error"]
+
+
 def test_shared_pool_is_reused_and_closed():
     async def scenario() -> bool:
         first = await code_mode._shared_pool()
@@ -489,6 +545,105 @@ def test_code_mode_nested_approval_rejection_resumes_code(client, agent, convers
     )
     assert code_result["status"] == "succeeded"
     assert code_result["result"]["result"] == "rejected"
+
+
+def test_code_mode_snapshot_too_large_fails_without_pausing(client, agent, conversation, monkeypatch):
+    monkeypatch.setattr(settings, "code_mode_enabled", True)
+    monkeypatch.setattr(settings, "code_mode_allow_write", True)
+    monkeypatch.setattr(settings, "code_mode_max_snapshot_bytes", 1)
+    _approval_echo_tool(client, agent)
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                text="",
+                tool_calls=(
+                    ToolCall(
+                        id="call_code",
+                        name="code_mode.run",
+                        arguments={"code": "await call_tool('echo', {'text': 'hi'})"},
+                    ),
+                ),
+            ),
+            ModelReply(text="最终答案"),
+        ]
+    )
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "帮我回显 hi"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["assistant_message"]["content"] == "最终答案"
+
+    with SessionLocal() as db:
+        run = db.get(Run, response.json()["run_id"])
+        assert run.code_mode_state is None
+    assert client.get("/api/v1/approvals").json()["total"] == 0
+
+    tool_messages = [
+        message for message in provider.calls[1]["messages"] if message.get("role") == "tool"
+    ]
+    code_result = next(
+        json.loads(message["content"]) for message in tool_messages if message.get("name") == "code_mode.run"
+    )
+    assert code_result["status"] == "failed"
+    assert "快照过大" in code_result["error"]["message"]
+
+
+def test_code_mode_can_pause_again_on_a_second_approval(client, agent, conversation, monkeypatch):
+    monkeypatch.setattr(settings, "code_mode_enabled", True)
+    monkeypatch.setattr(settings, "code_mode_allow_write", True)
+    _approval_echo_tool(client, agent)
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                text="",
+                tool_calls=(
+                    ToolCall(
+                        id="call_code",
+                        name="code_mode.run",
+                        arguments={
+                            "code": (
+                                "r1 = await call_tool('echo', {'text': 'first'})\n"
+                                "r2 = await call_tool('echo', {'text': 'second'})\n"
+                                "(r1['text'], r2['text'])"
+                            )
+                        },
+                    ),
+                ),
+            ),
+            ModelReply(text="最终答案"),
+        ]
+    )
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    created = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "帮我回显两次"},
+    )
+    assert created.status_code == 202, created.text
+    first = created.json()
+
+    approved_first = client.post(f"/api/v1/approvals/{first['approval_id']}/approve", json={})
+    assert approved_first.status_code == 202, approved_first.text
+    second = approved_first.json()
+    assert second["status"] == "waiting_approval"
+    assert second["approval_id"] != first["approval_id"]
+
+    approved_second = client.post(f"/api/v1/approvals/{second['approval_id']}/approve", json={})
+    assert approved_second.status_code == 200, approved_second.text
+    assert approved_second.json()["assistant_message"]["content"] == "最终答案"
+
+    with SessionLocal() as db:
+        run = db.get(Run, first["run_id"])
+        assert run.status == "succeeded"
+        assert run.code_mode_state is None
+
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": first["run_id"]}).json()
+    echo_calls = [item for item in invocations["items"] if item["tool_name"] == "echo"]
+    assert len(echo_calls) == 2
+    assert {item["result"]["text"] for item in echo_calls} == {"first", "second"}
 
 
 def test_code_mode_nested_calls_count_toward_run_tool_calls(client, conversation, allow_echo, monkeypatch):

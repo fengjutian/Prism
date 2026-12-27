@@ -686,7 +686,9 @@ describe("工具审计", () => {
     });
     expect(document.body.textContent).toContain("blocked.example:443");
     expect(document.body.textContent).toContain("socks5");
-    expect(mocks.networkEgressEvents).toHaveBeenLastCalledWith({limit: 50});
+    expect(mocks.networkEgressEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({limit: 50, host: undefined, tool_name: undefined, run_id: undefined}),
+    );
     expect(mocks.subscribeNetworkEvents).toHaveBeenCalled();
   });
 

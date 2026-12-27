@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import builtins
 import contextlib
+import hashlib
 import json
 import keyword
 import logging
@@ -23,6 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
+import pydantic_monty
 from pydantic_monty import (
     AsyncFunctionSnapshot,
     AsyncMonty,
@@ -59,6 +61,7 @@ ToolInvoker = Callable[[str, dict[str, Any]], Awaitable[Any]]
 ApprovalHandler = Callable[["CodeModePause"], Awaitable[None]]
 
 _NO_VALUE = object()
+MONTY_VERSION = str(getattr(pydantic_monty, "__version__", "unknown"))
 
 
 @dataclass
@@ -86,6 +89,8 @@ class CodeModeResume:
     stderr: str = ""
     calls: int = 0
     output_used: int = 0
+    snapshot_sha256: str = ""
+    monty_version: str = ""
 
 
 class CodeModePaused(Exception):
@@ -517,6 +522,17 @@ async def _execute(
     type_check = bool(settings.code_mode_type_check) and resume is None
     stubs = _type_check_stubs(allowed_tools, functions) if type_check else None
     try:
+        if resume is not None:
+            if resume.monty_version and resume.monty_version != MONTY_VERSION:
+                raise RuntimeError(
+                    f"Code Mode 快照的 Monty 版本（{resume.monty_version}）"
+                    f"与当前版本（{MONTY_VERSION}）不一致，无法恢复"
+                )
+            if (
+                resume.snapshot_sha256
+                and hashlib.sha256(resume.snapshot).hexdigest() != resume.snapshot_sha256
+            ):
+                raise RuntimeError("Code Mode 快照校验失败，无法恢复")
         async with contextlib.AsyncExitStack() as stack:
             if use_shared_pool:
                 pool = await _shared_pool()

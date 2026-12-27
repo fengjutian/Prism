@@ -271,11 +271,22 @@ def test_executor_network_violations_are_audited(client, agent, monkeypatch):
 
     tenant_token = set_tenant("default")
     try:
-        payloads, _, _ = _fetch_events(now_utc() - timedelta(seconds=1), "")
+        payloads, _, _ = _fetch_events(
+            now_utc() - timedelta(seconds=1),
+            "",
+            host="denied.example",
+            tool_name="run_code_audit",
+        )
+        empty, _, _ = _fetch_events(
+            now_utc() - timedelta(seconds=1),
+            "",
+            host="other.example",
+        )
         cursor = _cursor_for_event(event["id"])
     finally:
         reset_tenant(tenant_token)
     assert any(payload["id"] == event["id"] for payload in payloads)
+    assert not empty
     assert cursor is not None and cursor[1] == event["id"]
 
 

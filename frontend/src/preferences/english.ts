@@ -3579,6 +3579,7 @@ export const english = new Map<string, string>([
   ["执行者", "Actor"],
   ["网络拒绝事件", "Network denials"],
   ["任务 ID", "Job ID"],
+  ["主机，例如 denied.example", "Host, e.g. denied.example"],
   ["暂无网络拒绝事件。", "No network denials yet."],
   ["暂无审计记录。", "No audit events yet."],
   ["按 Agent", "By agent"],

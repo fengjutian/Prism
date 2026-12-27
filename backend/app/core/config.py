@@ -349,6 +349,8 @@ class Settings(BaseSettings):
     code_mode_max_calls: int = 20
     code_mode_max_output_chars: int = 8000
     code_mode_max_code_chars: int = 20000
+    # 审批暂停时保存的 Monty 快照原始字节上限；超过则不暂停，本次 Code Mode 失败。
+    code_mode_max_snapshot_bytes: int = 8 * 1024 * 1024
     code_mode_max_workers: int = 2
     code_mode_type_check: bool = True
     code_mode_allow_write: bool = False
@@ -391,6 +393,8 @@ class Settings(BaseSettings):
             raise ValueError("code_mode_max_output_chars must be positive")
         if self.code_mode_max_code_chars <= 0:
             raise ValueError("code_mode_max_code_chars must be positive")
+        if self.code_mode_max_snapshot_bytes <= 0:
+            raise ValueError("code_mode_max_snapshot_bytes must be positive")
         if self.code_mode_max_workers <= 0:
             raise ValueError("code_mode_max_workers must be positive")
         return self

@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import hashlib
 import json
 import logging
 import time
@@ -252,6 +253,11 @@ def _code_mode_callbacks(
         return outcome.result
 
     async def on_approval(pause: code_mode.CodeModePause) -> None:
+        if len(pause.snapshot) > settings.code_mode_max_snapshot_bytes:
+            raise RuntimeError(
+                f"Code Mode 快照过大（{len(pause.snapshot)} 字节），"
+                f"超过上限 {settings.code_mode_max_snapshot_bytes} 字节"
+            )
         # 先确认现在仍需要审批；若策略已变化，让沙箱按普通宿主调用继续执行。
         if not code_mode.tool_requires_approval(db, agent_id=state.agent.id, tool_name=pause.tool_name):
             return
@@ -261,6 +267,8 @@ def _code_mode_callbacks(
         except ApprovalRequired as exc:
             state.run.code_mode_state = {
                 "snapshot": base64.b64encode(pause.snapshot).decode("ascii"),
+                "snapshot_sha256": hashlib.sha256(pause.snapshot).hexdigest(),
+                "monty_version": code_mode.MONTY_VERSION,
                 "pending_function": pause.function_name,
                 "tool_name": pause.tool_name,
                 "arguments": pause.arguments,
@@ -349,6 +357,8 @@ async def resume_code_mode_tool(
         stderr=str(code_state.get("stderr") or ""),
         calls=int(code_state.get("calls") or 0),
         output_used=int(code_state.get("output_used") or 0),
+        snapshot_sha256=str(code_state.get("snapshot_sha256") or ""),
+        monty_version=str(code_state.get("monty_version") or ""),
     )
     sink = tool_log_sink(state, call)
 

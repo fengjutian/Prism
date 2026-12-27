@@ -10,6 +10,18 @@ export interface NetworkEventStreamHandlers {
 export interface NetworkEventStreamOptions {
   reconnect?: boolean;
   initialRetryMs?: number;
+  runId?: string;
+  toolName?: string;
+  host?: string;
+}
+
+function streamUrl(options: NetworkEventStreamOptions): string {
+  const params = new URLSearchParams();
+  if (options.runId) params.set("run_id", options.runId);
+  if (options.toolName) params.set("tool_name", options.toolName);
+  if (options.host) params.set("host", options.host);
+  const query = params.toString();
+  return `${getApiBase()}/network-egress-events/stream${query ? `?${query}` : ""}`;
 }
 
 function parseNetworkEvent(block: string): NetworkEgressEvent | null {
@@ -53,7 +65,7 @@ export function subscribeNetworkEvents(
         const headers: Record<string, string> = {Accept: "text/event-stream"};
         if (lastEventId) headers["Last-Event-ID"] = lastEventId;
         const response = await fetch(
-          `${getApiBase()}/network-egress-events/stream`,
+          streamUrl(options),
           authedInit({signal: controller.signal, headers}, tokenStore.get()),
         );
         if (!response.ok || !response.body) {

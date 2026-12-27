@@ -24,6 +24,22 @@ from app.schemas.dto import NetworkEgressEventRead, Page, as_read
 router = APIRouter()
 
 
+def _event_conditions(
+    *,
+    run_id: str | None,
+    tool_name: str | None,
+    host: str | None,
+) -> list:
+    conditions = []
+    if run_id:
+        conditions.append(NetworkEgressEvent.run_id == run_id)
+    if tool_name:
+        conditions.append(NetworkEgressEvent.tool_name == tool_name)
+    if host:
+        conditions.append(NetworkEgressEvent.host == host)
+    return conditions
+
+
 @router.get("/network-egress-events", response_model=Page[NetworkEgressEventRead])
 def list_network_egress_events(
     run_id: str | None = Query(default=None),
@@ -39,13 +55,7 @@ def list_network_egress_events(
     the aggregate audit record via ``audit_log_id``. The audit chain remains
     the authoritative record.
     """
-    conditions = []
-    if run_id:
-        conditions.append(NetworkEgressEvent.run_id == run_id)
-    if tool_name:
-        conditions.append(NetworkEgressEvent.tool_name == tool_name)
-    if host:
-        conditions.append(NetworkEgressEvent.host == host)
+    conditions = _event_conditions(run_id=run_id, tool_name=tool_name, host=host)
 
     total = count_rows(db, NetworkEgressEvent, *conditions)
     statement = select(NetworkEgressEvent)
@@ -73,12 +83,20 @@ def _cursor_for_event(event_id: str) -> tuple[datetime, str] | None:
         return row.created_at, row.id
 
 
-def _fetch_events(cursor_time: datetime, cursor_id: str) -> tuple[list[dict[str, object]], datetime, str]:
+def _fetch_events(
+    cursor_time: datetime,
+    cursor_id: str,
+    *,
+    run_id: str | None = None,
+    tool_name: str | None = None,
+    host: str | None = None,
+) -> tuple[list[dict[str, object]], datetime, str]:
     """Read a batch of events after the composite cursor.
 
     The SSE loop polls this in a worker thread so a slow database query does
     not block other streaming clients.
     """
+    conditions = _event_conditions(run_id=run_id, tool_name=tool_name, host=host)
     with SessionLocal() as db:
         rows = db.scalars(
             select(NetworkEgressEvent)
@@ -89,7 +107,8 @@ def _fetch_events(cursor_time: datetime, cursor_id: str) -> tuple[list[dict[str,
                         NetworkEgressEvent.created_at == cursor_time,
                         NetworkEgressEvent.id > cursor_id,
                     ),
-                )
+                ),
+                *conditions,
             )
             .order_by(NetworkEgressEvent.created_at.asc(), NetworkEgressEvent.id.asc())
             .limit(100)
@@ -104,6 +123,9 @@ def _fetch_events(cursor_time: datetime, cursor_id: str) -> tuple[list[dict[str,
 @router.get("/network-egress-events/stream")
 async def stream_network_egress_events(
     request: Request,
+    run_id: str | None = Query(default=None),
+    tool_name: str | None = Query(default=None),
+    host: str | None = Query(default=None),
     last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
     principal: Principal = Depends(require_permission(READ)),
 ):
@@ -126,7 +148,14 @@ async def stream_network_egress_events(
         last_keepalive = time.monotonic()
         try:
             while not await request.is_disconnected():
-                payloads, cursor_time, cursor_id = await asyncio.to_thread(_fetch_events, cursor_time, cursor_id)
+                payloads, cursor_time, cursor_id = await asyncio.to_thread(
+                    _fetch_events,
+                    cursor_time,
+                    cursor_id,
+                    run_id=run_id,
+                    tool_name=tool_name,
+                    host=host,
+                )
                 for payload in payloads:
                     yield sse_event(
                         {"type": "network.egress.denied", **payload},

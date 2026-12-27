@@ -1,10 +1,18 @@
-import {Button, Empty, Inline, List, Tag, Text} from "@prism/ui";
+import {Button, Empty, Inline, Input, List, Tag, Text} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import {subscribeNetworkEvents} from "../../client/networkEventsStream";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";
 import type {NetworkEgressEvent} from "../../types";
+
+interface Filters {
+  host: string;
+  toolName: string;
+  runId: string;
+}
+
+const EMPTY_FILTERS: Filters = {host: "", toolName: "", runId: ""};
 
 export function NetworkEgressEventsPanel({
   active,
@@ -17,6 +25,8 @@ export function NetworkEgressEventsPanel({
   const [events, setEvents] = useState<NetworkEgressEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS);
+  const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS);
 
   useEffect(() => {
     if (!active) return;
@@ -25,7 +35,12 @@ export function NetworkEgressEventsPanel({
     let stale = false;
     setLoading(true);
     api
-      .networkEgressEvents({limit: 50})
+      .networkEgressEvents({
+        limit: 50,
+        host: applied.host.trim() || undefined,
+        tool_name: applied.toolName.trim() || undefined,
+        run_id: applied.runId.trim() || undefined,
+      })
       .then((page) => {
         if (!stale) setEvents(page.items);
       })
@@ -38,21 +53,62 @@ export function NetworkEgressEventsPanel({
     return () => {
       stale = true;
     };
-  }, [active, reloadToken, onError]);
+  }, [active, reloadToken, applied, onError]);
 
   useEffect(() => {
     if (!active) return;
     void reloadToken;
-    return subscribeNetworkEvents({
-      onEvent: (event) =>
-        setEvents((current) => [event, ...current.filter((item) => item.id !== event.id)].slice(0, 50)),
-      onError,
-    });
-  }, [active, reloadToken, onError]);
+    void applied;
+    return subscribeNetworkEvents(
+      {
+        onEvent: (event) =>
+          setEvents((current) => [event, ...current.filter((item) => item.id !== event.id)].slice(0, 50)),
+        onError,
+      },
+      {
+        host: applied.host.trim() || undefined,
+        toolName: applied.toolName.trim() || undefined,
+        runId: applied.runId.trim() || undefined,
+      },
+    );
+  }, [active, reloadToken, applied, onError]);
 
   return (
     <>
       <Inline wrap style={{marginBottom: 10}}>
+        <Input
+          value={draft.host}
+          onChange={(event) => setDraft({...draft, host: event.target.value})}
+          placeholder={t("主机，例如 denied.example")}
+          style={{width: 220}}
+          allowClear
+        />
+        <Input
+          value={draft.toolName}
+          onChange={(event) => setDraft({...draft, toolName: event.target.value})}
+          placeholder={t("工具名，例如 echo")}
+          style={{width: 180}}
+          allowClear
+        />
+        <Input
+          value={draft.runId}
+          onChange={(event) => setDraft({...draft, runId: event.target.value})}
+          placeholder={t("运行 ID 或请求 ID")}
+          style={{width: 220}}
+          allowClear
+        />
+        <Button size="small" onClick={() => setApplied({...draft})}>
+          {t("筛选")}
+        </Button>
+        <Button
+          size="small"
+          onClick={() => {
+            setDraft(EMPTY_FILTERS);
+            setApplied(EMPTY_FILTERS);
+          }}
+        >
+          {t("清除筛选")}
+        </Button>
         <Button size="small" loading={loading} onClick={() => setReloadToken((value) => value + 1)}>
           {t("刷新")}
         </Button>
