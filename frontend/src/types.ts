@@ -495,6 +495,7 @@ export interface Tool {
   name: string;
   description: string;
   input_schema: Record<string, unknown>;
+  output_schema?: Record<string, unknown> | null;
   permissions: string[];
   timeout_seconds: number;
   execution_type: "builtin" | "executor" | string;

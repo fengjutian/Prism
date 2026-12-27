@@ -4,15 +4,19 @@ import asyncio
 import hashlib
 import hmac
 import json
+import sys
+from pathlib import Path
 
 import pytest
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models.entities import PolicyRule, Run, ToolApproval, ToolDefinition, ToolInvocation
+from app.models.entities import PolicyRule, Run, RunEvent, ToolApproval, ToolDefinition, ToolInvocation
 from app.services.agents import agent_runtime as agent_runtime_module
-from app.services.execution import code_mode
+from app.services.execution import code_mode, code_mode_snapshot
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+
+_EXECUTOR_FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "fake_executor.py"
 
 
 class ScriptedProvider(ModelProvider):
@@ -141,6 +145,7 @@ def test_run_code_mode_type_checks_tool_arguments_before_running():
 
     assert result["ok"] is False
     assert "invalid-argument-type" in result["error"]
+    assert result["error_type"] == "type_check"
     assert seen == []
 
 
@@ -866,6 +871,178 @@ def test_code_mode_offloads_large_nested_result_and_exposes_artifact_read(
     names = [spec["function"]["name"] for spec in provider.calls[1]["tools"]]
     assert "artifact.read" in names
     assert "artifact.list" in names
+
+
+def test_code_mode_snapshot_storage_save_and_release():
+    async def scenario() -> tuple[str, Path]:
+        key = await code_mode_snapshot.save_snapshot("run-ext", "call-ext", b"snapshot-data")
+        path = Path(settings.artifact_dir) / key
+        assert path.exists()
+        return key, path
+
+    key, path = asyncio.run(scenario())
+    code_mode_snapshot.release_snapshot({"snapshot_key": key})
+    assert not path.exists()
+
+
+def test_code_mode_snapshot_can_use_external_storage(client, agent, conversation, monkeypatch):
+    monkeypatch.setattr(settings, "code_mode_enabled", True)
+    monkeypatch.setattr(settings, "code_mode_allow_write", True)
+    monkeypatch.setattr(settings, "code_mode_snapshot_backend", "storage")
+    _approval_echo_tool(client, agent)
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                text="",
+                tool_calls=(
+                    ToolCall(
+                        id="call_code",
+                        name="code_mode.run",
+                        arguments={
+                            "code": (
+                                "r = await call_tool('echo', {'text': 'hi'})\n"
+                                "r['text']"
+                            )
+                        },
+                    ),
+                ),
+            ),
+            ModelReply(text="最终答案"),
+        ]
+    )
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    created = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "帮我回显 hi"},
+    )
+    assert created.status_code == 202, created.text
+    body = created.json()
+
+    with SessionLocal() as db:
+        run = db.get(Run, body["run_id"])
+        assert run.code_mode_state["snapshot_key"]
+        assert run.code_mode_state["snapshot"] == ""
+        key = run.code_mode_state["snapshot_key"]
+
+    path = Path(settings.artifact_dir) / key
+    assert path.exists()
+
+    approved = client.post(f"/api/v1/approvals/{body['approval_id']}/approve", json={})
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["assistant_message"]["content"] == "最终答案"
+    assert not path.exists()
+
+
+def test_code_mode_type_error_automatically_asks_model_to_retry(
+    client, conversation, allow_echo, monkeypatch
+):
+    monkeypatch.setattr(settings, "code_mode_enabled", True)
+    monkeypatch.setattr(settings, "code_mode_allow_write", True)
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                text="",
+                tool_calls=(
+                    ToolCall(
+                        id="call_code",
+                        name="code_mode.run",
+                        arguments={"code": "await echo(text=123)"},
+                    ),
+                ),
+            ),
+            ModelReply(text="我先不修了"),
+            ModelReply(text="最终答案"),
+        ]
+    )
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "帮我回显"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["assistant_message"]["content"] == "最终答案"
+    assert len(provider.calls) == 3
+
+    third_messages = provider.calls[2]["messages"]
+    assert any(
+        message.get("role") == "user"
+        and "code_mode.run 因类型检查失败" in str(message.get("content") or "")
+        for message in third_messages
+    )
+
+    with SessionLocal() as db:
+        events = db.query(RunEvent).filter_by(run_id=response.json()["run_id"], type="code_mode.type_retry").all()
+        assert len(events) == 1
+
+
+def test_code_mode_forwards_nested_executor_logs(client, agent, conversation, monkeypatch):
+    command = f'"{Path(sys.executable).as_posix()}" "{_EXECUTOR_FIXTURE.as_posix()}"'
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    monkeypatch.setattr(settings, "executor_command", command)
+    monkeypatch.setenv("FAKE_EXECUTOR_MODE", "streaming")
+    monkeypatch.setattr(settings, "code_mode_enabled", True)
+    monkeypatch.setattr(settings, "code_mode_allow_write", True)
+
+    tool = client.post(
+        "/api/v1/tools",
+        json={
+            "name": "run_shell",
+            "description": "在隔离容器里执行命令",
+            "execution_type": "executor",
+            "config": {"runtime": "shell"},
+            "input_schema": {
+                "type": "object",
+                "properties": {"command": {"type": "string"}},
+                "required": ["command"],
+                "additionalProperties": False,
+            },
+        },
+    )
+    assert tool.status_code == 201, tool.text
+    rule = client.post(
+        "/api/v1/policy-rules",
+        json={"agent_id": agent["id"], "tool_name": "run_shell", "effect": "allow"},
+    )
+    assert rule.status_code == 201, rule.text
+
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                text="",
+                tool_calls=(
+                    ToolCall(
+                        id="call_code",
+                        name="code_mode.run",
+                        arguments={
+                            "code": "r = await call_tool('run_shell', {'command': 'echo hi'})\nr"
+                        },
+                    ),
+                ),
+            ),
+            ModelReply(text="最终答案"),
+        ]
+    )
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "帮我跑一下命令"},
+    )
+    assert response.status_code == 200, response.text
+
+    with SessionLocal() as db:
+        summaries = (
+            db.query(RunEvent)
+            .filter_by(run_id=response.json()["run_id"], type="tool.log.summary")
+            .all()
+        )
+        assert any(
+            (event.payload or {}).get("tool") == "run_shell"
+            and int((event.payload or {}).get("chars") or 0) > 0
+            for event in summaries
+        )
 
 
 def test_code_mode_nested_calls_count_toward_run_tool_calls(client, conversation, allow_echo, monkeypatch):

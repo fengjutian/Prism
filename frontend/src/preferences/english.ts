@@ -5407,4 +5407,6 @@ export const english = new Map<string, string>([
   ["已跳过", "Skipped"],
   ["验收通过", "Accepted"],
   ["验收阻塞", "Acceptance blocked"],
+  ["output_schema 不是合法 JSON", "output_schema must be valid JSON"],
+  ["返回值 JSON Schema（可选）", "Return value JSON Schema (optional)"],
 ]);

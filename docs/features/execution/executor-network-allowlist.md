@@ -74,6 +74,7 @@ if mode != "allowlist":
 | `EXECUTOR_EGRESS_RULES_DIR` | 空 | 可选每任务规则目录；backend 写 `<job_id>.rules`，代理按 job id 读取 |
 | `EXECUTOR_EGRESS_TOOL_ALLOWLISTS` | 空 | 可选 JSON 映射；按服务端工具名收窄全局白名单，只能是全局列表的子集 |
 | `EXECUTOR_EGRESS_COMMAND_ALLOWLISTS` | 空 | 可选 JSON 映射；按服务端命令前缀继续收窄，最长前缀生效 |
+| `EXECUTOR_EGRESS_DYNAMIC_RULES_ENABLED` | `false` | 启用数据库/API 维护的动态命令前缀规则；静态工具条目优先 |
 
 **全局白名单只有一个上限来源**：`EXECUTOR_EGRESS_ALLOWLIST`。
 出口代理用它执行放行；后端也读它（`config.py:153`）填进请求，
@@ -214,6 +215,8 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   缺代理报错、未知 mode 报错、归一化、CIDR/端口透传、
   **请求里确实带上了 network 与 sandbox**；按工具子集校验、命令前缀最长匹配、
   命令条目子集校验及每任务规则文件的写入/删除。
+- `backend/tests/execution/test_egress_command_rules.py`：动态规则的创建、
+  查询、更新、删除、静态规则优先、子集校验和管理员权限边界。
 - `backend/tests/tooling/test_tool_gateway.py`：executor 结果含 `violations` 时
   写一条 `network.egress.denied` 审计记录，并写入 `network_egress_events`；
   `GET /api/v1/network-egress-events` 按 `run_id`/`tool_name`/`host` 返回事件；
@@ -415,8 +418,19 @@ EXECUTOR_EGRESS_TOKEN=shared-secret
   宿主机 `.runtime/egress/rules`，代理容器用 `/run/prism/rules`。目录应由 backend
   用户拥有，权限建议 `0700`。
 - 这仍是**服务端策略**：调用方不能自带规则，命令前缀也不能申请比当前工具白名单
-  更宽的目标。当前只支持配置好的前缀匹配，不支持运行中按单条命令动态注册/撤销。
-  进程崩溃可能留下规则文件，但 job id 唯一，且文件仍只包含全局列表的子集。
+  更宽的目标。进程崩溃可能留下规则文件，但 job id 唯一，且文件仍只包含全局列表的子集。
+- **动态命令规则**：设置 `EXECUTOR_EGRESS_DYNAMIC_RULES_ENABLED=true` 后，可通过
+  需要 `WRITE_POLICY` 权限的 API 在运行中注册、更新、停用或删除按工具的命令前缀规则：
+  `GET/POST /api/v1/egress-command-rules`、`PATCH/DELETE
+  /api/v1/egress-command-rules/{rule_id}`。规则按租户保存于
+  `egress_command_rules` 表，创建/更新/删除写审计；每条规则仍必须是当前工具白名单
+  的子集，匹配时沿用 `lstrip` 与最长前缀规则。
+- 静态 `EXECUTOR_EGRESS_COMMAND_ALLOWLISTS` 优先：如果某工具在静态配置里有条目，
+  该工具的动态规则不会生效，API 也会以 409 拒绝新建或修改，避免通过动态规则绕过
+  静态上限。只有静态配置没有该工具时，启用的动态规则才参与收窄。
+- 动态规则也需要配置 `EXECUTOR_EGRESS_RULES_DIR` 与 `EXECUTOR_EGRESS_TOKEN`；
+  修改在下一个 executor 任务生效，停用或删除后该规则不再参与匹配。当前规则修改
+  通过 DB 做，不写入已有的 per-job 规则文件；运行中的任务不会被中途改写。
 
 设计原因和与 srt 的对照见
 [sandbox-runtime-reference.md](sandbox-runtime-reference.md)。

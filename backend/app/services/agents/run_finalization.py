@@ -18,6 +18,7 @@ from app.services.agents.chat_limits import private_turn
 from app.services.agents.run_state import RunState
 from app.services.conversations import conversation_history
 from app.services.conversations.word_export import requests_word, word_delivery_link
+from app.services.execution.code_mode_snapshot import release_snapshot
 from app.services.execution.runs import (
     finalize_failure,
 )
@@ -105,6 +106,7 @@ def finish_run(
     if state.usage_source:
         state.run.usage_source = state.usage_source
     # 运行结束（成功或失败）后不再需要 Code Mode 的审批快照。
+    release_snapshot(state.run.code_mode_state)
     state.run.code_mode_state = None
 
     if failure:

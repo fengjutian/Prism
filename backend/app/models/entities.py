@@ -2184,3 +2184,35 @@ class NetworkEgressEvent(TenantScoped):
     port: Mapped[int | None] = mapped_column(Integer, nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
+
+
+class EgressCommandRule(TenantScoped):
+    """服务端维护的动态出口命令前缀规则。
+
+    静态 ``EXECUTOR_EGRESS_COMMAND_ALLOWLISTS`` 仍优先；只有该工具没有静态
+    条目时，动态规则才会生效。规则始终是全局和工具白名单的子集，不能在运行中
+    扩大出口权限。``allowlist`` 以逗号分隔保存，含义与静态配置一致。
+    """
+
+    __tablename__ = "egress_command_rules"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "tool_name",
+            "command_prefix",
+            name="uq_egress_command_rules_scope",
+        ),
+        Index("ix_egress_command_rules_tenant_tool", "tenant_id", "tool_name"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    tool_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    command_prefix: Mapped[str] = mapped_column(String(512), nullable=False)
+    allowlist: Mapped[str] = mapped_column(Text, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=now_utc,
+        onupdate=now_utc,
+    )

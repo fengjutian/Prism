@@ -41,6 +41,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.errors import AppError
 from app.services.governance.policy import PolicyEngine
+from app.services.tooling.core.output_schemas import output_schema_for
 from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.workspace import project_shell
 
@@ -199,7 +200,7 @@ def allowed_code_mode_tools(
                 "name": name,
                 "description": tool.description or "",
                 "input_schema": tool.input_schema or {},
-                "output_schema": tool.output_schema,
+                "output_schema": tool.output_schema or output_schema_for(name),
                 "approval_required": approval_required,
             }
         )
@@ -286,9 +287,7 @@ class _StubTypes:
                 return " | ".join(types) if types else "Any"
         kind = schema.get("type")
         if isinstance(kind, list):
-            types = list(
-                dict.fromkeys(self.type_for({**schema, "type": item}, hint, stack) for item in kind)
-            )
+            types = list(dict.fromkeys(self.type_for({**schema, "type": item}, hint, stack) for item in kind))
             return " | ".join(types) if types else "Any"
         if kind == "array":
             items = schema.get("items")
@@ -321,8 +320,7 @@ class _StubTypes:
         if schema.get("additionalProperties") is not False:
             return "dict[str, Any]"
         if any(
-            not isinstance(name, str) or not name.isidentifier() or keyword.iskeyword(name)
-            for name in properties
+            not isinstance(name, str) or not name.isidentifier() or keyword.iskeyword(name) for name in properties
         ):
             return "dict[str, Any]"
         schema_id = id(schema)
@@ -365,9 +363,7 @@ def _type_check_stubs(allowed_tools: list[dict[str, Any]], functions: dict[str, 
                 if not isinstance(prop_name, str) or not prop_name.isidentifier() or keyword.iskeyword(prop_name):
                     valid = False
                     break
-                annotation = types.type_for(
-                    prop_schema, f"{functions[item['name']]}{_camel(prop_name)}"
-                )
+                annotation = types.type_for(prop_schema, f"{functions[item['name']]}{_camel(prop_name)}")
                 if prop_name in required:
                     params.append(f"{prop_name}: {annotation}")
                 else:
@@ -586,6 +582,7 @@ async def _execute(
         external_lookup[target] = preapproved
 
     error: str | None = None
+    error_type: str | None = None
     value: Any = None
     feed_timeout = (
         float(timeout_seconds)
@@ -623,9 +620,7 @@ async def _execute(
                     raise RuntimeError("Code Mode 快照带签名，但服务端未配置验签密钥")
                 valid = any(
                     hmac.compare_digest(
-                        hmac.new(
-                            key.encode("utf-8"), resume.snapshot, hashlib.sha256
-                        ).hexdigest(),
+                        hmac.new(key.encode("utf-8"), resume.snapshot, hashlib.sha256).hexdigest(),
                         resume.snapshot_hmac,
                     )
                     for key in keys
@@ -694,6 +689,8 @@ async def _execute(
         raise
     except MontyError as exc:
         error = _error_text(exc)
+        if isinstance(exc, MontyTypingError):
+            error_type = "type_check"
     except Exception as exc:  # 宿主/worker 启动失败等，不该把整个 run 打挂
         logger.exception("code mode failed unexpectedly")
         error = f"Code Mode 执行失败：{exc}"
@@ -712,6 +709,7 @@ async def _execute(
         "stderr": "".join(stderr),
         "result": result,
         "error": error,
+        "error_type": error_type,
         "tool_calls": calls,
     }
 

@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import ToolDefinition
+from app.services.tooling.core.output_schemas import output_schema_for
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +93,7 @@ def ensure_current_time_tool(db: Session) -> list[str]:
             name=CURRENT_TIME_TOOL,
             description=CURRENT_TIME_DESCRIPTION,
             input_schema=CURRENT_TIME_SCHEMA,
+            output_schema=output_schema_for(CURRENT_TIME_TOOL),
             execution_type="builtin",
             enabled=True,
             read_only=True,

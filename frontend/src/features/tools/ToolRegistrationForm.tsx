@@ -38,6 +38,7 @@ export function ToolRegistrationForm({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [schema, setSchema] = useState(DEFAULT_SCHEMA);
+  const [outputSchema, setOutputSchema] = useState("");
   const [executionType, setExecutionType] = useState<"builtin" | "executor">("builtin");
   const [runtime, setRuntime] = useState<"shell" | "python">("shell");
   const [image, setImage] = useState("");
@@ -57,6 +58,15 @@ export function ToolRegistrationForm({
       onError(new Error(t("input_schema 不是合法 JSON")));
       return;
     }
+    let parsedOutput: Record<string, unknown> | undefined;
+    if (outputSchema.trim()) {
+      try {
+        parsedOutput = JSON.parse(outputSchema) as Record<string, unknown>;
+      } catch {
+        onError(new Error(t("output_schema 不是合法 JSON")));
+        return;
+      }
+    }
 
     setBusy(true);
     try {
@@ -67,11 +77,13 @@ export function ToolRegistrationForm({
         execution_type: executionType,
         requires_approval: needsApproval,
       };
+      if (parsedOutput) payload.output_schema = parsedOutput;
       if (executionType === "executor")
         payload.config = {runtime, ...(image.trim() ? {image: image.trim()} : {})};
       await api.createTool(payload);
       setName("");
       setDescription("");
+      setOutputSchema("");
       await onRegistered();
     } catch (err) {
       onError(err);
@@ -137,6 +149,15 @@ export function ToolRegistrationForm({
             value={schema}
             className="mono"
             onChange={(event) => setSchema(event.target.value)}
+          />
+          <Input.TextArea
+            rows={5}
+            spellCheck={false}
+            value={outputSchema}
+            className="mono"
+            placeholder={t("返回值 JSON Schema（可选）")}
+            aria-label={t("返回值 JSON Schema（可选）")}
+            onChange={(event) => setOutputSchema(event.target.value)}
           />
           <small className="muted">
             {executionType === "executor"

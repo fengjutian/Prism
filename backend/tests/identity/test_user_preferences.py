@@ -29,6 +29,7 @@ from app.core.security import hash_api_key
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import Base, SessionLocal
 from app.models.entities import ApiKey, Preference, TenantScoped, User
+from app.models.platform_global import PLATFORM_GLOBAL_TABLES
 from app.services.identity.api_keys import ApiKeyService
 from app.services.identity.preferences import PreferenceService
 from app.services.identity.tenants import ensure_tenant_exists
@@ -353,12 +354,12 @@ def test_user_model_is_tenant_scoped():
     """`User` 必须继承 TenantScoped——否则 ORM 的租户过滤管不到它。"""
     assert issubclass(User, TenantScoped)
     assert "tenant_id" in User.__table__.columns
-    # 所有映射类都得有 tenant_id（除 Tenant）
-    global_models = {__import__("app.models.entities", fromlist=["Tenant"]).Tenant}
+    # 所有映射类都得有 tenant_id（平台级全局表除外，登记见 app/models/platform_global.py）
     missing = [
         mapper.class_.__name__
         for mapper in Base.registry.mappers
-        if mapper.class_ not in global_models and "tenant_id" not in mapper.class_.__table__.columns
+        if mapper.class_.__table__.name not in PLATFORM_GLOBAL_TABLES
+        and "tenant_id" not in mapper.class_.__table__.columns
     ]
     assert missing == []
 

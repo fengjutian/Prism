@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.request_context import request_id_var
 from app.models.entities import Message, Run, RunEvent, ToolInvocation, now_utc
+from app.services.execution.code_mode_snapshot import release_snapshot
 from app.services.usage_reporting.costing import record_run_cost
 
 STATUS_RUNNING = "running"
@@ -154,6 +155,7 @@ def finalize_failure(
 
     cancelled = error_code == "run_cancelled"
     # 失败/取消后，等待审批时的 Code Mode 快照不再有恢复入口，直接清掉。
+    release_snapshot(run.code_mode_state)
     run.code_mode_state = None
     run.status = STATUS_CANCELLED if cancelled else STATUS_FAILED
     if run.checkpoint and "_safe_model_boundary" in run.checkpoint[0] and error_code not in RESUMABLE_MODEL_ERRORS:

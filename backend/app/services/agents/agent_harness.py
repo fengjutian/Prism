@@ -750,6 +750,11 @@ class _Hooks(Hooks):
         self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome
     ) -> HarnessOutcome:
         ctx.data["work_check"].record(call, outcome)
+        if call.name == CODE_MODE_TOOL_NAME:
+            if outcome.error_code == "code_mode_type_error":
+                ctx.data["code_mode_type_error"] = outcome.error_message or "Code Mode 类型检查失败"
+            else:
+                ctx.data.pop("code_mode_type_error", None)
         if outcome.error_code != "already_applied":
             observe(ctx, call, outcome, self._state.recorder)
         if (
@@ -791,6 +796,29 @@ class _Hooks(Hooks):
         await pause_boundary(self._db, self._state, ctx.turn, "finish")
         if ctx.data.pop("correcting", False) or ctx.run_id in pending:
             return "continue"
+        type_error = ctx.data.pop("code_mode_type_error", None)
+        if type_error:
+            retries = int(ctx.data.get("code_mode_type_retries", 0))
+            limit = int(settings.code_mode_type_retry_limit)
+            if retries < limit:
+                ctx.data["code_mode_type_retries"] = retries + 1
+                self._state.recorder.event(
+                    "code_mode.type_retry",
+                    iteration=ctx.turn,
+                    attempt=retries + 1,
+                    error=str(type_error)[:2000],
+                )
+                ctx.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "上一次 code_mode.run 因类型检查失败，代码没有执行。"
+                            "请根据下面的诊断修正代码，然后重新调用 code_mode.run：\n"
+                            + str(type_error)
+                        ),
+                    }
+                )
+                return "continue"
         return "end"
 
     def budget_exhausted(self, ctx: RunContext) -> BudgetInfo | None:

@@ -233,8 +233,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
   `bwrap --seccomp 3`。`mount`、`ptrace`、`bpf`、`unshare`、`setns`、`kexec`、
   `keyctl`、`userfaultfd` 等危险 syscall 返回 `EPERM`；普通进程行为保持不变。
   这是 denylist，不是完整 allowlist，也不替代 Landlock；其他架构目前不注入该过滤器；
-  仅面向 native x86_64/aarch64，32-bit compat 进程会因架构校验被终止；包装器依赖
-  宿主 `/bin/sh`；
+  native x86_64/aarch64 之外，x86_64 下的 i386 compat 有独立的 syscall 拒绝表，不会
+  因架构校验被终止；包装器依赖宿主 `/bin/sh`；
 - **Landlock（可选，由宿主 helper 提供）**：executor 在 Linux 且内核支持时把自身
   路径写入 `PRISM_SANDBOX_LANDLOCK_HELPER`；bwrap 把该可执行文件只读绑定为
   `/run/prism/landlock-helper`，并在挂载完成后先执行
@@ -374,7 +374,7 @@ Docker daemon 又保留容器隔离语义的关键路径。
   验证（目标父目录缺失时 bwrap 会在宿主 workspace 创建占位目录/文件）；bwrap
   网络白名单已用 bubblewrap 0.9 + socat 1.8 做过 Unix socket bind + 沙箱内转发
   + loopback 连通的手动冒烟；bwrap 最小 seccomp denylist 已在 WSL（Fedora 44，
-  bubblewrap 0.12）用真实 bwrap 验证：41 个单元测试和 1 个 fake
+  bubblewrap 0.12）用真实 bwrap 验证：42 个单元测试和 1 个 fake
   `systemd-run` 集成测试通过，沙箱内 `unshare(CLONE_NEWUSER)` 返回 EPERM；
   Landlock helper 已验证 `/tmp` 可写、允许根之外的目录写入被拒绝；
   OCI allowlist 已用 runc/crun 的 rootless + network namespace 路径验证 tmpfs

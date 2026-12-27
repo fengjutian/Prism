@@ -95,6 +95,11 @@ memberships、workflows、workflow_executions）都有 `tenant_id`（默认 `def
 
 - `Tenant`：id（slug）、name、status（active/disabled）、created_at、updated_at。
   **不**继承 TenantScoped——它就是隔离边界本身。
+- 平台级全局表：`tenants`、内容审核策略模板（`guardrail_policy_templates` 及其版本
+  快照 `guardrail_policy_template_versions`）**不**带 `tenant_id`、**不**继承
+  TenantScoped——它们不属于任何租户。租户侧的行为由租户级的
+  `guardrail_policy_template_overrides` 承载。全局表在
+  `app/models/platform_global.py` 登记，结构性测试据此豁免并反查登记项是否仍然存在。
 - `Membership`：(tenant_id, subject) 唯一，subject 与 `Principal.key_id` 对齐，
   带 role。用于按租户覆盖 IdP 声称的角色。
 

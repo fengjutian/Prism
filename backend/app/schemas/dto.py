@@ -928,6 +928,32 @@ class NetworkEgressEventRead(BaseModel):
     created_at: UtcDatetime
 
 
+class EgressCommandRuleCreate(BaseModel):
+    tool_name: str = Field(min_length=1, max_length=120)
+    command_prefix: str = Field(min_length=1, max_length=512)
+    allowlist: list[str] = Field(min_length=1)
+    enabled: bool = True
+
+
+class EgressCommandRuleUpdate(BaseModel):
+    allowlist: list[str] | None = None
+    enabled: bool | None = None
+
+
+class EgressCommandRuleRead(BaseModel):
+    id: str
+    tool_name: str
+    command_prefix: str
+    allowlist: list[str]
+    enabled: bool
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class EgressCommandRulesRead(BaseModel):
+    items: list[EgressCommandRuleRead] = Field(default_factory=list)
+
+
 class AuditVerifyResult(BaseModel):
     """哈希链校验结果。"""
 

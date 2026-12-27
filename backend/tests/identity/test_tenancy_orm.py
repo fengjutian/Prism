@@ -9,7 +9,8 @@ from sqlalchemy import select
 
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import Base, SessionLocal
-from app.models.entities import Agent, Tenant, TenantScoped
+from app.models.entities import Agent, TenantScoped
+from app.models.platform_global import PLATFORM_GLOBAL_TABLES
 
 
 def test_orm_filter_applies_to_select_and_get():
@@ -80,15 +81,21 @@ def test_writes_get_current_tenant():
 def test_every_mapped_class_has_tenant_id():
     """结构性防呆：新增模型若忘记继承 TenantScoped，这里会失败。
 
-    `Tenant` 是隔离边界本身，不需要（也不该有）tenant_id。
+    平台级全局表（`PLATFORM_GLOBAL_TABLES`）是**显式**例外：它们不属于任何租户，
+    因此没有 tenant_id、也不该被租户过滤。登记在 `app/models/platform_global.py`。
     """
-    global_models = {Tenant}
+    mapped_tables = {mapper.class_.__table__.name for mapper in Base.registry.mappers}
+    # 登记项必须真的存在：表改名或被删掉后这里立刻红，
+    # 而不是留下一个悄悄生效的过期豁免。
+    stale = sorted(PLATFORM_GLOBAL_TABLES - mapped_tables)
+    assert stale == [], f"PLATFORM_GLOBAL_TABLES 里登记了已不存在的表: {stale}"
+
     missing: list[str] = []
     not_scoped: list[str] = []
 
     for mapper in Base.registry.mappers:
         cls = mapper.class_
-        if cls in global_models:
+        if cls.__table__.name in PLATFORM_GLOBAL_TABLES:
             continue
         if "tenant_id" not in cls.__table__.columns:
             missing.append(cls.__name__)

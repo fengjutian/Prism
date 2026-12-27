@@ -31,6 +31,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolDefinition
+from app.services.tooling.core.output_schemas import output_schema_for
 from app.services.tooling.workspace import code_navigation
 from app.services.tooling.workspace.local_directory import (
     _directory_snapshot,
@@ -367,6 +368,7 @@ def ensure_local_directory_tree_tools(db: Session) -> list[str]:
                 name=name,
                 description=description,
                 input_schema=schema,
+                output_schema=output_schema_for(name),
                 execution_type="builtin",
                 enabled=True,
                 read_only=True,

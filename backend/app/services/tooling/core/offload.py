@@ -30,6 +30,7 @@ from app.core.telemetry import span
 from app.models.entities import ToolDefinition, ToolInvocation
 from app.services.tooling.builtin.current_time import CURRENT_TIME_TOOL
 from app.services.tooling.builtin.web import WEB_FETCH_TOOL, WEB_SEARCH_TOOL
+from app.services.tooling.core.output_schemas import output_schema_for
 
 logger = logging.getLogger(__name__)
 
@@ -306,6 +307,7 @@ def ensure_artifact_tools(db: Session) -> None:
                         name=name,
                         description=description,
                         input_schema=schema,
+                        output_schema=output_schema_for(name),
                         execution_type="builtin",
                         enabled=True,
                         # 只读：ask / plan 模式下也应当可见

@@ -40,6 +40,7 @@ from app.models.entities import (
     now_utc,
 )
 from app.services.audit.service import AuditService
+from app.services.execution.code_mode_snapshot import release_snapshot
 from app.services.execution.runs import STATUS_FAILED, STATUS_WAITING_APPROVAL
 
 logger = logging.getLogger(__name__)
@@ -342,6 +343,8 @@ def expire_overdue(db: Session, limit: int = 50) -> int:
 
         run = db.get(Run, approval.run_id)
         if run is not None and run.status == STATUS_WAITING_APPROVAL:
+            release_snapshot(run.code_mode_state)
+            run.code_mode_state = None
             run.status = STATUS_FAILED
             run.error_code = "approval_expired"
             run.error_message = "审批超时，运行已终止"
@@ -364,6 +367,8 @@ def expire_overdue(db: Session, limit: int = 50) -> int:
         if run is not None and run.parent_run_id:
             parent = db.get(Run, run.parent_run_id)
             if parent is not None and parent.status == STATUS_WAITING_APPROVAL:
+                release_snapshot(parent.code_mode_state)
+                parent.code_mode_state = None
                 parent.status = STATUS_FAILED
                 parent.error_code = "subagent_approval_expired"
                 parent.error_message = "子任务的审批超时，父运行已终止"

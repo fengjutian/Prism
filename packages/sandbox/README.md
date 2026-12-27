@@ -19,8 +19,9 @@ Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变�
     Unix socket + 沙箱内 `socat` 中继支持（需要 `EXECUTOR_EGRESS_SOCKET` 与宿主
     `socat`）；中继同时暴露 `127.0.0.1:3128`（HTTP）和 `127.0.0.1:1080`（SOCKS5）；
     支持只读输入挂载；x86_64/aarch64 下默认启用最小 seccomp denylist（危险
-    syscall 返回 EPERM，`--seccomp` 由 shell 包装器打开 BPF 文件；32-bit
-    compat 进程会被架构校验终止）；设置 `PRISM_SANDBOX_LANDLOCK_HELPER` 时把该
+    syscall 返回 EPERM，`--seccomp` 由 shell 包装器打开 BPF 文件；x86_64 下
+    i386 compat 进程使用独立的 syscall 拒绝表，不会因架构校验被终止）；设置
+    `PRISM_SANDBOX_LANDLOCK_HELPER` 时把该
     可执行文件绑定到沙箱内，在挂载完成后先施加 Landlock 再 exec 命令；未设置时
     不启用 Landlock
   - `DockerBackend`：Docker/Podman 作为显式选项；保留现有容器隔离参数，
@@ -46,8 +47,9 @@ Linux 上如果安装了 `bwrap`，测试会额外验证真实启动；没有安
 资源上限的 systemd-run 参数有单元测试；真实 `bwrap + systemd-run` 冒烟依赖 Linux 环境。
 bwrap 最小 seccomp denylist 的 BPF 参数和 shell 包装器有单元/集成测试；开发时已在
 WSL 用 bubblewrap 0.12 真实验证普通命令成功、沙箱内 `unshare` 返回 EPERM，以及 fake
-`systemd-run` 外层包装下的启动。Landlock helper 在 WSL 真实验证了 `/tmp` 可写、
-允许根之外的目录写入被拒绝。
+`systemd-run` 外层包装下的启动。x86_64 下另用最小 i386 静态程序验证 32-bit compat
+不会因架构校验被终止，且 `unshare` 返回 EPERM。Landlock helper 在 WSL 真实验证了
+`/tmp` 可写、允许根之外的目录写入被拒绝。
 bwrap 白名单的中继参数有单元测试；开发时已在 WSL 用 bubblewrap 0.9 + socat 1.8
 验证 Unix socket bind、沙箱内转发和 loopback 连通。
 OCI 配置有单元测试；本机（Windows）不运行真实 runtime。仓库开发时已在 WSL 用

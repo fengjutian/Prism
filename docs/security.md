@@ -216,7 +216,8 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
 - 跨租户访问统一返回 404，不泄露资源是否存在。
 - 唯一需要跨租户读的地方（按密钥哈希认证）必须显式
   `execution_options(include_all_tenants=True)`，绕过行为在代码中可见。
-- 测试同时覆盖 ORM 层与 API 层，并有一条结构性测试要求所有模型都有 `tenant_id`。
+- 测试同时覆盖 ORM 层与 API 层，并有一条结构性测试要求所有模型都有 `tenant_id`
+  （平台级全局表在 `app/models/platform_global.py` 显式登记后豁免，登记项失效会立刻报错）。
 
 ### 可观测性数据（V0.2）
 - span 属性只放标识与计数（租户、agent、run、状态、字符数），

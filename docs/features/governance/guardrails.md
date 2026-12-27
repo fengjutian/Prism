@@ -158,6 +158,8 @@ rail 的方向会真实调用网关并计费，因此需要 `write:policy`；纯
   删除自定义模板，内置模板不可删除。
 - 每次创建/更新/恢复都会写一条 `guardrail_policy_template_versions`，平台超管
   可查看版本历史并恢复到任意版本（恢复本身生成新版本）。
+- 模板与版本快照是**平台级全局表**（不带 `tenant_id`，登记在
+  `app/models/platform_global.py`）；租户之间的差异全部落在下方的 override 表里。
 - 租户可设置自己的 `guardrail_policy_template_overrides`：启用/停用模板，或替换
   为租户自定义策略；应用模板时使用覆盖后的有效策略。
 - 平台超管控制台新增「策略模板」页签；租户侧在内容审核的「策略模板」弹窗中

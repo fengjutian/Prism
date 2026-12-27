@@ -34,6 +34,7 @@ from app.services.governance import data_egress
 from app.services.knowledge_base import ocr, parsing
 from app.services.knowledge_base.ocr import OcrUnavailable
 from app.services.knowledge_base.parsing import NeedsOcrError
+from app.services.tooling.core.output_schemas import output_schema_for
 from app.services.tooling.workspace import actions as workspace_actions
 from app.workflows import http_node
 from app.workflows.http_node import HttpPolicyError
@@ -270,16 +271,17 @@ def ensure_local_directory_tool(db: Session) -> None:
             ToolDefinition(
                 name=name,
                 description=description + " Use a relative path.",
-                execution_type="builtin",
-                enabled=True,
-                read_only=read_only,
-                timeout_seconds=10.0,
                 input_schema={
                     "type": "object",
                     "properties": properties,
                     "required": list(properties),
                     "additionalProperties": False,
                 },
+                output_schema=output_schema_for(name),
+                execution_type="builtin",
+                enabled=True,
+                read_only=read_only,
+                timeout_seconds=10.0,
             )
         )
     if not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == EDIT_TOOL_NAME)):

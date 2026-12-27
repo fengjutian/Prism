@@ -16,6 +16,8 @@ static NEXT_FILTER: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(target_arch = "x86_64")]
 const AUDIT_ARCH: u32 = 0xC000_003E;
+#[cfg(target_arch = "x86_64")]
+const AUDIT_ARCH_I386: u32 = 0x4000_0003;
 #[cfg(target_arch = "aarch64")]
 const AUDIT_ARCH: u32 = 0xC000_00B7;
 
@@ -54,10 +56,55 @@ const DENIED_SYSCALLS: &[u32] = &[
     libc::SYS_syslog as u32,
     libc::SYS_move_mount as u32,
     libc::SYS_fsopen as u32,
+    libc::SYS_fsconfig as u32,
     libc::SYS_fsmount as u32,
     libc::SYS_fspick as u32,
     libc::SYS_open_tree as u32,
     libc::SYS_mount_setattr as u32,
+];
+
+/// i386 compat syscall numbers. The compatibility ABI numbers differ from
+/// x86_64; using the native table would deny the wrong calls.
+#[cfg(target_arch = "x86_64")]
+const DENIED_SYSCALLS_I386: &[u32] = &[
+    21,  // mount
+    26,  // ptrace
+    51,  // acct
+    52,  // umount2
+    61,  // chroot
+    79,  // settimeofday
+    87,  // swapon
+    88,  // reboot
+    103, // syslog
+    115, // swapoff
+    124, // adjtimex
+    128, // init_module
+    129, // delete_module
+    131, // quotactl
+    217, // pivot_root
+    264, // clock_settime
+    283, // kexec_load
+    286, // add_key
+    287, // request_key
+    288, // keyctl
+    310, // unshare
+    336, // perf_event_open
+    341, // name_to_handle_at
+    342, // open_by_handle_at
+    343, // clock_adjtime
+    346, // setns
+    347, // process_vm_readv
+    348, // process_vm_writev
+    350, // finit_module
+    357, // bpf
+    374, // userfaultfd
+    428, // open_tree
+    429, // move_mount
+    430, // fsopen
+    431, // fsconfig
+    432, // fsmount
+    433, // fspick
+    442, // mount_setattr
 ];
 
 /// Write the filter to a private temporary file.
@@ -82,59 +129,111 @@ pub(crate) fn write_filter() -> io::Result<PathBuf> {
 }
 
 fn filter_bytes() -> Vec<u8> {
-    let mut program = Vec::new();
-    push_insn(
-        &mut program,
-        (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as u16,
-        0,
-        0,
-        4,
-    );
-    push_insn(
-        &mut program,
-        (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16,
-        1,
-        0,
-        AUDIT_ARCH,
-    );
-    push_insn(
-        &mut program,
-        (libc::BPF_RET | libc::BPF_K) as u16,
-        0,
-        0,
-        libc::SECCOMP_RET_KILL_PROCESS,
-    );
-    push_insn(
-        &mut program,
-        (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as u16,
-        0,
-        0,
-        0,
-    );
-    for syscall in DENIED_SYSCALLS {
+    let native = syscall_block(DENIED_SYSCALLS);
+
+    #[cfg(target_arch = "x86_64")]
+    {
+        let compat = syscall_block(DENIED_SYSCALLS_I386);
+        let native_len = native.len() / 8;
+        assert!(native_len < 250);
+        let mut program = Vec::new();
+        push_load_arch(&mut program);
+        // If the architecture is native, skip the compat check and the kill.
         push_insn(
             &mut program,
+            (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16,
+            2,
+            0,
+            AUDIT_ARCH,
+        );
+        // If it is i386 compat, jump over the native syscall block.
+        push_insn(
+            &mut program,
+            (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16,
+            (1 + native_len) as u8,
+            0,
+            AUDIT_ARCH_I386,
+        );
+        push_kill(&mut program);
+        program.extend(native);
+        program.extend(compat);
+        program
+    }
+
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let mut program = Vec::new();
+        push_load_arch(&mut program);
+        push_insn(
+            &mut program,
+            (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16,
+            1,
+            0,
+            AUDIT_ARCH,
+        );
+        push_kill(&mut program);
+        program.extend(native);
+        program
+    }
+}
+
+fn syscall_block(syscalls: &[u32]) -> Vec<u8> {
+    let mut block = Vec::new();
+    push_insn(
+        &mut block,
+        (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as u16,
+        0,
+        0,
+        0,
+    );
+    for syscall in syscalls {
+        push_insn(
+            &mut block,
             (libc::BPF_JMP | libc::BPF_JEQ | libc::BPF_K) as u16,
             0,
             1,
             *syscall,
         );
         push_insn(
-            &mut program,
+            &mut block,
             (libc::BPF_RET | libc::BPF_K) as u16,
             0,
             0,
             libc::SECCOMP_RET_ERRNO | libc::EPERM as u32,
         );
     }
+    push_ret_allow(&mut block);
+    block
+}
+
+fn push_load_arch(program: &mut Vec<u8>) {
     push_insn(
-        &mut program,
+        program,
+        (libc::BPF_LD | libc::BPF_W | libc::BPF_ABS) as u16,
+        0,
+        0,
+        4,
+    );
+}
+
+fn push_kill(program: &mut Vec<u8>) {
+    push_insn(
+        program,
+        (libc::BPF_RET | libc::BPF_K) as u16,
+        0,
+        0,
+        libc::SECCOMP_RET_KILL_PROCESS,
+    );
+}
+
+fn push_ret_allow(program: &mut Vec<u8>) {
+    push_insn(
+        program,
         (libc::BPF_RET | libc::BPF_K) as u16,
         0,
         0,
         libc::SECCOMP_RET_ALLOW,
     );
-    program
 }
 
 fn push_insn(program: &mut Vec<u8>, code: u16, jt: u8, jf: u8, k: u32) {
@@ -147,6 +246,74 @@ fn push_insn(program: &mut Vec<u8>, code: u16, jt: u8, jf: u8, k: u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[test]
+    fn i386_compat_process_is_not_killed_and_unshare_is_denied() {
+        use std::process::Command;
+
+        const SOURCE: &str = r#"
+void _start(void) {
+    __asm__ volatile(
+        "movl $310, %eax\n"
+        "xorl %ebx, %ebx\n"
+        "int $0x80\n"
+        "movl %eax, %ebx\n"
+        "movl $1, %eax\n"
+        "int $0x80\n"
+    );
+}
+"#;
+        let dir = std::env::temp_dir().join(format!("prism-seccomp-compat-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let source = dir.join("probe.c");
+        let binary = dir.join("probe32");
+        std::fs::write(&source, SOURCE).unwrap();
+
+        let compiled = Command::new("gcc")
+            .args(["-m32", "-nostdlib", "-static", "-Wl,-e,_start", "-o"])
+            .arg(&binary)
+            .arg(&source)
+            .output();
+        let bwrap = Command::new("bwrap").arg("--version").output();
+        if !matches!(compiled, Ok(output) if output.status.success())
+            || !matches!(bwrap, Ok(output) if output.status.success())
+        {
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        }
+
+        let filter = write_filter().unwrap();
+        let status = Command::new("/bin/sh")
+            .arg("-c")
+            .arg("exec 3< \"$1\"; shift; exec \"$@\"")
+            .arg("prism-test")
+            .arg(&filter)
+            .arg("bwrap")
+            .args([
+                "--unshare-all",
+                "--ro-bind",
+                "/",
+                "/",
+                "--dev",
+                "/dev",
+                "--proc",
+                "/proc",
+                "--seccomp",
+                "3",
+                "--",
+            ])
+            .arg(&binary)
+            .status()
+            .unwrap();
+        let _ = std::fs::remove_file(&filter);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            status.code(),
+            Some(255),
+            "i386 compat probe was killed or allowed: {status:?}"
+        );
+    }
 
     #[test]
     fn filter_is_serialized_as_sock_filters() {

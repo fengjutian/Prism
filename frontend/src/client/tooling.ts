@@ -39,12 +39,15 @@ export const toolingApi = {
     name: string;
     description?: string;
     input_schema?: Record<string, unknown>;
+    output_schema?: Record<string, unknown> | null;
     requires_approval?: boolean;
     execution_type?: "builtin" | "mcp" | "executor";
     config?: Record<string, unknown>;
   }) => request<Tool>("/tools", {method: "POST", body: JSON.stringify(data)}),
-  updateTool: (id: string, patch: {enabled?: boolean; description?: string}) =>
-    request<Tool>(`/tools/${id}`, {method: "PATCH", body: JSON.stringify(patch)}),
+  updateTool: (
+    id: string,
+    patch: {enabled?: boolean; description?: string; output_schema?: Record<string, unknown> | null},
+  ) => request<Tool>(`/tools/${id}`, {method: "PATCH", body: JSON.stringify(patch)}),
   agentTools: async (agentId: string) => {
     const url = `/agents/${agentId}/tools?limit=200`;
     const page = await request<Page<AgentTool>>(url);

@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、独立网络事件存储/查询接口/SSE 推送、按工具与命令前缀收窄、bwrap 最小 seccomp denylist 与 Landlock helper、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto/默认选择、Windows ACL 崩溃恢复与 AppContainer 网络阻断测试已实现；Windows WFP/写受限 token 仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、独立网络事件存储/查询接口/SSE 推送、按工具与命令前缀收窄（静态与运行时动态规则）、bwrap 最小 seccomp denylist 与 Landlock helper、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto/默认选择、Windows ACL 崩溃恢复与 AppContainer 网络阻断测试已实现；Windows 当前路线已确定为 AppContainer，不叠加 WFP/写受限 token
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -60,6 +60,8 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 
 这部分与我们的 Windows `native` 模式目前使用的 AppContainer + Job Object + 临时 `icacls` 相比，在**出网限制、写受限 token 和已知绕过说明**上更完整；ACL 崩溃恢复已通过 marker 文件与下次启动清理补齐。但它也引入了持久账户和安装步骤，不能在不做产品决策的情况下直接整体替换。
 
+**当前 Windows 路线结论**：继续使用 AppContainer + Job Object + 临时 ACL，不引入持久沙箱账户、WFP 出网规则或写受限 token。AppContainer 本身不授予网络能力，已有测试证明沙箱内可执行程序无法连接宿主本地端口；写受限 token 会额外要求为临时限制 SID 维护 ACL，与当前按 AppContainer SID 授予项目目录权限的模型重复。此取舍的代价是：如果未来需要“允许受控出网”或“持久账户级策略”，必须重新评估 WFP 与写受限 token，不能把 AppContainer 路线描述成已经具备这些能力。
+
 ## 3. 已实现范围
 
 ### 3.1 已实现
@@ -83,8 +85,8 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 
 ### 3.2 当前仍不提供
 
-- **按命令白名单**：已支持服务端按工具和命令前缀收窄全局白名单（最长前缀生效），并按 job id 写入/读取每任务规则；仍不能为同一工具内的一条具体命令在运行中动态注册/撤销规则。
-- **Windows WFP/写受限 token**：ACL 崩溃恢复已实现；当前 AppContainer 路线的网络阻断已有测试覆盖，WFP 主要与“持久沙箱账户”路线相关，产品路线仍待确认；写受限 token 仍需评估。
+- **按命令白名单**：已支持服务端按工具和命令前缀收窄全局白名单（最长前缀生效），并按 job id 写入/读取每任务规则；同一工具内的动态命令前缀规则已通过数据库/API 支持运行时注册、停用和删除，静态工具规则仍优先。
+- **Windows WFP/写受限 token（当前路线不采用）**：ACL 崩溃恢复已实现；AppContainer 路线已通过无网络能力测试。WFP/写受限 token 属于持久沙箱账户路线，当前产品不采用；若未来支持受控出网或持久账户策略，再重新评估。
 - **违规事件**：代理拒绝已可写入 JSONL，并在配置 token 与事件文件时进入执行结果 `violations`、`network.egress.denied` 审计记录、派生 `network_egress_events` 表、网络事件页和 SSE 推送；审计面板详情也会列出违规条目。seccomp/路径事件尚未接入。
 
 ## 4. 数据流（bwrap / OCI）
@@ -128,7 +130,8 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - 有 socket 且 socat 可用时，计划包含 `/run/prism` bind、relay 命令和带 token 的代理环境变量；
   - 现有 bwrap 禁网、输入只读绑定、systemd-run 限额测试保持通过；
   - x86_64/aarch64 下默认注入最小 seccomp denylist，真实 bwrap 中
-    `unshare(CLONE_NEWUSER)` 返回 EPERM；fake `systemd-run` 外层包装也可启动；
+    `unshare(CLONE_NEWUSER)` 返回 EPERM；x86_64 下 32-bit compat 程序不会因架构
+    校验被终止且 `unshare` 返回 EPERM；fake `systemd-run` 外层包装也可启动；
   - executor 在 Landlock 可用时通过自身 helper 施加只读根和可写 workspace/tmp/dev
     规则，实测允许根之外的目录写入被拒绝；
   - CI 安装 bubblewrap + socat 后，真实 bwrap 执行、输入绑定、白名单中继和
@@ -183,11 +186,11 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 ## 7. 后续阶段
 
 1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 路径和 `systemd-run` 限额组合尚未单独验证。
-2. **按命令白名单**：已实现服务端按工具/命令前缀收窄与每任务规则文件（job id + token 归属）；仍未实现同一工具内按单条命令在运行中动态注册/撤销规则。
-3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；AppContainer 网络阻断有测试覆盖；WFP 和写受限 token 仍待产品路线确认。若直接复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
+2. **按命令白名单**：已实现服务端按工具/命令前缀收窄与每任务规则文件（job id + token 归属）；已支持同一工具内按命令前缀在运行中动态注册/撤销，静态配置优先且动态规则仍受全局/工具白名单约束。
+3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；AppContainer 网络阻断有测试覆盖；当前路线确定不采用 WFP 和写受限 token。若未来改为持久沙箱账户并复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：代理拒绝已进入结果 `violations`、审计日志、审计详情、独立事件表、网络事件页与 SSE 推送；路径拒绝和 seccomp 事件仍待补。
 5. **auto / 默认切换（已实现）**：backend 默认改为 `auto`，按任务优先选择 OCI（镜像有登记 rootfs）→ bwrap（可用，allowlist 还需 socket/socat）→ Docker。显式后端不回退。
-6. **bwrap seccomp / Landlock（已实现）**：x86_64/aarch64 默认注入最小 seccomp denylist，危险 syscall 返回 `EPERM`；包装器保证 systemd-run 不传额外 fd。executor 在 Linux 且内核支持时通过自身 helper 在挂载后施加 Landlock；完整 seccomp allowlist 与其他架构仍未接入。
+6. **bwrap seccomp / Landlock（已实现）**：x86_64/aarch64 默认注入最小 seccomp denylist，危险 syscall 返回 `EPERM`；x86_64 下 i386 compat 使用独立拒绝表；包装器保证 systemd-run 不传额外 fd。executor 在 Linux 且内核支持时通过自身 helper 在挂载后施加 Landlock；完整 seccomp allowlist 与其他架构仍未接入。
 
 ## 8. 代码映射
 

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.contracts import COMMON_ERRORS
 from app.api.deps import get_principal
-from app.api.v1.governance import audit, network_events, policy
+from app.api.v1.governance import audit, egress_command_rules, network_events, policy
 
 router = APIRouter(
     prefix="/api/v1",
@@ -20,3 +20,4 @@ router = APIRouter(
 router.include_router(policy.router)
 router.include_router(audit.router)
 router.include_router(network_events.router)
+router.include_router(egress_command_rules.router)

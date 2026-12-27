@@ -355,8 +355,12 @@ class Settings(BaseSettings):
     code_mode_snapshot_hmac_key: str = ""
     # 上一个签名密钥：轮换期间用于验签旧快照；新快照只用当前 key 签名。
     code_mode_snapshot_hmac_key_previous: str = ""
+    # 快照放哪：db（默认，随 run 行进库）或 storage（使用 STORAGE_BACKEND 配置的存储后端）。
+    code_mode_snapshot_backend: str = "db"
     code_mode_max_workers: int = 2
     code_mode_type_check: bool = True
+    # 类型检查失败后，模型若直接收尾，自动催它修正并重试的次数；0 = 关闭。
+    code_mode_type_retry_limit: int = 1
     code_mode_allow_write: bool = False
     # 是否把需要人工审批的工具也暴露给 Code Mode（调用时挂起 Monty 快照）。
     code_mode_allow_approval: bool = True
@@ -401,8 +405,12 @@ class Settings(BaseSettings):
             raise ValueError("code_mode_max_snapshot_bytes must be positive")
         if self.code_mode_snapshot_hmac_key_previous and not self.code_mode_snapshot_hmac_key:
             raise ValueError("code_mode_snapshot_hmac_key_previous requires code_mode_snapshot_hmac_key")
+        if self.code_mode_snapshot_backend not in {"db", "storage"}:
+            raise ValueError("code_mode_snapshot_backend must be db or storage")
         if self.code_mode_max_workers <= 0:
             raise ValueError("code_mode_max_workers must be positive")
+        if self.code_mode_type_retry_limit < 0:
+            raise ValueError("code_mode_type_retry_limit must be non-negative")
         return self
 
     # 会话历史版本：每轮对话落库后存一版快照，只保留最近 N 版；<=0 关闭。
@@ -883,6 +891,9 @@ class Settings(BaseSettings):
     # {"run_shell": [{"prefix": "git ", "allowlist": "api.example.com"}]}。
     # 最长匹配前缀生效；必须同时配置规则目录和 token，且条目是当前工具白名单的子集。
     executor_egress_command_allowlists: str = ""
+    # 可选：启用服务端动态命令前缀规则（数据库 + API）。仅当该工具没有静态命令条目时生效；
+    # 动态规则仍必须是全局和工具白名单的子集，并要求规则目录与 token。
+    executor_egress_dynamic_rules_enabled: bool = False
     # 以下三项随子进程环境传给 Rust executor，避免只写在 backend/.env 时丢失。
     executor_oci_runtime: str = "crun"
     executor_oci_rootfs_manifest: str = ""

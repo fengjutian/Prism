@@ -23,7 +23,7 @@ from app.models.entities import (
 )
 from app.services.agents.run_state import RunState
 from app.services.artifacts.workspace_image import collect_workspace_images, to_image_url
-from app.services.execution import code_mode
+from app.services.execution import code_mode, code_mode_snapshot
 from app.services.execution.executor_client import ExecutorLogLine
 from app.services.execution.run_stream import get_run_hub
 from app.services.governance.approvals import STATUS_PENDING_APPROVAL, ApprovalRequired
@@ -210,13 +210,14 @@ def _code_mode_outcome(call: ToolCall, result: dict[str, Any]) -> ToolCallOutcom
             reason="",
             result=result,
         )
+    type_error = result.get("error_type") == "type_check"
     return ToolCallOutcome(
         invocation_id="",
         tool_name=call.name,
         status=STATUS_FAILED,
         allowed=True,
         reason="",
-        error_code="code_mode_error",
+        error_code="code_mode_type_error" if type_error else "code_mode_error",
         error_message=str(result.get("error") or "Code Mode 执行失败"),
         result=result,
     )
@@ -270,12 +271,19 @@ def _code_mode_callbacks(
         # 先确认现在仍需要审批；若策略已变化，让沙箱按普通宿主调用继续执行。
         if not code_mode.tool_requires_approval(db, agent_id=state.agent.id, tool_name=pause.tool_name):
             return
+        snapshot_key = ""
+        snapshot_b64 = ""
+        if code_mode_snapshot.storage_enabled():
+            snapshot_key = await code_mode_snapshot.save_snapshot(state.run_id, pause.call_id, pause.snapshot)
+        else:
+            snapshot_b64 = base64.b64encode(pause.snapshot).decode("ascii")
         nested_call = ToolCall(id=pause.call_id, name=pause.tool_name, arguments=pause.arguments)
         try:
             await run_tool(db, state, nested_call, iteration)
         except ApprovalRequired as exc:
             state.run.code_mode_state = {
-                "snapshot": base64.b64encode(pause.snapshot).decode("ascii"),
+                "snapshot": snapshot_b64,
+                "snapshot_key": snapshot_key,
                 "snapshot_sha256": hashlib.sha256(pause.snapshot).hexdigest(),
                 "snapshot_hmac": (
                     hmac.new(
@@ -299,8 +307,14 @@ def _code_mode_callbacks(
             }
             db.flush()
             raise code_mode.CodeModePaused(exc) from None
+        except Exception:
+            if snapshot_key:
+                code_mode_snapshot.release_snapshot({"snapshot_key": snapshot_key})
+            raise
         # 审批状态在两次检查之间消失：工具已经被 run_tool 执行过一次，不能再让
         # 沙箱的 resume_auto 重跑一遍。显式中止本次 Code Mode，交给模型重试。
+        if snapshot_key:
+            code_mode_snapshot.release_snapshot({"snapshot_key": snapshot_key})
         raise RuntimeError("工具审批状态已变化，本次 Code Mode 已中止，请重试")
 
     return invoke, on_approval
@@ -371,7 +385,7 @@ async def resume_code_mode_tool(
     deferred = _code_mode_deferred(state)
     invoke, on_approval = _code_mode_callbacks(db, state, iteration, allowed, deferred)
     resume = code_mode.CodeModeResume(
-        snapshot=base64.b64decode(str(code_state.get("snapshot") or "")),
+        snapshot=await code_mode_snapshot.consume_snapshot(code_state),
         pending_function=str(code_state.get("pending_function") or ""),
         stdout=str(code_state.get("stdout") or ""),
         stderr=str(code_state.get("stderr") or ""),

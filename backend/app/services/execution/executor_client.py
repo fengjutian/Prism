@@ -32,6 +32,13 @@ from uuid import uuid4
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.services.execution.egress_allowlist import (
+    apply_command_entries,
+    effective_tool_allowlist,
+    parse_global_allowlist,
+    static_command_entries,
+)
+from app.services.execution.egress_command_rules import load_enabled_command_entries
 
 logger = logging.getLogger(__name__)
 
@@ -243,112 +250,7 @@ def command_argv(runtime: str, command: str) -> list[str]:
 
 def _apply_tool_allowlist(tool_name: str, global_allowlist: list[str]) -> list[str]:
     """按服务端工具映射收窄白名单；只允许全局列表的子集。"""
-    raw = (settings.executor_egress_tool_allowlists or "").strip()
-    if not raw:
-        return global_allowlist
-    try:
-        parsed = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise AppError(
-            ErrorCode.EXECUTOR_ERROR,
-            "EXECUTOR_EGRESS_TOOL_ALLOWLISTS 不是合法 JSON",
-            status_code=500,
-        ) from exc
-    if not isinstance(parsed, dict):
-        raise AppError(
-            ErrorCode.EXECUTOR_ERROR,
-            "EXECUTOR_EGRESS_TOOL_ALLOWLISTS 必须是 JSON 对象且值为字符串",
-            status_code=500,
-        )
-    mapping: dict[str, list[str]] = {}
-    for key, value in parsed.items():
-        if not isinstance(key, str) or not isinstance(value, str):
-            raise AppError(
-                ErrorCode.EXECUTOR_ERROR,
-                "EXECUTOR_EGRESS_TOOL_ALLOWLISTS 必须是 JSON 对象且值为字符串",
-                status_code=500,
-            )
-        mapping[key] = [item.strip().lower() for item in value.split(",") if item.strip()]
-    if tool_name not in mapping:
-        return global_allowlist
-    selected = mapping[tool_name]
-    if not selected:
-        raise AppError(
-            ErrorCode.EXECUTOR_ERROR,
-            f"工具 {tool_name} 的 EXECUTOR_EGRESS_TOOL_ALLOWLISTS 不能为空",
-            status_code=500,
-        )
-    global_set = set(global_allowlist)
-    if any(rule not in global_set for rule in selected):
-        raise AppError(
-            ErrorCode.EXECUTOR_ERROR,
-            f"工具 {tool_name} 的 EXECUTOR_EGRESS_TOOL_ALLOWLISTS 必须是 EXECUTOR_EGRESS_ALLOWLIST 的子集",
-            status_code=500,
-        )
-    return selected
-
-
-def _apply_command_allowlist(tool_name: str, command: str, tool_allowlist: list[str]) -> list[str]:
-    """按服务端命令前缀映射再收窄；最长匹配前缀生效。"""
-    raw = (settings.executor_egress_command_allowlists or "").strip()
-    if not raw:
-        return tool_allowlist
-    try:
-        parsed = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise AppError(
-            ErrorCode.EXECUTOR_ERROR,
-            "EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 不是合法 JSON",
-            status_code=500,
-        ) from exc
-    if not isinstance(parsed, dict):
-        raise AppError(
-            ErrorCode.EXECUTOR_ERROR,
-            "EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 的格式必须是 {工具名: [{prefix, allowlist}]}",
-            status_code=500,
-        )
-    entries = parsed.get(tool_name)
-    if entries is None:
-        return tool_allowlist
-    if not isinstance(entries, list):
-        raise AppError(
-            ErrorCode.EXECUTOR_ERROR,
-            "EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 的格式必须是 {工具名: [{prefix, allowlist}]}",
-            status_code=500,
-        )
-    normalized = command.lstrip()
-    tool_rules = set(tool_allowlist)
-    matched_prefix = ""
-    matched: list[str] | None = None
-    for item in entries:
-        if (
-            not isinstance(item, dict)
-            or not isinstance(item.get("prefix"), str)
-            or not isinstance(item.get("allowlist"), str)
-            or not item["prefix"]
-        ):
-            raise AppError(
-                ErrorCode.EXECUTOR_ERROR,
-                "EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 的格式必须是 {工具名: [{prefix, allowlist}]}",
-                status_code=500,
-            )
-        command_rules = [part.strip().lower() for part in item["allowlist"].split(",") if part.strip()]
-        if not command_rules:
-            raise AppError(
-                ErrorCode.EXECUTOR_ERROR,
-                f"工具 {tool_name} 的 EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 条目不能为空",
-                status_code=500,
-            )
-        if any(rule not in tool_rules for rule in command_rules):
-            raise AppError(
-                ErrorCode.EXECUTOR_ERROR,
-                f"工具 {tool_name} 的 EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 必须是当前工具白名单的子集",
-                status_code=500,
-            )
-        if normalized.startswith(item["prefix"]) and len(item["prefix"]) > len(matched_prefix):
-            matched_prefix = item["prefix"]
-            matched = command_rules
-    return matched if matched is not None else tool_allowlist
+    return effective_tool_allowlist(tool_name, global_allowlist)
 
 
 def network_policy(tool_name: str = "", command: str = "") -> dict[str, Any]:
@@ -373,9 +275,7 @@ def network_policy(tool_name: str = "", command: str = "") -> dict[str, Any]:
             status_code=500,
         )
 
-    allowlist = [
-        item.strip().lower() for item in (settings.executor_egress_allowlist or "").split(",") if item.strip()
-    ]
+    allowlist = parse_global_allowlist()
     if not allowlist:
         raise AppError(
             ErrorCode.EXECUTOR_ERROR,
@@ -414,6 +314,14 @@ def network_policy(tool_name: str = "", command: str = "") -> dict[str, Any]:
             "EXECUTOR_EGRESS_RULES_DIR 和 EXECUTOR_EGRESS_TOKEN",
             status_code=500,
         )
+    dynamic_rules = bool(settings.executor_egress_dynamic_rules_enabled)
+    if dynamic_rules and (not rules_dir or not token):
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "配置 EXECUTOR_EGRESS_DYNAMIC_RULES_ENABLED 时必须同时配置 "
+            "EXECUTOR_EGRESS_RULES_DIR 和 EXECUTOR_EGRESS_TOKEN",
+            status_code=500,
+        )
     if rules_dir and not Path(rules_dir).is_absolute():
         raise AppError(
             ErrorCode.EXECUTOR_ERROR,
@@ -427,7 +335,19 @@ def network_policy(tool_name: str = "", command: str = "") -> dict[str, Any]:
             status_code=500,
         )
     allowlist = _apply_tool_allowlist(tool_name, allowlist)
-    allowlist = _apply_command_allowlist(tool_name, command, allowlist)
+    entries = static_command_entries(tool_name)
+    if entries is not None:
+        allowlist = apply_command_entries(tool_name, command, allowlist, entries)
+    elif dynamic_rules:
+        dynamic_entries = load_enabled_command_entries(tool_name)
+        if dynamic_entries:
+            allowlist = apply_command_entries(
+                tool_name,
+                command,
+                allowlist,
+                dynamic_entries,
+                source="动态出口命令白名单",
+            )
     return {"mode": "allowlist", "allowlist": allowlist, "proxy": proxy}
 
 
