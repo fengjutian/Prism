@@ -424,6 +424,60 @@ mod tests {
         dir
     }
 
+    fn wait_for_exit(request: &Request) -> i32 {
+        let mut process = start(request).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        loop {
+            if let Some(code) = process.poll().unwrap() {
+                return code;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "sandbox process did not exit in time"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+    }
+
+    #[test]
+    fn native_appcontainer_blocks_network_while_commands_run() {
+        let dir = temp_dir("network");
+        let workspace = dir.join("workspace");
+        std::fs::create_dir_all(&workspace).unwrap();
+        let curl = system("curl.exe");
+
+        let control = Request {
+            mode: Mode::Native,
+            cwd: workspace.clone(),
+            command: format!("\"{}\" --version > NUL", curl.display()),
+            timeout_ms: 15000,
+        };
+        assert_eq!(wait_for_exit(&control), 0, "curl control failed");
+
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let probe = Request {
+            mode: Mode::Native,
+            cwd: workspace,
+            command: format!(
+                "\"{}\" --max-time 2 http://127.0.0.1:{port}/ > NUL 2> NUL",
+                curl.display()
+            ),
+            timeout_ms: 15000,
+        };
+        assert_ne!(
+            wait_for_exit(&probe),
+            0,
+            "network probe unexpectedly succeeded"
+        );
+        assert!(
+            matches!(listener.accept(), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock),
+            "AppContainer network was unexpectedly reachable"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn active_marker_is_not_removed_by_cleanup() {
         let dir = temp_dir("active");

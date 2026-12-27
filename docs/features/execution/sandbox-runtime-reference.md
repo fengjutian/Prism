@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、独立网络事件存储/查询接口/SSE 推送、按工具与命令前缀收窄、bwrap 最小 seccomp denylist 与 Landlock helper、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、独立网络事件存储/查询接口/SSE 推送、按工具与命令前缀收窄、bwrap 最小 seccomp denylist 与 Landlock helper、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto/默认选择、Windows ACL 崩溃恢复与 AppContainer 网络阻断测试已实现；Windows WFP/写受限 token 仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -84,7 +84,7 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 ### 3.2 当前仍不提供
 
 - **按命令白名单**：已支持服务端按工具和命令前缀收窄全局白名单（最长前缀生效），并按 job id 写入/读取每任务规则；仍不能为同一工具内的一条具体命令在运行中动态注册/撤销规则。
-- **Windows WFP/写受限 token**：ACL 崩溃恢复已实现；WFP 与写受限 token 仍需确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线。
+- **Windows WFP/写受限 token**：ACL 崩溃恢复已实现；当前 AppContainer 路线的网络阻断已有测试覆盖，WFP 主要与“持久沙箱账户”路线相关，产品路线仍待确认；写受限 token 仍需评估。
 - **违规事件**：代理拒绝已可写入 JSONL，并在配置 token 与事件文件时进入执行结果 `violations`、`network.egress.denied` 审计记录、派生 `network_egress_events` 表、网络事件页和 SSE 推送；审计面板详情也会列出违规条目。seccomp/路径事件尚未接入。
 
 ## 4. 数据流（bwrap / OCI）
@@ -184,7 +184,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 
 1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 路径和 `systemd-run` 限额组合尚未单独验证。
 2. **按命令白名单**：已实现服务端按工具/命令前缀收窄与每任务规则文件（job id + token 归属）；仍未实现同一工具内按单条命令在运行中动态注册/撤销规则。
-3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；WFP 和写受限 token 仍待产品路线确认。若直接复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
+3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；AppContainer 网络阻断有测试覆盖；WFP 和写受限 token 仍待产品路线确认。若直接复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：代理拒绝已进入结果 `violations`、审计日志、审计详情、独立事件表、网络事件页与 SSE 推送；路径拒绝和 seccomp 事件仍待补。
 5. **auto / 默认切换（已实现）**：backend 默认改为 `auto`，按任务优先选择 OCI（镜像有登记 rootfs）→ bwrap（可用，allowlist 还需 socket/socat）→ Docker。显式后端不回退。
 6. **bwrap seccomp / Landlock（已实现）**：x86_64/aarch64 默认注入最小 seccomp denylist，危险 syscall 返回 `EPERM`；包装器保证 systemd-run 不传额外 fd。executor 在 Linux 且内核支持时通过自身 helper 在挂载后施加 Landlock；完整 seccomp allowlist 与其他架构仍未接入。
