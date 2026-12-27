@@ -213,9 +213,11 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
 - `rust-executor/src/docker.rs` 单测：none 模式保持 `--network none`、
   allowlist 模式换成预创建的隔离 egress 网络（绝不使用普通 `bridge`）且注入代理环境变量、
   **白名单明文不进容器参数**。
+- `packages/sandbox` 的 Linux 测试在 CI 安装 bubblewrap + socat 后实际运行：
+  bwrap 输入只读绑定、Unix socket 中继、`systemd-run` 限额（工具缺失时跳过）。
 
-> **本机没有 Docker 引擎**，以上都是单元测试与假 docker 层面的验证。
-> 没有做真实容器出网的端到端验证。
+> Docker 容器出网仍没有真实端到端验证（本机没有 Docker 引擎）；bwrap 在 CI
+> 已有真实执行与 Unix socket 中继测试。
 
 ## 6. 部署注意
 

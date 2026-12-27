@@ -417,14 +417,17 @@ jobs:
           path: e2e-artifacts
 
   rust-executor:
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04 的 unprivileged user namespace 限制会让真实 bwrap 测试失败；
+    # 固定 24.04，避免 ubuntu-latest 升级后静默改变隔离测试环境。
+    runs-on: ubuntu-24.04
     env:
       RUSTFLAGS: "-D warnings"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      # bwrap 白名单的启动计划测试用 socat 作为宿主依赖；没有它时测试会跳过。
-      - run: sudo apt-get update && sudo apt-get install -y socat
+      # bwrap 真实执行与白名单中继测试需要 bwrap 和 socat；
+      # 没有它们时包内相应测试会跳过，CI 必须让它们真正跑起来。
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap socat
       - run: cargo build --locked --manifest-path rust-executor/Cargo.toml
       # 隔离参数（--network none / --cap-drop ALL / 只读根等）由单元测试锁住，
       # 不跑测试等于没有这道防线。

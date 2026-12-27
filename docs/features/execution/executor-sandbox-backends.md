@@ -160,8 +160,10 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
 ```
 
 `gvisor` 的 `available` 走的是 `preflight` 判定——
-运维不用自己去猜「runsc 到底装没装」。`bwrap` 的 `available` 由独立沙箱包探测
-`bwrap` 二进制（不需要 Docker daemon）；资源上限能力另看 `systemd-run`，
+运维不用自己去猜「runsc 到底装没装」。`bwrap` 的 `available` 由独立沙箱包探测：既看 `bwrap` 二进制，也真的创建一个
+最小沙箱（`--unshare-all --ro-bind / / -- /bin/sh -c true`），因此非特权 user
+namespace 或 AppArmor/seccomp 拦截会被识别为不可用，而不是只看见文件存在。
+资源上限能力另看 `systemd-run`，
 请求限额但 systemd-run 不可用时会显式失败。`oci` 由独立沙箱包探测
 runtime、rootfs 清单以及 rootless 下的 systemd-run 限额能力。
 `auto` 的 `available` 表示当前至少有一个 auto 可选后端（docker / bwrap / oci）可用；真正的选择按任务进行：

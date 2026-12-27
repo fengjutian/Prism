@@ -72,12 +72,37 @@ impl SandboxBackend for BubblewrapBackend {
         #[cfg(target_os = "linux")]
         {
             match Command::new(&self.program).arg("--version").output() {
+                Ok(output) if !output.status.success() => {
+                    return Availability::Missing(format!(
+                        "bwrap --version 执行失败：{}",
+                        String::from_utf8_lossy(&output.stderr).trim()
+                    ))
+                }
+                Err(err) => return Availability::Missing(format!("找不到 bwrap：{err}")),
+                Ok(_) => {}
+            }
+            // 仅有二进制不够：宿主可能禁用了非特权 user namespace，
+            // 或 AppArmor/seccomp 拦截了 clone/unshare。用一次最小沙箱探测，
+            // 让 auto 在选择前就知道 bwrap 是否真的可用。
+            match Command::new(&self.program)
+                .args([
+                    "--unshare-all",
+                    "--ro-bind",
+                    "/",
+                    "/",
+                    "--",
+                    "/bin/sh",
+                    "-c",
+                    "true",
+                ])
+                .output()
+            {
                 Ok(output) if output.status.success() => Availability::Ready,
                 Ok(output) => Availability::Missing(format!(
-                    "bwrap --version 执行失败：{}",
+                    "bwrap 无法创建沙箱：{}",
                     String::from_utf8_lossy(&output.stderr).trim()
                 )),
-                Err(err) => Availability::Missing(format!("找不到 bwrap：{err}")),
+                Err(err) => Availability::Missing(format!("无法执行 bwrap 探测：{err}")),
             }
         }
     }
@@ -296,6 +321,109 @@ mod tests {
         assert_eq!(execution.status, crate::Status::Succeeded);
         assert_eq!(execution.stdout, b"hi");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn mounts_inputs_when_bwrap_is_available() {
+        let backend = BubblewrapBackend::new();
+        if backend.probe() != Availability::Ready {
+            return;
+        }
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join(format!("bwrap-input-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let workspace = root.join("workspace");
+        std::fs::create_dir_all(&workspace).unwrap();
+        let source = root.join("source.csv");
+        std::fs::write(&source, "input-ok\n").unwrap();
+        let request = SandboxRequest {
+            argv: vec![
+                "/bin/sh".to_string(),
+                "-c".to_string(),
+                "cat /workspace/input/input.csv".to_string(),
+            ],
+            workspace: workspace.clone(),
+            inputs: vec![InputMount {
+                source: source.clone(),
+                target: "input/input.csv".to_string(),
+            }],
+            ..request()
+        };
+        let execution = crate::execute(&backend, &request, None).unwrap();
+        assert_eq!(execution.status, crate::Status::Succeeded);
+        assert_eq!(execution.stdout, b"input-ok\n");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn relays_allowlisted_traffic_when_bwrap_and_socat_are_available() {
+        use std::io::{Read, Write};
+        use std::os::unix::net::UnixListener;
+        use std::sync::mpsc;
+        use std::thread;
+        use std::time::{Duration, Instant};
+
+        let backend = BubblewrapBackend::new();
+        if backend.probe() != Availability::Ready || !backend.capabilities().network_allowlist {
+            return;
+        }
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join(format!("bwrap-network-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let workspace = root.join("workspace");
+        std::fs::create_dir_all(&workspace).unwrap();
+        let socket = root.join("egress.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let server = thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                match listener.accept() {
+                    Ok((mut stream, _)) => {
+                        let _ = stream.set_nonblocking(false);
+                        let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+                        let mut buffer = [0u8; 16];
+                        let _ = stream.read(&mut buffer);
+                        let _ = stream.write_all(b"pong\n");
+                        let _ = stream.flush();
+                        let _ = tx.send(());
+                        return;
+                    }
+                    Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                        if Instant::now() >= deadline {
+                            return;
+                        }
+                        thread::sleep(Duration::from_millis(20));
+                    }
+                    Err(_) => return,
+                }
+            }
+        });
+        let mut request = request();
+        request.argv = vec![
+            "/bin/sh".to_string(),
+            "-c".to_string(),
+            "for i in 1 2 3 4 5; do printf ping | socat - TCP4:127.0.0.1:3128 && exit 0; sleep 0.1; done; exit 1".to_string(),
+        ];
+        request.workspace = workspace.clone();
+        request.network = NetworkPolicy {
+            proxy_socket: Some(socket),
+            ..NetworkPolicy::allowlist("egress", "http://proxy:3128")
+        };
+        let execution = crate::execute(&backend, &request, None).unwrap();
+        let received = rx.recv_timeout(Duration::from_secs(3)).is_ok();
+        server.join().unwrap();
+        assert!(received, "relay did not reach the host socket");
+        assert_eq!(execution.status, crate::Status::Succeeded);
+        assert_eq!(execution.stdout, b"pong\n");
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

@@ -91,6 +91,8 @@ export function GuardrailsPanel({
   const [kind, setKind] = useState("regex");
   const [model, setModel] = useState("");
   const [prompt, setPrompt] = useState("");
+  const [categoriesText, setCategoriesText] = useState("");
+  const [maxCharsText, setMaxCharsText] = useState("");
   const [failurePolicy, setFailurePolicy] = useState("");
   const [timeoutText, setTimeoutText] = useState("");
   const [saving, setSaving] = useState(false);
@@ -143,6 +145,8 @@ export function GuardrailsPanel({
     setKind("regex");
     setModel("");
     setPrompt("");
+    setCategoriesText("");
+    setMaxCharsText("");
     setFailurePolicy("");
     setTimeoutText("");
     setEnabled(true);
@@ -160,6 +164,10 @@ export function GuardrailsPanel({
     setKind(policyKind);
     setModel(policy.model ?? "");
     setPrompt(policy.config?.prompt ?? "");
+    setCategoriesText(
+      policy.config?.categories?.length ? JSON.stringify(policy.config.categories, null, 2) : "",
+    );
+    setMaxCharsText(policy.config?.max_chars ? String(policy.config.max_chars) : "");
     setFailurePolicy(policy.failure_policy ?? "");
     setTimeoutText(policy.timeout_seconds ? String(policy.timeout_seconds) : "");
     setEnabled(policy.enabled);
@@ -205,6 +213,38 @@ export function GuardrailsPanel({
       setFormError(t("模型 rail 必须填写提示词。"));
       return;
     }
+    let categories: unknown[] | undefined;
+    if (kind === "model" && categoriesText.trim()) {
+      try {
+        const parsed = JSON.parse(categoriesText);
+        if (
+          !Array.isArray(parsed) ||
+          parsed.some(
+            (item) =>
+              !item ||
+              typeof item !== "object" ||
+              typeof (item as {name?: unknown}).name !== "string" ||
+              !(item as {name: string}).name.trim(),
+          )
+        ) {
+          setFormError(t("分类必须是包含 name 的对象数组。"));
+          return;
+        }
+        categories = parsed;
+      } catch {
+        setFormError(t("分类不是合法 JSON。"));
+        return;
+      }
+    }
+    let maxChars: number | undefined;
+    if (maxCharsText.trim()) {
+      const value = Number(maxCharsText);
+      if (!Number.isInteger(value) || value < 100 || value > 20000) {
+        setFormError(t("最大字符数必须是 100 到 20000 的整数。"));
+        return;
+      }
+      maxChars = value;
+    }
     let timeoutSeconds: number | null = null;
     if (timeoutText.trim()) {
       const value = Number(timeoutText);
@@ -214,6 +254,14 @@ export function GuardrailsPanel({
       }
       timeoutSeconds = value;
     }
+    const config =
+      kind === "regex"
+        ? undefined
+        : {
+            prompt: prompt.trim(),
+            ...(categories ? {categories} : {}),
+            ...(maxChars ? {max_chars: maxChars} : {}),
+          };
     const payload = {
       name: name.trim(),
       direction,
@@ -221,7 +269,7 @@ export function GuardrailsPanel({
       enabled,
       failure_policy: failurePolicy,
       timeout_seconds: timeoutSeconds,
-      ...(kind === "regex" ? {rules} : {config: {prompt: prompt.trim()}, model: model.trim()}),
+      ...(kind === "regex" ? {rules} : {config, model: model.trim()}),
     };
     setFormError("");
     setSaving(true);
@@ -657,6 +705,28 @@ export function GuardrailsPanel({
                   value={prompt}
                   placeholder={t("例如：判断输入是否包含攻击性言论。")}
                   onChange={(event) => setPrompt(event.target.value)}
+                />
+              </FormItem>
+              {kind === "model" && (
+                <FormItem
+                  label={t("分类（JSON 数组）")}
+                  extra={<small className="muted">{t("可选；每项需要 name，description 可选。")}</small>}
+                >
+                  <Input.TextArea
+                    rows={4}
+                    value={categoriesText}
+                    spellCheck={false}
+                    placeholder={t('例如：[{"name": "辱骂", "description": "针对个人的侮辱"}]')}
+                    onChange={(event) => setCategoriesText(event.target.value)}
+                  />
+                </FormItem>
+              )}
+              <FormItem label={t("最大字符数")}>
+                <Input
+                  type="number"
+                  value={maxCharsText}
+                  placeholder={t("默认 8000")}
+                  onChange={(event) => setMaxCharsText(event.target.value)}
                 />
               </FormItem>
             </>

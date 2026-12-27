@@ -126,7 +126,8 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - NetworkPolicy 在 none 模式拒绝 proxy_socket/proxy_auth；
   - bwrap allowlist 在缺少 socket / 非 socket 文件时显式失败；
   - 有 socket 且 socat 可用时，计划包含 `/run/prism` bind、relay 命令和带 token 的代理环境变量；
-  - 现有 bwrap 禁网、输入只读绑定、systemd-run 限额测试保持通过。
+  - 现有 bwrap 禁网、输入只读绑定、systemd-run 限额测试保持通过；
+  - CI 安装 bubblewrap + socat 后，真实 bwrap 执行、输入绑定和 Unix socket 中继测试会实际运行。
 - `egress_proxy`：
   - Unix socket 监听能完成一次允许目标的 HTTP 请求；
   - SOCKS5 握手、允许目标的 CONNECT、非白名单目标的拒绝以及 Unix socket 上的 SOCKS5 都有测试；

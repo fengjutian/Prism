@@ -216,6 +216,9 @@ Docker daemon 又保留容器隔离语义的关键路径。
 
 ### 5.3 bwrap 驱动
 
+- `probe()` 不只检查 `bwrap --version`，还会运行一次最小沙箱探测
+  （`--unshare-all --ro-bind / / -- /bin/sh -c true`）；宿主禁用非特权
+  user namespace 或被 AppArmor/seccomp 拦截时报告不可用；
 - 只读绑定系统目录，workspace 以可写绑定挂到 `/workspace`，清空环境变量；
 - 用 `--unshare-all` 建立独立命名空间，因此默认没有网络；需要白名单时
   把宿主 egress proxy 的 Unix socket 只读 bind 进沙箱，并用沙箱内 `socat`
@@ -359,7 +362,9 @@ Docker daemon 又保留容器隔离语义的关键路径。
   + loopback 连通的手动冒烟；
   OCI allowlist 已用 runc/crun 的 rootless + network namespace 路径验证 tmpfs
   `/run/prism` + socket 文件 bind + 容器内 socat 中继；rootful 尚未验证；
-  CI 尚只跑单测；
+  CI 的 rust-executor job（固定 `ubuntu-24.04`）已安装 `bubblewrap` 和 `socat`，
+  包内真实 bwrap 执行、输入挂载与白名单中继测试会实际运行；OCI 真实环境与
+  rootful 仍待补；
 - **契约测试**：同一个 SandboxRequest 在不同后端下验证
   workspace 可写、输入只读、网络默认断开、超时返回、输出上限、
   `/workspace/output` 可读；

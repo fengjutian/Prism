@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Alert, App, Button, Empty, Inline, Input, Modal, Popconfirm, Table, Text} from "@prism/ui";
+import {Alert, App, Button, Empty, Inline, Input, Modal, Popconfirm, Table, Text, Upload} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
 import type {GuardrailPolicyImport, GuardrailPolicySnapshotRead, GuardrailTemplate} from "../../types";
@@ -44,6 +44,28 @@ export function PolicyLibraryActions({
       onError(error);
     } finally {
       setTransferBusy(false);
+    }
+  }
+
+  function downloadDocument() {
+    if (!documentText.trim()) return;
+    const blob = new Blob([documentText], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "guardrails-policies.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // 立刻 revoke 会让部分浏览器来不及开始下载，延后一点再回收。
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function readDocumentFile(file: File) {
+    try {
+      setDocumentText(await file.text());
+    } catch (error) {
+      onError(error);
     }
   }
 
@@ -244,6 +266,23 @@ export function PolicyLibraryActions({
           <Inline wrap>
             <Button loading={transferBusy} onClick={() => void exportPolicies()}>
               {t("导出当前策略")}
+            </Button>
+            <Upload
+              accept=".json,application/json"
+              multiple={false}
+              showUploadList={false}
+              disabled={transferBusy}
+              onFiles={(files) => {
+                const file = files[0];
+                if (file) void readDocumentFile(file);
+              }}
+            >
+              <Button size="small" disabled={transferBusy}>
+                {t("从文件读取")}
+              </Button>
+            </Upload>
+            <Button disabled={!documentText.trim()} onClick={downloadDocument}>
+              {t("下载 JSON")}
             </Button>
             <Button
               type="primary"

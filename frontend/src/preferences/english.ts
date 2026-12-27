@@ -5332,4 +5332,17 @@ export const english = new Map<string, string>([
     "Only used for grounding rail simulation; not written to events.",
   ],
   ["证据必须是 JSON 对象，值为文本。", "Evidence must be a JSON object whose values are text."],
+  ["分类（JSON 数组）", "Categories (JSON array)"],
+  ["可选；每项需要 name，description 可选。", "Optional; each item requires name, description is optional."],
+  [
+    '例如：[{"name": "辱骂", "description": "针对个人的侮辱"}]',
+    'For example: [{"name": "Abuse", "description": "Personal insults"}]',
+  ],
+  ["最大字符数", "Max characters"],
+  ["默认 8000", "Default 8000"],
+  ["分类必须是包含 name 的对象数组。", "Categories must be an array of objects with a name."],
+  ["分类不是合法 JSON。", "Categories are not valid JSON."],
+  ["最大字符数必须是 100 到 20000 的整数。", "Max characters must be an integer between 100 and 20000."],
+  ["下载 JSON", "Download JSON"],
+  ["从文件读取", "Read from file"],
 ]);
