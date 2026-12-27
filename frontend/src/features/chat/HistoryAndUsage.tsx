@@ -20,6 +20,9 @@ export function CanvasHistory({
   const [revision, choose] = useState<number>();
   const [files, show] = useState<Files>();
   const [error, report] = useState("");
+  // 只在「路径 / 是否展开 / 看第几版」变化时重新取历史；
+  // t 随语言切换会换引用，但取数与语言无关，把 t 塞进依赖只会多打一次请求。
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 取数只依赖 path/open/revision。
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
@@ -28,7 +31,7 @@ export function CanvasHistory({
     show(undefined);
     if (revision === undefined) {
       list([]);
-      void request<number[]>(path + "/history", {signal})
+      void request<number[]>(`${path}/history`, {signal})
         .then((v) => {
           if (!signal.aborted) {
             list(v);
@@ -40,7 +43,7 @@ export function CanvasHistory({
           if (!signal.aborted) report(String(e));
         });
     } else {
-      void request<{files: Files}>(path + "/history/" + revision, {signal})
+      void request<{files: Files}>(`${path}/history/${revision}`, {signal})
         .then((v) => {
           if (!signal.aborted) show(v.files);
         })
@@ -171,7 +174,7 @@ export function ContextUsage({runId}: {runId: string}) {
     <div>
       <strong>{t("最近请求 · 消息预算 {0}%", Math.round((100 * used) / total))}</strong>
       <div className="chat-run-meter">
-        <div style={{width: Math.min(100, (100 * used) / total) + "%"}} />
+        <div style={{width: `${Math.min(100, (100 * used) / total)}%`}} />
       </div>
       <small>
         {t(

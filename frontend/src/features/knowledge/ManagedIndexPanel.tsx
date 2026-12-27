@@ -24,9 +24,7 @@ export function ManagedIndexPanel({baseId, onError}: {baseId: string; onError: (
       <Button size="small" disabled={busy} onClick={() => void load()}>
         {t("查看索引版本")}
       </Button>
-      {versions?.length === 0 && (
-        <small className="muted">{t("暂无托管索引版本")}</small>
-      )}
+      {versions?.length === 0 && <small className="muted">{t("暂无托管索引版本")}</small>}
       {versions?.map((v) => (
         <div className="knowledge-drawer-actions" key={v.generation}>
           <span>

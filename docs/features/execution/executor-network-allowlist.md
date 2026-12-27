@@ -222,7 +222,7 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   `network.egress.denied` SSE 帧；连接关闭后会用 `Last-Event-ID` 重连。
 - `frontend/src/features/tools/ToolsPanel.test.tsx`：打开审计详情并显示
   网络拒绝事件的 host/port、协议、方法与原因；独立网络事件页按
-  `network.egress.denied` 加载并订阅推送。
+  `network.egress.denied` 加载并订阅推送，列表查询带当前筛选。
 - `rust-executor/src/protocol.rs` 单测：allowlist 模式缺 proxy/缺白名单要报错、
   none 模式带白名单/代理要报错、未知 mode 要报错、通配符要报错、
   CIDR 与「主机名:端口」要透传、控制字符要拒绝、代理地址格式要校验。
@@ -369,9 +369,11 @@ HTTP/SOCKS5 请求追加一行 JSON：
   `tool_name`、`host` 精确筛选和分页，前端当前取最新 50 条）并直接展示结构化事件。
   `GET /api/v1/network-egress-events/stream` 通过 SSE 推送连接后新增的事件
   （每秒轮询数据库，跨 worker 可用；前端用带 Authorization 的 fetch 读取，不用
-  EventSource），页面收到事件后会去重并插入列表顶部。客户端断线后自动重连并按
-  指数退避等待，重连时带 `Last-Event-ID`；后端按该事件重新定位游标，只补发之后的
-  事件。若 `Last-Event-ID` 不存在或已清理，则从当前时间重新开始。
+  EventSource），支持与列表接口相同的 `run_id`/`tool_name`/`host` 筛选。页面收到
+  事件后会去重并插入列表顶部。客户端断线后自动重连并按指数退避等待，重连时带
+  `Last-Event-ID`；后端按该事件重新定位游标，只补发之后的事件。若
+  `Last-Event-ID` 不存在或已清理，则从当前时间重新开始。网络事件页提供主机、工具名
+  和运行 ID 筛选，应用筛选后会同时重载列表并重启对应订阅。
 - compose 默认关闭主 `egress-proxy` 的事件文件（避免把宿主机路径带进容器）；
   需要一个容器内路径并自行挂卷时，用 override 文件设置
   `EXECUTOR_EGRESS_EVENT_LOG`，例如 `/var/log/prism/egress-events.jsonl`。

@@ -10,6 +10,7 @@ import {
   ListOrdered,
   ListTree,
   Quote,
+  Route,
   Search,
   ShieldCheck,
   SquareCheck,
@@ -37,6 +38,7 @@ import {ServerQueue} from "./TaskAutomation";
 import {ConversationDesk} from "./ConversationDesk";
 import {TaskLibrary} from "./TaskLibrary";
 import {GoalDesk} from "./GoalDesk";
+import {PlanBoard} from "./PlanBoard";
 import {ModelCompare} from "./ModelCompare";
 import {SavedMessages} from "./ChatShelf";
 import {useAuth} from "../../stores/auth";
@@ -184,6 +186,7 @@ type Page =
   | "handoff"
   | "criteria"
   | "versions"
+  | "plan"
   | "edit"
   | "correct";
 export function ChatTools({
@@ -225,6 +228,7 @@ export function ChatTools({
     handoff: t("交接"),
     criteria: t("验收"),
     versions: t("版本"),
+    plan: t("执行计划"),
     edit: t("编辑并重新生成"),
     correct: t("纠错学习"),
   };
@@ -395,6 +399,7 @@ export function ChatTools({
                 ["handoff", ArrowRightLeft],
                 ["criteria", ShieldCheck],
                 ["versions", History],
+                ["plan", Route],
               ] as const
             ).map(([p, Icon]) => (
               <Button
@@ -442,6 +447,13 @@ export function ChatTools({
             <RunCenter
               conversation={conversation}
               navigate={(cid) => perform(() => navigate(cid, undefined, true))}
+            />
+          )}
+          {page === "plan" && (
+            <PlanBoard
+              key={id}
+              conversationId={id}
+              onError={(e) => setError(e instanceof Error ? e.message : String(e))}
             />
           )}
           {page === "search" && (

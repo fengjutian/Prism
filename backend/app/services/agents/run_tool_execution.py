@@ -41,6 +41,8 @@ from app.services.tooling.core.gateway import (
 )
 from app.services.tooling.core.offload import (
     artifact_tool_specs,
+    build_envelope,
+    ensure_artifact_tools,
     offload_span,
     serialize_result,
     should_offload,
@@ -107,14 +109,8 @@ async def run_tool(
     state: RunState,
     call: ToolCall,
     iteration: int,
-    *,
-    nested: bool = False,
 ) -> tuple[ToolCallOutcome, str | None]:
-    """执行一次工具调用。返回结果与「被旁路的结果文本」（未旁路时为 None）。
-
-    ``nested`` 表示这是 Code Mode 里的宿主调用：照样走网关、计费与事件，
-    但不做结果旁路（旁路是给模型看的，代码里拿不到取回提示）。
-    """
+    """执行一次工具调用。返回结果与「被旁路的结果文本」（未旁路时为 None）。"""
     if call.name == TOOL_SEARCH_NAME and state.deferred_specs:
         # tool_search 是**运行内**的动作：只改本轮工具列表，不落库、不过治理链。
         # 被它加载出来的工具下一次调用照常走网关（policy / 配额 / 审批全都不变）。
@@ -195,7 +191,7 @@ async def run_tool(
             tool_name=call.name,
             iteration=iteration,
         )
-    offloaded = None if nested else maybe_offload(db, state, outcome, iteration=iteration)
+    offloaded = maybe_offload(db, state, outcome, iteration=iteration)
     return outcome, offloaded
 
 
@@ -225,6 +221,14 @@ def _code_mode_outcome(call: ToolCall, result: dict[str, Any]) -> ToolCallOutcom
     )
 
 
+def _ensure_code_mode_artifact_tools(db: Session, state: RunState) -> None:
+    """大结果旁路需要 artifact.read/list；Code Mode 里提前把它们暴露出来。"""
+    if not settings.tool_result_offload_enabled:
+        return
+    ensure_artifact_tools(db)
+    expose_artifact_tools(state)
+
+
 def _code_mode_callbacks(
     db: Session,
     state: RunState,
@@ -244,12 +248,16 @@ def _code_mode_callbacks(
             raise RuntimeError(f"工具 {name} 不在本轮 Code Mode 允许集合内")
         nested_call = ToolCall(id=f"code-{uuid4().hex}", name=name, arguments=arguments)
         try:
-            outcome, _ = await run_tool(db, state, nested_call, iteration, nested=True)
+            outcome, offloaded = await run_tool(db, state, nested_call, iteration)
         except ApprovalRequired:
             raise RuntimeError("该工具需要人工审批，Code Mode 不执行；请直接调用该工具。") from None
         if outcome.status != STATUS_SUCCEEDED:
             detail = outcome.error_message or outcome.reason or outcome.status
             raise RuntimeError(f"工具 {name} 调用失败：{detail}")
+        if offloaded is not None:
+            # 大结果旁路：沙箱拿到的是摘要信封，完整数据留在 ToolInvocation，
+            # 代码里可以用 artifact.read 按 invocation_id 取回。
+            return build_envelope(invocation_id=outcome.invocation_id, serialized=offloaded)
         return outcome.result
 
     async def on_approval(pause: code_mode.CodeModePause) -> None:
@@ -263,7 +271,7 @@ def _code_mode_callbacks(
             return
         nested_call = ToolCall(id=pause.call_id, name=pause.tool_name, arguments=pause.arguments)
         try:
-            await run_tool(db, state, nested_call, iteration, nested=True)
+            await run_tool(db, state, nested_call, iteration)
         except ApprovalRequired as exc:
             state.run.code_mode_state = {
                 "snapshot": base64.b64encode(pause.snapshot).decode("ascii"),
@@ -314,6 +322,7 @@ async def _run_code_mode_tool(
         return denied("code_mode.run 需要非空的 code 参数。")
     if len(raw_code) > settings.code_mode_max_code_chars:
         return denied(f"代码过长（上限 {settings.code_mode_max_code_chars} 字符）。")
+    _ensure_code_mode_artifact_tools(db, state)
     deferred = _code_mode_deferred(state)
     allowed = code_mode.allowed_code_mode_tools(
         db,
@@ -347,6 +356,7 @@ async def resume_code_mode_tool(
     rejection_message: str | None,
 ) -> tuple[ToolCallOutcome, str | None]:
     """从 ``run.code_mode_state`` 恢复被审批暂停的 Code Mode。"""
+    _ensure_code_mode_artifact_tools(db, state)
     allowed = list(code_state.get("allowed_tools") or [])
     deferred = _code_mode_deferred(state)
     invoke, on_approval = _code_mode_callbacks(db, state, iteration, allowed, deferred)
@@ -367,13 +377,19 @@ async def resume_code_mode_tool(
 
     try:
         if outcome is not None and outcome.status == STATUS_SUCCEEDED:
+            approved_offloaded = maybe_offload(db, state, outcome, iteration=iteration)
+            approved_value = (
+                build_envelope(invocation_id=outcome.invocation_id, serialized=approved_offloaded)
+                if approved_offloaded is not None
+                else outcome.result
+            )
             result = await code_mode.resume_code_mode(
                 resume=resume,
                 allowed_tools=allowed,
                 invoke=invoke,
                 on_output=on_output,
                 on_approval=on_approval,
-                return_value=outcome.result,
+                return_value=approved_value,
             )
         else:
             message = (

@@ -166,12 +166,7 @@ export function ConversationFind({
           disabled={!hit}
           onClick={() => step(1)}
         />
-        <Button
-          size="small"
-          aria-label={t("关闭查找")}
-          icon={<X size={15} />}
-          onClick={close}
-        />
+        <Button size="small" aria-label={t("关闭查找")} icon={<X size={15} />} onClick={close} />
       </div>
       <div className="chat-find-line">
         {["", "user", "assistant"].map((r, i) => (

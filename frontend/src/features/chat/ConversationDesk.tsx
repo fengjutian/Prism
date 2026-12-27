@@ -78,7 +78,9 @@ export function ConversationDesk({
     (m) => ["user", "assistant"].includes(m.role) && m.content.toLowerCase().includes(q.trim().toLowerCase()),
   );
   const selected = rows.filter((m) => ids.includes(m.id));
-  const output = selected.map((m) => (m.role === "user" ? t("提问") : t("回答")) + "\n" + m.content).join("\n\n");
+  const output = selected
+    .map((m) => (m.role === "user" ? t("提问") : t("回答")) + "\n" + m.content)
+    .join("\n\n");
   async function action(fn: () => Promise<void>) {
     wait(true);
     report("");
@@ -188,7 +190,9 @@ export function ConversationDesk({
             {t("临时无记忆 · {0}", options.temporary ? t("已开启") : t("已关闭"))}
           </Button>
           <small>
-            {t("会话设置对后续运行生效。临时模式或存在排除项时，暂停长期记忆读写和摘要注入。仍保存聊天记录，其他消息中的引用及手动锁定内容仍可能发送。")}
+            {t(
+              "会话设置对后续运行生效。临时模式或存在排除项时，暂停长期记忆读写和摘要注入。仍保存聊天记录，其他消息中的引用及手动锁定内容仍可能发送。",
+            )}
           </small>
           <strong>
             {t("历史消息 {0} · 排除 {1} · 其余按模型预算裁剪", rows.length, options.excluded.length)}
@@ -346,7 +350,9 @@ function Budget({
         {value.project_mode ? t("关闭项目模式") : t("开启项目模式")}
       </Button>
       <small>
-        {t("项目模式允许自动列出授权目录前两层，分析技术栈和相关路径，并在代码变更后生成单元测试。回归测试使用下方配置的脚本和文件。开启独立复核可检查需求覆盖率。")}
+        {t(
+          "项目模式允许自动列出授权目录前两层，分析技术栈和相关路径，并在代码变更后生成单元测试。回归测试使用下方配置的脚本和文件。开启独立复核可检查需求覆盖率。",
+        )}
       </small>
       <Button
         size="small"
@@ -359,7 +365,9 @@ function Budget({
         {t("允许服务重启后从同机安全断点继续。临时对话、排除上下文、待审批和写入状态不明时不自动恢复。")}
       </small>
       <small>
-        {t("使用当前模型单独生成验收标准并复核草稿，会额外消耗 Token。配置专用知识复核的 Agent 优先使用原有规则。遇到审批、阻塞或预算上限时停止。")}
+        {t(
+          "使用当前模型单独生成验收标准并复核草稿，会额外消耗 Token。配置专用知识复核的 Agent 优先使用原有规则。遇到审批、阻塞或预算上限时停止。",
+        )}
       </small>
       <Button
         size="small"
@@ -467,7 +475,9 @@ function Budget({
         }
       />
       <small>
-        {t("本会话修改后，使用隔离执行器运行 npm 脚本。检查失败时 AI 可修复再检查，最多自动检查 3 次。本地目录需编辑授权和 workspace.run_script 策略许可。")}
+        {t(
+          "本会话修改后，使用隔离执行器运行 npm 脚本。检查失败时 AI 可修复再检查，最多自动检查 3 次。本地目录需编辑授权和 workspace.run_script 策略许可。",
+        )}
       </small>
       <div className="chat-tools-nav">
         {["", "test", "check", "build"].map((script) => (

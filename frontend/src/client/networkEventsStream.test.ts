@@ -33,6 +33,28 @@ describe("network event SSE", () => {
     expect((init.headers as Record<string, string>).Accept).toBe("text/event-stream");
   });
 
+  it("passes host, tool and run filters to the SSE endpoint", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.close();
+      },
+    });
+    const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) => new Response(body, {status: 200}));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const stop = subscribeNetworkEvents(
+      {onEvent: () => undefined},
+      {reconnect: false, host: "denied.example", toolName: "run_shell", runId: "run-1"},
+    );
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    stop();
+
+    const url = fetchMock.mock.calls[0]?.[0] ?? "";
+    expect(url).toContain("host=denied.example");
+    expect(url).toContain("tool_name=run_shell");
+    expect(url).toContain("run_id=run-1");
+  });
+
   it("reconnects with Last-Event-ID after the stream closes", async () => {
     const encoder = new TextEncoder();
     const first = new ReadableStream<Uint8Array>({

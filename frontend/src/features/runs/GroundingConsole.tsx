@@ -148,11 +148,7 @@ export function GroundingConsole({agents, onError, mode, active = true}: Props) 
   const reports = triage ? [] : ((rows ?? []) as Report[]);
   const label = (k: string) => (names[k] ? t(names[k]) : k);
   return (
-    <Card
-      size="small"
-      className="run-review-card"
-      title={triage ? t("人工复核队列") : t("版本质量历史")}
-    >
+    <Card size="small" className="run-review-card" title={triage ? t("人工复核队列") : t("版本质量历史")}>
       <div className="run-filters">
         <Select
           aria-label={triage ? t("状态") : t("智能体")}

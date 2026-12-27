@@ -86,7 +86,12 @@ function useAccessRowSizes() {
     const resize = () => {
       const panes = [
         {element: nav, height: nav.clientHeight, minimum: 30, gap: 4},
-        {element: table, height: table.clientHeight - header.getBoundingClientRect().height, minimum: 64, gap: 0},
+        {
+          element: table,
+          height: table.clientHeight - header.getBoundingClientRect().height,
+          minimum: 64,
+          gap: 0,
+        },
       ];
       for (const {element, height, minimum, gap} of panes) {
         const rows = Math.floor((height + gap) / (minimum + gap));

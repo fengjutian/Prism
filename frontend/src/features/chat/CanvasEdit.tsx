@@ -99,7 +99,9 @@ export function CanvasEdit({
     <>
       {part && part.source === text && agent && !proposal && (
         <>
-          <small>{t("已选 {0} 字符。选区及要求将发送到当前智能体的新只读会话。", part.end - part.start)}</small>
+          <small>
+            {t("已选 {0} 字符。选区及要求将发送到当前智能体的新只读会话。", part.end - part.start)}
+          </small>
           <Input
             placeholder={t("例如：精简这段文字")}
             value={request}

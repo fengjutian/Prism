@@ -95,11 +95,7 @@ export function MessageMark({
   }
   return (
     <Popover.Root open={open} onOpenChange={toggle}>
-      <Popover.Trigger
-        className="mark-trigger"
-        aria-label={t("消息标记")}
-        title={t("置顶、书签与收藏")}
-      >
+      <Popover.Trigger className="mark-trigger" aria-label={t("消息标记")} title={t("置顶、书签与收藏")}>
         <Bookmark size={15} fill={marked.length ? "currentColor" : "none"} />
       </Popover.Trigger>
       <Popover.Portal>
@@ -202,9 +198,7 @@ export function SavedMessages({
   );
   return (
     <>
-      <small>
-        {t("当前智能体 · 标记与收藏保存在本机浏览器。书签保存前 240 字，收藏保存回答全文。")}
-      </small>
+      <small>{t("当前智能体 · 标记与收藏保存在本机浏览器。书签保存前 240 字，收藏保存回答全文。")}</small>
       <div className="chat-tools-nav">
         {(["bookmark", "favorite", "pin", "lock"] as const).map((k) => (
           <Button key={k} type={kind === k ? "primary" : "text"} size="small" onClick={() => filter(k)}>

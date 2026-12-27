@@ -78,6 +78,7 @@ agent_loop
 - `print` 输出通过现有 `tool.log` 事件实时推送到运行流，同时收集进结果。
 - 嵌套工具调用会记录 `tool.started` / `tool.result` 事件并产生 `ToolInvocation` 审计记录，和直接调用一致；外层 `code_mode.run` 本身也有同一组事件。
 - **审批暂停**：遇到 `approval_required` 调用时，用 `feed_start` 停在挂起点，把 `snapshot.dump()` 的字节（base64）、允许工具、待审批调用、已产生的输出与调用次数存入 `runs.code_mode_state`；审批通过后从快照恢复，只消费这一次调用的结果，不重跑此前代码。恢复使用快照自带的解释器状态，审批工具已在端点执行过一次，Code Mode 不会重复执行。
+- **大结果旁路**：嵌套工具结果也会走 `maybe_offload`。超过阈值时沙箱拿到摘要信封（`result_omitted: true`、`artifact.invocation_id`、preview），完整结果留在 `ToolInvocation`；Code Mode 启动时会注册并暴露 `artifact.read` / `artifact.list`，代码里或下一轮模型都可以按 `invocation_id` 取回（取回结果本身也可能再次受旁路阈值约束）。
 - 不产生执行器产物（没有文件系统能力）；需要产物的任务继续用 `executor` 工具。
 
 ## 5. 资源上限
@@ -124,5 +125,4 @@ cd backend
 
 - 类型存根已覆盖简单类型、`enum` / `const`（`Literal`）、`anyOf` / `oneOf`、`array` 元素类型；嵌套对象目前仍回退为 `dict[str, Any]`，工具返回类型仍为 `Any`。
 - 纯计算场景已通过 executor 的 `monty` 运行时接入，见 [executor-monty-runtime.md](executor-monty-runtime.md)。
-- Code Mode 内的大结果旁路（当前嵌套调用不触发 `maybe_offload`）。
 - 快照的签名（HMAC/MAC）与外部存储；目前已有大小上限、SHA-256 与 Monty 版本校验，信任边界仍是“本系统写入数据库”。

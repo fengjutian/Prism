@@ -646,6 +646,66 @@ def test_code_mode_can_pause_again_on_a_second_approval(client, agent, conversat
     assert {item["result"]["text"] for item in echo_calls} == {"first", "second"}
 
 
+def test_code_mode_offloads_large_nested_result_and_exposes_artifact_read(
+    client, conversation, allow_echo, monkeypatch
+):
+    monkeypatch.setattr(settings, "code_mode_enabled", True)
+    monkeypatch.setattr(settings, "code_mode_allow_write", True)
+    monkeypatch.setattr(settings.raw, "tool_result_offload_chars", 500)
+    provider = ScriptedProvider(
+        [
+            ModelReply(
+                text="",
+                tool_calls=(
+                    ToolCall(
+                        id="call_code",
+                        name="code_mode.run",
+                        arguments={
+                            "code": (
+                                "r = await call_tool('echo', {'text': 'x' * 1000})\n"
+                                "inv = r['artifact']['invocation_id']\n"
+                                "data = await call_tool('artifact.read', "
+                                "{'invocation_id': inv, 'offset': 0, 'limit': 20})\n"
+                                "(r['result_omitted'], data['total_chars'] > 0)"
+                            )
+                        },
+                    ),
+                ),
+            ),
+            ModelReply(text="最终答案"),
+        ]
+    )
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", lambda: provider)
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={"content": "帮我回显一大段"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["assistant_message"]["content"] == "最终答案"
+
+    tool_messages = [
+        message for message in provider.calls[1]["messages"] if message.get("role") == "tool"
+    ]
+    code_result = next(
+        json.loads(message["content"]) for message in tool_messages if message.get("name") == "code_mode.run"
+    )
+    assert code_result["status"] == "succeeded", code_result
+    assert code_result["result"]["result"] == [True, True]
+
+    with SessionLocal() as db:
+        echo_invocation = (
+            db.query(ToolInvocation)
+            .filter_by(run_id=response.json()["run_id"], tool_name="echo")
+            .one()
+        )
+        assert echo_invocation.offloaded is True
+
+    names = [spec["function"]["name"] for spec in provider.calls[1]["tools"]]
+    assert "artifact.read" in names
+    assert "artifact.list" in names
+
+
 def test_code_mode_nested_calls_count_toward_run_tool_calls(client, conversation, allow_echo, monkeypatch):
     monkeypatch.setattr(settings, "code_mode_enabled", True)
     monkeypatch.setattr(settings, "code_mode_allow_write", True)

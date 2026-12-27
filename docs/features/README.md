@@ -99,7 +99,7 @@
 | Firecracker 微虚拟机后端 | ✅ 已实现（需 Linux + KVM；端到端未在真实 KVM 上验证） | [executor-firecracker.md](execution/executor-firecracker.md) | 见文档 §5 |
 | 独立沙箱包 `prism-sandbox`（Rust crate；轻量后端 + Docker 选项） | 🚧 bwrap 与 oci 已接入；桌面 Shell 默认 native；bwrap/OCI 白名单已接入；executor 默认 auto（OCI → bwrap → Docker） | [sandbox-package.md](execution/sandbox-package.md) | 本次改动 |
 | 借鉴 sandbox-runtime（srt）| 🚧 bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL/结果 `violations`/审计记录/详情/独立事件存储与查询/SSE 推送/网络事件页、按工具与命令前缀收窄、bwrap 最小 seccomp denylist、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token/单命令动态注册待做 | [sandbox-runtime-reference.md](execution/sandbox-runtime-reference.md) | 本次改动 |
-| 借鉴 pydantic/monty（轻量 Python 沙箱 + Code Mode） | ✅ 已实现（默认关闭）：`code_mode.run` 在 Monty 沙箱里编排工具（工具函数包装、共享 worker 池、实时输出、执行前类型检查、审批感知快照挂起/恢复），嵌套调用仍走 ToolGateway | [code-mode.md](execution/code-mode.md) · [分析稿](execution/monty-borrowing-analysis.md) | 本次改动 |
+| 借鉴 pydantic/monty（轻量 Python 沙箱 + Code Mode） | ✅ 已实现（默认关闭）：`code_mode.run` 在 Monty 沙箱里编排工具（工具函数包装、共享 worker 池、实时输出、执行前类型检查、审批感知快照挂起/恢复、嵌套结果旁路），嵌套调用仍走 ToolGateway | [code-mode.md](execution/code-mode.md) · [分析稿](execution/monty-borrowing-analysis.md) | 本次改动 |
 | Executor 的 `monty` 运行时（纯计算 Python 轻量后端） | ✅ 已实现（显式 `config.runtime=monty`）：不经 Docker，无文件/网络/工具能力；配置了 image/inputs/network 会显式拒绝 | [executor-monty-runtime.md](execution/executor-monty-runtime.md) | 本次改动 |
 | 执行中流式日志 | ✅ 已实现 | [executor-streaming-logs.md](execution/executor-streaming-logs.md) | `f25e2c1` |
 | 用量报表 XLSX 导出 | ✅ 已实现 | [usage-xlsx-export.md](operations/usage-xlsx-export.md) | `c791b3c` |
