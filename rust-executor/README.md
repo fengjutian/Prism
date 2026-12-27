@@ -88,15 +88,15 @@ Docker 本身没有域名级放行能力，所以「白名单」实际由**出�
 **未知后端直接拒绝**，不会悄悄退回 Docker——那会让运维以为自己在用更强的隔离。
 
 `auto` 是服务级策略，按任务选择：镜像在 `EXECUTOR_OCI_ROOTFS_MANIFEST` 中登记
-时使用 OCI（配置不可用时显式失败，不回退）；否则没有输入且 bwrap 可用时用
-bwrap（allowlist 还需要 `EXECUTOR_EGRESS_SOCKET`/`socat`）；否则落到 Docker。
+时使用 OCI（配置不可用时显式失败，不回退）；否则 bwrap 可用时用 bwrap
+（allowlist 还需要 `EXECUTOR_EGRESS_SOCKET`/`socat`）；否则落到 Docker。
 显式指定的后端不会经过 auto，也不会自动降级。
 
 `bwrap` 与 `oci` 由独立包 [`packages/sandbox`](../packages/sandbox/) 提供：
 
 - `bwrap`：Linux、无 daemon，内存/CPU/PID 上限依赖 `systemd-run --scope`；
-  网络白名单通过 `EXECUTOR_EGRESS_SOCKET`（宿主 egress proxy 的 Unix socket）
-  与宿主 `socat` 在沙箱内转发；当前不支持输入挂载和自带 seccomp；
+  支持只读输入挂载；网络白名单通过 `EXECUTOR_EGRESS_SOCKET`（宿主 egress proxy
+  的 Unix socket）与宿主 `socat` 在沙箱内转发；当前不支持自带 seccomp；
 - `oci`：直接调用 `crun` / `runc` / `runsc`，需要宿主预置 rootfs：
   - `EXECUTOR_OCI_RUNTIME`：runtime 可执行文件，默认 `crun`；
   - `EXECUTOR_OCI_ROOTFS_MANIFEST`：JSON 对象，`{"镜像": "/abs/rootfs"}`；

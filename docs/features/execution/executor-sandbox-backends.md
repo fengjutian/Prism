@@ -165,7 +165,7 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
 请求限额但 systemd-run 不可用时会显式失败。`oci` 由独立沙箱包探测
 runtime、rootfs 清单以及 rootless 下的 systemd-run 限额能力。
 `auto` 的 `available` 表示当前至少有一个普通后端可用；真正的选择按任务进行：
-镜像在 OCI rootfs 清单中登记优先 OCI，其次无输入的 bwrap，最后 Docker。
+镜像在 OCI rootfs 清单中登记优先 OCI，其次可用的 bwrap，最后 Docker。
 
 ## 4. 边界（不做什么）
 
@@ -190,7 +190,7 @@ runtime、rootfs 清单以及 rootless 下的 systemd-run 限额能力。
 - `rust-executor/src/sandbox.rs` 单测覆盖：后端选择跟随请求
   （含未知后端返回 `None`）、gVisor 加 `--runtime=runsc` 且排在 image 之前、
   gVisor 保留全部 Docker 隔离参数、Docker 后端不带 `--runtime`、`auto`
-  （OCI rootfs 优先、有输入落到 Docker、损坏清单显式失败）。
+  （OCI rootfs 优先、allowlist 缺 socket 时落到 Docker、损坏清单显式失败）。
 - `rust-executor/src/protocol.rs` 单测：未知后端被拒、`auto` 被接受。
 - `backend/tests/execution/test_executor_v03.py`：请求里确实带上了 `sandbox` 字段。
 

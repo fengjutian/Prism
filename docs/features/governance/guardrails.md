@@ -141,8 +141,8 @@ config / model / timeout_seconds / failure_policy / enabled）。
 | 模拟（不落事件） | `POST /api/v1/guardrails/simulate`（可带 `evidence` / `question`，返回 `trace`） |
 
 写策略需要 `write:policy`（admin）；读需要 `read`。侧栏「组织与权限 → 内容审核」
-提供策略表格（启用开关、编辑、删除）与命中事件表。模型 rail 目前通过 API 配置，
-界面表单尚未加入模型字段。
+提供策略表格（启用开关、编辑、删除）与命中事件表。策略表单支持正则 / 模型 / 证据校验
+三种 rail 及失败策略、超时；策略页还提供导入/导出、平台模板与版本快照操作。
 
 ### 2.8 开关
 
@@ -181,4 +181,5 @@ GUARDRAIL_AUDIT_ENABLED=true
 - `backend/tests/governance/test_guardrail_eval_suite.py`：读取
   `backend/evals/guardrails.json`，按 PII / 密钥 / 越狱 / 工具参数四类断言行为。
 - 输出拦截前先 `commit` 事件，失败运行的 `finalize_failure` 回滚不会吞掉命中记录。
-- 前端 `GuardrailsPanel.test.tsx` 覆盖页签与只读权限提示。
+- 前端 `GuardrailsPanel.test.tsx` 与 `PolicyLibraryActions.test.tsx` 覆盖页签、只读权限，
+  以及模板应用、导入/导出、快照创建与回滚。

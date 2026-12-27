@@ -51,7 +51,14 @@ import type {
   CrawlJob,
   CrawlJobDetail,
   GuardrailEvent,
+  GuardrailImportResult,
   GuardrailPolicy,
+  GuardrailPolicyDocument,
+  GuardrailPolicyImport,
+  GuardrailPolicySnapshotRead,
+  GuardrailRestoreResult,
+  GuardrailTemplate,
+  GuardrailTemplateApplyResult,
   ConfidentialitySettings,
   FlowReport,
   RetentionPolicies,
@@ -403,12 +410,27 @@ export const api = {
     name: string;
     direction: string;
     action: string;
-    rules: unknown[];
+    kind?: string;
+    rules?: unknown[];
+    config?: Record<string, unknown>;
+    model?: string;
+    timeout_seconds?: number | null;
+    failure_policy?: string;
     enabled?: boolean;
   }) => request<GuardrailPolicy>("/guardrails/policies", {method: "POST", body: JSON.stringify(data)}),
   updateGuardrailPolicy: (
     id: string,
-    data: {name?: string; direction?: string; action?: string; rules?: unknown[]; enabled?: boolean},
+    data: {
+      name?: string;
+      direction?: string;
+      action?: string;
+      rules?: unknown[];
+      config?: Record<string, unknown>;
+      model?: string;
+      timeout_seconds?: number | null;
+      failure_policy?: string;
+      enabled?: boolean;
+    },
   ) =>
     request<GuardrailPolicy>(`/guardrails/policies/${encodeURIComponent(id)}`, {
       method: "PATCH",
@@ -416,6 +438,27 @@ export const api = {
     }),
   deleteGuardrailPolicy: (id: string) =>
     request<void>(`/guardrails/policies/${encodeURIComponent(id)}`, {method: "DELETE"}),
+  guardrailExport: () => request<GuardrailPolicyDocument>("/guardrails/policies/export"),
+  guardrailImport: (data: GuardrailPolicyImport) =>
+    request<GuardrailImportResult>("/guardrails/policies/import", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  guardrailSnapshots: () => request<GuardrailPolicySnapshotRead[]>("/guardrails/policy-snapshots"),
+  createGuardrailSnapshot: (note: string) =>
+    request<GuardrailPolicySnapshotRead>("/guardrails/policy-snapshots", {
+      method: "POST",
+      body: JSON.stringify({note}),
+    }),
+  restoreGuardrailSnapshot: (id: string) =>
+    request<GuardrailRestoreResult>(`/guardrails/policy-snapshots/${encodeURIComponent(id)}/restore`, {
+      method: "POST",
+    }),
+  guardrailTemplates: () => request<{templates: GuardrailTemplate[]}>("/guardrails/policy-templates"),
+  applyGuardrailTemplate: (id: string) =>
+    request<GuardrailTemplateApplyResult>(`/guardrails/policy-templates/${encodeURIComponent(id)}/apply`, {
+      method: "POST",
+    }),
   guardrailEvents: (limit = 50, direction?: string) =>
     request<{items: GuardrailEvent[]}>(
       `/guardrails/events?limit=${limit}${direction ? `&direction=${direction}` : ""}`,

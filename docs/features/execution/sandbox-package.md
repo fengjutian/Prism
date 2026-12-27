@@ -203,7 +203,7 @@ Docker daemon 又保留容器隔离语义的关键路径。
   Docker 不是桌面默认前提。
 - **Linux executor**：默认 `auto`。每个任务按以下顺序选择：
   1. 镜像在 OCI rootfs 清单中登记 → OCI（配置了却没配好时显式失败）；
-  2. 任务没有输入且 bwrap 可用（allowlist 还需要 socket/socat）→ bwrap；
+  2. bwrap 可用（allowlist 还需要 socket/socat）→ bwrap；
   3. 否则 → Docker。
   显式配置 `docker` / `bwrap` / `oci` / `gvisor` 时不走 auto，也不会回退。
   Docker 因此成为显式选项或 auto 的最后兜底。需要强隔离时由部署策略要求
@@ -225,12 +225,13 @@ Docker daemon 又保留容器隔离语义的关键路径。
 - `--die-with-parent`、丢弃 capability；进程以当前非特权用户运行；
 - **v1 不自带 seccomp / Landlock profile**：未加 seccomp 的 bwrap
   只适用于可信/半可信工具链，不承担多租户不可信代码；
-- **v1 不支持输入挂载**（bubblewrap 的挂载点语义与输入目录不一致）；
-  需要输入的任务使用 OCI/Docker 后端；
+- 输入文件用 `--ro-bind` 挂到 `/workspace/<target>`；bwrap 会在宿主 workspace
+  中创建缺失的父目录和空占位文件（OCI 也有同样的挂载点副作用），调用方应使用
+  受控的每任务 workspace；
 - **资源上限通过 `systemd-run --scope` 强制**（MemoryMax / MemorySwapMax /
   TasksMax / CPUQuota）。systemd-run 不可用时，请求要求这些上限时后端返回
   `Unsupported`，不忽略；`Capabilities` 会随探测结果变化。
-- 仍待补：输入挂载、自带 seccomp/Landlock profile。
+- 仍待补：自带 seccomp/Landlock profile。
 
 ### 5.4 OCI 驱动
 
@@ -314,9 +315,9 @@ Docker daemon 又保留容器隔离语义的关键路径。
 1. `rust-executor/Cargo.toml` 增加路径依赖；包先独立存在，再逐个接入
    后端，避免一次性重写 Docker/Firecracker 逻辑；
 2. 执行器保留 JSON 协议和结果映射；`bwrap` 与 `oci` 已作为新后端接入
-   （`sandbox.backend = "bwrap"` / `"oci"`），并支持 `auto` 策略。bwrap
-   支持网络白名单但仍不能挂载输入；OCI 支持只读输入和网络白名单（rootfs
-   需含 `socat` 与 `/bin/sh`）；`docker` 驱动与现有 `docker.rs` 做行为对照；
+   （`sandbox.backend = "bwrap"` / `"oci"`），并支持 `auto` 策略。bwrap 与 OCI
+   都支持只读输入和网络白名单（OCI 的 rootfs 需含 `socat` 与 `/bin/sh`）；
+   `docker` 驱动与现有 `docker.rs` 做行为对照；
 3. `Job.image` 的语义由宿主解析：Docker 用容器镜像，OCI 用
    `EXECUTOR_OCI_ROOTFS_MANIFEST` 中登记的 rootfs；模型不能指定宿主路径；
 4. 协议层新增后端名时沿用两道校验：未知后端拒绝、不可用后端拒绝；
@@ -325,8 +326,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
    部署的显式 backend 配置保留，不静默改写。
 6. Python 侧的 `offline_executor_available` / `require_offline` 已把 `bwrap`
    与 `oci` 纳入离线后端集合（docker / gvisor / bwrap / oci / auto）；插件隔离与
-   受目录保护的 workspace shell 不再强制依赖 Docker。bwrap 仍不支持输入挂载；
-   同时需要输入、allowlist 和命令级策略的任务仍应使用 docker / gvisor。
+   受目录保护的 workspace shell 不再强制依赖 Docker。同时需要输入、allowlist
+   和命令级策略的任务仍应使用 docker / gvisor。
 7. 后端 Settings 会把 `EXECUTOR_EGRESS_SOCKET`、`EXECUTOR_OCI_RUNTIME`、
    `EXECUTOR_OCI_ROOTFS_MANIFEST`、`EXECUTOR_OCI_SECCOMP` 显式传给 executor
    子进程；只写在 `backend/.env` 也能生效，不依赖 Pydantic 自动导出环境变量。
@@ -345,13 +346,15 @@ Docker daemon 又保留容器隔离语义的关键路径。
 
 - **包内单测**：请求校验、输入目标逃逸、能力不足拒绝、bwrap/Docker
   启动参数、输出截断、超时杀进程组、清理幂等；
-- **auto 选择**：OCI rootfs 优先、有输入且无 OCI rootfs 时落到 Docker、
-  损坏的 OCI 清单显式失败；
+- **auto 选择**：OCI rootfs 优先；allowlist 缺少宿主 socket 时 bwrap 不可用并
+  落到 Docker；损坏的 OCI 清单显式失败；
 - **真实环境**：Linux runner 上跑 bwrap（无 Docker）与 OCI runtime；
   Docker 可选；macOS/Windows 只做编译和桌面原生测试。当前开发已在 WSL 用
   `runc` 1.3 与 `crun` 对同构 OCI 配置做过 rootless + `systemd-run --scope` 的
-  手动冒烟（含只读输入与资源上限）；bwrap 网络白名单已用 bubblewrap 0.9 +
-  socat 1.8 做过 Unix socket bind + 沙箱内转发 + loopback 连通的手动冒烟；
+  手动冒烟（含只读输入与资源上限）；bwrap 只读输入绑定已用 bubblewrap 0.9
+  验证（目标父目录缺失时 bwrap 会在宿主 workspace 创建占位目录/文件）；bwrap
+  网络白名单已用 bubblewrap 0.9 + socat 1.8 做过 Unix socket bind + 沙箱内转发
+  + loopback 连通的手动冒烟；
   OCI allowlist 已用 runc/crun 的 rootless + network namespace 路径验证 tmpfs
   `/run/prism` + socket 文件 bind + 容器内 socat 中继；rootful 尚未验证；
   CI 尚只跑单测；
@@ -366,10 +369,9 @@ Docker daemon 又保留容器隔离语义的关键路径。
 ## 10. 边界与风险
 
 - **bwrap 的资源与 seccomp 能力有限**：资源上限依赖 `systemd-run --scope`，
-  没有 systemd-run 时请求限额会被拒绝；它没有自带 seccomp，也仍不支持输入
-  挂载。网络白名单已通过宿主 Unix socket + 沙箱内 socat 实现，但仍依赖宿主
-  代理和 `socat`。未补这些能力前，不能拿它承载多租户不可信代码。
-  强隔离场景仍应指向 OCI+runsc 或 microVM。
+  没有 systemd-run 时请求限额会被拒绝；它没有自带 seccomp。输入挂载和网络
+  白名单已支持，但网络白名单仍依赖宿主代理和 `socat`。未补这些能力前，不能
+  拿它承载多租户不可信代码。强隔离场景仍应指向 OCI+runsc 或 microVM。
 - **OCI runtime 的 rootfs 供应链**：rootfs 的构建、digest、分发和清理是
   新的一层运维责任，不能从模型请求直接取路径。
 - **跨平台差异**：本包的核心 API 可以跨平台编译，但 Linux 轻量后端在

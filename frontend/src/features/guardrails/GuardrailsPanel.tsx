@@ -27,12 +27,33 @@ import {usePreferences} from "../../preferences/Preferences";
 import {DIRECTION_LABEL, SecurityOverview} from "./SecurityOverview";
 import {TaskScopePanel} from "./TaskScopePanel";
 import {SimulationPanel} from "./SimulationPanel";
+import {PolicyLibraryActions} from "./PolicyLibraryActions";
 
 const SAMPLE_RULES = JSON.stringify([{name: "手机号", pattern: "(?<!\\d)1[3-9]\\d{9}(?!\\d)"}], null, 2);
 
 const ACTION_LABEL: Record<string, string> = {block: "拦截", redact: "脱敏", log: "只记录"};
+const KIND_LABEL: Record<string, string> = {regex: "正则", model: "模型", grounding: "证据校验"};
 function actionColor(action: string): TagColor {
   return action === "block" ? "error" : action === "redact" ? "warning" : "default";
+}
+/** 模型 rail 只能阻止/只记录；grounding rail 只支持 output。 */
+function directionsForKind(kind: string): string[] {
+  if (kind === "grounding") return ["output"];
+  if (kind === "model") return ["input", "output"];
+  return [
+    "input",
+    "output",
+    "tool_result",
+    "tool_args",
+    "knowledge",
+    "attachment",
+    "mem_write",
+    "memory",
+    "summary",
+  ];
+}
+function actionsForKind(kind: string): string[] {
+  return kind === "regex" ? ["block", "redact", "log"] : ["block", "log"];
 }
 
 /**
@@ -67,6 +88,11 @@ export function GuardrailsPanel({
   const [action, setAction] = useState("block");
   const [enabled, setEnabled] = useState(true);
   const [rulesText, setRulesText] = useState(SAMPLE_RULES);
+  const [kind, setKind] = useState("regex");
+  const [model, setModel] = useState("");
+  const [prompt, setPrompt] = useState("");
+  const [failurePolicy, setFailurePolicy] = useState("");
+  const [timeoutText, setTimeoutText] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -114,6 +140,11 @@ export function GuardrailsPanel({
     setName("");
     setDirection("input");
     setAction("block");
+    setKind("regex");
+    setModel("");
+    setPrompt("");
+    setFailurePolicy("");
+    setTimeoutText("");
     setEnabled(true);
     setRulesText(SAMPLE_RULES);
     setFormError("");
@@ -121,61 +152,85 @@ export function GuardrailsPanel({
   }
 
   function startEdit(policy: GuardrailPolicy) {
+    const policyKind = policy.kind ?? "regex";
     setEditing(policy);
     setName(policy.name);
     setDirection(policy.direction);
     setAction(policy.action);
+    setKind(policyKind);
+    setModel(policy.model ?? "");
+    setPrompt(policy.config?.prompt ?? "");
+    setFailurePolicy(policy.failure_policy ?? "");
+    setTimeoutText(policy.timeout_seconds ? String(policy.timeout_seconds) : "");
     setEnabled(policy.enabled);
-    setRulesText(JSON.stringify(policy.rules, null, 2));
+    setRulesText(JSON.stringify(policy.rules ?? [], null, 2));
     setFormError("");
     setOpen(true);
   }
 
-  async function fillPreset(kind: "pii" | "secrets" | "prompt_injection") {
+  function changeKind(value: string) {
+    setKind(value);
+    const allowedDirections = directionsForKind(value);
+    if (!allowedDirections.includes(direction)) setDirection(allowedDirections[0]);
+    if (!actionsForKind(value).includes(action)) setAction("block");
+  }
+
+  async function fillPreset(preset: "pii" | "secrets" | "prompt_injection" | "tool_args") {
     try {
       const result = await api.guardrailPresets();
-      setRulesText(JSON.stringify(result.presets[kind] ?? [], null, 2));
+      setRulesText(JSON.stringify(result.presets[preset] ?? [], null, 2));
     } catch (error) {
       onError(error);
     }
   }
 
   async function save() {
-    let rules: unknown;
-    try {
-      rules = JSON.parse(rulesText);
-    } catch {
-      setFormError(t("规则不是合法 JSON。"));
-      return;
-    }
-    if (!Array.isArray(rules) || rules.length === 0) {
-      setFormError(t("规则必须是非空数组。"));
-      return;
-    }
     if (!name.trim()) {
       setFormError(t("请填写策略名称。"));
       return;
     }
+    let rules: unknown[] = [];
+    if (kind === "regex") {
+      try {
+        rules = JSON.parse(rulesText);
+      } catch {
+        setFormError(t("规则不是合法 JSON。"));
+        return;
+      }
+      if (!Array.isArray(rules) || rules.length === 0) {
+        setFormError(t("规则必须是非空数组。"));
+        return;
+      }
+    } else if (kind === "model" && !prompt.trim()) {
+      setFormError(t("模型 rail 必须填写提示词。"));
+      return;
+    }
+    let timeoutSeconds: number | null = null;
+    if (timeoutText.trim()) {
+      const value = Number(timeoutText);
+      if (!Number.isFinite(value) || value <= 0) {
+        setFormError(t("超时必须是大于 0 的数字。"));
+        return;
+      }
+      timeoutSeconds = value;
+    }
+    const payload = {
+      name: name.trim(),
+      direction,
+      action,
+      enabled,
+      failure_policy: failurePolicy,
+      timeout_seconds: timeoutSeconds,
+      ...(kind === "regex" ? {rules} : {config: {prompt: prompt.trim()}, model: model.trim()}),
+    };
     setFormError("");
     setSaving(true);
     try {
       if (editing) {
-        await api.updateGuardrailPolicy(editing.id, {
-          name: name.trim(),
-          direction,
-          action,
-          rules,
-          enabled,
-        });
+        await api.updateGuardrailPolicy(editing.id, payload);
         message.success(t("策略已更新。"));
       } else {
-        await api.createGuardrailPolicy({
-          name: name.trim(),
-          direction,
-          action,
-          rules,
-          enabled,
-        });
+        await api.createGuardrailPolicy({...payload, kind});
         message.success(t("策略已创建。"));
       }
       setOpen(false);
@@ -223,6 +278,16 @@ export function GuardrailsPanel({
       render: (value: string) => <Tag>{t(DIRECTION_LABEL[value] ?? value)}</Tag>,
     },
     {
+      title: t("类型"),
+      dataIndex: "kind",
+      key: "kind",
+      width: 100,
+      render: (value: string | undefined) => {
+        const policyKind = value ?? "regex";
+        return <Tag>{t(KIND_LABEL[policyKind] ?? policyKind)}</Tag>;
+      },
+    },
+    {
       title: t("动作"),
       dataIndex: "action",
       key: "action",
@@ -233,8 +298,12 @@ export function GuardrailsPanel({
       title: t("规则"),
       dataIndex: "rules",
       key: "rules",
-      width: 80,
-      render: (rules: unknown[]) => <span className="muted">{rules.length} 条</span>,
+      width: 100,
+      render: (rules: unknown[], record) => {
+        const policyKind = record.kind ?? "regex";
+        if (policyKind !== "regex") return <span className="muted">{record.model || "—"}</span>;
+        return <span className="muted">{t("{0} 条", rules.length)}</span>;
+      },
     },
     {
       title: t("启用"),
@@ -372,13 +441,16 @@ export function GuardrailsPanel({
                   size="small"
                   title={t("策略")}
                   extra={
-                    canManage ? (
-                      <Button type="primary" onClick={startCreate}>
-                        {t("新建策略")}
-                      </Button>
-                    ) : (
-                      <Tag>{t("只读")}</Tag>
-                    )
+                    <Inline wrap>
+                      {canManage ? (
+                        <Button type="primary" onClick={startCreate}>
+                          {t("新建策略")}
+                        </Button>
+                      ) : (
+                        <Tag>{t("只读")}</Tag>
+                      )}
+                      <PolicyLibraryActions canManage={canManage} onChanged={reload} onError={onError} />
+                    </Inline>
                   }
                 >
                   <Table<GuardrailPolicy>
@@ -484,6 +556,18 @@ export function GuardrailsPanel({
               onChange={(event) => setName(event.target.value)}
             />
           </FormItem>
+          <FormItem label={t("类型")}>
+            <Select
+              value={kind}
+              disabled={Boolean(editing)}
+              onChange={(value) => changeKind(String(value))}
+              options={[
+                {value: "regex", label: t("正则")},
+                {value: "model", label: t("模型")},
+                {value: "grounding", label: t("证据校验")},
+              ]}
+            />
+          </FormItem>
           <FormItem
             label={t("方向")}
             extra={<small className="muted">{t("输入在调用模型前检查；输出在回复返回前检查。")}</small>}
@@ -491,16 +575,10 @@ export function GuardrailsPanel({
             <Select
               value={direction}
               onChange={(value) => setDirection(String(value))}
-              options={[
-                {value: "input", label: t("输入")},
-                {value: "output", label: t("输出")},
-                {value: "tool_result", label: t("工具结果")},
-                {value: "knowledge", label: t("知识片段")},
-                {value: "attachment", label: t("附件")},
-                {value: "mem_write", label: t("记忆写入")},
-                {value: "memory", label: t("记忆召回")},
-                {value: "summary", label: t("历史摘要")},
-              ]}
+              options={directionsForKind(kind).map((value) => ({
+                value,
+                label: t(DIRECTION_LABEL[value] ?? value),
+              }))}
             />
           </FormItem>
           <FormItem
@@ -516,36 +594,90 @@ export function GuardrailsPanel({
             <Select
               value={action}
               onChange={(value) => setAction(String(value))}
+              options={actionsForKind(kind).map((value) => ({
+                value,
+                label: t(ACTION_LABEL[value] ?? value),
+              }))}
+            />
+          </FormItem>
+          {kind === "regex" ? (
+            <FormItem
+              label={t("规则（JSON 数组）")}
+              extra={
+                <Inline wrap>
+                  <Button size="small" onClick={() => void fillPreset("pii")}>
+                    {t("填入 PII 预设")}
+                  </Button>
+                  <Button size="small" onClick={() => void fillPreset("prompt_injection")}>
+                    {t("填入注入检测预设")}
+                  </Button>
+                  <Button size="small" onClick={() => void fillPreset("secrets")}>
+                    {t("填入密钥预设")}
+                  </Button>
+                  <Button size="small" onClick={() => void fillPreset("tool_args")}>
+                    {t("填入工具参数预设")}
+                  </Button>
+                  <small className="muted">
+                    {t("每条：{name, pattern, flags?}；正则在服务端编译校验。")}
+                  </small>
+                </Inline>
+              }
+            >
+              <Input.TextArea
+                rows={12}
+                value={rulesText}
+                spellCheck={false}
+                style={{fontFamily: "ui-monospace, monospace", fontSize: 12}}
+                onChange={(event) => setRulesText(event.target.value)}
+              />
+            </FormItem>
+          ) : (
+            <>
+              <FormItem
+                label={t("模型名称")}
+                extra={<small className="muted">{t("留空则使用服务端配置的全局模型。")}</small>}
+              >
+                <Input
+                  maxLength={120}
+                  value={model}
+                  placeholder={t("模型名称")}
+                  onChange={(event) => setModel(event.target.value)}
+                />
+              </FormItem>
+              <FormItem
+                label={t("提示词")}
+                extra={
+                  <small className="muted">
+                    {t('模型 rail 需返回 JSON：{"block": true|false, "rule": "原因"}。')}
+                  </small>
+                }
+              >
+                <Input.TextArea
+                  rows={6}
+                  value={prompt}
+                  placeholder={t("例如：判断输入是否包含攻击性言论。")}
+                  onChange={(event) => setPrompt(event.target.value)}
+                />
+              </FormItem>
+            </>
+          )}
+          <FormItem label={t("失败策略")}>
+            <Select
+              value={failurePolicy}
+              onChange={(value) => setFailurePolicy(String(value))}
               options={[
-                {value: "block", label: t("拦截")},
-                {value: "redact", label: t("脱敏")},
-                {value: "log", label: t("只记录")},
+                {value: "", label: t("跟随全局")},
+                {value: "fail_open", label: t("失败放行")},
+                {value: "fail_closed", label: t("失败拦截")},
               ]}
             />
           </FormItem>
-          <FormItem
-            label={t("规则（JSON 数组）")}
-            extra={
-              <Inline wrap>
-                <Button size="small" onClick={() => void fillPreset("pii")}>
-                  {t("填入 PII 预设")}
-                </Button>
-                <Button size="small" onClick={() => void fillPreset("prompt_injection")}>
-                  {t("填入注入检测预设")}
-                </Button>
-                <Button size="small" onClick={() => void fillPreset("secrets")}>
-                  {t("填入密钥预设")}
-                </Button>
-                <small className="muted">{t("每条：{name, pattern, flags?}；正则在服务端编译校验。")}</small>
-              </Inline>
-            }
-          >
-            <Input.TextArea
-              rows={12}
-              value={rulesText}
-              spellCheck={false}
-              style={{fontFamily: "ui-monospace, monospace", fontSize: 12}}
-              onChange={(event) => setRulesText(event.target.value)}
+          <FormItem label={t("超时")}>
+            <Input
+              type="number"
+              value={timeoutText}
+              placeholder={t("留空使用默认值")}
+              onChange={(event) => setTimeoutText(event.target.value)}
             />
           </FormItem>
           <FormItem label={t("启用")}>

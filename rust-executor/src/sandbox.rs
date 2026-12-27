@@ -246,15 +246,13 @@ pub fn auto_backend_for_job(job: &Job) -> Result<Backend, String> {
             return oci_backend_for_job(job);
         }
     }
-    if job.inputs.is_empty() {
-        let bwrap = prism_sandbox::BubblewrapBackend::new();
-        let bwrap_ready = matches!(bwrap.probe(), LightAvailability::Ready);
-        let network_ready = job.network.mode != "allowlist"
-            || (std::env::var_os(EGRESS_SOCKET_ENV).is_some_and(|value| !value.is_empty())
-                && bwrap.capabilities().network_allowlist);
-        if bwrap_ready && network_ready {
-            return Ok(Backend::Light(Box::new(bwrap)));
-        }
+    let bwrap = prism_sandbox::BubblewrapBackend::new();
+    let bwrap_ready = matches!(bwrap.probe(), LightAvailability::Ready);
+    let network_ready = job.network.mode != "allowlist"
+        || (std::env::var_os(EGRESS_SOCKET_ENV).is_some_and(|value| !value.is_empty())
+            && bwrap.capabilities().network_allowlist);
+    if bwrap_ready && network_ready {
+        return Ok(Backend::Light(Box::new(bwrap)));
     }
     Ok(Backend::Container(Box::new(DockerBackend)))
 }
@@ -348,7 +346,7 @@ fn parse_oci_manifest(raw: &str, source: &str) -> Result<HashMap<String, PathBuf
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::{InputMount, NetworkPolicy};
+    use crate::protocol::NetworkPolicy;
     use std::path::PathBuf;
     use std::sync::Mutex;
     use std::time::Duration;
@@ -509,21 +507,28 @@ mod tests {
     }
 
     #[test]
-    fn auto_falls_back_to_docker_for_input_jobs_without_oci_rootfs() {
+    fn auto_falls_back_to_docker_when_allowlist_socket_is_missing() {
         let _guard = OCI_ENV_LOCK.lock().unwrap();
-        let previous = std::env::var_os(OCI_MANIFEST_ENV);
+        let previous_manifest = std::env::var_os(OCI_MANIFEST_ENV);
+        let previous_socket = std::env::var_os(EGRESS_SOCKET_ENV);
         std::env::remove_var(OCI_MANIFEST_ENV);
+        std::env::remove_var(EGRESS_SOCKET_ENV);
         let mut job = job();
-        job.inputs.push(InputMount {
-            source: "/tmp/input.csv".to_string(),
-            target: "input/input.csv".to_string(),
-        });
+        job.network = NetworkPolicy {
+            mode: "allowlist".to_string(),
+            allowlist: Vec::new(),
+            proxy: None,
+        };
         let backend = auto_backend_for_job(&job).unwrap();
-        match previous {
+        match previous_manifest {
             Some(value) => std::env::set_var(OCI_MANIFEST_ENV, value),
             None => std::env::remove_var(OCI_MANIFEST_ENV),
         }
-        // 有输入时 bwrap 不能承担；未配置 OCI rootfs 时只能落到 Docker。
+        match previous_socket {
+            Some(value) => std::env::set_var(EGRESS_SOCKET_ENV, value),
+            None => std::env::remove_var(EGRESS_SOCKET_ENV),
+        }
+        // allowlist 没有宿主 socket 时，bwrap 无法保证网络隔离，落回 Docker。
         assert_eq!(backend.name(), "docker");
     }
 

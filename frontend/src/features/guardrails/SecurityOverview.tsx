@@ -8,6 +8,7 @@ export const DIRECTION_LABEL: Record<string, string> = {
   input: "输入",
   output: "输出",
   tool_result: "工具结果",
+  tool_args: "工具参数",
   knowledge: "知识片段",
   attachment: "附件",
   memory: "记忆召回",

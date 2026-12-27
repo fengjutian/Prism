@@ -16,7 +16,7 @@ Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变�
     `systemd-run --scope` 强制（需要可用的 systemd-run）；网络白名单通过宿主
     Unix socket + 沙箱内 `socat` 中继支持（需要 `EXECUTOR_EGRESS_SOCKET` 与宿主
     `socat`）；中继同时暴露 `127.0.0.1:3128`（HTTP）和 `127.0.0.1:1080`（SOCKS5）；
-    仍不支持输入挂载和自带 seccomp
+    支持只读输入挂载；仍不支持自带 seccomp
   - `DockerBackend`：Docker/Podman 作为显式选项；保留现有容器隔离参数，
     支持只读输入、资源上限、网络白名单和 `--runtime=runsc`
   - `OciBackend`：直接调用 `crun` / `runc` / `runsc` 运行宿主预置的 rootfs，

@@ -60,7 +60,7 @@ impl SandboxBackend for BubblewrapBackend {
             pids_limit: limits,
             network_none: true,
             network_allowlist: cfg!(target_os = "linux") && socat_available(),
-            inputs: false,
+            inputs: true,
         }
     }
 
@@ -83,11 +83,6 @@ impl SandboxBackend for BubblewrapBackend {
     }
 
     fn plan(&self, request: &SandboxRequest) -> Result<LaunchPlan, SandboxError> {
-        if !request.inputs.is_empty() {
-            return Err(SandboxError::Unsupported(
-                "bubblewrap 后端 v1 不支持输入文件挂载，请改用 OCI/Docker 后端".to_string(),
-            ));
-        }
         let bridge: Option<PathBuf> = if request.network.mode == NetworkMode::Allowlist {
             #[cfg(not(target_os = "linux"))]
             {
@@ -210,6 +205,11 @@ fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> 
     args.push(OsString::from("--bind"));
     args.push(request.workspace.as_os_str().to_os_string());
     args.push(OsString::from("/workspace"));
+    for input in &request.inputs {
+        args.push(OsString::from("--ro-bind"));
+        args.push(input.source.as_os_str().to_os_string());
+        args.push(OsString::from(format!("/workspace/{}", input.target)));
+    }
     args.push(OsString::from("--chdir"));
     args.push(OsString::from("/workspace"));
     args.push(OsString::from("--"));
@@ -297,18 +297,24 @@ mod tests {
     }
 
     #[test]
-    fn plan_rejects_inputs() {
+    fn plan_binds_inputs_read_only() {
         let backend = BubblewrapBackend::with_program("bwrap");
-
         let mut inputs = request();
         inputs.inputs.push(InputMount {
             source: PathBuf::from("/tmp/input.csv"),
             target: "input/input.csv".to_string(),
         });
-        assert!(matches!(
-            backend.plan(&inputs),
-            Err(SandboxError::Unsupported(_))
-        ));
+        let plan = backend.plan(&inputs).unwrap();
+        let joined = plan
+            .args
+            .iter()
+            .map(|arg| arg.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            joined.contains("--ro-bind /tmp/input.csv /workspace/input/input.csv"),
+            "{joined}"
+        );
     }
 
     #[cfg(target_os = "linux")]

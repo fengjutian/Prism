@@ -1721,15 +1721,76 @@ export interface GuardrailRule {
   pattern: string;
   flags?: string;
 }
+export interface GuardrailPolicyConfig {
+  prompt?: string;
+  categories?: {name: string; description?: string}[];
+  max_chars?: number;
+}
 export interface GuardrailPolicy {
   id: string;
   name: string;
   direction: "input" | "output" | string;
   action: "block" | "redact" | "log" | string;
+  kind?: "regex" | "model" | "grounding" | string;
   rules: (GuardrailRule | Record<string, unknown>)[];
+  config?: GuardrailPolicyConfig;
+  model?: string;
+  timeout_seconds?: number | null;
+  failure_policy?: "" | "fail_open" | "fail_closed" | string;
   enabled: boolean;
   created_at: string;
   updated_at: string;
+}
+/** 一份策略文档（导出/导入、平台模板共用）。 */
+export interface GuardrailPolicyInput {
+  name: string;
+  direction: string;
+  action: string;
+  kind?: string;
+  rules?: unknown[];
+  config?: GuardrailPolicyConfig;
+  model?: string;
+  timeout_seconds?: number | null;
+  failure_policy?: string;
+  enabled?: boolean;
+}
+export interface GuardrailPolicyDocument {
+  format_version: number;
+  policies: GuardrailPolicyInput[];
+}
+export interface GuardrailPolicyImport extends GuardrailPolicyDocument {
+  replace?: boolean;
+}
+export interface GuardrailPolicySnapshotRead {
+  id: string;
+  version: number;
+  note: string;
+  policy_count: number;
+  created_by: string;
+  created_at: string;
+}
+export interface GuardrailTemplate {
+  id: string;
+  name: string;
+  description: string;
+  policy_count: number;
+  policies: GuardrailPolicyInput[];
+}
+export interface GuardrailImportResult {
+  created: number;
+  updated: number;
+  snapshot_version: number;
+}
+export interface GuardrailRestoreResult {
+  restored: number;
+  created: number;
+  updated: number;
+  snapshot_version: number;
+}
+export interface GuardrailTemplateApplyResult {
+  created: number;
+  skipped: string[];
+  template: string;
 }
 
 /** 命中事件：只有哈希与长度，没有原文。 */
