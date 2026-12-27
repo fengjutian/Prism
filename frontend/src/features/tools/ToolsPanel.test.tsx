@@ -650,6 +650,48 @@ describe("工具注册", () => {
 });
 
 describe("工具审计", () => {
+  it("在独立网络事件页列出拒绝目标", async () => {
+    mocks.auditLogs.mockResolvedValueOnce({
+      items: [
+        {
+          id: "audit-network",
+          run_id: "run-network",
+          request_id: null,
+          actor: "agent:a1",
+          action: "network.egress.denied",
+          resource: "tool:run_shell",
+          decision: "deny",
+          reason: "出口代理拒绝网络目标",
+          detail: {
+            count: 1,
+            violations: [
+              {
+                time: "2026-01-01T00:00:00Z",
+                protocol: "socks5",
+                method: "CONNECT",
+                user: "job-network",
+                host: "blocked.example",
+                port: 443,
+                reason: "not-allowlisted",
+              },
+            ],
+          },
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      ] as never[],
+      total: 1,
+    });
+    await render();
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>("#tab-policy")?.click();
+      document.querySelector<HTMLButtonElement>("#tab-network")?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(document.body.textContent).toContain("blocked.example:443");
+    expect(document.body.textContent).toContain("socks5");
+    expect(mocks.auditLogs).toHaveBeenLastCalledWith({limit: 50, action: "network.egress.denied"});
+  });
+
   it("打开网络拒绝事件的审计详情", async () => {
     mocks.auditLogs.mockResolvedValueOnce({
       items: [

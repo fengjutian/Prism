@@ -25,6 +25,7 @@ import {PluginMarketPanel} from "./PluginMarketPanel";
 import {PluginMarketDetails} from "./PluginMarketDetails";
 import {usePluginConfig} from "./usePluginConfig";
 import {ToolAuditPanel} from "./ToolAuditPanel";
+import {NetworkEgressEventsPanel} from "./NetworkEgressEventsPanel";
 import {ToolRegistrationForm} from "./ToolRegistrationForm";
 import {useToolMarketActions} from "./useToolMarketActions";
 import type {
@@ -871,6 +872,16 @@ export function ToolsPanel({
                       children: (
                         <ToolAuditPanel
                           active={activeTab === "policy" && policySubTab === "audit"}
+                          onError={onError}
+                        />
+                      ),
+                    },
+                    {
+                      key: "network",
+                      label: t("网络拒绝事件"),
+                      children: (
+                        <NetworkEgressEventsPanel
+                          active={activeTab === "policy" && policySubTab === "network"}
                           onError={onError}
                         />
                       ),

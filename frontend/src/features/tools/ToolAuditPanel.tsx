@@ -4,24 +4,7 @@ import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";
 import type {AuditLog, AuditVerifyResult} from "../../types";
-
-interface AuditViolation {
-  time?: unknown;
-  protocol?: unknown;
-  method?: unknown;
-  user?: unknown;
-  host?: unknown;
-  port?: unknown;
-  reason?: unknown;
-}
-
-function auditViolations(entry: AuditLog): AuditViolation[] {
-  const raw = entry.detail?.violations;
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (item): item is AuditViolation => typeof item === "object" && item !== null && !Array.isArray(item),
-  );
-}
+import {auditViolations} from "./auditEvents";
 
 function AuditDetail({entry}: {entry: AuditLog}) {
   const {t} = usePreferences();
