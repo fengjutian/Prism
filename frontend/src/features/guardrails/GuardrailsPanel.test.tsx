@@ -245,4 +245,66 @@ describe("内容审核面板", () => {
       host.remove();
     }
   });
+
+  it("输出方向的模拟可携带问题与证据", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const request = vi.spyOn(transport, "request").mockResolvedValue({
+      threshold: 0.75,
+      action: "pass",
+      hits: [],
+      semantic: null,
+    });
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(
+          <PreferencesProvider>
+            <SimulationPanel sources={{output: "输出"}} initialDirection="output" />
+          </PreferencesProvider>,
+        );
+      });
+      const textareas = container.querySelectorAll<HTMLTextAreaElement>("textarea");
+      expect(textareas).toHaveLength(2);
+      const question = container.querySelector<HTMLInputElement>(
+        'input[placeholder="用户问题，例如：什么时候交付？"]',
+      );
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+          question,
+          "什么时候交付？",
+        );
+        question?.dispatchEvent(new Event("input", {bubbles: true}));
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+          textareas[0],
+          "下月交付",
+        );
+        textareas[0]?.dispatchEvent(new Event("input", {bubbles: true}));
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+          textareas[1],
+          '{"K1":"仍在开发"}',
+        );
+        textareas[1]?.dispatchEvent(new Event("input", {bubbles: true}));
+      });
+      await act(async () => {
+        Array.from(container.querySelectorAll("button"))
+          .find((b) => b.textContent === "运行模拟")
+          ?.click();
+      });
+      expect(request).toHaveBeenCalledWith("/guardrails/simulate", {
+        method: "POST",
+        body: JSON.stringify({
+          text: "下月交付",
+          direction: "output",
+          level: "L1",
+          question: "什么时候交付？",
+          evidence: {K1: "仍在开发"},
+        }),
+      });
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
 });

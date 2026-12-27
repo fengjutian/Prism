@@ -24,11 +24,20 @@ interface Preview {
   };
 }
 
-export function SimulationPanel({sources}: {sources: Record<string, string>}) {
+export function SimulationPanel({
+  sources,
+  initialDirection = "knowledge",
+}: {
+  sources: Record<string, string>;
+  initialDirection?: string;
+}) {
   const {t} = usePreferences();
   const [text, setText] = useState("");
-  const [direction, setDirection] = useState("knowledge");
+  const [direction, setDirection] = useState(initialDirection);
   const [level, setLevel] = useState("L1");
+  const [question, setQuestion] = useState("");
+  const [evidenceText, setEvidenceText] = useState("");
+  const [inputError, setInputError] = useState("");
   const [result, setResult] = useState<Preview>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -79,19 +88,82 @@ export function SimulationPanel({sources}: {sources: Record<string, string>}) {
             }}
           />
         </FormItem>
+        {direction === "output" && (
+          <>
+            <FormItem label={t("问题（可选）")}>
+              <Input
+                value={question}
+                disabled={busy}
+                maxLength={8000}
+                placeholder={t("用户问题，例如：什么时候交付？")}
+                onChange={(e) => {
+                  setQuestion(e.target.value);
+                  setResult(undefined);
+                }}
+              />
+            </FormItem>
+            <FormItem
+              label={t("证据（可选）")}
+              extra={<small className="muted">{t("仅用于 grounding rail 模拟，不写入事件。")}</small>}
+            >
+              <Input.TextArea
+                value={evidenceText}
+                disabled={busy}
+                rows={4}
+                placeholder={t('JSON 对象，例如：{"K1": "证据文本"}')}
+                onChange={(e) => {
+                  setEvidenceText(e.target.value);
+                  setInputError("");
+                  setResult(undefined);
+                }}
+              />
+            </FormItem>
+          </>
+        )}
+        {inputError && <Alert type="error" showIcon message={inputError} />}
         <Inline wrap>
           <Button
             type="primary"
             loading={busy}
             disabled={busy || !text.trim()}
             onClick={async () => {
+              setInputError("");
+              const payload: {
+                text: string;
+                direction: string;
+                level: string;
+                question?: string;
+                evidence?: Record<string, string>;
+              } = {text, direction, level: dataPlane ? level : "L1"};
+              if (direction === "output") {
+                if (question.trim()) payload.question = question.trim();
+                if (evidenceText.trim()) {
+                  let parsed: unknown;
+                  try {
+                    parsed = JSON.parse(evidenceText);
+                  } catch {
+                    setInputError(t("证据必须是 JSON 对象，值为文本。"));
+                    return;
+                  }
+                  if (
+                    !parsed ||
+                    typeof parsed !== "object" ||
+                    Array.isArray(parsed) ||
+                    Object.values(parsed).some((value) => typeof value !== "string")
+                  ) {
+                    setInputError(t("证据必须是 JSON 对象，值为文本。"));
+                    return;
+                  }
+                  payload.evidence = parsed as Record<string, string>;
+                }
+              }
               setBusy(true);
               setFailed(false);
               setResult(undefined);
               try {
                 const preview = await request<Preview>("/guardrails/simulate", {
                   method: "POST",
-                  body: JSON.stringify({text, direction, level: dataPlane ? level : "L1"}),
+                  body: JSON.stringify(payload),
                 });
                 setResult(preview);
               } catch {

@@ -5323,4 +5323,13 @@ export const english = new Map<string, string>([
   ["创建快照", "Create snapshot"],
   ["还没有快照。", "No snapshots yet."],
   ["工具参数", "Tool arguments"],
+  ["问题（可选）", "Question (optional)"],
+  ["用户问题，例如：什么时候交付？", "User question, for example: When will it be delivered?"],
+  ["证据（可选）", "Evidence (optional)"],
+  ['JSON 对象，例如：{"K1": "证据文本"}', 'JSON object, for example: {"K1": "evidence text"}'],
+  [
+    "仅用于 grounding rail 模拟，不写入事件。",
+    "Only used for grounding rail simulation; not written to events.",
+  ],
+  ["证据必须是 JSON 对象，值为文本。", "Evidence must be a JSON object whose values are text."],
 ]);
