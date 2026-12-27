@@ -5,9 +5,17 @@ from types import SimpleNamespace
 
 from app.api.v1.conversations import messages as routes
 from app.core.request_context import run_id_var
+from app.db.session import SessionLocal
+from app.models.entities import Message
 from app.services.agents import agent_runtime
 from app.services.agents.chat_control import pending
-from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+from app.services.model_providers.model_gateway import (
+    ModelProvider,
+    ModelReply,
+    ReasoningDelta,
+    StreamDone,
+    ToolCall,
+)
 from tests.conversations.test_streaming_api import stream_events
 
 
@@ -63,6 +71,7 @@ def test_no_unverified_completion(client, conversation, monkeypatch):
 
     class Provider(ModelProvider):
         async def stream(self, *, model, messages, tools=None):
+            yield ReasoningDelta(text="检查后发现证据不足")
             yield StreamDone(reply=ModelReply(text="已修复，测试全部通过"))
 
     monkeypatch.setattr(agent_runtime, "get_model_provider", Provider)
@@ -76,3 +85,42 @@ def test_no_unverified_completion(client, conversation, monkeypatch):
     text = str(events)
     assert "未能确认" in text
     assert text.index("未能确认") < text.index("已修复，测试全部通过")
+
+    # 3. 即使被交付门禁改写成失败提示，模型思考过程仍然落库。
+    with SessionLocal() as db:
+        saved = (
+            db.query(Message)
+            .filter(Message.conversation_id == conversation["id"], Message.role == "assistant")
+            .order_by(Message.created_at.desc())
+            .first()
+        )
+        assert saved is not None
+        assert saved.reasoning == "检查后发现证据不足"
+
+
+def test_bound_but_denied_tool_is_reported_when_delivery_fails(
+    client, agent, conversation, echo_tool, monkeypatch
+):
+    client.patch(f"/api/v1/agents/{agent['id']}", json={"tool_names": [echo_tool["name"]]})
+
+    class Provider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            yield StreamDone(reply=ModelReply(text="已修复，测试全部通过"))
+
+    monkeypatch.setattr(agent_runtime, "get_model_provider", Provider)
+    events = stream_events(client, conversation["id"], "修复错误")
+    assert events[-1]["type"] == "error"
+    assert events[-1]["code"] == "delivery_incomplete"
+
+    with SessionLocal() as db:
+        saved = (
+            db.query(Message)
+            .filter(Message.conversation_id == conversation["id"], Message.role == "assistant")
+            .order_by(Message.created_at.desc())
+            .first()
+        )
+        assert saved is not None
+        assert "交付验收未通过" in saved.content
+        assert "运行能力提示" in saved.content
+        assert "没有调用以下工具的权限" in saved.content
+        assert echo_tool["name"] in saved.content

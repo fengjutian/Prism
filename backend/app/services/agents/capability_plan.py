@@ -1,7 +1,7 @@
 """Per-execution capability guidance. Never grant tools or change the agent binding."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from prism_harness.types import Message, ToolOutcome
@@ -19,6 +19,7 @@ class CapabilityPlan:
     phase: str = "execute"
     reason: str = ""
     replan_turn: int = 0
+    missing_tools: list[str] = field(default_factory=list)
 
     def observe(self, turn: int, name: str, outcome: ToolOutcome) -> None:
         if outcome.error_code == "capability_exhausted":
@@ -28,15 +29,27 @@ class CapabilityPlan:
         self.calls += 1
         result = outcome.result if isinstance(outcome.result, dict) else {}
         denied = outcome.status in {"denied", "rejected"} or outcome.error_code == "policy_denied"
+        requested = str(result.get("tool_name") or "")
+        unavailable = False
+        if name == ACCESS:
+            unavailable = any(
+                result.get(key) is False for key in ("registered", "enabled", "binding_allows", "policy_allowed")
+            )
+        elif name == SEARCH:
+            unavailable = result.get("matched") == 0
         if name in DISCOVERY:
             self.probes += 1
-            unavailable = (
-                any(result.get(k) is False for k in ("registered", "enabled", "binding_allows", "policy_allowed"))
-                if name == ACCESS
-                else result.get("matched") == 0
-            )
             if denied or unavailable or outcome.status != "succeeded":
                 self.misses += 1
+        if name == ACCESS:
+            if (
+                requested
+                and (denied or unavailable or outcome.status != "succeeded")
+                and requested not in self.missing_tools
+            ):
+                self.missing_tools.append(requested)
+        elif denied and name not in DISCOVERY and name not in self.missing_tools:
+            self.missing_tools.append(name)
         if self.replan_turn:
             if turn > self.replan_turn and self.phase != "fallback":
                 if denied or (self.phase == "replan" and outcome.status != "succeeded"):
@@ -65,6 +78,33 @@ class CapabilityPlan:
             "calls": self.calls,
             "probes": self.probes,
         }
+
+    def user_notice(self) -> str:
+        if self.reason not in {"denied", "unavailable", "probe_limit"}:
+            return ""
+        if self.missing_tools:
+            tools = "、".join(self.missing_tools[:8])
+        elif self.reason == "denied":
+            tools = "所需工具"
+        else:
+            tools = "若干工具"
+        if self.reason == "denied":
+            template = (
+                "工具权限提示：当前 Agent 没有调用以下工具的权限：{tools}。"
+                "如需继续，请联系管理员调整工具权限或策略。"
+            )
+        elif self.reason == "unavailable":
+            template = (
+                "工具权限提示：当前 Agent 没有找到以下可用工具：{tools}"
+                "（可能未注册、未绑定或未授权）。"
+                "如需继续，请联系管理员确认工具注册、Agent 绑定和权限配置。"
+            )
+        else:
+            template = (
+                "工具权限提示：当前 Agent 多次探测后仍未找到可用工具（已探测：{tools}）。"
+                "如需继续，请联系管理员确认工具注册、Agent 绑定和权限配置。"
+            )
+        return template.format(tools=tools)
 
     def guide(self, messages: list[Message], names: list[str]) -> list[Message]:
         catalog = json.dumps(names[:48], ensure_ascii=False)
@@ -100,6 +140,12 @@ class CapabilityPlan:
             hint += "能力探测已结束。重新规划，使用现有授权能力完成可行部分，不得绕过拒绝或扩大操作范围。"
         if self.phase == "fallback" or not names:
             hint += "本轮直接用文字交付可用成果，说明未完成部分及所需条件，不得声称已执行工具或生成文件。"
+        if self.reason in {"denied", "unavailable", "probe_limit"} and self.missing_tools:
+            hint += (
+                "以下工具不可用或未授权："
+                + "、".join(self.missing_tools[:8])
+                + "。回答中必须明确告诉用户缺少哪些工具权限，以及需要管理员补充什么配置。"
+            )
         if messages and messages[0]["role"] == "system" and isinstance(messages[0]["content"], str):
             return [{**messages[0], "content": messages[0]["content"] + "\n\n" + hint}, *messages[1:]]
         return [{"role": "system", "content": hint}, *messages]

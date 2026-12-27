@@ -33,3 +33,27 @@ def test_discovery_misses_survive_intervening_calls_without_mutating_history():
         plan.observe(turn, "current_time", ToolOutcome("succeeded"))
     assert plan.phase == "replan"
     assert plan.calls == 6
+
+
+def test_missing_tool_names_are_reported_in_the_user_notice():
+    plan = CapabilityPlan()
+    for turn, requested in enumerate(("artifact.create", "artifact.write", "knowledge.list"), start=1):
+        plan.observe(
+            turn,
+            ACCESS,
+            ToolOutcome("succeeded", {"tool_name": requested, "registered": False}),
+        )
+    assert plan.reason == "unavailable"
+    assert plan.missing_tools == ["artifact.create", "artifact.write", "knowledge.list"]
+    notice = plan.user_notice()
+    assert "工具权限提示" in notice
+    assert "artifact.create" in notice
+    assert "artifact.write" in notice
+
+
+def test_denied_tool_call_names_the_tool_in_the_user_notice():
+    plan = CapabilityPlan()
+    plan.observe(1, "workspace.managed_write", ToolOutcome("denied"))
+    assert plan.reason == "denied"
+    assert plan.missing_tools == ["workspace.managed_write"]
+    assert "workspace.managed_write" in plan.user_notice()

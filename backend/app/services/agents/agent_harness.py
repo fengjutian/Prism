@@ -294,6 +294,7 @@ class _ModelPort:
         )
         buffered: list[str] = []
         buffered_reasoning: list[str] = []
+        reasoning_chars = 0
         execution_model = select_model(state, delivery, "execution")
         with span("model.request", iteration=turn, model=execution_model, streaming=True) as model_span:
             events = retry_stream(
@@ -347,7 +348,10 @@ class _ModelPort:
                         yield ModelDelta(event.text)
                 elif isinstance(event, GatewayReasoningDelta):
                     # 思考过程同样受输出审核约束：存在 output 策略时先缓冲，
-                    # 审核通过后再与正文一起按顺序放行。
+                    # 审核通过后再与正文一起按顺序放行。无论如何先累计，最终回答落库。
+                    if event.text:
+                        reasoning_chars += len(event.text)
+                        state.reasoning_chunks.append(event.text)
                     if buffer_output:
                         buffered_reasoning.append(event.text)
                     else:
@@ -592,6 +596,7 @@ class _ModelPort:
             duration_ms=(time.monotonic_ns() - model_started) // 1_000_000,
             iteration=turn,
             text_chars=len(reply.text),
+            reasoning_chars=reasoning_chars,
             tool_calls=[call.name for call in reply.tool_calls],
         )
 
@@ -813,8 +818,7 @@ class _Hooks(Hooks):
                         "role": "user",
                         "content": (
                             "上一次 code_mode.run 因类型检查失败，代码没有执行。"
-                            "请根据下面的诊断修正代码，然后重新调用 code_mode.run：\n"
-                            + str(type_error)
+                            "请根据下面的诊断修正代码，然后重新调用 code_mode.run：\n" + str(type_error)
                         ),
                     }
                 )
@@ -1013,10 +1017,22 @@ class _Hooks(Hooks):
                     answer += "\n" + result.answer
             elif reason == "tokens":
                 answer = agent_runtime.budget_exhausted_message(runtime_config.get_setting("max_tokens_per_run"))
+        notices: list[str] = []
+        plan = ctx.data.get("plan")
+        notice_method = getattr(plan, "user_notice", None)
+        runtime_notice = notice_method() if callable(notice_method) else ""
+        if runtime_notice:
+            notices.append(runtime_notice)
+        elif failure and self._state.capability_notice:
+            notices.append(self._state.capability_notice)
+        if notices:
+            quoted = "\n".join(f"> {notice}" for notice in notices)
+            answer = f"{answer}\n\n{quoted}" if answer else quoted
         self._ctx.data["messages"] = finish_run(
             self._db,
             self._state,
             answer=answer,
+            reasoning="".join(self._state.reasoning_chunks),
             failure=failure,
             iterations=result.turns,
             tool_calls=result.tool_calls + ctx.data.get("prior_calls", 0),

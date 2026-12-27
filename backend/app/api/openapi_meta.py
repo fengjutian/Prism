@@ -30,6 +30,7 @@ TAG_DESCRIPTIONS: dict[str, str] = {
     "conversation-versions": "会话历史版本、快照与恢复。",
     "crawler": "网页爬虫任务、抓取结果与归档。",
     "cron": "定时任务、触发与运行记录。",
+    "egress": "动态出口命令规则：按工具名放行沙箱执行器的网络命令。",
     "executor-jobs": "提交、查询、等待和取消沙箱执行任务。",
     "evaluations": "评测套件、评测任务、阈值判定与结果查询。",
     "expert-intelligence": "专家智能推荐与使用分析。",

@@ -49,6 +49,7 @@ def finish_run(
     answer: str,
     iterations: int,
     tool_calls: int,
+    reasoning: str = "",
     failure: str | None = None,
 ) -> tuple[Message, Message]:
     """Commit the assistant message and successful run before post-run hooks."""
@@ -76,6 +77,7 @@ def finish_run(
         conversation_id=state.run.conversation_id,
         role="assistant",
         content=answer + word_link,
+        reasoning=reasoning,
         verification=state.verification,
         citations=[
             citation for citation in state.run.knowledge_citations or [] if f"[{citation['label']}]" in answer

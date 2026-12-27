@@ -373,6 +373,14 @@ describe("对话消息区", () => {
     expect(html).toContain("is-live");
   });
 
+  it("历史消息里的思考过程仍然显示在正文之前", () => {
+    const html = render({
+      messages: [message({content: "最终答案", reasoning: "先检查证据，再组织回答。"})],
+    });
+    expect(html).toContain("思考过程");
+    expect(html).toContain("先检查证据，再组织回答。");
+  });
+
   it("流式输出按 Markdown 渲染并带运行中标记", () => {
     const html = render({
       busy: true,

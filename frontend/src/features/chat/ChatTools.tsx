@@ -45,9 +45,12 @@ import {useAuth} from "../../stores/auth";
 import {usePolling} from "../../shared/usePolling";
 import {assessmentFor} from "./taskState";
 
+type RunWatchState = {status: Run["status"] | "unreachable"} | null;
+
 export function RunWatch({runId}: {runId: string}) {
   const {t} = usePreferences();
-  const [status, setStatus] = useState("");
+  const [watch, setWatch] = useState<RunWatchState>(null);
+  const [now, setNow] = useState(() => Date.now());
   const last = useRef(Date.now());
   const next = useRef(0);
   const alive = useRef(true);
@@ -65,7 +68,7 @@ export function RunWatch({runId}: {runId: string}) {
         s.streamTools !== prev.streamTools
       ) {
         last.current = Date.now();
-        setStatus("");
+        setWatch(null);
       }
     });
     return () => {
@@ -73,11 +76,15 @@ export function RunWatch({runId}: {runId: string}) {
       unsubscribe();
     };
   }, [runId]);
+  useEffect(() => {
+    if (!watch) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [watch]);
   usePolling(async () => {
     if (Date.now() - last.current < 60000 || Date.now() < next.current) return;
     next.current = Date.now() + 30000;
     const mark = last.current;
-    setStatus(t("一分钟未收到进展，正在检查运行状态…"));
     try {
       const run = await request<Run>(`/runs/${encodeURIComponent(runId)}`, {
         signal: AbortSignal.timeout(15000),
@@ -87,28 +94,40 @@ export function RunWatch({runId}: {runId: string}) {
         mark === last.current &&
         run.status === "succeeded" &&
         (await recoverCompletedRun(runId))
-      )
+      ) {
+        setWatch(null);
         return;
-      if (alive.current && mark === last.current)
-        setStatus(
-          run.status === "running"
-            ? Date.now() - last.current >= 180000
-              ? t("超过三分钟没有进展，任务可能卡住。请检查正在运行的工具，确认后再停止。")
-              : t("服务端仍在执行，暂未收到新输出。")
-            : t("服务端状态为 {0}", run.status),
-        );
+      }
+      if (alive.current && mark === last.current) {
+        setWatch({status: run.status});
+        setNow(Date.now());
+      }
     } catch {
-      if (alive.current && mark === last.current) setStatus(t("无法确认运行状态，请检查连接。"));
+      if (alive.current && mark === last.current) {
+        setWatch({status: "unreachable"});
+        setNow(Date.now());
+      }
     }
   }, 5000);
-  return status ? (
+  if (!watch) return null;
+  const idle = Math.max(0, Math.floor((now - last.current) / 1000));
+  const idleText = idle >= 60 ? t("{0} 分 {1} 秒", Math.floor(idle / 60), idle % 60) : t("{0} 秒", idle);
+  const message =
+    watch.status === "unreachable"
+      ? t("无法确认运行状态，请检查连接。")
+      : watch.status === "running"
+        ? idle >= 180
+          ? t("超过三分钟没有进展，任务可能卡住。请检查正在运行的工具，确认后再停止。")
+          : t("服务端仍在执行，已 {0} 没有新输出。", idleText)
+        : t("服务端状态为 {0}", watch.status);
+  return (
     <div role="status" className="run-watch">
-      {status}{" "}
+      {message}{" "}
       <Button size="small" onClick={() => void useChat.getState().stop()}>
         {t("停止任务")}
       </Button>
     </div>
-  ) : null;
+  );
 }
 
 function QuoteSelection({id}: {id: string}) {

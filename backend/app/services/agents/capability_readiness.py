@@ -69,6 +69,18 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
     )
 
 
+def capability_user_notice(report: CapabilityReadiness) -> str:
+    """生成给用户看的工具权限提示；仅覆盖工具拒绝和未安装/停用。"""
+    issues: list[str] = []
+    if report.denied_tools:
+        issues.append(f"当前 Agent 没有调用以下工具的权限：{'、'.join(report.denied_tools)}。")
+    if report.unavailable_tools:
+        issues.append(f"以下工具未安装或已停用：{'、'.join(report.unavailable_tools)}。")
+    if not issues:
+        return ""
+    return "运行能力提示：" + "".join(issues)
+
+
 def capability_warning(report: CapabilityReadiness) -> str:
     """生成给模型看的短提示；只写显式配置的缺口，避免全局工具目录污染上下文。"""
     issues: list[str] = []

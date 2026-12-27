@@ -55,9 +55,13 @@ class RunState:
     memory_chars: int = 0
     team_chars: int = 0
     config_hash: str = ""
+    # 运行前能力诊断里需要告诉用户的工具权限限制。
+    capability_notice: str = ""
     # 渐进式工具加载：只给了「名字 + 一句话」的那批工具的**完整** spec。
     # 空列表 = 没启用（或没超阈值），一次 tool_search 都不会发生。
     deferred_specs: list[dict[str, Any]] = field(default_factory=list)
+    # 本次运行收到的全部模型思考增量；最终回答落库时一起保存，只用于展示。
+    reasoning_chunks: list[str] = field(default_factory=list)
 
 
 def accumulate_usage(state: RunState, reply: ModelReply) -> None:

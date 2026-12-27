@@ -24,7 +24,11 @@ from app.models.entities import (
     now_utc,
 )
 from app.services.agents import agent_releases, semantic_cache
-from app.services.agents.capability_readiness import capability_warning, inspect_capability_readiness
+from app.services.agents.capability_readiness import (
+    capability_user_notice,
+    capability_warning,
+    inspect_capability_readiness,
+)
 from app.services.agents.chat_limits import controls, private_turn, unavailable
 from app.services.agents.run_context import run_context_breakdown
 from app.services.agents.run_state import RunState
@@ -384,7 +388,8 @@ async def prepare_run(
     resolved_mode = normalize_mode(mode or conversation.mode, default=settings.default_conversation_mode)
 
     system_prompt, applied_skills, skills_chars = compose_system_prompt_parts(db, effective)
-    readiness_warning = capability_warning(inspect_capability_readiness(db, agent))
+    readiness = inspect_capability_readiness(db, agent)
+    readiness_warning = capability_warning(readiness)
     if readiness_warning:
         system_prompt = f"{system_prompt}\n\n{readiness_warning}".strip()
     system_prompt, team_chars, mode_chars, team_id = _apply_conversation_prompt(
@@ -552,6 +557,7 @@ async def prepare_run(
         memory_chars=context_parts["memory"],
         team_chars=team_chars,
         config_hash=semantic_cache.config_fingerprint(effective.model, cache_prompt),
+        capability_notice=capability_user_notice(readiness),
     )
     if state.review_evidence and settings.knowledge_review_models:
         bind_sources(db, state)

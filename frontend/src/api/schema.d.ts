@@ -1568,6 +1568,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/network-egress-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Network Egress Events
+         * @description List structured network deny events, newest first.
+         *
+         *     These rows are derived from the tool result's violations and link back to
+         *     the aggregate audit record via ``audit_log_id``. The audit chain remains
+         *     the authoritative record.
+         */
+        get: operations["list_network_egress_events_api_v1_network_egress_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/network-egress-events/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream Network Egress Events
+         * @description Server-Sent Events stream of newly inserted network deny events.
+         *
+         *     New events are polled from the database every second, so the same stream
+         *     works across multiple API workers. A client may send ``Last-Event-ID`` to
+         *     resume after that event; otherwise the stream starts at connection time.
+         *     Historical rows are available through the list endpoint.
+         */
+        get: operations["stream_network_egress_events_api_v1_network_egress_events_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/egress-command-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 列出动态出口命令规则 */
+        get: operations["list_egress_command_rules_api_v1_egress_command_rules_get"];
+        put?: never;
+        /** 创建动态出口命令规则 */
+        post: operations["create_egress_command_rule_api_v1_egress_command_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/egress-command-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 删除动态出口命令规则 */
+        delete: operations["delete_egress_command_rule_api_v1_egress_command_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        /** 更新动态出口命令规则 */
+        patch: operations["update_egress_command_rule_api_v1_egress_command_rules__rule_id__patch"];
+        trace?: never;
+    };
     "/api/v1/tool-catalogs": {
         parameters: {
             query?: never;
@@ -11401,6 +11486,55 @@ export interface components {
             /** Evidence */
             evidence: string;
         };
+        /** EgressCommandRuleCreate */
+        EgressCommandRuleCreate: {
+            /** Tool Name */
+            tool_name: string;
+            /** Command Prefix */
+            command_prefix: string;
+            /** Allowlist */
+            allowlist: string[];
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+        };
+        /** EgressCommandRuleRead */
+        EgressCommandRuleRead: {
+            /** Id */
+            id: string;
+            /** Tool Name */
+            tool_name: string;
+            /** Command Prefix */
+            command_prefix: string;
+            /** Allowlist */
+            allowlist: string[];
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** EgressCommandRuleUpdate */
+        EgressCommandRuleUpdate: {
+            /** Allowlist */
+            allowlist?: string[] | null;
+            /** Enabled */
+            enabled?: boolean | null;
+        };
+        /** EgressCommandRulesRead */
+        EgressCommandRulesRead: {
+            /** Items */
+            items?: components["schemas"]["EgressCommandRuleRead"][];
+        };
         /**
          * EgressDestinationRead
          * @description 一条外发目的地规则：目标 + 允许接收的最严级别。
@@ -14332,6 +14466,11 @@ export interface components {
             role: string;
             /** Content */
             content: string;
+            /**
+             * Reasoning
+             * @default
+             */
+            reasoning: string;
             /** Citations */
             citations?: components["schemas"]["MessageCitation"][];
             /** Attachments */
@@ -14376,6 +14515,40 @@ export interface components {
         ModelDiscoveryRead: {
             /** Models */
             models: string[];
+        };
+        /** NetworkEgressEventRead */
+        NetworkEgressEventRead: {
+            /** Id */
+            id: string;
+            /** Audit Log Id */
+            audit_log_id: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Invocation Id */
+            invocation_id: string | null;
+            /** Agent Id */
+            agent_id: string | null;
+            /** Tool Name */
+            tool_name: string | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Event Time */
+            event_time: string | null;
+            /** Protocol */
+            protocol: string | null;
+            /** Method */
+            method: string | null;
+            /** Host */
+            host: string | null;
+            /** Port */
+            port: number | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** OAuthCallbackRequest */
         OAuthCallbackRequest: {
@@ -14703,6 +14876,17 @@ export interface components {
         Page_MessageRead_: {
             /** Items */
             items: components["schemas"]["MessageRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Page[NetworkEgressEventRead] */
+        Page_NetworkEgressEventRead_: {
+            /** Items */
+            items: components["schemas"]["NetworkEgressEventRead"][];
             /** Total */
             total: number;
             /** Limit */
@@ -17079,6 +17263,10 @@ export interface components {
             input_schema?: {
                 [key: string]: unknown;
             };
+            /** Output Schema */
+            output_schema?: {
+                [key: string]: unknown;
+            } | null;
             /** Permissions */
             permissions?: string[];
             /**
@@ -17270,6 +17458,10 @@ export interface components {
             input_schema: {
                 [key: string]: unknown;
             };
+            /** Output Schema */
+            output_schema?: {
+                [key: string]: unknown;
+            } | null;
             /** Permissions */
             permissions: string[];
             /** Timeout Seconds */
@@ -17314,6 +17506,10 @@ export interface components {
         ToolUpdate: {
             /** Description */
             description?: string | null;
+            /** Output Schema */
+            output_schema?: {
+                [key: string]: unknown;
+            } | null;
             /** Permissions */
             permissions?: string[] | null;
             /** Timeout Seconds */
@@ -22990,6 +23186,419 @@ export interface operations {
                 };
             };
             /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_network_egress_events_api_v1_network_egress_events_get: {
+        parameters: {
+            query?: {
+                run_id?: string | null;
+                tool_name?: string | null;
+                host?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_NetworkEgressEventRead_"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    stream_network_egress_events_api_v1_network_egress_events_stream_get: {
+        parameters: {
+            query?: {
+                run_id?: string | null;
+                tool_name?: string | null;
+                host?: string | null;
+            };
+            header?: {
+                "Last-Event-ID"?: string | null;
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_egress_command_rules_api_v1_egress_command_rules_get: {
+        parameters: {
+            query?: {
+                tool_name?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EgressCommandRulesRead"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 规则不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 动态规则未启用或与静态命令规则冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 规则内容不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_egress_command_rule_api_v1_egress_command_rules_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EgressCommandRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EgressCommandRuleRead"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 规则不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 动态规则未启用或与静态命令规则冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 规则内容不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_egress_command_rule_api_v1_egress_command_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 规则不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 动态规则未启用或与静态命令规则冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 规则内容不合法 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    update_egress_command_rule_api_v1_egress_command_rules__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EgressCommandRuleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EgressCommandRuleRead"];
+                };
+            };
+            /** @description 未认证 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 无权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 规则不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 动态规则未启用或与静态命令规则冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 规则内容不合法 */
             422: {
                 headers: {
                     [name: string]: unknown;

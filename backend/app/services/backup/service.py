@@ -152,6 +152,7 @@ def export_tenant(db: Session) -> dict[str, Any]:
                 "conversation_id": item.conversation_id,
                 "role": item.role,
                 "content": item.content,
+                "reasoning": item.reasoning,
                 "created_at": _iso(item.created_at),
             }
             for item in messages
@@ -383,6 +384,7 @@ async def import_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]
             conversation_id=new_conversation,
             role=str(item.get("role") or "user"),
             content=str(item.get("content") or ""),
+            reasoning=str(item.get("reasoning") or ""),
         )
         created_at = _parse_time(item.get("created_at"))
         if created_at is not None:

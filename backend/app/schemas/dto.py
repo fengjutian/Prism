@@ -332,6 +332,7 @@ class MessageRead(BaseModel):
     conversation_id: str
     role: str
     content: str
+    reasoning: str = ""
     citations: list[MessageCitation] = Field(default_factory=list)
     attachments: list[MessageAttachmentRead] = Field(default_factory=list)
     created_at: UtcDatetime

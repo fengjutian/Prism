@@ -531,6 +531,8 @@ class Message(TenantScoped):
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # 模型本次回答的思考过程；只用于展示，不回灌模型上下文。
+    reasoning: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default=text("('')"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     conversation: Mapped[Conversation] = relationship(back_populates="messages")
 

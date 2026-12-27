@@ -899,12 +899,7 @@ def test_code_mode_snapshot_can_use_external_storage(client, agent, conversation
                     ToolCall(
                         id="call_code",
                         name="code_mode.run",
-                        arguments={
-                            "code": (
-                                "r = await call_tool('echo', {'text': 'hi'})\n"
-                                "r['text']"
-                            )
-                        },
+                        arguments={"code": ("r = await call_tool('echo', {'text': 'hi'})\nr['text']")},
                     ),
                 ),
             ),
@@ -935,9 +930,7 @@ def test_code_mode_snapshot_can_use_external_storage(client, agent, conversation
     assert not path.exists()
 
 
-def test_code_mode_type_error_automatically_asks_model_to_retry(
-    client, conversation, allow_echo, monkeypatch
-):
+def test_code_mode_type_error_automatically_asks_model_to_retry(client, conversation, allow_echo, monkeypatch):
     monkeypatch.setattr(settings, "code_mode_enabled", True)
     monkeypatch.setattr(settings, "code_mode_allow_write", True)
     provider = ScriptedProvider(
@@ -968,8 +961,7 @@ def test_code_mode_type_error_automatically_asks_model_to_retry(
 
     third_messages = provider.calls[2]["messages"]
     assert any(
-        message.get("role") == "user"
-        and "code_mode.run 因类型检查失败" in str(message.get("content") or "")
+        message.get("role") == "user" and "code_mode.run 因类型检查失败" in str(message.get("content") or "")
         for message in third_messages
     )
 
@@ -1016,9 +1008,7 @@ def test_code_mode_forwards_nested_executor_logs(client, agent, conversation, mo
                     ToolCall(
                         id="call_code",
                         name="code_mode.run",
-                        arguments={
-                            "code": "r = await call_tool('run_shell', {'command': 'echo hi'})\nr"
-                        },
+                        arguments={"code": "r = await call_tool('run_shell', {'command': 'echo hi'})\nr"},
                     ),
                 ),
             ),
@@ -1034,14 +1024,9 @@ def test_code_mode_forwards_nested_executor_logs(client, agent, conversation, mo
     assert response.status_code == 200, response.text
 
     with SessionLocal() as db:
-        summaries = (
-            db.query(RunEvent)
-            .filter_by(run_id=response.json()["run_id"], type="tool.log.summary")
-            .all()
-        )
+        summaries = db.query(RunEvent).filter_by(run_id=response.json()["run_id"], type="tool.log.summary").all()
         assert any(
-            (event.payload or {}).get("tool") == "run_shell"
-            and int((event.payload or {}).get("chars") or 0) > 0
+            (event.payload or {}).get("tool") == "run_shell" and int((event.payload or {}).get("chars") or 0) > 0
             for event in summaries
         )
 

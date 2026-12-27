@@ -70,8 +70,9 @@
 - 每条消息带头像与时间；用户消息在右、助手消息在左；
 - 模型首个 token 到达前显示「正在思考…」，到达后显示流式正文并带运行中标记；
 - 模型流式返回思考过程时，实时气泡里以独立折叠块显示，思考内容不混入最终正文；
+- 思考过程会随最终助手消息落库（`messages.reasoning`），刷新或重新打开会话后仍显示在正文之前；交付失败被改写为失败提示时也保留；
 - `javascript:` 链接不渲染成可点击锚点，`<script>` 只当文本显示；
-- `vitest`：`markdown.test.tsx`（18 条）、`ChatMessages.test.tsx`（8 条）。
+- `vitest`：`markdown.test.tsx`（18 条）、`ChatMessages.test.tsx`（21 条）。
 
 ## 边界
 

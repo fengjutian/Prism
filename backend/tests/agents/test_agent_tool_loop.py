@@ -79,7 +79,11 @@ def test_tool_only_fallback_fails_run(client, conversation, monkeypatch, reason,
     ],
 )
 def test_fallback_progress_and_deliverables(client, conversation, monkeypatch, reply, expected):
-    plan = CapabilityPlan(phase="fallback", reason="unavailable")
+    plan = CapabilityPlan(
+        phase="fallback",
+        reason="unavailable",
+        missing_tools=["workspace.managed_write"],
+    )
     monkeypatch.setattr(agent_harness, "CapabilityPlan", lambda: plan)
     _use(monkeypatch, ScriptedProvider([reply]))
     response = _send(client, conversation)
@@ -88,6 +92,9 @@ def test_fallback_progress_and_deliverables(client, conversation, monkeypatch, r
         assert "不会自动继续" in response.text
     else:
         assert reply.text in response.text
+        content = response.json()["assistant_message"]["content"]
+        assert "工具权限提示" in content
+        assert "workspace.managed_write" in content
 
 
 def test_only_allowed_tools_are_advertised_to_the_model(client, conversation, allow_echo, monkeypatch):
@@ -164,7 +171,10 @@ def test_denied_tool_call_is_reported_back_not_executed(client, conversation, ec
 
     response = _send(client, conversation)
     body = response.json()
-    assert body["assistant_message"]["content"] == "我无法调用该工具"
+    content = body["assistant_message"]["content"]
+    assert content.startswith("我无法调用该工具")
+    assert "工具权限提示" in content
+    assert "echo" in content
 
     invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
     assert invocations["items"][0]["status"] == "denied"

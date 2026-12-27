@@ -439,6 +439,7 @@ export function ChatMessages({
           id: item.id,
           role: item.role === "user" ? "user" : "assistant",
           content: item.content,
+          reasoning: item.reasoning,
           createdAt: item.created_at,
           citations: item.citations,
           verification: item.verification,

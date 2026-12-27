@@ -109,7 +109,9 @@ def test_discovery_replans_then_closes_tools(client, conversation, allow_echo, m
     monkeypatch.setattr(ToolGateway, "invoke", diagnose)
     events = stream_events(client, conversation["id"])
     assert events[-1]["type"] == "completed"
-    assert events[-1]["assistant_message"]["content"] == "可交付大纲"
+    content = events[-1]["assistant_message"]["content"]
+    assert content.startswith("可交付大纲")
+    assert "工具权限提示" in content
     phases = [e["capabilities"]["phase"] for e in events if e["type"] == "model.turn_started"]
     assert phases == ["execute", "replan", "fallback"]
     assert len(invoked) == 3
@@ -604,6 +606,56 @@ def test_stream_emits_reasoning_before_text(client, conversation, monkeypatch):
     assert [e["text"] for e in events if e["type"] == "reasoning.delta"] == ["先想一想"]
     assert events[-1]["type"] == "completed"
     assert events[-1]["assistant_message"]["content"] == "答案"
+    assert events[-1]["assistant_message"]["reasoning"] == "先想一想"
+    saved = client.get(f"/api/v1/conversations/{conversation['id']}/messages").json()["items"]
+    assert saved[-1]["reasoning"] == "先想一想"
+
+
+def test_missing_tools_are_told_to_user_when_delivery_fails(client, conversation, allow_echo, monkeypatch):
+    turns = 0
+
+    class ProbeProvider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            nonlocal turns
+            turns += 1
+            if turns == 1:
+                calls = tuple(
+                    ToolCall(
+                        id=f"probe{i}",
+                        name="agent.explain_tool_access",
+                        arguments={"tool_name": f"missing{i}"},
+                    )
+                    for i in range(3)
+                )
+                yield StreamDone(reply=ModelReply(tool_calls=calls))
+            else:
+                yield StreamDone(reply=ModelReply(text="已修复，测试全部通过"))
+
+    async def diagnose(self, **kwargs):
+        return ToolCallOutcome(
+            invocation_id="diagnosis",
+            tool_name=kwargs["tool_name"],
+            status="succeeded",
+            allowed=True,
+            reason="",
+            result={
+                "tool_name": kwargs["arguments"]["tool_name"],
+                "registered": False,
+            },
+        )
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", ProbeProvider)
+    monkeypatch.setattr(ToolGateway, "invoke", diagnose)
+    events = stream_events(client, conversation["id"], "修复错误")
+    assert events[-1]["type"] == "error"
+    assert events[-1]["code"] == "delivery_incomplete"
+
+    saved = client.get(f"/api/v1/conversations/{conversation['id']}/messages").json()["items"][-1]
+    content = saved["content"]
+    assert "工具权限提示" in content
+    assert "missing0" in content
+    assert "missing1" in content
+    assert "missing2" in content
 
 
 def test_stream_emits_tool_events(client, conversation, allow_echo, monkeypatch):
