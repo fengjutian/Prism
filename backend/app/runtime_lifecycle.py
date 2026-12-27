@@ -199,7 +199,7 @@ async def background_tasks(*, maintenance: bool, sessions: bool = False):
             tasks.append(asyncio.create_task(workflow_maintenance_loop(), name="workflow_maintenance_loop"))
         if maintenance and settings.backup_schedule_enabled:
             tasks.append(asyncio.create_task(backup_scheduler_loop(), name="backup_scheduler_loop"))
-        if maintenance and settings.retention_sweep_enabled:
+        if maintenance and (settings.retention_sweep_enabled or settings.network_event_retention_days > 0):
             tasks.append(asyncio.create_task(retention_loop(), name="retention_loop"))
         if maintenance and settings.model_download_worker_enabled:
             tasks.append(asyncio.create_task(model_download_worker_loop(), name="model_download_worker_loop"))

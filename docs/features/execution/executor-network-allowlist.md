@@ -220,9 +220,11 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   SSE 游标查询能从指定时间之后取到事件，`Last-Event-ID` 能解析到该事件的游标。
 - `frontend/src/client/networkEventsStream.test.ts`：带认证的 fetch 能解析
   `network.egress.denied` SSE 帧；连接关闭后会用 `Last-Event-ID` 重连。
+- `backend/tests/governance/test_retention.py`：派生网络事件按独立设置和
+  批次上限清理，未过期事件保留。
 - `frontend/src/features/tools/ToolsPanel.test.tsx`：打开审计详情并显示
   网络拒绝事件的 host/port、协议、方法与原因；独立网络事件页按
-  `network.egress.denied` 加载并订阅推送，列表查询带当前筛选。
+  `network.egress.denied` 加载并订阅推送，列表查询带当前筛选，并可继续加载下一页。
 - `rust-executor/src/protocol.rs` 单测：allowlist 模式缺 proxy/缺白名单要报错、
   none 模式带白名单/代理要报错、未知 mode 要报错、通配符要报错、
   CIDR 与「主机名:端口」要透传、控制字符要拒绝、代理地址格式要校验。
@@ -362,7 +364,9 @@ HTTP/SOCKS5 请求追加一行 JSON：
   `detail` 包含 `run_id`、`invocation_id`、`count` 和完整 `violations` 列表；
   同时把每条 violation 写入派生表 `network_egress_events`（通过 `audit_log_id`
   关联聚合审计记录）。该表不参与审计哈希链，审计记录仍是权威来源；迁移为
-  `d4e5f6a7b8c9_add_network_egress_events`。
+  `d4e5f6a7b8c9_add_network_egress_events`。派生表可用独立的
+  `NETWORK_EVENT_RETENTION_DAYS` 清理（默认 0 关闭，按 `retention_batch_limit`
+  分批，先写 `data.delete` 审计）；它不会清理 `audit_logs`。
 - 现有工具审计面板能按动作/资源看到该记录，点击「详情」会展示审计字段，并对
   `violations` 逐条展示协议/方法、`host:port`、原因、job id 和时间。工具中心另有
   「网络拒绝事件」页，读取 `GET /api/v1/network-egress-events`（支持 `run_id`、
@@ -373,7 +377,8 @@ HTTP/SOCKS5 请求追加一行 JSON：
   事件后会去重并插入列表顶部。客户端断线后自动重连并按指数退避等待，重连时带
   `Last-Event-ID`；后端按该事件重新定位游标，只补发之后的事件。若
   `Last-Event-ID` 不存在或已清理，则从当前时间重新开始。网络事件页提供主机、工具名
-  和运行 ID 筛选，应用筛选后会同时重载列表并重启对应订阅。
+  和运行 ID 筛选，应用筛选后会同时重载列表并重启对应订阅；列表先加载最新 50 条，
+  可以通过「加载更多」按当前筛选分页追加，实时事件到达时按 id 去重并插入顶部。
 - compose 默认关闭主 `egress-proxy` 的事件文件（避免把宿主机路径带进容器）；
   需要一个容器内路径并自行挂卷时，用 override 文件设置
   `EXECUTOR_EGRESS_EVENT_LOG`，例如 `/var/log/prism/egress-events.jsonl`。

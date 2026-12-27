@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models.entities import AuditLog, KnowledgeDocument, now_utc
+from app.models.entities import AuditLog, KnowledgeDocument, NetworkEgressEvent, now_utc
 from app.services.governance import retention
 
 
@@ -83,6 +83,23 @@ def test_unknown_class_is_422(client):
 def test_negative_days_rejected(client):
     response = client.put("/api/v1/retention/policies/document", json={"days": -1, "enabled": True})
     assert response.status_code == 422
+
+
+def test_purge_expired_network_events_uses_dedicated_setting(client, monkeypatch):
+    monkeypatch.setattr(settings, "network_event_retention_days", 30)
+    with SessionLocal() as db:
+        db.add(NetworkEgressEvent(host="old.example", created_at=now_utc() - timedelta(days=60)))
+        db.add(NetworkEgressEvent(host="new.example", created_at=now_utc()))
+        db.commit()
+
+    with SessionLocal() as db:
+        deleted = retention.purge_expired_network_events(db)
+        db.commit()
+
+    assert deleted == 1
+    with SessionLocal() as db:
+        hosts = [row.host for row in db.scalars(select(NetworkEgressEvent)).all()]
+    assert hosts == ["new.example"]
 
 
 def test_purge_removes_expired_documents_only(client):

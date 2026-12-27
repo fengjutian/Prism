@@ -50,6 +50,7 @@ from app.db.session import SessionLocal
 from app.models.entities import (
     Conversation,
     KnowledgeDocument,
+    NetworkEgressEvent,
     RetentionPolicy,
     Tenant,
     ToolArtifact,
@@ -212,6 +213,29 @@ def _delete_documents(db: Session, cutoff: datetime, limit: int) -> list[str]:
     return deleted
 
 
+def purge_expired_network_events(db: Session, *, now: datetime | None = None) -> int:
+    """按独立设置清理过期的派生网络事件；审计日志不在清理范围内。"""
+    days = int(settings.network_event_retention_days or 0)
+    if days <= 0:
+        return 0
+    moment = now or now_utc()
+    cutoff = moment - timedelta(days=days)
+    rows = list(
+        db.scalars(
+            select(NetworkEgressEvent)
+            .where(NetworkEgressEvent.created_at < cutoff)
+            .order_by(NetworkEgressEvent.created_at)
+            .limit(max(1, settings.retention_batch_limit))
+        ).all()
+    )
+    deleted = [row.id for row in rows]
+    for row in rows:
+        db.delete(row)
+    if deleted:
+        _audit_batch(db, "network_event", deleted, cutoff)
+    return len(deleted)
+
+
 def purge_tenant(db: Session, *, now: datetime | None = None) -> dict[str, int]:
     """清一次当前租户的到期数据，返回各类别的删除条数。
 
@@ -275,7 +299,10 @@ async def retention_loop() -> None:
                 token = set_tenant(tenant_id)
                 try:
                     with _session() as db:
-                        counts = purge_tenant(db)
+                        counts = purge_tenant(db) if settings.retention_sweep_enabled else {}
+                        network_deleted = purge_expired_network_events(db)
+                        if network_deleted:
+                            counts["network_event"] = network_deleted
                         db.commit()
                         if counts:
                             logger.info(

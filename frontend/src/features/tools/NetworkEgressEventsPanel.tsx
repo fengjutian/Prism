@@ -23,7 +23,9 @@ export function NetworkEgressEventsPanel({
 }) {
   const {t, language} = usePreferences();
   const [events, setEvents] = useState<NetworkEgressEvent[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<Filters>(EMPTY_FILTERS);
@@ -42,7 +44,10 @@ export function NetworkEgressEventsPanel({
         run_id: applied.runId.trim() || undefined,
       })
       .then((page) => {
-        if (!stale) setEvents(page.items);
+        if (!stale) {
+          setEvents(page.items);
+          setTotal(page.total);
+        }
       })
       .catch((error) => {
         if (!stale) onError(error);
@@ -62,7 +67,9 @@ export function NetworkEgressEventsPanel({
     return subscribeNetworkEvents(
       {
         onEvent: (event) =>
-          setEvents((current) => [event, ...current.filter((item) => item.id !== event.id)].slice(0, 50)),
+          setEvents((current) =>
+            current.some((item) => item.id === event.id) ? current : [event, ...current],
+          ),
         onError,
       },
       {
@@ -72,6 +79,29 @@ export function NetworkEgressEventsPanel({
       },
     );
   }, [active, reloadToken, applied, onError]);
+
+  async function loadMore() {
+    if (loadingMore || events.length >= total) return;
+    setLoadingMore(true);
+    try {
+      const page = await api.networkEgressEvents({
+        limit: 50,
+        offset: events.length,
+        host: applied.host.trim() || undefined,
+        tool_name: applied.toolName.trim() || undefined,
+        run_id: applied.runId.trim() || undefined,
+      });
+      setEvents((current) => {
+        const seen = new Set(current.map((item) => item.id));
+        return [...current, ...page.items.filter((item) => !seen.has(item.id))];
+      });
+      setTotal(page.total);
+    } catch (error) {
+      onError(error);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   return (
     <>
@@ -142,6 +172,13 @@ export function NetworkEgressEventsPanel({
           </List.Item>
         )}
       />
+      {events.length < total ? (
+        <div style={{marginTop: 10, textAlign: "center"}}>
+          <Button size="small" loading={loadingMore} onClick={() => void loadMore()}>
+            {t("加载更多")}
+          </Button>
+        </div>
+      ) : null}
     </>
   );
 }

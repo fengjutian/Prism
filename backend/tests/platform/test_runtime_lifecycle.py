@@ -19,6 +19,7 @@ def test_maintenance_and_session_tasks_follow_process_role(monkeypatch):
             workflow_delay_sweep_enabled=False,
             backup_schedule_enabled=False,
             retention_sweep_enabled=False,
+            network_event_retention_days=0,
             model_download_worker_enabled=False,
             executor_job_worker_enabled=False,
             terminal_sessions_enabled=True,

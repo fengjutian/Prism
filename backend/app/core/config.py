@@ -1006,6 +1006,9 @@ class Settings(BaseSettings):
     retention_sweep_tick_seconds: float = 3600.0
     # 单次每个类别最多删多少条：长期没跑的租户不该在启动瞬间锁库几分钟。
     retention_batch_limit: int = 500
+    # 派生表 network_egress_events 的保留天数；0 关闭。它不属于审计证据，
+    # 因此不复用上面的数据类别策略，按这个独立开关清理。
+    network_event_retention_days: int = 0
     # 自动备份的调度轮询间隔（秒）。
     backup_schedule_tick_seconds: float = 300.0
     # 模型下载任务（Ollama / ONNX）的后台 worker。默认关。

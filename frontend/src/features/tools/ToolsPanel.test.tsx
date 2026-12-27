@@ -676,7 +676,28 @@ describe("工具审计", () => {
           created_at: "2026-01-01T00:00:00Z",
         },
       ] as never[],
-      total: 1,
+      total: 2,
+    });
+    mocks.networkEgressEvents.mockResolvedValueOnce({
+      items: [
+        {
+          id: "event-2",
+          audit_log_id: "audit-network-2",
+          run_id: "run-network",
+          invocation_id: "invocation-2",
+          agent_id: "a1",
+          tool_name: "run_shell",
+          job_id: "job-network",
+          event_time: "2026-01-01T00:00:01Z",
+          protocol: "http",
+          method: "GET",
+          host: "loaded.example",
+          port: 80,
+          reason: "not-allowlisted",
+          created_at: "2026-01-01T00:00:01Z",
+        },
+      ] as never[],
+      total: 2,
     });
     await render();
     await act(async () => {
@@ -690,6 +711,20 @@ describe("工具审计", () => {
       expect.objectContaining({limit: 50, host: undefined, tool_name: undefined, run_id: undefined}),
     );
     expect(mocks.subscribeNetworkEvents).toHaveBeenCalled();
+    clickByText("加载更多");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(document.body.textContent).toContain("loaded.example:80");
+    expect(mocks.networkEgressEvents).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        limit: 50,
+        offset: 1,
+        host: undefined,
+        tool_name: undefined,
+        run_id: undefined,
+      }),
+    );
   });
 
   it("打开网络拒绝事件的审计详情", async () => {
