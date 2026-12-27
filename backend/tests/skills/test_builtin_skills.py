@@ -284,12 +284,8 @@ def test_task_skills_are_seeded_disabled_and_gated_on_office_image(monkeypatch):
 
 def test_task_skill_texts_stay_within_their_layer(monkeypatch):
     """平台契约（模板路径、校验纪律）写进技能正文；工具细节留在 office-documents。"""
-    document = render_skill_paths(
-        (SKILLS_ROOT / "document-authoring" / "SKILL.md").read_text(encoding="utf-8")
-    )
-    deck = render_skill_paths(
-        (SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8")
-    )
+    document = render_skill_paths((SKILLS_ROOT / "document-authoring" / "SKILL.md").read_text(encoding="utf-8"))
+    deck = render_skill_paths((SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8"))
 
     # 都引用同一个模板根与同一个渲染脚本（否则模型会自己编路径）
     for text in (document, deck):

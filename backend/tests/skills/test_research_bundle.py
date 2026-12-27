@@ -29,9 +29,7 @@ def _load(monkeypatch):
 
 def test_research_bundle_path_is_consistent():
     assert SCRIPT.is_file()
-    assert office_evidence.RESEARCH_BUNDLE_SCRIPT in render_skill_paths(
-        SKILL.read_text(encoding="utf-8")
-    )
+    assert office_evidence.RESEARCH_BUNDLE_SCRIPT in render_skill_paths(SKILL.read_text(encoding="utf-8"))
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
     assert office_evidence.RESEARCH_BUNDLE_SCRIPT in dockerfile
     assert "docker/executor-office/evidence/render_research_bundle.py" in dockerfile

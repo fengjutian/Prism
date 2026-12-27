@@ -26,9 +26,7 @@ def _load():
 def test_inspect_deck_path_is_consistent():
     assert SCRIPT.is_file()
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")
-    assert office_templates.DECK_INSPECTION_SCRIPT in render_skill_paths(
-        SKILL.read_text(encoding="utf-8")
-    )
+    assert office_templates.DECK_INSPECTION_SCRIPT in render_skill_paths(SKILL.read_text(encoding="utf-8"))
     assert office_templates.DECK_INSPECTION_SCRIPT in dockerfile
     assert "docker/executor-office/templates/inspect_deck.py" in dockerfile
 

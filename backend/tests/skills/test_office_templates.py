@@ -64,9 +64,7 @@ def test_skill_texts_reference_every_template_path():
     document_text = render_skill_paths(
         (SKILLS_ROOT / "document-authoring" / "SKILL.md").read_text(encoding="utf-8")
     )
-    deck_text = render_skill_paths(
-        (SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8")
-    )
+    deck_text = render_skill_paths((SKILLS_ROOT / "deck-authoring" / "SKILL.md").read_text(encoding="utf-8"))
 
     for path in office_templates.docx_template_paths().values():
         assert path in document_text, f"文档技能正文缺少模板路径 {path}"

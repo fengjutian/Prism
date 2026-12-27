@@ -442,9 +442,7 @@ def _is_ip_literal(host: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
-async def _read_head(
-    reader: asyncio.StreamReader, prefix: bytes = b""
-) -> tuple[bytes, bytes]:
+async def _read_head(reader: asyncio.StreamReader, prefix: bytes = b"") -> tuple[bytes, bytes]:
     """读取请求头，返回 ``(头部字节, 剩余字节)``。
 
     头部以 ``\\r\\n\\r\\n`` 结束；超过 ``MAX_HEAD_BYTES`` 抛 ``ValueError``。

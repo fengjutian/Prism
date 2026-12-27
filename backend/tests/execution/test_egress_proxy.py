@@ -278,11 +278,7 @@ async def _socks_connect_ipv4(
     writer.write(b"\x05\x01\x00")
     await writer.drain()
     assert await reader.readexactly(2) == b"\x05\x00"
-    request = (
-        b"\x05\x01\x00\x01"
-        + socket.inet_aton(host)
-        + port.to_bytes(2, "big")
-    )
+    request = b"\x05\x01\x00\x01" + socket.inet_aton(host) + port.to_bytes(2, "big")
     writer.write(request)
     await writer.drain()
     return await reader.readexactly(10)
@@ -510,8 +506,7 @@ def test_unix_socket_listener_forwards_allowlisted_target(tmp_path):
         server = await proxy.start_unix()
         try:
             request = (
-                f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\n"
-                f"Host: 127.0.0.1:{upstream_port}\r\n\r\n"
+                f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\nHost: 127.0.0.1:{upstream_port}\r\n\r\n"
             ).encode()
             return await _proxy_request_unix(str(socket_path), request)
         finally:
@@ -533,9 +528,7 @@ def test_unix_socket_path_rejects_regular_file(tmp_path):
     path.write_text("plain-file", encoding="utf8")
 
     async def scenario() -> None:
-        proxy = EgressProxy(
-            ProxyConfig(bind="127.0.0.1", port=0, unix_socket=str(path))
-        )
+        proxy = EgressProxy(ProxyConfig(bind="127.0.0.1", port=0, unix_socket=str(path)))
         with pytest.raises(OSError):
             await proxy.start_unix()
 

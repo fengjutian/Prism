@@ -113,9 +113,7 @@ def test_import_rejects_invalid_document_without_side_effects(client, monkeypatc
 def test_snapshot_and_restore(client, monkeypatch):
     _enable(monkeypatch)
     _regex_policy(client, "版本一")
-    created = client.post(
-        "/api/v1/guardrails/policy-snapshots", json={"note": "手动基线"}
-    )
+    created = client.post("/api/v1/guardrails/policy-snapshots", json={"note": "手动基线"})
     assert created.status_code == 201, created.text
     snapshot = created.json()
     assert snapshot["version"] == 1

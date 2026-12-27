@@ -33,26 +33,32 @@ def _grounding_policy(client, **overrides) -> dict:
 
 
 def test_grounding_policy_validation(client):
-    assert client.post(
-        "/api/v1/guardrails/policies",
-        json={
-            "name": "错误作用面",
-            "direction": "knowledge",
-            "action": "block",
-            "kind": "grounding",
-            "config": {},
-        },
-    ).status_code == 422
-    assert client.post(
-        "/api/v1/guardrails/policies",
-        json={
-            "name": "错误动作",
-            "direction": "output",
-            "action": "redact",
-            "kind": "grounding",
-            "config": {},
-        },
-    ).status_code == 422
+    assert (
+        client.post(
+            "/api/v1/guardrails/policies",
+            json={
+                "name": "错误作用面",
+                "direction": "knowledge",
+                "action": "block",
+                "kind": "grounding",
+                "config": {},
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/guardrails/policies",
+            json={
+                "name": "错误动作",
+                "direction": "output",
+                "action": "redact",
+                "kind": "grounding",
+                "config": {},
+            },
+        ).status_code
+        == 422
+    )
     created = _grounding_policy(client)
     assert created["kind"] == "grounding"
     assert created["model"] == "guard-model"
@@ -112,9 +118,7 @@ def test_tool_arguments_surface_blocks_before_execution(client, monkeypatch, con
         },
     )
     assert created.status_code == 201, created.text
-    response = client.post(
-        f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hello"}
-    )
+    response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "hello"})
     run_id = response.json()["run_id"]
     with SessionLocal() as db:
         assert db.get(Run, run_id) is not None

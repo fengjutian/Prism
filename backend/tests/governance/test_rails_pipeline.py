@@ -99,48 +99,60 @@ def test_model_policy_crud_and_validation(client):
     assert created["rules"] == []
     assert created["config"]["prompt"].startswith("判断内容")
 
-    assert client.post(
-        "/api/v1/guardrails/policies",
-        json={
-            "name": "空规则正则",
-            "direction": "input",
-            "action": "block",
-            "rules": [],
-        },
-    ).status_code == 422
-    assert client.post(
-        "/api/v1/guardrails/policies",
-        json={
-            "name": "数据面模型",
-            "direction": "knowledge",
-            "action": "block",
-            "kind": "model",
-            "model": "guard-model",
-            "config": {"prompt": "x"},
-        },
-    ).status_code == 422
-    assert client.post(
-        "/api/v1/guardrails/policies",
-        json={
-            "name": "模型脱敏",
-            "direction": "input",
-            "action": "redact",
-            "kind": "model",
-            "model": "guard-model",
-            "config": {"prompt": "x"},
-        },
-    ).status_code == 422
-    assert client.post(
-        "/api/v1/guardrails/policies",
-        json={
-            "name": "缺提示词",
-            "direction": "input",
-            "action": "block",
-            "kind": "model",
-            "model": "guard-model",
-            "config": {},
-        },
-    ).status_code == 422
+    assert (
+        client.post(
+            "/api/v1/guardrails/policies",
+            json={
+                "name": "空规则正则",
+                "direction": "input",
+                "action": "block",
+                "rules": [],
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/guardrails/policies",
+            json={
+                "name": "数据面模型",
+                "direction": "knowledge",
+                "action": "block",
+                "kind": "model",
+                "model": "guard-model",
+                "config": {"prompt": "x"},
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/guardrails/policies",
+            json={
+                "name": "模型脱敏",
+                "direction": "input",
+                "action": "redact",
+                "kind": "model",
+                "model": "guard-model",
+                "config": {"prompt": "x"},
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/guardrails/policies",
+            json={
+                "name": "缺提示词",
+                "direction": "input",
+                "action": "block",
+                "kind": "model",
+                "model": "guard-model",
+                "config": {},
+            },
+        ).status_code
+        == 422
+    )
 
     rail_types = client.get("/api/v1/guardrails/rail-types").json()
     assert rail_types["stages"]["tool_result"] == "execution"

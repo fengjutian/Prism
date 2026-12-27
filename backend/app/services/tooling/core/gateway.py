@@ -271,9 +271,7 @@ def enforce_task_scope(
         break
 
 
-def enforce_tool_argument_guardrail(
-    db: Session, tool_name: str, arguments: dict[str, Any], run_id: str
-) -> None:
+def enforce_tool_argument_guardrail(db: Session, tool_name: str, arguments: dict[str, Any], run_id: str) -> None:
     """工具入参级内容检查：命令 / SQL / 元数据地址等注入特征在进入执行前拦下。"""
     payload = json.dumps(arguments, ensure_ascii=False, sort_keys=True, default=str)
     result = guardrails.check_surface(db, payload, "tool_args", level=sensitivity.run_level(), run_id=run_id)

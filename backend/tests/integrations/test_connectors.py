@@ -41,6 +41,17 @@ def enabled(monkeypatch):
     yield
 
 
+@pytest.fixture
+def disabled(monkeypatch):
+    """把开关钉在关闭状态。
+
+    这条用例验的是「默认关闭」这个契约，不能被本机 `.env` 里的
+    `CONNECTORS_ENABLED=true` 覆盖——否则开发机上开过连接器就必红。
+    """
+    monkeypatch.setattr(settings, "connectors_enabled", False)
+    yield
+
+
 def _create(client, **body):
     payload = {"kind": "github", "name": "我的 GitHub", "credentials": {"token": "t0ken"}}
     payload.update(body)
@@ -478,7 +489,7 @@ def test_catalog_accepts_hosted_connector_without_remote_mcp(tmp_path, monkeypat
         catalog_mod.clear_catalog_cache()
 
 
-def test_disabled_by_default(client):
+def test_disabled_by_default(client, disabled):
     response = client.get("/api/v1/connectors/catalog")
     assert response.status_code == 404
 

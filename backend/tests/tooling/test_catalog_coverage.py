@@ -19,8 +19,6 @@ def test_catalog_covers_registered_builtins(client, tmp_path, monkeypatch):
     with SessionLocal() as db:
         ensure_builtin_capabilities(db)
         db.commit()
-        registered = set(
-            db.scalars(select(ToolDefinition.name).where(ToolDefinition.execution_type == "builtin"))
-        )
+        registered = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.execution_type == "builtin")))
     catalog = {tool.name for tool in ToolRegistry().list()}
     assert registered <= catalog

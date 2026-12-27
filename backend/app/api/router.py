@@ -56,6 +56,8 @@ from app.api.v1.governance.approval_answer import router as approval_answer_rout
 from app.api.v1.governance.approval_flow import router as approval_flow_router
 from app.api.v1.governance.confidentiality import router as confidentiality_router
 from app.api.v1.governance.governance import router as governance_router
+from app.api.v1.governance.guardrail_events import router as guardrail_events_router
+from app.api.v1.governance.guardrail_snapshots import router as guardrail_snapshots_router
 from app.api.v1.governance.retention import router as retention_router
 from app.api.v1.governance.secret import router as secret_router
 from app.api.v1.identity.auth import router as auth_router
@@ -202,6 +204,8 @@ def register_routers(app: FastAPI) -> None:
 
     # ── 治理与配置 ─────────────────────────────────────────────────────────
     app.include_router(governance_router)
+    app.include_router(guardrail_snapshots_router)
+    app.include_router(guardrail_events_router)
     app.include_router(abac_router)
     app.include_router(approval_router)
     app.include_router(approval_answer_router)

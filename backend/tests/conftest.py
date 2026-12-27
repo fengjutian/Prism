@@ -96,7 +96,7 @@ def clear_spans(telemetry):
 
 
 @pytest.fixture(autouse=True)
-def clean_tables(client):
+def clean_tables(client, tmp_path, monkeypatch):
     """每个用例前清空业务表，保证用例之间互不影响。
 
     租户表是参考数据：不能整体清空（默认租户必须一直在），
@@ -115,9 +115,13 @@ def clean_tables(client):
                 "WHERE NOT EXISTS (SELECT 1 FROM tenants WHERE id = 'default')"
             )
         )
-    # 独立记忆库落在 SQLite 旁边的 memory/ 目录，不在业务表里，得单独清。
-    # 不清的话同一个测试进程里的用例会互相看到对方的记忆（session 级临时目录）。
-    shutil.rmtree(_TMP_DIR / "memory", ignore_errors=True)
+    # 独立记忆库落在 SQLite 旁边的 memory/ 目录，不在业务表里，得单独隔离。
+    #
+    # 这里**不能**只靠 `shutil.rmtree(<记忆库目录>)`：Windows 上文件被占用时删不掉，
+    # 而 `ignore_errors=True` 会把失败悄悄吞掉——上一个用例留下的记忆就漏进了下一个用例
+    # （备份快照用例因此读到 65 条记忆，而不是自己刚写的那 1 条）。
+    # 给每个用例一个独立目录，从根上避免跨用例泄漏，也不再依赖「删得掉」。
+    monkeypatch.setattr(settings, "memory_dir", str(tmp_path / "memory"), raising=False)
     yield
 
 

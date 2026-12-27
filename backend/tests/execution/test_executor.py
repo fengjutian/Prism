@@ -371,10 +371,7 @@ def test_executor_environment_forwards_sandbox_settings(monkeypatch):
     env = _executor_environment()
     assert env["EXECUTOR_EGRESS_SOCKET"] == "/run/prism/egress.sock"
     assert env["EXECUTOR_OCI_RUNTIME"] == "/usr/bin/crun"
-    assert (
-        env["EXECUTOR_OCI_ROOTFS_MANIFEST"]
-        == '{"python:3.12-slim": "/srv/rootfs/python"}'
-    )
+    assert env["EXECUTOR_OCI_ROOTFS_MANIFEST"] == '{"python:3.12-slim": "/srv/rootfs/python"}'
     assert env["EXECUTOR_OCI_SECCOMP"] == "/etc/prism/seccomp.json"
 
 
