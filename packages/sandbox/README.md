@@ -3,7 +3,8 @@
 Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变成隔离环境里的一个进程，
 并统一超时、输出上限、进程树清理和后端能力探测。隔离本身由成熟组件提供，
 本包不实现 namespace、cgroup 或 VMM；bwrap 后端只通过 bubblewrap 的 `--seccomp`
-入口注入一份最小 denylist，不自行编写隔离引擎。
+入口注入一份最小 denylist，并可调用宿主提供的 in-sandbox Landlock helper，不自行
+编写通用隔离引擎。
 
 设计文档见 [docs/features/execution/sandbox-package.md](../../docs/features/execution/sandbox-package.md)。
 
@@ -19,7 +20,9 @@ Prism 的独立沙箱包（Rust crate）：负责把「一条执行请求」变�
     `socat`）；中继同时暴露 `127.0.0.1:3128`（HTTP）和 `127.0.0.1:1080`（SOCKS5）；
     支持只读输入挂载；x86_64/aarch64 下默认启用最小 seccomp denylist（危险
     syscall 返回 EPERM，`--seccomp` 由 shell 包装器打开 BPF 文件；32-bit
-    compat 进程会被架构校验终止）
+    compat 进程会被架构校验终止）；设置 `PRISM_SANDBOX_LANDLOCK_HELPER` 时把该
+    可执行文件绑定到沙箱内，在挂载完成后先施加 Landlock 再 exec 命令；未设置时
+    不启用 Landlock
   - `DockerBackend`：Docker/Podman 作为显式选项；保留现有容器隔离参数，
     支持只读输入、资源上限、网络白名单和 `--runtime=runsc`
   - `OciBackend`：直接调用 `crun` / `runc` / `runsc` 运行宿主预置的 rootfs，
@@ -43,7 +46,8 @@ Linux 上如果安装了 `bwrap`，测试会额外验证真实启动；没有安
 资源上限的 systemd-run 参数有单元测试；真实 `bwrap + systemd-run` 冒烟依赖 Linux 环境。
 bwrap 最小 seccomp denylist 的 BPF 参数和 shell 包装器有单元/集成测试；开发时已在
 WSL 用 bubblewrap 0.12 真实验证普通命令成功、沙箱内 `unshare` 返回 EPERM，以及 fake
-`systemd-run` 外层包装下的启动。
+`systemd-run` 外层包装下的启动。Landlock helper 在 WSL 真实验证了 `/tmp` 可写、
+允许根之外的目录写入被拒绝。
 bwrap 白名单的中继参数有单元测试；开发时已在 WSL 用 bubblewrap 0.9 + socat 1.8
 验证 Unix socket bind、沙箱内转发和 loopback 连通。
 OCI 配置有单元测试；本机（Windows）不运行真实 runtime。仓库开发时已在 WSL 用

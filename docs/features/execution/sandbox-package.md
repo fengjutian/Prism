@@ -188,7 +188,7 @@ pub fn run(                             // 便捷入口：按 BackendSpec 选 dr
 
 | 后端 | 组件 | 需要 Docker | 隔离模型 | 定位 |
 |---|---|---|---|---|
-| `bwrap` | bubblewrap | 否 | namespaces + 只读挂载 + 最小 seccomp denylist（Landlock 待补） | Linux 宿主工具链、轻量 |
+| `bwrap` | bubblewrap | 否 | namespaces + 只读挂载 + 最小 seccomp denylist + 可选 Landlock helper | Linux 宿主工具链、轻量 |
 | `oci` | crun / runc / runsc | 否（无 daemon） | OCI 容器；runsc 时为用户态内核 | **Linux executor 的默认轻量档** |
 | `docker` | Docker / Podman CLI | 是（或 Podman） | 沿用现有容器隔离参数 | **显式选项**：兼容现有部署、跨平台 |
 | `native` | Seatbelt / AppContainer / bwrap | 否 | 各平台系统沙箱 | 桌面 Shell |
@@ -235,6 +235,13 @@ Docker daemon 又保留容器隔离语义的关键路径。
   这是 denylist，不是完整 allowlist，也不替代 Landlock；其他架构目前不注入该过滤器；
   仅面向 native x86_64/aarch64，32-bit compat 进程会因架构校验被终止；包装器依赖
   宿主 `/bin/sh`；
+- **Landlock（可选，由宿主 helper 提供）**：executor 在 Linux 且内核支持时把自身
+  路径写入 `PRISM_SANDBOX_LANDLOCK_HELPER`；bwrap 把该可执行文件只读绑定为
+  `/run/prism/landlock-helper`，并在挂载完成后先执行
+  `/run/prism/landlock-helper --landlock-helper -- <command>`。helper 施加只读 `/`、
+  可写 `/workspace`/`/tmp`/`/dev`/`/run/prism` 和只读 `/proc` 的 Landlock 规则，
+  再 exec 原命令。未设置该环境变量时不启用 Landlock；设置了但文件不可用会显式失败；
+  Landlock 的规则实现不在包内，由 executor 的 helper 模式提供；
 - 输入文件用 `--ro-bind` 挂到 `/workspace/<target>`；bwrap 会在宿主 workspace
   中创建缺失的父目录和空占位文件（OCI 也有同样的挂载点副作用），调用方应使用
   受控的每任务 workspace；
@@ -242,7 +249,7 @@ Docker daemon 又保留容器隔离语义的关键路径。
   TasksMax / CPUQuota）。systemd-run 不可用时，请求要求这些上限时后端返回
   `Unsupported`，不忽略；`Capabilities` 会随探测结果变化。seccomp 包装器位于
   systemd-run 内层，由 shell 打开 BPF 文件，因此不依赖 systemd-run 传递额外 fd。
-- 仍待补：Landlock profile。
+
 
 ### 5.4 OCI 驱动
 
@@ -369,6 +376,7 @@ Docker daemon 又保留容器隔离语义的关键路径。
   + loopback 连通的手动冒烟；bwrap 最小 seccomp denylist 已在 WSL（Fedora 44，
   bubblewrap 0.12）用真实 bwrap 验证：40 个单元测试和 1 个 fake
   `systemd-run` 集成测试通过，沙箱内 `unshare(CLONE_NEWUSER)` 返回 EPERM；
+  Landlock helper 已验证 `/tmp` 可写、允许根之外的目录写入被拒绝；
   OCI allowlist 已用 runc/crun 的 rootless + network namespace 路径验证 tmpfs
   `/run/prism` + socket 文件 bind + 容器内 socat 中继；rootful 尚未验证；
   CI 的 rust-executor job（固定 `ubuntu-24.04`）已安装 `bubblewrap` 和 `socat`，
@@ -387,10 +395,10 @@ Docker daemon 又保留容器隔离语义的关键路径。
 ## 10. 边界与风险
 
 - **bwrap 的资源与 seccomp 能力有限**：资源上限依赖 `systemd-run --scope`，
-  没有 systemd-run 时请求限额会被拒绝；seccomp 只是最小 denylist，尚未覆盖
-  Landlock 或完整 allowlist。输入挂载和网络白名单已支持，但网络白名单仍依赖
-  宿主代理和 `socat`。这些能力仍不足以承载多租户不可信代码；强隔离场景仍应
-  指向 OCI+runsc 或 microVM。
+  没有 systemd-run 时请求限额会被拒绝；seccomp 只是最小 denylist，Landlock 通过
+  executor helper 可选启用，但仍没有完整 allowlist profile。输入挂载和网络白名单
+  已支持，但网络白名单仍依赖宿主代理和 `socat`。这些能力仍不足以承载多租户不可信
+  代码；强隔离场景仍应指向 OCI+runsc 或 microVM。
 - **OCI runtime 的 rootfs 供应链**：rootfs 的构建、digest、分发和清理是
   新的一层运维责任，不能从模型请求直接取路径。
 - **跨平台差异**：本包的核心 API 可以跨平台编译，但 Linux 轻量后端在

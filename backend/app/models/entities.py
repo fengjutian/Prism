@@ -903,6 +903,8 @@ class ToolDefinition(TenantScoped):
     description: Mapped[str] = mapped_column(Text, default="")
     # 入参的 JSON Schema；调用前必须通过它的校验。
     input_schema: Mapped[dict] = mapped_column(JSON, default=dict)
+    # 可选的返回值 JSON Schema：目前用于 Code Mode 的返回类型存根，不参与运行时校验。
+    output_schema: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # 该工具声明的权限标记，供策略与审计使用（例如 "read:time"）。
     permissions: Mapped[list] = mapped_column(JSON, default=list)
     timeout_seconds: Mapped[float] = mapped_column(Float, default=10.0)

@@ -375,6 +375,8 @@ class ToolCreate(BaseModel):
     name: str = Field(min_length=2, max_length=64, pattern=TOOL_NAME_PATTERN)
     description: str = Field(default="", max_length=2000)
     input_schema: dict[str, Any] = Field(default_factory=_empty_object_schema)
+    # 可选的返回值 JSON Schema；Code Mode 用它生成返回类型存根，不做运行时校验。
+    output_schema: dict[str, Any] | None = None
     permissions: list[str] = Field(default_factory=list, max_length=20)
     timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     execution_type: Literal["builtin", "mcp", "executor", "plugin"] = "builtin"
@@ -395,6 +397,7 @@ class ToolCreate(BaseModel):
 
 class ToolUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
+    output_schema: dict[str, Any] | None = None
     permissions: list[str] | None = Field(default=None, max_length=20)
     timeout_seconds: float | None = Field(default=None, gt=0, le=60)
     enabled: bool | None = None
@@ -410,6 +413,7 @@ class ToolRead(BaseModel):
     name: str
     description: str
     input_schema: dict[str, Any]
+    output_schema: dict[str, Any] | None = None
     permissions: list[str]
     timeout_seconds: float
     execution_type: str

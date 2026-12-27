@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、独立网络事件存储/查询接口/SSE 推送、按工具与命令前缀收窄、bwrap 最小 seccomp denylist、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、独立网络事件存储/查询接口/SSE 推送、按工具与命令前缀收窄、bwrap 最小 seccomp denylist 与 Landlock helper、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -129,6 +129,8 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - 现有 bwrap 禁网、输入只读绑定、systemd-run 限额测试保持通过；
   - x86_64/aarch64 下默认注入最小 seccomp denylist，真实 bwrap 中
     `unshare(CLONE_NEWUSER)` 返回 EPERM；fake `systemd-run` 外层包装也可启动；
+  - executor 在 Landlock 可用时通过自身 helper 施加只读根和可写 workspace/tmp/dev
+    规则，实测允许根之外的目录写入被拒绝；
   - CI 安装 bubblewrap + socat 后，真实 bwrap 执行、输入绑定、白名单中继和
     seccomp 测试会实际运行；CI 还会运行 `scripts/e2e_bwrap_proxy.py`，覆盖真实
     executor、沙箱内代理中继、每任务规则、事件归属与 `violations` 回传，使用
@@ -185,7 +187,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；WFP 和写受限 token 仍待产品路线确认。若直接复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：代理拒绝已进入结果 `violations`、审计日志、审计详情、独立事件表、网络事件页与 SSE 推送；路径拒绝和 seccomp 事件仍待补。
 5. **auto / 默认切换（已实现）**：backend 默认改为 `auto`，按任务优先选择 OCI（镜像有登记 rootfs）→ bwrap（可用，allowlist 还需 socket/socat）→ Docker。显式后端不回退。
-6. **bwrap seccomp（已实现）**：x86_64/aarch64 默认注入最小 denylist，危险 syscall 返回 `EPERM`；包装器保证 systemd-run 不传额外 fd。Landlock 与完整 allowlist 仍未接入，其他架构暂不注入。
+6. **bwrap seccomp / Landlock（已实现）**：x86_64/aarch64 默认注入最小 seccomp denylist，危险 syscall 返回 `EPERM`；包装器保证 systemd-run 不传额外 fd。executor 在 Linux 且内核支持时通过自身 helper 在挂载后施加 Landlock；完整 seccomp allowlist 与其他架构仍未接入。
 
 ## 8. 代码映射
 

@@ -353,6 +353,8 @@ class Settings(BaseSettings):
     code_mode_max_snapshot_bytes: int = 8 * 1024 * 1024
     # 可选：给审批快照做 HMAC-SHA256 签名。空表示只存 SHA-256 完整性校验，不做认证。
     code_mode_snapshot_hmac_key: str = ""
+    # 上一个签名密钥：轮换期间用于验签旧快照；新快照只用当前 key 签名。
+    code_mode_snapshot_hmac_key_previous: str = ""
     code_mode_max_workers: int = 2
     code_mode_type_check: bool = True
     code_mode_allow_write: bool = False
@@ -397,6 +399,8 @@ class Settings(BaseSettings):
             raise ValueError("code_mode_max_code_chars must be positive")
         if self.code_mode_max_snapshot_bytes <= 0:
             raise ValueError("code_mode_max_snapshot_bytes must be positive")
+        if self.code_mode_snapshot_hmac_key_previous and not self.code_mode_snapshot_hmac_key:
+            raise ValueError("code_mode_snapshot_hmac_key_previous requires code_mode_snapshot_hmac_key")
         if self.code_mode_max_workers <= 0:
             raise ValueError("code_mode_max_workers must be positive")
         return self

@@ -11,6 +11,8 @@ use crate::spec::{NetworkMode, SandboxRequest};
 
 /// Environment variable that overrides the `bwrap` executable.
 pub const BWRAP_ENV: &str = "PRISM_SANDBOX_BWRAP";
+/// Optional in-sandbox helper that applies Landlock before the command runs.
+pub const LANDLOCK_HELPER_ENV: &str = "PRISM_SANDBOX_LANDLOCK_HELPER";
 
 const SYSTEM_RO_BINDS: &[&str] = &[
     "/usr",
@@ -155,7 +157,13 @@ impl SandboxBackend for BubblewrapBackend {
                 None
             }
         };
-        let bwrap_args = build_args(request, bridge.as_deref(), seccomp_path.is_some());
+        let landlock_helper = landlock_helper()?;
+        let bwrap_args = build_args(
+            request,
+            bridge.as_deref(),
+            seccomp_path.is_some(),
+            landlock_helper.as_deref(),
+        );
         let (bwrap_program, bwrap_args) = if let Some(path) = &seccomp_path {
             with_seccomp_filter(path, &self.program, bwrap_args)
         } else {
@@ -200,6 +208,32 @@ fn with_seccomp_filter(
     (PathBuf::from("/bin/sh"), args)
 }
 
+fn landlock_helper() -> Result<Option<PathBuf>, SandboxError> {
+    #[cfg(target_os = "linux")]
+    {
+        let Some(value) = std::env::var_os(LANDLOCK_HELPER_ENV) else {
+            return Ok(None);
+        };
+        if value.is_empty() {
+            return Ok(None);
+        }
+        let path = std::fs::canonicalize(PathBuf::from(value)).map_err(|err| {
+            SandboxError::Unsupported(format!("bubblewrap Landlock helper 不可用：{err}"))
+        })?;
+        if !path.is_file() {
+            return Err(SandboxError::Unsupported(
+                "bubblewrap Landlock helper 不是文件".to_string(),
+            ));
+        }
+        Ok(Some(path))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = LANDLOCK_HELPER_ENV;
+        Ok(None)
+    }
+}
+
 fn program_from_env(key: &str, default: &str) -> PathBuf {
     std::env::var_os(key)
         .filter(|value| !value.is_empty())
@@ -221,7 +255,12 @@ fn socat_available() -> bool {
     false
 }
 
-fn build_args(request: &SandboxRequest, bridge: Option<&Path>, seccomp: bool) -> Vec<OsString> {
+fn build_args(
+    request: &SandboxRequest,
+    bridge: Option<&Path>,
+    seccomp: bool,
+    landlock_helper: Option<&Path>,
+) -> Vec<OsString> {
     let mut args: Vec<OsString> = Vec::new();
     for arg in [
         "--die-with-parent",
@@ -270,6 +309,15 @@ fn build_args(request: &SandboxRequest, bridge: Option<&Path>, seccomp: bool) ->
         args.push(socket.as_os_str().to_os_string());
         args.push(OsString::from(net::EGRESS_SOCKET_GUEST));
     }
+    if let Some(helper) = landlock_helper {
+        if bridge.is_none() {
+            args.push(OsString::from("--dir"));
+            args.push(OsString::from("/run/prism"));
+        }
+        args.push(OsString::from("--ro-bind"));
+        args.push(helper.as_os_str().to_os_string());
+        args.push(OsString::from("/run/prism/landlock-helper"));
+    }
     for path in SYSTEM_RO_BINDS {
         if Path::new(path).exists() {
             args.push(OsString::from("--ro-bind"));
@@ -288,6 +336,11 @@ fn build_args(request: &SandboxRequest, bridge: Option<&Path>, seccomp: bool) ->
     args.push(OsString::from("--chdir"));
     args.push(OsString::from("/workspace"));
     args.push(OsString::from("--"));
+    if landlock_helper.is_some() {
+        args.push(OsString::from("/run/prism/landlock-helper"));
+        args.push(OsString::from("--landlock-helper"));
+        args.push(OsString::from("--"));
+    }
     if bridge.is_some() {
         args.push(OsString::from("/bin/sh"));
         args.push(OsString::from("-c"));
@@ -318,6 +371,25 @@ mod tests {
         for path in &plan.cleanup_paths {
             let _ = std::fs::remove_file(path);
         }
+    }
+
+    #[test]
+    fn build_args_wraps_command_with_landlock_helper() {
+        let helper = Path::new("/usr/local/bin/prism-landlock");
+        let args = build_args(&request(), None, false, Some(helper));
+        let joined = args
+            .iter()
+            .map(|arg| arg.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            joined.contains("--ro-bind /usr/local/bin/prism-landlock /run/prism/landlock-helper"),
+            "{joined}"
+        );
+        assert!(
+            joined.contains("-- /run/prism/landlock-helper --landlock-helper -- sh -c echo hi"),
+            "{joined}"
+        );
     }
 
     #[test]

@@ -199,6 +199,7 @@ def allowed_code_mode_tools(
                 "name": name,
                 "description": tool.description or "",
                 "input_schema": tool.input_schema or {},
+                "output_schema": tool.output_schema,
                 "approval_required": approval_required,
             }
         )
@@ -295,6 +296,11 @@ class _StubTypes:
                 return f"list[{self.type_for(items, f'{hint}Item', stack)}]"
             return "list[Any]"
         if kind == "object":
+            additional = schema.get("additionalProperties")
+            properties = schema.get("properties")
+            if isinstance(additional, dict) and not properties:
+                value_type = self.type_for(additional, f"{hint}Value", stack)
+                return f"dict[str, {value_type}]"
             return self._typed_dict(schema, hint, stack)
         primitive = {
             "string": "str",
@@ -367,7 +373,13 @@ def _type_check_stubs(allowed_tools: list[dict[str, Any]], functions: dict[str, 
                 else:
                     params.append(f"{prop_name}: {annotation} = ...")
         signature = ", ".join(params) if valid else "**kwargs: Any"
-        functions_lines.append(f"async def {functions[item['name']]}({signature}) -> Any: ...")
+        output_schema = item.get("output_schema")
+        returns = (
+            types.type_for(output_schema, f"{functions[item['name']]}Return")
+            if isinstance(output_schema, dict) and output_schema
+            else "Any"
+        )
+        functions_lines.append(f"async def {functions[item['name']]}({signature}) -> {returns}: ...")
 
     lines = ["from typing import Any, Literal, NotRequired, TypedDict", ""]
     if types.defs:
@@ -598,14 +610,29 @@ async def _execute(
                 )
             if resume.snapshot_sha256 and hashlib.sha256(resume.snapshot).hexdigest() != resume.snapshot_sha256:
                 raise RuntimeError("Code Mode 快照校验失败，无法恢复")
-            key = settings.code_mode_snapshot_hmac_key
+            keys = [
+                value
+                for value in (
+                    settings.code_mode_snapshot_hmac_key,
+                    settings.code_mode_snapshot_hmac_key_previous,
+                )
+                if value
+            ]
             if resume.snapshot_hmac:
-                if not key:
+                if not keys:
                     raise RuntimeError("Code Mode 快照带签名，但服务端未配置验签密钥")
-                expected = hmac.new(key.encode("utf-8"), resume.snapshot, hashlib.sha256).hexdigest()
-                if not hmac.compare_digest(expected, resume.snapshot_hmac):
+                valid = any(
+                    hmac.compare_digest(
+                        hmac.new(
+                            key.encode("utf-8"), resume.snapshot, hashlib.sha256
+                        ).hexdigest(),
+                        resume.snapshot_hmac,
+                    )
+                    for key in keys
+                )
+                if not valid:
                     raise RuntimeError("Code Mode 快照签名校验失败，无法恢复")
-            elif key:
+            elif keys:
                 raise RuntimeError("Code Mode 快照缺少签名，无法恢复")
         async with contextlib.AsyncExitStack() as stack:
             if use_shared_pool:

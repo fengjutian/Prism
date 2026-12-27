@@ -41,6 +41,8 @@ def create_tool(
 
     # 注册时就校验 schema 本身合法，避免把坏契约存进库。
     assert_valid_schema(payload.input_schema)
+    if payload.output_schema is not None:
+        assert_valid_schema(payload.output_schema)
     assert_tool_config(
         db=db,
         execution_type=payload.execution_type,
@@ -123,6 +125,11 @@ def update_tool(
         assert_approval_flow(db, payload.approval_flow_id)
         tool.approval_flow_id = payload.approval_flow_id
         changes.pop("approval_flow_id", None)
+    if "output_schema" in payload.model_fields_set and payload.output_schema is None:
+        tool.output_schema = None
+        changes.pop("output_schema", None)
+    if "output_schema" in changes and changes["output_schema"] is not None:
+        assert_valid_schema(changes["output_schema"])
     for key, value in changes.items():
         setattr(tool, key, value)
     AuditService(db).record(

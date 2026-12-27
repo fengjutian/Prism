@@ -1,6 +1,8 @@
 """Code Mode：Monty 沙箱与工具网关的衔接。"""
 
 import asyncio
+import hashlib
+import hmac
 import json
 
 import pytest
@@ -214,6 +216,99 @@ def test_run_code_mode_type_checks_nested_typed_dict_arguments():
     assert run("await configure(options={'tags': ['a']})")["ok"] is False
 
 
+def test_run_code_mode_type_checks_tool_return_typed_dict():
+    tool = {
+        "name": "configure",
+        "description": "配置",
+        "input_schema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": False,
+        },
+        "output_schema": {
+            "type": "object",
+            "properties": {
+                "limit": {"type": "integer"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["limit"],
+            "additionalProperties": False,
+        },
+    }
+
+    async def invoke(name: str, arguments: dict):
+        return {"limit": 5}
+
+    def run(code: str) -> dict:
+        return asyncio.run(
+            code_mode.run_code_mode(
+                code=code,
+                allowed_tools=[tool],
+                invoke=invoke,
+                use_shared_pool=False,
+            )
+        )
+
+    assert run("r = await configure()\nr['limit'] + 1")["result"] == 6
+    assert run("r = await configure()\nr['limit'].upper()")["ok"] is False
+
+
+def test_tool_output_schema_round_trips_and_validates(client):
+    schema = {
+        "type": "object",
+        "properties": {"ok": {"type": "boolean"}},
+        "required": ["ok"],
+        "additionalProperties": False,
+    }
+    response = client.post(
+        "/api/v1/tools",
+        json={
+            "name": "typed_out",
+            "description": "带返回 schema 的工具",
+            "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
+            "output_schema": schema,
+        },
+    )
+    assert response.status_code == 201, response.text
+    tool = response.json()
+    assert tool["output_schema"] == schema
+
+    cleared = client.patch(f"/api/v1/tools/{tool['id']}", json={"output_schema": None})
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["output_schema"] is None
+
+
+def test_run_code_mode_type_checks_typed_dict_by_additional_properties():
+    tool = {
+        "name": "mapping",
+        "description": "返回映射",
+        "input_schema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": False,
+        },
+        "output_schema": {"type": "object", "additionalProperties": {"type": "integer"}},
+    }
+
+    async def invoke(name: str, arguments: dict):
+        return {"x": 5}
+
+    def run(code: str) -> dict:
+        return asyncio.run(
+            code_mode.run_code_mode(
+                code=code,
+                allowed_tools=[tool],
+                invoke=invoke,
+                use_shared_pool=False,
+            )
+        )
+
+    assert run("m = await mapping()\nm['x'] + 1")["result"] == 6
+    assert run("m = await mapping()\nm['x'].upper()")["ok"] is False
+
+
 def test_run_code_mode_pauses_and_resumes_approved_call():
     seen: list[tuple[str, dict]] = []
     pauses: list[code_mode.CodeModePause] = []
@@ -402,6 +497,22 @@ def test_resume_code_mode_rejects_tampered_snapshot_and_version_mismatch(monkeyp
     )
     assert unsigned["ok"] is False
     assert "缺少签名" in unsigned["error"]
+
+    # 密钥轮换：旧 key 签出的快照在 new key + previous key 配置下仍能恢复
+    old_key = "old-snapshot-key"
+    signed_with_old = hmac.new(old_key.encode("utf-8"), pause.snapshot, hashlib.sha256).hexdigest()
+    monkeypatch.setattr(settings, "code_mode_snapshot_hmac_key", "new-snapshot-key")
+    monkeypatch.setattr(settings, "code_mode_snapshot_hmac_key_previous", old_key)
+    rotated = asyncio.run(
+        code_mode.resume_code_mode(
+            resume=code_mode.CodeModeResume(**base, snapshot_hmac=signed_with_old),
+            allowed_tools=[tool],
+            invoke=invoke,
+            use_shared_pool=False,
+            return_value="x",
+        )
+    )
+    assert rotated["ok"] is True
 
 
 def test_shared_pool_is_reused_and_closed():

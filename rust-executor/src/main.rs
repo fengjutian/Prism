@@ -20,6 +20,8 @@ mod firecracker;
 #[cfg(target_os = "linux")]
 mod guest;
 mod hex;
+#[cfg(target_os = "linux")]
+mod landlock;
 mod light;
 mod protocol;
 mod sandbox;
@@ -48,6 +50,10 @@ impl LogSink for StdoutSink {
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    #[cfg(target_os = "linux")]
+    if std::env::args().nth(1).as_deref() == Some("--landlock-helper") {
+        return landlock::run_helper();
+    }
     // guest 侧入口：同一个二进制被 initramfs 当成 /agent 调用。
     // 放在最前面，因为它不读 stdin、不解析 ExecutionRequest。
     if std::env::args().any(|arg| arg == "--guest-agent") {
@@ -59,6 +65,9 @@ async fn main() -> ExitCode {
     if std::env::args().any(|arg| arg == "--cleanup") {
         return cleanup().await;
     }
+
+    #[cfg(target_os = "linux")]
+    landlock::configure_helper();
 
     let mut raw = String::new();
     if let Err(err) = io::stdin().take(MAX_REQUEST_BYTES).read_to_string(&mut raw) {
