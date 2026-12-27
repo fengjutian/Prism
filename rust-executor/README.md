@@ -226,6 +226,7 @@ Python 侧用 `backend/tests/fixtures/fake_docker.py` 模拟 docker CLI，所以
 Linux CI 在构建后还会运行 `python3 scripts/e2e_bwrap_proxy.py`：真实
 `agent-executor` + bwrap + 出口代理 + Unix socket 中继 + 每任务规则 + 拒绝事件
 归属，外层用 fake `systemd-run`，因此不依赖 runner 的 user systemd bus。
+Landlock helper 已在 WSL 验证：允许根之外的目录写入被拒绝，`/tmp` 可写。
 
 ## 后续
 

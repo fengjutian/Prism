@@ -374,7 +374,7 @@ Docker daemon 又保留容器隔离语义的关键路径。
   验证（目标父目录缺失时 bwrap 会在宿主 workspace 创建占位目录/文件）；bwrap
   网络白名单已用 bubblewrap 0.9 + socat 1.8 做过 Unix socket bind + 沙箱内转发
   + loopback 连通的手动冒烟；bwrap 最小 seccomp denylist 已在 WSL（Fedora 44，
-  bubblewrap 0.12）用真实 bwrap 验证：40 个单元测试和 1 个 fake
+  bubblewrap 0.12）用真实 bwrap 验证：41 个单元测试和 1 个 fake
   `systemd-run` 集成测试通过，沙箱内 `unshare(CLONE_NEWUSER)` 返回 EPERM；
   Landlock helper 已验证 `/tmp` 可写、允许根之外的目录写入被拒绝；
   OCI allowlist 已用 runc/crun 的 rootless + network namespace 路径验证 tmpfs
