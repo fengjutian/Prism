@@ -132,6 +132,7 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - x86_64/aarch64 下默认注入最小 seccomp denylist，真实 bwrap 中
     `unshare(CLONE_NEWUSER)` 返回 EPERM；x86_64 下 32-bit compat 程序不会因架构
     校验被终止且 `unshare` 返回 EPERM；fake `systemd-run` 外层包装也可启动；
+  - OCI rootful 已用 crun + python:3.12-slim rootfs 验证资源上限与只读根路径；
   - executor 在 Landlock 可用时通过自身 helper 施加只读根和可写 workspace/tmp/dev
     规则，实测允许根之外的目录写入被拒绝；
   - CI 安装 bubblewrap + socat 后，真实 bwrap 执行、输入绑定、白名单中继和
@@ -185,7 +186,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 
 ## 7. 后续阶段
 
-1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 路径和 `systemd-run` 限额组合尚未单独验证。
+1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 已在 WSL 用 crun + python:3.12-slim rootfs 验证（含资源上限），rootful 不依赖 `systemd-run`；rootless 的真实 `systemd-run` 组合仍受当前 WSL user bus 限制，CI 用 fake runner。
 2. **按命令白名单**：已实现服务端按工具/命令前缀收窄与每任务规则文件（job id + token 归属）；已支持同一工具内按命令前缀在运行中动态注册/撤销，静态配置优先且动态规则仍受全局/工具白名单约束。
 3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；AppContainer 网络阻断有测试覆盖；当前路线确定不采用 WFP 和写受限 token。若未来改为持久沙箱账户并复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：代理拒绝已进入结果 `violations`、审计日志、审计详情、独立事件表、网络事件页与 SSE 推送；路径拒绝和 seccomp 事件仍待补。

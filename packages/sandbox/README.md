@@ -48,14 +48,17 @@ Linux 上如果安装了 `bwrap`，测试会额外验证真实启动；没有安
 bwrap 最小 seccomp denylist 的 BPF 参数和 shell 包装器有单元/集成测试；开发时已在
 WSL 用 bubblewrap 0.12 真实验证普通命令成功、沙箱内 `unshare` 返回 EPERM，以及 fake
 `systemd-run` 外层包装下的启动。x86_64 下另用最小 i386 静态程序验证 32-bit compat
-不会因架构校验被终止，且 `unshare` 返回 EPERM。Landlock helper 在 WSL 真实验证了
-`/tmp` 可写、允许根之外的目录写入被拒绝。
+不会因架构校验被终止，且 `unshare` 返回 EPERM。`tests/systemd_real.rs` 会在宿主有
+可用 systemd user/system bus 时执行真实 `systemd-run --scope` + bwrap 限额组合，
+否则显式跳过。Landlock helper 在 WSL 真实验证了 `/tmp` 可写、允许根之外的目录
+写入被拒绝。
 bwrap 白名单的中继参数有单元测试；开发时已在 WSL 用 bubblewrap 0.9 + socat 1.8
 验证 Unix socket bind、沙箱内转发和 loopback 连通。
 OCI 配置有单元测试；本机（Windows）不运行真实 runtime。仓库开发时已在 WSL 用
 `runc` 1.3 与 `crun` 对同构配置做过 rootless + systemd scope 的手动冒烟，
 OCI allowlist 还额外用 runc/crun 的 rootless + network namespace 验证了 tmpfs
-`/run/prism`、socket 文件 bind 和容器内 socat 中继；CI 目前只跑单测。
+`/run/prism`、socket 文件 bind 和容器内 socat 中继。WSL 还用 crun + python:3.12-slim
+rootfs 验证了 rootful OCI 配置和资源上限；rootful 不经过 `systemd-run`。CI 目前只跑单测。
 Docker 运行时用例不会自动启动容器，避免在开发机上依赖 daemon。
 
 ## 最小用法

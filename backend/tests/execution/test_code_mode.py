@@ -15,6 +15,7 @@ from app.models.entities import PolicyRule, Run, RunEvent, ToolApproval, ToolDef
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.execution import code_mode, code_mode_snapshot
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
+from app.services.tooling.core.output_schemas import output_schema_for
 
 _EXECUTOR_FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "fake_executor.py"
 
@@ -542,10 +543,10 @@ def test_allowed_tools_respects_policy_and_approval(client, agent, echo_tool, al
 
         tool.read_only = True
         db.commit()
-        assert [
-            item["name"]
-            for item in code_mode.allowed_code_mode_tools(db, agent_id=agent["id"], offered_tools=["echo"])
-        ] == ["echo"]
+        readable = code_mode.allowed_code_mode_tools(db, agent_id=agent["id"], offered_tools=["echo"])
+        assert [item["name"] for item in readable] == ["echo"]
+        # 工具定义没填 output_schema 时，Code Mode 用常见工具的内置默认值
+        assert readable[0]["output_schema"] == output_schema_for("echo")
 
         # deferred 的工具不暴露，避免绕过渐进式加载
         assert (

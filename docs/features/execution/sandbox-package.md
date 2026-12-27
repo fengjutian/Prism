@@ -274,7 +274,11 @@ Docker daemon 又保留容器隔离语义的关键路径。
   `socat` 和 `/bin/sh`，否则显式拒绝。`EXECUTOR_EGRESS_TOKEN` 会把 job id 与
   token 写入沙箱内代理 URL，供代理做认证和日志归属。
 - OCI allowlist 已在 runc 与 crun 的 rootless + network namespace 路径手工验证；
-  rootful 与 `systemd-run` 限额组合尚未单独验证。
+  rootful 已在 WSL 用 crun + python:3.12-slim rootfs 验证，包含资源上限配置；rootful
+  不需要 `systemd-run`。rootful 下容器进程仍丢弃全部 capability，因此显式把进程
+  user 设为 root 时，workspace 需由 root 拥有或具备写权限（默认使用宿主执行器用户
+  时与现有 workspace ACL 一致），否则会得到 EACCES。rootless 下的 `systemd-run` 组合
+  受当前 WSL 损坏的 user bus 影响，仍依赖 fake runner 的集成测试。
 
 ### 5.5 Docker 驱动
 
@@ -374,16 +378,19 @@ Docker daemon 又保留容器隔离语义的关键路径。
   验证（目标父目录缺失时 bwrap 会在宿主 workspace 创建占位目录/文件）；bwrap
   网络白名单已用 bubblewrap 0.9 + socat 1.8 做过 Unix socket bind + 沙箱内转发
   + loopback 连通的手动冒烟；bwrap 最小 seccomp denylist 已在 WSL（Fedora 44，
-  bubblewrap 0.12）用真实 bwrap 验证：42 个单元测试和 1 个 fake
-  `systemd-run` 集成测试通过，沙箱内 `unshare(CLONE_NEWUSER)` 返回 EPERM；
+  bubblewrap 0.12）用真实 bwrap 验证：42 个单元测试、1 个 fake
+  `systemd-run` 集成测试和 1 个真实 `systemd-run` 集成测试通过（当前环境无可用
+  user bus 时该真实测试自行跳过），沙箱内 `unshare(CLONE_NEWUSER)` 返回 EPERM；
   Landlock helper 已验证 `/tmp` 可写、允许根之外的目录写入被拒绝；
   OCI allowlist 已用 runc/crun 的 rootless + network namespace 路径验证 tmpfs
-  `/run/prism` + socket 文件 bind + 容器内 socat 中继；rootful 尚未验证；
+  `/run/prism` + socket 文件 bind + 容器内 socat 中继；rootful 已在 WSL 上用 crun +
+  python:3.12-slim rootfs 验证（含资源上限），rootful 不依赖 systemd-run；
   CI 的 rust-executor job（固定 `ubuntu-24.04`）已安装 `bubblewrap` 和 `socat`，
   包内真实 bwrap 执行、输入挂载、白名单中继与 seccomp 测试会实际运行；并在
   `cargo build` 后运行 `scripts/e2e_bwrap_proxy.py`：真实 `agent-executor` +
   bwrap + 出口代理 + Unix socket 中继 + 每任务规则 + 事件归属，使用 fake
-  `systemd-run` 以避免依赖 CI 的 user bus。OCI 真实环境与 rootful 仍待补；
+  `systemd-run` 以避免依赖 CI 的 user bus。真实 `systemd-run` + rootless 仍待可用
+  user bus 环境验证；
 - **契约测试**：同一个 SandboxRequest 在不同后端下验证
   workspace 可写、输入只读、网络默认断开、超时返回、输出上限、
   `/workspace/output` 可读；
