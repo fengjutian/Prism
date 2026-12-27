@@ -18,7 +18,7 @@ describe("network event SSE", () => {
         controller.close();
       },
     });
-    const fetchMock = vi.fn(async () => new Response(body, {status: 200}));
+    const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) => new Response(body, {status: 200}));
     vi.stubGlobal("fetch", fetchMock);
 
     const events: unknown[] = [];
@@ -27,7 +27,9 @@ describe("network event SSE", () => {
     stop();
 
     expect(events[0]).toMatchObject({id: "event-1", host: "denied.example", port: 443});
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const call = fetchMock.mock.calls[0];
+    if (!call) throw new Error("fetch was not called");
+    const init = call[1] as RequestInit;
     expect((init.headers as Record<string, string>).Accept).toBe("text/event-stream");
   });
 });

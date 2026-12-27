@@ -617,6 +617,8 @@ class Run(TenantScoped):
     # 审批通过后从这里续跑同一个 run，而不是另起一次运行。
     checkpoint: Mapped[list | None] = mapped_column(JSON, nullable=True)
     checkpoint_iteration: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Code Mode 嵌套调用等待人工审批时保存 Monty 快照与恢复所需元数据。
+    code_mode_state: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

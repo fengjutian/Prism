@@ -163,10 +163,33 @@ def _error_text(exc: MontyError) -> str:
     return str(exc)
 
 
+def _literal(values: list[Any]) -> str:
+    if not all(isinstance(value, str | int | float | bool | type(None)) for value in values):
+        return "Any"
+    return f"Literal[{', '.join(repr(value) for value in values)}]"
+
+
 def _stub_type(schema: Any) -> str:
-    """把 JSON Schema 的 type 映射成最保守的 Python 类型注解。"""
+    """把 JSON Schema 映射成最保守的 Python 类型注解。"""
     if not isinstance(schema, dict):
         return "Any"
+    if "const" in schema:
+        return _literal([schema["const"]])
+    enum = schema.get("enum")
+    if isinstance(enum, list) and enum:
+        return _literal(enum)
+    for key in ("anyOf", "oneOf"):
+        branches = schema.get(key)
+        if isinstance(branches, list) and branches:
+            types = list(dict.fromkeys(_stub_type(item) for item in branches))
+            return " | ".join(types) if types else "Any"
+    kind = schema.get("type")
+    if isinstance(kind, list):
+        types = list(dict.fromkeys(_stub_type({**schema, "type": item}) for item in kind))
+        return " | ".join(types) if types else "Any"
+    if kind == "array":
+        items = schema.get("items")
+        return f"list[{_stub_type(items)}]" if isinstance(items, dict) else "list[Any]"
     primitive = {
         "string": "str",
         "integer": "int",
@@ -176,11 +199,6 @@ def _stub_type(schema: Any) -> str:
         "object": "dict[str, Any]",
         "null": "None",
     }
-    kind = schema.get("type")
-    if isinstance(kind, list):
-        mapped = [primitive.get(str(item), "Any") for item in kind]
-        unique = list(dict.fromkeys(mapped))
-        return " | ".join(unique) if unique else "Any"
     if isinstance(kind, str):
         return primitive.get(kind, "Any")
     return "Any"
@@ -189,7 +207,7 @@ def _stub_type(schema: Any) -> str:
 def _type_check_stubs(allowed_tools: list[dict[str, Any]], functions: dict[str, str]) -> str:
     """为宿主函数生成类型存根，让 Monty 在运行前做一轮检查。"""
     lines = [
-        "from typing import Any",
+        "from typing import Any, Literal",
         "",
         "async def call_tool(name: str, arguments: dict[str, Any] | None = None, **kwargs: Any) -> Any: ...",
         "async def list_tools() -> list[dict[str, str]]: ...",

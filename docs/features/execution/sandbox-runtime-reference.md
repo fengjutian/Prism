@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、独立网络事件存储与查询接口、按工具与命令前缀收窄、bwrap 最小 seccomp denylist、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 与事件推送流仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、独立网络事件存储/查询接口/SSE 推送、按工具与命令前缀收窄、bwrap 最小 seccomp denylist、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -85,7 +85,7 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 
 - **按命令白名单**：已支持服务端按工具和命令前缀收窄全局白名单（最长前缀生效），并按 job id 写入/读取每任务规则；仍不能为同一工具内的一条具体命令在运行中动态注册/撤销规则。
 - **Windows WFP/写受限 token**：ACL 崩溃恢复已实现；WFP 与写受限 token 仍需确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线。
-- **违规事件**：代理拒绝已可写入 JSONL，并在配置 token 与事件文件时进入执行结果 `violations`、`network.egress.denied` 审计记录、派生 `network_egress_events` 表和网络事件页；审计面板详情也会列出违规条目。seccomp/路径事件、事件推送流尚未接入。
+- **违规事件**：代理拒绝已可写入 JSONL，并在配置 token 与事件文件时进入执行结果 `violations`、`network.egress.denied` 审计记录、派生 `network_egress_events` 表、网络事件页和 SSE 推送；审计面板详情也会列出违规条目。seccomp/路径事件尚未接入。
 
 ## 4. 数据流（bwrap / OCI）
 
@@ -149,6 +149,8 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - 任务期间存在 `<job_id>.rules`，任务结束后删除；
   - executor 结果含 `violations` 时写 `network.egress.denied` 审计记录和
     `network_egress_events` 行，并通过 `GET /api/v1/network-egress-events` 查询；
+  - `GET /api/v1/network-egress-events/stream` 以 SSE 推送新事件；前端带认证的
+    fetch 能解析该流；
   - 工具审计面板详情展示 `violations` 的 host/port、协议、方法与原因。
 - Windows 桌面沙箱：
   - `cargo test --bin prism-shell` 覆盖 marker 活跃时不被清理、失效 marker 被删除；
@@ -181,7 +183,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 路径和 `systemd-run` 限额组合尚未单独验证。
 2. **按命令白名单**：已实现服务端按工具/命令前缀收窄与每任务规则文件（job id + token 归属）；仍未实现同一工具内按单条命令在运行中动态注册/撤销规则。
 3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；WFP 和写受限 token 仍待产品路线确认。若直接复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
-4. **违规事件**：代理拒绝已进入结果 `violations`、审计日志、审计详情、独立事件表与网络事件页；路径拒绝、seccomp 事件以及推送流仍待补。
+4. **违规事件**：代理拒绝已进入结果 `violations`、审计日志、审计详情、独立事件表、网络事件页与 SSE 推送；路径拒绝和 seccomp 事件仍待补。
 5. **auto / 默认切换（已实现）**：backend 默认改为 `auto`，按任务优先选择 OCI（镜像有登记 rootfs）→ bwrap（可用，allowlist 还需 socket/socat）→ Docker。显式后端不回退。
 6. **bwrap seccomp（已实现）**：x86_64/aarch64 默认注入最小 denylist，危险 syscall 返回 `EPERM`；包装器保证 systemd-run 不传额外 fd。Landlock 与完整 allowlist 仍未接入，其他架构暂不注入。
 

@@ -119,5 +119,5 @@ cd backend
 ## 8. 后续
 
 - 审批感知的 Code Mode：遇到需要审批的工具时挂起 session，审批通过后恢复（需要快照签名/版本策略）。
-- 类型存根目前只覆盖顶层简单类型与 `**kwargs` 回退；后续可细化 union、嵌套对象与工具返回类型。
+- 类型存根已覆盖简单类型、`enum` / `const`（`Literal`）、`anyOf` / `oneOf`、`array` 元素类型；嵌套对象目前仍回退为 `dict[str, Any]`，工具返回类型仍为 `Any`。
 - 纯计算场景已通过 executor 的 `monty` 运行时接入，见 [executor-monty-runtime.md](executor-monty-runtime.md)。

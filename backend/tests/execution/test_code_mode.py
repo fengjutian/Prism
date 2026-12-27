@@ -143,6 +143,38 @@ def test_run_code_mode_type_checks_tool_arguments_before_running():
     assert seen == []
 
 
+def test_run_code_mode_type_checks_enum_and_array_arguments():
+    tool = {
+        "name": "search",
+        "description": "按模式搜索",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "mode": {"enum": ["fast", "safe"]},
+                "ids": {"type": "array", "items": {"type": "integer"}},
+            },
+            "required": ["mode", "ids"],
+        },
+    }
+
+    async def invoke(name: str, arguments: dict):
+        return arguments
+
+    def run(code: str) -> dict:
+        return asyncio.run(
+            code_mode.run_code_mode(
+                code=code,
+                allowed_tools=[tool],
+                invoke=invoke,
+                use_shared_pool=False,
+            )
+        )
+
+    assert run("await search(mode='fast', ids=[1, 2])")["ok"] is True
+    assert run("await search(mode='slow', ids=[1, 2])")["ok"] is False
+    assert run("await search(mode='fast', ids=['x'])")["ok"] is False
+
+
 def test_shared_pool_is_reused_and_closed():
     async def scenario() -> bool:
         first = await code_mode._shared_pool()

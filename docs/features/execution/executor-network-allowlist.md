@@ -216,10 +216,13 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   命令条目子集校验及每任务规则文件的写入/删除。
 - `backend/tests/tooling/test_tool_gateway.py`：executor 结果含 `violations` 时
   写一条 `network.egress.denied` 审计记录，并写入 `network_egress_events`；
-  `GET /api/v1/network-egress-events` 按 `run_id`/`tool_name`/`host` 返回事件。
+  `GET /api/v1/network-egress-events` 按 `run_id`/`tool_name`/`host` 返回事件；
+  SSE 游标查询能从指定时间之后取到事件。
+- `frontend/src/client/networkEventsStream.test.ts`：带认证的 fetch 能解析
+  `network.egress.denied` SSE 帧。
 - `frontend/src/features/tools/ToolsPanel.test.tsx`：打开审计详情并显示
   网络拒绝事件的 host/port、协议、方法与原因；独立网络事件页按
-  `network.egress.denied` 加载并展开拒绝目标。
+  `network.egress.denied` 加载并订阅推送。
 - `rust-executor/src/protocol.rs` 单测：allowlist 模式缺 proxy/缺白名单要报错、
   none 模式带白名单/代理要报错、未知 mode 要报错、通配符要报错、
   CIDR 与「主机名:端口」要透传、控制字符要拒绝、代理地址格式要校验。
@@ -363,8 +366,10 @@ HTTP/SOCKS5 请求追加一行 JSON：
 - 现有工具审计面板能按动作/资源看到该记录，点击「详情」会展示审计字段，并对
   `violations` 逐条展示协议/方法、`host:port`、原因、job id 和时间。工具中心另有
   「网络拒绝事件」页，读取 `GET /api/v1/network-egress-events`（支持 `run_id`、
-  `tool_name`、`host` 精确筛选和分页，前端当前取最新 50 条）并直接展示结构化事件；
-  推送流仍未接入。
+  `tool_name`、`host` 精确筛选和分页，前端当前取最新 50 条）并直接展示结构化事件。
+  `GET /api/v1/network-egress-events/stream` 通过 SSE 推送连接后新增的事件
+  （每秒轮询数据库，跨 worker 可用；前端用带 Authorization 的 fetch 读取，不用
+  EventSource），页面收到事件后会去重并插入列表顶部。
 - compose 默认关闭主 `egress-proxy` 的事件文件（避免把宿主机路径带进容器）；
   需要一个容器内路径并自行挂卷时，用 override 文件设置
   `EXECUTOR_EGRESS_EVENT_LOG`，例如 `/var/log/prism/egress-events.jsonl`。
