@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、按工具与命令前缀收窄、bwrap 最小 seccomp denylist、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 与独立事件存储/推送仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、按工具与命令前缀收窄、bwrap 最小 seccomp denylist、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 与独立事件存储/推送仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -130,7 +130,9 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - x86_64/aarch64 下默认注入最小 seccomp denylist，真实 bwrap 中
     `unshare(CLONE_NEWUSER)` 返回 EPERM；fake `systemd-run` 外层包装也可启动；
   - CI 安装 bubblewrap + socat 后，真实 bwrap 执行、输入绑定、白名单中继和
-    seccomp 测试会实际运行。
+    seccomp 测试会实际运行；CI 还会运行 `scripts/e2e_bwrap_proxy.py`，覆盖真实
+    executor、沙箱内代理中继、每任务规则、事件归属与 `violations` 回传，使用
+    fake `systemd-run`。
 - `egress_proxy`：
   - Unix socket 监听能完成一次允许目标的 HTTP 请求；
   - SOCKS5 握手、允许目标的 CONNECT、非白名单目标的拒绝以及 Unix socket 上的 SOCKS5 都有测试；

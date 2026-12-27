@@ -349,6 +349,7 @@ class Settings(BaseSettings):
     code_mode_max_calls: int = 20
     code_mode_max_output_chars: int = 8000
     code_mode_max_code_chars: int = 20000
+    code_mode_max_workers: int = 2
     code_mode_allow_write: bool = False
 
     @model_validator(mode="after")
@@ -387,6 +388,8 @@ class Settings(BaseSettings):
             raise ValueError("code_mode_max_output_chars must be positive")
         if self.code_mode_max_code_chars <= 0:
             raise ValueError("code_mode_max_code_chars must be positive")
+        if self.code_mode_max_workers <= 0:
+            raise ValueError("code_mode_max_workers must be positive")
         return self
 
     # 会话历史版本：每轮对话落库后存一版快照，只保留最近 N 版；<=0 关闭。

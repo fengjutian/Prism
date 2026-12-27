@@ -24,6 +24,7 @@ from app.services.backup.scheduler import scheduler_loop as backup_scheduler_loo
 from app.services.bridge.manager import get_bridge_manager
 from app.services.browser.sessions import close_all as close_browser_sessions
 from app.services.crawler import runner as crawler_runner
+from app.services.execution.code_mode import shutdown_code_mode_pool
 from app.services.execution.executor_jobs import executor_job_worker_loop
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.terminal_sessions import terminal_session_sweep_loop
@@ -168,6 +169,8 @@ async def shutdown_runtime() -> None:
     await close_browser_sessions()
     # v3 插件长驻子进程：和浏览器会话同理，停机时要一起收掉。
     await close_plugin_supervisor()
+    # Code Mode 的 Monty worker 池：同样是子进程，停机时一起收。
+    await shutdown_code_mode_pool()
     await stop_sqlite_writer()
     shutdown_telemetry()
 

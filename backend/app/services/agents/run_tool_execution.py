@@ -242,7 +242,13 @@ async def _run_code_mode_tool(
             raise RuntimeError(f"工具 {name} 调用失败：{detail}")
         return outcome.result
 
-    result = await code_mode.run_code_mode(code=raw_code, allowed_tools=allowed, invoke=invoke)
+    sink = tool_log_sink(state, call)
+    result = await code_mode.run_code_mode(
+        code=raw_code,
+        allowed_tools=allowed,
+        invoke=invoke,
+        on_output=lambda stream, text: sink(ExecutorLogLine(stream=stream, text=text)),
+    )
     if result["ok"]:
         return ToolCallOutcome(
             invocation_id="",

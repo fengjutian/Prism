@@ -2,7 +2,7 @@
 
 安全边界：
 * 沙箱没有文件系统、网络、环境变量和进程能力，只能调用显式传入的宿主函数；
-* ``call_tool`` 只暴露本轮已授权、默认只读、无需审批的工具；
+* ``call_tool`` / 生成的工具函数只暴露本轮已授权、默认只读、无需审批的工具；
 * 每次嵌套调用仍由 ``run_tool`` 交给 ``ToolGateway``，schema / 策略 / 配额 / 审计都不绕过。
 
 见 docs/features/execution/code-mode.md。
@@ -10,8 +10,13 @@
 
 from __future__ import annotations
 
+import asyncio
+import builtins
+import contextlib
 import json
+import keyword
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -38,6 +43,12 @@ _DENIED_TOOLS = frozenset(
 
 ToolInvoker = Callable[[str, dict[str, Any]], Awaitable[Any]]
 
+# Code Mode 共用一个进程级 worker 池；池绑定到创建它的事件循环。
+# 只在生命周期内单循环的 Web 进程里复用，避免每次调用都重新拉起 worker。
+_pool: AsyncMonty | None = None
+_pool_loop: asyncio.AbstractEventLoop | None = None
+_pool_signature: tuple[float, int] | None = None
+
 
 def code_mode_spec() -> dict[str, Any]:
     """``code_mode.run`` 的工具 schema。"""
@@ -46,18 +57,19 @@ def code_mode_spec() -> dict[str, Any]:
         "function": {
             "name": CODE_MODE_TOOL_NAME,
             "description": (
-                "在轻量 Python 沙箱（Monty）里执行一段代码，"
-                "用 call_tool(name, arguments) 编排当前会话已提供的工具。"
-                "适合把多步工具调用合并成一次执行，减少往返。"
-                "沙箱没有文件系统/网络，只能通过 call_tool 访问外部，也不支持第三方包（标准库为子集）。"
-                "可用工具可用 list_tools() 查看；print 输出和最后一个表达式的值会返回。"
+                "在轻量 Python 沙箱（Monty）里执行一段代码，编排当前会话已提供的工具。"
+                "工具会以 Python 函数暴露（函数名用 list_tools() 查看），"
+                "也可以用 call_tool(name, arguments) 调用。适合把多步工具调用合并成一次执行。"
+                "沙箱没有文件系统/网络，只能通过提供的工具函数访问外部，"
+                "也不支持第三方包（标准库为子集）。"
+                "print 会实时输出并随结果返回；最后一个表达式的值作为 result 返回。"
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "code": {
                         "type": "string",
-                        "description": "要执行的 Python 代码。用 call_tool(name, arguments) 调工具。",
+                        "description": "要执行的 Python 代码。可直接调用 list_tools() 列出的工具函数。",
                     }
                 },
                 "required": ["code"],
@@ -134,19 +146,82 @@ def _error_text(exc: MontyError) -> str:
     return str(exc)
 
 
+def _function_names(allowed_tools: list[dict[str, str]]) -> dict[str, str]:
+    """把工具名映射成合法的 Python 函数名（避免关键字/内置/重复）。"""
+    used = {"call_tool", "list_tools"}
+    names: dict[str, str] = {}
+    for item in allowed_tools:
+        tool_name = item["name"]
+        candidate = re.sub(r"\W+", "_", tool_name).strip("_") or "tool"
+        if candidate[0].isdigit():
+            candidate = f"tool_{candidate}"
+        if keyword.iskeyword(candidate) or hasattr(builtins, candidate) or candidate in used:
+            candidate = f"tool_{candidate}"
+        base = candidate
+        index = 2
+        while candidate in used:
+            candidate = f"{base}_{index}"
+            index += 1
+        used.add(candidate)
+        names[tool_name] = candidate
+    return names
+
+
+async def _close_pool() -> None:
+    global _pool, _pool_loop, _pool_signature
+    pool = _pool
+    _pool = None
+    _pool_loop = None
+    _pool_signature = None
+    if pool is not None:
+        with contextlib.suppress(Exception):
+            await pool.__aexit__(None, None, None)
+
+
+async def shutdown_code_mode_pool() -> None:
+    """进程停机 / 测试收尾时关闭共享 worker 池。"""
+    await _close_pool()
+
+
+async def _shared_pool() -> AsyncMonty:
+    global _pool, _pool_loop, _pool_signature
+    loop = asyncio.get_running_loop()
+    signature = (float(settings.code_mode_timeout_seconds), int(settings.code_mode_max_workers))
+    if _pool is not None and _pool_loop is loop and _pool_signature == signature:
+        return _pool
+    # 事件循环换了（通常只在测试里发生）：旧池的 worker 已无法在本循环回收。
+    if _pool is not None:
+        await _close_pool()
+    pool = AsyncMonty(
+        min_processes=1,
+        max_processes=max(1, int(settings.code_mode_max_workers)),
+        max_checkouts_per_worker=1000,
+        checkout_timeout=max(30.0, float(settings.code_mode_timeout_seconds) * 3),
+        request_timeout=float(settings.code_mode_timeout_seconds) + 60.0,
+    )
+    await pool.__aenter__()
+    _pool = pool
+    _pool_loop = loop
+    _pool_signature = signature
+    return pool
+
+
 async def run_code_mode(
     *,
     code: str,
     allowed_tools: list[dict[str, str]],
     invoke: ToolInvoker,
+    on_output: Callable[[str, str], None] | None = None,
+    use_shared_pool: bool = True,
 ) -> dict[str, Any]:
     """执行一段 Code Mode 代码。
 
     ``invoke`` 由调用方提供（通常是 ``run_tool`` 的嵌套调用闭包），
-    负责真正走 ToolGateway 并返回工具结果。
+    负责真正走 ToolGateway 并返回工具结果。``on_output`` 收到沙箱的实时 print 输出。
     """
     allowed = {item["name"] for item in allowed_tools}
     descriptions = {item["name"]: item.get("description", "") for item in allowed_tools}
+    functions = _function_names(allowed_tools)
     stdout: list[str] = []
     stderr: list[str] = []
     output_budget = settings.code_mode_max_output_chars
@@ -161,6 +236,8 @@ async def run_code_mode(
         piece = text[:remaining]
         output_used += len(piece)
         (stdout if stream == "stdout" else stderr).append(piece)
+        if on_output is not None:
+            on_output(stream, piece)
 
     async def call_tool(name: str, arguments: dict[str, Any] | None = None, **kwargs: Any) -> Any:
         nonlocal calls
@@ -178,8 +255,28 @@ async def run_code_mode(
             raise RuntimeError(f"单次 Code Mode 最多调用 {settings.code_mode_max_calls} 次工具")
         return _jsonable(await invoke(name, payload), max_chars=output_budget)
 
+    def make_wrapper(tool_name: str) -> Callable[..., Awaitable[Any]]:
+        async def wrapper(**kwargs: Any) -> Any:
+            return await call_tool(tool_name, kwargs)
+
+        wrapper.__name__ = functions[tool_name]
+        wrapper.__doc__ = descriptions.get(tool_name, "")
+        return wrapper
+
     async def list_tools() -> list[dict[str, str]]:
-        return [{"name": name, "description": descriptions.get(name, "")} for name in allowed]
+        return [
+            {
+                "name": name,
+                "function": functions.get(name, ""),
+                "description": descriptions.get(name, ""),
+            }
+            for name in allowed
+        ]
+
+    external_lookup: dict[str, Any] = {"call_tool": call_tool, "list_tools": list_tools}
+    for item in allowed_tools:
+        tool_name = item["name"]
+        external_lookup[functions[tool_name]] = make_wrapper(tool_name)
 
     error: str | None = None
     value: Any = None
@@ -191,14 +288,21 @@ async def run_code_mode(
     )
     request_timeout = float(settings.code_mode_timeout_seconds) + 60.0
     try:
-        async with AsyncMonty(
-            max_processes=1,
-            max_checkouts_per_worker=1,
-            request_timeout=request_timeout,
-        ) as pool, pool.checkout(limits=limits) as session:
+        async with contextlib.AsyncExitStack() as stack:
+            if use_shared_pool:
+                pool = await _shared_pool()
+            else:
+                pool = await stack.enter_async_context(
+                    AsyncMonty(
+                        max_processes=1,
+                        max_checkouts_per_worker=1,
+                        request_timeout=request_timeout,
+                    )
+                )
+            session = await stack.enter_async_context(pool.checkout(limits=limits))
             value = await session.feed_run(
                 code,
-                external_lookup={"call_tool": call_tool, "list_tools": list_tools},
+                external_lookup=external_lookup,
                 print_callback=on_print,
             )
     except MontyError as exc:

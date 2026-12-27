@@ -42,6 +42,7 @@ def test_run_code_mode_calls_tool_and_collects_output():
             ),
             allowed_tools=[{"name": "echo", "description": "回显"}],
             invoke=invoke,
+            use_shared_pool=False,
         )
     )
 
@@ -70,12 +71,57 @@ def test_run_code_mode_blocks_unlisted_tool():
             ),
             allowed_tools=[],
             invoke=invoke,
+            use_shared_pool=False,
         )
     )
 
     assert result["ok"] is True
     assert result["result"] is True
     assert seen == []
+
+
+def test_run_code_mode_exposes_tool_functions_and_streams_print_output():
+    seen: list[tuple[str, dict]] = []
+    chunks: list[tuple[str, str]] = []
+
+    async def invoke(name: str, arguments: dict):
+        seen.append((name, arguments))
+        return {"ok": True, **arguments}
+
+    result = asyncio.run(
+        code_mode.run_code_mode(
+            code=(
+                "tools = await list_tools()\n"
+                "names = [item['function'] for item in tools]\n"
+                "print('hello')\n"
+                "r = await echo(text='hi')\n"
+                "(names, r)"
+            ),
+            allowed_tools=[{"name": "echo", "description": "回显"}],
+            invoke=invoke,
+            on_output=lambda stream, text: chunks.append((stream, text)),
+            use_shared_pool=False,
+        )
+    )
+
+    assert result["ok"] is True
+    assert result["result"][0] == ["echo"]
+    assert result["result"][1] == {"ok": True, "text": "hi"}
+    assert seen == [("echo", {"text": "hi"})]
+    assert "hello\n" in "".join(text for stream, text in chunks if stream == "stdout")
+    assert result["stdout"] == "hello\n"
+
+
+def test_shared_pool_is_reused_and_closed():
+    async def scenario() -> bool:
+        first = await code_mode._shared_pool()
+        second = await code_mode._shared_pool()
+        await code_mode.shutdown_code_mode_pool()
+        third = await code_mode._shared_pool()
+        await code_mode.shutdown_code_mode_pool()
+        return first is second and first is not third
+
+    assert asyncio.run(scenario()) is True
 
 
 def test_allowed_tools_respects_policy_and_approval(client, agent, echo_tool, allow_echo, monkeypatch):

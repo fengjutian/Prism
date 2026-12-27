@@ -434,6 +434,9 @@ jobs:
       - run: cargo test --locked --manifest-path rust-executor/Cargo.toml
       # 独立沙箱包先于执行器接入；包内单测锁住隔离参数与 supervisor 行为。
       - run: cargo test --locked --manifest-path packages/sandbox/Cargo.toml
+      # 真实执行器 + bwrap + 出口代理 + 每任务规则；fake systemd-run 避免依赖 CI 的 user bus。
+      - name: bwrap proxy E2E
+        run: python3 scripts/e2e_bwrap_proxy.py
 
   compose:
     runs-on: ubuntu-latest

@@ -221,6 +221,10 @@ Python 侧用 `backend/tests/fixtures/fake_docker.py` 模拟 docker CLI，所以
 `backend/tests/execution/test_executor.py`）。协议 v2 的假执行器在
 `backend/tests/fixtures/fake_executor.py`（带 `streaming` 模式，可回放日志帧）。
 
+Linux CI 在构建后还会运行 `python3 scripts/e2e_bwrap_proxy.py`：真实
+`agent-executor` + bwrap + 出口代理 + Unix socket 中继 + 每任务规则 + 拒绝事件
+归属，外层用 fake `systemd-run`，因此不依赖 runner 的 user systemd bus。
+
 ## 后续
 
 - ~~Firecracker 后端~~（已实现：`src/firecracker.rs` + `src/guest.rs`，

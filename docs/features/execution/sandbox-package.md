@@ -372,8 +372,10 @@ Docker daemon 又保留容器隔离语义的关键路径。
   OCI allowlist 已用 runc/crun 的 rootless + network namespace 路径验证 tmpfs
   `/run/prism` + socket 文件 bind + 容器内 socat 中继；rootful 尚未验证；
   CI 的 rust-executor job（固定 `ubuntu-24.04`）已安装 `bubblewrap` 和 `socat`，
-  包内真实 bwrap 执行、输入挂载、白名单中继与 seccomp 测试会实际运行；OCI
-  真实环境与 rootful 仍待补；
+  包内真实 bwrap 执行、输入挂载、白名单中继与 seccomp 测试会实际运行；并在
+  `cargo build` 后运行 `scripts/e2e_bwrap_proxy.py`：真实 `agent-executor` +
+  bwrap + 出口代理 + Unix socket 中继 + 每任务规则 + 事件归属，使用 fake
+  `systemd-run` 以避免依赖 CI 的 user bus。OCI 真实环境与 rootful 仍待补；
 - **契约测试**：同一个 SandboxRequest 在不同后端下验证
   workspace 可写、输入只读、网络默认断开、超时返回、输出上限、
   `/workspace/output` 可读；
