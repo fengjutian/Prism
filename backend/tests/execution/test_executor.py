@@ -361,6 +361,7 @@ def test_executor_command_accepts_plain_windows_path(monkeypatch):
 
 def test_executor_environment_forwards_sandbox_settings(monkeypatch):
     monkeypatch.setattr(settings, "executor_egress_socket", "/run/prism/egress.sock")
+    monkeypatch.setattr(settings, "executor_egress_token", "shared-secret")
     monkeypatch.setattr(settings, "executor_oci_runtime", "/usr/bin/crun")
     monkeypatch.setattr(
         settings,
@@ -370,6 +371,7 @@ def test_executor_environment_forwards_sandbox_settings(monkeypatch):
     monkeypatch.setattr(settings, "executor_oci_seccomp", "/etc/prism/seccomp.json")
     env = _executor_environment()
     assert env["EXECUTOR_EGRESS_SOCKET"] == "/run/prism/egress.sock"
+    assert env["EXECUTOR_EGRESS_TOKEN"] == "shared-secret"
     assert env["EXECUTOR_OCI_RUNTIME"] == "/usr/bin/crun"
     assert env["EXECUTOR_OCI_ROOTFS_MANIFEST"] == '{"python:3.12-slim": "/srv/rootfs/python"}'
     assert env["EXECUTOR_OCI_SECCOMP"] == "/etc/prism/seccomp.json"

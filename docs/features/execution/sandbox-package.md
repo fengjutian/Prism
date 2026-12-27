@@ -220,7 +220,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
 - 用 `--unshare-all` 建立独立命名空间，因此默认没有网络；需要白名单时
   把宿主 egress proxy 的 Unix socket 只读 bind 进沙箱，并用沙箱内 `socat`
   把 `127.0.0.1:3128`（HTTP）与 `127.0.0.1:1080`（SOCKS5）转发过去，
-  环境变量 `HTTP(S)_PROXY` 与 `ALL_PROXY` 分别指向它们，见
+  环境变量 `HTTP(S)_PROXY` 与 `ALL_PROXY` 分别指向它们；设置
+  `EXECUTOR_EGRESS_TOKEN` 时 URL 以 job id 为用户名、token 为密码，见
   [srt 借鉴](sandbox-runtime-reference.md)；
 - `--die-with-parent`、丢弃 capability；进程以当前非特权用户运行；
 - **v1 不自带 seccomp / Landlock profile**：未加 seccomp 的 bwrap
@@ -253,7 +254,8 @@ Docker daemon 又保留容器隔离语义的关键路径。
 - 网络白名单使用宿主 egress proxy 的 Unix socket：OCI 配置挂 tmpfs
   `/run/prism` 并只读 bind socket，沙箱内用 `socat` 监听
   `127.0.0.1:3128`（HTTP）与 `127.0.0.1:1080`（SOCKS5）；rootfs 必须自带
-  `socat` 和 `/bin/sh`，否则显式拒绝。
+  `socat` 和 `/bin/sh`，否则显式拒绝。`EXECUTOR_EGRESS_TOKEN` 会把 job id 与
+  token 写入沙箱内代理 URL，供代理做认证和日志归属。
 - OCI allowlist 已在 runc 与 crun 的 rootless + network namespace 路径手工验证；
   rootful 与 `systemd-run` 限额组合尚未单独验证。
 

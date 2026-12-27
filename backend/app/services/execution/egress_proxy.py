@@ -10,7 +10,9 @@
   代理，由代理决定放行与否。
 - **方案**：本模块是一个纯标准库（asyncio）实现的 HTTP/SOCKS5 正向代理，HTTP
   同时支持 ``CONNECT`` 隧道与 absolute-URI 形式的普通 HTTP，另支持 SOCKS5
-  CONNECT（无认证）。代理监听在宿主机（或独立容器）上，执行器容器通过
+  CONNECT。默认无认证；配置 ``EXECUTOR_EGRESS_TOKEN`` 后要求 HTTP Basic 或
+  SOCKS5 用户名/密码认证（用户名可用于日志归属，密码是共享 token）。代理监听
+  在宿主机（或独立容器）上，执行器容器通过
   ``HTTP_PROXY`` / ``HTTPS_PROXY`` / ``ALL_PROXY`` 指向它。配置
   ``EXECUTOR_EGRESS_SOCKET`` 时额外监听一个 Unix socket，供 bwrap/OCI 等没有
   Docker 共享网络的轻量后端在沙箱内转发；TCP 监听保持不变。同一个端口/socket
@@ -18,10 +20,10 @@
   代理自己解析目标域名得到 IP，校验 IP 段与端口白名单后，**直接连接已解析的 IP**
   （不再二次解析，防 DNS rebinding），只放行命中的目标。
 - **边界**：
-  - 支持 HTTP/HTTPS（CONNECT）与 SOCKS5（无认证），不解密 TLS、不做内容过滤；
-  - Unix socket 复用同一套判定与协议处理，不额外增加认证；
+  - 支持 HTTP/HTTPS（CONNECT）与 SOCKS5，不解密 TLS、不做内容过滤；
+  - 可选 token 认证；Unix socket 与 TCP 复用同一套认证和协议处理；
   - 判定逻辑（纯函数）与网络 IO 分离，白名单语义可独立单测；
-  - 代理自身不做认证，部署时必须只监听在执行器容器可达的网段；
+  - 未配置 token 时不做认证，部署时必须只监听在执行器容器可达的网段；
   - 判定基于「代理自己解析出的 IP + 规则」，不依赖容器的 DNS 配置；
   - 白名单里的私网/环回/链路本地地址必须用显式 CIDR 规则放行，否则一律拒绝
     （云厂商元数据服务 ``169.254.169.254`` 属于链路本地，默认拒绝）。
@@ -36,7 +38,9 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
+import hmac
 import ipaddress
 import logging
 import os
@@ -58,6 +62,7 @@ ENV_SOCKET = "EXECUTOR_EGRESS_SOCKET"
 ENV_ALLOWED_PORTS = "EXECUTOR_EGRESS_ALLOWED_PORTS"
 ENV_CONNECT_TIMEOUT = "EXECUTOR_EGRESS_CONNECT_TIMEOUT"
 ENV_LOG_LEVEL = "EXECUTOR_EGRESS_LOG_LEVEL"
+ENV_TOKEN = "EXECUTOR_EGRESS_TOKEN"
 
 # --- 默认值 -----------------------------------------------------------------
 DEFAULT_ALLOWLIST = ""
@@ -115,6 +120,7 @@ class ProxyConfig:
     allowed_ports: frozenset[int] = frozenset({80, 443})
     connect_timeout: float = DEFAULT_CONNECT_TIMEOUT
     log_level: str = DEFAULT_LOG_LEVEL
+    auth_token: str = ""
 
 
 @dataclass(frozen=True)
@@ -583,6 +589,37 @@ def _socks_reply(code: int) -> bytes:
     return bytes((5, code, 0, 1, 0, 0, 0, 0, 0, 0))
 
 
+_PROXY_AUTH_REQUIRED = (
+    b"HTTP/1.1 407 Proxy Authentication Required\r\n"
+    b"Proxy-Authenticate: Basic realm=\"prism-egress\"\r\n"
+    b"Content-Length: 0\r\n"
+    b"Connection: close\r\n\r\n"
+)
+
+
+def _http_proxy_user(
+    headers: Sequence[tuple[str, str]], token: str
+) -> str | None:
+    """校验 HTTP Proxy-Authorization；返回用户名，token 为空时返回空串。"""
+    if not token:
+        return ""
+    for name, value in headers:
+        if name.lower() != "proxy-authorization":
+            continue
+        scheme, _, encoded = value.partition(" ")
+        if scheme.lower() != "basic":
+            return None
+        try:
+            decoded = base64.b64decode(encoded.strip(), validate=True).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return None
+        username, separator, password = decoded.partition(":")
+        if not separator or not hmac.compare_digest(password, token):
+            return None
+        return username
+    return None
+
+
 # ---------------------------------------------------------------------------
 # 代理服务
 # ---------------------------------------------------------------------------
@@ -663,6 +700,7 @@ class EgressProxy:
         self._config = config
         self._rules = parse_allowlist(config.allowlist)
         self._allowed_ports = config.allowed_ports
+        self._auth_token = config.auth_token
 
     @property
     def rules(self) -> list[AllowRule]:
@@ -744,6 +782,12 @@ class EgressProxy:
             return
         method, target, version, headers = parse_head(head)
         method = method.upper()
+        proxy_user = _http_proxy_user(headers, self._auth_token)
+        if proxy_user is None:
+            logger.warning("代理认证失败 method=%s peer 无有效凭据", method)
+            writer.write(_PROXY_AUTH_REQUIRED)
+            await writer.drain()
+            return
 
         if method == "CONNECT":
             host, port = _split_authority(target, default_port=None)
@@ -760,8 +804,9 @@ class EgressProxy:
         decision = await self._decide(host, port)
         if not decision.allowed or not decision.target_ips:
             logger.warning(
-                "拒绝目标 method=%s host=%s port=%s reason=%s",
+                "拒绝目标 method=%s user=%s host=%s port=%s reason=%s",
                 method,
+                proxy_user or "-",
                 host,
                 port,
                 decision.reason,
@@ -782,7 +827,8 @@ class EgressProxy:
             )
         except (OSError, TimeoutError) as exc:
             logger.warning(
-                "连接上游失败 host=%s ip=%s port=%s error=%s",
+                "连接上游失败 user=%s host=%s ip=%s port=%s error=%s",
+                proxy_user or "-",
                 host,
                 target_ip,
                 port,
@@ -792,7 +838,14 @@ class EgressProxy:
             await writer.drain()
             return
 
-        logger.info("放行目标 method=%s host=%s ip=%s port=%s", method, host, target_ip, port)
+        logger.info(
+            "放行目标 method=%s user=%s host=%s ip=%s port=%s",
+            method,
+            proxy_user or "-",
+            host,
+            target_ip,
+            port,
+        )
         try:
             if method == "CONNECT":
                 writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
@@ -813,15 +866,32 @@ class EgressProxy:
         reader: asyncio.StreamReader,
         writer: asyncio.StreamWriter,
     ) -> None:
-        """处理 SOCKS5 CONNECT（无认证），复用同一套目标判定。"""
+        """处理 SOCKS5 CONNECT，复用同一套目标判定和可选 token 认证。"""
         nmethods = (await reader.readexactly(1))[0]
         methods = await reader.readexactly(nmethods) if nmethods else b""
-        if 0 not in methods:
+        token = self._auth_token
+        method = 0x02 if token else 0x00
+        if method not in methods:
             writer.write(b"\x05\xff")
             await writer.drain()
             return
-        writer.write(b"\x05\x00")
+        writer.write(bytes((5, method)))
         await writer.drain()
+        username = ""
+        if token:
+            sub_version = (await reader.readexactly(1))[0]
+            username_len = (await reader.readexactly(1))[0]
+            username = (await reader.readexactly(username_len)).decode("utf-8", "replace")
+            password_len = (await reader.readexactly(1))[0]
+            password = await reader.readexactly(password_len)
+            if sub_version != 1 or not hmac.compare_digest(
+                password, token.encode("utf-8")
+            ):
+                writer.write(b"\x01\x01")
+                await writer.drain()
+                return
+            writer.write(b"\x01\x00")
+            await writer.drain()
 
         version, command, _, address_type = await reader.readexactly(4)
         if version != 5:
@@ -851,7 +921,8 @@ class EgressProxy:
         decision = await self._decide(host, port)
         if not decision.allowed or not decision.target_ips:
             logger.warning(
-                "拒绝目标 method=SOCKS5 host=%s port=%s reason=%s",
+                "拒绝目标 method=SOCKS5 user=%s host=%s port=%s reason=%s",
+                username or "-",
                 host,
                 port,
                 decision.reason,
@@ -873,7 +944,8 @@ class EgressProxy:
             )
         except (OSError, TimeoutError) as exc:
             logger.warning(
-                "连接上游失败 host=%s ip=%s port=%s error=%s",
+                "连接上游失败 user=%s host=%s ip=%s port=%s error=%s",
+                username or "-",
                 host,
                 target_ip,
                 port,
@@ -886,7 +958,13 @@ class EgressProxy:
 
         writer.write(_socks_reply(0x00))
         await writer.drain()
-        logger.info("放行目标 method=SOCKS5 host=%s ip=%s port=%s", host, target_ip, port)
+        logger.info(
+            "放行目标 method=SOCKS5 user=%s host=%s ip=%s port=%s",
+            username or "-",
+            host,
+            target_ip,
+            port,
+        )
         try:
             await _relay(reader, writer, upstream_reader, upstream_writer, b"")
         finally:
@@ -945,6 +1023,7 @@ def load_config(env: Mapping[str, str] | None = None) -> ProxyConfig:
         allowed_ports=parse_allowed_ports(source.get(ENV_ALLOWED_PORTS, DEFAULT_ALLOWED_PORTS)),
         connect_timeout=timeout,
         log_level=level,
+        auth_token=(source.get(ENV_TOKEN) or "").strip(),
     )
 
 

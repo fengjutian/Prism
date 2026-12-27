@@ -215,6 +215,7 @@ const OCI_RUNTIME_ENV: &str = "EXECUTOR_OCI_RUNTIME";
 const OCI_MANIFEST_ENV: &str = "EXECUTOR_OCI_ROOTFS_MANIFEST";
 const OCI_SECCOMP_ENV: &str = "EXECUTOR_OCI_SECCOMP";
 pub(crate) const EGRESS_SOCKET_ENV: &str = "EXECUTOR_EGRESS_SOCKET";
+pub(crate) const EGRESS_TOKEN_ENV: &str = "EXECUTOR_EGRESS_TOKEN";
 
 /// Build the OCI backend for one job by resolving `job.image` against the
 /// host-prepared rootfs manifest. The model cannot provide a rootfs path.

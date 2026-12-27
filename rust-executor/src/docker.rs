@@ -29,6 +29,7 @@ use crate::protocol::{
     LOG_TRUNCATED_NOTICE, SCHEMA_VERSION, STATUS_FAILED, STATUS_REJECTED, STATUS_SUCCEEDED,
     STATUS_TIMEOUT,
 };
+use crate::sandbox::EGRESS_TOKEN_ENV;
 
 const DOCKER_BIN_ENV: &str = "AGENT_EXECUTOR_DOCKER_BIN";
 /// 超时后等 `docker kill` 收尾的上限。
@@ -262,6 +263,36 @@ fn socks_proxy_url(proxy: &str) -> Option<String> {
     Some(format!("socks5h://{rest}"))
 }
 
+fn encode_userinfo(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.as_bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(*byte, b'-' | b'.' | b'_' | b'~') {
+            encoded.push(*byte as char);
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
+}
+
+fn proxy_env_url(proxy: &str, username: &str, token: Option<&str>) -> String {
+    let Some(token) = token.filter(|value| !value.is_empty()) else {
+        return proxy.to_string();
+    };
+    let Some((scheme, rest)) = proxy.split_once("://") else {
+        return proxy.to_string();
+    };
+    let authority = rest.split('/').next().unwrap_or(rest);
+    if authority.contains('@') {
+        return proxy.to_string();
+    }
+    format!(
+        "{scheme}://{}:{}@{rest}",
+        encode_userinfo(username),
+        encode_userinfo(token)
+    )
+}
+
 /// 拼出 `docker run ...` 的参数（不含 docker 自身）。
 ///
 /// 单独暴露出来是为了能在没有 Docker 的环境里用单元测试锁住隔离参数。
@@ -408,11 +439,15 @@ fn isolation_args_for(job: &Job, name: &str, podman: bool) -> Vec<String> {
     // 不设 NO_PROXY——容器里没有需要绕过的内网地址。
     if job.network.mode == "allowlist" {
         if let Some(proxy) = &job.network.proxy {
+            let token = std::env::var(EGRESS_TOKEN_ENV)
+                .ok()
+                .filter(|value| !value.is_empty());
+            let client_proxy = proxy_env_url(proxy, &job.job_id, token.as_deref());
             for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
                 args.push("-e".into());
-                args.push(format!("{key}={proxy}"));
+                args.push(format!("{key}={client_proxy}"));
             }
-            if let Some(socks) = socks_proxy_url(proxy) {
+            if let Some(socks) = socks_proxy_url(&client_proxy) {
                 for key in ["ALL_PROXY", "all_proxy"] {
                     args.push("-e".into());
                     args.push(format!("{key}={socks}"));
@@ -1237,6 +1272,26 @@ mod tests {
         ] {
             assert!(joined.contains(flag), "missing {flag}: {joined}");
         }
+    }
+
+    #[test]
+    fn proxy_env_url_injects_job_credentials() {
+        assert_eq!(
+            proxy_env_url("http://proxy.internal:3128", "job-1", Some("s3:cr@t")),
+            "http://job-1:s3%3Acr%40t@proxy.internal:3128"
+        );
+        assert_eq!(
+            proxy_env_url("http://proxy.internal:3128", "job-1", None),
+            "http://proxy.internal:3128"
+        );
+        assert_eq!(
+            proxy_env_url(
+                "http://user:existing@proxy.internal:3128",
+                "job-1",
+                Some("secret")
+            ),
+            "http://user:existing@proxy.internal:3128"
+        );
     }
 
     #[test]

@@ -181,9 +181,10 @@ fn check() -> ExitCode {
         "backend": "oci",
         "available": sandbox::oci_available(),
     }));
-    let auto_ready = backends
-        .iter()
-        .any(|item| item["available"] == serde_json::Value::Bool(true));
+    let auto_ready = backends.iter().any(|item| {
+        matches!(item["backend"].as_str(), Some("docker" | "bwrap" | "oci"))
+            && item["available"] == serde_json::Value::Bool(true)
+    });
     backends.push(serde_json::json!({
         "backend": "auto",
         "available": auto_ready,

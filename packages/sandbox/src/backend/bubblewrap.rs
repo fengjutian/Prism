@@ -179,15 +179,17 @@ fn build_args(request: &SandboxRequest, bridge: Option<&Path>) -> Vec<OsString> 
         args.push(OsString::from(arg));
     }
     if let Some(socket) = bridge {
+        let http_proxy = net::http_proxy_url(request);
+        let socks_proxy = net::socks_proxy_url(request);
         for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
             args.push(OsString::from("--setenv"));
             args.push(OsString::from(key));
-            args.push(OsString::from(net::EGRESS_PROXY_URL));
+            args.push(OsString::from(http_proxy.clone()));
         }
         for key in ["ALL_PROXY", "all_proxy"] {
             args.push(OsString::from("--setenv"));
             args.push(OsString::from(key));
-            args.push(OsString::from(net::EGRESS_SOCKS_URL));
+            args.push(OsString::from(socks_proxy.clone()));
         }
         args.push(OsString::from("--dir"));
         args.push(OsString::from("/run/prism"));
@@ -357,8 +359,10 @@ mod tests {
         let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
         let backend = BubblewrapBackend::with_program("bwrap");
         let mut request = request();
+        request.id = Some("job-1".to_string());
         request.network = NetworkPolicy {
             proxy_socket: Some(socket.clone()),
+            proxy_auth: Some("secret".to_string()),
             ..NetworkPolicy::allowlist("egress", "http://proxy:3128")
         };
         let plan = backend.plan(&request).unwrap();
@@ -376,13 +380,13 @@ mod tests {
             "{joined}"
         );
         assert!(
-            joined.contains("HTTP_PROXY http://127.0.0.1:3128"),
+            joined.contains("HTTP_PROXY http://job-1:secret@127.0.0.1:3128"),
             "{joined}"
         );
         assert!(joined.contains("socat TCP4-LISTEN:3128"), "{joined}");
         assert!(joined.contains("socat TCP4-LISTEN:1080"), "{joined}");
         assert!(
-            joined.contains("ALL_PROXY socks5h://127.0.0.1:1080"),
+            joined.contains("ALL_PROXY socks5h://job-1:secret@127.0.0.1:1080"),
             "{joined}"
         );
         assert!(joined.contains("/bin/sh -c"), "{joined}");

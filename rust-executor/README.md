@@ -79,8 +79,11 @@ echo '{
 
 Docker 本身没有域名级放行能力，所以「白名单」实际由**出口代理**执行：
 执行器把容器的 HTTP(S) 流量指向代理，并用同一监听的 SOCKS5 设置 `ALL_PROXY`，
-并且**不把白名单明文注入容器**（容器里能看到的东西就等于模型能看到的东西）。见
-`docs/features/execution/executor-network-allowlist.md`。
+并且**不把白名单明文注入容器**（容器里能看到的东西就等于模型能看到的东西）。
+
+若设置 `EXECUTOR_EGRESS_TOKEN`，执行器会用 job id 作为用户名、token 作为密码写入
+代理 URL；HTTP 走 Basic 认证，SOCKS5 走用户名/密码认证。后端需要把这个变量同时
+传给执行器和出口代理进程。见 `docs/features/execution/executor-network-allowlist.md`。
 
 ### 沙箱后端（`sandbox`）
 

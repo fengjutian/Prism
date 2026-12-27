@@ -831,6 +831,8 @@ class Settings(BaseSettings):
     executor_egress_network: str = ""
     # bwrap/OCI allowlist 使用的宿主 egress proxy Unix socket，必须与代理进程看到同一路径。
     executor_egress_socket: str = ""
+    # 可选：出口代理共享 token。配置后 HTTP/SOCKS5 都要求认证；用户名由执行器按 job id 注入。
+    executor_egress_token: str = ""
     # 以下三项随子进程环境传给 Rust executor，避免只写在 backend/.env 时丢失。
     executor_oci_runtime: str = "crun"
     executor_oci_rootfs_manifest: str = ""

@@ -240,6 +240,10 @@ pub struct NetworkPolicy {
     /// container network (bwrap) use this instead of Docker's isolated bridge.
     #[serde(default)]
     pub proxy_socket: Option<PathBuf>,
+    /// Optional shared proxy token. When set, bwrap/OCI build local proxy URLs
+    /// with `request.id` as username and this token as password.
+    #[serde(default)]
+    pub proxy_auth: Option<String>,
 }
 
 impl NetworkPolicy {
@@ -253,6 +257,7 @@ impl NetworkPolicy {
             egress_network: egress_network.into(),
             proxy: proxy.into(),
             proxy_socket: None,
+            proxy_auth: None,
         }
     }
 
@@ -262,9 +267,10 @@ impl NetworkPolicy {
                 if !self.egress_network.is_empty()
                     || !self.proxy.is_empty()
                     || self.proxy_socket.is_some()
+                    || self.proxy_auth.is_some()
                 {
                     return Err(SandboxError::InvalidRequest(
-                        "network.mode=none 时不能同时提供 egress_network、proxy 或 proxy_socket"
+                        "network.mode=none 时不能同时提供 egress_network、proxy、proxy_socket 或 proxy_auth"
                             .to_string(),
                     ));
                 }
@@ -441,6 +447,7 @@ mod tests {
                 egress_network: "egress".to_string(),
                 proxy: String::new(),
                 proxy_socket: None,
+                proxy_auth: None,
             },
             ..request(dir.clone())
         };
@@ -457,6 +464,17 @@ mod tests {
         };
         assert!(matches!(
             socket_in_none.validate(),
+            Err(SandboxError::InvalidRequest(_))
+        ));
+        let auth_in_none = SandboxRequest {
+            network: NetworkPolicy {
+                proxy_auth: Some("secret".to_string()),
+                ..NetworkPolicy::none()
+            },
+            ..request(dir.clone())
+        };
+        assert!(matches!(
+            auth_in_none.validate(),
             Err(SandboxError::InvalidRequest(_))
         ));
         let socket_only = SandboxRequest {

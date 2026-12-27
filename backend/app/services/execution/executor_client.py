@@ -187,6 +187,7 @@ def _executor_environment() -> dict[str, str]:
     env = os.environ.copy()
     overrides = {
         "EXECUTOR_EGRESS_SOCKET": settings.executor_egress_socket,
+        "EXECUTOR_EGRESS_TOKEN": settings.executor_egress_token,
         "EXECUTOR_OCI_RUNTIME": settings.executor_oci_runtime,
         "EXECUTOR_OCI_ROOTFS_MANIFEST": settings.executor_oci_rootfs_manifest,
         "EXECUTOR_OCI_SECCOMP": settings.executor_oci_seccomp,

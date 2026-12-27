@@ -543,11 +543,13 @@ pub(crate) fn config_json(
         "LANG=C.UTF-8".to_string(),
     ];
     if relay.is_some() {
+        let http_proxy = crate::backend::net::http_proxy_url(request);
+        let socks_proxy = crate::backend::net::socks_proxy_url(request);
         for key in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
-            env.push(format!("{key}={}", crate::backend::net::EGRESS_PROXY_URL));
+            env.push(format!("{key}={http_proxy}"));
         }
         for key in ["ALL_PROXY", "all_proxy"] {
-            env.push(format!("{key}={}", crate::backend::net::EGRESS_SOCKS_URL));
+            env.push(format!("{key}={socks_proxy}"));
         }
     }
     json!({
@@ -751,6 +753,7 @@ mod tests {
         request.network = NetworkPolicy {
             mode: NetworkMode::Allowlist,
             proxy_socket: Some(PathBuf::from("/run/prism/egress.sock")),
+            proxy_auth: Some("secret".to_string()),
             ..NetworkPolicy::default()
         };
         let relay = OciNetworkRelay {
@@ -776,10 +779,10 @@ mod tests {
         let env = config["process"]["env"].as_array().unwrap();
         assert!(env
             .iter()
-            .any(|value| value == "HTTP_PROXY=http://127.0.0.1:3128"));
+            .any(|value| value == "HTTP_PROXY=http://job-1:secret@127.0.0.1:3128"));
         assert!(env
             .iter()
-            .any(|value| value == "ALL_PROXY=socks5h://127.0.0.1:1080"));
+            .any(|value| value == "ALL_PROXY=socks5h://job-1:secret@127.0.0.1:1080"));
         let mounts = config["mounts"].as_array().unwrap();
         assert!(mounts
             .iter()

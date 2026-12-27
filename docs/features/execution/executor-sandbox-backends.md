@@ -164,7 +164,7 @@ docker 会报一句不好懂的 `unknown runtime`。所以提前查一次
 `bwrap` 二进制（不需要 Docker daemon）；资源上限能力另看 `systemd-run`，
 请求限额但 systemd-run 不可用时会显式失败。`oci` 由独立沙箱包探测
 runtime、rootfs 清单以及 rootless 下的 systemd-run 限额能力。
-`auto` 的 `available` 表示当前至少有一个普通后端可用；真正的选择按任务进行：
+`auto` 的 `available` 表示当前至少有一个 auto 可选后端（docker / bwrap / oci）可用；真正的选择按任务进行：
 镜像在 OCI rootfs 清单中登记优先 OCI，其次可用的 bwrap，最后 Docker。
 
 ## 4. 边界（不做什么）

@@ -8,6 +8,7 @@ CIDR 规则（127.0.0.0/8）放行它 —— 既能跑通链路，又符合「�
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import os
 import socket
@@ -278,6 +279,35 @@ async def _socks_connect_ipv4(
     writer.write(b"\x05\x01\x00")
     await writer.drain()
     assert await reader.readexactly(2) == b"\x05\x00"
+    request = b"\x05\x01\x00\x01" + socket.inet_aton(host) + port.to_bytes(2, "big")
+    writer.write(request)
+    await writer.drain()
+    return await reader.readexactly(10)
+
+
+async def _socks_connect_ipv4_auth(
+    reader: asyncio.StreamReader,
+    writer: asyncio.StreamWriter,
+    host: str,
+    port: int,
+    username: str,
+    password: str,
+) -> bytes:
+    """完成 SOCKS5 用户名/密码认证并发送 IPv4 CONNECT。"""
+    writer.write(b"\x05\x02\x00\x02")
+    await writer.drain()
+    assert await reader.readexactly(2) == b"\x05\x02"
+    raw_user = username.encode("utf-8")
+    raw_password = password.encode("utf-8")
+    writer.write(
+        b"\x01"
+        + bytes((len(raw_user),))
+        + raw_user
+        + bytes((len(raw_password),))
+        + raw_password
+    )
+    await writer.drain()
+    assert await reader.readexactly(2) == b"\x01\x00"
     request = b"\x05\x01\x00\x01" + socket.inet_aton(host) + port.to_bytes(2, "big")
     writer.write(request)
     await writer.drain()
@@ -638,3 +668,125 @@ def test_unix_socket_accepts_socks5(tmp_path):
             await upstream.wait_closed()
 
     asyncio.run(scenario())
+
+
+def _basic_auth(username: str, password: str) -> str:
+    token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
+    return f"Basic {token}"
+
+
+def test_http_proxy_requires_configured_token():
+    async def scenario() -> tuple[bytes, bytes]:
+        upstream, upstream_port = await _fake_http_upstream()
+        proxy = EgressProxy(
+            ProxyConfig(
+                allowlist="127.0.0.0/8",
+                bind="127.0.0.1",
+                port=0,
+                allowed_ports=frozenset({upstream_port}),
+                auth_token="secret",
+            )
+        )
+        server = await proxy.start()
+        proxy_port = server.sockets[0].getsockname()[1]
+        request = (
+            f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\n"
+            f"Host: 127.0.0.1:{upstream_port}\r\n\r\n"
+        ).encode()
+        try:
+            denied = await _proxy_request(proxy_port, request)
+            accepted = await _proxy_request(
+                proxy_port,
+                request.replace(
+                    b"\r\n\r\n",
+                    f"\r\nProxy-Authorization: {_basic_auth('job-1', 'secret')}\r\n\r\n".encode(),
+                ),
+            )
+            return denied, accepted
+        finally:
+            server.close()
+            await server.wait_closed()
+            upstream.close()
+            await upstream.wait_closed()
+
+    denied, accepted = _run(scenario())
+    assert b"407 Proxy Authentication Required" in denied
+    assert b"Proxy-Authenticate: Basic" in denied
+    assert b"200 OK" in accepted
+    assert b"fake-upstream-ok" in accepted
+
+
+def test_socks5_requires_username_password_when_token_is_configured():
+    async def scenario() -> None:
+        upstream, upstream_port = await _fake_tunnel_upstream()
+        proxy = EgressProxy(
+            ProxyConfig(
+                allowlist="127.0.0.0/8",
+                bind="127.0.0.1",
+                port=0,
+                allowed_ports=frozenset({upstream_port}),
+                auth_token="secret",
+            )
+        )
+        server = await proxy.start()
+        proxy_port = server.sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
+        try:
+            writer.write(b"\x05\x01\x00")
+            await writer.drain()
+            assert await reader.readexactly(2) == b"\x05\xff"
+            writer.close()
+            await writer.wait_closed()
+
+            reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
+            reply = await _socks_connect_ipv4_auth(
+                reader, writer, "127.0.0.1", upstream_port, "job-1", "secret"
+            )
+            assert reply[:2] == b"\x05\x00"
+            greeting = await reader.readexactly(len(b"upstream-greeting"))
+            assert greeting == b"upstream-greeting"
+        finally:
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+            server.close()
+            await server.wait_closed()
+            upstream.close()
+            await upstream.wait_closed()
+
+    asyncio.run(scenario())
+
+
+def test_socks5_rejects_wrong_password_when_token_is_configured():
+    async def scenario() -> None:
+        proxy = EgressProxy(
+            ProxyConfig(
+                allowlist="127.0.0.0/8",
+                bind="127.0.0.1",
+                port=0,
+                auth_token="secret",
+            )
+        )
+        server = await proxy.start()
+        proxy_port = server.sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
+        try:
+            writer.write(b"\x05\x01\x02")
+            await writer.drain()
+            assert await reader.readexactly(2) == b"\x05\x02"
+            writer.write(b"\x01\x03job\x05wrong")
+            await writer.drain()
+            assert await reader.readexactly(2) == b"\x01\x01"
+        finally:
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+            server.close()
+            await server.wait_closed()
+
+    asyncio.run(scenario())
+
+
+def test_load_config_reads_auth_token():
+    config = load_config({egress_proxy.ENV_TOKEN: "  secret  "})
+    assert config.auth_token == "secret"

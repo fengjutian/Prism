@@ -69,6 +69,7 @@ if mode != "allowlist":
 | `EXECUTOR_EGRESS_ALLOWLIST` | 空 | 白名单条目（逗号分隔） |
 | `EXECUTOR_NETWORK_PROXY` | 空 | 出口代理地址 `http://host:port` |
 | `EXECUTOR_EGRESS_SOCKET` | 空 | 可选的代理 Unix socket 路径；bwrap/OCI 等非 Docker 后端使用 |
+| `EXECUTOR_EGRESS_TOKEN` | 空 | 可选代理共享 token；设置后 HTTP/SOCKS5 都要求认证 |
 
 **白名单只有一个来源**：`EXECUTOR_EGRESS_ALLOWLIST`。
 出口代理读它执行放行；后端也读它（`config.py:153`）填进请求，
@@ -157,9 +158,9 @@ for key in ["ALL_PROXY", "all_proxy"] {
 - `CONNECT`（HTTPS 隧道）→ 回 `200 Connection Established` 后双向转发；
 - 普通 HTTP → 改写成 origin-form，转发前剔除 `Proxy-Authorization`
   与 hop-by-hop 头（含 `Connection` 头里显式点名的头）；
-- SOCKS5（无认证）→ 握手后 `CONNECT`；非白名单目标回 `0x02`，DNS 失败回
-  `0x04`，不支持的命令回 `0x07`。HTTP 与 SOCKS5 在同一个 TCP/Unix 监听上按
-  首字节自动区分。
+- SOCKS5 → 握手后 `CONNECT`（配置 token 时先做用户名/密码认证）；非白名单
+  目标回 `0x02`，DNS 失败回 `0x04`，不支持的命令回 `0x07`。HTTP 与 SOCKS5
+  在同一个 TCP/Unix 监听上按首字节自动区分。
 
 ### 3.4 显式失败，不悄悄降级
 
@@ -188,9 +189,9 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   看不到 HTTPS 里的主机名——**因此白名单是按 CONNECT 时的主机名判定的**，
   不依赖 SNI。
 - **不代理容器之外的东西**。代理只服务执行器容器的流量。
-- **不给代理加认证**。`Proxy-Authorization` 只被剔除、不被校验——
-  它的存在意义是「不让凭据泄给目标服务器」。**代价是代理端口必须只对
-  执行器可达的网段开放**，这是部署责任。
+- **代理认证是可选的**。默认不校验 `Proxy-Authorization`；设置
+  `EXECUTOR_EGRESS_TOKEN` 后校验密码，用户名由执行器设为 job id（用于日志归属，
+  不是按命令白名单）。凭据仍不会转发给目标服务器。
 - **不做 DNS 缓存与连接复用**。每次请求都重新解析，
   换来的就是「判定用的 IP 就是连接用的 IP」。
 - **不做按租户区分白名单**。白名单是**全局**的（服务级），
@@ -198,10 +199,11 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
 
 ## 5. 验证
 
-- `backend/tests/execution/test_egress_proxy.py`：32 条。纯函数单测（规则解析、
+- `backend/tests/execution/test_egress_proxy.py`：纯函数单测（规则解析、
   内部地址判定、端口匹配、fail-closed 行为）+ 本地假上游的端到端
-  （HTTP 与 CONNECT 两条路径都跑通）。
-- `backend/tests/execution/test_executor_v03.py`：13 条。默认禁网、缺白名单报错、
+  （HTTP 与 CONNECT 两条路径都跑通）+ token 认证（HTTP 407、SOCKS5
+  用户名/密码、错误密码拒绝）。
+- `backend/tests/execution/test_executor_v03.py`：默认禁网、缺白名单报错、
   缺代理报错、未知 mode 报错、归一化、CIDR/端口透传、
   **请求里确实带上了 network 与 sandbox**。
 - `rust-executor/src/protocol.rs` 单测：allowlist 模式缺 proxy/缺白名单要报错、
@@ -247,9 +249,9 @@ EXECUTOR_NETWORK_PROXY=http://egress-proxy:3128
 
 ### 6.3 代理端口不要对整个网段敞开
 
-代理**没有认证**。默认发布地址是 `127.0.0.1`，只对宿主机可见。
-真要改成 `0.0.0.0`，先确认这个端口只对执行器容器网段开放——
-否则任何能连到它的人都能借它访问白名单主机。
+代理默认**没有认证**，建议配置 `EXECUTOR_EGRESS_TOKEN`。默认发布地址是
+`127.0.0.1`，只对宿主机可见。真要改成 `0.0.0.0`，先确认这个端口只对执行器容器
+网段开放，并启用 token——否则任何能连到它的人都能借它访问白名单主机。
 
 ### 6.4 默认是关着的
 
@@ -275,8 +277,9 @@ EXECUTOR_EGRESS_SOCKET=/run/prism/egress.sock
   `proxy` 的 TCP 地址，而是使用上面的 socket。
 - 缺少 socket、socket 不是 Unix socket、或宿主没有 `socat` 时显式失败，
   不退回禁网。
-- socket 目录必须只允许执行器用户访问（建议 `0700`）；代理没有认证，不能把
-  它放到 world-writable 目录。默认 compose 配置没有为 socket 挂共享卷；
+- socket 目录必须只允许执行器用户访问（建议 `0700`）；即使设置 token，目录权限
+  仍是第一道边界，不能把它放到 world-writable 目录。默认 compose 配置没有为
+  socket 挂共享卷；
   使用 bwrap 白名单时，在宿主机直接启动代理，或把宿主机目录同时挂给代理和执行器，
   并让两边看到相同的 `EXECUTOR_EGRESS_SOCKET`。
 - **OCI 也支持同一套 socket 中继**，前提是 rootfs 内安装了 `socat` 且存在
@@ -284,6 +287,20 @@ EXECUTOR_EGRESS_SOCKET=/run/prism/egress.sock
   沙箱内仍通过 `socat` 监听 `127.0.0.1:3128`。缺少这些工具时 OCI allowlist
   会显式失败。已在 runc/crun 的 rootless + network namespace 路径手工验证；
   rootful 与 `systemd-run` 限额组合尚未单独验证。
+
+### 6.6 可选代理认证
+
+设置共享 token 后，HTTP 与 SOCKS5 都会要求认证：
+
+```env
+EXECUTOR_EGRESS_TOKEN=<random-shared-secret>
+```
+
+- 代理进程和执行器必须看到同一个值；后端 `executor_egress_token` 会通过子进程环境传给 executor。
+- HTTP 使用 `Proxy-Authorization: Basic <job-id>:<token>`；SOCKS5 使用用户名/密码认证，密码同样是 token。
+- 执行器把 job id 作为用户名，代理日志中的 `user=<job-id>` 可用于定位任务；它**不是**按命令白名单，也没有独立的任务级规则。
+- token 会进入沙箱内的代理 URL，因此沙箱负载本身可以读到它；认证目的是阻止未授权的本地进程使用代理，而不是隔离同一个沙箱内的进程。
+- 未配置 token 时行为与之前一致；生产环境建议设置 token，并配合 `0700` 的 socket 目录与 `127.0.0.1` 发布地址。
 
 设计原因和与 srt 的对照见
 [sandbox-runtime-reference.md](sandbox-runtime-reference.md)。

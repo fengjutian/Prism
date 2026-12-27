@@ -18,7 +18,7 @@ use prism_sandbox::{
 
 use crate::docker::{emit_log_line, env_u64, workspace_usage, LogSinkRef, Outcome, StreamDecoder};
 use crate::protocol::Job;
-use crate::sandbox::EGRESS_SOCKET_ENV;
+use crate::sandbox::{EGRESS_SOCKET_ENV, EGRESS_TOKEN_ENV};
 
 const WORKSPACE_CHECK_INTERVAL: Duration = Duration::from_millis(250);
 
@@ -106,6 +106,9 @@ fn request_for(job: &Job) -> SandboxRequest {
             proxy_socket: std::env::var_os(EGRESS_SOCKET_ENV)
                 .filter(|value| !value.is_empty())
                 .map(PathBuf::from),
+            proxy_auth: std::env::var(EGRESS_TOKEN_ENV)
+                .ok()
+                .filter(|value| !value.is_empty()),
         },
         _ => NetworkPolicy::none(),
     };
