@@ -20,7 +20,14 @@ import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from pydantic_monty import AsyncMonty, MontyCrashedError, MontyError, MontyRuntimeError, ResourceLimits
+from pydantic_monty import (
+    AsyncMonty,
+    MontyCrashedError,
+    MontyError,
+    MontyRuntimeError,
+    MontyTypingError,
+    ResourceLimits,
+)
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -87,8 +94,8 @@ def allowed_code_mode_tools(
     agent_id: str | None,
     offered_tools: list[str],
     deferred_tools: list[str] | tuple[str, ...] = (),
-) -> list[dict[str, str]]:
-    """本轮 Code Mode 可以暴露的工具（name + description）。
+) -> list[dict[str, Any]]:
+    """本轮 Code Mode 可以暴露的工具（name + description + input_schema）。
 
     筛选条件见文档 §3。默认只读；``CODE_MODE_ALLOW_WRITE`` 打开才放开写工具。
     需要人工审批（工具标记或策略审批流）的工具不进入 Code Mode。
@@ -96,7 +103,7 @@ def allowed_code_mode_tools(
     enabled = {tool.name: tool for tool in ToolRegistry(db).list_enabled()}
     engine = PolicyEngine(db)
     deferred = set(deferred_tools)
-    allowed: list[dict[str, str]] = []
+    allowed: list[dict[str, Any]] = []
     for name in offered_tools:
         if name in deferred or name in _DENIED_TOOLS:
             continue
@@ -110,7 +117,13 @@ def allowed_code_mode_tools(
         decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
         if not decision.allowed or decision.approval_flow_id:
             continue
-        allowed.append({"name": name, "description": tool.description or ""})
+        allowed.append(
+            {
+                "name": name,
+                "description": tool.description or "",
+                "input_schema": tool.input_schema or {},
+            }
+        )
     return allowed
 
 
@@ -141,6 +154,8 @@ def _jsonable(value: Any, *, max_chars: int, depth: int = 0) -> Any:
 
 
 def _error_text(exc: MontyError) -> str:
+    if isinstance(exc, MontyTypingError):
+        return exc.display()
     if isinstance(exc, MontyRuntimeError):
         return exc.display(format="type-msg")
     if isinstance(exc, MontyCrashedError):
@@ -148,7 +163,59 @@ def _error_text(exc: MontyError) -> str:
     return str(exc)
 
 
-def _function_names(allowed_tools: list[dict[str, str]]) -> dict[str, str]:
+def _stub_type(schema: Any) -> str:
+    """把 JSON Schema 的 type 映射成最保守的 Python 类型注解。"""
+    if not isinstance(schema, dict):
+        return "Any"
+    primitive = {
+        "string": "str",
+        "integer": "int",
+        "number": "float",
+        "boolean": "bool",
+        "array": "list[Any]",
+        "object": "dict[str, Any]",
+        "null": "None",
+    }
+    kind = schema.get("type")
+    if isinstance(kind, list):
+        mapped = [primitive.get(str(item), "Any") for item in kind]
+        unique = list(dict.fromkeys(mapped))
+        return " | ".join(unique) if unique else "Any"
+    if isinstance(kind, str):
+        return primitive.get(kind, "Any")
+    return "Any"
+
+
+def _type_check_stubs(allowed_tools: list[dict[str, Any]], functions: dict[str, str]) -> str:
+    """为宿主函数生成类型存根，让 Monty 在运行前做一轮检查。"""
+    lines = [
+        "from typing import Any",
+        "",
+        "async def call_tool(name: str, arguments: dict[str, Any] | None = None, **kwargs: Any) -> Any: ...",
+        "async def list_tools() -> list[dict[str, str]]: ...",
+    ]
+    for item in allowed_tools:
+        schema = item.get("input_schema")
+        properties = schema.get("properties") if isinstance(schema, dict) else None
+        required = set(schema.get("required") or []) if isinstance(schema, dict) else set()
+        params: list[str] = []
+        valid = isinstance(properties, dict)
+        if valid:
+            for prop_name, prop_schema in properties.items():
+                if not isinstance(prop_name, str) or not prop_name.isidentifier() or keyword.iskeyword(prop_name):
+                    valid = False
+                    break
+                annotation = _stub_type(prop_schema)
+                if prop_name in required:
+                    params.append(f"{prop_name}: {annotation}")
+                else:
+                    params.append(f"{prop_name}: {annotation} = ...")
+        signature = ", ".join(params) if valid else "**kwargs: Any"
+        lines.append(f"async def {functions[item['name']]}({signature}) -> Any: ...")
+    return "\n".join(lines)
+
+
+def _function_names(allowed_tools: list[dict[str, Any]]) -> dict[str, str]:
     """把工具名映射成合法的 Python 函数名（避免关键字/内置/重复）。"""
     used = {"call_tool", "list_tools"}
     names: dict[str, str] = {}
@@ -215,7 +282,7 @@ async def _shared_pool() -> AsyncMonty:
 async def run_code_mode(
     *,
     code: str,
-    allowed_tools: list[dict[str, str]],
+    allowed_tools: list[dict[str, Any]],
     invoke: ToolInvoker,
     on_output: Callable[[str, str], None] | None = None,
     use_shared_pool: bool = True,
@@ -293,6 +360,8 @@ async def run_code_mode(
         max_suspensions=int(settings.code_mode_max_calls) * 4 + 8,
     )
     request_timeout = float(settings.code_mode_timeout_seconds) + 60.0
+    type_check = bool(settings.code_mode_type_check)
+    stubs = _type_check_stubs(allowed_tools, functions) if type_check else None
     try:
         async with contextlib.AsyncExitStack() as stack:
             if use_shared_pool:
@@ -305,7 +374,9 @@ async def run_code_mode(
                         request_timeout=request_timeout,
                     )
                 )
-            session = await stack.enter_async_context(pool.checkout(limits=limits))
+            session = await stack.enter_async_context(
+                pool.checkout(limits=limits, type_check=type_check, type_check_stubs=stubs)
+            )
             value = await session.feed_run(
                 code,
                 external_lookup=external_lookup,

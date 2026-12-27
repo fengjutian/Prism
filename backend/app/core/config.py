@@ -350,6 +350,7 @@ class Settings(BaseSettings):
     code_mode_max_output_chars: int = 8000
     code_mode_max_code_chars: int = 20000
     code_mode_max_workers: int = 2
+    code_mode_type_check: bool = True
     code_mode_allow_write: bool = False
 
     @model_validator(mode="after")

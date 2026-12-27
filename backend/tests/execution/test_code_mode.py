@@ -112,6 +112,37 @@ def test_run_code_mode_exposes_tool_functions_and_streams_print_output():
     assert result["stdout"] == "hello\n"
 
 
+def test_run_code_mode_type_checks_tool_arguments_before_running():
+    seen: list[tuple[str, dict]] = []
+
+    async def invoke(name: str, arguments: dict):
+        seen.append((name, arguments))
+        return arguments
+
+    result = asyncio.run(
+        code_mode.run_code_mode(
+            code="await echo(text=123)",
+            allowed_tools=[
+                {
+                    "name": "echo",
+                    "description": "回显",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {"text": {"type": "string"}},
+                        "required": ["text"],
+                    },
+                }
+            ],
+            invoke=invoke,
+            use_shared_pool=False,
+        )
+    )
+
+    assert result["ok"] is False
+    assert "invalid-argument-type" in result["error"]
+    assert seen == []
+
+
 def test_shared_pool_is_reused_and_closed():
     async def scenario() -> bool:
         first = await code_mode._shared_pool()
