@@ -1709,9 +1709,8 @@ class GuardrailPolicyCreate(BaseModel):
     def validate_kind(self) -> "GuardrailPolicyCreate":
         if self.kind == "regex" and not self.rules:
             raise ValueError("正则 rail 必须提供至少一条规则")
-        if self.kind == "model":
-            if self.action not in ("block", "log"):
-                raise ValueError("模型 rail 只支持 block / log 动作")
+        if self.kind == "model" and self.action not in ("block", "log"):
+            raise ValueError("模型 rail 只支持 block / log 动作")
         if self.kind == "grounding":
             if self.direction != "output":
                 raise ValueError("grounding rail 只支持 output")

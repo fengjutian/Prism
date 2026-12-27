@@ -887,13 +887,20 @@
   "恢复内容审核策略快照": "Restore a content moderation policy snapshot",
   "模型 rail 不使用 rules": "A model rail does not use rules",
   "模型 rail 只支持 block / log 动作": "A model rail only supports block or log actions",
-  "模型 rail 只支持 input / output": "A model rail only supports input or output",
   "模型 rail 必须指定 model，或在服务端配置 MODEL_NAME": "A model rail must specify a model, or MODEL_NAME must be configured on the server",
   "模型 rail 暂不支持该作用面": "A model rail does not support this surface",
   "该方向配置了模型 rail，模拟需要 write:policy 权限": "This direction uses a model rail; simulation requires write:policy",
-  "config.on_missing_evidence 只支持 skip / block": "config.on_missing_evidence only supports skip or block",
   "正则 rail 不使用 config": "A regex rail does not use config",
   "正则 rail 不使用 model": "A regex rail does not use model",
   "策略名重复：{doc['name']}": "Duplicate policy name: {doc['name']}",
-  "策略模板不存在": "The policy template does not exist"
+  "策略模板不存在": "The policy template does not exist",
+  "内置模板不能删除，请改为停用或编辑": "Built-in templates cannot be deleted; disable or edit them instead",
+  "模板版本不存在": "Template version not found",
+  "策略模板已停用": "The policy template is disabled",
+  "创建内容审核策略模板": "Create a content moderation policy template",
+  "修改内容审核策略模板": "Modify a content moderation policy template",
+  "删除内容审核策略模板": "Delete a content moderation policy template",
+  "恢复内容审核策略模板版本": "Restore a content moderation policy template version",
+  "设置内容审核策略模板覆盖": "Set a content moderation policy template override",
+  "清除内容审核策略模板覆盖": "Clear a content moderation policy template override"
 }

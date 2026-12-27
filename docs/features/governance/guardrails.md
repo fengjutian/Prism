@@ -52,9 +52,8 @@
 | `summary` | retrieval | 会话摘要进入上下文前 |
 | `mem_write` | memory | 写入长期记忆前 |
 
-模型 rail 支持 `input` / `output` 与数据面 `tool_result` / `tool_args` / `knowledge` /
-`attachment` / `memory` / `summary`；`mem_write` 仍走同步记忆库路径，只跑本地规则。
-grounding rail **只支持 `output`**。数据面运行时检查点已接入异步 `acheck_surface`，
+模型 rail 支持 `input` / `output` 与全部数据面（`tool_result` / `tool_args` / `knowledge` /
+`attachment` / `memory` / `summary` / `mem_write`）。grounding rail **只支持 `output`**。数据面运行时检查点已接入异步 `acheck_surface`，
 同步 `check_surface` 只用于本地规则与兼容调用。`tool_args` 由工具网关在 Schema
 校验后、执行前调用。
 
@@ -178,7 +177,7 @@ GUARDRAIL_AUDIT_ENABLED=true
 
 ## 3. 边界（明确不做）
 
-- 模型 rail 不覆盖 `mem_write`（同步记忆库路径）；grounding rail 只覆盖 `output`。
+- grounding rail 只覆盖 `output`；正则与模型 rail 覆盖全部作用面。
 - grounding rail 默认只在调用方提供证据时运行；没有证据直接跳过，可用
   `on_missing_evidence=block` 改为拦截，不会凭空判定。
 - `tool_args` 只做内容特征扫描，不替代工具 JSON Schema 校验与策略/审批；
