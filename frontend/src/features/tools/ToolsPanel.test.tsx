@@ -650,6 +650,48 @@ describe("工具注册", () => {
 });
 
 describe("工具审计", () => {
+  it("打开网络拒绝事件的审计详情", async () => {
+    mocks.auditLogs.mockResolvedValueOnce({
+      items: [
+        {
+          id: "audit-1",
+          run_id: "run-1",
+          request_id: null,
+          actor: "agent:a1",
+          action: "network.egress.denied",
+          resource: "tool:run_shell",
+          decision: "deny",
+          reason: "出口代理拒绝网络目标",
+          detail: {
+            count: 1,
+            violations: [
+              {
+                time: "2026-01-01T00:00:00Z",
+                protocol: "http",
+                method: "GET",
+                user: "job-1",
+                host: "denied.example",
+                port: 443,
+                reason: "not-allowlisted",
+              },
+            ],
+          },
+          created_at: "2026-01-01T00:00:00Z",
+        },
+      ] as never[],
+      total: 1,
+    });
+    await render();
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>("#tab-policy")?.click();
+      document.querySelector<HTMLButtonElement>("#tab-audit")?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    clickByText("详情");
+    expect(document.body.textContent).toContain("denied.example");
+    expect(document.body.textContent).toContain("网络拒绝事件");
+  });
+
   it("进入审计子页才加载审计，并把资源前缀交给服务端", async () => {
     await render();
     expect(mocks.auditLogs).not.toHaveBeenCalled();
