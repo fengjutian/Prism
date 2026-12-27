@@ -71,13 +71,17 @@ if mode != "allowlist":
 | `EXECUTOR_EGRESS_SOCKET` | 空 | 可选的代理 Unix socket 路径；bwrap/OCI 等非 Docker 后端使用 |
 | `EXECUTOR_EGRESS_TOKEN` | 空 | 可选代理共享 token；设置后 HTTP/SOCKS5 都要求认证 |
 | `EXECUTOR_EGRESS_EVENT_LOG` | 空 | 可选 JSONL 文件；记录被白名单拒绝的 HTTP/SOCKS5 目标 |
+| `EXECUTOR_EGRESS_RULES_DIR` | 空 | 可选每任务规则目录；backend 写 `<job_id>.rules`，代理按 job id 读取 |
+| `EXECUTOR_EGRESS_TOOL_ALLOWLISTS` | 空 | 可选 JSON 映射；按服务端工具名收窄全局白名单，只能是全局列表的子集 |
 
-**白名单只有一个来源**：`EXECUTOR_EGRESS_ALLOWLIST`。
-出口代理读它执行放行；后端也读它（`config.py:153`）填进请求，
-只是为了让执行器确认「确实声明了白名单」。
+**全局白名单只有一个上限来源**：`EXECUTOR_EGRESS_ALLOWLIST`。
+出口代理用它执行放行；后端也读它（`config.py:153`）填进请求，
+只是为了让执行器确认「确实声明了白名单」。可选的
+`EXECUTOR_EGRESS_TOOL_ALLOWLISTS` 只能按服务端配置把某个工具收窄为它的子集，
+模型与工具定义不能自带；真正生效的每任务列表由 backend 写入规则目录，
+代理按认证后的 job id 读取。
 
-> 为什么不留两份（后端一份、代理一份）：两份就要人工保持一致，
-> 不一致时症状是「配了白名单但还是 403」，非常难查。
+> 为什么不在请求里让模型自带白名单：调用方能写白名单就等于能申请宿主级出网权限。
 > 规则语义也只在代理里实现一遍——执行器不再解析 CIDR 与端口，
 > 只做形状校验（`protocol.rs:328`）。
 
@@ -195,8 +199,9 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   不是按命令白名单）。凭据仍不会转发给目标服务器。
 - **不做 DNS 缓存与连接复用**。每次请求都重新解析，
   换来的就是「判定用的 IP 就是连接用的 IP」。
-- **不做按租户区分白名单**。白名单是**全局**的（服务级），
-  不按租户拆——拆开会让「谁能出网」重新变成可协商的东西。
+- **不按租户或调用方区分白名单**。全局白名单上限由服务端配置决定；可选的
+  `EXECUTOR_EGRESS_TOOL_ALLOWLISTS` 只按服务端工具名**收窄**为全局列表的子集，
+  模型与工具定义不能自带或扩大白名单。
 
 ## 5. 验证
 
@@ -298,7 +303,10 @@ EXECUTOR_EGRESS_SOCKET=/abs/path/.runtime/egress/egress.sock
   backend/.env 配的是上面的绝对路径。服务以 `EXECUTOR_EGRESS_UID/GID` 运行，
   以便 socket 属于运行 executor 的宿主用户；默认 `1000:1000`。它不发布 TCP
   端口，宿主 executor 只通过挂载目录里的 socket 访问代理；拒绝事件默认写到
-  同一目录的 `.runtime/egress/egress-events.jsonl`。
+  同一目录的 `.runtime/egress/egress-events.jsonl`。该 profile 还把规则目录设为
+  `/run/prism/rules`；启用按工具收窄时，宿主机 backend 配置
+  `EXECUTOR_EGRESS_RULES_DIR=/绝对路径/.runtime/egress/rules`，backend 会在该共享
+  目录下写每任务规则文件。
 - **OCI 也支持同一套 socket 中继**，前提是 rootfs 内安装了 `socat` 且存在
   `/bin/sh`。OCI 配置会把 `/run/prism` 挂成 tmpfs，再只读 bind 宿主 socket；
   沙箱内仍通过 `socat` 监听 `127.0.0.1:3128`。缺少这些工具时 OCI allowlist
@@ -315,7 +323,7 @@ EXECUTOR_EGRESS_TOKEN=<random-shared-secret>
 
 - 代理进程和执行器必须看到同一个值；后端 `executor_egress_token` 会通过子进程环境传给 executor。
 - HTTP 使用 `Proxy-Authorization: Basic <job-id>:<token>`；SOCKS5 使用用户名/密码认证，密码同样是 token。
-- 执行器把 job id 作为用户名，代理日志中的 `user=<job-id>` 可用于定位任务；它**不是**按命令白名单，也没有独立的任务级规则。
+- 执行器把 job id 作为用户名，代理日志中的 `user=<job-id>` 可用于定位任务；它本身不是按命令白名单，按工具收窄见 §6.8。
 - token 会进入沙箱内的代理 URL，因此沙箱负载本身可以读到它；认证目的是阻止未授权的本地进程使用代理，而不是隔离同一个沙箱内的进程。
 - 未配置 token 时行为与之前一致；生产环境建议设置 token，并配合 `0700` 的 socket 目录与 `127.0.0.1` 发布地址。
 
@@ -341,6 +349,35 @@ HTTP/SOCKS5 请求追加一行 JSON：
 - compose 默认关闭主 `egress-proxy` 的事件文件（避免把宿主机路径带进容器）；
   需要一个容器内路径并自行挂卷时，用 override 文件设置
   `EXECUTOR_EGRESS_EVENT_LOG`，例如 `/var/log/prism/egress-events.jsonl`。
+
+### 6.8 按工具收窄与每任务规则文件
+
+全局 `EXECUTOR_EGRESS_ALLOWLIST` 是上限。可选的
+`EXECUTOR_EGRESS_TOOL_ALLOWLISTS` 是一个服务端 JSON 对象，按工具名选择全局列表的
+**子集**：
+
+```env
+EXECUTOR_EGRESS_ALLOWLIST=api.example.com,docs.example.com
+EXECUTOR_EGRESS_TOOL_ALLOWLISTS={"run_shell":"api.example.com"}
+EXECUTOR_EGRESS_RULES_DIR=/path/to/shared/rules
+EXECUTOR_EGRESS_TOKEN=shared-secret
+```
+
+- 工具条目只能是全局列表里已经存在的精确条目；任何超出全局列表的规则都会在
+  task 开始前报错，不会静默放宽。工具名不在映射里时使用全局列表。
+- 配置了工具映射时，必须同时配置 `EXECUTOR_EGRESS_RULES_DIR` 与
+  `EXECUTOR_EGRESS_TOKEN`；backend 会在任务开始前把生效列表原子写入
+  `<rules_dir>/<job_id>.rules`，任务结束后删除。
+- 代理配置了同一个规则目录后，会按认证用户名（job id）读取规则文件；
+  **文件缺失、不可读或没有合法规则时直接拒绝**，不退回全局列表。
+  因此规则目录、token 与 backend 必须一起配置；只配置代理目录而 backend 不写文件
+  会使所有 allowlist 请求被拒。
+- 规则目录需要 backend 与代理共享；容器部署时两边路径可以不同，例如 backend 用
+  宿主机 `.runtime/egress/rules`，代理容器用 `/run/prism/rules`。目录应由 backend
+  用户拥有，权限建议 `0700`。
+- 这仍是**服务端按工具收窄**，不是调用方指定的按命令规则；同一工具内的一次具体
+  命令不能单独申请更宽的白名单。进程崩溃可能留下规则文件，但 job id 唯一，且文件
+  仍只包含全局列表的子集。
 
 设计原因和与 srt 的对照见
 [sandbox-runtime-reference.md](sandbox-runtime-reference.md)。

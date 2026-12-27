@@ -140,7 +140,8 @@ config / model / timeout_seconds / failure_policy / enabled）。
 | 策略列表/新建/改/删 | `GET/POST /api/v1/guardrails/policies`、`PATCH/DELETE .../{id}` |
 | 策略导出 / 导入 | `GET /api/v1/guardrails/policies/export`、`POST .../policies/import` |
 | 策略版本快照 | `GET/POST /api/v1/guardrails/policy-snapshots`、`GET .../{id}`、`POST .../{id}/restore` |
-| 平台策略模板 | `GET /api/v1/guardrails/policy-templates`、`POST .../{template_id}/apply` |
+| 平台策略模板（租户） | `GET /api/v1/guardrails/policy-templates`、`POST .../{template_id}/apply`、`PUT/DELETE .../{template_id}/override` |
+| 平台策略模板（平台超管） | `POST /api/v1/guardrails/policy-templates`、`PATCH/DELETE .../{id}`、`GET .../{id}/versions`、`POST .../{id}/versions/{version}/restore` |
 | 命中事件 | `GET /api/v1/guardrails/events?limit=&direction=` |
 | 统计 | `GET /api/v1/guardrails/stats?days=7` |
 | 模拟（不落事件） | `POST /api/v1/guardrails/simulate`（可带 `evidence` / `question`，返回 `trace`） |
@@ -150,6 +151,18 @@ config / model / timeout_seconds / failure_policy / enabled）。
 三种 rail 及失败策略、超时；模型 rail 还可配置分类与最大字符数。策略页还提供
 导入/导出（文本域或 JSON 文件）、平台模板与版本快照操作。模拟含模型 / grounding
 rail 的方向会真实调用网关并计费，因此需要 `write:policy`；纯正则模拟仍只要 `read`。
+
+### 2.7.1 平台策略模板
+
+- 模板存表（`guardrail_policy_templates`），内置模板首次访问时按
+  `guardrails.POLICY_TEMPLATES` 补齐；平台管理员可在线创建、编辑、停用、
+  删除自定义模板，内置模板不可删除。
+- 每次创建/更新/恢复都会写一条 `guardrail_policy_template_versions`，平台超管
+  可查看版本历史并恢复到任意版本（恢复本身生成新版本）。
+- 租户可设置自己的 `guardrail_policy_template_overrides`：启用/停用模板，或替换
+  为租户自定义策略；应用模板时使用覆盖后的有效策略。
+- 平台超管控制台新增「策略模板」页签；租户侧在内容审核的「策略模板」弹窗中
+  查看版本/状态并编辑覆盖。
 
 ### 2.8 开关
 
@@ -172,7 +185,7 @@ GUARDRAIL_AUDIT_ENABLED=true
   Shell 预设已收窄为危险命令拼接/命令替换，启用前仍建议按真实参数评估误报。
 - 不做图片 OCR 审核：图片走视觉模型，文本规则覆盖不到。
 - 不替代工具策略与网络白名单：guardrail 管「文本内容」，不管「能不能执行」。
-- 不做跨租户共享规则：策略按租户隔离；平台模板是代码内置，租户复制后各自覆盖。
+- 策略仍按租户隔离；平台模板全局共享，但租户可覆盖启停与策略内容。
 - 没有证据依据时的强制拒答仍由 `online_review`（Agent 级）负责。
 
 ## 4. 验证
@@ -185,10 +198,14 @@ GUARDRAIL_AUDIT_ENABLED=true
   同步 `check` 对模型 rail 不静默跳过、`simulate` 返回 trace。
 - `backend/tests/governance/test_policy_documents.py`：导出/导入往返、replace 语义、
   非法文档无副作用、快照创建/恢复、模板幂等应用、导出按租户隔离。
+- `backend/tests/governance/test_policy_templates.py`：平台超管模板 CRUD、版本历史/恢复、
+  内置模板保护、租户覆盖启停与策略替换、覆盖校验。
 - `backend/tests/governance/test_rail_extensions.py`：grounding rail 校验与证据传入、
-  无证据跳过、`tool_args` 在工具执行前拦截。
+  无证据跳过/拦截、`tool_args` 在工具执行前拦截；数据面模型 rail（knowledge /
+  attachment / tool_result）走异步管线。
 - `backend/tests/governance/test_guardrail_eval_suite.py`：读取
   `backend/evals/guardrails.json`，按 PII / 密钥 / 越狱 / 工具参数四类断言行为。
 - 输出拦截前先 `commit` 事件，失败运行的 `finalize_failure` 回滚不会吞掉命中记录。
-- 前端 `GuardrailsPanel.test.tsx` 与 `PolicyLibraryActions.test.tsx` 覆盖页签、只读权限，
-  以及模板应用、导入/导出、快照创建与回滚。
+- 前端 `GuardrailsPanel.test.tsx`、`PolicyLibraryActions.test.tsx` 与
+  `PlatformGuardrailTemplates.test.tsx` 覆盖页签、只读权限、模板应用与租户覆盖、
+  平台模板版本历史、导入/导出、快照创建与回滚。

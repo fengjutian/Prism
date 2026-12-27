@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL 与任务结果 `violations`、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 与完整违规事件审计仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL 与任务结果 `violations`、按工具白名单收窄、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 与完整违规事件审计仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -83,7 +83,7 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 
 ### 3.2 当前仍不提供
 
-- **按命令白名单**：当前代理使用全局 allowlist；token 认证和 job id 用户名已实现，但还没有按命令注册独立规则。
+- **按命令白名单**：已支持服务端按工具收窄全局白名单，并按 job id 写入/读取每任务规则；仍不能为同一工具内的一条具体命令单独注册规则。
 - **Windows WFP/写受限 token**：ACL 崩溃恢复已实现；WFP 与写受限 token 仍需确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线。
 - **违规事件**：代理拒绝已可写入 JSONL，并在配置 token 与事件文件时进入执行结果 `violations`；seccomp/路径事件和独立审计/UI 尚未接入。
 
@@ -115,7 +115,7 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
 3. **allowlist 模式必须和网络命名空间同时成立**。`bwrap --unshare-all` 保证没有外部网卡；如果未来引入不隔离网络的后端，不能只靠 `HTTP_PROXY` 环境变量就声称“有白名单”。
 4. **SOCKS5 已支持，但不会自动配置所有客户端**：代理提供 SOCKS5 并注入 `ALL_PROXY`；SSH 等不读取标准代理环境变量的程序仍需要调用方显式配置。
 5. **loopback 仍可被用户程序使用**：用户可以在沙箱内启动自己的本地服务；这不是越界。代理监听器只监听 loopback；配置 token 时沙箱内程序仍可读取环境变量中的 token 并使用代理。
-6. **代理规则仍是全局的**。本阶段没有按命令注册规则；拒绝事件虽已按 job id 进入结果，但归属依赖共享 token，不是防伪身份。
+6. **规则仍以服务端配置为准**。可按服务端工具名把全局列表收窄成子集，并为每个 job 写规则文件；调用方仍不能自带规则。归属依赖共享 token，不是防伪身份。
 7. **依赖 `socat`**：它属于宿主工具链的一部分。bwrap 已把 `/usr`、`/bin` 等只读 bind 进沙箱，因此宿主标准路径下的 `socat` 在沙箱内可见；如果部署把 socat 放在非标准路径，必须确保它在沙箱的 bind 路径或 PATH 中。
 
 ## 6. 验证计划
@@ -166,7 +166,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 ## 7. 后续阶段
 
 1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 路径和 `systemd-run` 限额组合尚未单独验证。
-2. **按命令白名单**：参考 srt 的 `Proxy-Authorization` 归属设计，把全局 allowlist 演进为按任务/命令注册规则；共享 token 认证与 job id 用户名已实现。
+2. **按命令白名单**：已实现服务端按工具收窄与每任务规则文件（job id + token 归属）；仍未实现同一工具内按单条命令动态注册/撤销规则。
 3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；WFP 和写受限 token 仍待产品路线确认。若直接复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：代理拒绝已进入结果 `violations`；路径拒绝、seccomp 事件、独立审计表与 UI 仍待补。
 5. **auto / 默认切换（已实现）**：backend 默认改为 `auto`，按任务优先选择 OCI（镜像有登记 rootfs）→ bwrap（可用，allowlist 还需 socket/socat）→ Docker。显式后端不回退。

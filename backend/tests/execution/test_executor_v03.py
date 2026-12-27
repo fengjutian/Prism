@@ -122,6 +122,51 @@ def test_network_allowlist_normalizes_entries(monkeypatch):
     assert policy["proxy"] == "http://proxy:3128"
 
 
+def test_network_tool_allowlist_can_only_narrow_global(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
+    monkeypatch.setattr(settings, "executor_egress_allowlist", "api.example.com,.example.org")
+    monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
+    monkeypatch.setattr(settings, "executor_egress_network", "agent-egress")
+    monkeypatch.setattr(settings, "executor_egress_rules_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "executor_egress_token", "secret")
+    monkeypatch.setattr(
+        settings,
+        "executor_egress_tool_allowlists",
+        '{"run_shell": "API.EXAMPLE.COM"}',
+    )
+    policy = network_policy("run_shell")
+    assert policy["allowlist"] == ["api.example.com"]
+    assert network_policy("run_python")["allowlist"] == [
+        "api.example.com",
+        ".example.org",
+    ]
+
+    monkeypatch.setattr(
+        settings,
+        "executor_egress_tool_allowlists",
+        '{"run_shell": "evil.example.com"}',
+    )
+    with pytest.raises(AppError):
+        network_policy("run_shell")
+
+
+def test_network_tool_allowlist_requires_rules_dir_and_token(monkeypatch):
+    monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
+    monkeypatch.setattr(settings, "executor_egress_allowlist", "api.example.com")
+    monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
+    monkeypatch.setattr(settings, "executor_egress_network", "agent-egress")
+    monkeypatch.setattr(settings, "executor_egress_rules_dir", "")
+    monkeypatch.setattr(settings, "executor_egress_token", "")
+    monkeypatch.setattr(
+        settings,
+        "executor_egress_tool_allowlists",
+        '{"run_shell": "api.example.com"}',
+    )
+    with pytest.raises(AppError) as exc:
+        network_policy("run_shell")
+    assert "EXECUTOR_EGRESS_RULES_DIR" in exc.value.message
+
+
 def test_unknown_network_mode_is_rejected(monkeypatch):
     monkeypatch.setattr(settings, "executor_network_mode", "open")
     with pytest.raises(AppError) as exc:
@@ -187,7 +232,57 @@ def test_network_policy_is_sent_to_executor(monkeypatch):
         "proxy": "http://proxy:3128",
     }
     assert seen["egress_network"] == "agent-egress"
-    assert seen["job_id"]
+
+
+def test_allowlist_job_writes_and_removes_rules_file(monkeypatch, tmp_path):
+    seen: dict = {}
+
+    async def fake_invoke(self, payload, timeout_seconds, *, on_log=None):
+        job_id = payload["job_id"]
+        path = tmp_path / f"{job_id}.rules"
+        seen["exists_during_run"] = path.exists()
+        seen["rules"] = path.read_text(encoding="utf-8") if path.exists() else ""
+        return {
+            "schema_version": "2",
+            "job_id": job_id,
+            "status": "succeeded",
+            "exit_code": 0,
+            "stdout": "",
+            "stderr": "",
+            "stdout_truncated": False,
+            "stderr_truncated": False,
+            "duration_ms": 1,
+            "artifacts": [],
+        }
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
+    monkeypatch.setattr(settings, "executor_egress_allowlist", "api.example.com,.example.org")
+    monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
+    monkeypatch.setattr(settings, "executor_egress_network", "agent-egress")
+    monkeypatch.setattr(settings, "executor_egress_rules_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "executor_egress_token", "secret")
+    monkeypatch.setattr(
+        settings,
+        "executor_egress_tool_allowlists",
+        '{"run_shell": "api.example.com"}',
+    )
+    monkeypatch.setattr(ExecutorClient, "_invoke", fake_invoke)
+
+    asyncio.run(
+        ExecutorClient().run(
+            tool_name="run_shell",
+            runtime="shell",
+            command="echo hi",
+            image="python:3.12-slim",
+            timeout_seconds=5,
+            workspace_dir=workspace,
+        )
+    )
+    assert seen == {"exists_during_run": True, "rules": "api.example.com"}
+    assert list(tmp_path.glob("*.rules")) == []
 
 
 def test_network_allowlist_requires_isolated_egress_network(monkeypatch):

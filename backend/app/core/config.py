@@ -835,6 +835,12 @@ class Settings(BaseSettings):
     executor_egress_token: str = ""
     # 可选：代理写出的 JSONL 拒绝事件文件。执行器读取本任务期间新增的条目并放进结果。
     executor_egress_event_log: str = ""
+    # 可选：每任务规则目录。backend 在任务前写入 <job_id>.rules，代理按认证后的 job id 读取。
+    # 设置后代理必须配置同一个目录（容器内对应路径），并配置 token，否则代理拒绝请求。
+    executor_egress_rules_dir: str = ""
+    # 可选：按工具收窄白名单的 JSON 映射，例如 {"run_shell": "api.example.com"}。
+    # 每个工具条目必须是 EXECUTOR_EGRESS_ALLOWLIST 的子集；模型和工具定义不能自带。
+    executor_egress_tool_allowlists: str = ""
     # 以下三项随子进程环境传给 Rust executor，避免只写在 backend/.env 时丢失。
     executor_oci_runtime: str = "crun"
     executor_oci_rootfs_manifest: str = ""

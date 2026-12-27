@@ -71,10 +71,11 @@ services:
       # 容器内必须监听 0.0.0.0，否则发布出去的端口连不上
       EXECUTOR_EGRESS_BIND: 0.0.0.0
       EXECUTOR_EGRESS_PORT: "3128"
-      # socket/event log 的宿主机路径不能直接带进容器；宿主机 executor 用
+      # socket/event log/每任务规则的宿主机路径不能直接带进容器；宿主机 executor 用
       # egress-proxy-host profile，Docker executor 不需要 Unix socket。
       EXECUTOR_EGRESS_SOCKET: ""
       EXECUTOR_EGRESS_EVENT_LOG: ""
+      EXECUTOR_EGRESS_RULES_DIR: ""
     networks:
       - default
       - executor-egress
@@ -104,6 +105,7 @@ services:
       EXECUTOR_EGRESS_PORT: "3128"
       EXECUTOR_EGRESS_SOCKET: /run/prism/egress.sock
       EXECUTOR_EGRESS_EVENT_LOG: /run/prism/egress-events.jsonl
+      EXECUTOR_EGRESS_RULES_DIR: /run/prism/rules
       PYTHONDONTWRITEBYTECODE: "1"
     user: "${EXECUTOR_EGRESS_UID:-1000}:${EXECUTOR_EGRESS_GID:-1000}"
     volumes:

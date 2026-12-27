@@ -52,6 +52,7 @@ import stat
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -67,6 +68,7 @@ ENV_CONNECT_TIMEOUT = "EXECUTOR_EGRESS_CONNECT_TIMEOUT"
 ENV_LOG_LEVEL = "EXECUTOR_EGRESS_LOG_LEVEL"
 ENV_TOKEN = "EXECUTOR_EGRESS_TOKEN"
 ENV_EVENT_LOG = "EXECUTOR_EGRESS_EVENT_LOG"
+ENV_RULES_DIR = "EXECUTOR_EGRESS_RULES_DIR"
 
 # --- 默认值 -----------------------------------------------------------------
 DEFAULT_ALLOWLIST = ""
@@ -126,6 +128,7 @@ class ProxyConfig:
     log_level: str = DEFAULT_LOG_LEVEL
     auth_token: str = ""
     event_log: str = ""
+    rules_dir: str = ""
 
 
 @dataclass(frozen=True)
@@ -704,6 +707,7 @@ class EgressProxy:
         self._rules = parse_allowlist(config.allowlist)
         self._allowed_ports = config.allowed_ports
         self._auth_token = config.auth_token
+        self._rules_dir = config.rules_dir.strip()
 
     @property
     def rules(self) -> list[AllowRule]:
@@ -804,7 +808,7 @@ class EgressProxy:
             if parts.query:
                 path = f"{path}?{parts.query}"
 
-        decision = await self._decide(host, port)
+        decision = await self._decide(host, port, proxy_user)
         if not decision.allowed or not decision.target_ips:
             logger.warning(
                 "拒绝目标 method=%s user=%s host=%s port=%s reason=%s",
@@ -920,7 +924,7 @@ class EgressProxy:
             await writer.drain()
             return
 
-        decision = await self._decide(host, port)
+        decision = await self._decide(host, port, username)
         if not decision.allowed or not decision.target_ips:
             logger.warning(
                 "拒绝目标 method=SOCKS5 user=%s host=%s port=%s reason=%s",
@@ -1004,12 +1008,27 @@ class EgressProxy:
         except OSError as exc:
             logger.warning("写入出口拒绝事件失败 path=%s error=%s", path, type(exc).__name__)
 
-    async def _decide(self, host: str, port: int) -> Decision:
+    def _rules_for_user(self, user: str) -> list[AllowRule]:
+        """按 job id 读取每任务规则文件；配置了目录时缺失即拒绝。"""
+        if not self._rules_dir:
+            return self._rules
+        if not user or any(
+            ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for ch in user
+        ):
+            return []
+        try:
+            raw = (Path(self._rules_dir) / f"{user}.rules").read_text(encoding="utf-8")
+        except OSError:
+            return []
+        return parse_allowlist(raw)
+
+    async def _decide(self, host: str, port: int, user: str) -> Decision:
         """解析目标 IP 并做放行判定。"""
         ips = await asyncio.to_thread(resolve_target_ip, host)
         if not ips:
             return Decision(False, "dns-failure")
-        return evaluate_target(host, port, self._rules, self._allowed_ports, ips)
+        rules = self._rules_for_user(user)
+        return evaluate_target(host, port, rules, self._allowed_ports, ips)
 
 
 # ---------------------------------------------------------------------------
@@ -1057,6 +1076,7 @@ def load_config(env: Mapping[str, str] | None = None) -> ProxyConfig:
         log_level=level,
         auth_token=(source.get(ENV_TOKEN) or "").strip(),
         event_log=(source.get(ENV_EVENT_LOG) or "").strip(),
+        rules_dir=(source.get(ENV_RULES_DIR) or "").strip(),
     )
 
 

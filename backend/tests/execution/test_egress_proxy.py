@@ -787,10 +787,54 @@ def test_load_config_reads_auth_token():
         {
             egress_proxy.ENV_TOKEN: "  secret  ",
             egress_proxy.ENV_EVENT_LOG: " /tmp/egress-events.jsonl ",
+            egress_proxy.ENV_RULES_DIR: " /tmp/egress-rules ",
         }
     )
     assert config.auth_token == "secret"
     assert config.event_log == "/tmp/egress-events.jsonl"
+    assert config.rules_dir == "/tmp/egress-rules"
+
+
+def test_per_job_rules_override_global_and_missing_rules_deny(tmp_path):
+    async def scenario() -> tuple[bytes, bytes]:
+        upstream, upstream_port = await _fake_http_upstream()
+        (tmp_path / "job-1.rules").write_text("127.0.0.0/8", encoding="utf-8")
+        proxy = EgressProxy(
+            ProxyConfig(
+                allowlist="example.com",
+                bind="127.0.0.1",
+                port=0,
+                allowed_ports=frozenset({upstream_port}),
+                auth_token="secret",
+                rules_dir=str(tmp_path),
+            )
+        )
+        server = await proxy.start()
+        assert isinstance(server, asyncio.Server)
+        proxy_port = server.sockets[0].getsockname()[1]
+        request = (
+            f"GET http://127.0.0.1:{upstream_port}/hello HTTP/1.1\r\n"
+            f"Host: 127.0.0.1:{upstream_port}\r\n"
+            f"Proxy-Authorization: {_basic_auth('job-1', 'secret')}\r\n\r\n"
+        ).encode()
+        missing = request.replace(
+            _basic_auth("job-1", "secret").encode(),
+            _basic_auth("job-2", "secret").encode(),
+        )
+        try:
+            allowed = await _proxy_request(proxy_port, request)
+            denied = await _proxy_request(proxy_port, missing)
+            return allowed, denied
+        finally:
+            server.close()
+            await server.wait_closed()
+            upstream.close()
+            await upstream.wait_closed()
+
+    allowed, denied = _run(scenario())
+    assert b"200 OK" in allowed
+    assert b"fake-upstream-ok" in allowed
+    assert b"403 Forbidden" in denied
 
 
 def test_violation_event_log_records_denied_http_target(tmp_path):

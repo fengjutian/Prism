@@ -62,6 +62,7 @@ import type {
   GitRoots,
   GitStatus,
   GuardrailPolicy,
+  GuardrailPolicySnapshotRead,
   ImpersonationGrant,
   IndexJob,
   Invitation,
@@ -219,6 +220,7 @@ type _GitRepository = Expect<Extends<DeepDefined<S["GitRepositoryRead"]>, GitRep
 type _GitRoots = Expect<Extends<DeepDefined<S["GitRootsRead"]>, GitRoots>>;
 type _GitStatus = Expect<Extends<DeepDefined<S["GitStatusRead"]>, GitStatus>>;
 type _GuardrailPolicy = Expect<Extends<DeepDefined<S["GuardrailPolicyRead"]>, GuardrailPolicy>>;
+type _GuardrailPolicySnapshotRead = Expect<Extends<DeepDefined<S["GuardrailPolicySnapshotRead"]>, GuardrailPolicySnapshotRead>>;
 type _ImpersonationGrant = Expect<Extends<DeepDefined<S["ImpersonationGrantRead"]>, ImpersonationGrant>>;
 type _IndexJob = Expect<Extends<DeepDefined<S["IndexJobRead"]>, IndexJob>>;
 type _Invitation = Expect<Extends<DeepDefined<S["InvitationRead"]>, Invitation>>;

@@ -5110,6 +5110,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guardrails/rail-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Guardrail Rail Types
+         * @description 声明式 rail 的种类与阶段；界面与集成方据此构造策略。
+         */
+        get: operations["guardrail_rail_types_api_v1_guardrails_rail_types_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guardrails/policy-snapshots": {
         parameters: {
             query?: never;
@@ -5172,8 +5192,79 @@ export interface paths {
         /** List Guardrail Policy Templates */
         get: operations["list_guardrail_policy_templates_api_v1_guardrails_policy_templates_get"];
         put?: never;
+        /** Create Guardrail Policy Template */
+        post: operations["create_guardrail_policy_template_api_v1_guardrails_policy_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardrails/policy-templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Guardrail Policy Template */
+        delete: operations["delete_guardrail_policy_template_api_v1_guardrails_policy_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Guardrail Policy Template */
+        patch: operations["update_guardrail_policy_template_api_v1_guardrails_policy_templates__template_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/guardrails/policy-templates/{template_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Guardrail Policy Template Versions */
+        get: operations["list_guardrail_policy_template_versions_api_v1_guardrails_policy_templates__template_id__versions_get"];
+        put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardrails/policy-templates/{template_id}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Guardrail Policy Template Version */
+        post: operations["restore_guardrail_policy_template_version_api_v1_guardrails_policy_templates__template_id__versions__version__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guardrails/policy-templates/{template_id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upsert Guardrail Policy Template Override */
+        put: operations["upsert_guardrail_policy_template_override_api_v1_guardrails_policy_templates__template_id__override_put"];
+        post?: never;
+        /** Delete Guardrail Policy Template Override */
+        delete: operations["delete_guardrail_policy_template_override_api_v1_guardrails_policy_templates__template_id__override_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5190,26 +5281,6 @@ export interface paths {
         put?: never;
         /** Apply Guardrail Policy Template */
         post: operations["apply_guardrail_policy_template_api_v1_guardrails_policy_templates__template_id__apply_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/guardrails/rail-types": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Guardrail Rail Types
-         * @description 声明式 rail 的种类与阶段；界面与集成方据此构造策略。
-         */
-        get: operations["guardrail_rail_types_api_v1_guardrails_rail_types_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12247,6 +12318,129 @@ export interface components {
             note: string;
             /** Policy Count */
             policy_count: number;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** GuardrailPolicyTemplateCreate */
+        GuardrailPolicyTemplateCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Policies */
+            policies: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+        };
+        /** GuardrailPolicyTemplateOverrideRead */
+        GuardrailPolicyTemplateOverrideRead: {
+            /** Template Id */
+            template_id: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Policies */
+            policies: {
+                [key: string]: unknown;
+            }[] | null;
+            /**
+             * Overridden
+             * @default true
+             */
+            overridden: boolean;
+        };
+        /** GuardrailPolicyTemplateOverrideUpdate */
+        GuardrailPolicyTemplateOverrideUpdate: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Policies */
+            policies?: {
+                [key: string]: unknown;
+            }[] | null;
+        };
+        /** GuardrailPolicyTemplateRead */
+        GuardrailPolicyTemplateRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Version */
+            version: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Effective Enabled */
+            effective_enabled: boolean;
+            /** Is Builtin */
+            is_builtin: boolean;
+            /** Policy Count */
+            policy_count: number;
+            /** Policies */
+            policies: {
+                [key: string]: unknown;
+            }[];
+            /** Overridden */
+            overridden: boolean;
+            /** Override Enabled */
+            override_enabled: boolean;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** GuardrailPolicyTemplateUpdate */
+        GuardrailPolicyTemplateUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Policies */
+            policies?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Enabled */
+            enabled?: boolean | null;
+        };
+        /** GuardrailPolicyTemplateVersionRead */
+        GuardrailPolicyTemplateVersionRead: {
+            /** Id */
+            id: string;
+            /** Template Id */
+            template_id: string;
+            /** Version */
+            version: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Policies */
+            policies: {
+                [key: string]: unknown;
+            }[];
             /** Created By */
             created_by: string;
             /**
@@ -36256,6 +36450,38 @@ export interface operations {
             };
         };
     };
+    guardrail_rail_types_api_v1_guardrails_rail_types_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_guardrail_policy_snapshots_api_v1_guardrails_policy_snapshots_get: {
         parameters: {
             query?: never;
@@ -36410,7 +36636,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -36424,7 +36652,220 @@ export interface operations {
             };
         };
     };
-    apply_guardrail_policy_template_api_v1_guardrails_policy_templates__template_id__apply_post: {
+    create_guardrail_policy_template_api_v1_guardrails_policy_templates_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardrailPolicyTemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailPolicyTemplateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_guardrail_policy_template_api_v1_guardrails_policy_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_guardrail_policy_template_api_v1_guardrails_policy_templates__template_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardrailPolicyTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailPolicyTemplateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_guardrail_policy_template_versions_api_v1_guardrails_policy_templates__template_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailPolicyTemplateVersionRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_guardrail_policy_template_version_api_v1_guardrails_policy_templates__template_id__versions__version__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                template_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailPolicyTemplateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upsert_guardrail_policy_template_override_api_v1_guardrails_policy_templates__template_id__override_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                template_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardrailPolicyTemplateOverrideUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardrailPolicyTemplateOverrideRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_guardrail_policy_template_override_api_v1_guardrails_policy_templates__template_id__override_delete: {
         parameters: {
             query?: never;
             header?: {
@@ -36458,14 +36899,16 @@ export interface operations {
             };
         };
     };
-    guardrail_rail_types_api_v1_guardrails_rail_types_get: {
+    apply_guardrail_policy_template_api_v1_guardrails_policy_templates__template_id__apply_post: {
         parameters: {
             query?: never;
             header?: {
                 authorization?: string | null;
                 "x-api-key"?: string | null;
             };
-            path?: never;
+            path: {
+                template_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

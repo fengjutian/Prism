@@ -241,15 +241,63 @@ def command_argv(runtime: str, command: str) -> list[str]:
     )
 
 
-def network_policy() -> dict[str, Any]:
+def _apply_tool_allowlist(tool_name: str, global_allowlist: list[str]) -> list[str]:
+    """按服务端工具映射收窄白名单；只允许全局列表的子集。"""
+    raw = (settings.executor_egress_tool_allowlists or "").strip()
+    if not raw:
+        return global_allowlist
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "EXECUTOR_EGRESS_TOOL_ALLOWLISTS 不是合法 JSON",
+            status_code=500,
+        ) from exc
+    if not isinstance(parsed, dict):
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "EXECUTOR_EGRESS_TOOL_ALLOWLISTS 必须是 JSON 对象且值为字符串",
+            status_code=500,
+        )
+    mapping: dict[str, list[str]] = {}
+    for key, value in parsed.items():
+        if not isinstance(key, str) or not isinstance(value, str):
+            raise AppError(
+                ErrorCode.EXECUTOR_ERROR,
+                "EXECUTOR_EGRESS_TOOL_ALLOWLISTS 必须是 JSON 对象且值为字符串",
+                status_code=500,
+            )
+        mapping[key] = [item.strip().lower() for item in value.split(",") if item.strip()]
+    if tool_name not in mapping:
+        return global_allowlist
+    selected = mapping[tool_name]
+    if not selected:
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            f"工具 {tool_name} 的 EXECUTOR_EGRESS_TOOL_ALLOWLISTS 不能为空",
+            status_code=500,
+        )
+    global_set = set(global_allowlist)
+    if any(rule not in global_set for rule in selected):
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            f"工具 {tool_name} 的 EXECUTOR_EGRESS_TOOL_ALLOWLISTS 必须是 EXECUTOR_EGRESS_ALLOWLIST 的子集",
+            status_code=500,
+        )
+    return selected
+
+
+def network_policy(tool_name: str = "") -> dict[str, Any]:
     """按服务端配置生成网络策略。
 
     **调用方（模型、工具定义）不能自带网络策略**——能出网就是一项
     宿主级权限，只能由运维在服务端配置决定。
 
-    白名单只有一个来源：`EXECUTOR_EGRESS_ALLOWLIST`（出口代理读的是同一个
-    变量）。这里把它带进请求，只是让执行器确认「确实声明了白名单」，
-    真正执行放行的是代理。
+    全局 ``EXECUTOR_EGRESS_ALLOWLIST`` 是上限；可选的
+    ``EXECUTOR_EGRESS_TOOL_ALLOWLISTS`` 只能按服务端工具名收窄为它的子集。
+    这里把生效的白名单带进请求，让执行器确认「确实声明了白名单」；真正执行
+    放行的是出口代理，按任务规则目录中的 job 文件读取同样的列表。
     """
     mode = (settings.executor_network_mode or "none").strip().lower()
     if mode == "none":
@@ -284,6 +332,29 @@ def network_policy() -> dict[str, Any]:
             "EXECUTOR_NETWORK_MODE=allowlist 时必须配置隔离的 EXECUTOR_EGRESS_NETWORK",
             status_code=500,
         )
+    rules_dir = (settings.executor_egress_rules_dir or "").strip()
+    tool_allowlists = (settings.executor_egress_tool_allowlists or "").strip()
+    token = (settings.executor_egress_token or "").strip()
+    if tool_allowlists and (not rules_dir or not token):
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "配置 EXECUTOR_EGRESS_TOOL_ALLOWLISTS 时必须同时配置 "
+            "EXECUTOR_EGRESS_RULES_DIR 和 EXECUTOR_EGRESS_TOKEN",
+            status_code=500,
+        )
+    if rules_dir and not Path(rules_dir).is_absolute():
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "EXECUTOR_EGRESS_RULES_DIR 必须是绝对路径",
+            status_code=500,
+        )
+    if rules_dir and not token:
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "配置 EXECUTOR_EGRESS_RULES_DIR 时必须配置 EXECUTOR_EGRESS_TOKEN",
+            status_code=500,
+        )
+    allowlist = _apply_tool_allowlist(tool_name, allowlist)
     return {"mode": "allowlist", "allowlist": allowlist, "proxy": proxy}
 
 
@@ -297,6 +368,25 @@ async def _drain(stream: asyncio.StreamReader | None) -> None:
     with contextlib.suppress(Exception):
         while await stream.read(4096):
             pass
+
+
+def _write_job_rules(directory: Path, job_id: str, allowlist: list[str]) -> Path:
+    """原子写入本任务的规则文件；代理按 job id 读取。"""
+    try:
+        directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        path = directory / f"{job_id}.rules"
+        temporary = directory / f".{job_id}.tmp"
+        temporary.write_text(",".join(allowlist), encoding="utf-8")
+        with contextlib.suppress(OSError):
+            temporary.chmod(0o600)
+        temporary.replace(path)
+        return path
+    except OSError as exc:
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            f"无法写入每任务网络规则：{exc}",
+            status_code=500,
+        ) from exc
 
 
 class ExecutorClient:
@@ -329,7 +419,7 @@ class ExecutorClient:
                 status_code=501,
             )
 
-        network = network_policy()
+        network = network_policy(tool_name)
         backend = settings.executor_sandbox_backend
         if require_offline and (
             network["mode"] != "none" or backend not in {"docker", "gvisor", "bwrap", "oci", "auto"} or inputs
@@ -340,43 +430,52 @@ class ExecutorClient:
             workspace = Path(tempfile.mkdtemp(prefix="agent-exec-", dir=settings.executor_workdir or None))
         else:
             workspace = Path(workspace_dir)  # type: ignore[arg-type]
+        rules_path: Path | None = None
         try:
-            (workspace / "output").mkdir(parents=True, exist_ok=True)
-            job_id = uuid4().hex
-            payload = {
-                "schema_version": PROTOCOL_VERSION,
-                "job_id": job_id,
-                "tool": tool_name,
-                "image": image,
-                "argv": command_argv(runtime, command),
-                "workspace_dir": str(workspace),
-                "timeout_seconds": timeout_seconds,
-                "memory_mb": settings.executor_memory_mb,
-                "cpus": settings.executor_cpus,
-                "pids_limit": settings.executor_pids_limit,
-                "max_output_bytes": settings.executor_max_output_bytes,
-                "max_artifact_bytes": settings.executor_max_artifact_bytes,
-                "max_total_artifact_bytes": settings.executor_max_total_artifact_bytes,
-                "max_artifacts": settings.executor_max_artifacts,
-                # 只读输入挂载：来源与目标都已由 Python 侧校验过
-                "inputs": inputs or [],
-                # 网络策略与沙箱后端：都由服务端配置决定，调用方不能自带
-                "network": network,
-                "egress_network": (
-                    settings.executor_egress_network.strip() if network["mode"] == "allowlist" else None
-                ),
-                "sandbox": {"backend": backend},
-            }
-            # 显式指定容器用户：与 workspace 的属主保持一致，避免放宽目录权限。
-            payload["user"] = settings.executor_user or _default_user()
+            try:
+                (workspace / "output").mkdir(parents=True, exist_ok=True)
+                job_id = uuid4().hex
+                payload = {
+                    "schema_version": PROTOCOL_VERSION,
+                    "job_id": job_id,
+                    "tool": tool_name,
+                    "image": image,
+                    "argv": command_argv(runtime, command),
+                    "workspace_dir": str(workspace),
+                    "timeout_seconds": timeout_seconds,
+                    "memory_mb": settings.executor_memory_mb,
+                    "cpus": settings.executor_cpus,
+                    "pids_limit": settings.executor_pids_limit,
+                    "max_output_bytes": settings.executor_max_output_bytes,
+                    "max_artifact_bytes": settings.executor_max_artifact_bytes,
+                    "max_total_artifact_bytes": settings.executor_max_total_artifact_bytes,
+                    "max_artifacts": settings.executor_max_artifacts,
+                    # 只读输入挂载：来源与目标都已由 Python 侧校验过
+                    "inputs": inputs or [],
+                    # 网络策略与沙箱后端：都由服务端配置决定，调用方不能自带
+                    "network": network,
+                    "egress_network": (
+                        settings.executor_egress_network.strip() if network["mode"] == "allowlist" else None
+                    ),
+                    "sandbox": {"backend": backend},
+                }
+                # 显式指定容器用户：与 workspace 的属主保持一致，避免放宽目录权限。
+                payload["user"] = settings.executor_user or _default_user()
+                rules_dir = (settings.executor_egress_rules_dir or "").strip()
+                if network["mode"] == "allowlist" and rules_dir:
+                    rules_path = _write_job_rules(Path(rules_dir), job_id, network["allowlist"])
 
-            body = await self._invoke(payload, timeout_seconds, on_log=on_log)
-            return self._to_run(body, workspace)
-        except BaseException:
-            # 只有自己建的工作区才删；调用方传进来的目录不能碰。
-            if owns_workspace:
-                shutil.rmtree(workspace, ignore_errors=True)
-            raise
+                body = await self._invoke(payload, timeout_seconds, on_log=on_log)
+                return self._to_run(body, workspace)
+            except BaseException:
+                # 只有自己建的工作区才删；调用方传进来的目录不能碰。
+                if owns_workspace:
+                    shutil.rmtree(workspace, ignore_errors=True)
+                raise
+        finally:
+            if rules_path is not None:
+                with contextlib.suppress(OSError):
+                    rules_path.unlink()
 
     async def _invoke(
         self,
