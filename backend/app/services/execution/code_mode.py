@@ -15,6 +15,7 @@ import asyncio
 import builtins
 import contextlib
 import hashlib
+import hmac
 import json
 import keyword
 import logging
@@ -90,6 +91,7 @@ class CodeModeResume:
     calls: int = 0
     output_used: int = 0
     snapshot_sha256: str = ""
+    snapshot_hmac: str = ""
     monty_version: str = ""
 
 
@@ -245,46 +247,104 @@ def _literal(values: list[Any]) -> str:
     return f"Literal[{', '.join(repr(value) for value in values)}]"
 
 
-def _stub_type(schema: Any) -> str:
-    """把 JSON Schema 映射成最保守的 Python 类型注解。"""
-    if not isinstance(schema, dict):
-        return "Any"
-    if "const" in schema:
-        return _literal([schema["const"]])
-    enum = schema.get("enum")
-    if isinstance(enum, list) and enum:
-        return _literal(enum)
-    for key in ("anyOf", "oneOf"):
-        branches = schema.get(key)
-        if isinstance(branches, list) and branches:
-            types = list(dict.fromkeys(_stub_type(item) for item in branches))
+def _camel(name: str) -> str:
+    parts = re.split(r"[^0-9A-Za-z]+", name)
+    return "".join(part[:1].upper() + part[1:] for part in parts if part) or "Value"
+
+
+class _StubTypes:
+    """把 JSON Schema 转成类型注解，并为嵌套对象生成 TypedDict。"""
+
+    def __init__(self) -> None:
+        self.defs: list[str] = []
+        self._used: set[str] = set()
+        self._cache: dict[int, str] = {}
+
+    def _name(self, hint: str) -> str:
+        base = f"_{_camel(hint)}"
+        candidate = base
+        index = 2
+        while candidate in self._used:
+            candidate = f"{base}{index}"
+            index += 1
+        self._used.add(candidate)
+        return candidate
+
+    def type_for(self, schema: Any, hint: str, stack: frozenset[int] = frozenset()) -> str:
+        if not isinstance(schema, dict):
+            return "Any"
+        if "const" in schema:
+            return _literal([schema["const"]])
+        enum = schema.get("enum")
+        if isinstance(enum, list) and enum:
+            return _literal(enum)
+        for key in ("anyOf", "oneOf"):
+            branches = schema.get(key)
+            if isinstance(branches, list) and branches:
+                types = list(dict.fromkeys(self.type_for(item, hint, stack) for item in branches))
+                return " | ".join(types) if types else "Any"
+        kind = schema.get("type")
+        if isinstance(kind, list):
+            types = list(
+                dict.fromkeys(self.type_for({**schema, "type": item}, hint, stack) for item in kind)
+            )
             return " | ".join(types) if types else "Any"
-    kind = schema.get("type")
-    if isinstance(kind, list):
-        types = list(dict.fromkeys(_stub_type({**schema, "type": item}) for item in kind))
-        return " | ".join(types) if types else "Any"
-    if kind == "array":
-        items = schema.get("items")
-        return f"list[{_stub_type(items)}]" if isinstance(items, dict) else "list[Any]"
-    primitive = {
-        "string": "str",
-        "integer": "int",
-        "number": "float",
-        "boolean": "bool",
-        "array": "list[Any]",
-        "object": "dict[str, Any]",
-        "null": "None",
-    }
-    if isinstance(kind, str):
-        return primitive.get(kind, "Any")
-    return "Any"
+        if kind == "array":
+            items = schema.get("items")
+            if isinstance(items, dict):
+                return f"list[{self.type_for(items, f'{hint}Item', stack)}]"
+            return "list[Any]"
+        if kind == "object":
+            return self._typed_dict(schema, hint, stack)
+        primitive = {
+            "string": "str",
+            "integer": "int",
+            "number": "float",
+            "boolean": "bool",
+            "null": "None",
+        }
+        if isinstance(kind, str):
+            return primitive.get(kind, "Any")
+        return "Any"
+
+    def _typed_dict(self, schema: dict[str, Any], hint: str, stack: frozenset[int]) -> str:
+        properties = schema.get("properties")
+        if not isinstance(properties, dict) or not properties:
+            return "dict[str, Any]"
+        # 只在明确禁止额外字段时生成 TypedDict；否则额外键是合法的，dict[str, Any] 更准确。
+        if schema.get("additionalProperties") is not False:
+            return "dict[str, Any]"
+        if any(
+            not isinstance(name, str) or not name.isidentifier() or keyword.iskeyword(name)
+            for name in properties
+        ):
+            return "dict[str, Any]"
+        schema_id = id(schema)
+        if schema_id in stack:
+            return "dict[str, Any]"
+        cached = self._cache.get(schema_id)
+        if cached is not None:
+            return cached
+        name = self._name(hint)
+        required = set(schema.get("required") or [])
+        child_stack = stack | {schema_id}
+        fields: list[str] = []
+        for prop_name, prop_schema in properties.items():
+            annotation = self.type_for(prop_schema, f"{name}{_camel(prop_name)}", child_stack)
+            if prop_name in required:
+                fields.append(f"    {prop_name}: {annotation}")
+            else:
+                fields.append(f"    {prop_name}: NotRequired[{annotation}]")
+        self.defs.append(f"class {name}(TypedDict):")
+        self.defs.extend(fields)
+        self._cache[schema_id] = name
+        return name
 
 
 def _type_check_stubs(allowed_tools: list[dict[str, Any]], functions: dict[str, str]) -> str:
     """为宿主函数生成类型存根，让 Monty 在运行前做一轮检查。"""
-    lines = [
-        "from typing import Any, Literal",
-        "",
+    types = _StubTypes()
+    functions_lines = [
         "async def call_tool(name: str, arguments: dict[str, Any] | None = None, **kwargs: Any) -> Any: ...",
         "async def list_tools() -> list[dict[str, Any]]: ...",
     ]
@@ -299,13 +359,21 @@ def _type_check_stubs(allowed_tools: list[dict[str, Any]], functions: dict[str, 
                 if not isinstance(prop_name, str) or not prop_name.isidentifier() or keyword.iskeyword(prop_name):
                     valid = False
                     break
-                annotation = _stub_type(prop_schema)
+                annotation = types.type_for(
+                    prop_schema, f"{functions[item['name']]}{_camel(prop_name)}"
+                )
                 if prop_name in required:
                     params.append(f"{prop_name}: {annotation}")
                 else:
                     params.append(f"{prop_name}: {annotation} = ...")
         signature = ", ".join(params) if valid else "**kwargs: Any"
-        lines.append(f"async def {functions[item['name']]}({signature}) -> Any: ...")
+        functions_lines.append(f"async def {functions[item['name']]}({signature}) -> Any: ...")
+
+    lines = ["from typing import Any, Literal, NotRequired, TypedDict", ""]
+    if types.defs:
+        lines.extend(types.defs)
+        lines.append("")
+    lines.extend(functions_lines)
     return "\n".join(lines)
 
 
@@ -528,11 +596,17 @@ async def _execute(
                     f"Code Mode 快照的 Monty 版本（{resume.monty_version}）"
                     f"与当前版本（{MONTY_VERSION}）不一致，无法恢复"
                 )
-            if (
-                resume.snapshot_sha256
-                and hashlib.sha256(resume.snapshot).hexdigest() != resume.snapshot_sha256
-            ):
+            if resume.snapshot_sha256 and hashlib.sha256(resume.snapshot).hexdigest() != resume.snapshot_sha256:
                 raise RuntimeError("Code Mode 快照校验失败，无法恢复")
+            key = settings.code_mode_snapshot_hmac_key
+            if resume.snapshot_hmac:
+                if not key:
+                    raise RuntimeError("Code Mode 快照带签名，但服务端未配置验签密钥")
+                expected = hmac.new(key.encode("utf-8"), resume.snapshot, hashlib.sha256).hexdigest()
+                if not hmac.compare_digest(expected, resume.snapshot_hmac):
+                    raise RuntimeError("Code Mode 快照签名校验失败，无法恢复")
+            elif key:
+                raise RuntimeError("Code Mode 快照缺少签名，无法恢复")
         async with contextlib.AsyncExitStack() as stack:
             if use_shared_pool:
                 pool = await _shared_pool()

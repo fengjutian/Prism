@@ -351,6 +351,8 @@ class Settings(BaseSettings):
     code_mode_max_code_chars: int = 20000
     # 审批暂停时保存的 Monty 快照原始字节上限；超过则不暂停，本次 Code Mode 失败。
     code_mode_max_snapshot_bytes: int = 8 * 1024 * 1024
+    # 可选：给审批快照做 HMAC-SHA256 签名。空表示只存 SHA-256 完整性校验，不做认证。
+    code_mode_snapshot_hmac_key: str = ""
     code_mode_max_workers: int = 2
     code_mode_type_check: bool = True
     code_mode_allow_write: bool = False

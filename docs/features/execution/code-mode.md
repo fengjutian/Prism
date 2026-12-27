@@ -72,7 +72,7 @@ agent_loop
             └─ 返回 {ok, stdout, stderr, result, error?}
 ```
 
-- 默认在执行前做类型检查：按工具 JSON Schema 生成函数存根，`CODE_MODE_TYPE_CHECK=true` 时由 Monty 校验；参数类型错误、调用不存在的标准库模块会在运行前以 `MontyTypingError` 返回。
+- 默认在执行前做类型检查：按工具 JSON Schema 生成函数存根（嵌套对象在 `additionalProperties=false` 时生成 `TypedDict`），`CODE_MODE_TYPE_CHECK=true` 时由 Monty 校验；参数类型错误、调用不存在的标准库模块会在运行前以 `MontyTypingError` 返回。
 - 运行在 `AsyncMonty` 的 worker 子进程里，宿主函数（`call_tool` / `list_tools` / 工具包装函数）在后端事件循环上执行。
 - 进程内复用一个 worker 池（`CODE_MODE_MAX_WORKERS`，按事件循环绑定，进程停机时关闭）；每次调用 checkout 一个 session，用完归还。不跨轮次保留解释器状态。
 - `print` 输出通过现有 `tool.log` 事件实时推送到运行流，同时收集进结果。
@@ -92,6 +92,7 @@ agent_loop
 | `CODE_MODE_MAX_OUTPUT_CHARS` | 8000 | stdout / stderr / 结果序列化长度上限 |
 | `CODE_MODE_MAX_CODE_CHARS` | 20000 | 提交代码长度上限 |
 | `CODE_MODE_MAX_SNAPSHOT_BYTES` | 8388608 | 审批暂停时保存的快照原始字节上限；超过则不暂停、本次 Code Mode 失败 |
+| `CODE_MODE_SNAPSHOT_HMAC_KEY` | 空 | 配置后给快照做 HMAC-SHA256 签名；为空时只做 SHA-256 完整性校验 |
 | `CODE_MODE_MAX_WORKERS` | 2 | 共享 Monty worker 池的最大进程数 |
 | `CODE_MODE_TYPE_CHECK` | true | 是否按工具 JSON Schema 生成存根并在执行前做类型检查 |
 | `CODE_MODE_ALLOW_WRITE` | false | 是否允许非只读工具 |
@@ -103,7 +104,7 @@ agent_loop
 
 - **宿主函数拥有后端权限**：`call_tool` 只能调用策略放行的工具，参数仍按不可信输入处理。不要通过改代码把它扩成 `read_file(path)` / `shell(...)` 之类的宽接口。
 - **子集限制**：Monty 实现的是 Python 子集，没有第三方包、`socket`/`subprocess`/`threading`/`ctypes`，标准库不完整。错误信息会区分语法错误、运行时错误与类型检查错误。
-- **审批断点**：暂停点只在工具调用处；暂停时快照存入本 run 的数据库行（`runs.code_mode_state`），只恢复本系统生成、已落库的快照，不接受外部快照。快照同时保存 SHA-256 与生成它的 Monty 版本，恢复前校验；快照超过 `CODE_MODE_MAX_SNAPSHOT_BYTES` 时不会暂停而是本次 Code Mode 失败。若审批与快照记录的调用 id 不匹配，会显式报错，不会猜测恢复。
+- **审批断点**：暂停点只在工具调用处；暂停时快照存入本 run 的数据库行（`runs.code_mode_state`），只恢复本系统生成、已落库的快照，不接受外部快照。快照同时保存 SHA-256 与生成它的 Monty 版本，恢复前校验；配置 `CODE_MODE_SNAPSHOT_HMAC_KEY` 时还保存 HMAC-SHA256 签名，恢复时校验失败或缺少签名都会被拒绝。快照超过 `CODE_MODE_MAX_SNAPSHOT_BYTES` 时不会暂停而是本次 Code Mode 失败。若审批与快照记录的调用 id 不匹配，会显式报错，不会猜测恢复。
 - **配额**：每次 `call_tool` 计入工具调用配额；`CODE_MODE_MAX_CALLS` 限制单次编排内的嵌套调用数。外层 `code_mode.run` 计入运行的工具调用次数；嵌套调用数通过结果的 `tool_calls` 回传 harness，一并计入整次运行的工具调用预算（`max_tool_calls_per_run`）。
 - **跨租户/状态**：每个 session 独立；正常结束或失败时清掉 `code_mode_state`，只有等待审批期间才持久化该 run 的快照。
 
@@ -123,6 +124,6 @@ cd backend
 
 ## 8. 后续
 
-- 类型存根已覆盖简单类型、`enum` / `const`（`Literal`）、`anyOf` / `oneOf`、`array` 元素类型；嵌套对象目前仍回退为 `dict[str, Any]`，工具返回类型仍为 `Any`。
+- 类型存根已覆盖简单类型、`enum` / `const`（`Literal`）、`anyOf` / `oneOf`、`array` 元素类型、`additionalProperties=false` 的嵌套对象（`TypedDict`）；允许额外字段或无法静态描述的对象仍回退 `dict[str, Any]`，工具返回类型仍为 `Any`。
 - 纯计算场景已通过 executor 的 `monty` 运行时接入，见 [executor-monty-runtime.md](executor-monty-runtime.md)。
-- 快照的签名（HMAC/MAC）与外部存储；目前已有大小上限、SHA-256 与 Monty 版本校验，信任边界仍是“本系统写入数据库”。
+- 快照密钥轮换与外部存储；目前已有大小上限、SHA-256、可选 HMAC 与 Monty 版本校验。

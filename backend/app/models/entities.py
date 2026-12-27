@@ -1542,9 +1542,7 @@ class GuardrailPolicyTemplateVersion(Base):
     """模板的版本快照；每次创建/更新/恢复都追加一条。"""
 
     __tablename__ = "guardrail_policy_template_versions"
-    __table_args__ = (
-        UniqueConstraint("template_id", "version", name="uq_guardrail_template_version"),
-    )
+    __table_args__ = (UniqueConstraint("template_id", "version", name="uq_guardrail_template_version"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     template_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
@@ -1560,9 +1558,7 @@ class GuardrailPolicyTemplateOverride(TenantScoped):
     """租户对平台模板的覆盖：启停与可选的策略替换。"""
 
     __tablename__ = "guardrail_policy_template_overrides"
-    __table_args__ = (
-        UniqueConstraint("tenant_id", "template_id", name="uq_guardrail_template_override"),
-    )
+    __table_args__ = (UniqueConstraint("tenant_id", "template_id", name="uq_guardrail_template_override"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     template_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

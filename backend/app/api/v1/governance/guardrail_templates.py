@@ -34,6 +34,7 @@ from app.services.governance import policy_templates
 
 router = APIRouter(prefix="/api/v1", tags=["governance"])
 
+
 @router.get("/guardrails/policy-templates", response_model=dict)
 def list_guardrail_policy_templates(
     principal: Principal = Depends(require_permission(READ)),
@@ -41,9 +42,7 @@ def list_guardrail_policy_templates(
 ):
     policy_templates.ensure_builtin_templates(db)
     db.commit()
-    templates = db.scalars(
-        select(GuardrailPolicyTemplate).order_by(GuardrailPolicyTemplate.name.asc())
-    ).all()
+    templates = db.scalars(select(GuardrailPolicyTemplate).order_by(GuardrailPolicyTemplate.name.asc())).all()
     overrides = {
         override.template_id: override
         for override in db.scalars(
@@ -54,8 +53,7 @@ def list_guardrail_policy_templates(
     }
     return {
         "templates": [
-            policy_templates.template_payload(template, overrides.get(template.id))
-            for template in templates
+            policy_templates.template_payload(template, overrides.get(template.id)) for template in templates
         ]
     }
 
@@ -151,12 +149,12 @@ def delete_guardrail_policy_template(
         raise AppError(ErrorCode.NOT_FOUND, "策略模板不存在", status_code=404)
     if template.is_builtin:
         raise AppError(ErrorCode.CONFLICT, "内置模板不能删除，请改为停用或编辑", status_code=409)
-    db.execute(delete(GuardrailPolicyTemplateVersion).where(
-        GuardrailPolicyTemplateVersion.template_id == template_id
-    ))
-    db.execute(delete(GuardrailPolicyTemplateOverride).where(
-        GuardrailPolicyTemplateOverride.template_id == template_id
-    ))
+    db.execute(
+        delete(GuardrailPolicyTemplateVersion).where(GuardrailPolicyTemplateVersion.template_id == template_id)
+    )
+    db.execute(
+        delete(GuardrailPolicyTemplateOverride).where(GuardrailPolicyTemplateOverride.template_id == template_id)
+    )
     db.delete(template)
     AuditService(db).record(
         action="guardrail.template.delete",
@@ -268,9 +266,7 @@ def delete_guardrail_policy_template_override(
     principal: Principal = Depends(require_permission(WRITE_POLICY)),
     db: Session = Depends(get_db),
 ):
-    removed = policy_templates.delete_override(
-        db, tenant_id=principal.tenant_id, template_id=template_id
-    )
+    removed = policy_templates.delete_override(db, tenant_id=principal.tenant_id, template_id=template_id)
     AuditService(db).record(
         action="guardrail.template.override.delete",
         actor=principal_actor(principal),
@@ -292,9 +288,7 @@ def apply_guardrail_policy_template(
     template = db.get(GuardrailPolicyTemplate, template_id)
     if template is None:
         raise AppError(ErrorCode.NOT_FOUND, "策略模板不存在", status_code=404)
-    override = policy_templates.get_override(
-        db, tenant_id=principal.tenant_id, template_id=template_id
-    )
+    override = policy_templates.get_override(db, tenant_id=principal.tenant_id, template_id=template_id)
     if not policy_templates.is_effective_enabled(template, override):
         raise AppError(ErrorCode.VALIDATION_ERROR, "策略模板已停用", status_code=422)
     try:

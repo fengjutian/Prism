@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import hashlib
+import hmac
 import json
 import logging
 import time
@@ -276,6 +277,15 @@ def _code_mode_callbacks(
             state.run.code_mode_state = {
                 "snapshot": base64.b64encode(pause.snapshot).decode("ascii"),
                 "snapshot_sha256": hashlib.sha256(pause.snapshot).hexdigest(),
+                "snapshot_hmac": (
+                    hmac.new(
+                        settings.code_mode_snapshot_hmac_key.encode("utf-8"),
+                        pause.snapshot,
+                        hashlib.sha256,
+                    ).hexdigest()
+                    if settings.code_mode_snapshot_hmac_key
+                    else ""
+                ),
                 "monty_version": code_mode.MONTY_VERSION,
                 "pending_function": pause.function_name,
                 "tool_name": pause.tool_name,
@@ -368,6 +378,7 @@ async def resume_code_mode_tool(
         calls=int(code_state.get("calls") or 0),
         output_used=int(code_state.get("output_used") or 0),
         snapshot_sha256=str(code_state.get("snapshot_sha256") or ""),
+        snapshot_hmac=str(code_state.get("snapshot_hmac") or ""),
         monty_version=str(code_state.get("monty_version") or ""),
     )
     sink = tool_log_sink(state, call)
@@ -393,9 +404,7 @@ async def resume_code_mode_tool(
             )
         else:
             message = (
-                rejection_message
-                or (outcome.error_message if outcome is not None else None)
-                or "工具调用未成功"
+                rejection_message or (outcome.error_message if outcome is not None else None) or "工具调用未成功"
             )
             result = await code_mode.resume_code_mode(
                 resume=resume,

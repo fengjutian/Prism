@@ -25,6 +25,7 @@ from app.services.audit.service import AuditService
 
 router = APIRouter(prefix="/api/v1", tags=["governance"])
 
+
 @router.get(
     "/guardrails/policy-snapshots",
     response_model=list[GuardrailPolicySnapshotRead],

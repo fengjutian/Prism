@@ -38,11 +38,7 @@ def test_run_code_mode_calls_tool_and_collects_output():
 
     result = asyncio.run(
         code_mode.run_code_mode(
-            code=(
-                "r = await call_tool('echo', {'text': 'hi'})\n"
-                "print(r['echo'])\n"
-                "r"
-            ),
+            code=("r = await call_tool('echo', {'text': 'hi'})\nprint(r['echo'])\nr"),
             allowed_tools=[{"name": "echo", "description": "回显"}],
             invoke=invoke,
             use_shared_pool=False,
@@ -178,6 +174,46 @@ def test_run_code_mode_type_checks_enum_and_array_arguments():
     assert run("await search(mode='fast', ids=['x'])")["ok"] is False
 
 
+def test_run_code_mode_type_checks_nested_typed_dict_arguments():
+    tool = {
+        "name": "configure",
+        "description": "配置",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "options": {
+                    "type": "object",
+                    "properties": {
+                        "limit": {"type": "integer"},
+                        "tags": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["limit"],
+                    "additionalProperties": False,
+                }
+            },
+            "required": ["options"],
+            "additionalProperties": False,
+        },
+    }
+
+    async def invoke(name: str, arguments: dict):
+        return arguments
+
+    def run(code: str) -> dict:
+        return asyncio.run(
+            code_mode.run_code_mode(
+                code=code,
+                allowed_tools=[tool],
+                invoke=invoke,
+                use_shared_pool=False,
+            )
+        )
+
+    assert run("await configure(options={'limit': 5, 'tags': ['a']})")["ok"] is True
+    assert run("await configure(options={'limit': 'five'})")["ok"] is False
+    assert run("await configure(options={'tags': ['a']})")["ok"] is False
+
+
 def test_run_code_mode_pauses_and_resumes_approved_call():
     seen: list[tuple[str, dict]] = []
     pauses: list[code_mode.CodeModePause] = []
@@ -287,7 +323,7 @@ def test_resume_code_mode_delivers_rejection_as_exception():
     assert seen == []
 
 
-def test_resume_code_mode_rejects_tampered_snapshot_and_version_mismatch():
+def test_resume_code_mode_rejects_tampered_snapshot_and_version_mismatch(monkeypatch):
     pauses: list[code_mode.CodeModePause] = []
 
     async def invoke(name: str, arguments: dict):
@@ -342,6 +378,31 @@ def test_resume_code_mode_rejects_tampered_snapshot_and_version_mismatch():
     assert mismatched["ok"] is False
     assert "版本" in mismatched["error"]
 
+    monkeypatch.setattr(settings, "code_mode_snapshot_hmac_key", "test-snapshot-key")
+    bad_hmac = asyncio.run(
+        code_mode.resume_code_mode(
+            resume=code_mode.CodeModeResume(**base, snapshot_hmac="0" * 64),
+            allowed_tools=[tool],
+            invoke=invoke,
+            use_shared_pool=False,
+            return_value="x",
+        )
+    )
+    assert bad_hmac["ok"] is False
+    assert "签名" in bad_hmac["error"]
+
+    unsigned = asyncio.run(
+        code_mode.resume_code_mode(
+            resume=code_mode.CodeModeResume(**base),
+            allowed_tools=[tool],
+            invoke=invoke,
+            use_shared_pool=False,
+            return_value="x",
+        )
+    )
+    assert unsigned["ok"] is False
+    assert "缺少签名" in unsigned["error"]
+
 
 def test_shared_pool_is_reused_and_closed():
     async def scenario() -> bool:
@@ -365,9 +426,10 @@ def test_allowed_tools_respects_policy_and_approval(client, agent, echo_tool, al
 
         tool.read_only = True
         db.commit()
-        assert [item["name"] for item in code_mode.allowed_code_mode_tools(
-            db, agent_id=agent["id"], offered_tools=["echo"]
-        )] == ["echo"]
+        assert [
+            item["name"]
+            for item in code_mode.allowed_code_mode_tools(db, agent_id=agent["id"], offered_tools=["echo"])
+        ] == ["echo"]
 
         # deferred 的工具不暴露，避免绕过渐进式加载
         assert (
@@ -422,6 +484,7 @@ def _approval_echo_tool(client, agent) -> dict:
 def test_code_mode_nested_approval_pauses_and_resumes(client, agent, conversation, monkeypatch):
     monkeypatch.setattr(settings, "code_mode_enabled", True)
     monkeypatch.setattr(settings, "code_mode_allow_write", True)
+    monkeypatch.setattr(settings, "code_mode_snapshot_hmac_key", "test-snapshot-key")
     _approval_echo_tool(client, agent)
     provider = ScriptedProvider(
         [
@@ -432,11 +495,7 @@ def test_code_mode_nested_approval_pauses_and_resumes(client, agent, conversatio
                         id="call_code",
                         name="code_mode.run",
                         arguments={
-                            "code": (
-                                "r = await call_tool('echo', {'text': 'hi'})\n"
-                                "print(r['text'])\n"
-                                "r['text']"
-                            )
+                            "code": ("r = await call_tool('echo', {'text': 'hi'})\nprint(r['text'])\nr['text']")
                         },
                     ),
                 ),
@@ -459,6 +518,8 @@ def test_code_mode_nested_approval_pauses_and_resumes(client, agent, conversatio
         assert run.status == "waiting_approval"
         assert run.code_mode_state is not None
         assert run.code_mode_state["tool_name"] == "echo"
+        assert run.code_mode_state["snapshot_sha256"]
+        assert run.code_mode_state["snapshot_hmac"]
         approval = db.get(ToolApproval, body["approval_id"])
         assert approval.call_id == run.code_mode_state["call_id"]
         invocation = db.get(ToolInvocation, approval.invocation_id)
@@ -478,9 +539,7 @@ def test_code_mode_nested_approval_pauses_and_resumes(client, agent, conversatio
     assert len(echo_calls) == 1
     assert echo_calls[0]["status"] == "succeeded"
 
-    tool_messages = [
-        message for message in provider.calls[1]["messages"] if message.get("role") == "tool"
-    ]
+    tool_messages = [message for message in provider.calls[1]["messages"] if message.get("role") == "tool"]
     code_result = next(
         json.loads(message["content"]) for message in tool_messages if message.get("name") == "code_mode.run"
     )
@@ -537,9 +596,7 @@ def test_code_mode_nested_approval_rejection_resumes_code(client, agent, convers
         assert run.status == "succeeded"
         assert run.code_mode_state is None
 
-    tool_messages = [
-        message for message in provider.calls[1]["messages"] if message.get("role") == "tool"
-    ]
+    tool_messages = [message for message in provider.calls[1]["messages"] if message.get("role") == "tool"]
     code_result = next(
         json.loads(message["content"]) for message in tool_messages if message.get("name") == "code_mode.run"
     )
@@ -581,9 +638,7 @@ def test_code_mode_snapshot_too_large_fails_without_pausing(client, agent, conve
         assert run.code_mode_state is None
     assert client.get("/api/v1/approvals").json()["total"] == 0
 
-    tool_messages = [
-        message for message in provider.calls[1]["messages"] if message.get("role") == "tool"
-    ]
+    tool_messages = [message for message in provider.calls[1]["messages"] if message.get("role") == "tool"]
     code_result = next(
         json.loads(message["content"]) for message in tool_messages if message.get("name") == "code_mode.run"
     )
@@ -684,9 +739,7 @@ def test_code_mode_offloads_large_nested_result_and_exposes_artifact_read(
     assert response.status_code == 200, response.text
     assert response.json()["assistant_message"]["content"] == "最终答案"
 
-    tool_messages = [
-        message for message in provider.calls[1]["messages"] if message.get("role") == "tool"
-    ]
+    tool_messages = [message for message in provider.calls[1]["messages"] if message.get("role") == "tool"]
     code_result = next(
         json.loads(message["content"]) for message in tool_messages if message.get("name") == "code_mode.run"
     )
@@ -695,9 +748,7 @@ def test_code_mode_offloads_large_nested_result_and_exposes_artifact_read(
 
     with SessionLocal() as db:
         echo_invocation = (
-            db.query(ToolInvocation)
-            .filter_by(run_id=response.json()["run_id"], tool_name="echo")
-            .one()
+            db.query(ToolInvocation).filter_by(run_id=response.json()["run_id"], tool_name="echo").one()
         )
         assert echo_invocation.offloaded is True
 
@@ -756,11 +807,7 @@ def test_code_mode_run_is_offered_and_nested_call_uses_gateway(client, conversat
                         id="call_code",
                         name="code_mode.run",
                         arguments={
-                            "code": (
-                                "r = await call_tool('echo', {'text': 'hi'})\n"
-                                "print(r['text'])\n"
-                                "r['text']"
-                            )
+                            "code": ("r = await call_tool('echo', {'text': 'hi'})\nprint(r['text'])\nr['text']")
                         },
                     ),
                 ),

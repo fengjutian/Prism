@@ -271,9 +271,7 @@ async def amoderated_tool_result_message(
     message = tool_result_message(call, outcome, offloaded)
     # 数据面审核（FR-5）：工具结果在回灌模型之前过一遍。
     # **落库的 invocation 保持原文**——那是证据；这里改的只是给模型看的那份。
-    guard = await guardrails.acheck_surface(
-        db, message["content"], "tool_result", level=sensitivity.run_level()
-    )
+    guard = await guardrails.acheck_surface(db, message["content"], "tool_result", level=sensitivity.run_level())
     if guard.blocked:
         message["content"] = json.dumps(
             {

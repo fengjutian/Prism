@@ -132,9 +132,7 @@ def restore_template_version(
     return template
 
 
-def get_override(
-    db: Session, *, tenant_id: str, template_id: str
-) -> GuardrailPolicyTemplateOverride | None:
+def get_override(db: Session, *, tenant_id: str, template_id: str) -> GuardrailPolicyTemplateOverride | None:
     return db.scalar(
         select(GuardrailPolicyTemplateOverride).where(
             GuardrailPolicyTemplateOverride.tenant_id == tenant_id,

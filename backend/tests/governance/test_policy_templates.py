@@ -9,9 +9,7 @@ from app.services.identity.api_keys import ApiKeyService
 
 def _platform_headers() -> dict[str, str]:
     with SessionLocal() as db:
-        key, raw = ApiKeyService(db).create(
-            name="platform-template-admin", role="admin", tenant_id=DEFAULT_TENANT
-        )
+        key, raw = ApiKeyService(db).create(name="platform-template-admin", role="admin", tenant_id=DEFAULT_TENANT)
         key.is_platform_admin = True
         db.commit()
     return {"Authorization": f"Bearer {raw}"}
@@ -73,9 +71,7 @@ def test_platform_admin_template_crud_and_versions(client):
 
     builtin = client.delete("/api/v1/guardrails/policy-templates/pii-redact", headers=headers)
     assert builtin.status_code == 409, builtin.text
-    deleted = client.delete(
-        f"/api/v1/guardrails/policy-templates/{template['id']}", headers=headers
-    )
+    deleted = client.delete(f"/api/v1/guardrails/policy-templates/{template['id']}", headers=headers)
     assert deleted.status_code == 204, deleted.text
 
 
@@ -114,9 +110,7 @@ def test_tenant_template_override(client):
         "/api/v1/guardrails/policy-templates/pii-redact/override",
         json={
             "enabled": True,
-            "policies": [
-                {"name": "坏", "direction": "input", "action": "block", "rules": []}
-            ],
+            "policies": [{"name": "坏", "direction": "input", "action": "block", "rules": []}],
         },
     )
     assert bad.status_code == 422, bad.text

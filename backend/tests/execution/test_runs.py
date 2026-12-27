@@ -4,7 +4,7 @@ import pytest
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models.entities import ApiKey, AuditLog, Run
+from app.models.entities import ApiKey, AuditLog, Run, RunEvent
 from app.services.agents import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelReply, ToolCall
 
@@ -107,6 +107,34 @@ def test_run_logs_list_events_across_runs_and_filter(client, conversation):
     assert {event["run_id"] for event in legacy["items"]} == {first}
     unknown = client.get("/api/v1/run-logs", params={"request_id": "req_missing"}).json()
     assert unknown["total"] == 0
+
+
+def test_goal_plan_is_readable_through_run_logs(client, conversation):
+    """计划要能从 run-logs 读出来——界面的可见面只依赖这一个接口。
+
+    计划本身不落表，每次变更写一条 `task.goal_plan` 事件；
+    所以「界面上看得到计划」这件事，成不成立全看这个查询。
+    """
+    run_id = _send(client, conversation).json()["run_id"]
+    with SessionLocal() as db:
+        for seq, goal in ((900, "第一版"), (901, "第二版")):
+            db.add(
+                RunEvent(
+                    run_id=run_id,
+                    seq=seq,
+                    type="task.goal_plan",
+                    payload={"plan": {"version": 1, "goal": goal}},
+                )
+            )
+        db.commit()
+
+    page = client.get(
+        "/api/v1/run-logs",
+        params={"run_id": run_id, "event_type": "task.goal_plan"},
+    ).json()
+    assert page["total"] == 2
+    # 界面只取第一条：最新的计划必须排在最前面。
+    assert page["items"][0]["payload"]["plan"]["goal"] == "第二版"
 
 
 def test_tool_calls_appear_in_run_and_events(client, agent, conversation, allow_echo, monkeypatch):

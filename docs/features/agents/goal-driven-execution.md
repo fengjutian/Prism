@@ -171,6 +171,34 @@ backlog 的 223 / 224 / 225 / 230 / 231 要的就是这五件事。
 停止时一定有话说清楚（`goal_loop.stop_notice`）：卡在哪个阶段、
 为什么停、可以怎么办。
 
+## 6.1 可见面：计划要能被看见
+
+只写事件流等于「有现场但看不见」——用户打开会话只能看到最终回答，
+看不到这次运行被拆成了几个阶段、哪一步没过、任务树长什么样。
+所以聊天侧边面板加了「执行计划」页（`PlanBoard`）。
+
+它**不新增接口**：数据来自已有的
+`GET /api/v1/run-logs?event_type=task.goal_plan`——那个接口本来就带
+会话可见性过滤（ABAC），所以「谁能看到计划」和「谁能看到这次运行」
+是同一套权限，不会出现「界面显示了但用户没权限看」的裂缝。
+
+读法有两条约定，值得记下来：
+
+- 取**最后一条**事件就是最新计划（接口按 `created_at desc, seq desc` 排序，
+  同一批写入的 `created_at` 相同，由 `seq` 兜底）；
+- 计划负载是模型生成的、又被多轮推进改写过，**不能假设它长得对**：
+  解析在 `planState.ts` 里做收口（字段缺失、类型不对、阶段不是列表、
+  任务树带环或被截断），解析不出来就显示「本次运行没有分阶段计划」，
+  而不是白屏。
+
+面板展示的东西：整体状态、已通过阶段数、每个阶段的状态与验收结论
+（`pass` / `insufficient` / `blocked`）、验收证据、阶段依赖、任务树
+（带截断与结构错误的提示）。
+
+> 已知边界：计划只在**本次运行**的事件流里，跨会话查不到旧计划。
+> backlog 232（长任务自动交接）与 300（成长面板）要跨会话统计时，
+> 得给计划加一张表或投影表——那时再定方案。
+
 ## 7. 边界（明确不做）
 
 - **不做无限续跑**：补跑轮次 / 费用 / 时长上限都接平台配置，撞了就硬停；
@@ -193,7 +221,8 @@ backlog 的 223 / 224 / 225 / 230 / 231 要的就是这五件事。
 | 执行路径 | `backend/app/services/agents/autonomous_plan.py` |
 | 模型 JSON 评估（阶段验收与独立复核共用） | `backend/app/services/agents/model_eval.py` |
 | 接线 | `backend/app/services/agents/continuation.py`、`agent_harness.py` |
-| 测试 | `backend/tests/agents/test_goal_plan.py`、`test_stage_acceptance.py`、`test_risk_gate.py`、`test_goal_loop.py` |
+| 计划可见面（面板 / 解析） | `frontend/src/features/chat/PlanBoard.tsx`、`planState.ts` |
+| 测试 | `backend/tests/agents/test_goal_plan.py`、`test_stage_acceptance.py`、`test_risk_gate.py`、`test_goal_loop.py`、`backend/tests/execution/test_runs.py`、`frontend/src/features/chat/PlanBoard.test.tsx` |
 
 ## 9. 验收
 
