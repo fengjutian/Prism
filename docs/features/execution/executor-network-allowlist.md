@@ -73,6 +73,7 @@ if mode != "allowlist":
 | `EXECUTOR_EGRESS_EVENT_LOG` | 空 | 可选 JSONL 文件；记录被白名单拒绝的 HTTP/SOCKS5 目标 |
 | `EXECUTOR_EGRESS_RULES_DIR` | 空 | 可选每任务规则目录；backend 写 `<job_id>.rules`，代理按 job id 读取 |
 | `EXECUTOR_EGRESS_TOOL_ALLOWLISTS` | 空 | 可选 JSON 映射；按服务端工具名收窄全局白名单，只能是全局列表的子集 |
+| `EXECUTOR_EGRESS_COMMAND_ALLOWLISTS` | 空 | 可选 JSON 映射；按服务端命令前缀继续收窄，最长前缀生效 |
 
 **全局白名单只有一个上限来源**：`EXECUTOR_EGRESS_ALLOWLIST`。
 出口代理用它执行放行；后端也读它（`config.py:153`）填进请求，
@@ -195,8 +196,8 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   不依赖 SNI。
 - **不代理容器之外的东西**。代理只服务执行器容器的流量。
 - **代理认证是可选的**。默认不校验 `Proxy-Authorization`；设置
-  `EXECUTOR_EGRESS_TOKEN` 后校验密码，用户名由执行器设为 job id（用于日志归属，
-  不是按命令白名单）。凭据仍不会转发给目标服务器。
+  `EXECUTOR_EGRESS_TOKEN` 后校验密码，用户名由执行器设为 job id（用于日志归属；
+  按命令前缀收窄由服务端规则文件决定，见 §6.8）。凭据仍不会转发给目标服务器。
 - **不做 DNS 缓存与连接复用**。每次请求都重新解析，
   换来的就是「判定用的 IP 就是连接用的 IP」。
 - **不按租户或调用方区分白名单**。全局白名单上限由服务端配置决定；可选的
@@ -211,8 +212,8 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   用户名/密码、错误密码拒绝）+ 每任务规则文件覆盖全局且缺失时拒绝。
 - `backend/tests/execution/test_executor_v03.py`：默认禁网、缺白名单报错、
   缺代理报错、未知 mode 报错、归一化、CIDR/端口透传、
-  **请求里确实带上了 network 与 sandbox**；按工具子集校验及每任务规则文件
-  的写入/删除。
+  **请求里确实带上了 network 与 sandbox**；按工具子集校验、命令前缀最长匹配、
+  命令条目子集校验及每任务规则文件的写入/删除。
 - `backend/tests/tooling/test_tool_gateway.py`：executor 结果含 `violations` 时
   写一条 `network.egress.denied` 审计记录。
 - `frontend/src/features/tools/ToolsPanel.test.tsx`：打开审计详情并显示
@@ -329,7 +330,7 @@ EXECUTOR_EGRESS_TOKEN=<random-shared-secret>
 
 - 代理进程和执行器必须看到同一个值；后端 `executor_egress_token` 会通过子进程环境传给 executor。
 - HTTP 使用 `Proxy-Authorization: Basic <job-id>:<token>`；SOCKS5 使用用户名/密码认证，密码同样是 token。
-- 执行器把 job id 作为用户名，代理日志中的 `user=<job-id>` 可用于定位任务；它本身不是按命令白名单，按工具收窄见 §6.8。
+- 执行器把 job id 作为用户名，代理日志中的 `user=<job-id>` 可用于定位任务；它本身不是按命令白名单，按工具/命令前缀收窄见 §6.8。
 - token 会进入沙箱内的代理 URL，因此沙箱负载本身可以读到它；认证目的是阻止未授权的本地进程使用代理，而不是隔离同一个沙箱内的进程。
 - 未配置 token 时行为与之前一致；生产环境建议设置 token，并配合 `0700` 的 socket 目录与 `127.0.0.1` 发布地址。
 
@@ -363,23 +364,29 @@ HTTP/SOCKS5 请求追加一行 JSON：
   需要一个容器内路径并自行挂卷时，用 override 文件设置
   `EXECUTOR_EGRESS_EVENT_LOG`，例如 `/var/log/prism/egress-events.jsonl`。
 
-### 6.8 按工具收窄与每任务规则文件
+### 6.8 按工具/命令前缀收窄与每任务规则文件
 
 全局 `EXECUTOR_EGRESS_ALLOWLIST` 是上限。可选的
-`EXECUTOR_EGRESS_TOOL_ALLOWLISTS` 是一个服务端 JSON 对象，按工具名选择全局列表的
-**子集**：
+`EXECUTOR_EGRESS_TOOL_ALLOWLISTS` 按工具名选择全局列表的**子集**；
+`EXECUTOR_EGRESS_COMMAND_ALLOWLISTS` 再按命令前缀收窄：
 
 ```env
 EXECUTOR_EGRESS_ALLOWLIST=api.example.com,docs.example.com
-EXECUTOR_EGRESS_TOOL_ALLOWLISTS={"run_shell":"api.example.com"}
+EXECUTOR_EGRESS_TOOL_ALLOWLISTS={"run_shell":"api.example.com,docs.example.com"}
+EXECUTOR_EGRESS_COMMAND_ALLOWLISTS={"run_shell":[{"prefix":"git push","allowlist":"api.example.com"},{"prefix":"git ","allowlist":"docs.example.com"}]}
 EXECUTOR_EGRESS_RULES_DIR=/path/to/shared/rules
 EXECUTOR_EGRESS_TOKEN=shared-secret
 ```
 
 - 工具条目只能是全局列表里已经存在的精确条目；任何超出全局列表的规则都会在
   task 开始前报错，不会静默放宽。工具名不在映射里时使用全局列表。
-- 配置了工具映射时，必须同时配置 `EXECUTOR_EGRESS_RULES_DIR` 与
-  `EXECUTOR_EGRESS_TOKEN`；backend 会在任务开始前把生效列表原子写入
+- 命令条目的 `allowlist` 必须是**当前工具白名单**的子集；配置非法、格式不对或
+  前缀为空会在 task 开始前报错。命令先 `lstrip` 再匹配，多个前缀命中时**最长
+  前缀**生效。没有命中时沿用工具白名单。
+- 命令前缀来自服务端配置，仍然不是模型可提交的策略；它匹配 executor 工具收到的
+  `command` 字符串。`command` 为空时不命中。
+- 配置了工具或命令映射时，必须同时配置 `EXECUTOR_EGRESS_RULES_DIR` 与
+  `EXECUTOR_EGRESS_TOKEN`；backend 会在任务开始前把最终生效列表原子写入
   `<rules_dir>/<job_id>.rules`，任务结束后删除。
 - 代理配置了同一个规则目录后，会按认证用户名（job id）读取规则文件；
   **文件缺失、不可读或没有合法规则时直接拒绝**，不退回全局列表。
@@ -388,9 +395,9 @@ EXECUTOR_EGRESS_TOKEN=shared-secret
 - 规则目录需要 backend 与代理共享；容器部署时两边路径可以不同，例如 backend 用
   宿主机 `.runtime/egress/rules`，代理容器用 `/run/prism/rules`。目录应由 backend
   用户拥有，权限建议 `0700`。
-- 这仍是**服务端按工具收窄**，不是调用方指定的按命令规则；同一工具内的一次具体
-  命令不能单独申请更宽的白名单。进程崩溃可能留下规则文件，但 job id 唯一，且文件
-  仍只包含全局列表的子集。
+- 这仍是**服务端策略**：调用方不能自带规则，命令前缀也不能申请比当前工具白名单
+  更宽的目标。当前只支持配置好的前缀匹配，不支持运行中按单条命令动态注册/撤销。
+  进程崩溃可能留下规则文件，但 job id 唯一，且文件仍只包含全局列表的子集。
 
 设计原因和与 srt 的对照见
 [sandbox-runtime-reference.md](sandbox-runtime-reference.md)。

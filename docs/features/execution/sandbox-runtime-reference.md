@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、按工具白名单收窄、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 与独立事件存储/推送仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、任务结果 `violations`、审计记录/详情/网络事件页、按工具与命令前缀收窄、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 与独立事件存储/推送仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -83,7 +83,7 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 
 ### 3.2 当前仍不提供
 
-- **按命令白名单**：已支持服务端按工具收窄全局白名单，并按 job id 写入/读取每任务规则；仍不能为同一工具内的一条具体命令单独注册规则。
+- **按命令白名单**：已支持服务端按工具和命令前缀收窄全局白名单（最长前缀生效），并按 job id 写入/读取每任务规则；仍不能为同一工具内的一条具体命令在运行中动态注册/撤销规则。
 - **Windows WFP/写受限 token**：ACL 崩溃恢复已实现；WFP 与写受限 token 仍需确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线。
 - **违规事件**：代理拒绝已可写入 JSONL，并在配置 token 与事件文件时进入执行结果 `violations`、`network.egress.denied` 审计记录和网络事件页；审计面板详情也会列出违规条目。seccomp/路径事件、独立事件存储与推送尚未接入。
 
@@ -140,6 +140,7 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - 缺 socket 时 allowlist 失败而不是退回禁网。
 - backend / 规则目录：
   - 按工具白名单只能取全局列表的子集，超出时在任务开始前失败；
+  - 命令前缀按最长匹配收窄，且命令条目必须是当前工具白名单的子集；
   - 任务期间存在 `<job_id>.rules`，任务结束后删除；
   - executor 结果含 `violations` 时写 `network.egress.denied` 审计记录；
   - 工具审计面板详情展示 `violations` 的 host/port、协议、方法与原因。
@@ -172,7 +173,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 ## 7. 后续阶段
 
 1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 路径和 `systemd-run` 限额组合尚未单独验证。
-2. **按命令白名单**：已实现服务端按工具收窄与每任务规则文件（job id + token 归属）；仍未实现同一工具内按单条命令动态注册/撤销规则。
+2. **按命令白名单**：已实现服务端按工具/命令前缀收窄与每任务规则文件（job id + token 归属）；仍未实现同一工具内按单条命令在运行中动态注册/撤销规则。
 3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；WFP 和写受限 token 仍待产品路线确认。若直接复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：代理拒绝已进入结果 `violations`、审计日志、审计详情与网络事件页；路径拒绝、seccomp 事件以及独立事件存储/推送仍待补。
 5. **auto / 默认切换（已实现）**：backend 默认改为 `auto`，按任务优先选择 OCI（镜像有登记 rootfs）→ bwrap（可用，allowlist 还需 socket/socat）→ Docker。显式后端不回退。

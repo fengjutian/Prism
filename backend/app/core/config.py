@@ -841,6 +841,10 @@ class Settings(BaseSettings):
     # 可选：按工具收窄白名单的 JSON 映射，例如 {"run_shell": "api.example.com"}。
     # 每个工具条目必须是 EXECUTOR_EGRESS_ALLOWLIST 的子集；模型和工具定义不能自带。
     executor_egress_tool_allowlists: str = ""
+    # 可选：按命令前缀进一步收窄，JSON 形如
+    # {"run_shell": [{"prefix": "git ", "allowlist": "api.example.com"}]}。
+    # 最长匹配前缀生效；必须同时配置规则目录和 token，且条目是当前工具白名单的子集。
+    executor_egress_command_allowlists: str = ""
     # 以下三项随子进程环境传给 Rust executor，避免只写在 backend/.env 时丢失。
     executor_oci_runtime: str = "crun"
     executor_oci_rootfs_manifest: str = ""

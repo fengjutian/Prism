@@ -288,14 +288,78 @@ def _apply_tool_allowlist(tool_name: str, global_allowlist: list[str]) -> list[s
     return selected
 
 
-def network_policy(tool_name: str = "") -> dict[str, Any]:
+def _apply_command_allowlist(tool_name: str, command: str, tool_allowlist: list[str]) -> list[str]:
+    """按服务端命令前缀映射再收窄；最长匹配前缀生效。"""
+    raw = (settings.executor_egress_command_allowlists or "").strip()
+    if not raw:
+        return tool_allowlist
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 不是合法 JSON",
+            status_code=500,
+        ) from exc
+    if not isinstance(parsed, dict):
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 的格式必须是 {工具名: [{prefix, allowlist}]}",
+            status_code=500,
+        )
+    entries = parsed.get(tool_name)
+    if entries is None:
+        return tool_allowlist
+    if not isinstance(entries, list):
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 的格式必须是 {工具名: [{prefix, allowlist}]}",
+            status_code=500,
+        )
+    normalized = command.lstrip()
+    tool_rules = set(tool_allowlist)
+    matched_prefix = ""
+    matched: list[str] | None = None
+    for item in entries:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("prefix"), str)
+            or not isinstance(item.get("allowlist"), str)
+            or not item["prefix"]
+        ):
+            raise AppError(
+                ErrorCode.EXECUTOR_ERROR,
+                "EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 的格式必须是 {工具名: [{prefix, allowlist}]}",
+                status_code=500,
+            )
+        command_rules = [part.strip().lower() for part in item["allowlist"].split(",") if part.strip()]
+        if not command_rules:
+            raise AppError(
+                ErrorCode.EXECUTOR_ERROR,
+                f"工具 {tool_name} 的 EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 条目不能为空",
+                status_code=500,
+            )
+        if any(rule not in tool_rules for rule in command_rules):
+            raise AppError(
+                ErrorCode.EXECUTOR_ERROR,
+                f"工具 {tool_name} 的 EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 必须是当前工具白名单的子集",
+                status_code=500,
+            )
+        if normalized.startswith(item["prefix"]) and len(item["prefix"]) > len(matched_prefix):
+            matched_prefix = item["prefix"]
+            matched = command_rules
+    return matched if matched is not None else tool_allowlist
+
+
+def network_policy(tool_name: str = "", command: str = "") -> dict[str, Any]:
     """按服务端配置生成网络策略。
 
     **调用方（模型、工具定义）不能自带网络策略**——能出网就是一项
     宿主级权限，只能由运维在服务端配置决定。
 
     全局 ``EXECUTOR_EGRESS_ALLOWLIST`` 是上限；可选的
-    ``EXECUTOR_EGRESS_TOOL_ALLOWLISTS`` 只能按服务端工具名收窄为它的子集。
+    ``EXECUTOR_EGRESS_TOOL_ALLOWLISTS`` 可按服务端工具名收窄为它的子集，
+    ``EXECUTOR_EGRESS_COMMAND_ALLOWLISTS`` 再按命令前缀收窄（最长前缀生效）。
     这里把生效的白名单带进请求，让执行器确认「确实声明了白名单」；真正执行
     放行的是出口代理，按任务规则目录中的 job 文件读取同样的列表。
     """
@@ -334,11 +398,19 @@ def network_policy(tool_name: str = "") -> dict[str, Any]:
         )
     rules_dir = (settings.executor_egress_rules_dir or "").strip()
     tool_allowlists = (settings.executor_egress_tool_allowlists or "").strip()
+    command_allowlists = (settings.executor_egress_command_allowlists or "").strip()
     token = (settings.executor_egress_token or "").strip()
     if tool_allowlists and (not rules_dir or not token):
         raise AppError(
             ErrorCode.EXECUTOR_ERROR,
             "配置 EXECUTOR_EGRESS_TOOL_ALLOWLISTS 时必须同时配置 "
+            "EXECUTOR_EGRESS_RULES_DIR 和 EXECUTOR_EGRESS_TOKEN",
+            status_code=500,
+        )
+    if command_allowlists and (not rules_dir or not token):
+        raise AppError(
+            ErrorCode.EXECUTOR_ERROR,
+            "配置 EXECUTOR_EGRESS_COMMAND_ALLOWLISTS 时必须同时配置 "
             "EXECUTOR_EGRESS_RULES_DIR 和 EXECUTOR_EGRESS_TOKEN",
             status_code=500,
         )
@@ -355,6 +427,7 @@ def network_policy(tool_name: str = "") -> dict[str, Any]:
             status_code=500,
         )
     allowlist = _apply_tool_allowlist(tool_name, allowlist)
+    allowlist = _apply_command_allowlist(tool_name, command, allowlist)
     return {"mode": "allowlist", "allowlist": allowlist, "proxy": proxy}
 
 
@@ -419,7 +492,7 @@ class ExecutorClient:
                 status_code=501,
             )
 
-        network = network_policy(tool_name)
+        network = network_policy(tool_name, command)
         backend = settings.executor_sandbox_backend
         if require_offline and (
             network["mode"] != "none" or backend not in {"docker", "gvisor", "bwrap", "oci", "auto"} or inputs

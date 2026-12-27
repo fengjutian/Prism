@@ -167,6 +167,64 @@ def test_network_tool_allowlist_requires_rules_dir_and_token(monkeypatch):
     assert "EXECUTOR_EGRESS_RULES_DIR" in exc.value.message
 
 
+def test_network_command_allowlist_uses_longest_prefix(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
+    monkeypatch.setattr(settings, "executor_egress_allowlist", "api.example.com,github.com")
+    monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
+    monkeypatch.setattr(settings, "executor_egress_network", "agent-egress")
+    monkeypatch.setattr(settings, "executor_egress_rules_dir", str(tmp_path))
+    monkeypatch.setattr(settings, "executor_egress_token", "secret")
+    monkeypatch.setattr(
+        settings,
+        "executor_egress_tool_allowlists",
+        '{"run_shell":"api.example.com,github.com"}',
+    )
+    monkeypatch.setattr(
+        settings,
+        "executor_egress_command_allowlists",
+        '{"run_shell":['
+        '{"prefix":"git ","allowlist":"api.example.com"},'
+        '{"prefix":"git push","allowlist":"github.com"}'
+        "]}",
+    )
+    assert network_policy("run_shell", "git push origin")["allowlist"] == ["github.com"]
+    assert network_policy("run_shell", "git clone repo")["allowlist"] == ["api.example.com"]
+    assert network_policy("run_shell", "echo hi")["allowlist"] == [
+        "api.example.com",
+        "github.com",
+    ]
+    assert network_policy("run_python", "git push origin")["allowlist"] == [
+        "api.example.com",
+        "github.com",
+    ]
+
+    monkeypatch.setattr(
+        settings,
+        "executor_egress_command_allowlists",
+        '{"run_shell":[{"prefix":"git ","allowlist":"evil.example.com"}]}',
+    )
+    with pytest.raises(AppError):
+        network_policy("run_shell", "git clone repo")
+
+
+def test_network_command_allowlist_requires_rules_dir_and_token(monkeypatch):
+    monkeypatch.setattr(settings, "executor_network_mode", "allowlist")
+    monkeypatch.setattr(settings, "executor_egress_allowlist", "api.example.com")
+    monkeypatch.setattr(settings, "executor_network_proxy", "http://proxy:3128")
+    monkeypatch.setattr(settings, "executor_egress_network", "agent-egress")
+    monkeypatch.setattr(settings, "executor_egress_rules_dir", "")
+    monkeypatch.setattr(settings, "executor_egress_token", "")
+    monkeypatch.setattr(settings, "executor_egress_tool_allowlists", "")
+    monkeypatch.setattr(
+        settings,
+        "executor_egress_command_allowlists",
+        '{"run_shell":[{"prefix":"git ","allowlist":"api.example.com"}]}',
+    )
+    with pytest.raises(AppError) as exc:
+        network_policy("run_shell", "git clone repo")
+    assert "EXECUTOR_EGRESS_COMMAND_ALLOWLISTS" in exc.value.message
+
+
 def test_unknown_network_mode_is_rejected(monkeypatch):
     monkeypatch.setattr(settings, "executor_network_mode", "open")
     with pytest.raises(AppError) as exc:
@@ -267,7 +325,12 @@ def test_allowlist_job_writes_and_removes_rules_file(monkeypatch, tmp_path):
     monkeypatch.setattr(
         settings,
         "executor_egress_tool_allowlists",
-        '{"run_shell": "api.example.com"}',
+        '{"run_shell": "api.example.com,.example.org"}',
+    )
+    monkeypatch.setattr(
+        settings,
+        "executor_egress_command_allowlists",
+        '{"run_shell":[{"prefix":"git ","allowlist":"api.example.com"}]}',
     )
     monkeypatch.setattr(ExecutorClient, "_invoke", fake_invoke)
 
@@ -275,7 +338,7 @@ def test_allowlist_job_writes_and_removes_rules_file(monkeypatch, tmp_path):
         ExecutorClient().run(
             tool_name="run_shell",
             runtime="shell",
-            command="echo hi",
+            command="git clone repo",
             image="python:3.12-slim",
             timeout_seconds=5,
             workspace_dir=workspace,
