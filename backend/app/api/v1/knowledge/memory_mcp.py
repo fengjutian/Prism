@@ -77,7 +77,7 @@ def _text(value: str, *, error: bool = False) -> dict[str, Any]:
     return payload
 
 
-def _call_tool(name: str, arguments: dict[str, Any], *, principal: Principal, db: Session) -> dict[str, Any]:
+async def _call_tool(name: str, arguments: dict[str, Any], *, principal: Principal, db: Session) -> dict[str, Any]:
     store = LibraryStore(db, principal.tenant_id)
 
     if name == "memory_search":
@@ -104,7 +104,7 @@ def _call_tool(name: str, arguments: dict[str, Any], *, principal: Principal, db
         if not content:
             return _text("content 不能为空", error=True)
         tags = [str(tag)[:40] for tag in (arguments.get("tags") or [])][:10]
-        item = store.save(content, tags=tags)
+        item = await store.asave(content, tags=tags)
         db.commit()
         return _text(f"已记住：[{item.id}] {item.content}")
 
@@ -112,7 +112,7 @@ def _call_tool(name: str, arguments: dict[str, Any], *, principal: Principal, db
 
 
 @router.post("/mcp/memory")
-def memory_mcp(
+async def memory_mcp(
     body: dict,
     request: Request,
     principal: Principal = Depends(require_permission(READ)),
@@ -148,7 +148,7 @@ def memory_mcp(
         if not isinstance(name, str) or not isinstance(arguments, dict):
             return {**envelope, "error": {"code": -32602, "message": "Invalid params"}}
         try:
-            result = _call_tool(name, arguments, principal=principal, db=db)
+            result = await _call_tool(name, arguments, principal=principal, db=db)
         except AppError as exc:
             if exc.code == ErrorCode.GUARDRAIL_BLOCKED:
                 db.commit()

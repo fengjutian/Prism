@@ -73,7 +73,7 @@ def memory_review_queue(
 
 
 @router.post("/memories/candidates/{candidate_id}/promote", responses=_ERRORS)
-def promote_memory_candidate(
+async def promote_memory_candidate(
     candidate_id: str,
     agent_id: str = Query(..., min_length=1),
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
@@ -83,7 +83,7 @@ def promote_memory_candidate(
     get_or_404(db, Agent, agent_id, "Agent")
     store = LibraryStore(db, principal.tenant_id)
     try:
-        result = store.promote_candidate(agent_id=agent_id, candidate_id=candidate_id)
+        result = await store.apromote_candidate(agent_id=agent_id, candidate_id=candidate_id)
     except AppError as exc:
         if exc.code == ErrorCode.GUARDRAIL_BLOCKED:
             db.commit()

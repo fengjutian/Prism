@@ -133,10 +133,14 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - SOCKS5 握手、允许目标的 CONNECT、非白名单目标的拒绝以及 Unix socket 上的 SOCKS5 都有测试；
   - token 配置后 HTTP 返回 407、SOCKS5 要求用户名密码；错误密码被拒；
   - 配置事件文件后，被拒绝的 HTTP 目标写入包含 job id 的 JSONL；
+  - 配置规则目录后，按 job 文件覆盖全局列表，缺失规则文件的目标被拒绝；
   - TCP 监听行为不变。
 - 执行器：
   - light 路径把 `EXECUTOR_EGRESS_SOCKET` / `EXECUTOR_EGRESS_TOKEN` 传入 `NetworkPolicy`；
   - 缺 socket 时 allowlist 失败而不是退回禁网。
+- backend / 规则目录：
+  - 按工具白名单只能取全局列表的子集，超出时在任务开始前失败；
+  - 任务期间存在 `<job_id>.rules`，任务结束后删除。
 - Windows 桌面沙箱：
   - `cargo test --bin prism-shell` 覆盖 marker 活跃时不被清理、失效 marker 被删除；
   - 手工杀掉正在运行的原生任务后，下次 `prism-shell` 清理了 marker 与项目 ACL（`icacls` 中不再有 AppContainer SID）。

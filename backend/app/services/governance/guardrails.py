@@ -61,7 +61,7 @@ SURFACES = {"tool_result", "tool_args", "knowledge", "attachment", "memory", "su
 DIRECTIONS = {"input", "output", *SURFACES}
 ACTIONS = {"block", "redact", "log"}
 
-# 模型 rail 支持对话两侧与数据面；`mem_write` 仍在同步记忆库路径里，暂不支持模型 rail。
+# 模型 rail 支持对话两侧与全部数据面（含 memory / summary / mem_write）。
 _MODEL_DIRECTIONS = {
     "input",
     "output",
@@ -71,6 +71,7 @@ _MODEL_DIRECTIONS = {
     "attachment",
     "memory",
     "summary",
+    "mem_write",
 }
 _MODEL_ACTIONS = {"block", "log"}
 
@@ -353,7 +354,7 @@ def normalize_policy_document(item: Any) -> dict[str, Any]:
         rules: list[dict[str, str]] = []
     elif kind == "model":
         if direction not in _MODEL_DIRECTIONS:
-            raise ValueError("模型 rail 暂不支持该作用面（mem_write 除外）")
+            raise ValueError("模型 rail 暂不支持该作用面")
         if action not in _MODEL_ACTIONS:
             raise ValueError("模型 rail 只支持 block / log 动作")
         config = validate_model_config(item.get("config") or {})
@@ -465,6 +466,13 @@ def injection_hit(text: str, direction: str) -> GuardrailHit | None:
 
 def check_memory_write(db: Session, text: str, level: str | None = None) -> None:
     result = check(db, text, "mem_write", sensitivity_level=level)
+    if result.blocked or result.action == "redact":
+        raise AppError(ErrorCode.GUARDRAIL_BLOCKED, "长期记忆未通过内容审核", status_code=400)
+
+
+async def acheck_memory_write(db: Session, text: str, level: str | None = None) -> None:
+    """记忆写入的异步检查：与 ``check_memory_write`` 相同，但会执行模型 rail。"""
+    result = await acheck_surface(db, text, "mem_write", level=level)
     if result.blocked or result.action == "redact":
         raise AppError(ErrorCode.GUARDRAIL_BLOCKED, "长期记忆未通过内容审核", status_code=400)
 

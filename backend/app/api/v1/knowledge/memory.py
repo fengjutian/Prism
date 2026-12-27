@@ -176,7 +176,7 @@ async def import_agent_memories(
     except ValidationError as exc:
         raise AppError(ErrorCode.VALIDATION_ERROR, "不支持的记忆迁移文件或版本", status_code=422) from exc
 
-    result = import_memories(db, agent.id, archive)
+    result = await import_memories(db, agent.id, archive)
     AuditService(db).record(
         action="memory.import",
         actor=principal_actor(principal),
@@ -190,7 +190,7 @@ async def import_agent_memories(
 
 
 @router.post("/memories", response_model=MemoryRead, status_code=status.HTTP_201_CREATED, responses=_ERRORS)
-def create_memory(
+async def create_memory(
     payload: MemoryCreate,
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
@@ -200,7 +200,7 @@ def create_memory(
 
     store = LibraryStore(db, principal.tenant_id)
     try:
-        item = store.save(
+        item = await store.asave(
             payload.content,
             agent_id=payload.agent_id,
             tags=payload.tags,
@@ -371,7 +371,7 @@ async def distill(
     for item in extracted:
         try:
             created.append(
-                store.save(
+                await store.asave(
                     item["content"],
                     agent_id=conversation.agent_id,
                     tags=item.get("tags") or [],

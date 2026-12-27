@@ -40,7 +40,7 @@ function actionColor(action: string): TagColor {
 function directionsForKind(kind: string): string[] {
   if (kind === "grounding") return ["output"];
   if (kind === "model") {
-    return ["input", "output", "tool_result", "tool_args", "knowledge", "attachment", "memory", "summary"];
+    return ["input", "output", "tool_result", "tool_args", "knowledge", "attachment", "memory", "summary", "mem_write"];
   }
   return [
     "input",

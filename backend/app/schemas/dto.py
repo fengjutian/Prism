@@ -1710,8 +1710,6 @@ class GuardrailPolicyCreate(BaseModel):
         if self.kind == "regex" and not self.rules:
             raise ValueError("正则 rail 必须提供至少一条规则")
         if self.kind == "model":
-            if self.direction == "mem_write":
-                raise ValueError("模型 rail 暂不支持该作用面（mem_write 除外）")
             if self.action not in ("block", "log"):
                 raise ValueError("模型 rail 只支持 block / log 动作")
         if self.kind == "grounding":

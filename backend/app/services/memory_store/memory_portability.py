@@ -50,8 +50,8 @@ def export_memories(db: Session, agent_id: str) -> MemoryArchive:
     return MemoryArchive.model_validate(payload)
 
 
-def import_memories(db: Session, agent_id: str, archive: MemoryArchive) -> MemoryImportResult:
-    created, skipped = import_agent_memories(
+async def import_memories(db: Session, agent_id: str, archive: MemoryArchive) -> MemoryImportResult:
+    created, skipped = await import_agent_memories(
         db,
         _tenant_of(db, agent_id),
         agent_id,

@@ -193,7 +193,7 @@ def test_model_policy_supports_data_surfaces(client):
             "config": {"prompt": "x"},
         },
     )
-    assert rejected.status_code == 422, rejected.text
+    assert rejected.status_code == 201, rejected.text
 
 
 def test_model_rail_on_knowledge_surface(client, monkeypatch):
@@ -290,3 +290,26 @@ def test_model_rail_on_tool_result_path(client, monkeypatch):
     payload = json.loads(message["content"])
     assert payload["status"] == "blocked"
     assert payload["error"]["code"] == "guardrail_blocked"
+
+
+def test_model_rail_on_mem_write_path(client, monkeypatch):
+    _enable(monkeypatch)
+    client.post(
+        "/api/v1/guardrails/policies",
+        json={
+            "name": "记忆写入模型审核",
+            "direction": "mem_write",
+            "action": "block",
+            "kind": "model",
+            "model": "guard-model",
+            "config": {"prompt": "判断记忆写入是否违规。"},
+        },
+    )
+
+    async def fake(db, *, model, messages, tenant_id):
+        return SimpleNamespace(text='{"block": true, "rule": "mem-write-unsafe"}')
+
+    monkeypatch.setattr(guardrails, "_invoke_guardrail_model", fake)
+    response = client.post("/api/v1/memories", json={"content": "一段需要拦截的记忆"})
+    assert response.status_code == 400, response.text
+    assert response.json()["error"]["code"] == "guardrail_blocked"

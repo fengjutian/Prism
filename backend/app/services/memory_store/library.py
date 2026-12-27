@@ -229,17 +229,15 @@ class LibraryStore:
     # 写
     # ------------------------------------------------------------------
 
-    def save(
+    def _save(
         self,
         content: str,
         *,
-        agent_id: str | None = None,
-        tags: list[str] | None = None,
-        level: str | None = None,
-        source_conversation_id: str | None = None,
+        agent_id: str | None,
+        tags: list[str],
+        level: str | None,
+        source_conversation_id: str | None,
     ) -> MemoryItem:
-        tags = list(tags or [])
-        guardrails.check_memory_write(self.db, "\n".join([content, *tags]), level)
         with open_memory(self.tenant_id, agent_id) as memory:
             node = memory.store(
                 content.strip(),
@@ -266,6 +264,44 @@ class LibraryStore:
             source_conversation_id=source_conversation_id,
         )
         return item
+
+    def save(
+        self,
+        content: str,
+        *,
+        agent_id: str | None = None,
+        tags: list[str] | None = None,
+        level: str | None = None,
+        source_conversation_id: str | None = None,
+    ) -> MemoryItem:
+        tags = list(tags or [])
+        guardrails.check_memory_write(self.db, "\n".join([content, *tags]), level)
+        return self._save(
+            content,
+            agent_id=agent_id,
+            tags=tags,
+            level=level,
+            source_conversation_id=source_conversation_id,
+        )
+
+    async def asave(
+        self,
+        content: str,
+        *,
+        agent_id: str | None = None,
+        tags: list[str] | None = None,
+        level: str | None = None,
+        source_conversation_id: str | None = None,
+    ) -> MemoryItem:
+        tags = list(tags or [])
+        await guardrails.acheck_memory_write(self.db, "\n".join([content, *tags]), level)
+        return self._save(
+            content,
+            agent_id=agent_id,
+            tags=tags,
+            level=level,
+            source_conversation_id=source_conversation_id,
+        )
 
     def delete(self, atom_id: str) -> bool:
         annotation = self.db.get(MemoryAnnotation, atom_id)
@@ -463,21 +499,31 @@ class LibraryStore:
             for row in rows
         ]
 
+    @staticmethod
+    def _candidate_guard_text(candidate: Any) -> str:
+        return "\n".join(
+            filter(
+                None,
+                (candidate.title, candidate.assertion, candidate.verbatim_quote, candidate.subject_name),
+            )
+        )
+
     def promote_candidate(self, *, agent_id: str, candidate_id: str) -> dict[str, int] | None:
         """走库的 5 项检查把候选晋升成原子；候选不存在返回 None。"""
         with open_memory(self.tenant_id, agent_id) as memory:
             candidate = memory.get_candidate(candidate_id)
             if candidate is None:
                 return None
-            guardrails.check_memory_write(
-                self.db,
-                "\n".join(
-                    filter(
-                        None,
-                        (candidate.title, candidate.assertion, candidate.verbatim_quote, candidate.subject_name),
-                    )
-                ),
-            )
+            guardrails.check_memory_write(self.db, self._candidate_guard_text(candidate))
+            result = memory.promote_candidates([candidate])
+        return {"promoted": result.promoted, "merged": result.merged}
+
+    async def apromote_candidate(self, *, agent_id: str, candidate_id: str) -> dict[str, int] | None:
+        with open_memory(self.tenant_id, agent_id) as memory:
+            candidate = memory.get_candidate(candidate_id)
+            if candidate is None:
+                return None
+            await guardrails.acheck_memory_write(self.db, self._candidate_guard_text(candidate))
             result = memory.promote_candidates([candidate])
         return {"promoted": result.promoted, "merged": result.merged}
 
@@ -707,7 +753,9 @@ def export_agent_memories(db: Session, tenant_id: str, agent_id: str) -> dict[st
     }
 
 
-def import_agent_memories(db: Session, tenant_id: str, agent_id: str, archive: dict[str, Any]) -> tuple[int, int]:
+async def import_agent_memories(
+    db: Session, tenant_id: str, agent_id: str, archive: dict[str, Any]
+) -> tuple[int, int]:
     store = LibraryStore(db, tenant_id)
     existing = {(item.content.strip(), tuple(item.tags)) for item in store.all_for_agent(agent_id)}
     created = 0
@@ -717,7 +765,7 @@ def import_agent_memories(db: Session, tenant_id: str, agent_id: str, archive: d
         if not content or (content, tuple(tags)) in existing:
             continue
         existing.add((content, tuple(tags)))
-        store.save(
+        await store.asave(
             content,
             agent_id=agent_id,
             tags=tags,

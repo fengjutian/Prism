@@ -218,7 +218,7 @@ def _require_list(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
     return [item for item in value if isinstance(item, dict)]
 
 
-def import_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
+async def import_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise AppError(ErrorCode.VALIDATION_ERROR, "备份格式错误：顶层不是对象", status_code=422)
     if payload.get("format") != FORMAT:
@@ -396,7 +396,7 @@ def import_payload(db: Session, payload: dict[str, Any]) -> dict[str, Any]:
         if old_agent and new_agent is None:
             skipped["memories"] += 1
             continue
-        memory_store.save(
+        await memory_store.asave(
             str(item.get("content") or "")[:1000],
             agent_id=new_agent,
             tags=[str(tag) for tag in (item.get("tags") or [])][:10],

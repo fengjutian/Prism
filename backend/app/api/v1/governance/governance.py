@@ -110,7 +110,7 @@ def _model_parts(payload: GuardrailPolicyCreate) -> tuple[list[dict], dict, str]
         if payload.direction not in guardrails._MODEL_DIRECTIONS:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
-                "模型 rail 暂不支持该作用面（mem_write 除外）",
+                "模型 rail 暂不支持该作用面",
                 status_code=422,
             )
         if payload.action not in ("block", "log"):
@@ -259,7 +259,7 @@ def update_guardrail_policy(
         elif final_direction not in guardrails._MODEL_DIRECTIONS:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
-                "模型 rail 暂不支持该作用面（mem_write 除外）",
+                "模型 rail 暂不支持该作用面",
                 status_code=422,
             )
         final_action = data.get("action", policy.action)

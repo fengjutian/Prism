@@ -162,7 +162,7 @@ async def run_memory_tool(
         if not content:
             raise AppError(ErrorCode.VALIDATION_ERROR, "content 不能为空", status_code=422)
         tags = [str(tag)[:40] for tag in (arguments.get("tags") or [])][:10]
-        item = store.save(content, agent_id=agent_id, tags=tags)
+        item = await store.asave(content, agent_id=agent_id, tags=tags)
         AuditService(db).record(
             action="memory.tool.save",
             actor=f"agent:{agent_id}",

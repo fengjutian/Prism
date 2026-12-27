@@ -128,7 +128,7 @@ async def import_backup(
     except json.JSONDecodeError as exc:
         raise AppError(ErrorCode.VALIDATION_ERROR, "备份不是合法 JSON", status_code=422) from exc
 
-    result = import_payload(db, payload)
+    result = await import_payload(db, payload)
     AuditService(db).record(
         action="backup.import",
         actor=principal_actor(principal),
