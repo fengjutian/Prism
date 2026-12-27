@@ -97,7 +97,7 @@ async def prepare_message_content(
     # 不能因为会话还没建立就按公开处理。
     if db is not None and prepared.content:
         level = sensitivity.max_level(sensitivity.run_level(), sensitivity.default_level())
-        guard = guardrails.check_surface(db, prepared.content, "attachment", level=level)
+        guard = await guardrails.acheck_surface(db, prepared.content, "attachment", level=level)
         if guard.blocked:
             # 命中事件要单独提交：随后抛 400，未提交的事件会随回滚一起消失。
             db.commit()

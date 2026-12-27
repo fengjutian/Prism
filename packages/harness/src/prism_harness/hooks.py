@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from typing import Any
 
@@ -126,8 +127,8 @@ class Hooks:
             ],
         }
 
-    def build_tool_message(self, call: ToolCall, outcome: ToolOutcome) -> Message:
-        """把工具结果写成 tool 消息。"""
+    def build_tool_message(self, call: ToolCall, outcome: ToolOutcome) -> Message | Awaitable[Message]:
+        """把工具结果写成 tool 消息；允许返回 awaitable 以支持异步审核。"""
         payload: dict[str, Any] = {"status": outcome.status}
         if outcome.result is not None:
             payload["result"] = outcome.result

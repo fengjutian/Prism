@@ -39,7 +39,9 @@ function actionColor(action: string): TagColor {
 /** 模型 rail 只能阻止/只记录；grounding rail 只支持 output。 */
 function directionsForKind(kind: string): string[] {
   if (kind === "grounding") return ["output"];
-  if (kind === "model") return ["input", "output"];
+  if (kind === "model") {
+    return ["input", "output", "tool_result", "tool_args", "knowledge", "attachment", "memory", "summary"];
+  }
   return [
     "input",
     "output",

@@ -45,7 +45,7 @@ from app.services.conversations.context import (
     ContextResult,
     build_messages,
 )
-from app.services.conversations.conversation_knowledge import KnowledgeBlock, build_knowledge_block
+from app.services.conversations.conversation_knowledge import KnowledgeBlock, abuild_knowledge_block
 from app.services.conversations.conversation_modes import filter_tool_specs, mode_hint, normalize_mode
 from app.services.conversations.summarizer import (
     SummaryOutcome,
@@ -154,7 +154,7 @@ def _apply_conversation_prompt(
     return system_prompt, team_chars, len(hint) if hint else 0, team.id if team is not None else None
 
 
-def _apply_memory_context(
+async def _apply_memory_context(
     db: Session,
     conversation: Conversation,
     agent: Agent,
@@ -177,7 +177,7 @@ def _apply_memory_context(
         trace.setdefault("status", "empty")
         return "", 0, memory_block.sensitivity, trace
 
-    checked = guardrails.check_surface(db, memory_block.text, "memory", level=memory_block.sensitivity)
+    checked = await guardrails.acheck_surface(db, memory_block.text, "memory", level=memory_block.sensitivity)
     if checked.blocked:
         return "", 0, memory_block.sensitivity, {**trace, "status": "blocked"}
     memory_chars = len(checked.text)
@@ -193,7 +193,7 @@ def _apply_memory_context(
     )
 
 
-def _apply_knowledge_context(
+async def _apply_knowledge_context(
     db: Session,
     conversation: Conversation,
     agent: Agent,
@@ -204,7 +204,7 @@ def _apply_knowledge_context(
     """Retrieve conversation knowledge, recording any rerank fallback."""
     # 合并会话挂库与 Agent 默认库，注入本轮目录和可引用的检索结果。
     knowledge_chars = 0
-    knowledge = build_knowledge_block(
+    knowledge = await abuild_knowledge_block(
         db,
         knowledge_base_ids=list(conversation.knowledge_base_ids or []),
         agent_id=agent.id,
@@ -281,7 +281,9 @@ async def _build_history_context(
         )
     )
     if summary:
-        checked = guardrails.check_surface(db, summary, "summary", level=conversation.sensitivity, run_id=run_id)
+        checked = await guardrails.acheck_surface(
+            db, summary, "summary", level=conversation.sensitivity, run_id=run_id
+        )
         summary = None if checked.blocked else checked.text
     # A covered turn must not consume window space twice. Always keep the current request.
     covered = min(max(0, conversation.summary_message_count or 0), max(0, len(history) - 1)) if summary else 0
@@ -407,7 +409,7 @@ async def prepare_run(
             # Child conversations have no team_id, but their prompt is private too.
             team_chars += len(system_prompt) - original_length
 
-    memory_text, memory_chars, memory_level, memory_trace = _apply_memory_context(
+    memory_text, memory_chars, memory_level, memory_trace = await _apply_memory_context(
         db, conversation, agent, user_content
     )
 
@@ -419,7 +421,7 @@ async def prepare_run(
         system_prompt = f"{system_prompt}\n\n{todo_block}".strip()
         todos_chars = len(todo_block)
 
-    knowledge_text, knowledge_chars, knowledge = _apply_knowledge_context(
+    knowledge_text, knowledge_chars, knowledge = await _apply_knowledge_context(
         db, conversation, agent, run, recorder, user_content
     )
 

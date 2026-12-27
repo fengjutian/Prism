@@ -61,9 +61,17 @@ SURFACES = {"tool_result", "tool_args", "knowledge", "attachment", "memory", "su
 DIRECTIONS = {"input", "output", *SURFACES}
 ACTIONS = {"block", "redact", "log"}
 
-# 模型 rail 只支持对话两侧：数据面检查点大多是同步工具函数，模型 rail 需要
-# 异步网关与计费上下文；先限制范围，避免出现「配置了却从不执行」的策略。
-_MODEL_DIRECTIONS = {"input", "output"}
+# 模型 rail 支持对话两侧与数据面；`mem_write` 仍在同步记忆库路径里，暂不支持模型 rail。
+_MODEL_DIRECTIONS = {
+    "input",
+    "output",
+    "tool_result",
+    "tool_args",
+    "knowledge",
+    "attachment",
+    "memory",
+    "summary",
+}
 _MODEL_ACTIONS = {"block", "log"}
 
 # 内置正则只作为「创建策略时的起点」；策略里存的是展开后的 JSON，
@@ -345,7 +353,7 @@ def normalize_policy_document(item: Any) -> dict[str, Any]:
         rules: list[dict[str, str]] = []
     elif kind == "model":
         if direction not in _MODEL_DIRECTIONS:
-            raise ValueError("模型 rail 只支持 input / output")
+            raise ValueError("模型 rail 暂不支持该作用面（mem_write 除外）")
         if action not in _MODEL_ACTIONS:
             raise ValueError("模型 rail 只支持 block / log 动作")
         config = validate_model_config(item.get("config") or {})
@@ -1081,3 +1089,17 @@ def check_surface(
     if surface not in SURFACES:
         raise ValueError(f"未知的数据面 {surface!r}")
     return check(db, text, surface, run_id=run_id, sensitivity_level=level)
+
+
+async def acheck_surface(
+    db: Session,
+    text: str,
+    surface: str,
+    *,
+    level: str | None = None,
+    run_id: str | None = None,
+) -> GuardrailResult:
+    """数据面的异步检查入口：与 ``acheck`` 相同，会执行模型 rail。"""
+    if surface not in SURFACES:
+        raise ValueError(f"未知的数据面 {surface!r}")
+    return await acheck(db, text, surface, run_id=run_id, sensitivity_level=level)

@@ -20,10 +20,10 @@ from app.models.entities import (
 from app.services.agents import agent_releases
 from app.services.agents.run_state import RunState
 from app.services.agents.run_tools import (
+    amoderated_tool_result_message,
     apply_tool_search,
     available_tool_specs,
     conversation_has_offloaded,
-    moderated_tool_result_message,
     read_only_tool_names,
 )
 from app.services.conversations.context import (
@@ -245,7 +245,7 @@ async def prepare_approval_resume(
             except ApprovalRequired as exc:
                 pause_for_approval(db, state, exc)
                 raise
-        state.messages.append(moderated_tool_result_message(db, call, resolved, offloaded))
+        state.messages.append(await amoderated_tool_result_message(db, call, resolved, offloaded))
 
     run.status = STATUS_RUNNING
     db.flush()

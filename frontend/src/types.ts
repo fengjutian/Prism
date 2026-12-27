@@ -1774,8 +1774,37 @@ export interface GuardrailTemplate {
   id: string;
   name: string;
   description: string;
+  version: number;
+  enabled: boolean;
+  effective_enabled: boolean;
+  is_builtin: boolean;
   policy_count: number;
   policies: GuardrailPolicyInput[];
+  overridden: boolean;
+  override_enabled: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+export interface GuardrailTemplateVersion {
+  id: string;
+  template_id: string;
+  version: number;
+  name: string;
+  description: string;
+  policies: GuardrailPolicyInput[];
+  created_by: string;
+  created_at: string;
+}
+export interface GuardrailTemplateInput {
+  name: string;
+  description?: string;
+  policies: GuardrailPolicyInput[];
+  enabled?: boolean;
+}
+export interface GuardrailTemplateOverrideInput {
+  enabled: boolean;
+  policies?: GuardrailPolicyInput[] | null;
 }
 export interface GuardrailImportResult {
   created: number;

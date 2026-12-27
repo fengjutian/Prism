@@ -1519,6 +1519,58 @@ class GuardrailPolicySnapshot(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, index=True)
 
 
+class GuardrailPolicyTemplate(Base):
+    """平台级内容审核策略模板（全局，不按租户隔离）。"""
+
+    __tablename__ = "guardrail_policy_templates"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    policies: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_builtin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_by: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
+class GuardrailPolicyTemplateVersion(Base):
+    """模板的版本快照；每次创建/更新/恢复都追加一条。"""
+
+    __tablename__ = "guardrail_policy_template_versions"
+    __table_args__ = (
+        UniqueConstraint("template_id", "version", name="uq_guardrail_template_version"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    template_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    policies: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    created_by: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class GuardrailPolicyTemplateOverride(TenantScoped):
+    """租户对平台模板的覆盖：启停与可选的策略替换。"""
+
+    __tablename__ = "guardrail_policy_template_overrides"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "template_id", name="uq_guardrail_template_override"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    template_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    policies: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    created_by: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
 # ---------------------------------------------------------------------------
 # 以下是「半成品缺口补齐」批次新增的表（见 docs/features/planning/gap-closing-plan.md §7.1）。
 # 集中放在这里、并且**只由一处落迁移**：迁移链是线性单链，

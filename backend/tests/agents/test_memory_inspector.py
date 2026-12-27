@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -30,7 +31,7 @@ def test_skipped_memory_does_not_query(monkeypatch, private, enabled, status):
     monkeypatch.setattr(run_preparation, "retrieve_block", retrieve)
     monkeypatch.setattr(run_preparation.settings, "memory_enabled", enabled)
     conversation = SimpleNamespace(chat_controls={"temporary": private})
-    result = run_preparation._apply_memory_context(Mock(), conversation, Mock(), "query")
+    result = asyncio.run(run_preparation._apply_memory_context(Mock(), conversation, Mock(), "query"))
     assert result == ("", 0, None, {"status": status})
     retrieve.assert_not_called()
 
@@ -43,14 +44,14 @@ def test_skipped_memory_does_not_query(monkeypatch, private, enabled, status):
 def test_run_started_tracks_final_memory_placement(client, conversation, monkeypatch, text, status):
     monkeypatch.setattr(run_preparation.settings, "memory_enabled", True)
     monkeypatch.setattr(run_preparation, "retrieve_block", lambda *a, **kw: memory.MemoryBlock(text=text))
-    original = run_preparation.guardrails.check_surface
+    original = run_preparation.guardrails.acheck_surface
 
-    def check(db, value, surface, **kwargs):
+    async def check(db, value, surface, **kwargs):
         if surface == "memory":
             return SimpleNamespace(blocked=status == "blocked", text=value)
-        return original(db, value, surface, **kwargs)
+        return await original(db, value, surface, **kwargs)
 
-    monkeypatch.setattr(run_preparation.guardrails, "check_surface", check)
+    monkeypatch.setattr(run_preparation.guardrails, "acheck_surface", check)
     response = client.post(f"/api/v1/conversations/{conversation['id']}/messages", json={"content": "你好"})
     assert response.status_code == 200, response.text
     events = client.get(f"/api/v1/runs/{response.json()['run_id']}/events").json()["items"]

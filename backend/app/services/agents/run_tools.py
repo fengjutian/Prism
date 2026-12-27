@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from typing import Any
@@ -254,13 +255,15 @@ def tool_result_message(
     }
 
 
-def moderated_tool_result_message(
+async def amoderated_tool_result_message(
     db: Session, call: ToolCall, outcome: ToolCallOutcome, offloaded: str | None = None
 ) -> dict[str, Any]:
     message = tool_result_message(call, outcome, offloaded)
     # 数据面审核（FR-5）：工具结果在回灌模型之前过一遍。
     # **落库的 invocation 保持原文**——那是证据；这里改的只是给模型看的那份。
-    guard = guardrails.check_surface(db, message["content"], "tool_result", level=sensitivity.run_level())
+    guard = await guardrails.acheck_surface(
+        db, message["content"], "tool_result", level=sensitivity.run_level()
+    )
     if guard.blocked:
         message["content"] = json.dumps(
             {
@@ -275,3 +278,16 @@ def moderated_tool_result_message(
     elif guard.action == "redact":
         message["content"] = guard.text
     return message
+
+
+def moderated_tool_result_message(
+    db: Session, call: ToolCall, outcome: ToolCallOutcome, offloaded: str | None = None
+) -> dict[str, Any]:
+    """同步兼容入口：无事件循环的调用方执行完整管线；异步代码用 amoderated_tool_result_message。"""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(amoderated_tool_result_message(db, call, outcome, offloaded))
+    raise RuntimeError(
+        "moderated_tool_result_message 不能在事件循环内同步调用，请改用 amoderated_tool_result_message"
+    )

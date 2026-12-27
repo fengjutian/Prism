@@ -41,6 +41,7 @@ import type {
 } from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
+import {PlatformGuardrailTemplates} from "./PlatformGuardrailTemplates";
 
 /**
  * 平台超管控制台。
@@ -680,6 +681,12 @@ export function AdminPanel({me, onError}: {me: Me | null; onError: (err: unknown
                 )}
               </Card>
             ),
+          },
+          {
+            key: "templates",
+            icon: <Wrench className="workspace-tab-icon" aria-hidden="true" />,
+            label: t("策略模板"),
+            children: <PlatformGuardrailTemplates onError={onError} />,
           },
         ]}
       />

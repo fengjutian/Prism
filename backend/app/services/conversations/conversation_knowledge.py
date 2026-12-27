@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from dataclasses import dataclass
@@ -61,7 +62,7 @@ def _describe_base(db: Session, base_id: str) -> KnowledgeBase | None:
     return db.scalar(select(KnowledgeBase).where(KnowledgeBase.id == base_id))
 
 
-def _graph_context(
+async def _graph_context(
     db: Session,
     bases: dict[str, KnowledgeBase],
     query: str,
@@ -119,7 +120,7 @@ def _graph_context(
             if raw_line in seen:
                 continue
             fact_level = sensitivity.max_level(base_level, document_level)
-            guard = guardrails.check_surface(db, raw_line, "knowledge", level=fact_level)
+            guard = await guardrails.acheck_surface(db, raw_line, "knowledge", level=fact_level)
             if guard.blocked:
                 continue
             cited = chunk_map.get(str(relation.get("chunk_id") or ""))
@@ -151,7 +152,7 @@ def _graph_context(
             if raw_line in seen:
                 continue
             fact_level = sensitivity.max_level(base_level, community_level)
-            guard = guardrails.check_surface(db, raw_line, "knowledge", level=fact_level)
+            guard = await guardrails.acheck_surface(db, raw_line, "knowledge", level=fact_level)
             if guard.blocked:
                 continue
             evidence = community.get("chunks") or []
@@ -178,7 +179,7 @@ def _graph_context(
     return lines, level, used, citations, fact_count, community_count
 
 
-def _full_text_context(
+async def _full_text_context(
     db: Session,
     bases: dict[str, KnowledgeBase],
     evidence: list[tuple[str, str]],
@@ -222,7 +223,7 @@ def _full_text_context(
             if chunk is None:
                 continue
             level = sensitivity.max_level(base.sensitivity, document.sensitivity)
-            guard = guardrails.check_surface(db, document.content or "", "knowledge", level=level)
+            guard = await guardrails.acheck_surface(db, document.content or "", "knowledge", level=level)
             snippet = "[已按内容审核策略隐藏]" if guard.blocked else guard.text
             label = f"F{len(citations) + 1}"
             if not guard.blocked and guard.text.strip():
@@ -246,7 +247,7 @@ def _full_text_context(
     return lines, citations, doc_levels, used, remaining
 
 
-def build_knowledge_block(
+async def abuild_knowledge_block(
     db: Session,
     *,
     knowledge_base_ids: list[str],
@@ -316,7 +317,7 @@ def build_knowledge_block(
             sensitivity=base_level,
         )
     evidence: list[tuple[str, str]] = []
-    full_lines, full_citations, full_levels, full_bases, search_bases = _full_text_context(
+    full_lines, full_citations, full_levels, full_bases, search_bases = await _full_text_context(
         db, auto_bases, evidence
     )
     hits: list = []
@@ -351,7 +352,14 @@ def build_knowledge_block(
             logger.warning("conversation knowledge search failed", extra={"fields": {"error": exc.message}})
             hits = []
         rerank_fallback = diagnostics.get("rerank_status") == "fallback"
-        graph_lines, graph_level, graph_bases, graph_citations, graph_fact_count, community_count = _graph_context(
+        (
+            graph_lines,
+            graph_level,
+            graph_bases,
+            graph_citations,
+            graph_fact_count,
+            community_count,
+        ) = await _graph_context(
             db,
             search_bases,
             query,
@@ -410,7 +418,7 @@ def build_knowledge_block(
         # 数据面审核（FR-5）：检索片段在进入上下文之前过一遍。
         # 被拦截时用占位符而不是「静默丢掉」：模型要知道这一段存在但不可用，
         # 否则它会以为检索没命中，转而编造。
-        guard = guardrails.check_surface(db, hit.text, "knowledge", level=level)
+        guard = await guardrails.acheck_surface(db, hit.text, "knowledge", level=level)
         if not guard.blocked and guard.text.strip():
             evidence.append((label, guard.text))
         snippet = "[已按内容审核策略隐藏]" if guard.blocked else guard.text
@@ -454,3 +462,29 @@ def build_knowledge_block(
         full_text_docs=len(full_lines),
         evidence=tuple(evidence),
     )
+
+
+def build_knowledge_block(
+    db: Session,
+    *,
+    knowledge_base_ids: list[str],
+    agent_id: str,
+    query: str,
+    default_knowledge_base_ids: list[str] | None = None,
+    filters: dict[str, str] | None = None,
+) -> KnowledgeBlock:
+    """同步兼容入口：无事件循环时执行完整管线；异步代码请用 ``abuild_knowledge_block``。"""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(
+            abuild_knowledge_block(
+                db,
+                knowledge_base_ids=knowledge_base_ids,
+                agent_id=agent_id,
+                query=query,
+                default_knowledge_base_ids=default_knowledge_base_ids,
+                filters=filters,
+            )
+        )
+    raise RuntimeError("build_knowledge_block 不能在事件循环内同步调用，请改用 abuild_knowledge_block")

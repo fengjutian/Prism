@@ -55,10 +55,14 @@ import type {
   GuardrailPolicy,
   GuardrailPolicyDocument,
   GuardrailPolicyImport,
+  GuardrailPolicyInput,
   GuardrailPolicySnapshotRead,
   GuardrailRestoreResult,
   GuardrailTemplate,
   GuardrailTemplateApplyResult,
+  GuardrailTemplateInput,
+  GuardrailTemplateOverrideInput,
+  GuardrailTemplateVersion,
   ConfidentialitySettings,
   FlowReport,
   RetentionPolicies,
@@ -459,6 +463,40 @@ export const api = {
     request<GuardrailTemplateApplyResult>(`/guardrails/policy-templates/${encodeURIComponent(id)}/apply`, {
       method: "POST",
     }),
+  createGuardrailTemplate: (data: GuardrailTemplateInput) =>
+    request<GuardrailTemplate>("/guardrails/policy-templates", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  updateGuardrailTemplate: (id: string, data: Partial<GuardrailTemplateInput>) =>
+    request<GuardrailTemplate>(`/guardrails/policy-templates/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+  deleteGuardrailTemplate: (id: string) =>
+    request<void>(`/guardrails/policy-templates/${encodeURIComponent(id)}`, {method: "DELETE"}),
+  guardrailTemplateVersions: (id: string) =>
+    request<GuardrailTemplateVersion[]>(`/guardrails/policy-templates/${encodeURIComponent(id)}/versions`),
+  restoreGuardrailTemplateVersion: (id: string, version: number) =>
+    request<GuardrailTemplate>(
+      `/guardrails/policy-templates/${encodeURIComponent(id)}/versions/${version}/restore`,
+      {method: "POST"},
+    ),
+  setGuardrailTemplateOverride: (id: string, data: GuardrailTemplateOverrideInput) =>
+    request<{
+      template_id: string;
+      enabled: boolean;
+      policies: GuardrailPolicyInput[] | null;
+      overridden: boolean;
+    }>(`/guardrails/policy-templates/${encodeURIComponent(id)}/override`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  deleteGuardrailTemplateOverride: (id: string) =>
+    request<{overridden: boolean; removed: boolean}>(
+      `/guardrails/policy-templates/${encodeURIComponent(id)}/override`,
+      {method: "DELETE"},
+    ),
   guardrailEvents: (limit = 50, direction?: string) =>
     request<{items: GuardrailEvent[]}>(
       `/guardrails/events?limit=${limit}${direction ? `&direction=${direction}` : ""}`,

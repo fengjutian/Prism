@@ -1,9 +1,10 @@
 use super::{Mode, Request};
 use std::ffi::OsStr;
-use std::fs::File;
-use std::io;
+use std::fs::{File, OpenOptions};
+use std::io::{self, Read, Write};
 use std::mem::{size_of, size_of_val, zeroed};
 use std::os::windows::ffi::OsStrExt;
+use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -13,7 +14,7 @@ use uuid::Uuid;
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows_sys::Win32::Security::Isolation::{
-    CreateAppContainerProfile, DeleteAppContainerProfile,
+    CreateAppContainerProfile, DeleteAppContainerProfile, DeriveAppContainerSidFromAppContainerName,
 };
 use windows_sys::Win32::Security::{FreeSid, PSID, SECURITY_CAPABILITIES};
 use windows_sys::Win32::System::JobObjects::*;
@@ -35,36 +36,181 @@ fn system(exe: &str) -> PathBuf {
         .join(exe)
 }
 
+fn marker_dir() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("Prism")
+        .join("sandbox-markers")
+}
+
+fn run_icacls(root: &Path, grant: bool, principal: &str) -> io::Result<()> {
+    let mut cmd = Command::new(system("icacls.exe"));
+    cmd.arg(root);
+    if grant {
+        cmd.arg("/grant").arg(format!("{principal}:(OI)(CI)M"));
+    } else {
+        cmd.arg("/remove:g").arg(principal);
+    }
+    if !cmd
+        .arg("/L")
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()?
+        .status
+        .success()
+    {
+        return Err(io::Error::other("AppContainer directory permission failed"));
+    }
+    Ok(())
+}
+
+fn sid_principal(sid: PSID) -> io::Result<String> {
+    unsafe {
+        let mut text = null_mut();
+        check(ConvertSidToStringSidW(sid, &mut text))?;
+        let mut len = 0;
+        while *text.add(len) != 0 {
+            len += 1;
+        }
+        let principal = format!(
+            "*{}",
+            String::from_utf16_lossy(std::slice::from_raw_parts(text, len))
+        );
+        LocalFree(text.cast());
+        Ok(principal)
+    }
+}
+
+fn derived_principal(profile_name: &str) -> io::Result<String> {
+    let name = wide(profile_name);
+    let mut sid = null_mut();
+    let hr = unsafe { DeriveAppContainerSidFromAppContainerName(name.as_ptr(), &mut sid) };
+    if hr < 0 {
+        return Err(io::Error::from_raw_os_error(hr));
+    }
+    let principal = sid_principal(sid);
+    unsafe {
+        FreeSid(sid);
+    }
+    principal
+}
+
+/// 崩溃后遗留的 profile 与 ACL 无法靠 Drop 清理，因此每个任务运行前扫描
+/// marker 目录。marker 以 share_mode=0 打开：仍被进程持有的 marker 无法被
+/// cleanup 打开，只能清理已经死掉的任务。
+struct Marker {
+    path: PathBuf,
+    file: Option<File>,
+    keep: bool,
+}
+impl Marker {
+    fn create(profile_name: &str, workspace: &Path) -> io::Result<Self> {
+        Self::create_in(&marker_dir(), profile_name, workspace)
+    }
+    fn create_in(dir: &Path, profile_name: &str, workspace: &Path) -> io::Result<Self> {
+        std::fs::create_dir_all(dir)?;
+        let path = dir.join(format!("{profile_name}.marker"));
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(&path)?;
+        let mut marker = Self {
+            path,
+            file: Some(file),
+            keep: false,
+        };
+        let handle = marker.file.as_mut().expect("marker file");
+        handle.write_all(workspace.to_string_lossy().as_bytes())?;
+        handle.sync_data()?;
+        Ok(marker)
+    }
+    fn keep(&mut self) {
+        self.keep = true;
+    }
+}
+impl Drop for Marker {
+    fn drop(&mut self) {
+        // 先关闭句柄，否则 Windows 上 share_mode=0 会阻止删除自己。
+        self.file.take();
+        if !self.keep {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+fn cleanup_stale() -> io::Result<()> {
+    cleanup_stale_in(&marker_dir())
+}
+
+fn cleanup_stale_in(dir: &Path) -> io::Result<()> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(err) => return Err(err),
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(file_name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let Some(profile_name) = file_name.strip_suffix(".marker") else {
+            continue;
+        };
+        if !profile_name.starts_with("Prism.") {
+            continue;
+        }
+        let Ok(mut file) = OpenOptions::new().read(true).share_mode(0).open(&path) else {
+            continue;
+        };
+        let mut workspace = String::new();
+        if file.read_to_string(&mut workspace).is_err() {
+            continue;
+        }
+        let principal = match derived_principal(profile_name) {
+            Ok(principal) => principal,
+            Err(err) => {
+                eprintln!("prism-shell: stale sandbox SID {profile_name}: {err}");
+                continue;
+            }
+        };
+        let mut acl_ok = true;
+        if !workspace.is_empty() && Path::new(&workspace).exists() {
+            if let Err(err) = run_icacls(Path::new(&workspace), false, &principal) {
+                eprintln!("prism-shell: stale sandbox ACL {workspace}: {err}");
+                acl_ok = false;
+            }
+        }
+        let name = wide(profile_name);
+        let hr = unsafe { DeleteAppContainerProfile(name.as_ptr()) };
+        if hr < 0 {
+            eprintln!("prism-shell: stale sandbox profile {profile_name}: HRESULT {hr}");
+        }
+        drop(file);
+        if acl_ok {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    Ok(())
+}
+
 // Each process receives a new SID. Never reuse an earlier job's project access.
 struct Profile {
     name: Vec<u16>,
     sid: PSID,
     principal: String,
     root: PathBuf,
+    marker: Marker,
 }
 impl Profile {
     fn acl(&self, grant: bool) -> io::Result<()> {
-        let mut cmd = Command::new(system("icacls.exe"));
-        cmd.arg(&self.root);
-        if grant {
-            cmd.arg("/grant")
-                .arg(format!("{}:(OI)(CI)M", self.principal));
-        } else {
-            cmd.arg("/remove:g").arg(&self.principal);
-        }
-        if !cmd
-            .arg("/L")
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()?
-            .status
-            .success()
-        {
-            return Err(io::Error::other("AppContainer directory permission failed"));
-        }
-        Ok(())
+        run_icacls(&self.root, grant, &self.principal)
     }
     fn new(root: &Path) -> io::Result<Self> {
-        let name = wide(format!("Prism.{}", Uuid::new_v4().simple()));
+        let profile_name = format!("Prism.{}", Uuid::new_v4().simple());
+        let marker = Marker::create(&profile_name, root)?;
+        let name = wide(&profile_name);
         let mut sid = null_mut();
         // No capabilities, in particular no Internet or private network capability.
         let hr = unsafe {
@@ -80,39 +226,39 @@ impl Profile {
         if hr < 0 {
             return Err(io::Error::from_raw_os_error(hr));
         }
-        let mut profile = Self {
+        let principal = match sid_principal(sid) {
+            Ok(principal) => principal,
+            Err(err) => {
+                unsafe {
+                    FreeSid(sid);
+                    DeleteAppContainerProfile(name.as_ptr());
+                }
+                return Err(err);
+            }
+        };
+        let profile = Self {
             name,
             sid,
-            principal: String::new(),
+            principal,
             root: root.into(),
+            marker,
         };
-        unsafe {
-            let mut text = null_mut();
-            check(ConvertSidToStringSidW(profile.sid, &mut text))?;
-            let mut len = 0;
-            while *text.add(len) != 0 {
-                len += 1;
-            }
-            profile.principal = format!(
-                "*{}",
-                String::from_utf16_lossy(std::slice::from_raw_parts(text, len))
-            );
-            LocalFree(text.cast());
-        }
         profile.acl(true)?;
         Ok(profile)
     }
 }
 impl Drop for Profile {
     fn drop(&mut self) {
-        if !self.principal.is_empty() {
-            if let Err(err) = self.acl(false) {
-                eprintln!("prism-shell: ACL cleanup: {err}");
-            }
+        let mut clean = self.acl(false).is_ok();
+        let hr = unsafe { DeleteAppContainerProfile(self.name.as_ptr()) };
+        if hr < 0 {
+            clean = false;
+        }
+        if !clean {
+            self.marker.keep();
         }
         unsafe {
             FreeSid(self.sid);
-            DeleteAppContainerProfile(self.name.as_ptr());
         }
     }
 }
@@ -184,6 +330,9 @@ impl Drop for Process {
 }
 
 pub(super) fn start(req: &Request) -> io::Result<Process> {
+    if let Err(err) = cleanup_stale() {
+        eprintln!("prism-shell: stale sandbox cleanup: {err}");
+    }
     let profile = if req.mode == Mode::Native {
         Some(Profile::new(&req.cwd)?)
     } else {
@@ -261,5 +410,42 @@ pub(super) fn start(req: &Request) -> io::Result<Process> {
             job,
             _profile: profile,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_dir(label: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("prism-shell-{label}-{}", Uuid::new_v4().simple()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn active_marker_is_not_removed_by_cleanup() {
+        let dir = temp_dir("active");
+        let workspace = dir.join("workspace");
+        std::fs::create_dir_all(&workspace).unwrap();
+        let marker = Marker::create_in(&dir, "Prism.active", &workspace).unwrap();
+        let path = dir.join("Prism.active.marker");
+        assert!(path.exists());
+        cleanup_stale_in(&dir).unwrap();
+        assert!(path.exists(), "active marker was removed");
+        drop(marker);
+        assert!(!path.exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn stale_empty_marker_is_removed() {
+        let dir = temp_dir("stale");
+        let path = dir.join("Prism.stale.marker");
+        std::fs::write(&path, b"").unwrap();
+        cleanup_stale_in(&dir).unwrap();
+        assert!(!path.exists());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

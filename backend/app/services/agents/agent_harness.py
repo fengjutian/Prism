@@ -77,7 +77,7 @@ from app.services.agents.run_finalization import fail_run, finish_run, save_stre
 from app.services.agents.run_pause import pause_boundary
 from app.services.agents.run_state import RunState, accumulate_usage
 from app.services.agents.run_tool_execution import assistant_tool_call_message, attach_workspace_images, run_tool
-from app.services.agents.run_tools import directory_messages, moderated_tool_result_message
+from app.services.agents.run_tools import amoderated_tool_result_message, directory_messages
 from app.services.agents.task_assist import assess_criteria, criteria_count, guide_task, retry_stream
 from app.services.agents.task_recovery import MARK, invalidate, recoverable, snapshot
 from app.services.agents.task_review import inspect_file, observe, reflect, review_turn
@@ -839,9 +839,9 @@ class _Hooks(Hooks):
     def build_assistant_message(self, reply: Reply) -> dict[str, Any]:
         return assistant_tool_call_message(self._ctx.data["app_reply"])
 
-    def build_tool_message(self, call: HarnessToolCall, outcome: HarnessOutcome) -> dict[str, Any]:
+    async def build_tool_message(self, call: HarnessToolCall, outcome: HarnessOutcome) -> dict[str, Any]:
         app_call = ToolCall(id=call.id, name=call.name, arguments=call.arguments)
-        message = moderated_tool_result_message(
+        message = await amoderated_tool_result_message(
             self._db, app_call, outcome.data["raw"], outcome.data.get("offloaded")
         )
         delivery = self._ctx.data.get("delivery", {})

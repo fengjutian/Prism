@@ -107,8 +107,12 @@ def _model_parts(payload: GuardrailPolicyCreate) -> tuple[list[dict], dict, str]
         except ValueError as exc:
             raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
     else:
-        if payload.direction not in ("input", "output"):
-            raise AppError(ErrorCode.VALIDATION_ERROR, "模型 rail 只支持 input / output", status_code=422)
+        if payload.direction not in guardrails._MODEL_DIRECTIONS:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "模型 rail 暂不支持该作用面（mem_write 除外）",
+                status_code=422,
+            )
         if payload.action not in ("block", "log"):
             raise AppError(ErrorCode.VALIDATION_ERROR, "模型 rail 只支持 block / log 动作", status_code=422)
         try:
@@ -252,8 +256,12 @@ def update_guardrail_policy(
         if policy.kind == "grounding":
             if final_direction != "output":
                 raise AppError(ErrorCode.VALIDATION_ERROR, "grounding rail 只支持 output", status_code=422)
-        elif final_direction not in ("input", "output"):
-            raise AppError(ErrorCode.VALIDATION_ERROR, "模型 rail 只支持 input / output", status_code=422)
+        elif final_direction not in guardrails._MODEL_DIRECTIONS:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "模型 rail 暂不支持该作用面（mem_write 除外）",
+                status_code=422,
+            )
         final_action = data.get("action", policy.action)
         if final_action not in ("block", "log"):
             raise AppError(ErrorCode.VALIDATION_ERROR, "模型 rail 只支持 block / log 动作", status_code=422)

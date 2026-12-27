@@ -1710,8 +1710,8 @@ class GuardrailPolicyCreate(BaseModel):
         if self.kind == "regex" and not self.rules:
             raise ValueError("正则 rail 必须提供至少一条规则")
         if self.kind == "model":
-            if self.direction not in ("input", "output"):
-                raise ValueError("模型 rail 只支持 input / output")
+            if self.direction == "mem_write":
+                raise ValueError("模型 rail 暂不支持该作用面（mem_write 除外）")
             if self.action not in ("block", "log"):
                 raise ValueError("模型 rail 只支持 block / log 动作")
         if self.kind == "grounding":
@@ -1804,6 +1804,68 @@ class GuardrailPolicySnapshotRead(BaseModel):
 
 class GuardrailPolicySnapshotDetail(GuardrailPolicySnapshotRead):
     payload: list[dict[str, Any]]
+
+
+class GuardrailPolicyTemplateCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500)
+    policies: list[dict[str, Any]] = Field(min_length=1, max_length=50)
+    enabled: bool = True
+
+
+class GuardrailPolicyTemplateUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    policies: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=50)
+    enabled: bool | None = None
+
+    @model_validator(mode="after")
+    def reject_explicit_nulls(self) -> "GuardrailPolicyTemplateUpdate":
+        for field in ("name", "description", "policies", "enabled"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} 不可为 null")
+        return self
+
+
+class GuardrailPolicyTemplateRead(BaseModel):
+    id: str
+    name: str
+    description: str
+    version: int
+    enabled: bool
+    effective_enabled: bool
+    is_builtin: bool
+    policy_count: int
+    policies: list[dict[str, Any]]
+    overridden: bool
+    override_enabled: bool
+    created_by: str
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class GuardrailPolicyTemplateVersionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    template_id: str
+    version: int
+    name: str
+    description: str
+    policies: list[dict[str, Any]]
+    created_by: str
+    created_at: UtcDatetime
+
+
+class GuardrailPolicyTemplateOverrideUpdate(BaseModel):
+    enabled: bool = True
+    policies: list[dict[str, Any]] | None = Field(default=None, max_length=50)
+
+
+class GuardrailPolicyTemplateOverrideRead(BaseModel):
+    template_id: str
+    enabled: bool
+    policies: list[dict[str, Any]] | None
+    overridden: bool = True
 
 
 # ---------------------------------------------------------------------------

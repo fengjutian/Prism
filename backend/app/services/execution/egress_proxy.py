@@ -596,15 +596,13 @@ def _socks_reply(code: int) -> bytes:
 
 _PROXY_AUTH_REQUIRED = (
     b"HTTP/1.1 407 Proxy Authentication Required\r\n"
-    b"Proxy-Authenticate: Basic realm=\"prism-egress\"\r\n"
+    b'Proxy-Authenticate: Basic realm="prism-egress"\r\n'
     b"Content-Length: 0\r\n"
     b"Connection: close\r\n\r\n"
 )
 
 
-def _http_proxy_user(
-    headers: Sequence[tuple[str, str]], token: str
-) -> str | None:
+def _http_proxy_user(headers: Sequence[tuple[str, str]], token: str) -> str | None:
     """校验 HTTP Proxy-Authorization；返回用户名，token 为空时返回空串。"""
     if not token:
         return ""
@@ -890,9 +888,7 @@ class EgressProxy:
             username = (await reader.readexactly(username_len)).decode("utf-8", "replace")
             password_len = (await reader.readexactly(1))[0]
             password = await reader.readexactly(password_len)
-            if sub_version != 1 or not hmac.compare_digest(
-                password, token.encode("utf-8")
-            ):
+            if sub_version != 1 or not hmac.compare_digest(password, token.encode("utf-8")):
                 writer.write(b"\x01\x01")
                 await writer.drain()
                 return
@@ -933,9 +929,7 @@ class EgressProxy:
                 port,
                 decision.reason,
             )
-            self._record_violation(
-                "socks5", "CONNECT", username, host, port, decision.reason
-            )
+            self._record_violation("socks5", "CONNECT", username, host, port, decision.reason)
             code = 0x04 if decision.reason == "dns-failure" else 0x02
             writer.write(_socks_reply(code))
             await writer.drain()

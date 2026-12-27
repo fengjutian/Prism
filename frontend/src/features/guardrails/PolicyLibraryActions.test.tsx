@@ -53,8 +53,17 @@ describe("策略库操作", () => {
           id: "pii-redact",
           name: "PII 脱敏",
           description: "对手机号脱敏",
+          version: 1,
+          enabled: true,
+          effective_enabled: true,
+          is_builtin: true,
           policy_count: 3,
           policies: [],
+          overridden: false,
+          override_enabled: true,
+          created_by: "system",
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         },
       ],
     });
@@ -167,6 +176,58 @@ describe("策略库操作", () => {
         await Promise.resolve();
       });
       expect(textarea?.value).toBe('{"policies":[]}');
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
+  it("保存与清除模板覆盖", async () => {
+    const template = {
+      id: "pii-redact",
+      name: "PII 脱敏",
+      description: "对手机号脱敏",
+      version: 2,
+      enabled: true,
+      effective_enabled: true,
+      is_builtin: true,
+      policy_count: 1,
+      policies: [
+        {
+          name: "模板策略",
+          direction: "input",
+          action: "block",
+          kind: "regex",
+          rules: [{name: "x", pattern: "x"}],
+        },
+      ],
+      overridden: false,
+      override_enabled: true,
+      created_by: "system",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    vi.spyOn(api, "guardrailTemplates")
+      .mockResolvedValueOnce({templates: [template]})
+      .mockResolvedValue({templates: [{...template, overridden: true}]});
+    const setOverride = vi
+      .spyOn(api, "setGuardrailTemplateOverride")
+      .mockResolvedValue({template_id: "pii-redact", enabled: true, policies: [], overridden: true});
+    const removeOverride = vi
+      .spyOn(api, "deleteGuardrailTemplateOverride")
+      .mockResolvedValue({overridden: false, removed: true});
+    const {host, root} = await renderActions();
+    try {
+      await clickButton("策略模板");
+      await clickButton("覆盖");
+      expect(document.body.textContent).toContain("覆盖模板「PII 脱敏」");
+      await clickButton("保存覆盖");
+      expect(setOverride).toHaveBeenCalledWith(
+        "pii-redact",
+        expect.objectContaining({enabled: true, policies: expect.any(Array)}),
+      );
+      await clickButton("覆盖");
+      await clickButton("清除覆盖");
+      expect(removeOverride).toHaveBeenCalledWith("pii-redact");
     } finally {
       await act(async () => root.unmount());
       host.remove();

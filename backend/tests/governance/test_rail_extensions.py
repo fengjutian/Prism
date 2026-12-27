@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 from types import SimpleNamespace
 
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Run
+from app.services.agents.run_tools import amoderated_tool_result_message
 from app.services.governance import guardrails
-from app.services.tooling.core.gateway import ToolGateway
+from app.services.model_providers.model_gateway import ToolCall
+from app.services.tooling.core.gateway import ToolCallOutcome, ToolGateway
 
 
 def _enable(monkeypatch):
@@ -163,3 +166,127 @@ def test_tool_arguments_surface_blocks_before_execution(client, monkeypatch, con
     assert outcome.status == "denied"
     events = client.get("/api/v1/guardrails/events?direction=tool_args").json()["items"]
     assert events and events[0]["action"] == "block"
+
+
+def test_model_policy_supports_data_surfaces(client):
+    created = client.post(
+        "/api/v1/guardrails/policies",
+        json={
+            "name": "知识模型审核",
+            "direction": "knowledge",
+            "action": "block",
+            "kind": "model",
+            "model": "guard-model",
+            "config": {"prompt": "判断知识片段是否违规。"},
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["kind"] == "model"
+    rejected = client.post(
+        "/api/v1/guardrails/policies",
+        json={
+            "name": "记忆写入模型审核",
+            "direction": "mem_write",
+            "action": "block",
+            "kind": "model",
+            "model": "guard-model",
+            "config": {"prompt": "x"},
+        },
+    )
+    assert rejected.status_code == 422, rejected.text
+
+
+def test_model_rail_on_knowledge_surface(client, monkeypatch):
+    _enable(monkeypatch)
+    client.post(
+        "/api/v1/guardrails/policies",
+        json={
+            "name": "知识模型审核",
+            "direction": "knowledge",
+            "action": "block",
+            "kind": "model",
+            "model": "guard-model",
+            "config": {"prompt": "判断知识片段是否违规。"},
+        },
+    )
+
+    async def fake(db, *, model, messages, tenant_id):
+        return SimpleNamespace(text='{"block": true, "rule": "knowledge-unsafe"}')
+
+    monkeypatch.setattr(guardrails, "_invoke_guardrail_model", fake)
+    with SessionLocal() as db:
+        result = asyncio.run(guardrails.acheck_surface(db, "一段知识内容", "knowledge"))
+    assert result.blocked is True
+    assert any(hit.rule == "knowledge-unsafe" for hit in result.hits)
+
+
+def test_model_rail_on_attachment_path(client, monkeypatch):
+    _enable(monkeypatch)
+    client.post(
+        "/api/v1/guardrails/policies",
+        json={
+            "name": "附件模型审核",
+            "direction": "attachment",
+            "action": "block",
+            "kind": "model",
+            "model": "guard-model",
+            "config": {"prompt": "判断附件文本是否违规。"},
+        },
+    )
+
+    async def fake(db, *, model, messages, tenant_id):
+        return SimpleNamespace(text='{"block": true, "rule": "attachment-unsafe"}')
+
+    monkeypatch.setattr(guardrails, "_invoke_guardrail_model", fake)
+    agent = client.post("/api/v1/agents", json={"name": "附件模型 rail"}).json()
+    conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={}).json()
+    response = client.post(
+        f"/api/v1/conversations/{conversation['id']}/messages",
+        json={
+            "content": "看附件",
+            "attachments": [
+                {
+                    "filename": "note.txt",
+                    "data_base64": base64.b64encode("机密附件正文".encode()).decode(),
+                }
+            ],
+        },
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["error"]["code"] == "guardrail_blocked"
+    events = client.get("/api/v1/guardrails/events?direction=attachment").json()["items"]
+    assert events and events[0]["rule"] == "attachment-unsafe"
+
+
+def test_model_rail_on_tool_result_path(client, monkeypatch):
+    _enable(monkeypatch)
+    client.post(
+        "/api/v1/guardrails/policies",
+        json={
+            "name": "工具结果模型审核",
+            "direction": "tool_result",
+            "action": "block",
+            "kind": "model",
+            "model": "guard-model",
+            "config": {"prompt": "判断工具结果是否违规。"},
+        },
+    )
+
+    async def fake(db, *, model, messages, tenant_id):
+        return SimpleNamespace(text='{"block": true, "rule": "tool-result-unsafe"}')
+
+    monkeypatch.setattr(guardrails, "_invoke_guardrail_model", fake)
+    call = ToolCall(id="call-1", name="echo", arguments={"text": "x"})
+    outcome = ToolCallOutcome(
+        invocation_id="inv-1",
+        tool_name="echo",
+        status="succeeded",
+        allowed=True,
+        reason="ok",
+        result={"text": "工具返回内容"},
+    )
+    with SessionLocal() as db:
+        message = asyncio.run(amoderated_tool_result_message(db, call, outcome))
+    payload = json.loads(message["content"])
+    assert payload["status"] == "blocked"
+    assert payload["error"]["code"] == "guardrail_blocked"

@@ -123,7 +123,7 @@ def test_model_policy_crud_and_validation(client):
                 "config": {"prompt": "x"},
             },
         ).status_code
-        == 422
+        == 201
     )
     assert (
         client.post(

@@ -1,8 +1,28 @@
 import {useState} from "react";
-import {Alert, App, Button, Empty, Inline, Input, Modal, Popconfirm, Table, Text, Upload} from "@prism/ui";
+import {
+  Alert,
+  App,
+  Button,
+  Empty,
+  FormItem,
+  Inline,
+  Input,
+  Modal,
+  Popconfirm,
+  Switch,
+  Table,
+  Tag,
+  Text,
+  Upload,
+} from "@prism/ui";
 import type {TableColumnsType} from "@prism/ui";
 import {api} from "../../api";
-import type {GuardrailPolicyImport, GuardrailPolicySnapshotRead, GuardrailTemplate} from "../../types";
+import type {
+  GuardrailPolicyImport,
+  GuardrailPolicyInput,
+  GuardrailPolicySnapshotRead,
+  GuardrailTemplate,
+} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 
 /**
@@ -34,6 +54,11 @@ export function PolicyLibraryActions({
   const [snapshotsLoading, setSnapshotsLoading] = useState(false);
   const [snapshotsBusy, setSnapshotsBusy] = useState(false);
   const [snapshotNote, setSnapshotNote] = useState("");
+  const [overrideTemplate, setOverrideTemplate] = useState<GuardrailTemplate | null>(null);
+  const [overrideEnabled, setOverrideEnabled] = useState(true);
+  const [overridePoliciesText, setOverridePoliciesText] = useState("");
+  const [overrideBusy, setOverrideBusy] = useState(false);
+  const [overrideError, setOverrideError] = useState("");
 
   async function exportPolicies() {
     setTransferBusy(true);
@@ -93,8 +118,7 @@ export function PolicyLibraryActions({
     }
   }
 
-  async function openTemplates() {
-    setTemplatesOpen(true);
+  async function loadTemplates() {
     setTemplatesLoading(true);
     try {
       const result = await api.guardrailTemplates();
@@ -104,6 +128,11 @@ export function PolicyLibraryActions({
     } finally {
       setTemplatesLoading(false);
     }
+  }
+
+  async function openTemplates() {
+    setTemplatesOpen(true);
+    await loadTemplates();
   }
 
   async function applyTemplate(template: GuardrailTemplate) {
@@ -116,6 +145,54 @@ export function PolicyLibraryActions({
       onError(error);
     } finally {
       setTemplatesBusy(false);
+    }
+  }
+
+  function openOverride(template: GuardrailTemplate) {
+    setOverrideTemplate(template);
+    setOverrideEnabled(template.overridden ? template.override_enabled : true);
+    setOverridePoliciesText(JSON.stringify(template.policies, null, 2));
+    setOverrideError("");
+  }
+
+  async function saveOverride() {
+    if (!overrideTemplate) return;
+    let policies: GuardrailPolicyInput[] | null = null;
+    if (overridePoliciesText.trim()) {
+      try {
+        const parsed = JSON.parse(overridePoliciesText);
+        if (!Array.isArray(parsed)) throw new Error("not an array");
+        policies = parsed as GuardrailPolicyInput[];
+      } catch {
+        setOverrideError(t("覆盖策略不是合法 JSON 数组。"));
+        return;
+      }
+    }
+    setOverrideBusy(true);
+    try {
+      await api.setGuardrailTemplateOverride(overrideTemplate.id, {enabled: overrideEnabled, policies});
+      message.success(t("覆盖已保存。"));
+      setOverrideTemplate(null);
+      await loadTemplates();
+    } catch (error) {
+      onError(error);
+    } finally {
+      setOverrideBusy(false);
+    }
+  }
+
+  async function clearOverride() {
+    if (!overrideTemplate) return;
+    setOverrideBusy(true);
+    try {
+      await api.deleteGuardrailTemplateOverride(overrideTemplate.id);
+      message.success(t("覆盖已清除。"));
+      setOverrideTemplate(null);
+      await loadTemplates();
+    } catch (error) {
+      onError(error);
+    } finally {
+      setOverrideBusy(false);
     }
   }
 
@@ -171,23 +248,51 @@ export function PolicyLibraryActions({
   }
 
   const templateColumns: TableColumnsType<GuardrailTemplate> = [
-    {title: t("名称"), dataIndex: "name", key: "name"},
+    {
+      title: t("名称"),
+      dataIndex: "name",
+      key: "name",
+      render: (value: string, record) => (
+        <Inline size={4}>
+          <span>{value}</span>
+          {record.is_builtin && <Tag>{t("内置")}</Tag>}
+        </Inline>
+      ),
+    },
     {title: t("说明"), dataIndex: "description", key: "description"},
+    {title: t("版本"), dataIndex: "version", key: "version", width: 70},
     {title: t("策略数"), dataIndex: "policy_count", key: "policy_count", width: 80},
+    {
+      title: t("状态"),
+      key: "status",
+      width: 120,
+      render: (_, record) => (
+        <Inline size={4}>
+          {!record.effective_enabled && <Tag>{t("已停用")}</Tag>}
+          {record.effective_enabled && !record.overridden && <Tag>{t("默认")}</Tag>}
+          {record.overridden && <Tag color="warning">{t("已覆盖")}</Tag>}
+        </Inline>
+      ),
+    },
     {
       title: t("操作"),
       key: "actions",
-      width: 110,
+      width: 200,
       align: "right",
       render: (_, record) => (
-        <Button
-          size="small"
-          disabled={!canManage}
-          loading={templatesBusy}
-          onClick={() => void applyTemplate(record)}
-        >
-          {t("应用模板")}
-        </Button>
+        <Inline size={4} wrap>
+          <Button
+            size="small"
+            disabled={!canManage || !record.effective_enabled}
+            loading={templatesBusy}
+            onClick={() => void applyTemplate(record)}
+          >
+            {t("应用模板")}
+          </Button>
+          <Button size="small" disabled={!canManage} onClick={() => openOverride(record)}>
+            {t("覆盖")}
+          </Button>
+        </Inline>
       ),
     },
   ];
@@ -363,6 +468,52 @@ export function PolicyLibraryActions({
           />
           <Inline>
             <Button onClick={() => setSnapshotsOpen(false)}>{t("关闭")}</Button>
+          </Inline>
+        </div>
+      </Modal>
+
+      <Modal
+        title={overrideTemplate ? t("覆盖模板「{0}」", overrideTemplate.name) : t("模板覆盖")}
+        open={Boolean(overrideTemplate)}
+        width={640}
+        footer={null}
+        onCancel={() => setOverrideTemplate(null)}
+      >
+        <div className="ui-dialog-form">
+          {overrideError && <Alert type="error" showIcon message={overrideError} />}
+          <FormItem label={t("启用模板")}>
+            <Switch
+              checked={overrideEnabled}
+              onChange={setOverrideEnabled}
+              checkedChildren={t("开")}
+              unCheckedChildren={t("关")}
+            />
+          </FormItem>
+          <FormItem
+            label={t("覆盖策略（JSON 数组）")}
+            extra={<small className="muted">{t("留空则沿用平台当前模板策略。")}</small>}
+          >
+            <Input.TextArea
+              rows={12}
+              value={overridePoliciesText}
+              spellCheck={false}
+              style={{fontFamily: "ui-monospace, monospace", fontSize: 12}}
+              onChange={(event) => {
+                setOverridePoliciesText(event.target.value);
+                setOverrideError("");
+              }}
+            />
+          </FormItem>
+          <Inline wrap>
+            <Button type="primary" loading={overrideBusy} onClick={() => void saveOverride()}>
+              {t("保存覆盖")}
+            </Button>
+            {overrideTemplate?.overridden && (
+              <Button loading={overrideBusy} onClick={() => void clearOverride()}>
+                {t("清除覆盖")}
+              </Button>
+            )}
+            <Button onClick={() => setOverrideTemplate(null)}>{t("取消")}</Button>
           </Inline>
         </div>
       </Modal>

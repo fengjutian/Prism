@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import time
 from collections.abc import AsyncIterator
@@ -277,7 +278,10 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
                 outcome = hooks.tool_budget_outcome(call, limit=int(tool_limit))
                 yield ToolStarted(turn, call)
                 yield ToolFinished(turn, call, outcome)
-                ctx.append(hooks.build_tool_message(call, outcome))
+                message = hooks.build_tool_message(call, outcome)
+                if inspect.isawaitable(message):
+                    message = await message
+                ctx.append(message)
                 continue
 
             tool_call_count += 1
@@ -291,7 +295,10 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             denied_now |= _denial_keys(call, outcome)
             outcomes.append(outcome)
             yield ToolFinished(turn, call, outcome)
-            ctx.append(hooks.build_tool_message(call, outcome))
+            message = hooks.build_tool_message(call, outcome)
+            if inspect.isawaitable(message):
+                message = await message
+            ctx.append(message)
         await hooks.after_tools(ctx, outcomes)
         # 连续两轮拿到同一套「被拒绝」结论：模型已经知道这些工具不可用，
         # 再继续探测其他工具名也没有意义，直接收尾并让它按 reason 说明阻塞。

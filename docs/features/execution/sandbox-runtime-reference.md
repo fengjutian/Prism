@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL 与任务结果 `violations`、auto/默认选择已实现；Windows 与完整违规事件审计仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL 与任务结果 `violations`、auto/默认选择、Windows ACL 崩溃恢复已实现；Windows WFP/写受限 token 与完整违规事件审计仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -58,7 +58,7 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 - ACL/ACE 与持久化记录，用于异常退出后的恢复；
 - 对 token 替换、系统服务转发等残余风险的行为探针。
 
-这部分与我们的 Windows `native` 模式目前使用的 AppContainer + Job Object + 临时 `icacls` 相比，在**出网限制、ACL 崩溃恢复和已知绕过说明**上更完整。但它也引入了持久账户和安装步骤，不能在不做产品决策的情况下直接整体替换。
+这部分与我们的 Windows `native` 模式目前使用的 AppContainer + Job Object + 临时 `icacls` 相比，在**出网限制、写受限 token 和已知绕过说明**上更完整；ACL 崩溃恢复已通过 marker 文件与下次启动清理补齐。但它也引入了持久账户和安装步骤，不能在不做产品决策的情况下直接整体替换。
 
 ## 3. 已实现范围
 
@@ -84,7 +84,7 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 ### 3.2 当前仍不提供
 
 - **按命令白名单**：当前代理使用全局 allowlist；token 认证和 job id 用户名已实现，但还没有按命令注册独立规则。
-- **Windows WFP/token/ACL 搬运**：需要先确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线；本阶段不动 Windows 实现。
+- **Windows WFP/写受限 token**：ACL 崩溃恢复已实现；WFP 与写受限 token 仍需确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线。
 - **违规事件**：代理拒绝已可写入 JSONL，并在配置 token 与事件文件时进入执行结果 `violations`；seccomp/路径事件和独立审计/UI 尚未接入。
 
 ## 4. 数据流（bwrap / OCI）
@@ -137,6 +137,9 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
 - 执行器：
   - light 路径把 `EXECUTOR_EGRESS_SOCKET` / `EXECUTOR_EGRESS_TOKEN` 传入 `NetworkPolicy`；
   - 缺 socket 时 allowlist 失败而不是退回禁网。
+- Windows 桌面沙箱：
+  - `cargo test --bin prism-shell` 覆盖 marker 活跃时不被清理、失效 marker 被删除；
+  - 手工杀掉正在运行的原生任务后，下次 `prism-shell` 清理了 marker 与项目 ACL（`icacls` 中不再有 AppContainer SID）。
 
 ### 6.2 手工冒烟（Linux）
 
@@ -164,7 +167,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 
 1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 路径和 `systemd-run` 限额组合尚未单独验证。
 2. **按命令白名单**：参考 srt 的 `Proxy-Authorization` 归属设计，把全局 allowlist 演进为按任务/命令注册规则；共享 token 认证与 job id 用户名已实现。
-3. **Windows 原生加固**：选择性搬运 `srt-win-src` 的 WFP、写受限 token、ACL 状态恢复。若直接复制源码，必须保留 Apache-2.0 版权声明和 NOTICE。
+3. **Windows 原生加固**：ACL 异常退出恢复已实现（marker 锁与启动清理）；WFP 和写受限 token 仍待产品路线确认。若直接复制 `srt-win-src` 源码，必须保留 Apache-2.0 版权声明和 NOTICE。
 4. **违规事件**：代理拒绝已进入结果 `violations`；路径拒绝、seccomp 事件、独立审计表与 UI 仍待补。
 5. **auto / 默认切换（已实现）**：backend 默认改为 `auto`，按任务优先选择 OCI（镜像有登记 rootfs）→ bwrap（可用，allowlist 还需 socket/socat）→ Docker。显式后端不回退。
 
