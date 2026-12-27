@@ -1115,6 +1115,24 @@ class ToolGateway:
         except Exception:
             logger.warning("after_tool hook failed, ignored", exc_info=True)
 
+        if tool.execution_type == "executor" and isinstance(result, dict):
+            violations = result.get("violations")
+            if isinstance(violations, list) and violations:
+                audit.record(
+                    action="network.egress.denied",
+                    actor=agent_actor(agent_id),
+                    resource=f"tool:{tool_name}",
+                    decision="deny",
+                    reason="出口代理拒绝网络目标",
+                    detail={
+                        "run_id": run_id,
+                        "invocation_id": invocation.id,
+                        "count": len(violations),
+                        "violations": violations,
+                    },
+                    run_id=run_id,
+                )
+
         invocation.status = STATUS_SUCCEEDED
         invocation.result = result
         invocation.finished_at = now_utc()

@@ -198,6 +198,62 @@ def test_executor_tool_fails_explicitly_when_disabled(client, agent, monkeypatch
         assert next(item for item in tools if item["name"] == "run_code")["allowed"] is False
 
 
+def test_executor_network_violations_are_audited(client, agent, monkeypatch):
+    monkeypatch.setattr(settings, "executor_enabled", True)
+    created = client.post(
+        "/api/v1/tools",
+        json={
+            "name": "run_code_audit",
+            "execution_type": "executor",
+            "config": {"runtime": "shell"},
+            "input_schema": {
+                "type": "object",
+                "properties": {"command": {"type": "string"}},
+                "required": ["command"],
+                "additionalProperties": False,
+            },
+        },
+    )
+    assert created.status_code == 201, created.text
+    client.post(
+        "/api/v1/policy-rules",
+        json={"agent_id": agent["id"], "tool_name": "run_code_audit", "effect": "allow"},
+    )
+
+    async def fake_execute(*args, **kwargs):
+        return {
+            "exit_code": 0,
+            "violations": [
+                {
+                    "time": "2026-01-01T00:00:00Z",
+                    "protocol": "http",
+                    "method": "GET",
+                    "user": "job-audit",
+                    "host": "denied.example",
+                    "port": 443,
+                    "reason": "not-allowlisted",
+                }
+            ],
+        }
+
+    monkeypatch.setattr(tool_gateway, "execute_tool", fake_execute)
+    body = _invoke(client, agent, "run_code_audit", {"command": "echo hi"}).json()
+    assert body["status"] == "succeeded"
+    assert body["result"]["violations"][0]["host"] == "denied.example"
+
+    audits = client.get(
+        "/api/v1/audit-logs",
+        params={"run_id": body["run_id"], "action": "network.egress.denied"},
+    ).json()
+    assert audits["total"] == 1
+    entry = audits["items"][0]
+    assert entry["decision"] == "deny"
+    assert entry["resource"] == "tool:run_code_audit"
+    assert entry["reason"] == "出口代理拒绝网络目标"
+    assert entry["detail"]["count"] == 1
+    assert entry["detail"]["violations"][0]["host"] == "denied.example"
+
+
 def test_registered_tool_without_implementation_cannot_run(client, agent):
     """安全性质：注册 ≠ 获得执行能力。"""
     client.post("/api/v1/tools", json={"name": "shell", "execution_type": "builtin"})

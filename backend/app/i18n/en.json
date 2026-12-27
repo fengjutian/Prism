@@ -108,6 +108,7 @@
   "工具 {tool_name} 的 EXECUTOR_EGRESS_TOOL_ALLOWLISTS 不能为空": "The EXECUTOR_EGRESS_TOOL_ALLOWLISTS entry for tool {tool_name} cannot be empty",
   "工具 {tool_name} 的 EXECUTOR_EGRESS_TOOL_ALLOWLISTS 必须是 EXECUTOR_EGRESS_ALLOWLIST 的子集": "The EXECUTOR_EGRESS_TOOL_ALLOWLISTS entry for tool {tool_name} must be a subset of EXECUTOR_EGRESS_ALLOWLIST",
   "无法写入每任务网络规则：{exc}": "Could not write the per-job network rules: {exc}",
+  "出口代理拒绝网络目标": "The egress proxy denied a network target",
   "EncodingAESKey 不是合法 base64": "EncodingAESKey is not valid base64",
   "EncodingAESKey 必须是 43 位": "EncodingAESKey must be 43 characters long",
   "EncodingAESKey 解码后必须是 32 字节": "EncodingAESKey must decode to 32 bytes",

@@ -213,6 +213,8 @@ Rust 侧防「有人绕过 Python 直接调执行器」。
   缺代理报错、未知 mode 报错、归一化、CIDR/端口透传、
   **请求里确实带上了 network 与 sandbox**；按工具子集校验及每任务规则文件
   的写入/删除。
+- `backend/tests/tooling/test_tool_gateway.py`：executor 结果含 `violations` 时
+  写一条 `network.egress.denied` 审计记录。
 - `rust-executor/src/protocol.rs` 单测：allowlist 模式缺 proxy/缺白名单要报错、
   none 模式带白名单/代理要报错、未知 mode 要报错、通配符要报错、
   CIDR 与「主机名:端口」要透传、控制字符要拒绝、代理地址格式要校验。
@@ -346,7 +348,12 @@ HTTP/SOCKS5 请求追加一行 JSON：
   1 MiB）。该字段要求 `EXECUTOR_EGRESS_TOKEN` 已配置；未配置 token 时事件仍可
   作为审计文件存在，但没有可信的 job 归属。
 - Python 侧把 `violations` 解析为 `ExecutorRun.violations`；工具结果中有事件时
-  会带出 `violations` 字段。前端独立事件流/审计表尚未接入。
+  会带出 `violations` 字段。
+- 工具成功执行且结果是 executor 结果时，gateway 会写一条 `AuditLog`：
+  `action=network.egress.denied`、`resource=tool:<name>`、`decision=deny`，
+  `detail` 包含 `run_id`、`invocation_id`、`count` 和完整 `violations` 列表。
+  现有工具审计面板能按动作/资源看到该记录；专用违规详情视图和独立事件流
+  尚未接入。
 - compose 默认关闭主 `egress-proxy` 的事件文件（避免把宿主机路径带进容器）；
   需要一个容器内路径并自行挂卷时，用 override 文件设置
   `EXECUTOR_EGRESS_EVENT_LOG`，例如 `/var/log/prism/egress-events.jsonl`。
