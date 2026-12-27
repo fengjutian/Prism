@@ -100,7 +100,7 @@ agent_loop
 - **宿主函数拥有后端权限**：`call_tool` 只能调用策略放行的工具，参数仍按不可信输入处理。不要通过改代码把它扩成 `read_file(path)` / `shell(...)` 之类的宽接口。
 - **子集限制**：Monty 实现的是 Python 子集，没有第三方包、`socket`/`subprocess`/`threading`/`ctypes`，标准库不完整。错误信息会区分语法错误、运行时错误与类型检查错误。
 - **审批断点**：Code Mode 内不处理人工审批。需要审批的工具不会暴露；若运行时策略变化导致嵌套调用返回 `pending_approval`，会按现有中断路径暂停运行（结果可能表现为从普通工具调用继续），这是已知边界。
-- **配额**：每次 `call_tool` 计入工具调用配额；`CODE_MODE_MAX_CALLS` 限制单次编排内的嵌套调用数。外层 `code_mode.run` 计入运行的工具调用次数。
+- **配额**：每次 `call_tool` 计入工具调用配额；`CODE_MODE_MAX_CALLS` 限制单次编排内的嵌套调用数。外层 `code_mode.run` 计入运行的工具调用次数；嵌套调用数通过结果的 `tool_calls` 回传 harness，一并计入整次运行的工具调用预算（`max_tool_calls_per_run`）。
 - **跨租户/状态**：每个 session 独立、用完关闭；不持久化解释器快照。
 
 ## 7. 验证

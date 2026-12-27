@@ -1,6 +1,7 @@
 import {Button, Empty, Inline, List, Tag, Text} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
+import {subscribeNetworkEvents} from "../../client/networkEventsStream";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";
 import type {NetworkEgressEvent} from "../../types";
@@ -37,6 +38,16 @@ export function NetworkEgressEventsPanel({
     return () => {
       stale = true;
     };
+  }, [active, reloadToken, onError]);
+
+  useEffect(() => {
+    if (!active) return;
+    void reloadToken;
+    return subscribeNetworkEvents({
+      onEvent: (event) =>
+        setEvents((current) => [event, ...current.filter((item) => item.id !== event.id)].slice(0, 50)),
+      onError,
+    });
   }, [active, reloadToken, onError]);
 
   return (

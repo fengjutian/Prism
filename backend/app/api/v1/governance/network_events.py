@@ -64,9 +64,7 @@ def list_network_egress_events(
     )
 
 
-def _fetch_events(
-    cursor_time: datetime, cursor_id: str
-) -> tuple[list[dict[str, object]], datetime, str]:
+def _fetch_events(cursor_time: datetime, cursor_id: str) -> tuple[list[dict[str, object]], datetime, str]:
     """Read a batch of events after the composite cursor.
 
     The SSE loop polls this in a worker thread so a slow database query does
@@ -89,10 +87,7 @@ def _fetch_events(
         ).all()
         if not rows:
             return [], cursor_time, cursor_id
-        payloads = [
-            NetworkEgressEventRead.model_validate(row).model_dump(mode="json")
-            for row in rows
-        ]
+        payloads = [NetworkEgressEventRead.model_validate(row).model_dump(mode="json") for row in rows]
         last = rows[-1]
         return payloads, last.created_at, last.id
 
@@ -116,9 +111,7 @@ async def stream_network_egress_events(
         last_keepalive = time.monotonic()
         try:
             while not await request.is_disconnected():
-                payloads, cursor_time, cursor_id = await asyncio.to_thread(
-                    _fetch_events, cursor_time, cursor_id
-                )
+                payloads, cursor_time, cursor_id = await asyncio.to_thread(_fetch_events, cursor_time, cursor_id)
                 for payload in payloads:
                     yield sse_event(
                         {"type": "network.egress.denied", **payload},

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   auditLogs: vi.fn(async () => ({items: [], total: 0})),
   auditActions: vi.fn(async () => [] as string[]),
   networkEgressEvents: vi.fn(async () => ({items: [], total: 0})),
+  subscribeNetworkEvents: vi.fn(() => () => undefined),
   plugins: vi.fn(async () => [
     {
       name: "weather_card",
@@ -135,6 +136,10 @@ vi.mock("../../api", () => ({
   api: mocks,
   tokenStore: {get: () => "", set: () => undefined},
   readCsrfToken: () => "",
+}));
+
+vi.mock("../../client/networkEventsStream", () => ({
+  subscribeNetworkEvents: mocks.subscribeNetworkEvents,
 }));
 
 import {PreferencesProvider} from "../../preferences/Preferences";
@@ -682,6 +687,7 @@ describe("工具审计", () => {
     expect(document.body.textContent).toContain("blocked.example:443");
     expect(document.body.textContent).toContain("socks5");
     expect(mocks.networkEgressEvents).toHaveBeenLastCalledWith({limit: 50});
+    expect(mocks.subscribeNetworkEvents).toHaveBeenCalled();
   });
 
   it("打开网络拒绝事件的审计详情", async () => {

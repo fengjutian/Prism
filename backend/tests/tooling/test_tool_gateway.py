@@ -5,13 +5,17 @@
 
 import sqlite3
 from contextlib import closing
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
+from app.api.v1.governance.network_events import _fetch_events
 from app.core.config import settings
+from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import engine
+from app.models.base import now_utc
 from app.services.browser.tools import BROWSER_TOOLS
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.core import gateway as tool_gateway
@@ -264,6 +268,13 @@ def test_executor_network_violations_are_audited(client, agent, monkeypatch):
     assert event["job_id"] == "job-audit"
     assert event["tool_name"] == "run_code_audit"
     assert event["audit_log_id"] == entry["id"]
+
+    tenant_token = set_tenant("default")
+    try:
+        payloads, _, _ = _fetch_events(now_utc() - timedelta(seconds=1), "")
+    finally:
+        reset_tenant(tenant_token)
+    assert any(payload["id"] == event["id"] for payload in payloads)
 
 
 def test_registered_tool_without_implementation_cannot_run(client, agent):
