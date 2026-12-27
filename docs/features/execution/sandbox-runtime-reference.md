@@ -3,7 +3,7 @@
 > 来源：[anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime)
 > 参考版本：`main` 分支 `47408b1994099a3c42dbb849e95d225dbfabaf2b`（2025）
 > 许可证：Apache License 2.0，Copyright 2025 Anthropic
-> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、auto/默认选择已实现；Windows 与违规事件仍在后续阶段
+> 状态：设计已定；egress proxy Unix socket、bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL、auto/默认选择已实现；Windows 与任务结果级违规事件仍在后续阶段
 > 关联文档：[独立沙箱包](sandbox-package.md)、[执行器沙箱后端](executor-sandbox-backends.md)、
 > [网络白名单](executor-network-allowlist.md)、[桌面 Shell 沙箱](../operations/shell-execution.md)
 
@@ -85,7 +85,7 @@ srt 的 Windows 辅助程序是一个 Rust crate（`vendor/srt-win-src`），包
 
 - **按命令白名单**：当前代理使用全局 allowlist；token 认证和 job id 用户名已实现，但还没有按命令注册独立规则。
 - **Windows WFP/token/ACL 搬运**：需要先确定“持久沙箱账户”还是“AppContainer + WFP”的产品路线；本阶段不动 Windows 实现。
-- **违规事件**：当前不把代理拒绝或 seccomp 事件结构化成执行结果字段。
+- **违规事件**：代理拒绝已可写入可选 JSONL 审计文件；尚未进入执行结果字段，seccomp/路径事件也未结构化。
 
 ## 4. 数据流（bwrap / OCI）
 
@@ -115,7 +115,7 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
 3. **allowlist 模式必须和网络命名空间同时成立**。`bwrap --unshare-all` 保证没有外部网卡；如果未来引入不隔离网络的后端，不能只靠 `HTTP_PROXY` 环境变量就声称“有白名单”。
 4. **SOCKS5 已支持，但不会自动配置所有客户端**：代理提供 SOCKS5 并注入 `ALL_PROXY`；SSH 等不读取标准代理环境变量的程序仍需要调用方显式配置。
 5. **loopback 仍可被用户程序使用**：用户可以在沙箱内启动自己的本地服务；这不是越界。代理监听器只监听 loopback；配置 token 时沙箱内程序仍可读取环境变量中的 token 并使用代理。
-6. **代理规则仍是全局的**。本阶段没有按命令归属，因此违规事件只能以代理日志而非结构化执行事件呈现。
+6. **代理规则仍是全局的**。本阶段没有按命令归属；拒绝事件目前以代理日志或可选 JSONL 审计文件呈现，尚未进入结构化执行结果。
 7. **依赖 `socat`**：它属于宿主工具链的一部分。bwrap 已把 `/usr`、`/bin` 等只读 bind 进沙箱，因此宿主标准路径下的 `socat` 在沙箱内可见；如果部署把 socat 放在非标准路径，必须确保它在沙箱的 bind 路径或 PATH 中。
 
 ## 6. 验证计划
@@ -131,6 +131,7 @@ OCI 使用同一路径：配置里把 `/run/prism` 挂成 tmpfs，再把宿主 s
   - Unix socket 监听能完成一次允许目标的 HTTP 请求；
   - SOCKS5 握手、允许目标的 CONNECT、非白名单目标的拒绝以及 Unix socket 上的 SOCKS5 都有测试；
   - token 配置后 HTTP 返回 407、SOCKS5 要求用户名密码；错误密码被拒；
+  - 配置事件文件后，被拒绝的 HTTP 目标写入包含 job id 的 JSONL；
   - TCP 监听行为不变。
 - 执行器：
   - light 路径把 `EXECUTOR_EGRESS_SOCKET` / `EXECUTOR_EGRESS_TOKEN` 传入 `NetworkPolicy`；
@@ -163,7 +164,7 @@ OCI 路径也用 runc 与 crun 做过手工验证（rootless）：
 1. **OCI allowlist（已实现）**：使用 rootfs 内的 `socat`/`/bin/sh`，配置里挂 tmpfs `/run/prism` 并 bind 宿主 socket。已用 runc 与 crun 验证 rootless + network namespace + 容器内中继；rootful 路径和 `systemd-run` 限额组合尚未单独验证。
 2. **按命令白名单**：参考 srt 的 `Proxy-Authorization` 归属设计，把全局 allowlist 演进为按任务/命令注册规则；共享 token 认证与 job id 用户名已实现。
 3. **Windows 原生加固**：选择性搬运 `srt-win-src` 的 WFP、写受限 token、ACL 状态恢复。若直接复制源码，必须保留 Apache-2.0 版权声明和 NOTICE。
-4. **违规事件**：把代理拒绝、路径拒绝等事件写入结构化执行结果，并接入审计/UI。
+4. **违规事件**：把代理拒绝、路径拒绝、seccomp 等事件写入结构化执行结果并接入审计/UI；代理侧 JSONL 文件已具备。
 5. **auto / 默认切换（已实现）**：backend 默认改为 `auto`，按任务优先选择 OCI（镜像有登记 rootfs）→ bwrap（可用，allowlist 还需 socket/socat）→ Docker。显式后端不回退。
 
 ## 8. 代码映射

@@ -22,6 +22,7 @@
 - **边界**：
   - 支持 HTTP/HTTPS（CONNECT）与 SOCKS5，不解密 TLS、不做内容过滤；
   - 可选 token 认证；Unix socket 与 TCP 复用同一套认证和协议处理；
+  - 可选 ``EXECUTOR_EGRESS_EVENT_LOG`` 把策略拒绝写成 JSONL，供审计，不改变请求结果；
   - 判定逻辑（纯函数）与网络 IO 分离，白名单语义可独立单测；
   - 未配置 token 时不做认证，部署时必须只监听在执行器容器可达的网段；
   - 判定基于「代理自己解析出的 IP + 规则」，不依赖容器的 DNS 配置；
@@ -42,6 +43,7 @@ import base64
 import contextlib
 import hmac
 import ipaddress
+import json
 import logging
 import os
 import signal
@@ -49,6 +51,7 @@ import socket
 import stat
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -63,6 +66,7 @@ ENV_ALLOWED_PORTS = "EXECUTOR_EGRESS_ALLOWED_PORTS"
 ENV_CONNECT_TIMEOUT = "EXECUTOR_EGRESS_CONNECT_TIMEOUT"
 ENV_LOG_LEVEL = "EXECUTOR_EGRESS_LOG_LEVEL"
 ENV_TOKEN = "EXECUTOR_EGRESS_TOKEN"
+ENV_EVENT_LOG = "EXECUTOR_EGRESS_EVENT_LOG"
 
 # --- 默认值 -----------------------------------------------------------------
 DEFAULT_ALLOWLIST = ""
@@ -121,6 +125,7 @@ class ProxyConfig:
     connect_timeout: float = DEFAULT_CONNECT_TIMEOUT
     log_level: str = DEFAULT_LOG_LEVEL
     auth_token: str = ""
+    event_log: str = ""
 
 
 @dataclass(frozen=True)
@@ -811,6 +816,7 @@ class EgressProxy:
                 port,
                 decision.reason,
             )
+            self._record_violation("http", method, proxy_user, host, port, decision.reason)
             writer.write(_response("403", "Forbidden", "egress denied\n"))
             await writer.drain()
             return
@@ -927,6 +933,9 @@ class EgressProxy:
                 port,
                 decision.reason,
             )
+            self._record_violation(
+                "socks5", "CONNECT", username, host, port, decision.reason
+            )
             code = 0x04 if decision.reason == "dns-failure" else 0x02
             writer.write(_socks_reply(code))
             await writer.drain()
@@ -971,6 +980,35 @@ class EgressProxy:
             with contextlib.suppress(Exception):
                 upstream_writer.close()
                 await upstream_writer.wait_closed()
+
+    def _record_violation(
+        self,
+        protocol: str,
+        method: str,
+        user: str,
+        host: str,
+        port: int,
+        reason: str,
+    ) -> None:
+        """把一次策略拒绝追加到 JSONL 审计文件；失败不影响代理响应。"""
+        path = self._config.event_log.strip()
+        if not path:
+            return
+        event = {
+            "type": "egress_denied",
+            "time": datetime.now(UTC).isoformat(),
+            "protocol": protocol,
+            "method": method,
+            "user": user or "",
+            "host": host,
+            "port": port,
+            "reason": reason,
+        }
+        try:
+            with open(path, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(event, ensure_ascii=False) + "\n")
+        except OSError as exc:
+            logger.warning("写入出口拒绝事件失败 path=%s error=%s", path, type(exc).__name__)
 
     async def _decide(self, host: str, port: int) -> Decision:
         """解析目标 IP 并做放行判定。"""
@@ -1024,6 +1062,7 @@ def load_config(env: Mapping[str, str] | None = None) -> ProxyConfig:
         connect_timeout=timeout,
         log_level=level,
         auth_token=(source.get(ENV_TOKEN) or "").strip(),
+        event_log=(source.get(ENV_EVENT_LOG) or "").strip(),
     )
 
 

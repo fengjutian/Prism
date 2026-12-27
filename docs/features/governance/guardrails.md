@@ -112,6 +112,8 @@ config / model / timeout_seconds / failure_policy / enabled）。
   失败策略均按 rail 固定。
 - 与既有 `online_review` 互补：`online_review` 是 Agent 级证据闸门，grounding rail
   是可租户配置、可审计、可模拟的策略层检查。
+- 策略模拟面板在 `output` 方向提供「问题」「证据」输入，用于验证 grounding rail；
+  证据为空时不触发模型调用。
 
 ### 2.5 失败策略与分级
 

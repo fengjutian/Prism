@@ -70,6 +70,7 @@ if mode != "allowlist":
 | `EXECUTOR_NETWORK_PROXY` | 空 | 出口代理地址 `http://host:port` |
 | `EXECUTOR_EGRESS_SOCKET` | 空 | 可选的代理 Unix socket 路径；bwrap/OCI 等非 Docker 后端使用 |
 | `EXECUTOR_EGRESS_TOKEN` | 空 | 可选代理共享 token；设置后 HTTP/SOCKS5 都要求认证 |
+| `EXECUTOR_EGRESS_EVENT_LOG` | 空 | 可选 JSONL 文件；记录被白名单拒绝的 HTTP/SOCKS5 目标 |
 
 **白名单只有一个来源**：`EXECUTOR_EGRESS_ALLOWLIST`。
 出口代理读它执行放行；后端也读它（`config.py:153`）填进请求，
@@ -264,7 +265,8 @@ Docker 后端的 allowlist 依赖预创建的隔离网络。bwrap 和 OCI 没有
 **宿主 egress proxy 的 Unix socket**：
 
 ```env
-EXECUTOR_EGRESS_SOCKET=/run/prism/egress.sock
+# 宿主机上的绝对路径；沙箱内路径固定为 /run/prism/egress.sock
+EXECUTOR_EGRESS_SOCKET=/abs/path/.runtime/egress/egress.sock
 ```
 
 - 代理进程在同一个 `EXECUTOR_EGRESS_SOCKET` 路径上额外监听 Unix socket；TCP
@@ -278,10 +280,23 @@ EXECUTOR_EGRESS_SOCKET=/run/prism/egress.sock
 - 缺少 socket、socket 不是 Unix socket、或宿主没有 `socat` 时显式失败，
   不退回禁网。
 - socket 目录必须只允许执行器用户访问（建议 `0700`）；即使设置 token，目录权限
-  仍是第一道边界，不能把它放到 world-writable 目录。默认 compose 配置没有为
-  socket 挂共享卷；
-  使用 bwrap 白名单时，在宿主机直接启动代理，或把宿主机目录同时挂给代理和执行器，
-  并让两边看到相同的 `EXECUTOR_EGRESS_SOCKET`。
+  仍是第一道边界，不能把它放到 world-writable 目录。
+- compose 提供一个**默认不启动**的可选服务 `egress-proxy-host`（profile
+  `host-egress`），把宿主机目录挂到容器的 `/run/prism` 并在其中创建 socket：
+
+  ```bash
+  mkdir -p .runtime/egress && chmod 700 .runtime/egress
+  export EXECUTOR_EGRESS_SOCKET_DIR="$PWD/.runtime/egress"
+  export EXECUTOR_EGRESS_UID="$(id -u)"
+  export EXECUTOR_EGRESS_GID="$(id -g)"
+  docker compose --profile host-egress up -d egress-proxy-host
+  ```
+
+  容器内 `EXECUTOR_EGRESS_SOCKET` 固定为 `/run/prism/egress.sock`；宿主机
+  backend/.env 配的是上面的绝对路径。服务以 `EXECUTOR_EGRESS_UID/GID` 运行，
+  以便 socket 属于运行 executor 的宿主用户；默认 `1000:1000`。它不发布 TCP
+  端口，宿主 executor 只通过挂载目录里的 socket 访问代理；拒绝事件默认写到
+  同一目录的 `.runtime/egress/egress-events.jsonl`。
 - **OCI 也支持同一套 socket 中继**，前提是 rootfs 内安装了 `socat` 且存在
   `/bin/sh`。OCI 配置会把 `/run/prism` 挂成 tmpfs，再只读 bind 宿主 socket；
   沙箱内仍通过 `socat` 监听 `127.0.0.1:3128`。缺少这些工具时 OCI allowlist
@@ -301,6 +316,24 @@ EXECUTOR_EGRESS_TOKEN=<random-shared-secret>
 - 执行器把 job id 作为用户名，代理日志中的 `user=<job-id>` 可用于定位任务；它**不是**按命令白名单，也没有独立的任务级规则。
 - token 会进入沙箱内的代理 URL，因此沙箱负载本身可以读到它；认证目的是阻止未授权的本地进程使用代理，而不是隔离同一个沙箱内的进程。
 - 未配置 token 时行为与之前一致；生产环境建议设置 token，并配合 `0700` 的 socket 目录与 `127.0.0.1` 发布地址。
+
+### 6.7 结构化拒绝事件
+
+配置 `EXECUTOR_EGRESS_EVENT_LOG=/path/events.jsonl` 后，代理对**策略拒绝**的
+HTTP/SOCKS5 请求追加一行 JSON：
+
+```json
+{"type":"egress_denied","time":"2026-...Z","protocol":"http","method":"GET","user":"job-1","host":"192.0.2.1","port":80,"reason":"not-allowlisted"}
+```
+
+- 只在代理按白名单拒绝目标时写入；认证失败、连接上游失败不写入这个文件。
+- `user` 是执行器注入的 job id；未启用 token 认证时为空。
+- 写入失败只记录代理日志，不会把原本的 403/0x02 响应改成其他错误。
+- 文件采用追加写入，不自动轮转；部署时需要管理大小和权限。它目前是审计文件，
+  尚未回传到任务结果或前端事件流。
+- compose 默认关闭主 `egress-proxy` 的事件文件（避免把宿主机路径带进容器）；
+  需要一个容器内路径并自行挂卷时，用 override 文件设置
+  `EXECUTOR_EGRESS_EVENT_LOG`，例如 `/var/log/prism/egress-events.jsonl`。
 
 设计原因和与 srt 的对照见
 [sandbox-runtime-reference.md](sandbox-runtime-reference.md)。

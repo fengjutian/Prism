@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import json
 import os
 import socket
 
@@ -788,5 +789,93 @@ def test_socks5_rejects_wrong_password_when_token_is_configured():
 
 
 def test_load_config_reads_auth_token():
-    config = load_config({egress_proxy.ENV_TOKEN: "  secret  "})
+    config = load_config(
+        {
+            egress_proxy.ENV_TOKEN: "  secret  ",
+            egress_proxy.ENV_EVENT_LOG: " /tmp/egress-events.jsonl ",
+        }
+    )
     assert config.auth_token == "secret"
+    assert config.event_log == "/tmp/egress-events.jsonl"
+
+
+def test_violation_event_log_records_denied_http_target(tmp_path):
+    event_log = tmp_path / "egress-events.jsonl"
+
+    async def scenario() -> bytes:
+        proxy = EgressProxy(
+            ProxyConfig(
+                allowlist="127.0.0.0/8",
+                bind="127.0.0.1",
+                port=0,
+                allowed_ports=frozenset({80}),
+                auth_token="secret",
+                event_log=str(event_log),
+            )
+        )
+        server = await proxy.start()
+        proxy_port = server.sockets[0].getsockname()[1]
+        request = (
+            "GET http://192.0.2.1/hello HTTP/1.1\r\n"
+            "Host: 192.0.2.1\r\n"
+            f"Proxy-Authorization: {_basic_auth('job-1', 'secret')}\r\n\r\n"
+        ).encode()
+        try:
+            return await _proxy_request(proxy_port, request)
+        finally:
+            server.close()
+            await server.wait_closed()
+
+    response = _run(scenario())
+    assert b"403 Forbidden" in response
+    events = [json.loads(line) for line in event_log.read_text().splitlines()]
+    assert len(events) == 1
+    event = events[0]
+    assert event["type"] == "egress_denied"
+    assert event["protocol"] == "http"
+    assert event["method"] == "GET"
+    assert event["user"] == "job-1"
+    assert event["host"] == "192.0.2.1"
+    assert event["port"] == 80
+    assert event["reason"]
+    assert event["time"]
+
+
+def test_violation_event_log_records_denied_socks_target(tmp_path):
+    event_log = tmp_path / "egress-events.jsonl"
+
+    async def scenario() -> bytes:
+        proxy = EgressProxy(
+            ProxyConfig(
+                allowlist="127.0.0.0/8",
+                bind="127.0.0.1",
+                port=0,
+                allowed_ports=frozenset({80}),
+                auth_token="secret",
+                event_log=str(event_log),
+            )
+        )
+        server = await proxy.start()
+        proxy_port = server.sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
+        try:
+            return await _socks_connect_ipv4_auth(
+                reader, writer, "192.0.2.1", 80, "job-2", "secret"
+            )
+        finally:
+            writer.close()
+            with contextlib.suppress(Exception):
+                await writer.wait_closed()
+            server.close()
+            await server.wait_closed()
+
+    reply = _run(scenario())
+    assert reply[:2] == b"\x05\x02"
+    events = [json.loads(line) for line in event_log.read_text().splitlines()]
+    assert len(events) == 1
+    event = events[0]
+    assert event["protocol"] == "socks5"
+    assert event["method"] == "CONNECT"
+    assert event["user"] == "job-2"
+    assert event["host"] == "192.0.2.1"
+    assert event["port"] == 80

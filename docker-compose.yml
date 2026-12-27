@@ -71,16 +71,43 @@ services:
       # 容器内必须监听 0.0.0.0，否则发布出去的端口连不上
       EXECUTOR_EGRESS_BIND: 0.0.0.0
       EXECUTOR_EGRESS_PORT: "3128"
+      # socket/event log 的宿主机路径不能直接带进容器；宿主机 executor 用
+      # egress-proxy-host profile，Docker executor 不需要 Unix socket。
+      EXECUTOR_EGRESS_SOCKET: ""
+      EXECUTOR_EGRESS_EVENT_LOG: ""
     networks:
       - default
       - executor-egress
     ports:
-      # 发布到宿主机的地址。默认只绑回环（代理无认证，不能对整个网段敞开）。
+      # 发布到宿主机的地址。默认只绑回环（未配置 token 时不能对整个网段敞开）。
       # 执行器容器怎么找到它：
       #   - Docker Desktop（Win/Mac）：EXECUTOR_NETWORK_PROXY=http://host.docker.internal:3128
       #   - Linux：把发布地址改成 docker0 网关地址，
       #     EXECUTOR_NETWORK_PROXY=http://172.17.0.1:3128
       - "${EXECUTOR_EGRESS_PUBLISH:-127.0.0.1:3128}:3128"
+  # 可选：给宿主机上的 bwrap/OCI 执行器提供 Unix socket。
+  # 默认不启动；需要把 EXECUTOR_EGRESS_SOCKET_DIR 指向宿主机上的绝对目录，
+  # 并让 EXECUTOR_EGRESS_UID/GID 与运行 executor 的宿主用户一致。
+  # 容器仍会监听容器内 TCP 3128，但不发布端口；宿主机只通过挂载目录里的
+  # egress.sock 访问它。
+  egress-proxy-host:
+    profiles: ["host-egress"]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "app.services.execution.egress_proxy"]
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      EXECUTOR_EGRESS_BIND: 127.0.0.1
+      EXECUTOR_EGRESS_PORT: "3128"
+      EXECUTOR_EGRESS_SOCKET: /run/prism/egress.sock
+      EXECUTOR_EGRESS_EVENT_LOG: /run/prism/egress-events.jsonl
+      PYTHONDONTWRITEBYTECODE: "1"
+    user: "${EXECUTOR_EGRESS_UID:-1000}:${EXECUTOR_EGRESS_GID:-1000}"
+    volumes:
+      - "${EXECUTOR_EGRESS_SOCKET_DIR:-./.runtime/egress}:/run/prism"
 volumes:
   agent-data:
   mysql-data:
