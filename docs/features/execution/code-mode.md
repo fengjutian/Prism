@@ -29,7 +29,9 @@
 | --- | --- |
 | `call_tool(name, arguments=None, **kwargs)` | 调用当前 Code Mode 暴露的工具。成功返回工具结果，失败抛出 `RuntimeError`。`arguments` 是工具参数对象，也可以用关键字参数。 |
 | `list_tools()` | 返回可用工具的 `name` / `description` 列表（只读发现，不发工具调用）。 |
-| `print(...)` | 输出被收集进结果，受输出长度上限约束。 |
+| `print(...)` | 输出被收集进结果，并实时推送到 `tool.log` 事件，受输出长度上限约束。 |
+
+除了 `call_tool`，每个可用工具还会以 Python 函数暴露：工具名里的点替换为下划线（如 `local_directory.list` → `local_directory_list`），与关键字/内置名冲突时加 `tool_` 前缀。`list_tools()` 返回 `name` / `function` / `description`，模型可以直接按函数名调用；包装函数只接受关键字参数，内部仍走 `call_tool` 和同一条治理链。
 
 示例：
 
@@ -70,8 +72,9 @@ agent_loop
             └─ 返回 {ok, stdout, stderr, result, error?}
 ```
 
-- 运行在 `AsyncMonty` 的 worker 子进程里，宿主函数（`call_tool` / `list_tools`）在后端事件循环上执行。
-- 每次 Code Mode 调用新建一个池和 session，用完即关；不跨轮次保留解释器状态。
+- 运行在 `AsyncMonty` 的 worker 子进程里，宿主函数（`call_tool` / `list_tools` / 工具包装函数）在后端事件循环上执行。
+- 进程内复用一个 worker 池（`CODE_MODE_MAX_WORKERS`，按事件循环绑定，进程停机时关闭）；每次调用 checkout 一个 session，用完归还。不跨轮次保留解释器状态。
+- `print` 输出通过现有 `tool.log` 事件实时推送到运行流，同时收集进结果。
 - 嵌套工具调用会记录 `tool.started` / `tool.result` 事件并产生 `ToolInvocation` 审计记录，和直接调用一致；外层 `code_mode.run` 本身也有同一组事件。
 - 不产生执行器产物（没有文件系统能力）；需要产物的任务继续用 `executor` 工具。
 
@@ -85,6 +88,7 @@ agent_loop
 | `CODE_MODE_MAX_CALLS` | 20 | 单次 Code Mode 内 `call_tool` 次数上限 |
 | `CODE_MODE_MAX_OUTPUT_CHARS` | 8000 | stdout / stderr / 结果序列化长度上限 |
 | `CODE_MODE_MAX_CODE_CHARS` | 20000 | 提交代码长度上限 |
+| `CODE_MODE_MAX_WORKERS` | 2 | 共享 Monty worker 池的最大进程数 |
 | `CODE_MODE_ALLOW_WRITE` | false | 是否允许非只读工具 |
 
 超出软上限时沙箱抛 `TimeoutError` / `MemoryError`；池侧 `request_timeout` 作为硬兜底。嵌套工具调用本身使用现有执行器的超时与资源限制。
@@ -113,6 +117,5 @@ cd backend
 ## 8. 后续
 
 - 审批感知的 Code Mode：遇到需要审批的工具时挂起 session，审批通过后恢复（需要快照签名/版本策略）。
-- 把工具生成为强类型函数，而不是统一 `call_tool`。
-- 池化热 worker，降低每次调用创建 worker 的开销。
+- 用工具 JSON Schema 做执行前类型检查、生成 `.pyi` 类型存根，替代当前仅按名字生成的包装函数。
 - 评估把纯计算场景接入 Monty 作为 `executor` 的轻量后端（分析稿 Phase 3）。

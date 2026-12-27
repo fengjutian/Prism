@@ -48,6 +48,8 @@ ToolInvoker = Callable[[str, dict[str, Any]], Awaitable[Any]]
 _pool: AsyncMonty | None = None
 _pool_loop: asyncio.AbstractEventLoop | None = None
 _pool_signature: tuple[float, int] | None = None
+_pool_lock: asyncio.Lock | None = None
+_pool_lock_loop: asyncio.AbstractEventLoop | None = None
 
 
 def code_mode_spec() -> dict[str, Any]:
@@ -184,26 +186,30 @@ async def shutdown_code_mode_pool() -> None:
 
 
 async def _shared_pool() -> AsyncMonty:
-    global _pool, _pool_loop, _pool_signature
+    global _pool, _pool_loop, _pool_signature, _pool_lock, _pool_lock_loop
     loop = asyncio.get_running_loop()
-    signature = (float(settings.code_mode_timeout_seconds), int(settings.code_mode_max_workers))
-    if _pool is not None and _pool_loop is loop and _pool_signature == signature:
-        return _pool
-    # 事件循环换了（通常只在测试里发生）：旧池的 worker 已无法在本循环回收。
-    if _pool is not None:
-        await _close_pool()
-    pool = AsyncMonty(
-        min_processes=1,
-        max_processes=max(1, int(settings.code_mode_max_workers)),
-        max_checkouts_per_worker=1000,
-        checkout_timeout=max(30.0, float(settings.code_mode_timeout_seconds) * 3),
-        request_timeout=float(settings.code_mode_timeout_seconds) + 60.0,
-    )
-    await pool.__aenter__()
-    _pool = pool
-    _pool_loop = loop
-    _pool_signature = signature
-    return pool
+    if _pool_lock is None or _pool_lock_loop is not loop:
+        _pool_lock = asyncio.Lock()
+        _pool_lock_loop = loop
+    async with _pool_lock:
+        signature = (float(settings.code_mode_timeout_seconds), int(settings.code_mode_max_workers))
+        if _pool is not None and _pool_loop is loop and _pool_signature == signature:
+            return _pool
+        # 事件循环换了（通常只在测试里发生）：旧池的 worker 已无法在本循环回收。
+        if _pool is not None:
+            await _close_pool()
+        pool = AsyncMonty(
+            min_processes=1,
+            max_processes=max(1, int(settings.code_mode_max_workers)),
+            max_checkouts_per_worker=1000,
+            checkout_timeout=max(30.0, float(settings.code_mode_timeout_seconds) * 3),
+            request_timeout=float(settings.code_mode_timeout_seconds) + 60.0,
+        )
+        await pool.__aenter__()
+        _pool = pool
+        _pool_loop = loop
+        _pool_signature = signature
+        return pool
 
 
 async def run_code_mode(
