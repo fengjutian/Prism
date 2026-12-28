@@ -343,7 +343,7 @@ def replay_run(
                 "revision",
                 "remaining",
             }
-            and isinstance(value, (str, int, bool))
+            and isinstance(value, str | int | bool)
         }
         frames.append({"seq": event.seq, "type": event.type, "at": event.created_at, "fields": fields})
     marker = (run.checkpoint or [{}])[0].get(MARK) or {}

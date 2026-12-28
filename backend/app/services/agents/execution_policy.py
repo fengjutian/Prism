@@ -31,12 +31,17 @@ def select_model(state, d, phase):
     if phase == "execution" and getattr(state, "has_images", False) and routes.get("vision"):
         phase = "vision"
     if phase == "execution" and d.get("escalated_from") != base:
-        goal=d.get("goal") or getattr(getattr(state,"user_message",None),"content","")
-        if routes.get("complex") and complex_request(goal) and not d.get("failure_streak") and not d.get("review_retry"):
-            phase="complex"
+        goal = d.get("goal") or getattr(getattr(state, "user_message", None), "content", "")
+        if (
+            routes.get("complex")
+            and complex_request(goal)
+            and not d.get("failure_streak")
+            and not d.get("review_retry")
+        ):
+            phase = "complex"
         previous = d.get("supplemented")
         repeated = isinstance(previous, dict) and previous.get("attempt", 0) >= 2
-        if phase=="execution" and d.get("failure_streak", 0) < 2 and not d.get("review_retry") and not repeated:
+        if phase == "execution" and d.get("failure_streak", 0) < 2 and not d.get("review_retry") and not repeated:
             return base
         if d.get("escalations", 0) >= 1:
             return base
@@ -49,7 +54,7 @@ def select_model(state, d, phase):
         state.recorder.event("task.route_unavailable", phase=phase)
         return base
     if (
-        phase in {"execution", "vision","complex"}
+        phase in {"execution", "vision", "complex"}
         and getattr(state, "has_images", False)
         and not registry.supports_vision(target)
     ):

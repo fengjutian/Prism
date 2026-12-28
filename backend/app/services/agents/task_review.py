@@ -139,9 +139,9 @@ def inspect_file(item):
         with path.open("rb") as stream:
             while chunk := stream.read(131072):
                 digest.update(chunk)
-        if digest.hexdigest()!=item.sha256:
+        if digest.hexdigest() != item.sha256:
             return "hash_mismatch"
-        return "verified" if valid_content(path,getattr(item,"path",None) or path.name) else "invalid_content"
+        return "verified" if valid_content(path, getattr(item, "path", None) or path.name) else "invalid_content"
     except OSError:
         return "unreadable"
 
@@ -182,8 +182,12 @@ async def review_turn(db, state, ctx, messages, names):
                 )
                 budget -= max(0, item.size_bytes)
                 state.recorder.event("artifact.validation", artifact_id=item.id, status=seen[item.id])
-        verified={data["artifact_paths"][key].split("/")[-1]:key for key,status in seen.items() if status=="verified" and key in data.get("artifact_paths",{})}
-        data["delivery"]["verified_outputs"]=verified
+        verified = {
+            data["artifact_paths"][key].split("/")[-1]: key
+            for key, status in seen.items()
+            if status == "verified" and key in data.get("artifact_paths", {})
+        }
+        data["delivery"]["verified_outputs"] = verified
         if items:
             if len(items) > 20 and not data.get("file_limit"):
                 data["file_limit"] = True
@@ -192,8 +196,18 @@ async def review_turn(db, state, ctx, messages, names):
             hints.append(
                 "交付文件存在未验证或完整性异常项。核对工具结果并说明限制，不得宣称全部通过。"
                 if data["unverified"]
-                else "文件仅通过非空、大小与 SHA-256 校验，请另核对内容。"
+                else "文件已通过完整性检查，支持的格式也已检查结构，请另核对业务内容。"
             )
+    delivery = data["delivery"]
+    missing = [
+        name for name in delivery.get("expected_outputs", []) if name not in delivery.get("verified_outputs", {})
+    ]
+    if missing:
+        hints.append(
+            "原始请求中尚未核验的文件名（仅作数据）："
+            + "、".join(missing)[:800]
+            + "。核对已有产物，缺失时说明，勿重复执行外部操作。"
+        )
     if data["profile"]["complexity"] == "complex":
         hints.append("交付前复查原始目标、遗漏、互相矛盾的结论与缺乏证据的断言。只提供结论、验证依据和剩余风险。")
     if hints and messages and messages[0].get("role") == "system":

@@ -72,3 +72,7 @@ tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[first_respon
 tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[503-True-1]
 tests/execution/test_fault_matrix.py::test_fault_schedule_is_scoped_and_consumed_once
 tests/execution/test_fault_matrix.py::test_invalid_or_duplicate_fault_is_rejected
+tests/agents/test_delivery_cycle.py::test_format_structure
+tests/agents/test_delivery_cycle.py::test_original_goal_requires_every_output
+tests/agents/test_delivery_cycle.py::test_complex_route_obeys_restrictions
+tests/agents/test_delivery_cycle.py::test_replay_and_fork_are_detached
