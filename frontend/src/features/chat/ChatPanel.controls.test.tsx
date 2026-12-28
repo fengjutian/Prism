@@ -14,11 +14,11 @@ vi.mock("./composer/ChatComposer", () => ({
   ),
 }));
 vi.mock("./messages/ChatMessages", () => ({ChatMessages: () => <div data-testid="messages" />}));
-vi.mock("./RunCenter", () => ({PauseControl: () => <span>暂停任务</span>, PromptPreflight: () => null}));
-vi.mock("./ChatTools", () => ({ChatTools: () => null, RunWatch: () => null}));
-vi.mock("./ConversationActivity", () => ({ConversationActivity: () => null}));
+vi.mock("./runs/RunCenter", () => ({PauseControl: () => <span>暂停任务</span>, PromptPreflight: () => null}));
+vi.mock("./tools/ChatTools", () => ({ChatTools: () => null, RunWatch: () => null}));
+vi.mock("./conversation/ConversationActivity", () => ({ConversationActivity: () => null}));
 vi.mock("../approvals/ConversationApprovals", () => ({ConversationApprovals: () => null}));
-vi.mock("./ToolPreflight", () => ({ToolPreflight: () => null}));
+vi.mock("./tools/ToolPreflight", () => ({ToolPreflight: () => null}));
 vi.mock("./slash/slashCommands", async (original) => ({
   ...(await original<typeof import("./slash/slashCommands")>()),
   loadSlashCatalog: vi.fn(),

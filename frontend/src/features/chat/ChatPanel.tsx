@@ -32,7 +32,7 @@ import {
 import {ConversationApprovals} from "../approvals/ConversationApprovals";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {api, ApiError, request} from "../../api";
-import {useWordDownload} from "./useWordDownload";
+import {useWordDownload} from "./messages/useWordDownload";
 import {Link} from "react-router-dom";
 import {usePreferences} from "../../preferences/Preferences";
 import {reconnectBackground, resumeCheckpoint, useChat} from "../../stores/chat";
@@ -48,22 +48,26 @@ import type {
   Message,
   ToolResultEntry,
 } from "../../types";
-import {QuickTools} from "./QuickTools";
+import {QuickTools} from "./tools/QuickTools";
 import {ChatComposer} from "./composer/ChatComposer";
-import {directoryToolAccess, NO_DIRECTORY_TOOL_ACCESS, type DirectoryToolAccess} from "./directoryTools";
-import {revokeWorkDirectory} from "./revokeWorkDirectory";
-import {ToolPreflight} from "./ToolPreflight";
-import {WelcomeStarters} from "./WelcomeStarters";
-import {AgentOverview} from "./AgentOverview";
-import {ResumeWork} from "./ResumeWork";
-import {RunControls} from "./RunControls";
-import {ChatTools, RunWatch} from "./ChatTools";
-import {ChatToolbar} from "./ChatToolbar";
-import {readPosition, storePosition} from "./readingPosition";
-import {patchDesk, restoreDesk} from "./taskState";
-import {canvasKey} from "./projectState";
-import {PauseControl, PromptPreflight} from "./RunCenter";
-import {ConversationActivity} from "./ConversationActivity";
+import {
+  directoryToolAccess,
+  NO_DIRECTORY_TOOL_ACCESS,
+  type DirectoryToolAccess,
+} from "./workspace/directoryTools";
+import {revokeWorkDirectory} from "./workspace/revokeWorkDirectory";
+import {ToolPreflight} from "./tools/ToolPreflight";
+import {WelcomeStarters} from "./conversation/WelcomeStarters";
+import {AgentOverview} from "./agents/AgentOverview";
+import {ResumeWork} from "./conversation/ResumeWork";
+import {RunControls} from "./runs/RunControls";
+import {ChatTools, RunWatch} from "./tools/ChatTools";
+import {ChatToolbar} from "./tools/ChatToolbar";
+import {readPosition, storePosition} from "./conversation/readingPosition";
+import {patchDesk, restoreDesk} from "./tasks/taskState";
+import {canvasKey} from "./workspace/projectState";
+import {PauseControl, PromptPreflight} from "./runs/RunCenter";
+import {ConversationActivity} from "./conversation/ConversationActivity";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
 import {ChatMessages, ReasoningBlock, StreamLogBlock} from "./messages/ChatMessages";
@@ -78,10 +82,11 @@ import "./slash/slash-card.css";
 import "./history/conversation-history.css";
 import "./messages/streamlog.css";
 import "./chat-workspace.css";
-import {ChatCanvas, SmartTask} from "./SmartTask";
-import {CanvasFiles} from "./CanvasFiles";
-import {ChatShelf} from "./ChatShelf";
-import "./smart-task.css";
+import {ChatCanvas} from "./canvas/ChatCanvas";
+import {SmartTask} from "./tasks/SmartTask";
+import {CanvasFiles} from "./canvas/CanvasFiles";
+import {ChatShelf} from "./conversation/ChatShelf";
+import "./tasks/smart-task.css";
 
 interface ChatPanelProps {
   activeAgent: Agent | null;

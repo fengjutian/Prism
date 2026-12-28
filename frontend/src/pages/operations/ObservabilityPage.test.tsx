@@ -11,7 +11,7 @@ vi.mock("../../preferences/Preferences", async () => {
   const {translatorFor} = await import("../../preferences/translator");
   return {usePreferences: () => ({language: "en", t: translatorFor("en")})};
 });
-vi.mock("../../features/chat/RunCenter", () => ({Timeline: ({run}: {run: Run}) => <div>{run.id}</div>}));
+vi.mock("../../features/chat/runs/RunCenter", () => ({Timeline: ({run}: {run: Run}) => <div>{run.id}</div>}));
 const a = {
   id: "run_ok",
   status: "succeeded",

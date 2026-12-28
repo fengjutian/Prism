@@ -6,7 +6,7 @@ import type {Conversation, ConversationVersion} from "../../../types";
 import {usePreferences} from "../../../preferences/Preferences";
 import {time} from "../../../shared/format";
 import {RunTimings} from "./RunTimings";
-import {ResumeWork} from "../ResumeWork";
+import {ResumeWork} from "../conversation/ResumeWork";
 
 const SOURCE_LABEL: Record<string, string> = {auto: "自动", manual: "手动", fork: "分叉"};
 

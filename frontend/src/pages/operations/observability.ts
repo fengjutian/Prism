@@ -1,4 +1,4 @@
-import {inspectSkillsAndMcp, summarizeCalls} from "../../features/chat/SkillMcpInspector";
+import {inspectSkillsAndMcp, summarizeCalls} from "../../features/chat/diagnostics/SkillMcpInspector";
 import type {Run, RunEvent} from "../../types";
 
 export function reportedTokens(run: Run) {

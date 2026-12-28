@@ -12,8 +12,8 @@ import {
 } from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
-import {Timeline} from "../../features/chat/RunCenter";
-import {RunDiff} from "../../features/chat/RunDiff";
+import {Timeline} from "../../features/chat/runs/RunCenter";
+import {RunDiff} from "../../features/chat/runs/RunDiff";
 import {EvalDraft} from "./EvalDraft";
 import {EffectReview} from "./EffectReview";
 import {OperationsDashboard} from "./OperationsDashboard";

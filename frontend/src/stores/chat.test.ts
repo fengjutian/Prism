@@ -63,7 +63,7 @@ import {
   resumeCheckpoint,
   useChat,
 } from "./chat";
-import {enqueue, deskFor, patchDesk} from "../features/chat/taskState";
+import {enqueue, deskFor, patchDesk} from "../features/chat/tasks/taskState";
 
 const conversation: Conversation = {
   id: "c1",

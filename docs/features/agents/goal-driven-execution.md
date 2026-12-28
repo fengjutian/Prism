@@ -261,8 +261,8 @@ backlog 232：「新会话继承目标、已确认成果、未完成步骤和限
 | 执行路径 | `backend/app/services/agents/planning/autonomous_plan.py` |
 | 模型 JSON 评估（阶段验收与独立复核共用） | `backend/app/services/agents/models/model_eval.py` |
 | 接线 | `backend/app/services/agents/planning/continuation.py`、`agent_harness.py` |
-| 计划可见面（面板 / 解析） | `frontend/src/features/chat/PlanBoard.tsx`、`planState.ts` |
-| 测试 | `backend/tests/agents/test_goal_plan.py`、`test_stage_acceptance.py`、`test_risk_gate.py`、`test_goal_loop.py`、`test_goal_plans.py`、`backend/tests/execution/test_runs.py`、`test_goal_plans_api.py`、`frontend/src/features/chat/PlanBoard.test.tsx` |
+| 计划可见面（面板 / 解析） | `frontend/src/features/chat/tasks/PlanBoard.tsx`、`planState.ts` |
+| 测试 | `backend/tests/agents/test_goal_plan.py`、`test_stage_acceptance.py`、`test_risk_gate.py`、`test_goal_loop.py`、`test_goal_plans.py`、`backend/tests/execution/test_runs.py`、`test_goal_plans_api.py`、`frontend/src/features/chat/tasks/PlanBoard.test.tsx` |
 
 ## 9. 验收
 

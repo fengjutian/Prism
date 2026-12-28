@@ -4,7 +4,7 @@ import {useEffect, useMemo, useRef, useState} from "react";
 import {usePreferences} from "../../../preferences/Preferences";
 import {useChat} from "../../../stores/chat";
 import type {Message} from "../../../types";
-import {patchDesk, useTasks} from "../taskState";
+import {patchDesk, useTasks} from "../tasks/taskState";
 
 export function findExcerpts(messages: readonly Message[], query: string, role: string) {
   const needle = query.trim().toLowerCase();

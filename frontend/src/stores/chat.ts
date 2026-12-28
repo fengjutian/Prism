@@ -1,9 +1,16 @@
 import {create} from "zustand";
 import {ApiError, api, request, resumeRunStream, sendMessageStream, tokenStore} from "../api";
-import {deskFor, forgetDesk, notifyRun, patchDesk, prepareTask, takeNext} from "../features/chat/taskState";
-import {deskOwner} from "../features/chat/taskState";
-import {withLocks} from "../features/chat/conversationHelpers";
-import {instructions} from "../features/chat/projectState";
+import {
+  deskFor,
+  forgetDesk,
+  notifyRun,
+  patchDesk,
+  prepareTask,
+  takeNext,
+} from "../features/chat/tasks/taskState";
+import {deskOwner} from "../features/chat/tasks/taskState";
+import {withLocks} from "../features/chat/conversation/conversationHelpers";
+import {instructions} from "../features/chat/workspace/projectState";
 import type {StreamHandlers} from "../api";
 import type {
   Conversation,

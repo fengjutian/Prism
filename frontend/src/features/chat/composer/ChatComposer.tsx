@@ -1,5 +1,5 @@
 import {Tooltip, FilePicker} from "@prism/ui";
-import {clarify} from "../conversationHelpers";
+import {clarify} from "../conversation/conversationHelpers";
 import {Button, Checkbox, UnstyledButton} from "@prism/ui";
 import {useEffect, useId, useRef, useState} from "react";
 import {useNavigate} from "react-router-dom";
@@ -13,7 +13,7 @@ import {useUi} from "../../../stores/ui";
 import {api} from "../../../api";
 import {matchSlashCommand, planSlashCommand, suggestSlashCommands} from "../slash/slashCommands";
 import {ComposerAttachments} from "./ComposerAttachments";
-import {ChatReferences} from "../ChatReferences";
+import {ChatReferences} from "../conversation/ChatReferences";
 import {VoiceInput} from "./VoiceInput";
 import "./composer.css";
 import type {Artifact, KnowledgeBase, KnowledgeDocumentMetadata} from "../../../types";

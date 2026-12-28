@@ -1,6 +1,6 @@
 import {RichMarkdown, parseMarkdown, safeUrl} from "@prism/ui";
 import {memo} from "react";
-import {useWordDownload} from "../useWordDownload";
+import {useWordDownload} from "./useWordDownload";
 
 export {parseMarkdown, safeUrl};
 export type {MarkdownAlign, MarkdownBlock, MarkdownListItem} from "@prism/ui";

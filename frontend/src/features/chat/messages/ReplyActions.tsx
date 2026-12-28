@@ -1,7 +1,7 @@
 import {BookPlus, Download, RotateCcw, Trash2} from "lucide-react";
 import {useState} from "react";
 import {api} from "../../../api";
-import {useWordDownload} from "../useWordDownload";
+import {useWordDownload} from "./useWordDownload";
 import {usePreferences} from "../../../preferences/Preferences";
 import {CopyButton, Button, Popconfirm} from "@prism/ui";
 import {Modal, Select} from "@prism/ui";
