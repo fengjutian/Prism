@@ -520,6 +520,17 @@ fn get_agent_work_directory(
 fn ensure_agent_work_directory(app: tauri::AppHandle, agent_id: String) -> Result<String, String> {
     let mut directories = agent_directories(&app)?;
     if let Some(path) = directories.paths.get(&agent_id) {
+        let directory = std::path::Path::new(path);
+        #[cfg(windows)]
+        let is_default = directory == std::path::Path::new(r"C:\.prism");
+        #[cfg(not(windows))]
+        let is_default = app
+            .path()
+            .home_dir()
+            .is_ok_and(|home| home.join(".prism") == directory);
+        if is_default {
+            prepare_default_directory(directory).map_err(|error| error.to_string())?;
+        }
         return Ok(path.clone());
     }
     let path = default_prism_directory(&app)?;

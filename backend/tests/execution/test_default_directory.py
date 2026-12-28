@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Agent
 from app.services.tooling.workspace import default_directory
+from app.services.tooling.workspace.local_directory import authorized_local_directory
 
 
 @pytest.fixture
@@ -15,6 +16,19 @@ def desktop(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "local_directory_config_file", str(config))
     monkeypatch.setattr(default_directory, "default_path", lambda: root)
     return config, root
+
+
+def test_unrelated_missing_folder_does_not_block_default(client, agent, desktop, tmp_path):
+    config, root = desktop
+    config.write_text(json.dumps({"other": str(tmp_path / "gone")}), encoding="utf-8")
+    with SessionLocal() as db:
+        item = db.get(Agent, agent["id"])
+        item.local_directory_access = "read"
+        db.commit()
+    assert client.post(f"/api/v1/agents/{agent['id']}/directory-grant").json()["valid"]
+    with SessionLocal() as db:
+        key = db.get(Agent, agent["id"]).local_directory_grant_key
+        assert authorized_local_directory(key) == root
 
 
 @pytest.mark.parametrize("access", ["read", "edit"])

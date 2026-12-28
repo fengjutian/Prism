@@ -112,7 +112,11 @@ def _directory_snapshot(*, agent_id: str | None = None, grant_key: str | None = 
     elif grant_key is not None:
         selected = None
         for entry_id, entry_path in entries.items():
-            candidate = _snapshot(entry_id, entry_path)
+            try:
+                candidate = _snapshot(entry_id, entry_path)
+            except (OSError, ValueError):
+                # A missing folder for another agent cannot validate this grant.
+                continue
             if candidate[1] == grant_key:
                 return candidate
         raise ValueError("Directory authorization has changed")
