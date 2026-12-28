@@ -27,9 +27,14 @@ def replica():
 
 def test_environment_facts_describe_available_tools(replica):
     state, ctx, work, _ = replica
-    tips = checks.guidance(state, ctx, ["visio.create_flow", "local_directory.create", "shell.exec"])
+    tips = checks.guidance(
+        state,
+        ctx,
+        ["visio.create_flow", "visio.flow_read", "visio.flow_validate", "local_directory.create", "shell.exec"],
+    )
     facts = next(tip for tip in tips if tip.startswith("环境事实"))
     assert "visio.create_flow" in facts
+    assert "visio.flow_read" in facts
     assert "本地文件可写" in facts
     assert "可执行命令或脚本" in facts
 

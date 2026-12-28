@@ -63,6 +63,8 @@ TOOLS = {
     "ppt.notes_export": ("导出全部备注为文本", "path", False),
     "visio.create": ("生成基础可编辑VSDX流程图", "steps", False),
     "visio.create_flow": ("按泳道、节点和连线生成可编辑VSDX流程图", "flow", False),
+    "visio.flow_read": ("读取VSDX中的结构化流程图", "path", True),
+    "visio.flow_validate": ("校验VSDX流程图结构和语义", "path", True),
     "visio.read": ("读取VSDX首页形状", "path", True),
     "visio.add_shape": ("向基础VSDX追加矩形", "path title", False),
     "visio.connect": ("在基础VSDX中添加连线", "path source target", False),

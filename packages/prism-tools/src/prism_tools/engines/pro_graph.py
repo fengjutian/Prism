@@ -1,6 +1,7 @@
 """Static SVG diagrams and a small, round-trippable Visio subset."""
 
 import io
+import json
 import math
 import re
 from xml.etree import ElementTree as ET
@@ -244,13 +245,15 @@ def _vsdx(nodes, edges, cols):
     return _write_vsdx(pages, root)
 
 
-def _write_vsdx(pages, root):
+def _write_vsdx(pages, root, *, flow=None):
     buf = io.BytesIO()
     with ZipFile(buf, "w", ZIP_DEFLATED) as z:
         ct = ET.Element("Types", xmlns="http://schemas.openxmlformats.org/package/2006/content-types")
         ET.SubElement(
             ct, "Default", Extension="rels", ContentType="application/vnd.openxmlformats-package.relationships+xml"
         )
+        if flow is not None:
+            ET.SubElement(ct, "Default", Extension="json", ContentType="application/json")
         for key, kind in [("document", "drawing.main"), ("pages/pages", "pages"), ("pages/page1", "page")]:
             ET.SubElement(
                 ct, "Override", PartName=f"/visio/{key}.xml", ContentType=f"application/vnd.ms-visio.{kind}+xml"
@@ -277,6 +280,8 @@ def _write_vsdx(pages, root):
         )
         z.writestr("visio/pages/pages.xml", _xml(pages))
         z.writestr("visio/pages/page1.xml", _xml(root))
+        if flow is not None:
+            z.writestr("prism/flow.json", json.dumps(flow, ensure_ascii=False, separators=(",", ":")))
     return "vsdx", buf.getvalue()
 
 
@@ -473,7 +478,258 @@ def _vsdx_flow(flow):
             )
             geometry(label, [(0, 0), (1.4, 0), (1.4, 0.3), (0, 0.3), (0, 0)])
             ET.SubElement(label, "Text").text = edge["label"]
-    return _write_vsdx(pages, root)
+    normalized = {
+        "lanes": lanes,
+        "nodes": [
+            {"id": node["id"], "text": node["text"], "lane": node["lane"], "kind": node.get("kind", "task")}
+            for node in nodes
+        ],
+        "edges": [
+            {"from": edge["from"], "to": edge["to"], **({"label": edge["label"]} if edge.get("label") else {})}
+            for edge in edges
+        ],
+    }
+    return _write_vsdx(pages, root, flow=normalized)
+
+
+def _flow_from_records(records, cols):
+    labels = [s["text"] or f"泳道{index}" for index, s in enumerate(
+        (s for s in records if s["name"] == "PrismLaneLabel"), 1
+    )]
+    lanes = labels or [f"泳道{index}" for index in range(1, max(1, cols) + 1)]
+    nodes = [
+        {"id": f"n{index}", "text": s["text"], "lane": 1, "kind": "task"}
+        for index, s in enumerate((s for s in records if s["name"] == "PrismBox"), 1)
+    ]
+    ids = [node["id"] for node in nodes]
+    edges = []
+    for s in records:
+        match = re.fullmatch(r"PrismEdge_(\d+)_(\d+)", s["name"])
+        if not match:
+            continue
+        start, end = int(match[1]), int(match[2])
+        if 1 <= start <= len(ids) and 1 <= end <= len(ids):
+            edges.append({"from": ids[start - 1], "to": ids[end - 1]})
+    return {"lanes": lanes, "nodes": nodes, "edges": edges}
+
+
+def _validate_flow(flow):
+    errors, warnings = [], []
+    if not isinstance(flow, dict):
+        return {"valid": False, "errors": ["flow 必须是对象"], "warnings": []}
+    lanes = flow.get("lanes")
+    nodes = flow.get("nodes")
+    edges = flow.get("edges", [])
+    lane_count = len(lanes) if isinstance(lanes, list) else 0
+    if not isinstance(lanes, list) or not lanes:
+        errors.append("至少需要一个泳道")
+    elif any(not isinstance(lane, str) or not lane.strip() for lane in lanes):
+        errors.append("泳道名称不能为空")
+    if not isinstance(nodes, list) or not nodes:
+        errors.append("至少需要一个节点")
+        nodes = []
+    if not isinstance(edges, list):
+        errors.append("edges 必须是数组")
+        edges = []
+    ids = set()
+    starts, ends, decisions = [], [], []
+    for node in nodes:
+        if not isinstance(node, dict):
+            errors.append("节点必须是对象")
+            continue
+        node_id = node.get("id")
+        if not isinstance(node_id, str) or not node_id:
+            errors.append("节点缺少 id")
+            continue
+        if node_id in ids:
+            errors.append(f"节点 id 重复：{node_id}")
+        ids.add(node_id)
+        kind = node.get("kind", "task")
+        if kind not in _FLOW_KINDS:
+            errors.append(f"节点 {node_id} 的类型无效：{kind}")
+        elif kind == "start":
+            starts.append(node_id)
+        elif kind == "end":
+            ends.append(node_id)
+        else:
+            if kind == "decision":
+                decisions.append(node_id)
+        lane = node.get("lane")
+        if type(lane) is not int or not 1 <= lane <= lane_count:
+            errors.append(f"节点 {node_id} 的泳道无效")
+    pairs, outgoing = set(), {}
+    for edge in edges:
+        if not isinstance(edge, dict):
+            errors.append("连线必须是对象")
+            continue
+        start, end = edge.get("from"), edge.get("to")
+        if start not in ids:
+            errors.append(f"连线起点不存在：{start}")
+        if end not in ids:
+            errors.append(f"连线终点不存在：{end}")
+        if start == end:
+            errors.append(f"连线不能连接节点自身：{start}")
+        pair = (start, end)
+        if pair in pairs:
+            warnings.append(f"重复连线：{start} -> {end}")
+        pairs.add(pair)
+        outgoing.setdefault(start, []).append(edge)
+    if not starts:
+        warnings.append("没有开始节点")
+    if not ends:
+        warnings.append("没有结束节点")
+    for node_id in decisions:
+        outgoing_edges = outgoing.get(node_id, [])
+        if not outgoing_edges:
+            warnings.append(f"判断节点 {node_id} 没有出边")
+        elif any(not str(edge.get("label") or "").strip() for edge in outgoing_edges):
+            warnings.append(f"判断节点 {node_id} 存在未标注条件的出边")
+    if starts:
+        reachable = set(starts)
+        while True:
+            expanded = {edge.get("to") for edge in edges if edge.get("from") in reachable and edge.get("to") in ids}
+            if expanded <= reachable:
+                break
+            reachable |= expanded
+        for node_id in sorted(ids - reachable):
+            warnings.append(f"节点 {node_id} 从开始节点不可达")
+    return {"valid": not errors, "errors": errors, "warnings": warnings}
+
+
+def _flow_positions(flow):
+    lanes = flow["lanes"]
+    nodes = flow["nodes"]
+    lane_nodes = [[] for _ in lanes]
+    for node in nodes:
+        lane_nodes[node["lane"] - 1].append(node)
+    max_rows = max(1, max((len(items) for items in lane_nodes), default=0))
+    lane_width = 3.5
+    width = len(lanes) * lane_width
+    height = max_rows * 1.5 + 1.8
+    positions = {
+        node["id"]: ((lane_index + 0.5) * lane_width, height - 1.5 - row * 1.5)
+        for lane_index, items in enumerate(lane_nodes)
+        for row, node in enumerate(items)
+    }
+    return lane_nodes, positions, lane_width, width, height
+
+
+def _svg_flow(flow):
+    result = _validate_flow(flow)
+    if not result["valid"]:
+        raise ValueError
+    _, positions, lane_width, width, height = _flow_positions(flow)
+    scale = 96
+    doc = _svg(width * scale, height * scale)
+    for lane_index, lane in enumerate(flow["lanes"]):
+        x = lane_index * lane_width * scale
+        _shape(
+            doc,
+            "rect",
+            x=x,
+            y=0,
+            width=lane_width * scale,
+            height=height * scale,
+            fill="#F7FAFC" if lane_index % 2 == 0 else "#EDF5FB",
+            stroke="#D6E0EC",
+        )
+        _shape(
+            doc,
+            "rect",
+            x=x + 0.2 * scale,
+            y=0.15 * scale,
+            width=(lane_width - 0.4) * scale,
+            height=0.45 * scale,
+            fill="#E8F0FA",
+            stroke="#B9C8DA",
+        )
+        _shape(
+            doc,
+            "text",
+            x=x + lane_width * scale / 2,
+            y=0.45 * scale,
+            text_anchor="middle",
+            dominant_baseline="middle",
+            font_size=15,
+            fill="#12304b",
+        ).text = lane
+    edge_points = []
+    for edge in flow.get("edges", []):
+        x, y = positions[edge["from"]]
+        u, v = positions[edge["to"]]
+        dx, dy = u - x, v - y
+        length = max(abs(dx) / 1.35, abs(dy) / 0.4)
+        if length <= 0:
+            continue
+        start = ((x + dx / length) * scale, (height - (y + dy / length)) * scale)
+        end = ((u - dx / length) * scale, (height - (v - dy / length)) * scale)
+        edge_points.append((edge, start, end))
+        _shape(
+            doc,
+            "line",
+            x1=start[0],
+            y1=start[1],
+            x2=end[0],
+            y2=end[1],
+            stroke="#275578",
+            stroke_width=1.5,
+            marker_end="url(#arrow)",
+        )
+    for node in flow["nodes"]:
+        x, y = positions[node["id"]]
+        kind = node.get("kind", "task")
+        cx, cy = x * scale, (height - y) * scale
+        if kind == "decision":
+            points = " ".join(
+                f"{px * scale},{(height - py) * scale}"
+                for px, py in (
+                    (x - 1.35, y),
+                    (x, y + 0.4),
+                    (x + 1.35, y),
+                    (x, y - 0.4),
+                )
+            )
+            _shape(doc, "polygon", points=points, fill=_FLOW_FILL[kind], stroke="#275578", stroke_width=1.5)
+        else:
+            _shape(
+                doc,
+                "rect",
+                x=(x - 1.35) * scale,
+                y=(height - (y + 0.4)) * scale,
+                width=2.7 * scale,
+                height=0.8 * scale,
+                fill=_FLOW_FILL[kind],
+                stroke="#275578",
+                stroke_width=1.5,
+            )
+        _shape(
+            doc,
+            "text",
+            x=cx,
+            y=cy,
+            text_anchor="middle",
+            dominant_baseline="middle",
+            font_size=14 if kind != "decision" else 12,
+            fill="#12304b",
+        ).text = node["text"]
+    for edge, start, end in edge_points:
+        label = str(edge.get("label") or "").strip()
+        if not label:
+            continue
+        _shape(
+            doc,
+            "text",
+            x=(start[0] + end[0]) / 2,
+            y=(start[1] + end[1]) / 2,
+            text_anchor="middle",
+            dominant_baseline="middle",
+            font_size=12,
+            fill="#275578",
+            paint_order="stroke",
+            stroke="#ffffff",
+            stroke_width=3,
+        ).text = label
+    return "svg", _xml(doc)
 
 
 def visio(op, a, data):
@@ -495,10 +751,19 @@ def visio(op, a, data):
         ]
         if op == "read":
             return {"shapes": records, "total": len(shapes)}
-        if len(shapes) > 500:
-            raise ValueError
+        flow = json.loads(z.read("prism/flow.json")) if "prism/flow.json" in z.namelist() else None
         pages = fromstring(z.read("visio/pages/pages.xml"))
         cols = int(float(pages.find(".//{*}Cell[@N='PageWidth']").get("V")) / 3.5)
+        if op == "flow_read":
+            return flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+        if op == "flow_validate":
+            return _validate_flow(flow if isinstance(flow, dict) else _flow_from_records(records, cols))
+        if op == "export" and isinstance(flow, dict):
+            return _svg_flow(flow)
+        if flow is not None and op in {"add_shape", "connect", "layout"}:
+            raise ValueError
+        if len(shapes) > 500:
+            raise ValueError
     nodes = []
     edges = []
     if not 1 <= cols <= 12:

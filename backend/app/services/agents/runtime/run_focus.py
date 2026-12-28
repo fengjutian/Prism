@@ -22,6 +22,9 @@ _OBSERVATIONS = (
     "local_directory.list",
     "local_directory.read",
     "local_directory.stat",
+    "visio.flow_read",
+    "visio.flow_validate",
+    "visio.read",
     "web_fetch",
     "web_search",
     "workspace.compare_",
@@ -163,7 +166,8 @@ def review_focus(data, kind, turn, messages, tools, recorder):
         if "visio.create_flow" in names:
             hints.append(
                 "已提供 visio.create_flow：传入 flow（lanes/nodes/edges）可生成带泳道、判断节点和回退分支的 VSDX。"
-                "优先使用它，不要手写 Open XML；仅使用实际提供的工具，不能从工具缺失推断权限被拒。"
+                "优先使用它，不要手写 Open XML；生成后用 visio.flow_read 回读、visio.flow_validate 校验。"
+                "仅使用实际提供的工具，不能从工具缺失推断权限被拒。"
             )
         else:
             hints.append(

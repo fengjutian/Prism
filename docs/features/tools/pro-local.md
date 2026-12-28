@@ -24,7 +24,7 @@
 - 快照包含 files 中最多 199 个文件，baseline 指向此前的快照 ZIP。恢复会校验内容并输出副本。增量包只包含新增及修改文件。缺失仅代表本次没有选中，不会删除。
 - 行列、页码和图形编号从 1 开始。颜色用 #RRGGBB。Word 目录域需在编辑器中更新。Excel 数据转换输出静态表，不计算公式。PPT 合并及复制以文本为主。
 - PDF 功能依赖 PyMuPDF。redact 只处理匹配的可搜索文字，仍需人工检查图片、隐藏信息及元数据。OCR 需要本地 RapidOCR，表格及票据仅作候选识别。PDF 搜索层按单页生成。
-- Visio 读取首页，编辑和导出仅适用于本工具创建的简单矩形及连线图。nodes 按顺序编号，edges 是起点和终点编号对。tasks 使用 label、start、duration，时间单位为天。Mermaid 输出源码。`visio.create_flow` 接受 lanes/nodes/edges，节点 kind 支持 start、end、task、decision，边可带 label；它生成可编辑的泳道、判断节点和分支标签，后续 add_shape 等编辑操作仍按简单图重建。
+- Visio 读取首页，编辑和导出仅适用于本工具创建的简单矩形及连线图。nodes 按顺序编号，edges 是起点和终点编号对。tasks 使用 label、start、duration，时间单位为天。Mermaid 输出源码。`visio.create_flow` 接受 lanes/nodes/edges，节点 kind 支持 start、end、task、decision，边可带 label；它生成可编辑的泳道、判断节点和分支标签。`visio.flow_read` 可以读回同一份结构化 flow，`visio.flow_validate` 检查节点、泳道、连线和判断条件；结构化 flow 的导出保留泳道和边标签。旧版 add_shape/connect/layout 只适用于简单图，遇到结构化文件会拒绝编辑以避免丢失泳道。
 - 格式转换仅保留基础结构，HTML 不加载外部资源，RTF、ODT 和 EPUB 输出以文字为主。图片去背景针对纯色，像素化仅为视觉效果。
 
 | 工具 | 功能 | 参数 | 输出 |
@@ -93,6 +93,8 @@
 | `ppt.notes_export` | 导出全部备注为文本 | path | 产物 |
 | `visio.create` | 生成基础可编辑VSDX流程图 | steps | 产物 |
 | `visio.create_flow` | 按泳道、节点和连线生成可编辑VSDX流程图 | flow | 产物 |
+| `visio.flow_read` | 读取VSDX中的结构化流程图 | path | 只读 |
+| `visio.flow_validate` | 校验VSDX流程图结构和语义 | path | 只读 |
 | `visio.read` | 读取VSDX首页形状 | path | 只读 |
 | `visio.add_shape` | 向基础VSDX追加矩形 | path title | 产物 |
 | `visio.connect` | 在基础VSDX中添加连线 | path source target | 产物 |

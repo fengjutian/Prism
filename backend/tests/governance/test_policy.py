@@ -117,8 +117,14 @@ def test_visio_flow_inherits_create_policy(client, agent, tmp_path, monkeypatch)
     assert client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
     with SessionLocal() as db:
         _add_rule(db, agent_id=agent["id"], tool_name="visio.create", effect="allow", priority=100)
-        tool = SimpleNamespace(name="visio.create_flow", execution_type="builtin", read_only=False)
-        assert PolicyEngine(db).evaluate_tool(agent_id=agent["id"], tool=tool).allowed
+        engine = PolicyEngine(db)
+        for name, read_only in (
+            ("visio.create_flow", False),
+            ("visio.flow_read", True),
+            ("visio.flow_validate", True),
+        ):
+            tool = SimpleNamespace(name=name, execution_type="builtin", read_only=read_only)
+            assert engine.evaluate_tool(agent_id=agent["id"], tool=tool).allowed
 
 
 def test_directory_isolation_denials_are_distinct_and_actionable(client, agent):

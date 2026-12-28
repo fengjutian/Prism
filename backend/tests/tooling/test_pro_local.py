@@ -249,6 +249,32 @@ def test_visio_flow_includes_lanes_decisions_and_edge_labels():
     assert "PrismEdgeLabel" in names
     assert "主管审批" in texts and "超过3天" in texts
     assert pro_graph.visio("read", {}, [body])["total"] == len(shapes)
+    read = pro_graph.visio("flow_read", {}, [body])
+    assert read["lanes"] == flow["lanes"]
+    assert [node["id"] for node in read["nodes"]] == [node["id"] for node in flow["nodes"]]
+    assert read["edges"] == flow["edges"]
+    validated = pro_graph.visio("flow_validate", {}, [body])
+    assert validated["valid"] is True
+    svg = pro_graph.visio("export", {}, [body])[1].decode("utf-8")
+    assert "员工" in svg and "主管审批" in svg and "超过3天" in svg
+    with pytest.raises(ValueError):
+        pro_graph.visio("add_shape", {"title": "额外节点"}, [body])
+
+
+def test_visio_flow_validate_reports_semantic_issues():
+    result = pro_graph._validate_flow(
+        {
+            "lanes": ["A"],
+            "nodes": [
+                {"id": "start", "text": "开始", "lane": 1, "kind": "start"},
+                {"id": "decision", "text": "判断", "lane": 1, "kind": "decision"},
+            ],
+            "edges": [{"from": "start", "to": "missing"}],
+        }
+    )
+    assert result["valid"] is False
+    assert any("终点不存在" in error for error in result["errors"])
+    assert any("没有结束节点" in warning for warning in result["warnings"])
 
 
 def test_bad_snapshot():

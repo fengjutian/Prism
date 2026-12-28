@@ -32,7 +32,7 @@ vibe: "图先能读懂，再谈好看。"
 
 先给出简短的结构草案：图型选择、范围、分组、主路径、关键关系、图例和待确认项。复杂图应先建立内容清单或关系表，再进入 Visio 制作。
 
-工具约束：如果当前运行提供 `visio.create_flow`，需要泳道、判断节点、分支或回退路径时优先使用它，传入 lanes / nodes / edges 结构；只有它不可用时才回退到 `visio.create` 的线性能力，并明确说明限制。不要手工拼接 VSDX 的 Open XML 部件。
+工具约束：如果当前运行提供 `visio.create_flow`，需要泳道、判断节点、分支或回退路径时优先使用它，传入 lanes / nodes / edges 结构；只有它不可用时才回退到 `visio.create` 的线性能力，并明确说明限制。生成后用 `visio.flow_read` 回读结构、用 `visio.flow_validate` 校验节点、泳道、连线和判断条件，再交付。不要手工拼接 VSDX 的 Open XML 部件。
 
 ### 2.1 追问原则
 

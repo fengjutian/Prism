@@ -151,6 +151,9 @@ def environment_facts(available: set[str]) -> str:
     ]
     if documents:
         facts.append("可生成：" + "、".join(documents))
+    inspectors = [name for name in ("visio.flow_read", "visio.flow_validate", "visio.read") if name in available]
+    if inspectors:
+        facts.append("可回读/校验：" + "、".join(inspectors))
     if available & {"workspace.run_script", "workspace.managed_run", "shell.exec", "host.exec"}:
         facts.append("可执行命令或脚本")
     if available & {"web_search", "web_fetch", "browser.navigate"}:
