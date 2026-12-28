@@ -1,3 +1,4 @@
+import type {ReactNode} from "react";
 import {useCallback, useEffect, useState} from "react";
 import {
   App,
@@ -40,10 +41,12 @@ interface TeamForm {
  * 协作运行复用普通会话与子代理，所以这里只负责把消息发给协调者。
  */
 export function TeamsPanel({
+  filters,
   agents,
   canManage,
   onError,
 }: {
+  filters: ReactNode;
   agents: Agent[];
   canManage: boolean;
   onError: (error: unknown) => void;
@@ -281,6 +284,7 @@ export function TeamsPanel({
           )
         }
       >
+        {filters}
         <Inline direction="vertical" size="middle" align="stretch">
           <Alert
             type="info"

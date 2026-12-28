@@ -80,7 +80,7 @@ from app.services.agents.run_tool_execution import assistant_tool_call_message, 
 from app.services.agents.run_tools import amoderated_tool_result_message, directory_messages
 from app.services.agents.task_assist import assess_criteria, criteria_count, guide_task, retry_stream
 from app.services.agents.task_recovery import MARK, invalidate, recoverable, snapshot
-from app.services.agents.task_review import inspect_file, observe, reflect, review_turn
+from app.services.agents.task_review import inspect_file, observe, prioritize_tools, reflect, review_turn
 from app.services.agents.team_runtime import launching
 from app.services.agents.work_handoff import capture, evidence_notice, handoff, unsupported, visual_check
 from app.services.computer import vision as computer_vision
@@ -203,6 +203,7 @@ class _ModelPort:
         work = self._ctx.data.setdefault("work_check", WorkCheck())
         messages = guide_task(messages, names, state, work, turn)
         messages = await review_turn(self._db, state, self._ctx, messages, names)
+        tools = prioritize_tools(tools, self._ctx.data)
         delivery = self._ctx.data["delivery"]
         if "execution_plan" not in delivery and not delivery["restricted"] and not state.run.parent_run_id:
             delivery["execution_plan"] = delivery_plan(state.user_message.content)

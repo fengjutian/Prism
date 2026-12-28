@@ -1,7 +1,6 @@
 import {
   Activity,
   ClipboardList,
-  Network as ApartmentOutlined,
   ClipboardCheck as AuditOutlined,
   ChartNoAxesColumn as BarChartOutlined,
   Bug,
@@ -94,7 +93,6 @@ export const navigation: NavGroup[] = [
     items: [
       {id: "org", label: "组织", title: "组织与成员", icon: <TeamOutlined />},
       {id: "secrets", label: "凭据", title: "凭据（Secret）", icon: <LockOutlined />},
-      {id: "teams", label: "团队", title: "团队（多 Agent 协作）", icon: <ApartmentOutlined />},
       {id: "guardrails", label: "安全管理", title: "安全管理", icon: <ShieldCheck />},
       {id: "confidentiality", label: "数据分级", title: "数据分级与保密", icon: <LayersOutlined />},
       {id: "repodirs", label: "仓库目录", title: "仓库目录（平台超管）", icon: <FolderGit2 />},

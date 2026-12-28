@@ -177,22 +177,38 @@ def compact_history(messages):
         return messages, 0
     saved = 0
     result = []
+    recent = False
     for m in messages:
+        if m is users[-2]:
+            recent = True
         text = m.get("content")
         if (
-            m.get("role") == "user"
+            not recent
+            and m.get("role") in ("user", "assistant")
+            and not m.get("tool_calls")
             and m is not users[-1]
             and m is not users[-2]
             and isinstance(text, str)
             and len(text) > 1200
             and not m.get("image_urls")
         ):
-            key = [
-                s.strip()[:100]
-                for s in text.splitlines()
-                if re.search(r"必须|禁止|不要|要求|验收|must|never|avoid", s, re.I)
-            ]
-            brief = text[:240] + "\n[历史节选，部分内容已省略]\n" + "\n".join(key[:4]) + "\n" + text[-200:]
+            key = []
+            for group, pattern in enumerate(
+                (
+                    r"必须|禁止|不要|要求|验收|must|never|avoid",
+                    r"决定|结论|decision|失败|错误|failed|error",
+                    r"证据|产物|artifact|evidence|sha256|run_id",
+                )
+            ):
+                limit = len(key) + (4 if group == 0 else 1)
+                matches = re.finditer(pattern, text, re.I)
+                for match in matches:
+                    excerpt = text[max(0, match.start() - 25) : match.end() + 75].strip()
+                    if excerpt not in key:
+                        key.append(excerpt)
+                        if len(key) >= limit:
+                            break
+            brief = text[:240] + "\n[历史节选，部分内容已省略]\n" + "\n".join(key) + "\n" + text[-200:]
             saved += len(text) - len(brief)
             m = {**m, "content": brief}
         result.append(m)

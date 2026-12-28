@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from app.evals import is_eval_agent_name
 from app.models.agents import Agent
 from app.models.base import now_utc
-from app.models.entities import ExpertPerformanceEvent
+from app.models.entities import ExpertPerformanceEvent, RunEvent
+from app.services.agents.task_review import profile as task_profile
 
 
 @dataclass(slots=True)
@@ -110,6 +111,33 @@ def _terms(text: str) -> set[str]:
     return words
 
 
+def domain_profiles(db: Session, days: int = 90):
+    since = now_utc() - timedelta(days=max(1, min(days, 365)))
+    rows = db.execute(
+        select(
+            ExpertPerformanceEvent.agent_id,
+            ExpertPerformanceEvent.run_id,
+            ExpertPerformanceEvent.accepted,
+            RunEvent.payload,
+        )
+        .join(RunEvent, RunEvent.run_id == ExpertPerformanceEvent.run_id)
+        .where(ExpertPerformanceEvent.created_at >= since, RunEvent.type == "task.intent")
+        .order_by(RunEvent.created_at.desc())
+        .limit(5000)
+    )
+    profiles = {}
+    seen = set()
+    for agent_id, run_id, accepted, payload in rows:
+        domain = payload.get("intent")
+        if run_id in seen or domain not in ("code", "research", "document", "action"):
+            continue
+        seen.add(run_id)
+        counts = profiles.setdefault(agent_id, {}).setdefault(domain, {"samples": 0, "accepted": 0})
+        counts["samples"] += 1
+        counts["accepted"] += int(accepted)
+    return profiles
+
+
 def recommend(
     db: Session, *, days: int = 90, limit: int = 5, task: str | None = None, candidates: set[str] | None = None
 ) -> list[ExpertScorecard]:
@@ -131,4 +159,11 @@ def recommend(
                 card.score = round(0.4 * card.score + 60 * len(hits) / len(terms), 2)
             elif a.id in cards:
                 cards[a.id].score = round(cards[a.id].score * 0.4, 2)
+    domain = task_profile(task or "")["intent"]
+    if domain != "chat":
+        for agent_id, profile_data in domain_profiles(db, days).items():
+            stats = profile_data.get(domain)
+            if stats and agent_id in cards:
+                adjustment = 20 * (2 * stats["accepted"] - stats["samples"]) / (stats["samples"] + 5)
+                cards[agent_id].score = round(min(100, max(0, cards[agent_id].score + adjustment)), 2)
     return sorted(cards.values(), key=lambda c: c.score, reverse=True)[: max(1, min(limit, 20))]

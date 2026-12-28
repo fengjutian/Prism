@@ -1,3 +1,5 @@
+import {useSearchParams} from "react-router-dom";
+import {TeamsPanel} from "../../features/teams/TeamsPanel";
 import {useEffect, useMemo, useState} from "react";
 import {Alert, App, Button, Card, Empty, Pagination, Inline, Table, Tag, Text, Tooltip} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
@@ -47,6 +49,9 @@ async function fetchAllAgents(): Promise<Agent[]> {
 }
 
 export function AgentsPage() {
+  const [params, setParams] = useSearchParams();
+  const showTeams = params.get("tab") === "teams";
+  const workspaceAgents = useWorkspace((state) => state.agents);
   const {t, language} = usePreferences();
   const locale = language === "en" ? "en" : "zh";
   const {message} = App.useApp();
@@ -354,6 +359,36 @@ export function AgentsPage() {
   ];
   const divisionLabelFor = (id: string) => divisionLabels[locale][id] ?? id;
 
+  const filters = (
+    <Inline className="agent-source-filter" size={6} wrap>
+      {sourceOptions.map((option) => (
+        <Button
+          key={option.key}
+          size="small"
+          type={!showTeams && sourceFilter === option.key ? "primary" : "default"}
+          onClick={() => {
+            if (showTeams) setParams({});
+            setSourceFilter(option.key);
+            setDivisionFilter("all");
+            setPage(1);
+          }}
+        >
+          {option.label}
+          <span className="agent-source-count">{sourceCounts[option.key]}</span>
+        </Button>
+      ))}
+      <Button size="small" type={showTeams ? "primary" : "default"} onClick={() => setParams({tab: "teams"})}>
+        {t("团队")}
+      </Button>
+    </Inline>
+  );
+
+  if (showTeams) {
+    return (
+      <TeamsPanel agents={workspaceAgents} canManage={canWrite} onError={handleError} filters={filters} />
+    );
+  }
+
   return (
     <div className="workspace-page agents-page">
       {remoteGroups.some((group) => group.agents.length > 0) && (
@@ -440,23 +475,7 @@ export function AgentsPage() {
             message={t("当前角色只能查看 Agent，编辑需要 write:agents 权限。")}
           />
         )}
-        <Inline className="agent-source-filter" size={6} wrap>
-          {sourceOptions.map((option) => (
-            <Button
-              key={option.key}
-              size="small"
-              type={sourceFilter === option.key ? "primary" : "default"}
-              onClick={() => {
-                setSourceFilter(option.key);
-                setDivisionFilter("all");
-                setPage(1);
-              }}
-            >
-              {option.label}
-              <span className="agent-source-count">{sourceCounts[option.key]}</span>
-            </Button>
-          ))}
-        </Inline>
+        {filters}
         {sourceFilter === "default_expert" && divisionOptions.length > 0 && (
           <Inline className="agent-source-filter agent-division-filter" size={6} wrap>
             <Text type="secondary" className="agent-division-label">

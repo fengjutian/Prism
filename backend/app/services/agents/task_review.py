@@ -5,10 +5,11 @@ import hashlib
 import re
 from collections import Counter
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models.entities import Run, RunEvent, ToolArtifact
 from app.services.agents import delivery_checks
+from app.services.agents.chat_limits import private_turn
 from app.services.artifacts.service import stored_path
 
 INTENTS = (
@@ -39,7 +40,7 @@ def profile(text):
 
 
 def experience(db, run, kind, names):
-    if not run.key_id or not run.agent_id or kind == "chat":
+    if not run.key_id or not run.agent_id or kind == "chat" or private_turn(run):
         return {}
     rows = db.execute(
         select(Run.status, RunEvent.payload)
@@ -48,11 +49,14 @@ def experience(db, run, kind, names):
             Run.agent_id == run.agent_id,
             Run.key_id == run.key_id,
             Run.id != run.id,
+            RunEvent.payload["intent"].as_string() == kind,
+            func.coalesce(Run.chat_controls["temporary"].as_boolean(), False).is_(False),
+            func.coalesce(Run.chat_controls["excluded"].as_boolean(), False).is_(False),
             Run.status.in_(["succeeded", "failed"]),
             (RunEvent.type == "task.strategy") | ((Run.status == "failed") & (RunEvent.type == "task.replan")),
         )
         .order_by(Run.started_at.desc())
-        .limit(40)
+        .limit(200)
     ).all()
     wins = Counter()
     losses = Counter()
@@ -64,10 +68,27 @@ def experience(db, run, kind, names):
                 wins[tool] += 1
         for tool in set(record.get("failed", [record.get("tool")])).intersection(names):
             losses[tool] += 1
+    scores = {name: (wins[name] + 1) / (wins[name] + losses[name] + 2) for name in wins.keys() | losses.keys()}
     return {
-        "preferred": [k for k, n in wins.most_common(5) if n > losses[k]][:3],
-        "caution": [k for k, n in losses.most_common(5) if n >= wins[k]][:3],
+        "preferred": sorted((k for k in scores if scores[k] > 0.5), key=lambda k: (-scores[k], k))[:3],
+        "caution": sorted((k for k in scores if scores[k] <= 0.5), key=lambda k: (scores[k], k))[:3],
     }
+
+
+def prioritize_tools(tools, data):
+    history = data.get("tool_history") or {}
+    preferred = history.get("preferred", [])
+    caution = history.get("caution", [])
+
+    def rank(spec):
+        name = spec["function"]["name"]
+        if data.get("strategy", {}).get(name) is False:
+            return 5
+        if name in preferred:
+            return preferred.index(name)
+        return 4 if name in caution else 3
+
+    return sorted(tools, key=rank) if tools else tools
 
 
 def observe(ctx, call, outcome, recorder):
@@ -128,6 +149,7 @@ async def review_turn(db, state, ctx, messages, names):
     if "profile" not in data:
         data["profile"] = profile(state.user_message.content)
         history = experience(db, state.run, data["profile"]["intent"], names)
+        data["tool_history"] = history
         state.recorder.event("task.intent", **data["profile"], **history)
         if history.get("preferred"):
             hints.append("以往同类成功任务用过以下可用工具，按实际需要选择：" + ", ".join(history["preferred"]))

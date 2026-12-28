@@ -60,9 +60,6 @@ const OrgPage = lazy(() =>
 const SecretsPage = lazy(() =>
   import("./pages/administration/SecretsPage").then((module) => ({default: module.SecretsPage})),
 );
-const TeamsPage = lazy(() =>
-  import("./pages/administration/TeamsPage").then((module) => ({default: module.TeamsPage})),
-);
 const MemoryPage = lazy(() =>
   import("./pages/workspace/MemoryPage").then((module) => ({default: module.MemoryPage})),
 );
@@ -267,7 +264,7 @@ function AppRoutes() {
             <Route path="browser" element={<BrowserPage />} />
             <Route path="org" element={<OrgPage />} />
             <Route path="secrets" element={<SecretsPage />} />
-            <Route path="teams" element={<TeamsPage />} />
+            <Route path="teams" element={<Navigate to="/agents?tab=teams" replace />} />
             <Route path="plugin-app/:plugin/:app" element={<PluginAppPage />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Route>
