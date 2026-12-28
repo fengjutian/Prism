@@ -46,6 +46,32 @@ def folder(tmp_path, monkeypatch):
     return root
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows file move")
+def test_authorized_move_approval_scope(client, agent, folder, monkeypatch):
+    monkeypatch.setattr(settings, "artifact_dir", str(folder))
+    with SessionLocal() as db:
+        local_directory.ensure_local_directory_tool(db)
+        db.commit()
+    url = f"/api/v1/agents/{agent['id']}"
+    (folder / "a.txt").write_text("sample")
+    (folder / "sub").mkdir()
+    (folder / "default" / "agents").mkdir(parents=True)
+
+    def move(source, destination):
+        args = {"path": source, "destination": destination, "purpose": "整理文件"}
+        return client.post(f"{url}/tools/local_directory.move/invoke", json={"arguments": args}).json()
+
+    assert client.patch(url, json={"local_directory_access": "read"}).status_code == 200
+    assert move("a.txt", "b.txt")["error_code"] == "policy_denied"
+    assert client.patch(url, json={"local_directory_access": "edit"}).status_code == 200
+    assert move("a.txt", "b.txt")["status"] == "succeeded"
+    assert move("b.txt", "sub/c.TXT")["status"] == "succeeded"
+    assert move("sub/c.TXT", "c.csv")["status"] == "pending_approval"
+    assert move("sub/c.TXT", "default/agents/c.txt")["status"] == "pending_approval"
+    assert move("sub/c.TXT", "../c.txt")["error_code"] == "policy_denied"
+    assert (folder / "sub/c.TXT").read_text() == "sample"
+
+
 def test_directory_grant_status_and_explicit_repair(client, agent, folder):
     url = f"/api/v1/agents/{agent['id']}"
     status = f"{url}/directory-grant"

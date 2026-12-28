@@ -352,6 +352,21 @@ describe("对话消息区", () => {
     expect(html).toContain("本轮提供 6 个工具 · 此前调用 5 次 · 其中探测 3 次");
   });
 
+  it("shows the reason and paths for an approved or automatic move", () => {
+    const tool = "local_directory.move";
+    const html = render({
+      busy: true,
+      runStartedAt: Date.now(),
+      streamTools: [tool, tool + ":succeeded"],
+      results: [{
+        tool, status: "succeeded", completedAt: Date.now(), renderer: "", errorCode: "", errorMessage: "",
+        result: {path: "a.txt", destination: "sub/b.txt", purpose: "整理文件"},
+      }],
+    });
+    expect(html).toContain("a.txt → sub/b.txt");
+    expect(html).toContain("整理文件");
+  });
+
   it("直接显示运行中的工具和实时日志", () => {
     const html = render({
       busy: true,

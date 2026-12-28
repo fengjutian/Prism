@@ -279,9 +279,31 @@ function RunActivity({
               {recent.map((entry) => {
                 const failure = /^(failed|error|denied|timed_out|blocked)$/.test(entry.status);
                 const detail = latestResults.get(entry.tool);
+                const move =
+                  entry.tool === "local_directory.move" &&
+                  entry.status === "succeeded" &&
+                  detail?.status === "succeeded" &&
+                  typeof detail.result === "object" &&
+                  detail.result !== null
+                    ? (detail.result as Record<string, unknown>)
+                    : null;
                 return (
                   <li key={entry.tool}>
-                    <span>{entry.tool}</span>
+                    <span style={{overflowWrap: "anywhere"}}>
+                      {entry.tool}
+                      {move && typeof move.path === "string" && typeof move.destination === "string" && (
+                        <>
+                          <br />
+                          {move.path} → {move.destination}
+                          {typeof move.purpose === "string" && (
+                            <>
+                              <br />
+                              {t("Agent 说明的用途")} · {move.purpose}
+                            </>
+                          )}
+                        </>
+                      )}
+                    </span>
                     <div className={`run-activity-status status-${entry.status}`}>
                       {failure ? (
                         <Collapsible>

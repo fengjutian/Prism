@@ -239,6 +239,16 @@ def test_a_step_marked_as_needing_authorization_pauses_before_it_runs():
     assert any(item["id"] == "grant" for item in risk["options"])
 
 
+def test_gateway_move_check_preserves_explicit_plan_authorization():
+    tool = "local_directory.move"
+    plan = _plan("甲")
+    state = _State(tools=[tool])
+    for required in (False, True):
+        plan["steps"] = [_step(tool, needs_authorization=required)]
+        risk = risk_gate.inspect(_Ctx(), state, tool, plan=plan, defer_move_to_gateway=True)
+        assert bool(risk["risk"]) == required
+
+
 def test_a_step_without_authorization_does_not_pause():
     ctx = _Ctx()
     plan = _plan("甲")
