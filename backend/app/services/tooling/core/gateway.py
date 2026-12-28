@@ -1088,14 +1088,17 @@ class ToolGateway:
         except (AppError, TimeoutError, ConnectionError, httpx.TransportError) as failure:
             if isinstance(failure, AppError):
                 exc = failure
-            elif isinstance(failure, (TimeoutError, httpx.TimeoutException)):
+            elif isinstance(failure, TimeoutError | httpx.TimeoutException):
                 exc = AppError(ErrorCode.TOOL_TIMEOUT, f"工具执行超时（{tool.timeout_seconds}s）", status_code=504)
             else:
                 exc = AppError(ErrorCode.TOOL_EXECUTION_FAILED, "工具执行失败", status_code=502)
             uncertain = receipt is not None and (
                 not isinstance(failure, AppError)
                 or exc.code == ErrorCode.TOOL_TIMEOUT
-                or (tool.execution_type != "builtin" and exc.code == ErrorCode.TOOL_EXECUTION_FAILED)
+                or (
+                    exc.code == ErrorCode.TOOL_EXECUTION_FAILED
+                    and isinstance(exc.__cause__, TimeoutError | ConnectionError | httpx.TransportError)
+                )
             )
             if uncertain:
                 exc = AppError(
