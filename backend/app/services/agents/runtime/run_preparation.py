@@ -68,6 +68,7 @@ from app.services.execution.runs import (
 )
 from app.services.governance import guardrails, sensitivity
 from app.services.governance.context_trust import ContextBlock
+from app.services.governance.policy import PolicyEngine
 from app.services.grounding.authority import bind_sources
 from app.services.identity.teams import context_block as team_context_block
 from app.services.memory_store.memory import retrieve_block
@@ -78,8 +79,10 @@ from app.services.skills_catalog.skills import compose_system_prompt_parts
 from app.services.tooling.core.offload import (
     with_artifact_tools,
 )
+from app.services.tooling.core.registry import ToolRegistry
+from app.services.tooling.office import local_catalog
 from app.services.tooling.workspace.default_directory import resolve_directory
-from app.services.tooling.workspace.managed import workspace_access
+from app.services.tooling.workspace.managed import workspace_access, workspace_tools
 
 logger = logging.getLogger(__name__)
 
@@ -326,6 +329,35 @@ async def _build_history_context(
     return context
 
 
+def _document_blocker(db: Session, agent: Agent, run: Run, tools: str) -> str | None:
+    scope = controls(run).get("task_scope")
+    if scope is not None and tools not in scope:
+        return f"当前任务范围未包含 {tools}，请调整任务范围后重试。"
+    tool = ToolRegistry(db).get_by_name(tools)
+    if tool is None:
+        return f"工具 {tools} 未注册，请检查工具注册配置。"
+    if not tool.enabled:
+        return f"工具 {tools} 已停用，请联系管理员启用。"
+    if agent.tool_names and tools not in agent.tool_names:
+        return f"当前 Agent 未绑定 {tools}，请检查工具绑定。"
+    if not workspace_tools(tools, workspace_access(db, run), run, agent):
+        return f"当前工作区不支持 {tools}，请检查会话的工作区设置。"
+    engine = PolicyEngine(db)
+    if engine.directory_guard_enabled(agent.id) and not engine.tool_has_directory_isolation(tool):
+        return f"工具 {tools} 不支持当前目录隔离要求，请检查工具配置。"
+    if tools in local_catalog.TOOLS:
+        if tool.execution_type != "builtin" or tool.read_only != (tools in local_catalog.READ):
+            return f"工具 {tools} 的执行类型或读写配置异常，请检查工具注册配置。"
+        access = engine._local_directory_access(agent.id)
+        if not access:
+            return f"工作目录未授权或授权已失效，请在「工作目录」中为 {tools} 授予编辑权限。"
+        if access == "read" and tools not in local_catalog.READ:
+            return f"工作目录为只读，请将本地目录权限改为「允许新建和修改」后再使用 {tools}。"
+    if not engine.evaluate_tool(agent_id=agent.id, tool=tool).allowed:
+        return f"当前 Agent 的策略未放行 {tools}，请在「工具与策略」中检查该工具的授权规则。"
+    return None
+
+
 async def prepare_run(
     db: Session,
     conversation: Conversation,
@@ -403,6 +435,7 @@ async def prepare_run(
             delegated_request(user_content) if parent_run_id else user_content,
             names if scope is None else names.intersection(scope),
             mode=resolved_mode,
+            diagnose=lambda name: _document_blocker(db, agent, run, name),
         )
     except AppError as exc:
         if resolved_mode != "plan":

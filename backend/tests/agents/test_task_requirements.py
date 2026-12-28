@@ -1,4 +1,6 @@
 import asyncio
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import select
@@ -26,6 +28,31 @@ def test_preflight_before_run(client, conversation, suffix):
 @pytest.mark.parametrize("text", ["如何创建 Word 文档", "不要生成 Excel 文件", "给我生成 PPT 的示例代码"])
 def test_advice(text):
     check_task_requirements(text, set())
+
+
+@pytest.mark.parametrize(
+    ("access", "expected"),
+    [(None, "未授权或授权已失效"), ("read", "工作目录为只读"), ("edit", "策略未放行")],
+)
+def test_visio_blocker(monkeypatch, access, expected):
+    tool = SimpleNamespace(enabled=True, execution_type="builtin", read_only=False)
+    db = Mock()
+    db.scalar.return_value = tool
+    agent = SimpleNamespace(id="a", tool_names=[])
+    run = SimpleNamespace(chat_controls={})
+    engine = Mock()
+    engine._local_directory_access.return_value = access
+    engine.evaluate_tool.return_value.allowed = False
+    monkeypatch.setattr(run_preparation, "PolicyEngine", lambda db: engine)
+    monkeypatch.setattr(run_preparation, "workspace_access", lambda db, run: None)
+    with pytest.raises(AppError) as exc:
+        check_task_requirements(
+            "生成 Visio 文件", set(), diagnose=lambda name: run_preparation._document_blocker(db, agent, run, name)
+        )
+    assert expected in exc.value.message
+    assert exc.value.details == {"missing_tools": ["visio.create"]}
+    if access == "edit":
+        assert "工作目录" not in exc.value.message
 
 
 def test_combined_request():

@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Callable
 
 from app.core.errors import AppError, ErrorCode
 from app.services.agents.delivery.completion_gate import TEST_TOOLS
@@ -39,7 +40,9 @@ def delegated_request(text: str) -> str:
     return text
 
 
-def check_task_requirements(text: str, names: set[str], *, mode: str = "craft") -> None:
+def check_task_requirements(
+    text: str, names: set[str], *, mode: str = "craft", diagnose: Callable[[str], str | None] | None = None
+) -> None:
     missing = []
     for clause in re.split(r"[。；;\n！？!?]", text[:8000]):
         if _ADVICE.search(clause):
@@ -71,14 +74,6 @@ def check_task_requirements(text: str, names: set[str], *, mode: str = "craft") 
             status_code=409,
             details=details,
         )
-    if required == ["visio.create"]:
-        raise AppError(
-            ErrorCode.TOOL_DISABLED,
-            "任务尚未开始。请在「工作目录」中重新授权编辑，"
-            "并在当前 Agent 的工具权限中开启「Visio基础绘图」(visio.create)，然后重试。",
-            status_code=409,
-            details=details,
-        )
     if required == ["web_search"]:
         raise AppError(
             ErrorCode.TOOL_DISABLED,
@@ -86,9 +81,10 @@ def check_task_requirements(text: str, names: set[str], *, mode: str = "craft") 
             status_code=409,
             details=details,
         )
+    reason = diagnose(tools) if diagnose and len(required) == 1 and tools in dict(_DOCUMENTS).values() else None
     raise AppError(
         ErrorCode.TOOL_DISABLED,
-        f"任务尚未开始。请确认「工作目录」已授权编辑，并在当前 Agent 的工具权限中开启或申请 {tools}，然后重试。",
+        reason or f"任务尚未开始。本轮无法使用 {tools}，请检查会话限制和当前 Agent 的工具权限。",
         status_code=409,
         details=details,
     )

@@ -1,5 +1,5 @@
 ---
-import { Briefcase, ShieldCheck, Telescope, Workflow } from 'lucide-react';
+import { ArrowUpRight, Briefcase, ChevronDown, ShieldCheck, Telescope, Workflow } from 'lucide-react';
 
 interface Props {
   lang?: 'zh' | 'en';
@@ -7,6 +7,7 @@ interface Props {
 
 const { lang = 'zh' } = Astro.props;
 const en = lang === 'en';
+const labels = en ? ['Input', 'Steps', 'Output'] : ['输入', '执行', '交付'];
 
 const heading = en ? 'Agents that fit real workflows' : '把 Agent 用进真实业务流程';
 const intro = en
@@ -19,24 +20,40 @@ const cases = en
         title: 'Research & competitive analysis',
         text: 'Let agents cross-check internal knowledge, the web and uploaded documents, then produce a research brief with citations instead of an untraceable summary.',
         chips: ['Multi-source retrieval', 'Citation tracking', 'Scheduled briefs'],
+        example: 'Weekly pricing brief',
+        steps: ['Last week’s price sheet and current public pricing pages', 'Compare plans and flag conflicting sources for review.', 'A table of changes with dated citations'],
+        guide: 'grounding',
+        link: 'Source citations',
         icon: Telescope,
       },
       {
         title: 'Platform engineering & operations',
         text: 'Hand repetitive checks, triage and change workflows to agents. High-risk actions pause on an approval card and resume from the checkpoint.',
         chips: ['Scheduled jobs', 'Human approval', 'Resume from checkpoint'],
+        example: 'Investigate a latency spike',
+        steps: ['A latency alert and recent deployment logs', 'Compare response times before and after release. Request approval before rollback.', 'Incident timeline and rollback decision'],
+        guide: 'workflows',
+        link: 'Workflow guide',
         icon: Workflow,
       },
       {
         title: 'Customer delivery & support',
         text: 'Give every customer an isolated workspace and knowledge base, and turn delivery work into reusable skills and agent templates.',
         chips: ['Tenant isolation', 'Knowledge bases', 'Artifact export'],
+        example: 'Customer launch checklist',
+        steps: ['The customer’s acceptance criteria and meeting notes', 'Match each requirement to evidence in the workspace. Flag missing evidence.', 'A checklist of open items and owners'],
+        guide: 'knowledge',
+        link: 'Knowledge bases',
         icon: Briefcase,
       },
       {
         title: 'Security & compliance review',
         text: 'Every tool call passes policy, approval and audit. Argument values stay out of logs, and the operation history can be verified independently.',
         chips: ['Deny by default', 'Policy tiers', 'Hash-chained audit'],
+        example: 'Review a permission change',
+        steps: ['A change request and its audit records', 'Compare the approved scope with recorded tool calls and flag discrepancies.', 'An exception report with audit references'],
+        guide: 'security',
+        link: 'Security controls',
         icon: ShieldCheck,
       },
     ]
@@ -45,24 +62,40 @@ const cases = en
         title: '研究与竞争分析',
         text: '让 Agent 在内部知识库、网页与上传文档之间交叉验证，产出带引用的研究简报，而不是一段无法追溯的总结。',
         chips: ['多源检索', '引用溯源', '定时简报'],
+        example: '每周价格追踪',
+        steps: ['上周的报价表和本周的公开定价页', '按套餐对比价格和用量限制，标出来源之间的冲突。', '附来源链接和采集日期的变更表'],
+        guide: 'grounding',
+        link: '了解引用溯源',
         icon: Telescope,
       },
       {
         title: '平台工程与运维',
         text: '把重复的巡检、排障与变更流程交给 Agent；高风险动作停在审批卡上，恢复后从检查点继续。',
         chips: ['定时任务', '人工审批', '断点续跑'],
+        example: '排查接口延迟',
+        steps: ['延迟告警和最近的发布日志', '对比上线前后的响应时间。如需回滚，先提交审批。', '故障时间线和回滚决策记录'],
+        guide: 'workflows',
+        link: '查看工作流指南',
         icon: Workflow,
       },
       {
         title: '客户交付与支持',
         text: '为每个客户建立隔离工作区与知识库，把交付过程沉淀成可复用的 Skill 与 Agent 模板。',
         chips: ['租户隔离', '知识库', '产物导出'],
+        example: '上线验收清单',
+        steps: ['客户的验收标准和项目会议纪要', '在客户工作区内逐项查找验收依据，标出缺少材料的条目。', '列明待办事项和负责人的验收表'],
+        guide: 'knowledge',
+        link: '了解知识库配置',
         icon: Briefcase,
       },
       {
         title: '安全与合规评审',
         text: '每次工具调用都经过策略、审批与审计三条链路，参数值不入日志，操作历史可独立验证。',
         chips: ['默认拒绝', '策略分级', '哈希链审计'],
+        example: '复核权限变更',
+        steps: ['变更申请单和对应的审计记录', '逐项核对审批范围与实际工具调用，标出超出授权的操作。', '附审计记录编号的异常清单'],
+        guide: 'security',
+        link: '查看安全机制',
         icon: ShieldCheck,
       },
     ];
@@ -89,6 +122,21 @@ const cases = en
             <div class="uc-chips">
               {item.chips.map((chip) => <span>{chip}</span>)}
             </div>
+            <details>
+              <summary>
+                <span>{en ? 'Example' : '示例'}</span>
+                {item.example}
+                <ChevronDown size={17} aria-hidden="true" />
+              </summary>
+              <dl>
+                {item.steps.map((step, i) => (
+                  <div><dt>{labels[i]}</dt><dd>{step}</dd></div>
+                ))}
+              </dl>
+              <a href={`${en ? '/en' : ''}/docs/${item.guide}`}>
+                {item.link} <ArrowUpRight size={15} aria-hidden="true" />
+              </a>
+            </details>
           </article>
         );
       })}
@@ -123,6 +171,7 @@ const cases = en
   }
 
   .uc-grid {
+    align-items: start;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
@@ -194,6 +243,47 @@ const cases = en
     color: #4e6a5c;
     font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     font-size: 11px;
+  }
+
+  details {
+    margin-top: 22px;
+    border-top: 1px solid #dae7df;
+    font-size: 14px;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 0;
+    margin-bottom: -12px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  summary::-webkit-details-marker { display: none; }
+  summary :global(svg) { margin-left: auto; flex-shrink: 0; }
+  details[open] summary :global(svg) { transform: rotate(180deg); }
+  summary span, dt { color: #14734f; font-size: 12px; font-weight: 600; }
+  summary:hover, details a { color: #08734c; }
+  details :is(summary, a):focus-visible { outline: 2px solid #08734c; outline-offset: 3px; }
+
+  dl {
+    background: #f3f8f5;
+    padding: 14px;
+    border-radius: 8px;
+    color: #405d50;
+  }
+
+  dl div { display: grid; grid-template-columns: 4em 1fr; align-items: baseline; }
+  dl div + div { margin-top: 9px; }
+  dd { margin: 0; }
+  details a { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+  details a:hover { text-decoration: underline; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .uc-card { transition: none; }
+    .uc-card:hover { transform: none; }
   }
 
   @media (max-width: 760px) {
