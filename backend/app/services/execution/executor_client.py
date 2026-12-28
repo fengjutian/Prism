@@ -23,6 +23,7 @@ import logging
 import os
 import shlex
 import shutil
+import signal
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -351,6 +352,29 @@ def network_policy(tool_name: str = "", command: str = "") -> dict[str, Any]:
     return {"mode": "allowlist", "allowlist": allowlist, "proxy": proxy}
 
 
+async def _terminate_executor(process: asyncio.subprocess.Process) -> None:
+    """Reap the private executor process group on timeout or cancellation."""
+    if process.returncode is None:
+        if os.name == "posix":
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+        elif os.name == "nt":
+            # Only target the process we started, while its handle is still open.
+            taskkill = Path(os.environ["SystemRoot"]) / "System32" / "taskkill.exe"
+            with contextlib.suppress(OSError, TimeoutError):
+                killer = await asyncio.create_subprocess_exec(
+                    str(taskkill), "/PID", str(process.pid), "/T", "/F",
+                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+                    creationflags=0x08000000,
+                )
+                await asyncio.wait_for(killer.wait(), timeout=3)
+        if process.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                process.kill()
+    with contextlib.suppress(TimeoutError):
+        await asyncio.wait_for(process.wait(), timeout=5)
+
+
 async def _drain(stream: asyncio.StreamReader | None) -> None:
     """把子进程的 stderr 读掉。
 
@@ -496,6 +520,7 @@ class ExecutorClient:
                     stderr=asyncio.subprocess.PIPE,
                     limit=_stream_line_limit(),
                     env=_executor_environment(),
+                    start_new_session=os.name == "posix",
                 )
             except FileNotFoundError as exc:
                 raise AppError(
@@ -516,10 +541,7 @@ class ExecutorClient:
                     timeout=outer_timeout,
                 )
             except TimeoutError as exc:
-                with contextlib.suppress(ProcessLookupError):
-                    process.kill()
-                with contextlib.suppress(Exception):
-                    await asyncio.wait_for(process.wait(), timeout=5)
+                await _terminate_executor(process)
                 raise AppError(
                     ErrorCode.TOOL_TIMEOUT,
                     f"执行器在 {outer_timeout:.0f}s 内没有返回结果",
@@ -527,10 +549,7 @@ class ExecutorClient:
                 ) from exc
             except BaseException:
                 # 取消（例如服务关闭）时也要收掉子进程，避免留下孤儿执行器。
-                with contextlib.suppress(ProcessLookupError):
-                    process.kill()
-                with contextlib.suppress(Exception):
-                    await asyncio.wait_for(process.wait(), timeout=5)
+                await _terminate_executor(process)
                 raise
 
         if process.returncode not in (0, 1):
@@ -589,7 +608,12 @@ class ExecutorClient:
                     continue
                 # 最后一条是结果
                 result = payload
-        finally:
+        except BaseException:
+            # Let _invoke terminate the process before waiting for its pipes.
+            stderr_task.cancel()
+            await asyncio.gather(stderr_task, return_exceptions=True)
+            raise
+        else:
             with contextlib.suppress(Exception):
                 await asyncio.wait_for(process.wait(), timeout=5)
             with contextlib.suppress(Exception):

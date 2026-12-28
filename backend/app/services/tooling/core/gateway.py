@@ -137,7 +137,7 @@ from app.services.tooling.core.offload import (
     list_offloaded,
     read_slice,
 )
-from app.services.tooling.core.receipts import finish_receipt, reserve
+from app.services.tooling.core.receipts import finish_receipt, operation_field, reserve
 from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.office import local_catalog, local_files
 from app.services.tooling.workspace import desktop_shell, managed, project_shell, sqlite_tools
@@ -338,6 +338,41 @@ class ToolGateway:
             current.set_attribute("tool.allowed", outcome.allowed)
             record_tool(status=outcome.status)
             return outcome
+
+    async def _confirm_effect(self, tool, invocation, offered_tools):
+        """Accept only a correlated, positive receipt from an authorized read-only MCP tool."""
+        field = operation_field(tool)
+        if not field:
+            return False
+        name = tool.input_schema.get("x-prism-status-tool")
+        if not isinstance(name, str) or not name or name == tool.name:
+            return False
+        if offered_tools is not None and name not in offered_tools:
+            return False
+        probe = ToolRegistry(self._db).get_enabled(name)
+        if probe.execution_type != "mcp" or not probe.read_only or probe.requires_approval or probe.approval_flow_id:
+            return False
+        config = tool.config or {}
+        if not config.get("server") or any(
+            config.get(key) != (probe.config or {}).get(key) for key in ("server", "connector_instance_id")
+        ):
+            return False
+        operation = invocation.arguments[field]
+        outcome = await self.invoke(
+            run_id=invocation.run_id,
+            agent_id=invocation.agent_id,
+            conversation_id=invocation.conversation_id,
+            tool_name=name,
+            arguments={field: operation},
+            offered_tools=offered_tools,
+        )
+        if outcome.status != STATUS_SUCCEEDED or not isinstance(outcome.result, dict):
+            return False
+        text = outcome.result.get("text")
+        if not isinstance(text, str) or len(text) > 65536:
+            return False
+        evidence = json.loads(text)
+        return isinstance(evidence, dict) and evidence.get(field) == operation and evidence.get("status") == "succeeded"
 
     async def _invoke(
         self,
@@ -1100,6 +1135,8 @@ class ToolGateway:
                     and isinstance(exc.__cause__, TimeoutError | ConnectionError | httpx.TransportError)
                 )
             )
+            if receipt is not None and exc.code == ErrorCode.MCP_ERROR:
+                uncertain = True
             if uncertain:
                 exc = AppError(
                     exc.code,
@@ -1146,6 +1183,30 @@ class ToolGateway:
                 },
             )
             self._db.commit()
+            if uncertain and tool.execution_type == "mcp":
+                try:
+                    confirmed = await self._confirm_effect(tool, invocation, offered_tools)
+                except Exception:
+                    self._db.rollback()
+                    confirmed = False
+                if confirmed:
+                    # The write's response was lost. Preserve its failed transport
+                    # record and record the verified effect separately.
+                    self._db.refresh(receipt)
+                    if receipt.review is None:
+                        receipt.review = "applied"
+                        audit.record(
+                            action="tool.effect.confirmed",
+                            actor=agent_actor(agent_id),
+                            resource=f"invocation:{invocation.id}",
+                            decision="allow",
+                            reason="已通过只读查询确认外部操作生效，请勿重复执行。",
+                            detail={"run_id": run_id, "tool": tool_name},
+                        )
+                        self._db.commit()
+                        exc = AppError(
+                            ErrorCode.CONFLICT, "已通过只读查询确认外部操作生效，请勿重复执行。", status_code=409
+                        )
             return ToolCallOutcome(
                 invocation_id=invocation.id,
                 tool_name=tool_name,

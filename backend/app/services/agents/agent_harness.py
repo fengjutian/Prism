@@ -1237,6 +1237,9 @@ class HarnessRun:
             if exc.payload is None:
                 raise
             raise exc.payload from exc
+        except asyncio.CancelledError:
+            fail_run(self._db, self._state, "run_cancelled", "任务已停止")
+            raise
         except Exception as exc:
             self._fail(exc, discard_unconfigured_input=True)
             if chunks:

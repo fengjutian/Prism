@@ -70,12 +70,16 @@ class BudgetReservation:
     redis_accounts: tuple[BudgetAccount, ...]
     id: str = field(default_factory=lambda: uuid4().hex)
     settled: bool = False
+    _settlement_lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
 
     def settle(self, *, actual_tokens: int | None, actual_cost_micros: int | None) -> None:
-        if self.settled:
-            return
         tokens = self.reserved_tokens if actual_tokens is None else max(0, actual_tokens)
         cost = self.reserved_cost_micros if actual_cost_micros is None else max(0, actual_cost_micros)
+        # Cancellation and the model completion callback can race on the same hold.
+        with self._settlement_lock:
+            if self.settled:
+                return
+            self.settled = True
         for account in self.accounts:
             with account.lock:
                 account.held_tokens = max(0, account.held_tokens - self.reserved_tokens)
@@ -98,7 +102,6 @@ class BudgetReservation:
                     )
                 except Exception:
                     logger.warning("hard-budget Redis settlement failed", exc_info=True)
-        self.settled = True
 
     def release(self) -> None:
         self.settle(actual_tokens=0, actual_cost_micros=0)
@@ -135,7 +138,10 @@ def _redis_client():
 
 @contextmanager
 def budget_scope(accounts: list[BudgetAccount]) -> Iterator[None]:
-    token = _accounts_var.set(tuple(accounts))
+    # A nested batch must still charge every enclosing account, even if it
+    # declares no limits of its own. Do not reserve the same object twice.
+    combined = {id(account): account for account in (*_accounts_var.get(), *accounts)}
+    token = _accounts_var.set(tuple(combined.values()))
     try:
         yield
     finally:

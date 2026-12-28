@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import AppError, ErrorCode
+from app.core.request_context import principal_var
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, ToolInvocation, ToolReceipt
 from app.services.tooling.workspace.local_directory import read_local_file
@@ -58,6 +59,18 @@ def verify_local_receipt(db, original):
     raise AppError(ErrorCode.CONFLICT, "无法核实上次文件写入结果，请检查目录授权和文件内容。", status_code=409)
 
 
+def operation_field(tool):
+    if tool.execution_type != "mcp" or tool.read_only:
+        return None
+    schema = getattr(tool, "input_schema", None) or {}
+    field = schema.get("x-prism-idempotency-key")
+    if field is None:
+        return None
+    if not isinstance(field, str) or not field or field not in (schema.get("properties") or {}):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "工具业务键配置无效。", status_code=422)
+    return field
+
+
 def reserve(db, invocation, tool):
     name = invocation.tool_name
     if not invocation.run_id or (name not in EFFECTS and (tool.execution_type == "builtin" or tool.read_only)):
@@ -70,6 +83,20 @@ def reserve(db, invocation, tool):
         json.dumps([*identity, name, args], sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()
     resource = ""
+    field = operation_field(tool)
+    if field:
+        operation = args.get(field)
+        if not isinstance(operation, str) or not operation.strip() or len(operation) > 200:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "工具业务键必须为非空字符串且不超过 200 个字符。", status_code=422)
+        principal = principal_var.get()
+        scope = [
+            "mcp-operation-v1", current_tenant(), invocation.agent_id, invocation.conversation_id,
+            getattr(principal, "user_id", None), getattr(principal, "key_id", None),
+            tool.id, name, field, operation,
+        ]
+        key = hashlib.sha256(json.dumps(scope, ensure_ascii=False).encode()).hexdigest()
+        # Bind the business key to one payload and one remote destination.
+        resource = hashlib.sha256(json.dumps([tool.config, args], sort_keys=True).encode()).hexdigest()
     if name in FILES:
         resource = hashlib.sha256(json.dumps([*identity, args.get("path", "")]).encode()).hexdigest()
     receipt = ToolReceipt(id=key, run_id=invocation.run_id, invocation_id=invocation.id, resource=resource)
@@ -78,7 +105,9 @@ def reserve(db, invocation, tool):
             db.add(receipt)
             db.flush()
     except IntegrityError:
-        prior = db.get(ToolReceipt, key)
+        prior = db.get(ToolReceipt, key, populate_existing=True)
+        if field and prior and prior.resource != resource:
+            raise AppError(ErrorCode.CONFLICT, "该业务键已用于其他参数或目标，请核实原操作。", status_code=409) from None
         original = db.get(ToolInvocation, prior.invocation_id, populate_existing=True) if prior else None
         if original and original.status == "succeeded" and original.id != invocation.id:
             if name in {"local_directory.create", "local_directory.modify", "local_directory.edit"}:
@@ -95,7 +124,7 @@ def reserve(db, invocation, tool):
 
 
 def finish_receipt(db, receipt, invocation):
-    if receipt and receipt.resource and invocation.tool_name != "workspace.managed_deliver":
+    if receipt and receipt.resource and invocation.tool_name in FILES - {"workspace.managed_deliver"}:
         db.execute(
             delete(ToolReceipt).where(
                 ToolReceipt.resource == receipt.resource,

@@ -12,7 +12,7 @@ from datetime import timedelta
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import case, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -46,14 +46,18 @@ def enqueue(db: Session, payload: dict[str, Any], *, disconnect_policy: str = "c
 
 
 def request_cancel(db: Session, job: ExecutorJob) -> ExecutorJob:
-    if job.status in TERMINAL:
-        return job
-    job.cancel_requested = True
-    if job.status == QUEUED:
-        job.status = CANCELLED
-        job.finished_at = now_utc()
-    else:
-        job.status = CANCEL_REQUESTED
+    # Use the database state, not the caller's possibly stale ORM snapshot.
+    queued = ExecutorJob.status == QUEUED
+    db.execute(
+        update(ExecutorJob)
+        .where(ExecutorJob.id == job.id, ExecutorJob.status.in_([QUEUED, RUNNING]))
+        .values(
+            cancel_requested=True,
+            status=case((queued, CANCELLED), else_=CANCEL_REQUESTED),
+            finished_at=case((queued, now_utc()), else_=ExecutorJob.finished_at),
+        )
+        .execution_options(synchronize_session=False)
+    )
     db.commit()
     db.refresh(job)
     return job
@@ -122,10 +126,9 @@ def _finish(
     token = set_tenant(tenant_id)
     try:
         with SessionLocal() as db:
-            db.execute(
-                update(ExecutorJob)
-                .where(ExecutorJob.id == job_id, ExecutorJob.owner == owner)
-                .values(
+            owned = update(ExecutorJob).where(ExecutorJob.id == job_id, ExecutorJob.owner == owner)
+            completed = db.execute(
+                owned.where(ExecutorJob.cancel_requested.is_(False)).values(
                     status=status,
                     result=result,
                     error_code=error_code[:80],
@@ -136,6 +139,13 @@ def _finish(
                     finished_at=now_utc(),
                 )
             )
+            if affected_rows(completed) == 0:
+                db.execute(
+                    owned.where(ExecutorJob.cancel_requested.is_(True)).values(
+                        status=CANCELLED, result=None, error_code="cancelled", error="任务已取消",
+                        owner="", lease_expires_at=None, heartbeat_at=now_utc(), finished_at=now_utc(),
+                    )
+                )
             db.commit()
     finally:
         reset_tenant(token)
@@ -150,7 +160,10 @@ async def process_job(job_id: str, tenant_id: str, owner: str) -> None:
     try:
         with SessionLocal() as db:
             job = db.get(ExecutorJob, job_id)
-            if job is None:
+            if job is None or job.owner != owner:
+                return
+            if job.cancel_requested:
+                _finish(job_id, tenant_id, owner, status=CANCELLED)
                 return
             payload = dict(job.payload or {})
         task = asyncio.create_task(ExecutorClient().run(**payload), name=f"executor-job-{job_id}")
@@ -162,7 +175,7 @@ async def process_job(job_id: str, tenant_id: str, owner: str) -> None:
             if await asyncio.to_thread(_heartbeat, job_id, tenant_id, owner):
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
-                    await task
+                    workspace = (await task).workspace_dir
                 _finish(job_id, tenant_id, owner, status=CANCELLED, error_code="cancelled", error="任务已取消")
                 return
         run = await task
@@ -187,7 +200,7 @@ async def process_job(job_id: str, tenant_id: str, owner: str) -> None:
         if task is not None:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
-                await task
+                workspace = (await task).workspace_dir
         raise
     except AppError as exc:
         _finish(job_id, tenant_id, owner, status=FAILED, error_code=str(exc.code), error=exc.message)

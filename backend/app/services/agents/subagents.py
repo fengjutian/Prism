@@ -334,7 +334,14 @@ async def run_subagent_batch(
         return result
 
     scheduled = [asyncio.create_task(resume_waiting(index, task)) for index, task in enumerate(tasks)]
-    done, pending = await asyncio.wait(scheduled, timeout=total_timeout)
+    try:
+        done, pending = await asyncio.wait(scheduled, timeout=total_timeout)
+    except asyncio.CancelledError:
+        # asyncio.wait does not cancel children when its own caller is cancelled.
+        for item in scheduled:
+            item.cancel()
+        await asyncio.gather(*scheduled, return_exceptions=True)
+        raise
     for item in pending:
         item.cancel()
     if pending:
