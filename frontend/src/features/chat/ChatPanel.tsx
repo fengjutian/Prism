@@ -449,8 +449,8 @@ export function ChatPanel({
   // 刷新/切换会话后实时流里已经没有工具记录，按最近一次运行把调用明细补回来。
   useEffect(() => {
     setHistoryRun(undefined);
-    if (!conversationId || busy || messagesLoading || !latestAssistantId) {
-      setHistoryToolResults([]);
+    setHistoryToolResults([]);
+    if (!conversationId || busy || messagesLoading || (!latestAssistantId && !interruptedReply?.runId)) {
       return;
     }
     let cancelled = false;
@@ -484,7 +484,7 @@ export function ChatPanel({
     return () => {
       cancelled = true;
     };
-  }, [busy, conversationId, latestAssistantId, messagesLoading]);
+  }, [busy, conversationId, latestAssistantId, messagesLoading, interruptedReply?.runId]);
   // 运行中的实时结果优先；没有实时流时用历史记录兜底。
   const toolResults = streamToolResults.length > 0 ? streamToolResults : historyToolResults;
   const hasPlan = toolResults.some((e) => e.tool === "write_todos" && e.status === "succeeded");
@@ -1009,7 +1009,13 @@ export function ChatPanel({
                 <div className="chat-approval-note chat-interruption" role="status">
                   <div className="chat-interruption-copy">
                     <div className="chat-interruption-error">{interruptedReply.message}</div>
-                    <RunFiles results={streamToolResults} />
+                    <RunFiles
+                      results={
+                        historyRun?.conversation === conversation.id && historyRun.id === interruptedReply.runId
+                          ? [...historyToolResults, ...streamToolResults]
+                          : streamToolResults
+                      }
+                    />
                     {interruptedReply.timeoutRunId && (
                       <TurnMetrics
                         key={interruptedReply.timeoutRunId}
@@ -1017,7 +1023,7 @@ export function ChatPanel({
                         turn={interruptedReply.progress?.turn ?? 1}
                       />
                     )}
-                    {!messages.some((item) => item.id === interruptedReply.draftId) && (
+                    {interruptedReply.prompt && !messages.some((item) => item.id === interruptedReply.draftId) && (
                       <div className="chat-interruption-prompt">{interruptedReply.prompt}</div>
                     )}
                     {interruptedReply.progress && (

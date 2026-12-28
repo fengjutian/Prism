@@ -206,6 +206,7 @@ interface ChatState {
     message: string;
     logLookup?: string;
     timeoutRunId?: string;
+    runId?: string;
     actionLabel?: string;
     retry?: () => void;
   } | null;
@@ -364,26 +365,48 @@ export async function reconnectBackground(target: Conversation, keyId: string) {
   );
   if (stale()) return;
   if (!active) {
-    const failedPage = await api.runs({conversation_id: id, status: "failed", limit: 1});
+    const failedPage = await api.runs({conversation_id: id, limit: 1});
     const failed = failedPage.items.find(
       (r) => r.conversation_id === id && r.key_id === keyId && r.status === "failed",
     );
     if (stale()) return;
     if (failed) {
+      let recoverable = false;
       try {
         const gate = await request<{state: string}>(
           `/conversations/${encodeURIComponent(id)}/runs/${encodeURIComponent(failed.id)}/pause`,
         );
         if (stale()) return;
-        if (gate.state === "recoverable") {
-          const view = {...idleRun(), recoverableRunId: failed.id};
-          runs.set(id, view);
-          if (useChat.getState().conversation?.id === id) useChat.setState(view);
-          return;
-        }
+        recoverable = gate.state === "recoverable";
       } catch {
         // 探活失败按「没有可恢复断点」处理，不影响正常打开会话。
       }
+      if (stale()) return;
+      const cached = prior?.interruptedReply?.runId === failed.id ? prior : undefined;
+      const timedOut = failed.error_code === "model_timeout" ||
+        (["model_unavailable", "model_provider_error"].includes(failed.error_code ?? "") &&
+          /超时|总截止时间|timed? out|deadline|timeout/i.test(failed.error_message ?? ""));
+      const view: RunView = {
+        ...(cached ?? idleRun()),
+        recoverableRunId: recoverable ? failed.id : null,
+        interruptedReply: cached?.interruptedReply ?? {
+          conversationId: id,
+          runId: failed.id,
+          prompt: "",
+          partial: "",
+          message: timedOut ? tr("模型响应超时") : failed.error_message || tr("运行失败"),
+          progress: {turn: failed.iterations ?? 0},
+          logLookup: failed.id,
+          timeoutRunId: timedOut ? failed.id : undefined,
+        },
+      };
+      runs.set(id, view);
+      useChat.setState(view);
+      return;
+    }
+    if (failedPage.items.length && prior?.interruptedReply?.runId) {
+      patchRun(id, prior, idleRun());
+      return;
     }
     if (prior?.recoverableRunId) patchRun(id, prior, {recoverableRunId: null});
     else if (useChat.getState().recoverableRunId) useChat.setState({recoverableRunId: null});
@@ -1052,9 +1075,11 @@ export const useChat = create<ChatState>((set, get) => ({
       }
       updateRun({
         ...idleRun(),
+        recoverableRunId: run.recoverableRunId,
         streamToolResults: run.streamToolResults,
         interruptedReply: run.interruptedReply && {
           ...run.interruptedReply,
+          runId: runId || undefined,
           reasoning: run.streamReasoning,
           logs: run.streamLogs,
           progress: run.runProgress,

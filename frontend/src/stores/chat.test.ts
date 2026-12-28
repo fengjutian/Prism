@@ -204,6 +204,8 @@ describe("chat store", () => {
     useChat.setState({conversation});
     const failed = {
       id: "timed-out",
+      iterations: 13,
+      error_code: "model_timeout",
       conversation_id: conversation.id,
       key_id: "owner",
       status: "failed",
@@ -215,6 +217,12 @@ describe("chat store", () => {
       expect(useChat.getState()).toMatchObject({
         busy: false,
         recoverableRunId: "timed-out",
+        interruptedReply: {
+          runId: "timed-out",
+          timeoutRunId: "timed-out",
+          progress: {turn: 13},
+          logLookup: "timed-out",
+        },
       });
       expect(mocks.request.mock.calls).toEqual([[`/conversations/${conversation.id}/runs/timed-out/pause`]]);
     } finally {
@@ -619,6 +627,8 @@ describe("chat store", () => {
     useChat.setState({conversation, input: "hi"});
     mocks.sendMessageStream.mockImplementation(async (_id, _text, handlers) => {
       handlers.onStarted?.("run_failed", "user_failed");
+      handlers.onReasoningDelta?.("checking");
+      handlers.onToolResult?.("visio.create", "succeeded", {artifact_id: "file", filename: "draft.vsdx"}, "");
       handlers.onDelta?.("partial");
       handlers.onError?.("model_timeout", "deadline");
     });
@@ -636,6 +646,20 @@ describe("chat store", () => {
       {id: "user_failed", role: "user", content: "hi"},
       {id: "run_failed", role: "assistant", content: expect.stringContaining("partial")},
     ]);
+    const failed = {id: "run_failed", conversation_id: conversation.id, key_id: "owner", status: "failed"};
+    mocks.runs.mockResolvedValueOnce({items: []}).mockResolvedValueOnce({items: [failed]});
+    mocks.request.mockResolvedValueOnce({state: "recoverable"});
+    await reconnectBackground(conversation, "owner");
+    expect(useChat.getState()).toMatchObject({
+      recoverableRunId: "run_failed",
+      interruptedReply: {reasoning: "checking", partial: "partial"},
+      streamToolResults: [{result: {artifact_id: "file", filename: "draft.vsdx"}}],
+    });
+    mocks.runs.mockResolvedValueOnce({items: []}).mockResolvedValueOnce({
+      items: [{...failed, id: "newer", status: "succeeded"}],
+    });
+    await reconnectBackground(conversation, "owner");
+    expect(useChat.getState()).toMatchObject({interruptedReply: null, streamToolResults: [], recoverableRunId: null});
     expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
   });
 

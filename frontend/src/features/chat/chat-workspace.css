@@ -1,4 +1,5 @@
 .chat-workspace {
+  --chat-composer-gutter: clamp(20px, 3vw, 48px);
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -522,11 +523,19 @@
   color: var(--accent);
   font-size: 12px;
 }
+.chat-workspace .chat > .run-watch {
+  margin-inline: var(--chat-composer-gutter);
+  max-width: calc(100% - 2 * var(--chat-composer-gutter));
+}
+.chat-workspace .chat > .run-watch > small {
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
 .chat-workspace .composer {
   flex: none;
   box-sizing: border-box;
   width: auto;
-  margin: 0 clamp(20px, 3vw, 48px) 14px;
+  margin: 0 var(--chat-composer-gutter) 14px;
   padding: 10px 12px;
   border-color: color-mix(in srgb, var(--input-line) 82%, transparent);
   border-radius: 12px;
