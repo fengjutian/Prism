@@ -1,4 +1,8 @@
 {
+  "当前模式只读。请切换到 Craft 模式，并确认当前 Agent 可使用 {tools} 后再执行。": "This mode is read-only. Switch to Craft and confirm this agent can use {tools} before running the task.",
+  "任务尚未开始。请在「工作目录」中重新授权编辑，并在当前 Agent 的工具权限中开启「Visio基础绘图」(visio.create)，然后重试。": "The task has not started. Confirm edit access under Working directory and enable Visio basic drawing (visio.create) in this agent’s tool permissions, then retry.",
+  "任务尚未开始。请在当前 Agent 的工具权限中开启联网搜索 (web_search)，然后重试。": "The task has not started. Enable web search (web_search) in this agent’s tool permissions, then retry.",
+  "任务尚未开始。请确认「工作目录」已授权编辑，并在当前 Agent 的工具权限中开启或申请 {tools}，然后重试。": "The task has not started. Confirm edit access under Working directory and enable or request {tools} in this agent’s tool permissions, then retry.",
   "失败任务文件补偿": "File compensation for a failed run",
   "无法接管此运行，请核对源主机和断点版本": "Cannot take over this run. Check the source host and checkpoint revision.",
   "断点不可分支或版本已变更": "Checkpoint cannot be branched or its revision has changed.",

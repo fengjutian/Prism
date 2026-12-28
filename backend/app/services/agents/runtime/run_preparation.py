@@ -27,6 +27,7 @@ from app.services.agents.catalog import agent_releases
 from app.services.agents.collaboration.team_runtime import team_profile
 from app.services.agents.models import semantic_cache
 from app.services.agents.runtime.chat_limits import controls, private_turn, unavailable
+from app.services.agents.runtime.requirements import check_task_requirements, delegated_request
 from app.services.agents.runtime.run_context import run_context_breakdown
 from app.services.agents.runtime.run_state import RunState
 from app.services.agents.tools.capability_readiness import (
@@ -381,14 +382,39 @@ async def prepare_run(
         parent_run_id=parent_run_id,
         **fallback,
     )
+    resolved_mode = normalize_mode(mode or conversation.mode, default=settings.default_conversation_mode)
+    # Managed workspaces validate membership using the persisted run and its parent chain.
     db.add(run)
     db.flush()
+    all_specs = available_tool_specs(db, agent=agent, run=run)
+    tool_specs = filter_tool_specs(
+        all_specs,
+        mode=resolved_mode,
+        read_only_names=read_only_tool_names(db, agent_id=agent.id),
+    )
+    tool_specs = [s for s in tool_specs if not unavailable(run, s["function"]["name"])]
+    scope = controls(run).get("task_scope")
+    names = {spec["function"]["name"] for spec in tool_specs}
+    planning_notice = ""
+    try:
+        check_task_requirements(
+            delegated_request(user_content) if parent_run_id else user_content,
+            names if scope is None else names.intersection(scope),
+            mode=resolved_mode,
+        )
+    except AppError as exc:
+        if resolved_mode != "plan":
+            db.delete(run)
+            db.flush()
+            raise
+        # Planning is read-only. Explain the prerequisites without blocking the plan.
+        planning_notice = exc.message
 
     recorder = RunRecorder(db, run)
-    # 单次请求可临时覆盖；否则用会话上的粘性设置；再否则回落默认值。
-    resolved_mode = normalize_mode(mode or conversation.mode, default=settings.default_conversation_mode)
 
     system_prompt, applied_skills, skills_chars = compose_system_prompt_parts(db, effective)
+    if planning_notice:
+        system_prompt += f"\nInclude this execution prerequisite in the plan: {planning_notice}"
     readiness = inspect_capability_readiness(db, agent)
     readiness_warning = capability_warning(readiness)
     if readiness_warning:
@@ -493,22 +519,12 @@ async def prepare_run(
     if context.background_sizes:
         cache_prompt += "\n\n" + context.messages[1].content
 
-    # 只把「策略已放行」的工具暴露给模型：模型连看不到的工具都不会去请求。
-    # ask / plan 模式再收窄到只读工具，被裁掉的工具对模型而言不存在。
-    all_specs = available_tool_specs(db, agent=agent, run=run)
-    tool_specs = filter_tool_specs(
-        all_specs,
-        mode=resolved_mode,
-        read_only_names=read_only_tool_names(db, agent_id=agent.id),
-    )
-    tool_specs = [s for s in tool_specs if not unavailable(run, s["function"]["name"])]
     tool_names = [spec["function"]["name"] for spec in tool_specs]
     # 之前有旁路结果时，把 artifact.read / artifact.list 一起暴露给模型，
     # 这样它能在新一轮对话里把细节读回来（或先找回 invocation_id）。
     if conversation_has_offloaded(db, conversation_id=conversation.id):
         tool_specs = with_artifact_tools(tool_specs)
         tool_names = [spec["function"]["name"] for spec in tool_specs]
-    scope = controls(run).get("task_scope")
     if scope is not None:
         tool_specs = [spec for spec in tool_specs if spec["function"]["name"] in scope]
         tool_names = [spec["function"]["name"] for spec in tool_specs]
