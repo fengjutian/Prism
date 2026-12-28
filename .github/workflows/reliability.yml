@@ -151,6 +151,10 @@ jobs:
       - run: pip install -r requirements/dev.txt
       - name: Test report validation
         run: pytest -q tests/execution/test_runtime_gate.py
+      - name: Search progress and cancellation
+        run: pytest -q ../packages/harness/tests
+      - name: Model routing, streaming, fallback and protocol failures
+        run: pytest -q tests/integrations/test_gateway.py tests/models/test_model_gateway.py --junitxml=models.xml
       - name: Runtime safety, crash consistency and concurrency
         if: success() || failure()
         run: |
@@ -162,7 +166,9 @@ jobs:
         if: always()
         with:
           name: stability-${{ github.sha }}
-          path: backend/stability.xml
+          path: |
+            backend/stability.xml
+            backend/models.xml
           if-no-files-found: error
 
   delivery:

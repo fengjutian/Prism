@@ -1,0 +1,31 @@
+name: Runtime endurance
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 19 * * 6"
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 145
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements/dev.txt psutil==7.2.2
+      - name: Run offline harness with periodic tool timeouts
+        run: python -m app.evals.soak --seconds 7200 --output soak.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-soak-${{ github.run_id }}
+          path: backend/soak.jsonl
+          if-no-files-found: error

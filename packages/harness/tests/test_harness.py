@@ -179,9 +179,9 @@ def test_search_intent_requires_unchanged_evidence_and_filters(progress):
             result = {"request_id": str(turn), "hits": [turn if progress == "results" else 1]}
             return ToolOutcome(status="succeeded", result=result)
 
-    queries = ["find RED shoes", "search for red  shoes", "请查询红鞋", "look up red shoes", "red shoes?"]
-    # Keep the same intent for nine turns while changing the query wording.
-    queries[2] = "please find red shoes。"
+    queries = [
+        "find RED shoes", "search for red  shoes", "please find red shoes。", "look up red shoes", "red shoes?",
+    ]
     replies = [
         Reply(tool_calls=(ToolCall(
             id=str(i), name="web_search",

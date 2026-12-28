@@ -83,7 +83,13 @@ async def soak(seconds: float, output: Path) -> None:
             current = sample(process)
             growth = {key: current[key] - baseline[key] for key in LIMITS}
             exceeded = [key for key, limit in LIMITS.items() if growth[key] > limit]
-            row = {"seconds": round(elapsed, 3), "runs": count, "metrics": current, "growth": growth, "exceeded": exceeded}
+            row = {
+                "seconds": round(elapsed, 3),
+                "runs": count,
+                "metrics": current,
+                "growth": growth,
+                "exceeded": exceeded,
+            }
             print(json.dumps(row), file=report, flush=True)
             if exceeded:
                 raise RuntimeError(f"Resource limits exceeded: {exceeded}")

@@ -58,3 +58,17 @@ tests/platform/test_crash_consistency.py::test_model_timeout_failure_keeps_a_rec
 tests/execution/test_business_concurrency.py::test_a_stale_claimant_cannot_take_over_a_checkpoint_someone_else_claimed
 tests/execution/test_business_concurrency.py::test_two_concurrent_streams_on_one_conversation_keep_history_consistent
 tests/execution/test_business_concurrency.py::test_concurrent_identical_effect_reserves_exactly_one_receipt
+tests/execution/test_worker_fencing.py::test_expired_worker_cannot_revive_or_publish
+tests/execution/test_worker_fencing.py::test_same_worker_gets_fresh_claim_token
+tests/execution/test_worker_fencing.py::test_failed_heartbeat_cancels_executor
+tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[400-False-1]
+tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[401-False-1]
+tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[timeout-False-1]
+tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[429-False-2]
+tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[500-False-2]
+tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[502-False-2]
+tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[503-False-2]
+tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[first_response_timeout-False-2]
+tests/execution/test_fault_matrix.py::test_gateway_failure_boundary[503-True-1]
+tests/execution/test_fault_matrix.py::test_fault_schedule_is_scoped_and_consumed_once
+tests/execution/test_fault_matrix.py::test_invalid_or_duplicate_fault_is_rejected
