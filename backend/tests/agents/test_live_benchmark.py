@@ -14,7 +14,7 @@ import pytest
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.services.agents import agent_runtime
+from app.services.agents.runtime import agent_runtime
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 from app.services.model_providers.registry import get_registry
 from app.services.tooling.workspace import actions

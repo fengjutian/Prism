@@ -28,7 +28,7 @@
 |---|---|---|
 | 单表 `Memory`（content / tags / agent_id / source_conversation_id） | `backend/app/models/entities.py:593` | 一条记忆就是一行文本 |
 | 中文二元组 + 英文词、命中比例打分、阈值 0.12 | `backend/app/services/memory_store/memory.py:41` | 词法召回，同义改写召回不到 |
-| 每次运行召回 top-5 拼进 system prompt | `backend/app/services/agents/agent_runtime.py:513` | 只有“注入”，没有“治理” |
+| 每次运行召回 top-5 拼进 system prompt | `backend/app/services/agents/runtime/agent_runtime.py:513` | 只有“注入”，没有“治理” |
 | 手工资料 + 词法重合候选 + 暂停/恢复 | `agent.memory_policy` JSON 字段 | 冲突判断靠字符重合，误拦率不可控 |
 | 按需提炼（`/conversations/{id}/memories/distill`） | `backend/app/api/v1/knowledge/memory.py:245` | 有接口没入口，前端从未调用 |
 | 导入导出 | `backend/app/services/memory_store/memory_portability.py` | 自制 JSON，只能带走“一行文本” |

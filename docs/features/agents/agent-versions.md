@@ -136,7 +136,7 @@ Agent 的"配置"看起来包含两摊东西：
 
 ### 3.2 服务
 
-`services/agents/agent_versions.py`：
+`services/agents/catalog/agent_versions.py`：
 
 - `snapshot_of(agent) -> dict`：取当前配置；
 - `create_version(db, agent, *, label, source, actor) -> AgentVersion`：
@@ -226,7 +226,7 @@ Agent 的"配置"看起来包含两摊东西：
 |---|---|
 | 迁移 | `backend/alembic/versions/c4e7a1b93d20_add_agent_versions.py` |
 | 模型 | `backend/app/models/entities.py`（`AgentVersion`） |
-| 服务 | `backend/app/services/agents/agent_versions.py` |
+| 服务 | `backend/app/services/agents/catalog/agent_versions.py` |
 | 接口 | `backend/app/api/v1/agents/agent_version.py` |
 | 自动存版的挂载点 | `backend/app/api/v1/agents/crud.py`（`create_agent` / `update_agent`） |
 | DTO | `backend/app/schemas/dto.py`（`AgentVersionSummary` / `AgentVersionRead` / `AgentRestoreResult`） |

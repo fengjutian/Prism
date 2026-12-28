@@ -55,7 +55,7 @@ from app.db.tenancy import INCLUDE_ALL_TENANTS
 from app.models.base import now_utc
 from app.models.entities import Conversation, Message, Run
 from app.models.workflow import WorkflowExecution
-from app.services.agents.agent_runtime import AgentRuntime
+from app.services.agents.runtime.agent_runtime import AgentRuntime
 
 _load_graph = partial(import_module, "app.workflows.graph")
 

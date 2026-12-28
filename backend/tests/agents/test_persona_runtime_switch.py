@@ -12,7 +12,7 @@
 
 from __future__ import annotations
 
-from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
 
 
@@ -95,7 +95,7 @@ def test_agent_without_persona_is_byte_identical(client, agent, conversation, mo
     """没人设的 Agent：Agent 自己写的提示词逐字节不变，且没有注入人设内容。
 
     注意：运行时会在 system 提示词后面追加一段「本轮能力指引」
-    （`services/agents/capability_plan.py`，2026-12-22 起），所以这里断言的是
+    （`services/agents/tools/capability_plan.py`，2026-12-22 起），所以这里断言的是
     **Agent 那部分**逐字节不变，而不是整条 system 消息等于 Agent 的提示词。
     """
     provider = ScriptedProvider([ModelReply(text="好的")])

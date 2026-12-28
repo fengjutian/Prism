@@ -14,7 +14,8 @@ from typing import Any
 
 from app.db.session import SessionLocal
 from app.models.entities import ToolApproval
-from app.services.agents import goal_plan, risk_gate
+from app.services.agents.planning import goal_plan
+from app.services.agents.tools import risk_gate
 
 
 class _Recorder:

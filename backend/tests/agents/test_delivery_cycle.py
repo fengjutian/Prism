@@ -6,10 +6,10 @@ from app.core.config import settings
 from app.core.tenancy import DEFAULT_TENANT
 from app.db.session import SessionLocal
 from app.models.entities import GoalPlan, Message, Run, RunEvent
-from app.services.agents import execution_policy
-from app.services.agents.artifact_checks import requested_files, valid_content
-from app.services.agents.completion_gate import completion_state
-from app.services.agents.task_recovery import MARK
+from app.services.agents.delivery.artifact_checks import requested_files, valid_content
+from app.services.agents.delivery.completion_gate import completion_state
+from app.services.agents.models import execution_policy
+from app.services.agents.recovery.task_recovery import MARK
 
 
 def test_format_structure(tmp_path):

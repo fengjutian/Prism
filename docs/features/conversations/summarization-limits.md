@@ -122,6 +122,6 @@ SUMMARY_INPUT_RETRY_TOKEN_LIMIT  = 4000   # 超窗后重试的上限
 |---|---|
 | 溢出识别（不改错误码，只加 `details.context_overflow`） | `backend/app/services/model_providers/model_gateway.py` |
 | 两档裁剪 + 降级阶梯 | `backend/app/services/conversations/summarizer.py`（`fit_history` / `summarize_with_limits`） |
-| 占位摘要与覆盖范围推进 | `backend/app/services/agents/agent_runtime.py` `_ensure_summary` |
+| 占位摘要与覆盖范围推进 | `backend/app/services/agents/runtime/agent_runtime.py` `_ensure_summary` |
 | 开关与阈值 | `backend/app/core/config.py`（`context_summary_*`） |
 | 测试 | `backend/tests/conversations/test_summarization_limits.py`、`backend/tests/models/test_model_gateway.py` |

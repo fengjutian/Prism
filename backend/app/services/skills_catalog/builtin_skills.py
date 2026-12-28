@@ -31,7 +31,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.core.tenancy import current_tenant, reset_tenant, set_tenant
 from app.models.entities import Skill, ToolDefinition
-from app.services.agents.subagents import ensure_spawn_batch_tool, ensure_spawn_tool
+from app.services.agents.collaboration.subagents import ensure_spawn_batch_tool, ensure_spawn_tool
 from app.services.browser.tools import ensure_browser_tools
 from app.services.git.repositories import git_enabled
 from app.services.knowledge_base.knowledge import ensure_knowledge_tool

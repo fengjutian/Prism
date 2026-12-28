@@ -9,11 +9,12 @@ from app.core.errors import AppError
 from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Run, RunCost, ToolArtifact
-from app.services.agents import agent_runtime, task_review
-from app.services.agents.expert_intelligence import recommend
-from app.services.agents.stage_acceptance import collect_evidence, decide
-from app.services.agents.subagent_quality import assess_subagent_delivery
-from app.services.agents.subagents import _aggregate_batch_results, _tree_usage, run_subagent
+from app.services.agents.collaboration.expert_intelligence import recommend
+from app.services.agents.collaboration.subagent_quality import assess_subagent_delivery
+from app.services.agents.collaboration.subagents import _aggregate_batch_results, _tree_usage, run_subagent
+from app.services.agents.delivery import task_review
+from app.services.agents.delivery.stage_acceptance import collect_evidence, decide
+from app.services.agents.runtime import agent_runtime
 
 
 def test_delivery_requires_matching_evidence_and_real_file():

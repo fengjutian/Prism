@@ -211,8 +211,8 @@ app.include_router(runtime_settings_router)
 ### 5.2 把消费方切到读取层（已完成）
 
 白名单里的键原先各自读 `settings`（例如
-`backend/app/services/agents/agent_runtime.py` 的 `context_max_chars`、
-`backend/app/services/agents/agent_harness.py` 的 `max_tool_iterations`、
+`backend/app/services/agents/runtime/agent_runtime.py` 的 `context_max_chars`、
+`backend/app/services/agents/runtime/agent_harness.py` 的 `max_tool_iterations`、
 `backend/app/services/knowledge_base/knowledge.py` 的 `knowledge_top_k`、
 `backend/app/services/usage_reporting/quota.py` 的 `model_max_output_tokens`）。
 本轮已把**运行路径上**的消费者切到 `runtime_config.get_setting(key)`：

@@ -27,7 +27,7 @@ from app.core.model_capabilities import ModelCapabilities
 from app.db.session import SessionLocal
 from app.models.entities import ToolArtifact
 from app.schemas.dto import MessageAttachment, MessageCreate
-from app.services.agents.agent_runtime import AgentRuntime
+from app.services.agents.runtime.agent_runtime import AgentRuntime
 from app.services.artifacts.workspace_image import (
     WorkspaceImage,
     collect_workspace_images,

@@ -28,7 +28,7 @@
 ## 出厂目录
 
 内置几个随代码发布的目录（研发 / 数据 / 办公 / 通用），
-照 `services/agents/agent_templates.py` 的做法：随代码发布、首次使用时播种。
+照 `services/agents/catalog/agent_templates.py` 的做法：随代码发布、首次使用时播种。
 """
 
 from __future__ import annotations

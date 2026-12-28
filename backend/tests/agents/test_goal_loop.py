@@ -12,7 +12,7 @@ import json
 import time
 from typing import Any
 
-from app.services.agents import goal_loop, goal_plan
+from app.services.agents.planning import goal_loop, goal_plan
 from app.services.model_providers.model_gateway import ModelReply
 
 

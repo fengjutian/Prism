@@ -2,7 +2,7 @@
 
 > 状态：已实现。
 > 代码：`app/evals/__init__.py`（命名约定）、`app/evals/runner.py`、`api/v1/agents/crud.py`（`include_eval`）、
-> `services/agents/default_agent.py`、`frontend/src/stores/workspace.ts`、`frontend/src/layout/WorkspaceShell.tsx`。
+> `services/agents/catalog/default_agent.py`、`frontend/src/stores/workspace.ts`、`frontend/src/layout/WorkspaceShell.tsx`。
 
 ## 1. 问题
 

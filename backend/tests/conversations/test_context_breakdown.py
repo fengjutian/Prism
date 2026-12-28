@@ -10,7 +10,7 @@ import math
 
 from app.core.config import settings
 from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
-from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.conversations.context import (
     ChatMessage,
     build_breakdown,

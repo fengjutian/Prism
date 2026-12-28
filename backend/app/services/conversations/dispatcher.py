@@ -14,7 +14,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models.entities import Conversation, Message
-from app.services.agents.agent_runtime import AgentRuntime
+from app.services.agents.runtime.agent_runtime import AgentRuntime
 from app.services.conversations.chat_attachments import PreparedAttachment
 
 

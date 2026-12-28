@@ -5,10 +5,11 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 import pytest
 
 from app.core.errors import AppError
-from app.services.agents import subagents, task_review
-from app.services.agents.continuation import cover_outputs
-from app.services.agents.stage_acceptance import decide
-from app.services.agents.unattended import _claim_attempt
+from app.services.agents.collaboration import subagents
+from app.services.agents.delivery import task_review
+from app.services.agents.delivery.stage_acceptance import decide
+from app.services.agents.planning.continuation import cover_outputs
+from app.services.agents.recovery.unattended import _claim_attempt
 
 
 def test_missed_outputs_get_dependent_stage():

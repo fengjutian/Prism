@@ -5,8 +5,8 @@ import pytest
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.services.agents import delivery_checks as checks
-from app.services.agents.work_handoff import evidence_notice, replica_gaps, unsupported
+from app.services.agents.delivery import delivery_checks as checks
+from app.services.agents.planning.work_handoff import evidence_notice, replica_gaps, unsupported
 from app.services.model_providers.model_gateway import ModelReply, ToolCall
 from app.services.tooling.workspace import actions
 from app.services.tooling.workspace.local_directory import ensure_local_directory_tool

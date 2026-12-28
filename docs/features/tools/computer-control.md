@@ -121,7 +121,7 @@
 | 八个工具的定义、注册与执行 | `backend/app/services/tooling/builtin/computer.py` |
 | 网关接线（注册兜底 + 执行分发） | `backend/app/services/tooling/core/gateway.py` |
 | 启动播种 | `backend/app/services/skills_catalog/builtin_skills.py` |
-| 视觉分析器注册 | `backend/app/services/agents/agent_harness.py` |
+| 视觉分析器注册 | `backend/app/services/agents/runtime/agent_harness.py` |
 | 配置 | `backend/app/core/config.py`（`computer_*` 六个开关） |
 
 ### 6.1 为什么不用 Pillow

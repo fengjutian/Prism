@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from app.services.agents import agent_harness
+from app.services.agents.runtime import agent_harness
 from app.services.computer import vision
 
 

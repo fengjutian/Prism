@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from app.services.agents import task_recovery
+from app.services.agents.recovery import task_recovery
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 CHILD_SCRIPT = Path(__file__).resolve().parent / "crash_child.py"

@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Agent, ToolInvocation
-from app.services.agents.task_assist import retry_stream
+from app.services.agents.runtime.task_assist import retry_stream
 from app.services.model_providers.model_gateway import ModelReply, StreamDone, TextDelta, ToolCall
 from app.services.tooling.core.receipts import reserve
 from app.services.tooling.workspace.local_directory import local_directory_grant_key

@@ -55,9 +55,9 @@
 | 熔断打开（30s 窗口、≥20 样本、错误率 >50%） | 跳过该 `(上游, 模型)`，走 fallback；15s 后半开，只放 1 个探测 | A | `backend/app/services/model_providers/circuit.py` |
 | 所有候选都熔断 / 全失败 | `503 model_unavailable` | B | `backend/app/core/errors.py` |
 | 上游没报 usage | 按预留额结算（`usage_source=reserved`），不当作 0 | A | `backend/app/services/usage_reporting/quota.py` |
-| 运行 token 预算耗尽 | 停止工具循环，用当前回答收尾，发 `run.budget_exhausted`，状态仍 `succeeded` | B | `backend/app/services/agents/agent_runtime.py` |
+| 运行 token 预算耗尽 | 停止工具循环，用当前回答收尾，发 `run.budget_exhausted`，状态仍 `succeeded` | B | `backend/app/services/agents/runtime/agent_runtime.py` |
 | Ollama 流里混入非 JSON 行（服务端日志等） | 跳过该行，不整条失败 | A | `backend/app/services/model_providers/ollama_provider.py` |
-| 语义缓存里向量维度对不上（换过 embedding 实现） | 跳过旧条目，不返回跨空间的相似度 | A | `backend/app/services/agents/semantic_cache.py` |
+| 语义缓存里向量维度对不上（换过 embedding 实现） | 跳过旧条目，不返回跨空间的相似度 | A | `backend/app/services/agents/models/semantic_cache.py` |
 
 ### 4.2 知识与记忆
 
@@ -82,7 +82,7 @@
 | 技能被删 / 改名 / 停用 | 运行时**跳过**该技能，Agent 照常跑（写入侧 422 拦截；回滚时缺失 422、停用则成功但响应报 `inactive_skills`） | A | `backend/app/services/skills_catalog/skills.py` |
 | 技能内容超过 `SKILL_MAX_CHARS` | 截断并追加「已截断」标记 | B | 同上 |
 | 人设代号在档案里下线 | `render_runtime_persona()` 返回空串 + warning，不抛 404 | A | `backend/app/services/persona/loader.py` |
-| 视觉模型不可用 | 这一轮不带图回灌，运行继续；发 `workspace.image.skipped` 事件（原因 + 张数，不带路径） | B | `backend/app/services/agents/agent_runtime.py` |
+| 视觉模型不可用 | 这一轮不带图回灌，运行继续；发 `workspace.image.skipped` 事件（原因 + 张数，不带路径） | B | `backend/app/services/agents/runtime/agent_runtime.py` |
 | 上下文超预算 | 按预算裁剪历史，工具调用与结果成对处理 | B | `backend/app/services/conversations/context.py` |
 | 消息里的 `javascript:` / `data:` 协议 | 降级成纯文本，不给可点击入口 | B | `frontend/src/features/chat/messages/markdown.tsx` |
 | token 字段整组缺失 | 显示「—」，不显示 0、不估算 | B | `frontend/src/features/runs/RunsPanel.tsx` |
@@ -104,7 +104,7 @@
 
 | 触发 | 降级行为 | 级别 | 位置 |
 |---|---|---|---|
-| Pillow 缺失 | 头像只按字节上限校验（跳过像素边长）；工作区图片不缩放 | A | `backend/app/services/agents/avatars.py`、`backend/app/services/artifacts/workspace_image.py` |
+| Pillow 缺失 | 头像只按字节上限校验（跳过像素边长）；工作区图片不缩放 | A | `backend/app/services/agents/catalog/avatars.py`、`backend/app/services/artifacts/workspace_image.py` |
 | 未装 `pypdf` | PDF 导入回 **501**（不是 500），其它格式不受影响 | B | `backend/app/services/knowledge_base/parsing.py` |
 | 未装 `python-docx` / `openpyxl` | 对应的 docx / xlsx 导入回 **501** | B | 同上 |
 | 未装 `python-docx` | `.docx` 预览 / 编辑回 **422**，产物本身仍可下载 | B | `backend/app/services/artifacts/doc_edit.py` |
@@ -130,7 +130,7 @@
 | 偏好写回失败 | 静默降级，本地偏好继续生效 | A | `frontend/src/preferences/Preferences.tsx` |
 | 工具 / MCP / 钩子端点不可用 | 面板降级为空列表，并给出「加载失败 + 重试」；空态文案改为「无法判断」 | B | `frontend/src/features/tools/ToolsPanel.tsx` |
 | 备份导入遇到同名技能 / 工具 | 跳过并计入 `skipped`，不覆盖现有数据 | A | `backend/app/services/backup/service.py` |
-| 专家市场卸载时资源被改过 | 留在原地并列出来，不删 | B | `backend/app/services/agents/expert_market.py` |
+| 专家市场卸载时资源被改过 | 留在原地并列出来，不删 | B | `backend/app/services/agents/catalog/expert_market.py` |
 | 根路径链接 / 前端资源端口没起 | 启动页给出「服务器设置」入口，不只报错 | B | `frontend/src/App.tsx` |
 
 ### 4.8 显式失败：这些地方**故意不降级**
@@ -157,7 +157,7 @@
 
 | 缺口 | 处理 | 落点 |
 |---|---|---|
-| 视觉回灌被静默跳过 | 发 `workspace.image.skipped`（原因 + 张数，不带路径） | `backend/app/services/agents/agent_runtime.py` |
+| 视觉回灌被静默跳过 | 发 `workspace.image.skipped`（原因 + 张数，不带路径） | `backend/app/services/agents/runtime/agent_runtime.py` |
 | 前端把端点故障显示成空列表 | 空态与失败分开，失败给「加载失败 + 重试」 | `frontend/src/features/tools/ToolsPanel.tsx` |
 | 技能回滚后不生效却报成功 | 回滚响应带 `inactive_skills`，前端 `message.warning` | `backend/app/api/v1/agents/agent_version.py` |
 | 重排降级只在知识库诊断里 | 聊天路径额外汇 `knowledge.rerank.fallback` 运行事件 | `backend/app/services/conversations/conversation_knowledge.py` |

@@ -1,7 +1,7 @@
 """目标计划：进度查询与跨会话交接。
 
 计划表是**交接的锚点**：事件流（`task.goal_plan`）只属于那一次 run，
-新会话读不到它，所以另存一份最新计划（见 `app/services/agents/goal_plans.py`）。
+新会话读不到它，所以另存一份最新计划（见 `app/services/agents/planning/goal_plans.py`）。
 
 这里的三个端点对应 backlog 232「新会话继承目标、已确认成果、未完成步骤和限制」：
 
@@ -32,7 +32,7 @@ from app.schemas.dto import (
     Page,
     as_read,
 )
-from app.services.agents import goal_plans
+from app.services.agents.planning import goal_plans
 from app.services.governance import abac
 
 DEFAULT_PAGE_SIZE = 50

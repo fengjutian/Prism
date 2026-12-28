@@ -8,7 +8,7 @@
   全部由宿主的适配器注入。
 * **事件是唯一出口**：想观察运行过程就订阅事件，而不是改循环。
 
-宿主（Prism 后端）的接线在 `backend/app/services/agents/agent_harness.py`；
+宿主（Prism 后端）的接线在 `backend/app/services/agents/runtime/agent_harness.py`；
 `tests/test_harness.py` 会扫描源码，确认包内不导入宿主模块。
 """
 

@@ -13,8 +13,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.errors import AppError, ErrorCode
-from app.services.agents import run_tool_execution as runtime_module
-from app.services.agents.agent_runtime import AgentRuntime
+from app.services.agents.runtime.agent_runtime import AgentRuntime
+from app.services.agents.tools import run_tool_execution as runtime_module
 
 
 class _Recorder:

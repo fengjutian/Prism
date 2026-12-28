@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from app.db.session import SessionLocal
 from app.models.entities import GoalPlan, Run
-from app.services.agents import continuation, goal_loop, goal_plan, goal_plans
+from app.services.agents.planning import continuation, goal_loop, goal_plan, goal_plans
 
 
 class _Recorder:

@@ -20,9 +20,9 @@ from app.db.session import get_db
 from app.evals import EVAL_AGENT_PREFIX
 from app.models.entities import Agent, Conversation, KnowledgeBase
 from app.schemas.dto import AgentCapabilityReadinessRead, AgentCreate, AgentRead, AgentUpdate, Page, as_read
-from app.services.agents import agent_versions
-from app.services.agents.capability_readiness import inspect_capability_readiness
-from app.services.agents.default_agent import ensure_default_agent
+from app.services.agents.catalog import agent_versions
+from app.services.agents.catalog.default_agent import ensure_default_agent
+from app.services.agents.tools.capability_readiness import inspect_capability_readiness
 from app.services.artifacts.deletion import delete_conversation_artifacts
 from app.services.audit.service import AuditService
 from app.services.conversations.conversation_settings import normalize_knowledge_base_ids

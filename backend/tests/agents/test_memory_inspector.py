@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from app.services.agents import run_preparation
+from app.services.agents.runtime import run_preparation
 from app.services.memory_store import memory
 
 

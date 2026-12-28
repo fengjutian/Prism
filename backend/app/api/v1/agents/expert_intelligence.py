@@ -11,7 +11,7 @@ from app.api.deps import get_principal, require_permission
 from app.core.security import READ, Principal
 from app.db.session import get_db
 from app.models.entities import ExpertPerformanceEvent
-from app.services.agents.expert_intelligence import recommend, scorecards
+from app.services.agents.collaboration.expert_intelligence import recommend, scorecards
 
 router = APIRouter(
     prefix="/api/v1/expert-intelligence",

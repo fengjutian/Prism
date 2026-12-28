@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal
 from app.models.entities import KnowledgeChunkTerm, KnowledgeChunkVectorBucket, ToolDefinition
-from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.knowledge_base import knowledge
 from app.services.knowledge_base.chunking import chunk_document, chunk_text
 from app.services.knowledge_base.embeddings import LocalHashEmbedding, cosine

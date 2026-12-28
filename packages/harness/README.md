@@ -66,7 +66,7 @@ asyncio.run(main())
   事件收干。
 - **事件是唯一出口**：观察运行过程请订阅事件，不要改循环。
 - **零平台依赖**：`packages/harness/tests/test_harness.py` 会扫描源码，确保没有 `from app.` /
-  `import app.`。宿主（Prism 后端）的接线在 `backend/app/services/agents/agent_harness.py`。
+  `import app.`。宿主（Prism 后端）的接线在 `backend/app/services/agents/runtime/agent_harness.py`。
 - **收尾顺序**：`on_finish` 在 `RunFinished` 发出之前 await 完，消费者收到「完成」时状态已落好。
 
 ## 验证

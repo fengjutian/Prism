@@ -350,6 +350,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversations/{conversation_id}/runs/{run_id}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Over Run
+         * @description Operator-assisted failover. Isolate the source machine before claiming this checkpoint.
+         */
+        post: operations["take_over_run_api_v1_conversations__conversation_id__runs__run_id__takeover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/conversations/{conversation_id}/messages/{message_id}/attachments/{attachment_id}": {
         parameters: {
             query?: never;
@@ -2760,6 +2780,26 @@ export interface paths {
          * @description Fork through the original request, carrying only a detached goal plan.
          */
         post: operations["branch_checkpoint_api_v1_runs__run_id__checkpoint_branch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agents/{agent_id}/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate Agent
+         * @description Estimate model cost assuming cumulative context. Tool permissions are checked only during execution.
+         */
+        post: operations["simulate_agent_api_v1_agents__agent_id__simulate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11017,6 +11057,11 @@ export interface components {
              */
             unattended: boolean;
             /**
+             * Rollback Files On Failure
+             * @default false
+             */
+            rollback_files_on_failure: boolean;
+            /**
              * Continuations
              * @default 0
              */
@@ -13138,6 +13183,15 @@ export interface components {
             created_at: string;
             /** Status */
             status: string;
+        };
+        /** IsolatedSource */
+        IsolatedSource: {
+            /** Host */
+            host: string;
+            /** Revision */
+            revision: string;
+            /** Source Isolated */
+            source_isolated: boolean;
         };
         JsonValue: unknown;
         /** KnowledgeBaseCreate */
@@ -16674,6 +16728,29 @@ export interface components {
              */
             runtime: "node" | "python";
         };
+        /** SimulationRequest */
+        SimulationRequest: {
+            /** Task */
+            task: string;
+            /** Tools */
+            tools?: string[];
+            /** Model Calls */
+            model_calls?: number | null;
+            /**
+             * Output Tokens Per Call
+             * @default 512
+             */
+            output_tokens_per_call: number;
+            /**
+             * Tool Tokens Per Call
+             * @default 256
+             */
+            tool_tokens_per_call: number;
+            /** Token Budget */
+            token_budget?: number | null;
+            /** Cost Budget Micros */
+            cost_budget_micros?: number | null;
+        };
         /** SkillCreate */
         SkillCreate: {
             /** Name */
@@ -20154,6 +20231,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    take_over_run_api_v1_conversations__conversation_id__runs__run_id__takeover_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                conversation_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IsolatedSource"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description 请求参数校验失败 */
             422: {
@@ -28065,6 +28190,44 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    simulate_agent_api_v1_agents__agent_id__simulate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -6,7 +6,7 @@ import pytest
 
 import app.api.v1.knowledge.memory as memory_routes_module
 from app.core.config import settings
-from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.memory_store.memory import format_memory_block, score, tokens
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
 

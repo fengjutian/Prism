@@ -25,7 +25,7 @@ from app.schemas.dto import (
     AgentVersionSummary,
     ErrorEnvelope,
 )
-from app.services.agents import agent_versions
+from app.services.agents.catalog import agent_versions
 from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.skills_catalog.skills import assert_skills_exist, inactive_skills

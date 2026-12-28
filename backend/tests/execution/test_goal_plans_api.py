@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from app.db.session import SessionLocal
 from app.models.entities import Run
-from app.services.agents import goal_plan, goal_plans
+from app.services.agents.planning import goal_plan, goal_plans
 
 
 def _seed_plan(conversation_id: str, goal: str = "把报表做完") -> str:

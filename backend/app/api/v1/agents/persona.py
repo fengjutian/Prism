@@ -31,7 +31,7 @@ from app.schemas.persona_dto import (
     PersonaScoreRead,
     PersonaScoreRequest,
 )
-from app.services.agents import agent_versions
+from app.services.agents.catalog import agent_versions
 from app.services.audit.service import AuditService
 from app.services.persona import (
     MBTIProfile,

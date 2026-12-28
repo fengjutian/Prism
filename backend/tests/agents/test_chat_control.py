@@ -1,7 +1,7 @@
 from prism_harness.types import ToolCall, ToolOutcome
 
-from app.services.agents.capability_plan import CapabilityPlan
-from app.services.agents.chat_control import WorkCheck
+from app.services.agents.runtime.chat_control import WorkCheck
+from app.services.agents.tools.capability_plan import CapabilityPlan
 
 
 def test_alternating_failures_are_limited_without_blocking_new_parameters():

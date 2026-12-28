@@ -1,4 +1,4 @@
-from app.services.agents.run_context import repeated_tool_content
+from app.services.agents.runtime.run_context import repeated_tool_content
 
 
 def test_count_only_extra_exact_tool_text_without_payloads():

@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import pytest
 
 from app.core.errors import AppError
-from app.services.agents.task_assist import retry_stream
+from app.services.agents.runtime.task_assist import retry_stream
 from app.services.model_providers.provider_errors import check_response_error, provider_error
 
 

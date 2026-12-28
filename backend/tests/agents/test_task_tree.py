@@ -4,7 +4,7 @@ from typing import cast
 
 import pytest
 
-from app.services.agents.task_tree import describe, flatten, parse_tree, ready_nodes, rollup
+from app.services.agents.planning.task_tree import describe, flatten, parse_tree, ready_nodes, rollup
 
 
 def _children(node: dict[str, object]) -> list[dict[str, object]]:

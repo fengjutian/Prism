@@ -52,7 +52,7 @@
 ### 3.2 什么时候存
 
 - **自动**：每轮对话落库后由运行时存一版（`source=auto`，带 `run_id`）。
-  挂接点在 `backend/app/services/agents/agent_runtime.py` 助手消息 commit 之后，
+  挂接点在 `backend/app/services/agents/runtime/agent_runtime.py` 助手消息 commit 之后，
   **一轮只写一版**（不在每个事件上写）。快照失败只记日志，**不影响已经成功的运行**。
 - **手动**：`POST /conversations/{id}/versions`，可带一句备注（`source=manual`）。
 
@@ -116,7 +116,7 @@
 | 接口 | `backend/app/api/v1/conversations/conversation_version.py` |
 | DTO | `backend/app/schemas/conversation_version_dto.py` |
 | 表定义 | `backend/app/models/entities.py`（`ConversationVersion`） |
-| 自动存版挂接 | `backend/app/services/agents/agent_runtime.py`（一轮对话 commit 之后） |
+| 自动存版挂接 | `backend/app/services/agents/runtime/agent_runtime.py`（一轮对话 commit 之后） |
 | 配置 | `CONVERSATION_VERSION_RETENTION`（默认 20） |
 | 前端 | `frontend/src/features/chat/history/ConversationHistory.tsx` + `conversation-history.css` |
 

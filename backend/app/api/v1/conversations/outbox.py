@@ -22,7 +22,7 @@ from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal, get_db
 from app.models.entities import ChatOutbox, Conversation, Run
 from app.schemas.dto import MessageCreate
-from app.services.agents.team_jobs import restored_principal
+from app.services.agents.collaboration.team_jobs import restored_principal
 from app.services.governance import abac
 
 router = APIRouter(prefix="/conversations/{conversation_id}/outbox")

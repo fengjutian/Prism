@@ -1,7 +1,7 @@
 """治理能力：语义缓存管理 + Prompt 防火墙策略。
 
 两条能力都默认关闭；这里的接口只负责「开/关、配置、看命中」。
-真正的读写发生在运行时（`services/agents/semantic_cache.py` / `services/governance/guardrails.py`）。
+真正的读写发生在运行时（`services/agents/models/semantic_cache.py` / `services/governance/guardrails.py`）。
 
 按资源拆开了：策略快照与策略模板在 `guardrail_snapshots.py`，
 事件、统计与模拟在 `guardrail_events.py`。
@@ -27,7 +27,7 @@ from app.schemas.dto import (
     GuardrailPolicyUpdate,
     SemanticCacheStatsRead,
 )
-from app.services.agents import semantic_cache
+from app.services.agents.models import semantic_cache
 from app.services.audit.service import AuditService
 from app.services.governance import guardrails
 

@@ -17,7 +17,7 @@ from sqlalchemy import select
 
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Skill
-from app.services.agents import agent_templates, default_agent, expert_meta
+from app.services.agents.catalog import agent_templates, default_agent, expert_meta
 from app.services.skills_catalog.builtin_skills import discover_builtin_skills
 
 # ---------------------------------------------------------------------------

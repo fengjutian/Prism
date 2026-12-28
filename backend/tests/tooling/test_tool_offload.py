@@ -10,8 +10,8 @@ import pytest
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import ToolInvocation
-from app.services.agents import agent_runtime as agent_runtime_module
-from app.services.agents.agent_runtime import AgentRuntime
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
+from app.services.agents.runtime.agent_runtime import AgentRuntime
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 from app.services.tooling.core.gateway import ToolCallOutcome
 from app.services.tooling.core.offload import (

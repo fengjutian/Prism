@@ -29,7 +29,7 @@ import time
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Run, RunEvent
-from app.services.agents.task_recovery import MARK
+from app.services.agents.recovery.task_recovery import MARK
 
 CLAIM = "claim"
 UNCOMMITTED = "uncommitted"

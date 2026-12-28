@@ -49,7 +49,7 @@
 | 关注点 | 位置 |
 |---|---|
 | 摘要调用与提示词 | `backend/app/services/conversations/summarizer.py` |
-| 触发判断、持久化、失败回退 | `backend/app/services/agents/agent_runtime.py` `_ensure_summary` |
+| 触发判断、持久化、失败回退 | `backend/app/services/agents/runtime/agent_runtime.py` `_ensure_summary` |
 | 上下文拼装（摘要进 system） | `backend/app/services/conversations/context.py` `build_messages(..., summary=...)` |
 | 字段 | `Conversation.summary` / `Conversation.summary_message_count` |
 

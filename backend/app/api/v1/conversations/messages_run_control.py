@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import APIRouter, Body, Depends, Response
+from pydantic import BaseModel, Field, StrictBool
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
@@ -15,9 +16,9 @@ from app.core.request_context import run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Run
-from app.services.agents.chat_control import submit
-from app.services.agents.run_pause import pause_state, set_paused
-from app.services.agents.task_recovery import recover, recoverable
+from app.services.agents.recovery.run_pause import pause_state, set_paused
+from app.services.agents.recovery.task_recovery import recover, recoverable
+from app.services.agents.runtime.chat_control import submit
 from app.services.execution.run_stream import get_run_hub
 from app.services.governance import abac, guardrails
 from app.services.governance.approvals import ApprovalRequired
@@ -164,3 +165,34 @@ async def cancel_message_run(
     if not channel.task.cancelling():
         channel.task.cancel()
     return Response(status_code=204)
+
+
+class IsolatedSource(BaseModel):
+    host: str = Field(min_length=1, max_length=255)
+    revision: str = Field(min_length=1, max_length=64)
+    source_isolated: StrictBool
+
+
+@router.post("/conversations/{conversation_id}/runs/{run_id}/takeover")
+async def take_over_run(
+    conversation_id: str,
+    run_id: str,
+    payload: IsolatedSource,
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """Operator-assisted failover. Isolate the source machine before claiming this checkpoint."""
+    run = _owned_run(db, principal, conversation_id, run_id)
+    if principal.role != "admin" or not payload.source_isolated or get_run_hub().get(run_id):
+        raise AppError(ErrorCode.POLICY_DENIED, "无法接管此运行，请核对源主机和断点版本", status_code=403)
+    agent = get_or_404(db, Agent, run.agent_id, "Agent")
+    abac.enforce_agent_use(db, principal, agent=agent)
+    enforce_run_quota(db, principal.key_id)
+    token = run_id_var.set(run_id)
+    try:
+        await recover(db, run, isolated_source=(payload.host, payload.revision))
+    except ApprovalRequired:
+        return {"state": "waiting_approval"}
+    finally:
+        run_id_var.reset(token)
+    return {"state": run.status}

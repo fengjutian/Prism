@@ -56,7 +56,7 @@ const harnessLayers = `Browser / API / SSE
         │
 AgentRuntime.respond / respond_stream / resume
         │  HarnessRun(runtime, db, state)
-Adapter  backend/app/services/agents/agent_harness.py
+Adapter  backend/app/services/agents/runtime/agent_harness.py
   _ModelPort   Gateway.stream        → ModelPort
   _ToolPort    run_tool / _run_tool  → ToolPort
   _Hooks       trim / budget / limits → Hooks
@@ -157,7 +157,7 @@ yield RunFinished(result)`;
 
   <section id="harness">
     <h2>Agent Harness</h2>
-    <p>The Agent Harness is the core that pulls the model ⇄ tool loop out of <code>AgentRuntime</code>: one async-generator loop, two Protocol ports, a set of hooks and an event stream. The kernel lives in <code>packages/harness/</code> and has no platform imports — it only uses the standard library. The adapter lives in <code>backend/app/services/agents/agent_harness.py</code>. The dependency is one-way: the platform imports the harness, the harness does not know the platform exists.</p>
+    <p>The Agent Harness is the core that pulls the model ⇄ tool loop out of <code>AgentRuntime</code>: one async-generator loop, two Protocol ports, a set of hooks and an event stream. The kernel lives in <code>packages/harness/</code> and has no platform imports — it only uses the standard library. The adapter lives in <code>backend/app/services/agents/runtime/agent_harness.py</code>. The dependency is one-way: the platform imports the harness, the harness does not know the platform exists.</p>
     <CodeBlock lang="text" title="harness layers" code={harnessLayers} />
     <p>The loop only schedules model ⇄ tool interaction. ORM access, the model gateway, policy, approvals and SSE stay in the adapter. Streaming and non-streaming consumers consume the <strong>same</strong> <code>agent_loop()</code>: <code>run()</code> waits for <code>RunFinished</code>; <code>stream()</code> translates each event into an SSE frame.</p>
     <div class="docs-table-wrap">
@@ -406,7 +406,7 @@ yield RunFinished(result)`;
         </tbody>
       </table>
     </div>
-    <p>A suggested reading order: start with <code>packages/harness/</code> to understand event boundaries in one loop, then <code>services/agents/agent_harness.py</code> to see how the platform wires it, and finally the tool and model gateways.</p>
+    <p>A suggested reading order: start with <code>packages/harness/</code> to understand event boundaries in one loop, then <code>services/agents/runtime/agent_harness.py</code> to see how the platform wires it, and finally the tool and model gateways.</p>
   </section>
 
   <section id="tradeoffs">

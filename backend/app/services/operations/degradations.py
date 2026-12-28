@@ -438,7 +438,7 @@ CAPABILITIES: tuple[Capability, ...] = (
         id="agent.avatar.pixel_check",
         area="Agent",
         label="头像像素尺寸校验（解压炸弹防护）",
-        location="backend/app/services/agents/avatars.py",
+        location="backend/app/services/agents/catalog/avatars.py",
         fix="pip install pillow 后重启（降级期间只按字节上限判断）",
         probe=_probe_pillow,
     ),

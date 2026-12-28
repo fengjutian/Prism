@@ -25,7 +25,7 @@ from app.schemas.dto import (
     AgentReleaseTrafficUpdate,
     ErrorEnvelope,
 )
-from app.services.agents import agent_releases
+from app.services.agents.catalog import agent_releases
 from app.services.audit.service import AuditService
 from app.services.governance import abac
 

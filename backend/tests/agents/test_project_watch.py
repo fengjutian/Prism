@@ -6,10 +6,11 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
 from app.models.entities import Run
-from app.services.agents import agent_runtime, task_recovery
-from app.services.agents.project_watch import track_project
-from app.services.agents.task_assist import retry_stream
-from app.services.agents.unattended import resume_one
+from app.services.agents.delivery.project_watch import track_project
+from app.services.agents.recovery import task_recovery
+from app.services.agents.recovery.unattended import resume_one
+from app.services.agents.runtime import agent_runtime
+from app.services.agents.runtime.task_assist import retry_stream
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 from app.services.tooling.workspace.directory_tree import ensure_local_directory_tree_tools
 from app.services.tooling.workspace.local_directory import ensure_local_directory_tool

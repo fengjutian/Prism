@@ -33,7 +33,7 @@ from app.core.request_context import headless_run_var, run_id_var
 from app.models.base import now_utc
 from app.models.entities import Agent, Conversation, Message, Run, ToolInvocation
 from app.models.workflow import WorkflowExecution
-from app.services.agents.agent_runtime import AgentRuntime
+from app.services.agents.runtime.agent_runtime import AgentRuntime
 from app.services.execution.executor_client import ExecutorClient
 from app.services.tooling.core.gateway import ToolGateway
 from app.workflows.http_node import HttpPolicyError, fetch_http

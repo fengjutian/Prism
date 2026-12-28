@@ -5,8 +5,8 @@ import pytest
 
 from app.core.config import settings
 from app.core.tenancy import DEFAULT_TENANT
-from app.services.agents import agent_runtime
-from app.services.agents import execution_policy as policy
+from app.services.agents.models import execution_policy as policy
+from app.services.agents.runtime import agent_runtime
 from app.services.model_providers.model_gateway import ModelReply
 from tests.knowledge.test_memory import CapturingProvider
 

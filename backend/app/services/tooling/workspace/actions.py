@@ -21,7 +21,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal
 from app.models.entities import Agent, ToolDefinition
-from app.services.agents.team_runtime import project_snapshot
+from app.services.agents.collaboration.team_runtime import project_snapshot
 from app.services.artifacts.service import CollectedArtifact, collect_from_workspace
 from app.services.execution.executor_client import ExecutorClient
 from app.services.execution.executor_policy import validate_image

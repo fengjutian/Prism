@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core.model_capabilities import ModelCapabilities
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, MessageAttachment, Run, ToolArtifact
-from app.services.agents import agent_runtime
+from app.services.agents.runtime import agent_runtime
 from app.services.artifacts.service import artifact_storage_key
 from app.services.model_providers.model_gateway import OpenAICompatibleProvider
 from app.services.storage import get_storage_backend

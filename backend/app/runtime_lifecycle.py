@@ -16,9 +16,9 @@ from app.db.sqlite_writer import start_sqlite_writer, stop_sqlite_writer
 from app.evals.queue import evaluation_loop
 from app.models import entities  # noqa: F401  注册 SQLAlchemy 模型
 from app.models.entities import Tenant
-from app.services.agents.semantic_cache import sweep_loop as semantic_cache_sweep_loop
-from app.services.agents.team_jobs import worker_loop
-from app.services.agents.unattended import resume_loop
+from app.services.agents.collaboration.team_jobs import worker_loop
+from app.services.agents.models.semantic_cache import sweep_loop as semantic_cache_sweep_loop
+from app.services.agents.recovery.unattended import resume_loop
 from app.services.audit.anchor import anchor_loop
 from app.services.backup.scheduler import scheduler_loop as backup_scheduler_loop
 from app.services.bridge.manager import get_bridge_manager

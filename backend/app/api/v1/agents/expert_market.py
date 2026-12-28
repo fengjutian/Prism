@@ -23,7 +23,7 @@ from app.schemas.expert_market_dto import (
     ExpertUninstallResult,
     ExpertVersionRead,
 )
-from app.services.agents import expert_market
+from app.services.agents.catalog import expert_market
 from app.services.audit.service import AuditService
 
 _ERRORS: ResponsesSpec = {

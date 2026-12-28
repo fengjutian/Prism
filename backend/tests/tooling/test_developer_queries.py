@@ -21,8 +21,8 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Agent, ToolInvocation
-from app.services.agents import agent_runtime
-from app.services.agents.run_tools import available_tool_specs
+from app.services.agents.runtime import agent_runtime
+from app.services.agents.tools.run_tools import available_tool_specs
 from app.services.artifacts.service import ArtifactStore
 from app.services.git import inspect_refs
 from app.services.governance import secrets

@@ -14,8 +14,8 @@ from sqlalchemy import select
 
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, Message, Run, ToolApproval, now_utc
-from app.services.agents import subagents
-from app.services.agents.agent_runtime import AgentRuntime
+from app.services.agents.collaboration import subagents
+from app.services.agents.runtime.agent_runtime import AgentRuntime
 from app.services.governance.approvals import ApprovalRequired
 
 

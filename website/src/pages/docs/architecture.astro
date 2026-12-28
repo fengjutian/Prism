@@ -56,7 +56,7 @@ const harnessLayers = `Browser / API / SSE
         │
 AgentRuntime.respond / respond_stream / resume
         │  HarnessRun(runtime, db, state)
-Adapter  backend/app/services/agents/agent_harness.py
+Adapter  backend/app/services/agents/runtime/agent_harness.py
   _ModelPort   Gateway.stream        → ModelPort
   _ToolPort    run_tool / _run_tool  → ToolPort
   _Hooks       trim / budget / limits → Hooks
@@ -157,7 +157,7 @@ yield RunFinished(result)`;
 
   <section id="harness">
     <h2>Agent Harness</h2>
-    <p>Agent Harness 是把「模型 ⇄ 工具」循环从 <code>AgentRuntime</code> 里抽出来的内核：一条 async generator 主循环、两个 Protocol 端口、一组钩子和一条事件流。内核在 <code>packages/harness/</code>，零平台依赖，只 import 标准库；平台接线在 <code>backend/app/services/agents/agent_harness.py</code>。依赖是单向的——平台 import harness，harness 不知道平台存在。</p>
+    <p>Agent Harness 是把「模型 ⇄ 工具」循环从 <code>AgentRuntime</code> 里抽出来的内核：一条 async generator 主循环、两个 Protocol 端口、一组钩子和一条事件流。内核在 <code>packages/harness/</code>，零平台依赖，只 import 标准库；平台接线在 <code>backend/app/services/agents/runtime/agent_harness.py</code>。依赖是单向的——平台 import harness，harness 不知道平台存在。</p>
     <CodeBlock lang="text" title="harness layers" code={harnessLayers} />
     <p>循环本身只处理「模型 ⇄ 工具」的调度；ORM、模型网关、治理策略、审批与 SSE 都留在适配层。流式与非流式消费的是<strong>同一条</strong> <code>agent_loop()</code>：<code>run()</code> 只等到 <code>RunFinished</code>，<code>stream()</code> 把每个事件翻译成 SSE 帧。</p>
     <div class="docs-table-wrap">
@@ -406,7 +406,7 @@ yield RunFinished(result)`;
         </tbody>
       </table>
     </div>
-    <p>建议的阅读顺序是：先看 <code>packages/harness/</code> 弄清一次循环的事件边界，再看 <code>services/agents/agent_harness.py</code> 看平台如何接线，最后进入工具网关与模型网关。</p>
+    <p>建议的阅读顺序是：先看 <code>packages/harness/</code> 弄清一次循环的事件边界，再看 <code>services/agents/runtime/agent_harness.py</code> 看平台如何接线，最后进入工具网关与模型网关。</p>
   </section>
 
   <section id="tradeoffs">

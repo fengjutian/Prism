@@ -3,8 +3,8 @@ import json
 import pytest
 
 from app.core.config import settings
-from app.services.agents import agent_runtime
-from app.services.agents.online_review import ABSTAIN
+from app.services.agents.delivery.online_review import ABSTAIN
+from app.services.agents.runtime import agent_runtime
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,

@@ -17,9 +17,10 @@ from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
 from app.main import app
 from app.models.entities import Run
-from app.services.agents import agent_harness, task_recovery
-from app.services.agents import agent_runtime as agent_runtime_module
-from app.services.agents.chat_control import pending
+from app.services.agents.recovery import task_recovery
+from app.services.agents.runtime import agent_harness
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
+from app.services.agents.runtime.chat_control import pending
 from app.services.execution.runs import RunRecorder
 from app.services.model_providers.model_gateway import (
     ModelProvider,

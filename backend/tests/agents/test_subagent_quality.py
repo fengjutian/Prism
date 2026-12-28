@@ -1,4 +1,4 @@
-from app.services.agents.subagent_quality import (
+from app.services.agents.collaboration.subagent_quality import (
     assess_subagent_delivery,
     classify_delivery_failures,
     classify_subagent_task_risk,

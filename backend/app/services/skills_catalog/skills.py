@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.core import runtime_config
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Agent, Skill
-from app.services.agents.agent_releases import EffectiveAgent
+from app.services.agents.catalog.agent_releases import EffectiveAgent
 
 logger = logging.getLogger(__name__)
 

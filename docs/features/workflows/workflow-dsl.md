@@ -21,7 +21,7 @@
 
 - **执行单元错位。** 执行单元是 `Run`（一次对话轮次的模型循环），不是流程。
   `Run.checkpoint`（`backend/app/models/entities.py:520`）存的是 `messages` 列表，
-  只在「工具审批暂停」时用到（`backend/app/services/agents/agent_runtime.py:696`），
+  只在「工具审批暂停」时用到（`backend/app/services/agents/runtime/agent_runtime.py:696`），
   语义是「恢复这段对话」，不是「恢复这个流程」。两者不能互相冒充：对话恢复要保证
   同一批 `tool_calls` 全部补齐结果，流程恢复只需要知道哪个节点已完成。
 - **没有定义表。** `WorkflowExecution` 最初只是执行记录，`payload` / `output` 是无

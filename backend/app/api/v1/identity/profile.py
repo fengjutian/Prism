@@ -25,7 +25,7 @@ from app.core.security import Principal
 from app.db.session import get_db
 from app.models.entities import User
 from app.schemas.dto import ErrorEnvelope
-from app.services.agents import avatars
+from app.services.agents.catalog import avatars
 from app.services.audit.service import AuditService
 from app.services.identity import profile
 

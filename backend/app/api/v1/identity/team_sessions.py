@@ -30,8 +30,8 @@ from app.models.entities import (
     ToolInvocation,
 )
 from app.schemas.dto import TeamRun
-from app.services.agents.team_jobs import enqueue, run_job
-from app.services.agents.team_runtime import jobs, team_profile
+from app.services.agents.collaboration.team_jobs import enqueue, run_job
+from app.services.agents.collaboration.team_runtime import jobs, team_profile
 from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.identity import teams

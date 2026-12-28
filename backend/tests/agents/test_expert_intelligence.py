@@ -1,6 +1,6 @@
 from app.db.session import SessionLocal
 from app.models.entities import ExpertPerformanceEvent
-from app.services.agents.expert_intelligence import record_performance
+from app.services.agents.collaboration.expert_intelligence import record_performance
 
 
 def _record(agent_id: str, run_id: str, *, accepted: bool, score: int, retried: bool = False):

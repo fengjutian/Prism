@@ -15,7 +15,7 @@ import pytest
 
 from app.core.config import Settings, settings
 from app.core.errors import AppError, ErrorCode
-from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.execution.executor_client import ExecutorClient, network_policy
 from app.services.model_providers.model_gateway import (
     ModelProvider,

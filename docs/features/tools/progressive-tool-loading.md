@@ -32,7 +32,7 @@
 
 | 事实 | 位置 | 含义 |
 |---|---|---|
-| 工具全量注入 | `backend/app/services/agents/agent_runtime.py:657` `_available_tool_specs` | 先过 policy、再过 `agent.tool_names`，然后**全部**进 `tool_specs` |
+| 工具全量注入 | `backend/app/services/agents/runtime/agent_runtime.py:657` `_available_tool_specs` | 先过 policy、再过 `agent.tool_names`，然后**全部**进 `tool_specs` |
 | 只有模式过滤 | `conversation_modes.filter_tool_specs` | ask / plan 收窄到只读；没有相关性筛选 |
 | 被裁数量只记日志 | `agent_runtime.py:684` `hidden_tools=` | 有度量、没有动作 |
 | **运行中加 spec 已有先例** | `agent_runtime.py:1319` `_expose_artifact_read()` | 往 `state.tool_specs` 追加一条 spec、下一轮就能调用——这正是 `tool_search` 需要的机制 |
@@ -147,7 +147,7 @@ deferred **不放宽任何权限**：它只是「模型暂时看不到 schema」
 | 关注点 | 位置 |
 |---|---|
 | 分词 / 打分 / 分层 / 检索（纯函数） | `backend/app/services/tooling/core/search.py` |
-| 运行前分流与运行内加载 | `backend/app/services/agents/agent_runtime.py`（`_apply_tool_search` / `_load_deferred` / `_run_tool_search`） |
+| 运行前分流与运行内加载 | `backend/app/services/agents/runtime/agent_runtime.py`（`_apply_tool_search` / `_load_deferred` / `_run_tool_search`） |
 | 开关与阈值 | `backend/app/core/config.py`（`tool_search_*`） |
 | 测试 | `backend/tests/tooling/test_tool_search.py` |
 

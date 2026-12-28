@@ -6,11 +6,11 @@ import pytest
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Agent, ExpertPerformanceEvent, Run, RunEvent
-from app.services.agents import subagents
-from app.services.agents.batch_plan import BatchShares, dependencies
-from app.services.agents.expert_intelligence import domain_profiles, recommend
-from app.services.agents.task_assist import compact_history
-from app.services.agents.task_review import experience, prioritize_tools
+from app.services.agents.collaboration import subagents
+from app.services.agents.collaboration.batch_plan import BatchShares, dependencies
+from app.services.agents.collaboration.expert_intelligence import domain_profiles, recommend
+from app.services.agents.delivery.task_review import experience, prioritize_tools
+from app.services.agents.runtime.task_assist import compact_history
 
 
 @pytest.mark.parametrize("edges", [[[0]], [[1], [0]], [[2]], [[True]]])

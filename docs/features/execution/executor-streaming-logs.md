@@ -121,7 +121,7 @@ while True:
 
 ### 3.4 运行时：日志走 SSE，不落库
 
-`backend/app/services/agents/agent_runtime.py:852` 的 `_tool_log_sink`：
+`backend/app/services/agents/runtime/agent_runtime.py:852` 的 `_tool_log_sink`：
 
 ```python
 channel.publish({

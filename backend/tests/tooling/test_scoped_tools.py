@@ -10,8 +10,8 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Agent
-from app.services.agents import agent_runtime
-from app.services.agents.run_tools import available_tool_specs
+from app.services.agents.runtime import agent_runtime
+from app.services.agents.tools.run_tools import available_tool_specs
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 from app.services.tooling.builtin import scoped
 

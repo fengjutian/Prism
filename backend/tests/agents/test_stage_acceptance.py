@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from app.services.agents import stage_acceptance
+from app.services.agents.delivery import stage_acceptance
 
 
 def _criteria(count: int = 2) -> list[str]:

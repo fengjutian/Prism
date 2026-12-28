@@ -70,7 +70,7 @@ system_prompt / model / skill_names）。
 
 ### 3.4 运行时怎么用它
 
-`AgentRuntime._respond`（`backend/app/services/agents/agent_runtime.py`）：
+`AgentRuntime._respond`（`backend/app/services/agents/runtime/agent_runtime.py`）：
 
 ```python
 release = agent_releases.resolve_release(db, agent.id, conversation.id)

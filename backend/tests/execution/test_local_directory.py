@@ -14,7 +14,7 @@ from app.core.errors import AppError
 from app.core.errors import AppError as AppErrorType
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Run, ToolArtifact, ToolInvocation, now_utc
-from app.services.agents.run_tools import available_tool_specs
+from app.services.agents.tools.run_tools import available_tool_specs
 from app.services.artifacts.workspace_image import collect_workspace_images
 from app.services.knowledge_base import ocr as ocr_module
 from app.services.knowledge_base import parsing

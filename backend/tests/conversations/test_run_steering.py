@@ -7,8 +7,8 @@ from app.api.v1.conversations import messages as routes
 from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
 from app.models.entities import Message
-from app.services.agents import agent_runtime
-from app.services.agents.chat_control import pending
+from app.services.agents.runtime import agent_runtime
+from app.services.agents.runtime.chat_control import pending
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,
@@ -60,7 +60,7 @@ def test_change_running_model_goal_and_document(client, conversation, monkeypatc
 def test_no_unverified_completion(client, conversation, monkeypatch):
     """模型空口声称「已修复，测试全部通过」：平台不能把它当成交付。
 
-    交付验收门禁（`services/agents/delivery_plan.py` + `agent_harness._finish`）的口径：
+    交付验收门禁（`services/agents/planning/delivery_plan.py` + `agent_harness._finish`）的口径：
 
     1. 这段声明先被降级成「未能确认任务完成」，原始声明只作为**明确标注未核实**的原文引用；
     2. 运行以「交付验收未通过」收尾（`delivery_incomplete`），不会以「已完成」收场。

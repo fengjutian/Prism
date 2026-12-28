@@ -29,7 +29,7 @@
 
 ## 3. 落地时发现并修掉的一个真 bug
 
-`backend/app/services/agents/task_recovery.py` 的 `dead_worker()`：
+`backend/app/services/agents/recovery/task_recovery.py` 的 `dead_worker()`：
 
 Windows 分支原来只看 `OpenProcess` 成功与否。被强杀的进程只要句柄还没释放
 （比如它的父进程先死了），PID 就能继续被打开，而打开的是一个**早就退出的进程**——

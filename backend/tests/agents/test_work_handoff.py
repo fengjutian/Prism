@@ -3,9 +3,8 @@ from dataclasses import dataclass
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock, MagicMock, Mock
 
-from app.services.agents import subagents
-from app.services.agents.chat_control import Steering, accept_steering, pending
-from app.services.agents.work_handoff import (
+from app.services.agents.collaboration import subagents
+from app.services.agents.planning.work_handoff import (
     capture,
     diagnose,
     evidence_notice,
@@ -14,6 +13,7 @@ from app.services.agents.work_handoff import (
     unsupported,
     visual_check,
 )
+from app.services.agents.runtime.chat_control import Steering, accept_steering, pending
 
 
 def test_evidence_notice_preserves_full_report_and_pending_steps():

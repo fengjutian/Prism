@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from app.evals.__main__ import main
 from app.evals.runner import load_suite, run_case, run_suite
 from app.evals.schema import EvalSuite
-from app.services.agents import agent_runtime
+from app.services.agents.runtime import agent_runtime
 from app.services.model_providers.registry import ProviderRegistry
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]

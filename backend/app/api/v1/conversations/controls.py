@@ -29,6 +29,7 @@ class Controls(BaseModel):
     independent_review: bool = False
     project_mode: bool = False
     unattended: bool = False
+    rollback_files_on_failure: bool = False
     continuations: int = Field(default=0, ge=0, le=5)
     temporary: bool = False
     excluded: list[str] = Field(default_factory=list, max_length=500)

@@ -7,7 +7,7 @@ import pytest
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, Message
-from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.conversations.context import ChatMessage, build_messages
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone
 

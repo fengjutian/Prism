@@ -1,4 +1,6 @@
 {
+  "失败任务文件补偿": "File compensation for a failed run",
+  "无法接管此运行，请核对源主机和断点版本": "Cannot take over this run. Check the source host and checkpoint revision.",
   "断点不可分支或版本已变更": "Checkpoint cannot be branched or its revision has changed.",
   "子任务依赖无效或存在循环": "Invalid or cyclic subtask dependencies.",
   "独立审查至少需要两次执行额度": "Independent review requires a budget of at least two runs.",

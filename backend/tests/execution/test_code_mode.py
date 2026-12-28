@@ -12,7 +12,7 @@ import pytest
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import PolicyRule, Run, RunEvent, ToolApproval, ToolDefinition, ToolInvocation
-from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.execution import code_mode, code_mode_snapshot
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 from app.services.tooling.core.output_schemas import output_schema_for

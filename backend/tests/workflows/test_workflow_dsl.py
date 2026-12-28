@@ -16,7 +16,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, WorkflowExecution, WorkflowNodeResult, WorkflowOutboxEvent
-from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelReply, StreamDone, ToolCall
 from app.services.tooling.builtin.ask_user import ensure_ask_user_tool
 from app.workflows import graph, nodes

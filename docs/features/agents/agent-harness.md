@@ -1,6 +1,6 @@
 # Agent Harness（可独立搬走的循环）
 
-> 状态：已落地。循环已抽成独立包 `prism-harness`（`packages/harness/`），平台接线在 `app/services/agents/agent_harness.py`。
+> 状态：已落地。循环已抽成独立包 `prism-harness`（`packages/harness/`），平台接线在 `app/services/agents/runtime/agent_harness.py`。
 > 形态借鉴 [pi](https://github.com/earendil-works/pi) 的 `agentLoop`：
 > **一条 async generator 循环 + 几个命名清楚的钩子 + 一层薄外壳**。
 
@@ -30,7 +30,7 @@ packages/harness/src/prism_harness/   ← 零平台依赖，只 import 标准库
 ├── loop.py     agent_loop() —— 唯一那条循环；run_loop() 是「收干」
 └── errors.py   HarnessError / ToolApprovalInterrupt
 
-backend/app/services/agents/agent_harness.py ← 适配器：ORM → RunContext，
+backend/app/services/agents/runtime/agent_harness.py ← 适配器：ORM → RunContext，
                                 Gateway → ModelPort，_run_tool → ToolPort，
                                 事件 → RunEvent + SSE 帧
 ```

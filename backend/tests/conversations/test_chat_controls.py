@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 
 from app.api.v1.conversations import text_assist
-from app.services.agents import agent_runtime
-from app.services.agents.chat_limits import ceiling, unavailable
+from app.services.agents.runtime import agent_runtime
+from app.services.agents.runtime.chat_limits import ceiling, unavailable
 from app.services.model_providers.model_gateway import ModelReply
 from tests.knowledge.test_memory import CapturingProvider
 

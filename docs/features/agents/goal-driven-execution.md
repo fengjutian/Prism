@@ -7,7 +7,7 @@
 ## 1. 问题
 
 平台原来已经有「验收标准抽取 → 独立复核 → 受限续跑」这条链路
-（`services/agents/continuation.py`），但它是**一次性**的：
+（`services/agents/planning/continuation.py`），但它是**一次性**的：
 
 - 标准一次性抽出、一次性核对，「前半段做到了、后半段没做」和
   「整件事都做完了」在结果里长得一样；
@@ -23,13 +23,13 @@ backlog 的 223 / 224 / 225 / 230 / 231 要的就是这五件事。
 
 | 编号 | 能力 | 落在哪 |
 |---|---|---|
-| 223 | 目标持续执行与验收循环 | `services/agents/goal_loop.py` |
-| 224 | AI 自主规划执行路径（列出工具与顺序；需额外授权先暂停） | `services/agents/autonomous_plan.py` |
-| 225 | 任务树递归拆解（父子子任务、依赖、汇总进度） | `services/agents/task_tree.py` |
-| 230 | 阶段自动验收（逐条给证据才算通过） | `services/agents/stage_acceptance.py` |
-| 231 | 主动风险干预（权限漂移 / 需授权 / 高风险 / 预算异常） | `services/agents/risk_gate.py` |
+| 223 | 目标持续执行与验收循环 | `services/agents/planning/goal_loop.py` |
+| 224 | AI 自主规划执行路径（列出工具与顺序；需额外授权先暂停） | `services/agents/planning/autonomous_plan.py` |
+| 225 | 任务树递归拆解（父子子任务、依赖、汇总进度） | `services/agents/planning/task_tree.py` |
+| 230 | 阶段自动验收（逐条给证据才算通过） | `services/agents/delivery/stage_acceptance.py` |
+| 231 | 主动风险干预（权限漂移 / 需授权 / 高风险 / 预算异常） | `services/agents/tools/risk_gate.py` |
 
-共享契约在 `services/agents/goal_plan.py`。
+共享契约在 `services/agents/planning/goal_plan.py`。
 
 ## 3. 数据契约
 
@@ -250,17 +250,17 @@ backlog 232：「新会话继承目标、已确认成果、未完成步骤和限
 
 | 关注点 | 位置 |
 |---|---|
-| 共享契约（阶段 / 上限 / 状态 / 事件流） | `backend/app/services/agents/goal_plan.py` |
-| 计划落表与跨会话交接 | `backend/app/services/agents/goal_plans.py` |
+| 共享契约（阶段 / 上限 / 状态 / 事件流） | `backend/app/services/agents/planning/goal_plan.py` |
+| 计划落表与跨会话交接 | `backend/app/services/agents/planning/goal_plans.py` |
 | 计划表（ORM / 迁移） | `backend/app/models/entities.py`（`GoalPlan`）、`backend/alembic/versions/5e6f7a8b9c0d_add_goal_plans.py` |
 | 计划查询与交接接口 | `backend/app/api/v1/execution/goal_plans.py` |
-| 持续执行循环 | `backend/app/services/agents/goal_loop.py` |
-| 阶段验收 | `backend/app/services/agents/stage_acceptance.py` |
-| 风险闸 | `backend/app/services/agents/risk_gate.py` |
-| 任务树 | `backend/app/services/agents/task_tree.py` |
-| 执行路径 | `backend/app/services/agents/autonomous_plan.py` |
-| 模型 JSON 评估（阶段验收与独立复核共用） | `backend/app/services/agents/model_eval.py` |
-| 接线 | `backend/app/services/agents/continuation.py`、`agent_harness.py` |
+| 持续执行循环 | `backend/app/services/agents/planning/goal_loop.py` |
+| 阶段验收 | `backend/app/services/agents/delivery/stage_acceptance.py` |
+| 风险闸 | `backend/app/services/agents/tools/risk_gate.py` |
+| 任务树 | `backend/app/services/agents/planning/task_tree.py` |
+| 执行路径 | `backend/app/services/agents/planning/autonomous_plan.py` |
+| 模型 JSON 评估（阶段验收与独立复核共用） | `backend/app/services/agents/models/model_eval.py` |
+| 接线 | `backend/app/services/agents/planning/continuation.py`、`agent_harness.py` |
 | 计划可见面（面板 / 解析） | `frontend/src/features/chat/PlanBoard.tsx`、`planState.ts` |
 | 测试 | `backend/tests/agents/test_goal_plan.py`、`test_stage_acceptance.py`、`test_risk_gate.py`、`test_goal_loop.py`、`test_goal_plans.py`、`backend/tests/execution/test_runs.py`、`test_goal_plans_api.py`、`frontend/src/features/chat/PlanBoard.test.tsx` |
 

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Run
-from app.services.agents.run_tools import amoderated_tool_result_message
+from app.services.agents.tools.run_tools import amoderated_tool_result_message
 from app.services.governance import guardrails
 from app.services.model_providers.model_gateway import ToolCall
 from app.services.tooling.core.gateway import ToolCallOutcome, ToolGateway

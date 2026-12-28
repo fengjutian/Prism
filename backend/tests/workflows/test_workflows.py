@@ -9,7 +9,7 @@ from __future__ import annotations
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Run, WorkflowExecution
-from app.services.agents import agent_runtime as agent_runtime_module
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelReply, StreamDone
 
 

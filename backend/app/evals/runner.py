@@ -28,7 +28,7 @@ from app.evals import eval_agent_name
 from app.evals.evidence_review import review_answer
 from app.evals.faults import Fault, FaultPlan
 from app.evals.schema import EvalCase, EvalSuite
-from app.services.agents import agent_runtime
+from app.services.agents.runtime import agent_runtime
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
 

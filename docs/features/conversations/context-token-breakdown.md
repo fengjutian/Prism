@@ -71,8 +71,8 @@ backend/app/services/conversations/context.py:84    tokens_for_parts(parts)
 - **调用点只有一处**：
 
 ```
-backend/app/services/agents/agent_runtime.py:598   AgentRuntime._context_breakdown(state)
-backend/app/services/agents/agent_runtime.py:471   context_parts（system 内部的字符分项）
+backend/app/services/agents/runtime/agent_runtime.py:598   AgentRuntime._context_breakdown(state)
+backend/app/services/agents/runtime/agent_runtime.py:471   context_parts（system 内部的字符分项）
 ```
 
 改这一处就同时覆盖 `run.started` 与 `model.request` 两个事件。
@@ -122,7 +122,7 @@ frontend/src/features/runs/RunsPanel.tsx:18   CONTEXT_SEGMENTS_TOKENS（token �
   「这次请求大概占多少上下文」，不用来计费——真实用量仍然只认模型上报的 usage。
 - **两套分解口径仍然分开**：token 侧只挂在 `payload.context`（预算口径）上。
   `payload.context_breakdown`（5 段字符口径，见
-  `backend/app/services/agents/agent_harness.py:120`）保持逐字节不变，只为兼容历史事件。
+  `backend/app/services/agents/runtime/agent_harness.py:120`）保持逐字节不变，只为兼容历史事件。
 - **预算仍然只有字符一套**：`budget_tokens` 是同一个字符预算换算出来的对照值，
   不是模型上下文窗口。仓库里没有窗口元数据（`context_window` / `max_input_tokens` 之类），
   所以「离窗口还差多远」这个问题依然答不了。

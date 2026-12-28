@@ -40,7 +40,7 @@
 
 ### 3.3 头像复用 Agent 那一套
 
-校验与存储完全复用 `services/agents/avatars.py`：魔数白名单（PNG / JPEG / WebP，
+校验与存储完全复用 `services/agents/catalog/avatars.py`：魔数白名单（PNG / JPEG / WebP，
 不收 SVG）、大小与边长上限、sha256 作 ETag 与缓存键。区别只有存储 key 前缀：
 
 ```

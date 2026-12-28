@@ -19,7 +19,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import ToolDefinition
-from app.services.agents import agent_harness
+from app.services.agents.runtime import agent_harness
 from app.services.computer import vision
 from app.services.tooling.builtin import computer as computer_tools
 from app.services.tooling.builtin.computer import (

@@ -19,9 +19,9 @@ from app.api.helpers import get_or_404
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import Run, ToolApproval, now_utc
 from app.schemas.dto import ApprovalPending, ErrorEnvelope
-from app.services.agents.agent_runtime import AgentRuntime
-from app.services.agents.run_checkpoint import checkpoint_user_message
-from app.services.agents.subagents import SPAWN_TOOL_NAME
+from app.services.agents.collaboration.subagents import SPAWN_TOOL_NAME
+from app.services.agents.recovery.run_checkpoint import checkpoint_user_message
+from app.services.agents.runtime.agent_runtime import AgentRuntime
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.runs import STATUS_FAILED, STATUS_RUNNING, STATUS_WAITING_APPROVAL, finalize_failure
 from app.services.governance.approvals import APPROVAL_PENDING, pending_info

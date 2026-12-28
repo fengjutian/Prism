@@ -11,7 +11,7 @@ import pytest
 
 from app.db.session import SessionLocal
 from app.models.entities import RunEvent
-from app.services.agents import goal_plan
+from app.services.agents.planning import goal_plan
 
 
 class _Recorder:

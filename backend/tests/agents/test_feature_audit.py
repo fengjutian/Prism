@@ -6,8 +6,14 @@ from sqlalchemy import select
 from app.api.v1.conversations import outbox
 from app.db.session import SessionLocal
 from app.models.entities import ChatOutbox
-from app.services.agents.feature_audit import findings, inspect_source, next_flow, observe_audit, repair_arguments
-from app.services.agents.task_assist import retry_stream
+from app.services.agents.delivery.feature_audit import (
+    findings,
+    inspect_source,
+    next_flow,
+    observe_audit,
+    repair_arguments,
+)
+from app.services.agents.runtime.task_assist import retry_stream
 from app.services.conversations.todos import write_todos
 from app.services.model_providers.model_gateway import ModelReply, OpenAICompatibleProvider, StreamDone, ToolCall
 

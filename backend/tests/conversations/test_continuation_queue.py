@@ -3,9 +3,9 @@ import time
 from unittest.mock import Mock
 
 from app.core.errors import AppError, ErrorCode
-from app.services.agents import agent_runtime
-from app.services.agents.continuation import shrink
-from app.services.agents.task_assist import retry_stream
+from app.services.agents.planning.continuation import shrink
+from app.services.agents.runtime import agent_runtime
+from app.services.agents.runtime.task_assist import retry_stream
 from app.services.model_providers.model_gateway import ModelReply
 from tests.knowledge.test_memory import CapturingProvider
 

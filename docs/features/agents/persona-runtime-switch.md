@@ -29,7 +29,7 @@
 - `agents.persona_code`（`String(16)`，可空）存「当前人设代码」；
 - **不改写 `Agent.system_prompt` 字段本身**——那是用户手写的提示词，
   人设是叠加在它上面的一层；
-- 运行时组装 system prompt 时（`backend/app/services/agents/agent_runtime.py`），
+- 运行时组装 system prompt 时（`backend/app/services/agents/runtime/agent_runtime.py`），
   若 `persona_code` 有值 → 把渲染出来的人设正文**叠在前面**。
 
 顺序是「人设 → 用户提示词 → 技能 → 模式提示 → 团队清单 → 记忆」：

@@ -8,7 +8,7 @@ import pytest
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Run, RunEvent
-from app.services.agents.task_recovery import MARK, recover, recoverable
+from app.services.agents.recovery.task_recovery import MARK, recover, recoverable
 from tests.fixtures.checkpoint_run import (
     capture_checkpoint,
     capture_timeout_checkpoint,

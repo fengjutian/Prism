@@ -44,7 +44,7 @@ from app.models.entities import (
     ToolReceipt,
     now_utc,
 )
-from app.services.agents.subagents import (
+from app.services.agents.collaboration.subagents import (
     SPAWN_BATCH_TOOL_NAME,
     SPAWN_TOOL_NAME,
     ensure_spawn_batch_tool,

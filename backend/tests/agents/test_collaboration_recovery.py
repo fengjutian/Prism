@@ -5,9 +5,10 @@ from types import SimpleNamespace
 from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Run, ToolInvocation
-from app.services.agents import agent_runtime, task_recovery
-from app.services.agents.agent_harness import HarnessRun
-from app.services.agents.subagents import _aggregate_batch_results, run_subagent
+from app.services.agents.collaboration.subagents import _aggregate_batch_results, run_subagent
+from app.services.agents.recovery import task_recovery
+from app.services.agents.runtime import agent_runtime
+from app.services.agents.runtime.agent_harness import HarnessRun
 from tests.fixtures.checkpoint_run import capture_timeout_checkpoint, restore_running
 
 

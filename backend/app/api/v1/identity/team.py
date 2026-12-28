@@ -39,8 +39,8 @@ from app.schemas.dto import (
     TeamRun,
     TeamUpdate,
 )
-from app.services.agents.agent_runtime import AgentRuntime
-from app.services.agents.team_jobs import job_run
+from app.services.agents.collaboration.team_jobs import job_run
+from app.services.agents.runtime.agent_runtime import AgentRuntime
 from app.services.audit.service import AuditService
 from app.services.conversations.chat_attachments import prepare_message_content
 from app.services.governance import abac

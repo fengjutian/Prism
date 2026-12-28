@@ -7,9 +7,7 @@
 
 from __future__ import annotations
 
-import os
 from copy import deepcopy
-from difflib import unified_diff
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -34,9 +32,11 @@ from app.models.entities import (
     ToolInvocation,
     ToolReceipt,
 )
-from app.services.agents import goal_plans
-from app.services.agents.chat_limits import private_turn
-from app.services.agents.task_recovery import MARK
+from app.services.agents.planning import goal_plans
+from app.services.agents.planning.simulation import simulate
+from app.services.agents.recovery.file_compensation import _checkpoint_plan, restore_files
+from app.services.agents.recovery.task_recovery import MARK
+from app.services.agents.runtime.chat_limits import private_turn
 from app.services.audit.service import AuditService
 from app.services.conversations.conversation_fork import fork_conversation
 from app.services.governance import abac
@@ -44,10 +44,6 @@ from app.services.media import video_provider
 from app.services.tooling.core.receipts import verify_local_receipt
 from app.services.tooling.workspace.local_directory import (
     LOCAL_DIRECTORY_WRITE_TOOLS,
-    create_local_file,
-    modify_local_file,
-    read_local_file,
-    remove_checkpoint_file,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["runs"], dependencies=[Depends(get_principal)])
@@ -70,60 +66,6 @@ def _run_file_checkpoints(db: Session, principal: Principal, run_id: str):
     return agent, invocations, run.finished_at is not None and run.checkpoint is None
 
 
-def _checkpoint_plan(agent, invocations, finished):
-    reason = None if finished else "Run is still active or waiting for approval"
-    groups = {}
-    for invocation in invocations:
-        checkpoint = invocation.file_checkpoint
-        if not checkpoint:
-            if invocation.status in {"succeeded", "running"}:
-                reason = "A file write has no checkpoint"
-            continue
-        path = checkpoint["path"]
-        key = os.path.normcase(path)
-        previous = groups.get(key)
-        if previous is not None and (
-            previous["after"] != checkpoint["before"] or previous["grant_key"] != checkpoint["grant_key"]
-        ):
-            reason = "File contents changed between writes"
-        groups[key] = {**checkpoint, "before": previous["before"] if previous else checkpoint["before"]}
-    files = []
-    for checkpoint in groups.values():
-        path = checkpoint["path"]
-        conflict = None
-        if checkpoint.get("rewound"):
-            reason = "Already rewound"
-        elif agent.local_directory_access != "edit" or agent.local_directory_grant_key != checkpoint["grant_key"]:
-            raise AppError(ErrorCode.POLICY_DENIED, "Directory authorization has changed", status_code=403)
-        else:
-            try:
-                current = read_local_file({"path": path}, grant_key=checkpoint["grant_key"])["text"]
-                if current != checkpoint["after"]:
-                    conflict = "File contents changed after the run"
-            except AppError:
-                conflict = "File is missing, unreadable, or outside the current grant"
-            if conflict:
-                reason = "Resolve file conflicts before rewinding"
-        files.append(
-            {
-                "path": path,
-                "conflict": conflict is not None,
-                "reason": conflict,
-                "rewound": bool(checkpoint.get("rewound")),
-                "diff": "".join(
-                    line if line.endswith("\n") else line + "\n"
-                    for line in unified_diff(
-                        (checkpoint["before"] or "").splitlines(keepends=True),
-                        checkpoint["after"].splitlines(keepends=True),
-                        fromfile="/dev/null" if checkpoint["before"] is None else f"a/{path}",
-                        tofile=f"b/{path}",
-                    )
-                ),
-            }
-        )
-    return list(groups.values()), {"files": files, "reason": reason, "can_rewind": bool(files) and reason is None}
-
-
 @router.get("/runs/{run_id}/file-checkpoints")
 def preview_file_checkpoints(
     run_id: str,
@@ -142,40 +84,7 @@ def rewind_file_checkpoint(
     db: Session = Depends(get_db),
 ):
     agent, invocations, finished = _run_file_checkpoints(db, principal, run_id)
-    checkpoints, preview = _checkpoint_plan(agent, invocations, finished)
-    if not preview["can_rewind"]:
-        raise AppError(
-            ErrorCode.VALIDATION_ERROR,
-            preview["reason"] or "No file checkpoints",
-            status_code=409,
-        )
-    applied = []
-    try:
-        for checkpoint in checkpoints:
-            path, before, after = checkpoint["path"], checkpoint["before"], checkpoint["after"]
-            grant = checkpoint["grant_key"]
-            if before is None:
-                remove_checkpoint_file(path, grant_key=grant, expected_text=after)
-            else:
-                modify_local_file({"path": path, "text": before}, grant_key=grant, expected_text=after)
-            applied.append(checkpoint)
-    except (AppError, OSError, ValueError) as exc:
-        failed = []
-        for checkpoint in reversed(applied):
-            path, before = checkpoint["path"], checkpoint["before"]
-            arguments = {"path": path, "text": checkpoint["after"]}
-            try:
-                if before is None:
-                    create_local_file(arguments, grant_key=checkpoint["grant_key"])
-                else:
-                    modify_local_file(arguments, grant_key=checkpoint["grant_key"], expected_text=before)
-            except AppError:
-                failed.append(path)
-        message = ("Could not restore: " + ", ".join(failed)) if failed else "File rewind failed"
-        raise AppError(ErrorCode.VALIDATION_ERROR, message, status_code=409) from exc
-    for invocation in invocations:
-        if invocation.file_checkpoint:
-            invocation.file_checkpoint = {**invocation.file_checkpoint, "rewound": True}
+    checkpoints = restore_files(agent, invocations, finished)
     AuditService(db).record(
         action="run.file_checkpoint.rewind",
         actor=f"key:{principal.key_id}",
@@ -350,6 +259,9 @@ def replay_run(
     return {
         "run_id": run.id,
         "status": run.status,
+        "checkpoint_host": marker.get("host")
+        if principal.role == "admin" and principal.key_id == run.key_id and not private_turn(run)
+        else None,
         "checkpoint_revision": marker.get("revision") if not private_turn(run) and not run.parent_run_id else None,
         "frames": frames,
         "next_after": frames[-1]["seq"] if len(events) > limit else None,
@@ -401,3 +313,27 @@ def branch_checkpoint(
     )
     db.commit()
     return {"conversation_id": fork.id, "plan_id": plan_id, "source_run_id": run.id, "messages": count}
+
+
+class SimulationRequest(BaseModel):
+    task: str = Field(min_length=1, max_length=8000)
+    tools: list[str] = Field(default_factory=list, max_length=32)
+    model_calls: int | None = Field(default=None, ge=1, le=100)
+    output_tokens_per_call: int = Field(default=512, ge=1, le=100000)
+    tool_tokens_per_call: int = Field(default=256, ge=0, le=100000)
+    token_budget: int | None = Field(default=None, ge=1)
+    cost_budget_micros: int | None = Field(default=None, ge=1)
+
+
+@router.post("/agents/{agent_id}/simulate")
+def simulate_agent(
+    agent_id: str,
+    body: SimulationRequest,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """Estimate model cost assuming cumulative context. Tool permissions are checked only during execution."""
+    agent = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=agent)
+    abac.enforce_agent_use(db, principal, agent=agent)
+    return simulate(agent, body)

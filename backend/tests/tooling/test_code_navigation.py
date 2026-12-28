@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Agent
-from app.services.agents.run_tools import available_tool_specs
+from app.services.agents.tools.run_tools import available_tool_specs
 from app.services.tooling.workspace import code_navigation as code
 from app.services.tooling.workspace import managed
 from app.services.tooling.workspace.directory_tree import ensure_local_directory_tree_tools

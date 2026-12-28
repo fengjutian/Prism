@@ -126,7 +126,7 @@ slide.shapes.title.text = "…"             # 填占位符，不碰坐标
 
 ### 3.5 逐页渲染：4 张一组的预算
 
-回灌机制是现成的（`services/agents/agent_runtime.py:1249`），限制是每轮 4 张。
+回灌机制是现成的（`services/agents/runtime/agent_runtime.py:1249`），限制是每轮 4 张。
 所以核版面的策略必须是**关键页 + 分批**：
 
 | 页数 | 做法 |

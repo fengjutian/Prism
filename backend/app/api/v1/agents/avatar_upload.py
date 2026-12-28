@@ -20,7 +20,7 @@ from app.core.security import WRITE_AGENTS, Principal
 from app.db.session import get_db
 from app.models.entities import Agent
 from app.schemas.dto import AgentRead, ErrorEnvelope
-from app.services.agents import avatars
+from app.services.agents.catalog import avatars
 from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.identity import profile

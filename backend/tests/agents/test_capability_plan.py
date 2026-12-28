@@ -1,6 +1,6 @@
 from prism_harness.types import ToolOutcome
 
-from app.services.agents.capability_plan import ACCESS, SEARCH, CapabilityPlan
+from app.services.agents.tools.capability_plan import ACCESS, SEARCH, CapabilityPlan
 
 
 def test_discovery_limit_is_local_and_preserves_authorized_alternatives():

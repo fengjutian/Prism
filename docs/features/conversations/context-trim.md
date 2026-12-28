@@ -34,7 +34,7 @@ provider 返回 400，而用户看到的只是一句「模型调用失败」。�
 
 ```
 backend/app/services/conversations/context.py:414   trim_to_budget(messages, budget_chars=...)
-backend/app/services/agents/agent_runtime.py:557   AgentRuntime._trim_context(state)
+backend/app/services/agents/runtime/agent_runtime.py:557   AgentRuntime._trim_context(state)
 ```
 
 裁剪的阶梯是「从损失最小到损失最大」：
@@ -55,7 +55,7 @@ backend/app/services/agents/agent_runtime.py:557   AgentRuntime._trim_context(st
 
 ```
 backend/app/services/conversations/context.py:204   build_breakdown(...)
-backend/app/services/agents/agent_runtime.py:541   AgentRuntime._context_breakdown(state)
+backend/app/services/agents/runtime/agent_runtime.py:541   AgentRuntime._context_breakdown(state)
 ```
 
 ## 4. 边界
@@ -83,7 +83,7 @@ backend/app/services/agents/agent_runtime.py:541   AgentRuntime._context_breakdo
 | 裁剪算法与成对分组 | `backend/app/services/conversations/context.py` `trim_to_budget` |
 | 预算口径的占用量 | `backend/app/services/conversations/context.py` `measure_used_chars` |
 | 占用分解 | `backend/app/services/conversations/context.py` `build_breakdown` |
-| 请求前接入（流式与非流式各一处） | `backend/app/services/agents/agent_runtime.py` `_trim_context` |
+| 请求前接入（流式与非流式各一处） | `backend/app/services/agents/runtime/agent_runtime.py` `_trim_context` |
 | 事件 | `context.trimmed`，`stage="tool_loop"` |
 
 ## 7. 测试

@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.db.session import SessionLocal
 from app.models.entities import ExecutorJob, ToolDefinition, ToolReceipt
-from app.services.agents import subagents
+from app.services.agents.collaboration import subagents
 from app.services.execution import executor_client, executor_jobs
 from app.services.tooling.core import gateway
 from app.services.usage_reporting.hard_budget import BudgetAccount, budget_scope, reserve_hard_budget

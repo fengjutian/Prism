@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import McpServerConfig, settings
-from app.services.agents import agent_runtime
+from app.services.agents.runtime import agent_runtime
 from app.services.model_providers.model_gateway import ModelReply, ToolCall
 from app.services.tooling.core.gateway import _mounted_skill_names
 

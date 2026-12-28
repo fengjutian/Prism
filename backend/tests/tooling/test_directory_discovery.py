@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Agent, PolicyRule, ToolDefinition
-from app.services.agents.run_tools import available_tool_specs
+from app.services.agents.tools.run_tools import available_tool_specs
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.workspace.local_directory import local_directory_grant_key
 

@@ -37,8 +37,8 @@ from app.schemas.dto import (
     ToolApprovalRead,
     as_read,
 )
-from app.services.agents.agent_runtime import AgentRuntime
-from app.services.agents.subagents import SPAWN_TOOL_NAME
+from app.services.agents.collaboration.subagents import SPAWN_TOOL_NAME
+from app.services.agents.runtime.agent_runtime import AgentRuntime
 from app.services.audit.service import AuditService
 from app.services.governance import abac
 from app.services.governance.approvals import (

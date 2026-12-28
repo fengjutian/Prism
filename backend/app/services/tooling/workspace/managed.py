@@ -25,7 +25,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import Agent, Conversation, Run, Team, TeamProject, ToolDefinition, ToolInvocation
-from app.services.agents.team_runtime import restore_project, team_profile
+from app.services.agents.collaboration.team_runtime import restore_project, team_profile
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
 from app.services.governance.policy import PolicyEngine
 from app.services.identity.teams import member_agent_ids

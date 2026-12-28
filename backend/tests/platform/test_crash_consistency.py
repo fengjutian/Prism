@@ -23,7 +23,7 @@ from sqlalchemy import text
 
 from app.db.session import SessionLocal, engine
 from app.models.entities import Run, RunEvent
-from app.services.agents import task_recovery
+from app.services.agents.recovery import task_recovery
 from tests.fixtures.checkpoint_run import (
     capture_checkpoint,
     capture_timeout_checkpoint,

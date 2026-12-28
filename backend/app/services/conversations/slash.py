@@ -29,7 +29,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import principal_key_id_var
 from app.models.entities import Agent, Conversation, Message, Run
-from app.services.agents.agent_runtime import build_run_gateway
+from app.services.agents.runtime.agent_runtime import build_run_gateway
 from app.services.conversations.context import ChatMessage
 from app.services.conversations.summarizer import summarize_history
 from app.services.memory_store.library import LibraryStore

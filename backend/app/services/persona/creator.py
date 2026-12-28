@@ -1,6 +1,6 @@
 """按人设创建 Agent。
 
-与「Agent 模板」那条路（`app/services/agents/agent_templates.py`）是**并列**的两条
+与「Agent 模板」那条路（`app/services/agents/catalog/agent_templates.py`）是**并列**的两条
 创建入口，不是替代关系：
 
 - 模板给人设之外的**职能**（后端架构师、GIS 分析师……），正文来自磁盘；

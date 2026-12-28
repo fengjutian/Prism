@@ -19,9 +19,9 @@ import pytest
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import TeamJob
-from app.services.agents import agent_runtime as agent_runtime_module
-from app.services.agents import team_jobs
-from app.services.agents.subagents import ensure_spawn_tool
+from app.services.agents.collaboration import team_jobs
+from app.services.agents.collaboration.subagents import ensure_spawn_tool
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.execution.executor_client import ExecutorArtifact
 from app.services.model_providers.model_gateway import ModelReply, StreamDone, TextDelta, ToolCall
 from app.services.tooling.workspace import actions, managed

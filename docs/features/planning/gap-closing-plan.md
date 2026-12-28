@@ -216,7 +216,7 @@
   `zh-CN` 词表为空 → 回落中文原文）。
   ⚠️ **不存在 frontend/src/preferences/chinese.ts**（实测不存在）。
 - locale 命名**两套并存**：前端存 `"zh-CN"` / `"en"`（`Preferences.tsx:131`），
-  后端 `services/agents/agent_templates.py:56` 用 `("zh","en")` + `:150` 已有 `normalize_locale()`。
+  后端 `services/agents/catalog/agent_templates.py:56` 用 `("zh","en")` + `:150` 已有 `normalize_locale()`。
 
 **缺口本质**：补的是**服务端消息层**，不是「把 1979 处中文都翻译掉」。
 
@@ -526,7 +526,7 @@
   通用 webhook `api/v1/integrations/channel.py:38`（要 API Key + `WRITE_AGENTS`，**没有幂等键**）。
 - `/compact` 现状：`services/conversations/summarizer.py:34` `summarize_history()` 是干净的纯函数；
   `services/conversations/context.py:414` `trim_to_budget()` 是**不可逆**的丢消息（另一件事）；
-  自动摘要 `services/agents/agent_runtime.py:819` `_ensure_summary()` **只在超 80% 预算时触发**
+  自动摘要 `services/agents/runtime/agent_runtime.py:819` `_ensure_summary()` **只在超 80% 预算时触发**
   （`:845-846`）。**没有任何手动压缩入口**。
 - ⚠️ `slash.py:1-15` 模块文档明确「服务端只执行**只读**命令」「服务端命令**不调模型**」，
   `docs/features/conversations/slash-commands.md:168-175` 也把「webhook 通道的斜杠命令」列为不做。

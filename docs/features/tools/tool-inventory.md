@@ -141,7 +141,7 @@
 | 工具 | 作用 | 只读 | 注册方式 | 实现 |
 |---|---|---|---|---|
 | `agent_list` | 列出当前租户里的 Agent（id / 名字 / 描述 / 模型），派活前先看清楚 | ✅ | 自动 | `services/tooling/builtin/agents.py` |
-| `spawn_subagent` | 派一个子运行给指定 Agent（团队会话里只允许派给成员） | ❌ | 自动（注册）/ 需人工授权 | 网关分支 + `services/agents/subagents.py` |
+| `spawn_subagent` | 派一个子运行给指定 Agent（团队会话里只允许派给成员） | ❌ | 自动（注册）/ 需人工授权 | 网关分支 + `services/agents/collaboration/subagents.py` |
 
 > `spawn_subagent` 会被自动注册，但**策略仍是 deny-by-default**：派活等于以另一个
 > Agent 的身份花模型额度，必须由人写一条 allow 规则。注册只解决「工具页上看不见、

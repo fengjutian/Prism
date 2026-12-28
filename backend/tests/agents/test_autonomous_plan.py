@@ -1,6 +1,6 @@
 """自主规划规范化的测试：重点是步骤丢弃规则、授权缺口的两类原因、渲染长度上限。"""
 
-from app.services.agents.autonomous_plan import (
+from app.services.agents.planning.autonomous_plan import (
     authorization_gaps,
     parse_steps,
     plan_digest,

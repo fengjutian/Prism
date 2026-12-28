@@ -28,8 +28,8 @@ import pytest
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import Run, RunEvent, ToolInvocation, ToolReceipt
-from app.services.agents import agent_runtime as agent_runtime_module
-from app.services.agents.task_recovery import MARK, recover
+from app.services.agents.recovery.task_recovery import MARK, recover
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import (
     ModelProvider,
     ModelReply,

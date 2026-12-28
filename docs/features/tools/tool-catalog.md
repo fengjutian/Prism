@@ -38,7 +38,7 @@
 
 ### 3.2 两道闸
 
-`backend/app/services/agents/agent_runtime.py` 的 `_available_tool_specs()` 现在有**两道闸**：
+`backend/app/services/agents/runtime/agent_runtime.py` 的 `_available_tool_specs()` 现在有**两道闸**：
 
 1. **策略**（`PolicyEngine`）——能不能调，治理问题；
 2. **绑定**（`agents.tool_names`）——用哪些工具，配置问题。

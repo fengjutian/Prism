@@ -9,9 +9,8 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Conversation, Run, ToolDefinition
-from app.services.agents import agent_runtime as agent_runtime_module
-from app.services.agents import subagents as subagents_module
-from app.services.agents.subagents import (
+from app.services.agents.collaboration import subagents as subagents_module
+from app.services.agents.collaboration.subagents import (
     SPAWN_BATCH_TOOL_NAME,
     SPAWN_BATCH_TOOL_SCHEMA,
     SPAWN_TOOL_SCHEMA,
@@ -19,6 +18,7 @@ from app.services.agents.subagents import (
     ensure_spawn_batch_tool,
     ensure_spawn_tool,
 )
+from app.services.agents.runtime import agent_runtime as agent_runtime_module
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
 SPAWN_SCHEMA = {

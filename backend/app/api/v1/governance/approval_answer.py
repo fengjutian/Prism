@@ -31,8 +31,8 @@ from app.schemas.dto import (
     ErrorEnvelope,
     SendMessageResponse,
 )
-from app.services.agents.agent_runtime import AgentRuntime
-from app.services.agents.subagents import SPAWN_TOOL_NAME
+from app.services.agents.collaboration.subagents import SPAWN_TOOL_NAME
+from app.services.agents.runtime.agent_runtime import AgentRuntime
 from app.services.audit.service import AuditService
 from app.services.execution.runs import (
     STATUS_FAILED,

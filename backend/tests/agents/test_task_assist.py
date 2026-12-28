@@ -3,7 +3,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.agents.task_assist import assess_criteria, compact_history, criteria_count, retry_stream, steps
+from app.services.agents.runtime.task_assist import (
+    assess_criteria,
+    compact_history,
+    criteria_count,
+    retry_stream,
+    steps,
+)
 
 
 def test_criteria_only_count_numbered_verdicts_with_evidence():
