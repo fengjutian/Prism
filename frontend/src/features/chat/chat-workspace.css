@@ -409,6 +409,9 @@
 .chat-interruption-message {
   color: var(--muted);
 }
+.chat-interruption-error {
+  color: var(--danger);
+}
 .chat-interruption-actions {
   display: flex;
   flex-wrap: wrap;

@@ -1012,7 +1012,7 @@ export function ChatPanel({
                       !messages.some((item) => item.id === interruptedReply.draftId) && (
                         <div className="chat-interruption-partial">{interruptedReply.partial}</div>
                       )}
-                    <div className="chat-interruption-message">{interruptedReply.message}</div>
+                    <div className="chat-interruption-error">{interruptedReply.message}</div>
                     {interruptedReply.logLookup && (
                       <Link to={`/run-logs?id=${encodeURIComponent(interruptedReply.logLookup)}`}>
                         {t("查看运行日志")}
