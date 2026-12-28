@@ -545,6 +545,8 @@
   "工具参数嵌套过深，无法解析 secret 占位符": "The tool parameters are nested too deeply to parse the secret placeholder.",
   "工具参数引用了 secret（只记名称，不记值）": "The tool parameter refers to secret (only the name is recorded, not the value)",
   "工具执行失败": "Tool execution failed",
+  "工具执行结果尚未确认，请核实外部操作是否已生效，切勿直接重试。": "The tool outcome is unknown. Check whether the external action took effect before retrying.",
+  "相同操作正在执行或结果尚未确认，已阻止重复执行。请先核实操作结果。": "The same action is in progress or its outcome is unknown. Duplicate execution was blocked. Verify the result first.",
   "工具执行超时（{tool.timeout_seconds}s）": "Tool execution timeout ({tool.timeout_seconds}s)",
   "工具调用配额已用尽：{tool_name} 在 {quota.window_kind} 窗口最多 {quota.limit_calls} 次": "Tool call quota exhausted: {tool_name} has at most {quota.limit_calls} times in {quota.window_kind} window",
   "工具配额上限不存在": "Tool quota cap does not exist",

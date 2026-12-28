@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -39,6 +40,7 @@ from app.models.entities import (
     Team,
     ToolApproval,
     ToolInvocation,
+    ToolReceipt,
     now_utc,
 )
 from app.services.agents.subagents import (
@@ -356,6 +358,15 @@ class ToolGateway:
         invocation = self._db.get(ToolInvocation, invocation_id) if invocation_id else None
         if invocation and invocation.status in {"running", STATUS_SUCCEEDED}:
             raise AppError(ErrorCode.CONFLICT, "此工具请求已执行或正在执行，请查看原调用结果。", status_code=409)
+        if invocation and invocation.status == STATUS_FAILED and self._db.scalar(
+            select(ToolReceipt.id).where(ToolReceipt.invocation_id == invocation.id)
+        ):
+            # Never overwrite the evidence needed for effect review on approval replay.
+            raise AppError(
+                ErrorCode.CONFLICT,
+                "相同操作正在执行或结果尚未确认，已阻止重复执行。请先核实操作结果。",
+                status_code=409,
+            )
         if invocation is None:
             invocation = ToolInvocation(
                 run_id=run_id,
@@ -1074,7 +1085,24 @@ class ToolGateway:
                 )
                 if tool.execution_type == "executor":
                     mounted_skills = _mounted_skill_names(tool.config or {}, arguments)
-        except AppError as exc:
+        except (AppError, TimeoutError, ConnectionError, httpx.TransportError) as failure:
+            if isinstance(failure, AppError):
+                exc = failure
+            elif isinstance(failure, (TimeoutError, httpx.TimeoutException)):
+                exc = AppError(ErrorCode.TOOL_TIMEOUT, f"工具执行超时（{tool.timeout_seconds}s）", status_code=504)
+            else:
+                exc = AppError(ErrorCode.TOOL_EXECUTION_FAILED, "工具执行失败", status_code=502)
+            uncertain = receipt is not None and (
+                not isinstance(failure, AppError)
+                or exc.code == ErrorCode.TOOL_TIMEOUT
+                or (tool.execution_type != "builtin" and exc.code == ErrorCode.TOOL_EXECUTION_FAILED)
+            )
+            if uncertain:
+                exc = AppError(
+                    exc.code,
+                    "工具执行结果尚未确认，请核实外部操作是否已生效，切勿直接重试。",
+                    status_code=exc.status_code,
+                )
             if tool_name in {SPAWN_TOOL_NAME, SPAWN_BATCH_TOOL_NAME}:
                 logger.warning(
                     "subagent tool execution failed",
@@ -1107,7 +1135,12 @@ class ToolGateway:
                 resource=f"tool:{tool_name}",
                 decision=None,
                 reason=exc.message,
-                detail={"run_id": run_id, "code": exc.code},
+                detail={
+                    "run_id": run_id,
+                    "code": exc.code,
+                    "invocation_id": invocation.id,
+                    "outcome_uncertain": uncertain,
+                },
             )
             self._db.commit()
             return ToolCallOutcome(
