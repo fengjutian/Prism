@@ -10,12 +10,18 @@ backlog 的 223（目标持续执行与验收循环）、225（任务树递归�
 现在轮到哪个阶段、卡在哪。四件事各写一套状态必然对不上，
 所以先把共用契约抽出来，其余模块只管往这份结构里写。
 
-**这份状态不建表**：每次变更都以 `task.goal_plan` 事件写进运行事件流
-（`RunRecorder.event` 写的 `RunEvent.payload` 是 JSON 列）。进程重启、
-审批续跑之后可以从事件流里读回最后一份计划——这正是 223 要求的
-「达标、阻塞或超限时停止并保留现场」：现场本来就在事件流里，
-不需要额外一张表，也就不需要一条 Alembic 迁移（迁移链是线性单链，
-并发开发时多一条迁移就是多一次冲突）。
+**这份状态有两个去处**：
+
+1. **事件流**（现场）：每次变更都以 `task.goal_plan` 事件写进运行事件流
+   （`RunRecorder.event` 写的 `RunEvent.payload` 是 JSON 列）。进程重启、
+   审批续跑之后可以从事件流里读回最后一份计划——这正是 223 要求的
+   「达标、阻塞或超限时停止并保留现场」。
+2. **计划表**（锚点）：backlog 232 要求「新会话继承目标、已确认成果、
+   未完成步骤和限制」。事件流只属于那一次 run，新会话根本读不到它，
+   所以另存一份最新计划到 `goal_plans` 表，作为跨会话交接的锚点。
+   落表逻辑在 `app/services/agents/goal_plans.py`。
+
+两者分工明确：事件流回答「这一步当时发生了什么」，表回答「这个目标现在到哪了」。
 """
 
 from __future__ import annotations
@@ -23,11 +29,12 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.entities import RunEvent
+from app.models.entities import GoalPlan, RunEvent
 
 GOAL_PLAN_VERSION = 1
 
@@ -59,6 +66,8 @@ def new_plan(goal: str) -> dict[str, Any]:
     """建一份空计划。``goal`` 是用户这次要的原始目标（截断保存）。"""
     return {
         "version": GOAL_PLAN_VERSION,
+        # 计划的稳定身份：审批续跑、跨会话交接都会换 run，靠它认领同一条记录。
+        "plan_id": str(uuid4()),
         "goal": goal[:2000],
         "stages": [],
         # 任务树（225）与执行步骤（224）由各自的模块填充，这里留空壳。
@@ -445,11 +454,17 @@ def persist(recorder: Any, plan: dict[str, Any]) -> None:
 
 
 def restore(db: Session, run_id: str) -> dict[str, Any]:
-    """从事件流读回最后一份计划；没有就返回空计划。
+    """读回这次运行的计划；没有就返回空计划。
 
-    读的是**最后一条** `task.goal_plan` 事件——每次变更都写一条，
-    所以最后一条就是最新状态。
+    先看计划表：表里存的是这条计划的**最新**状态——审批续跑或跨会话
+    交接之后，它可能比事件流更新。事件流仍然保留着「当时发生了什么」，
+    表里没有才退回事件流兜底。
     """
+    row = db.scalar(
+        select(GoalPlan).where(GoalPlan.run_id == run_id).order_by(GoalPlan.updated_at.desc()).limit(1)
+    )
+    if row is not None and isinstance(row.plan, dict) and row.plan:
+        return row.plan
     stmt = (
         select(RunEvent.payload)
         .where(RunEvent.run_id == run_id, RunEvent.type == "task.goal_plan")

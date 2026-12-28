@@ -90,6 +90,15 @@ class RunRecorder:
         # 续跑时要接着已有的 seq 往下写，否则会与历史事件撞号
         self._seq = db.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run.id)) or 0
 
+    @property
+    def db(self) -> Session:
+        """本次运行的数据库会话。
+
+        事件流以外的业务表（比如目标计划表）也要写进同一个事务，
+        所以会话要能拿到——只给一个私有属性等于把这条路堵死。
+        """
+        return self._db
+
     def event(self, event_type: str, **payload: Any) -> None:
         self._seq += 1
         self._db.add(RunEvent(run_id=self.run.id, seq=self._seq, type=event_type, payload=payload))

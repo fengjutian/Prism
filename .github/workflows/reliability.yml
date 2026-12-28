@@ -47,7 +47,6 @@ jobs:
             tests/execution/test_queue_contention.py \
             tests/conversations/test_streaming_api.py::test_unreported_acceptance_gets_one_review \
             tests/execution/test_compare_reports.py \
-            tests/execution/test_runtime_gate.py \
             tests/conversations/test_streaming_api.py::test_first_turn_recovery_keeps_draft \
             tests/conversations/test_streaming_api.py::test_partial_batch_recovery \
             tests/conversations/test_streaming_api.py::test_recover_after_completed_batch
@@ -150,7 +149,10 @@ jobs:
             backend/requirements.txt
             backend/requirements/*.txt
       - run: pip install -r requirements/dev.txt
+      - name: Test report validation
+        run: pytest -q tests/execution/test_runtime_gate.py
       - name: Runtime safety, crash consistency and concurrency
+        if: success() || failure()
         run: |
           pytest -q --junitxml=stability.xml @evals/runtime-gate.txt
       - name: Verify stability report

@@ -5,7 +5,7 @@ import time
 from dataclasses import replace
 
 from app.core import runtime_config
-from app.services.agents import autonomous_plan, goal_loop, goal_plan, task_tree
+from app.services.agents import autonomous_plan, goal_loop, goal_plan, goal_plans, task_tree
 from app.services.agents.chat_limits import controls
 from app.services.agents.execution_policy import select_model
 from app.services.agents.model_eval import evaluate
@@ -110,7 +110,7 @@ async def plan_for_run(gateway, state, ctx, messages):
                 },
             )
             goal_loop.attach(ctx, plan, state)
-            goal_plan.persist(state.recorder, plan)
+            goal_plans.persist(state.recorder, plan)
     extra = {"criteria": d["criteria"], "missing": d.get("missing", []), "question": d["question"]}
     if messages and messages[0]["role"] == "system":
         prompt = (

@@ -22,7 +22,7 @@ from typing import Any
 
 from prism_harness.context import RunContext
 
-from app.services.agents import autonomous_plan, goal_plan, stage_acceptance
+from app.services.agents import autonomous_plan, goal_plan, goal_plans, stage_acceptance
 from app.services.agents.execution_policy import select_model
 from app.services.agents.model_eval import evaluate
 from app.services.agents.run_state import RunState
@@ -193,7 +193,7 @@ def _budget_decision(
             verdict=verdict,
             evidence=[f"因上限停止：{reason}"],
         )
-    goal_plan.persist(state.recorder, plan)
+    goal_plans.persist(state.recorder, plan)
     return {"action": "stop", "reason": reason, "status": "repair"}
 
 
@@ -215,7 +215,7 @@ async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) ->
         # 没有就绪阶段：要么全过了，要么全卡住了。
         status = goal_plan.plan_status(plan)
         reason = "all_passed" if status == "passed" else "no_ready_stage"
-        goal_plan.persist(state.recorder, plan)
+        goal_plans.persist(state.recorder, plan)
         return {"action": "stop", "reason": reason, "status": status}
 
     stage_id = str(stage.get("id"))
@@ -233,7 +233,7 @@ async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) ->
             evidence=[f"阶段验收通过：{stage.get('title')}"],
         )
         plan["insufficient_rounds"] = 0
-        goal_plan.persist(state.recorder, plan)
+        goal_plans.persist(state.recorder, plan)
         if goal_plan.plan_status(plan) == "passed":
             return {"action": "stop", "reason": "all_passed", "status": "passed"}
         # 阶段过了但预算已经见底：照样要停下来问人，不能「顺手把下一个也做了」。
@@ -250,7 +250,7 @@ async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) ->
             verdict=verdict,
             evidence=[f"阶段被阻塞：{stage.get('title')}"],
         )
-        goal_plan.persist(state.recorder, plan)
+        goal_plans.persist(state.recorder, plan)
         return {"action": "stop", "reason": "blocked", "status": "blocked"}
 
     # repair / insufficient：还要再来一轮，但先看预算够不够。
@@ -269,7 +269,7 @@ async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) ->
             verdict=verdict,
             evidence=[f"阶段反复拿不到验收证据：{stage.get('title')}"],
         )
-        goal_plan.persist(state.recorder, plan)
+        goal_plans.persist(state.recorder, plan)
         return {"action": "stop", "reason": "insufficient_evidence", "status": "blocked"}
 
     # 补跑轮次 +1 再判上限：接下来这一轮就是第 N+1 次补跑。
@@ -285,5 +285,5 @@ async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) ->
         verdict=verdict,
         evidence=list(outcome.get("missing") or [])[:6],
     )
-    goal_plan.persist(state.recorder, plan)
+    goal_plans.persist(state.recorder, plan)
     return {"action": "continue", "stage": [stage_id], "missing": outcome.get("missing") or []}
