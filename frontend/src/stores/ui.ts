@@ -20,6 +20,10 @@ interface UiState {
   setNotice: (message: string) => void;
   clearError: () => void;
   clearNotice: () => void;
+  /** 右侧运行日志抽屉当前查询的运行/请求 ID；null 表示关闭。 */
+  runLogLookup: string | null;
+  openRunLogs: (lookup: string) => void;
+  closeRunLogs: () => void;
   /** 统一错误入口：401 交给认证层处理，其余落到提示条。 */
   handle: (error: unknown, operation?: string) => void;
 }
@@ -49,6 +53,9 @@ export const useUi = create<UiState>((set, get) => ({
   },
   clearError: () => get().setError(""),
   clearNotice: () => get().setNotice(""),
+  runLogLookup: null,
+  openRunLogs: (lookup) => set({runLogLookup: lookup}),
+  closeRunLogs: () => set({runLogLookup: null}),
   handle: (error, operation) => {
     if (error instanceof ApiError && error.status === 401) {
       get().onUnauthorized?.();

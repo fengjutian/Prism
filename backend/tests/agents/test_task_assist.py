@@ -3,6 +3,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.core.config import settings
+from app.core.errors import AppError
 from app.services.agents.runtime.task_assist import (
     assess_criteria,
     compact_history,
@@ -28,6 +30,22 @@ def test_preserve_constraints():
     assert saved > 0 and "禁止覆盖" in result[0]["content"]
     assert result[-2:] == messages[-2:]
     assert len(messages[0]["content"]) > 1800
+
+
+def test_turn_deadline_honors_configured_budget(monkeypatch):
+    monkeypatch.setattr(settings, "model_request_deadline_seconds", 0.02)
+
+    async def slow():
+        await asyncio.sleep(1)
+        yield "late"
+
+    async def consume():
+        with pytest.raises(AppError) as exc:
+            async for _ in retry_stream(slow, SimpleNamespace(event=lambda *a, **k: None), 1):
+                pass
+        assert exc.value.details["turn_budget_exhausted"]
+
+    asyncio.run(consume())
 
 
 def test_retry_before_first_event_only():

@@ -6,9 +6,12 @@ assistant 声明了 N 个 tool_calls，就必须有 N 个 tool 结果跟着，
 """
 
 import json
+from types import SimpleNamespace
 
+from app.core import runtime_config
 from app.core.config import settings
 from app.services.agents.runtime import agent_runtime as agent_runtime_module
+from app.services.agents.runtime.run_context import trim_context
 from app.services.conversations.context import build_breakdown, trim_to_budget
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 
@@ -345,6 +348,31 @@ def test_runtime_reports_still_over_budget_when_it_cannot_fit(client, conversati
     assert trimmed[-1]["payload"]["still_over_budget"] is True
     # 序列仍然合法——压不下不等于可以拆散
     _assert_legal(provider.calls[-1]["messages"])
+
+
+def test_periodic_compaction_uses_soft_budget(monkeypatch):
+    original = runtime_config.get_setting
+    values = {
+        "context_max_chars": 1000,
+        "context_compact_interval_turns": 8,
+        "context_summary_trigger_ratio": 0.5,
+    }
+    monkeypatch.setattr(
+        runtime_config,
+        "get_setting",
+        lambda key, *args, **kwargs: values.get(key, original(key, *args, **kwargs)),
+    )
+    events = []
+    state = SimpleNamespace(
+        messages=[_system(), _user("hi"), *_group(["call_1"], 500), *_group(["call_2"], 500)],
+        recorder=SimpleNamespace(event=lambda name, **payload: events.append((name, payload))),
+        run_id="periodic",
+    )
+    trim_context(state, turn=8)
+    periodic = [payload for name, payload in events if name == "context.trimmed" and payload.get("stage") == "periodic"]
+    assert periodic
+    assert periodic[0]["dropped_tool_groups"] == 1
+    _assert_legal(state.messages)
 
 
 def test_trim_can_be_turned_off(client, conversation, allow_echo, monkeypatch):

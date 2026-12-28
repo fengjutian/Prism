@@ -8,10 +8,10 @@ from app.core.errors import AppError, ErrorCode
 from app.services.agents.delivery.completion_gate import TEST_TOOLS
 
 _DOCUMENTS = (
-    (r"visio|vsdx", "visio.create"),
-    (r"word|docx", "word.create"),
-    (r"excel|xlsx", "excel.create"),
-    (r"powerpoint|pptx?", "ppt.create"),
+    (r"visio|vsdx", ("visio.create", "visio.create_flow")),
+    (r"word|docx", ("word.create",)),
+    (r"excel|xlsx", ("excel.create",)),
+    (r"powerpoint|pptx?", ("ppt.create",)),
 )
 _CREATE = re.compile(
     r"生成|制作|创建|交付|导出|保存为|绘制|输出|\b(?:create|generate|deliver|export|save as)\b", re.I
@@ -51,11 +51,13 @@ def check_task_requirements(
         if action and not re.search(
             r"教程|代码|脚本|提示词|操作步骤|大纲|\b(?:tutorial|script|code|instructions|outline)\b", clause, re.I
         ):
-            for pattern, tool in _DOCUMENTS:
+            for pattern, tools in _DOCUMENTS:
                 if not re.search(rf"(?<![a-z])(?:{pattern})(?![a-z])", clause[action.end() :], re.I):
                     continue
-                if tool not in names and not names.intersection({"workspace.managed_run", "shell.exec"}):
-                    missing.append(tool)
+                if not any(tool in names for tool in tools) and not names.intersection(
+                    {"workspace.managed_run", "shell.exec"}
+                ):
+                    missing.append(tools[0])
         if re.search(r"运行测试|执行测试|跑测试|\brun (?:the )?tests\b", clause, re.I) and not TEST_TOOLS & names:
             missing.append("workspace.run_script")
         if re.search(r"联网搜索|上网搜索|\bsearch the web\b", clause, re.I) and not names.intersection(
@@ -84,7 +86,7 @@ def check_task_requirements(
     if (
         diagnose
         and len(required) == 1
-        and any(tools == name for _, name in _DOCUMENTS)
+        and any(required[0] in names for _, names in _DOCUMENTS)
         and (blocker := diagnose(tools))
     ):
         raise blocker

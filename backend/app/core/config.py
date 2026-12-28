@@ -109,8 +109,10 @@ class Settings(BaseSettings):
     # **运行时动态校验**：DTO、模板截断、前端输入框读的是同一个派生值
     # （见 Settings.system_prompt_limit），不写死在任何一处。
     agent_system_prompt_max_chars: int = 48000
-    # 模型调用超时（秒）。
+    # 模型调用总截止时间（秒）。
     model_timeout_seconds: float = 90.0
+    # 模型响应流中相邻事件的最大等待时间（秒）。持续有 token 返回时不会触发。
+    model_idle_timeout_seconds: float = 90.0
     # 一次 Agent 运行内允许的最大工具调用轮次，防止无限循环。
     #
     # 一轮 = 一次模型请求 + 它请求的全部工具。所以这个数字同时是
@@ -314,6 +316,8 @@ class Settings(BaseSettings):
     # 历史装不下时用摘要替代"整条丢弃"；只在超过预算的 trigger_ratio 时触发
     context_summary_enabled: bool = True
     context_summary_trigger_ratio: float = 0.8
+    # 工具循环中每隔多少轮做一次软预算压缩；0 = 关闭。
+    context_compact_interval_turns: int = 8
     context_summary_keep_messages: int = 6
     context_summary_max_chars: int = 2000
     context_summary_semantic_threshold: float = 0.15

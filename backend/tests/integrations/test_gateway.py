@@ -325,6 +325,32 @@ def test_agent_turn_reports_first_timeout_and_bounds_retries(monkeypatch):
     assert notices == ["timeout"]
 
 
+def test_agent_turn_uses_configured_total_deadline(monkeypatch):
+    _configure(monkeypatch, {"a": _provider("https://a.example/v1")}, [RouteConfig(match="*", provider="a")])
+    monkeypatch.setattr(settings, "model_request_deadline_seconds", 300)
+    gateway = Gateway()
+    remaining = []
+
+    class Capture:
+        async def stream(self, **kwargs):
+            remaining.append(gateway._deadline_at - time.monotonic())
+            yield StreamDone(ModelReply(text="ok"))
+
+    monkeypatch.setattr(gateway, "_provider_for", lambda candidate: Capture())
+
+    async def run():
+        async for _ in gateway.stream(
+            model="m-1",
+            messages=[{"role": "user", "content": "hi"}],
+            failover_on_timeout=True,
+            notify_retry=True,
+        ):
+            pass
+
+    asyncio.run(run())
+    assert remaining and remaining[0] > 200
+
+
 def test_stalled_generation_times_out_without_replaying_partial_output(monkeypatch):
     _configure(
         monkeypatch,
@@ -333,7 +359,7 @@ def test_stalled_generation_times_out_without_replaying_partial_output(monkeypat
     )
     original = module.runtime_config.get_setting
     monkeypatch.setattr(
-        module.runtime_config, "get_setting", lambda k: 0.03 if k == "model_timeout_seconds" else original(k)
+        module.runtime_config, "get_setting", lambda k: 0.03 if k == "model_idle_timeout_seconds" else original(k)
     )
     monkeypatch.setattr(settings, "model_request_deadline_seconds", 10)
     calls = []
@@ -357,6 +383,7 @@ def test_stalled_generation_times_out_without_replaying_partial_output(monkeypat
     with pytest.raises(AppError) as err:
         asyncio.run(run())
     assert err.value.code == ErrorCode.MODEL_TIMEOUT
+    assert err.value.details["idle_timeout"] is True
     assert len(calls) == 1
 
 

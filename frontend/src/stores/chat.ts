@@ -386,6 +386,7 @@ export async function reconnectBackground(target: Conversation, keyId: string) {
       const timedOut = failed.error_code === "model_timeout" ||
         (["model_unavailable", "model_provider_error"].includes(failed.error_code ?? "") &&
           /超时|总截止时间|timed? out|deadline|timeout/i.test(failed.error_message ?? ""));
+      const timeoutDetail = (failed.error_message || tr("模型响应超时")).replace(/[。.!！]+$/, "");
       const view: RunView = {
         ...(cached ?? idleRun()),
         recoverableRunId: recoverable ? failed.id : null,
@@ -394,7 +395,9 @@ export async function reconnectBackground(target: Conversation, keyId: string) {
           runId: failed.id,
           prompt: "",
           partial: "",
-          message: timedOut ? tr("模型响应超时") : failed.error_message || tr("运行失败"),
+          message: timedOut
+            ? tr("{0}。请在输入框发送消息，继续任务。", timeoutDetail)
+            : failed.error_message || tr("运行失败"),
           progress: {turn: failed.iterations ?? 0},
           logLookup: failed.id,
           timeoutRunId: timedOut ? failed.id : undefined,
@@ -956,7 +959,7 @@ export const useChat = create<ChatState>((set, get) => ({
             logLookup: message.match(/\breq_[a-zA-Z0-9_-]+\b/)?.[0] ?? (runId || undefined),
             timeoutRunId: timedOut && runId ? runId : undefined,
             message: timedOut
-              ? tr("模型响应超时。请在输入框发送消息，继续任务。")
+              ? tr("{0}。请在输入框发送消息，继续任务。", (message || tr("模型响应超时")).replace(/[。.!！]+$/, ""))
               : code === "run_cancelled"
                 ? tr("任务已停止")
                 : message || code,

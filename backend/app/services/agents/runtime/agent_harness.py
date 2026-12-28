@@ -695,7 +695,7 @@ class _Hooks(Hooks):
         steering = ctx.run_id in pending
         accept_steering(ctx, self._state)
         capture(self._state, ctx)
-        trim_context(self._state)
+        trim_context(self._state, ctx.turn)
         ctx.data.setdefault("work_check", WorkCheck())
         plan = ctx.data.setdefault("plan", CapabilityPlan())
         if steering:

@@ -25,6 +25,15 @@ def replica():
     return state, Obj(data={}, turn=1), Obj(open_steps=0, outstanding=False, failed_checks=[]), events
 
 
+def test_environment_facts_describe_available_tools(replica):
+    state, ctx, work, _ = replica
+    tips = checks.guidance(state, ctx, ["visio.create_flow", "local_directory.create", "shell.exec"])
+    facts = next(tip for tip in tips if tip.startswith("环境事实"))
+    assert "visio.create_flow" in facts
+    assert "本地文件可写" in facts
+    assert "可执行命令或脚本" in facts
+
+
 def test_structured_gate_tracks_current_receipts_and_visual_difference(replica):
     state, ctx, work, events = replica
     names = ["local_directory.create", "workspace.smoke_test", "browser.compare_screenshots"]

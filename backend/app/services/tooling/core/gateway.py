@@ -1201,12 +1201,23 @@ class ToolGateway:
             invocation.error_code = tool_error.code
             invocation.error_message = tool_error.message
             invocation.finished_at = now_utc()
-            if receipt and tool_error.code in {
-                ErrorCode.CONFLICT,
-                ErrorCode.VALIDATION_ERROR,
-                ErrorCode.POLICY_DENIED,
-                ErrorCode.NOT_FOUND,
-            }:
+            # mkdir 是原子操作，失败说明目录没有创建。释放回执，允许修正父目录后重试；
+            # 其它写入失败仍保留回执，避免真实副作用被重复执行。
+            definitive_mkdir_failure = (
+                tool_name == "local_directory.mkdir"
+                and tool_error.code == ErrorCode.TOOL_EXECUTION_FAILED
+                and not uncertain
+            )
+            if receipt and (
+                definitive_mkdir_failure
+                or tool_error.code
+                in {
+                    ErrorCode.CONFLICT,
+                    ErrorCode.VALIDATION_ERROR,
+                    ErrorCode.POLICY_DENIED,
+                    ErrorCode.NOT_FOUND,
+                }
+            ):
                 self._db.delete(receipt)
             audit.record(
                 action="tool.execute.failed",

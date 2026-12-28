@@ -181,6 +181,7 @@ export function ChatPanel({
   const upsertAgent = useWorkspace((state) => state.upsert);
   const handleUiError = useUi((state) => state.handle);
   const setNotice = useUi((state) => state.setNotice);
+  const openRunLogs = useUi((state) => state.openRunLogs);
   const messagesLoading = useChat((state) => state.messagesLoading);
   const forking = useChat((state) => state.forking);
   const forkRetryAt = useChat((state) => state.forkRetryAt);
@@ -1047,9 +1048,13 @@ export function ChatPanel({
                         <div className="chat-interruption-partial">{interruptedReply.partial}</div>
                       )}
                     {interruptedReply.logLookup && (
-                      <Link to={`/run-logs?id=${encodeURIComponent(interruptedReply.logLookup)}`}>
+                      <Button
+                        type="link"
+                        className="run-log-trigger"
+                        onClick={() => interruptedReply.logLookup && openRunLogs(interruptedReply.logLookup)}
+                      >
                         {t("查看运行日志")}
-                      </Link>
+                      </Button>
                     )}
                   </div>
                   <div className="chat-interruption-actions">

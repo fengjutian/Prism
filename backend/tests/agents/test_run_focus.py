@@ -45,6 +45,33 @@ def test_binary_and_stalled_review():
     recorder.event.assert_called_once()
 
 
+def test_no_delivery_removes_observation_tools_then_stops():
+    tools = [
+        {"function": {"name": name}}
+        for name in ("local_directory.read", "local_directory.create", "visio.create")
+    ]
+    messages = [{"role": "system", "content": "base"}]
+    data = {"last_output_turn": 1}
+    recorder = Mock()
+    guided, offered = run_focus.review_focus(data, "visio", 6, messages, tools, recorder)
+    assert [spec["function"]["name"] for spec in offered] == ["local_directory.create", "visio.create"]
+    assert "没有产出文件" in guided[0]["content"]
+    recorder.event.assert_called_once_with("task.no_delivery", iteration=6, last_output=1, reviews=1)
+    guided, offered = run_focus.review_focus(data, "visio", 7, guided, tools, recorder)
+    assert offered
+    guided, offered = run_focus.review_focus(data, "visio", 8, guided, tools, recorder)
+    assert offered is None
+
+
+def test_output_progress_resets_no_delivery_gate():
+    data = {"last_output_turn": 1, "no_delivery_reviews": 2}
+    call = SimpleNamespace(name="local_directory.create", arguments={"path": "out.vsdx", "text": "x"})
+    outcome = SimpleNamespace(status="succeeded", error_code=None, result={"bytes_written": 1})
+    run_focus.track(data, call, outcome, 6)
+    assert data["last_output_turn"] == 6
+    assert "no_delivery_reviews" not in data
+
+
 def test_only_optional_readback_of_verified_output_can_be_skipped():
     data = {
         "document_kind": "visio",

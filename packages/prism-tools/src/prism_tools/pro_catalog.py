@@ -62,6 +62,7 @@ TOOLS = {
     "ppt.textbox": ("添加指定位置文本框毫米", "path page x y width height text", False),
     "ppt.notes_export": ("导出全部备注为文本", "path", False),
     "visio.create": ("生成基础可编辑VSDX流程图", "steps", False),
+    "visio.create_flow": ("按泳道、节点和连线生成可编辑VSDX流程图", "flow", False),
     "visio.read": ("读取VSDX首页形状", "path", True),
     "visio.add_shape": ("向基础VSDX追加矩形", "path title", False),
     "visio.connect": ("在基础VSDX中添加连线", "path source target", False),

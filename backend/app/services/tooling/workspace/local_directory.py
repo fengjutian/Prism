@@ -226,7 +226,7 @@ def ensure_local_directory_tool(db: Session) -> None:
             ToolDefinition(
                 name=MKDIR_TOOL_NAME,
                 description=(
-                    "Create one directory inside the authorized local directory. Its parent must already exist."
+                    "Create a directory inside the authorized local directory, creating missing parent directories as needed."
                 ),
                 execution_type="builtin",
                 input_schema={
@@ -272,7 +272,7 @@ def ensure_local_directory_tool(db: Session) -> None:
         ),
         (
             CREATE_TOOL_NAME,
-            "Create a new UTF-8 text file in an existing folder inside the authorized local directory.",
+            "Create a new UTF-8 text file inside the authorized local directory, creating missing parent directories as needed.",
             False,
         ),
     ):
@@ -368,12 +368,21 @@ def _windows_final_path(fd: int) -> str:
     return buf.value
 
 
-def _open_parent(root: Path, parts: list[str]) -> int:
+def _open_parent(root: Path, parts: list[str], *, create: bool = False) -> int:
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
     parent = os.open(root.anchor, flags)
     try:
         for part in [*root.parts[1:], *parts[:-1]]:
-            child = os.open(part, flags, dir_fd=parent)
+            try:
+                child = os.open(part, flags, dir_fd=parent)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                try:
+                    os.mkdir(part, 0o700, dir_fd=parent)
+                except FileExistsError:
+                    pass
+                child = os.open(part, flags, dir_fd=parent)
             os.close(parent)
             parent = child
         return parent
@@ -386,9 +395,9 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
     access = os.O_RDWR if write else os.O_RDONLY
     if os.name == "nt":
         if create:
-            create_relative_file = _load_windows_relative_create().create_relative_file
-
-            return create_relative_file(root.joinpath(*parts[:-1]), parts[-1])
+            windows = _load_windows_relative_create()
+            windows.create_relative_directories(root, parts[:-1])
+            return windows.create_relative_file(root.joinpath(*parts[:-1]), parts[-1])
         # Read only after the OS resolves the opened handle. Reject junctions,
         # symlinks, and aliases whose actual target differs from the expected file.
         path = root.joinpath(*parts)
@@ -403,7 +412,7 @@ def _open_file(root: Path, parts: list[str], *, write: bool, create: bool) -> in
         except BaseException:
             os.close(fd)
             raise
-    parent = _open_parent(root, parts)
+    parent = _open_parent(root, parts, create=create)
     try:
         if create:
             access = os.O_WRONLY | os.O_CREAT | os.O_EXCL
@@ -471,8 +480,20 @@ def _access_local_file(
             stream.truncate()
             return {"path": relative, "bytes_written": len(data_to_write)}
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        # These failures happen before any bytes are written: a definitive
+        # failure can release its receipt so a corrected path or file can retry.
+        definitive = isinstance(
+            exc,
+            (
+                ValueError,
+                FileNotFoundError,
+                FileExistsError,
+                NotADirectoryError,
+                IsADirectoryError,
+            ),
+        )
         raise AppError(
-            ErrorCode.TOOL_EXECUTION_FAILED,
+            ErrorCode.VALIDATION_ERROR if definitive else ErrorCode.TOOL_EXECUTION_FAILED,
             "无法访问本地文件。请确认路径在所选目录内，且文件是普通 UTF-8 文本。",
             status_code=422,
         ) from exc
@@ -905,11 +926,11 @@ def make_local_directory(arguments: dict, *, grant_key: str | None = None) -> di
         relative = arguments["path"]
         parts = _file_parts(relative)
         if os.name == "nt":
-            create_relative_file = _load_windows_relative_create().create_relative_file
-
-            create_relative_file(root.joinpath(*parts[:-1]), parts[-1], create_directory=True)
+            windows = _load_windows_relative_create()
+            windows.create_relative_directories(root, parts[:-1])
+            windows.create_relative_file(root.joinpath(*parts[:-1]), parts[-1], create_directory=True)
         else:
-            parent = _open_parent(root, parts)
+            parent = _open_parent(root, parts, create=True)
             try:
                 os.mkdir(parts[-1], mode=0o700, dir_fd=parent)
             finally:

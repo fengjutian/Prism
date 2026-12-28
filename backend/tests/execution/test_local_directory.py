@@ -18,6 +18,7 @@ from app.services.agents.tools.run_tools import available_tool_specs
 from app.services.artifacts.workspace_image import collect_workspace_images
 from app.services.knowledge_base import ocr as ocr_module
 from app.services.knowledge_base import parsing
+from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.workspace import local_directory
 from app.services.tooling.workspace.local_directory import (
     DOCUMENT_TOOL_NAME,
@@ -285,10 +286,51 @@ def test_move_keeps_existing_destination(folder):
 def test_mkdir_confines_creation_to_authorized_directory(folder):
     assert make_local_directory({"path": "assets"})["created"]
     assert make_local_directory({"path": "assets/css"})["created"]
+    assert make_local_directory({"path": "missing/child"})["created"]
     assert (folder / "assets/css").is_dir()
-    for path in ("assets", "../outside", "missing/child"):
+    assert (folder / "missing/child").is_dir()
+    for path in ("assets", "../outside"):
         with pytest.raises(AppError):
             make_local_directory({"path": path})
+
+
+def test_create_creates_missing_parent_folders(folder):
+    result = create_local_file({"path": "nested/deep/out.txt", "text": "ready"})
+    assert result["bytes_written"] == 5
+    assert (folder / "nested/deep/out.txt").read_text(encoding="utf-8") == "ready"
+
+
+def test_failed_mkdir_receipt_is_released_for_retry(client, agent, folder):
+    with SessionLocal() as db:
+        local_directory.ensure_local_directory_tool(db)
+        db.commit()
+    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
+    grant = local_directory_grant_key()
+    with SessionLocal() as db:
+        owner = db.get(Agent, agent["id"])
+        owner.local_directory_grant_key = grant
+        db.commit()
+    (folder / "exists").mkdir()
+    arguments = {"path": "exists"}
+
+    def invoke():
+        with SessionLocal() as db:
+            return asyncio.run(
+                ToolGateway(db).invoke(
+                    run_id="run-mkdir-retry",
+                    agent_id=agent["id"],
+                    tool_name="local_directory.mkdir",
+                    arguments=arguments,
+                )
+            )
+
+    first = invoke()
+    assert first.status == "failed"
+    assert first.error_code == "tool_execution_failed"
+    (folder / "exists").rmdir()
+    second = invoke()
+    assert second.status == "succeeded", second
+    assert (folder / "exists").is_dir()
 
 
 def test_create_refuses_external_parent(folder):
@@ -302,6 +344,38 @@ def test_create_refuses_external_parent(folder):
     with pytest.raises(AppError):
         create_local_file({"path": "redirected/out.txt", "text": "denied"})
     assert not (external / "out.txt").exists()
+
+
+def test_failed_create_receipt_is_released_for_retry(client, agent, folder):
+    with SessionLocal() as db:
+        local_directory.ensure_local_directory_tool(db)
+        db.commit()
+    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
+    with SessionLocal() as db:
+        owner = db.get(Agent, agent["id"])
+        owner.local_directory_grant_key = local_directory_grant_key()
+        db.commit()
+    (folder / "note.txt").write_text("existing", encoding="utf-8")
+    arguments = {"path": "note.txt", "text": "replacement"}
+
+    def invoke():
+        with SessionLocal() as db:
+            return asyncio.run(
+                ToolGateway(db).invoke(
+                    run_id="run-create-retry",
+                    agent_id=agent["id"],
+                    tool_name="local_directory.create",
+                    arguments=arguments,
+                )
+            )
+
+    first = invoke()
+    assert first.status == "failed"
+    assert first.error_code == "validation_error"
+    (folder / "note.txt").unlink()
+    second = invoke()
+    assert second.status == "succeeded", second
+    assert (folder / "note.txt").read_text(encoding="utf-8") == "replacement"
 
 
 def test_gateway_enforces_directory_access_modes(client, agent, folder):

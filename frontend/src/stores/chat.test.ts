@@ -641,6 +641,7 @@ describe("chat store", () => {
       timeoutRunId: "run_failed",
       retry: undefined,
     });
+    expect(useChat.getState().interruptedReply?.message).toContain("deadline");
     expect(useChat.getState().interruptedReply?.message).toContain("继续任务");
     expect(useChat.getState().messages.slice(-2)).toMatchObject([
       {id: "user_failed", role: "user", content: "hi"},

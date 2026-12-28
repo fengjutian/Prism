@@ -5516,4 +5516,17 @@ export const english = new Map<string, string>([
   ["目标会话", "Target conversation"],
   ["选择目标会话…", "Pick a conversation…"],
   ["这个 Agent 下没有别的会话可交接。", "This agent has no other conversation to hand off to."],
+  ["{0}。请在输入框发送消息，继续任务。", "{0}. Send a message in the input box to continue."],
+  ["摘要触发比例", "Summary trigger ratio"],
+  [
+    "上下文占用超过预算的这个比例时触发摘要，也用作工具循环周期性压缩的软预算。",
+    "Triggers summarization when context exceeds this share of the budget; also used as the soft budget for periodic tool-loop compaction.",
+  ],
+  ["工具循环压缩间隔（轮）", "Tool loop compaction interval (turns)"],
+  ["每隔多少轮工具循环检查一次软预算并压缩上下文；0 = 关闭。", "Check and compact context against the soft budget every N tool-loop turns; 0 disables."],
+  ["模型流空闲超时（秒）", "Model stream idle timeout (s)"],
+  [
+    "模型响应流中相邻两个事件之间允许的最长等待时间；持续有 token 返回时不会触发。",
+    "Maximum wait between consecutive events in the model response stream; it does not trigger while tokens keep arriving.",
+  ],
 ]);

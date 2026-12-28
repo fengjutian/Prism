@@ -219,8 +219,6 @@ class Gateway(ModelProvider):
 
         deadline = settings.model_request_deadline_seconds or runtime_config.get_setting("model_timeout_seconds")
         agent_turn = failover_on_timeout and notify_retry
-        if agent_turn:
-            deadline = min(deadline, 120.0) if deadline > 0 else 120.0
         self._deadline_at = time.monotonic() + max(1.0, deadline)
 
         est = estimate_tokens(messages)
@@ -277,7 +275,7 @@ class Gateway(ModelProvider):
                             ErrorCode.MODEL_TIMEOUT,
                             "模型请求超出总截止时间",
                             status_code=504,
-                            details={"model": model},
+                            details={"provider_id": candidate.provider_id, "model": model, "turn_budget_exhausted": True},
                         )
                     charge = None
                     if governance.policy:
@@ -349,6 +347,8 @@ class Gateway(ModelProvider):
                                 status_code=504,
                                 details=details,
                             ) from exc
+                        if details.get("turn_budget_exhausted") or details.get("idle_timeout"):
+                            raise
                         if exc.status_code in (408, 504) or details.get("provider_status") in (408, 504):
                             self._breaker.record_failure(key)
                             if can_switch:
@@ -507,8 +507,9 @@ class Gateway(ModelProvider):
         # 类型都要能容纳 None；真正 yield 出去之前会把 None 剔掉。
         stream: AsyncIterator[StreamEvent | None] | None = None
         event: StreamEvent | None
+        total = asyncio.timeout(remaining)
         try:
-            async with asyncio.timeout(remaining):
+            async with total:
                 async with first:
                     if stream_fn is None:
                         reply = await provider.generate(
@@ -527,7 +528,7 @@ class Gateway(ModelProvider):
                 if stream is None:
                     return
                 # Time only the upstream wait. Client backpressure must not count as model inactivity.
-                idle = runtime_config.get_setting("model_timeout_seconds")
+                idle = runtime_config.get_setting("model_idle_timeout_seconds")
                 while True:
                     async with asyncio.timeout(idle if idle > 0 else None):
                         event = await anext(stream, None)
@@ -542,11 +543,22 @@ class Gateway(ModelProvider):
                     status_code=504,
                     details={"provider_id": candidate.provider_id, "first_response_timeout": True},
                 ) from exc
+            if total.expired():
+                raise AppError(
+                    ErrorCode.MODEL_TIMEOUT,
+                    "模型请求超出总截止时间",
+                    status_code=504,
+                    details={
+                        "provider_id": candidate.provider_id,
+                        "model": model,
+                        "turn_budget_exhausted": True,
+                    },
+                ) from exc
             raise AppError(
-                ErrorCode.MODEL_PROVIDER_ERROR,
-                "模型服务响应超时，请稍后重试",
+                ErrorCode.MODEL_TIMEOUT,
+                "模型响应流空闲超时，请稍后重试",
                 status_code=504,
-                details={"provider_id": candidate.provider_id},
+                details={"provider_id": candidate.provider_id, "idle_timeout": True},
             ) from exc
 
     @staticmethod

@@ -173,6 +173,14 @@ WHITELIST: dict[str, SettingSpec] = {
             maximum=600.0,
         ),
         SettingSpec(
+            key="model_idle_timeout_seconds",
+            value_type="float",
+            label="模型流空闲超时（秒）",
+            description="模型响应流中相邻两个事件之间允许的最长等待时间；持续有 token 返回时不会触发。",
+            minimum=1.0,
+            maximum=600.0,
+        ),
+        SettingSpec(
             key="knowledge_top_k",
             value_type="int",
             label="知识库召回条数",
@@ -193,9 +201,17 @@ WHITELIST: dict[str, SettingSpec] = {
             key="context_summary_trigger_ratio",
             value_type="float",
             label="摘要触发比例",
-            description="上下文占用超过预算的这个比例时触发摘要。",
+            description="上下文占用超过预算的这个比例时触发摘要，也用作工具循环周期性压缩的软预算。",
             minimum=0.1,
             maximum=1.0,
+        ),
+        SettingSpec(
+            key="context_compact_interval_turns",
+            value_type="int",
+            label="工具循环压缩间隔（轮）",
+            description="每隔多少轮工具循环检查一次软预算并压缩上下文；0 = 关闭。",
+            minimum=0,
+            maximum=100,
         ),
         SettingSpec(
             key="context_summary_keep_messages",

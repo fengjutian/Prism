@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import ApiKey, AuditLog, Run, RunEvent
 from app.services.agents.runtime import agent_runtime as agent_runtime_module
+from app.services.execution.runs import finalize_failure
 from app.services.model_providers.model_gateway import ModelReply, ToolCall
 
 
@@ -205,6 +206,36 @@ def test_failed_run_is_recorded(client, conversation, monkeypatch):
     messages = client.get(f"/api/v1/conversations/{conversation['id']}/messages").json()["items"]
     assert started["payload"]["user_message_id"]
     assert all(m["id"] != started["payload"]["user_message_id"] for m in messages)
+
+
+def test_failed_run_preserves_pending_model_events(client, conversation):
+    run_id = _send(client, conversation).json()["run_id"]
+    with SessionLocal() as db:
+        events = db.query(RunEvent).filter_by(run_id=run_id).order_by(RunEvent.seq).all()
+        next_seq = events[-1].seq + 1
+        db.add(
+            RunEvent(
+                run_id=run_id,
+                seq=next_seq,
+                type="model.request",
+                payload={"iteration": 19},
+            )
+        )
+        finalize_failure(
+            db,
+            run_id=run_id,
+            error_code="model_timeout",
+            error_message="模型请求超出总截止时间",
+            fallback={},
+        )
+        events = db.query(RunEvent).filter_by(run_id=run_id).order_by(RunEvent.seq).all()
+        assert [event.type for event in events[-2:]] == ["model.request", "run.failed"]
+        assert events[-2].seq == next_seq
+        assert events[-2].payload == {"iteration": 19}
+        assert events[-1].payload["iteration"] == 19
+        assert events[-1].payload["last_event"] == {"type": "model.request", "seq": next_seq}
+        assert events[-1].payload["preserved_events"] == 1
+        assert db.get(Run, run_id).iterations == 19
 
 
 def test_list_runs_filters(client, agent, conversation):

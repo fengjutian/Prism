@@ -13,6 +13,7 @@ import {ErrorBoundary} from "./shared/ErrorBoundary";
 import {ErrorFallback} from "./shared/ErrorFallback";
 import {TitleBar} from "./desktop/TitleBar";
 import {CommandPalette} from "./desktop/CommandPalette";
+import {RunLogsDrawer} from "./features/runs/RunLogsDrawer";
 import {useServerStatus} from "./desktop/useServerStatus";
 
 const LoginPage = lazy(() =>
@@ -301,6 +302,7 @@ function AppRoutes() {
           </Button>
         </div>
       )}
+      <RunLogsDrawer />
     </>
   );
 }

@@ -12,6 +12,7 @@
 | 批量套打 | `word.mail_merge` | `{"path":"report.docx","records":[{"{{姓名}}":"张三"},{"{{姓名}}":"李四"}]}` |
 | 提取扫描页并生成文字层 | `pdf.searchable` | `{"path":"scan.pdf","page":1}` |
 | 可编辑流程图 | `visio.create` | `{"steps":["收件","复核","归档"]}` |
+| 泳道审批流程图 | `visio.create_flow` | `{"flow":{"lanes":["员工","主管"],"nodes":[{"id":"start","text":"开始","lane":1,"kind":"start"},{"id":"review","text":"审批","lane":2,"kind":"decision"}],"edges":[{"from":"start","to":"review","label":"提交"}]}}` |
 | 实体关系图 | `diagram.er` | `{"nodes":["客户|编号","订单|客户编号"],"edges":[[1,2]]}` |
 
 快照输出位于产物中心。用作 baseline 前需将其保存到已授权目录。清单用于检查内容一致性，不证明文件来源。Excel 分组、透视、去重、拆分等导出新表，要求先将公式转换为值；join 使用左表指定列的标题匹配右表唯一键。Word 模板占位符需位于同一格式片段内。
@@ -23,7 +24,7 @@
 - 快照包含 files 中最多 199 个文件，baseline 指向此前的快照 ZIP。恢复会校验内容并输出副本。增量包只包含新增及修改文件。缺失仅代表本次没有选中，不会删除。
 - 行列、页码和图形编号从 1 开始。颜色用 #RRGGBB。Word 目录域需在编辑器中更新。Excel 数据转换输出静态表，不计算公式。PPT 合并及复制以文本为主。
 - PDF 功能依赖 PyMuPDF。redact 只处理匹配的可搜索文字，仍需人工检查图片、隐藏信息及元数据。OCR 需要本地 RapidOCR，表格及票据仅作候选识别。PDF 搜索层按单页生成。
-- Visio 读取首页，编辑和导出仅适用于本工具创建的简单矩形及连线图。nodes 按顺序编号，edges 是起点和终点编号对。tasks 使用 label、start、duration，时间单位为天。Mermaid 输出源码。
+- Visio 读取首页，编辑和导出仅适用于本工具创建的简单矩形及连线图。nodes 按顺序编号，edges 是起点和终点编号对。tasks 使用 label、start、duration，时间单位为天。Mermaid 输出源码。`visio.create_flow` 接受 lanes/nodes/edges，节点 kind 支持 start、end、task、decision，边可带 label；它生成可编辑的泳道、判断节点和分支标签，后续 add_shape 等编辑操作仍按简单图重建。
 - 格式转换仅保留基础结构，HTML 不加载外部资源，RTF、ODT 和 EPUB 输出以文字为主。图片去背景针对纯色，像素化仅为视觉效果。
 
 | 工具 | 功能 | 参数 | 输出 |
@@ -91,6 +92,7 @@
 | `ppt.textbox` | 添加指定位置文本框毫米 | path page x y width height text | 产物 |
 | `ppt.notes_export` | 导出全部备注为文本 | path | 产物 |
 | `visio.create` | 生成基础可编辑VSDX流程图 | steps | 产物 |
+| `visio.create_flow` | 按泳道、节点和连线生成可编辑VSDX流程图 | flow | 产物 |
 | `visio.read` | 读取VSDX首页形状 | path | 只读 |
 | `visio.add_shape` | 向基础VSDX追加矩形 | path title | 产物 |
 | `visio.connect` | 在基础VSDX中添加连线 | path source target | 产物 |

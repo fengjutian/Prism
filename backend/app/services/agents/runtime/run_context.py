@@ -60,7 +60,55 @@ def run_context_breakdown(state: RunState) -> ContextBreakdown:
     )
 
 
-def trim_context(state: RunState) -> None:
+def _compact_and_trim(state: RunState, budget: int, stage: str):
+    if budget > 0 and sum(len(str(m.get("content") or "")) for m in state.messages) > budget:
+        compact, saved = compact_history(state.messages)
+        if saved:
+            state.messages[:] = compact
+            state.recorder.event("context.compressed", stage=stage, saved_chars=saved)
+    outcome = trim_to_budget(state.messages, budget_chars=budget)
+    if not outcome.changed:
+        return outcome
+    # 就地替换：检查点（state.run.checkpoint）引用的是同一个列表，
+    # 续跑时拿到的就是裁剪后的合法序列。
+    state.messages[:] = outcome.messages
+    state.recorder.event(
+        "context.trimmed",
+        stage=stage,
+        dropped_tool_groups=outcome.dropped_tool_groups,
+        truncated_tool_results=outcome.truncated_tool_results,
+        dropped_history_messages=outcome.dropped_history_messages,
+        saved_chars=outcome.saved_chars,
+        used_chars=outcome.used_chars,
+        max_chars=budget,
+        still_over_budget=outcome.still_over_budget,
+    )
+    log_event(
+        logger,
+        "context trimmed in tool loop",
+        run_id=state.run_id,
+        stage=stage,
+        dropped_tool_groups=outcome.dropped_tool_groups,
+        truncated_tool_results=outcome.truncated_tool_results,
+        dropped_history_messages=outcome.dropped_history_messages,
+        saved_chars=outcome.saved_chars,
+        used_chars=outcome.used_chars,
+        max_chars=budget,
+    )
+    if outcome.still_over_budget:
+        log_event(
+            logger,
+            "context still over budget after trimming",
+            level=logging.WARNING,
+            run_id=state.run_id,
+            stage=stage,
+            used_chars=outcome.used_chars,
+            max_chars=budget,
+        )
+    return outcome
+
+
+def trim_context(state: RunState, turn: int | None = None) -> None:
     """请求前把上下文裁回预算内。
 
     `CONTEXT_MAX_CHARS` 只管**初始装载**——工具循环里累积的工具结果
@@ -71,52 +119,15 @@ def trim_context(state: RunState) -> None:
     `trim_to_budget` 保证——assistant 的工具调用消息与它的 tool 结果
     **成对**处理，不会拆散成非法序列。
 
-    裁剪是不可逆的，所以只在真的超预算时才动刀（`trim_to_budget`
-    内部会先判断）。裁掉的整组工具结果模型还能通过 `artifact.read`
-    之类的旁路取回，但**历史消息**是拿不回来的。
+    另外按 `context_compact_interval_turns` 周期性先压到软预算，避免
+    上下文一路膨胀到硬上限才处理。裁剪是不可逆的，所以只压缩真正
+    超过对应预算的部分；裁掉的工具结果模型还能通过 artifact.read 取回。
     """
     if not settings.context_tool_loop_trim_enabled:
         return
     budget = runtime_config.get_setting("context_max_chars")
-    if budget > 0 and sum(len(str(m.get("content") or "")) for m in state.messages) > budget:
-        compact, saved = compact_history(state.messages)
-        if saved:
-            state.messages[:] = compact
-            state.recorder.event("context.compressed", saved_chars=saved)
-    outcome = trim_to_budget(state.messages, budget_chars=budget)
-    if not outcome.changed:
-        return
-    # 就地替换：检查点（state.run.checkpoint）引用的是同一个列表，
-    # 续跑时拿到的就是裁剪后的合法序列。
-    state.messages[:] = outcome.messages
-    state.recorder.event(
-        "context.trimmed",
-        stage="tool_loop",
-        dropped_tool_groups=outcome.dropped_tool_groups,
-        truncated_tool_results=outcome.truncated_tool_results,
-        dropped_history_messages=outcome.dropped_history_messages,
-        saved_chars=outcome.saved_chars,
-        used_chars=outcome.used_chars,
-        max_chars=runtime_config.get_setting("context_max_chars"),
-        still_over_budget=outcome.still_over_budget,
-    )
-    log_event(
-        logger,
-        "context trimmed in tool loop",
-        run_id=state.run_id,
-        dropped_tool_groups=outcome.dropped_tool_groups,
-        truncated_tool_results=outcome.truncated_tool_results,
-        dropped_history_messages=outcome.dropped_history_messages,
-        saved_chars=outcome.saved_chars,
-        used_chars=outcome.used_chars,
-        max_chars=runtime_config.get_setting("context_max_chars"),
-    )
-    if outcome.still_over_budget:
-        log_event(
-            logger,
-            "context still over budget after trimming",
-            level=logging.WARNING,
-            run_id=state.run_id,
-            used_chars=outcome.used_chars,
-            max_chars=runtime_config.get_setting("context_max_chars"),
-        )
+    interval = int(runtime_config.get_setting("context_compact_interval_turns"))
+    if budget > 0 and interval > 0 and turn and turn % interval == 0:
+        ratio = runtime_config.get_setting("context_summary_trigger_ratio")
+        _compact_and_trim(state, max(1, int(budget * ratio)), "periodic")
+    _compact_and_trim(state, budget, "tool_loop")

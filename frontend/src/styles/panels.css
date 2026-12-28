@@ -1606,6 +1606,35 @@ button.artifact-thumb:hover {
   min-height: 0;
   padding: 0;
 }
+.run-logs-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.run-logs-drawer .ui-drawer-body {
+  display: flex;
+  overflow: hidden;
+}
+.run-logs-drawer .run-logs-panel {
+  height: 100%;
+}
+/* 「查看运行日志」保持内联链接的外观，不随按钮样式变成整行方块。 */
+.run-log-trigger.ui-button-link {
+  justify-content: flex-start;
+  justify-self: start;
+  align-self: start;
+  width: fit-content;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+}
 .run-logs-heading {
   display: flex;
   align-items: center;

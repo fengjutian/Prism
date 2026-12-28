@@ -4,6 +4,8 @@ import asyncio
 import re
 from dataclasses import replace
 
+from app.core import runtime_config
+from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.model_providers.model_gateway import StreamDone, TextDelta
 from app.services.model_providers.provider_errors import RetryWait
@@ -77,8 +79,12 @@ async def _bounded_events(events, deadline):
             await close()
 
 
+def turn_deadline_seconds() -> float:
+    return max(1.0, settings.model_request_deadline_seconds or runtime_config.get_setting("model_timeout_seconds"))
+
+
 async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, extend=None, notify_retry=False):
-    deadline = asyncio.get_running_loop().time() + 120
+    deadline = asyncio.get_running_loop().time() + turn_deadline_seconds()
     retried = False
     for attempt in range(2):
         started = False

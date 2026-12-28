@@ -241,6 +241,10 @@ def _vsdx(nodes, edges, cols):
             _cells(ET.SubElement(geo, "Row", IX=str(index), T="MoveTo" if index == 1 else "LineTo"), X=px, Y=py)
         if not edge:
             ET.SubElement(shape, "Text").text = nodes[k]
+    return _write_vsdx(pages, root)
+
+
+def _write_vsdx(pages, root):
     buf = io.BytesIO()
     with ZipFile(buf, "w", ZIP_DEFLATED) as z:
         ct = ET.Element("Types", xmlns="http://schemas.openxmlformats.org/package/2006/content-types")
@@ -276,9 +280,207 @@ def _vsdx(nodes, edges, cols):
     return "vsdx", buf.getvalue()
 
 
+_FLOW_KINDS = {"start", "end", "task", "decision"}
+_FLOW_FILL = {
+    "start": "#DDF5E4",
+    "end": "#FBE3E3",
+    "task": "#DDEEFF",
+    "decision": "#FFF2CC",
+}
+
+
+def _vsdx_flow(flow):
+    if not isinstance(flow, dict):
+        raise ValueError
+    lanes = flow.get("lanes")
+    nodes = flow.get("nodes")
+    edges = flow.get("edges") or []
+    if (
+        not isinstance(lanes, list)
+        or not 1 <= len(lanes) <= 12
+        or not isinstance(nodes, list)
+        or not 1 <= len(nodes) <= 80
+        or not isinstance(edges, list)
+        or len(edges) > 160
+    ):
+        raise ValueError
+    if any(not isinstance(lane, str) or not lane.strip() or len(lane) > 60 for lane in lanes):
+        raise ValueError
+    by_id = {}
+    lane_nodes = [[] for _ in lanes]
+    for node in nodes:
+        if not isinstance(node, dict):
+            raise ValueError
+        node_id = node.get("id")
+        text = node.get("text")
+        lane = node.get("lane")
+        kind = node.get("kind", "task")
+        if (
+            not isinstance(node_id, str)
+            or not node_id
+            or node_id in by_id
+            or not isinstance(text, str)
+            or not text.strip()
+            or len(text) > 240
+            or type(lane) is not int
+            or not 1 <= lane <= len(lanes)
+            or kind not in _FLOW_KINDS
+        ):
+            raise ValueError
+        by_id[node_id] = node
+        lane_nodes[lane - 1].append(node)
+    for edge in edges:
+        if not isinstance(edge, dict) or edge.get("from") not in by_id or edge.get("to") not in by_id:
+            raise ValueError
+        if edge["from"] == edge["to"] or len(str(edge.get("label") or "")) > 120:
+            raise ValueError
+    max_rows = max(1, max((len(items) for items in lane_nodes), default=0))
+    lane_width = 3.5
+    width = len(lanes) * lane_width
+    height = max_rows * 1.5 + 1.8
+    positions = {
+        node["id"]: ((lane_index + 0.5) * lane_width, height - 1.5 - row * 1.5)
+        for lane_index, items in enumerate(lane_nodes)
+        for row, node in enumerate(items)
+    }
+    pages = ET.Element("Pages", xmlns=_NS, **{"xmlns:r": _REL})
+    page = ET.SubElement(pages, "Page", ID="0", Name="Prism", NameU="Prism")
+    _cells(ET.SubElement(page, "PageSheet"), PageWidth=width, PageHeight=height)
+    ET.SubElement(page, "Rel", {"r:id": "rId1"})
+    root = ET.Element("PageContents", xmlns=_NS)
+    shapes = ET.SubElement(root, "Shapes")
+    next_id = 1
+
+    def new_shape(name):
+        nonlocal next_id
+        shape = ET.SubElement(
+            shapes,
+            "Shape",
+            ID=str(next_id),
+            NameU=name,
+            Type="Shape",
+            LineStyle="0",
+            FillStyle="0",
+            TextStyle="0",
+        )
+        next_id += 1
+        return shape
+
+    def geometry(shape, points):
+        geo = ET.SubElement(shape, "Section", N="Geometry", IX="0")
+        for index, (px, py) in enumerate(points, 1):
+            _cells(ET.SubElement(geo, "Row", IX=str(index), T="MoveTo" if index == 1 else "LineTo"), X=px, Y=py)
+
+    for lane_index, lane in enumerate(lanes):
+        background = new_shape("PrismLane")
+        _cells(
+            background,
+            PinX=(lane_index + 0.5) * lane_width,
+            PinY=height / 2,
+            Width=lane_width,
+            Height=height,
+            LocPinX=lane_width / 2,
+            LocPinY=height / 2,
+            FillForegnd="#F7FAFC" if lane_index % 2 == 0 else "#EDF5FB",
+            FillPattern=1,
+            LineColor="#D6E0EC",
+            LinePattern=1,
+            LineWeight=0.01,
+        )
+        geometry(background, [(0, 0), (lane_width, 0), (lane_width, height), (0, height), (0, 0)])
+        header_width, header_height = lane_width - 0.4, 0.45
+        header = new_shape("PrismLaneLabel")
+        _cells(
+            header,
+            PinX=(lane_index + 0.5) * lane_width,
+            PinY=height - 0.45,
+            Width=header_width,
+            Height=header_height,
+            LocPinX=header_width / 2,
+            LocPinY=header_height / 2,
+            FillForegnd="#E8F0FA",
+            FillPattern=1,
+            LineColor="#B9C8DA",
+            LinePattern=1,
+            LineWeight=0.01,
+        )
+        geometry(header, [(0, 0), (header_width, 0), (header_width, header_height), (0, header_height), (0, 0)])
+        ET.SubElement(header, "Text").text = lane
+
+    index_by_id = {node["id"]: index for index, node in enumerate(nodes, 1)}
+    for node in nodes:
+        x, y = positions[node["id"]]
+        kind = node.get("kind", "task")
+        shape = new_shape("PrismBox")
+        _cells(
+            shape,
+            PinX=x,
+            PinY=y,
+            Width=2.7,
+            Height=0.8,
+            LocPinX=1.35,
+            LocPinY=0.4,
+            FillForegnd=_FLOW_FILL[kind],
+            FillPattern=1,
+        )
+        _cells(shape, LineColor="#275578", LinePattern=1, LineWeight=0.015)
+        if kind == "decision":
+            geometry(shape, [(0, 0.4), (1.35, 0), (2.7, 0.4), (1.35, 0.8), (0, 0.4)])
+        else:
+            geometry(shape, [(0, 0), (2.7, 0), (2.7, 0.8), (0, 0.8), (0, 0)])
+        ET.SubElement(shape, "Text").text = node["text"]
+
+    for edge in edges:
+        x, y = positions[edge["from"]]
+        u, v = positions[edge["to"]]
+        dx, dy = u - x, v - y
+        scale = max(abs(dx) / 1.35, abs(dy) / 0.4)
+        if scale <= 0:
+            raise ValueError
+        x1, y1, x2, y2 = x + dx / scale, y + dy / scale, u - dx / scale, v - dy / scale
+        length = math.hypot(x2 - x1, y2 - y1)
+        shape = new_shape(f"PrismEdge_{index_by_id[edge['from']]}_{index_by_id[edge['to']]}")
+        _cells(
+            shape,
+            PinX=(x1 + x2) / 2,
+            PinY=(y1 + y2) / 2,
+            Width=length,
+            Height=0,
+            LocPinX=length / 2,
+            LocPinY=0,
+            Angle=math.atan2(y2 - y1, x2 - x1),
+            BeginX=x1,
+            BeginY=y1,
+            EndX=x2,
+            EndY=y2,
+            EndArrow=4,
+            FillPattern=0,
+        )
+        _cells(shape, LineColor="#275578", LinePattern=1, LineWeight=0.015)
+        geometry(shape, [(0, 0), (length, 0)])
+        if edge.get("label"):
+            label = new_shape("PrismEdgeLabel")
+            _cells(
+                label,
+                PinX=(x1 + x2) / 2,
+                PinY=(y1 + y2) / 2,
+                Width=1.4,
+                Height=0.3,
+                LocPinX=0.7,
+                LocPinY=0.15,
+                FillPattern=0,
+                LinePattern=0,
+            )
+            geometry(label, [(0, 0), (1.4, 0), (1.4, 0.3), (0, 0.3), (0, 0)])
+            ET.SubElement(label, "Text").text = edge["label"]
+    return _write_vsdx(pages, root)
+
+
 def visio(op, a, data):
     if op == "create":
         return _vsdx(a["steps"], [(i, i + 1) for i in range(1, len(a["steps"]))], 1)
+    if op == "create_flow":
+        return _vsdx_flow(a["flow"])
     with ZipFile(io.BytesIO(data[0])) as z:
         local_zip._entries(z)
         root = fromstring(z.read("visio/pages/page1.xml"))
@@ -289,24 +491,24 @@ def visio(op, a, data):
                 "name": s.get("NameU", ""),
                 "text": "".join("".join(t.itertext()) for t in s.findall("./{*}Text"))[:256],
             }
-            for s in shapes[:200]
+            for s in shapes[:500]
         ]
         if op == "read":
             return {"shapes": records, "total": len(shapes)}
-        if len(shapes) > 90:
+        if len(shapes) > 500:
             raise ValueError
         pages = fromstring(z.read("visio/pages/pages.xml"))
         cols = int(float(pages.find(".//{*}Cell[@N='PageWidth']").get("V")) / 3.5)
     nodes = []
     edges = []
-    if cols not in (1, 2, 3):
+    if not 1 <= cols <= 12:
         raise ValueError
     for s in records:
         if s["name"] == "PrismBox":
             nodes.append(s["text"])
         elif re.fullmatch(r"PrismEdge_\d+_\d+", s["name"]):
             edges.append([int(x) for x in s["name"].split("_")[1:]])
-        else:
+        elif s["name"] not in {"PrismLane", "PrismLaneLabel", "PrismEdgeLabel"}:
             raise ValueError
     if op == "add_shape":
         nodes.append(a["title"])

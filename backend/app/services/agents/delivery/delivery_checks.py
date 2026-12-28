@@ -131,6 +131,35 @@ def initialize(state, ctx, names):
         )
 
 
+def environment_facts(available: set[str]) -> str:
+    facts = []
+    if available & {"local_directory.read", "local_directory.list", "local_directory.glob", "local_directory.grep"}:
+        facts.append("本地授权目录可读")
+    if available & {
+        "local_directory.create",
+        "local_directory.edit",
+        "local_directory.modify",
+        "local_directory.mkdir",
+        "workspace.managed_write",
+        "workspace.managed_edit",
+    }:
+        facts.append("本地文件可写")
+    documents = [
+        name
+        for name in ("visio.create_flow", "visio.create", "word.create", "excel.create", "ppt.create")
+        if name in available
+    ]
+    if documents:
+        facts.append("可生成：" + "、".join(documents))
+    if available & {"workspace.run_script", "workspace.managed_run", "shell.exec", "host.exec"}:
+        facts.append("可执行命令或脚本")
+    if available & {"web_search", "web_fetch", "browser.navigate"}:
+        facts.append("可联网检索")
+    if not facts:
+        return ""
+    return "环境事实（平台已确认，不要重复探测）：" + "；".join(facts) + "。"
+
+
 def guidance(state, ctx, names):
     initialize(state, ctx, names)
     data = ctx.data
@@ -157,6 +186,10 @@ def guidance(state, ctx, names):
     available = set(names) | {spec["function"]["name"] for spec in getattr(state, "deferred_specs", ()) or ()}
     d["available_tools"] = sorted(available)
     tips = suggestions(d)
+    if d["strict"] or d["project"] or d["script"] or data.get("profile", {}).get("complexity") == "complex":
+        facts = environment_facts(available)
+        if facts:
+            tips.append(facts)
     if not d["restricted"] and (missing := replica_gaps(d)):
         if "browser.compare_screenshots" in available:
             tips.append(

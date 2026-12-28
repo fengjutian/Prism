@@ -10,6 +10,47 @@ _FORMATS = {"visio": ".vsdx", "word": ".docx", "excel": ".xlsx", "ppt": ".pptx"}
 _BINARY = (".vsdx", ".docx", ".xlsx", ".pptx", ".zip", ".pdf", ".png", ".jpg", ".jpeg")
 _WEB = ("workspace.preview.", "workspace.trace_", "workspace.compare_", "workspace.verify_links")
 _PROBES = ("agent.explain_tool_access", "agent_list", "shell.capabilities", "shell.environment")
+_OBSERVATIONS = (
+    "agent.",
+    "artifact.files",
+    "artifact.list",
+    "artifact.read",
+    "code.",
+    "knowledge_",
+    "local_directory.glob",
+    "local_directory.grep",
+    "local_directory.list",
+    "local_directory.read",
+    "local_directory.stat",
+    "web_fetch",
+    "web_search",
+    "workspace.compare_",
+    "workspace.preview.",
+    "workspace.trace_",
+    "workspace.verify_links",
+)
+_WRITES = (
+    "local_directory.create",
+    "local_directory.edit",
+    "local_directory.modify",
+    "local_directory.move",
+    "local_directory.mkdir",
+    "local_directory.download",
+    "workspace.managed_write",
+    "workspace.managed_edit",
+    "workspace.managed_deliver",
+    "workspace.managed_run",
+    "workspace.run_script",
+    "workspace.export_zip",
+    "shell.exec",
+    "host.exec",
+    "visio.create",
+    "visio.create_flow",
+    "word.create",
+    "excel.create",
+    "ppt.create",
+)
+_NO_DELIVERY_TURNS = 5
 
 
 def document_kind(text):
@@ -88,33 +129,46 @@ def track(data, call, outcome, turn):
     same = prior.get("digest") == digest
     if success and not same and not call.name.startswith(_PROBES):
         data["last_evidence_turn"] = turn
-        if call.name.startswith(
-            (
-                "local_directory.create",
-                "local_directory.edit",
-                "local_directory.modify",
-                "local_directory.move",
-                "workspace.managed_write",
-                "workspace.managed_edit",
-            )
-        ):
+        if call.name in _WRITES:
+            data["last_output_turn"] = turn
+            data.pop("no_delivery_reviews", None)
             observations.clear()
     observations[key] = {"digest": digest, "count": prior.get("count", 0) + 1 if same else 1}
 
 
+def _is_observation(name: str) -> bool:
+    return name in _PROBES or name.startswith(_OBSERVATIONS)
+
+
+def _without_observations(tools):
+    if tools is None:
+        return None
+    kept = [spec for spec in tools if not _is_observation(spec["function"]["name"])]
+    return kept or None
+
+
 def review_focus(data, kind, turn, messages, tools, recorder):
     last = data.setdefault("last_evidence_turn", turn)
-    stalled = turn - last > 3
+    last_output = data.setdefault("last_output_turn", turn)
+    stalled_evidence = turn - last > 3
     verified = ready(data, kind)
+    stalled_delivery = bool(kind) and not verified and turn - last_output >= _NO_DELIVERY_TURNS
     hints = []
+    names = {spec["function"]["name"] for spec in tools or []}
     if kind == "visio":
-        hints.append(
-            "内置 visio.create 按步骤生成基础线性 VSDX，不依赖 Visio 桌面界面或用户脚本执行权限。"
-            "它不能直接表达泳道和条件分支。仅使用实际提供的工具，不能从工具缺失推断权限被拒。"
-            "除非任务明确要求，不要反复探测 GUI、Python 或解包工作区。"
-            "若已有文件仅为线性草稿且无可行的补全方式，交付草稿并说明缺失内容，不要声称已完成。"
-        )
-    if not (stalled or verified or hints):
+        if "visio.create_flow" in names:
+            hints.append(
+                "已提供 visio.create_flow：传入 flow（lanes/nodes/edges）可生成带泳道、判断节点和回退分支的 VSDX。"
+                "优先使用它，不要手写 Open XML；仅使用实际提供的工具，不能从工具缺失推断权限被拒。"
+            )
+        else:
+            hints.append(
+                "内置 visio.create 按步骤生成基础线性 VSDX，不依赖 Visio 桌面界面或用户脚本执行权限。"
+                "它不能直接表达泳道和条件分支。仅使用实际提供的工具，不能从工具缺失推断权限被拒。"
+                "除非任务明确要求，不要反复探测 GUI、Python 或解包工作区。"
+                "若已有文件仅为线性草稿且无可行的补全方式，交付草稿并说明缺失内容，不要声称已完成。"
+            )
+    if not (stalled_evidence or stalled_delivery or verified or hints):
         return messages, tools
     if verified:
         hints.append(
@@ -122,7 +176,19 @@ def review_focus(data, kind, turn, messages, tools, recorder):
             "不要把二进制文件当文本读取，不因可选预览失败而重做。明确说明未验证项。"
         )
         tools = [s for s in tools or [] if not s["function"]["name"].startswith(_PROBES)]
-    if stalled:
+    if stalled_delivery:
+        reviews = data.get("no_delivery_reviews", 0) + 1
+        data["no_delivery_reviews"] = reviews
+        recorder.event("task.no_delivery", iteration=turn, last_output=last_output, reviews=reviews)
+        if reviews >= 3:
+            hints.append("连续多轮没有产出文件。本轮停止调用工具，直接说明无法完成的具体阻塞，并交付已有成果。")
+            tools = None
+        else:
+            hints.append(
+                "连续多轮没有产出文件。本轮禁止继续读取或探查，必须直接创建或修改交付文件；若无法产出，明确说明阻塞。"
+            )
+            tools = _without_observations(tools)
+    elif stalled_evidence:
         recorder.event("task.reassess", iteration=turn, last_evidence=last)
         hints.append(
             "连续多轮没有新证据。本轮停止调用工具，重新评估任务。列出已有成果、未完成项和具体阻塞，不得宣称未验证的成功。"

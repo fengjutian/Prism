@@ -1,5 +1,4 @@
 import {useEffect, useState} from "react";
-import {Link} from "react-router-dom";
 import {create} from "zustand";
 import {ApiError, api} from "../../api";
 import {notifyPendingApproval} from "../../desktop/approvalNotifications";
@@ -23,6 +22,7 @@ export function ConversationApprovals({
   approvalId?: string;
 }) {
   const {t, language} = usePreferences();
+  const openRunLogs = useUi((state) => state.openRunLogs);
   const [items, setItems] = useState<Approval[]>([]);
   const [revision, setRevision] = useState(0);
   const resuming = useResumingApprovals((state) => state[conversationId]);
@@ -139,7 +139,9 @@ export function ConversationApprovals({
         <section className="chat-approval-card chat-resume">
           <div className="chat-approval-running" role="status">
             <span>{t("任务续跑失败")}</span>
-            <Link to={`/run-logs?id=${encodeURIComponent(resumeError.lookup)}`}>{t("查看运行日志")}</Link>
+            <Button type="link" className="run-log-trigger" onClick={() => openRunLogs(resumeError.lookup)}>
+              {t("查看运行日志")}
+            </Button>
           </div>
         </section>
       )}
@@ -160,7 +162,9 @@ export function ConversationApprovals({
                 </div>
               )}
             </div>
-            <Link to={`/run-logs?id=${encodeURIComponent(resuming.run_id)}`}>{t("查看运行日志")}</Link>
+            <Button type="link" className="run-log-trigger" onClick={() => openRunLogs(resuming.run_id)}>
+              {t("查看运行日志")}
+            </Button>
             <Button size="small" onClick={() => void stop(resuming)}>
               {t("停止任务")}
             </Button>

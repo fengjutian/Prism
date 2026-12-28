@@ -40,6 +40,39 @@ FIELDS = {
     "confidence": _number(0, 1),
     "tolerance": _int(0, 255),
     "radius": _int(1, 30),
+    "flow": {
+        "type": "object",
+        "properties": {
+            "lanes": {**_items(_str(60), 1, 12), "uniqueItems": True},
+            "nodes": _items(
+                {
+                    "type": "object",
+                    "properties": {
+                        "id": _str(40),
+                        "text": _str(240),
+                        "lane": _int(1, 12),
+                        "kind": {"type": "string", "enum": ["start", "end", "task", "decision"]},
+                    },
+                    "required": ["id", "text", "lane"],
+                    "additionalProperties": False,
+                },
+                1,
+                80,
+            ),
+            "edges": _items(
+                {
+                    "type": "object",
+                    "properties": {"from": _str(40), "to": _str(40), "label": _str(120, 0)},
+                    "required": ["from", "to"],
+                    "additionalProperties": False,
+                },
+                0,
+                160,
+            ),
+        },
+        "required": ["lanes", "nodes"],
+        "additionalProperties": False,
+    },
 }
 
 

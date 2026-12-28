@@ -152,7 +152,8 @@ gateway.stream():
 - **不可重试**：400/401/403/404/422——这是配置错（key 错、模型名错、能力不允许），重试只会把问题拖成超时。
 - **候选资格**：进熔断和尝试之前先看能力。带图请求要求候选的模型能力 `vision=true` 且上游协议支持图片；配置了 `max_input_tokens` 时，估算输入超过其 90% 的候选也跳过。跳过一个候选不等于整次失败，链上还有符合条件的就继续试；全都不符合时分别返回 422（图片）或 413（上下文）并说明原因。
 - **尝试预算**：`MODEL_RETRY_MAX_ATTEMPTS`（默认 2，即最多 1 次重试），退避 `200ms * 2^n + jitter`，上限 2s。
-- **总截止时间**：`MODEL_REQUEST_DEADLINE_SECONDS`（默认沿用 `MODEL_TIMEOUT_SECONDS`）。每次尝试的超时 = `min(binding.timeout, 剩余预算)`；剩余不足 5s 时不再发起新尝试，直接报 504。
+- **总截止时间**：`MODEL_REQUEST_DEADLINE_SECONDS`（默认沿用 `MODEL_TIMEOUT_SECONDS`）。Agent 回合也使用这一预算，不再另设更短的隐藏上限。每次尝试的超时 = `min(binding.timeout, 剩余预算)`；剩余不足 5s 时不再发起新尝试，直接报 504。
+- **流空闲超时**：`MODEL_IDLE_TIMEOUT_SECONDS`（默认 90s）只在相邻流事件之间计时，推理 token 持续返回时会不断重置；总时长此时只受上面的总截止时间约束。
 - **熔断**：按 `(provider_id, upstream_model)` 维度，进程内滑动窗口 30s，样本 ≥ 20 且错误率 > 50% 打开，冷却 15s 后半开放 1 个探测请求。打开期间跳过该候选、走 `fallbacks`；全部打开 → 503 `model_unavailable`（新增 `ErrorCode`，语义比 502 明确）。
 - **`_UsageFieldRejected` 不算一次尝试**：它是同一个 candidate 内的协议协商，没有退避、不计入 attempts。
 

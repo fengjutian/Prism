@@ -106,6 +106,23 @@ def verified_directory(parent: Path):
         close(directory)
 
 
+def create_relative_directories(root: Path, parts: list[str]) -> None:
+    """Create missing path components below a verified directory.
+
+    Every existing component is reopened and checked, so a junction or symlink
+    cannot redirect creation outside the granted directory.
+    """
+    current = root
+    for part in parts:
+        candidate = current / part
+        try:
+            create_relative_file(current, part, create_directory=True)
+        except OSError:
+            with verified_directory(candidate):
+                pass
+        current = candidate
+
+
 def create_relative_file(parent: Path, name: str, *, create_directory: bool = False) -> int:
     """Create one new leaf. The caller validates the leaf before invoking this function."""
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -156,7 +173,12 @@ def create_relative_file(parent: Path, name: str, *, create_directory: bool = Fa
             0,
         )
         if status < 0:
-            raise OSError(f"Exclusive creation failed: {status & 0xFFFFFFFF:#x}")
+            code = status & 0xFFFFFFFF
+            if code == 0xC0000035:  # STATUS_OBJECT_NAME_COLLISION
+                raise FileExistsError(code, f"Exclusive creation failed: {code:#x}")
+            if code in {0xC0000034, 0xC000003A}:  # name/path not found
+                raise FileNotFoundError(code, f"Exclusive creation failed: {code:#x}")
+            raise OSError(f"Exclusive creation failed: {code:#x}")
         if create_directory:
             close(result)
             return 0

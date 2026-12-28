@@ -156,7 +156,15 @@ def finalize_failure(
 
     运行期间工具调用会自行提交（真实副作用不应被撤销），因此这里不能假设
     Run 行还没落库——存在就更新，不存在才插入。
+
+    rollback 会丢掉最后一下模型调用刚写入、尚未提交的事件。先取出这些事件，
+    待回滚后补写回去，否则「第几轮、卡在哪个阶段」在事故现场会完全消失。
     """
+    pending_events = [
+        (event.seq, event.type, event.payload or {})
+        for event in list(db.new)
+        if isinstance(event, RunEvent) and event.run_id == run_id
+    ]
     db.rollback()
 
     run = db.get(Run, run_id)
@@ -207,7 +215,36 @@ def finalize_failure(
             )
         )
 
-    next_seq = (db.scalar(select(func.max(RunEvent.seq)).where(RunEvent.run_id == run_id)) or 0) + 1
+    existing_seq = set(db.scalars(select(RunEvent.seq).where(RunEvent.run_id == run_id)).all())
+    preserved = 0
+    for seq, event_type, payload in pending_events:
+        if seq in existing_seq:
+            continue
+        db.add(RunEvent(run_id=run_id, seq=seq, type=event_type, payload=payload, tenant_id=run.tenant_id))
+        existing_seq.add(seq)
+        preserved += 1
+    db.flush()
+
+    next_seq = max(existing_seq, default=0) + 1
+    summary = dict(diagnostics or {})
+    last_event = db.scalar(
+        select(RunEvent).where(RunEvent.run_id == run_id).order_by(RunEvent.seq.desc()).limit(1)
+    )
+    if last_event is not None:
+        summary.setdefault("last_event", {"type": last_event.type, "seq": last_event.seq})
+    last_model = db.scalar(
+        select(RunEvent)
+        .where(RunEvent.run_id == run_id, RunEvent.type == "model.request")
+        .order_by(RunEvent.seq.desc())
+        .limit(1)
+    )
+    if last_model is not None:
+        iteration = (last_model.payload or {}).get("iteration")
+        summary.setdefault("iteration", iteration)
+        if isinstance(iteration, int) and iteration > (run.iterations or 0):
+            run.iterations = iteration
+    if preserved:
+        summary.setdefault("preserved_events", preserved)
     db.add(
         RunEvent(
             run_id=run_id,
@@ -215,7 +252,7 @@ def finalize_failure(
             type="run.cancelled" if cancelled else "run.failed",
             payload={
                 **({"request_id": request_id_var.get()} if request_id_var.get() != "-" else {}),
-                **(diagnostics or {}),
+                **summary,
                 "error_code": error_code,
                 "error_message": error_message,
             },
