@@ -120,6 +120,9 @@ def test_visio_flow_inherits_create_policy(client, agent, tmp_path, monkeypatch)
         engine = PolicyEngine(db)
         for name, read_only in (
             ("visio.create_flow", False),
+            ("visio.create_native_flow", False),
+            ("visio.create_native_flow_pages", False),
+            ("visio.flow_patch", False),
             ("visio.flow_read", True),
             ("visio.flow_validate", True),
         ):

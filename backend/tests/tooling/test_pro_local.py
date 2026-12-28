@@ -15,6 +15,7 @@ from app.services.tooling.office import (
     advanced_media,
     local_catalog,
     local_files,
+    native_visio,
     pro_catalog,
     pro_formats,
     pro_graph,
@@ -110,7 +111,6 @@ def test_pro(name, samples, monkeypatch):
         "old": "Alpha",
         "new": "Gamma",
         "page": 1,
-        "pages": [2, 1],
         "labels": ["A", "B"],
         "replacements": {"Alpha": "Hello"},
         "x": 12,
@@ -133,6 +133,34 @@ def test_pro(name, samples, monkeypatch):
         "color": "#ffffff",
         "amounts": [4, 5],
         "steps": ["Alpha", "Bravo"],
+        "pages": (
+            [
+                {
+                    "title": "主流程",
+                    "lanes": ["A", "B"],
+                    "nodes": [
+                        {"id": "start", "text": "开始", "lane": 1, "kind": "start"},
+                        {"id": "end", "text": "结束", "lane": 2, "kind": "end"},
+                    ],
+                    "edges": [{"from": "start", "to": "end"}],
+                },
+                {
+                    "title": "异常流程",
+                    "lanes": ["A", "B"],
+                    "nodes": [
+                        {"id": "start", "text": "开始", "lane": 1, "kind": "start"},
+                        {"id": "end", "text": "结束", "lane": 2, "kind": "end"},
+                    ],
+                    "edges": [{"from": "start", "to": "end"}],
+                },
+            ]
+            if name == "visio.create_native_flow_pages"
+            else [2, 1]
+        ),
+        "patch": {
+            "nodes_add": [{"id": "n3", "text": "Gamma", "lane": 1}],
+            "edges_add": [{"from": "n1", "to": "n3"}],
+        },
         "flow": {
             "lanes": ["员工", "主管", "部门经理", "人事"],
             "nodes": [
@@ -167,6 +195,8 @@ def test_pro(name, samples, monkeypatch):
     props = {k: local_catalog.FIELDS[k] for k in args}
     pro_catalog.constrain(name, props)
     jsonschema.validate(args, local_catalog._object(props))
+    if name in {"visio.create_native_flow", "visio.create_native_flow_pages"}:
+        pytest.skip("covered by native Visio tests")
     result = local_files.process(name, args, "grant")
     if ro:
         assert isinstance(result, dict) and result
@@ -221,11 +251,12 @@ def test_pro(name, samples, monkeypatch):
 
 def test_visio_flow_includes_lanes_decisions_and_edge_labels():
     flow = {
+        "title": "请假审批流程",
         "lanes": ["员工", "主管", "部门经理", "人事"],
         "nodes": [
             {"id": "start", "text": "开始", "lane": 1, "kind": "start"},
             {"id": "submit", "text": "提交申请", "lane": 1},
-            {"id": "review", "text": "主管审批", "lane": 2, "kind": "decision"},
+            {"id": "review", "text": "主管审批", "lane": 2, "kind": "decision", "alt": "主管判断是否超过3天"},
             {"id": "manager", "text": "部门经理审批", "lane": 3, "kind": "decision"},
             {"id": "hr", "text": "人事备案并通知", "lane": 4},
             {"id": "end", "text": "结束", "lane": 4, "kind": "end"},
@@ -233,7 +264,7 @@ def test_visio_flow_includes_lanes_decisions_and_edge_labels():
         "edges": [
             {"from": "start", "to": "submit"},
             {"from": "submit", "to": "review"},
-            {"from": "review", "to": "manager", "label": "超过3天"},
+            {"from": "review", "to": "manager", "label": "超过3天", "alt": "主管判定请假超过3天，转部门经理"},
             {"from": "review", "to": "hr", "label": "不超过3天"},
             {"from": "manager", "to": "submit", "label": "驳回"},
         ],
@@ -250,15 +281,57 @@ def test_visio_flow_includes_lanes_decisions_and_edge_labels():
     assert "主管审批" in texts and "超过3天" in texts
     assert pro_graph.visio("read", {}, [body])["total"] == len(shapes)
     read = pro_graph.visio("flow_read", {}, [body])
+    assert read["title"] == flow["title"]
     assert read["lanes"] == flow["lanes"]
     assert [node["id"] for node in read["nodes"]] == [node["id"] for node in flow["nodes"]]
+    assert read["nodes"][2]["alt"] == flow["nodes"][2]["alt"]
     assert read["edges"] == flow["edges"]
     validated = pro_graph.visio("flow_validate", {}, [body])
     assert validated["valid"] is True
     svg = pro_graph.visio("export", {}, [body])[1].decode("utf-8")
+    assert "<title>请假审批流程</title>" in svg
     assert "员工" in svg and "主管审批" in svg and "超过3天" in svg
     with pytest.raises(ValueError):
         pro_graph.visio("add_shape", {"title": "额外节点"}, [body])
+
+
+def test_visio_flow_patch_applies_incremental_changes():
+    flow = {
+        "lanes": ["A"],
+        "nodes": [
+            {"id": "n1", "text": "第一步", "lane": 1, "kind": "start"},
+            {"id": "n2", "text": "第二步", "lane": 1},
+        ],
+        "edges": [{"from": "n1", "to": "n2"}],
+    }
+    updated = pro_graph.patch_flow(
+        flow,
+        {
+            "nodes_update": [{"id": "n1", "text": "新的第一步", "alt": "无障碍说明"}],
+            "nodes_add": [{"id": "n3", "text": "第三步", "lane": 1}],
+            "edges_add": [{"from": "n2", "to": "n3", "label": "通过"}],
+            "edges_remove": [{"from": "n1", "to": "n2"}],
+        },
+    )
+    assert updated["nodes"][0]["text"] == "新的第一步"
+    assert updated["nodes"][0]["alt"] == "无障碍说明"
+    assert updated["nodes"][-1]["id"] == "n3"
+    assert updated["edges"] == [{"from": "n2", "to": "n3", "label": "通过"}]
+
+
+def test_native_visio_falls_back_when_unavailable(monkeypatch):
+    monkeypatch.setattr(native_visio, "available", lambda: False)
+    flow = {
+        "lanes": ["A", "B"],
+        "nodes": [
+            {"id": "start", "text": "开始", "lane": 1, "kind": "start"},
+            {"id": "end", "text": "结束", "lane": 2, "kind": "end"},
+        ],
+        "edges": [{"from": "start", "to": "end"}],
+    }
+    ext, body = pro_local.process("visio", "create_native_flow", {"flow": flow}, "grant")
+    assert ext == "vsdx"
+    assert pro_graph.visio("flow_read", {}, [body])["nodes"][0]["id"] == "start"
 
 
 def test_visio_flow_validate_reports_semantic_issues():

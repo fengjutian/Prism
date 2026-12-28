@@ -39,6 +39,9 @@ ANY_TOOL = "*"
 # 新入口再补一条。显式针对新工具的规则仍优先。
 LOCAL_TOOL_ALIASES = {
     "visio.create_flow": ("visio.create",),
+    "visio.create_native_flow": ("visio.create",),
+    "visio.create_native_flow_pages": ("visio.create",),
+    "visio.flow_patch": ("visio.create",),
     "visio.flow_read": ("visio.read", "visio.create"),
     "visio.flow_validate": ("visio.read", "visio.create"),
 }

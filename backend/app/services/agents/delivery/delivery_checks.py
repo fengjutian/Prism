@@ -146,7 +146,15 @@ def environment_facts(available: set[str]) -> str:
         facts.append("本地文件可写")
     documents = [
         name
-        for name in ("visio.create_flow", "visio.create", "word.create", "excel.create", "ppt.create")
+        for name in (
+            "visio.create_native_flow",
+            "visio.create_native_flow_pages",
+            "visio.create_flow",
+            "visio.create",
+            "word.create",
+            "excel.create",
+            "ppt.create",
+        )
         if name in available
     ]
     if documents:

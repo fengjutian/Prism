@@ -11,4 +11,5 @@ from prism_tools.engines.pro_graph import _validate_flow as _validate_flow
 from prism_tools.engines.pro_graph import _vsdx as _vsdx
 from prism_tools.engines.pro_graph import _xml as _xml
 from prism_tools.engines.pro_graph import diagram as diagram
+from prism_tools.engines.pro_graph import patch_flow as patch_flow
 from prism_tools.engines.pro_graph import visio as visio

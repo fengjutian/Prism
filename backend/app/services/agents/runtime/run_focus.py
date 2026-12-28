@@ -49,6 +49,9 @@ _WRITES = (
     "host.exec",
     "visio.create",
     "visio.create_flow",
+    "visio.create_native_flow",
+    "visio.create_native_flow_pages",
+    "visio.flow_patch",
     "word.create",
     "excel.create",
     "ppt.create",
@@ -163,7 +166,13 @@ def review_focus(data, kind, turn, messages, tools, recorder):
             for spec in tools or []
             if isinstance(spec, dict) and isinstance(spec.get("function"), dict)
         }
-        if "visio.create_flow" in names:
+        if "visio.create_native_flow" in names or "visio.create_native_flow_pages" in names:
+            hints.append(
+                "已提供 Visio 原生工具：优先用 visio.create_native_flow（多页用 visio.create_native_flow_pages）"
+                "生成原生泳道容器、动态连接线和自动布线。需要增量修改时用 visio.flow_patch，"
+                "生成后用 visio.flow_read 回读、visio.flow_validate 校验；不要手写 Open XML。"
+            )
+        elif "visio.create_flow" in names:
             hints.append(
                 "已提供 visio.create_flow：传入 flow（lanes/nodes/edges）可生成带泳道、判断节点和回退分支的 VSDX。"
                 "优先使用它，不要手写 Open XML；生成后用 visio.flow_read 回读、visio.flow_validate 校验。"

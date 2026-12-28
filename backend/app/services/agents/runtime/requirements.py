@@ -8,7 +8,10 @@ from app.core.errors import AppError, ErrorCode
 from app.services.agents.delivery.completion_gate import TEST_TOOLS
 
 _DOCUMENTS = (
-    (r"visio|vsdx", ("visio.create", "visio.create_flow")),
+    (
+        r"visio|vsdx",
+        ("visio.create", "visio.create_flow", "visio.create_native_flow", "visio.create_native_flow_pages"),
+    ),
     (r"word|docx", ("word.create",)),
     (r"excel|xlsx", ("excel.create",)),
     (r"powerpoint|pptx?", ("ppt.create",)),

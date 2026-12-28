@@ -10,6 +10,75 @@ def _int(lo=1, hi=100):
     return _number(lo, hi, "integer")
 
 
+_FLOW_NODE = {
+    "type": "object",
+    "properties": {
+        "id": _str(40),
+        "text": _str(240),
+        "lane": _int(1, 12),
+        "kind": {"type": "string", "enum": ["start", "end", "task", "decision"]},
+        "alt": _str(240, 0),
+    },
+    "required": ["id", "text", "lane"],
+    "additionalProperties": False,
+}
+_FLOW_EDGE = {
+    "type": "object",
+    "properties": {"from": _str(40), "to": _str(40), "label": _str(120, 0), "alt": _str(240, 0)},
+    "required": ["from", "to"],
+    "additionalProperties": False,
+}
+_FLOW = {
+    "type": "object",
+    "properties": {
+        "title": _str(120, 0),
+        "lanes": {**_items(_str(60), 1, 12), "uniqueItems": True},
+        "nodes": _items(_FLOW_NODE, 1, 80),
+        "edges": _items(_FLOW_EDGE, 0, 160),
+    },
+    "required": ["lanes", "nodes"],
+    "additionalProperties": False,
+}
+_FLOW_NODE_UPDATE = {
+    "type": "object",
+    "properties": {
+        "id": _str(40),
+        "text": _str(240, 0),
+        "lane": _int(1, 12),
+        "kind": {"type": "string", "enum": ["start", "end", "task", "decision"]},
+        "alt": _str(240, 0),
+    },
+    "required": ["id"],
+    "additionalProperties": False,
+}
+_FLOW_EDGE_UPDATE = {
+    "type": "object",
+    "properties": {"from": _str(40), "to": _str(40), "label": _str(120, 0), "alt": _str(240, 0)},
+    "required": ["from", "to"],
+    "additionalProperties": False,
+}
+_FLOW_EDGE_REFERENCE = {
+    "type": "object",
+    "properties": {"from": _str(40), "to": _str(40)},
+    "required": ["from", "to"],
+    "additionalProperties": False,
+}
+_FLOW_PATCH = {
+    "type": "object",
+    "properties": {
+        "title": _str(120, 0),
+        "lanes": {**_items(_str(60), 1, 12), "uniqueItems": True},
+        "nodes_add": _items(_FLOW_NODE, 0, 80),
+        "nodes_update": _items(_FLOW_NODE_UPDATE, 0, 80),
+        "nodes_remove": _items(_str(40), 0, 80),
+        "edges_add": _items(_FLOW_EDGE, 0, 160),
+        "edges_update": _items(_FLOW_EDGE_UPDATE, 0, 160),
+        "edges_remove": _items(_FLOW_EDGE_REFERENCE, 0, 160),
+    },
+    "additionalProperties": False,
+}
+
+
 FIELDS = {
     "baseline": _str(512),
     "threshold": _int(0, 16777216),
@@ -40,39 +109,9 @@ FIELDS = {
     "confidence": _number(0, 1),
     "tolerance": _int(0, 255),
     "radius": _int(1, 30),
-    "flow": {
-        "type": "object",
-        "properties": {
-            "lanes": {**_items(_str(60), 1, 12), "uniqueItems": True},
-            "nodes": _items(
-                {
-                    "type": "object",
-                    "properties": {
-                        "id": _str(40),
-                        "text": _str(240),
-                        "lane": _int(1, 12),
-                        "kind": {"type": "string", "enum": ["start", "end", "task", "decision"]},
-                    },
-                    "required": ["id", "text", "lane"],
-                    "additionalProperties": False,
-                },
-                1,
-                80,
-            ),
-            "edges": _items(
-                {
-                    "type": "object",
-                    "properties": {"from": _str(40), "to": _str(40), "label": _str(120, 0)},
-                    "required": ["from", "to"],
-                    "additionalProperties": False,
-                },
-                0,
-                160,
-            ),
-        },
-        "required": ["lanes", "nodes"],
-        "additionalProperties": False,
-    },
+    "flow": _FLOW,
+    "pages": _items(_FLOW, 1, 12),
+    "patch": _FLOW_PATCH,
 }
 
 

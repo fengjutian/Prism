@@ -40,6 +40,11 @@ def _shape(doc, tag, **attrs):
     return ET.SubElement(doc, tag, {k.replace("_", "-"): str(v) for k, v in attrs.items()})
 
 
+def _svg_title(element, text):
+    if text:
+        ET.SubElement(element, "title").text = str(text)
+
+
 def _label(doc, x, y, text):
     _shape(
         doc, "text", x=x, y=y, text_anchor="middle", font_size=15, font_family="sans-serif", fill="#12304b"
@@ -349,7 +354,8 @@ def _vsdx_flow(flow):
         for row, node in enumerate(items)
     }
     pages = ET.Element("Pages", xmlns=_NS, **{"xmlns:r": _REL})
-    page = ET.SubElement(pages, "Page", ID="0", Name="Prism", NameU="Prism")
+    page_name = str(flow.get("title") or "Prism")[:96] or "Prism"
+    page = ET.SubElement(pages, "Page", ID="0", Name=page_name, NameU=page_name)
     _cells(ET.SubElement(page, "PageSheet"), PageWidth=width, PageHeight=height)
     ET.SubElement(page, "Rel", {"r:id": "rId1"})
     root = ET.Element("PageContents", xmlns=_NS)
@@ -376,6 +382,13 @@ def _vsdx_flow(flow):
         for index, (px, py) in enumerate(points, 1):
             _cells(ET.SubElement(geo, "Row", IX=str(index), T="MoveTo" if index == 1 else "LineTo"), X=px, Y=py)
 
+    def alt_text(shape, text):
+        if not text:
+            return
+        section = ET.SubElement(shape, "Section", N="User")
+        row = ET.SubElement(section, "Row", N="visAltText")
+        _cells(row, Value=str(text)[:240])
+
     for lane_index, lane in enumerate(lanes):
         background = new_shape("PrismLane")
         _cells(
@@ -393,6 +406,7 @@ def _vsdx_flow(flow):
             LineWeight=0.01,
         )
         geometry(background, [(0, 0), (lane_width, 0), (lane_width, height), (0, height), (0, 0)])
+        alt_text(background, f"泳道：{lane}")
         header_width, header_height = lane_width - 0.4, 0.45
         header = new_shape("PrismLaneLabel")
         _cells(
@@ -411,6 +425,7 @@ def _vsdx_flow(flow):
         )
         geometry(header, [(0, 0), (header_width, 0), (header_width, header_height), (0, header_height), (0, 0)])
         ET.SubElement(header, "Text").text = lane
+        alt_text(header, f"泳道标题：{lane}")
 
     index_by_id = {node["id"]: index for index, node in enumerate(nodes, 1)}
     for node in nodes:
@@ -434,6 +449,7 @@ def _vsdx_flow(flow):
         else:
             geometry(shape, [(0, 0), (2.7, 0), (2.7, 0.8), (0, 0.8), (0, 0)])
         ET.SubElement(shape, "Text").text = node["text"]
+        alt_text(shape, node.get("alt") or node["text"])
 
     for edge in edges:
         x, y = positions[edge["from"]]
@@ -463,6 +479,7 @@ def _vsdx_flow(flow):
         )
         _cells(shape, LineColor="#275578", LinePattern=1, LineWeight=0.015)
         geometry(shape, [(0, 0), (length, 0)])
+        alt_text(shape, edge.get("alt") or edge.get("label") or f"{edge['from']} 到 {edge['to']}")
         if edge.get("label"):
             label = new_shape("PrismEdgeLabel")
             _cells(
@@ -479,13 +496,25 @@ def _vsdx_flow(flow):
             geometry(label, [(0, 0), (1.4, 0), (1.4, 0.3), (0, 0.3), (0, 0)])
             ET.SubElement(label, "Text").text = edge["label"]
     normalized = {
+        **({"title": flow["title"]} if flow.get("title") else {}),
         "lanes": lanes,
         "nodes": [
-            {"id": node["id"], "text": node["text"], "lane": node["lane"], "kind": node.get("kind", "task")}
+            {
+                "id": node["id"],
+                "text": node["text"],
+                "lane": node["lane"],
+                "kind": node.get("kind", "task"),
+                **({"alt": node["alt"]} if node.get("alt") else {}),
+            }
             for node in nodes
         ],
         "edges": [
-            {"from": edge["from"], "to": edge["to"], **({"label": edge["label"]} if edge.get("label") else {})}
+            {
+                "from": edge["from"],
+                "to": edge["to"],
+                **({"label": edge["label"]} if edge.get("label") else {}),
+                **({"alt": edge["alt"]} if edge.get("alt") else {}),
+            }
             for edge in edges
         ],
     }
@@ -596,6 +625,64 @@ def _validate_flow(flow):
     return {"valid": not errors, "errors": errors, "warnings": warnings}
 
 
+def patch_flow(flow, patch):
+    if not isinstance(flow, dict) or not isinstance(patch, dict):
+        raise ValueError("flow 和 patch 必须是对象")
+    updated = json.loads(json.dumps(flow))
+    if "pages" in updated:
+        raise ValueError("多页 flow 暂不支持增量修改")
+    lanes = list(updated.get("lanes") or [])
+    nodes = list(updated.get("nodes") or [])
+    edges = list(updated.get("edges") or [])
+    if "title" in patch:
+        updated["title"] = patch["title"]
+    if "lanes" in patch:
+        lanes = list(patch["lanes"])
+        updated["lanes"] = lanes
+    by_id = {node["id"]: node for node in nodes if isinstance(node, dict) and "id" in node}
+    for node in patch.get("nodes_add") or []:
+        if node["id"] in by_id:
+            raise ValueError(f"节点 {node['id']} 已存在")
+        nodes.append(dict(node))
+        by_id[node["id"]] = nodes[-1]
+    for change in patch.get("nodes_update") or []:
+        node = by_id.get(change["id"])
+        if node is None:
+            raise ValueError(f"节点不存在：{change['id']}")
+        for key in ("text", "lane", "kind", "alt"):
+            if key in change:
+                node[key] = change[key]
+    removed = set(patch.get("nodes_remove") or [])
+    if removed:
+        nodes = [node for node in nodes if node.get("id") not in removed]
+        edges = [edge for edge in edges if edge.get("from") not in removed and edge.get("to") not in removed]
+        by_id = {node["id"]: node for node in nodes}
+    for edge in patch.get("edges_add") or []:
+        if edge["from"] not in by_id or edge["to"] not in by_id:
+            raise ValueError(f"连线引用了不存在的节点：{edge['from']} -> {edge['to']}")
+        edges.append(dict(edge))
+    for change in patch.get("edges_update") or []:
+        edge = next(
+            (item for item in edges if item.get("from") == change["from"] and item.get("to") == change["to"]),
+            None,
+        )
+        if edge is None:
+            raise ValueError(f"连线不存在：{change['from']} -> {change['to']}")
+        for key in ("label", "alt"):
+            if key in change:
+                edge[key] = change[key]
+    for change in patch.get("edges_remove") or []:
+        edges = [
+            edge
+            for edge in edges
+            if not (edge.get("from") == change["from"] and edge.get("to") == change["to"])
+        ]
+    updated["lanes"] = lanes
+    updated["nodes"] = nodes
+    updated["edges"] = edges
+    return updated
+
+
 def _flow_positions(flow):
     lanes = flow["lanes"]
     nodes = flow["nodes"]
@@ -621,9 +708,13 @@ def _svg_flow(flow):
     _, positions, lane_width, width, height = _flow_positions(flow)
     scale = 96
     doc = _svg(width * scale, height * scale)
+    title = ET.Element("title")
+    title.text = str(flow.get("title") or "流程图")
+    doc.insert(0, title)
+    ET.SubElement(doc, "desc").text = "由 Prism Visio 生成器创建的结构化泳道流程图"
     for lane_index, lane in enumerate(flow["lanes"]):
         x = lane_index * lane_width * scale
-        _shape(
+        lane_shape = _shape(
             doc,
             "rect",
             x=x,
@@ -633,6 +724,7 @@ def _svg_flow(flow):
             fill="#F7FAFC" if lane_index % 2 == 0 else "#EDF5FB",
             stroke="#D6E0EC",
         )
+        _svg_title(lane_shape, f"泳道：{lane}")
         _shape(
             doc,
             "rect",
@@ -664,7 +756,7 @@ def _svg_flow(flow):
         start = ((x + dx / length) * scale, (height - (y + dy / length)) * scale)
         end = ((u - dx / length) * scale, (height - (v - dy / length)) * scale)
         edge_points.append((edge, start, end))
-        _shape(
+        line = _shape(
             doc,
             "line",
             x1=start[0],
@@ -675,6 +767,7 @@ def _svg_flow(flow):
             stroke_width=1.5,
             marker_end="url(#arrow)",
         )
+        _svg_title(line, edge.get("alt") or edge.get("label") or f"{edge['from']} 到 {edge['to']}")
     for node in flow["nodes"]:
         x, y = positions[node["id"]]
         kind = node.get("kind", "task")
@@ -689,9 +782,11 @@ def _svg_flow(flow):
                     (x, y - 0.4),
                 )
             )
-            _shape(doc, "polygon", points=points, fill=_FLOW_FILL[kind], stroke="#275578", stroke_width=1.5)
+            node_shape = _shape(
+                doc, "polygon", points=points, fill=_FLOW_FILL[kind], stroke="#275578", stroke_width=1.5
+            )
         else:
-            _shape(
+            node_shape = _shape(
                 doc,
                 "rect",
                 x=(x - 1.35) * scale,
@@ -702,6 +797,7 @@ def _svg_flow(flow):
                 stroke="#275578",
                 stroke_width=1.5,
             )
+        _svg_title(node_shape, node.get("alt") or node["text"])
         _shape(
             doc,
             "text",
@@ -716,7 +812,7 @@ def _svg_flow(flow):
         label = str(edge.get("label") or "").strip()
         if not label:
             continue
-        _shape(
+        label_shape = _shape(
             doc,
             "text",
             x=(start[0] + end[0]) / 2,
@@ -728,7 +824,9 @@ def _svg_flow(flow):
             paint_order="stroke",
             stroke="#ffffff",
             stroke_width=3,
-        ).text = label
+        )
+        _svg_title(label_shape, edge.get("alt") or label)
+        label_shape.text = label
     return "svg", _xml(doc)
 
 
@@ -757,9 +855,18 @@ def visio(op, a, data):
         if op == "flow_read":
             return flow if isinstance(flow, dict) else _flow_from_records(records, cols)
         if op == "flow_validate":
+            if isinstance(flow, dict) and isinstance(flow.get("pages"), list):
+                results = [
+                    {"page": index, **_validate_flow(page)}
+                    for index, page in enumerate(flow["pages"], 1)
+                ]
+                return {"valid": all(item["valid"] for item in results), "pages": results}
             return _validate_flow(flow if isinstance(flow, dict) else _flow_from_records(records, cols))
         if op == "export" and isinstance(flow, dict):
-            return _svg_flow(flow)
+            if isinstance(flow.get("pages"), list):
+                flow = flow["pages"][0] if flow["pages"] else None
+            if isinstance(flow, dict):
+                return _svg_flow(flow)
         if flow is not None and op in {"add_shape", "connect", "layout"}:
             raise ValueError
         if len(shapes) > 500:

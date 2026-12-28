@@ -6,9 +6,10 @@ import json
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
+from app.core.errors import AppError, ErrorCode
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
-from . import local_zip, pro_documents, pro_excel, pro_formats, pro_graph, pro_visual
+from . import local_zip, native_visio, pro_documents, pro_excel, pro_formats, pro_graph, pro_visual
 
 
 def _manifest(files):
@@ -121,6 +122,12 @@ def process(kind, op, a, grant):
         data.append(body)
     if kind == "file":
         return _files(op, a, paths, data)
+    if kind == "visio" and op == "create_native_flow":
+        return _native_create(a["flow"])
+    if kind == "visio" and op == "create_native_flow_pages":
+        return _native_create_pages(a["pages"])
+    if kind == "visio" and op == "flow_patch":
+        return _patch_flow(a["patch"], data[0])
     return {
         "word": pro_documents.word,
         "ppt": pro_documents.ppt,
@@ -132,3 +139,48 @@ def process(kind, op, a, grant):
         "diagram": pro_graph.diagram,
         "visio": pro_graph.visio,
     }[kind](op, a, data)
+
+
+def _native_create(flow):
+    try:
+        return native_visio.create_flow(flow)
+    except native_visio.VisioUnavailable:
+        return pro_graph.visio("create_flow", {"flow": flow}, [])
+    except ValueError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
+
+
+def _native_create_pages(pages):
+    try:
+        return native_visio.create_flow_pages(pages)
+    except native_visio.VisioUnavailable:
+        if len(pages) == 1:
+            return pro_graph.visio("create_flow", {"flow": pages[0]}, [])
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            "生成原生多页 Visio 文件需要安装 Microsoft Visio；可改用 visio.create_flow 生成单页文件。",
+            status_code=422,
+        ) from None
+    except ValueError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
+
+
+def _patch_flow(patch, body):
+    flow = pro_graph.visio("flow_read", {}, [body])
+    if not isinstance(flow, dict):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "无法读取流程图结构", status_code=422)
+    if "pages" in flow:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "多页 flow 暂不支持增量修改", status_code=422)
+    try:
+        updated = pro_graph.patch_flow(flow, patch)
+    except ValueError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
+    result = pro_graph._validate_flow(updated)
+    if not result["valid"]:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
+    if native_visio.is_native(body) and native_visio.available():
+        try:
+            return native_visio.create_flow(updated)
+        except native_visio.VisioUnavailable:
+            pass
+    return pro_graph.visio("create_flow", {"flow": updated}, [])
