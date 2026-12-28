@@ -683,6 +683,11 @@ export const english = new Map<string, string>([
     "Mode saved. Tool permission and executor requirements still apply.",
   ],
   ["授权规则保存失败", "Could not save the authorization rule"],
+  ["已提交 {0}/{1} 项", "Submitted {0}/{1} items"],
+  [
+    "已提交 {0}/{1} 项，剩余项已保留，可重试。{2}",
+    "Submitted {0}/{1} items. The remaining items are selected for retry. {2}",
+  ],
   ["已放行", "Allowed"],
   ["未放行", "Not allowed"],
   ["选择智能体", "Select agent"],

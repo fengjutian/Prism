@@ -124,6 +124,7 @@ export function ToolAccessPanel({
   const {message} = App.useApp();
   const [agentQuery, setAgentQuery] = useState<string>();
   const [applyEffect, setApplyEffect] = useState<"allow" | "deny" | "">("");
+  const [progress, setProgress] = useState("");
   const options = agents.map((agent) => ({
     id: agent.id,
     value: agents.some((other) => other.id !== agent.id && other.name === agent.name)
@@ -281,11 +282,22 @@ export function ToolAccessPanel({
   async function apply(rows: AgentTool[], effect: "allow" | "deny") {
     if (busy || !agentId || !activeName || !writable || !rows.length) return;
     const names = rows.map((row) => row.name);
+    // ToolAccessChange.tools accepts at most 500 names per request.
+    const batchSize = 500;
+    let saved = 0;
     setBusy(true);
     setApplyEffect(effect);
     report([]);
     try {
-      await api.changeToolAccess(agentId, names, effect);
+      while (saved < names.length) {
+        if (names.length > batchSize) {
+          setProgress(t("已提交 {0}/{1} 项", saved, names.length));
+        }
+        const batch = names.slice(saved, saved + batchSize);
+        await api.changeToolAccess(agentId, batch, effect);
+        saved += batch.length;
+      }
+      setProgress("");
       const latest = await reload(agentId);
       if (!latest) {
         message.warning(t("授权规则已保存，但刷新失败"));
@@ -307,8 +319,17 @@ export function ToolAccessPanel({
         );
       }
     } catch (error) {
-      message.error(error instanceof Error ? error.message : t("授权规则保存失败"));
+      const reason = error instanceof Error ? error.message : t("授权规则保存失败");
+      if (saved > 0 && saved < names.length) {
+        setProgress("");
+        check(names.slice(saved));
+        message.error(t("已提交 {0}/{1} 项，剩余项已保留，可重试。{2}", saved, names.length, reason));
+        await reload(agentId);
+      } else {
+        message.error(reason);
+      }
     } finally {
+      setProgress("");
       setBusy(false);
       setApplyEffect("");
     }
@@ -595,7 +616,7 @@ export function ToolAccessPanel({
           </Inline>
           {selectedRows.length > 0 && writable ? (
             <Inline wrap size={6}>
-              <span>{t("已选 {0} 项", selectedRows.length)}</span>
+              <span>{progress || t("已选 {0} 项", selectedRows.length)}</span>
               <Button
                 size="small"
                 disabled={busy || !allow.length}

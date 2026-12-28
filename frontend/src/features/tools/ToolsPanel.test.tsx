@@ -486,6 +486,40 @@ describe("工具授权", () => {
     await act(async () => choice?.click());
     expect(mocks.agentTools).toHaveBeenLastCalledWith("a2");
   });
+  it.each([
+    [500, "allow"],
+    [501, "deny"],
+    [558, "allow"],
+  ] as const)("分批提交 %i 项授权变更 %s", async (total, effect) => {
+    const rows = Array.from({length: total}, (_, i) => ({
+      name: `misc.${i}`,
+      description: "test",
+      execution_type: "builtin",
+      reason: "policy",
+      enabled: true,
+      policy_blocked: false,
+      allowed: effect === "deny",
+    }));
+    mocks.agentTools.mockResolvedValueOnce({items: rows as never[], total});
+    await render();
+    await act(async () => document.querySelector<HTMLButtonElement>("#tab-policy")?.click());
+    clickByText(`选择可修改的 ${total} 项`);
+    const submit = () => clickByText(effect === "allow" ? "批量允许" : "批量拒绝");
+    if (total === 558) {
+      mocks.changeToolAccess.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("offline"));
+      mocks.agentTools.mockResolvedValueOnce({items: rows as never[], total});
+    }
+    await act(async () => submit());
+    const calls = mocks.changeToolAccess.mock.calls;
+    expect(calls.map(([, names]) => names.length)).toEqual(total === 500 ? [500] : [500, total - 500]);
+    expect(new Set(calls.flatMap(([, names]) => names))).toEqual(new Set(rows.map((row) => row.name)));
+    expect(calls.every(([id, , action]) => id === "a1" && action === effect)).toBe(true);
+    if (total === 558) {
+      expect(document.querySelector(".access-panel")?.textContent).toContain("已选 58 项");
+      await act(async () => submit());
+      expect(calls[2]).toEqual(calls[1]);
+    }
+  });
   it("可搜索所有工具，批量操作跳过停用、受限和无需变更的项目", async () => {
     const rows = Array.from({length: 13}, (_, i) => ({
       name: i < 9 ? `misc.${i}` : `browser.${i}`,
