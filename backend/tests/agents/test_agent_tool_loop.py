@@ -217,7 +217,7 @@ def test_loop_stops_at_max_iterations(client, conversation, allow_echo, monkeypa
     # Keep this behavioral test fast even when the production default supports long-running tasks.
     monkeypatch.setattr(settings, "max_tool_iterations", 3)
     limit = settings.max_tool_iterations
-    provider = ScriptedProvider([_echo_call("again") for _ in range(limit + 2)])
+    provider = ScriptedProvider([_echo_call(str(i)) for i in range(limit + 2)])
     _use(monkeypatch, provider)
 
     body = _send(client, conversation).json()
@@ -227,6 +227,15 @@ def test_loop_stops_at_max_iterations(client, conversation, allow_echo, monkeypa
 
     invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
     assert invocations["total"] == limit
+
+
+def test_unchanged_tool_results_block_third_call(client, conversation, allow_echo, monkeypatch):
+    provider = ScriptedProvider([_echo_call("again") for _ in range(3)] + [ModelReply(text="done")])
+    _use(monkeypatch, provider)
+    body = _send(client, conversation).json()
+    invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
+    assert invocations["total"] == 2
+    assert len(provider.calls) == 4
 
 
 def test_tool_call_cap_stops_the_run_and_skips_extra_calls(client, conversation, allow_echo, monkeypatch):

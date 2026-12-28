@@ -24,6 +24,7 @@ import {VirtualRow, nearestRow} from "./VirtualRow";
 import {MessageMark} from "../ChatShelf";
 import {Markdown} from "./markdown";
 import {ReplySources} from "./ReplySources";
+import {RunFiles, TurnMetrics} from "./RunEvidence";
 // 组件库基础样式必须在覆盖样式之前加载：这里自己引入一次，
 // 不依赖 ChatComposer 那边先被加载，顺序才是确定的。
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
@@ -49,6 +50,8 @@ export interface ChatMessagesProps {
   streamReasoning?: string;
   /** Tool lifecycle events received during the current run, in arrival order. */
   streamTools?: readonly string[];
+  runId?: string;
+  results?: readonly import("../../../types").ToolResultEntry[];
   streamLogs: readonly string[];
   renderActions?: (id: string, content: string) => ReactNode;
   latestReplyTools?: ReactNode;
@@ -71,7 +74,9 @@ function ThinkingIndicator({
   let activity = t("正在思考…");
   const retry = progress?.retry;
   const remaining = retry ? Math.ceil((retry.until - Math.max(now, Date.now())) / 1000) : 0;
-  if (retry && remaining > 0 && !progress?.output) {
+  if (retry && !progress?.output && (retry.kind === "timeout" || retry.kind === "connection")) {
+    activity = retry.kind === "timeout" ? t("模型响应超时，正在重试") : t("模型连接中断，正在重试");
+  } else if (retry && remaining > 0 && !progress?.output) {
     activity =
       retry.kind === "busy"
         ? t("模型服务繁忙，{0} 秒后自动重试", remaining)
@@ -227,7 +232,15 @@ export function StreamLogBlock({logs}: {logs: readonly string[]}) {
   );
 }
 
-function RunActivity({tools, logs}: {tools: readonly string[]; logs: readonly string[]}) {
+function RunActivity({
+  tools,
+  logs,
+  results = [],
+}: {
+  tools: readonly string[];
+  logs: readonly string[];
+  results?: ChatMessagesProps["results"];
+}) {
   const {t} = usePreferences();
   const latestByTool = new Map<string, string>();
   const groups = new Map<string, number>();
@@ -254,12 +267,40 @@ function RunActivity({tools, logs}: {tools: readonly string[]; logs: readonly st
           {recent.length > 0 && (
             <ol className="run-activity-tools">
               <li>{Array.from(groups, ([key, count]) => key + " × " + count).join(" · ")}</li>
-              {recent.map((entry) => (
-                <li key={entry.tool}>
-                  <span>{entry.tool}</span>
-                  <span className={`run-activity-status status-${entry.status}`}>{entry.status}</span>
-                </li>
-              ))}
+              {recent.map((entry) => {
+                const failure = /^(failed|error|denied|timed_out|blocked)$/.test(entry.status);
+                const detail = failure
+                  ? results.findLast((item) => item.tool === entry.tool && item.status === entry.status)
+                  : undefined;
+                return (
+                  <li key={entry.tool}>
+                    <span>{entry.tool}</span>
+                    <span className={`run-activity-status status-${entry.status}`}>
+                      {failure ? (
+                        <Collapsible>
+                          <CollapsibleTrigger>
+                            {entry.status === "denied"
+                              ? t("已拒绝")
+                              : detail?.errorCode === "binary_read" ||
+                                  detail?.errorCode === "repeated_failure"
+                                ? t("已跳过")
+                                : t("失败")}
+                          </CollapsibleTrigger>
+                          <CollapsibleContent>
+                            {detail?.errorMessage ||
+                              detail?.errorCode ||
+                              t("未返回详细原因，请查看运行日志。")}
+                          </CollapsibleContent>
+                        </Collapsible>
+                      ) : entry.status === "succeeded" ? (
+                        t("成功")
+                      ) : (
+                        entry.status
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
             </ol>
           )}
           {logs.length > 0 && <StreamLogBlock logs={logs} />}
@@ -420,6 +461,8 @@ export function ChatMessages({
   streamText,
   streamReasoning = "",
   streamTools = [],
+  runId,
+  results = [],
   streamLogs,
   renderActions,
   latestReplyTools,
@@ -664,7 +707,9 @@ export function ChatMessages({
               ) : (
                 <ThinkingIndicator key={runStartedAt} startedAt={runStartedAt} progress={runProgress} />
               )}
-              <RunActivity tools={streamTools} logs={streamLogs} />
+              {runId && <TurnMetrics key={runId} runId={runId} turn={runProgress?.turn ?? 0} />}
+              <RunFiles results={results} />
+              <RunActivity tools={streamTools} logs={streamLogs} results={results} />
             </CsMessage.CustomContent>
           </CsMessage>
         )}

@@ -52,15 +52,43 @@ def guide_task(messages, names, state, work, turn):
     return messages
 
 
+async def _bounded_events(events, deadline):
+    iterator = aiter(events)
+    try:
+        while True:
+            timer = asyncio.timeout_at(deadline)
+            try:
+                async with timer:
+                    event = await anext(iterator)
+            except StopAsyncIteration:
+                return
+            except TimeoutError as exc:
+                if not timer.expired():
+                    raise
+                raise AppError(
+                    ErrorCode.MODEL_TIMEOUT,
+                    "模型请求超出总截止时间",
+                    status_code=504,
+                    details={"turn_budget_exhausted": True},
+                ) from exc
+            yield event
+    finally:
+        if close := getattr(iterator, "aclose", None):
+            await close()
+
+
 async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, extend=None, notify_retry=False):
+    deadline = asyncio.get_running_loop().time() + 120
+    retried = False
     for attempt in range(2):
         started = False
         received = False
         parts = []
         finished = False
         try:
-            async for event in factory():
+            async for event in _bounded_events(factory(), deadline):
                 if isinstance(event, RetryWait):
+                    retried = True
                     yield event
                     continue
                 received = True
@@ -77,7 +105,7 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, e
                     finished = True
                     if extend and not reply.tool_calls and reply.finish_reason == "length" and reply.text.strip():
                         recorder.event("model.truncated", iteration=turn)
-                        async for continuation in extend(reply.text):
+                        async for continuation in _bounded_events(extend(reply.text), deadline):
                             if not isinstance(continuation, StreamDone):
                                 continue
                             tail = continuation.reply
@@ -107,7 +135,7 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, e
                 raise AppError(ErrorCode.MODEL_PROVIDER_ERROR, "模型未返回内容", status_code=502)
             return
         except (TimeoutError, ConnectionError, AppError) as exc:
-            if finished or attempt:
+            if finished or attempt or retried or asyncio.get_running_loop().time() >= deadline:
                 raise
             details = (exc.details or {}) if isinstance(exc, AppError) else {}
             kind = details.get("provider_kind")
@@ -148,7 +176,7 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, e
                     raise
                 recorder.event("model.continue", iteration=turn, saved_chars=len(prefix))
                 # Keep the original draft intact if the continuation fails too.
-                async for event in resume(prefix):
+                async for event in _bounded_events(resume(prefix), deadline):
                     if not isinstance(event, StreamDone):
                         continue
                     if event.reply.tool_calls:
@@ -160,9 +188,15 @@ async def retry_stream(factory, recorder, turn, *, resume=None, overflow=None, e
                     yield StreamDone(reply=replace(event.reply, text=prefix + suffix))
                     return
                 raise
-            recorder.event("model.retry", iteration=turn, attempt=2, reason=type(exc).__name__)
-            if notify_retry and kind == "busy":
-                yield RetryWait.after(kind, 0.35)
+            reason = (
+                "timeout"
+                if isinstance(exc, TimeoutError)
+                or (isinstance(exc, AppError) and (exc.code == ErrorCode.MODEL_TIMEOUT or exc.status_code == 504))
+                else kind or "connection"
+            )
+            recorder.event("model.retry", iteration=turn, attempt=2, reason=reason)
+            if notify_retry:
+                yield RetryWait.after(reason, 0.35)
             await asyncio.sleep(0.35)
 
 

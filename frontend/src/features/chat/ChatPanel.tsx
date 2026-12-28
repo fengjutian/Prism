@@ -67,6 +67,7 @@ import {ConversationActivity} from "./ConversationActivity";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
 import {ChatMessages, ReasoningBlock, StreamLogBlock} from "./messages/ChatMessages";
+import {RunFiles} from "./messages/RunEvidence";
 import {ReplyActions} from "./messages/ReplyActions";
 import {ReplyFullscreenButton} from "./messages/ReplyFullscreen";
 import {ToolResultView} from "./messages/toolRenderers";
@@ -887,6 +888,8 @@ export function ChatPanel({
               streamText={streamText}
               streamReasoning={streamReasoning}
               streamTools={streamTools}
+              runId={activeRun?.id}
+              results={streamToolResults}
               streamLogs={streamLogs}
               renderActions={renderReplyActions}
               latestReplyTools={
@@ -1013,6 +1016,7 @@ export function ChatPanel({
                         <div className="chat-interruption-partial">{interruptedReply.partial}</div>
                       )}
                     <div className="chat-interruption-error">{interruptedReply.message}</div>
+                    <RunFiles results={streamToolResults} />
                     {interruptedReply.logLookup && (
                       <Link to={`/run-logs?id=${encodeURIComponent(interruptedReply.logLookup)}`}>
                         {t("查看运行日志")}

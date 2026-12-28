@@ -218,6 +218,8 @@ class Gateway(ModelProvider):
             )
 
         deadline = settings.model_request_deadline_seconds or runtime_config.get_setting("model_timeout_seconds")
+        if failover_on_timeout:
+            deadline = min(deadline, 120.0) if deadline > 0 else 120.0
         self._deadline_at = time.monotonic() + max(1.0, deadline)
 
         est = estimate_tokens(messages)
@@ -319,6 +321,8 @@ class Gateway(ModelProvider):
                         details = exc.details if isinstance(exc.details, dict) else {}
                         can_switch = failover_on_timeout and not yielded and index + 1 < len(candidates)
                         if details.get("first_response_timeout") and not yielded:
+                            if notify_retry and (can_switch or attempt == 0):
+                                yield RetryWait.after("timeout", 0)
                             if attempt == 0 and not can_switch:
                                 continue
                             self._breaker.record_failure(key)

@@ -356,7 +356,24 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
 }
+.turn-metrics,
+.run-files {
+  margin-top: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  max-height: 180px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.run-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .chat-message-list .run-activity-status {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: inherit;
   color: var(--muted);
 }
 .chat-message-list .run-activity-status.status-succeeded {

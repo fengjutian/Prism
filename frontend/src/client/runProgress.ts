@@ -6,11 +6,15 @@ export interface RunCapabilities {
   probes: number;
 }
 
-export type RetryWait = {kind: "rate_limit" | "busy"; until: number};
+export type RetryWait = {kind: "rate_limit" | "busy" | "timeout" | "connection"; until: number};
 
 export function readRetryWait(event: Record<string, unknown>): RetryWait | undefined {
   const {kind, until_ms: until} = event;
-  if ((kind === "rate_limit" || kind === "busy") && typeof until === "number" && Number.isFinite(until))
+  if (
+    (kind === "rate_limit" || kind === "busy" || kind === "timeout" || kind === "connection") &&
+    typeof until === "number" &&
+    Number.isFinite(until)
+  )
     return {kind, until};
 }
 

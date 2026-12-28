@@ -80,7 +80,7 @@ from app.services.agents.planning.work_handoff import capture, evidence_notice, 
 from app.services.agents.recovery.run_checkpoint import pause_for_approval
 from app.services.agents.recovery.run_pause import pause_boundary
 from app.services.agents.recovery.task_recovery import MARK, invalidate, recoverable, snapshot
-from app.services.agents.runtime import agent_runtime
+from app.services.agents.runtime import agent_runtime, run_focus
 from app.services.agents.runtime.chat_control import WorkCheck, accept_steering, pending, signature
 from app.services.agents.runtime.chat_limits import ceiling, private_turn, unavailable
 from app.services.agents.runtime.run_context import repeated_tool_content, run_context_breakdown, trim_context
@@ -208,13 +208,16 @@ class _ModelPort:
         state = self._state
         turn = self._ctx.turn
         plan = self._ctx.data["plan"]
-        tools = plan.offered(tools) or None
+        kind = self._ctx.data.get("document_kind")
+        tools = run_focus.focus_tools(plan.offered(tools), kind) or None
         names = [spec["function"]["name"] for spec in tools or []]
         messages = directory_messages(self._db, state.agent.id, messages, names)
         messages = plan.guide(messages, names)
         work = self._ctx.data.setdefault("work_check", WorkCheck())
         messages = guide_task(messages, names, state, work, turn)
         messages = await review_turn(self._db, state, self._ctx, messages, names)
+        messages, tools = run_focus.review_focus(self._ctx.data, kind, turn, messages, tools, state.recorder)
+        names = [spec["function"]["name"] for spec in tools or []]
         tools = prioritize_tools(tools, self._ctx.data)
         delivery = self._ctx.data["delivery"]
         if "execution_plan" not in delivery and not delivery["restricted"] and not state.run.parent_run_id:
@@ -230,7 +233,12 @@ class _ModelPort:
                 yield ModelDone(_to_harness_reply(planned))
                 return
         messages = handoff(self._ctx, state, messages)
-        if plan.phase != "fallback" and self._ctx.run_id not in pending:
+        if (
+            names
+            and not run_focus.ready(self._ctx.data, kind)
+            and plan.phase != "fallback"
+            and self._ctx.run_id not in pending
+        ):
             scan = explore(self._ctx, names)
             if scan:
                 self._ctx.data["app_reply"] = scan
@@ -362,6 +370,7 @@ class _ModelPort:
             )
             async for event in buffer_for_review(events) if reviewer else events:
                 if isinstance(event, RetryWait):
+                    state.recorder.event("model.retry_wait", iteration=turn, reason=event.kind)
                     yield ModelRetry(event.kind, event.until_ms)
                 elif isinstance(event, TextDelta):
                     if buffer_output:
@@ -669,12 +678,19 @@ class _Hooks(Hooks):
     async def prepare_request(self, ctx: RunContext) -> None:
         await pause_boundary(self._db, self._state, ctx.turn, "model")
         # 流式与非流式共用这一个钩子：不会再出现「只有一条路径记得裁剪」。
+        steering = ctx.run_id in pending
         accept_steering(ctx, self._state)
         capture(self._state, ctx)
         trim_context(self._state)
         ctx.data.setdefault("work_check", WorkCheck())
         plan = ctx.data.setdefault("plan", CapabilityPlan())
-        ctx.data["capabilities"] = plan.snapshot(ctx.tools)
+        if steering:
+            ctx.data.pop("observations", None)
+            ctx.data.pop("last_evidence_turn", None)
+            ctx.data["document_kind"] = None
+        if "document_kind" not in ctx.data:
+            ctx.data["document_kind"] = run_focus.document_kind(self._state.user_message.content)
+        ctx.data["capabilities"] = plan.snapshot(run_focus.focus_tools(ctx.tools, ctx.data["document_kind"]))
         snapshot(self._state, ctx)
 
     async def before_tool_call(self, ctx: RunContext, call: HarnessToolCall) -> HarnessOutcome | None:
@@ -719,6 +735,20 @@ class _Hooks(Hooks):
         elif ctx.run_id in pending:
             reason = "user_steering"
             message = "用户已补充要求，旧计划中的本次操作未执行。请按更新后的要求重新规划。"
+        elif block := run_focus.blocked(ctx.data, call):
+            reason = block
+            message = (
+                AppError(block, "该文件是二进制格式，请使用文档工具或已有的文件校验结果。").message
+                if block == "binary_read"
+                else AppError(
+                    block, "相同调用已两次返回相同结果，本次已跳过。请使用已有证据，重新评估剩余任务。"
+                ).message
+            )
+            self._state.recorder.event(
+                "tool.duplicate_skipped" if block == "repeated_failure" else "tool.binary_skipped",
+                tool=call.name,
+                iteration=ctx.turn,
+            )
         elif work.receipts and (
             f"{call.id}:{signature(call)}" in work.receipts
             or (ctx.turn == ctx.start_turn and signature(call) in ctx.data.get("resume_signatures", ()))
@@ -778,6 +808,9 @@ class _Hooks(Hooks):
     async def after_tool_call(
         self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome
     ) -> HarnessOutcome:
+        run_focus.track(ctx.data, call, outcome, ctx.turn)
+        if outcome.error_code == "binary_read":
+            return outcome
         ctx.data["work_check"].record(call, outcome)
         if call.name == CODE_MODE_TOOL_NAME:
             if outcome.error_code == "code_mode_type_error":
