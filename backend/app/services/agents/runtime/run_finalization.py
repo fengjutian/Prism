@@ -205,9 +205,10 @@ def fail_run(db: Session, state: RunState, code: str, message: str, *, discard_u
         fallback=state.fallback,
         discard_message_id=state.user_message.id if discard_user_message else None,
     )
-    if (getattr(state.run, "chat_controls", None) or {}).get("rollback_files_on_failure"):
-        try:
+    try:
+        controls = getattr(getattr(state, "run", None), "chat_controls", None)
+        if (controls or {}).get("rollback_files_on_failure"):
             compensate_failure(db, state.run_id, principal_var.get())
-        except Exception:
-            db.rollback()
-            logger.exception("File compensation did not complete for run %s", state.run_id)
+    except Exception:
+        db.rollback()
+        logger.exception("File compensation did not complete for run %s", state.run_id)
