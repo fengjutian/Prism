@@ -218,7 +218,8 @@ class Gateway(ModelProvider):
             )
 
         deadline = settings.model_request_deadline_seconds or runtime_config.get_setting("model_timeout_seconds")
-        if failover_on_timeout:
+        agent_turn = failover_on_timeout and notify_retry
+        if agent_turn:
             deadline = min(deadline, 120.0) if deadline > 0 else 120.0
         self._deadline_at = time.monotonic() + max(1.0, deadline)
 
@@ -242,6 +243,7 @@ class Gateway(ModelProvider):
         last_error: AppError | None = None
         skipped_all = True
         yielded = False
+        sent = 0
 
         try:
             for index, candidate in enumerate(candidates):
@@ -267,6 +269,8 @@ class Gateway(ModelProvider):
 
                 attempts = max(1, settings.model_retry_max_attempts)
                 for attempt in range(max(2, attempts)):
+                    if agent_turn and sent >= 2 and last_error is not None:
+                        raise last_error
                     remaining = self._remaining()
                     if remaining is not None and remaining < MIN_REMAINING_SECONDS:
                         raise AppError(
@@ -287,6 +291,7 @@ class Gateway(ModelProvider):
                     try:
                         reply = None
                         try:
+                            sent += 1
                             async for event in self._attempt(
                                 provider,
                                 candidate,
@@ -294,6 +299,9 @@ class Gateway(ModelProvider):
                                 messages=messages,
                                 tools=tools,
                                 remaining=remaining,
+                                first_seconds=min(45.0, FIRST_RESPONSE_SECONDS)
+                                if agent_turn
+                                else FIRST_RESPONSE_SECONDS,
                             ):
                                 if isinstance(event, StreamDone):
                                     reply = event.reply
@@ -320,6 +328,11 @@ class Gateway(ModelProvider):
                     except AppError as exc:
                         details = exc.details if isinstance(exc.details, dict) else {}
                         can_switch = failover_on_timeout and not yielded and index + 1 < len(candidates)
+                        if agent_turn and sent >= 2:
+                            can_switch = False
+                            if not yielded:
+                                self._breaker.record_failure(key)
+                                raise
                         if details.get("first_response_timeout") and not yielded:
                             if notify_retry and (can_switch or attempt == 0):
                                 yield RetryWait.after("timeout", 0)
@@ -339,6 +352,8 @@ class Gateway(ModelProvider):
                         if exc.status_code in (408, 504) or details.get("provider_status") in (408, 504):
                             self._breaker.record_failure(key)
                             if can_switch:
+                                if notify_retry:
+                                    yield RetryWait.after("timeout", 0)
                                 first_error = first_error or exc
                                 last_error = exc
                                 break
@@ -364,8 +379,10 @@ class Gateway(ModelProvider):
                         if attempt + 1 < attempts:
                             delay = _backoff_seconds(attempt, exc)
                             kind = details.get("provider_kind")
-                            if notify_retry and delay > 0 and kind in ("rate_limit", "busy"):
-                                yield RetryWait.after(kind, delay)
+                            if notify_retry and (agent_turn or (delay > 0 and kind in ("rate_limit", "busy"))):
+                                yield RetryWait.after(
+                                    kind if kind in ("rate_limit", "busy") else "connection", delay
+                                )
                             await asyncio.sleep(delay)
                             continue
                         break
@@ -478,13 +495,14 @@ class Gateway(ModelProvider):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None,
         remaining: float | None,
+        first_seconds: float | None = None,
     ) -> AsyncIterator[StreamEvent]:
         """一次尝试。**不重试**——重试的判断在调用方那一层。"""
         # 兼容只实现了 generate() 的 provider（既有测试注入点就是这种鸭子类型的假件）。
         # 网关自己也是一个 ModelProvider，所以 generate() 会绕回 stream()——
         # 这里必须绕开，否则注入的假件会因为没有 stream() 而炸。
         stream_fn = getattr(provider, "stream", None)
-        first = asyncio.timeout(FIRST_RESPONSE_SECONDS)
+        first = asyncio.timeout(FIRST_RESPONSE_SECONDS if first_seconds is None else first_seconds)
         # `anext(stream, None)` 用 None 表示「上游这条流已经空了」，所以流与事件的
         # 类型都要能容纳 None；真正 yield 出去之前会把 None 剔掉。
         stream: AsyncIterator[StreamEvent | None] | None = None

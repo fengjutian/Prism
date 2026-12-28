@@ -157,6 +157,7 @@ def advance_plan(plan, call, outcome, recorder):
             ):
                 plan["blocked"] = "content_mismatch"
             else:
+                plan.setdefault("readbacks", {})[plan["paths"][plan["checked"]]] = call.id
                 plan["checked"] += 1
                 plan["done"] = plan["checked"] == len(plan["paths"])
         else:

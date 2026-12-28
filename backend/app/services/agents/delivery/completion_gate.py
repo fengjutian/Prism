@@ -40,6 +40,18 @@ def executed_check(call):
     return "build" if re.match(r"^build(?:$|:)", script) else None
 
 
+def verified_readbacks(delivery):
+    """Only the deterministic batch plan compares each readback with its expected content."""
+    plan = delivery.get("execution_plan") or {}
+    if plan.get("kind") != "numbers" or not plan.get("done") or plan.get("blocked"):
+        return {}
+    paths = plan["paths"]
+    receipts = plan.get("readbacks", {})
+    if plan["checked"] != len(paths) or not all(receipts.get(path) for path in paths):
+        return {}
+    return {path: receipts[path] for path in paths}
+
+
 def completion_state(d, pending):
     available = set(d.get("available_tools", ())) - d["failures"].keys()
     receipts = d.get("receipts", {})
@@ -59,11 +71,14 @@ def completion_state(d, pending):
         if not passed and available.intersection(tools):
             steps.append(instruction)
 
+    local = verified_readbacks(d)
     for name in d.get("expected_outputs", []):
         artifact = d.get("verified_outputs", {}).get(name)
-        check("output:" + name, bool(artifact), WRITE_TOOLS, "补齐并校验用户要求的文件")
+        check("output:" + name, bool(artifact or name in local), WRITE_TOOLS, "补齐并校验用户要求的文件")
         if artifact:
             criteria[-1]["evidence"] = [{"artifact_id": artifact}]
+        elif name in local:
+            criteria[-1]["evidence"] = [{"call_id": local[name], "path": name}]
     if d.get("replica"):
         wrote = d["writes"] > d.get("goal_writes", 0)
         check("files", wrote, WRITE_TOOLS, "在授权工作区交付网站文件")

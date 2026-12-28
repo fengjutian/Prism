@@ -82,8 +82,16 @@ function ThinkingIndicator({
         ? t("模型服务繁忙，{0} 秒后自动重试", remaining)
         : t("模型请求受限，{0} 秒后自动重试", remaining);
   } else if (progress?.tool) {
+    const status =
+      progress.status === "succeeded"
+        ? t("成功")
+        : progress.status === "denied"
+          ? t("已拒绝")
+          : /^(failed|error|timed_out|blocked)$/.test(progress.status ?? "")
+            ? t("失败")
+            : progress.status;
     activity = progress.status
-      ? t("工具 {0} 已返回 · {1}", progress.tool, progress.status)
+      ? t("工具 {0} 已返回 · {1}", progress.tool, status ?? "")
       : t("正在调用工具 {0}", progress.tool);
   } else if (progress?.output) {
     activity = progress.output === "answer" ? t("正在生成回答") : t("正在思考…");
@@ -254,6 +262,7 @@ function RunActivity({
     latestByTool.set(tool, status);
   }
   const recent = [...latestByTool].slice(-8).map(([tool, status]) => ({tool, status}));
+  const latestResults = new Map(results.map((result) => [result.tool, result]));
   if (!recent.length && !logs.length) return null;
   return (
     <section className="run-activity" aria-label={t("运行过程")}>
@@ -269,13 +278,11 @@ function RunActivity({
               <li>{Array.from(groups, ([key, count]) => key + " × " + count).join(" · ")}</li>
               {recent.map((entry) => {
                 const failure = /^(failed|error|denied|timed_out|blocked)$/.test(entry.status);
-                const detail = failure
-                  ? results.findLast((item) => item.tool === entry.tool && item.status === entry.status)
-                  : undefined;
+                const detail = latestResults.get(entry.tool);
                 return (
                   <li key={entry.tool}>
                     <span>{entry.tool}</span>
-                    <span className={`run-activity-status status-${entry.status}`}>
+                    <div className={`run-activity-status status-${entry.status}`}>
                       {failure ? (
                         <Collapsible>
                           <CollapsibleTrigger>
@@ -286,7 +293,7 @@ function RunActivity({
                                 ? t("已跳过")
                                 : t("失败")}
                           </CollapsibleTrigger>
-                          <CollapsibleContent>
+                          <CollapsibleContent keepMounted>
                             {detail?.errorMessage ||
                               detail?.errorCode ||
                               t("未返回详细原因，请查看运行日志。")}
@@ -297,7 +304,7 @@ function RunActivity({
                       ) : (
                         entry.status
                       )}
-                    </span>
+                    </div>
                   </li>
                 );
               })}

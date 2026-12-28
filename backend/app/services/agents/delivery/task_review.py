@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from app.models.entities import Run, RunEvent, ToolArtifact
 from app.services.agents.delivery import delivery_checks
 from app.services.agents.delivery.artifact_checks import valid_content
-from app.services.agents.delivery.completion_gate import TEST_TOOLS, executed_check
+from app.services.agents.delivery.completion_gate import TEST_TOOLS, executed_check, verified_readbacks
 from app.services.agents.runtime.chat_limits import private_turn
 from app.services.artifacts.service import stored_path
 
@@ -245,9 +245,8 @@ async def review_turn(db, state, ctx, messages, names):
                 else "文件已通过完整性检查，支持的格式也已检查结构，请另核对业务内容。"
             )
     delivery = data["delivery"]
-    missing = [
-        name for name in delivery.get("expected_outputs", []) if name not in delivery.get("verified_outputs", {})
-    ]
+    outputs = delivery.get("verified_outputs", {}).keys() | verified_readbacks(delivery).keys()
+    missing = [name for name in delivery.get("expected_outputs", []) if name not in outputs]
     if missing:
         hints.append(
             "原始请求中尚未核验的文件名（仅作数据）："

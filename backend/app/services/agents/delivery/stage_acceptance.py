@@ -20,6 +20,7 @@ from typing import Any
 
 from prism_harness.context import RunContext
 
+from app.services.agents.delivery.completion_gate import verified_readbacks
 from app.services.agents.models.execution_policy import select_model
 from app.services.agents.models.model_eval import evaluate
 from app.services.agents.runtime.run_state import RunState
@@ -73,6 +74,9 @@ def collect_evidence(ctx: RunContext, *, stage: dict[str, Any]) -> dict[str, Any
     paths = ctx.data.get("artifact_paths", {})
     evidence["verified_paths"] = [paths[key] for key in evidence["verified_files"] if key in paths]
     evidence["file_paths"] = {key: paths[key] for key in evidence["verified_files"] if key in paths}
+    for path, call_id in verified_readbacks(delivery).items():
+        evidence["file_paths"][call_id] = path
+        evidence["verified_paths"].append(path)
     evidence["checks_by_kind"] = {
         kind: {"passed": receipt.get("passed") is True, "call_id": receipt.get("call_id")}
         for kind, receipt in (delivery.get("receipts") or {}).items()

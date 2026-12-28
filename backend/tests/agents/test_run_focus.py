@@ -34,6 +34,22 @@ def test_binary_and_stalled_review():
     recorder.event.assert_called_once()
 
 
+def test_only_optional_readback_of_verified_output_can_be_skipped():
+    data = {
+        "document_kind": "visio",
+        "artifact_paths": {"id": "out/a.vsdx"},
+        "delivery": {"verified_outputs": {"a.vsdx": "id"}},
+    }
+    call = SimpleNamespace(name="local_directory.stat", arguments={"path": "out/a.vsdx"})
+    assert run_focus.optional_check(data, call, "生成 Visio")
+    assert not run_focus.optional_check(data, call, "生成 Visio 并验证文件")
+    call.arguments["path"] = "input/a.vsdx"
+    assert not run_focus.optional_check(data, call, "生成 Visio")
+    call.arguments["path"] = "out/a.vsdx"
+    data["unverified"] = True
+    assert not run_focus.optional_check(data, call, "生成 Visio")
+
+
 def test_timeout_closes_upstream():
     closed = []
 

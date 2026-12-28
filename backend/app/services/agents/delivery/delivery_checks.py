@@ -10,6 +10,7 @@ from app.services.agents.delivery.completion_gate import (
     completion_state,
     executed_check,
     requested_checks,
+    verified_readbacks,
 )
 from app.services.agents.delivery.feature_audit import findings, observe_audit
 from app.services.agents.delivery.project_watch import project_terms, suggestions, track_project
@@ -399,7 +400,8 @@ def delivery_report(ctx, state, work):
     if d.get("unsupported") or d.get("failed_command") or d.get("visual") or d.get("children"):
         reasons.append("evidence_gap")
     gate = completion_state(d, work.open_steps if work else 0)
-    missing = [name for name in d.get("expected_outputs", []) if name not in d.get("verified_outputs", {})]
+    verified = d.get("verified_outputs", {}).keys() | verified_readbacks(d).keys()
+    missing = [name for name in d.get("expected_outputs", []) if name not in verified]
     if missing:
         reasons.append("missing_requested_outputs")
     evidence = bool(

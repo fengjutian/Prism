@@ -809,7 +809,12 @@ class _Hooks(Hooks):
         self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome
     ) -> HarnessOutcome:
         run_focus.track(ctx.data, call, outcome, ctx.turn)
-        if outcome.error_code == "binary_read":
+        if outcome.error_code in {"binary_read", "repeated_failure"}:
+            return outcome
+        if outcome.status in {"failed", "error"} and run_focus.optional_check(
+            ctx.data, call, self._state.user_message.content
+        ):
+            self._state.recorder.event("task.optional_check_failed", tool=call.name, iteration=ctx.turn)
             return outcome
         ctx.data["work_check"].record(call, outcome)
         if call.name == CODE_MODE_TOOL_NAME:

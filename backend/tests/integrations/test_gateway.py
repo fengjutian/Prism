@@ -299,6 +299,32 @@ def test_first_response_deadline(monkeypatch, slow_attempts):
     assert len(calls) == min(2, slow_attempts + 1)
 
 
+def test_agent_turn_reports_first_timeout_and_bounds_retries(monkeypatch):
+    _configure(monkeypatch, {"a": _provider("https://a.example/v1")}, [RouteConfig(match="*", provider="a")])
+    monkeypatch.setattr(gateway_module, "FIRST_RESPONSE_SECONDS", 0.02)
+    monkeypatch.setattr(settings, "model_retry_max_attempts", 4)
+    calls = []
+    notices = []
+
+    async def respond(request):
+        calls.append(request)
+        await asyncio.sleep(1)
+        return _ok("late")
+
+    async def collect():
+        gateway = Gateway(transport=httpx.MockTransport(respond))
+        async for event in gateway.stream(
+            model="m-1", messages=[{"role": "user", "content": "hi"}], failover_on_timeout=True, notify_retry=True
+        ):
+            notices.append(event.kind)
+
+    with pytest.raises(AppError) as error:
+        asyncio.run(collect())
+    assert error.value.code == ErrorCode.MODEL_TIMEOUT
+    assert len(calls) == 2
+    assert notices == ["timeout"]
+
+
 def test_stalled_generation_times_out_without_replaying_partial_output(monkeypatch):
     _configure(
         monkeypatch,

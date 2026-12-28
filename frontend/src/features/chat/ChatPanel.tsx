@@ -67,7 +67,7 @@ import {ConversationActivity} from "./ConversationActivity";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
 import {ChatMessages, ReasoningBlock, StreamLogBlock} from "./messages/ChatMessages";
-import {RunFiles} from "./messages/RunEvidence";
+import {RunFiles, TurnMetrics} from "./messages/RunEvidence";
 import {ReplyActions} from "./messages/ReplyActions";
 import {ReplyFullscreenButton} from "./messages/ReplyFullscreen";
 import {ToolResultView} from "./messages/toolRenderers";
@@ -221,6 +221,7 @@ export function ChatPanel({
   }, [focusMode]);
   const [toolDrawerConversationId, setToolDrawerConversationId] = useState<string | null>(null);
   const [historyToolResults, setHistoryToolResults] = useState<ToolResultEntry[]>([]);
+  const [historyRun, setHistoryRun] = useState<{id: string; conversation: string; reply: string}>();
   const [storedPlan, savePlan] = useState<{cid: string; entry: ToolResultEntry}>();
   const scrollPositions = useRef(new Map<string, number>());
   const [titleEdit, setTitleEdit] = useState<{id: string; value: string} | null>(null);
@@ -442,6 +443,7 @@ export function ChatPanel({
   }, [owner, conversationId, messagesLoading, messagesFailed]);
   // 刷新/切换会话后实时流里已经没有工具记录，按最近一次运行把调用明细补回来。
   useEffect(() => {
+    setHistoryRun(undefined);
     if (!conversationId || busy || messagesLoading || !latestAssistantId) {
       setHistoryToolResults([]);
       return;
@@ -450,6 +452,9 @@ export function ChatPanel({
     void (async () => {
       try {
         const latestRun = (await api.runs({conversation_id: conversationId, limit: 1})).items[0];
+        if (cancelled) return;
+        if (latestRun)
+          setHistoryRun({id: latestRun.id, conversation: conversationId, reply: latestAssistantId});
         if (!latestRun || latestRun.tool_calls <= 0) {
           if (!cancelled) setHistoryToolResults([]);
           return;
@@ -919,6 +924,12 @@ export function ChatPanel({
                         open={toolDrawerConversationId === conversation.id}
                         onClose={() => setToolDrawerConversationId(null)}
                       >
+                        {!busy &&
+                          historyRun?.conversation === conversation.id &&
+                          historyRun.reply === latestAssistantId && (
+                            <TurnMetrics key={historyRun.id} runId={historyRun.id} turn={1} />
+                          )}
+                        <RunFiles results={toolResults} />
                         <Collapse
                           className="tool-call-collapse"
                           items={[...toolResults].reverse().map((entry, index) => ({

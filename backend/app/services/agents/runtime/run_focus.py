@@ -40,6 +40,24 @@ def ready(data, kind):
     )
 
 
+def optional_check(data, call, text):
+    delivery = data.get("delivery", {})
+    if (
+        not ready(data, data.get("document_kind"))
+        or delivery.get("criteria")
+        or delivery.get("requested")
+        or re.search(r"回读|打开文件|读取文件|验证文件|校验文件|read back|verify file", text, re.I)
+    ):
+        return False
+    ids = delivery["verified_outputs"].values()
+    if call.name == "artifact.read":
+        return call.arguments.get("artifact_id") in ids
+    if call.name not in {"local_directory.stat", "local_directory.read_document"}:
+        return False
+    path = str(call.arguments.get("path", "")).replace("\\", "/")
+    return bool(path) and any(data.get("artifact_paths", {}).get(key) == path for key in ids)
+
+
 def blocked(data, call):
     if call.name == "local_directory.read" and str(call.arguments.get("path", "")).lower().endswith(_BINARY):
         return "binary_read"
@@ -53,7 +71,13 @@ def track(data, call, outcome, turn):
         return
     result = outcome.result
     success = outcome.status == "succeeded" and not (
-        isinstance(result, dict) and (result.get("ok") is False or result.get("matched") is False)
+        isinstance(result, dict)
+        and (
+            result.get("ok") is False
+            or result.get("matched") is False
+            or result.get("success") is False
+            or result.get("exit_code") not in (None, 0)
+        )
     )
     observations = data.setdefault("observations", {})
     key = signature(call)
