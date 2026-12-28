@@ -110,8 +110,19 @@ FIELDS = {
     "tolerance": _int(0, 255),
     "radius": _int(1, 30),
     "flow": _FLOW,
-    "pages": _items(_FLOW, 1, 12),
+    "flow_pages": _items(_FLOW, 1, 12),
     "patch": _FLOW_PATCH,
+    "order": {**_items(_int(1, 500), 1, 100), "uniqueItems": True},
+    "node": _str(40),
+    "lane_name": _str(60),
+    "page_name": _str(120),
+    "dpi": _int(72, 600),
+    "edge": {
+        "type": "object",
+        "properties": {"from": _str(40), "to": _str(40)},
+        "required": ["from", "to"],
+        "additionalProperties": False,
+    },
 }
 
 

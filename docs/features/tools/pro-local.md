@@ -24,7 +24,7 @@
 - 快照包含 files 中最多 199 个文件，baseline 指向此前的快照 ZIP。恢复会校验内容并输出副本。增量包只包含新增及修改文件。缺失仅代表本次没有选中，不会删除。
 - 行列、页码和图形编号从 1 开始。颜色用 #RRGGBB。Word 目录域需在编辑器中更新。Excel 数据转换输出静态表，不计算公式。PPT 合并及复制以文本为主。
 - PDF 功能依赖 PyMuPDF。redact 只处理匹配的可搜索文字，仍需人工检查图片、隐藏信息及元数据。OCR 需要本地 RapidOCR，表格及票据仅作候选识别。PDF 搜索层按单页生成。
-- Visio 读取首页，编辑和导出仅适用于本工具创建的简单矩形及连线图。nodes 按顺序编号，edges 是起点和终点编号对。tasks 使用 label、start、duration，时间单位为天。Mermaid 输出源码。`visio.create_flow` 接受 lanes/nodes/edges，节点 kind 支持 start、end、task、decision，边可带 label；它生成可编辑的泳道、判断节点和分支标签。`visio.flow_read` 可以读回同一份结构化 flow，`visio.flow_validate` 检查节点、泳道、连线和判断条件；结构化 flow 的导出保留泳道和边标签。旧版 add_shape/connect/layout 只适用于简单图，遇到结构化文件会拒绝编辑以避免丢失泳道。
+- Visio 读取首页，编辑和导出仅适用于本工具创建的简单矩形及连线图。nodes 按顺序编号，edges 是起点和终点编号对。tasks 使用 label、start、duration，时间单位为天。Mermaid 输出源码。`visio.create_flow` 接受 lanes/nodes/edges，节点 kind 支持 start、end、task、decision，边可带 label；它生成可编辑的泳道、判断节点和分支标签。`visio.flow_read` 可以读回同一份结构化 flow，`visio.flow_validate` 检查节点、泳道、连线和判断条件；结构化 flow 的导出保留泳道和边标签。旧版 add_shape/connect/layout 只适用于简单图，遇到结构化文件会拒绝编辑以避免丢失泳道。Windows 上安装 Microsoft Visio 时，`visio.create_native_flow` 会优先生成原生泳道容器、动态连接线和自动布线；`visio.create_native_flow_pages` 支持多页，`visio.flow_patch` 支持按节点/边增量修改，`visio.page_add` / `visio.page_delete` / `visio.page_rename` / `visio.page_reorder` / `visio.page_duplicate` 支持原生多页的增删、改名、排序和复制；节点/连线/泳道的常见原子编辑（`visio.node_delete`、`visio.edge_delete`、`visio.node_rename`、`visio.lane_*`）会复用增量修改逻辑并重新生成文件。`visio.export_pdf` / `visio.export_png` 使用 Visio 导出。原生文件会附带 `prism/flow.json` 语义部件和 alt 文本，供回读、校验和无障碍检查。
 - 格式转换仅保留基础结构，HTML 不加载外部资源，RTF、ODT 和 EPUB 输出以文字为主。图片去背景针对纯色，像素化仅为视觉效果。
 
 | 工具 | 功能 | 参数 | 输出 |
@@ -93,13 +93,31 @@
 | `ppt.notes_export` | 导出全部备注为文本 | path | 产物 |
 | `visio.create` | 生成基础可编辑VSDX流程图 | steps | 产物 |
 | `visio.create_flow` | 按泳道、节点和连线生成可编辑VSDX流程图 | flow | 产物 |
+| `visio.create_native_flow` | 用 Visio 原生泳道容器和动态连接线生成VSDX | flow | 产物 |
+| `visio.create_native_flow_pages` | 生成多页 Visio 原生泳道流程图 | flow_pages | 产物 |
+| `visio.flow_patch` | 增量修改VSDX中的结构化流程图 | path patch | 产物 |
+| `visio.node_delete` | 删除流程节点及其关联连线 | path node | 产物 |
+| `visio.edge_delete` | 删除流程连线 | path edge | 产物 |
+| `visio.node_rename` | 修改节点文字 | path node text | 产物 |
+| `visio.lane_add` | 追加泳道 | path lane_name | 产物 |
+| `visio.lane_remove` | 删除指定泳道（泳道内不能有节点） | path index | 产物 |
+| `visio.lane_rename` | 重命名泳道 | path index lane_name | 产物 |
+| `visio.lane_reorder` | 调整泳道顺序 | path order | 产物 |
+| `visio.page_add` | 向原生VSDX追加一页 | path flow | 产物 |
+| `visio.page_delete` | 删除原生VSDX中的一页 | path page | 产物 |
+| `visio.page_rename` | 重命名原生VSDX页面 | path page page_name | 产物 |
+| `visio.page_reorder` | 调整原生VSDX页面顺序 | path order | 产物 |
+| `visio.page_duplicate` | 复制原生VSDX页面 | path page | 产物 |
 | `visio.flow_read` | 读取VSDX中的结构化流程图 | path | 只读 |
 | `visio.flow_validate` | 校验VSDX流程图结构和语义 | path | 只读 |
+| `visio.check_overlap` | 检查VSDX节点重叠和页面越界 | path | 只读 |
 | `visio.read` | 读取VSDX首页形状 | path | 只读 |
 | `visio.add_shape` | 向基础VSDX追加矩形 | path title | 产物 |
 | `visio.connect` | 在基础VSDX中添加连线 | path source target | 产物 |
 | `visio.layout` | 基础VSDX按网格重排 | path | 产物 |
 | `visio.export` | 基础VSDX导出SVG | path | 产物 |
+| `visio.export_pdf` | VSDX导出PDF（需要 Microsoft Visio） | path | 产物 |
+| `visio.export_png` | VSDX页面导出PNG（需要 Microsoft Visio） | path page | 产物 |
 | `diagram.uml` | 生成类图SVG | nodes edges | 产物 |
 | `diagram.er` | 生成实体关系图SVG | nodes edges | 产物 |
 | `diagram.swimlane` | 生成泳道图SVG | nodes edges | 产物 |

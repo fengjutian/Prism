@@ -111,6 +111,13 @@ def test_pro(name, samples, monkeypatch):
         "old": "Alpha",
         "new": "Gamma",
         "page": 1,
+        "pages": [2, 1],
+        "order": [1, 2],
+        "node": "n1",
+        "edge": {"from": "n1", "to": "n2"},
+        "lane_name": "新泳道",
+        "page_name": "新页面",
+        "dpi": 144,
         "labels": ["A", "B"],
         "replacements": {"Alpha": "Hello"},
         "x": 12,
@@ -133,30 +140,26 @@ def test_pro(name, samples, monkeypatch):
         "color": "#ffffff",
         "amounts": [4, 5],
         "steps": ["Alpha", "Bravo"],
-        "pages": (
-            [
-                {
-                    "title": "主流程",
-                    "lanes": ["A", "B"],
-                    "nodes": [
-                        {"id": "start", "text": "开始", "lane": 1, "kind": "start"},
-                        {"id": "end", "text": "结束", "lane": 2, "kind": "end"},
-                    ],
-                    "edges": [{"from": "start", "to": "end"}],
-                },
-                {
-                    "title": "异常流程",
-                    "lanes": ["A", "B"],
-                    "nodes": [
-                        {"id": "start", "text": "开始", "lane": 1, "kind": "start"},
-                        {"id": "end", "text": "结束", "lane": 2, "kind": "end"},
-                    ],
-                    "edges": [{"from": "start", "to": "end"}],
-                },
-            ]
-            if name == "visio.create_native_flow_pages"
-            else [2, 1]
-        ),
+        "flow_pages": [
+            {
+                "title": "主流程",
+                "lanes": ["A", "B"],
+                "nodes": [
+                    {"id": "start", "text": "开始", "lane": 1, "kind": "start"},
+                    {"id": "end", "text": "结束", "lane": 2, "kind": "end"},
+                ],
+                "edges": [{"from": "start", "to": "end"}],
+            },
+            {
+                "title": "异常流程",
+                "lanes": ["A", "B"],
+                "nodes": [
+                    {"id": "start", "text": "开始", "lane": 1, "kind": "start"},
+                    {"id": "end", "text": "结束", "lane": 2, "kind": "end"},
+                ],
+                "edges": [{"from": "start", "to": "end"}],
+            },
+        ],
         "patch": {
             "nodes_add": [{"id": "n3", "text": "Gamma", "lane": 1}],
             "edges_add": [{"from": "n1", "to": "n3"}],
@@ -195,7 +198,24 @@ def test_pro(name, samples, monkeypatch):
     props = {k: local_catalog.FIELDS[k] for k in args}
     pro_catalog.constrain(name, props)
     jsonschema.validate(args, local_catalog._object(props))
-    if name in {"visio.create_native_flow", "visio.create_native_flow_pages"}:
+    if name in {
+        "visio.create_native_flow",
+        "visio.create_native_flow_pages",
+        "visio.import_json",
+        "visio.import_csv",
+        "visio.import_mermaid",
+        "visio.import_bpmn",
+        "visio.lane_remove",
+        "visio.lane_reorder",
+        "visio.page_add",
+        "visio.page_delete",
+        "visio.page_rename",
+        "visio.page_reorder",
+        "visio.page_duplicate",
+        "visio.export_pdf",
+        "visio.export_png",
+        "visio.flow_diff",
+    }:
         pytest.skip("covered by native Visio tests")
     result = local_files.process(name, args, "grant")
     if ro:
@@ -288,6 +308,10 @@ def test_visio_flow_includes_lanes_decisions_and_edge_labels():
     assert read["edges"] == flow["edges"]
     validated = pro_graph.visio("flow_validate", {}, [body])
     assert validated["valid"] is True
+    assert pro_graph.visio("check_overlap", {}, [body])["valid"] is True
+    assert pro_graph.visio("check_flow", {}, [body])["valid"] is True
+    assert pro_graph.visio("check_lanes", {}, [body])["cross_lane_edges"]
+    assert pro_graph.visio("check_links", {}, [body])["valid"] is True
     svg = pro_graph.visio("export", {}, [body])[1].decode("utf-8")
     assert "<title>请假审批流程</title>" in svg
     assert "员工" in svg and "主管审批" in svg and "超过3天" in svg
@@ -317,6 +341,128 @@ def test_visio_flow_patch_applies_incremental_changes():
     assert updated["nodes"][0]["alt"] == "无障碍说明"
     assert updated["nodes"][-1]["id"] == "n3"
     assert updated["edges"] == [{"from": "n2", "to": "n3", "label": "通过"}]
+
+
+def test_visio_atomic_flow_edits(monkeypatch):
+    flow = {
+        "lanes": ["A", "B", "C"],
+        "nodes": [
+            {"id": "s", "text": "开始", "lane": 1, "kind": "start"},
+            {"id": "e", "text": "结束", "lane": 2, "kind": "end"},
+        ],
+        "edges": [{"from": "s", "to": "e"}],
+    }
+    _, body = pro_graph.visio("create_flow", {"flow": flow}, [])
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: body)
+
+    def run(op, args):
+        ext, result = pro_local.process("visio", op, {"path": "a.vsdx", **args}, "grant")
+        assert ext == "vsdx"
+        return pro_graph.visio("flow_read", {}, [result])
+
+    assert run("node_rename", {"node": "s", "text": "新的开始"})["nodes"][0]["text"] == "新的开始"
+    assert [node["id"] for node in run("node_delete", {"node": "e"})["nodes"]] == ["s"]
+    assert run("edge_delete", {"edge": {"from": "s", "to": "e"}})["edges"] == []
+    assert run("lane_add", {"lane_name": "D"})["lanes"] == ["A", "B", "C", "D"]
+    assert run("lane_remove", {"index": 3})["lanes"] == ["A", "B"]
+    assert run("lane_rename", {"index": 2, "lane_name": "主管"})["lanes"] == ["A", "主管", "C"]
+    reordered = run("lane_reorder", {"order": [3, 1, 2]})
+    assert reordered["lanes"] == ["C", "A", "B"]
+    assert [node["lane"] for node in reordered["nodes"]] == [2, 3]
+
+
+@pytest.mark.parametrize(
+    ("op", "filename", "content", "lanes", "node_count"),
+    [
+        (
+            "import_json",
+            "a.json",
+            '{"lanes":["A","B"],"nodes":[{"id":"s","text":"开始","lane":1,"kind":"start"},'
+            '{"id":"e","text":"结束","lane":2,"kind":"end"}],"edges":[{"from":"s","to":"e"}]}',
+            ["A", "B"],
+            2,
+        ),
+        (
+            "import_csv",
+            "a.csv",
+            "type,lane,id,text,kind,from,to,label\n"
+            "node,A,s,开始,start,,,\n"
+            "node,B,e,结束,end,,,\n"
+            "edge,,,,,s,e,\n",
+            ["A", "B"],
+            2,
+        ),
+        (
+            "import_mermaid",
+            "a.mmd",
+            "flowchart TD\nsubgraph A\ns([开始]) --> e([结束])\nend\n",
+            ["A"],
+            2,
+        ),
+        (
+            "import_bpmn",
+            "a.bpmn",
+            """<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL">
+  <bpmn:process id="p1" name="测试流程">
+    <bpmn:laneSet>
+      <bpmn:lane id="l1" name="员工">
+        <bpmn:flowNodeRef>start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>task1</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="l2" name="主管">
+        <bpmn:flowNodeRef>end</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="start" name="开始"/>
+    <bpmn:task id="task1" name="提交申请"/>
+    <bpmn:endEvent id="end" name="结束"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="task1"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="task1" targetRef="end" name="完成"/>
+  </bpmn:process>
+</bpmn:definitions>""",
+            ["员工", "主管"],
+            3,
+        ),
+    ],
+)
+def test_visio_import_tools(monkeypatch, op, filename, content, lanes, node_count):
+    monkeypatch.setattr(native_visio, "available", lambda: False)
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: content.encode("utf-8"))
+    ext, body = pro_local.process("visio", op, {"path": filename}, "grant")
+    assert ext == "vsdx"
+    flow = pro_graph.visio("flow_read", {}, [body])
+    assert flow["lanes"] == lanes
+    assert len(flow["nodes"]) == node_count
+
+
+def test_visio_flow_diff(monkeypatch):
+    first = {
+        "lanes": ["A"],
+        "nodes": [
+            {"id": "n1", "text": "第一步", "lane": 1, "kind": "start"},
+            {"id": "n2", "text": "第二步", "lane": 1},
+        ],
+        "edges": [{"from": "n1", "to": "n2"}],
+    }
+    second = {
+        "lanes": ["A"],
+        "nodes": [
+            {"id": "n1", "text": "第一步", "lane": 1, "kind": "start"},
+            {"id": "n3", "text": "新步骤", "lane": 1},
+        ],
+        "edges": [{"from": "n1", "to": "n3"}],
+    }
+    _, first_body = pro_graph.visio("create_flow", {"flow": first}, [])
+    _, second_body = pro_graph.visio("create_flow", {"flow": second}, [])
+    bodies = {"a.vsdx": first_body, "b.vsdx": second_body}
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: bodies[path])
+    result = pro_local.process("visio", "flow_diff", {"path": "a.vsdx", "baseline": "b.vsdx"}, "grant")
+    assert result["same"] is False
+    assert result["nodes"]["removed"] == ["n2"]
+    assert result["nodes"]["added"] == ["n3"]
+    assert result["edges"]["removed"] == [{"from": "n1", "to": "n2"}]
+    assert result["edges"]["added"] == [{"from": "n1", "to": "n3"}]
 
 
 def test_native_visio_falls_back_when_unavailable(monkeypatch):

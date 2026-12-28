@@ -22,6 +22,11 @@ _OBSERVATIONS = (
     "local_directory.list",
     "local_directory.read",
     "local_directory.stat",
+    "visio.check_flow",
+    "visio.check_lanes",
+    "visio.check_links",
+    "visio.check_overlap",
+    "visio.flow_diff",
     "visio.flow_read",
     "visio.flow_validate",
     "visio.read",
@@ -52,6 +57,27 @@ _WRITES = (
     "visio.create_native_flow",
     "visio.create_native_flow_pages",
     "visio.flow_patch",
+    "visio.import_json",
+    "visio.import_csv",
+    "visio.import_mermaid",
+    "visio.import_bpmn",
+    "visio.node_delete",
+    "visio.edge_delete",
+    "visio.node_rename",
+    "visio.lane_add",
+    "visio.lane_remove",
+    "visio.lane_rename",
+    "visio.lane_reorder",
+    "visio.page_add",
+    "visio.page_delete",
+    "visio.page_rename",
+    "visio.page_reorder",
+    "visio.page_duplicate",
+    "visio.export_pdf",
+    "visio.export_png",
+    "visio.export_svg",
+    "visio.export_json",
+    "visio.export_mermaid",
     "word.create",
     "excel.create",
     "ppt.create",
@@ -170,12 +196,16 @@ def review_focus(data, kind, turn, messages, tools, recorder):
             hints.append(
                 "已提供 Visio 原生工具：优先用 visio.create_native_flow（多页用 visio.create_native_flow_pages）"
                 "生成原生泳道容器、动态连接线和自动布线。需要增量修改时用 visio.flow_patch，"
-                "生成后用 visio.flow_read 回读、visio.flow_validate 校验；不要手写 Open XML。"
+                "单节点/连线/泳道修改用 visio.node_delete / visio.edge_delete / visio.node_rename / visio.lane_*；"
+                "多页增删改排序用 visio.page_add / visio.page_delete / visio.page_rename / visio.page_reorder / visio.page_duplicate，"
+                "需要 PDF/PNG 时用 visio.export_pdf / visio.export_png；"
+                "生成后用 visio.flow_read 回读、visio.flow_validate 校验、visio.check_overlap 检查重叠；不要手写 Open XML。"
             )
         elif "visio.create_flow" in names:
             hints.append(
                 "已提供 visio.create_flow：传入 flow（lanes/nodes/edges）可生成带泳道、判断节点和回退分支的 VSDX。"
-                "优先使用它，不要手写 Open XML；生成后用 visio.flow_read 回读、visio.flow_validate 校验。"
+                "优先使用它，不要手写 Open XML；生成后用 visio.flow_read 回读、visio.flow_validate 校验、"
+                "visio.check_overlap 检查重叠。"
                 "仅使用实际提供的工具，不能从工具缺失推断权限被拒。"
             )
         else:

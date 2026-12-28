@@ -554,6 +554,8 @@ def _validate_flow(flow):
         errors.append("至少需要一个泳道")
     elif any(not isinstance(lane, str) or not lane.strip() for lane in lanes):
         errors.append("泳道名称不能为空")
+    elif len(set(lanes)) != len(lanes):
+        errors.append("泳道名称不能重复")
     if not isinstance(nodes, list) or not nodes:
         errors.append("至少需要一个节点")
         nodes = []
@@ -683,6 +685,180 @@ def patch_flow(flow, patch):
     return updated
 
 
+def _check_flow(flow):
+    if isinstance(flow, dict) and isinstance(flow.get("pages"), list):
+        results = [{"page": index, **_check_flow(page)} for index, page in enumerate(flow["pages"], 1)]
+        return {"valid": all(item["valid"] for item in results), "pages": results}
+    result = _validate_flow(flow)
+    if isinstance(flow, dict):
+        result["nodes"] = len(flow.get("nodes") or [])
+        result["edges"] = len(flow.get("edges") or [])
+        result["lanes"] = len(flow.get("lanes") or [])
+    return result
+
+
+def _check_lanes(flow):
+    if isinstance(flow, dict) and isinstance(flow.get("pages"), list):
+        results = [{"page": index, **_check_lanes(page)} for index, page in enumerate(flow["pages"], 1)]
+        return {"valid": all(item["valid"] for item in results), "pages": results}
+    result = _validate_flow(flow)
+    errors = list(result["errors"])
+    warnings = list(result["warnings"])
+    if not isinstance(flow, dict):
+        return {"valid": False, "errors": errors, "warnings": warnings, "cross_lane_edges": [], "empty_lanes": []}
+    lanes = flow.get("lanes") or []
+    nodes = flow.get("nodes") or []
+    node_by_id = {node.get("id"): node for node in nodes if isinstance(node, dict)}
+    lane_names = {index: name for index, name in enumerate(lanes, 1)}
+    cross_lane_edges = []
+    for edge in flow.get("edges", []):
+        if not isinstance(edge, dict):
+            continue
+        source = node_by_id.get(edge.get("from"))
+        target = node_by_id.get(edge.get("to"))
+        if not source or not target:
+            continue
+        source_lane, target_lane = source.get("lane"), target.get("lane")
+        if source_lane == target_lane:
+            continue
+        backward = isinstance(source_lane, int) and isinstance(target_lane, int) and target_lane < source_lane
+        cross_lane_edges.append(
+            {
+                "from": edge.get("from"),
+                "to": edge.get("to"),
+                "from_lane": lane_names.get(source_lane),
+                "to_lane": lane_names.get(target_lane),
+                "backward": backward,
+            }
+        )
+    if any(item["backward"] for item in cross_lane_edges):
+        warnings.append("存在跨泳道回退连线")
+    empty_lanes = [
+        name
+        for index, name in lane_names.items()
+        if not any(isinstance(node, dict) and node.get("lane") == index for node in nodes)
+    ]
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "cross_lane_edges": cross_lane_edges,
+        "empty_lanes": empty_lanes,
+    }
+
+
+def _check_links(flow, root):
+    if isinstance(flow, dict) and isinstance(flow.get("pages"), list):
+        flow = flow["pages"][0] if flow["pages"] else {}
+    result = _validate_flow(flow)
+    errors = list(result["errors"])
+    warnings = list(result["warnings"])
+    edges = flow.get("edges", []) if isinstance(flow, dict) else []
+    seen = set()
+    for edge in edges:
+        if not isinstance(edge, dict):
+            continue
+        pair = (edge.get("from"), edge.get("to"))
+        if pair in seen:
+            warnings.append(f"重复连线：{pair[0]} -> {pair[1]}")
+        seen.add(pair)
+    unglued = []
+    if root is not None:
+        connect_map = {}
+        for connect in root.findall("./{*}Connects/{*}Connect"):
+            connect_map.setdefault(connect.get("FromSheet"), set()).add(connect.get("FromCell"))
+        for shape in root.findall("./{*}Shapes/{*}Shape"):
+            name = shape.get("NameU", "")
+            if not name.startswith("Dynamic connector"):
+                continue
+            shape_id = shape.get("ID")
+            cells = connect_map.get(shape_id, set())
+            missing = [cell for cell in ("BeginX", "EndX") if cell not in cells]
+            if missing:
+                text = "".join("".join(item.itertext()) for item in shape.findall("./{*}Text"))[:60]
+                unglued.append({"id": shape_id, "missing": missing, "text": text})
+    if unglued:
+        warnings.append("存在未完全吸附的动态连接线")
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "unglued_connectors": unglued,
+    }
+
+
+def _shape_cell(shape, name):
+    cell = next((item for item in shape.findall("./{*}Cell") if item.get("N") == name), None)
+    if cell is None or cell.get("V") is None:
+        return 0.0
+    try:
+        return float(cell.get("V"))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _is_node_shape(name):
+    return name == "PrismBox" or name.startswith(("Process", "Decision", "Start/End"))
+
+
+def _check_overlap(flow, shapes, pages):
+    if isinstance(flow.get("pages"), list):
+        flow = flow["pages"][0] if flow["pages"] else {}
+    width_cell = pages.find(".//{*}Cell[@N='PageWidth']")
+    height_cell = pages.find(".//{*}Cell[@N='PageHeight']")
+    page_width = float(width_cell.get("V")) if width_cell is not None else 0.0
+    page_height = float(height_cell.get("V")) if height_cell is not None else 0.0
+    nodes = []
+    for shape in shapes:
+        name = shape.get("NameU", "")
+        if not _is_node_shape(name):
+            continue
+        width, height = _shape_cell(shape, "Width"), _shape_cell(shape, "Height")
+        pinx, piny = _shape_cell(shape, "PinX"), _shape_cell(shape, "PinY")
+        text = "".join("".join(item.itertext()) for item in shape.findall("./{*}Text"))[:120]
+        nodes.append(
+            {
+                "name": name,
+                "text": text,
+                "left": pinx - width / 2,
+                "right": pinx + width / 2,
+                "bottom": piny - height / 2,
+                "top": piny + height / 2,
+            }
+        )
+    errors, warnings = [], []
+    flow_nodes = flow.get("nodes") or []
+    if len(nodes) != len(flow_nodes):
+        warnings.append(f"VSDX 节点数 {len(nodes)} 与结构化 flow 节点数 {len(flow_nodes)} 不一致")
+    for index, node in enumerate(nodes):
+        node_id = flow_nodes[index].get("id") if index < len(flow_nodes) else node["text"] or f"#{index + 1}"
+        if not node["text"]:
+            warnings.append(f"节点 {node_id} 没有文字")
+        if (
+            node["left"] < -0.02
+            or node["bottom"] < -0.02
+            or node["right"] > page_width + 0.02
+            or node["top"] > page_height + 0.02
+        ):
+            errors.append(f"节点 {node_id} 超出页面边界")
+    for left_index, left in enumerate(nodes):
+        for right_index in range(left_index + 1, len(nodes)):
+            right = nodes[right_index]
+            overlap_x = min(left["right"], right["right"]) - max(left["left"], right["left"])
+            overlap_y = min(left["top"], right["top"]) - max(left["bottom"], right["bottom"])
+            if overlap_x > 0.02 and overlap_y > 0.02:
+                left_id = flow_nodes[left_index].get("id") if left_index < len(flow_nodes) else left["text"]
+                right_id = flow_nodes[right_index].get("id") if right_index < len(flow_nodes) else right["text"]
+                errors.append(f"节点 {left_id} 与 {right_id} 重叠")
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "nodes": len(nodes),
+        "page": {"width": page_width, "height": page_height},
+    }
+
+
 def _flow_positions(flow):
     lanes = flow["lanes"]
     nodes = flow["nodes"]
@@ -699,6 +875,67 @@ def _flow_positions(flow):
         for row, node in enumerate(items)
     }
     return lane_nodes, positions, lane_width, width, height
+
+
+def _mermaid_label(text):
+    return str(text or "").replace('"', "&quot;").replace("\n", "<br/>").replace("|", "&#124;")
+
+
+def _mermaid_page(flow):
+    nodes = flow.get("nodes") or []
+    lanes = flow.get("lanes") or ["默认"]
+    mapping = {node.get("id"): f"n{index}" for index, node in enumerate(nodes)}
+    lines = ["flowchart TD"]
+    placed = set()
+    for lane_index, lane in enumerate(lanes, 1):
+        lines.append(f'  subgraph L{lane_index}["{_mermaid_label(lane)}"]')
+        for node in nodes:
+            if node.get("lane") != lane_index:
+                continue
+            node_id = mapping.get(node.get("id"))
+            kind = node.get("kind", "task")
+            label = _mermaid_label(node.get("text"))
+            if kind == "decision":
+                lines.append(f'    {node_id}{{"{label}"}}')
+            elif kind in {"start", "end"}:
+                lines.append(f'    {node_id}(["{label}"])')
+            else:
+                lines.append(f'    {node_id}["{label}"]')
+            placed.add(node.get("id"))
+        lines.append("  end")
+    for node in nodes:
+        if node.get("id") in placed:
+            continue
+        node_id = mapping.get(node.get("id"))
+        kind = node.get("kind", "task")
+        label = _mermaid_label(node.get("text"))
+        if kind == "decision":
+            lines.append(f'  {node_id}{{"{label}"}}')
+        elif kind in {"start", "end"}:
+            lines.append(f'  {node_id}(["{label}"])')
+        else:
+            lines.append(f'  {node_id}["{label}"]')
+    for edge in flow.get("edges", []):
+        source = mapping.get(edge.get("from"))
+        target = mapping.get(edge.get("to"))
+        if not source or not target:
+            continue
+        label = str(edge.get("label") or "").strip()
+        if label:
+            lines.append(f"  {source} -->|{_mermaid_label(label)}| {target}")
+        else:
+            lines.append(f"  {source} --> {target}")
+    return "\n".join(lines)
+
+
+def _mermaid_flow(flow):
+    if isinstance(flow, dict) and isinstance(flow.get("pages"), list):
+        sections = []
+        for index, page in enumerate(flow["pages"], 1):
+            title = page.get("title") or f"Page {index}"
+            sections.append(f"%% Page {index}: {title}\n{_mermaid_page(page)}")
+        return "\n\n".join(sections)
+    return _mermaid_page(flow)
 
 
 def _svg_flow(flow):
@@ -862,6 +1099,37 @@ def visio(op, a, data):
                 ]
                 return {"valid": all(item["valid"] for item in results), "pages": results}
             return _validate_flow(flow if isinstance(flow, dict) else _flow_from_records(records, cols))
+        if op == "check_overlap":
+            effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+            return _check_overlap(effective, shapes, pages)
+        if op == "check_flow":
+            effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+            return _check_flow(effective)
+        if op == "check_lanes":
+            effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+            return _check_lanes(effective)
+        if op == "check_links":
+            effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+            return _check_links(effective, root)
+        if op == "export_json":
+            effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+            return "json", json.dumps(effective, ensure_ascii=False, indent=2).encode("utf-8")
+        if op == "export_mermaid":
+            effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+            return "mmd", _mermaid_flow(effective).encode("utf-8")
+        if op == "export_svg":
+            effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+            page_number = a.get("page", 1)
+            if isinstance(effective, dict) and isinstance(effective.get("pages"), list):
+                if (
+                    not isinstance(page_number, int)
+                    or not 1 <= page_number <= len(effective["pages"])
+                ):
+                    raise ValueError
+                effective = effective["pages"][page_number - 1]
+            elif page_number != 1:
+                raise ValueError
+            return _svg_flow(effective)
         if op == "export" and isinstance(flow, dict):
             if isinstance(flow.get("pages"), list):
                 flow = flow["pages"][0] if flow["pages"] else None

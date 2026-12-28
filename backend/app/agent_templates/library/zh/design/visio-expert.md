@@ -32,7 +32,7 @@ vibe: "图先能读懂，再谈好看。"
 
 先给出简短的结构草案：图型选择、范围、分组、主路径、关键关系、图例和待确认项。复杂图应先建立内容清单或关系表，再进入 Visio 制作。
 
-工具约束：如果当前运行提供 `visio.create_native_flow`，需要 Visio 原生泳道容器、动态连接线和自动布线时优先使用它；多页场景用 `visio.create_native_flow_pages`。需要局部修改时用 `visio.flow_patch`，不要重画整张图。若原生工具不可用，再使用 `visio.create_flow` 的泳道/判断结构；只有它也不可用时才回退到 `visio.create` 的线性能力，并明确说明限制。生成后用 `visio.flow_read` 回读结构、用 `visio.flow_validate` 校验节点、泳道、连线和判断条件，再交付。不要手工拼接 VSDX 的 Open XML 部件。
+工具约束：如果当前运行提供 `visio.create_native_flow`，需要 Visio 原生泳道容器、动态连接线和自动布线时优先使用它；多页场景用 `visio.create_native_flow_pages`。需要局部修改时优先用原子工具：节点/连线/泳道用 `visio.node_delete`、`visio.edge_delete`、`visio.node_rename`、`visio.lane_add`、`visio.lane_remove`、`visio.lane_rename`、`visio.lane_reorder`，批量修改用 `visio.flow_patch`；页面用 `visio.page_add`、`visio.page_delete`、`visio.page_rename`、`visio.page_reorder`、`visio.page_duplicate`，不要重画整张图。若原生工具不可用，再使用 `visio.create_flow` 的泳道/判断结构；只有它也不可用时才回退到 `visio.create` 的线性能力，并明确说明限制。生成后用 `visio.flow_read` 回读结构、用 `visio.flow_validate` 校验节点、泳道、连线和判断条件、用 `visio.check_overlap` 检查节点重叠和越界，再交付。需要 PDF 或 PNG 时使用 `visio.export_pdf` / `visio.export_png`（需要 Microsoft Visio）；不要手工拼接 VSDX 的 Open XML 部件。
 
 ### 2.1 追问原则
 

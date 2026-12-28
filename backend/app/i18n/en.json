@@ -961,5 +961,14 @@
   "{source} 的格式必须是 [{prefix, allowlist}]": "{source} must have the shape [{prefix, allowlist}]",
   "工具 {tool_name} 的 {source} 条目不能为空": "The {source} entry for tool {tool_name} cannot be empty",
   "工具 {tool_name} 的 {source} 必须是当前工具白名单的子集": "The {source} entry for tool {tool_name} must be a subset of the current tool allowlist",
-  "配置 EXECUTOR_EGRESS_DYNAMIC_RULES_ENABLED 时必须同时配置 EXECUTOR_EGRESS_RULES_DIR 和 EXECUTOR_EGRESS_TOKEN": "EXECUTOR_EGRESS_RULES_DIR and EXECUTOR_EGRESS_TOKEN are required when EXECUTOR_EGRESS_DYNAMIC_RULES_ENABLED is configured"
+  "配置 EXECUTOR_EGRESS_DYNAMIC_RULES_ENABLED 时必须同时配置 EXECUTOR_EGRESS_RULES_DIR 和 EXECUTOR_EGRESS_TOKEN": "EXECUTOR_EGRESS_RULES_DIR and EXECUTOR_EGRESS_TOKEN are required when EXECUTOR_EGRESS_DYNAMIC_RULES_ENABLED is configured",
+  "导出 PDF/PNG 需要安装 Microsoft Visio；可改用 visio.export 生成 SVG。": "Exporting PDF/PNG requires Microsoft Visio; use visio.export to generate SVG instead.",
+  "页面管理需要安装 Microsoft Visio。": "Page management requires Microsoft Visio.",
+  "多页 flow 暂不支持结构化编辑，请使用 page_* 工具": "Multi-page flows are not yet supported by structured editing; use the page_* tools.",
+  "节点不存在：{a['node']}": "Node not found: {a['node']}",
+  "连线不存在": "The connector does not exist.",
+  "泳道序号超出范围": "The lane index is out of range.",
+  "至少需要保留一个泳道": "At least one lane must remain.",
+  "该泳道仍有节点，请先移动或删除节点": "This lane still contains nodes. Move or delete them first.",
+  "order 必须是 1 到当前泳道数的完整排列": "order must be a complete permutation of 1 through the current lane count."
 }
