@@ -8,23 +8,37 @@
 from __future__ import annotations
 
 import os
+from copy import deepcopy
 from difflib import unified_diff
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_principal, require_permission
+from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
 from app.api.v1.execution.run import _read_run
 from app.core.errors import AppError, ErrorCode
-from app.core.security import WRITE_AGENTS, Principal
+from app.core.security import READ, WRITE_AGENTS, Principal
 from app.db.result import affected_rows
 from app.db.session import get_db
-from app.models.entities import Agent, MediaJob, ToolArtifact, ToolInvocation, ToolReceipt
+from app.models.entities import (
+    Agent,
+    Conversation,
+    MediaJob,
+    Message,
+    RunEvent,
+    ToolArtifact,
+    ToolInvocation,
+    ToolReceipt,
+)
+from app.services.agents import goal_plans
+from app.services.agents.chat_limits import private_turn
+from app.services.agents.task_recovery import MARK
 from app.services.audit.service import AuditService
+from app.services.conversations.conversation_fork import fork_conversation
 from app.services.governance import abac
 from app.services.media import video_provider
 from app.services.tooling.core.receipts import verify_local_receipt
@@ -291,3 +305,99 @@ def review_effect(
     )
     db.commit()
     return {"review": body.verdict}
+
+
+@router.get("/runs/{run_id}/replay")
+def replay_run(
+    run_id: str,
+    after: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    """Return event metadata only, without re-executing tools or returning raw payloads."""
+    run = _read_run(db, principal, run_id)
+    events = list(
+        db.scalars(
+            select(RunEvent)
+            .where(RunEvent.run_id == run.id, RunEvent.seq > after)
+            .order_by(RunEvent.seq, RunEvent.id)
+            .limit(limit + 1)
+        )
+    )
+    frames = []
+    for event in events[:limit]:
+        fields = {
+            key: value
+            for key, value in (event.payload or {}).items()
+            if key
+            in {
+                "status",
+                "iteration",
+                "verdict",
+                "attempt",
+                "stage",
+                "tool",
+                "artifact_id",
+                "phase",
+                "revision",
+                "remaining",
+            }
+            and isinstance(value, (str, int, bool))
+        }
+        frames.append({"seq": event.seq, "type": event.type, "at": event.created_at, "fields": fields})
+    marker = (run.checkpoint or [{}])[0].get(MARK) or {}
+    return {
+        "run_id": run.id,
+        "status": run.status,
+        "checkpoint_revision": marker.get("revision") if not private_turn(run) and not run.parent_run_id else None,
+        "frames": frames,
+        "next_after": frames[-1]["seq"] if len(events) > limit else None,
+    }
+
+
+@router.post("/runs/{run_id}/checkpoint/branch", status_code=201)
+def branch_checkpoint(
+    run_id: str,
+    revision: str = Query(min_length=1, max_length=64),
+    principal: Principal = Depends(require_permission(WRITE_AGENTS)),
+    db: Session = Depends(get_db),
+):
+    """Fork through the original request, carrying only a detached goal plan."""
+    run = _read_run(db, principal, run_id)
+    first = (run.checkpoint or [{}])[0]
+    marker = first.get(MARK) or {}
+    message = db.get(Message, first.get("_checkpoint_user_message_id") or "")
+    if (
+        not message
+        or message.role != "user"
+        or message.conversation_id != run.conversation_id
+        or not marker.get("revision")
+        or marker["revision"] != revision
+        or private_turn(run)
+        or run.parent_run_id
+    ):
+        raise AppError(ErrorCode.CONFLICT, "断点不可分支或版本已变更", status_code=409)
+    source = get_or_404(db, Conversation, run.conversation_id, "Conversation")
+    abac.enforce(db, principal, action="write", resource_type="conversation", resource=source)
+    fork, count = fork_conversation(db, source, up_to_message_id=message.id)
+    fork.team_id = source.team_id
+    plan = deepcopy((marker.get("goal_boundary") or {}).get("plan") or {})
+    plan_id = None
+    if plan.get("stages"):
+        plan.pop("plan_id", None)
+        plan.pop("started_at", None)
+        row = goal_plans.record(db, None, plan)
+        row.conversation_id = row.origin_conversation_id = fork.id
+        row.agent_id = fork.agent_id
+        plan_id = row.plan_id
+    AuditService(db).record(
+        action="run.checkpoint_branch",
+        actor=principal_actor(principal),
+        resource=f"conversation:{fork.id}",
+        decision="allow",
+        reason="分叉会话",
+        detail={"source": source.id, "run_id": run.id, "messages": count},
+    )
+    db.commit()
+    return {"conversation_id": fork.id, "plan_id": plan_id, "source_run_id": run.id, "messages": count}

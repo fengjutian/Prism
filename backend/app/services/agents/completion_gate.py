@@ -59,6 +59,11 @@ def completion_state(d, pending):
         if not passed and available.intersection(tools):
             steps.append(instruction)
 
+    for name in d.get("expected_outputs",[]):
+        artifact=d.get("verified_outputs",{}).get(name)
+        check("output:"+name,bool(artifact),WRITE_TOOLS,"补齐并校验用户要求的文件")
+        if artifact:
+            criteria[-1]["evidence"]=[{"artifact_id":artifact}]
     if d.get("replica"):
         wrote = d["writes"] > d.get("goal_writes", 0)
         check("files", wrote, WRITE_TOOLS, "在授权工作区交付网站文件")

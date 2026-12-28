@@ -965,6 +965,13 @@ class _Hooks(Hooks):
                 if item and item.run_id == self._state.run_id:
                     status = await asyncio.to_thread(inspect_file, item)
                 self._state.recorder.event("artifact.validation", artifact_id=artifact_id, status=status)
+                if item and item.run_id == self._state.run_id:
+                    outputs = ctx.data.get("delivery", {}).setdefault("verified_outputs", {})
+                    filename = item.path.split("/")[-1]
+                    if status == "verified":
+                        outputs[filename] = item.id
+                    elif outputs.get(filename) == item.id:
+                        outputs.pop(filename, None)
                 if status != "verified":
                     work.failed_deliveries.add(key)
         reason = accept_delivery(ctx.data, work)

@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 
 from app.models.entities import Run, RunEvent, ToolArtifact
 from app.services.agents import delivery_checks
+from app.services.agents.artifact_checks import valid_content
 from app.services.agents.chat_limits import private_turn
 from app.services.artifacts.service import stored_path
 
@@ -138,7 +139,9 @@ def inspect_file(item):
         with path.open("rb") as stream:
             while chunk := stream.read(131072):
                 digest.update(chunk)
-        return "verified" if digest.hexdigest() == item.sha256 else "hash_mismatch"
+        if digest.hexdigest()!=item.sha256:
+            return "hash_mismatch"
+        return "verified" if valid_content(path,getattr(item,"path",None) or path.name) else "invalid_content"
     except OSError:
         return "unreadable"
 
@@ -179,6 +182,8 @@ async def review_turn(db, state, ctx, messages, names):
                 )
                 budget -= max(0, item.size_bytes)
                 state.recorder.event("artifact.validation", artifact_id=item.id, status=seen[item.id])
+        verified={data["artifact_paths"][key].split("/")[-1]:key for key,status in seen.items() if status=="verified" and key in data.get("artifact_paths",{})}
+        data["delivery"]["verified_outputs"]=verified
         if items:
             if len(items) > 20 and not data.get("file_limit"):
                 data["file_limit"] = True

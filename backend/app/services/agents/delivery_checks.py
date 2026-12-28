@@ -3,6 +3,7 @@
 import re
 from uuid import uuid4
 
+from app.services.agents.artifact_checks import requested_files
 from app.services.agents.completion_gate import (
     TEST_TOOLS,
     WRITE_TOOLS,
@@ -78,6 +79,9 @@ def initialize(state, ctx, names):
     )
     replica, requested, actionable = goal_checks(text, restricted, getattr(state.run, "parent_run_id", None))
     data["delivery"] = {
+        "expected_outputs": requested_files(text)
+        if not restricted and not getattr(state.run, "parent_run_id", None)
+        else [],
         "replica": replica,
         "flow": [{k: v for k, v in step.items() if v} for step in options.get("check_steps", [])]
         if options.get("project_mode")
@@ -356,6 +360,7 @@ def delivery_report(ctx, state, work):
     d = ctx.data.get("delivery")
     if not d or not (
         d.get("replica")
+        or d.get("expected_outputs")
         or d.get("execution_plan")
         or ctx.data.get("incomplete_reason")
         or (work and work.open_steps)
@@ -394,20 +399,24 @@ def delivery_report(ctx, state, work):
     if d.get("unsupported") or d.get("failed_command") or d.get("visual") or d.get("children"):
         reasons.append("evidence_gap")
     gate = completion_state(d, work.open_steps if work else 0)
+    missing = [name for name in d.get("expected_outputs", []) if name not in d.get("verified_outputs", {})]
+    if missing:
+        reasons.append("missing_requested_outputs")
     evidence = bool(
         (d.get("execution_plan") or {}).get("done")
         or d.get("test_evidence")
         or d["result"] == "passed"
         or ctx.data.get("validation_passed")
-        or ctx.data.get("verified_files")
+        or "verified" in ctx.data.get("verified_files", {}).values()
     )
     state.recorder.event(
         "task.delivery",
         status="incomplete"
-        if accept_delivery(ctx.data, work)
+        if missing or accept_delivery(ctx.data, work)
         else "verified"
         if evidence and not reasons
         else "unconfirmed",
+        missing_outputs=missing,
         reasons=reasons,
         acceptance_criteria=gate["acceptance_criteria"],
         reviewed_criteria=[
