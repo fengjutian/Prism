@@ -157,7 +157,12 @@ def stage_prompt(plan: dict[str, Any]) -> str:
         for step in (plan.get("steps") or [])
         if isinstance(step, dict) and step.get("stage") in (None, "", stage.get("id"))
     ]
-    if steps:
+    recovery = stage.get("recovery")
+    if recovery and stage.get("status") == goal_plan.REPAIR:
+        lines.append("只处理以下缺口，保留已完成成果，不重复外部写入。补做后重新核验所有条件。")
+        for step in recovery["steps"]:
+            lines.append(f"- {step['criterion']} / {_GUIDES[step['action']]}")
+    elif steps:
         rendered = autonomous_plan.render_steps(steps)
         if rendered:
             lines.append("计划中的执行顺序：")
@@ -247,6 +252,41 @@ def _budget_decision(
     return {"action": "stop", "reason": reason, "status": "repair"}
 
 
+_GUIDES = {
+    "verify_files": "查找产物记录并复核文件路径和内容，缺失时再补齐",
+    "run_tests": "执行测试并保留成功回执",
+    "run_build": "执行构建并保留成功回执",
+    "fix_tests": "检查失败日志，修复后重新测试",
+    "fix_build": "检查构建错误，修复后重新构建",
+    "collect": "补充可核验的工具记录或来源",
+    "alternate": "先核对已有结果，改用其他获准的只读方式取证，仍不确定则请求人工复核",
+}
+
+
+def _replan(stage: dict[str, Any], outcome: dict[str, Any]) -> dict[str, Any]:
+    previous = stage.get("recovery") or {}
+    prior = previous.get("steps", [])
+    steps = []
+    for index, text in enumerate(stage.get("criteria", []), 1):
+        if index in outcome["covered"]:
+            continue
+        missing = [k for k, refs in outcome["proof"].get(str(index), {}).items() if not refs]
+        for kind in missing or ["general"]:
+            if kind == "files":
+                action = "verify_files"
+            elif kind == "general":
+                action = "collect"
+            else:
+                action = ("fix_" if kind in outcome["failed_checks"] else "run_") + kind
+            steps.append({"criterion": text, "action": action})
+    if not steps:
+        steps = [{"criterion": text, "action": "collect"} for text in stage["criteria"]]
+    repeated = steps == prior
+    if repeated:
+        steps = [{**step, "action": "alternate"} for step in steps]
+    return {"revision": previous.get("revision", 0) + 1, "steps": steps, "missing": outcome["missing"][:6]}
+
+
 async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) -> dict[str, Any]:
     """一轮结束后的阶段推进。
 
@@ -273,14 +313,21 @@ async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) ->
     draft = getattr(reply, "text", "") or ""
     outcome = await stage_acceptance.accept_stage(gateway, state, ctx, stage, draft=draft)
     verdict = str(outcome.get("verdict"))
+    stage["proof"] = outcome.get("proof", {})
 
     if verdict == stage_acceptance.VERDICT_PASS:
+        stage.pop("recovery", None)
         goal_plan.set_stage(
             plan,
             stage_id,
             status=goal_plan.PASSED,
             verdict=verdict,
-            evidence=[f"阶段验收通过：{stage.get('title')}"],
+            evidence=[
+                f"{index}/{kind}/{ref}"
+                for index, proof in stage["proof"].items()
+                for kind, refs in proof.items()
+                for ref in refs
+            ],
         )
         plan["insufficient_rounds"] = 0
         goal_plans.persist(state.recorder, plan)
@@ -333,7 +380,14 @@ async def advance(gateway: Any, state: RunState, ctx: RunContext, reply: Any) ->
         stage_id,
         status=goal_plan.REPAIR,
         verdict=verdict,
-        evidence=list(outcome.get("missing") or [])[:6],
+        note="; ".join(outcome.get("missing") or []),
+    )
+    stage["recovery"] = _replan(stage, outcome)
+    state.recorder.event(
+        "task.stage_replan",
+        stage=stage_id,
+        revision=stage["recovery"]["revision"],
+        actions=[s["action"] for s in stage["recovery"]["steps"]],
     )
     goal_plans.persist(state.recorder, plan)
     return {"action": "continue", "stage": [stage_id], "missing": outcome.get("missing") or []}

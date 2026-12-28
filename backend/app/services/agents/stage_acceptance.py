@@ -72,29 +72,63 @@ def collect_evidence(ctx: RunContext, *, stage: dict[str, Any]) -> dict[str, Any
     }
     paths = ctx.data.get("artifact_paths", {})
     evidence["verified_paths"] = [paths[key] for key in evidence["verified_files"] if key in paths]
+    evidence["file_paths"] = {key: paths[key] for key in evidence["verified_files"] if key in paths}
+    evidence["checks_by_kind"] = {
+        kind: {"passed": receipt.get("passed") is True, "call_id": receipt.get("call_id")}
+        for kind, receipt in (delivery.get("receipts") or {}).items()
+        if kind in ("tests", "build")
+    }
     return evidence
 
 
-def _supported(text: str, evidence: dict[str, Any]) -> bool:
+def _requirements(text: str) -> list[str]:
+    kinds = []
     if re.search(
         r"测试.{0,8}(通过|成功|全绿)|(?:运行|执行).{0,4}测试|"
         r"\b(?:run tests?|tests? (?:must )?pass(?:ed)?|pytest)\b",
         text,
         re.I,
-    ) and not evidence.get("tests_passed"):
-        return False
+    ):
+        kinds.append("tests")
+    if re.search(
+        r"构建.{0,6}(通过|成功|完成)|编译通过|执行构建|"
+        r"\bbuild (?:passes|passed|succeeds|successful)|npm run build\b",
+        text,
+        re.I,
+    ):
+        kinds.append("build")
     if re.search(
         r"文件.{0,8}(存在|生成|创建|导出)|(?:生成|创建|导出).{0,12}文件|"
         r"\bfile (?:[\w./-]+ )?exists?\b|\.[a-z0-9]+\s*(?:exists?|存在)|(?:生成|创建|导出).*\.[a-z0-9]+",
         text,
         re.I,
     ):
+        kinds.append("files")
+    return kinds
+
+
+def _proof(text: str, evidence: dict[str, Any]) -> dict[str, list[str]]:
+    proof = {}
+    for kind in _requirements(text):
+        if kind != "files":
+            receipt = evidence.get("checks_by_kind", {}).get(kind, {})
+            proof[kind] = [receipt["call_id"]] if receipt.get("passed") is True and receipt.get("call_id") else []
+            continue
         names = re.findall(r"[a-zA-Z0-9_/-]+\.[a-zA-Z0-9]+", text)
-        paths = evidence.get("verified_paths", [])
-        return bool(evidence.get("verified_files")) and all(
-            any(p == name or p.endswith("/" + name) for p in paths) for name in names
-        )
-    return True
+        files = evidence.get("file_paths", {})
+        ids = []
+        for name in names:
+            matches = [key for key, path in files.items() if path == name or path.endswith("/" + name)]
+            if not matches:
+                ids = []
+                break
+            ids.extend(matches)
+        proof[kind] = list(dict.fromkeys(ids)) if names else list(evidence.get("verified_files", []))
+    return proof
+
+
+def _supported(text: str, evidence: dict[str, Any]) -> bool:
+    return all(_proof(text, evidence).values())
 
 
 def decide(raw: dict[str, Any], *, criteria: list[str], evidence: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -214,6 +248,12 @@ async def accept_stage(
         model=select_model(state, delivery, "review"),
     )
     outcome = decide(raw, criteria=criteria, evidence=evidence)
+    outcome["proof"] = {
+        str(i): _proof(text, evidence) for i, text in enumerate(criteria, 1) if _requirements(text)
+    }
+    outcome["failed_checks"] = [
+        kind for kind, receipt in evidence["checks_by_kind"].items() if not receipt["passed"]
+    ]
     _record(state, ctx, stage, outcome)
     return outcome
 

@@ -249,3 +249,29 @@ class _Reply:
 
 def _run(coro):
     return asyncio.run(coro)
+
+
+def test_replan_preserves_prior_stage_and_requires_distinct_receipts():
+    plan = _plan(["甲", "乙"])
+    first, stage = plan["stages"]
+    first["status"] = goal_plan.PASSED
+    stage["criteria"] = ["测试通过", "构建成功"]
+    receipts = {"tests": {"passed": True, "call_id": "t1"}, "build": {"passed": False, "call_id": "b1"}}
+    ctx = _Ctx(goal_plan=plan, delivery={"receipts": receipts})
+    gateway = _Gateway([_reply({"verdict": "pass", "covered": [1, 2]})] * 3)
+
+    def advance():
+        return _run(goal_loop.advance(gateway, _State(), ctx, _Reply("done")))
+
+    assert advance()["action"] == "continue"
+    assert stage["recovery"]["steps"] == [{"criterion": "构建成功", "action": "fix_build"}]
+    assert "构建错误" in goal_loop.stage_prompt(plan)
+    assert stage["evidence"] == []
+    assert advance()["action"] == "continue"
+    assert stage["recovery"]["revision"] == 2
+    assert "只读" in goal_loop.stage_prompt(plan)
+    receipts["build"] = {"passed": True, "call_id": "b2"}
+    assert advance()["reason"] == "all_passed"
+    assert stage["proof"] == {"1": {"tests": ["t1"]}, "2": {"build": ["b2"]}}
+    assert first["status"] == goal_plan.PASSED
+    assert "recovery" not in stage

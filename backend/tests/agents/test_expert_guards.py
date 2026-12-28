@@ -47,6 +47,8 @@ def test_stage_requires_file_and_test_receipt():
     assert check("b.csv exists") == "pass"
     assert check("测试通过") == "repair"
     ctx.data["delivery"] = {"receipts": {"tests": {"passed": True}}}
+    assert check("测试通过") == "repair"
+    ctx.data["delivery"]["receipts"]["tests"]["call_id"] = "test-1"
     assert check("测试通过") == "pass"
 
 
