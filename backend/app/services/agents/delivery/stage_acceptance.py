@@ -240,19 +240,26 @@ async def accept_stage(
 
     evidence = collect_evidence(ctx, stage=stage)
     delivery = ctx.data.get("delivery") or {}
-    raw = await evaluate(
-        gateway,
-        state,
-        _REVIEW_PROMPT,
-        {
-            "goal": delivery.get("goal") or state.user_message.content[:8000],
-            "stage": stage.get("title"),
-            "criteria": criteria,
-            "evidence": evidence,
-            "draft": draft[:10000],
-        },
-        model=select_model(state, delivery, "review"),
-    )
+    # File existence is a deterministic predicate. Content and mixed criteria still require review.
+    paths = set(evidence["verified_paths"])
+    if all(
+        re.fullmatch(r"[\w.-]+\.\w+ exists", text) and text.removesuffix(" exists") in paths for text in criteria
+    ):
+        raw = {"verdict": VERDICT_PASS, "covered": list(range(1, len(criteria) + 1)), "missing": []}
+    else:
+        raw = await evaluate(
+            gateway,
+            state,
+            _REVIEW_PROMPT,
+            {
+                "goal": delivery.get("goal") or state.user_message.content[:8000],
+                "stage": stage.get("title"),
+                "criteria": criteria,
+                "evidence": evidence,
+                "draft": draft[:10000],
+            },
+            model=select_model(state, delivery, "review"),
+        )
     outcome = decide(raw, criteria=criteria, evidence=evidence)
     outcome["proof"] = {
         str(i): _proof(text, evidence) for i, text in enumerate(criteria, 1) if _requirements(text)
