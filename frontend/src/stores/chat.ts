@@ -205,6 +205,7 @@ interface ChatState {
     progress?: ChatState["runProgress"];
     message: string;
     logLookup?: string;
+    timeoutRunId?: string;
     actionLabel?: string;
     retry?: () => void;
   } | null;
@@ -930,6 +931,7 @@ export const useChat = create<ChatState>((set, get) => ({
             // The interruption card suppresses text already shown in the transcript.
             draftId: run.streamText ? runId || undefined : run.activeRun?.userMessageId,
             logLookup: message.match(/\breq_[a-zA-Z0-9_-]+\b/)?.[0] ?? (runId || undefined),
+            timeoutRunId: timedOut && runId ? runId : undefined,
             message: timedOut
               ? tr("模型响应超时。请在输入框发送消息，继续任务。")
               : code === "run_cancelled"

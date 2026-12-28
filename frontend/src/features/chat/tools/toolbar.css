@@ -121,13 +121,6 @@
 .composer .chat-run-meter {
   display: none;
 }
-.quote-action {
-  position: absolute;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9;
-}
 .split-review {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

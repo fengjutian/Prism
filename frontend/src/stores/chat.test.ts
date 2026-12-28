@@ -628,6 +628,7 @@ describe("chat store", () => {
       prompt: "hi",
       partial: "partial",
       logLookup: "run_failed",
+      timeoutRunId: "run_failed",
       retry: undefined,
     });
     expect(useChat.getState().interruptedReply?.message).toContain("继续任务");

@@ -106,9 +106,16 @@ def review_focus(data, kind, turn, messages, tools, recorder):
     last = data.setdefault("last_evidence_turn", turn)
     stalled = turn - last > 3
     verified = ready(data, kind)
-    if not (stalled or verified):
-        return messages, tools
     hints = []
+    if kind == "visio":
+        hints.append(
+            "内置 visio.create 按步骤生成基础线性 VSDX，不依赖 Visio 桌面界面或用户脚本执行权限。"
+            "它不能直接表达泳道和条件分支。仅使用实际提供的工具，不能从工具缺失推断权限被拒。"
+            "除非任务明确要求，不要反复探测 GUI、Python 或解包工作区。"
+            "若已有文件仅为线性草稿且无可行的补全方式，交付草稿并说明缺失内容，不要声称已完成。"
+        )
+    if not (stalled or verified or hints):
+        return messages, tools
     if verified:
         hints.append(
             "目标格式的文件已通过结构检查。立即按用户要求核对业务内容和待办，优先交付已有文件。"

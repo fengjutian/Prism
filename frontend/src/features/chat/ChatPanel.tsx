@@ -1006,8 +1006,17 @@ export function ChatPanel({
                 </div>
               )}
               {interruptedReply && interruptedReply.conversationId === conversation.id && (
-                <div className="chat-approval-note" role="status">
+                <div className="chat-approval-note chat-interruption" role="status">
                   <div className="chat-interruption-copy">
+                    <div className="chat-interruption-error">{interruptedReply.message}</div>
+                    <RunFiles results={streamToolResults} />
+                    {interruptedReply.timeoutRunId && (
+                      <TurnMetrics
+                        key={interruptedReply.timeoutRunId}
+                        runId={interruptedReply.timeoutRunId}
+                        turn={interruptedReply.progress?.turn ?? 1}
+                      />
+                    )}
                     {!messages.some((item) => item.id === interruptedReply.draftId) && (
                       <div className="chat-interruption-prompt">{interruptedReply.prompt}</div>
                     )}
@@ -1031,8 +1040,6 @@ export function ChatPanel({
                       !messages.some((item) => item.id === interruptedReply.draftId) && (
                         <div className="chat-interruption-partial">{interruptedReply.partial}</div>
                       )}
-                    <div className="chat-interruption-error">{interruptedReply.message}</div>
-                    <RunFiles results={streamToolResults} />
                     {interruptedReply.logLookup && (
                       <Link to={`/run-logs?id=${encodeURIComponent(interruptedReply.logLookup)}`}>
                         {t("查看运行日志")}

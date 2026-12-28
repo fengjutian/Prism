@@ -157,19 +157,26 @@ function QuoteSelection({id}: {id: string}) {
       }
       const rect = range.getBoundingClientRect?.() ?? el.getBoundingClientRect();
       setPicked({
-        text: sel.toString().trim(),
+        text: sel.toString().trim().slice(0, 4000),
         x: Math.max(8, Math.min(innerWidth - 132, rect.left)),
-        y: Math.max(6, rect.top - 38),
+        y: rect.top >= 42 ? rect.top - 38 : Math.min(innerHeight - 38, rect.bottom + 6),
       });
     }
     document.addEventListener("selectionchange", read);
-    return () => document.removeEventListener("selectionchange", read);
+    const hide = () => setPicked(null);
+    window.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", hide);
+    return () => {
+      document.removeEventListener("selectionchange", read);
+      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("resize", hide);
+    };
   }, [id]);
   if (!picked?.text) return null;
   return (
     <div style={{position: "fixed", top: picked.y, left: picked.x, zIndex: 1200}}>
       <Button
-        type="primary"
+        style={{background: "var(--surface)", color: "var(--ink)", whiteSpace: "nowrap"}}
         size="small"
         icon={<Quote size={14} />}
         onMouseDown={(e) => e.preventDefault()}
@@ -189,10 +196,10 @@ function QuoteSelection({id}: {id: string}) {
           );
           window.getSelection()?.removeAllRanges();
           setPicked(null);
-          document.querySelector<HTMLTextAreaElement>(".chat-workspace .composer textarea")?.focus();
+          document.querySelector<HTMLElement>(".chat-workspace .composer :is(textarea, [contenteditable=true])")?.focus();
         }}
       >
-        {t("引用追问")}
+        {picked.text.length === 4000 ? t("引用追问（前 4000 字）") : t("引用追问")}
       </Button>
     </div>
   );

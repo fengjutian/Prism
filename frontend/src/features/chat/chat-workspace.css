@@ -386,10 +386,15 @@
   background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
   box-shadow: 0 4px 14px rgb(15 23 42 / 5%);
 }
+.chat-approval-note.chat-interruption {
+  background: var(--surface);
+  border-color: var(--line);
+  border-inline-start-color: var(--warning, #b7791f);
+}
 .chat-interruption-copy {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
+  gap: 8px;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 13px;
@@ -410,7 +415,12 @@
   color: var(--muted);
 }
 .chat-interruption-error {
-  color: var(--danger);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+.chat-interruption-actions:empty {
+  display: none;
 }
 .chat-interruption-actions {
   display: flex;

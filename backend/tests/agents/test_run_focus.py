@@ -22,6 +22,17 @@ def test_document_focus():
     assert not run_focus.ready(data, kind)
 
 
+def test_visio_guidance_separates_tool_limits_from_permissions():
+    messages = [{"role": "system", "content": "base"}]
+    tools = [{"function": {"name": "visio.create"}}]
+    guided, offered = run_focus.review_focus({}, "visio", 1, messages, tools, None)
+    assert "不能从工具缺失推断权限被拒" in guided[0]["content"]
+    assert "线性草稿" in guided[0]["content"]
+    assert offered == tools
+    assert messages[0]["content"] == "base"
+    assert run_focus.review_focus({}, "word", 1, messages, tools, None) == (messages, tools)
+
+
 def test_binary_and_stalled_review():
     call = SimpleNamespace(name="local_directory.read", arguments={"path": "folder/A.VSDX"})
     assert run_focus.blocked({}, call) == "binary_read"
