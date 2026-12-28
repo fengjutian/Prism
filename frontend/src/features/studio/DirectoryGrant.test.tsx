@@ -28,6 +28,7 @@ function Panel() {
     <PreferencesProvider>
       <DirectoryGrant
         agentId="visio"
+        canManage
         revision={revision}
         disabled={false}
         refresh={() => setRevision(revision + 1)}
@@ -36,10 +37,33 @@ function Panel() {
   );
 }
 
+it("自动补齐默认目录后刷新工具并展示实际路径", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const state = {valid: true, default: true, path: "C:\\.prism", changed: false};
+  request.mockResolvedValueOnce({...state, changed: true}).mockResolvedValueOnce(state);
+  try {
+    await act(async () => root.render(<Panel />));
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain(state.path);
+    expect(host.textContent).toContain("默认目录");
+    expect(host.textContent).toContain("更换目录");
+    expect(invoke).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 it("只在确认选择后刷新授权，失败保留原因，成功后重新检查", async () => {
   const host = document.createElement("div");
   const root = createRoot(host);
-  request.mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const invalid = {valid: false, default: false, path: "D:/missing", changed: false};
+  request.mockResolvedValueOnce(invalid).mockResolvedValueOnce(invalid).mockResolvedValueOnce({
+    valid: true,
+    default: false,
+    path: "D:/work",
+    changed: false,
+  });
   invoke.mockResolvedValueOnce(null).mockResolvedValue("D:/work");
   updateAgent.mockRejectedValueOnce(new Error("目录不可用")).mockResolvedValueOnce({});
   try {
@@ -53,7 +77,9 @@ it("只在确认选择后刷新授权，失败保留原因，成功后重新检�
     expect(host.textContent).toContain("目录不可用");
     await click();
     expect(updateAgent).toHaveBeenCalledWith("visio", {refresh_local_directory_grant: true});
-    expect(host.textContent).toContain("工作目录授权有效");
+    expect(host.textContent).toContain("授权有效");
+    expect(host.textContent).toContain("D:/work");
+    expect(host.textContent).toContain("更换目录");
     expect(host.textContent).not.toContain("目录不可用");
   } finally {
     await act(async () => root.unmount());

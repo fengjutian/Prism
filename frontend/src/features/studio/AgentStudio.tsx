@@ -1116,7 +1116,8 @@ export function AgentStudio() {
                         key={`${selected.id}:${selected.local_directory_access}`}
                         revision={toolsTick}
                         agentId={selected.id}
-                        disabled={!canWrite || !me?.permissions.includes("write:policy") || saving || dirty}
+                        canManage={canWrite && !!me?.permissions.includes("write:policy")}
+                        disabled={saving || dirty}
                         refresh={() => setToolsTick((tick) => tick + 1)}
                       />
                     ) : (

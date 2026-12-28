@@ -33,6 +33,7 @@ from app.services.model_providers.local_catalog import effective_default_model
 from app.services.persona.loader import validate_persona_code
 from app.services.skills_catalog.skills import assert_skills_exist
 from app.services.tooling.core.catalog import assert_tools_exist
+from app.services.tooling.workspace.default_directory import resolve_directory
 from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
 router = APIRouter()
@@ -184,6 +185,21 @@ def directory_grant_valid(
         and item.local_directory_grant_key
         and item.local_directory_grant_key == local_directory_grant_key(agent_id)
     )
+
+
+@router.post("/agents/{agent_id}/directory-grant", responses=NOT_FOUND_ERRORS)
+def prepare_directory_grant(
+    agent_id: str,
+    principal: Principal = Depends(require_permission(WRITE_POLICY)),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Restore the default workspace only for an already authorized agent."""
+    item = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="write", resource_type="agent", resource=item)
+    state = resolve_directory(db, item)
+    if state["changed"]:
+        db.commit()
+    return state
 
 
 @router.patch("/agents/{agent_id}", response_model=AgentRead, responses=NOT_FOUND_ERRORS)

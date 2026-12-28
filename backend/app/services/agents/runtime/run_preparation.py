@@ -78,6 +78,7 @@ from app.services.skills_catalog.skills import compose_system_prompt_parts
 from app.services.tooling.core.offload import (
     with_artifact_tools,
 )
+from app.services.tooling.workspace.default_directory import resolve_directory
 from app.services.tooling.workspace.managed import workspace_access
 
 logger = logging.getLogger(__name__)
@@ -352,6 +353,7 @@ async def prepare_run(
     agent = db.get(Agent, conversation.agent_id)
     if agent is None:
         raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)
+    resolve_directory(db, agent)
     # 发布 / 灰度：这一轮跑哪一版由发布决定，不由「Agent 表当前值」决定。
     # 同一个 conversation_id always 落在同一条发布上（见 agent_releases.bucket_of）。
     release = agent_releases.resolve_release(db, agent.id, conversation.id)

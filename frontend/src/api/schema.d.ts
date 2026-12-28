@@ -71,7 +71,11 @@ export interface paths {
          */
         get: operations["directory_grant_valid_api_v1_agents__agent_id__directory_grant_get"];
         put?: never;
-        post?: never;
+        /**
+         * Prepare Directory Grant
+         * @description Restore the default workspace only for an already authorized agent.
+         */
+        post: operations["prepare_directory_grant_api_v1_agents__agent_id__directory_grant_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19102,6 +19106,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": boolean;
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    prepare_directory_grant_api_v1_agents__agent_id__directory_grant_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description 资源不存在 */
