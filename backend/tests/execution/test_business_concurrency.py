@@ -162,10 +162,11 @@ def test_two_concurrent_streams_on_one_conversation_keep_history_consistent(
 
 
 def test_concurrent_identical_effect_reserves_exactly_one_receipt(client, agent, conversation):
-    """同一个副作用被并发请求两次：只许有一个真的执行。"""
+    """同一个副作用被多个会话并发请求：只许有一个进入执行态。"""
 
     tool = SimpleNamespace(execution_type="mcp", read_only=False)
-    barrier = threading.Barrier(2)
+    workers = 8
+    barrier = threading.Barrier(workers)
     outcomes: list[str] = []
     lock = threading.Lock()
 
@@ -195,12 +196,12 @@ def test_concurrent_identical_effect_reserves_exactly_one_receipt(client, agent,
             with lock:
                 outcomes.append("reserved" if receipt is not None else f"replayed:{original.id}")
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        futures = [pool.submit(attempt) for _ in range(2)]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(attempt) for _ in range(workers)]
         for future in futures:
             future.result(timeout=90)
 
-    assert sorted(outcomes) == ["rejected:409", "reserved"], outcomes
+    assert sorted(outcomes) == ["rejected:409"] * (workers - 1) + ["reserved"], outcomes
 
     with SessionLocal() as db:
         receipts = db.query(ToolReceipt).all()
