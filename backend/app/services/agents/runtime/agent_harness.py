@@ -717,7 +717,9 @@ class _Hooks(Hooks):
         if call.name == "local_directory.move" and (error := move_error(call.arguments, require_purpose=True)):
             self._state.recorder.event("tool.move_blocked", iteration=ctx.turn, tool=call.name, reason=error.code)
             return _blocked_outcome(call, error.code, error.message)
-        risk = risk_gate.inspect(ctx, self._state, call.name, plan=goal_loop.plan_of(ctx), defer_move_to_gateway=True)
+        risk = risk_gate.inspect(
+            ctx, self._state, call.name, plan=goal_loop.plan_of(ctx), defer_move_to_gateway=True
+        )
         if risk.get("risk"):
             approval_id = risk_gate.request_approval(
                 self._db,
@@ -1412,7 +1414,11 @@ class HarnessRun:
         if isinstance(event, ToolFinished):
             outcome = event.outcome
             result = outcome.result
-            if event.call.name == "local_directory.move" and outcome.status == "succeeded" and isinstance(result, dict):
+            if (
+                event.call.name == "local_directory.move"
+                and outcome.status == "succeeded"
+                and isinstance(result, dict)
+            ):
                 result = {**result, "purpose": event.call.arguments.get("purpose")}
             return {
                 "type": "tool.result",

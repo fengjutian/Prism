@@ -154,11 +154,11 @@ from app.services.tooling.workspace.local_directory import (
     MKDIR_TOOL_NAME,
     MOVE_TOOL_NAME,
     authorized_local_directory,
-    move_requires_approval,
     create_local_file,
     download_local_file,
     edit_local_file,
     modify_local_file,
+    move_requires_approval,
     read_local_document,
 )
 from app.services.usage_reporting.quota import QuotaScope
@@ -657,7 +657,11 @@ class ToolGateway:
         # 没有可回答的用户时（工作流节点等 headless 运行），提问工具不该把流程
         # 挂在一个没人能点的审批上：直接放行到内置兜底实现，让模型按假设继续。
         ask_without_user = tool_name == ASK_USER_TOOL and headless_run_var.get()
-        if (desktop or tool.requires_approval or approval_flow_id or move_approval) and not approved and not ask_without_user:
+        if (
+            (desktop or tool.requires_approval or approval_flow_id or move_approval)
+            and not approved
+            and not ask_without_user
+        ):
             approval = ToolApproval(
                 run_id=run_id,
                 invocation_id=invocation.id,
