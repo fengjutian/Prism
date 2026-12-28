@@ -1,26 +1,66 @@
-"""Single-host restart recovery; only safe checkpoints can be claimed."""
+"""Restart recovery with optional externally confirmed remote isolation."""
 
 import asyncio
+import json
 import logging
+import os
+import re
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 from sqlalchemy import select
 
 from app.api.v1.conversations.messages import recover_task
+from app.api.v1.conversations.messages_run_control import _owned_run
 from app.api.v1.conversations.outbox import schedule_due
-from app.core.request_context import principal_key_id_var, principal_var
+from app.core.request_context import principal_key_id_var, principal_var, run_id_var
 from app.core.security import WRITE_AGENTS
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Run
 from app.services.agents.collaboration.team_jobs import restored_principal
-from app.services.agents.recovery.task_recovery import MARK, recoverable
+from app.services.agents.recovery.compensation_queue import retry_due
+from app.services.agents.recovery.task_recovery import MARK, recover, recoverable, remote_boundary
 from app.services.agents.runtime.chat_limits import private_turn
 from app.services.execution.run_stream import get_run_hub
 from app.services.governance import abac
+from app.services.governance.approvals import ApprovalRequired
+from app.services.governance.rate_limit import enforce_run_quota
 
 log = logging.getLogger(__name__)
+
+
+def isolated_boundary(run):
+    """Read only operator-mounted receipts for one exact checkpoint, never a host-wide flag."""
+    root = os.getenv("PRISM_ISOLATION_RECEIPTS")
+    if not root or not Path(root).is_absolute() or not run or not run.checkpoint:
+        return None
+    marker = run.checkpoint[0].get(MARK) or {}
+    host, revision = marker.get("host"), marker.get("revision")
+    if not remote_boundary(run, host, revision) or not re.fullmatch("[0-9a-f]{32}", revision):
+        return None
+    path = Path(root) / (revision + ".json")
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        with path.open("rb") as stream:
+            raw = stream.read(4097)
+        if len(raw) > 4096:
+            return None
+        receipt = json.loads(raw)
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(receipt, dict) or receipt.get("source_isolated") is not True:
+        return None
+    if (receipt.get("tenant_id"), receipt.get("run_id"), receipt.get("host"), receipt.get("revision")) != (
+        run.tenant_id,
+        run.id,
+        host,
+        revision,
+    ):
+        return None
+    return host, revision
 
 
 def _snapshot_key(run):
@@ -33,7 +73,8 @@ async def resume_one(tenant, rid, *, expected=None):
     try:
         with SessionLocal() as db:
             run = db.get(Run, rid)
-            if not recoverable(run) or not (run.chat_controls or {}).get("unattended"):
+            remote = isolated_boundary(run)
+            if not (remote or recoverable(run)) or not (run.chat_controls or {}).get("unattended"):
                 return
             if private_turn(run) or (expected is not None and expected != _snapshot_key(run)):
                 return
@@ -57,7 +98,20 @@ async def resume_one(tenant, rid, *, expected=None):
                 if not agent:
                     return
                 abac.enforce_agent_use(db, principal, agent=agent)
-                await recover_task(run.conversation_id, rid, principal, db)
+                if not remote:
+                    await recover_task(run.conversation_id, rid, principal, db)
+                    return
+                if isolated_boundary(run) != remote or get_run_hub().get(rid):
+                    return
+                _owned_run(db, principal, run.conversation_id, rid)
+                enforce_run_quota(db, principal.key_id)
+                run_token = run_id_var.set(rid)
+                try:
+                    await recover(db, run, isolated_source=remote)
+                except ApprovalRequired:
+                    return
+                finally:
+                    run_id_var.reset(run_token)
             finally:
                 principal_key_id_var.reset(k)
                 principal_var.reset(p)
@@ -85,6 +139,10 @@ async def resume_loop():
         while True:
             await asyncio.sleep(10)
             try:
+                await asyncio.to_thread(retry_due)
+            except Exception:
+                log.exception("Compensation scan failed")
+            try:
                 schedule_due()
                 with SessionLocal() as db:
                     rows = db.execute(
@@ -105,7 +163,7 @@ async def resume_loop():
                                 .where(Run.id == rid, Run.tenant_id == tenant)
                                 .execution_options(include_all_tenants=True)
                             )
-                            if not recoverable(run):
+                            if not recoverable(run) and not isolated_boundary(run):
                                 continue
                             if private_turn(run) or not run.checkpoint[0][MARK].get("resume_as"):
                                 continue

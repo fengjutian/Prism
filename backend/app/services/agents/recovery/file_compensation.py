@@ -1,6 +1,7 @@
 """Checked file compensation shared by the operator and opt-in failure handling."""
 
 import os
+import socket
 from difflib import unified_diff
 
 from sqlalchemy import select
@@ -111,7 +112,13 @@ def restore_files(agent, invocations, finished):
     return checkpoints
 
 
-def compensate_failure(db, run_id, principal):
+def _finish_job(run, state):
+    job = (run.chat_controls or {}).get("_file_compensation")
+    if job:
+        run.chat_controls = {**run.chat_controls, "_file_compensation": {**job, "state": state}}
+
+
+def compensate_failure(db, run_id, principal, *, attempt=0):
     if not principal or not principal.can(WRITE_AGENTS):
         return
     run = db.scalar(
@@ -128,6 +135,13 @@ def compensate_failure(db, run_id, principal):
         or (run.chat_controls or {}).get("rollback_files_on_failure") is not True
     ):
         return
+    job = run.chat_controls.get("_file_compensation")
+    if job and (
+        job["attempt"] != attempt
+        or job["host"] != socket.gethostname()
+        or job["state"] not in {"pending", "exhausted"}
+    ):
+        return
     agent = db.get(Agent, run.agent_id, populate_existing=True)
     if not agent:
         return
@@ -141,15 +155,20 @@ def compensate_failure(db, run_id, principal):
         )
     )
     if not invocations or all((i.file_checkpoint or {}).get("rewound") for i in invocations):
+        _finish_job(run, "skipped")
+        db.commit()
         return
     try:
         checkpoints = restore_files(agent, invocations, True)
     except AppError as error:
+        if not isinstance(error.__cause__, OSError):
+            _finish_job(run, "blocked")
         decision = "deny"
         detail = {"error": str(error.code)}
     else:
         decision = "allow"
         detail = {"files": len(checkpoints)}
+        _finish_job(run, "completed")
     AuditService(db).record(
         action="run.file_checkpoint.compensate",
         actor=f"key:{principal.key_id}",

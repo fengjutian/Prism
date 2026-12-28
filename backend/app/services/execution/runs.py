@@ -7,13 +7,15 @@
 from __future__ import annotations
 
 import logging
+import socket
+import time
 from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.core.request_context import request_id_var
+from app.core.request_context import principal_var, request_id_var
 from app.models.entities import Message, Run, RunEvent, ToolInvocation, now_utc
 from app.services.execution.code_mode_snapshot import release_snapshot
 from app.services.usage_reporting.costing import record_run_cost
@@ -173,6 +175,29 @@ def finalize_failure(
     run.error_code = error_code
     run.error_message = error_message
     run.finished_at = now_utc()
+    principal = principal_var.get()
+    controls = run.chat_controls or {}
+    if (
+        not cancelled
+        and not run.parent_run_id
+        and run.checkpoint is None
+        and controls.get("rollback_files_on_failure") is True
+        and "_file_compensation" not in controls
+        and principal
+        and run.key_id
+        and principal.key_id == run.key_id
+    ):
+        run.chat_controls = {
+            **controls,
+            "_file_compensation": {
+                "state": "pending",
+                "attempt": 0,
+                "due": int(time.time()) + 30,
+                "host": socket.gethostname(),
+                "method": principal.auth_method,
+                "user_id": principal.user_id or "",
+            },
+        }
     if discard_message_id is not None and run.conversation_id is not None:
         db.execute(
             delete(Message).where(
