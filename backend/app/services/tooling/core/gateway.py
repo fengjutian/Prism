@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -31,6 +31,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import headless_run_var, principal_key_id_var, principal_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
+from app.db.result import affected_rows
 from app.models.entities import (
     Agent,
     Conversation,
@@ -350,7 +351,10 @@ class ToolGateway:
         if offered_tools is not None and name not in offered_tools:
             return False
         probe = ToolRegistry(self._db).get_enabled(name)
-        if probe.execution_type != "mcp" or not probe.read_only or probe.requires_approval or probe.approval_flow_id:
+        if (
+            probe.execution_type != "mcp" or not probe.read_only
+            or probe.requires_approval or probe.approval_flow_id
+        ):
             return False
         config = tool.config or {}
         if not config.get("server") or any(
@@ -372,7 +376,11 @@ class ToolGateway:
         if not isinstance(text, str) or len(text) > 65536:
             return False
         evidence = json.loads(text)
-        return isinstance(evidence, dict) and evidence.get(field) == operation and evidence.get("status") == "succeeded"
+        return (
+            isinstance(evidence, dict)
+            and evidence.get(field) == operation
+            and evidence.get("status") == "succeeded"
+        )
 
     async def _invoke(
         self,
@@ -703,6 +711,8 @@ class ToolGateway:
             return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
 
         # ---- 第 4.6 步：解析 secret 占位符 ----
+        # Fingerprint the validated post-hook template, never expanded credentials.
+        template = dict(arguments)
         # 放在审批之后、执行之前：
         # - 审批人看到的是「用到哪个 secret」而不是明文；
         # - 落库的 arguments（invocation / approval）仍然是模板，明文不落库；
@@ -730,6 +740,14 @@ class ToolGateway:
 
         # ---- 第 5 步：执行 ----
         try:
+            field = operation_field(tool)
+            if field:
+                if (
+                    arguments.get(field) != template.get(field)
+                    or template.get(field) != invocation.arguments.get(field)
+                ):
+                    raise AppError(ErrorCode.VALIDATION_ERROR, "工具业务键配置无效。", status_code=422)
+                invocation.arguments = template
             receipt, original = reserve(self._db, invocation, tool)
         except AppError as exc:
             return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
@@ -1192,9 +1210,14 @@ class ToolGateway:
                 if confirmed:
                     # The write's response was lost. Preserve its failed transport
                     # record and record the verified effect separately.
-                    self._db.refresh(receipt)
-                    if receipt.review is None:
-                        receipt.review = "applied"
+                    updated = self._db.execute(
+                        update(ToolReceipt).where(
+                            ToolReceipt.id == receipt.id,
+                            ToolReceipt.invocation_id == invocation.id,
+                            ToolReceipt.review.is_(None),
+                        ).values(review="applied")
+                    )
+                    if affected_rows(updated) == 1:
                         audit.record(
                             action="tool.effect.confirmed",
                             actor=agent_actor(agent_id),
@@ -1203,10 +1226,10 @@ class ToolGateway:
                             reason="已通过只读查询确认外部操作生效，请勿重复执行。",
                             detail={"run_id": run_id, "tool": tool_name},
                         )
-                        self._db.commit()
                         exc = AppError(
                             ErrorCode.CONFLICT, "已通过只读查询确认外部操作生效，请勿重复执行。", status_code=409
                         )
+                    self._db.commit()
             return ToolCallOutcome(
                 invocation_id=invocation.id,
                 tool_name=tool_name,

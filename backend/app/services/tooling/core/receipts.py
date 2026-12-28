@@ -66,7 +66,7 @@ def operation_field(tool):
     field = schema.get("x-prism-idempotency-key")
     if field is None:
         return None
-    if not isinstance(field, str) or not field or field not in (schema.get("properties") or {}):
+    if not isinstance(field, str) or field in {"", "status"} or field not in (schema.get("properties") or {}):
         raise AppError(ErrorCode.VALIDATION_ERROR, "工具业务键配置无效。", status_code=422)
     return field
 
@@ -87,7 +87,9 @@ def reserve(db, invocation, tool):
     if field:
         operation = args.get(field)
         if not isinstance(operation, str) or not operation.strip() or len(operation) > 200:
-            raise AppError(ErrorCode.VALIDATION_ERROR, "工具业务键必须为非空字符串且不超过 200 个字符。", status_code=422)
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "工具业务键必须为非空字符串且不超过 200 个字符。", status_code=422
+            )
         principal = principal_var.get()
         scope = [
             "mcp-operation-v1", current_tenant(), invocation.agent_id, invocation.conversation_id,
@@ -97,7 +99,7 @@ def reserve(db, invocation, tool):
         key = hashlib.sha256(json.dumps(scope, ensure_ascii=False).encode()).hexdigest()
         # Bind the business key to one payload and one remote destination.
         resource = hashlib.sha256(json.dumps([tool.config, args], sort_keys=True).encode()).hexdigest()
-    if name in FILES:
+    elif name in FILES:
         resource = hashlib.sha256(json.dumps([*identity, args.get("path", "")]).encode()).hexdigest()
     receipt = ToolReceipt(id=key, run_id=invocation.run_id, invocation_id=invocation.id, resource=resource)
     try:
@@ -107,7 +109,13 @@ def reserve(db, invocation, tool):
     except IntegrityError:
         prior = db.get(ToolReceipt, key, populate_existing=True)
         if field and prior and prior.resource != resource:
-            raise AppError(ErrorCode.CONFLICT, "该业务键已用于其他参数或目标，请核实原操作。", status_code=409) from None
+            raise AppError(
+                ErrorCode.CONFLICT, "该业务键已用于其他参数或目标，请核实原操作。", status_code=409
+            ) from None
+        if field and prior and prior.review == "applied":
+            raise AppError(
+                ErrorCode.CONFLICT, "外部操作已核实生效，请勿重复执行。", status_code=409
+            ) from None
         original = db.get(ToolInvocation, prior.invocation_id, populate_existing=True) if prior else None
         if original and original.status == "succeeded" and original.id != invocation.id:
             if name in {"local_directory.create", "local_directory.modify", "local_directory.edit"}:

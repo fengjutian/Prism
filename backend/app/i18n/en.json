@@ -546,6 +546,7 @@
   "工具参数引用了 secret（只记名称，不记值）": "The tool parameter refers to secret (only the name is recorded, not the value)",
   "工具执行失败": "Tool execution failed",
   "工具业务键配置无效。": "Invalid tool operation key configuration.",
+  "外部操作已核实生效，请勿重复执行。": "The external action was confirmed. Do not repeat it.",
   "工具业务键必须为非空字符串且不超过 200 个字符。": "The operation key must be a nonempty string of up to 200 characters.",
   "该业务键已用于其他参数或目标，请核实原操作。": "This operation key was used with different arguments or a different destination. Check the original action.",
   "已通过只读查询确认外部操作生效，请勿重复执行。": "A read-only lookup confirmed the external action took effect. Do not repeat it.",

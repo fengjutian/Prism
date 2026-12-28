@@ -360,7 +360,7 @@ async def _terminate_executor(process: asyncio.subprocess.Process) -> None:
                 os.killpg(process.pid, signal.SIGKILL)
         elif os.name == "nt":
             # Only target the process we started, while its handle is still open.
-            taskkill = Path(os.environ["SystemRoot"]) / "System32" / "taskkill.exe"
+            taskkill = Path(os.environ["SYSTEMROOT"]) / "System32" / "taskkill.exe"
             with contextlib.suppress(OSError, TimeoutError):
                 killer = await asyncio.create_subprocess_exec(
                     str(taskkill), "/PID", str(process.pid), "/T", "/F",

@@ -156,6 +156,48 @@ def test_cross_run_replay_and_payload_conflict(remote, monkeypatch):
     assert execute.await_count == 2
 
 
+@pytest.mark.parametrize("guard", ["different_server", "writable", "requires_approval", "disabled"])
+def test_unsafe_status_probe_is_never_dispatched(remote, monkeypatch, guard):
+    with SessionLocal() as db:
+        probe = db.scalar(select(ToolDefinition).where(ToolDefinition.name == "ticket.status"))
+        if guard == "different_server":
+            probe.config = {"server": "unrelated", "tool": "status"}
+        elif guard == "writable":
+            probe.read_only = False
+        elif guard == "requires_approval":
+            probe.requires_approval = True
+        else:
+            probe.enabled = False
+        db.commit()
+    execute = AsyncMock(side_effect=TimeoutError())
+    monkeypatch.setattr(gateway, "execute_tool", execute)
+    assert remote("first", key="k").error_code == ErrorCode.TOOL_TIMEOUT
+    assert remote("retry", key="k").error_code == ErrorCode.CONFLICT
+    execute.assert_awaited_once()
+
+
+def test_running_executor_releases_workspace_when_cancel_is_swallowed(client, monkeypatch, tmp_path):
+    workspace = tmp_path / "owned"
+    workspace.mkdir()
+    with SessionLocal() as db:
+        job_id = executor_jobs.enqueue(db, {}).id
+
+    async def run(self, **kwargs):
+        with SessionLocal() as db:
+            executor_jobs.request_cancel(db, db.get(ExecutorJob, job_id))
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            return type("LateResult", (), {"workspace_dir": workspace})()
+
+    monkeypatch.setattr(executor_jobs.ExecutorClient, "run", run)
+    monkeypatch.setattr(settings, "executor_job_heartbeat_seconds", 0.5)
+    asyncio.run(executor_jobs.process_job(job_id, "default", "runner"))
+    with SessionLocal() as db:
+        assert db.get(ExecutorJob, job_id).status == executor_jobs.CANCELLED
+    assert not workspace.exists()
+
+
 @pytest.mark.parametrize("reply", ["match", "mismatch", "offline", "pending"])
 def test_lost_reply_checks_only_correlated_evidence(remote, monkeypatch, reply):
     calls = []
