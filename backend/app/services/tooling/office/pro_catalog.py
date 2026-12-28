@@ -10,6 +10,73 @@ def _int(lo=1, hi=100):
     return _number(lo, hi, "integer")
 
 
+_DATA = {"type": "object", "additionalProperties": True, "maxProperties": 50}
+_COLOR = {"type": "string", "pattern": "^#[a-fA-F0-9]{6}$"}
+_NODE_STYLE = {
+    "type": "object",
+    "properties": {
+        "fill": _COLOR,
+        "line": _COLOR,
+        "line_width": _number(0, 20),
+        "text_color": _COLOR,
+        "font_size": _number(6, 72),
+        "bold": {"type": "boolean"},
+    },
+    "additionalProperties": False,
+}
+_EDGE_STYLE = {
+    "type": "object",
+    "properties": {
+        "color": _COLOR,
+        "line_width": _number(0, 20),
+        "dash": {"type": "string", "enum": ["solid", "dash", "dot", "dashDot"]},
+        "arrow": {"type": "string", "enum": ["end", "both", "none"]},
+        "label_position": {"type": "string", "enum": ["middle", "above", "below"]},
+    },
+    "additionalProperties": False,
+}
+_ALT_ITEM = {
+    "type": "object",
+    "properties": {
+        "type": {"type": "string", "enum": ["node", "edge", "lane"]},
+        "id": _str(40, 0),
+        "from": _str(40, 0),
+        "to": _str(40, 0),
+        "index": _int(1, 12),
+        "alt": _str(240, 0),
+    },
+    "required": ["type", "alt"],
+    "additionalProperties": False,
+}
+_ANNOTATION = {
+    "type": "object",
+    "properties": {
+        "target": {"type": "string", "enum": ["node", "edge", "lane", "page"]},
+        "id": _str(40, 0),
+        "from": _str(40, 0),
+        "to": _str(40, 0),
+        "index": _int(1, 12),
+        "page": _int(1, 500),
+        "text": _str(1000),
+    },
+    "required": ["target", "text"],
+    "additionalProperties": False,
+}
+_LINK = {
+    "type": "object",
+    "properties": {
+        "target": {"type": "string", "enum": ["node", "edge", "lane", "page"]},
+        "id": _str(40, 0),
+        "from": _str(40, 0),
+        "to": _str(40, 0),
+        "index": _int(1, 12),
+        "page": _int(1, 500),
+        "url": _str(512),
+        "label": _str(240, 0),
+    },
+    "required": ["target", "url"],
+    "additionalProperties": False,
+}
 _FLOW_NODE = {
     "type": "object",
     "properties": {
@@ -18,13 +85,23 @@ _FLOW_NODE = {
         "lane": _int(1, 12),
         "kind": {"type": "string", "enum": ["start", "end", "task", "decision"]},
         "alt": _str(240, 0),
+        "data": _DATA,
+        "style": _NODE_STYLE,
+        "x": _number(0, 100),
+        "y": _number(0, 100),
     },
     "required": ["id", "text", "lane"],
     "additionalProperties": False,
 }
 _FLOW_EDGE = {
     "type": "object",
-    "properties": {"from": _str(40), "to": _str(40), "label": _str(120, 0), "alt": _str(240, 0)},
+    "properties": {
+        "from": _str(40),
+        "to": _str(40),
+        "label": _str(120, 0),
+        "alt": _str(240, 0),
+        "style": _EDGE_STYLE,
+    },
     "required": ["from", "to"],
     "additionalProperties": False,
 }
@@ -33,8 +110,11 @@ _FLOW = {
     "properties": {
         "title": _str(120, 0),
         "lanes": {**_items(_str(60), 1, 12), "uniqueItems": True},
+        "lane_alt": _items(_str(240, 0), 0, 12),
         "nodes": _items(_FLOW_NODE, 1, 80),
         "edges": _items(_FLOW_EDGE, 0, 160),
+        "comments": _items(_ANNOTATION, 0, 100),
+        "links": _items(_LINK, 0, 100),
     },
     "required": ["lanes", "nodes"],
     "additionalProperties": False,
@@ -47,13 +127,23 @@ _FLOW_NODE_UPDATE = {
         "lane": _int(1, 12),
         "kind": {"type": "string", "enum": ["start", "end", "task", "decision"]},
         "alt": _str(240, 0),
+        "data": _DATA,
+        "style": _NODE_STYLE,
+        "x": _number(0, 100),
+        "y": _number(0, 100),
     },
     "required": ["id"],
     "additionalProperties": False,
 }
 _FLOW_EDGE_UPDATE = {
     "type": "object",
-    "properties": {"from": _str(40), "to": _str(40), "label": _str(120, 0), "alt": _str(240, 0)},
+    "properties": {
+        "from": _str(40),
+        "to": _str(40),
+        "label": _str(120, 0),
+        "alt": _str(240, 0),
+        "style": _EDGE_STYLE,
+    },
     "required": ["from", "to"],
     "additionalProperties": False,
 }
@@ -117,6 +207,22 @@ FIELDS = {
     "lane_name": _str(60),
     "page_name": _str(120),
     "dpi": _int(72, 600),
+    "data": _DATA,
+    "alt_items": _items(_ALT_ITEM, 1, 100),
+    "annotations": _items(_ANNOTATION, 1, 100),
+    "links": _items(_LINK, 1, 100),
+    "node_style": _NODE_STYLE,
+    "edge_style": _EDGE_STYLE,
+    "position": {
+        "type": "object",
+        "properties": {"x": _number(0, 100), "y": _number(0, 100)},
+        "required": ["x", "y"],
+        "additionalProperties": False,
+    },
+    "align_axis": {
+        "type": "string",
+        "enum": ["left", "center", "right", "top", "middle", "bottom"],
+    },
     "edge": {
         "type": "object",
         "properties": {"from": _str(40), "to": _str(40)},

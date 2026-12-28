@@ -476,6 +476,9 @@ def _node_positions(flow, lanes, page_height):
         x = lanes[lane_index].CellsU("PinX").ResultIU
         for row, node in enumerate(items):
             positions[node["id"]] = (x, page_height - 1.3 - row * 1.25)
+    for node in flow["nodes"]:
+        if node.get("x") is not None and node.get("y") is not None:
+            positions[node["id"]] = (float(node["x"]), float(node["y"]))
     return positions
 
 
@@ -496,6 +499,41 @@ def _node_distances(flow):
     return distances
 
 
+def _rgb(color):
+    value = color.lstrip("#")
+    return f"RGB({int(value[0:2], 16)},{int(value[2:4], 16)},{int(value[4:6], 16)})"
+
+
+def _apply_native_node_style(shape, node) -> None:
+    style = node.get("style") or {}
+    if style.get("fill"):
+        shape.CellsU("FillForegnd").FormulaU = _rgb(style["fill"])
+    if style.get("line"):
+        shape.CellsU("LineColor").FormulaU = _rgb(style["line"])
+    if style.get("line_width") is not None:
+        shape.CellsU("LineWeight").FormulaU = f"{float(style['line_width'])} pt"
+    if style.get("text_color"):
+        shape.CellsU("Char.Color").FormulaU = _rgb(style["text_color"])
+    if style.get("font_size") is not None:
+        shape.CellsU("Char.Size").FormulaU = f"{float(style['font_size'])} pt"
+    if style.get("bold"):
+        shape.CellsU("Char.Style").FormulaU = "1"
+
+
+def _apply_native_edge_style(connector, edge) -> None:
+    style = edge.get("style") or {}
+    if style.get("color"):
+        connector.CellsU("LineColor").FormulaU = _rgb(style["color"])
+    if style.get("line_width") is not None:
+        connector.CellsU("LineWeight").FormulaU = f"{float(style['line_width'])} pt"
+    if style.get("dash"):
+        connector.CellsU("LinePattern").FormulaU = str(pro_graph._LINE_PATTERNS.get(style["dash"], 1))
+    if style.get("arrow"):
+        begin_arrow, end_arrow = pro_graph._arrow_cells(style)
+        connector.CellsU("BeginArrow").FormulaU = str(begin_arrow)
+        connector.CellsU("EndArrow").FormulaU = str(end_arrow)
+
+
 def _add_nodes_and_edges(page, flow, lanes, doc) -> dict[str, Any]:
     page_height = page.PageSheet.CellsU("PageHeight").ResultIU
     positions = _node_positions(flow, lanes, page_height)
@@ -510,6 +548,7 @@ def _add_nodes_and_edges(page, flow, lanes, doc) -> dict[str, Any]:
         master_name = masters.get(node.get("kind", "task"), "Process")
         shape = page.Drop(doc.Masters.ItemU(master_name), *positions[node["id"]])
         shape.Text = node["text"]
+        _apply_native_node_style(shape, node)
         shapes[node["id"]] = shape
     return shapes
 
@@ -525,6 +564,7 @@ def _add_connectors(page, flow, doc, shapes) -> None:
         connector.CellsU("EndX").GlueTo(end.CellsU("PinX"))
         if edge.get("label"):
             connector.Text = edge["label"]
+        _apply_native_edge_style(connector, edge)
 
 
 def _inject_flow(body: bytes, payload: Any) -> bytes:

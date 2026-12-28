@@ -118,6 +118,15 @@ def test_pro(name, samples, monkeypatch):
         "lane_name": "新泳道",
         "page_name": "新页面",
         "dpi": 144,
+        "data": {"owner": "Alice", "priority": 3},
+        "alt_items": [{"type": "node", "id": "n1", "alt": "节点说明"}],
+        "annotations": [{"target": "node", "id": "n1", "text": "批注"}],
+        "links": [{"target": "node", "id": "n1", "url": "https://example.com", "label": "示例"}],
+        "node_style": {"fill": "#EEEEEE", "text_color": "#111111", "font_size": 12},
+        "edge_style": {"color": "#333333", "dash": "dash", "arrow": "both", "label_position": "above"},
+        "position": {"x": 2.0, "y": 3.0},
+        "align_axis": "top",
+        "axis": "vertical",
         "labels": ["A", "B"],
         "replacements": {"Alpha": "Hello"},
         "x": 12,
@@ -215,6 +224,7 @@ def test_pro(name, samples, monkeypatch):
         "visio.export_pdf",
         "visio.export_png",
         "visio.flow_diff",
+        "visio.flow_merge",
         "visio.render",
     }:
         pytest.skip("covered by native Visio tests")
@@ -313,6 +323,8 @@ def test_visio_flow_includes_lanes_decisions_and_edge_labels():
     assert pro_graph.visio("check_flow", {}, [body])["valid"] is True
     assert pro_graph.visio("check_lanes", {}, [body])["cross_lane_edges"]
     assert pro_graph.visio("check_links", {}, [body])["valid"] is True
+    inspected = pro_graph.visio("inspect", {}, [body])
+    assert inspected["pages"][0]["shapes"]
     svg = pro_graph.visio("export", {}, [body])[1].decode("utf-8")
     assert "<title>请假审批流程</title>" in svg
     assert "员工" in svg and "主管审批" in svg and "超过3天" in svg
@@ -448,6 +460,198 @@ def test_visio_render_falls_back_to_svg(monkeypatch):
     ext, preview = pro_local.process("visio", "render", {"path": "a.vsdx", "page": 1}, "grant")
     assert ext == "svg"
     assert preview.startswith(b"<?xml") or preview.startswith(b"<svg")
+
+
+def test_visio_styles_movement_and_layout(monkeypatch):
+    flow = {
+        "lanes": ["A", "B"],
+        "nodes": [
+            {"id": "s", "text": "开始", "lane": 1, "kind": "start"},
+            {"id": "t", "text": "处理", "lane": 1},
+            {"id": "u", "text": "结束", "lane": 1, "kind": "end"},
+        ],
+        "edges": [{"from": "s", "to": "t"}, {"from": "t", "to": "u"}],
+    }
+    _, body = pro_graph.visio("create_flow", {"flow": flow}, [])
+    bodies = {"a.vsdx": body}
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: bodies[path])
+
+    def run(name, args, source="a.vsdx", target="b.vsdx"):
+        ext, result = pro_local.process(
+            "visio", name, {"path": source, **args}, "grant"
+        )
+        assert ext == "vsdx"
+        bodies[target] = result
+        return pro_graph.visio("flow_read", {}, [result])
+
+    styled = run(
+        "node_style",
+        {
+            "node": "s",
+            "node_style": {
+                "fill": "#EEEEEE",
+                "line": "#333333",
+                "line_width": 2,
+                "text_color": "#111111",
+                "font_size": 14,
+                "bold": True,
+            },
+        },
+    )
+    assert styled["nodes"][0]["style"]["fill"] == "#EEEEEE"
+    styled = run(
+        "edge_style",
+        {
+            "edge": {"from": "s", "to": "t"},
+            "edge_style": {
+                "color": "#FF0000",
+                "line_width": 2,
+                "dash": "dash",
+                "arrow": "both",
+                "label_position": "above",
+            },
+        },
+    )
+    assert styled["edges"][0]["style"]["dash"] == "dash"
+    moved = run("node_move", {"node": "t", "position": {"x": 2.0, "y": 2.0}})
+    assert moved["nodes"][1]["x"] == 2.0 and moved["nodes"][1]["y"] == 2.0
+    assert all("x" in node and "y" in node for node in moved["nodes"])
+    auto = run("auto_layout", {}, source="b.vsdx", target="c.vsdx")
+    assert all("x" not in node and "y" not in node for node in auto["nodes"])
+    aligned = run("align", {"align_axis": "top"}, target="d.vsdx")
+    assert len({round(node["y"], 6) for node in aligned["nodes"]}) == 1
+    uneven = run(
+        "node_move",
+        {"node": "t", "position": {"x": 1.75, "y": 2.0}},
+        source="a.vsdx",
+        target="e.vsdx",
+    )
+    assert uneven["nodes"][1]["y"] == 2.0
+    distributed = run(
+        "distribute", {"axis": "vertical"}, source="e.vsdx", target="f.vsdx"
+    )
+    ys = sorted((node["y"] for node in distributed["nodes"]), reverse=True)
+    assert round(ys[0] - ys[1], 6) == round(ys[1] - ys[2], 6)
+
+
+def test_visio_accessibility_and_annotations(monkeypatch):
+    flow = {
+        "lanes": ["A", "B"],
+        "nodes": [
+            {"id": "s", "text": "开始", "lane": 1, "kind": "start"},
+            {"id": "t", "text": "处理", "lane": 2},
+        ],
+        "edges": [{"from": "s", "to": "t"}],
+    }
+    _, body = pro_graph.visio("create_flow", {"flow": flow}, [])
+    bodies = {"a.vsdx": body}
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: bodies[path])
+    ext, alt_body = pro_local.process(
+        "visio",
+        "set_alt_text",
+        {
+            "path": "a.vsdx",
+            "alt_items": [
+                {"type": "node", "id": "s", "alt": "开始节点"},
+                {"type": "edge", "from": "s", "to": "t", "alt": "提交连线"},
+                {"type": "lane", "index": 1, "alt": "员工泳道"},
+            ],
+        },
+        "grant",
+    )
+    assert ext == "vsdx"
+    alt_flow = pro_graph.visio("flow_read", {}, [alt_body])
+    assert alt_flow["nodes"][0]["alt"] == "开始节点"
+    assert alt_flow["edges"][0]["alt"] == "提交连线"
+    assert alt_flow["lane_alt"][0] == "员工泳道"
+    assert pro_graph.visio("check_contrast", {}, [alt_body])["valid"] is True
+    assert pro_graph.visio("check_reading_order", {}, [alt_body])["valid"] is True
+    bodies["b.vsdx"] = alt_body
+    ext, commented = pro_local.process(
+        "visio",
+        "add_comment",
+        {"path": "b.vsdx", "annotations": [{"target": "node", "id": "s", "text": "需要确认"}]},
+        "grant",
+    )
+    assert ext == "vsdx"
+    bodies["c.vsdx"] = commented
+    ext, linked = pro_local.process(
+        "visio",
+        "add_link",
+        {"path": "c.vsdx", "links": [{"target": "node", "id": "s", "url": "https://example.com", "label": "制度"}]},
+        "grant",
+    )
+    assert ext == "vsdx"
+    inspected = pro_graph.visio("inspect", {}, [linked])
+    assert inspected["comments"][0]["text"] == "需要确认"
+    assert inspected["links"][0]["url"] == "https://example.com"
+    bodies["d.vsdx"] = linked
+    audit = pro_local.process("visio", "audit", {"path": "d.vsdx"}, "grant")
+    assert audit["valid"] is True
+
+
+def test_visio_shape_data_round_trip(monkeypatch):
+    flow = {
+        "lanes": ["A"],
+        "nodes": [{"id": "n1", "text": "节点", "lane": 1}],
+    }
+    _, body = pro_graph.visio("create_flow", {"flow": flow}, [])
+    bodies = {"a.vsdx": body}
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: bodies[path])
+    ext, updated = pro_local.process(
+        "visio",
+        "shape_data_set",
+        {"path": "a.vsdx", "node": "n1", "data": {"owner": "Alice", "priority": 3}},
+        "grant",
+    )
+    assert ext == "vsdx"
+    bodies["b.vsdx"] = updated
+    result = pro_local.process("visio", "shape_data_get", {"path": "b.vsdx", "node": "n1"}, "grant")
+    assert result["data"] == {"owner": "Alice", "priority": 3}
+    assert pro_graph.visio("flow_read", {}, [updated])["nodes"][0]["data"] == {
+        "owner": "Alice",
+        "priority": 3,
+    }
+
+
+def test_visio_flow_extract_and_merge(monkeypatch):
+    first = {
+        "lanes": ["A", "B"],
+        "nodes": [
+            {"id": "s", "text": "开始", "lane": 1, "kind": "start"},
+            {"id": "t", "text": "处理", "lane": 2},
+        ],
+        "edges": [{"from": "s", "to": "t"}],
+    }
+    second = {
+        "lanes": ["B", "C"],
+        "nodes": [
+            {"id": "u", "text": "处理", "lane": 1},
+            {"id": "v", "text": "结束", "lane": 2, "kind": "end"},
+        ],
+        "edges": [{"from": "u", "to": "v"}],
+    }
+    _, first_body = pro_graph.visio("create_flow", {"flow": first}, [])
+    _, second_body = pro_graph.visio("create_flow", {"flow": second}, [])
+    bodies = {"a.vsdx": first_body, "b.vsdx": second_body}
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: bodies[path])
+
+    def run(op, args):
+        ext, result = pro_local.process("visio", op, {"path": "a.vsdx", **args}, "grant")
+        assert ext == "vsdx"
+        return pro_graph.visio("flow_read", {}, [result])
+
+    lane = run("flow_extract", {"index": 2})
+    assert lane["lanes"] == ["B"]
+    assert [node["id"] for node in lane["nodes"]] == ["t"]
+    assert lane["nodes"][0]["lane"] == 1
+    subflow = run("flow_extract_subflow", {"node": "s"})
+    assert [node["id"] for node in subflow["nodes"]] == ["s", "t"]
+    assert subflow["edges"] == [{"from": "s", "to": "t"}]
+    merged = run("flow_merge", {"baseline": "b.vsdx"})
+    assert merged["lanes"] == ["A", "B", "C"]
+    assert [node["id"] for node in merged["nodes"]] == ["s", "t", "u", "v"]
+    assert merged["edges"] == [{"from": "s", "to": "t"}, {"from": "u", "to": "v"}]
 
 
 def test_visio_flow_diff(monkeypatch):

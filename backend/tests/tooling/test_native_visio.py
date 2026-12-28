@@ -45,6 +45,41 @@ def test_native_visio_uses_swimlane_container_and_dynamic_connectors():
     assert pro_graph.visio("flow_read", {}, [body])["lanes"] == flow["lanes"]
     assert pro_graph.visio("flow_validate", {}, [body])["valid"] is True
     assert pro_graph.visio("check_overlap", {}, [body])["valid"] is True
+    assert pro_graph.visio("check_contrast", {}, [body])["valid"] is True
+    assert pro_graph.visio("check_reading_order", {}, [body])["valid"] is True
+
+
+def test_native_visio_styles_and_positions():
+    flow = _flow("样式测试")
+    flow["nodes"][1]["style"] = {
+        "fill": "#112233",
+        "line": "#445566",
+        "line_width": 2,
+        "text_color": "#FFFFFF",
+        "font_size": 14,
+        "bold": True,
+    }
+    flow["edges"][0]["style"] = {
+        "color": "#FF0000",
+        "line_width": 2,
+        "dash": "dash",
+        "arrow": "both",
+        "label_position": "above",
+    }
+    flow["nodes"][0]["x"] = 1.0
+    flow["nodes"][0]["y"] = 7.0
+    _, body = native_visio.create_flow(flow)
+    read = pro_graph.visio("flow_read", {}, [body])
+    assert read["nodes"][1]["style"]["fill"] == "#112233"
+    assert read["edges"][0]["style"]["dash"] == "dash"
+    inspected = pro_graph.visio("inspect", {}, [body])
+    node_shapes = [shape for shape in inspected["pages"][0]["shapes"] if shape["node"]]
+    assert round(node_shapes[0]["pinx"], 2) == 1.0
+    assert round(node_shapes[0]["piny"], 2) == 7.0
+    contrast = pro_graph.visio("check_contrast", {}, [body])
+    submit = next(item for item in contrast["items"] if item["text"].strip() == "提交申请")
+    assert submit["fill"].upper() == "#112233"
+    assert submit["text_color"].upper() == "#FFFFFF"
 
 
 def test_native_visio_supports_multiple_pages():

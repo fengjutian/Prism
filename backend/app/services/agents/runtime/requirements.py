@@ -10,7 +10,16 @@ from app.services.agents.delivery.completion_gate import TEST_TOOLS
 _DOCUMENTS = (
     (
         r"visio|vsdx",
-        ("visio.create", "visio.create_flow", "visio.create_native_flow", "visio.create_native_flow_pages"),
+        (
+            "visio.create",
+            "visio.create_flow",
+            "visio.create_native_flow",
+            "visio.create_native_flow_pages",
+            "visio.import_json",
+            "visio.import_csv",
+            "visio.import_mermaid",
+            "visio.import_bpmn",
+        ),
     ),
     (r"word|docx", ("word.create",)),
     (r"excel|xlsx", ("excel.create",)),

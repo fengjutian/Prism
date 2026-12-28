@@ -297,6 +297,54 @@ _FLOW_FILL = {
     "task": "#DDEEFF",
     "decision": "#FFF2CC",
 }
+_LINE_PATTERNS = {"solid": 1, "dash": 2, "dot": 3, "dashDot": 4}
+
+
+def _line_weight(style, default=0.015):
+    if style.get("line_width") is None:
+        return default
+    return float(style["line_width"]) / 72
+
+
+def _arrow_cells(style):
+    arrow = style.get("arrow", "end")
+    if arrow == "both":
+        return 4, 4
+    if arrow == "none":
+        return 0, 0
+    return 0, 4
+
+
+def _apply_node_style(shape, node, kind):
+    style = node.get("style") or {}
+    _cells(shape, FillForegnd=style.get("fill") or _FLOW_FILL[kind], FillPattern=1)
+    _cells(
+        shape,
+        LineColor=style.get("line") or "#275578",
+        LinePattern=1,
+        LineWeight=_line_weight(style),
+    )
+    if style.get("text_color") or style.get("font_size") is not None or style.get("bold"):
+        row = ET.SubElement(ET.SubElement(shape, "Section", N="Character"), "Row", IX="0")
+        if style.get("text_color"):
+            _cells(row, Color=style["text_color"])
+        if style.get("font_size") is not None:
+            _cells(row, Size=float(style["font_size"]) / 72)
+        if style.get("bold"):
+            _cells(row, Style=1)
+
+
+def _apply_edge_style(shape, edge):
+    style = edge.get("style") or {}
+    begin_arrow, end_arrow = _arrow_cells(style)
+    _cells(
+        shape,
+        LineColor=style.get("color") or "#275578",
+        LinePattern=_LINE_PATTERNS.get(style.get("dash"), 1),
+        LineWeight=_line_weight(style),
+        BeginArrow=begin_arrow,
+        EndArrow=end_arrow,
+    )
 
 
 def _vsdx_flow(flow):
@@ -353,6 +401,11 @@ def _vsdx_flow(flow):
         for lane_index, items in enumerate(lane_nodes)
         for row, node in enumerate(items)
     }
+    for node in nodes:
+        if node.get("x") is not None and node.get("y") is not None:
+            positions[node["id"]] = (float(node["x"]), float(node["y"]))
+    width = max(width, max((x + 1.35 for x, _ in positions.values()), default=width) + 0.5)
+    height = max(height, max((y + 0.4 for _, y in positions.values()), default=height) + 0.5)
     pages = ET.Element("Pages", xmlns=_NS, **{"xmlns:r": _REL})
     page_name = str(flow.get("title") or "Prism")[:96] or "Prism"
     page = ET.SubElement(pages, "Page", ID="0", Name=page_name, NameU=page_name)
@@ -406,7 +459,9 @@ def _vsdx_flow(flow):
             LineWeight=0.01,
         )
         geometry(background, [(0, 0), (lane_width, 0), (lane_width, height), (0, height), (0, 0)])
-        alt_text(background, f"泳道：{lane}")
+        lane_alts = flow.get("lane_alt") or []
+        lane_alt = lane_alts[lane_index] if lane_index < len(lane_alts) and lane_alts[lane_index] else f"泳道：{lane}"
+        alt_text(background, lane_alt)
         header_width, header_height = lane_width - 0.4, 0.45
         header = new_shape("PrismLaneLabel")
         _cells(
@@ -425,7 +480,7 @@ def _vsdx_flow(flow):
         )
         geometry(header, [(0, 0), (header_width, 0), (header_width, header_height), (0, header_height), (0, 0)])
         ET.SubElement(header, "Text").text = lane
-        alt_text(header, f"泳道标题：{lane}")
+        alt_text(header, lane_alt)
 
     index_by_id = {node["id"]: index for index, node in enumerate(nodes, 1)}
     for node in nodes:
@@ -440,10 +495,8 @@ def _vsdx_flow(flow):
             Height=0.8,
             LocPinX=1.35,
             LocPinY=0.4,
-            FillForegnd=_FLOW_FILL[kind],
-            FillPattern=1,
         )
-        _cells(shape, LineColor="#275578", LinePattern=1, LineWeight=0.015)
+        _apply_node_style(shape, node, kind)
         if kind == "decision":
             geometry(shape, [(0, 0.4), (1.35, 0), (2.7, 0.4), (1.35, 0.8), (0, 0.4)])
         else:
@@ -457,9 +510,11 @@ def _vsdx_flow(flow):
         dx, dy = u - x, v - y
         scale = max(abs(dx) / 1.35, abs(dy) / 0.4)
         if scale <= 0:
-            raise ValueError
-        x1, y1, x2, y2 = x + dx / scale, y + dy / scale, u - dx / scale, v - dy / scale
-        length = math.hypot(x2 - x1, y2 - y1)
+            x1, y1, x2, y2 = x, y, x + 0.01, y
+            length = 0.01
+        else:
+            x1, y1, x2, y2 = x + dx / scale, y + dy / scale, u - dx / scale, v - dy / scale
+            length = math.hypot(x2 - x1, y2 - y1)
         shape = new_shape(f"PrismEdge_{index_by_id[edge['from']]}_{index_by_id[edge['to']]}")
         _cells(
             shape,
@@ -474,18 +529,23 @@ def _vsdx_flow(flow):
             BeginY=y1,
             EndX=x2,
             EndY=y2,
-            EndArrow=4,
             FillPattern=0,
         )
-        _cells(shape, LineColor="#275578", LinePattern=1, LineWeight=0.015)
+        _apply_edge_style(shape, edge)
         geometry(shape, [(0, 0), (length, 0)])
         alt_text(shape, edge.get("alt") or edge.get("label") or f"{edge['from']} 到 {edge['to']}")
         if edge.get("label"):
             label = new_shape("PrismEdgeLabel")
+            label_position = (edge.get("style") or {}).get("label_position", "middle")
+            label_y = (y1 + y2) / 2
+            if label_position == "above":
+                label_y += 0.25
+            elif label_position == "below":
+                label_y -= 0.25
             _cells(
                 label,
                 PinX=(x1 + x2) / 2,
-                PinY=(y1 + y2) / 2,
+                PinY=label_y,
                 Width=1.4,
                 Height=0.3,
                 LocPinX=0.7,
@@ -497,6 +557,9 @@ def _vsdx_flow(flow):
             ET.SubElement(label, "Text").text = edge["label"]
     normalized = {
         **({"title": flow["title"]} if flow.get("title") else {}),
+        **({"lane_alt": flow["lane_alt"]} if flow.get("lane_alt") else {}),
+        **({"comments": flow["comments"]} if flow.get("comments") else {}),
+        **({"links": flow["links"]} if flow.get("links") else {}),
         "lanes": lanes,
         "nodes": [
             {
@@ -505,6 +568,10 @@ def _vsdx_flow(flow):
                 "lane": node["lane"],
                 "kind": node.get("kind", "task"),
                 **({"alt": node["alt"]} if node.get("alt") else {}),
+                **({"data": node["data"]} if node.get("data") else {}),
+                **({"style": node["style"]} if node.get("style") else {}),
+                **({"x": node["x"]} if node.get("x") is not None else {}),
+                **({"y": node["y"]} if node.get("y") is not None else {}),
             }
             for node in nodes
         ],
@@ -514,11 +581,86 @@ def _vsdx_flow(flow):
                 "to": edge["to"],
                 **({"label": edge["label"]} if edge.get("label") else {}),
                 **({"alt": edge["alt"]} if edge.get("alt") else {}),
+                **({"style": edge["style"]} if edge.get("style") else {}),
             }
             for edge in edges
         ],
     }
     return _write_vsdx(pages, root, flow=normalized)
+
+
+def _section_rows(shape, name):
+    section = shape.find(f"./{{*}}Section[@N='{name}']")
+    if section is None:
+        return []
+    rows = []
+    for row in section.findall("./{*}Row"):
+        cells = {
+            cell.get("N"): cell.get("V")
+            for cell in row.findall("./{*}Cell")
+            if cell.get("N")
+        }
+        rows.append({"name": row.get("N"), "cells": cells})
+    return rows
+
+
+def _inspect(body):
+    with ZipFile(io.BytesIO(body)) as z:
+        local_zip._entries(z)
+        flow = json.loads(z.read("prism/flow.json")) if "prism/flow.json" in z.namelist() else None
+        pages = []
+        page_elements = []
+        if "visio/pages/pages.xml" in z.namelist():
+            page_elements = fromstring(z.read("visio/pages/pages.xml")).findall("./{*}Page")
+        files = sorted(
+            name for name in z.namelist() if re.fullmatch(r"visio/pages/page\d+\.xml", name)
+        )
+        for index, filename in enumerate(files):
+            root = fromstring(z.read(filename))
+            shapes = []
+            for shape in root.findall("./{*}Shapes/{*}Shape"):
+                shapes.append(
+                    {
+                        "id": shape.get("ID"),
+                        "name": shape.get("NameU")
+                        or (f"Master-{shape.get('Master')}" if shape.get("Master") else ""),
+                        "text": "".join("".join(item.itertext()) for item in shape.findall("./{*}Text"))[:256],
+                        "pinx": _shape_cell(shape, "PinX"),
+                        "piny": _shape_cell(shape, "PinY"),
+                        "width": _shape_cell(shape, "Width"),
+                        "height": _shape_cell(shape, "Height"),
+                        "node": _is_node_shape(shape),
+                        "connector": _is_connector_shape(shape),
+                        "shape_data": _section_rows(shape, "Property"),
+                        "hyperlinks": _section_rows(shape, "Hyperlink"),
+                    }
+                )
+            connections = [
+                {
+                    "from": connect.get("FromSheet"),
+                    "from_cell": connect.get("FromCell"),
+                    "to": connect.get("ToSheet"),
+                    "to_cell": connect.get("ToCell"),
+                }
+                for connect in root.findall("./{*}Connects/{*}Connect")
+            ]
+            element = page_elements[index] if index < len(page_elements) else None
+            page_sheet = element.find("./{*}PageSheet") if element is not None else None
+            width = _shape_cell_str(page_sheet, "PageWidth") if page_sheet is not None else None
+            height = _shape_cell_str(page_sheet, "PageHeight") if page_sheet is not None else None
+            pages.append(
+                {
+                    "id": element.get("ID") if element is not None else index + 1,
+                    "name": (element.get("Name") or element.get("NameU")) if element is not None else filename,
+                    "width": float(width) if width else None,
+                    "height": float(height) if height else None,
+                    "shapes": shapes,
+                    "connections": connections,
+                }
+            )
+    comments = flow.get("comments", []) if isinstance(flow, dict) else []
+    links = flow.get("links", []) if isinstance(flow, dict) else []
+    return {"flow": flow, "pages": pages, "comments": comments, "links": links}
 
 
 def _flow_from_records(records, cols):
@@ -651,7 +793,7 @@ def patch_flow(flow, patch):
         node = by_id.get(change["id"])
         if node is None:
             raise ValueError(f"节点不存在：{change['id']}")
-        for key in ("text", "lane", "kind", "alt"):
+        for key in ("text", "lane", "kind", "alt", "data", "style", "x", "y"):
             if key in change:
                 node[key] = change[key]
     removed = set(patch.get("nodes_remove") or [])
@@ -670,7 +812,7 @@ def patch_flow(flow, patch):
         )
         if edge is None:
             raise ValueError(f"连线不存在：{change['from']} -> {change['to']}")
-        for key in ("label", "alt"):
+        for key in ("label", "alt", "style"):
             if key in change:
                 edge[key] = change[key]
     for change in patch.get("edges_remove") or []:
@@ -768,8 +910,7 @@ def _check_links(flow, root):
         for connect in root.findall("./{*}Connects/{*}Connect"):
             connect_map.setdefault(connect.get("FromSheet"), set()).add(connect.get("FromCell"))
         for shape in root.findall("./{*}Shapes/{*}Shape"):
-            name = shape.get("NameU", "")
-            if not name.startswith("Dynamic connector"):
+            if not _is_connector_shape(shape):
                 continue
             shape_id = shape.get("ID")
             cells = connect_map.get(shape_id, set())
@@ -797,8 +938,27 @@ def _shape_cell(shape, name):
         return 0.0
 
 
-def _is_node_shape(name):
-    return name == "PrismBox" or name.startswith(("Process", "Decision", "Start/End"))
+_NODE_MASTERS = {"8", "12", "13"}
+_CONNECTOR_MASTERS = {"14"}
+
+
+def _is_node_shape(shape):
+    if isinstance(shape, str):
+        name, master = shape, None
+    else:
+        name, master = shape.get("NameU", ""), shape.get("Master")
+    return (
+        name == "PrismBox"
+        or name.startswith(("Process", "Decision", "Start/End"))
+        or master in _NODE_MASTERS
+    )
+
+
+def _is_connector_shape(shape):
+    return (
+        shape.get("NameU", "").startswith("Dynamic connector")
+        or shape.get("Master") in _CONNECTOR_MASTERS
+    )
 
 
 def _check_overlap(flow, shapes, pages):
@@ -811,7 +971,7 @@ def _check_overlap(flow, shapes, pages):
     nodes = []
     for shape in shapes:
         name = shape.get("NameU", "")
-        if not _is_node_shape(name):
+        if not _is_node_shape(shape):
             continue
         width, height = _shape_cell(shape, "Width"), _shape_cell(shape, "Height")
         pinx, piny = _shape_cell(shape, "PinX"), _shape_cell(shape, "PinY")
@@ -859,6 +1019,129 @@ def _check_overlap(flow, shapes, pages):
     }
 
 
+def _shape_cell_str(shape, name):
+    cell = next((item for item in shape.findall("./{*}Cell") if item.get("N") == name), None)
+    return cell.get("V") if cell is not None else None
+
+
+def _character_cell(shape, name):
+    section = shape.find("./{*}Section[@N='Character']")
+    if section is None:
+        return None
+    for row in section.findall("./{*}Row"):
+        cell = next((item for item in row.findall("./{*}Cell") if item.get("N") == name), None)
+        if cell is not None:
+            return cell.get("V")
+    return None
+
+
+def _hex_color(value):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        return value
+    if re.fullmatch(r"#[0-9a-fA-F]{3}", value):
+        return "#" + "".join(char * 2 for char in value[1:])
+    return None
+
+
+def _luminance(color):
+    channels = [int(color[start : start + 2], 16) / 255 for start in (1, 3, 5)]
+
+    def convert(value):
+        return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
+
+    red, green, blue = (convert(value) for value in channels)
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def _contrast_ratio(first, second):
+    left, right = _luminance(first), _luminance(second)
+    high, low = max(left, right), min(left, right)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _check_contrast(body):
+    items, warnings = [], []
+    with ZipFile(io.BytesIO(body)) as z:
+        local_zip._entries(z)
+        files = sorted(name for name in z.namelist() if re.fullmatch(r"visio/pages/page\d+\.xml", name))
+        for page_index, filename in enumerate(files, 1):
+            root = fromstring(z.read(filename))
+            for shape in root.findall("./{*}Shapes/{*}Shape"):
+                if not _is_node_shape(shape):
+                    continue
+                fill = _hex_color(_shape_cell_str(shape, "FillForegnd") or "#FFFFFF")
+                text = _hex_color(
+                    _shape_cell_str(shape, "Color")
+                    or _shape_cell_str(shape, "Char.Color")
+                    or _character_cell(shape, "Color")
+                    or "#000000"
+                )
+                label = "".join("".join(item.itertext()) for item in shape.findall("./{*}Text"))[:80]
+                if fill is None or text is None:
+                    warnings.append(f"节点 {label or shape.get('ID')} 使用非 hex 颜色，已跳过对比度检查")
+                    continue
+                ratio = _contrast_ratio(fill, text)
+                items.append(
+                    {
+                        "page": page_index,
+                        "id": shape.get("ID"),
+                        "text": label,
+                        "fill": fill,
+                        "text_color": text,
+                        "ratio": round(ratio, 2),
+                    }
+                )
+    minimum = min((item["ratio"] for item in items), default=None)
+    return {
+        "valid": all(item["ratio"] >= 4.5 for item in items),
+        "items": items,
+        "warnings": warnings,
+        "minimum": minimum,
+    }
+
+
+def _check_reading_order(flow, shapes):
+    warnings = []
+    if isinstance(flow, dict) and isinstance(flow.get("pages"), list):
+        warnings.append("多页文件当前只检查首页阅读顺序")
+        flow = flow["pages"][0] if flow["pages"] else {}
+    flow_nodes = flow.get("nodes") or []
+    node_shapes = [shape for shape in shapes if _is_node_shape(shape)]
+    if len(node_shapes) != len(flow_nodes):
+        warnings.append("VSDX 节点数与结构化 flow 不一致")
+    flow_order = [
+        {"id": node.get("id"), "text": node.get("text")}
+        for node in flow_nodes
+        if isinstance(node, dict)
+    ]
+    indices = sorted(
+        range(len(node_shapes)),
+        key=lambda index: (_shape_cell(node_shapes[index], "PinX"), -_shape_cell(node_shapes[index], "PinY")),
+    )
+    spatial_order = []
+    for index in indices:
+        if index < len(flow_order):
+            spatial_order.append(flow_order[index])
+        else:
+            spatial_order.append(
+                {
+                    "id": None,
+                    "text": "".join(
+                        "".join(item.itertext()) for item in node_shapes[index].findall("./{*}Text")
+                    )[:80],
+                }
+            )
+    return {
+        "valid": [item.get("id") for item in flow_order] == [item.get("id") for item in spatial_order],
+        "flow_order": flow_order,
+        "spatial_order": spatial_order,
+        "warnings": warnings,
+    }
+
+
 def _flow_positions(flow):
     lanes = flow["lanes"]
     nodes = flow["nodes"]
@@ -874,6 +1157,11 @@ def _flow_positions(flow):
         for lane_index, items in enumerate(lane_nodes)
         for row, node in enumerate(items)
     }
+    for node in nodes:
+        if node.get("x") is not None and node.get("y") is not None:
+            positions[node["id"]] = (float(node["x"]), float(node["y"]))
+    width = max(width, max((x + 1.35 for x, _ in positions.values()), default=width) + 0.5)
+    height = max(height, max((y + 0.4 for _, y in positions.values()), default=height) + 0.5)
     return lane_nodes, positions, lane_width, width, height
 
 
@@ -961,7 +1249,9 @@ def _svg_flow(flow):
             fill="#F7FAFC" if lane_index % 2 == 0 else "#EDF5FB",
             stroke="#D6E0EC",
         )
-        _svg_title(lane_shape, f"泳道：{lane}")
+        lane_alts = flow.get("lane_alt") or []
+        lane_alt = lane_alts[lane_index] if lane_index < len(lane_alts) and lane_alts[lane_index] else f"泳道：{lane}"
+        _svg_title(lane_shape, lane_alt)
         _shape(
             doc,
             "rect",
@@ -1068,6 +1358,10 @@ def _svg_flow(flow):
 
 
 def visio(op, a, data):
+    if op == "inspect":
+        return _inspect(data[0])
+    if op == "check_contrast":
+        return _check_contrast(data[0])
     if op == "create":
         return _vsdx(a["steps"], [(i, i + 1) for i in range(1, len(a["steps"]))], 1)
     if op == "create_flow":
@@ -1111,6 +1405,9 @@ def visio(op, a, data):
         if op == "check_links":
             effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
             return _check_links(effective, root)
+        if op == "check_reading_order":
+            effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+            return _check_reading_order(effective, shapes)
         if op == "export_json":
             effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
             return "json", json.dumps(effective, ensure_ascii=False, indent=2).encode("utf-8")

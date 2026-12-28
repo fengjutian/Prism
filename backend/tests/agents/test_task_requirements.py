@@ -63,6 +63,7 @@ def test_combined_request():
     check_task_requirements(text, {"browser.navigate", "shell.exec"})
     check_task_requirements("生成 Visio 文件", {"visio.create"})
     check_task_requirements("生成 Visio 文件", {"visio.create_flow"})
+    check_task_requirements("生成 Visio 文件", {"visio.import_bpmn"})
 
 
 def test_child_only_checks_assigned_task(conversation, agent):

@@ -153,6 +153,12 @@ def process(kind, op, a, grant):
         "node_delete",
         "edge_delete",
         "node_rename",
+        "node_style",
+        "edge_style",
+        "node_move",
+        "auto_layout",
+        "align",
+        "distribute",
         "lane_add",
         "lane_remove",
         "lane_rename",
@@ -161,6 +167,22 @@ def process(kind, op, a, grant):
         return _flow_edit(op, a, data[0])
     if kind == "visio" and op == "flow_diff":
         return _flow_diff(data[0], data[1])
+    if kind == "visio" and op in {"flow_extract", "flow_extract_subflow"}:
+        return _flow_extract(op, a, data[0])
+    if kind == "visio" and op == "flow_merge":
+        return _flow_merge(data[0], data[1])
+    if kind == "visio" and op == "shape_data_get":
+        return _shape_data_get(a["node"], data[0])
+    if kind == "visio" and op == "shape_data_set":
+        return _shape_data_set(a["node"], a["data"], data[0])
+    if kind == "visio" and op == "set_alt_text":
+        return _set_alt_text(a["alt_items"], data[0])
+    if kind == "visio" and op == "add_comment":
+        return _add_annotations("comments", a["annotations"], data[0])
+    if kind == "visio" and op == "add_link":
+        return _add_annotations("links", a["links"], data[0])
+    if kind == "visio" and op == "audit":
+        return _audit(data[0])
     if kind == "visio" and op == "page_rename":
         return _native_page("page_rename", data[0], (a["page"], a["page_name"]))
     if kind == "visio" and op == "page_duplicate":
@@ -304,6 +326,15 @@ def _read_flow(body):
     return flow
 
 
+def _generate_flow(flow, body):
+    if native_visio.is_native(body) and native_visio.available():
+        try:
+            return native_visio.create_flow(flow)
+        except native_visio.VisioUnavailable:
+            pass
+    return pro_graph.visio("create_flow", {"flow": flow}, [])
+
+
 def _apply_flow(flow, patch, body):
     try:
         updated = pro_graph.patch_flow(flow, patch)
@@ -312,12 +343,7 @@ def _apply_flow(flow, patch, body):
     result = pro_graph._validate_flow(updated)
     if not result["valid"]:
         raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
-    if native_visio.is_native(body) and native_visio.available():
-        try:
-            return native_visio.create_flow(updated)
-        except native_visio.VisioUnavailable:
-            pass
-    return pro_graph.visio("create_flow", {"flow": updated}, [])
+    return _generate_flow(updated, body)
 
 
 def _flow_diff(first, second):
@@ -342,7 +368,7 @@ def _flow_diff(first, second):
     }
     for node_id in left_nodes.keys() & right_nodes.keys():
         changes = {}
-        for field in ("text", "lane", "kind", "alt"):
+        for field in ("text", "lane", "kind", "alt", "data"):
             if left_nodes[node_id].get(field) != right_nodes[node_id].get(field):
                 changes[field] = {
                     "first": left_nodes[node_id].get(field),
@@ -387,6 +413,386 @@ def _flow_diff(first, second):
     }
 
 
+def _find_node(flow, node_id):
+    node = next((node for node in flow.get("nodes") or [] if node.get("id") == node_id), None)
+    if node is None:
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"节点不存在：{node_id}", status_code=422)
+    return node
+
+
+def _find_edge(flow, source, target):
+    edge = next(
+        (
+            edge
+            for edge in flow.get("edges") or []
+            if edge.get("from") == source and edge.get("to") == target
+        ),
+        None,
+    )
+    if edge is None:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "连线不存在", status_code=422)
+    return edge
+
+
+def _node_geometry(body, flow):
+    inspected = pro_graph.visio("inspect", {}, [body])
+    pages = inspected.get("pages") or []
+    if not pages:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "无法读取页面信息", status_code=422)
+    shapes = [shape for shape in pages[0].get("shapes", []) if shape.get("node")]
+    geometry = {}
+    for index, node in enumerate(flow.get("nodes") or []):
+        if index >= len(shapes):
+            break
+        shape = shapes[index]
+        geometry[node["id"]] = {
+            "x": float(shape.get("pinx") or 0),
+            "y": float(shape.get("piny") or 0),
+            "width": float(shape.get("width") or 0),
+            "height": float(shape.get("height") or 0),
+        }
+    if len(geometry) != len(flow.get("nodes") or []):
+        raise AppError(ErrorCode.VALIDATION_ERROR, "无法读取全部节点位置", status_code=422)
+    return geometry
+
+
+def _apply_positions(flow, body, positions):
+    for node in flow.get("nodes") or []:
+        if node.get("id") in positions:
+            node["x"], node["y"] = positions[node["id"]]
+    result = pro_graph._validate_flow(flow)
+    if not result["valid"]:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
+    return _generate_flow(flow, body)
+
+
+def _node_style(node_id, style, body):
+    flow = _read_flow(body)
+    node = _find_node(flow, node_id)
+    if style:
+        node["style"] = {**(node.get("style") or {}), **style}
+    else:
+        node.pop("style", None)
+    result = pro_graph._validate_flow(flow)
+    if not result["valid"]:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
+    return _generate_flow(flow, body)
+
+
+def _edge_style(edge, style, body):
+    flow = _read_flow(body)
+    target = _find_edge(flow, edge.get("from"), edge.get("to"))
+    if style:
+        target["style"] = {**(target.get("style") or {}), **style}
+    else:
+        target.pop("style", None)
+    result = pro_graph._validate_flow(flow)
+    if not result["valid"]:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
+    return _generate_flow(flow, body)
+
+
+def _node_move(node_id, position, body):
+    flow = _read_flow(body)
+    _find_node(flow, node_id)
+    geometry = _node_geometry(body, flow)
+    positions = {item_id: (item["x"], item["y"]) for item_id, item in geometry.items()}
+    positions[node_id] = (float(position["x"]), float(position["y"]))
+    return _apply_positions(flow, body, positions)
+
+
+def _auto_layout(body):
+    flow = _read_flow(body)
+    for node in flow.get("nodes") or []:
+        node.pop("x", None)
+        node.pop("y", None)
+    result = pro_graph._validate_flow(flow)
+    if not result["valid"]:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
+    return _generate_flow(flow, body)
+
+
+def _align_nodes(axis, body):
+    flow = _read_flow(body)
+    geometry = _node_geometry(body, flow)
+    nodes = flow.get("nodes") or []
+    positions = {node_id: (item["x"], item["y"]) for node_id, item in geometry.items()}
+    if axis in {"left", "center", "right"}:
+        left = min(geometry[node["id"]]["x"] - geometry[node["id"]]["width"] / 2 for node in nodes)
+        right = max(geometry[node["id"]]["x"] + geometry[node["id"]]["width"] / 2 for node in nodes)
+        center = sum(geometry[node["id"]]["x"] for node in nodes) / len(nodes)
+        for node in nodes:
+            x, y = positions[node["id"]]
+            if axis == "left":
+                x = left + geometry[node["id"]]["width"] / 2
+            elif axis == "right":
+                x = right - geometry[node["id"]]["width"] / 2
+            else:
+                x = center
+            positions[node["id"]] = (x, y)
+    elif axis in {"top", "middle", "bottom"}:
+        top = max(geometry[node["id"]]["y"] + geometry[node["id"]]["height"] / 2 for node in nodes)
+        bottom = min(geometry[node["id"]]["y"] - geometry[node["id"]]["height"] / 2 for node in nodes)
+        middle = sum(geometry[node["id"]]["y"] for node in nodes) / len(nodes)
+        for node in nodes:
+            x, y = positions[node["id"]]
+            if axis == "top":
+                y = top - geometry[node["id"]]["height"] / 2
+            elif axis == "bottom":
+                y = bottom + geometry[node["id"]]["height"] / 2
+            else:
+                y = middle
+            positions[node["id"]] = (x, y)
+    else:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "align_axis 无效", status_code=422)
+    return _apply_positions(flow, body, positions)
+
+
+def _distribute_nodes(axis, body):
+    flow = _read_flow(body)
+    geometry = _node_geometry(body, flow)
+    positions = {node_id: (item["x"], item["y"]) for node_id, item in geometry.items()}
+    if axis == "vertical":
+        ordered = sorted(flow.get("nodes") or [], key=lambda node: geometry[node["id"]]["y"], reverse=True)
+        if len(ordered) > 2:
+            top = geometry[ordered[0]["id"]]["y"]
+            bottom = geometry[ordered[-1]["id"]]["y"]
+            step = (top - bottom) / (len(ordered) - 1)
+            for index, node in enumerate(ordered):
+                positions[node["id"]] = (positions[node["id"]][0], top - step * index)
+    elif axis == "horizontal":
+        ordered = sorted(flow.get("nodes") or [], key=lambda node: geometry[node["id"]]["x"])
+        if len(ordered) > 2:
+            left = geometry[ordered[0]["id"]]["x"]
+            right = geometry[ordered[-1]["id"]]["x"]
+            step = (right - left) / (len(ordered) - 1)
+            for index, node in enumerate(ordered):
+                positions[node["id"]] = (left + step * index, positions[node["id"]][1])
+    else:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "axis 必须是 horizontal 或 vertical", status_code=422)
+    return _apply_positions(flow, body, positions)
+
+
+def _set_alt_text(items, body):
+    flow = _read_flow(body)
+    lanes = flow.get("lanes") or []
+    lane_alt = list(flow.get("lane_alt") or [])
+    for item in items:
+        kind = item.get("type")
+        if kind == "node":
+            node = _find_node(flow, item.get("id"))
+            if item.get("alt"):
+                node["alt"] = item["alt"]
+            else:
+                node.pop("alt", None)
+        elif kind == "edge":
+            edge = _find_edge(flow, item.get("from"), item.get("to"))
+            if item.get("alt"):
+                edge["alt"] = item["alt"]
+            else:
+                edge.pop("alt", None)
+        elif kind == "lane":
+            index = item.get("index")
+            if not isinstance(index, int) or not 1 <= index <= len(lanes):
+                raise AppError(ErrorCode.VALIDATION_ERROR, "泳道序号超出范围", status_code=422)
+            while len(lane_alt) < len(lanes):
+                lane_alt.append("")
+            lane_alt[index - 1] = item.get("alt", "")
+        else:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "alt_items.type 必须是 node、edge 或 lane",
+                status_code=422,
+            )
+    flow["lane_alt"] = lane_alt
+    result = pro_graph._validate_flow(flow)
+    if not result["valid"]:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
+    return _generate_flow(flow, body)
+
+
+def _add_annotations(field, items, body):
+    flow = _read_flow(body)
+    entries = list(flow.get(field) or [])
+    lanes = flow.get("lanes") or []
+    for item in items:
+        target = item.get("target")
+        if target == "node":
+            _find_node(flow, item.get("id"))
+        elif target == "edge":
+            _find_edge(flow, item.get("from"), item.get("to"))
+        elif target == "lane":
+            index = item.get("index")
+            if not isinstance(index, int) or not 1 <= index <= len(lanes):
+                raise AppError(ErrorCode.VALIDATION_ERROR, "泳道序号超出范围", status_code=422)
+        elif target == "page":
+            if item.get("page", 1) != 1:
+                raise AppError(
+                    ErrorCode.VALIDATION_ERROR,
+                    "当前仅支持单页流程的页面级批注和链接",
+                    status_code=422,
+                )
+        else:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "target 必须是 node、edge、lane 或 page",
+                status_code=422,
+            )
+        entries.append(dict(item))
+    flow[field] = entries
+    result = pro_graph._validate_flow(flow)
+    if not result["valid"]:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
+    return _generate_flow(flow, body)
+
+
+def _audit(body):
+    checks = {
+        "flow": pro_graph.visio("check_flow", {}, [body]),
+        "lanes": pro_graph.visio("check_lanes", {}, [body]),
+        "links": pro_graph.visio("check_links", {}, [body]),
+        "overlap": pro_graph.visio("check_overlap", {}, [body]),
+        "contrast": pro_graph.visio("check_contrast", {}, [body]),
+        "reading_order": pro_graph.visio("check_reading_order", {}, [body]),
+    }
+    inspected = pro_graph.visio("inspect", {}, [body])
+    flow = inspected.get("flow") or {}
+    warnings = []
+    if isinstance(flow, dict) and isinstance(flow.get("pages"), list):
+        warnings.append("多页文件当前按首页检查连接、重叠和阅读顺序")
+    return {
+        "valid": all(check.get("valid", True) for check in checks.values()),
+        "checks": checks,
+        "pages": [
+            {
+                "id": page.get("id"),
+                "name": page.get("name"),
+                "width": page.get("width"),
+                "height": page.get("height"),
+            }
+            for page in inspected.get("pages", [])
+        ],
+        "comments": inspected.get("comments", []),
+        "links": inspected.get("links", []),
+        "warnings": warnings,
+    }
+
+
+def _shape_data_get(node_id, body):
+    flow = _read_flow(body)
+    node = next((node for node in flow.get("nodes") or [] if node.get("id") == node_id), None)
+    if node is None:
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"节点不存在：{node_id}", status_code=422)
+    return {"id": node_id, "data": node.get("data") or {}}
+
+
+def _shape_data_set(node_id, data, body):
+    flow = _read_flow(body)
+    if not any(node.get("id") == node_id for node in flow.get("nodes") or []):
+        raise AppError(ErrorCode.VALIDATION_ERROR, f"节点不存在：{node_id}", status_code=422)
+    return _apply_flow(flow, {"nodes_update": [{"id": node_id, "data": data}]}, body)
+
+
+def _flow_extract(op, a, body):
+    flow = _read_flow(body)
+    if op == "flow_extract":
+        lanes = flow.get("lanes") or []
+        index = a.get("index")
+        if not isinstance(index, int) or not 1 <= index <= len(lanes):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "泳道序号超出范围", status_code=422)
+        lane_name = lanes[index - 1]
+        nodes = [
+            {**node, "lane": 1}
+            for node in flow.get("nodes") or []
+            if node.get("lane") == index
+        ]
+        node_ids = {node.get("id") for node in nodes}
+        edges = [
+            edge
+            for edge in flow.get("edges") or []
+            if edge.get("from") in node_ids and edge.get("to") in node_ids
+        ]
+        extracted = {
+            "title": f"{flow.get('title') or '流程'} - {lane_name}",
+            "lanes": [lane_name],
+            "nodes": nodes,
+            "edges": edges,
+        }
+    else:
+        node_id = a.get("node")
+        nodes = flow.get("nodes") or []
+        node_ids = {node.get("id") for node in nodes}
+        if node_id not in node_ids:
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"节点不存在：{node_id}", status_code=422)
+        reachable = {node_id}
+        while True:
+            expanded = {
+                edge.get("to")
+                for edge in flow.get("edges") or []
+                if edge.get("from") in reachable and edge.get("to") in node_ids
+            }
+            if expanded <= reachable:
+                break
+            reachable |= expanded
+        nodes = [node for node in nodes if node.get("id") in reachable]
+        edges = [
+            edge
+            for edge in flow.get("edges") or []
+            if edge.get("from") in reachable and edge.get("to") in reachable
+        ]
+        extracted = {
+            **flow,
+            "title": f"{flow.get('title') or '流程'} - 子流程",
+            "nodes": nodes,
+            "edges": edges,
+        }
+    result = pro_graph._validate_flow(extracted)
+    if not result["valid"]:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
+    return _generate_flow(extracted, body)
+
+
+def _flow_merge(first, second):
+    left = _read_flow(first)
+    right = _read_flow(second)
+    lanes = list(left.get("lanes") or [])
+    right_lane_map = {}
+    for index, name in enumerate(right.get("lanes") or [], 1):
+        if name in lanes:
+            right_lane_map[index] = lanes.index(name) + 1
+        else:
+            lanes.append(name)
+            right_lane_map[index] = len(lanes)
+    nodes = [dict(node) for node in left.get("nodes") or []]
+    seen_ids = {node.get("id") for node in nodes}
+    for node in right.get("nodes") or []:
+        if node.get("id") in seen_ids:
+            continue
+        copied = dict(node)
+        copied["lane"] = right_lane_map.get(node.get("lane"), node.get("lane"))
+        nodes.append(copied)
+        seen_ids.add(copied.get("id"))
+    edges = [dict(edge) for edge in left.get("edges") or []]
+    seen_edges = {(edge.get("from"), edge.get("to")) for edge in edges}
+    for edge in right.get("edges") or []:
+        pair = (edge.get("from"), edge.get("to"))
+        if pair in seen_edges:
+            continue
+        edges.append(dict(edge))
+        seen_edges.add(pair)
+    merged = {
+        **left,
+        "title": left.get("title") or right.get("title"),
+        "lanes": lanes,
+        "nodes": nodes,
+        "edges": edges,
+    }
+    result = pro_graph._validate_flow(merged)
+    if not result["valid"]:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
+    return _generate_flow(merged, first)
+
+
 def _patch_flow(patch, body):
     return _apply_flow(_read_flow(body), patch, body)
 
@@ -410,6 +816,18 @@ def _flow_edit(op, a, body):
         return _apply_flow(flow, {"edges_remove": [edge]}, body)
     if op == "node_rename":
         return _apply_flow(flow, {"nodes_update": [{"id": a["node"], "text": a["text"]}]}, body)
+    if op == "node_style":
+        return _node_style(a["node"], a["node_style"], body)
+    if op == "edge_style":
+        return _edge_style(a["edge"], a["edge_style"], body)
+    if op == "node_move":
+        return _node_move(a["node"], a["position"], body)
+    if op == "auto_layout":
+        return _auto_layout(body)
+    if op == "align":
+        return _align_nodes(a["align_axis"], body)
+    if op == "distribute":
+        return _distribute_nodes(a["axis"], body)
     if op == "lane_add":
         return _apply_flow(flow, {"lanes": [*lanes, a["lane_name"]]}, body)
     if op in {"lane_remove", "lane_rename"}:
