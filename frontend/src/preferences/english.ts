@@ -3207,6 +3207,12 @@ export const english = new Map<string, string>([
     "This agent has no access to the working folder. Choose a folder from the composer, or enable local directory access in the agent settings.",
   ],
   ["工作目录不可用", "Working folder unavailable"],
+  ["正在检查目录授权…", "Checking directory access…"],
+  ["工作目录授权有效", "Working directory access is valid"],
+  ["工作目录未绑定或授权已失效", "Working directory not linked or access expired"],
+  ["无法确认目录授权，请刷新重试。", "Could not verify directory access. Refresh to try again."],
+  ["重新授权", "Reauthorize"],
+  ["请在桌面端重新授权工作目录。", "Reauthorize the working directory in the desktop app."],
   [
     "尚未选择工作目录，或所选目录已变更。请在输入框中重新选择工作目录。",
     "No working folder is selected, or the folder has changed. Choose a working folder again from the composer.",

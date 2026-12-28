@@ -170,6 +170,22 @@ def get_agent_capability_readiness(
     )
 
 
+@router.get("/agents/{agent_id}/directory-grant", responses=NOT_FOUND_ERRORS)
+def directory_grant_valid(
+    agent_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+) -> bool:
+    """Check the saved grant without listing files or exposing the directory key."""
+    item = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=item)
+    return bool(
+        item.local_directory_access in {"read", "edit"}
+        and item.local_directory_grant_key
+        and item.local_directory_grant_key == local_directory_grant_key(agent_id)
+    )
+
+
 @router.patch("/agents/{agent_id}", response_model=AgentRead, responses=NOT_FOUND_ERRORS)
 def update_agent(
     agent_id: str,
@@ -190,16 +206,19 @@ def update_agent(
     grant_refresh = (
         payload.refresh_local_directory_grant
         and not access_changed
-        and requested_grant_key is not None
         and item.local_directory_access in {"read", "edit"}
-        and requested_grant_key != item.local_directory_grant_key
+        and (requested_grant_key is None or requested_grant_key != item.local_directory_grant_key)
     )
     if (access_changed or grant_refresh) and not principal.can(WRITE_POLICY):
         raise AppError(ErrorCode.POLICY_DENIED, "修改本地目录权限需要 write:policy 权限", status_code=403)
     if access_changed or grant_refresh:
         grant_key = None if payload.local_directory_access == "deny" else requested_grant_key
         if payload.local_directory_access != "deny" and grant_key is None:
-            raise AppError(ErrorCode.VALIDATION_ERROR, "请先在桌面偏好设置中选择可用的本地目录", status_code=422)
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR,
+                "无法校验工作目录，请确认桌面端连接的是本机服务，并重新选择可用目录。",
+                status_code=422,
+            )
         item.local_directory_grant_key = grant_key
     if "skill_names" in payload.model_fields_set:
         assert_skills_exist(db, payload.skill_names)

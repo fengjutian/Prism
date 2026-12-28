@@ -1,5 +1,6 @@
 import {UnstyledButton} from "@prism/ui";
 import {prepareDirectoryAccess} from "./prepareDirectoryAccess";
+import {DirectoryGrant} from "./DirectoryGrant";
 import {StudioToolAccess} from "./StudioToolAccess";
 import {Textarea} from "@prism/ui";
 import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
@@ -1110,9 +1111,19 @@ export function AgentStudio() {
                 <FormItem
                   label={t("本地目录权限")}
                   extra={
-                    <small className="muted">
-                      {t("适用于桌面内置服务。未指定工作目录时，默认使用 .prism。")}
-                    </small>
+                    selected?.local_directory_access && selected.local_directory_access !== "deny" ? (
+                      <DirectoryGrant
+                        key={`${selected.id}:${selected.local_directory_access}`}
+                        revision={toolsTick}
+                        agentId={selected.id}
+                        disabled={!canWrite || !me?.permissions.includes("write:policy") || saving || dirty}
+                        refresh={() => setToolsTick((tick) => tick + 1)}
+                      />
+                    ) : (
+                      <small className="muted">
+                        {t("适用于桌面内置服务。未指定工作目录时，默认使用 .prism。")}
+                      </small>
+                    )
                   }
                 >
                   <Select

@@ -46,6 +46,25 @@ def folder(tmp_path, monkeypatch):
     return root
 
 
+def test_directory_grant_status_and_explicit_repair(client, agent, folder):
+    url = f"/api/v1/agents/{agent['id']}"
+    status = f"{url}/directory-grant"
+    assert client.get(status).json() is False
+    assert client.patch(url, json={"local_directory_access": "edit"}).status_code == 200
+    assert client.get(status).json() is True
+    config = Path(settings.local_directory_config_file)
+    config.write_text("{}", encoding="utf-8")
+    assert client.get(status).json() is False
+    refresh = {"refresh_local_directory_grant": True}
+    assert client.patch(url, json=refresh).status_code == 422
+    replacement = folder.parent / "replacement"
+    replacement.mkdir()
+    config.write_text(json.dumps({agent["id"]: str(replacement)}), encoding="utf-8")
+    assert client.get(status).json() is False
+    assert client.patch(url, json=refresh).status_code == 200
+    assert client.get(status).json() is True
+
+
 def test_reads_text_from_selected_directory(folder):
     (folder / "docs").mkdir()
     (folder / "docs" / "note.md").write_text("你好", encoding="utf-8")

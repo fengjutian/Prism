@@ -1,4 +1,5 @@
 {
+  "无法校验工作目录，请确认桌面端连接的是本机服务，并重新选择可用目录。": "The working directory could not be verified. Check that the desktop app is connected to the local service and select an available folder again.",
   "当前模式只读。请切换到 Craft 模式，并确认当前 Agent 可使用 {tools} 后再执行。": "This mode is read-only. Switch to Craft and confirm this agent can use {tools} before running the task.",
   "任务尚未开始。请在「工作目录」中重新授权编辑，并在当前 Agent 的工具权限中开启「Visio基础绘图」(visio.create)，然后重试。": "The task has not started. Confirm edit access under Working directory and enable Visio basic drawing (visio.create) in this agent’s tool permissions, then retry.",
   "任务尚未开始。请在当前 Agent 的工具权限中开启联网搜索 (web_search)，然后重试。": "The task has not started. Enable web search (web_search) in this agent’s tool permissions, then retry.",
