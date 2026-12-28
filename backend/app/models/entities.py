@@ -645,6 +645,45 @@ class RunEvent(TenantScoped):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
+class GoalPlan(TenantScoped):
+    """目标计划的持久化记录：跨会话交接的锚点。
+
+    事件流（`run_events` 里的 `task.goal_plan`）是**现场**——每次变更都留痕，
+    但它只属于那一次 run。新会话想继续同一个目标时看不到旧 run 的事件，
+    所以这里另存一份最新计划，让「同一个目标」在换会话、换 run 之后仍然认得出来。
+
+    `plan_id` 是计划的稳定身份（相当于「一次持续任务的线程 id」）：审批续跑、
+    跨会话交接都会换 run，但计划本身是同一条，靠它认领。
+    """
+
+    __tablename__ = "goal_plans"
+    # 计划列表按「租户 + 归属会话」查得最多，复合索引让这条查询吃到过滤与有序。
+    __table_args__ = (Index("ix_goal_plans_tenant_conversation", "tenant_id", "conversation_id"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # 计划身份：同时写进 plan JSON 里，随计划一起流转，用来跨 run 认领同一条记录。
+    plan_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True, default=lambda: str(uuid4()))
+    goal: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="planning", index=True)
+    # 计划本体（阶段 / 任务树 / 执行步骤 / 上限）。
+    plan: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    # 进度单独存一列，列表页不用反序列化整份计划就能显示「过了几个阶段」。
+    stage_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    stage_passed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # 当前归属的会话：交接后指向新会话。
+    conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    # 最初产生这份计划的会话，交接后也不变——用来追溯「这个目标从哪来」。
+    origin_conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # 最近一次更新这份计划的运行。
+    run_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    agent_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # 上一次交接的来源会话（连续交接时能看出链路）。
+    handoff_from: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    handoffs: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
+
+
 class Skill(TenantScoped):
     """可复用的指令包。
 

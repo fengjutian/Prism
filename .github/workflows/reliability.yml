@@ -47,6 +47,7 @@ jobs:
             tests/execution/test_queue_contention.py \
             tests/conversations/test_streaming_api.py::test_unreported_acceptance_gets_one_review \
             tests/execution/test_compare_reports.py \
+            tests/execution/test_runtime_gate.py \
             tests/conversations/test_streaming_api.py::test_first_turn_recovery_keeps_draft \
             tests/conversations/test_streaming_api.py::test_partial_batch_recovery \
             tests/conversations/test_streaming_api.py::test_recover_after_completed_batch
@@ -56,12 +57,13 @@ jobs:
           DATABASE_URL: sqlite:///./.runtime/tests/reliability/reliability.db
           WEB_MAINTENANCE_ENABLED: "false"
           MODEL_PROVIDER: mock
+          MODEL_RETRY_MAX_ATTEMPTS: "2"
           MODEL_API_KEY: ""
           LOCAL_MODEL_CATALOG_PATH: ${{ runner.temp }}/empty-catalog.db
         run: |
           mkdir -p .runtime/tests/reliability
           python -m app.evals --suite evals/baseline.json --suite evals/tools.json \
-            --suite evals/reliability.json --json evaluation.json
+            --suite evals/reliability.json --suite evals/model_recovery.json --json evaluation.json
       - name: Verify reports and summarize
         if: success() || failure()
         run: |
@@ -74,7 +76,7 @@ jobs:
 
           rows = ET.parse("recovery.xml").findall(".//testcase")
           reports = json.loads(Path("evaluation.json").read_text())
-          expected = ["baseline", "tools", "reliability"]
+          expected = ["baseline", "tools", "reliability", "model_recovery"]
           valid = len(rows) >= 41 and all(len(row) == 0 for row in rows)
           valid &= [s["suite"] for s in reports] == expected
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
@@ -85,6 +87,8 @@ jobs:
                   results = suite["results"]
                   valid &= [r["name"] for r in results] == [c["name"] for c in cases]
                   valid &= bool(results) and all(r["passed"] is True and r["run_id"] for r in results)
+                  if name == "model_recovery":
+                      valid &= len(results) == 3 and all(r["model_attempts"] == 2 for r in results)
                   print(f"- {name}: {suite['passed']}/{len(cases)} ({suite['duration_ms']} ms)", file=summary)
           db = sqlite3.connect("file:.runtime/tests/reliability/reliability.db?mode=ro", uri=True)
           denials = db.execute(
@@ -146,31 +150,12 @@ jobs:
             backend/requirements.txt
             backend/requirements/*.txt
       - run: pip install -r requirements/dev.txt
-      - name: Crash consistency and business concurrency
+      - name: Runtime safety, crash consistency and concurrency
         run: |
-          pytest -q --junitxml=stability.xml \
-            tests/platform/test_crash_consistency.py \
-            tests/execution/test_business_concurrency.py
+          pytest -q --junitxml=stability.xml @evals/runtime-gate.txt
       - name: Verify stability report
-        run: |
-          python - <<'PY'
-          import xml.etree.ElementTree as ET
-
-          rows = ET.parse("stability.xml").findall(".//testcase")
-          expected = {
-              "test_uncommitted_transaction_leaves_no_half_written_event",
-              "test_committed_events_survive_a_hard_kill",
-              "test_dead_worker_tells_a_running_worker_from_a_killed_one",
-              "test_checkpoint_claimed_by_a_killed_worker_is_still_recoverable",
-              "test_a_stale_claimant_cannot_take_over_a_checkpoint_someone_else_claimed",
-              "test_two_concurrent_streams_on_one_conversation_keep_history_consistent",
-              "test_concurrent_identical_effect_reserves_exactly_one_receipt",
-          }
-          names = {row.get("name") for row in rows}
-          if names != expected or any(len(row) for row in rows):
-              raise SystemExit(f"稳定性用例缺失或失败：{sorted(names)}")
-          print(f"稳定性用例 {len(rows)} 条全部通过")
-          PY
+        if: success() || failure()
+        run: python -m app.evals.runtime_gate stability.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
