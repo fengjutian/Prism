@@ -99,3 +99,6 @@ def test_native_visio_exports_pdf_and_png(monkeypatch):
     fmt, png = native_visio.export_png(body, 1, 144)
     assert fmt == "png"
     assert png.startswith(b"\x89PNG\r\n\x1a\n")
+    fmt, preview = pro_local.process("visio", "render", {"path": "a.vsdx", "page": 1}, "grant")
+    assert fmt == "png"
+    assert preview.startswith(b"\x89PNG\r\n\x1a\n")

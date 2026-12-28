@@ -78,6 +78,7 @@ _WRITES = (
     "visio.export_svg",
     "visio.export_json",
     "visio.export_mermaid",
+    "visio.render",
     "word.create",
     "excel.create",
     "ppt.create",

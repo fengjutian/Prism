@@ -144,6 +144,7 @@ def test_visio_flow_inherits_create_policy(client, agent, tmp_path, monkeypatch)
             ("visio.export_svg", False),
             ("visio.export_json", False),
             ("visio.export_mermaid", False),
+            ("visio.render", False),
             ("visio.flow_read", True),
             ("visio.flow_validate", True),
             ("visio.check_overlap", True),

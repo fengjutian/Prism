@@ -215,6 +215,7 @@ def test_pro(name, samples, monkeypatch):
         "visio.export_pdf",
         "visio.export_png",
         "visio.flow_diff",
+        "visio.render",
     }:
         pytest.skip("covered by native Visio tests")
     result = local_files.process(name, args, "grant")
@@ -434,6 +435,19 @@ def test_visio_import_tools(monkeypatch, op, filename, content, lanes, node_coun
     flow = pro_graph.visio("flow_read", {}, [body])
     assert flow["lanes"] == lanes
     assert len(flow["nodes"]) == node_count
+
+
+def test_visio_render_falls_back_to_svg(monkeypatch):
+    flow = {
+        "lanes": ["A"],
+        "nodes": [{"id": "n1", "text": "节点", "lane": 1}],
+    }
+    _, body = pro_graph.visio("create_flow", {"flow": flow}, [])
+    monkeypatch.setattr(native_visio, "available", lambda: False)
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: body)
+    ext, preview = pro_local.process("visio", "render", {"path": "a.vsdx", "page": 1}, "grant")
+    assert ext == "svg"
+    assert preview.startswith(b"<?xml") or preview.startswith(b"<svg")
 
 
 def test_visio_flow_diff(monkeypatch):

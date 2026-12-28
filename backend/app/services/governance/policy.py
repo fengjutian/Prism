@@ -63,6 +63,7 @@ LOCAL_TOOL_ALIASES = {
     "visio.export_svg": ("visio.export", "visio.read", "visio.create"),
     "visio.export_json": ("visio.export", "visio.read", "visio.create"),
     "visio.export_mermaid": ("visio.export", "visio.read", "visio.create"),
+    "visio.render": ("visio.export", "visio.create", "visio.read"),
     "visio.flow_read": ("visio.read", "visio.create"),
     "visio.flow_validate": ("visio.read", "visio.create"),
     "visio.check_overlap": ("visio.read", "visio.create"),

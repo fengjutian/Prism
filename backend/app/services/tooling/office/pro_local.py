@@ -173,6 +173,8 @@ def process(kind, op, a, grant):
         return _import_flow(_import_call(visio_imports.import_mermaid, data[0]))
     if kind == "visio" and op == "import_bpmn":
         return _import_flow(_import_call(visio_imports.import_bpmn, data[0]))
+    if kind == "visio" and op == "render":
+        return _render(data[0], a["page"])
     if kind == "visio" and op == "export_pdf":
         return _native_export(data[0], "pdf", a["pages"])
     if kind == "visio" and op == "export_png":
@@ -240,6 +242,18 @@ def _native_create_pages(pages):
             "生成原生多页 Visio 文件需要安装 Microsoft Visio；可改用 visio.create_flow 生成单页文件。",
             status_code=422,
         ) from None
+    except ValueError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
+
+
+def _render(body, page):
+    try:
+        return native_visio.export_png(body, page, 144)
+    except native_visio.VisioUnavailable:
+        try:
+            return pro_graph.visio("export_svg", {"page": page}, [body])
+        except ValueError as exc:
+            raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
     except ValueError as exc:
         raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
 

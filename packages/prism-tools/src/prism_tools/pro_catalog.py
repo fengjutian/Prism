@@ -99,6 +99,7 @@ TOOLS = {
     "visio.export_svg": ("按页导出结构化VSDX为SVG并保留边标签", "path page", False),
     "visio.export_json": ("导出VSDX结构化flow为JSON", "path", False),
     "visio.export_mermaid": ("导出VSDX结构化flow为Mermaid", "path", False),
+    "visio.render": ("生成预览图（Visio PNG，缺失时回退SVG）", "path page", False),
     "diagram.uml": ("生成类图SVG", "nodes edges", False),
     "diagram.er": ("生成实体关系图SVG", "nodes edges", False),
     "diagram.swimlane": ("生成泳道图SVG", "nodes edges", False),
