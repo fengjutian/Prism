@@ -110,10 +110,18 @@ def _terms(text: str) -> set[str]:
     return words
 
 
-def recommend(db: Session, *, days: int = 90, limit: int = 5, task: str | None = None) -> list[ExpertScorecard]:
-    agents = {a.id: a for a in db.scalars(select(Agent)) if not is_eval_agent_name(a.name)}
+def recommend(
+    db: Session, *, days: int = 90, limit: int = 5, task: str | None = None, candidates: set[str] | None = None
+) -> list[ExpertScorecard]:
+    query = select(Agent)
+    if candidates is not None:
+        query = query.where(Agent.id.in_(candidates))
+    agents = {a.id: a for a in db.scalars(query) if not is_eval_agent_name(a.name)}
     cards = {c.agent_id: c for c in scorecards(db, days=days) if c.agent_id in agents}
     terms = _terms(task or "")
+    if candidates is not None:
+        for a in agents.values():
+            cards.setdefault(a.id, ExpertScorecard(a.id, a.name, 0, 0, 0, 0, 0, 0, 50, 0))
     if terms:
         for a in agents.values():
             profile = " ".join([a.name, a.description or "", *(a.skill_names or []), *(a.tool_names or [])])

@@ -38,9 +38,19 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
-from app.models.entities import Agent, Conversation, Message, Run, RunCost, RunEvent, ToolArtifact, ToolDefinition
+from app.models.entities import (
+    Agent,
+    Conversation,
+    Message,
+    Run,
+    RunCost,
+    RunEvent,
+    ToolArtifact,
+    ToolDefinition,
+    ToolInvocation,
+)
 from app.services.agents.distributed_slots import DistributedSlot
-from app.services.agents.expert_intelligence import record_performance
+from app.services.agents.expert_intelligence import recommend, record_performance
 from app.services.agents.subagent_quality import (
     assess_subagent_delivery,
     build_independent_review_task,
@@ -72,6 +82,14 @@ SPAWN_TOOL_SCHEMA: dict[str, Any] = {
     "properties": {
         "agent_id": {"type": "string", "minLength": 1, "maxLength": 36},
         "task": {"type": "string", "minLength": 1, "maxLength": 4000},
+        "candidate_agent_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "uniqueItems": True,
+            "items": {"type": "string", "minLength": 1, "maxLength": 36},
+            "description": "与 agent_id 一起按任务择优，未调用工具且质量不合格时可切换一次。",
+        },
         "acceptance_criteria": {
             "type": "array",
             "maxItems": 50,
@@ -447,6 +465,51 @@ async def run_subagent_batch(
     }
 
 
+def _arbitrate(items: list[dict[str, Any]], strategy: str) -> dict[str, Any]:
+    """Only an independent reviewer checking every recorded claim can resolve a split."""
+    participants = {item["result"].get("agent_id") for item in items}
+    participants.update(item["result"].get("initial_agent_id") for item in items)
+    supported = {}
+    for item in items:
+        result = item["result"]
+        review = result.get("review") or {}
+        reviewer = result.get("reviewer_agent_id")
+        if not reviewer or reviewer in participants or not result.get("review_run_id"):
+            continue
+        if review.get("verdict") != "approved" or review.get("issues"):
+            continue
+        claims = (result.get("result") or {}).get("claims") or []
+        checks = review.get("evidence_checks") or []
+        if (
+            not claims
+            or not checks
+            or not all(
+                check.get("supported") is True and str(check.get("reason") or "").strip() for check in checks
+            )
+        ):
+            continue
+        checked = {str(check.get("claim") or "").strip() for check in checks}
+        if all(c.get("claim") and c["claim"] in checked and c.get("evidence") for c in claims):
+            supported[result["answer"].strip()] = item
+    if len(supported) == 1:
+        answer, selected = next(iter(supported.items()))
+        return {
+            "strategy": strategy,
+            "status": "arbitrated",
+            "answer": answer,
+            "selected_index": selected["index"],
+            "review_run_id": selected["result"]["review_run_id"],
+            "total": len(items),
+        }
+    return {
+        "strategy": strategy,
+        "status": "no_consensus" if strategy == "consensus" else "needs_review",
+        "answer": None,
+        "total": len(items),
+        "conflicting_indices": [item["index"] for item in items],
+    }
+
+
 def _aggregate_batch_results(results: list[dict[str, Any]], strategy: str) -> dict[str, Any]:
     succeeded = [item for item in results if item.get("status") == "succeeded"]
     if strategy in ("consensus", "review"):
@@ -470,14 +533,12 @@ def _aggregate_batch_results(results: list[dict[str, Any]], strategy: str) -> di
         counts = {answer: answers.count(answer) for answer in dict.fromkeys(answers)}
         answer = max(counts, key=counts.get)  # type: ignore[arg-type]
         if counts[answer] * 2 <= len(answers):
-            return {
-                "strategy": strategy,
-                "status": "no_consensus",
-                "answer": None,
-                "votes": counts[answer],
-                "total": len(answers),
-            }
+            decision = _arbitrate(succeeded, strategy)
+            decision["votes"] = counts.get(decision.get("answer"), counts[answer])
+            return decision
         return {"strategy": strategy, "answer": answer, "votes": counts[answer], "total": len(answers)}
+    if strategy == "review" and len(set(answers)) > 1:
+        return _arbitrate(succeeded, strategy)
     if strategy == "review" and succeeded:
 
         def score(item: dict[str, Any]) -> tuple[int, int]:
@@ -685,6 +746,16 @@ async def run_subagent(
     if reviewer is not None and reviewer.id == agent.id:
         raise AppError(ErrorCode.VALIDATION_ERROR, "审查 Agent 必须与执行 Agent 不同", status_code=422)
 
+    candidates = arguments.get("candidate_agent_ids") or []
+    route = [agent.id]
+    if candidates:
+        pool = {agent.id, *candidates} - {reviewer_id}
+        ranked = recommend(db, task=task, candidates=pool, limit=len(pool))
+        route = [card.agent_id for card in ranked]
+        if not route:
+            raise AppError(ErrorCode.NOT_FOUND, "目标 Agent 不存在", status_code=404)
+        agent = db.get(Agent, route[0])
+    initial_agent_id = agent.id
     parent = db.get(Run, parent_run_id)
     if reviewer and max_expert_runs < 2:
         raise AppError(ErrorCode.VALIDATION_ERROR, "独立审查至少需要两次执行额度", status_code=422)
@@ -693,6 +764,7 @@ async def run_subagent(
     ]
     require_quality = bool(
         expected
+        or candidates
         or arguments.get("require_quality")
         or quality_mode == "required"
         or (quality_mode == "auto" and task_risk["requires_quality"])
@@ -779,13 +851,46 @@ async def run_subagent(
     quality = await assess_delivery(structured_result, [child_run_id])
     run_count = 1
     retry_run_id: str | None = None
-    if require_quality and quality["needs_review"] and run_count + int(reviewer is not None) < max_expert_runs:
+    attempt_start = started_at
+    can_retry = (
+        require_quality and quality["needs_review"] and run_count + int(reviewer is not None) < max_expert_runs
+    )
+    if candidates and can_retry:
+        # An ambiguous external effect must never trigger automatic redispatch.
+        can_retry = not db.scalar(
+            select(ToolInvocation.id).where(ToolInvocation.run_id == child_run_id).limit(1)
+        ) and not db.scalar(select(Run.id).where(Run.parent_run_id == child_run_id).limit(1))
+    if can_retry:
+        if len(route) > 1:
+            alternate = db.get(Agent, route[1])
+            if alternate is not None:
+                record_performance(
+                    db,
+                    agent_id=agent.id,
+                    reviewer_agent_id=None,
+                    run_id=child_run_id,
+                    task_risk=str(task_risk["level"]),
+                    quality=quality,
+                    retry_count=0,
+                    reviewed=False,
+                    metrics=execution_metrics(started_at=started_at, run_count=1, quality=quality),
+                    failures=classify_delivery_failures(quality, None),
+                )
+                attempt_start = perf_counter()
+                agent = alternate
+                conversation = Conversation(
+                    agent_id=agent.id,
+                    title=conversation.title,
+                    knowledge_filters=dict(conversation.knowledge_filters or {}),
+                )
+                db.add(conversation)
+                db.flush()
         retry_run_id = f"run_{uuid4().hex}"
         retry_run_token = _track_attempt(retry_run_id)
         retry_depth_token = _depth_var.set(depth + 1)
         try:
             retry_task = (
-                build_subagent_quality_retry_task(task, quality)
+                build_subagent_quality_retry_task(child_task if agent.id != initial_agent_id else task, quality)
                 + "\nacceptance_criteria="
                 + json.dumps(expected, ensure_ascii=False)
             )
@@ -886,9 +991,11 @@ async def run_subagent(
         run_id=retry_run_id or child_run_id,
         task_risk=str(task_risk["level"]),
         quality=quality,
-        retry_count=1 if retry_run_id else 0,
+        retry_count=int(bool(retry_run_id and agent.id == initial_agent_id)),
         reviewed=review is not None,
-        metrics=metrics,
+        metrics=metrics
+        if agent.id == initial_agent_id
+        else execution_metrics(started_at=attempt_start, run_count=run_count - 1, quality=quality),
         failures=failures,
     )
 
@@ -915,5 +1022,7 @@ async def run_subagent(
         "conversation_id": conversation.id,
         "run_id": retry_run_id or child_run_id,
         "initial_run_id": child_run_id,
+        "initial_agent_id": initial_agent_id,
+        "routing": {"automatic": bool(candidates), "switched": agent.id != initial_agent_id},
         "depth": depth + 1,
     }

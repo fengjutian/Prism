@@ -3,6 +3,8 @@
 import ctypes
 import os
 import socket
+import time
+from copy import deepcopy
 from datetime import UTC, datetime
 from functools import partial
 from importlib import import_module
@@ -56,6 +58,24 @@ def dead_worker(host, pid):
     except OSError:
         pass
     return False
+
+
+def _goal_boundary(data):
+    plan = data.get("goal_plan")
+    if not plan or not plan.get("stages"):
+        return None
+    saved = deepcopy(plan)
+    now = time.monotonic()
+    elapsed = max(0, now - (saved.pop("started_at", None) or now))
+    return {"plan": saved, "elapsed": elapsed, "saved_at": time.time()}
+
+
+def _restore_goal(data, boundary):
+    if not boundary:
+        return
+    plan = deepcopy(boundary["plan"])
+    plan["started_at"] = time.monotonic() - boundary["elapsed"] - max(0, time.time() - boundary["saved_at"])
+    data.update(goal_plan=plan, goal_resumed=True)
 
 
 def snapshot(state, ctx, tool_message=None):
@@ -115,7 +135,8 @@ def snapshot(state, ctx, tool_message=None):
         "blocked": work.blocked,
         "estimated_tokens": state.estimated_tokens,
         "receipts": list(work.receipts),
-        "delivery": ctx.data.get("delivery"),
+        "delivery": deepcopy(ctx.data.get("delivery")),
+        "goal_boundary": _goal_boundary(ctx.data),
         "failed_deliveries": list(work.failed_deliveries),
         "deliveries": work.deliveries.copy(),
     }
@@ -185,6 +206,7 @@ async def recover(db, run):
     work.failed_deliveries.update(info.get("failed_deliveries", []))
     work.deliveries.update(info.get("deliveries", {}))
     harness._ctx.data["recovered"] = True
+    _restore_goal(harness._ctx.data, info.get("goal_boundary"))
     if info.get("delivery"):
         harness._ctx.data["delivery"] = info["delivery"]
     harness._ctx.data["work_check"] = work

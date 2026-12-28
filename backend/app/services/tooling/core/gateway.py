@@ -596,6 +596,9 @@ class ToolGateway:
                     targets.extend(
                         str(item["reviewer_agent_id"]) for item in tasks if item.get("reviewer_agent_id")
                     )
+                    targets.extend(
+                        str(candidate) for item in tasks for candidate in item.get("candidate_agent_ids", [])
+                    )
                     denied = [target for target in targets if target not in allowed]
                     if denied:
                         raise AppError(

@@ -584,3 +584,19 @@ def test_delegation_outside_the_team_is_denied(client, agent, monkeypatch):
     assert record["status"] == "denied"
     assert record["error_code"] == "policy_denied"
     assert "成员" in record["error_message"]
+
+
+def test_candidate_scope(client, agent, monkeypatch):
+    writer = _agent(client, "执行者")
+    outsider = _agent(client, "外部评审")
+    team = _team(client, agent, _members((writer, "写作"))).json()
+    with SessionLocal() as db:
+        ensure_spawn_tool(db)
+        db.commit()
+    _allow_spawn(client, agent["id"])
+    call = _delegate(writer["id"])
+    call.tool_calls[0].arguments["candidate_agent_ids"] = [outsider["id"]]
+    _use(monkeypatch, ScriptedProvider([call, ModelReply(text="评审不在团队内")]))
+    result = client.post(f"/api/v1/teams/{team['id']}/runs", json={"message": "评审"})
+    rows = client.get("/api/v1/tool-invocations", params={"run_id": result.json()["run_id"]}).json()["items"]
+    assert rows[0]["error_code"] == "policy_denied"
