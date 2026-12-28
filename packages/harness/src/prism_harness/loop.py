@@ -7,9 +7,12 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import inspect
 import json
+import re
 import time
+import unicodedata
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
@@ -130,6 +133,30 @@ def _check_cancellation() -> None:
         raise asyncio.CancelledError
 
 
+def _search_observation(call: ToolCall, outcome: ToolOutcome) -> bytes | None:
+    """Match paraphrased searches only when the returned evidence is unchanged."""
+    if call.name not in {"web_search", "knowledge_search", "memory_search"}:
+        return None
+    if outcome.status not in {"ok", "succeeded"}:
+        return None
+    args = dict(call.arguments)
+    query = args.pop("query", None)
+    if not isinstance(query, str) or not query.strip():
+        return None
+    query = unicodedata.normalize("NFKC", query).casefold().strip()
+    query = re.sub(r"^(?:请帮我|帮我|请)?(?:搜索一下|查询一下|查找一下|搜索|查询|查找)\s*", "", query)
+    query = re.sub(r"^(?:please\s+)?(?:search for|look up|find)\s+", "", query)
+    # Preserve operators, numbers, word order, filters and page cursors.
+    query = " ".join(query.rstrip("?？。").split())
+    if not query:
+        return None
+    evidence = outcome.result
+    if isinstance(evidence, dict):
+        evidence = {k: v for k, v in evidence.items() if k not in {"request_id", "elapsed_ms", "query"}}
+    payload = json.dumps([call.name, query, args, evidence], sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(payload.encode()).digest()
+
+
 class _ToolCycles:
     """Track periodic calls without retaining the full tool history."""
 
@@ -175,6 +202,8 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     last_tool_signature = ""
     same_tool_calls = 0
     cycles = _ToolCycles()
+    last_observation = None
+    stagnant = 0
 
     async def _limit_stop(reason: str, used: float, cap: float, text: str) -> str:
         """硬上限截断的统一收尾：问上层要话术，把已有文本接在前面。"""
@@ -245,6 +274,8 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             last_tool_signature = ""
             same_tool_calls = 0
             cycles = _ToolCycles()
+            last_observation = None
+            stagnant = 0
             decision = await hooks.finish_turn(ctx, reply)
             yield TurnFinished(turn, reply)
             if decision == "end":
@@ -345,6 +376,20 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
                 message = await message
             ctx.append(message)
         await hooks.after_tools(ctx, outcomes)
+        _check_cancellation()
+        # Count complete single-search turns. Never interrupt an outstanding batch.
+        observation = None
+        if repeated_limit is not None and len(outcomes) == len(reply.tool_calls) == 1:
+            observation = _search_observation(reply.tool_calls[0], outcomes[0])
+        stagnant = stagnant + 1 if observation is not None and observation == last_observation else 0
+        last_observation = observation
+        if stagnant == _REPEAT_WARNING_TURNS:
+            ctx.append({"role": "user", "content": "连续搜索未获得新信息。请调整检索范围或根据已有证据回答。"})
+        if stagnant >= _REPEAT_STOP_TURNS:
+            answer = await _limit_stop("repeated_tool_calls", stagnant, _REPEAT_STOP_TURNS, last_text)
+            yield LimitReached(turn, "repeated_tool_calls", stagnant, _REPEAT_STOP_TURNS)
+            finished = True
+            break
         # 连续两轮拿到同一套「被拒绝」结论：模型已经知道这些工具不可用，
         # 再继续探测其他工具名也没有意义，直接收尾并让它按 reason 说明阻塞。
         denied_signature = frozenset(denied_now)

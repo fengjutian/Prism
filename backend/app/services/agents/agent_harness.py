@@ -64,7 +64,7 @@ from app.services.agents import agent_runtime, goal_loop, goal_plan, risk_gate, 
 from app.services.agents.capability_plan import DISCOVERY, CapabilityPlan
 from app.services.agents.chat_control import WorkCheck, accept_steering, pending, signature
 from app.services.agents.chat_limits import ceiling, private_turn, unavailable
-from app.services.agents.continuation import check_draft, plan_for_run, shrink
+from app.services.agents.continuation import check_draft, inject_handoff, plan_for_run, shrink
 from app.services.agents.delivery_checks import complete_plan, delivery_report, needs_repair, next_check
 from app.services.agents.delivery_plan import accept_delivery, advance_plan, delivery_plan, next_delivery_call
 from app.services.agents.execution_policy import complex_request, select_model
@@ -266,13 +266,24 @@ class _ModelPort:
             and complex_request(delivery.get("goal") or state.user_message.content)
         )
         independent = (explicit or delivery["auto_review"]) and not reviewer
-        if independent:
+        # 跨会话交接（backlog 232）：这个会话里若有一份还没做完的计划，
+        # 先把它接回来——新会话继承的是「同一个目标的进度」，不是从零重来。
+        resumed = goal_loop.resume_for_run(state, self._ctx)
+        if resumed:
+            delivery["criteria"] = delivery.get("criteria") or goal_loop.criteria_of(resumed)
+            delivery.setdefault("question", "")
+            delivery["handoff"] = True
+            messages = inject_handoff(messages, resumed, delivery)
+        # 有计划就按分阶段推进（阶段验收说了算），这是接回来的计划唯一的走法。
+        staged = bool(goal_loop.plan_of(self._ctx).get("stages"))
+        independent = independent or (staged and not reviewer)
+        if independent and not staged:
             messages = await plan_for_run(self._gateway, state, self._ctx, messages)
-            # 分阶段推进时，把「当前阶段 + 它的验收条件」摆到模型面前。
-            # 没有阶段就退回原来的一次性复核路径（goal_loop.plan_of 返回空）。
-            stage_text = goal_loop.stage_prompt(goal_loop.plan_of(self._ctx))
-            if stage_text and messages and messages[0]["role"] == "system":
-                messages[0]["content"] += "\n" + stage_text
+        # 分阶段推进时，把「当前阶段 + 它的验收条件」摆到模型面前。
+        # 没有阶段就退回原来的一次性复核路径（goal_loop.plan_of 返回空）。
+        stage_text = goal_loop.stage_prompt(goal_loop.plan_of(self._ctx))
+        if stage_text and messages and messages[0]["role"] == "system":
+            messages[0]["content"] += "\n" + stage_text
         fallback = plan.phase == "fallback"
         criteria = criteria_count(self._ctx.data["delivery"].get("goal") or state.user_message.content)
         review = bool(self._ctx.data.get("replan") or self._ctx.data.get("unverified"))

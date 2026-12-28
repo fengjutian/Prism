@@ -81,11 +81,10 @@ def record(db: Session, run: Run | None, plan: dict[str, Any]) -> GoalPlan:
         row.run_id = run.id
         row.agent_id = run.agent_id
         conversation_id = run.conversation_id
-        if conversation_id:
-            if row.conversation_id is None:
-                # 第一次有归属的会话就是它的出身。
-                row.conversation_id = conversation_id
-                row.origin_conversation_id = conversation_id
+        if conversation_id and row.conversation_id is None:
+            # 第一次有归属的会话就是它的出身。
+            row.conversation_id = conversation_id
+            row.origin_conversation_id = conversation_id
     return row
 
 
@@ -141,13 +140,13 @@ def _pending_tasks(node: Any, out: list[dict[str, Any]]) -> None:
     )
 
 
-def handoff_package(row: GoalPlan) -> dict[str, Any]:
-    """交接包：目标、已确认成果、未完成步骤、限制。
+def split_progress(
+    plan: dict[str, Any],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """把计划拆成 (已确认成果, 未完成阶段, 未完成任务树节点)。
 
-    对应 backlog 232 的四件事：新会话继承它们，接着做剩下的，
-    并且**不重复已经完成的写入**——已确认成果带在包里。
+    「已确认」= 通过或跳过的阶段——它们带证据，新会话据此**不要重复写入**。
     """
-    plan = row.plan if isinstance(row.plan, dict) else {}
     stages = [item for item in (plan.get("stages") or []) if isinstance(item, dict)]
     done = {goal_plan.PASSED, goal_plan.SKIPPED}
     confirmed = [
@@ -173,15 +172,22 @@ def handoff_package(row: GoalPlan) -> dict[str, Any]:
     ]
     pending_tasks: list[dict[str, Any]] = []
     _pending_tasks(plan.get("tree"), pending_tasks)
-    current = goal_plan.current_stage(plan)
+    return confirmed, remaining, pending_tasks[:40]
+
+
+def handoff_context(plan: dict[str, Any]) -> dict[str, Any]:
+    """交接上下文（从计划本体算，不需要表）。
+
+    摆给模型看的就是它：目标、已确认的成果、没做完的步骤、限制。
+    """
+    confirmed, remaining, pending_tasks = split_progress(plan)
     limits = plan.get("limits") if isinstance(plan.get("limits"), dict) else {}
+    current = goal_plan.current_stage(plan)
     return {
-        "plan_id": row.plan_id,
-        "goal": row.goal,
-        "status": row.status,
+        "goal": str(plan.get("goal") or ""),
         "confirmed": confirmed,
         "remaining": remaining,
-        "remaining_tasks": pending_tasks[:40],
+        "remaining_tasks": pending_tasks,
         "limits": {key: int(limits.get(key) or 0) for key in ("turns", "cost", "seconds")},
         "next_stage": {
             "stage_id": str(current.get("id") or ""),
@@ -190,6 +196,22 @@ def handoff_package(row: GoalPlan) -> dict[str, Any]:
         }
         if current
         else None,
+    }
+
+
+def handoff_package(row: GoalPlan) -> dict[str, Any]:
+    """交接包：目标、已确认成果、未完成步骤、限制。
+
+    对应 backlog 232 的四件事：新会话继承它们，接着做剩下的，
+    并且**不重复已经完成的写入**——已确认成果带在包里。
+    """
+    plan = row.plan if isinstance(row.plan, dict) else {}
+    context = handoff_context(plan)
+    return {
+        "plan_id": row.plan_id,
+        "goal": row.goal,
+        "status": row.status,
+        **context,
         "origin_conversation_id": row.origin_conversation_id,
         "conversation_id": row.conversation_id,
         "handoffs": int(row.handoffs or 0),

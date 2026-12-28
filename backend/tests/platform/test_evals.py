@@ -54,7 +54,7 @@ def test_model_recovery_uses_gateway_retries(client, monkeypatch):
     report = run_suite(client, suite)
     candidates.assert_not_called()
     assert report.failed == 0, report.to_dict()
-    assert [result.to_dict()["model_attempts"] for result in report.results] == [2, 2, 2]
+    assert [result.to_dict()["model_attempts"] for result in report.results] == [2] * 5
 
 
 @pytest.mark.parametrize("options", [

@@ -171,6 +171,37 @@ def test_swallowed_cancellation_cannot_start_another_operation(stage):
     assert len(model.calls) == 1
 
 
+@pytest.mark.parametrize("progress", ["none", "results", "page", "disabled"])
+def test_search_intent_requires_unchanged_evidence_and_filters(progress):
+    class Search(ScriptedTools):
+        async def invoke(self, call, *, turn):
+            self.calls.append(call)
+            result = {"request_id": str(turn), "hits": [turn if progress == "results" else 1]}
+            return ToolOutcome(status="succeeded", result=result)
+
+    queries = ["find RED shoes", "search for red  shoes", "请查询红鞋", "look up red shoes", "red shoes?"]
+    # Keep the same intent for nine turns while changing the query wording.
+    queries[2] = "please find red shoes。"
+    replies = [
+        Reply(tool_calls=(ToolCall(
+            id=str(i), name="web_search",
+            arguments={"query": queries[i % len(queries)], "page": i if progress == "page" else 1},
+        ),))
+        for i in range(12)
+    ]
+    model, tools = ScriptedModel(*replies), Search()
+    config = cfg(model, tools, max_turns=20, repeated_tool_call_limit=0 if progress == "disabled" else 40)
+    events = collect(agent_loop(ctx(), config))
+    reasons = [event.reason for event in events if isinstance(event, LimitReached)]
+    if progress == "none":
+        assert reasons == ["repeated_tool_calls"]
+        assert len(tools.calls) == 9
+        assert any("连续搜索" in str(message.get("content")) for message in model.calls[-1])
+    else:
+        assert not reasons
+        assert len(tools.calls) == 12
+
+
 def test_changed_tool_arguments_reset_the_repeated_call_streak():
     replies = [
         Reply(tool_calls=(ToolCall(id=str(index), name="shell.exec", arguments={"command": str(index)}),))

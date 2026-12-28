@@ -12,7 +12,7 @@ from datetime import timedelta
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import case, or_, select, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -64,11 +64,11 @@ def request_cancel(db: Session, job: ExecutorJob) -> ExecutorJob:
 
 
 def _claim(job_id: str, tenant_id: str, owner: str) -> bool:
-    now = now_utc()
-    expires = now + timedelta(seconds=max(5.0, settings.executor_job_lease_seconds))
     token = set_tenant(tenant_id)
     try:
         with SessionLocal() as db:
+            now = db.scalar(select(func.current_timestamp()))
+            expires = now + timedelta(seconds=max(5.0, settings.executor_job_lease_seconds))
             result = db.execute(
                 update(ExecutorJob)
                 .where(
@@ -93,22 +93,24 @@ def _claim(job_id: str, tenant_id: str, owner: str) -> bool:
 
 
 def _heartbeat(job_id: str, tenant_id: str, owner: str) -> bool:
-    now = now_utc()
-    expires = now + timedelta(seconds=max(5.0, settings.executor_job_lease_seconds))
     token = set_tenant(tenant_id)
     try:
         with SessionLocal() as db:
-            job = db.scalar(select(ExecutorJob).where(ExecutorJob.id == job_id, ExecutorJob.owner == owner))
-            if job is None:
-                return True
-            cancelled = bool(job.cancel_requested or job.status == CANCEL_REQUESTED)
-            db.execute(
+            now = db.scalar(select(func.current_timestamp()))
+            expires = now + timedelta(seconds=max(5.0, settings.executor_job_lease_seconds))
+            renewed = db.execute(
                 update(ExecutorJob)
-                .where(ExecutorJob.id == job_id, ExecutorJob.owner == owner)
+                .where(
+                    ExecutorJob.id == job_id,
+                    ExecutorJob.owner == owner,
+                    ExecutorJob.status == RUNNING,
+                    ExecutorJob.cancel_requested.is_(False),
+                    ExecutorJob.lease_expires_at > now,
+                )
                 .values(heartbeat_at=now, lease_expires_at=expires)
             )
             db.commit()
-            return cancelled
+            return affected_rows(renewed) != 1
     finally:
         reset_tenant(token)
 
@@ -126,7 +128,12 @@ def _finish(
     token = set_tenant(tenant_id)
     try:
         with SessionLocal() as db:
-            owned = update(ExecutorJob).where(ExecutorJob.id == job_id, ExecutorJob.owner == owner)
+            owned = update(ExecutorJob).where(
+                ExecutorJob.id == job_id,
+                ExecutorJob.owner == owner,
+                ExecutorJob.status.in_([RUNNING, CANCEL_REQUESTED]),
+                ExecutorJob.lease_expires_at > db.scalar(select(func.current_timestamp())),
+            )
             completed = db.execute(
                 owned.where(ExecutorJob.cancel_requested.is_(False)).values(
                     status=status,
@@ -152,6 +159,8 @@ def _finish(
 
 
 async def process_job(job_id: str, tenant_id: str, owner: str) -> None:
+    # A stale task must never match a later claim, even in the same worker process.
+    owner = f"{owner[:160]}:{uuid4().hex}"
     if not _claim(job_id, tenant_id, owner):
         return
     token = set_tenant(tenant_id)
@@ -159,8 +168,11 @@ async def process_job(job_id: str, tenant_id: str, owner: str) -> None:
     task: asyncio.Task | None = None
     try:
         with SessionLocal() as db:
-            job = db.get(ExecutorJob, job_id)
-            if job is None or job.owner != owner:
+            job = db.scalar(select(ExecutorJob).where(
+                ExecutorJob.id == job_id, ExecutorJob.owner == owner,
+                ExecutorJob.lease_expires_at > func.current_timestamp(),
+            ))
+            if job is None:
                 return
             if job.cancel_requested:
                 _finish(job_id, tenant_id, owner, status=CANCELLED)
@@ -172,7 +184,15 @@ async def process_job(job_id: str, tenant_id: str, owner: str) -> None:
             done, _ = await asyncio.wait({task}, timeout=interval)
             if done:
                 break
-            if await asyncio.to_thread(_heartbeat, job_id, tenant_id, owner):
+            try:
+                lost = await asyncio.to_thread(_heartbeat, job_id, tenant_id, owner)
+            except Exception:
+                # A failed renewal must not leave the executor running unobserved.
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    workspace = (await task).workspace_dir
+                raise
+            if lost:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     workspace = (await task).workspace_dir
@@ -214,13 +234,13 @@ async def process_job(job_id: str, tenant_id: str, owner: str) -> None:
 
 
 def _recover_stale() -> None:
-    now = now_utc()
     with SessionLocal() as db:
+        now = db.scalar(select(func.current_timestamp()))
         db.execute(
             update(ExecutorJob)
             .where(
                 ExecutorJob.status.in_([RUNNING, CANCEL_REQUESTED]),
-                or_(ExecutorJob.lease_expires_at.is_(None), ExecutorJob.lease_expires_at < now),
+                or_(ExecutorJob.lease_expires_at.is_(None), ExecutorJob.lease_expires_at <= now),
             )
             .values(
                 status=QUEUED,

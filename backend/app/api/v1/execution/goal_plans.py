@@ -89,7 +89,9 @@ def list_goal_plans(
     statement = select(GoalPlan)
     if conditions:
         statement = statement.where(*conditions)
-    items = db.scalars(statement.order_by(GoalPlan.updated_at.desc(), GoalPlan.id).limit(limit).offset(offset)).all()
+    items = db.scalars(
+        statement.order_by(GoalPlan.updated_at.desc(), GoalPlan.id).limit(limit).offset(offset)
+    ).all()
     return Page[GoalPlanRead](items=as_read(GoalPlanRead, items), total=total, limit=limit, offset=offset)
 
 

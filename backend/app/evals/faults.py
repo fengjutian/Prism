@@ -46,9 +46,14 @@ class FaultPlan:
             return
         if target == "model":
             if rule.kind in {"first_response_timeout", "timeout"}:
+                detail = (
+                    "等待模型首次响应超时"
+                    if rule.kind == "first_response_timeout"
+                    else "模型服务响应超时，请稍后重试"
+                )
                 raise AppError(
                     ErrorCode.MODEL_TIMEOUT,
-                    "等待模型首次响应超时" if rule.kind == "first_response_timeout" else "模型服务响应超时，请稍后重试",
+                    detail,
                     status_code=504,
                     details={"first_response_timeout": rule.kind == "first_response_timeout"},
                 )

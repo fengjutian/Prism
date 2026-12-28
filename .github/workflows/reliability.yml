@@ -87,7 +87,7 @@ jobs:
                   valid &= [r["name"] for r in results] == [c["name"] for c in cases]
                   valid &= bool(results) and all(r["passed"] is True and r["run_id"] for r in results)
                   if name == "model_recovery":
-                      valid &= len(results) == 3 and all(r["model_attempts"] == 2 for r in results)
+                      valid &= len(results) == 5 and all(r["model_attempts"] == 2 for r in results)
                   print(f"- {name}: {suite['passed']}/{len(cases)} ({suite['duration_ms']} ms)", file=summary)
           db = sqlite3.connect("file:.runtime/tests/reliability/reliability.db?mode=ro", uri=True)
           denials = db.execute(

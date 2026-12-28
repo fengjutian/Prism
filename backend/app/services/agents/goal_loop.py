@@ -92,6 +92,54 @@ def attach(ctx: RunContext, plan: dict[str, Any], state: RunState) -> dict[str, 
     return plan
 
 
+def criteria_of(plan: dict[str, Any]) -> list[str]:
+    """从计划的阶段里取出验收标准（扁平清单）。
+
+    有阶段时以阶段为准：阶段说没覆盖、扁平清单说覆盖了，是两套口径。
+    """
+    stages = plan.get("stages") or []
+    flattened = [criterion for stage in stages for criterion in (stage.get("criteria") or [])]
+    return list(dict.fromkeys(flattened))[:24]
+
+
+def resume_for_run(state: RunState, ctx: RunContext) -> dict[str, Any] | None:
+    """把本会话里还没做完的计划接回来（backlog 232 的跨会话交接）。
+
+    交接过来的计划**保留阶段状态与证据**，只重置运行内的计时与补跑轮次——
+    「已经确认的成果」不能因为换了个会话就重新算一遍。
+
+    一次运行只接一次：接回来之后计划就挂在 `ctx` 上，后续轮次继续用它。
+    """
+    if ctx.data.get("goal_resumed"):
+        return None
+    recorder = getattr(state, "recorder", None)
+    db = getattr(recorder, "db", None)
+    run = getattr(recorder, "run", None)
+    if db is None or run is None:
+        return None
+    row = goal_plans.resumable_for_conversation(db, getattr(run, "conversation_id", None))
+    if row is None:
+        return None
+    plan = dict(row.plan) if isinstance(row.plan, dict) else {}
+    if not plan.get("stages"):
+        return None
+    plan["plan_id"] = row.plan_id
+    plan["started_at"] = time.monotonic()
+    plan["repair_rounds"] = 0
+    plan["insufficient_rounds"] = 0
+    attach(ctx, plan, state)
+    ctx.data["goal_resumed"] = True
+    recorder.event(
+        "task.goal_resume",
+        plan_id=row.plan_id,
+        conversation_id=row.conversation_id,
+        stages=len(plan.get("stages") or []),
+        passed=row.stage_passed,
+        total=row.stage_total,
+    )
+    return plan
+
+
 def stage_prompt(plan: dict[str, Any]) -> str:
     """给模型看的「当前该做什么」。"""
     stage = goal_plan.current_stage(plan)

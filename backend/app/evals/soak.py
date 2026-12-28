@@ -64,13 +64,15 @@ async def soak(seconds: float, output: Path) -> None:
         raise ValueError("Duration must be positive and at most one day")
     process = psutil.Process()
     tracemalloc.start()
-    for i in range(50):
-        await cycle(i)
-    baseline = sample(process)
-    start = time.monotonic()
     count = 0
     next_sample = 0.0
     with output.open("w", encoding="utf-8") as report:
+        for _ in range(10):
+            await asyncio.gather(*(cycle(i) for i in range(5)))
+            await asyncio.sleep(0.05)
+        sample(process)
+        baseline = sample(process)
+        start = time.monotonic()
         while True:
             await asyncio.gather(*(cycle(count + i) for i in range(5)))
             count += 5
@@ -81,7 +83,7 @@ async def soak(seconds: float, output: Path) -> None:
             current = sample(process)
             growth = {key: current[key] - baseline[key] for key in LIMITS}
             exceeded = [key for key, limit in LIMITS.items() if growth[key] > limit]
-            row = dict(seconds=round(elapsed, 3), runs=count, metrics=current, growth=growth, exceeded=exceeded)
+            row = {"seconds": round(elapsed, 3), "runs": count, "metrics": current, "growth": growth, "exceeded": exceeded}
             print(json.dumps(row), file=report, flush=True)
             if exceeded:
                 raise RuntimeError(f"Resource limits exceeded: {exceeded}")

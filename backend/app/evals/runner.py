@@ -23,9 +23,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from app.core.errors import AppError, ErrorCode
 from app.evals import eval_agent_name
 from app.evals.evidence_review import review_answer
+from app.evals.faults import Fault, FaultPlan
 from app.evals.schema import EvalCase, EvalSuite
 from app.services.agents import agent_runtime
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
@@ -61,25 +61,17 @@ class _ScriptedProvider(ModelProvider):
     def __init__(self, delegate: ModelProvider, faults: list[str]) -> None:
         self.delegate = delegate
         self.faults = faults
-        self.attempts = 0
+        self.plan = FaultPlan([
+            Fault.model_validate({"target": "model", "attempt": index, "kind": fault})
+            for index, fault in enumerate(faults, start=1)
+        ])
+
+    @property
+    def attempts(self) -> int:
+        return self.plan.attempts["model"]
 
     async def stream(self, *, model, messages, tools=None):
-        self.attempts += 1
-        if self.attempts <= len(self.faults):
-            fault = self.faults[self.attempts - 1]
-            if fault == "first_response_timeout":
-                raise AppError(
-                    ErrorCode.MODEL_TIMEOUT,
-                    "等待模型首次响应超时",
-                    status_code=504,
-                    details={"first_response_timeout": True},
-                )
-            raise AppError(
-                ErrorCode.MODEL_PROVIDER_ERROR,
-                "模型服务不可用，请稍后重试",
-                status_code=502,
-                details={"provider_status": int(fault), "retry_after": 0},
-            )
+        self.plan.hit("model")
         async for event in self.delegate.stream(model=model, messages=messages, tools=tools):
             yield event
 

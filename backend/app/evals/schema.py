@@ -52,7 +52,7 @@ class EvalCase(BaseModel):
 
     # 指定 mock_reply 时使用确定性 provider，评测不依赖真实模型，可在 CI 里跑。
     mock_reply: str | None = None
-    mock_model_faults: list[Literal["first_response_timeout", "429", "503"]] = Field(
+    mock_model_faults: list[Literal["first_response_timeout", "429", "500", "502", "503"]] = Field(
         default_factory=list, max_length=10
     )
     # 指定时先让模型请求一次工具调用，再给出最终回答。

@@ -34,6 +34,24 @@ def available_tools(state) -> list[str]:
     )
 
 
+def inject_handoff(messages, plan, delivery):
+    """把交接上下文摆给模型：已确认的成果、没做完的步骤、限制。
+
+    内容挂在**用户消息**上而不是 system prompt 里——交接资料是数据，
+    不是指令；写成祈使句会被模型当成用户命令（和「复核参考资料」同理）。
+    """
+    context = goal_plans.handoff_context(plan)
+    payload = json.dumps(context, ensure_ascii=False)
+    for index in range(len(messages) - 1, 0, -1):
+        if messages[index]["role"] == "user":
+            messages[index] = {
+                **messages[index],
+                "content": messages[index]["content"] + "\n交接资料：" + payload,
+            }
+            break
+    return messages
+
+
 async def plan_for_run(gateway, state, ctx, messages):
     if not controls(state.run).get("independent_review") and not ctx.data["delivery"].get("auto_review"):
         return messages
