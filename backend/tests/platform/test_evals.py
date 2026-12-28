@@ -2,13 +2,48 @@
 
 import json
 from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
 
 from app.evals.__main__ import main
-from app.evals.runner import load_suite, run_suite
+from app.evals.runner import load_suite, run_case, run_suite
 from app.evals.schema import EvalSuite
+from app.services.agents import agent_runtime
+from app.services.model_providers.registry import ProviderRegistry
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 EVALS_DIR = BACKEND_ROOT / "evals"
+
+
+def test_mock_cases_skip_catalog_and_restore_context(client, monkeypatch):
+    candidates = Mock(side_effect=AssertionError("mock evaluation attempted model routing"))
+    monkeypatch.setattr(ProviderRegistry, "candidates", candidates)
+    original = agent_runtime.get_model_provider
+    report = run_suite(client, load_suite(EVALS_DIR / "reliability.json"))
+
+    candidates.assert_not_called()
+    assert report.failed == 0, [result.to_dict() for result in report.results]
+    assert agent_runtime.run_provider_override.get() is None
+    assert agent_runtime.get_model_provider is original
+
+
+def test_failed_mock_request_restores_outer_provider():
+    outer = Mock()
+    client = Mock()
+    client.post.side_effect = [
+        Mock(json=lambda: {"id": "agent"}),
+        Mock(json=lambda: {"id": "conversation"}),
+        RuntimeError("request interrupted"),
+    ]
+    case = load_suite(EVALS_DIR / "reliability.json").cases[-1]
+    token = agent_runtime.run_provider_override.set(outer)
+    try:
+        with pytest.raises(RuntimeError, match="request interrupted"):
+            run_case(client, case, suite_name="reliability")
+        assert agent_runtime.run_provider_override.get() is outer
+    finally:
+        agent_runtime.run_provider_override.reset(token)
 
 
 def test_load_suite():

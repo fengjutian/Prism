@@ -210,11 +210,8 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
         )
     conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={"title": case.name}).json()
 
-    provider = _provider_for(case)
-    original = agent_runtime.get_model_provider
-    if provider is not None:
-        # 评测/测试用的注入点：只为这一个用例替换 provider
-        agent_runtime.get_model_provider = lambda: provider
+    # Use the gateway's single-candidate override, including for catalog models.
+    token = agent_runtime.run_provider_override.set(_provider_for(case))
     try:
         send_started = time.perf_counter()
         response = client.post(
@@ -223,7 +220,7 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
         )
         send_duration_ms = (time.perf_counter() - send_started) * 1000
     finally:
-        agent_runtime.get_model_provider = original
+        agent_runtime.run_provider_override.reset(token)
 
     duration_ms = (time.perf_counter() - started) * 1000
 

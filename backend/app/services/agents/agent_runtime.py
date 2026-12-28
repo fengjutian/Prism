@@ -1,6 +1,7 @@
 import logging
 import time
 from collections.abc import AsyncIterator
+from contextvars import ContextVar
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -51,6 +52,10 @@ def budget_exhausted_message(limit: int) -> str:
     return f"（本次运行的 token 预算已用尽，已停止继续调用工具。预算上限为 {limit} token，请缩小任务范围后重试。）"
 
 
+# TestClient copies this context into the request without affecting other runs.
+run_provider_override: ContextVar[ModelProvider | None] = ContextVar("run_provider_override", default=None)
+
+
 def build_run_gateway(
     db: Session,
     *,
@@ -77,7 +82,7 @@ def build_run_gateway(
     return Gateway(
         scope=scope,
         run_id=run_id,
-        provider_override=provider,
+        provider_override=provider if provider is not None else run_provider_override.get(),
         default_provider_factory=lambda: get_model_provider(),
         db=db,
     )
