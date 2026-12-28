@@ -52,6 +52,37 @@ def inject_handoff(messages, plan, delivery):
     return messages
 
 
+def cover_outputs(stages, outputs, criteria):
+    """Add missing file checks without changing dependencies of model-proposed stages."""
+    if not outputs:
+        return stages
+    covered = {item for stage in stages for item in stage["criteria"]}
+    checks = [f"{name} exists" for name in dict.fromkeys(outputs) if f"{name} exists" not in covered]
+    if not checks:
+        return stages
+    if not stages and criteria:
+        stages = goal_plan.parse_stages(
+            {
+                "stages": [
+                    {"title": "执行原始需求", "criteria": criteria[start : start + goal_plan.MAX_CRITERIA]}
+                    for start in range(0, min(len(criteria), 24), goal_plan.MAX_CRITERIA)
+                ]
+            }
+        )
+    while checks and len(stages) < goal_plan.MAX_STAGES:
+        chunk, checks = checks[: goal_plan.MAX_CRITERIA], checks[goal_plan.MAX_CRITERIA :]
+        stage = goal_plan.parse_stages({"stages": [{"title": "核验交付文件", "criteria": chunk}]})[0]
+        stage["id"] = f"s{len(stages) + 1}"
+        stage["depends_on"] = [item["id"] for item in stages]
+        stages.append(stage)
+    if checks:
+        for stage in reversed(stages):
+            free = goal_plan.MAX_CRITERIA - len(stage["criteria"])
+            stage["criteria"].extend(checks[:free])
+            checks = checks[free:]
+    return stages
+
+
 async def plan_for_run(gateway, state, ctx, messages):
     if not controls(state.run).get("independent_review") and not ctx.data["delivery"].get("auto_review"):
         return messages
@@ -85,11 +116,13 @@ async def plan_for_run(gateway, state, ctx, messages):
             if isinstance(items, list)
             else []
         )
+        if not result.get("question") and not d.get("restricted"):
+            stages = cover_outputs(stages, d.get("expected_outputs"), unique)
         if stages:
             # 有阶段时，验收标准以阶段为准：扁平清单由阶段条件合成，
             # 否则会出现两套口径（阶段说没覆盖、扁平清单说覆盖了）。
             flattened = [criterion for stage in stages for criterion in (stage.get("criteria") or [])]
-            unique = list(dict.fromkeys(flattened)) or unique
+            unique = list(dict.fromkeys([*flattened, *unique]))
         d["plan_truncated"] = len(unique) > 24 or any(len(item) > 300 for item in unique)
         d["criteria"] = [item[:300] for item in unique[:24]]
         d["question"] = str(result.get("question") or "")[:300]

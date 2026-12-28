@@ -275,6 +275,16 @@ async def run_subagent_batch(
         )
     tasks = [dict(item) for item in tasks]
     graph = dependencies(tasks)
+    for task in tasks:
+        reviewer = str(task.get("reviewer_agent_id") or "").strip()
+        if reviewer and reviewer == task.get("agent_id"):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "审查 Agent 必须与执行 Agent 不同", status_code=422)
+        if reviewer and int(task.get("max_expert_runs") or 3) < 2:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "独立审查至少需要两次执行额度", status_code=422)
+        if reviewer and db.get(Agent, reviewer) is None:
+            raise AppError(ErrorCode.NOT_FOUND, "审查 Agent 不存在", status_code=404)
+        if classify_subagent_task_risk(str(task.get("task", "")))["requires_quality"]:
+            task["require_quality"] = True
     raw_policy = arguments.get("_team_policy")
     policy: dict[str, Any] = raw_policy if isinstance(raw_policy, dict) else {}
     run_limit = min(
@@ -423,7 +433,10 @@ async def run_subagent_batch(
                     "error_code": "dependency_failed",
                     "dependency": dependency,
                 }
-            inputs.append({"index": dependency, "answer": str(delivery.get("answer") or "")[:2000]})
+            entry = {"index": dependency, "answer": str(delivery.get("answer") or "")[:2000]}
+            if delivery.get("verified_outputs"):
+                entry["verified_outputs"] = delivery["verified_outputs"][:20]
+            inputs.append(entry)
         if inputs:
             task["_dependency_results"] = inputs
         result = await worker(index, task)
@@ -882,7 +895,10 @@ async def run_subagent(
     )
     structured_result = _structured_result(answer.content)
 
+    manifest = []
+
     async def assess_delivery(result, ids):
+        manifest.clear()
         verified = set()
         if result.get("artifacts"):
             budget = 64 * 1024 * 1024
@@ -897,6 +913,16 @@ async def run_subagent(
                     budget -= item.size_bytes
                     if await asyncio.to_thread(inspect_file, item) == "verified":
                         verified.update((item.id, item.path))
+                        if item.sensitivity == "L1" and len(manifest) < 20:
+                            manifest.append(
+                                {
+                                    "artifact_id": item.id,
+                                    "run_id": item.run_id,
+                                    "name": item.path.split("/")[-1],
+                                    "sha256": item.sha256,
+                                    "size": item.size_bytes,
+                                }
+                            )
         return assess_subagent_delivery(
             result, require_criteria=require_quality, expected_criteria=expected, verified_artifacts=verified
         )
@@ -1054,6 +1080,7 @@ async def run_subagent(
 
     return {
         "answer": answer.content,
+        "verified_outputs": manifest if quality["accepted"] else [],
         "result": structured_result,
         "quality": quality,
         "retry_count": 1 if retry_run_id else 0,

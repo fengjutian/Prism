@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time
 from types import SimpleNamespace
 
 from sqlalchemy import select
@@ -58,9 +59,20 @@ async def resume_one(tenant, rid):
         reset_tenant(token)
 
 
+def _claim_attempt(attempts, key, revision, now):
+    """Retry transient handoff failures at most three times per safe boundary."""
+    previous, count, due = attempts.get(key, (revision, 0, 0))
+    if previous != revision:
+        count, due = 0, 0
+    if count >= 3 or now < due:
+        return False
+    attempts[key] = (revision, count + 1, now + 30 * (2**count))
+    return True
+
+
 async def resume_loop():
     active = {}
-    attempted = set()
+    attempted = {}
     try:
         while True:
             await asyncio.sleep(10)
@@ -72,12 +84,13 @@ async def resume_loop():
                         .where(Run.status == "running", Run.parent_run_id.is_(None))
                         .execution_options(include_all_tenants=True)
                     ).all()
-                attempted.intersection_update(rid for _, rid, _ in rows)
+                running = {(tenant, rid) for tenant, rid, _ in rows}
+                attempted = {key: value for key, value in attempted.items() if key in running}
                 for tenant, rid, enabled in rows:
                     channel = get_run_hub().get(rid)
                     if channel and channel.task and not channel.task.done():
                         channel.publish({"type": "task.heartbeat", "run_id": rid})
-                    elif enabled and rid not in attempted and len(active) < 3:
+                    elif enabled and (tenant, rid) not in active and len(active) < 3:
                         with SessionLocal() as db:
                             run = db.scalar(
                                 select(Run)
@@ -86,10 +99,12 @@ async def resume_loop():
                             )
                             if not recoverable(run):
                                 continue
-                        attempted.add(rid)
+                            revision = run.checkpoint[0][MARK].get("revision")
+                        if not _claim_attempt(attempted, (tenant, rid), revision, time.monotonic()):
+                            continue
                         task = asyncio.create_task(resume_one(tenant, rid))
-                        active[rid] = task
-                        task.add_done_callback(lambda _, key=rid: active.pop(key, None))
+                        active[tenant, rid] = task
+                        task.add_done_callback(lambda _, key=(tenant, rid): active.pop(key, None))
             except Exception:
                 log.exception("Chat recovery scan failed")
     finally:

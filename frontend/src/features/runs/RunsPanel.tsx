@@ -18,6 +18,7 @@ import {
 } from "@prism/ui";
 import type {TableColumnsType, TabItem} from "@prism/ui";
 import {api} from "../../api";
+import {RunReplay} from "./RunReplay";
 import {FileCheckpoints} from "./FileCheckpoints";
 import {VerificationOverview} from "./VerificationOverview";
 import {GroundingConsole} from "./GroundingConsole";
@@ -106,7 +107,15 @@ function EventPayload({value}: {value: unknown}) {
   );
 }
 
-export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: unknown) => void}) {
+export function RunsPanel({
+  agents,
+  onError,
+  onBranch,
+}: {
+  agents: Agent[];
+  onBranch?: (id: string) => Promise<void>;
+  onError: (err: unknown) => void;
+}) {
   const {t, language} = usePreferences();
   const [runs, setRuns] = useState<Run[]>([]);
   const [total, setTotal] = useState(0);
@@ -461,6 +470,7 @@ export function RunsPanel({agents, onError}: {agents: Agent[]; onError: (err: un
                 </p>
               )}
             </header>
+            <RunReplay runId={selected.id} onBranch={onBranch} />
             <FileCheckpoints key={selected.id} runId={selected.id} status={selected.status} />
             {context && (
               <section className="run-detail-section">

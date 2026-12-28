@@ -11,6 +11,7 @@ from app.models.entities import Run, RunEvent, ToolArtifact
 from app.services.agents import delivery_checks
 from app.services.agents.artifact_checks import valid_content
 from app.services.agents.chat_limits import private_turn
+from app.services.agents.completion_gate import TEST_TOOLS, executed_check
 from app.services.artifacts.service import stored_path
 
 INTENTS = (
@@ -54,16 +55,21 @@ def experience(db, run, kind, names):
             func.coalesce(Run.chat_controls["temporary"].as_boolean(), False).is_(False),
             func.coalesce(Run.chat_controls["excluded"].as_boolean(), False).is_(False),
             Run.status.in_(["succeeded", "failed"]),
-            (RunEvent.type == "task.strategy") | ((Run.status == "failed") & (RunEvent.type == "task.replan")),
+            RunEvent.type.in_(["task.strategy", "task.recovery_lesson"])
+            | ((Run.status == "failed") & (RunEvent.type == "task.replan")),
         )
         .order_by(Run.started_at.desc())
         .limit(200)
     ).all()
+    recoveries = Counter()
     wins = Counter()
     losses = Counter()
     for status, record in rows:
         if record.get("intent") != kind:
             continue
+        pair = (record.get("failed_tool"), record.get("recovered_with"))
+        if status == "succeeded" and all(tool in names for tool in pair) and pair[0] != pair[1]:
+            recoveries[pair] += 1
         for tool in set(record.get("successful", [])).intersection(names):
             if status == "succeeded":
                 wins[tool] += 1
@@ -71,6 +77,7 @@ def experience(db, run, kind, names):
             losses[tool] += 1
     scores = {name: (wins[name] + 1) / (wins[name] + losses[name] + 2) for name in wins.keys() | losses.keys()}
     return {
+        **({"alternatives": [list(pair) for pair, _ in recoveries.most_common(5)]} if recoveries else {}),
         "preferred": sorted((k for k in scores if scores[k] > 0.5), key=lambda k: (-scores[k], k))[:3],
         "caution": sorted((k for k in scores if scores[k] <= 0.5), key=lambda k: (scores[k], k))[:3],
     }
@@ -95,8 +102,19 @@ def prioritize_tools(tools, data):
 def observe(ctx, call, outcome, recorder):
     result = outcome.result if isinstance(outcome.result, dict) else {}
     exit_code = result.get("exit_code", result.get("returncode"))
+    contradictory = (
+        result.get("success") is False
+        or str(result.get("status", "")).lower()
+        in ("failed", "error", "denied", "cancelled", "timed_out", "blocked")
+        or any(
+            type(result[k]) is not int or result[k] != 0
+            for k in ("exit_code", "returncode")
+            if k in result and result[k] is not None
+        )
+    )
     bad = (
-        outcome.status != "succeeded"
+        contradictory
+        or outcome.status != "succeeded"
         or result.get("ok") is False
         or result.get("matched") is False
         or (isinstance(exit_code, int) and exit_code != 0)
@@ -104,8 +122,28 @@ def observe(ctx, call, outcome, recorder):
     if call.name == "write_todos":
         return
     delivery_checks.record(ctx, call, outcome, bad, recorder)
-    if not bad and (exit_code == 0 or result.get("ok") is True or result.get("matched") is True):
+    check = executed_check(call) if call.name in TEST_TOOLS else None
+    if bad:
+        ctx.data["failed_check_kind"] = check
+        ctx.data.pop("validation_passed", None)
+    elif exit_code == 0 or result.get("ok") is True or result.get("matched") is True:
         ctx.data["validation_passed"] = True
+        previous = ctx.data.get("replan")
+        if (
+            previous
+            and previous != call.name
+            and check
+            and check == ctx.data.get("failed_check_kind")
+            and exit_code == 0
+        ):
+            recorder.event(
+                "task.recovery_lesson",
+                intent=ctx.data.get("profile", {}).get("intent"),
+                failed_tool=previous,
+                recovered_with=call.name,
+            )
+            ctx.data.pop("failed_check_kind", None)
+            ctx.data.pop("replan", None)
     track = ctx.data.setdefault("strategy", {})
     track[call.name] = not bad
     if bad:
@@ -162,6 +200,14 @@ async def review_turn(db, state, ctx, messages, names):
             )
     hints.extend(delivery_checks.guidance(state, ctx, names))
     if data.get("replan"):
+        for failed, alternative in data.get("tool_history", {}).get("alternatives", []):
+            if (
+                failed == data["replan"]
+                and alternative in names
+                and data.get("strategy", {}).get(alternative) is not False
+            ):
+                hints.append("同类任务失败后曾用以下工具通过检查，请先核对用途和权限：" + alternative)
+                break
         hints.append(
             "上一步工具失败。保留已成功步骤，更新剩余计划，先排查原因或改用已授权替代方法，不要重复有副作用的调用。"
         )

@@ -115,6 +115,8 @@ def _proof(text: str, evidence: dict[str, Any]) -> dict[str, list[str]]:
             proof[kind] = [receipt["call_id"]] if receipt.get("passed") is True and receipt.get("call_id") else []
             continue
         names = re.findall(r"[a-zA-Z0-9_/-]+\.[a-zA-Z0-9]+", text)
+        if text.endswith(" exists") and re.fullmatch(r"[\w.-]+\.\w+ exists", text):
+            names = [text.removesuffix(" exists")]
         files = evidence.get("file_paths", {})
         ids = []
         for name in names:
