@@ -109,6 +109,68 @@ def test_repeated_identical_tool_calls_stop_before_executing_again():
     assert len(tools.calls) == 40
 
 
+@pytest.mark.parametrize("period", [2, 3, 4])
+def test_short_cycle_stops_before_next_call(period):
+    replies = [
+        Reply(tool_calls=(ToolCall(id=str(i), name="query", arguments={"page": i % period}),))
+        for i in range(16)
+    ]
+    tools = ScriptedTools()
+    config = cfg(ScriptedModel(*replies), tools, max_turns=20, repeated_tool_call_limit=12)
+    events = collect(agent_loop(ctx(), config))
+    assert len(tools.calls) == 12
+    assert [event.reason for event in events if isinstance(event, LimitReached)] == ["repeated_tool_call"]
+
+
+def test_cycle_break_and_disabled_limit_allow_progress():
+    for pages, limit in [([0, 1] * 3 + [2] + [0, 1] * 3, 6), ([0, 1] * 8, 0)]:
+        replies = [
+            Reply(tool_calls=(ToolCall(id=str(i), name="query", arguments={"page": page}),))
+            for i, page in enumerate(pages)
+        ]
+        tools = ScriptedTools()
+        config = cfg(ScriptedModel(*replies), tools, max_turns=20, repeated_tool_call_limit=limit)
+        asyncio.run(run_loop(ctx(), config))
+        assert len(tools.calls) == len(pages)
+
+
+@pytest.mark.parametrize("stage", ["model", "hook", "tool"])
+def test_swallowed_cancellation_cannot_start_another_operation(stage):
+    async def swallow_cancel():
+        task = asyncio.current_task()
+        assert task is not None
+        task.cancel()
+        try:
+            await asyncio.sleep(0)
+        except asyncio.CancelledError:
+            return
+
+    class Model(ScriptedModel):
+        async def _events(self, reply):
+            if stage == "model":
+                await swallow_cancel()
+            yield ModelDone(reply)
+
+    class Before(Hooks):
+        async def before_tool_call(self, ctx, call):
+            if stage == "hook":
+                await swallow_cancel()
+            return None
+
+    class Tools(ScriptedTools):
+        async def invoke(self, call, *, turn):
+            if stage == "tool":
+                await swallow_cancel()
+            return await super().invoke(call, turn=turn)
+
+    model = Model(Reply(tool_calls=(ToolCall(id="a", name="first"), ToolCall(id="b", name="second"))))
+    tools = Tools()
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(run_loop(ctx(), cfg(model, tools, hooks=Before())))
+    assert [call.name for call in tools.calls] == (["first"] if stage == "tool" else [])
+    assert len(model.calls) == 1
+
+
 def test_changed_tool_arguments_reset_the_repeated_call_streak():
     replies = [
         Reply(tool_calls=(ToolCall(id=str(index), name="shell.exec", arguments={"command": str(index)}),))

@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import json
 import time
@@ -97,7 +98,7 @@ class LoopConfig:
     # 超出的调用**不执行**，但仍要回一条 error 结果——工具调用的 id 必须成对出现，
     # 否则下一轮请求会因为「assistant 发了 tool_calls 但缺 tool 消息」被上游拒绝。
     max_tool_calls: int | None = None
-    # 同一个工具 + 同一组参数连续出现的次数上限。None / <=0 = 关闭。
+    # 连续相同调用或周期为 2～4 的循环调用总数上限。None / <=0 = 关闭。
     # 与 `max_tool_calls` 的区别：后者管总量，这里只抓「原地打转」。
     repeated_tool_call_limit: int | None = 40
 
@@ -122,6 +123,35 @@ def _tool_call_signature(call: ToolCall) -> str:
     return f"{call.name}\n{payload}"
 
 
+def _check_cancellation() -> None:
+    # A provider or hook may swallow CancelledError while cleaning up.
+    task = asyncio.current_task()
+    if task is not None and task.cancelling():
+        raise asyncio.CancelledError
+
+
+class _ToolCycles:
+    """Track periodic calls without retaining the full tool history."""
+
+    def __init__(self) -> None:
+        self.history: list[str] = []
+        self.matches = dict.fromkeys(range(2, 5), 0)
+
+    def observe(self, signature: str) -> int:
+        longest = 0
+        for period in self.matches:
+            if len(self.history) >= period and self.history[-period] == signature:
+                self.matches[period] += 1
+                # Require three complete cycles to avoid short incidental matches.
+                if self.matches[period] >= 2 * period:
+                    longest = max(longest, period + self.matches[period])
+            else:
+                self.matches[period] = 0
+        self.history.append(signature)
+        self.history = self.history[-4:]
+        return longest
+
+
 async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     """模型 ⇄ 工具循环。
 
@@ -144,6 +174,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     last_text = ""
     last_tool_signature = ""
     same_tool_calls = 0
+    cycles = _ToolCycles()
 
     async def _limit_stop(reason: str, used: float, cap: float, text: str) -> str:
         """硬上限截断的统一收尾：问上层要话术，把已有文本接在前面。"""
@@ -153,6 +184,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
     yield RunStarted(ctx.run_id)
 
     for offset in range(limit):
+        _check_cancellation()
         turn = ctx.start_turn + offset
         ctx.turn = turn
 
@@ -168,6 +200,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
         # 请求前重建上下文：裁剪、注入、去重都在这一个钩子里。
         await hooks.prepare_request(ctx)
         yield TurnStarted(turn)
+        _check_cancellation()
 
         # 流式输出直接透传；完整回复以 ModelDone 为准。
         deltas: list[str] = []
@@ -183,6 +216,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
                 yield ReasoningDelta(event.text)
             elif isinstance(event, ModelDone):
                 reply = event.reply
+        _check_cancellation()
         text = reply.text or "".join(deltas)
         last_text = text or last_text
         yield ReplyReceived(turn, reply)
@@ -210,6 +244,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
             last_denied = frozenset()
             last_tool_signature = ""
             same_tool_calls = 0
+            cycles = _ToolCycles()
             decision = await hooks.finish_turn(ctx, reply)
             yield TurnFinished(turn, reply)
             if decision == "end":
@@ -230,8 +265,9 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
                 else:
                     projected_signature = signature
                     projected_count = 1
-                if projected_count > repeated_limit:
-                    exceeded_count = projected_count
+                streak = max(projected_count, cycles.observe(signature))
+                if streak > repeated_limit:
+                    exceeded_count = streak
                     break
             if exceeded_count:
                 answer = await _limit_stop("repeated_tool_call", exceeded_count, repeated_limit, last_text)
@@ -286,12 +322,16 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
 
             tool_call_count += 1
             yield ToolStarted(turn, call)
+            _check_cancellation()
             blocked = await hooks.before_tool_call(ctx, call)
+            _check_cancellation()
             if blocked is not None:
                 outcome = blocked
             else:
                 outcome = await cfg.tools.invoke(call, turn=turn)
+            _check_cancellation()
             outcome = await hooks.after_tool_call(ctx, call, outcome)
+            _check_cancellation()
             # 工具内部可能产生额外的工具调用（Code Mode 的嵌套 call_tool）。
             # 这些也应计入整次运行的工具调用预算，否则一次编排就能绕过上限。
             extra = outcome.data.get("extra_tool_calls", 0) if isinstance(outcome.data, dict) else 0
@@ -349,6 +389,7 @@ async def agent_loop(ctx: RunContext, cfg: LoopConfig) -> AsyncIterator[Event]:
         hooks.limit_reached(ctx, reason="iterations", used=limit, limit=limit)
         yield LimitReached(ctx.turn, "iterations", limit, limit)
 
+    _check_cancellation()
     result = RunResult(answer=answer, turns=ctx.turn, tool_calls=tool_call_count)
     # 收尾在 RunFinished 之前 await 完：消费者收到「完成」时，库已经落好了。
     await hooks.on_finish(ctx, result)

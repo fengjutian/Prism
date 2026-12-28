@@ -248,6 +248,40 @@ def test_cancel_stops_model_wait_and_records_cancelled_run(client, conversation,
     assert history["items"][-1]["content"].startswith("已写半章")
 
 
+def test_cancel_stops_batch_even_when_first_tool_swallows_cancel(client, conversation, allow_echo, monkeypatch):
+    started = Queue()
+    interrupted = Event()
+    calls = []
+
+    class BatchProvider(ModelProvider):
+        async def stream(self, *, model, messages, tools=None):
+            batch = tuple(ToolCall(id=name, name="echo", arguments={"text": name}) for name in ("one", "two"))
+            yield StreamDone(reply=ModelReply(text="", tool_calls=batch))
+
+    async def invoke(self, *, arguments, run_id, **kwargs):
+        calls.append(arguments["text"])
+        if len(calls) == 1:
+            started.put(run_id)
+            try:
+                await asyncio.sleep(15)
+            except asyncio.CancelledError:
+                interrupted.set()
+        return ToolCallOutcome("test", "echo", "succeeded", True, "allowed", arguments)
+
+    monkeypatch.setattr(agent_runtime_module, "get_model_provider", BatchProvider)
+    monkeypatch.setattr(ToolGateway, "invoke", invoke)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        stream = executor.submit(stream_events, client, conversation["id"])
+        run_id = started.get(timeout=10)
+        response = client.post(f"/api/v1/conversations/{conversation['id']}/runs/{run_id}/cancel")
+        assert response.status_code == 204
+        events = stream.result(timeout=10)
+    assert interrupted.is_set()
+    assert calls == ["one"]
+    assert events[-1]["code"] == "run_cancelled"
+    assert client.get(f"/api/v1/runs/{run_id}").json()["status"] == "cancelled"
+
+
 def test_steer_run_pauses_old_tool_and_delivers_new_instruction(client, conversation, allow_echo, monkeypatch):
     started = Queue()
 

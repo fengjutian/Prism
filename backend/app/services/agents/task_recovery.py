@@ -6,6 +6,7 @@ import socket
 from datetime import UTC, datetime
 from functools import partial
 from importlib import import_module
+from uuid import uuid4
 
 from sqlalchemy import func, select, update
 
@@ -106,6 +107,7 @@ def snapshot(state, ctx, tool_message=None):
     marker = {
         "host": socket.gethostname(),
         "pid": os.getpid(),
+        "revision": uuid4().hex,
         "open": work.open_steps,
         "checks": list(work.failed_checks),
         "failures": list(work.failures),
@@ -212,7 +214,10 @@ async def recover(db, run):
     # Transfer ownership atomically without losing the last safe boundary
     # if the new worker crashes before preparing its first model request.
     checkpoint = list(run.checkpoint)
-    checkpoint[0] = {**checkpoint[0], MARK: {**info, "pid": os.getpid()}}
+    # A worker can publish multiple boundaries at the same iteration and PID.
+    # Missing revisions match only legacy checkpoints, upgraded on first claim.
+    owner = {**info, "pid": os.getpid(), "host": socket.gethostname(), "revision": uuid4().hex}
+    checkpoint[0] = {**checkpoint[0], MARK: owner}
     checkpoint[0].pop("_budget_stop", None)
     claim_status = "failed" if (stopped or run.status == "failed") else "running"
     claimed = db.execute(
@@ -222,6 +227,8 @@ async def recover(db, run):
             Run.status == claim_status,
             Run.checkpoint_iteration == iteration,
             Run.checkpoint[0][MARK]["pid"].as_integer() == info["pid"],
+            Run.checkpoint[0][MARK]["host"].as_string() == info.get("host"),
+            Run.checkpoint[0][MARK]["revision"].as_string() == info.get("revision"),
         )
         .values(checkpoint=checkpoint, status="running", finished_at=None, error_code=None, error_message=None)
         .execution_options(synchronize_session="fetch")
