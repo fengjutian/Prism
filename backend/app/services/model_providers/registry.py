@@ -43,7 +43,7 @@ from app.services.model_providers.local_catalog import (
     public_record,
     records,
 )
-from app.services.model_providers.presets import PROVIDER_KINDS, is_known_kind
+from app.services.model_providers.presets import PROVIDER_KINDS, is_known_kind, preset_by_id
 
 logger = logging.getLogger(__name__)
 
@@ -226,7 +226,21 @@ class ProviderRegistry:
             scoped = settings.model_capabilities.get(f"{provider_id}/{logical_model}")
             if scoped is not None:
                 return scoped
-        return settings.model_capabilities.get(logical_model)
+        capability = settings.model_capabilities.get(logical_model)
+        if capability is not None:
+            return capability
+        return self._preset_capabilities(provider_id, logical_model)
+
+    @staticmethod
+    def _preset_capabilities(provider_id: str | None, logical_model: str) -> ModelCapabilities | None:
+        """Catalog 和 env 都没配时，采用已知供应商预设的安全默认。"""
+        if not provider_id:
+            return None
+        catalog_id = provider_id[len(LOCAL_PREFIX) :] if provider_id.startswith(LOCAL_PREFIX) else provider_id
+        preset = preset_by_id(catalog_id)
+        if preset is None or logical_model not in preset.models:
+            return None
+        return preset.capabilities
 
     def supports_vision(self, logical_model: str, provider_id: str | None = None) -> bool:
         capability = self.capabilities_for(logical_model, provider_id)

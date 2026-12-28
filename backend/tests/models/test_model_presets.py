@@ -96,6 +96,14 @@ def test_minimax_preset_exposes_reasoning_effort():
     assert "low" in preset.reasoning.efforts
 
 
+def test_preset_capability_default_applies_when_catalog_empty(tmp_path, monkeypatch):
+    _catalog(tmp_path, monkeypatch)
+    capability = get_registry().capabilities_for("MiniMax-M3.1-Flash", "local:minimax")
+    assert capability is not None
+    assert capability.adapter == "openai_reasoning_effort"
+    assert capability.effort == "medium"
+
+
 def test_anthropic_preset_declares_its_own_auth():
     preset = preset_by_id("anthropic")
     assert preset is not None
