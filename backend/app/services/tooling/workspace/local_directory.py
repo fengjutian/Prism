@@ -29,7 +29,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
 from app.models.entities import ToolDefinition
-from app.services.artifacts.service import ArtifactStore, CollectedArtifact
+from app.services.artifacts.service import ArtifactStore, CollectedArtifact, artifact_root
 from app.services.governance import data_egress
 from app.services.knowledge_base import ocr, parsing
 from app.services.knowledge_base.ocr import OcrUnavailable
@@ -518,6 +518,26 @@ def check_workspace_links(arguments: dict, *, grant_key: str) -> dict:
         except AppError:
             missing.append({"reference": reference, "target": target})
     return {"path": source, "checked": checked, "missing_or_unreadable": missing, "truncated": len(unique) > 500}
+
+
+def move_requires_approval(arguments: dict, *, grant_key: str | None) -> bool:
+    """Protect published paths and format changes. Execution still verifies handles."""
+    if error := move_error(arguments):
+        raise error
+    root = authorized_local_directory(grant_key)
+    try:
+        source = root.joinpath(*_file_parts(arguments["path"]))
+        target = root.joinpath(*_file_parts(arguments["destination"]))
+        published = artifact_root() / current_tenant()
+        for path in (source, target):
+            resolved = path.resolve()
+            if not resolved.is_relative_to(root):
+                raise ValueError("Outside grant")
+            if resolved.is_relative_to(published):
+                return True
+        return source.suffix.casefold() != target.suffix.casefold()
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise AppError(ErrorCode.POLICY_DENIED, "工具调用超出任务授权范围", status_code=403) from exc
 
 
 def move_local_file(arguments: dict, *, grant_key: str) -> dict:

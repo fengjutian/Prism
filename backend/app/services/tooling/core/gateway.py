@@ -154,6 +154,7 @@ from app.services.tooling.workspace.local_directory import (
     MKDIR_TOOL_NAME,
     MOVE_TOOL_NAME,
     authorized_local_directory,
+    move_requires_approval,
     create_local_file,
     download_local_file,
     edit_local_file,
@@ -622,6 +623,12 @@ class ToolGateway:
                                 },
                             }
             enforce_task_scope(self._db, run_id, tool_name, arguments, agent_id, conversation_id)
+            move_approval = False
+            if tool_name == MOVE_TOOL_NAME:
+                owner = self._db.get(Agent, agent_id) if agent_id else None
+                move_approval = move_requires_approval(
+                    arguments, grant_key=owner.local_directory_grant_key if owner else None
+                )
         except AppError as exc:
             return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
 
@@ -650,7 +657,7 @@ class ToolGateway:
         # 没有可回答的用户时（工作流节点等 headless 运行），提问工具不该把流程
         # 挂在一个没人能点的审批上：直接放行到内置兜底实现，让模型按假设继续。
         ask_without_user = tool_name == ASK_USER_TOOL and headless_run_var.get()
-        if (desktop or tool.requires_approval or approval_flow_id) and not approved and not ask_without_user:
+        if (desktop or tool.requires_approval or approval_flow_id or move_approval) and not approved and not ask_without_user:
             approval = ToolApproval(
                 run_id=run_id,
                 invocation_id=invocation.id,
@@ -729,6 +736,8 @@ class ToolGateway:
             if agent is not None:
                 try:
                     arguments, used_secrets = resolve_secret_arguments(self._db, agent, arguments)
+                    if tool_name == MOVE_TOOL_NAME and used_secrets:
+                        raise AppError(ErrorCode.POLICY_DENIED, "工具调用超出任务授权范围", status_code=403)
                 except AppError as exc:
                     return self._denied(invocation, audit, exc, run_id=run_id, agent_id=agent_id)
                 if used_secrets:

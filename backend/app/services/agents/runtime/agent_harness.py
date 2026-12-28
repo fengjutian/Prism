@@ -717,7 +717,7 @@ class _Hooks(Hooks):
         if call.name == "local_directory.move" and (error := move_error(call.arguments, require_purpose=True)):
             self._state.recorder.event("tool.move_blocked", iteration=ctx.turn, tool=call.name, reason=error.code)
             return _blocked_outcome(call, error.code, error.message)
-        risk = risk_gate.inspect(ctx, self._state, call.name, plan=goal_loop.plan_of(ctx))
+        risk = risk_gate.inspect(ctx, self._state, call.name, plan=goal_loop.plan_of(ctx), defer_move_to_gateway=True)
         if risk.get("risk"):
             approval_id = risk_gate.request_approval(
                 self._db,
@@ -1411,6 +1411,9 @@ class HarnessRun:
             return {"type": "tool.call", "tool": event.call.name, "arguments": event.call.arguments}
         if isinstance(event, ToolFinished):
             outcome = event.outcome
+            result = outcome.result
+            if event.call.name == "local_directory.move" and outcome.status == "succeeded" and isinstance(result, dict):
+                result = {**result, "purpose": event.call.arguments.get("purpose")}
             return {
                 "type": "tool.result",
                 "tool": event.call.name,
@@ -1419,7 +1422,7 @@ class HarnessRun:
                 "error_message": outcome.error_message,
                 # SSE 保持全量：帧不占上下文预算，调试时也能看到原始结果。
                 # 旁路只影响「给模型看什么」。
-                "result": outcome.result,
+                "result": result,
                 # 插件声明的前端渲染器名（空串 = 前端用默认渲染器）。
                 "renderer": outcome.data.get("renderer", ""),
             }

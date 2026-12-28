@@ -223,6 +223,7 @@ def inspect(
     tool_name: str,
     *,
     plan: dict[str, Any] | None = None,
+    defer_move_to_gateway: bool = False,
 ) -> dict[str, Any]:
     """执行前的风险检查。
 
@@ -241,6 +242,9 @@ def inspect(
     authorization = _plan_authorization(active, tool_name)
     if authorization["risk"]:
         return authorization
+    if defer_move_to_gateway and tool_name in FILE_MOVE_TOOLS:
+        # The gateway checks both final paths after policy hooks have run.
+        return _budget_anomaly(state, active)
     stage = goal_plan.current_stage(active)
     stage_id = str(stage.get("id")) if stage else ""
     high = _high_risk(ctx, tool_name, stage_id=stage_id)
