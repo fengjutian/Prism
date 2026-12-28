@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from pydantic import ValidationError
 
 from app.evals.__main__ import main
 from app.evals.runner import load_suite, run_case, run_suite
@@ -44,6 +45,36 @@ def test_failed_mock_request_restores_outer_provider():
         assert agent_runtime.run_provider_override.get() is outer
     finally:
         agent_runtime.run_provider_override.reset(token)
+
+
+def test_model_recovery_uses_gateway_retries(client, monkeypatch):
+    candidates = Mock(side_effect=AssertionError("unexpected model routing"))
+    monkeypatch.setattr(ProviderRegistry, "candidates", candidates)
+    suite = load_suite(EVALS_DIR / "model_recovery.json")
+    report = run_suite(client, suite)
+    candidates.assert_not_called()
+    assert report.failed == 0, report.to_dict()
+    assert [result.to_dict()["model_attempts"] for result in report.results] == [2, 2, 2]
+
+
+@pytest.mark.parametrize("options", [
+    {"mock_model_faults": ["429"]},
+    {"expect": {"model_attempts": 1}},
+    {"mock_replly": "typo"},
+    {"mock_reply": "ok", "mock_model_faults": ["unsupported"]},
+])
+def test_invalid_mock_configuration_cannot_select_live_model(options):
+    with pytest.raises(ValidationError):
+        EvalSuite.model_validate({"name": "invalid", "cases": [{"name": "x", "prompt": "x", **options}]})
+
+
+def test_wrong_attempt_count_fails_case(client):
+    suite = load_suite(EVALS_DIR / "model_recovery.json")
+    case = suite.cases[0]
+    case.expect.model_attempts = 1
+    result = run_case(client, case, suite_name=suite.name)
+    assert not result.passed
+    assert "Expected 1 model attempts, got 2" in result.failures
 
 
 def test_load_suite():

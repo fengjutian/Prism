@@ -5,9 +5,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.evals.evidence_review import EvidenceReview
 
@@ -27,6 +27,7 @@ class Expect(BaseModel):
     min_tool_calls: int | None = None
     max_tool_calls: int | None = None
     max_duration_ms: float | None = None
+    model_attempts: int | None = Field(default=None, ge=0, strict=True)
 
 
 class MockToolCall(BaseModel):
@@ -44,12 +45,16 @@ class EvalTool(BaseModel):
 
 
 class EvalCase(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     name: str
     prompt: str
     system_prompt: str = "You are a helpful assistant."
 
     # 指定 mock_reply 时使用确定性 provider，评测不依赖真实模型，可在 CI 里跑。
     mock_reply: str | None = None
+    mock_model_faults: list[Literal["first_response_timeout", "429", "503"]] = Field(
+        default_factory=list, max_length=10
+    )
     # 指定时先让模型请求一次工具调用，再给出最终回答。
     mock_tool_call: MockToolCall | None = None
     final_reply: str = "已完成"
@@ -59,6 +64,13 @@ class EvalCase(BaseModel):
 
     usd_per_million: tuple[float, float] | None = None
     expect: Expect = Field(default_factory=Expect)
+
+    @model_validator(mode="after")
+    def check_mock_options(self) -> Self:
+        uses_mock = self.mock_reply is not None or self.mock_tool_call is not None
+        if not uses_mock and (self.mock_model_faults or self.expect.model_attempts is not None):
+            raise ValueError("Model faults and attempt assertions require a mock provider")
+        return self
 
 
 class EvalSuite(BaseModel):

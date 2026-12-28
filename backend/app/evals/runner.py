@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from app.core.errors import AppError, ErrorCode
 from app.evals import eval_agent_name
 from app.evals.evidence_review import review_answer
 from app.evals.schema import EvalCase, EvalSuite
@@ -54,6 +55,35 @@ class _ToolCallThenReplyProvider(ModelProvider):
         yield StreamDone(reply=ModelReply(text=self._final))
 
 
+class _ScriptedProvider(ModelProvider):
+    """Fail before the first token. Only the real gateway decides when to retry."""
+
+    def __init__(self, delegate: ModelProvider, faults: list[str]) -> None:
+        self.delegate = delegate
+        self.faults = faults
+        self.attempts = 0
+
+    async def stream(self, *, model, messages, tools=None):
+        self.attempts += 1
+        if self.attempts <= len(self.faults):
+            fault = self.faults[self.attempts - 1]
+            if fault == "first_response_timeout":
+                raise AppError(
+                    ErrorCode.MODEL_TIMEOUT,
+                    "等待模型首次响应超时",
+                    status_code=504,
+                    details={"first_response_timeout": True},
+                )
+            raise AppError(
+                ErrorCode.MODEL_PROVIDER_ERROR,
+                "模型服务不可用，请稍后重试",
+                status_code=502,
+                details={"provider_status": int(fault), "retry_after": 0},
+            )
+        async for event in self.delegate.stream(model=model, messages=messages, tools=tools):
+            yield event
+
+
 @dataclass
 class CaseResult:
     name: str
@@ -68,6 +98,7 @@ class CaseResult:
     latency_ms: float | None = None
     completed: bool = False
     evidence_verdicts: list[dict[str, Any]] | None = None
+    model_attempts: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -83,6 +114,7 @@ class CaseResult:
             "latency_ms": self.latency_ms,
             "completed": self.completed,
             "evidence_verdicts": self.evidence_verdicts,
+            "model_attempts": self.model_attempts,
         }
 
 
@@ -211,7 +243,9 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
     conversation = client.post(f"/api/v1/agents/{agent['id']}/conversations", json={"title": case.name}).json()
 
     # Use the gateway's single-candidate override, including for catalog models.
-    token = agent_runtime.run_provider_override.set(_provider_for(case))
+    delegate = _provider_for(case)
+    mock = _ScriptedProvider(delegate, case.mock_model_faults) if delegate is not None else None
+    token = agent_runtime.run_provider_override.set(mock)
     try:
         send_started = time.perf_counter()
         response = client.post(
@@ -224,9 +258,11 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
 
     duration_ms = (time.perf_counter() - started) * 1000
 
+    attempts = mock.attempts if mock is not None else None
     if response.status_code != 200:
         return CaseResult(
             name=case.name,
+            model_attempts=attempts,
             passed=False,
             duration_ms=duration_ms,
             failures=[f"请求失败: {response.status_code} {response.text[:200]}"],
@@ -236,6 +272,10 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
     answer = body["assistant_message"]["content"]
     run = client.get(f"/api/v1/runs/{body['run_id']}").json()
     failures = _evaluate(case, answer=answer, run=run, duration_ms=send_duration_ms)
+    if case.expect.model_attempts is not None and attempts != case.expect.model_attempts:
+        failures.append(f"Expected {case.expect.model_attempts} model attempts, got {attempts}")
+    if mock is not None and mock.attempts < len(mock.faults):
+        failures.append("Not all scripted model faults were triggered")
     if "status" not in run:
         failures.append("Missing run details")
     correct = None
@@ -280,6 +320,7 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
     return CaseResult(
         name=case.name,
         completed=run.get("status") == "succeeded" and not failures,
+        model_attempts=attempts,
         evidence_verdicts=verdicts,
         tool_correct=correct,
         unsupported_answer=unsupported,
