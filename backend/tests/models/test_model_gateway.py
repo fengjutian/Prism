@@ -117,6 +117,25 @@ def test_configured_reasoning_fields(monkeypatch, adapter, mode, expected):
     run(_provider(handler).generate(model="m", messages=MESSAGES))
 
 
+def test_provider_uses_injected_capability_lookup(monkeypatch):
+    monkeypatch.setattr(settings, "model_api_key", "sk-test")
+    seen = {}
+
+    def handler(request):
+        seen.update(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    provider = OpenAICompatibleProvider(
+        transport=httpx.MockTransport(handler),
+        capability_for=lambda model: ModelCapabilities(
+            adapter="openai_reasoning_effort", mode="enabled", effort="medium"
+        ),
+    )
+    run(provider.generate(model="m", messages=MESSAGES))
+    assert seen["reasoning_effort"] == "medium"
+    assert "temperature" not in seen
+
+
 @pytest.mark.parametrize("flag", ["embedding", "rerank"])
 def test_non_chat_models_are_rejected_before_http(monkeypatch, flag):
     monkeypatch.setattr(settings, "model_api_key", "sk-test")

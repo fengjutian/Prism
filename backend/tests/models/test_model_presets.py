@@ -86,6 +86,16 @@ def test_preset_catalog_keeps_frontend_values():
         assert preset.auth_style == "bearer"
 
 
+def test_minimax_preset_exposes_reasoning_effort():
+    preset = preset_by_id("minimax")
+    assert preset is not None
+    assert preset.capabilities.adapter == "openai_reasoning_effort"
+    assert preset.capabilities.effort == "medium"
+    assert preset.reasoning.adapter == "openai_reasoning_effort"
+    assert "disabled" not in preset.reasoning.modes
+    assert "low" in preset.reasoning.efforts
+
+
 def test_anthropic_preset_declares_its_own_auth():
     preset = preset_by_id("anthropic")
     assert preset is not None

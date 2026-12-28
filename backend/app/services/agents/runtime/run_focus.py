@@ -154,8 +154,12 @@ def review_focus(data, kind, turn, messages, tools, recorder):
     verified = ready(data, kind)
     stalled_delivery = bool(kind) and not verified and turn - last_output >= _NO_DELIVERY_TURNS
     hints = []
-    names = {spec["function"]["name"] for spec in tools or []}
     if kind == "visio":
+        names = {
+            spec["function"]["name"]
+            for spec in tools or []
+            if isinstance(spec, dict) and isinstance(spec.get("function"), dict)
+        }
         if "visio.create_flow" in names:
             hints.append(
                 "已提供 visio.create_flow：传入 flow（lanes/nodes/edges）可生成带泳道、判断节点和回退分支的 VSDX。"

@@ -35,6 +35,9 @@ ALLOW = "allow"
 DENY = "deny"
 # 匹配任意工具名的通配规则。
 ANY_TOOL = "*"
+# 新工具沿用已有授权：管理员给旧工具加过 allow 规则，不应要求为同一能力的
+# 新入口再补一条。显式针对新工具的规则仍优先。
+LOCAL_TOOL_ALIASES = {"visio.create_flow": "visio.create"}
 # 这些动作会拉起独立浏览器（托管 profile + 产物存储），因此和别的浏览器工具一样
 # 需要显式策略授权。
 #
@@ -130,7 +133,11 @@ class PolicyEngine:
                 return PolicyDecision(False, "本地目录授权无效或已变更", DENY)
             if not read and access != "edit":
                 return PolicyDecision(False, "生成文档或媒体产物需要本地目录编辑权限。", DENY)
-            return self.evaluate(agent_id=agent_id, tool_name=tool.name, exact_allow=True)
+            decision = self.evaluate(agent_id=agent_id, tool_name=tool.name, exact_allow=True)
+            alias = LOCAL_TOOL_ALIASES.get(tool.name)
+            if decision.rule_id is None and alias:
+                return self.evaluate(agent_id=agent_id, tool_name=alias, exact_allow=True)
+            return decision
         if tool.name in sqlite_tools.TOOLS:
             if (
                 tool.execution_type != "builtin"

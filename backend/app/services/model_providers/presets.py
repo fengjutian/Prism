@@ -111,6 +111,14 @@ PROVIDER_PRESETS: tuple[ProviderPreset, ...] = (
         protocol="openai_chat_completions",
         auth_style="bearer",
         models=("MiniMax-M3.1-Flash",),
+        # M3.1-Flash 默认按 max 思考；给 Agent 一个可调档位，避免单轮推理
+        # 无限拉长。OpenAI 兼容端点接受 reasoning_effort。
+        capabilities=ModelCapabilities(adapter="openai_reasoning_effort", mode="auto", effort="medium"),
+        reasoning=ReasoningPreset(
+            adapter="openai_reasoning_effort",
+            modes=("auto", "enabled"),
+            efforts=("low", "medium", "high", "xhigh", "max"),
+        ),
     ),
     ProviderPreset(
         id="kimi",

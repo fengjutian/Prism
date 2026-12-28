@@ -26,13 +26,14 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.model_capabilities import ModelCapabilities
 from app.services.governance.data_egress import check_destination
 from app.services.model_providers.model_connection import (
     AUTH_STYLE_X_API_KEY,
@@ -156,6 +157,7 @@ class AnthropicProvider(ModelProvider):
         api_key: str = "",
         timeout: float | None = None,
         validate_vision: bool = True,
+        capability_for: Callable[[str], ModelCapabilities | None] | None = None,
     ) -> None:
         # transport 可注入，便于测试中拦截 HTTP 而不真正联网。
         self._transport = transport
@@ -166,6 +168,7 @@ class AnthropicProvider(ModelProvider):
         self._timeout = timeout
         # 网关已经按**该上游**判断过视觉能力时置 False（能力标记可以按上游/模型配）。
         self._validate_vision = validate_vision
+        self._capability_for = capability_for
 
     # ------------------------------------------------------------------
     # 请求
@@ -259,7 +262,9 @@ class AnthropicProvider(ModelProvider):
 
         开了扩展思考时它必须**大于** budget_tokens，否则上游直接拒。
         """
-        capabilities = settings.model_capabilities.get(model)
+        capabilities = (
+            self._capability_for(model) if self._capability_for is not None else settings.model_capabilities.get(model)
+        )
         if capabilities is None:
             return DEFAULT_MAX_TOKENS
         budget = capabilities.reasoning_fields().get("thinking")
@@ -282,7 +287,9 @@ class AnthropicProvider(ModelProvider):
     ) -> AsyncIterator[TextDelta | ReasoningDelta | StreamDone]:
         payload = self._build_payload(model=model, messages=messages, tools=tools)
 
-        capabilities = settings.model_capabilities.get(model)
+        capabilities = (
+            self._capability_for(model) if self._capability_for is not None else settings.model_capabilities.get(model)
+        )
         if capabilities is not None:
             if not capabilities.chat_eligible:
                 raise AppError(

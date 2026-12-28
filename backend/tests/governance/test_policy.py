@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Agent, PolicyRule
 from app.services.governance.policy import PolicyEngine
@@ -107,6 +108,17 @@ def test_rule_for_other_agent_does_not_apply(client, agent):
         decision = PolicyEngine(db).evaluate(agent_id=agent["id"], tool_name="echo")
 
     assert decision.allowed is False
+
+
+def test_visio_flow_inherits_create_policy(client, agent, tmp_path, monkeypatch):
+    config = tmp_path / "local-directory.txt"
+    config.write_text(str(tmp_path), encoding="utf-8")
+    monkeypatch.setattr(settings, "local_directory_config_file", str(config))
+    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
+    with SessionLocal() as db:
+        _add_rule(db, agent_id=agent["id"], tool_name="visio.create", effect="allow", priority=100)
+        tool = SimpleNamespace(name="visio.create_flow", execution_type="builtin", read_only=False)
+        assert PolicyEngine(db).evaluate_tool(agent_id=agent["id"], tool=tool).allowed
 
 
 def test_directory_isolation_denials_are_distinct_and_actionable(client, agent):

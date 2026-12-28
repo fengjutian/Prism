@@ -219,6 +219,38 @@ def test_pro(name, samples, monkeypatch):
         assert body == b"Alpha"
 
 
+def test_visio_flow_includes_lanes_decisions_and_edge_labels():
+    flow = {
+        "lanes": ["员工", "主管", "部门经理", "人事"],
+        "nodes": [
+            {"id": "start", "text": "开始", "lane": 1, "kind": "start"},
+            {"id": "submit", "text": "提交申请", "lane": 1},
+            {"id": "review", "text": "主管审批", "lane": 2, "kind": "decision"},
+            {"id": "manager", "text": "部门经理审批", "lane": 3, "kind": "decision"},
+            {"id": "hr", "text": "人事备案并通知", "lane": 4},
+            {"id": "end", "text": "结束", "lane": 4, "kind": "end"},
+        ],
+        "edges": [
+            {"from": "start", "to": "submit"},
+            {"from": "submit", "to": "review"},
+            {"from": "review", "to": "manager", "label": "超过3天"},
+            {"from": "review", "to": "hr", "label": "不超过3天"},
+            {"from": "manager", "to": "submit", "label": "驳回"},
+        ],
+    }
+    _, body = pro_graph.visio("create_flow", {"flow": flow}, [])
+    with ZipFile(io.BytesIO(body)) as archive:
+        root = fromstring(archive.read("visio/pages/page1.xml"))
+    shapes = root.findall("./{*}Shapes/{*}Shape")
+    names = [shape.get("NameU") for shape in shapes]
+    texts = ["".join("".join(text.itertext()) for text in shape.findall("./{*}Text")) for shape in shapes]
+    assert names.count("PrismLane") == 4
+    assert "PrismLaneLabel" in names
+    assert "PrismEdgeLabel" in names
+    assert "主管审批" in texts and "超过3天" in texts
+    assert pro_graph.visio("read", {}, [body])["total"] == len(shapes)
+
+
 def test_bad_snapshot():
     with pytest.raises(ValueError):
         pro_local._snapshot(pro_local.pack({"a.txt": b"changed", "prism-manifest.json": b"{}"})[1])

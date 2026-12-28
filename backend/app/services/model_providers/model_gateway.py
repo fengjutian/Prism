@@ -10,7 +10,7 @@ Provider 只负责「输入消息 → 输出回复」，其中回复可能包含
 import json
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from functools import partial
 from importlib import import_module
@@ -20,6 +20,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.model_capabilities import ModelCapabilities
 from app.services.governance.data_egress import check_destination
 from app.services.model_providers.model_connection import (
     ModelConnection,
@@ -333,6 +334,7 @@ class OpenAICompatibleProvider(ModelProvider):
         connection: ModelConnection | None = None,
         validate_vision: bool = True,
         protocol_adapter: ModelProtocolAdapter | None = None,
+        capability_for: Callable[[str], ModelCapabilities | None] | None = None,
     ) -> None:
         # transport 可注入，便于测试中拦截 HTTP 而不真正联网。
         self._transport = transport
@@ -342,6 +344,8 @@ class OpenAICompatibleProvider(ModelProvider):
         # 能力标记允许按 "上游/模型" 配置，provider 内部再按全局配置查一遍会误杀。
         self._validate_vision = validate_vision
         self._protocol_adapter = protocol_adapter or OPENAI_COMPATIBLE_ADAPTER
+        # 网关按候选注入，让目录库里按上游配置的能力也参与请求体构造。
+        self._capability_for = capability_for
 
     async def stream(
         self,
@@ -370,7 +374,9 @@ class OpenAICompatibleProvider(ModelProvider):
             "temperature": 0.2,
             "stream": True,
         }
-        capabilities = settings.model_capabilities.get(model)
+        capabilities = (
+            self._capability_for(model) if self._capability_for is not None else settings.model_capabilities.get(model)
+        )
         if capabilities is not None:
             if not capabilities.chat_eligible:
                 raise AppError(

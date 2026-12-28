@@ -33,6 +33,15 @@ def test_visio_guidance_separates_tool_limits_from_permissions():
     assert run_focus.review_focus({}, "word", 1, messages, tools, None) == (messages, tools)
 
 
+def test_visio_flow_guidance_prefers_structured_tool():
+    messages = [{"role": "system", "content": "base"}]
+    tools = [{"function": {"name": "visio.create_flow"}}]
+    guided, offered = run_focus.review_focus({}, "visio", 1, messages, tools, None)
+    assert "visio.create_flow" in guided[0]["content"]
+    assert "手写 Open XML" in guided[0]["content"]
+    assert offered == tools
+
+
 def test_binary_and_stalled_review():
     call = SimpleNamespace(name="local_directory.read", arguments={"path": "folder/A.VSDX"})
     assert run_focus.blocked({}, call) == "binary_read"

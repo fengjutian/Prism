@@ -122,7 +122,7 @@ def _backoff_seconds(attempt: int, exc: AppError) -> float:
     return float(min(delay, MAX_BACKOFF_SECONDS))
 
 
-def build_provider(spec, transport: Any | None = None) -> ModelProvider:
+def build_provider(spec, transport: Any | None = None, *, capability_for=None) -> ModelProvider:
     """按上游连接信息造一个 provider。"""
     if spec.kind == "openai_compatible":
         return OpenAICompatibleProvider(
@@ -131,6 +131,7 @@ def build_provider(spec, transport: Any | None = None) -> ModelProvider:
             # 视觉能力由网关按**该上游**判断过了（能力标记可以按 "上游/模型" 配置），
             # provider 内部再按全局配置查一遍会误杀。
             validate_vision=False,
+            capability_for=capability_for,
         )
     if spec.kind == "ollama":
         return OllamaProvider(base_url=spec.base_url, timeout=spec.timeout_seconds, transport=transport)
@@ -143,6 +144,7 @@ def build_provider(spec, transport: Any | None = None) -> ModelProvider:
             # 视觉能力由网关按**该上游**判断过了（能力标记可以按 "上游/模型" 配置），
             # provider 内部再按全局配置查一遍会误杀。
             validate_vision=False,
+            capability_for=capability_for,
         )
     if spec.kind == "mock":
         return MockProvider()
@@ -445,7 +447,11 @@ class Gateway(ModelProvider):
         cached = self._providers.get(spec.id)
         if cached is not None:
             return cached
-        provider = build_provider(spec, self._transport)
+        provider = build_provider(
+            spec,
+            self._transport,
+            capability_for=lambda model: self._registry.capabilities_for(model, spec.id),
+        )
         self._providers[spec.id] = provider
         return provider
 
