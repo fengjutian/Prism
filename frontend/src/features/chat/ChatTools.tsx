@@ -3,6 +3,8 @@ import {
   ArrowRightLeft,
   Bookmark,
   Brain,
+  CircleAlert,
+  Clock3,
   Columns2,
   FolderGit2,
   History,
@@ -120,9 +122,12 @@ export function RunWatch({runId}: {runId: string}) {
           ? t("超过三分钟没有进展，任务可能卡住。请检查正在运行的工具，确认后再停止。")
           : t("服务端仍在执行，已 {0} 没有新输出。", idleText)
         : t("服务端状态为 {0}", watch.status);
+  const warning = watch.status !== "running" || idle >= 180;
+  const Icon = warning ? CircleAlert : Clock3;
   return (
-    <div role="status" className="run-watch">
-      {message}{" "}
+    <div role="status" className={warning ? "run-watch is-warning" : "run-watch"}>
+      <Icon size={15} aria-hidden />
+      <span>{message}</span>
       <Button size="small" onClick={() => void useChat.getState().stop()}>
         {t("停止任务")}
       </Button>

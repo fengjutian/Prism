@@ -1,5 +1,5 @@
 import {UnstyledButton} from "@prism/ui";
-import {ArrowDown} from "lucide-react";
+import {ArrowDown, CheckCircle2, Clock3} from "lucide-react";
 import {
   ChatAvatar as Avatar,
   ChatMessage as CsMessage,
@@ -89,24 +89,55 @@ function ThinkingIndicator({
         : t("第 {0} 轮 · 等待模型响应", progress.turn);
   }
   const info = progress?.capabilities;
-  if (!info) return <TypingIndicator content={t("{0} · 已等待 {1}", activity, elapsed)} />;
   const reason =
-    info.reason === "denied"
+    info?.reason === "denied"
       ? t("工具调用被拒绝")
-      : info.reason === "probe_limit"
+      : info?.reason === "probe_limit"
         ? t("已达到探测上限")
         : t("未找到所需工具");
   return (
-    <div>
-      <TypingIndicator content={t("{0} · 已运行 {1}", activity, elapsed)} />
-      {info.phase !== "execute" && (
-        <div role="status">
-          {reason} · {info.phase === "replan" ? t("正在重新规划") : t("正在整理可交付内容")}
-        </div>
-      )}
-      <div className="text-muted">
-        {t("本轮提供 {0} 个工具 · 此前调用 {1} 次 · 其中探测 {2} 次", info.offered, info.calls, info.probes)}
+    <div className="run-steps">
+      <div className="run-steps-head">
+        <strong>{t("运行过程")}</strong>
+        <span>
+          <Clock3 size={13} aria-hidden />
+          {info ? t("已运行 {0}", elapsed) : t("已等待 {0}", elapsed)}
+        </span>
       </div>
+      <ol>
+        <li>
+          <CheckCircle2 size={15} aria-hidden />
+          {t("已发送任务请求")}
+        </li>
+        {info && (
+          <li>
+            <CheckCircle2 size={15} aria-hidden />
+            {info.calls || info.probes
+              ? t(
+                  "本轮提供 {0} 个工具 · 此前调用 {1} 次 · 其中探测 {2} 次",
+                  info.offered,
+                  info.calls,
+                  info.probes,
+                )
+              : t("本轮可用工具 {0} 个，尚未调用", info.offered)}
+          </li>
+        )}
+        {info && info.phase !== "execute" && (
+          <li>
+            <CheckCircle2 size={15} aria-hidden />
+            {reason}
+          </li>
+        )}
+        <li className="run-step-current" role="status">
+          <span aria-hidden />
+          <div>
+            {info && info.phase !== "execute" && (
+              <div>{info.phase === "replan" ? t("正在重新规划") : t("正在整理可交付内容")}</div>
+            )}
+            {activity}
+          </div>
+        </li>
+      </ol>
     </div>
   );
 }
@@ -213,11 +244,10 @@ function RunActivity({tools, logs}: {tools: readonly string[]; logs: readonly st
   if (!recent.length && !logs.length) return null;
   return (
     <section className="run-activity" aria-label={t("运行过程")}>
-      <Collapsible defaultOpen={recent.some((entry) => /fail|error|denied/i.test(entry.status))}>
+      <Collapsible defaultOpen>
         <CollapsibleTrigger>
           <strong className="run-activity-title">
-            {t("运行过程")} · {t("{0} 条动态", tools.length)} · {t("{0} 条日志", logs.length)} ·{" "}
-            {recent.at(-1)?.tool} {recent.at(-1)?.status} · {t("{0} 类", groups.size)}
+            {t("工具与日志")} · {t("{0} 条动态", tools.length)} · {t("{0} 条日志", logs.length)}
           </strong>
         </CollapsibleTrigger>
         <CollapsibleContent keepMounted>

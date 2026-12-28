@@ -327,6 +327,17 @@ describe("对话消息区", () => {
     expect(render({...props, runProgress: {...progress, output: "answer"}})).not.toContain("模型响应较慢");
   });
 
+  it("首次等待时显示已发送、可用工具和当前阶段", () => {
+    const html = render({
+      busy: true,
+      runStartedAt: Date.now(),
+      runProgress: {turn: 1, capabilities: {phase: "execute", reason: "", offered: 65, calls: 0, probes: 0}},
+    });
+    expect(html).toContain("已发送任务请求");
+    expect(html).toContain("本轮可用工具 65 个，尚未调用");
+    expect(html).toContain("第 1 轮 · 等待模型响应");
+  });
+
   it("显示能力探测和重新规划的实际原因", () => {
     const html = render({
       busy: true,

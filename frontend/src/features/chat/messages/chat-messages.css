@@ -270,8 +270,67 @@
   margin-top: 8px;
 }
 
+.chat-message-list .run-steps {
+  min-width: min(310px, 60vw);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.run-steps-head,
+.run-steps-head span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.run-steps-head {
+  justify-content: space-between;
+  gap: 18px;
+}
+.run-steps-head span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.chat-message-list .run-steps ol {
+  list-style: none;
+  margin: 9px 0 0;
+  padding: 0;
+}
+.chat-message-list .run-steps li {
+  display: flex;
+  gap: 9px;
+  position: relative;
+  color: var(--muted);
+}
+.run-steps li:not(:last-child) {
+  padding-bottom: 8px;
+}
+.run-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 19px auto 0 7px;
+  border-left: 1px solid var(--line);
+}
+.run-steps li > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.chat-message-list .run-steps .run-step-current {
+  color: var(--accent);
+  font-weight: 600;
+}
+.run-step-current > span {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 6px 3px 0;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
 .chat-message-list .run-activity {
-  min-width: min(520px, 70vw);
+  min-width: min(360px, 60vw);
   margin-top: 10px;
   padding: 10px;
   border: 1px solid var(--line);

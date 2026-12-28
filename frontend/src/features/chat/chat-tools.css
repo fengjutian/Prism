@@ -39,6 +39,10 @@
   background: var(--accent-soft);
   font-weight: 600;
 }
+.run-watch[role="status"] > svg {
+  color: var(--watch-color);
+  flex: none;
+}
 .chat-tool-picker .chat-tool-choice[aria-pressed="true"] svg {
   color: currentColor;
 }
@@ -67,8 +71,30 @@
   margin-inline-end: 4px;
 }
 .run-watch {
-  padding: 8px 16px;
-  justify-content: space-between;
+  --watch-color: var(--accent);
+  align-self: flex-start;
+  margin: 4px 16px 8px;
+  padding: 5px 10px;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--watch-color) 24%, var(--line));
+  background: color-mix(in srgb, var(--watch-color) 6%, var(--surface));
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.run-watch.is-warning {
+  --watch-color: var(--warning, #b7791f);
+}
+.run-watch > span {
+  flex: 1 1 190px;
+  overflow-wrap: anywhere;
+}
+.run-watch > .ui-button {
+  flex: none;
+  margin-inline-start: auto;
 }
 .chat-run-controls {
   flex: none;

@@ -156,6 +156,7 @@ it("checks an idle run and clears the notice on fresh output", async () => {
   await act(async () => vi.advanceTimersByTimeAsync(60000));
   expect(mocks.request).toHaveBeenCalledWith("/runs/r", expect.objectContaining({signal: expect.anything()}));
   expect(document.body.textContent).toContain("服务端仍在执行");
+  expect(document.querySelector(".run-watch:not(.is-warning) svg")).toBeTruthy();
   expect(document.body.textContent).toContain("1 分 0 秒");
   act(() => useChat.setState({streamText: "new"}));
   expect(document.body.textContent).not.toContain("服务端仍在执行");
