@@ -41,7 +41,7 @@ def delegated_request(text: str) -> str:
 
 
 def check_task_requirements(
-    text: str, names: set[str], *, mode: str = "craft", diagnose: Callable[[str], str | None] | None = None
+    text: str, names: set[str], *, mode: str = "craft", diagnose: Callable[[str], AppError | None] | None = None
 ) -> None:
     missing = []
     for clause in re.split(r"[。；;\n！？!?]", text[:8000]):
@@ -81,10 +81,16 @@ def check_task_requirements(
             status_code=409,
             details=details,
         )
-    reason = diagnose(tools) if diagnose and len(required) == 1 and tools in dict(_DOCUMENTS).values() else None
+    if (
+        diagnose
+        and len(required) == 1
+        and any(tools == name for _, name in _DOCUMENTS)
+        and (blocker := diagnose(tools))
+    ):
+        raise blocker
     raise AppError(
         ErrorCode.TOOL_DISABLED,
-        reason or f"任务尚未开始。本轮无法使用 {tools}，请检查会话限制和当前 Agent 的工具权限。",
+        f"任务尚未开始。本轮无法使用 {tools}，请检查会话限制和当前 Agent 的工具权限。",
         status_code=409,
         details=details,
     )

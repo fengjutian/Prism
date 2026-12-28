@@ -329,32 +329,60 @@ async def _build_history_context(
     return context
 
 
-def _document_blocker(db: Session, agent: Agent, run: Run, tools: str) -> str | None:
+def _document_blocker(db: Session, agent: Agent, run: Run, tools: str) -> AppError | None:
+    code = ErrorCode.TOOL_DISABLED
+    details = {"missing_tools": [tools]}
     scope = controls(run).get("task_scope")
     if scope is not None and tools not in scope:
-        return f"当前任务范围未包含 {tools}，请调整任务范围后重试。"
+        return AppError(
+            code, f"当前任务范围未包含 {tools}，请调整任务范围后重试。", status_code=409, details=details
+        )
     tool = ToolRegistry(db).get_by_name(tools)
     if tool is None:
-        return f"工具 {tools} 未注册，请检查工具注册配置。"
+        return AppError(code, f"工具 {tools} 未注册，请检查工具注册配置。", status_code=409, details=details)
     if not tool.enabled:
-        return f"工具 {tools} 已停用，请联系管理员启用。"
+        return AppError(code, f"工具 {tools} 已停用，请联系管理员启用。", status_code=409, details=details)
     if agent.tool_names and tools not in agent.tool_names:
-        return f"当前 Agent 未绑定 {tools}，请检查工具绑定。"
+        return AppError(code, f"当前 Agent 未绑定 {tools}，请检查工具绑定。", status_code=409, details=details)
     if not workspace_tools(tools, workspace_access(db, run), run, agent):
-        return f"当前工作区不支持 {tools}，请检查会话的工作区设置。"
+        return AppError(
+            code, f"当前工作区不支持 {tools}，请检查会话的工作区设置。", status_code=409, details=details
+        )
     engine = PolicyEngine(db)
     if engine.directory_guard_enabled(agent.id) and not engine.tool_has_directory_isolation(tool):
-        return f"工具 {tools} 不支持当前目录隔离要求，请检查工具配置。"
+        return AppError(
+            code, f"工具 {tools} 不支持当前目录隔离要求，请检查工具配置。", status_code=409, details=details
+        )
     if tools in local_catalog.TOOLS:
         if tool.execution_type != "builtin" or tool.read_only != (tools in local_catalog.READ):
-            return f"工具 {tools} 的执行类型或读写配置异常，请检查工具注册配置。"
+            return AppError(
+                code,
+                f"工具 {tools} 的执行类型或读写配置异常，请检查工具注册配置。",
+                status_code=409,
+                details=details,
+            )
         access = engine._local_directory_access(agent.id)
         if not access:
-            return f"工作目录未授权或授权已失效，请在「工作目录」中为 {tools} 授予编辑权限。"
+            return AppError(
+                code,
+                f"工作目录未授权或授权已失效，请在「工作目录」中为 {tools} 授予编辑权限。",
+                status_code=409,
+                details=details,
+            )
         if access == "read" and tools not in local_catalog.READ:
-            return f"工作目录为只读，请将本地目录权限改为「允许新建和修改」后再使用 {tools}。"
+            return AppError(
+                code,
+                f"工作目录为只读，请将本地目录权限改为「允许新建和修改」后再使用 {tools}。",
+                status_code=409,
+                details=details,
+            )
     if not engine.evaluate_tool(agent_id=agent.id, tool=tool).allowed:
-        return f"当前 Agent 的策略未放行 {tools}，请在「工具与策略」中检查该工具的授权规则。"
+        return AppError(
+            code,
+            f"当前 Agent 的策略未放行 {tools}，请在「工具与策略」中检查该工具的授权规则。",
+            status_code=409,
+            details=details,
+        )
     return None
 
 
