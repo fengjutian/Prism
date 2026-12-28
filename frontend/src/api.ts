@@ -1291,8 +1291,8 @@ export const api = {
  * 下载产物文件。
  * 下载接口要带 Authorization 头，所以不能用普通 <a href>——得自己取 blob 再触发保存。
  */
-export function downloadArtifact(id: string, filename: string): Promise<void> {
-  return downloadFile(`/artifacts/${encodeURIComponent(id)}/download`, filename);
+export function downloadArtifact(id: string, filename: string) {
+  return downloadResultFile(`/artifacts/${encodeURIComponent(id)}/download`, filename);
 }
 
 /** 取产物内容用于对话内媒体块（图片/视频）；仍走 Authorization 头。 */
@@ -1307,12 +1307,26 @@ export async function fetchArtifactBlob(id: string): Promise<Blob> {
 }
 
 /** 下载工作目录里的文件；`download=true` 让服务端强制 attachment。 */
-export function downloadWorkspaceFile(agentId: string, path: string, filename: string): Promise<void> {
+export function downloadWorkspaceFile(agentId: string, path: string, filename: string) {
   const query = new URLSearchParams({path, download: "true"});
-  return downloadFile(
+  return downloadResultFile(
     `/agents/${encodeURIComponent(agentId)}/workspace/content?${query.toString()}`,
     filename,
   );
+}
+
+async function downloadResultFile(path: string, filename: string): Promise<string | null | undefined> {
+  if (!isTauri()) {
+    await downloadFile(path, filename);
+    return undefined;
+  }
+  const res = await fetch(`${getApiBase()}${path}`, authedInit(undefined, tokenStore.get()));
+  if (!res.ok) throw new ApiError(await describeError(res), res.status);
+  // Binary IPC avoids serializing large files as JSON arrays. Prefix the bytes with a NUL-terminated UTF-8 name.
+  const name = filename.split(/[\\/]/).pop() || "download";
+  const payload = new Blob([name.replaceAll("\0", "_"), "\0", await res.arrayBuffer()]);
+  const {invoke} = await import("@tauri-apps/api/core");
+  return invoke<string | null>("save_result_file", await payload.arrayBuffer());
 }
 
 // A saved filename, null on cancel, or undefined for a browser-managed download.

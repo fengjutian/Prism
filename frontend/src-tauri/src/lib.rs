@@ -719,6 +719,35 @@ fn install_background_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
 }
 
 #[tauri::command]
+async fn save_result_file(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let tauri::ipc::InvokeBody::Raw(payload) = request.body() else {
+        return Err("Expected binary download".into());
+    };
+    let end = payload.iter().position(|&b| b == 0).ok_or("Missing filename")?;
+    let name = std::str::from_utf8(&payload[..end]).map_err(|e| e.to_string())?;
+    if name.is_empty() || matches!(name, "." | "..") || name.contains(['/', '\\', ':']) {
+        return Err("Invalid filename".into());
+    }
+    let name = name.to_owned();
+    let bytes = payload[end + 1..].to_vec();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(file) = app.dialog().file().set_file_name(name).blocking_save_file() else {
+            return Ok(None);
+        };
+        let path = file.into_path().map_err(|e| e.to_string())?;
+        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn save_word_document(
     app: tauri::AppHandle,
     bytes: Vec<u8>,
@@ -773,6 +802,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             client_info,
             save_word_document,
+            save_result_file,
             show_approval_notification,
             get_artifact_directory,
             choose_artifact_directory,

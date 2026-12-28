@@ -51,6 +51,41 @@ export function artifactVersions(items: Artifact[], query: string, latest: boole
     );
 }
 
+function ResultDownload({save}: {save: () => Promise<string | null | undefined>}) {
+  const {t} = usePreferences();
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  async function download() {
+    setBusy(true);
+    setFailed(false);
+    setSaved(null);
+    try {
+      setSaved((await save()) ?? null);
+    } catch (error) {
+      setFailed(true);
+      useUi.getState().handle(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Button variant="text" size="small" loading={busy} disabled={busy} onClick={() => void download()}>
+        {busy ? t("处理中…") : t("下载")}
+      </Button>
+      {saved && (
+        <small role="status" title={saved}>
+          {t("已保存")}
+        </small>
+      )}
+      {failed && <small role="alert">{t("文件下载失败，请稍后重试。")}</small>}
+    </>
+  );
+}
+
 export function ChatArtifacts({
   agentId,
   conversationId,
@@ -313,17 +348,9 @@ export function ChatArtifacts({
                                     {t("预览")}
                                   </Button>
                                 )}
-                                <Button
-                                  variant="text"
-                                  size="small"
-                                  onClick={() =>
-                                    void downloadWorkspaceFile(agentId, entry.path, name).catch((error) =>
-                                      useUi.getState().handle(error),
-                                    )
-                                  }
-                                >
-                                  {t("下载")}
-                                </Button>
+                                <ResultDownload
+                                  save={() => downloadWorkspaceFile(agentId, entry.path, name)}
+                                />
                               </Inline>
                             </li>
                           );
@@ -433,17 +460,7 @@ export function ChatArtifacts({
                                   </Button>
                                 )}
                                 {folderButton({artifactId: item.id})}
-                                <Button
-                                  variant="text"
-                                  size="small"
-                                  onClick={() =>
-                                    void downloadArtifact(item.id, filename).catch((error) =>
-                                      useUi.getState().handle(error),
-                                    )
-                                  }
-                                >
-                                  {t("下载")}
-                                </Button>
+                                <ResultDownload save={() => downloadArtifact(item.id, filename)} />
                                 <Button
                                   size="small"
                                   disabled={busy}

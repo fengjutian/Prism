@@ -81,6 +81,50 @@ async function renderDrawer() {
 }
 
 describe("产物抽屉", () => {
+  it("桌面端按工作区路径和产物版本定位文件", async () => {
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("__TAURI_INTERNALS__", {invoke});
+    try {
+      const item = artifact(1);
+      const items = [{...artifact(0), path: item.path}, item];
+      vi.spyOn(api, "artifacts").mockResolvedValue({items, total: 2, offset: 0, limit: 200});
+      vi.spyOn(api, "workspaceChanges").mockResolvedValue({
+        entries: [{path: "a/b.txt", size: 4, modified_at: item.created_at}],
+        truncated: false,
+      });
+      vi.spyOn(api, "workspaceListing").mockResolvedValue({
+        root: "prism",
+        path: ".",
+        entries: [],
+        truncated: false,
+      });
+      const location = vi.spyOn(api, "artifactLocation").mockResolvedValue("inv-1/file.txt");
+      const container = await renderDrawer();
+      await act(async () => container.querySelector("button")!.click());
+      const buttons = document.querySelectorAll<HTMLButtonElement>('[aria-label="打开所在文件夹"]');
+      expect(buttons).toHaveLength(3);
+      await act(async () => buttons[0].click());
+      await vi.waitFor(() =>
+        expect(invoke).toHaveBeenCalledWith(
+          "reveal_result_file",
+          {agentId: "agent-1", path: "a/b.txt"},
+          undefined,
+        ),
+      );
+      await act(async () => buttons[1].click());
+      expect(location).toHaveBeenCalledWith(item.id);
+      await vi.waitFor(() =>
+        expect(invoke).toHaveBeenCalledWith(
+          "reveal_result_file",
+          {agentId: null, path: "inv-1/file.txt"},
+          undefined,
+        ),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("从文件树引用相对路径，保留已有草稿和本次变更标记", async () => {
     const path = "assets/base.css";
     vi.spyOn(api, "artifacts").mockResolvedValue({items: [], total: 0, offset: 0, limit: 200});
@@ -180,6 +224,7 @@ describe("产物抽屉", () => {
     expect(listing).toHaveBeenCalledWith(expect.objectContaining({conversation_id: "conv-1", offset: 200}));
     expect(listing.mock.calls.every(([params]) => params?.agent_id === undefined)).toBe(true);
     expect(document.querySelectorAll(".artifact-drawer-item")).toHaveLength(205);
+    expect(document.querySelector('[aria-label="打开所在文件夹"]')).toBeNull();
     expect(document.body.textContent).toContain("screenshots/octop-204.txt");
     // 标签上要有总数，避免「只显示了一部分」看不出来。
     expect(document.body.textContent).toContain("205");

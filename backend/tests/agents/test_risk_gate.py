@@ -247,6 +247,22 @@ def test_a_step_without_authorization_does_not_pause():
     assert risk["risk"] == risk_gate.RISK_NONE
 
 
+def test_approval_explains_active_step_without_changing_replayed_arguments():
+    plan = _plan("交付文件")
+    plan["steps"] = [_step("local_directory.move", purpose="将最终文件移到交付目录")]
+    ctx = _Ctx(goal_plan=plan, report_todos=[{"status": "in_progress", "content": "整理交付物"}])
+    state = _State(tools=["local_directory.move"])
+    risk = risk_gate.inspect(ctx, state, "local_directory.move", plan=plan)
+    args = {"path": "a.vsdx", "destination": "out/a.vsdx"}
+    with SessionLocal() as db:
+        key = risk_gate.request_approval(db, ctx, state, "local_directory.move", risk, arguments=args)
+        row = db.get(ToolApproval, key)
+        assert row.arguments == args
+        assert row.steps[0]["purpose"] == "将最终文件移到交付目录"
+        assert row.steps[0]["task_context"] == "整理交付物"
+        assert "可选处置" not in row.current_step_title
+
+
 def test_the_approval_carries_the_real_arguments_and_the_call_id():
     """审批通过后平台会用这条记录里的参数**重放**这次调用。
 

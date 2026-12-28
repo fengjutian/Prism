@@ -199,7 +199,9 @@ export function ConversationApprovals({
             <>
               <div>
                 {item.tool_name}
-                {item.current_step_title ? ` · ${item.current_step_title}` : ""}
+                {item.current_step_title && item.current_step_title !== item.tool_name
+                  ? ` · ${item.current_step_title}`
+                  : ""}
               </div>
               <ApprovalArguments item={item} />
               <Inline wrap>

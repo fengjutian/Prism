@@ -295,7 +295,9 @@ def request_approval(
     ``invocation_id`` 留空是对的：风险闸在**网关派发之前**就拦下了，
     这时还不存在调用记录，没有可复用的。
     """
-    title = describe(risk)[:120]
+    # The approval API accepts approve/reject, not every option suggested by the planner.
+    title = tool_name if risk.get("risk") == RISK_HIGH else str(risk.get("reason") or tool_name)
+    title = title[:120]
     current = next(
         (
             item.get("content")
@@ -306,7 +308,20 @@ def request_approval(
         ),
         None,
     )
-    purpose = (risk.get("detail") or {}).get("purpose")
+    detail = risk.get("detail") or {}
+    purpose = detail.get("purpose")
+    if not purpose and detail.get("stage"):
+        plan = ctx.data.get("goal_plan") or {}
+        matches = [
+            step.get("purpose")
+            for step in plan.get("steps") or []
+            if isinstance(step, dict)
+            and step.get("tool") == tool_name
+            and step.get("stage") == detail["stage"]
+            and step.get("status") in {"pending", "in_progress"}
+        ]
+        if len(matches) == 1:
+            purpose = matches[0]
     approval = ToolApproval(
         run_id=state.run_id,
         invocation_id=None,
