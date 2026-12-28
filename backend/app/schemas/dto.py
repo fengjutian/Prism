@@ -1107,6 +1107,66 @@ class RunEventRead(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# GoalPlan
+# ---------------------------------------------------------------------------
+
+
+class GoalPlanRead(BaseModel):
+    """目标计划的摘要。列表页用它，不必反序列化整份计划。"""
+
+    model_config = ConfigDict(from_attributes=True)
+    plan_id: str
+    goal: str
+    status: str
+    # 当前归属的会话：交接后指向新会话。
+    conversation_id: str | None
+    # 最初产生这份计划的会话，交接后也不变。
+    origin_conversation_id: str | None
+    run_id: str | None
+    agent_id: str | None
+    stage_total: int
+    stage_passed: int
+    handoff_from: str | None
+    handoffs: int
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class GoalPlanDetail(GoalPlanRead):
+    """计划详情：本体 + 交接包。"""
+
+    plan: dict[str, Any]
+    handoff: dict[str, Any]
+
+
+class GoalPlanHandoffCreate(BaseModel):
+    """把计划交给另一个会话。"""
+
+    conversation_id: str = Field(min_length=1, max_length=36)
+
+
+class GoalPlanHandoffRead(BaseModel):
+    """交接包：新会话据此继承目标、已确认成果、未完成步骤和限制。"""
+
+    plan_id: str
+    goal: str
+    status: str
+    # 已确认的成果（带证据）：新会话不要重复这些写入。
+    confirmed: list[dict[str, Any]]
+    # 还没做完的阶段。
+    remaining: list[dict[str, Any]]
+    # 任务树里还没做完的节点。
+    remaining_tasks: list[dict[str, Any]]
+    limits: dict[str, int]
+    next_stage: dict[str, Any] | None
+    origin_conversation_id: str | None
+    conversation_id: str | None
+    handoffs: int
+    from_conversation_id: str | None = None
+    to_conversation_id: str | None = None
+
+
+# ---------------------------------------------------------------------------
 # Skill
 # ---------------------------------------------------------------------------
 

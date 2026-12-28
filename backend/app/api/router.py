@@ -41,6 +41,7 @@ from app.api.v1.execution.cron import router as cron_router
 from app.api.v1.execution.evaluations import router as evaluations_router
 from app.api.v1.execution.executor_jobs import router as executor_jobs_router
 from app.api.v1.execution.git import router as git_router
+from app.api.v1.execution.goal_plans import router as goal_plans_router
 from app.api.v1.execution.grounding_console import router as grounding_console_router
 from app.api.v1.execution.run import router as run_router
 from app.api.v1.execution.run_checkpoints import router as run_checkpoints_router
@@ -170,6 +171,8 @@ def register_routers(app: FastAPI) -> None:
     # 人工复核控制台（/grounding/*）原先挂在 run 路由内部，注册顺序同拆分前。
     app.include_router(grounding_console_router)
     app.include_router(run_router)
+    # 目标计划与跨会话交接：计划表是交接的锚点，紧跟运行端点注册。
+    app.include_router(goal_plans_router)
     app.include_router(workflow_agent_runs_router)
     app.include_router(workflow_definitions_router)
     app.include_router(workflow_executions_router)

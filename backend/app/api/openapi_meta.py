@@ -37,6 +37,7 @@ TAG_DESCRIPTIONS: dict[str, str] = {
     "expert-market": "专家市场发布、安装与卸载。",
     "gateway": "网关运行状态、健康检查与管理。",
     "git": "代码仓库、提交与工作区操作。",
+    "goal-plans": "目标计划：阶段进度查询与跨会话交接。",
     "governance": "治理策略、审计、数据保留与运行时配置。",
     "impersonation": "平台管理员代登录与身份切换。",
     "internal": "内部服务调用；默认不进入 OpenAPI。",
