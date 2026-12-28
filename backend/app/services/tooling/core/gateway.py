@@ -352,8 +352,10 @@ class ToolGateway:
             return False
         probe = ToolRegistry(self._db).get_enabled(name)
         if (
-            probe.execution_type != "mcp" or not probe.read_only
-            or probe.requires_approval or probe.approval_flow_id
+            probe.execution_type != "mcp"
+            or not probe.read_only
+            or probe.requires_approval
+            or probe.approval_flow_id
         ):
             return False
         config = tool.config or {}
@@ -401,8 +403,10 @@ class ToolGateway:
         invocation = self._db.get(ToolInvocation, invocation_id) if invocation_id else None
         if invocation and invocation.status in {"running", STATUS_SUCCEEDED}:
             raise AppError(ErrorCode.CONFLICT, "此工具请求已执行或正在执行，请查看原调用结果。", status_code=409)
-        if invocation and invocation.status == STATUS_FAILED and self._db.scalar(
-            select(ToolReceipt.id).where(ToolReceipt.invocation_id == invocation.id)
+        if (
+            invocation
+            and invocation.status == STATUS_FAILED
+            and self._db.scalar(select(ToolReceipt.id).where(ToolReceipt.invocation_id == invocation.id))
         ):
             # Never overwrite the evidence needed for effect review on approval replay.
             raise AppError(
@@ -742,9 +746,8 @@ class ToolGateway:
         try:
             field = operation_field(tool)
             if field:
-                if (
-                    arguments.get(field) != template.get(field)
-                    or template.get(field) != invocation.arguments.get(field)
+                if arguments.get(field) != template.get(field) or template.get(field) != invocation.arguments.get(
+                    field
                 ):
                     raise AppError(ErrorCode.VALIDATION_ERROR, "工具业务键配置无效。", status_code=422)
                 invocation.arguments = template
@@ -1140,26 +1143,28 @@ class ToolGateway:
                     mounted_skills = _mounted_skill_names(tool.config or {}, arguments)
         except (AppError, TimeoutError, ConnectionError, httpx.TransportError) as failure:
             if isinstance(failure, AppError):
-                exc = failure
+                tool_error = failure
             elif isinstance(failure, TimeoutError | httpx.TimeoutException):
-                exc = AppError(ErrorCode.TOOL_TIMEOUT, f"工具执行超时（{tool.timeout_seconds}s）", status_code=504)
+                tool_error = AppError(
+                    ErrorCode.TOOL_TIMEOUT, f"工具执行超时（{tool.timeout_seconds}s）", status_code=504
+                )
             else:
-                exc = AppError(ErrorCode.TOOL_EXECUTION_FAILED, "工具执行失败", status_code=502)
+                tool_error = AppError(ErrorCode.TOOL_EXECUTION_FAILED, "工具执行失败", status_code=502)
             uncertain = receipt is not None and (
                 not isinstance(failure, AppError)
-                or exc.code == ErrorCode.TOOL_TIMEOUT
+                or tool_error.code == ErrorCode.TOOL_TIMEOUT
                 or (
-                    exc.code == ErrorCode.TOOL_EXECUTION_FAILED
-                    and isinstance(exc.__cause__, TimeoutError | ConnectionError | httpx.TransportError)
+                    tool_error.code == ErrorCode.TOOL_EXECUTION_FAILED
+                    and isinstance(tool_error.__cause__, TimeoutError | ConnectionError | httpx.TransportError)
                 )
             )
-            if receipt is not None and exc.code == ErrorCode.MCP_ERROR:
+            if receipt is not None and tool_error.code == ErrorCode.MCP_ERROR:
                 uncertain = True
             if uncertain:
-                exc = AppError(
-                    exc.code,
+                tool_error = AppError(
+                    tool_error.code,
                     "工具执行结果尚未确认，请核实外部操作是否已生效，切勿直接重试。",
-                    status_code=exc.status_code,
+                    status_code=tool_error.status_code,
                 )
             if tool_name in {SPAWN_TOOL_NAME, SPAWN_BATCH_TOOL_NAME}:
                 logger.warning(
@@ -1169,18 +1174,18 @@ class ToolGateway:
                             "parent_run_id": run_id,
                             "agent_id": agent_id,
                             "invocation_id": invocation.id,
-                            "error_code": exc.code,
-                            "error_message": exc.message,
-                            "exception_type": type(exc).__name__,
+                            "error_code": tool_error.code,
+                            "error_message": tool_error.message,
+                            "exception_type": type(tool_error).__name__,
                         }
                     },
                     exc_info=True,
                 )
             invocation.status = STATUS_FAILED
-            invocation.error_code = exc.code
-            invocation.error_message = exc.message
+            invocation.error_code = tool_error.code
+            invocation.error_message = tool_error.message
             invocation.finished_at = now_utc()
-            if receipt and exc.code in {
+            if receipt and tool_error.code in {
                 ErrorCode.CONFLICT,
                 ErrorCode.VALIDATION_ERROR,
                 ErrorCode.POLICY_DENIED,
@@ -1192,10 +1197,10 @@ class ToolGateway:
                 actor=agent_actor(agent_id),
                 resource=f"tool:{tool_name}",
                 decision=None,
-                reason=exc.message,
+                reason=tool_error.message,
                 detail={
                     "run_id": run_id,
-                    "code": exc.code,
+                    "code": tool_error.code,
                     "invocation_id": invocation.id,
                     "outcome_uncertain": uncertain,
                 },
@@ -1211,11 +1216,13 @@ class ToolGateway:
                     # The write's response was lost. Preserve its failed transport
                     # record and record the verified effect separately.
                     updated = self._db.execute(
-                        update(ToolReceipt).where(
+                        update(ToolReceipt)
+                        .where(
                             ToolReceipt.id == receipt.id,
                             ToolReceipt.invocation_id == invocation.id,
                             ToolReceipt.review.is_(None),
-                        ).values(review="applied")
+                        )
+                        .values(review="applied")
                     )
                     if affected_rows(updated) == 1:
                         audit.record(
@@ -1226,7 +1233,7 @@ class ToolGateway:
                             reason="已通过只读查询确认外部操作生效，请勿重复执行。",
                             detail={"run_id": run_id, "tool": tool_name},
                         )
-                        exc = AppError(
+                        tool_error = AppError(
                             ErrorCode.CONFLICT, "已通过只读查询确认外部操作生效，请勿重复执行。", status_code=409
                         )
                     self._db.commit()
@@ -1237,8 +1244,8 @@ class ToolGateway:
                 mcp_service=mcp_service,
                 allowed=True,
                 reason=decision.reason,
-                error_code=exc.code,
-                error_message=exc.message,
+                error_code=tool_error.code,
+                error_message=tool_error.message,
             )
 
         # ---- 第 6 步：after_tool 钩子 ----

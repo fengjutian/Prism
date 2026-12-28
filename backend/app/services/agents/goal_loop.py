@@ -113,6 +113,8 @@ def resume_for_run(state: RunState, ctx: RunContext) -> dict[str, Any] | None:
     if ctx.data.get("goal_resumed"):
         return None
     recorder = getattr(state, "recorder", None)
+    if recorder is None:
+        return None
     db = getattr(recorder, "db", None)
     run = getattr(recorder, "run", None)
     if db is None or run is None:

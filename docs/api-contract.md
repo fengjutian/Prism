@@ -1222,6 +1222,21 @@ admin；该标记只能由引导流程或运维直接改库授予，**没有任�
 - `GET /runs/{run_id}`：单次运行详情。
 - `GET /runs/{run_id}/events`：事件流（按 `seq` 升序，`limit` / `offset` 分页）。
 
+## 目标计划与跨会话交接
+
+目标驱动执行的那份计划状态另存一份在 `goal_plans` 表里，作为跨会话交接的锚点
+（事件流只属于那一次 run，新会话读不到它）。
+
+- `GET /goal-plans`：计划列表，可按 `conversation_id` / `status` 过滤。
+  会话可见性按 ABAC 过滤——**看得到会话才看得到计划**。
+- `GET /goal-plans/{plan_id}`：计划详情，返回计划本体与**交接包**
+  （目标、已确认成果、未完成步骤、执行上限、下一步）。
+- `POST /goal-plans/{plan_id}/handoff`：把计划交给另一个会话，body 是
+  `{"conversation_id": "..."}`。返回交接包，计划的归属同时切到目标会话。
+  需要 `write:agents` 权限，目标会话必须存在且当前身份可读。
+
+详见 [features/agents/goal-driven-execution.md](features/agents/goal-driven-execution.md) §6.2。
+
 事件类型：`run.started`、`context.trimmed`、`model.request`、`model.response`、
 `tool.log.summary`、`tool.result`、`run.completed`、`run.failed`、
 `run.budget_exhausted`、`run.limit_reached`、`workspace.image.attached`、

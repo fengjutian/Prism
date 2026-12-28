@@ -88,7 +88,8 @@
 ## 多租户
 所有业务表（agents、conversations、messages、tool_definitions、policy_rules、
 tool_invocations、tool_artifacts、audit_logs、api_keys、runs、run_events、skills、
-memberships、workflows、workflow_executions）都有 `tenant_id`（默认 `default`，带索引）。
+memberships、workflows、workflow_executions、goal_plans）都有 `tenant_id`
+（默认 `default`，带索引）。
 
 它们都继承抽象映射基类 `TenantScoped`——租户过滤通过
 `with_loader_criteria(TenantScoped, ...)` 精确作用于这些实体，而不会波及全局表。
@@ -108,6 +109,22 @@ memberships、workflows、workflow_executions）都有 `tenant_id`（默认 `def
 （一把密钥只属于一个租户）。
 
 过滤由 `app/db/tenancy.py` 的 ORM 事件统一施加，不依赖每条查询自觉过滤。
+
+## 目标计划（goal_plans）
+
+目标驱动执行（阶段 / 任务树 / 阶段验收）的那份计划状态，落表一份最新快照，
+作为**跨会话交接的锚点**：事件流（`run_events` 里的 `task.goal_plan`）是现场，
+只属于那一次 run；新会话读不到它。
+
+- `plan_id`：计划的**稳定身份**（相当于「一次持续任务的线程 id」）。
+  审批续跑、跨会话交接都换 run，但计划是同一条，靠它认领。
+- `conversation_id`：当前归属的会话；交接后指向新会话。
+- `origin_conversation_id`：最初产生这份计划的会话，交接后也不变。
+- `handoff_from` / `handoffs`：上一次交接的来源会话与交接次数。
+- `plan`：计划本体 JSON（阶段 / 任务树 / 执行步骤 / 上限）。
+- `status` / `stage_total` / `stage_passed`：进度，列表页不必反序列化整份计划。
+
+详见 [features/agents/goal-driven-execution.md](features/agents/goal-driven-execution.md) §6.2。
 
 ## 企业化扩展
 

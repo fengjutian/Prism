@@ -57,12 +57,15 @@ def test_model_recovery_uses_gateway_retries(client, monkeypatch):
     assert [result.to_dict()["model_attempts"] for result in report.results] == [2] * 5
 
 
-@pytest.mark.parametrize("options", [
-    {"mock_model_faults": ["429"]},
-    {"expect": {"model_attempts": 1}},
-    {"mock_replly": "typo"},
-    {"mock_reply": "ok", "mock_model_faults": ["unsupported"]},
-])
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"mock_model_faults": ["429"]},
+        {"expect": {"model_attempts": 1}},
+        {"mock_replly": "typo"},
+        {"mock_reply": "ok", "mock_model_faults": ["unsupported"]},
+    ],
+)
 def test_invalid_mock_configuration_cannot_select_live_model(options):
     with pytest.raises(ValidationError):
         EvalSuite.model_validate({"name": "invalid", "cases": [{"name": "x", "prompt": "x", **options}]})

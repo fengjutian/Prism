@@ -67,7 +67,7 @@ def _claim(job_id: str, tenant_id: str, owner: str) -> bool:
     token = set_tenant(tenant_id)
     try:
         with SessionLocal() as db:
-            now = db.scalar(select(func.current_timestamp()))
+            now = db.scalar(select(func.current_timestamp())) or now_utc()
             expires = now + timedelta(seconds=max(5.0, settings.executor_job_lease_seconds))
             result = db.execute(
                 update(ExecutorJob)
@@ -96,7 +96,7 @@ def _heartbeat(job_id: str, tenant_id: str, owner: str) -> bool:
     token = set_tenant(tenant_id)
     try:
         with SessionLocal() as db:
-            now = db.scalar(select(func.current_timestamp()))
+            now = db.scalar(select(func.current_timestamp())) or now_utc()
             expires = now + timedelta(seconds=max(5.0, settings.executor_job_lease_seconds))
             renewed = db.execute(
                 update(ExecutorJob)
@@ -149,8 +149,14 @@ def _finish(
             if affected_rows(completed) == 0:
                 db.execute(
                     owned.where(ExecutorJob.cancel_requested.is_(True)).values(
-                        status=CANCELLED, result=None, error_code="cancelled", error="任务已取消",
-                        owner="", lease_expires_at=None, heartbeat_at=now_utc(), finished_at=now_utc(),
+                        status=CANCELLED,
+                        result=None,
+                        error_code="cancelled",
+                        error="任务已取消",
+                        owner="",
+                        lease_expires_at=None,
+                        heartbeat_at=now_utc(),
+                        finished_at=now_utc(),
                     )
                 )
             db.commit()
@@ -168,10 +174,13 @@ async def process_job(job_id: str, tenant_id: str, owner: str) -> None:
     task: asyncio.Task | None = None
     try:
         with SessionLocal() as db:
-            job = db.scalar(select(ExecutorJob).where(
-                ExecutorJob.id == job_id, ExecutorJob.owner == owner,
-                ExecutorJob.lease_expires_at > func.current_timestamp(),
-            ))
+            job = db.scalar(
+                select(ExecutorJob).where(
+                    ExecutorJob.id == job_id,
+                    ExecutorJob.owner == owner,
+                    ExecutorJob.lease_expires_at > func.current_timestamp(),
+                )
+            )
             if job is None:
                 return
             if job.cancel_requested:

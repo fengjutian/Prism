@@ -67,3 +67,16 @@
   padding-inline-start: 18px;
   font-size: 12px;
 }
+.plan-handoff {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.plan-handoff-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}

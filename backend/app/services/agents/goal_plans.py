@@ -181,7 +181,8 @@ def handoff_context(plan: dict[str, Any]) -> dict[str, Any]:
     摆给模型看的就是它：目标、已确认的成果、没做完的步骤、限制。
     """
     confirmed, remaining, pending_tasks = split_progress(plan)
-    limits = plan.get("limits") if isinstance(plan.get("limits"), dict) else {}
+    raw_limits = plan.get("limits")
+    limits = raw_limits if isinstance(raw_limits, dict) else {}
     current = goal_plan.current_stage(plan)
     return {
         "goal": str(plan.get("goal") or ""),

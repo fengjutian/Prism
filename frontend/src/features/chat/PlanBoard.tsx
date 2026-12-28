@@ -1,12 +1,14 @@
 import {Button, Disclosure, DisclosureSummary, Progress, Tag, Tree, type TreeNode} from "@prism/ui";
-import {useCallback, useMemo, useState} from "react";
+import {useCallback, useEffect, useMemo, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {usePolling} from "../../shared/usePolling";
 import {
   blockingStages,
+  parseHandoff,
   parsePlan,
   planProgress,
+  type Handoff,
   type Plan,
   type PlanStage,
   type PlanStageStatus,
@@ -44,11 +46,17 @@ function toTreeNode(node: PlanTreeNode): TreeNode {
 }
 
 /**
- * 执行计划面板：把运行事件里的 `task.goal_plan` 显示成「阶段 + 任务树」。
+ * 执行计划面板：把目标计划显示成「阶段 + 任务树」，并支持跨会话交接。
  *
- * 数据来自已有的 `GET /api/v1/run-logs?event_type=task.goal_plan`
- * （带 ABAC 会话可见性过滤），所以这里不新增接口、也不落表——
- * 计划本来就是运行现场的一部分。
+ * 数据有两个来源：
+ *
+ * - `GET /api/v1/goal-plans?conversation_id=…`——计划**表**。表是交接的锚点：
+ *   审批续跑、换会话之后，靠 `plan_id` 认得出还是同一个目标。
+ * - `GET /api/v1/run-logs?event_type=task.goal_plan`——运行**事件流**。落表之前
+ *   留下的计划只在这儿，所以表里查不到时要退回它。
+ *
+ * 交接（backlog 232）把计划挪到另一个会话，并把「目标、已确认成果、未完成步骤、
+ * 限制」一起带过去，新会话据此接着做，不重复已经完成的写入。
  */
 export function PlanBoard({
   conversationId,
@@ -59,33 +67,93 @@ export function PlanBoard({
 }) {
   const {t} = usePreferences();
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [planId, setPlanId] = useState("");
+  const [handoff, setHandoff] = useState<Handoff | null>(null);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [runId, setRunId] = useState("");
+  const [targets, setTargets] = useState<{id: string; title: string}[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const loadFromEvents = useCallback(async () => {
+    const runs = await api.runs({conversation_id: conversationId, limit: 1});
+    const latest = runs.items[0]?.id ?? "";
+    setRunId(latest);
+    if (!latest) {
+      setPlan(null);
+      setLoaded(true);
+      return;
+    }
+    const page = await api.runLogs({runId: latest, eventType: "task.goal_plan", limit: 1, offset: 0});
+    setPlan(parsePlan(page.items[0]?.payload?.plan));
+    setLoaded(true);
+  }, [conversationId]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const runs = await api.runs({conversation_id: conversationId, limit: 1});
-      const latest = runs.items[0]?.id ?? "";
-      setRunId(latest);
-      if (!latest) {
-        setPlan(null);
-        setLoaded(true);
+      const rows = await api.goalPlans({conversation_id: conversationId, limit: 1});
+      const row = rows.items[0];
+      if (!row) {
+        // 表里没有：这份计划是落表之前留下的，去事件流里找。
+        await loadFromEvents();
         return;
       }
-      const page = await api.runLogs({runId: latest, eventType: "task.goal_plan", limit: 1, offset: 0});
-      setPlan(parsePlan(page.items[0]?.payload?.plan));
+      const detail = await api.goalPlan(row.plan_id);
+      setPlanId(detail.plan_id);
+      setPlan(parsePlan(detail.plan));
+      setHandoff(parseHandoff(detail.handoff));
       setLoaded(true);
-    } catch (error) {
-      onError(error);
+    } catch {
+      try {
+        await loadFromEvents();
+      } catch (fallbackError) {
+        onError(fallbackError);
+      }
     } finally {
       setLoading(false);
     }
-  }, [conversationId, onError]);
+  }, [conversationId, loadFromEvents, onError]);
 
   const settled = plan?.status === "passed" || plan?.status === "blocked";
   const refresh = usePolling(load, 5000, !settled);
+
+  const loadTargets = useCallback(async () => {
+    try {
+      const conversation = await api.conversation(conversationId);
+      const page = await api.conversations(conversation.agent_id);
+      setTargets(
+        page.items
+          .filter((item) => item.id !== conversationId)
+          .map((item) => ({id: item.id, title: item.title || item.id})),
+      );
+    } catch (error) {
+      onError(error);
+    }
+  }, [conversationId, onError]);
+
+  const handoffTo = useCallback(
+    async (target: string) => {
+      if (!planId || !target) return;
+      setBusy(true);
+      try {
+        const handoffPackage = await api.handoffGoalPlan(planId, target);
+        setHandoff(parseHandoff(handoffPackage));
+        await refresh();
+      } catch (error) {
+        onError(error);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [planId, onError, refresh],
+  );
+
+  // 目标会话只在这个 Agent 的会话里选；计划换了一份就重新取一次。
+  useEffect(() => {
+    if (!planId) return;
+    void loadTargets();
+  }, [planId, loadTargets]);
 
   const progress = useMemo(() => planProgress(plan?.stages ?? []), [plan]);
   const treeData = useMemo(() => (plan?.tree ? [toTreeNode(plan.tree)] : []), [plan]);
@@ -171,6 +239,42 @@ export function PlanBoard({
             ))}
           </ol>
         </Disclosure>
+      )}
+
+      {planId && (
+        <section className="plan-handoff">
+          <strong>{t("跨会话交接")}</strong>
+          <small>
+            {t("把这份计划交给另一个会话：目标、已确认成果、未完成步骤和限制一起过去，不重复已完成的写入。")}
+          </small>
+          {handoff && (
+            <small className="muted">
+              {t("已确认 {0} 项，未完成 {1} 项", handoff.confirmed.length, handoff.remaining.length)}
+              {handoff.nextStage ? ` · ${t("下一步：{0}", handoff.nextStage)}` : ""}
+            </small>
+          )}
+          {handoff && handoff.confirmed.length > 0 && (
+            <Disclosure>
+              <DisclosureSummary>{t("已确认成果 {0} 项", handoff.confirmed.length)}</DisclosureSummary>
+              <ul className="plan-evidence">
+                {handoff.confirmed.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </Disclosure>
+          )}
+          <div className="plan-handoff-row">
+            {targets.length > 0 ? (
+              targets.slice(0, 8).map((item) => (
+                <Button key={item.id} size="small" disabled={busy} onClick={() => void handoffTo(item.id)}>
+                  {item.title}
+                </Button>
+              ))
+            ) : (
+              <small className="muted">{t("这个 Agent 下没有别的会话可交接。")}</small>
+            )}
+          </div>
+        </section>
       )}
     </section>
   );

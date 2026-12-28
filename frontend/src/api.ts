@@ -95,6 +95,9 @@ import type {
   QuickPrompt,
   Run,
   RunEvent,
+  GoalPlan,
+  GoalPlanDetail,
+  GoalPlanHandoff,
   Secret,
   ToolInvocation,
   SemanticCacheStats,
@@ -1036,6 +1039,20 @@ export const api = {
     if (query?.offset) params.set("offset", String(query.offset));
     return request<Page<RunEvent>>(`/runs/${runId}/events?${params.toString()}`);
   },
+  goalPlans: (query: {conversation_id?: string; status?: string; limit?: number; offset?: number}) => {
+    const params = new URLSearchParams();
+    if (query.conversation_id) params.set("conversation_id", query.conversation_id);
+    if (query.status) params.set("status", query.status);
+    params.set("limit", String(query.limit ?? 20));
+    if (query.offset) params.set("offset", String(query.offset));
+    return request<Page<GoalPlan>>(`/goal-plans?${params.toString()}`);
+  },
+  goalPlan: (planId: string) => request<GoalPlanDetail>(`/goal-plans/${encodeURIComponent(planId)}`),
+  handoffGoalPlan: (planId: string, conversationId: string) =>
+    request<GoalPlanHandoff>(`/goal-plans/${encodeURIComponent(planId)}/handoff`, {
+      method: "POST",
+      body: JSON.stringify({conversation_id: conversationId}),
+    }),
   toolInvocations: (query: {run_id?: string; tool_name?: string; limit?: number; offset?: number}) => {
     const params = new URLSearchParams();
     if (query.run_id) params.set("run_id", query.run_id);

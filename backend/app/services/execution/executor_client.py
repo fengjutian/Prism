@@ -363,8 +363,13 @@ async def _terminate_executor(process: asyncio.subprocess.Process) -> None:
             taskkill = Path(os.environ["SYSTEMROOT"]) / "System32" / "taskkill.exe"
             with contextlib.suppress(OSError, TimeoutError):
                 killer = await asyncio.create_subprocess_exec(
-                    str(taskkill), "/PID", str(process.pid), "/T", "/F",
-                    stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+                    str(taskkill),
+                    "/PID",
+                    str(process.pid),
+                    "/T",
+                    "/F",
+                    stdout=asyncio.subprocess.DEVNULL,
+                    stderr=asyncio.subprocess.DEVNULL,
                     creationflags=0x08000000,
                 )
                 await asyncio.wait_for(killer.wait(), timeout=3)

@@ -5409,4 +5409,15 @@ export const english = new Map<string, string>([
   ["验收阻塞", "Acceptance blocked"],
   ["output_schema 不是合法 JSON", "output_schema must be valid JSON"],
   ["返回值 JSON Schema（可选）", "Return value JSON Schema (optional)"],
+  ["跨会话交接", "Cross-session handoff"],
+  [
+    "把这份计划交给另一个会话：目标、已确认成果、未完成步骤和限制一起过去，不重复已完成的写入。",
+    "Hand this plan to another conversation: the goal, confirmed results, remaining steps and limits travel together, so finished work is not repeated.",
+  ],
+  ["已确认 {0} 项，未完成 {1} 项", "{0} confirmed, {1} remaining"],
+  ["下一步：{0}", "Next: {0}"],
+  ["已确认成果 {0} 项", "{0} confirmed results"],
+  ["目标会话", "Target conversation"],
+  ["选择目标会话…", "Pick a conversation…"],
+  ["这个 Agent 下没有别的会话可交接。", "This agent has no other conversation to hand off to."],
 ]);

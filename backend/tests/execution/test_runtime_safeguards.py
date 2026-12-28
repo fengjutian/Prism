@@ -62,9 +62,11 @@ def test_parent_cancels_running_and_queued_children(client, monkeypatch):
         monkeypatch.setattr(subagents, "run_subagent", child)
         tasks = [{"agent_id": "child", "task": str(i), "max_expert_runs": 1} for i in range(3)]
         with SessionLocal() as db:
-            parent = asyncio.create_task(subagents.run_subagent_batch(
-                db, arguments={"tasks": tasks, "max_concurrency": 1}, parent_run_id="parent"
-            ))
+            parent = asyncio.create_task(
+                subagents.run_subagent_batch(
+                    db, arguments={"tasks": tasks, "max_concurrency": 1}, parent_run_id="parent"
+                )
+            )
             await asyncio.wait_for(ready.wait(), 5)
             parent.cancel()
             with pytest.raises(asyncio.CancelledError):
@@ -126,21 +128,37 @@ def remote(agent, allow_echo, client):
         tool.read_only = False
         schema = {"type": "object", "properties": {"key": {"type": "string"}}}
         tool.input_schema = {**schema, "x-prism-idempotency-key": "key", "x-prism-status-tool": "ticket.status"}
-        db.add(ToolDefinition(
-            name="ticket.status", execution_type="mcp", read_only=True, input_schema=schema,
-            config={"server": "tickets", "tool": "status"},
-        ))
+        db.add(
+            ToolDefinition(
+                name="ticket.status",
+                execution_type="mcp",
+                read_only=True,
+                input_schema=schema,
+                config={"server": "tickets", "tool": "status"},
+            )
+        )
         db.commit()
-    response = client.post("/api/v1/policy-rules", json={
-        "agent_id": agent["id"], "tool_name": "ticket.status", "effect": "allow", "priority": 100,
-    })
+    response = client.post(
+        "/api/v1/policy-rules",
+        json={
+            "agent_id": agent["id"],
+            "tool_name": "ticket.status",
+            "effect": "allow",
+            "priority": 100,
+        },
+    )
     assert response.status_code == 201
 
     def invoke(run, **args):
         with SessionLocal() as db:
-            return asyncio.run(gateway.ToolGateway(db).invoke(
-                run_id=run, agent_id=agent["id"], tool_name="echo", arguments=args,
-            ))
+            return asyncio.run(
+                gateway.ToolGateway(db).invoke(
+                    run_id=run,
+                    agent_id=agent["id"],
+                    tool_name="echo",
+                    arguments=args,
+                )
+            )
 
     return invoke
 
@@ -207,10 +225,14 @@ def test_lost_reply_checks_only_correlated_evidence(remote, monkeypatch, reply):
         if tool.name == "echo" or reply == "offline":
             raise TimeoutError
         assert args == {"key": "k"}
-        return {"text": json.dumps({
-            "key": "other" if reply == "mismatch" else "k",
-            "status": "pending" if reply == "pending" else "succeeded",
-        })}
+        return {
+            "text": json.dumps(
+                {
+                    "key": "other" if reply == "mismatch" else "k",
+                    "status": "pending" if reply == "pending" else "succeeded",
+                }
+            )
+        }
 
     monkeypatch.setattr(gateway, "execute_tool", execute)
     first = remote("a", key="k", title="x")

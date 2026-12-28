@@ -61,6 +61,8 @@ import type {
   GitRepository,
   GitRoots,
   GitStatus,
+  GoalPlan,
+  GoalPlanHandoff,
   GuardrailPolicy,
   GuardrailPolicySnapshotRead,
   ImpersonationGrant,
@@ -106,6 +108,7 @@ import type {
   MessageAttachmentRead,
   MessageCitation,
   ModelCapabilities,
+  NetworkEgressEvent,
   OcrStatus,
   Persona,
   PersonaList,
@@ -219,6 +222,8 @@ type _GitFileChange = Expect<Extends<DeepDefined<S["GitFileChangeRead"]>, GitFil
 type _GitRepository = Expect<Extends<DeepDefined<S["GitRepositoryRead"]>, GitRepository>>;
 type _GitRoots = Expect<Extends<DeepDefined<S["GitRootsRead"]>, GitRoots>>;
 type _GitStatus = Expect<Extends<DeepDefined<S["GitStatusRead"]>, GitStatus>>;
+type _GoalPlan = Expect<Extends<DeepDefined<S["GoalPlanRead"]>, GoalPlan>>;
+type _GoalPlanHandoff = Expect<Extends<DeepDefined<S["GoalPlanHandoffRead"]>, GoalPlanHandoff>>;
 type _GuardrailPolicy = Expect<Extends<DeepDefined<S["GuardrailPolicyRead"]>, GuardrailPolicy>>;
 type _GuardrailPolicySnapshotRead = Expect<Extends<DeepDefined<S["GuardrailPolicySnapshotRead"]>, GuardrailPolicySnapshotRead>>;
 type _ImpersonationGrant = Expect<Extends<DeepDefined<S["ImpersonationGrantRead"]>, ImpersonationGrant>>;
@@ -264,6 +269,7 @@ type _Message = Expect<Extends<DeepDefined<S["MessageRead"]>, Message>>;
 type _MessageAttachmentRead = Expect<Extends<DeepDefined<S["MessageAttachmentRead"]>, MessageAttachmentRead>>;
 type _MessageCitation = Expect<Extends<DeepDefined<S["MessageCitation"]>, MessageCitation>>;
 type _ModelCapabilities = Expect<Extends<DeepDefined<S["ModelCapabilities"]>, ModelCapabilities>>;
+type _NetworkEgressEvent = Expect<Extends<DeepDefined<S["NetworkEgressEventRead"]>, NetworkEgressEvent>>;
 type _OcrStatus = Expect<Extends<DeepDefined<S["OcrStatusRead"]>, OcrStatus>>;
 type _Persona = Expect<Extends<DeepDefined<S["PersonaRead"]>, Persona>>;
 type _PersonaList = Expect<Extends<DeepDefined<S["PersonaListRead"]>, PersonaList>>;

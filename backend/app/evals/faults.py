@@ -14,8 +14,17 @@ class Fault(BaseModel):
     target: Literal["model", "tool", "network", "database", "worker"]
     attempt: int = Field(ge=1, le=1000000, strict=True)
     kind: Literal[
-        "first_response_timeout", "429", "500", "502", "503", "400", "401", "timeout",
-        "disconnect", "unavailable", "cancel",
+        "first_response_timeout",
+        "429",
+        "500",
+        "502",
+        "503",
+        "400",
+        "401",
+        "timeout",
+        "disconnect",
+        "unavailable",
+        "cancel",
     ]
 
     @model_validator(mode="after")
@@ -34,7 +43,7 @@ class Fault(BaseModel):
 
 class FaultPlan:
     def __init__(self, rules: list[Fault]) -> None:
-        self.pending = {(rule.target, rule.attempt): rule for rule in rules}
+        self.pending: dict[tuple[str, int], Fault] = {(rule.target, rule.attempt): rule for rule in rules}
         if len(self.pending) != len(rules):
             raise ValueError("Duplicate fault at the same target and attempt")
         self.attempts: Counter[str] = Counter()

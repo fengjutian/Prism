@@ -26,6 +26,7 @@
 | 会话模式 Ask / Plan / Craft | ✅ 已实现 | [conversation-modes.md](conversations/conversation-modes.md) | `68287ff` |
 | Agent Harness（可独立搬走的循环） | ✅ 已实现 | [agent-harness.md](agents/agent-harness.md) | 本次改动 |
 | 目标持续执行与验收循环（阶段推进 / 任务树 / 自主规划 / 阶段验收 / 风险干预） | ✅ 已实现 | [goal-driven-execution.md](agents/goal-driven-execution.md) | 本次改动 |
+| Agent 运行时可靠性门禁（专项检查清单 + CI 工作流） | ✅ 已实现 | [runtime-reliability-gate.md](agents/runtime-reliability-gate.md) | 本次改动 |
 | 定时任务 cron | ✅ 已实现 | [cron.md](workflows/cron.md) | `b99d2b2` |
 | 人工审批 HITL（含多级审批、超时自动拒绝） | ✅ 已实现 | [hitl.md](workflows/hitl.md) | `e5bf6e3` + 本次改动 |
 | Agent 自定义头像 | ✅ 已实现 | [agent-avatars.md](agents/agent-avatars.md) | 本次改动 |
@@ -45,6 +46,7 @@
 | 用量报表 | ✅ 已实现 | [usage-report.md](operations/usage-report.md) | `6da4f8a` |
 | 计费与成本口径 | ✅ 已实现 | [cost-accounting.md](operations/cost-accounting.md) | 见文档 §5 |
 | 工具结果大 payload 旁路 | ✅ 已实现 | [tool-result-offload.md](tools/tool-result-offload.md) | `f078685` + `b0788b2` |
+| MCP 写入防重与结果核验（幂等键 + 状态查询工具） | ✅ 已实现 | [mcp-operation-recovery.md](tools/mcp-operation-recovery.md) | 本次改动 |
 | 执行器输入文件挂载 | ✅ 已实现 | [executor-input-mounts.md](execution/executor-input-mounts.md) | `2b21efb` + `8869264` |
 | 可观测中心 | 🟡 持续开发 | [observability.md](execution/observability.md) | — |
 | 产物中心 | ✅ 已实现 | [artifact-center.md](execution/artifact-center.md) | `a05a5bf` |

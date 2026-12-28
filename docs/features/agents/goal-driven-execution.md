@@ -2,7 +2,7 @@
 
 > 状态：**已实现**（默认随「独立复核」链路生效；拆不出阶段时退回原来的一次性复核路径）
 > 关联：[agent-harness.md](agent-harness.md)（执行循环）、[hitl.md](../workflows/hitl.md)（风险暂停走的审批链）、
-> [ai-chat-backlog.md](../planning/ai-chat-backlog.md)（backlog 编号 223 / 224 / 225 / 230 / 231）
+> [ai-chat-backlog.md](../planning/ai-chat-backlog.md)（backlog 编号 223 / 224 / 225 / 230 / 231 / 232）
 
 ## 1. 问题
 
@@ -161,12 +161,13 @@ backlog 的 223 / 224 / 225 / 230 / 231 要的就是这五件事。
 
 ## 6. 保留现场
 
-计划**不建表**：每次变更都以 `task.goal_plan` 事件写进运行事件流
-（`RunEvent.payload` 是 JSON 列）。进程重启、审批续跑之后可以从事件流里
-读回最后一份计划。
+计划有两个去处，分工明确：
 
-这也是为什么不需要一条 Alembic 迁移——迁移链是线性单链，并发开发时
-多一条迁移就多一次冲突。
+- **事件流**（现场）：每次变更都以 `task.goal_plan` 事件写进运行事件流
+  （`RunEvent.payload` 是 JSON 列）。进程重启、审批续跑之后可以从事件流里
+  读回最后一份计划。它回答的是「这一步当时发生了什么」；
+- **计划表**（锚点）：`goal_plans` 表另存一份最新计划，跨会话交接靠它
+  （见 §6.2）。它回答的是「这个目标现在到哪了」。
 
 停止时一定有话说清楚（`goal_loop.stop_notice`）：卡在哪个阶段、
 为什么停、可以怎么办。
@@ -195,9 +196,45 @@ backlog 的 223 / 224 / 225 / 230 / 231 要的就是这五件事。
 （`pass` / `insufficient` / `blocked`）、验收证据、阶段依赖、任务树
 （带截断与结构错误的提示）。
 
-> 已知边界：计划只在**本次运行**的事件流里，跨会话查不到旧计划。
-> backlog 232（长任务自动交接）与 300（成长面板）要跨会话统计时，
-> 得给计划加一张表或投影表——那时再定方案。
+> 已知边界：计划**只在本次运行的事件流里**时，跨会话查不到旧计划；
+> 现在计划同时落在 `goal_plans` 表里，跨会话交接见 §6.2。
+
+## 6.2 跨会话交接：同一个目标换个会话接着做
+
+backlog 232：「新会话继承目标、已确认成果、未完成步骤和限制，避免重复写入。」
+
+事件流解决不了——它只属于那一次 run，新会话连旧 run 的事件都读不到。
+所以 `goal_plans` 表承担这个角色：
+
+| 列 | 作用 |
+|---|---|
+| `plan_id` | 计划的**稳定身份**（相当于「一次持续任务的线程 id」）。审批续跑、跨会话交接都换 run，但计划是同一条，靠它认领。 |
+| `conversation_id` | 当前归属的会话；交接后指向新会话。 |
+| `origin_conversation_id` | 最初产生这份计划的会话，交接后也不变（要能追溯「这个目标从哪来」）。 |
+| `handoff_from` / `handoffs` | 上一次交接的来源会话与交接次数。 |
+| `plan` / `status` / `stage_total` / `stage_passed` | 计划本体与进度（列表页不用反序列化整份计划就能显示「过了几个阶段」）。 |
+
+**怎么交接**：`POST /api/v1/goal-plans/{plan_id}/handoff`，body 是目标
+`conversation_id`。接口返回**交接包**：目标、已确认成果（带证据）、
+没做完的阶段、任务树里没做完的节点、执行上限、下一步该做哪个阶段；
+计划的归属同时切到目标会话。
+
+**新会话怎么接**：运行开始时（`goal_loop.resume_for_run`），如果当前会话
+绑着一份还没做完的计划，就把它接回来——**保留阶段状态与证据**，只重置运行内的
+计时与补跑轮次（「已经确认的成果」不能因为换了个会话就重新算一遍）。
+交接资料挂在**用户消息**上而不是 system prompt 里：它是数据，不是指令。
+
+**权限**：计划属于某个会话，所以「能读到会话」才谈得上「能读到计划」——
+列表按 ABAC 的会话可见性过滤，详情与交接同样校验。交接要求
+`write:agents`（它等于把「接着做」放到那个会话里去）。
+
+> 已知边界：
+>
+> - 一份计划同时只属于**一个**会话。交接是**移交**不是复制——交出去之后，
+>   原会话就查不到这份计划了。
+> - 会话里有一份没做完的计划时，**该会话的新消息会接着这份计划走**。
+>   想换个话题就开新会话——这是「一个会话 = 一条持续任务」的取舍。
+> - 表里只留最新一份计划，历史仍在事件流里。
 
 ## 7. 边界（明确不做）
 
@@ -214,6 +251,9 @@ backlog 的 223 / 224 / 225 / 230 / 231 要的就是这五件事。
 | 关注点 | 位置 |
 |---|---|
 | 共享契约（阶段 / 上限 / 状态 / 事件流） | `backend/app/services/agents/goal_plan.py` |
+| 计划落表与跨会话交接 | `backend/app/services/agents/goal_plans.py` |
+| 计划表（ORM / 迁移） | `backend/app/models/entities.py`（`GoalPlan`）、`backend/alembic/versions/5e6f7a8b9c0d_add_goal_plans.py` |
+| 计划查询与交接接口 | `backend/app/api/v1/execution/goal_plans.py` |
 | 持续执行循环 | `backend/app/services/agents/goal_loop.py` |
 | 阶段验收 | `backend/app/services/agents/stage_acceptance.py` |
 | 风险闸 | `backend/app/services/agents/risk_gate.py` |
@@ -222,7 +262,7 @@ backlog 的 223 / 224 / 225 / 230 / 231 要的就是这五件事。
 | 模型 JSON 评估（阶段验收与独立复核共用） | `backend/app/services/agents/model_eval.py` |
 | 接线 | `backend/app/services/agents/continuation.py`、`agent_harness.py` |
 | 计划可见面（面板 / 解析） | `frontend/src/features/chat/PlanBoard.tsx`、`planState.ts` |
-| 测试 | `backend/tests/agents/test_goal_plan.py`、`test_stage_acceptance.py`、`test_risk_gate.py`、`test_goal_loop.py`、`backend/tests/execution/test_runs.py`、`frontend/src/features/chat/PlanBoard.test.tsx` |
+| 测试 | `backend/tests/agents/test_goal_plan.py`、`test_stage_acceptance.py`、`test_risk_gate.py`、`test_goal_loop.py`、`test_goal_plans.py`、`backend/tests/execution/test_runs.py`、`test_goal_plans_api.py`、`frontend/src/features/chat/PlanBoard.test.tsx` |
 
 ## 9. 验收
 
@@ -234,6 +274,10 @@ backlog 的 223 / 224 / 225 / 230 / 231 要的就是这五件事。
   审批记录带真实参数与 `call_id`，以及**「一次性运行不拦任何工具」这条边界**；
 - `tests/agents/test_goal_loop.py`：通过 → 推进、没通过 → 再补一轮、
   连续两轮没证据 → 停、补跑轮次撞上限 → 停。
+- `tests/agents/test_goal_plans.py`：计划落表（一条记录认领同一份计划）、
+  交接包分得清已确认成果与未完成步骤、交接后归属切换、**恢复时保留已确认的成果**；
+- `tests/execution/test_goal_plans_api.py`：列表 / 详情 / 交接，
+  以及三条权限边界（只读角色不能交接、别的租户看不见、目标会话不存在报 404）。
 
 回归护栏（这三个用例在第一版闸门设计下会红，是这次改设计的直接原因）：
 `tests/agents/test_delivery_checks.py::test_autocheck_gateway`（自动验收跑测试脚本）、

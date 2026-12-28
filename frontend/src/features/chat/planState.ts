@@ -163,3 +163,38 @@ export function blockingStages(stage: PlanStage, stages: PlanStage[]): string[] 
   const passed = new Set(stages.filter((item) => item.status === "passed").map((item) => item.id));
   return stage.depends_on.filter((id) => !passed.has(id));
 }
+
+/** 交接包：目标、已确认成果、未完成步骤、限制。 */
+export type Handoff = {
+  confirmed: string[];
+  remaining: string[];
+  remainingTasks: string[];
+  nextStage: string;
+  limits: {turns: number; cost: number; seconds: number};
+};
+
+function titles(items: unknown): string[] {
+  if (!Array.isArray(items)) return [];
+  return items.map((item) => asText(asRecord(item).title)).filter((item) => item.length > 0);
+}
+
+/** 解析交接包；没有内容就返回 null。 */
+export function parseHandoff(payload: unknown): Handoff | null {
+  const record = asRecord(payload);
+  const confirmed = titles(record.confirmed);
+  const remaining = titles(record.remaining);
+  const remainingTasks = titles(record.remaining_tasks);
+  if (!confirmed.length && !remaining.length && !remainingTasks.length) return null;
+  const limits = asRecord(record.limits);
+  return {
+    confirmed,
+    remaining,
+    remainingTasks,
+    nextStage: asText(asRecord(record.next_stage).title),
+    limits: {
+      turns: asNumber(limits.turns),
+      cost: asNumber(limits.cost),
+      seconds: asNumber(limits.seconds),
+    },
+  };
+}

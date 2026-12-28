@@ -80,7 +80,9 @@ def test_handoff_moves_the_plan_to_the_target_conversation(client, agent, conver
 def test_handoff_to_an_unknown_conversation_is_404(client, conversation):
     plan_id = _seed_plan(conversation["id"])
 
-    response = client.post(f"/api/v1/goal-plans/{plan_id}/handoff", json={"conversation_id": "conv-does-not-exist"})
+    response = client.post(
+        f"/api/v1/goal-plans/{plan_id}/handoff", json={"conversation_id": "conv-does-not-exist"}
+    )
 
     assert response.status_code == 404
 

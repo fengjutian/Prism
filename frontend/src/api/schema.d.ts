@@ -2983,6 +2983,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/goal-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Goal Plans
+         * @description 计划列表：按归属会话过滤，会话可见性按 ABAC 判定。
+         */
+        get: operations["list_goal_plans_api_v1_goal_plans_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goal-plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Goal Plan
+         * @description 计划详情：本体 + 交接包。
+         */
+        get: operations["get_goal_plan_api_v1_goal_plans__plan_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/goal-plans/{plan_id}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Handoff Goal Plan
+         * @description 把计划交给另一个会话。
+         *
+         *     目标会话必须存在，而且当前身份要能读它——交接就是把「接着做」这件事
+         *     放到那个会话里去，不能把它指到一个看不见的地方。
+         */
+        post: operations["handoff_goal_plan_api_v1_goal_plans__plan_id__handoff_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workflows/agent-runs": {
         parameters: {
             query?: never;
@@ -12289,6 +12352,140 @@ export interface components {
              */
             removed: number;
         };
+        /**
+         * GoalPlanDetail
+         * @description 计划详情：本体 + 交接包。
+         */
+        GoalPlanDetail: {
+            /** Plan Id */
+            plan_id: string;
+            /** Goal */
+            goal: string;
+            /** Status */
+            status: string;
+            /** Conversation Id */
+            conversation_id: string | null;
+            /** Origin Conversation Id */
+            origin_conversation_id: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Agent Id */
+            agent_id: string | null;
+            /** Stage Total */
+            stage_total: number;
+            /** Stage Passed */
+            stage_passed: number;
+            /** Handoff From */
+            handoff_from: string | null;
+            /** Handoffs */
+            handoffs: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Plan */
+            plan: {
+                [key: string]: unknown;
+            };
+            /** Handoff */
+            handoff: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * GoalPlanHandoffCreate
+         * @description 把计划交给另一个会话。
+         */
+        GoalPlanHandoffCreate: {
+            /** Conversation Id */
+            conversation_id: string;
+        };
+        /**
+         * GoalPlanHandoffRead
+         * @description 交接包：新会话据此继承目标、已确认成果、未完成步骤和限制。
+         */
+        GoalPlanHandoffRead: {
+            /** Plan Id */
+            plan_id: string;
+            /** Goal */
+            goal: string;
+            /** Status */
+            status: string;
+            /** Confirmed */
+            confirmed: {
+                [key: string]: unknown;
+            }[];
+            /** Remaining */
+            remaining: {
+                [key: string]: unknown;
+            }[];
+            /** Remaining Tasks */
+            remaining_tasks: {
+                [key: string]: unknown;
+            }[];
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /** Next Stage */
+            next_stage: {
+                [key: string]: unknown;
+            } | null;
+            /** Origin Conversation Id */
+            origin_conversation_id: string | null;
+            /** Conversation Id */
+            conversation_id: string | null;
+            /** Handoffs */
+            handoffs: number;
+            /** From Conversation Id */
+            from_conversation_id?: string | null;
+            /** To Conversation Id */
+            to_conversation_id?: string | null;
+        };
+        /**
+         * GoalPlanRead
+         * @description 目标计划的摘要。列表页用它，不必反序列化整份计划。
+         */
+        GoalPlanRead: {
+            /** Plan Id */
+            plan_id: string;
+            /** Goal */
+            goal: string;
+            /** Status */
+            status: string;
+            /** Conversation Id */
+            conversation_id: string | null;
+            /** Origin Conversation Id */
+            origin_conversation_id: string | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Agent Id */
+            agent_id: string | null;
+            /** Stage Total */
+            stage_total: number;
+            /** Stage Passed */
+            stage_passed: number;
+            /** Handoff From */
+            handoff_from: string | null;
+            /** Handoffs */
+            handoffs: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** GroupMembersReplace */
         GroupMembersReplace: {
             /** User Ids */
@@ -14777,6 +14974,17 @@ export interface components {
         Page_CronJobRead_: {
             /** Items */
             items: components["schemas"]["CronJobRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** Page[GoalPlanRead] */
+        Page_GoalPlanRead_: {
+            /** Items */
+            items: components["schemas"]["GoalPlanRead"][];
             /** Total */
             total: number;
             /** Limit */
@@ -28369,6 +28577,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_goal_plans_api_v1_goal_plans_get: {
+        parameters: {
+            query?: {
+                conversation_id?: string | null;
+                status?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_GoalPlanRead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_goal_plan_api_v1_goal_plans__plan_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalPlanDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    handoff_goal_plan_api_v1_goal_plans__plan_id__handoff_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalPlanHandoffCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalPlanHandoffRead"];
                 };
             };
             /** @description Validation Error */

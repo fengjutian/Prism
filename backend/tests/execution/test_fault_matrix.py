@@ -13,9 +13,15 @@ from app.services.model_providers.model_gateway import ModelProvider, TextDelta
 @pytest.mark.parametrize(
     ("kind", "partial", "attempts"),
     [
-        ("400", False, 1), ("401", False, 1), ("timeout", False, 1),
-        ("429", False, 2), ("500", False, 2), ("502", False, 2), ("503", False, 2),
-        ("first_response_timeout", False, 2), ("503", True, 1),
+        ("400", False, 1),
+        ("401", False, 1),
+        ("timeout", False, 1),
+        ("429", False, 2),
+        ("500", False, 2),
+        ("502", False, 2),
+        ("503", False, 2),
+        ("first_response_timeout", False, 2),
+        ("503", True, 1),
     ],
 )
 def test_gateway_failure_boundary(monkeypatch, kind, partial, attempts):
@@ -44,11 +50,13 @@ def test_gateway_failure_boundary(monkeypatch, kind, partial, attempts):
 
 
 def test_fault_schedule_is_scoped_and_consumed_once():
-    plan = FaultPlan([
-        Fault(target="network", kind="disconnect", attempt=2),
-        Fault(target="worker", kind="cancel", attempt=1),
-        Fault(target="tool", kind="timeout", attempt=1),
-    ])
+    plan = FaultPlan(
+        [
+            Fault(target="network", kind="disconnect", attempt=2),
+            Fault(target="worker", kind="cancel", attempt=1),
+            Fault(target="tool", kind="timeout", attempt=1),
+        ]
+    )
     plan.hit("network")
     with pytest.raises(AssertionError):
         plan.verify()

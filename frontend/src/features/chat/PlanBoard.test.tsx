@@ -3,7 +3,7 @@ import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
 import {api} from "../../api";
 import {PlanBoard} from "./PlanBoard";
-import {blockingStages, parsePlan, planProgress} from "./planState";
+import {blockingStages, parseHandoff, parsePlan, planProgress} from "./planState";
 
 vi.mock("../../preferences/Preferences", () => ({
   usePreferences: () => ({
@@ -65,6 +65,40 @@ const PLAN = {
   limits: {turns: 3, cost: 0, seconds: 0},
 };
 
+const ROW = {
+  plan_id: "plan-1",
+  goal: "把季度报告做完",
+  status: "executing",
+  conversation_id: "c1",
+  origin_conversation_id: "c1",
+  run_id: "run-1",
+  agent_id: "a1",
+  stage_total: 3,
+  stage_passed: 1,
+  handoff_from: null,
+  handoffs: 0,
+  created_at: "2026-12-28T00:00:00Z",
+  updated_at: "2026-12-28T00:00:00Z",
+};
+
+const HANDOFF = {
+  plan_id: "plan-1",
+  goal: "把季度报告做完",
+  status: "executing",
+  confirmed: [{stage_id: "s1", title: "收集资料", verdict: "pass", evidence: ["拿到原始数据"]}],
+  remaining: [
+    {stage_id: "s2", title: "写报告", status: "running", criteria: ["三段结论齐全"], depends_on: []},
+  ],
+  remaining_tasks: [{id: "n1", title: "写正文", status: "running", criteria: []}],
+  limits: {turns: 3, cost: 0, seconds: 0},
+  next_stage: {stage_id: "s2", title: "写报告", status: "running"},
+  origin_conversation_id: "c1",
+  conversation_id: "c1",
+  handoffs: 0,
+  from_conversation_id: "c1",
+  to_conversation_id: "c2",
+};
+
 it("parses stages, tree and progress out of a plan payload", () => {
   const plan = parsePlan(PLAN);
   expect(plan?.goal).toBe("把季度报告做完");
@@ -93,9 +127,26 @@ it("reports the dependencies that are not passed yet", () => {
   expect(blockingStages(stages[2], stages)).toEqual(["s2"]);
 });
 
-it("renders the plan board from the goal_plan run event", async () => {
+it("splits the handoff package into confirmed and remaining work", () => {
+  const handoff = parseHandoff(HANDOFF);
+  expect(handoff?.confirmed).toEqual(["收集资料"]);
+  expect(handoff?.remaining).toEqual(["写报告"]);
+  expect(handoff?.remainingTasks).toEqual(["写正文"]);
+  expect(handoff?.nextStage).toBe("写报告");
+  expect(handoff?.limits.turns).toBe(3);
+  // 没有交接内容就是没有交接，不给一个空壳。
+  expect(parseHandoff({})).toBeNull();
+});
+
+it("falls back to the goal_plan run event when the plan table has no row", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
+  vi.spyOn(api, "goalPlans").mockResolvedValue({
+    items: [],
+    total: 0,
+    limit: 1,
+    offset: 0,
+  } as unknown as Awaited<ReturnType<typeof api.goalPlans>>);
   vi.spyOn(api, "runs").mockResolvedValue({
     items: [{id: "run-1"}],
     total: 1,
@@ -136,6 +187,61 @@ it("renders the plan board from the goal_plan run event", async () => {
   expect(text).toContain("已通过 1 / 3 个阶段");
   expect(text).toContain("任务树");
   expect(text).toContain("季度报告");
+
+  await act(async () => root.unmount());
+});
+
+it("reads the plan from the plan table and hands it off to another conversation", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  vi.spyOn(api, "goalPlans").mockResolvedValue({
+    items: [ROW],
+    total: 1,
+    limit: 1,
+    offset: 0,
+  } as unknown as Awaited<ReturnType<typeof api.goalPlans>>);
+  vi.spyOn(api, "goalPlan").mockResolvedValue({
+    ...ROW,
+    plan: PLAN,
+    handoff: HANDOFF,
+  } as unknown as Awaited<ReturnType<typeof api.goalPlan>>);
+  vi.spyOn(api, "conversation").mockResolvedValue({
+    id: "c1",
+    agent_id: "a1",
+    title: "原会话",
+  } as unknown as Awaited<ReturnType<typeof api.conversation>>);
+  vi.spyOn(api, "conversations").mockResolvedValue({
+    items: [
+      {id: "c1", agent_id: "a1", title: "原会话"},
+      {id: "c2", agent_id: "a1", title: "接手会话"},
+    ],
+    total: 2,
+    limit: 20,
+    offset: 0,
+  } as unknown as Awaited<ReturnType<typeof api.conversations>>);
+  const handoff = vi.spyOn(api, "handoffGoalPlan").mockResolvedValue({
+    ...HANDOFF,
+    from_conversation_id: "c1",
+    to_conversation_id: "c2",
+    handoffs: 1,
+  } as unknown as Awaited<ReturnType<typeof api.handoffGoalPlan>>);
+
+  await act(async () => {
+    root.render(<PlanBoard conversationId="c1" onError={() => undefined} />);
+  });
+
+  const text = host.textContent ?? "";
+  expect(text).toContain("跨会话交接");
+  expect(text).toContain("已确认 1 项，未完成 1 项");
+  expect(text).toContain("接手会话");
+
+  const button = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find(
+    (item) => item.textContent === "接手会话",
+  );
+  expect(button).toBeDefined();
+  await act(async () => button!.click());
+
+  expect(handoff).toHaveBeenCalledWith("plan-1", "c2");
 
   await act(async () => root.unmount());
 });

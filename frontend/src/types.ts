@@ -753,6 +753,51 @@ export interface RunEvent {
   created_at: string;
 }
 
+/** 目标计划：跨会话交接的锚点。`plan_id` 是计划的稳定身份。 */
+export interface GoalPlan {
+  plan_id: string;
+  goal: string;
+  status: string;
+  /** 当前归属的会话：交接后指向新会话。 */
+  conversation_id: string | null;
+  /** 最初产生这份计划的会话，交接后也不变。 */
+  origin_conversation_id: string | null;
+  run_id: string | null;
+  agent_id: string | null;
+  stage_total: number;
+  stage_passed: number;
+  handoff_from: string | null;
+  handoffs: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GoalPlanDetail extends GoalPlan {
+  /** 计划本体（阶段 / 任务树 / 执行步骤 / 上限）。 */
+  plan: Record<string, unknown>;
+  /** 交接包：目标、已确认成果、未完成步骤、限制。 */
+  handoff: Record<string, unknown>;
+}
+
+export interface GoalPlanHandoff {
+  plan_id: string;
+  goal: string;
+  status: string;
+  /** 已确认的成果（带证据）：新会话不要重复这些写入。 */
+  confirmed: Array<Record<string, unknown>>;
+  /** 还没做完的阶段。 */
+  remaining: Array<Record<string, unknown>>;
+  /** 任务树里还没做完的节点。 */
+  remaining_tasks: Array<Record<string, unknown>>;
+  limits: Record<string, number>;
+  next_stage: Record<string, unknown> | null;
+  origin_conversation_id: string | null;
+  conversation_id: string | null;
+  handoffs: number;
+  from_conversation_id: string | null;
+  to_conversation_id: string | null;
+}
+
 export interface ToolInvocation {
   id: string;
   run_id: string;

@@ -92,9 +92,16 @@ def reserve(db, invocation, tool):
             )
         principal = principal_var.get()
         scope = [
-            "mcp-operation-v1", current_tenant(), invocation.agent_id, invocation.conversation_id,
-            getattr(principal, "user_id", None), getattr(principal, "key_id", None),
-            tool.id, name, field, operation,
+            "mcp-operation-v1",
+            current_tenant(),
+            invocation.agent_id,
+            invocation.conversation_id,
+            getattr(principal, "user_id", None),
+            getattr(principal, "key_id", None),
+            tool.id,
+            name,
+            field,
+            operation,
         ]
         key = hashlib.sha256(json.dumps(scope, ensure_ascii=False).encode()).hexdigest()
         # Bind the business key to one payload and one remote destination.
@@ -113,9 +120,7 @@ def reserve(db, invocation, tool):
                 ErrorCode.CONFLICT, "该业务键已用于其他参数或目标，请核实原操作。", status_code=409
             ) from None
         if field and prior and prior.review == "applied":
-            raise AppError(
-                ErrorCode.CONFLICT, "外部操作已核实生效，请勿重复执行。", status_code=409
-            ) from None
+            raise AppError(ErrorCode.CONFLICT, "外部操作已核实生效，请勿重复执行。", status_code=409) from None
         original = db.get(ToolInvocation, prior.invocation_id, populate_existing=True) if prior else None
         if original and original.status == "succeeded" and original.id != invocation.id:
             if name in {"local_directory.create", "local_directory.modify", "local_directory.edit"}:

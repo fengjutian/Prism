@@ -19,6 +19,7 @@ import json
 import math
 import re
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -58,13 +59,15 @@ class _ToolCallThenReplyProvider(ModelProvider):
 class _ScriptedProvider(ModelProvider):
     """Fail before the first token. Only the real gateway decides when to retry."""
 
-    def __init__(self, delegate: ModelProvider, faults: list[str]) -> None:
+    def __init__(self, delegate: ModelProvider, faults: Sequence[str]) -> None:
         self.delegate = delegate
         self.faults = faults
-        self.plan = FaultPlan([
-            Fault.model_validate({"target": "model", "attempt": index, "kind": fault})
-            for index, fault in enumerate(faults, start=1)
-        ])
+        self.plan = FaultPlan(
+            [
+                Fault.model_validate({"target": "model", "attempt": index, "kind": fault})
+                for index, fault in enumerate(faults, start=1)
+            ]
+        )
 
     @property
     def attempts(self) -> int:
