@@ -69,10 +69,11 @@ def list_scorecards(
 def recommendations(
     days: int = Query(90, ge=1, le=365),
     limit: int = Query(5, ge=1, le=20),
+    task: str | None = Query(None, max_length=2000),
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    return recommend(db, days=days, limit=limit)
+    return recommend(db, days=days, limit=limit, task=task)
 
 
 @router.get("/events", response_model=ExpertEventPage)

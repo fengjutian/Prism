@@ -38,7 +38,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.db.session import SessionLocal
-from app.models.entities import Agent, Conversation, Message, Run, RunCost, RunEvent, ToolDefinition
+from app.models.entities import Agent, Conversation, Message, Run, RunCost, RunEvent, ToolArtifact, ToolDefinition
 from app.services.agents.distributed_slots import DistributedSlot
 from app.services.agents.expert_intelligence import record_performance
 from app.services.agents.subagent_quality import (
@@ -50,6 +50,7 @@ from app.services.agents.subagent_quality import (
     execution_metrics,
     normalize_independent_review,
 )
+from app.services.agents.task_review import inspect_file
 from app.services.governance.approvals import ApprovalRequired
 from app.services.usage_reporting.hard_budget import BudgetAccount, account_snapshot, budget_scope
 
@@ -71,6 +72,11 @@ SPAWN_TOOL_SCHEMA: dict[str, Any] = {
     "properties": {
         "agent_id": {"type": "string", "minLength": 1, "maxLength": 36},
         "task": {"type": "string", "minLength": 1, "maxLength": 4000},
+        "acceptance_criteria": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {"type": "string", "minLength": 1, "maxLength": 2000},
+        },
         "require_quality": {
             "type": "boolean",
             "description": "为 true 时，首次交付未通过质量门会定向重试一次",
@@ -185,6 +191,32 @@ def ensure_spawn_batch_tool(db: Session) -> None:
 
 def reset_depth(token) -> None:
     _depth_var.reset(token)
+
+
+_attempts: ContextVar[set[str] | None] = ContextVar("subagent_attempts", default=None)
+
+
+def _track_attempt(run_id: str):
+    attempts = _attempts.get()
+    if attempts is not None:
+        attempts.add(run_id)
+    return run_id_var.set(run_id)
+
+
+def _tree_usage(db: Session, roots: set[str], seen: set[str]) -> tuple[int, int]:
+    tokens = cost = 0
+    pending = roots - seen
+    while pending:
+        seen.update(pending)
+        for prompt, completion, amount in db.execute(
+            select(Run.prompt_tokens, Run.completion_tokens, RunCost.total_cost_micros)
+            .outerjoin(RunCost, RunCost.run_id == Run.id)
+            .where(Run.id.in_(pending))
+        ):
+            tokens += (prompt or 0) + (completion or 0)
+            cost += amount or 0
+        pending = set(db.scalars(select(Run.id).where(Run.parent_run_id.in_(pending)))) - seen
+    return tokens, cost
 
 
 async def run_subagent_batch(
@@ -326,7 +358,11 @@ async def run_subagent_batch(
 
     started = perf_counter()
 
+    attempts: list[set[str]] = [set() for _ in tasks]
+
     async def resume_waiting(index: int, task: dict[str, Any]) -> dict[str, Any]:
+        # Each scheduled task owns its context until it exits.
+        _attempts.set(attempts[index])
         result = await worker(index, task)
         if result.get("not_started") and perf_counter() - started < total_timeout:
             result = await worker(index, task)
@@ -354,14 +390,16 @@ async def run_subagent_batch(
             results.append({"index": index, "status": "failed", "error_code": "batch_timeout"})
     total_tokens = 0
     total_cost_micros = 0
+    counted: set[str] = set()
     for index, outcome in enumerate(results):
         raw_result = outcome.get("result")
         result: dict[str, Any] = raw_result if isinstance(raw_result, dict) else {}
-        run_id = str(result.get("run_id") or "")
-        run = db.get(Run, run_id) if run_id else None
-        tokens = (run.prompt_tokens or 0) + (run.completion_tokens or 0) if run is not None else 0
-        cost = db.scalar(select(RunCost).where(RunCost.run_id == run_id)) if run_id else None
-        cost_micros = cost.total_cost_micros if cost is not None else 0
+        roots = attempts[index] | {
+            str(result[key])
+            for key in ("initial_run_id", "retry_run_id", "review_run_id", "run_id")
+            if result.get(key)
+        }
+        tokens, cost_micros = _tree_usage(db, roots, counted)
         outcome["usage"] = {"tokens": tokens, "cost_micros": cost_micros}
         total_tokens += tokens
         total_cost_micros += cost_micros
@@ -411,11 +449,34 @@ async def run_subagent_batch(
 
 def _aggregate_batch_results(results: list[dict[str, Any]], strategy: str) -> dict[str, Any]:
     succeeded = [item for item in results if item.get("status") == "succeeded"]
+    if strategy in ("consensus", "review"):
+        succeeded = [
+            item
+            for item in succeeded
+            if ((item.get("result") or {}).get("quality") or {}).get("accepted") is True
+            and str(item["result"].get("answer") or "").strip()
+        ]
+        if not succeeded:
+            return {
+                "strategy": strategy,
+                "answer": None,
+                "status": "no_consensus" if strategy == "consensus" else "needs_review",
+                "votes": 0,
+                "total": 0,
+            }
     answers = [str((item.get("result") or {}).get("answer") or "").strip() for item in succeeded]
     answers = [answer for answer in answers if answer]
     if strategy == "consensus" and answers:
         counts = {answer: answers.count(answer) for answer in dict.fromkeys(answers)}
         answer = max(counts, key=counts.get)  # type: ignore[arg-type]
+        if counts[answer] * 2 <= len(answers):
+            return {
+                "strategy": strategy,
+                "status": "no_consensus",
+                "answer": None,
+                "votes": counts[answer],
+                "total": len(answers),
+            }
         return {"strategy": strategy, "answer": answer, "votes": counts[answer], "total": len(answers)}
     if strategy == "review" and succeeded:
 
@@ -433,10 +494,23 @@ def _aggregate_batch_results(results: list[dict[str, Any]], strategy: str) -> di
     return {"strategy": "coordinator", "answers": answers}
 
 
-def _task_with_parent_context(db: Session, parent: Run | None, task: str) -> str:
+def _task_with_parent_context(
+    db: Session, parent: Run | None, task: str, expected: list[str] | None = None
+) -> str:
     """构造有边界、有验收口径的子任务包，而不是把聊天记录整段倾倒过去。"""
     if parent is None or not parent.conversation_id:
-        return task
+        return (
+            task
+            if not expected
+            else json.dumps(
+                {
+                    "delegated_task": task,
+                    "acceptance_criteria": expected,
+                    "instructions": "逐项原样引用 criterion 并给出 passed 和 evidence。",
+                },
+                ensure_ascii=False,
+            )
+        )
 
     messages = list(
         db.scalars(
@@ -475,7 +549,8 @@ def _task_with_parent_context(db: Session, parent: Run | None, task: str) -> str
         "recent_context": kept,
         "current_plan": list(parent_conversation.todos or []) if parent_conversation is not None else [],
         "knowledge_scope": dict(parent.knowledge_filters or {}),
-        "acceptance_criteria": [
+        "acceptance_criteria": expected or [task],
+        "guidance": [
             "只完成 delegated_task，不擅自扩大范围",
             "结论必须区分已验证事实、推断与未知项",
             "明确列出风险、证据缺口和仍需主专家处理的问题",
@@ -494,6 +569,7 @@ def _task_with_parent_context(db: Session, parent: Run | None, task: str) -> str
     }
     return (
         "以下 JSON 是结构化子任务包。只执行 delegated_task；"
+        "逐项原样引用 acceptance_criteria 的条件并填写 passed 和 evidence，artifacts 仅填写实际产物 ID 或路径。"
         "最终优先按 result_contract 返回 JSON。无法严格返回 JSON 时，也要覆盖同样的信息。\n\n"
         f"```json\n{json.dumps(package, ensure_ascii=False, indent=2)}\n```"
     )
@@ -552,7 +628,11 @@ def _structured_result(text: str) -> dict[str, Any]:
                 {
                     "criterion": str(item["criterion"]).strip(),
                     "passed": item.get("passed") is True,
-                    "evidence": [str(value).strip() for value in criterion_evidence if str(value).strip()][:20],
+                    "evidence": [
+                        str(value).strip()
+                        for value in criterion_evidence
+                        if isinstance(value, str) and value.strip()
+                    ][:20],
                     "reason": str(item.get("reason") or "").strip(),
                 }
             )
@@ -606,7 +686,19 @@ async def run_subagent(
         raise AppError(ErrorCode.VALIDATION_ERROR, "审查 Agent 必须与执行 Agent 不同", status_code=422)
 
     parent = db.get(Run, parent_run_id)
-    child_task = _task_with_parent_context(db, parent, task)
+    if reviewer and max_expert_runs < 2:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "独立审查至少需要两次执行额度", status_code=422)
+    expected = [
+        x.strip() for x in (arguments.get("acceptance_criteria") or []) if isinstance(x, str) and x.strip()
+    ]
+    require_quality = bool(
+        expected
+        or arguments.get("require_quality")
+        or quality_mode == "required"
+        or (quality_mode == "auto" and task_risk["requires_quality"])
+    )
+    expected = expected or ([task] if require_quality else [])
+    child_task = _task_with_parent_context(db, parent, task, expected)
     conversation = Conversation(
         agent_id=agent.id,
         title=f"子任务：{task[:40]}",
@@ -620,7 +712,7 @@ async def run_subagent(
 
     # 子运行必须有自己的 run_id，否则会和父运行撞主键
     child_run_id = f"run_{uuid4().hex}"
-    run_token = run_id_var.set(child_run_id)
+    run_token = _track_attempt(child_run_id)
     depth_token = _depth_var.set(depth + 1)
     try:
         _, answer = await AgentRuntime().respond(db, conversation, child_task, parent_run_id=parent_run_id)
@@ -664,20 +756,39 @@ async def run_subagent(
         },
     )
     structured_result = _structured_result(answer.content)
-    require_quality = bool(arguments.get("require_quality")) or quality_mode == "required"
-    if quality_mode == "auto":
-        require_quality = require_quality or task_risk["requires_quality"]
-    elif quality_mode == "off":
-        require_quality = False
-    quality = assess_subagent_delivery(structured_result, require_criteria=require_quality)
+
+    async def assess_delivery(result, ids):
+        verified = set()
+        if result.get("artifacts"):
+            budget = 64 * 1024 * 1024
+            for item in db.scalars(
+                select(ToolArtifact)
+                .where(ToolArtifact.agent_id == agent.id, ToolArtifact.run_id.in_(ids))
+                .limit(100)
+            ):
+                if item.id not in result["artifacts"] and item.path not in result["artifacts"]:
+                    continue
+                if 0 <= item.size_bytes <= budget:
+                    budget -= item.size_bytes
+                    if await asyncio.to_thread(inspect_file, item) == "verified":
+                        verified.update((item.id, item.path))
+        return assess_subagent_delivery(
+            result, require_criteria=require_quality, expected_criteria=expected, verified_artifacts=verified
+        )
+
+    quality = await assess_delivery(structured_result, [child_run_id])
     run_count = 1
     retry_run_id: str | None = None
-    if require_quality and quality["needs_review"] and run_count < max_expert_runs:
+    if require_quality and quality["needs_review"] and run_count + int(reviewer is not None) < max_expert_runs:
         retry_run_id = f"run_{uuid4().hex}"
-        retry_run_token = run_id_var.set(retry_run_id)
+        retry_run_token = _track_attempt(retry_run_id)
         retry_depth_token = _depth_var.set(depth + 1)
         try:
-            retry_task = build_subagent_quality_retry_task(task, quality)
+            retry_task = (
+                build_subagent_quality_retry_task(task, quality)
+                + "\nacceptance_criteria="
+                + json.dumps(expected, ensure_ascii=False)
+            )
             _, answer = await AgentRuntime().respond(db, conversation, retry_task, parent_run_id=parent_run_id)
         except ApprovalRequired as exc:
             raise ApprovalRequired(
@@ -704,7 +815,7 @@ async def run_subagent(
             reset_depth(retry_depth_token)
             run_id_var.reset(retry_run_token)
         structured_result = _structured_result(answer.content)
-        quality = assess_subagent_delivery(structured_result, require_criteria=True)
+        quality = await assess_delivery(structured_result, [child_run_id, retry_run_id])
         run_count += 1
 
     review: dict[str, Any] | None = None
@@ -720,10 +831,12 @@ async def run_subagent(
         db.flush()
         review_conversation_id = review_conversation.id
         review_run_id = f"run_{uuid4().hex}"
-        review_run_token = run_id_var.set(review_run_id)
+        review_run_token = _track_attempt(review_run_id)
         review_depth_token = _depth_var.set(depth + 1)
         try:
             review_task = build_independent_review_task(task, structured_result)
+            if expected:
+                review_task += "\nacceptance_criteria=" + json.dumps(expected, ensure_ascii=False)
             _, review_answer = await AgentRuntime().respond(
                 db, review_conversation, review_task, parent_run_id=parent_run_id
             )

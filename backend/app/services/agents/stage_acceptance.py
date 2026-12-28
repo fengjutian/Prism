@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from prism_harness.context import RunContext
@@ -63,13 +64,40 @@ def collect_evidence(ctx: RunContext, *, stage: dict[str, Any]) -> dict[str, Any
         "completion": delivery.get("completion"),
         "tools": ctx.data.get("strategy", {}),
         "records": list(delivery.get("review_records") or [])[:20],
-        "verified_files": list(ctx.data.get("verified_files", {}))[:40],
+        "verified_files": [
+            key for key, value in ctx.data.get("verified_files", {}).items() if value == "verified"
+        ][:40],
+        "tests_passed": (delivery.get("receipts") or {}).get("tests", {}).get("passed") is True,
         "stage_evidence": list(stage.get("evidence") or [])[:12],
     }
+    paths = ctx.data.get("artifact_paths", {})
+    evidence["verified_paths"] = [paths[key] for key in evidence["verified_files"] if key in paths]
     return evidence
 
 
-def decide(raw: dict[str, Any], *, criteria: list[str]) -> dict[str, Any]:
+def _supported(text: str, evidence: dict[str, Any]) -> bool:
+    if re.search(
+        r"测试.{0,8}(通过|成功|全绿)|(?:运行|执行).{0,4}测试|"
+        r"\b(?:run tests?|tests? (?:must )?pass(?:ed)?|pytest)\b",
+        text,
+        re.I,
+    ) and not evidence.get("tests_passed"):
+        return False
+    if re.search(
+        r"文件.{0,8}(存在|生成|创建|导出)|(?:生成|创建|导出).{0,12}文件|"
+        r"\bfile (?:[\w./-]+ )?exists?\b|\.[a-z0-9]+\s*(?:exists?|存在)|(?:生成|创建|导出).*\.[a-z0-9]+",
+        text,
+        re.I,
+    ):
+        names = re.findall(r"[a-zA-Z0-9_/-]+\.[a-zA-Z0-9]+", text)
+        paths = evidence.get("verified_paths", [])
+        return bool(evidence.get("verified_files")) and all(
+            any(p == name or p.endswith("/" + name) for p in paths) for name in names
+        )
+    return True
+
+
+def decide(raw: dict[str, Any], *, criteria: list[str], evidence: dict[str, Any] | None = None) -> dict[str, Any]:
     """把模型的复核结果收口成阶段判定（纯函数）。
 
     规则按「能不能进下一阶段」倒推：
@@ -117,6 +145,7 @@ def decide(raw: dict[str, Any], *, criteria: list[str]) -> dict[str, Any]:
             "reason": "blocked",
         }
 
+    covered = [i for i in covered if _supported(criteria[i - 1], evidence or {})]
     if covered_provided:
         absent = [text for index, text in enumerate(criteria, 1) if index not in covered]
         if absent:
@@ -184,7 +213,7 @@ async def accept_stage(
         },
         model=select_model(state, delivery, "review"),
     )
-    outcome = decide(raw, criteria=criteria)
+    outcome = decide(raw, criteria=criteria, evidence=evidence)
     _record(state, ctx, stage, outcome)
     return outcome
 

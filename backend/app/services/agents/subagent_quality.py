@@ -38,7 +38,13 @@ def classify_subagent_task_risk(task: str) -> dict[str, Any]:
     }
 
 
-def assess_subagent_delivery(result: dict[str, Any], *, require_criteria: bool = False) -> dict[str, Any]:
+def assess_subagent_delivery(
+    result: dict[str, Any],
+    *,
+    require_criteria: bool = False,
+    expected_criteria: list[str] | None = None,
+    verified_artifacts: set[str] | None = None,
+) -> dict[str, Any]:
     """评估子专家交付是否足以让主专家直接采用。"""
     status = str(result.get("status") or "completed")
     summary = str(result.get("summary") or "").strip()
@@ -76,6 +82,24 @@ def assess_subagent_delivery(result: dict[str, Any], *, require_criteria: bool =
         score -= 30
         issues.append("failed_acceptance_criteria")
 
+    if artifacts and any(not isinstance(a, str) or a not in (verified_artifacts or set()) for a in artifacts):
+        issues.append("unverified_artifacts")
+        score -= 35
+    if require_criteria and criteria:
+        supported = {
+            c.get("criterion")
+            for c in criteria
+            if isinstance(c, dict)
+            and c.get("passed") is True
+            and isinstance(c.get("criterion"), str)
+            and any(isinstance(e, str) and e.strip() for e in _list_field(c.get("evidence")))
+        }
+        incomplete = len(supported) != len(criteria) or (
+            expected_criteria and not supported.issuperset(expected_criteria)
+        )
+        if incomplete and "failed_acceptance_criteria" not in issues:
+            issues.append("unsupported_acceptance_criteria")
+            score -= 35
     score = max(0, score)
     accepted = status == "completed" and score >= 70 and not open_questions and not issues
     return {

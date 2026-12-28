@@ -350,7 +350,7 @@ def test_subagent_retries_low_quality_delivery_once(client, agent, conversation,
         "claims": [{"claim": "库存为 7 件", "evidence": ["库存系统查询结果 #42"], "confidence": 0.99}],
         "criteria": [
             {
-                "criterion": "结论有可核验证据",
+                "criterion": "核验库存",
                 "passed": True,
                 "evidence": ["库存系统查询结果 #42"],
                 "reason": "已完成查询",
@@ -550,3 +550,26 @@ def test_spawn_tool_is_seeded_but_still_needs_an_explicit_allow(client, agent):
     ).json()
 
     assert body["error_code"] == "policy_denied", body
+
+
+def test_reserved_review_after_low_quality(client, agent, conversation, monkeypatch):
+    child = _spawn_agent(client, "执行者")
+    reviewer = _spawn_agent(client, "审查者")
+    _register_spawn_tool(client)
+    _allow(client, agent["id"])
+    provider = ScriptedProvider(
+        [
+            _delegate_call(
+                child["id"], "核验库存", require_quality=True, reviewer_agent_id=reviewer["id"], max_expert_runs=2
+            ),
+            ModelReply(text="OK"),
+            ModelReply(text='{"verdict":"rejected","issues":["missing"]}'),
+            ModelReply(text="完成"),
+        ]
+    )
+    _use(monkeypatch, provider)
+    _send(client, conversation["id"])
+    payload = json.loads(provider.calls[-1][-1]["content"])["result"]
+    assert payload["review_run_id"] and not payload["retry_run_id"]
+    assert not payload["quality"]["accepted"]
+    assert "不要默认信任执行者" in provider.calls[2][-1]["content"]

@@ -1,4 +1,5 @@
 {
+  "独立审查至少需要两次执行额度": "Independent review requires a budget of at least two runs.",
   "预览操作失败，请等待画面刷新": "Preview action failed. Wait for the next frame.",
   "用户操作浏览器预览": "User interacted with the browser preview",
   "浏览器会话不存在": "Browser session not found",

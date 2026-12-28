@@ -150,6 +150,7 @@ async def review_turn(db, state, ctx, messages, names):
         seen = data.setdefault("verified_files", {})
         budget = 128 * 1024 * 1024
         for item in items[:20]:
+            data.setdefault("artifact_paths", {})[item.id] = item.path
             if item.id not in seen:
                 seen[item.id] = (
                     await asyncio.to_thread(inspect_file, item) if item.size_bytes <= budget else "unchecked"

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -7,6 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.evals import is_eval_agent_name
 from app.models.agents import Agent
 from app.models.base import now_utc
 from app.models.entities import ExpertPerformanceEvent
@@ -101,5 +103,24 @@ def scorecards(db: Session, *, days: int = 90) -> list[ExpertScorecard]:
     return sorted(cards, key=lambda item: (item.score, item.samples), reverse=True)
 
 
-def recommend(db: Session, *, days: int = 90, limit: int = 5) -> list[ExpertScorecard]:
-    return scorecards(db, days=days)[: max(1, min(limit, 20))]
+def _terms(text: str) -> set[str]:
+    words = set(re.findall("[a-z0-9]+", text.lower()))
+    for chunk in re.findall("[一-鿿]+", text):
+        words.update(chunk[i : i + 2] for i in range(len(chunk) - 1))
+    return words
+
+
+def recommend(db: Session, *, days: int = 90, limit: int = 5, task: str | None = None) -> list[ExpertScorecard]:
+    agents = {a.id: a for a in db.scalars(select(Agent)) if not is_eval_agent_name(a.name)}
+    cards = {c.agent_id: c for c in scorecards(db, days=days) if c.agent_id in agents}
+    terms = _terms(task or "")
+    if terms:
+        for a in agents.values():
+            profile = " ".join([a.name, a.description or "", *(a.skill_names or []), *(a.tool_names or [])])
+            hits = terms & _terms(profile)
+            if hits:
+                card = cards.setdefault(a.id, ExpertScorecard(a.id, a.name, 0, 0, 0, 0, 0, 0, 50, 0))
+                card.score = round(0.4 * card.score + 60 * len(hits) / len(terms), 2)
+            elif a.id in cards:
+                cards[a.id].score = round(cards[a.id].score * 0.4, 2)
+    return sorted(cards.values(), key=lambda c: c.score, reverse=True)[: max(1, min(limit, 20))]

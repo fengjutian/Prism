@@ -34189,6 +34189,7 @@ export interface operations {
             query?: {
                 days?: number;
                 limit?: number;
+                task?: string | null;
             };
             header?: {
                 authorization?: string | null;
