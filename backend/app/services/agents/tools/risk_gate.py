@@ -296,6 +296,17 @@ def request_approval(
     这时还不存在调用记录，没有可复用的。
     """
     title = describe(risk)[:120]
+    current = next(
+        (
+            item.get("content")
+            for item in ctx.data.get("report_todos", [])
+            if isinstance(item, dict)
+            and item.get("status") == "in_progress"
+            and isinstance(item.get("content"), str)
+        ),
+        None,
+    )
+    purpose = (risk.get("detail") or {}).get("purpose")
     approval = ToolApproval(
         run_id=state.run_id,
         invocation_id=None,
@@ -309,6 +320,8 @@ def request_approval(
             {
                 "seq": 1,
                 "title": title,
+                **({"task_context": current[:300]} if current else {}),
+                **({"purpose": purpose[:300]} if isinstance(purpose, str) and purpose else {}),
                 "required_roles": [],
                 "required_user_ids": [],
             }

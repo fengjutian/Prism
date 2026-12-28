@@ -1063,6 +1063,56 @@ export const english = new Map<string, string>([
   ["第 {0} 轮", "Round {0}"],
   ["Agent 有问题想确认", "The agent needs clarification"],
   ["工具需要批准", "Tool approval required"],
+  ["重命名文件", "Rename file"],
+  ["移动文件到其他目录", "Move file to another folder"],
+  ["关联任务", "Related task"],
+  ["Agent 说明的用途", "Purpose stated by the agent"],
+  ["未提供具体理由", "No specific reason provided"],
+  ["原路径", "Original path"],
+  ["目标路径", "Destination path"],
+  ["风险与恢复", "Risks and recovery"],
+  [
+    "原路径将失效，已有下载链接可能无法使用。不会覆盖同名文件，也不会自动备份。原位置空闲时可移回。",
+    "The original path will no longer work. Existing download links may break. No files are overwritten or backed up automatically. You can move the file back if the original path is free.",
+  ],
+  [
+    "消息将发送给外部接收者，可能无法撤回。请核对接收者、正文和附件。",
+    "The message will be sent externally and may not be retractable. Check the recipient, body and attachments.",
+  ],
+  [
+    "操作会作用于当前桌面，可能触发提交或输入敏感信息。请确认焦点窗口，操作可能无法撤销。",
+    "This action may submit a form or enter sensitive information on the current desktop. Check the focused window. Undo may be unavailable.",
+  ],
+  [
+    "命令可能修改文件或系统状态。请核对命令、执行目录和备份，系统不保证自动回滚。",
+    "This command may change files or system state. Check the command, working directory and backups. Automatic rollback is not guaranteed.",
+  ],
+  [
+    "请核对工具参数和影响范围。无法确认能否撤销，请先确认有可用的恢复方式。",
+    "Check the arguments and scope. Reversibility is unknown. Confirm a recovery method before proceeding.",
+  ],
+  [
+    "扩展名将改变。改名不会转换文件格式，可能导致文件无法打开。",
+    "The extension will change. Renaming does not convert the format and may prevent the file from opening.",
+  ],
+  [
+    "系统已拦截该改名。请拒绝并要求 Agent 使用文档工具验证原文件。",
+    "This rename is blocked. Reject it and ask the agent to validate the original file with a document tool.",
+  ],
+  [
+    "建议先拒绝并要求重新规划，补充操作理由后再决定。",
+    "Consider rejecting and requesting a new plan. Ask for a specific reason before deciding.",
+  ],
+  [
+    "仅在用途符合任务要求、操作对象和风险均已确认时批准。",
+    "Approve only if the purpose fits your task and you have checked the target and risks.",
+  ],
+  ["查看原始参数", "View raw arguments"],
+  [
+    "用户拒绝本次操作。保留已有成果，不要重复该操作。请重新规划并说明替代方案及其必要性。",
+    "The user rejected this action. Preserve existing work and do not repeat the action. Replan and explain the alternative and why it is necessary.",
+  ],
+  ["拒绝并要求重新规划", "Reject and request a new plan"],
   ["级别", "Level"],
   ["全部级别", "All levels"],
   ["选择文件", "Choose file"],
@@ -4185,6 +4235,7 @@ export const english = new Map<string, string>([
     "Choose a folder for files, code, and reference material. The path is saved on this device.",
   ],
   ["尚未选择目录", "No folder selected"],
+  ["打开所在文件夹", "Open containing folder"],
   ["打开目录", "Open folder"],
 
   ["工作目录", "Working folder"],

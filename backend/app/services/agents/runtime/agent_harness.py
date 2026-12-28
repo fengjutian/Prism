@@ -114,6 +114,7 @@ from app.services.model_providers.model_gateway import (
 )
 from app.services.model_providers.provider_errors import RetryWait
 from app.services.tooling.core.gateway import ToolCallOutcome
+from app.services.tooling.workspace.move_policy import move_error
 from app.services.usage_reporting.quota import estimate_tokens
 
 logger = logging.getLogger(__name__)
@@ -668,6 +669,19 @@ class _ToolPort:
         )
 
 
+def _blocked_outcome(call: HarnessToolCall, reason: str, message: str) -> HarnessOutcome:
+    raw = ToolCallOutcome(
+        invocation_id="",
+        tool_name=call.name,
+        status="error",
+        allowed=False,
+        reason=reason,
+        error_code=reason,
+        error_message=message,
+    )
+    return HarnessOutcome(status=raw.status, error_code=reason, error_message=message, data={"raw": raw})
+
+
 class _Hooks(Hooks):
     def __init__(self, db: Session, runtime: agent_runtime.AgentRuntime, ctx: RunContext, state: RunState) -> None:
         self._db = db
@@ -700,6 +714,9 @@ class _Hooks(Hooks):
         # 或者预算快用完了——都在**执行之前**停下来，把原因和处置选项交给人。
         # 停下来走的是既有 HITL 审批链：批准后续跑并执行这次调用，
         # 拒绝则把「被拒绝」回灌给模型。现场与审计因此不用另造一套。
+        if call.name == "local_directory.move" and (error := move_error(call.arguments, require_purpose=True)):
+            self._state.recorder.event("tool.move_blocked", iteration=ctx.turn, tool=call.name, reason=error.code)
+            return _blocked_outcome(call, error.code, error.message)
         risk = risk_gate.inspect(ctx, self._state, call.name, plan=goal_loop.plan_of(ctx))
         if risk.get("risk"):
             approval_id = risk_gate.request_approval(
@@ -789,21 +806,7 @@ class _Hooks(Hooks):
             message = "本次能力探测已结束，请使用已提供的工具或直接交付可行部分。"
         else:
             return None
-        raw = ToolCallOutcome(
-            invocation_id="",
-            tool_name=call.name,
-            status="error",
-            allowed=False,
-            reason=reason,
-            error_code=reason,
-            error_message=message,
-        )
-        return HarnessOutcome(
-            status=raw.status,
-            error_code=raw.error_code,
-            error_message=raw.error_message,
-            data={"raw": raw},
-        )
+        return _blocked_outcome(call, reason, message)
 
     async def after_tool_call(
         self, ctx: RunContext, call: HarnessToolCall, outcome: HarnessOutcome

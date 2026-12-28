@@ -1,4 +1,6 @@
 {
+  "不能把二进制文档改名为文本或网页。改名不会转换格式，请保留原文件，使用文档工具或已有的校验结果。": "Renaming a binary document to text or HTML does not convert it. Keep the original and use a document tool or existing validation results.",
+  "移动前请用 purpose 说明此操作与用户任务的关系，以及为什么必须改变原路径（限 300 字）。": "Before moving a file, explain in purpose why the task requires changing the original path (up to 300 characters).",
   "无法校验工作目录，请确认桌面端连接的是本机服务，并重新选择可用目录。": "The working directory could not be verified. Check that the desktop app is connected to the local service and select an available folder again.",
   "当前模式只读。请切换到 Craft 模式，并确认当前 Agent 可使用 {tools} 后再执行。": "This mode is read-only. Switch to Craft and confirm this agent can use {tools} before running the task.",
   "当前任务范围未包含 {tools}，请调整任务范围后重试。": "The task scope excludes {tools}. Adjust the scope and retry.",

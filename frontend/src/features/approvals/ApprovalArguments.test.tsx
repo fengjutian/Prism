@@ -1,10 +1,47 @@
 import {renderToStaticMarkup} from "react-dom/server";
 import {afterEach, expect, it, vi} from "vitest";
 import {PreferencesProvider} from "../../preferences/Preferences";
-import {ApprovalArguments} from "./ApprovalArguments";
+import {ApprovalArguments, unsafeMove} from "./ApprovalArguments";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it("shows both paths, purpose and consequences without presenting a rename as a copy", () => {
+  vi.stubGlobal("matchMedia", () => ({matches: false}));
+  const item = {
+    tool_name: "local_directory.move",
+    arguments: {path: "out/flow.vsdx", destination: "out/审批流程.vsdx", purpose: "整理交付文件"},
+  };
+  const html = renderToStaticMarkup(
+    <PreferencesProvider>
+      <ApprovalArguments item={item} />
+    </PreferencesProvider>,
+  );
+  expect(html).toContain("整理交付文件");
+  expect(html).toContain("重命名文件");
+  expect(html).toContain("out/flow.vsdx");
+  expect(html).toContain("out/审批流程.vsdx");
+  expect(html).toContain("不会自动备份");
+  expect(unsafeMove(item)).toBe(false);
+});
+
+it("flags a pending binary to HTML rename and does not invent a purpose", () => {
+  vi.stubGlobal("matchMedia", () => ({matches: false}));
+  const item = {
+    tool_name: "local_directory.move",
+    arguments: {path: "a/flow.VSDX", destination: "b/probe_copy.HTM"},
+  };
+  const html = renderToStaticMarkup(
+    <PreferencesProvider>
+      <ApprovalArguments item={item} />
+    </PreferencesProvider>,
+  );
+  expect(html).toContain("未提供具体理由");
+  expect(html).toContain("移动文件到其他目录");
+  expect(html).toContain("改名不会转换文件格式");
+  expect(html).toContain("系统已拦截该改名");
+  expect(unsafeMove(item)).toBe(true);
 });
 
 it("shows the local directory and complete multiline command only for local shell approvals", () => {

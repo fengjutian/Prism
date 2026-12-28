@@ -1,0 +1,61 @@
+.chat-approval-card:has(.approval-review) {
+  max-height: min(68vh, 660px);
+}
+.approval-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 10px 0 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.approval-review bdi {
+  white-space: pre-wrap;
+}
+.approval-paths {
+  padding: 10px 12px;
+  background: var(--subtle);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.approval-paths > svg {
+  margin: 4px 0;
+  color: var(--muted);
+  display: block;
+}
+.approval-file,
+.approval-impact {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 9px;
+}
+.approval-file > svg,
+.approval-impact > svg {
+  margin-top: 3px;
+}
+.approval-file bdi {
+  font-weight: 600;
+}
+.approval-file span,
+.approval-file code {
+  font-size: 12px;
+  color: var(--muted);
+}
+.approval-file code,
+.approval-review .approval-args {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.approval-impact {
+  background: color-mix(in srgb, #d97706 9%, var(--surface));
+  border-radius: 9px;
+  padding: 10px 12px;
+}
+.approval-impact > svg {
+  color: #c47b10;
+}
+.approval-advice {
+  font-weight: 500;
+}

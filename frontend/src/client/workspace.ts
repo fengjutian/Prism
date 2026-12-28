@@ -5,6 +5,7 @@ import {ApiError, authedInit, describeError, request, tokenStore} from "./transp
 export const workspaceApi = {
   artifact: (id: string) => request<Artifact>(`/artifacts/${encodeURIComponent(id)}`),
   /** 产物预览：Word 文档会被服务端转成 Markdown。 */
+  artifactLocation: (id: string) => request<string | null>(`/artifacts/${encodeURIComponent(id)}/location`),
   artifactPreview: (id: string) => request<ArtifactPreview>(`/artifacts/${encodeURIComponent(id)}/preview`),
   /**
    * 图片产物的原始字节：接口带 `Content-Disposition: inline`，

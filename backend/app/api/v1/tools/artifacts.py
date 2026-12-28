@@ -33,7 +33,7 @@ from app.schemas.dto import (
     as_read,
 )
 from app.services.artifacts import doc_edit
-from app.services.artifacts.service import artifact_conversation_filter, stored_path
+from app.services.artifacts.service import artifact_conversation_filter, artifact_storage_key, stored_path
 from app.services.governance import abac, sensitivity, watermark
 
 logger = logging.getLogger(__name__)
@@ -138,6 +138,16 @@ def list_artifacts(
     if tool_name:
         conditions.append(ToolArtifact.tool_name == tool_name)
     return _artifact_page(db, _principal, page, conditions, (ToolArtifact.created_at.desc(), ToolArtifact.id))
+
+
+@router.get("/artifacts/{artifact_id}/location", responses=CONFLICT_ERRORS)
+def artifact_location(
+    artifact_id: str,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+) -> str | None:
+    """Return only the relative storage key for the authorized artifact version."""
+    return artifact_storage_key(_read_artifact(db, principal, artifact_id))
 
 
 @router.get("/artifacts/{artifact_id}", response_model=ToolArtifactRead, responses=CONFLICT_ERRORS)

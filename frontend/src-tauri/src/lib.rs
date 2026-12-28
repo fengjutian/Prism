@@ -444,6 +444,36 @@ fn open_artifact_directory(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+fn reveal_result_file(
+    app: tauri::AppHandle,
+    agent_id: Option<String>,
+    path: String,
+) -> Result<(), String> {
+    use std::path::{Component, Path};
+    use tauri_plugin_opener::OpenerExt;
+
+    let root = match agent_id {
+        Some(id) => agent_directories(&app)?
+            .paths
+            .remove(&id)
+            .ok_or("Missing workspace")?,
+        None => artifact_directory(&app)?,
+    };
+    let relative = Path::new(&path);
+    if !Path::new(&root).is_absolute()
+        || !relative.components().all(|c| matches!(c, Component::Normal(_)))
+    {
+        return Err("Invalid result path".into());
+    }
+    let root = std::fs::canonicalize(root).map_err(|e| e.to_string())?;
+    let file = root.join(relative).canonicalize().map_err(|e| e.to_string())?;
+    if !file.starts_with(&root) || !file.is_file() {
+        return Err("Invalid result file".into());
+    }
+    app.opener().reveal_item_in_dir(file).map_err(|e| e.to_string())
+}
+
 // The backend reads only string entries. Keep selection metadata separate from grants.
 #[derive(Default, Deserialize, Serialize)]
 struct AgentDirectories {
@@ -747,6 +777,7 @@ pub fn run() {
             get_artifact_directory,
             choose_artifact_directory,
             open_artifact_directory,
+            reveal_result_file,
             get_agent_work_directory,
             ensure_agent_work_directory,
             choose_agent_work_directory,

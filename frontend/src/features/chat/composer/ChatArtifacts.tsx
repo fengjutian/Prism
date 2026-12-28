@@ -4,6 +4,7 @@ import {
   FileCode2,
   FileImage,
   FileText,
+  FolderOpen,
   FolderTree,
   Inbox,
   PackageOpen,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import {useEffect, useRef, useState} from "react";
 import {api, downloadArtifact, downloadWorkspaceFile} from "../../../api";
+import {isTauri} from "../../../desktop/runtime";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
 import {ArtifactImage, ArtifactThumbnail} from "@shared/app/ArtifactImage";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -129,6 +131,32 @@ export function ChatArtifacts({
       active = false;
     };
   }, [agentId, conversationId, open, retry, busy]);
+
+  function folderButton(target: {path: string} | {artifactId: string}) {
+    if (!isTauri()) return null;
+    async function reveal() {
+      try {
+        const local = "path" in target;
+        const path = local ? target.path : await api.artifactLocation(target.artifactId);
+        if (!path) throw new Error();
+        const {invoke} = await import("@tauri-apps/api/core");
+        await invoke("reveal_result_file", {agentId: local ? agentId : null, path});
+      } catch {
+        useUi.getState().setNotice(t("无法打开目录，请检查目录是否仍然存在。"));
+      }
+    }
+    return (
+      <Button
+        variant="text"
+        size="small"
+        title={t("打开所在文件夹")}
+        aria-label={t("打开所在文件夹")}
+        onClick={() => void reveal()}
+      >
+        <FolderOpen size={16} />
+      </Button>
+    );
+  }
 
   async function previewLocal(path: string, name: string) {
     try {
@@ -271,6 +299,7 @@ export function ChatArtifacts({
                                 {fileSize(entry.size)} · {time(entry.modified_at, language)}
                               </small>
                               <Inline size={4} className="run-file-actions">
+                                {folderButton({path: entry.path})}
                                 <Button
                                   title={t("将文件路径插入聊天输入框")}
                                   variant="text"
@@ -403,6 +432,7 @@ export function ChatArtifacts({
                                     {t("预览")}
                                   </Button>
                                 )}
+                                {folderButton({artifactId: item.id})}
                                 <Button
                                   variant="text"
                                   size="small"

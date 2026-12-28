@@ -5,7 +5,7 @@ import {ApiError, api} from "../../api";
 import {notifyPendingApproval} from "../../desktop/approvalNotifications";
 import {usePreferences} from "../../preferences/Preferences";
 import {usePolling} from "../../shared/usePolling";
-import {ApprovalArguments} from "./ApprovalArguments";
+import {ApprovalArguments, unsafeMove} from "./ApprovalArguments";
 import {Button, Inline} from "@prism/ui";
 import {time} from "../../shared/format";
 import {useChat} from "../../stores/chat";
@@ -102,11 +102,17 @@ export function ConversationApprovals({
     if (chat.conversation?.id === conversationId) void chat.open(chat.conversation);
   };
 
-  async function decide(item: Approval, approve: boolean) {
+  async function decide(item: Approval, action: "approve" | "reject" | "replan") {
     setResuming(item);
     try {
-      if (approve) await api.approve(item.id);
-      else await api.reject(item.id, t("前端拒绝"));
+      if (action === "approve") await api.approve(item.id);
+      else
+        await api.reject(
+          item.id,
+          action === "replan"
+            ? t("用户拒绝本次操作。保留已有成果，不要重复该操作。请重新规划并说明替代方案及其必要性。")
+            : t("前端拒绝"),
+        );
       refresh();
     } catch (error) {
       onError(error);
@@ -196,12 +202,19 @@ export function ConversationApprovals({
                 {item.current_step_title ? ` · ${item.current_step_title}` : ""}
               </div>
               <ApprovalArguments item={item} />
-              <Inline>
-                <Button type="primary" disabled={busy} onClick={() => void decide(item, true)}>
+              <Inline wrap>
+                <Button
+                  type="primary"
+                  disabled={busy || unsafeMove(item)}
+                  onClick={() => void decide(item, "approve")}
+                >
                   {(item.current_step ?? 0) + 1 < (item.total_steps ?? 1) ? t("批准本步") : t("批准并执行")}
                 </Button>
-                <Button disabled={busy} onClick={() => void decide(item, false)}>
+                <Button disabled={busy} onClick={() => void decide(item, "reject")}>
                   {t("拒绝")}
+                </Button>
+                <Button disabled={busy} onClick={() => void decide(item, "replan")}>
+                  {t("拒绝并要求重新规划")}
                 </Button>
               </Inline>
             </>

@@ -36,6 +36,7 @@ from app.services.knowledge_base.ocr import OcrUnavailable
 from app.services.knowledge_base.parsing import NeedsOcrError
 from app.services.tooling.core.output_schemas import output_schema_for
 from app.services.tooling.workspace import actions as workspace_actions
+from app.services.tooling.workspace.move_policy import MOVE_PURPOSE, move_error
 from app.workflows import http_node
 from app.workflows.http_node import HttpPolicyError
 
@@ -170,7 +171,15 @@ def ensure_local_directory_tool(db: Session) -> None:
     if not settings.local_directory_config_file or current_tenant() != DEFAULT_TENANT:
         return
     workspace_actions.register(db, workspace_actions.DIRECTORY_ACTIONS)
-    if os.name == "nt" and not db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == MOVE_TOOL_NAME)):
+    move = (
+        db.scalar(select(ToolDefinition).where(ToolDefinition.name == MOVE_TOOL_NAME)) if os.name == "nt" else None
+    )
+    if move is not None and move.execution_type == "builtin":
+        schema = move.input_schema or {}
+        properties = schema.get("properties", {})
+        if "purpose" not in properties:
+            move.input_schema = {**schema, "properties": {**properties, "purpose": MOVE_PURPOSE}}
+    if os.name == "nt" and move is None:
         db.add(
             ToolDefinition(
                 name=MOVE_TOOL_NAME,
@@ -182,6 +191,7 @@ def ensure_local_directory_tool(db: Session) -> None:
                     "properties": {
                         "path": {"type": "string", "minLength": 1, "maxLength": 1024},
                         "destination": {"type": "string", "minLength": 1, "maxLength": 1024},
+                        "purpose": MOVE_PURPOSE,
                     },
                     "required": ["path", "destination"],
                     "additionalProperties": False,
@@ -511,6 +521,8 @@ def check_workspace_links(arguments: dict, *, grant_key: str) -> dict:
 
 
 def move_local_file(arguments: dict, *, grant_key: str) -> dict:
+    if error := move_error(arguments):
+        raise error
     if os.name != "nt":
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "此工具当前仅支持 Windows", status_code=422)
     verified_directory = _load_windows_relative_create().verified_directory

@@ -6,7 +6,7 @@ import {api} from "../../api";
 import type {Approval, BridgeApprovalGroup} from "../../types";
 import {time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
-import {ApprovalArguments} from "./ApprovalArguments";
+import {ApprovalArguments, unsafeMove} from "./ApprovalArguments";
 import {type AskOption, readQuestions} from "./questions";
 
 export const ASK_USER_TOOL = "ask_user_question";
@@ -261,11 +261,17 @@ export function ApprovalPanel({
     setRevision((value) => value + 1);
   }
 
-  async function decide(item: Approval, action: "approve" | "reject") {
+  async function decide(item: Approval, action: "approve" | "reject" | "replan") {
     setBusy(true);
     try {
       if (action === "approve") await api.approve(item.id);
-      else await api.reject(item.id, t("前端拒绝"));
+      else
+        await api.reject(
+          item.id,
+          action === "replan"
+            ? t("用户拒绝本次操作。保留已有成果，不要重复该操作。请重新规划并说明替代方案及其必要性。")
+            : t("前端拒绝"),
+        );
       reload();
       onChanged?.();
     } catch (err) {
@@ -375,7 +381,7 @@ export function ApprovalPanel({
                         <Inline wrap>
                           <Button
                             type="primary"
-                            disabled={busy || loading}
+                            disabled={busy || loading || unsafeMove(item)}
                             onClick={() => void decide(item, "approve")}
                           >
                             {(item.current_step ?? 0) + 1 < (item.total_steps ?? 1)
@@ -384,6 +390,9 @@ export function ApprovalPanel({
                           </Button>
                           <Button disabled={busy || loading} onClick={() => void decide(item, "reject")}>
                             {t("拒绝")}
+                          </Button>
+                          <Button disabled={busy || loading} onClick={() => void decide(item, "replan")}>
+                            {t("拒绝并要求重新规划")}
                           </Button>
                         </Inline>
                       ) : null}
