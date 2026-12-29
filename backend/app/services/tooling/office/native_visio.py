@@ -108,6 +108,12 @@ def export_pdf(body: bytes, pages) -> tuple[str, bytes]:
     return _export(body, "pdf", pages=pages)
 
 
+def export_svg(body: bytes, page: int = 1) -> tuple[str, bytes]:
+    if not isinstance(page, int) or page < 1:
+        raise ValueError("页码必须是正整数")
+    return _export(body, "svg", page=page)
+
+
 def export_png(body: bytes, page: int, dpi: int = 144) -> tuple[str, bytes]:
     if not isinstance(page, int) or page < 1:
         raise ValueError("页码必须是正整数")

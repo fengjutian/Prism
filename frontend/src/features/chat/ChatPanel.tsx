@@ -71,7 +71,7 @@ import {ConversationActivity} from "./conversation/ConversationActivity";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
 import {ChatMessages, ReasoningBlock, StreamLogBlock} from "./messages/ChatMessages";
-import {RunFiles, TurnMetrics} from "./messages/RunEvidence";
+import {RunFiles, RunNotice, TurnMetrics} from "./messages/RunEvidence";
 import {ReplyActions} from "./messages/ReplyActions";
 import {ReplyFullscreenButton} from "./messages/ReplyFullscreen";
 import {ToolResultView} from "./messages/toolRenderers";
@@ -1009,7 +1009,7 @@ export function ChatPanel({
               {interruptedReply && interruptedReply.conversationId === conversation.id && (
                 <div className="chat-approval-note chat-interruption" role="status">
                   <div className="chat-interruption-copy">
-                    <div className="chat-interruption-error">{interruptedReply.message}</div>
+                    <RunNotice message={interruptedReply.message} />
                     <RunFiles
                       results={
                         historyRun?.conversation === conversation.id && historyRun.id === interruptedReply.runId

@@ -74,8 +74,25 @@ export function TurnMetrics({runId, turn}: {runId: string; turn: number}) {
 
 const SourceEditor = lazy(() => import("../composer/WorkspaceFileEditor"));
 
-function SvgPreview({id, filename, close}: {id: string; filename: string; close: () => void}) {
+export function RunNotice({message}: {message: string}) {
   const {t} = usePreferences();
+  const content = <div className="chat-interruption-error">{message}</div>;
+  if (message.length <= 180 && message.split("\n").length <= 4) return content;
+  return (
+    <Collapsible>
+      <CollapsibleTrigger>{t("执行详情")}</CollapsibleTrigger>
+      <CollapsibleContent>{content}</CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+function RunFilePreview({id, filename, close}: {id: string; filename: string; close: () => void}) {
+  const {t} = usePreferences();
+  const mime = /\.pdf$/i.test(filename)
+    ? "application/pdf"
+    : /\.png$/i.test(filename)
+      ? "image/png"
+      : "image/svg+xml";
   const [data, setData] = useState<{source: string; url: string}>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -83,11 +100,11 @@ function SvgPreview({id, filename, close}: {id: string; filename: string; close:
     let url: string | undefined;
     async function load() {
       // The inline content endpoint only accepts bitmaps. Keep SVG in an image context.
-      const blob = await fetchArtifactBlob(id);
+      const blob = mime === "image/png" ? await api.artifactContent(id) : await fetchArtifactBlob(id);
       if (closed) return;
-      const source = await blob.text();
+      const source = mime === "image/svg+xml" ? await blob.text() : "";
       if (closed) return;
-      url = URL.createObjectURL(blob.slice(0, blob.size, "image/svg+xml"));
+      url = URL.createObjectURL(blob.slice(0, blob.size, mime));
       setData({source, url});
     }
     void load().catch(() => {
@@ -97,36 +114,53 @@ function SvgPreview({id, filename, close}: {id: string; filename: string; close:
       closed = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [id]);
+  }, [id, mime]);
   return (
     <Modal open title={filename} width="94vw" footer={null} onCancel={close}>
-      {data ? (
-        <div className="run-svg-preview">
-          <section>
-            <strong>{t("源码")}</strong>
-            <div>
-              <Suspense fallback={t("加载中…")}>
-                <SourceEditor value={data.source} language="xml" wordWrap />
-              </Suspense>
-            </div>
-          </section>
-          <section>
-            <strong>{t("预览")}</strong>
-            <div>
-              {failed ? (
-                <span role="alert">{t("预览失败")}</span>
-              ) : (
-                <img src={data.url} alt={filename} onError={() => setFailed(true)} />
-              )}
-            </div>
-          </section>
-        </div>
+      {data && mime === "image/svg+xml" ? (
+        <SvgPreview data={data} filename={filename} />
       ) : failed ? (
         <span role="alert">{t("预览失败")}</span>
-      ) : (
+      ) : !data ? (
         t("加载中…")
+      ) : mime === "application/pdf" ? (
+        <iframe
+          className="run-file-preview"
+          title={filename}
+          src={data.url}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <img className="run-file-preview" alt={filename} src={data.url} onError={() => setFailed(true)} />
       )}
     </Modal>
+  );
+}
+
+function SvgPreview({data, filename}: {data: {source: string; url: string}; filename: string}) {
+  const {t} = usePreferences();
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="run-svg-preview">
+      <section>
+        <strong>{t("源码")}</strong>
+        <div>
+          <Suspense fallback={t("加载中…")}>
+            <SourceEditor value={data.source} language="xml" wordWrap />
+          </Suspense>
+        </div>
+      </section>
+      <section>
+        <strong>{t("预览")}</strong>
+        <div>
+          {failed ? (
+            <span role="alert">{t("预览失败")}</span>
+          ) : (
+            <img src={data.url} alt={filename} onError={() => setFailed(true)} />
+          )}
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -145,7 +179,7 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
     <div className="run-files">
       {Array.from(files, ([id, filename]) => (
         <Fragment key={id}>
-          {/\.svg$/i.test(filename) && (
+          {/\.(svg|pdf|png)$/i.test(filename) && (
             <Button size="small" onClick={() => setPreview(id)}>
               {t("预览")} {filename}
             </Button>
@@ -159,7 +193,9 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
           >
             {t("下载 {0}", filename)}
           </Button>
-          {preview === id && <SvgPreview id={id} filename={filename} close={() => setPreview(undefined)} />}
+          {preview === id && (
+            <RunFilePreview id={id} filename={filename} close={() => setPreview(undefined)} />
+          )}
         </Fragment>
       ))}
       {failed && <span role="alert">{t("文件下载失败，请稍后重试。")}</span>}

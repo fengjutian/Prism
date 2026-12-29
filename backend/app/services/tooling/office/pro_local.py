@@ -250,6 +250,14 @@ def process(kind, op, a, grant):
         return _import_flow(_import_call(visio_imports.import_bpmn, data[0]))
     if kind == "visio" and op == "render":
         return _render(data[0], a["page"])
+    if kind == "visio" and op == "export_svg" and native_visio.is_native(data[0]):
+        try:
+            return native_visio.export_svg(data[0], a.get("page", 1))
+        except native_visio.VisioUnavailable:
+            # Keep the portable structured renderer available without Visio.
+            return pro_graph.visio(op, a, data)
+        except ValueError as exc:
+            raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
     if kind == "visio" and op == "export_pdf":
         return _native_export(data[0], "pdf", a["pages"])
     if kind == "visio" and op == "export_png":

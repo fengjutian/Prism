@@ -416,6 +416,7 @@
   color: var(--muted);
 }
 .chat-interruption-error {
+  white-space: pre-wrap;
   color: var(--ink);
   font-weight: 600;
   font-size: 14px;

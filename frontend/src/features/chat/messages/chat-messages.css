@@ -370,6 +370,13 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.run-file-preview {
+  display: block;
+  width: 100%;
+  height: 76vh;
+  border: 0;
+  object-fit: contain;
+}
 .run-svg-preview {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);

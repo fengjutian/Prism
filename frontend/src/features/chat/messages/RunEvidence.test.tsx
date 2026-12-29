@@ -5,13 +5,17 @@ import {afterEach, expect, it, vi} from "vitest";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import type {RunEvent} from "../../../types";
 import {readRetryWait} from "../../../client/runProgress";
-import {collectTimings, RunFiles} from "./RunEvidence";
+import {collectTimings, RunFiles, RunNotice} from "./RunEvidence";
 
 vi.mock("../composer/WorkspaceFileEditor", () => ({
   default: ({value}: {value: string}) => <pre>{value}</pre>,
 }));
 
-it("loads SVG through download and shows both the source and the isolated image", async () => {
+it.each([
+  ["svg", "download", ".run-svg-preview img"],
+  ["PDF", "download", "iframe.run-file-preview"],
+  ["png", "content", "img.run-file-preview"],
+])("previews %s and releases its object URL", async (extension, endpoint, selector) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -40,7 +44,7 @@ it("loads SVG through download and shows both the source and the isolated image"
               {
                 tool: "visio.render",
                 status: "succeeded",
-                result: {artifact_id: "v/4", filename: "visio-render.svg"},
+                result: {artifact_id: "v/4", filename: `visio-render.${extension}`},
                 renderer: "",
                 completedAt: 0,
                 errorCode: "",
@@ -53,16 +57,50 @@ it("loads SVG through download and shows both the source and the isolated image"
     );
     await act(async () => host.querySelector("button")!.click());
     expect(request).toHaveBeenCalledWith(
-      expect.stringContaining("/artifacts/v%2F4/download"),
+      expect.stringContaining(`/artifacts/v%2F4/${endpoint}`),
       expect.anything(),
     );
-    expect(document.querySelector(".run-svg-preview pre")?.textContent).toBe(source);
-    expect(document.querySelector(".run-svg-preview img")?.getAttribute("src")).toBe("blob:preview");
+    expect(document.querySelector(".run-svg-preview pre")?.textContent).toBe(
+      extension === "svg" ? source : undefined,
+    );
+    expect(document.querySelector(selector)?.getAttribute("src")).toBe("blob:preview");
   } finally {
     act(() => root.unmount());
     host.remove();
   }
   expect(revoke).toHaveBeenCalledWith("blob:preview");
+});
+
+it("folds long run notices and leaves short messages visible", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const message = "details ".repeat(40);
+  try {
+    await act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <RunNotice message={message} />
+          <RunNotice message="short" />
+        </PreferencesProvider>,
+      ),
+    );
+    const button = host.querySelector("button")!;
+    expect(host.textContent).toContain("short");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => button.click());
+    expect(host.textContent).toContain(message);
+    await act(async () => button.click());
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
 });
 
 afterEach(() => {
