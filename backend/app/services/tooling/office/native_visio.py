@@ -450,6 +450,13 @@ def _prepare_page(page, flow, doc, index) -> None:
         if not (shape.NameU or "").startswith(_KEEP_PREFIXES):
             shape.Delete()
     lanes = _adjust_lanes(page, list(flow["lanes"]))
+    for shape in page.Shapes:
+        if shape.NameU.startswith("CFF Container") and flow.get("title"):
+            shape.Text = title
+        if shape.NameU.startswith(("CFF Container", "Swimlane (")):
+            for part in shape.Shapes:
+                if part.CellsU("Height").ResultIU < 1:
+                    _flat_fill(part, "#E6EFF8")
     shapes = _add_nodes_and_edges(page, flow, lanes, doc)
     _add_connectors(page, flow, doc, shapes)
 
@@ -471,20 +478,51 @@ def _adjust_lanes(page, titles) -> list[Any]:
     return lanes
 
 
-def _node_positions(flow, lanes, page_height):
-    order = {node["id"]: index for index, node in enumerate(flow["nodes"])}
-    lane_nodes = {index: [] for index in range(len(lanes))}
-    for node in flow["nodes"]:
-        lane_nodes[node["lane"] - 1].append(node)
+def _flow_rows(flow):
+    """Align handoffs across lanes, reserving a new row for each vertical step."""
     distances = _node_distances(flow)
-    for items in lane_nodes.values():
-        items.sort(key=lambda node: (distances.get(node["id"], 10**9), order[node["id"]]))
-    positions = {}
-    for lane_index, items in lane_nodes.items():
-        x = lanes[lane_index].CellsU("PinX").ResultIU
-        for row, node in enumerate(items):
-            positions[node["id"]] = (x, page_height - 1.3 - row * 1.25)
+    incoming = {}
+    outgoing = {}
+    for edge in flow.get("edges", []):
+        incoming.setdefault(edge["to"], []).append(edge["from"])
+        outgoing.setdefault(edge["from"], []).append(edge["to"])
+    rows = {}
+    next_row = {}
+    for node in sorted(flow["nodes"], key=lambda item: distances.get(item["id"], 10**9)):
+        key, lane = node["id"], node["lane"]
+        parents = [rows[parent] for parent in incoming.get(key, []) if parent in rows]
+        row = max(next_row.get(lane, 0), max(parents, default=0))
+        if len(parents) > 1:
+            row = max(row, max(parents) + 1)
+        rows[key] = row
+        next_row[lane] = row + 1
+    # A correction step can be reached before its last reviewer in breadth-first order.
     for node in flow["nodes"]:
+        key = node["id"]
+        targets = outgoing.get(key, [])
+        if targets and all(rows[target] < rows[key] for target in targets) and key in incoming:
+            lane = node["lane"]
+            # Leave a channel below parallel handoffs for the return path.
+            row = max(rows[key], max(rows[parent] for parent in incoming[key]) + 2)
+            if row > rows[key]:
+                rows[key] = max(row, next_row[lane])
+                next_row[lane] = rows[key] + 1
+    return rows
+
+
+def _lane_body_top(lane):
+    top = lane.CellsU("PinY").ResultIU + lane.CellsU("Height").ResultIU - lane.CellsU("LocPinY").ResultIU
+    heights = [part.CellsU("Height").ResultIU for part in lane.Shapes]
+    return top - (min(heights) if len(heights) > 1 else 0.4)
+
+
+def _node_positions(flow, lanes):
+    rows = _flow_rows(flow)
+    centers = [lane.CellsU("PinX").ResultIU for lane in lanes]
+    top = min(_lane_body_top(lane) for lane in lanes)
+    positions = {}
+    for node in flow["nodes"]:
+        positions[node["id"]] = (centers[node["lane"] - 1], top - 0.55 - rows[node["id"]] * 1.12)
         if node.get("x") is not None and node.get("y") is not None:
             positions[node["id"]] = (float(node["x"]), float(node["y"]))
     return positions
@@ -645,9 +683,38 @@ def _apply_page_waypoints(page, flow) -> None:
             _apply_waypoints(connectors[index], edge)
 
 
+def _flat_fill(shape, color):
+    shape.CellsU("FillPattern").FormulaU = "1"
+    shape.CellsU("FillForegnd").FormulaU = _rgb(color)
+    shape.CellsU("ShdwPattern").FormulaU = "0"
+
+
+def _fit_swimlanes(page, lanes, positions):
+    # Keep the bottom margin fixed. List shapes have top anchors, unlike lanes.
+    lane = lanes[0]
+    bottom = lane.CellsU("PinY").ResultIU - lane.CellsU("LocPinY").ResultIU
+    delta = bottom + 0.6 - min(y for _, y in positions.values())
+    frame = []
+    for shape in page.Shapes:
+        if shape.NameU.startswith(_KEEP_PREFIXES):
+            height = shape.CellsU("Height").ResultIU
+            frame.append((shape, height, shape.CellsU("PinY").ResultIU - shape.CellsU("LocPinY").ResultIU))
+    for shape, height, base in frame:
+        shape.CellsU("Height").FormulaForceU = f"{height + delta} in"
+        shape.CellsU("PinY").FormulaForceU = f"{base + shape.CellsU('LocPinY').ResultIU} in"
+    right = max(item.CellsU("PinX").ResultIU + item.CellsU("Width").ResultIU / 2 for item in lanes)
+    sheet = page.PageSheet
+    sheet.CellsU("PageWidth").FormulaU = f"{right + 0.4} in"
+    sheet.CellsU("PageHeight").FormulaU = f"{sheet.CellsU('PageHeight').ResultIU + delta} in"
+
+
 def _add_nodes_and_edges(page, flow, lanes, doc) -> dict[str, Any]:
-    page_height = page.PageSheet.CellsU("PageHeight").ResultIU
-    positions = _node_positions(flow, lanes, page_height)
+    positions = _node_positions(flow, lanes)
+    if positions and not any(node.get("x") is not None for node in flow["nodes"]) and not any(
+        edge.get("waypoints") for edge in flow.get("edges", [])
+    ):
+        _fit_swimlanes(page, lanes, positions)
+        positions = _node_positions(flow, lanes)
     shapes = {}
     masters = {
         "start": "Start/End",
@@ -659,20 +726,63 @@ def _add_nodes_and_edges(page, flow, lanes, doc) -> dict[str, Any]:
         master_name = masters.get(node.get("kind", "task"), "Process")
         shape = page.Drop(doc.Masters.ItemU(master_name), *positions[node["id"]])
         shape.Text = node["text"]
+        _flat_fill(shape, _KIND_FILL.get(node.get("kind"), _KIND_FILL["task"]))
+        shape.CellsU("LineColor").FormulaU = _rgb("#42668A")
+        shape.CellsU("LineWeight").FormulaU = "1 pt"
+        shape.CellsU("Char.Color").FormulaU = _rgb("#12304A")
         _apply_native_node_style(shape, node)
         shapes[node["id"]] = shape
     return shapes
 
 
 def _add_connectors(page, flow, doc, shapes) -> None:
+    edges = flow.get("edges", [])
+    pairs = {(item["from"], item["to"]) for item in edges}
+    automatic = not any(node.get("x") is not None for node in flow["nodes"]) and not any(
+        item.get("waypoints") for item in edges
+    )
+    corrections = {source for source, target in pairs if (target, source) in pairs and
+                   shapes[source].CellsU("PinY").ResultIU < shapes[target].CellsU("PinY").ResultIU}
+    lanes = {node["id"]: node["lane"] for node in flow["nodes"]}
+    sources = {}
+    for item in edges:
+        sources.setdefault(item["to"], set()).add(lanes.get(item["from"]))
     for edge in flow.get("edges", []):
         start = shapes.get(edge["from"])
         end = shapes.get(edge["to"])
         if start is None or end is None:
             raise ValueError(f"连线引用了不存在的节点：{edge['from']} -> {edge['to']}")
         connector = page.Drop(doc.Masters.ItemU("Dynamic connector"), 0, 0)
-        connector.CellsU("BeginX").GlueTo(start.CellsU("PinX"))
-        connector.CellsU("EndX").GlueTo(end.CellsU("PinX"))
+        if automatic:
+            connector.CellsU("ShapeRouteStyle").FormulaU = "1"
+        connector.CellsU("LineWeight").FormulaU = "1 pt"
+        connector.CellsU("LineColor").FormulaU = _rgb("#42668A")
+        connector.CellsU("Char.Color").FormulaU = _rgb("#12304A")
+        source, target = edge["from"], edge["to"]
+        begin, finish = connector.CellsU("BeginX"), connector.CellsU("EndX")
+        if automatic and lanes[source] != lanes[target] and (target, source) in pairs:
+            # Give opposing arrows separate ports, leaving the main vertical path free.
+            if start.CellsU("PinY").ResultIU < end.CellsU("PinY").ResultIU:
+                begin.GlueToPos(start, 0.5, 1)
+                finish.GlueToPos(end, float(lanes[source] > lanes[target]), 0.22)
+            else:
+                begin.GlueToPos(start, 0.25, 0)
+                finish.GlueToPos(end, float(lanes[source] > lanes[target]), 0.75)
+            connector.CellsU("LineColor").FormulaU = _rgb("#B45309")
+        elif automatic and target in corrections and lanes[source] != lanes[target]:
+            begin.GlueToPos(start, 0.5, 0)
+            finish.GlueToPos(end, float(lanes[source] > lanes[target]), 0.25)
+            connector.CellsU("LineColor").FormulaU = _rgb("#B45309")
+        elif automatic and len(sources[target]) > 1 and lanes[source] != lanes[target]:
+            nearest = min(sources[target], key=lambda lane: abs(lane - lanes[target]))
+            begin.GlueTo(start.CellsU("PinX"))
+            if lanes[source] == nearest:
+                finish.GlueToPos(end, 0.5, 1)
+            else:
+                finish.GlueToPos(end, float(lanes[source] > lanes[target]), 0.5)
+        else:
+            begin.GlueTo(start.CellsU("PinX"))
+            finish.GlueTo(end.CellsU("PinX"))
         if edge.get("label"):
             connector.Text = edge["label"]
         _apply_native_edge_style(connector, edge)
@@ -1202,6 +1312,10 @@ def fit_page(body: bytes):
             _, _, right, top = bounds
             width = max(right, 1.0) + 0.25
             height = max(top, 1.0) + 0.25
+            try:
+                page.AutoSize = False
+            except Exception:
+                pass
             page.PageSheet.CellsU("PageWidth").FormulaU = f"{width} in"
             page.PageSheet.CellsU("PageHeight").FormulaU = f"{height} in"
             background = _find_shape(page, "PrismBackground")
@@ -1269,6 +1383,10 @@ def set_page(body: bytes, paper: str, orientation: str, margin, page_width, page
 
     def action(doc):
         for page in doc.Pages:
+            try:
+                page.AutoSize = False
+            except Exception:
+                pass
             page.PageSheet.CellsU("PageWidth").FormulaU = f"{width} in"
             page.PageSheet.CellsU("PageHeight").FormulaU = f"{height} in"
             page.PageSheet.CellsU("PrintPageOrientation").FormulaU = "2" if width > height else "1"
@@ -1301,6 +1419,10 @@ def add_title(body: bytes, page_number: int, text: str, points: int):
         content_top = bounds[3] if bounds is not None else page_height - 0.5
         top = content_top + 0.75
         if top > page_height:
+            try:
+                page.AutoSize = False
+            except Exception:
+                pass
             page_height = top + 0.2
             page.PageSheet.CellsU("PageHeight").FormulaU = f"{page_height} in"
         width = max(0.5, min(8.0, page_width - 0.5))
@@ -1351,6 +1473,11 @@ def add_legend(body: bytes, page_number: int, legend_mode: str):
         height = 0.4 + 0.4 + len(entries) * row_height + 0.2
         left = content_right + 0.3
         top = max(content_top, height + 0.2)
+        if left + width + 0.2 > page_width or top > page_height:
+            try:
+                page.AutoSize = False
+            except Exception:
+                pass
         if left + width + 0.2 > page_width:
             page_width = left + width + 0.2
             page.PageSheet.CellsU("PageWidth").FormulaU = f"{page_width} in"
@@ -1399,6 +1526,10 @@ def _copy_document_properties(source, target) -> None:
 
 
 def _copy_page_setup(source_page, target_page) -> None:
+    try:
+        target_page.AutoSize = False
+    except Exception:
+        pass
     for cell in (
         "PageWidth",
         "PageHeight",
@@ -1675,6 +1806,36 @@ def apply_waypoints(body: bytes, pages) -> bytes:
     return _inject_flow(result, _flow_payload(pages))
 
 
+def _copy_header_footer(source_body: bytes, target_body: bytes) -> bytes:
+    ET.register_namespace("", "http://schemas.microsoft.com/office/visio/2012/main")
+    with zipfile.ZipFile(io.BytesIO(source_body)) as source, zipfile.ZipFile(io.BytesIO(target_body)) as target:
+        if "visio/document.xml" not in source.namelist() or "visio/document.xml" not in target.namelist():
+            return target_body
+        source_root = fromstring(source.read("visio/document.xml"))
+        target_root = fromstring(target.read("visio/document.xml"))
+    source_header = source_root.find("./{*}HeaderFooter")
+    target_header = target_root.find("./{*}HeaderFooter")
+    if source_header is None:
+        if target_header is not None:
+            target_root.remove(target_header)
+    else:
+        clone = copy.deepcopy(source_header)
+        if target_header is not None:
+            index = list(target_root).index(target_header)
+            target_root.remove(target_header)
+            target_root.insert(index, clone)
+        else:
+            target_root.append(clone)
+    document = ET.tostring(target_root, encoding="utf-8", xml_declaration=True)
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(target_body)) as target:
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as out:
+            for item in target.infolist():
+                data = document if item.filename == "visio/document.xml" else target.read(item.filename)
+                out.writestr(item, data)
+    return output.getvalue()
+
+
 def preserve_native_state(source_body: bytes, target_body: bytes) -> bytes:
     if not available():
         return target_body
@@ -1725,7 +1886,8 @@ def preserve_native_state(source_body: bytes, target_body: bytes) -> bytes:
         _wait_for_process(pid)
         time.sleep(0.2)
         shutil.rmtree(folder, ignore_errors=True)
-    return _copy_visual_shapes(source_body, bytes_out)
+    preserved = _copy_visual_shapes(source_body, bytes_out)
+    return _copy_header_footer(source_body, preserved)
 
 
 def _inject_flow(body: bytes, payload: Any) -> bytes:

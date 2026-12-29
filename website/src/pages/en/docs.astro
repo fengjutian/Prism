@@ -78,7 +78,7 @@ curl -X POST http://localhost:8000/api/v1/policy-rules \\
   -d '{"agent_id":"'$AGENT_ID'","tool_name":"echo","effect":"allow"}'
 # => {"status":"succeeded","result":{"text":"hi"}, ...}`;
 
-const sdkInstall = `pip install -e sdk/python`;
+const sdkInstall = `python -m pip install -e ./sdk/python`;
 
 const sdkUsage = `from agent_platform import Client
 
@@ -288,8 +288,8 @@ const sections = [
 
         <section id="sdk">
           <h2>Python SDK</h2>
-          <p><code>sdk/python</code> is a synchronous client that depends only on the standard library, with methods mirroring the REST resources. It suits scripts, CI and internal tooling without pulling in another transport library.</p>
-          <CodeBlock lang="bash" title="Install" code={sdkInstall} />
+          <p>The Prism Python SDK provides a synchronous client for the Prism REST API. It uses only the Python standard library and works well for scripts, CI pipelines, and internal tools.</p>
+          <CodeBlock lang="bash" title="Install from the repository root" code={sdkInstall} />
           <CodeBlock lang="python" title="quickstart.py" code={sdkUsage} />
           <p>The client also covers connectors, secrets, workflow definitions and runs, and approval proxying across instances (Bridge). A workflow <code>spec</code> can be an object or JSON / YAML text; parsing happens only on the server, so there is a single source of validation truth.</p>
         </section>

@@ -78,7 +78,7 @@ curl -X POST http://localhost:8000/api/v1/policy-rules \\
   -d '{"agent_id":"'$AGENT_ID'","tool_name":"echo","effect":"allow"}'
 # => {"status":"succeeded","result":{"text":"hi"}, ...}`;
 
-const sdkInstall = `pip install -e sdk/python`;
+const sdkInstall = `python -m pip install -e ./sdk/python`;
 
 const sdkUsage = `from agent_platform import Client
 
@@ -283,8 +283,8 @@ const sections = [
 
         <section id="sdk">
           <h2>Python SDK</h2>
-          <p><code>sdk/python</code> 是一个只依赖标准库的同步客户端，方法名与 REST 资源一一对应。适合脚本、CI 与内部工具，不引入额外传输依赖。</p>
-          <CodeBlock lang="bash" title="安装" code={sdkInstall} />
+          <p>Prism Python SDK 提供同步客户端，方法与 Prism REST API 的资源一一对应。它仅依赖 Python 标准库，适合用于脚本、CI 流水线和内部工具。</p>
+          <CodeBlock lang="bash" title="在仓库根目录安装" code={sdkInstall} />
           <CodeBlock lang="python" title="quickstart.py" code={sdkUsage} />
           <p>客户端还覆盖连接器、Secret、工作流定义与执行、以及多实例互联（Bridge）的审批代理。<code>spec</code> 支持对象或 JSON / YAML 文本，解析只在服务端进行，避免两套校验口径。</p>
         </section>
