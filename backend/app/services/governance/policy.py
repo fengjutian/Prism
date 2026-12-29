@@ -56,6 +56,7 @@ LOCAL_TOOL_ALIASES = {
     "visio.align": ("visio.flow_patch", "visio.create"),
     "visio.distribute": ("visio.flow_patch", "visio.create"),
     "visio.connector_route": ("visio.create", "visio.flow_patch"),
+    "visio.connector_waypoints": ("visio.create", "visio.flow_patch"),
     "visio.connector_glue": ("visio.create", "visio.flow_patch"),
     "visio.page_fit": ("visio.create", "visio.flow_patch"),
     "visio.apply_theme": ("visio.create", "visio.flow_patch"),

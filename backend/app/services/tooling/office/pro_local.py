@@ -203,6 +203,8 @@ def process(kind, op, a, grant):
         return _native_page("layer_delete", data[0], a["name"])
     if kind == "visio" and op == "connector_route":
         return _native_page("connector_route", data[0], a["route_style"])
+    if kind == "visio" and op == "connector_waypoints":
+        return _connector_waypoints(a["waypoints"], data[0])
     if kind == "visio" and op == "connector_glue":
         return _native_page("connector_glue", data[0], None)
     if kind == "visio" and op == "page_fit":
@@ -417,9 +419,14 @@ def _read_flow(body):
 def _generate_flow(flow, body):
     if native_visio.is_native(body) and native_visio.available():
         try:
-            return native_visio.create_flow(flow)
+            result = native_visio.create_flow(flow)
         except native_visio.VisioUnavailable:
             pass
+        else:
+            try:
+                return result[0], native_visio.preserve_native_state(body, result[1])
+            except Exception:
+                return result
     return pro_graph.visio("create_flow", {"flow": flow}, [])
 
 
@@ -456,7 +463,7 @@ def _flow_diff(first, second):
     }
     for node_id in left_nodes.keys() & right_nodes.keys():
         changes = {}
-        for field in ("text", "lane", "kind", "alt", "data"):
+        for field in ("text", "lane", "kind", "alt", "data", "style", "x", "y"):
             if left_nodes[node_id].get(field) != right_nodes[node_id].get(field):
                 changes[field] = {
                     "first": left_nodes[node_id].get(field),
@@ -471,7 +478,7 @@ def _flow_diff(first, second):
     }
     for key in left_edges.keys() & right_edges.keys():
         changes = {}
-        for field in ("label", "alt"):
+        for field in ("label", "alt", "style", "waypoints"):
             if left_edges[key].get(field) != right_edges[key].get(field):
                 changes[field] = {
                     "first": left_edges[key].get(field),
@@ -659,6 +666,26 @@ def _distribute_nodes(axis, body):
     else:
         raise AppError(ErrorCode.VALIDATION_ERROR, "axis 必须是 horizontal 或 vertical", status_code=422)
     return _apply_positions(flow, body, positions)
+
+
+def _connector_waypoints(items, body):
+    if not native_visio.is_native(body):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "手工路径点需要原生 Visio 文件",
+            status_code=422,
+        )
+    flow = _read_flow(body)
+    for item in items:
+        edge = _find_edge(flow, item.get("from"), item.get("to"))
+        if item.get("points"):
+            edge["waypoints"] = [dict(point) for point in item["points"]]
+        else:
+            edge.pop("waypoints", None)
+    result = pro_graph._validate_flow(flow)
+    if not result["valid"]:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
+    return _generate_flow(flow, body)
 
 
 def _set_alt_text(items, body):

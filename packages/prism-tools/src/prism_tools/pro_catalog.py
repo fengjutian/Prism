@@ -76,6 +76,7 @@ TOOLS = {
     "visio.align": ("按轴对齐泳道内节点", "path align_axis", False),
     "visio.distribute": ("等距分布节点", "path axis", False),
     "visio.connector_route": ("设置连接线路由（正交/直线/曲线）", "path route_style", False),
+    "visio.connector_waypoints": ("为逐条连线设置手工路径点", "path waypoints", False),
     "visio.connector_glue": ("确保连接线粘附到节点", "path", False),
     "visio.page_fit": ("按内容自动调整页面尺寸", "path", False),
     "visio.apply_theme": ("应用原生主题配色和字体", "path theme family points", False),

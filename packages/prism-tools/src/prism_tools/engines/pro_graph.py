@@ -582,6 +582,7 @@ def _vsdx_flow(flow):
                 **({"label": edge["label"]} if edge.get("label") else {}),
                 **({"alt": edge["alt"]} if edge.get("alt") else {}),
                 **({"style": edge["style"]} if edge.get("style") else {}),
+                **({"waypoints": edge["waypoints"]} if edge.get("waypoints") else {}),
             }
             for edge in edges
         ],
@@ -812,7 +813,7 @@ def patch_flow(flow, patch):
         )
         if edge is None:
             raise ValueError(f"连线不存在：{change['from']} -> {change['to']}")
-        for key in ("label", "alt", "style"):
+        for key in ("label", "alt", "style", "waypoints"):
             if key in change:
                 edge[key] = change[key]
     for change in patch.get("edges_remove") or []:

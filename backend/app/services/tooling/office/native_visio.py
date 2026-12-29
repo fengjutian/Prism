@@ -8,6 +8,7 @@ callers fall back to the pure-Python generator when Visio is unavailable.
 
 from __future__ import annotations
 
+import copy
 import ctypes
 import io
 import json
@@ -410,6 +411,18 @@ def _create(pages) -> tuple[str, bytes]:
         path = folder / "native.vsdx"
         doc.SaveAs(str(path))
         doc.Saved = True
+        if any(
+            edge.get("waypoints")
+            for flow in pages
+            for edge in (flow.get("edges") or [])
+        ):
+            doc.Close()
+            doc = None
+            doc = visio.Documents.Open(str(path))
+            for index, flow in enumerate(pages, 1):
+                _apply_page_waypoints(doc.Pages.Item(index), flow)
+            doc.Save()
+            doc.Saved = True
         binary = path.read_bytes()
         payload: Any = pages[0] if len(pages) == 1 else {"pages": list(pages)}
         return "vsdx", _inject_flow(binary, payload)
@@ -560,6 +573,31 @@ _PAPER_SIZES = {
     "Legal": (8.5, 14.0),
 }
 _ROUTE_STYLES = {"orthogonal": 1, "straight": 2, "center": 16}
+_NODE_STYLE_CELLS = (
+    "FillForegnd",
+    "FillPattern",
+    "LineColor",
+    "LinePattern",
+    "LineWeight",
+    "Char.Color",
+    "Char.Font",
+    "Char.Size",
+    "Char.Style",
+)
+_EDGE_STYLE_CELLS = (
+    "LineColor",
+    "LinePattern",
+    "LineWeight",
+    "BeginArrow",
+    "EndArrow",
+    "Char.Color",
+    "Char.Font",
+    "Char.Size",
+    "Char.Style",
+    "ConLineRouteExt",
+    "ShapeRouteStyle",
+)
+_VISUAL_SHAPE_PREFIXES = ("PrismBackground", "PrismTitle", "PrismLegend")
 
 
 def _apply_native_node_style(shape, node) -> None:
@@ -590,6 +628,27 @@ def _apply_native_edge_style(connector, edge) -> None:
         begin_arrow, end_arrow = pro_graph._arrow_cells(style)
         connector.CellsU("BeginArrow").FormulaU = str(begin_arrow)
         connector.CellsU("EndArrow").FormulaU = str(end_arrow)
+
+
+def _apply_waypoints(connector, edge) -> None:
+    points = edge.get("waypoints") or []
+    if not points:
+        return
+    connector.CellsU("ConFixedCode").FormulaU = "1"
+    connector.CellsU("ShapeRouteStyle").FormulaU = "0"
+    for point in points:
+        local_x, local_y = connector.XYFromPage(float(point["x"]), float(point["y"]))
+        row = connector.RowCount(10)
+        connector.AddRow(10, row, 139)
+        connector.CellsSRC(10, row, 0).FormulaU = f"{local_x} in"
+        connector.CellsSRC(10, row, 1).FormulaU = f"{local_y} in"
+
+
+def _apply_page_waypoints(page, flow) -> None:
+    connectors = _connector_shapes(page)
+    for index, edge in enumerate(flow.get("edges") or []):
+        if index < len(connectors):
+            _apply_waypoints(connectors[index], edge)
 
 
 def _add_nodes_and_edges(page, flow, lanes, doc) -> dict[str, Any]:
@@ -1324,6 +1383,307 @@ def add_legend(body: bytes, page_number: int, legend_mode: str):
 
     updated = _modify_document(body, action)
     return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def _copy_document_properties(source, target) -> None:
+    for attr in (
+        "HeaderLeft",
+        "HeaderCenter",
+        "HeaderRight",
+        "FooterLeft",
+        "FooterCenter",
+        "FooterRight",
+        "HeaderMargin",
+        "FooterMargin",
+        "HeaderFooterColor",
+        "HeaderFooterFont",
+    ):
+        try:
+            setattr(target, attr, getattr(source, attr))
+        except Exception:
+            pass
+
+
+def _copy_page_setup(source_page, target_page) -> None:
+    for cell in (
+        "PageWidth",
+        "PageHeight",
+        "PrintPageOrientation",
+        "PageLeftMargin",
+        "PageRightMargin",
+        "PageTopMargin",
+        "PageBottomMargin",
+        "RouteStyle",
+    ):
+        try:
+            target_page.PageSheet.CellsU(cell).FormulaU = source_page.PageSheet.CellsU(cell).FormulaU
+        except Exception:
+            pass
+
+
+def _copy_cells(source_shape, target_shape, cells, skip) -> None:
+    for cell in cells:
+        if cell in skip:
+            continue
+        try:
+            if target_shape.CellExistsU(cell, 0):
+                target_shape.CellsU(cell).FormulaU = source_shape.CellsU(cell).FormulaU
+        except Exception:
+            pass
+
+
+def _node_style_skip(style) -> set:
+    skip = set()
+    if "fill" in style:
+        skip.update(("FillForegnd", "FillPattern"))
+    if "line" in style:
+        skip.update(("LineColor", "LinePattern"))
+    if "line_width" in style:
+        skip.add("LineWeight")
+    if "text_color" in style:
+        skip.add("Char.Color")
+    if "font_size" in style:
+        skip.add("Char.Size")
+    if "bold" in style:
+        skip.add("Char.Style")
+    return skip
+
+
+def _edge_style_skip(style) -> set:
+    skip = set()
+    if "color" in style:
+        skip.add("LineColor")
+    if "line_width" in style:
+        skip.add("LineWeight")
+    if "dash" in style:
+        skip.add("LinePattern")
+    if "arrow" in style:
+        skip.update(("BeginArrow", "EndArrow"))
+    return skip
+
+
+def _copy_page_layers(source_page, target_page) -> None:
+    for layer in source_page.Layers:
+        if _find_layer(target_page, layer.Name) is None:
+            target_page.Layers.Add(layer.Name)
+
+
+def _copy_shape_layers(source_shape, target_page, target_shape) -> None:
+    for index in range(1, source_shape.LayerCount + 1):
+        name = source_shape.Layer(index).Name
+        layer = _find_layer(target_page, name)
+        if layer is None:
+            layer = target_page.Layers.Add(name)
+        layer.Add(target_shape, 1)
+
+
+def _copy_native_extras(source_shape, target_page, target_shape) -> None:
+    _copy_shape_layers(source_shape, target_page, target_shape)
+    try:
+        for index in range(1, source_shape.Comments.Count + 1):
+            target_shape.Comments.Add(source_shape.Comments.Item(index).Text)
+    except Exception:
+        pass
+    try:
+        for hyperlink in source_shape.Hyperlinks:
+            target_link = target_shape.AddHyperlink()
+            for attr in ("Address", "SubAddress", "Description", "ExtraInfo", "Frame", "NewWindow"):
+                try:
+                    setattr(target_link, attr, getattr(hyperlink, attr))
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+
+def _copy_native_state(source_doc, target_doc, source_pages, target_pages) -> None:
+    _copy_document_properties(source_doc, target_doc)
+    for page_index in range(1, min(len(source_pages), len(target_pages)) + 1):
+        source_page = source_doc.Pages.Item(page_index)
+        target_page = target_doc.Pages.Item(page_index)
+        source_flow = source_pages[page_index - 1]
+        target_flow = target_pages[page_index - 1]
+        _copy_page_setup(source_page, target_page)
+        _copy_page_layers(source_page, target_page)
+        source_nodes = _node_shapes(source_page)
+        target_nodes = _node_shapes(target_page)
+        source_node_index = {
+            node.get("id"): index for index, node in enumerate(source_flow.get("nodes") or [])
+        }
+        target_node_index = {
+            node.get("id"): index for index, node in enumerate(target_flow.get("nodes") or [])
+        }
+        for node_id in source_node_index.keys() & target_node_index.keys():
+            source_shape = source_nodes[source_node_index[node_id]]
+            target_index = target_node_index[node_id]
+            target_shape = target_nodes[target_index]
+            target_node = (target_flow.get("nodes") or [])[target_index]
+            _copy_cells(
+                source_shape,
+                target_shape,
+                _NODE_STYLE_CELLS,
+                _node_style_skip(target_node.get("style") or {}),
+            )
+            _copy_native_extras(source_shape, target_page, target_shape)
+        source_edges = [
+            (edge.get("from"), edge.get("to")) for edge in source_flow.get("edges") or []
+        ]
+        target_edges = [
+            (edge.get("from"), edge.get("to")) for edge in target_flow.get("edges") or []
+        ]
+        source_connectors = _connector_shapes(source_page)
+        target_connectors = _connector_shapes(target_page)
+        source_edge_index = {key: index for index, key in enumerate(source_edges)}
+        target_edge_index = {key: index for index, key in enumerate(target_edges)}
+        for key in source_edge_index.keys() & target_edge_index.keys():
+            source_shape = source_connectors[source_edge_index[key]]
+            target_index = target_edge_index[key]
+            target_shape = target_connectors[target_index]
+            target_edge = (target_flow.get("edges") or [])[target_index]
+            _copy_cells(
+                source_shape,
+                target_shape,
+                _EDGE_STYLE_CELLS,
+                _edge_style_skip(target_edge.get("style") or {}),
+            )
+            _copy_native_extras(source_shape, target_page, target_shape)
+        for source_shape, target_shape in zip(_lane_shapes(source_page), _lane_shapes(target_page)):
+            _copy_native_extras(source_shape, target_page, target_shape)
+
+
+def _page_number(name: str) -> int:
+    stem = name.rsplit("/", 1)[-1]
+    try:
+        return int(stem[4:-4])
+    except Exception:
+        return 0
+
+
+def _copy_visual_page(source_data: bytes, target_data: bytes):
+    source_root = fromstring(source_data)
+    target_root = fromstring(target_data)
+    source_shapes = source_root.find("./{*}Shapes")
+    target_shapes = target_root.find("./{*}Shapes")
+    if source_shapes is None or target_shapes is None:
+        return target_data
+    removed = False
+    for shape in list(target_shapes):
+        if (shape.get("NameU") or "").startswith(_VISUAL_SHAPE_PREFIXES):
+            target_shapes.remove(shape)
+            removed = True
+    visual_shapes = [
+        shape for shape in source_shapes if (shape.get("NameU") or "").startswith(_VISUAL_SHAPE_PREFIXES)
+    ]
+    if not visual_shapes:
+        if not removed:
+            return target_data
+        return ET.tostring(target_root, encoding="utf-8", xml_declaration=True)
+    ids = []
+    for shape in target_shapes:
+        try:
+            ids.append(int(shape.get("ID")))
+        except Exception:
+            pass
+    next_id = max(ids, default=0) + 1
+    for shape in visual_shapes:
+        clone = copy.deepcopy(shape)
+        clone.set("ID", str(next_id))
+        next_id += 1
+        clone.attrib.pop("UniqueID", None)
+        for cell in list(clone.findall("./{*}Cell")):
+            if cell.get("N") == "LayerMember":
+                clone.remove(cell)
+        if (clone.get("NameU") or "").startswith("PrismBackground"):
+            target_shapes.insert(0, clone)
+        else:
+            target_shapes.append(clone)
+    return ET.tostring(target_root, encoding="utf-8", xml_declaration=True)
+
+
+def _copy_visual_shapes(source_body: bytes, target_body: bytes) -> bytes:
+    ET.register_namespace("", "http://schemas.microsoft.com/office/visio/2012/main")
+    ET.register_namespace("r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships")
+    with zipfile.ZipFile(io.BytesIO(source_body)) as source, zipfile.ZipFile(io.BytesIO(target_body)) as target:
+        source_names = sorted(
+            [
+                name
+                for name in source.namelist()
+                if name.startswith("visio/pages/page") and name.endswith(".xml")
+            ],
+            key=_page_number,
+        )
+        target_names = sorted(
+            [
+                name
+                for name in target.namelist()
+                if name.startswith("visio/pages/page") and name.endswith(".xml")
+            ],
+            key=_page_number,
+        )
+        replacements = {}
+        for source_name, target_name in zip(source_names, target_names):
+            replacements[target_name] = _copy_visual_page(
+                source.read(source_name), target.read(target_name)
+            )
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as out:
+            for item in target.infolist():
+                data = replacements.get(item.filename)
+                if data is None:
+                    data = target.read(item.filename)
+                out.writestr(item, data)
+    return output.getvalue()
+
+
+def preserve_native_state(source_body: bytes, target_body: bytes) -> bytes:
+    if not available():
+        return target_body
+    source_pages = _flow_pages(source_body)
+    target_pages = _flow_pages(target_body)
+    win32com = _load_win32com()
+    folder = Path(tempfile.mkdtemp(prefix="prism-preserve-"))
+    source_path = folder / "source.vsdx"
+    target_path = folder / "target.vsdx"
+    source_path.write_bytes(source_body)
+    target_path.write_bytes(target_body)
+    source_doc = None
+    target_doc = None
+    visio = None
+    pid = None
+    try:
+        visio = win32com.DispatchEx("Visio.Application")
+        pid = _process_id(visio)
+        visio.Visible = False
+        visio.AlertResponse = 7
+        source_doc = visio.Documents.Open(str(source_path))
+        target_doc = visio.Documents.Open(str(target_path))
+        _copy_native_state(source_doc, target_doc, source_pages, target_pages)
+        target_doc.Save()
+        target_doc.Saved = True
+        bytes_out = target_path.read_bytes()
+    finally:
+        if target_doc is not None:
+            try:
+                target_doc.Close()
+            except Exception:
+                pass
+            target_doc = None
+        if source_doc is not None:
+            try:
+                source_doc.Close()
+            except Exception:
+                pass
+            source_doc = None
+        if visio is not None:
+            try:
+                visio.Quit()
+            except Exception:
+                pass
+            visio = None
+        _wait_for_process(pid)
+        time.sleep(0.2)
+        shutil.rmtree(folder, ignore_errors=True)
+    return _copy_visual_shapes(source_body, bytes_out)
 
 
 def _inject_flow(body: bytes, payload: Any) -> bytes:

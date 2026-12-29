@@ -91,6 +91,22 @@ _TARGET = {
     "required": ["target"],
     "additionalProperties": False,
 }
+_WAYPOINT = {
+    "type": "object",
+    "properties": {"x": _number(0, 100), "y": _number(0, 100)},
+    "required": ["x", "y"],
+    "additionalProperties": False,
+}
+_EDGE_WAYPOINTS = {
+    "type": "object",
+    "properties": {
+        "from": _str(40),
+        "to": _str(40),
+        "points": _items(_WAYPOINT, 0, 20),
+    },
+    "required": ["from", "to", "points"],
+    "additionalProperties": False,
+}
 _FLOW_NODE = {
     "type": "object",
     "properties": {
@@ -115,6 +131,7 @@ _FLOW_EDGE = {
         "label": _str(120, 0),
         "alt": _str(240, 0),
         "style": _EDGE_STYLE,
+        "waypoints": _items(_WAYPOINT, 0, 20),
     },
     "required": ["from", "to"],
     "additionalProperties": False,
@@ -157,6 +174,7 @@ _FLOW_EDGE_UPDATE = {
         "label": _str(120, 0),
         "alt": _str(240, 0),
         "style": _EDGE_STYLE,
+        "waypoints": _items(_WAYPOINT, 0, 20),
     },
     "required": ["from", "to"],
     "additionalProperties": False,
@@ -243,6 +261,7 @@ FIELDS = {
     "master": _str(120),
     "template": _str(240),
     "to_page": _int(1, 500),
+    "waypoints": _items(_EDGE_WAYPOINTS, 1, 100),
     "paper": {"type": "string", "enum": ["A3", "A4", "A5", "Letter", "Legal", "custom"]},
     "orientation": {"type": "string", "enum": ["portrait", "landscape"]},
     "page_width": _number(0, 100),

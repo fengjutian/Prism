@@ -93,6 +93,7 @@ _WRITES = (
     "visio.align",
     "visio.distribute",
     "visio.connector_route",
+    "visio.connector_waypoints",
     "visio.connector_glue",
     "visio.page_fit",
     "visio.apply_theme",

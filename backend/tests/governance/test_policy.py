@@ -137,6 +137,7 @@ def test_visio_flow_inherits_create_policy(client, agent, tmp_path, monkeypatch)
             ("visio.align", False),
             ("visio.distribute", False),
             ("visio.connector_route", False),
+            ("visio.connector_waypoints", False),
             ("visio.connector_glue", False),
             ("visio.page_fit", False),
             ("visio.apply_theme", False),
