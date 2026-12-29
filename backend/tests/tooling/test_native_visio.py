@@ -194,6 +194,111 @@ def test_native_visio_route_theme_page_and_legend():
     assert "PrismLegendText" in names
 
 
+def test_native_visio_manual_waypoints(monkeypatch):
+    flow = _flow("路径点")
+    flow["edges"][0]["waypoints"] = [{"x": 1.5, "y": 7.2}]
+    _, body = native_visio.create_flow(flow)
+
+    def rows(doc):
+        connector = native_visio._connector_shapes(doc.Pages.Item(1))[0]
+        return connector.RowCount(10), connector.CellsU("ConFixedCode").FormulaU
+
+    count, fixed = native_visio._read_document(body, rows)
+    assert count >= 5
+    assert fixed == "1"
+    base_flow = _flow("路径点")
+    _, base = native_visio.create_flow(base_flow)
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: base)
+    _, updated = pro_local.process(
+        "visio",
+        "connector_waypoints",
+        {
+            "path": "a.vsdx",
+            "waypoints": [
+                {"from": "start", "to": "submit", "points": [{"x": 1.5, "y": 7.2}]}
+            ],
+        },
+        "grant",
+    )
+    read = pro_graph.visio("flow_read", {}, [updated])
+    assert read["edges"][0]["waypoints"][0]["x"] == 1.5
+    count, fixed = native_visio._read_document(updated, rows)
+    assert count >= 5
+    assert fixed == "1"
+
+
+def test_native_visio_preserves_page_presentation(monkeypatch):
+    flow = _flow("保留页面")
+    _, source = native_visio.create_flow(flow)
+    _, source = native_visio.set_page(
+        source, "A3", "landscape", 12, 0, 0, "页眉", "页脚", "#FFFFFF"
+    )
+    _, source = native_visio.add_title(source, 1, "保留标题", 16)
+    _, source = native_visio.add_legend(source, 1, "all")
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: source)
+    _, updated = pro_local.process(
+        "visio",
+        "node_style",
+        {"path": "a.vsdx", "node": "submit", "node_style": {"fill": "#FF0000"}},
+        "grant",
+    )
+    page = pro_graph.visio("inspect", {}, [updated])["pages"][0]
+    assert round(page["width"], 2) == 16.54
+    assert round(page["height"], 2) == 11.69
+    names = [shape["name"] for shape in page["shapes"]]
+    assert "PrismTitle" in names
+    assert "PrismLegendTitle" in names
+    assert "PrismBackground" in names
+    assert native_visio._read_document(
+        updated, lambda doc: (doc.HeaderCenter, doc.FooterCenter)
+    ) == ("页眉", "页脚")
+
+
+def test_native_visio_preserves_theme_route_layers(monkeypatch):
+    flow = _flow("保留样式")
+    _, source = native_visio.create_flow(flow)
+    _, source = native_visio.apply_theme(source, "dark", "Arial", 12)
+    _, source = native_visio.set_connector_route(source, "curved")
+    _, source = native_visio.add_layer(source, "测试层")
+    _, source = native_visio.assign_layer(
+        source, "测试层", [{"target": "node", "id": "start"}]
+    )
+    _, source = native_visio.add_annotations(
+        source,
+        "links",
+        [{"target": "node", "id": "start", "url": "https://example.com", "label": "链接"}],
+        flow,
+    )
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: source)
+    _, updated = pro_local.process(
+        "visio",
+        "node_style",
+        {"path": "a.vsdx", "node": "submit", "node_style": {"fill": "#FF0000"}},
+        "grant",
+    )
+
+    def read_state(doc):
+        page = doc.Pages.Item(1)
+        nodes = native_visio._node_shapes(page)
+        connectors = native_visio._connector_shapes(page)
+        return {
+            "layers": [layer.Name for layer in page.Layers],
+            "route": connectors[0].CellsU("ConLineRouteExt").FormulaU,
+            "start_fill": nodes[0].CellsU("FillForegnd").FormulaU,
+            "submit_fill": nodes[1].CellsU("FillForegnd").FormulaU,
+            "submit_text": nodes[1].CellsU("Char.Color").FormulaU,
+            "links": nodes[0].Hyperlinks.Count,
+        }
+
+    state = native_visio._read_document(updated, read_state)
+    assert "测试层" in state["layers"]
+    assert state["route"] == "2"
+    assert "31,41,55" in state["start_fill"]
+    assert "255,0,0" in state["submit_fill"]
+    assert "249,250,251" in state["submit_text"]
+    assert state["links"] == 1
+
+
 def test_native_visio_page_and_title_tools(monkeypatch):
     flow = _flow("工具")
     _, body = native_visio.create_flow(flow)

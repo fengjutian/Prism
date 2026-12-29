@@ -706,6 +706,8 @@ def _fit_swimlanes(page, lanes, positions):
     sheet = page.PageSheet
     sheet.CellsU("PageWidth").FormulaU = f"{right + 0.4} in"
     sheet.CellsU("PageHeight").FormulaU = f"{sheet.CellsU('PageHeight').ResultIU + delta} in"
+    # Visio can re-anchor the whole CFF container at its old top during resize.
+    page.CenterDrawing()
 
 
 def _add_nodes_and_edges(page, flow, lanes, doc) -> dict[str, Any]:
@@ -1887,7 +1889,8 @@ def preserve_native_state(source_body: bytes, target_body: bytes) -> bytes:
         time.sleep(0.2)
         shutil.rmtree(folder, ignore_errors=True)
     preserved = _copy_visual_shapes(source_body, bytes_out)
-    return _copy_header_footer(source_body, preserved)
+    # Visio may discard custom package parts on Save. Keep the edited graph.
+    return _inject_flow(_copy_header_footer(source_body, preserved), _flow_payload(target_pages))
 
 
 def _inject_flow(body: bytes, payload: Any) -> bytes:
