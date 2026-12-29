@@ -1,5 +1,6 @@
 import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Modal} from "@prism/ui";
-import {Fragment, lazy, Suspense, useEffect, useRef, useState} from "react";
+import {Download, Eye, File, FileCode2, FileImage, FileText, Workflow} from "lucide-react";
+import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {RunEvent, ToolResultEntry} from "../../../types";
@@ -164,6 +165,13 @@ function SvgPreview({data, filename}: {data: {source: string; url: string}; file
   );
 }
 
+const fileIcons = new Map([
+  ["vsdx", Workflow],
+  ["svg", FileCode2],
+  ["png", FileImage],
+  ["pdf", FileText],
+]);
+
 export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
   const {t} = usePreferences();
   const [preview, setPreview] = useState<string>();
@@ -176,28 +184,40 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
   }
   if (!files.size) return null;
   return (
-    <div className="run-files">
-      {Array.from(files, ([id, filename]) => (
-        <Fragment key={id}>
-          {/\.(svg|pdf|png)$/i.test(filename) && (
-            <Button size="small" onClick={() => setPreview(id)}>
-              {t("预览")} {filename}
+    <div className="run-attachments">
+      {Array.from(files, ([id, filename]) => {
+        const extension = filename.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? "";
+        const Icon = fileIcons.get(extension) ?? File;
+        return (
+          <div key={id} className="run-attachment" role="group" aria-label={filename}>
+            <span className="run-attachment-icon" data-format={extension} aria-hidden="true">
+              <Icon size={20} strokeWidth={1.7} />
+            </span>
+            <span className="run-attachment-name" title={filename}>
+              {filename}
+            </span>
+            {["svg", "pdf", "png"].includes(extension) && (
+              <Button type="text" title={t("预览")} aria-label={t("预览")} onClick={() => setPreview(id)}>
+                <Eye size={16} aria-hidden="true" />
+              </Button>
+            )}
+            <Button
+              type="text"
+              title={t("下载")}
+              aria-label={t("下载 {0}", filename)}
+              onClick={() => {
+                setFailed(false);
+                void downloadArtifact(id, filename).catch(() => setFailed(true));
+              }}
+            >
+              <Download size={16} aria-hidden="true" />
             </Button>
-          )}
-          <Button
-            size="small"
-            onClick={() => {
-              setFailed(false);
-              void downloadArtifact(id, filename).catch(() => setFailed(true));
-            }}
-          >
-            {t("下载 {0}", filename)}
-          </Button>
-          {preview === id && (
-            <RunFilePreview id={id} filename={filename} close={() => setPreview(undefined)} />
-          )}
-        </Fragment>
-      ))}
+            {preview === id && (
+              <RunFilePreview id={id} filename={filename} close={() => setPreview(undefined)} />
+            )}
+          </div>
+        );
+      })}
       {failed && <span role="alert">{t("文件下载失败，请稍后重试。")}</span>}
     </div>
   );

@@ -1452,6 +1452,16 @@ def apply_theme(body: bytes, theme: str, family: str, points: int):
                 connector.CellsU("Char.Style").FormulaU = "0"
                 if family:
                     connector.CellsU("Char.Font").FormulaU = f'FONT("{family}")'
+            for shape in page.Shapes:
+                name = shape.NameU or ""
+                if name == "PrismWaypointEdge":
+                    shape.CellsU("LineColor").FormulaU = _rgb(colors["edge"])
+                elif name == "PrismWaypointLabel":
+                    shape.CellsU("Char.Color").FormulaU = _rgb(colors["text"])
+                    shape.CellsU("Char.Size").FormulaU = f"{float(points)} pt"
+                    shape.CellsU("Char.Style").FormulaU = "0"
+                    if family:
+                        shape.CellsU("Char.Font").FormulaU = f'FONT("{family}")'
 
     updated = _modify_document(body, action)
     return "vsdx", _inject_flow(updated, _flow_payload(pages))
@@ -1759,12 +1769,16 @@ def _copy_native_state(source_doc, target_doc, source_pages, target_pages) -> No
             source_shape = source_connectors[source_edge_index[key]]
             target_index = target_edge_index[key]
             target_shape = target_connectors[target_index]
+            source_edge = (source_flow.get("edges") or [])[source_edge_index[key]]
             target_edge = (target_flow.get("edges") or [])[target_index]
+            skip = _edge_style_skip(target_edge.get("style") or {})
+            if source_edge.get("waypoints") or target_edge.get("waypoints"):
+                skip.update(("LinePattern", "BeginArrow", "EndArrow"))
             _copy_cells(
                 source_shape,
                 target_shape,
                 _EDGE_STYLE_CELLS,
-                _edge_style_skip(target_edge.get("style") or {}),
+                skip,
             )
             _copy_native_extras(source_shape, target_page, target_shape)
         for source_shape, target_shape in zip(_lane_shapes(source_page), _lane_shapes(target_page)):

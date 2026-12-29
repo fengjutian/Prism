@@ -370,6 +370,76 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.run-attachments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 2px;
+  margin-block: 4px;
+}
+.run-attachment {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+  padding: 10px 8px 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  transition:
+    border-color 150ms,
+    background-color 150ms;
+}
+.run-attachment:is(:hover, :focus-within) {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 25%, var(--surface));
+}
+.run-attachment-icon {
+  --file-tone: var(--accent);
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  margin-right: 6px;
+  border-radius: 9px;
+  color: color-mix(in srgb, var(--file-tone) 78%, var(--ink));
+  background: color-mix(in srgb, var(--file-tone) 12%, var(--surface));
+}
+.run-attachment-icon[data-format="vsdx"] {
+  --file-tone: #3678df;
+}
+.run-attachment-icon[data-format="svg"] {
+  --file-tone: #8961da;
+}
+.run-attachment-icon[data-format="pdf"] {
+  --file-tone: #dc5146;
+}
+.run-attachment-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.run-attachment .ui-button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+}
+.run-attachment .ui-button:is(:hover, :focus-visible) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.run-attachments > [role="alert"] {
+  grid-column: 1 / -1;
+}
 .run-file-preview {
   display: block;
   width: 100%;

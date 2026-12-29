@@ -1012,7 +1012,8 @@ export function ChatPanel({
                     <RunNotice message={interruptedReply.message} />
                     <RunFiles
                       results={
-                        historyRun?.conversation === conversation.id && historyRun.id === interruptedReply.runId
+                        historyRun?.conversation === conversation.id &&
+                        historyRun.id === interruptedReply.runId
                           ? [...historyToolResults, ...streamToolResults]
                           : streamToolResults
                       }
@@ -1024,9 +1025,10 @@ export function ChatPanel({
                         turn={interruptedReply.progress?.turn ?? 1}
                       />
                     )}
-                    {interruptedReply.prompt && !messages.some((item) => item.id === interruptedReply.draftId) && (
-                      <div className="chat-interruption-prompt">{interruptedReply.prompt}</div>
-                    )}
+                    {interruptedReply.prompt &&
+                      !messages.some((item) => item.id === interruptedReply.draftId) && (
+                        <div className="chat-interruption-prompt">{interruptedReply.prompt}</div>
+                      )}
                     {interruptedReply.progress && (
                       <div className="chat-interruption-message">
                         {[

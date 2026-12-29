@@ -425,6 +425,14 @@ def _read_flow(body):
 
 
 def _generate_flow(flow, body):
+    if any(edge.get("waypoints") for edge in flow.get("edges") or []) and (
+        not native_visio.is_native(body) or not native_visio.available()
+    ):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "手工路径点需要原生 Visio 文件",
+            status_code=422,
+        )
     if native_visio.is_native(body) and native_visio.available():
         try:
             result = native_visio.create_flow(flow, with_waypoints=False)

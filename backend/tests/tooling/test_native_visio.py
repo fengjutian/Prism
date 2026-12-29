@@ -217,7 +217,8 @@ def test_native_visio_manual_waypoints(monkeypatch):
     base_flow = _flow("路径点")
     base_flow["edges"][0]["label"] = "提交"
     _, base = native_visio.create_flow(base_flow)
-    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: base)
+    bodies = {"a.vsdx": base}
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: bodies[path])
     _, updated = pro_local.process(
         "visio",
         "connector_waypoints",
@@ -235,6 +236,22 @@ def test_native_visio_manual_waypoints(monkeypatch):
     assert state["edges"] == 1
     assert state["labels"] == 1
     assert state["line"] == "0"
+    bodies["b.vsdx"] = updated
+    _, removed = pro_local.process(
+        "visio",
+        "connector_waypoints",
+        {
+            "path": "b.vsdx",
+            "waypoints": [{"from": "start", "to": "submit", "points": []}],
+        },
+        "grant",
+    )
+    read = pro_graph.visio("flow_read", {}, [removed])
+    assert "waypoints" not in read["edges"][0]
+    state = native_visio._read_document(removed, overlay_state)
+    assert state["edges"] == 0
+    assert state["labels"] == 0
+    assert state["line"] != "0"
 
 
 def test_native_visio_preserves_page_presentation(monkeypatch):

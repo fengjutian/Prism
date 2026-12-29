@@ -144,7 +144,7 @@ it("keeps the successful artifact when a later check fails", () => {
       />
     </PreferencesProvider>,
   );
-  expect(html.match(/plan\.vsdx/g)).toHaveLength(1);
+  expect(html.match(/>plan\.vsdx</g)).toHaveLength(1);
   expect(html).not.toContain("bad.vsdx");
   const svg = {...file, result: {artifact_id: "svg", filename: "plan.SVG"}};
   const actions = renderToStaticMarkup(
@@ -152,6 +152,7 @@ it("keeps the successful artifact when a later check fails", () => {
       <RunFiles results={[file, svg, svg]} />
     </PreferencesProvider>,
   );
-  expect(actions.match(/plan\.SVG/g)).toHaveLength(2);
-  expect(actions.match(/plan\.vsdx/g)).toHaveLength(1);
+  expect(actions.match(/>plan\.SVG</g)).toHaveLength(1);
+  expect(actions.match(/>plan\.vsdx</g)).toHaveLength(1);
+  expect(actions.match(/<button /g)).toHaveLength(3);
 });
