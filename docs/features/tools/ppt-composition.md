@@ -1,5 +1,13 @@
 # PPT 多元素排版
 
+## 默认规划和渲染复核
+
+`ppt.storyboard` 根据场合、受众和主题生成设计方案。`ppt.create_deck` 也能直接根据首页标题选择主题，按正文中的日期、步骤、输入输出和前后对比选择版式。连续两页使用普通分栏后，下一页同类内容改用行式排版。需要系统按最终正文重新规划时，请传递故事板的 theme，并省略逐页 design 或设为 auto。明确指定的 design、品牌偏好和固定图文页不会被默认返工改写。保留旧版 layout 时请设置 preserve_layout=true。
+
+未指定 variants 且未开启独立评审时，系统对分页后不超过 12 页的文稿默认调用本机 LibreOffice。技术分低于 90 或有阻断问题的可换版页面会尝试一次替代布局。混排后重新检查，若出现新阻断或任一页技术分下降，回退到首版。默认流程不调用外部视觉模型。variants=1 可跳过本地候选评审。
+
+读取 validation.visual_plan 查看主题、色板、字体、比例和逐页布局。review_status 为 technical_only 表示只做了本地检查，disabled、page_limit、renderer_unavailable、render_failed 分别表示关闭、超页数、缺少渲染器、渲染失败。未完成检查不能视作通过。交付前确认 passed 和 pages，查看 redesigned_pages 识别实际换版页。
+
 ## 第五至九阶段的调用方式
 
 - `ppt.content_reduce` 接收 text、max_points，返回原文摘句和完整 notes。数字、风险和限制可能使结果超出目标条数，检查 exceeds_target。设置 independent=true 可请求独立模型摘句。

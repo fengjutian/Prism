@@ -5473,6 +5473,7 @@ export const english = new Map<string, string>([
   ["补齐已放行的 {0} 项", "Bind {0} allowed tools"],
   ["应用空目录后，Agent 将无法使用工具。", "Applying an empty catalog disables all tools for the agent."],
   ["应用后 Agent {0} 将无法使用工具。继续？", "Agent {0} will be unable to use tools. Continue?"],
+  ["精品任务", "Featured tasks"],
   ["推荐任务", "Recommended tasks"],
   ["生成一份 PPT", "Create a PowerPoint deck"],
   [

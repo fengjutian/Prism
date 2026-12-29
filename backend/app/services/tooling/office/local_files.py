@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -131,13 +132,19 @@ async def execute(db, invocation_id, run_id, name, args, grant):
             return await deck_advisor.summarize(route, args)
         fields = local_catalog.TOOLS[name][1].split()
         args, sources = document_inputs.resolve_documents(db, name, args, fields)
-        if name == "ppt.create_deck" and (args.get("variants", 1) > 1 or args.get("independent")):
-            args = deck_studio.paginate(args)
+        automatic = name == "ppt.create_deck" and "variants" not in args and not args.get("independent")
+        if name == "ppt.create_deck":
+            args = deck_pipeline.structured_slides(args)
+        if name == "ppt.create_deck" and (
+            args.get("variants", 1) > 1
+            or args.get("independent")
+            or (automatic and shutil.which("soffice") and len(args["slides"]) <= 12)
+        ):
             args = {
                 **args,
-                "auto_split": False,
                 "variants": args.get("variants", 2),
                 "auto_redesign": "variants" not in args,
+                "automatic": automatic,
             }
 
             def generate(options):
@@ -158,6 +165,15 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         if isinstance(result, dict):
             return result
         ext, body, *metadata = result
+        if name == "ppt.create_deck":
+            if not metadata:
+                status = (
+                    "disabled"
+                    if not automatic
+                    else ("page_limit" if len(args["slides"]) > 12 else "renderer_unavailable")
+                )
+                metadata.append({"review_status": status})
+            metadata[0]["visual_plan"] = args["visual_plan"]
         if name == "ppt.ai_review" and args.get("independent"):
             metadata[0]["independent"] = await deck_advisor.grade(route, body, metadata[0])
         if not 0 < len(body) <= 16 * 1024**2:

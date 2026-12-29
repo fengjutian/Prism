@@ -233,6 +233,11 @@ export function TasksPage() {
       },
     });
   }
+  const flowchart = recommendations.find(
+    ({agent, task}) => task.title === "绘制流程图" && /visio/i.test(agent.name + task.prompt),
+  );
+  const featured = recommendations.filter((item) => item.id === deckId || item === flowchart);
+  const remaining = recommendations.filter((item) => !featured.includes(item));
   const duplicateAgentNames = duplicateNames(agents);
   const agentLabel = (agent: Agent) =>
     duplicateAgentNames.has(agent.name) ? `${agent.name} · ${agent.id.slice(0, 6)}` : agent.name;
@@ -300,33 +305,37 @@ export function TasksPage() {
         <h2>{t("任务")}</h2>
         <p>{t("选择任务，按需修改内容，再到对话中确认发送。")}</p>
       </header>
-      <section className="task-section" aria-labelledby="agent-tasks-title">
-        <div className="task-section-head">
-          <h2 id="agent-tasks-title">{t("推荐任务")}</h2>
-        </div>
-        {agents.length ? (
-          <div className="task-grid">
-            {recommendations.map(({id, agent, task}) => {
-              const label = agentLabel(agent);
-              return (
-                <CompactTaskCard
-                  key={id}
-                  className="task-agent"
-                  icon={<AgentAvatar agent={agent} size={32} shape="square" />}
-                  iconClass="task-avatar"
-                  title={task.title}
-                  description={checkDrafts[id] ?? task.prompt}
-                  meta={[label]}
-                  ariaLabel={t("打开任务：{0}（{1}）", task.title, label)}
-                  onOpen={() => setSelection({kind: "agent", id})}
-                />
-              );
-            })}
-          </div>
-        ) : (
-          <p>{t("暂无可用智能体。")}</p>
-        )}
-      </section>
+      {[
+        {id: "featured-tasks-title", title: t("精品任务"), items: featured},
+        {id: "agent-tasks-title", title: t("推荐任务"), items: remaining},
+      ].map(({id: headingId, title, items}) =>
+        items.length ? (
+          <section key={headingId} className="task-section" aria-labelledby={headingId}>
+            <div className="task-section-head">
+              <h2 id={headingId}>{title}</h2>
+            </div>
+            <div className="task-grid">
+              {items.map(({id, agent, task}) => {
+                const label = agentLabel(agent);
+                return (
+                  <CompactTaskCard
+                    key={id}
+                    className="task-agent"
+                    icon={<AgentAvatar agent={agent} size={32} shape="square" />}
+                    iconClass="task-avatar"
+                    title={task.title}
+                    description={checkDrafts[id] ?? task.prompt}
+                    meta={[label]}
+                    ariaLabel={t("打开任务：{0}（{1}）", task.title, label)}
+                    onOpen={() => setSelection({kind: "agent", id})}
+                  />
+                );
+              })}
+            </div>
+          </section>
+        ) : null,
+      )}
+      {!agents.length && <p>{t("暂无可用智能体。")}</p>}
       <section className="task-section" aria-labelledby="task-templates-title">
         <div className="task-section-head">
           <h2 id="task-templates-title">{t("通用任务模板")}</h2>

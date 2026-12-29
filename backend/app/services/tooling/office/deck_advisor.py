@@ -9,6 +9,7 @@ from copy import deepcopy
 import jsonschema
 
 from app.core.config import settings
+from app.core.errors import AppError
 from app.core.request_context import principal_var
 from app.core.tenancy import current_tenant
 from app.models.entities import Preference, Run
@@ -147,6 +148,10 @@ async def choose(args, generate, inspect, sheet, route):
     if len(specs) > 12:
         raise ValueError
     options = [deck_studio.candidates(s) if i or len(specs) == 1 else [] for i, s in enumerate(specs)]
+    automatic = args.get("automatic", False)
+    if args.get("auto_redesign"):
+        for index in args.get("locked_pages", []):
+            options[index] = []
     initial = []
     for i, spec in enumerate(specs):
         base = {**spec, "condense": spec.get("condense", False)}
@@ -159,13 +164,20 @@ async def choose(args, generate, inspect, sheet, route):
     for k in range(count):
         attempt = deepcopy(args)
         for s, choices, first in zip(attempt["slides"], options, initial, strict=True):
-            if choices:
+            if choices and not automatic:
                 s.setdefault("condense", False)
             if choices and k:
                 alternatives = [v["design"] for v in choices if v["design"] != first]
                 s.update(design=alternatives[(k - 1) % len(alternatives)])
         _, body = await asyncio.to_thread(generate, attempt)
-        result = await asyncio.to_thread(inspect, body)
+        try:
+            result = await asyncio.to_thread(inspect, body)
+        except AppError:
+            if not automatic:
+                raise
+            if trials:
+                break
+            return "pptx", body, {"review_status": "render_failed", "passed": False}
         scores = {}
         actions = {}
         if route:
@@ -193,9 +205,10 @@ async def choose(args, generate, inspect, sheet, route):
                 }
             )
         trials.append((attempt, body, result, rows))
-        if route and not k and args.get("auto_redesign"):
+        if not k and args.get("auto_redesign"):
             for i, row in enumerate(rows):
-                if row["visual"] >= 85 and row["action"] == "none" and not row["blocked"]:
+                acceptable = not route or (row["visual"] >= 85 and row["action"] == "none")
+                if acceptable and row["technical"] >= 90 and not row["blocked"]:
                     options[i] = []
         if not any(options):
             break
@@ -203,20 +216,41 @@ async def choose(args, generate, inspect, sheet, route):
     final = deepcopy(args)
     for i, choices in enumerate(options):
         winner = (
-            max(range(len(trials)), key=lambda k: (not trials[k][3][i]["blocked"], trials[k][3][i]["score"]))
+            max(
+                range(len(trials)),
+                key=lambda k: (
+                    not trials[k][3][i]["blocked"],
+                    trials[k][3][i]["technical"] if automatic else 0,
+                    trials[k][3][i]["score"],
+                ),
+            )
             if choices
             else 0
         )
         selected.append(winner)
         final["slides"][i] = trials[winner][0]["slides"][i]
-    _, body = await asyncio.to_thread(generate, final)
-    report = await asyncio.to_thread(inspect, body)
+    if len(set(selected)) == 1 and automatic:
+        _, body, report, _ = trials[selected[0]]
+    else:
+        _, body = await asyncio.to_thread(generate, final)
+        try:
+            report = await asyncio.to_thread(inspect, body)
+        except AppError:
+            if not automatic:
+                raise
+            _, body, report, _ = trials[0]
+            selected = [0] * len(specs)
     if any(
         deck_review._issues(b) - deck_review._issues(a) or b["score"] < a["score"]
         for a, b in zip(trials[0][2]["pages"], report["pages"], strict=True)
     ):
         _, body, report, _ = trials[0]
         selected = [0] * len(specs)
+    if "visual_plan" in args:
+        sequence = args["visual_plan"]["sequence"]
+        for i, winner in enumerate(selected):
+            if winner:
+                sequence[i] = trials[winner][3][i]["design"]
     report.update(
         variants=[t[3] for t in trials],
         selected=selected,

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import math
-import re
 from datetime import date
 from pathlib import Path
 
@@ -17,7 +16,7 @@ from pptx.enum.chart import XL_CHART_TYPE
 from prism_tools.engines import advanced_office, local_office, slide_design
 
 from app.services.tooling.office import deck_catalog as catalog
-from app.services.tooling.office import deck_composition, deck_review, deck_visuals
+from app.services.tooling.office import deck_composition, deck_planner, deck_review, deck_visuals
 from app.services.tooling.office import deck_design as design
 from app.services.tooling.office.deck_preview import preview_copy
 
@@ -33,22 +32,7 @@ def _plan(args):
         if en
         else ["现状与问题", "事实与数据", "可选方案", "建议方案", "实施路径", "风险与应对", "效果衡量"]
     )
-    theme = args.get("theme")
-    if not theme:
-        theme = next(
-            (
-                key
-                for pattern, key in [
-                    (r"学术|论文|academic|research", "academic"),
-                    (r"技术|科技|技术分享|engineering|technical", "science"),
-                    (r"年会|发布会|launch|keynote", "indigo"),
-                    (r"培训|workshop|training", "forest"),
-                    (r"管理层|经营|board|executive", "navy"),
-                ]
-                if re.search(pattern, f"{occasion} {audience}", re.I)
-            ),
-            "business",
-        )
+    theme = args.get("theme") or deck_planner.theme_for(f"{occasion} {audience} {topic}")
     points = args.get("points") or sections[: max(1, min(7, minutes - 1))]
     titles = [topic, *points, "Next steps" if en else "行动清单"]
     weights = [1, *([3] * len(points)), 2]
@@ -79,7 +63,6 @@ def _plan(args):
                 "title": title[:256],
                 "text": brief,
                 "notes": prompt,
-                "design": deck_composition.choose_design(title, i, len(titles)),
                 "seconds": end - elapsed,
                 "image_brief": (
                     f"Illustrate {title}, {theme} palette, centered subject, no lettering, portrait crop"
@@ -89,16 +72,10 @@ def _plan(args):
             }
         )
         elapsed = end
+    planned = deck_planner.plan({**args, "slides": slides, "theme": theme}, outline=True)
+    slides = planned["slides"]
     return {
-        "design_plan": {
-            "theme": theme,
-            "palette": catalog.THEMES[theme].split(),
-            "aspect_ratio": "16:9",
-            "font": "Microsoft YaHei",
-            "title_pt": 34,
-            "body_pt": 21,
-            "sequence": [s["design"] for s in slides],
-        },
+        "design_plan": {**planned["visual_plan"], "title_pt": 34, "body_pt": 21},
         "topic": topic,
         "audience": audience,
         "occasion": occasion,

@@ -3,7 +3,7 @@
 import re
 from copy import deepcopy
 
-from app.services.tooling.office import deck_catalog, deck_composition, deck_visuals
+from app.services.tooling.office import deck_catalog, deck_composition, deck_planner, deck_visuals
 
 TOOLS = {
     "ppt.icon_library": ("按中文类别或英文图标名检索本地图标", "", True),
@@ -210,26 +210,6 @@ def paginate(args):
 
 
 def candidates(spec):
-    blocks = spec.get("blocks") or [{"body": s} for s in spec["text"].splitlines() if s.strip()]
-    n = len(blocks)
-    if (
-        "layout" in spec
-        or n < 2
-        or n > 6
-        or "visual" in spec
-        or "elements" in spec
-        or spec.get("design") == "cover"
-    ):
+    if any(k in spec for k in ("layout", "visual", "elements")) or spec.get("design") == "cover":
         return []
-    preferred = spec.get("design", "auto")
-    if preferred == "auto":
-        preferred = deck_composition.choose_design(spec["title"], 1, 2, n)
-    widths = [deck_composition._units(b["body"]) for b in blocks]
-    scores = {"rows": 82, "steps": 76, "comparison": 95 if n == 2 else 66, "example": 90 if n == 2 else 63}
-    if n <= 3:
-        scores["columns"] = 94 if max(widths) < 45 else 65
-    if n > 5:
-        del scores["steps"]
-    if preferred in scores:
-        scores[preferred] += 12
-    return [{"design": k, "fit": min(100, v)} for k, v in sorted(scores.items(), key=lambda item: -item[1])[:3]]
+    return deck_planner.ranked(spec)

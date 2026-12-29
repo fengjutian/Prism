@@ -23,6 +23,7 @@ from app.services.tooling.office import (
     deck_catalog,
     deck_composition,
     deck_design,
+    deck_planner,
     deck_review,
     deck_studio,
     deck_visuals,
@@ -278,6 +279,13 @@ def _inspect(name, deck, body, args):
 
 
 def structured_slides(args):
+    if "visual_plan" in args:
+        return args
+    prepared = deck_studio.paginate(_upgrade_outline(args))
+    return deck_planner.plan({**prepared, "auto_split": False})
+
+
+def _upgrade_outline(args):
     """Upgrade whole legacy outlines but keep explicit single-slide positioning."""
     slides = args["slides"]
     if args.get("preserve_layout") or len(slides) < 3:
