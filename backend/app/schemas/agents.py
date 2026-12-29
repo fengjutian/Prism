@@ -105,7 +105,12 @@ class AgentUpdate(BaseModel):
     # 老 Agent 没绑过工具，但它们照常能用全部已启用工具。
     template_sync: TemplateSync | None = None
     tool_scope: Literal["all_allowed", "allowlist", "none"] | None = None
-    tool_names: list[str] | None = Field(default=None, max_length=50)
+    tool_names: list[str] | None = None
+
+    @field_validator("tool_names")
+    @classmethod
+    def unique_tool_names(cls, names: list[str] | None) -> list[str] | None:
+        return list(dict.fromkeys(names)) if names else names
 
     _check_prompt = field_validator("system_prompt")(_check_system_prompt)
 

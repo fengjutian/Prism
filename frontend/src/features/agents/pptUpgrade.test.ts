@@ -35,13 +35,14 @@ describe("PPT capability upgrade", () => {
     expect(planPptUpgrade(["office.exec"], [], []).canApply).toBe(false);
     expect(planPptUpgrade(["missing"], [active("ppt.read")], []).canApply).toBe(false);
   });
-  it("rejects excess bindings and ignores unrelated tools from the template", () => {
+  it("allows more than 50 bindings and ignores unrelated tools from the template", () => {
     const names = Array.from({length: 50}, (_, i) => "custom" + i);
     const plan = planPptUpgrade(names, [...names, "ppt.fresh", "shell.exec"].map(active), [
       "ppt.fresh",
       "shell.exec",
     ]);
     expect(plan.add).toEqual(["ppt.fresh"]);
-    expect(plan.canApply).toBe(false);
+    expect(plan.next).toHaveLength(51);
+    expect(plan.canApply).toBe(true);
   });
 });

@@ -41,6 +41,7 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
+from app.core.tool_bindings import check_binding_count
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Skill
 from app.services.agents.catalog.expert_meta import BundledSubagent, ExpertMeta, load_expert_catalog
@@ -399,6 +400,8 @@ def instantiate_agent(
     `with_subagents=False` 给批量安装默认专家用，避免一次安装制造大量额外 Agent。
     """
     expert = template.expert
+    if expert:
+        check_binding_count(expert.tools)
     skills, skipped_skills = _merge_bundled_skills(db, list(skill_names or []), expert.skills if expert else ())
     secrets = list(secret_names or [])
     assert_skills_exist(db, skills)

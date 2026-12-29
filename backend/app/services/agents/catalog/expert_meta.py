@@ -69,7 +69,6 @@ MAX_WELCOME_MESSAGE = 500
 MAX_TASK_EXAMPLES = 10
 MAX_TASK_EXAMPLE_TEXT = 300
 MAX_BUNDLED_SKILLS = 10
-MAX_BUNDLED_TOOLS = 20
 MAX_BUNDLED_SUBAGENTS = 5
 MAX_SUBAGENT_NAME = 120
 MAX_SUBAGENT_DESCRIPTION = 500
@@ -176,16 +175,15 @@ def _parse_skills(raw: object) -> tuple[str, ...]:
     return tuple(names)
 
 
-def _parse_tools(raw: object, limit: int = MAX_BUNDLED_TOOLS) -> tuple[str, ...]:
+def _parse_tools(raw: object) -> tuple[str, ...]:
     """解析专家声明的工具能力契约；工具可暂未注册，运行时诊断会明确报告。"""
     if not isinstance(raw, list):
         return ()
     names: list[str] = []
-    for item in raw[:limit]:
-        name = _as_text(item, 120)
-        if name and name not in names:
-            names.append(name)
-    return tuple(names)
+    for item in raw:
+        if isinstance(item, str) and item.strip():
+            names.append(item.strip())
+    return tuple(dict.fromkeys(names))
 
 
 def _parse_subagents(raw: object) -> tuple[BundledSubagent, ...]:
@@ -221,7 +219,7 @@ def parse_expert_meta(slug: str, raw: object) -> ExpertMeta | None:
         quick_prompts=_parse_quick_prompts(raw.get("quick_prompts")),
         task_examples=_parse_task_examples(raw.get("task_examples")),
         skills=_parse_skills(raw.get("skills")),
-        tools=_parse_tools(raw.get("tools"), 50 if slug == "deck-builder" else MAX_BUNDLED_TOOLS),
+        tools=_parse_tools(raw.get("tools")),
         subagents=_parse_subagents(raw.get("subagents")),
         default_expert=raw.get("default_expert") is True,
     )

@@ -773,7 +773,6 @@ export const english = new Map<string, string>([
   ],
   ["可补齐：{0}", "Available to add: {0}"],
   ["请先处理未注册的自定义工具：{0}", "Resolve unregistered custom tools first: {0}"],
-  ["合并后超过 50 个工具，请先精简绑定。", "This would exceed 50 tools. Remove some bindings first."],
   ["补齐时将移除未注册的可选工具：{0}", "Adding tools will remove these unregistered optional bindings: {0}"],
   ["补齐工具到草稿", "Add tools to draft"],
   ["用新版提示词替换草稿", "Replace draft prompt with latest template"],

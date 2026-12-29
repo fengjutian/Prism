@@ -64,7 +64,6 @@ export function PptCapabilityPanel({agentId, bound, prompt, disabled, onTools, o
               {plan.missingCustom.length > 0 && (
                 <p>{t("请先处理未注册的自定义工具：{0}", plan.missingCustom.join("、"))}</p>
               )}
-              {plan.next.length > 50 && <p>{t("合并后超过 50 个工具，请先精简绑定。")}</p>}
               {plan.canApply && plan.remove.length > 0 && (
                 <p>{t("补齐时将移除未注册的可选工具：{0}", plan.remove.join("、"))}</p>
               )}

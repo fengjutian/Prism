@@ -40,6 +40,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
+from app.core.tool_bindings import check_binding_count
 from app.core.tenancy import reset_tenant, set_tenant
 from app.models.entities import Agent, ToolCatalog, ToolCatalogItem, ToolDefinition
 from app.services.audit.service import AuditService
@@ -81,6 +82,7 @@ def assert_tools_exist(db: Session, names: list[str] | None) -> None:
     """校验引用的工具名都在注册表里（建目录 / 应用目录时用）。"""
     if not names:
         return
+    check_binding_count(names)
     found = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(names))).all())
     missing = [name for name in names if name not in found]
     if missing:

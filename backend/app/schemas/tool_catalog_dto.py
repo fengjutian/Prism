@@ -11,7 +11,7 @@ class ToolCatalogWrite(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
     # 目录里的工具名。引用了注册表里没有的名字 → 422（不静默忽略）。
-    tool_names: list[str] = Field(default_factory=list, max_length=50)
+    tool_names: list[str] = Field(default_factory=list)
 
 
 class ToolCatalogRead(BaseModel):

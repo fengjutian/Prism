@@ -19,6 +19,7 @@ from app.api.deps import principal_actor, require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.pagination import PageParams
 from app.core.errors import AppError, ErrorCode
+from app.core.tool_bindings import check_binding_count
 from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, AgentToolConfig, PolicyRule, ToolDefinition
@@ -100,10 +101,7 @@ def change_tool_access(
             if tool.name not in agent.tool_names and engine.evaluate_tool(agent_id=agent_id, tool=tool).allowed
         )
         if bound:
-            if len(agent.tool_names) + len(bound) > 50:
-                raise AppError(
-                    ErrorCode.VALIDATION_ERROR, "绑定工具不能超过 50 个，本次授权未保存。", status_code=422
-                )
+            check_binding_count([*agent.tool_names, *bound])
             agent.tool_names = [*agent.tool_names, *bound]
     if changed or bound:
         AuditService(db).record(

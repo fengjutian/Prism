@@ -40,6 +40,6 @@ export function planPptUpgrade(bound: string[], tools: ToolState[], bundled: str
   const remove = bound.filter((name) => !known.has(name) && optionalTools.includes(name));
   const next = [...bound.filter((name) => !remove.includes(name)), ...add];
   const missingCustom = next.filter((name) => !known.has(name));
-  const canApply = !!add.length && !missingCustom.length && next.length <= 50;
+  const canApply = !!add.length && !missingCustom.length;
   return {available, absent, blocked, add, remove, next, missingCustom, canApply};
 }

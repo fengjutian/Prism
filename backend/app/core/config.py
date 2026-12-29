@@ -342,6 +342,7 @@ class Settings(BaseSettings):
     # 渐进式工具加载（默认关）：工具数/字符超阈值时，只把一部分工具给完整 schema，
     # 其余只给「名字 + 一句话」，由 tool_search 按需加载。
     # 见 docs/features/tools/progressive-tool-loading.md。
+    agent_tool_binding_limit: int = Field(default=500, ge=1)
     tool_search_enabled: bool = False
     tool_search_min_tools: int = 24
     tool_search_min_chars: int = 24000

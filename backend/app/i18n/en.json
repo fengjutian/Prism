@@ -1,6 +1,6 @@
 {
   "工具缺少运行依赖。": "Required tool dependencies are missing.",
-  "绑定工具不能超过 50 个，本次授权未保存。": "An agent can bind up to 50 tools. The authorization was not saved.",
+  "工具绑定数量 {count} 超过上限 {limit}，未保存更改。": "The selected tool count ({count}) exceeds the limit ({limit}). No changes were saved.",
   "模板已更新，请重新检查后再保存。": "The template changed. Check it again before saving.",
   "不能把二进制文档改名为文本或网页。改名不会转换格式，请保留原文件，使用文档工具或已有的校验结果。": "Renaming a binary document to text or HTML does not convert it. Keep the original and use a document tool or existing validation results.",
   "移动前请用 purpose 说明此操作与用户任务的关系，以及为什么必须改变原路径（限 300 字）。": "Before moving a file, explain in purpose why the task requires changing the original path (up to 300 characters).",
