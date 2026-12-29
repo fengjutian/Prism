@@ -576,7 +576,7 @@ def maybe_offload(
 
 def load_deferred(state: RunState, names: list[str]) -> list[str]:
     """把命中的工具从「引用」换成完整 spec，本轮后续请求即可调用。"""
-    wanted = [name for name in names if name]
+    wanted = list(dict.fromkeys(name for name in names if name))
     if not wanted or not state.deferred_specs:
         return []
     by_name = {spec_name(spec): spec for spec in state.deferred_specs}
@@ -588,6 +588,8 @@ def load_deferred(state: RunState, names: list[str]) -> list[str]:
         by_name.get(spec_name(spec), spec) if spec_name(spec) in loaded_names else spec
         for spec in state.tool_specs
     ]
+    visible = {spec_name(spec) for spec in state.tool_specs}
+    state.tool_specs.extend(spec for spec in loaded if spec_name(spec) not in visible)
     state.deferred_specs = [spec for spec in state.deferred_specs if spec_name(spec) not in loaded_names]
     state.tool_names = [spec_name(spec) for spec in state.tool_specs]
     return [spec_name(spec) for spec in loaded]
@@ -657,6 +659,8 @@ async def run_tool_search(state: RunState, call: ToolCall, iteration: int) -> To
         query=query[:200],
         matched=matched,
         loaded=len(loaded),
+        loaded_names=loaded,
+        remaining=len(state.deferred_specs),
         ranking=ranking,
         fallback=fallback,
         circuit_open=circuit_open,

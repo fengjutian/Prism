@@ -28,6 +28,7 @@ from app.services.agents.tools.run_tools import (
     read_only_tool_names,
     with_code_mode,
 )
+from app.services.agents.tools.tool_loading import CHECKPOINT_TOOLS, checkpoint_tools
 from app.services.conversations.context import (
     ContextResult,
 )
@@ -96,6 +97,7 @@ def pause_for_approval(db: Session, state: RunState, exc: ApprovalRequired) -> N
     ]
     # Keep the list format for existing readers. Strip this metadata before model I/O.
     checkpoint[0][_ORIGINAL_MESSAGE_KEY] = state.user_message.id
+    checkpoint_tools(checkpoint[0], state)
     state.run.checkpoint = checkpoint
     state.run.checkpoint_iteration = exc.iteration
     state.run.finished_at = None
@@ -130,10 +132,12 @@ def restore_run(db: Session, run: Run) -> RunState:
             status_code=409,
         )
 
+    previous = []
     messages = list(run.checkpoint or [])
     if messages:
         messages[0] = dict(messages[0])
         messages[0].pop(_ORIGINAL_MESSAGE_KEY, None)
+        previous = messages[0].pop(CHECKPOINT_TOOLS, [])
     mode = normalize_mode(conversation.mode)
     tool_specs = filter_tool_specs(
         available_tool_specs(db, agent=agent, run=run),
@@ -153,15 +157,27 @@ def restore_run(db: Session, run: Run) -> RunState:
         effective = replace(effective, model=run.model)
 
     tool_specs, tool_names, deferred_specs = apply_tool_search(
-        specs=tool_specs, bound_names=set(agent.tool_names or [])
+        specs=tool_specs,
+        bound_names=set(agent.tool_names or []),
+        query=user_message.content or "",
+        restored=previous,
     )
     tool_specs = with_code_mode(tool_specs)
     tool_names = [spec["function"]["name"] for spec in tool_specs]
 
+    recorder = RunRecorder(db, run)
+    if previous or deferred_specs:
+        recorder.event(
+            "tools.window",
+            offered=len(tool_names),
+            deferred=len(deferred_specs),
+            resumed=True,
+            restored=[n for n in previous if n in tool_names] if isinstance(previous, list) else [],
+        )
     return RunState(
         agent=effective,
         run=run,
-        recorder=RunRecorder(db, run),
+        recorder=recorder,
         user_message=user_message,
         # SQLite 读回来是 naive，补成 UTC 再做时间比较
         user_created_at=(

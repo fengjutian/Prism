@@ -14,6 +14,7 @@ from app.models.entities import (
     Agent,
     ToolInvocation,
 )
+from app.services.agents.tools.tool_loading import runtime_window
 from app.services.execution import code_mode
 from app.services.governance import guardrails, sensitivity
 from app.services.governance.policy import PolicyEngine
@@ -110,6 +111,8 @@ def apply_tool_search(
     *,
     specs: list[dict[str, Any]],
     bound_names: set[str],
+    query: str | None = None,
+    restored: list[str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[str], list[dict[str, Any]]]:
     """按阈值决定是否把长尾工具降级成引用。
 
@@ -119,6 +122,17 @@ def apply_tool_search(
     names = [spec_name(spec) for spec in specs]
     if not settings.tool_search_enabled:
         return specs, names, []
+    if query is not None:
+        return runtime_window(
+            specs,
+            bound=bound_names,
+            essential=set(_DIRECTORY_EXAMPLES) | {"agent.explain_tool_access", "shell.capabilities"},
+            query=query,
+            count=settings.tool_search_min_tools,
+            chars=settings.tool_search_min_chars,
+            top_k=settings.tool_search_top_k,
+            restored=restored,
+        )
     core, deferred = split_specs(
         specs,
         # Keep discovery available before the first search, but only when the

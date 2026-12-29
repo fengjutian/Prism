@@ -623,7 +623,7 @@ async def prepare_run(
 
     # 渐进式工具加载：超阈值才把长尾工具降级成「名字 + 一句话」。
     tool_specs, tool_names, deferred_specs = apply_tool_search(
-        specs=tool_specs, bound_names=set(agent.tool_names or [])
+        specs=tool_specs, bound_names=set(agent.tool_names or []), query=user_content
     )
     tool_specs = with_code_mode(tool_specs)
     tool_names = [spec["function"]["name"] for spec in tool_specs]
@@ -669,6 +669,8 @@ async def prepare_run(
         memory_trace=memory_trace,
         context=run_context_breakdown(state).to_dict(),
     )
+    if deferred_specs:
+        recorder.event("tools.window", offered=len(tool_names), deferred=len(deferred_specs), resumed=False)
     return state
 
 

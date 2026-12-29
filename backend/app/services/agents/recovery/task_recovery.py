@@ -20,6 +20,7 @@ from app.services.agents.collaboration.team_runtime import launching
 from app.services.agents.recovery.run_checkpoint import restore_run
 from app.services.agents.runtime.chat_control import WorkCheck
 from app.services.agents.runtime.chat_limits import ceiling, controls, private_turn
+from app.services.agents.tools.tool_loading import checkpoint_tools
 from app.services.execution.run_stream import get_run_hub
 from app.services.execution.runs import RESUMABLE_MODEL_ERRORS
 
@@ -144,6 +145,7 @@ def snapshot(state, ctx, tool_message=None):
         marker["resume_as"] = {"method": principal.auth_method, "user_id": principal.user_id or ""}
         state.recorder.event("task.checkpoint", iteration=ctx.turn, after_tool=tool_message is not None)
     first = {**state.messages[0], MARK: marker, "_checkpoint_user_message_id": state.user_message.id}
+    checkpoint_tools(first, state)
     state.run.checkpoint = [first, *messages[1:]]
     state.run.checkpoint_iteration = ctx.turn if tool_message is not None else ctx.turn - 1
     state.run.prompt_tokens = state.prompt_tokens if state.tokens_complete else None

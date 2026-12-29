@@ -54,12 +54,12 @@
 ### 4.1 三层工具列表
 
 ```text
-core（绑定 + 常用）        → 完整 schema（现状不变）
-deferred（其余）           → 只有 name + 一句话描述 + "[Deferred reference: call tool_search before use.]"
+core（首轮选中）           → 完整 schema
+deferred（其余）           → 保留在运行内目录，仅在字符预算允许时展示少量简短引用
 tool_search（固定 schema） → 唯一的加载入口
 ```
 
-**默认不启用**：工具数 ≤ 阈值时三层退化成现状（`core` = 全部），payload 逐字节不变。
+默认关闭。后端设置 `TOOL_SEARCH_ENABLED=true` 并重启后，初始加载受 `TOOL_SEARCH_MIN_TOOLS` 和 `TOOL_SEARCH_MIN_CHARS` 控制。数量和字符均未超限时保留原始请求。单项设为非正数表示不限制该项。目录探测、权限说明等必要工具和检索入口可以超出预算。引用数量最多为 `TOOL_SEARCH_TOP_K`，上限为 10。预算只控制首次加载，不会驱逐后续已加载的定义。
 
 ### 4.2 `tool_search` 契约
 
@@ -68,7 +68,7 @@ tool_search（固定 schema） → 唯一的加载入口
 {"query": "创建 issue", "limit": 5}
 // 出参
 {"tools": [{"name": "conn-xxx-github.create_issue", "description": "…", "parameters": {…}}],
- "loaded": ["conn-xxx-github.create_issue"], "remaining": 34}
+ "loaded": ["conn-xxx-github.create_issue"], "matched": true}
 ```
 
 副作用：命中的工具 append 进 `state.tool_specs` / `state.tool_names`
@@ -110,7 +110,9 @@ deferred **不放宽任何权限**：它只是「模型暂时看不到 schema」
 ### 4.7 观测（P0 已落地口径）
 
 - 结构化日志 `tools deferred`：`{core_tools, deferred_tools, chars_before, chars_after}`；
-- 运行事件 `tools.loaded`：`{iteration, query, matched, loaded}`（query 截到 200 字符）；
+- 分层时 `tools.window` 记录本次向模型提供的条目数（含引用）、待加载总数和是否恢复。两项数量存在交集。实际每轮请求以 `model.request` 为准。
+- 运行事件 `tools.loaded` 包含 `iteration, query, matched, loaded, loaded_names, remaining`，查询截到 200 字符。
+- 审批暂停及任务检查点只为加载状态保存完整定义对应的工具名。恢复时重新计算可用目录，使用最新定义恢复仍可用的工具，移除检查点元数据。旧检查点按初始规则选取。
 - `tool_search` **不写审计**：它只改本轮工具列表，不碰外部系统、不花 token 配额；
   真正要审计的是被加载工具之后的调用，那一条照常走网关。P1 若要补，加在 `tools.loaded` 上即可。
 
@@ -155,5 +157,4 @@ deferred **不放宽任何权限**：它只是「模型暂时看不到 schema」
 
 1. **`tool_search` 不走工具网关**：它在 `_run_tool` 里被直接拦截，只改 `state.tool_specs`；
    被它加载出来的工具下一次调用照常过网关（policy / 配额 / 审批一个都不少）。
-2. **显式绑定的工具优先留在 core**：`agent.tool_names` 是用户明确选的工具，
-   每次都要先 `tool_search` 一次很反直觉；不够 `min_tools` 再按注册表顺序补。
+2. **绑定与首轮展示分开处理**。运行时从已通过检查的工具中按必要工具、用户明确点名、词法相关度、绑定优先级及原始顺序选取。没有展示引用的工具仍可通过 `tool_search` 加载。
