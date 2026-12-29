@@ -136,3 +136,19 @@ it("blocks installation at the binding limit", async () => {
   await mount(Array.from({length: 20}, (_, i) => String(i)));
   expect(button("安装并绑定").disabled).toBe(true);
 });
+
+it("expands only clipped descriptions without changing bindings", async () => {
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return this.textContent === "Review changes" ? 60 : 0;
+  });
+  await mount();
+  const toggles = host.querySelectorAll<HTMLButtonElement>(".skill-description button");
+  expect(toggles).toHaveLength(1);
+  const toggle = toggles[0];
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(host.querySelectorAll("input:checked")).toHaveLength(0);
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+});

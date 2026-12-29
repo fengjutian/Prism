@@ -294,6 +294,8 @@ export const english = new Map<string, string>([
   ["取消定时计划", "Cancel schedule"],
   ["请使用本人账号查看本机评测数据。", "Use your own account to view local evaluations."],
   ["本机评测数据不可读，请检查浏览器存储。", "Unable to read evaluations. Check browser storage."],
+  ["展开 {0} 的技能说明", "Expand description for {0}"],
+  ["收起 {0} 的技能说明", "Collapse description for {0}"],
   ["评测中心", "Evaluations"],
   ["确认删除", "Confirm deletion"],
   ["评测 Agent", "Evaluation agents"],

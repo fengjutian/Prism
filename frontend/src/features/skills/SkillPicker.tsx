@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {Button, Checkbox, Input, Pagination, Tag} from "@prism/ui";
-import {Search} from "lucide-react";
+import {ChevronDown, ChevronUp, Search} from "lucide-react";
 import {api} from "../../api";
 import {useAuth} from "../../stores/auth";
 import {usePreferences} from "../../preferences/Preferences";
@@ -187,7 +187,7 @@ export function SkillPicker({
   ) {
     const checked = selected.has(name);
     return (
-      <div key={key} className="skill-choice" data-bound={checked}>
+      <div key={key} className="skill-choice" data-bound={checked} data-selectable={!!skill || checked}>
         <div>
           <div className="skill-choice-title">
             {skill || checked ? (
@@ -201,10 +201,10 @@ export function SkillPicker({
             ) : (
               <strong>{name}</strong>
             )}
-            <span>{source}</span>
+            <span className="skill-source">{source}</span>
             {skill && !skill.enabled && <Tag>{t("已停用")}</Tag>}
           </div>
-          <p>{description || t("此技能暂无说明")}</p>
+          <SkillDescription key={description} name={name} text={description || t("此技能暂无说明")} />
         </div>
         {!skill && action && (
           <Button
@@ -355,6 +355,44 @@ export function SkillPicker({
         )}
       </div>
       <small>{t("安装后将勾选技能，保存 Agent 后绑定生效。")}</small>
+    </div>
+  );
+}
+
+function SkillDescription({name, text}: {name: string; text: string}) {
+  const {t} = usePreferences();
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || expanded) return;
+    const measure = () => setOverflow(element.scrollHeight > element.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [expanded]);
+
+  const label = expanded ? t("收起 {0} 的技能说明", name) : t("展开 {0} 的技能说明", name);
+  return (
+    <div className="skill-description">
+      <p ref={ref} data-expanded={expanded}>
+        {text}
+      </p>
+      {(overflow || expanded) && (
+        <Button
+          type="text"
+          size="small"
+          title={label}
+          aria-label={label}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          icon={expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        />
+      )}
     </div>
   );
 }
