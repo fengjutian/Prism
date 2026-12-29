@@ -201,6 +201,33 @@ def process(kind, op, a, grant):
         return _native_page("layer_assign", data[0], (a["name"], a["targets"]))
     if kind == "visio" and op == "layer_delete":
         return _native_page("layer_delete", data[0], a["name"])
+    if kind == "visio" and op == "connector_route":
+        return _native_page("connector_route", data[0], a["route"])
+    if kind == "visio" and op == "connector_glue":
+        return _native_page("connector_glue", data[0], None)
+    if kind == "visio" and op == "page_fit":
+        return _native_page("page_fit", data[0], None)
+    if kind == "visio" and op == "apply_theme":
+        return _native_page("apply_theme", data[0], (a["theme"], a["family"], a["points"]))
+    if kind == "visio" and op == "set_page":
+        return _native_page(
+            "set_page",
+            data[0],
+            (
+                a["paper"],
+                a["orientation"],
+                a["page_margin"],
+                a["page_width"],
+                a["page_height"],
+                a["header"],
+                a["footer"],
+                a["background"],
+            ),
+        )
+    if kind == "visio" and op == "add_legend":
+        return _native_page("add_legend", data[0], (a["page"], a["legend_mode"]))
+    if kind == "visio" and op == "add_title":
+        return _native_page("add_title", data[0], (a["page"], a["text"], a["points"]))
     if kind == "visio" and op == "stencil_list":
         return native_visio.list_stencils(a.get("query", ""))
     if kind == "visio" and op == "master_list":
@@ -340,6 +367,20 @@ def _native_page(action, body, value):
             return native_visio.assign_layer(body, *value)
         if action == "layer_delete":
             return native_visio.delete_layer(body, value)
+        if action == "connector_route":
+            return native_visio.set_connector_route(body, value)
+        if action == "connector_glue":
+            return native_visio.glue_connectors(body)
+        if action == "page_fit":
+            return native_visio.fit_page(body)
+        if action == "apply_theme":
+            return native_visio.apply_theme(body, *value)
+        if action == "set_page":
+            return native_visio.set_page(body, *value)
+        if action == "add_legend":
+            return native_visio.add_legend(body, *value)
+        if action == "add_title":
+            return native_visio.add_title(body, *value)
         return native_visio.reorder_pages(body, value)
     except native_visio.VisioUnavailable:
         raise AppError(

@@ -157,6 +157,43 @@ def test_native_visio_library_tools():
     assert any(item["name_u"] == "Rectangle" for item in masters["masters"])
 
 
+def test_native_visio_route_theme_page_and_legend():
+    flow = _flow("布局")
+    _, body = native_visio.create_flow(flow)
+    _, routed = native_visio.set_connector_route(body, "curved")
+    with ZipFile(io.BytesIO(routed)) as archive:
+        xml = archive.read("visio/pages/page1.xml").decode("utf-8")
+    assert "N='ConLineRouteExt' V='2'" in xml
+    _, glued = native_visio.glue_connectors(routed)
+    _, themed = native_visio.apply_theme(glued, "dark", "Arial", 12)
+    contrast = pro_graph.visio("check_contrast", {}, [themed])
+    submit = next(item for item in contrast["items"] if item["text"].strip() == "提交申请")
+    assert submit["fill"].upper() == "#111827"
+    assert submit["text_color"].upper() == "#F9FAFB"
+    _, fitted = native_visio.fit_page(themed)
+    fitted_page = pro_graph.visio("inspect", {}, [fitted])["pages"][0]
+    assert fitted_page["width"] < 12
+    _, configured = native_visio.set_page(
+        fitted, "A3", "landscape", 12, 0, 0, "页眉", "页脚", "#FFFFFF"
+    )
+    configured_page = pro_graph.visio("inspect", {}, [configured])["pages"][0]
+    assert round(configured_page["width"], 2) == 16.54
+    assert round(configured_page["height"], 2) == 11.69
+    assert any(shape["name"] == "PrismBackground" for shape in configured_page["shapes"])
+    _, titled = native_visio.add_title(configured, 1, "测试标题", 16)
+    titled_page = pro_graph.visio("inspect", {}, [titled])["pages"][0]
+    assert any(
+        shape["name"] == "PrismTitle" and shape["text"].strip() == "测试标题"
+        for shape in titled_page["shapes"]
+    )
+    _, legended = native_visio.add_legend(titled, 1, "all")
+    legend_page = pro_graph.visio("inspect", {}, [legended])["pages"][0]
+    names = [shape["name"] for shape in legend_page["shapes"]]
+    assert "PrismLegendTitle" in names
+    assert "PrismLegendSwatch" in names
+    assert "PrismLegendText" in names
+
+
 def test_native_visio_supports_multiple_pages():
     _, body = native_visio.create_flow_pages([_flow("主流程"), _flow("异常流程")])
     with ZipFile(io.BytesIO(body)) as archive:

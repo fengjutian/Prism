@@ -505,6 +505,63 @@ def _rgb(color):
     return f"RGB({int(value[0:2], 16)},{int(value[2:4], 16)},{int(value[4:6], 16)})"
 
 
+_KIND_FILL = {
+    "start": "#DDF5E4",
+    "end": "#FBE3E3",
+    "task": "#DDEEFF",
+    "decision": "#FFF2CC",
+}
+_THEMES = {
+    "default": {
+        **_KIND_FILL,
+        "line": "#275578",
+        "text": "#12304A",
+        "edge": "#275578",
+    },
+    "blue": {
+        **_KIND_FILL,
+        "line": "#275578",
+        "text": "#12304A",
+        "edge": "#275578",
+    },
+    "green": {
+        "start": "#DDF5E4",
+        "end": "#FBE3E3",
+        "task": "#D9F2E3",
+        "decision": "#FFF2CC",
+        "line": "#2D6A4F",
+        "text": "#14452F",
+        "edge": "#2D6A4F",
+    },
+    "warm": {
+        "start": "#DDF5E4",
+        "end": "#FBE3E3",
+        "task": "#FFF2CC",
+        "decision": "#FCE4D6",
+        "line": "#8A5A00",
+        "text": "#4A2E00",
+        "edge": "#8A5A00",
+    },
+    "dark": {
+        "start": "#1F2937",
+        "end": "#374151",
+        "task": "#111827",
+        "decision": "#374151",
+        "line": "#93C5FD",
+        "text": "#F9FAFB",
+        "edge": "#93C5FD",
+    },
+}
+_PAPER_SIZES = {
+    "A3": (11.6929, 16.5354),
+    "A4": (8.2677, 11.6929),
+    "A5": (5.8268, 8.2677),
+    "Letter": (8.5, 11.0),
+    "Legal": (8.5, 14.0),
+}
+_ROUTE_STYLES = {"orthogonal": 1, "straight": 2, "center": 16}
+
+
 def _apply_native_node_style(shape, node) -> None:
     style = node.get("style") or {}
     if style.get("fill"):
@@ -942,6 +999,331 @@ def use_master(stencil: str, master: str) -> tuple[str, bytes]:
         _wait_for_process(pid)
         time.sleep(0.2)
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def _shape_bounds(shape):
+    try:
+        left, bottom, right, top = shape.BoundingBox(4)
+    except Exception:
+        return None
+    if right <= left or top <= bottom:
+        return None
+    return left, bottom, right, top
+
+
+def _content_bounds(page, exclude_prefixes=("PrismBackground",)):
+    left = bottom = float("inf")
+    right = top = float("-inf")
+    for shape in page.Shapes:
+        name = shape.NameU or ""
+        if any(name.startswith(prefix) for prefix in exclude_prefixes):
+            continue
+        bounds = _shape_bounds(shape)
+        if bounds is None:
+            continue
+        item_left, item_bottom, item_right, item_top = bounds
+        left = min(left, item_left)
+        bottom = min(bottom, item_bottom)
+        right = max(right, item_right)
+        top = max(top, item_top)
+    if left == float("inf"):
+        return None
+    return left, bottom, right, top
+
+
+def _find_shape(page, name):
+    for shape in page.Shapes:
+        if shape.NameU == name:
+            return shape
+    return None
+
+
+def _remove_shapes(page, prefixes):
+    for shape in list(page.Shapes):
+        name = shape.NameU or ""
+        if any(name.startswith(prefix) for prefix in prefixes):
+            shape.Delete()
+
+
+def _resize_background(shape, width, height):
+    shape.CellsU("PinX").FormulaU = f"{width / 2} in"
+    shape.CellsU("PinY").FormulaU = f"{height / 2} in"
+    shape.CellsU("Width").FormulaU = f"{width} in"
+    shape.CellsU("Height").FormulaU = f"{height} in"
+    shape.CellsU("LocPinX").FormulaU = f"{width / 2} in"
+    shape.CellsU("LocPinY").FormulaU = f"{height / 2} in"
+
+
+def _ensure_background(page, color, width, height):
+    existing = _find_shape(page, "PrismBackground")
+    if not color:
+        if existing is not None:
+            existing.Delete()
+        return
+    if existing is None:
+        existing = page.DrawRectangle(0, 0, width, height)
+        existing.NameU = "PrismBackground"
+    else:
+        _resize_background(existing, width, height)
+    existing.CellsU("FillPattern").FormulaU = "1"
+    existing.CellsU("FillForegnd").FormulaU = _rgb(color)
+    existing.CellsU("LinePattern").FormulaU = "0"
+    existing.SendToBack()
+
+
+def _draw_text_box(page, name, left, bottom, right, top, text, points=11, bold=True, family=None, align=0):
+    shape = page.DrawRectangle(left, bottom, right, top)
+    shape.NameU = name
+    shape.Text = text
+    shape.CellsU("FillPattern").FormulaU = "0"
+    shape.CellsU("LinePattern").FormulaU = "0"
+    shape.CellsU("Char.Size").FormulaU = f"{float(points)} pt"
+    shape.CellsU("Char.Style").FormulaU = "1" if bold else "0"
+    shape.CellsU("Para.HorzAlign").FormulaU = str(align)
+    shape.CellsU("VerticalAlign").FormulaU = "1"
+    if family:
+        shape.CellsU("Char.Font").FormulaU = f'FONT("{family}")'
+    return shape
+
+
+def _draw_swatch(page, name, left, bottom, right, top, color):
+    shape = page.DrawRectangle(left, bottom, right, top)
+    shape.NameU = name
+    shape.CellsU("FillPattern").FormulaU = "1"
+    shape.CellsU("FillForegnd").FormulaU = _rgb(color)
+    shape.CellsU("LinePattern").FormulaU = "0"
+    return shape
+
+
+def set_connector_route(body: bytes, route: str):
+    if route not in {"orthogonal", "straight", "curved", "center"}:
+        raise ValueError("route 必须是 orthogonal、straight、curved 或 center")
+    pages = _flow_pages(body)
+
+    def action(doc):
+        for page in doc.Pages:
+            page.PageSheet.CellsU("RouteStyle").FormulaU = "1" if route == "curved" else str(_ROUTE_STYLES[route])
+            for connector in _connector_shapes(page):
+                connector.CellsU("ShapeRouteStyle").FormulaU = "0"
+                if route == "straight":
+                    connector.CellsU("ConLineRouteExt").FormulaU = "1"
+                elif route == "curved":
+                    connector.CellsU("ConLineRouteExt").FormulaU = "2"
+                else:
+                    connector.CellsU("ConLineRouteExt").FormulaU = "0"
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def glue_connectors(body: bytes):
+    pages = _flow_pages(body)
+
+    def action(doc):
+        for page_index, flow in enumerate(pages, 1):
+            page = doc.Pages.Item(page_index)
+            connectors = _connector_shapes(page)
+            nodes = _node_shapes(page)
+            node_positions = {node.get("id"): index for index, node in enumerate(flow.get("nodes") or [])}
+            for edge_index, edge in enumerate(flow.get("edges") or []):
+                if edge_index >= len(connectors):
+                    raise ValueError("连线数量与流程不匹配")
+                start = nodes[node_positions[edge["from"]]]
+                end = nodes[node_positions[edge["to"]]]
+                connector = connectors[edge_index]
+                connector.CellsU("BeginX").GlueTo(start.CellsU("PinX"))
+                connector.CellsU("EndX").GlueTo(end.CellsU("PinX"))
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def fit_page(body: bytes):
+    pages = _flow_pages(body)
+
+    def action(doc):
+        for page in doc.Pages:
+            bounds = _content_bounds(page)
+            if bounds is None:
+                continue
+            _, _, right, top = bounds
+            width = max(right, 1.0) + 0.25
+            height = max(top, 1.0) + 0.25
+            page.PageSheet.CellsU("PageWidth").FormulaU = f"{width} in"
+            page.PageSheet.CellsU("PageHeight").FormulaU = f"{height} in"
+            background = _find_shape(page, "PrismBackground")
+            if background is not None:
+                _resize_background(background, width, height)
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def apply_theme(body: bytes, theme: str, family: str, points: int):
+    if theme not in _THEMES:
+        raise ValueError("theme 必须是 default、blue、green、warm 或 dark")
+    pages = _flow_pages(body)
+    colors = _THEMES[theme]
+
+    def action(doc):
+        for page_index, flow in enumerate(pages, 1):
+            page = doc.Pages.Item(page_index)
+            nodes = _node_shapes(page)
+            for index, node in enumerate(flow.get("nodes") or []):
+                if index >= len(nodes):
+                    break
+                kind = node.get("kind", "task")
+                style = {
+                    "fill": colors.get(kind, colors["task"]),
+                    "line": colors["line"],
+                    "text_color": colors["text"],
+                    "font_size": float(points),
+                }
+                _apply_native_node_style(nodes[index], {"style": style})
+                nodes[index].CellsU("Char.Style").FormulaU = "0"
+                if family:
+                    nodes[index].CellsU("Char.Font").FormulaU = f'FONT("{family}")'
+            for connector in _connector_shapes(page):
+                _apply_native_edge_style(connector, {"style": {"color": colors["edge"]}})
+                connector.CellsU("Char.Color").FormulaU = _rgb(colors["text"])
+                connector.CellsU("Char.Size").FormulaU = f"{float(points)} pt"
+                connector.CellsU("Char.Style").FormulaU = "0"
+                if family:
+                    connector.CellsU("Char.Font").FormulaU = f'FONT("{family}")'
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def set_page(body: bytes, paper: str, orientation: str, margin, page_width, page_height, header: str, footer: str, background: str):
+    if paper == "custom":
+        if not page_width or not page_height:
+            raise ValueError("自定义纸张需要 page_width 和 page_height")
+        width, height = float(page_width), float(page_height)
+    elif paper in _PAPER_SIZES:
+        width, height = _PAPER_SIZES[paper]
+    else:
+        raise ValueError("paper 必须是 A3、A4、A5、Letter、Legal 或 custom")
+    if orientation == "landscape":
+        if width < height:
+            width, height = height, width
+    elif orientation == "portrait":
+        if width > height:
+            width, height = height, width
+    else:
+        raise ValueError("orientation 必须是 portrait 或 landscape")
+    pages = _flow_pages(body)
+
+    def action(doc):
+        for page in doc.Pages:
+            page.PageSheet.CellsU("PageWidth").FormulaU = f"{width} in"
+            page.PageSheet.CellsU("PageHeight").FormulaU = f"{height} in"
+            page.PageSheet.CellsU("PrintPageOrientation").FormulaU = "2" if width > height else "1"
+            if margin is not None:
+                for cell in ("PageLeftMargin", "PageRightMargin", "PageTopMargin", "PageBottomMargin"):
+                    page.PageSheet.CellsU(cell).FormulaU = f"{float(margin)} mm"
+            _ensure_background(page, background, width, height)
+        doc.HeaderCenter = header or ""
+        doc.HeaderLeft = ""
+        doc.HeaderRight = ""
+        doc.FooterCenter = footer or ""
+        doc.FooterLeft = ""
+        doc.FooterRight = ""
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def add_title(body: bytes, page_number: int, text: str, points: int):
+    pages = _flow_pages(body)
+    if not isinstance(page_number, int) or not 1 <= page_number <= len(pages):
+        raise ValueError("页码超出范围")
+
+    def action(doc):
+        page = doc.Pages.Item(page_number)
+        _remove_shapes(page, ("PrismTitle",))
+        bounds = _content_bounds(page, ("PrismBackground", "PrismTitle", "PrismLegend"))
+        page_width = page.PageSheet.CellsU("PageWidth").ResultIU
+        page_height = page.PageSheet.CellsU("PageHeight").ResultIU
+        content_top = bounds[3] if bounds is not None else page_height - 0.5
+        top = content_top + 0.75
+        if top > page_height:
+            page_height = top + 0.2
+            page.PageSheet.CellsU("PageHeight").FormulaU = f"{page_height} in"
+        width = max(0.5, min(8.0, page_width - 0.5))
+        left = (page_width - width) / 2
+        _draw_text_box(
+            page,
+            "PrismTitle",
+            left,
+            top - 0.5,
+            left + width,
+            top,
+            text,
+            points,
+            True,
+            align=1,
+        )
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def add_legend(body: bytes, page_number: int, legend_mode: str):
+    pages = _flow_pages(body)
+    if not isinstance(page_number, int) or not 1 <= page_number <= len(pages):
+        raise ValueError("页码超出范围")
+    if legend_mode not in {"lanes", "kinds", "all"}:
+        raise ValueError("legend_mode 必须是 lanes、kinds 或 all")
+    flow = pages[page_number - 1]
+    entries = []
+    if legend_mode in {"lanes", "all"}:
+        for index, lane in enumerate(flow.get("lanes") or []):
+            entries.append((lane, "#F7FAFC" if index % 2 == 0 else "#EDF5FB"))
+    if legend_mode in {"kinds", "all"}:
+        labels = {"start": "开始", "end": "结束", "task": "任务", "decision": "判断"}
+        for kind in ("start", "end", "task", "decision"):
+            entries.append((labels[kind], _KIND_FILL[kind]))
+
+    def action(doc):
+        page = doc.Pages.Item(page_number)
+        _remove_shapes(page, ("PrismLegend",))
+        bounds = _content_bounds(page, ("PrismBackground", "PrismTitle", "PrismLegend"))
+        page_width = page.PageSheet.CellsU("PageWidth").ResultIU
+        page_height = page.PageSheet.CellsU("PageHeight").ResultIU
+        content_right = bounds[2] if bounds is not None else page_width - 1.0
+        content_top = bounds[3] if bounds is not None else page_height - 0.5
+        width = 2.8
+        row_height = 0.32
+        height = 0.4 + 0.4 + len(entries) * row_height + 0.2
+        left = content_right + 0.3
+        top = max(content_top, height + 0.2)
+        if left + width + 0.2 > page_width:
+            page_width = left + width + 0.2
+            page.PageSheet.CellsU("PageWidth").FormulaU = f"{page_width} in"
+        if top > page_height:
+            page_height = top + 0.2
+            page.PageSheet.CellsU("PageHeight").FormulaU = f"{page_height} in"
+        _draw_text_box(page, "PrismLegendTitle", left, top - 0.4, left + width, top, "图例", 11, True, align=0)
+        y = top - 0.4
+        for label, color in entries:
+            center = y - row_height / 2
+            _draw_swatch(page, "PrismLegendSwatch", left + 0.2, center - 0.12, left + 0.45, center + 0.12, color)
+            _draw_text_box(
+                page,
+                "PrismLegendText",
+                left + 0.55,
+                center - 0.15,
+                left + width - 0.2,
+                center + 0.15,
+                str(label),
+                9,
+                False,
+            )
+            y -= row_height
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
 
 
 def _inject_flow(body: bytes, payload: Any) -> bytes:

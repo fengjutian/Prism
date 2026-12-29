@@ -12,6 +12,7 @@ def _int(lo=1, hi=100):
 
 _DATA = {"type": "object", "additionalProperties": True, "maxProperties": 50}
 _COLOR = {"type": "string", "pattern": "^#[a-fA-F0-9]{6}$"}
+_OPTIONAL_COLOR = {"type": "string", "pattern": "^(#[a-fA-F0-9]{6})?$"}
 _NODE_STYLE = {
     "type": "object",
     "properties": {
@@ -242,6 +243,15 @@ FIELDS = {
     "master": _str(120),
     "template": _str(240),
     "to_page": _int(1, 500),
+    "paper": {"type": "string", "enum": ["A3", "A4", "A5", "Letter", "Legal", "custom"]},
+    "orientation": {"type": "string", "enum": ["portrait", "landscape"]},
+    "page_width": _number(0, 100),
+    "page_height": _number(0, 100),
+    "page_margin": _number(0, 100),
+    "background": _OPTIONAL_COLOR,
+    "route": {"type": "string", "enum": ["orthogonal", "straight", "curved", "center"]},
+    "theme": {"type": "string", "enum": ["default", "blue", "green", "warm", "dark"]},
+    "legend_mode": {"type": "string", "enum": ["lanes", "kinds", "all"]},
     "edge": {
         "type": "object",
         "properties": {"from": _str(40), "to": _str(40)},
