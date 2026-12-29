@@ -18,6 +18,11 @@ except ImportError:
     Image = None
 
 try:
+    from docx import Document
+except ImportError:
+    Document = None
+
+try:
     from openpyxl import Workbook
 except ImportError:
     Workbook = None
@@ -99,13 +104,23 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(self.run_tool("data.inspect", path="t.csv")["rows"], 1)
         self.assertTrue(self.run_tool("file.inventory", files=["sample.txt"]))
 
-    @unittest.skipUnless(find_spec("docx") and Workbook and Presentation, "requires office")
+    @unittest.skipUnless(find_spec("docx") and Document and Workbook and Presentation, "requires office")
     def test_office_structure(self):
         _, data = self.run_tool("word.create", title="Hi", text="Hello")
         self.inputs["info.docx"] = data
         info = self.run_tool("word.info", path="info.docx")
         self.assertEqual(info["sections"], 1)
         self.assertIn("comments", info)
+
+        doc = Document()
+        paragraph = doc.add_paragraph("Hello")
+        doc.add_comment(paragraph.runs, text="note", author="Alice", initials="A")
+        stream = io.BytesIO()
+        doc.save(stream)
+        self.inputs["comments.docx"] = stream.getvalue()
+        comments = self.run_tool("word.comments", path="comments.docx")["comments"]
+        self.assertEqual((comments[0]["author"], comments[0]["initials"]), ("Alice", "A"))
+        self.assertEqual(comments[0]["text"], "note")
 
         book = Workbook()
         book.active.title = "Data"
