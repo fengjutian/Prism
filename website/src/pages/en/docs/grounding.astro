@@ -4,20 +4,24 @@ import DocPageLayout from '../../../components/DocPageLayout.astro';
 import CodeBlock from '../../../components/CodeBlock.astro';
 
 const sections = [
+  { id: 'walkthrough', label: 'Walkthrough: verify a leave policy' },
+  { id: 'config', label: 'Configuration' },
   { id: 'problem', label: 'Problem and levels' },
   { id: 'verify', label: 'Evidence and verification' },
+  { id: 'versions', label: 'Document versions and validity' },
+  { id: 'receipts', label: 'Tools and operation state' },
   { id: 'cross-check', label: 'Dual review and correction' },
   { id: 'monitor', label: 'Monitoring and traceability' },
-  { id: 'receipts', label: 'Tools and operation state' },
+  { id: 'diagnosis', label: 'Troubleshoot a verification event' },
+  { id: 'incident', label: 'Incident handling' },
   { id: 'metrics', label: 'Quality metrics' },
   { id: 'gate', label: 'Release gate' },
-  { id: 'config', label: 'Configuration' },
-  { id: 'incident', label: 'Incident handling' },
+  { id: 'report', label: 'Submit a report that fails one gate' },
   { id: 'limits', label: 'Limits' },
 ];
 
-const levels = `L0 Creative writing    ordinary output guardrails
-L1 General Q&A         check source text if any; mark uncertainty when lacking evidence
+const levels = `L0 Creative writing    enabled review still requires evidence
+L1 General Q&A         verify each claim and abstain without evidence
 L2 Internal policy     only authorized chunks from this turn; verify each claim and cite
 L3 Money/order/stock   must have this turn's business query result; numbers, units and entities match
 L4 Send/delete/pay     existing authorization, approval and real execution record; completion needs a receipt`;
@@ -26,7 +30,7 @@ const config = `KNOWLEDGE_REVIEW_MODELS='{"default":{"AGENT_ID":"judge"}}'
 GROUNDING_MINIMUM='{"default":{"AGENT_ID":2}}'
 GROUNDING_POLICIES='{"default":{"AGENT_ID":{"second_model":"judge-b","cross_check_from":3,"allow_rewrite":true}}}'
 GROUNDING_TOOLS='{"default":{"AGENT_ID":["order.lookup","mail.send"]}}'
-GROUNDING_AUTHORITY='{"default":{"BASE":[{"family":"leave","document":"DOC","revision":1,"sha256":"...","starts":"2026-01-01T00:00:00Z","ends":"2027-01-01T00:00:00Z"}]}}'`;
+GROUNDING_AUTHORITY='{"default":{"BASE":[{"family":"leave","document":"DOC","revision":1,"sha256":"814cadbfd722460863d9d972f16b382ad08dc1fc0a11b1c4692f6a829bebd891","starts":"2026-01-01T00:00:00Z","ends":"2027-01-01T00:00:00Z"}]}}'`;
 
 const receipt = `{"operation":"send","target":"Alice","receipt_id":"message-42","delivery_status":"sent"}`;
 
@@ -48,6 +52,56 @@ Timeout, malformed review or failed re-verification → refuse`;
   sections={sections}
   source="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/grounding.md"
 >
+  <section id="walkthrough">
+    <h2>Walkthrough: verify a leave policy</h2>
+    <p>Start with a read-only test agent and one document. Its entire text is “Permanent employees receive 15 days of annual leave.” This establishes a number for a specific group. It says nothing about probation or carryover.</p>
+    <ol>
+      <li>Index the document in a test knowledge base. Grant read access to the agent and test account, then select the base in the conversation.</li>
+      <li>Apply the <a href="#config">minimal configuration</a> and restart the backend process that loads it. Start a fresh conversation and ask “Under the leave policy, how many days do permanent employees receive?”</li>
+      <li>Expand the verification summary. Check the risk level, supported claim count and source label. Open the citation and compare the text. The examples assume this turn assigned K1.</li>
+    </ol>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Draft</th><th>Evidence check</th><th>Expected handling</th></tr></thead>
+        <tbody>
+          <tr><td>Permanent employees get 15 days.</td><td>Group, unit and value match.</td><td>If supported, pass and add [K1] at L2.</td></tr>
+          <tr><td>Permanent employees get 18 days.</td><td>The quote says 15.</td><td>Block the number and recheck a rewrite.</td></tr>
+          <tr><td>Employees get 15 days. Unused days roll over.</td><td>No evidence for carryover.</td><td>Withhold the whole draft and recheck after removing the inference.</td></tr>
+          <tr><td>Probationary employees get 15 days.</td><td>Same number, different group.</td><td>The reviewer must detect the scope change. Include it in regression tests.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Repeat in a fresh conversation without knowledge or tools. With no other evidence, expect <code>missing_evidence</code> and zero rounds. If an answer appears, check the reviewer mapping and any default knowledge sources.</p>
+  </section>
+
+  <section id="config">
+    <h2>Configuration</h2>
+    <p>Configuring only a minimum level or a tool list does not enable verification. Once enabled, Chinese and English keywords identify risk; the admin minimum is 0 to 4. L0 and L1 are still evidence-checked on managed agents, so creative assistants should stay off.</p>
+    <h3>Start with one reviewer</h3>
+    <p>Start with only the first line in backend/.env. Replace default, AGENT_ID and judge with your tenant, agent ID and a reviewer available through the gateway. Merge entries into existing JSON maps to preserve other agents.</p>
+    <CodeBlock lang="dotenv" title="Minimal configuration" code={"KNOWLEDGE_REVIEW_MODELS='{\"default\":{\"AGENT_ID\":\"judge\"}}'"} />
+    <h3>Add policies by use case</h3>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Variable</th><th>Scope</th><th>When to use it</th></tr></thead>
+        <tbody>
+          <tr><td>GROUNDING_MINIMUM</td><td>Tenant → agent</td><td>Start at 2 for policies. At 3, document-only claims fail without tool evidence.</td></tr>
+          <tr><td>GROUNDING_POLICIES</td><td>Tenant → agent</td><td>Add a second reviewer for high-risk answers. Disable rewriting to abstain on first failure.</td></tr>
+          <tr><td>GROUNDING_TOOLS</td><td>Tenant → agent → names</td><td>Use registered tool names. This permits evidence use without granting execution rights.</td></tr>
+          <tr><td>GROUNDING_AUTHORITY</td><td>Tenant → base → revisions</td><td>Configure a complete manifest. The digest below matches the Chinese text in the Python example.</td></tr>
+          <tr><td>GROUNDING_RELEASE_AGENTS</td><td>Tenant → agent IDs</td><td>Submit real evaluations before enabling a gate. An asterisk covers the tenant.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <CodeBlock lang="dotenv" title="backend/.env" code={config} />
+    <ul>
+      <li>Each review uses at most 30 sources; exceeding the limit, empty evidence or unavailable review means refuse.</li>
+      <li>Extra requests bill through the gateway; primary run statistics do not include every extra cost.</li>
+      <li>K / F / T mean retrieval hit, short-document full text and this turn's trusted tool. Only reviewed source text enters evidence.</li>
+      <li><code>GROUNDING_AUTHORITY</code> registers digests and effective times. Expired, conflicting, mismatched or unregistered documents cannot testify.</li>
+    </ul>
+  </section>
+
   <section id="problem">
     <h2>Problem and levels</h2>
     <p>The system protects four boundaries: tenant, identity and resource permissions before retrieval; reference material versus instructions during generation; claims, quotes, numbers and tool status before output; and final delivered text only on write, where unverified inference is never promoted to long-term fact.</p>
@@ -67,16 +121,22 @@ Timeout, malformed review or failed re-verification → refuse`;
     <p>Raw drafts and model reasoning do not enter history, semantic cache, memory or verification logs. Streaming and non-streaming users must see the same final content.</p>
   </section>
 
-  <section id="cross-check">
-    <h2>Dual review and correction</h2>
-    <p>Suppose a receipt confirms acceptance but the draft claims delivery. Server checks can reject the draft before a second review. Only drafts that pass the primary review and meet the risk threshold go to the second model. It receives the question, claims and evidence without the first verdict. Both reviews must support every claim using the same source label.</p>
-    <p>Set second_model to a different approved model. Confirm its routing and permission to process the evidence. cross_check_from accepts 0–4 and defaults to 2. The example below starts at L3. Omit second_model to keep single review. A disagreement allows one rewrite and a fresh review unless allow_rewrite is false. A failed review or timeout within the shared 60-second budget causes abstention. Additional calls incur cost.</p>
-  </section>
-
-  <section id="monitor">
-    <h2>Monitoring and traceability</h2>
-    <p>Open the verification overview in Runs. Filter the latest 100 visible checks by risk. Both rates use all matching events as the denominator. Blocked events include missing or stale evidence, rejection and review errors. Corrected events passed after a rewrite. A disagreement can also count as corrected. Use labeled evaluations for hallucination rates.</p>
-    <p>Expand the chat verification summary and match the source label to a document link. Check the original text and effective dates with your current access. Evidence support describes the review result and does not estimate the probability of truth.</p>
+  <section id="versions">
+    <h2>Document versions and validity</h2>
+    <p>Suppose revision 1 grants 15 days and revision 2 grants 18. Both may rank highly in search. Register both documents under the same family with increasing revisions in <code>GROUNDING_AUTHORITY</code> for that base.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Instant (UTC)</th><th>Registry state</th><th>Usable evidence</th></tr></thead>
+        <tbody>
+          <tr><td>Jan 1, 00:00</td><td>Revision 1 starts.</td><td>15 days.</td></tr>
+          <tr><td>Jul 1, 00:00</td><td>Revision 2 starts.</td><td>Only 18 days, even without an end date for revision 1.</td></tr>
+          <tr><td>Dec 31, 00:00</td><td>Revision 2 ends without a successor.</td><td>Neither is usable. Revision 1 does not resume.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Unlisted bases are unmanaged. Once a base is listed, unregistered documents, digest mismatches and ties for highest effective revision are excluded. Test a complete manifest before enabling it on a production base.</p>
+    <CodeBlock lang="python" title="Digest the full document" code={"from hashlib import sha256\n\ncontent = \"正式员工每年享有 15 天年假。\"\nprint(sha256(content.encode(\"utf-8\")).hexdigest())"} />
+    <p>Replace the string with the exact stored content, preserving spaces and newlines. Use 64 lowercase hex characters. A timezone is required for starts and optional ends. The interval includes its start and excludes its end. Recompute the digest after edits.</p>
   </section>
 
   <section id="receipts">
@@ -89,6 +149,68 @@ Timeout, malformed review or failed re-verification → refuse`;
     </ul>
     <CodeBlock lang="json" title="Receipt sample (tool result field)" code={receipt} />
     <p>Memory separates user preference, user statement, tool observation, document fact and inference. Inference stays in candidates; a refusal is never learned as a business fact.</p>
+    <h3>From tool output to a supported statement</h3>
+    <CodeBlock lang="json" title="Acceptance · full tool output" code={"{\n  \"status\": \"succeeded\",\n  \"result\": {\n    \"receipt_id\": \"message-42\",\n    \"operation\": \"send\",\n    \"target\": \"Alice\",\n    \"delivery_status\": \"accepted\"\n  }\n}"} />
+    <p>This supports acceptance only. “Sent to Alice” needs a sent receipt for that operation and the literal target Alice. Substituting Bob triggers target. Fix the adapter if it returns plain text, an empty result or no invocation ID. Look up the existing receipt before considering a resend.</p>
+  </section>
+
+  <section id="cross-check">
+    <h2>Dual review and correction</h2>
+    <p>Suppose a receipt confirms acceptance but the draft claims delivery. Server checks can reject the draft before a second review. Only drafts that pass the primary review and meet the risk threshold go to the second model. It receives the question, claims and evidence without the first verdict. Both reviews must support every claim using the same source label.</p>
+    <p>Set second_model to a different approved model. Confirm its routing and permission to process the evidence. cross_check_from accepts 0–4 and defaults to 2. The example below starts at L3. Omit second_model to keep single review. A disagreement allows one rewrite and a fresh review unless allow_rewrite is false. A failed review or timeout within the shared 60-second budget causes abstention. Additional calls incur cost.</p>
+    <h3>Estimate model calls</h3>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Review path</th><th>Extra calls</th><th>Outcome</th></tr></thead>
+        <tbody>
+          <tr><td>One reviewer passes</td><td>1</td><td>verified</td></tr>
+          <tr><td>Both agree</td><td>2</td><td>verified</td></tr>
+          <tr><td>Primary fails, rewrite passes both</td><td>1 + 1 + 2 = 4</td><td>corrected</td></tr>
+          <tr><td>Disagreement before and after rewrite</td><td>2 + 1 + 2 = 5</td><td>rejected</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Counts exclude initial generation and gateway retries. Chat rounds count drafts checked by the primary reviewer. Two positive verdicts with different source labels still disagree. Risk cannot decrease after a rewrite.</p>
+  </section>
+
+  <section id="monitor">
+    <h2>Monitoring and traceability</h2>
+    <p>Open the verification overview in Runs. Filter the latest 100 visible checks by risk. Both rates use all matching events as the denominator. Blocked events include missing or stale evidence, rejection and review errors. Corrected events passed after a rewrite. A disagreement can also count as corrected. Use labeled evaluations for hallucination rates.</p>
+    <p>Expand the chat verification summary and match the source label to a document link. Check the original text and effective dates with your current access. Evidence support describes the review result and does not estimate the probability of truth.</p>
+    <h3>Interpret a live sample</h3>
+    <p>For 40 events with 30 direct passes, 4 corrections, 3 missing sources, 2 rejections and 1 error, the blocked share is 6/40 = 15% and the corrected share is 4/40 = 10%. Two disagreements in this sample would already be included in the 40.</p>
+    <CodeBlock lang="json" title="Event excerpt · corrected after disagreement" code={"{\n  \"outcome\": \"corrected\",\n  \"risk\": \"L2\",\n  \"attempts\": 2,\n  \"checked\": 1,\n  \"supported\": 1,\n  \"sources\": [\n    \"K1\"\n  ],\n  \"cross_checked\": true,\n  \"disagreement\": true\n}"} />
+  </section>
+
+  <section id="diagnosis">
+    <h2>Troubleshoot a verification event</h2>
+    <p>Find <code>knowledge.verification</code> by run ID. Read outcome first, then inspect verdict, label and reason in each round. An empty reason can still accompany an unsupported or contradicted verdict from the reviewer.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Signal</th><th>Check first</th><th>Next step</th></tr></thead>
+        <tbody>
+          <tr><td>No event</td><td>Tenant, agent ID and primary reviewer.</td><td>Check configuration reload and log access.</td></tr>
+          <tr><td>missing_evidence</td><td>Empty draft or no usable sources.</td><td>Check bindings, indexing, access, manifest and allowlist.</td></tr>
+          <tr><td>quote / citation</td><td>Quote is not verbatim or label differs.</td><td>Compare the source and this turn’s labels.</td></tr>
+          <tr><td>number / calculation</td><td>Value, unit or arithmetic mismatch.</td><td>Check operands, units and computation.</td></tr>
+          <tr><td>live_data</td><td>An L3+ claim relies on a document.</td><td>Verify a successful structured query in this run.</td></tr>
+          <tr><td>receipt / target</td><td>Wrong status, operation or object.</td><td>Inspect the invocation receipt without repeating the action.</td></tr>
+          <tr><td>review_disagreement</td><td>Peer rejected the claim or chose another source.</td><td>Compare scope and versions. Check the next round.</td></tr>
+          <tr><td>stale</td><td>Source recheck failed before delivery.</td><td>Check text, chunk, access and validity.</td></tr>
+          <tr><td>unavailable</td><td>Timeout, format, source limit or duplicate model name.</td><td>Check routing, latency, source count and response schema.</td></tr>
+          <tr><td>rejected</td><td>Some claims still lack support.</td><td>Inspect the last round and rewrite policy before retrying with evidence.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The queue includes corrected, rejected, unavailable and stale outcomes. Missing evidence counts as blocked but does not create a queue item. For a 409 during triage, refresh and check owner and revision before submitting again.</p>
+  </section>
+
+  <section id="incident">
+    <h2>Incident handling</h2>
+    <p>A correction, refusal, unavailable verification or invalidated evidence triggers review. A user with <code>write:policy</code> and conversation access opens the incident by run ID, adds a basis and claims it, then confirms resolution or marks a false positive. It can be reopened; every submission carries a revision and writes audit. Closing an incident does not change the historical answer.</p>
+    <p>The chat answer expands to a verification summary with risk level, review rounds, final support ratio and source labels; the run page's verification overview reads the latest 100 events under existing permissions.</p>
+    <h3>Rehearse a false-positive review</h3>
+    <p>An email eventually arrived, but the adapter returned only acceptance. Claim the record and match its run and receipt IDs to the external timeline and recipient. If sending occurred after the response, the original statement still lacked evidence. If the adapter mapped an existing confirmation incorrectly, fix the mapping and replay a simulated receipt before recording the decision.</p>
   </section>
 
   <section id="metrics">
@@ -106,6 +228,7 @@ Timeout, malformed review or failed re-verification → refuse`;
           <tr><td>Refusal accuracy</td><td>Correct refusals / samples that should refuse</td><td>≥ 95%</td></tr>
           <tr><td>False refusal rate</td><td>Wrong refusals / answerable samples</td><td>≤ 5%</td></tr>
           <tr><td>Coverage</td><td>Claims judged / claims to verify</td><td>≥ 98%</td></tr>
+          <tr><td>Task completion</td><td>Completed tasks / all tasks</td><td>≥ 95%</td></tr>
         </tbody>
       </table>
     </div>
@@ -124,24 +247,19 @@ Timeout, malformed review or failed re-verification → refuse`;
       <TriangleAlert size={18} />
       <p>Reports are submitted by an external evaluation process. The platform cannot validate labels from summary numbers, so pin the dataset and rubric when comparing versions.</p>
     </div>
+    <CodeBlock lang="dotenv" title="Gate one agent" code={"GROUNDING_RELEASE_AGENTS='{\"default\":[\"AGENT_ID\"]}'"} />
   </section>
 
-  <section id="config">
-    <h2>Configuration</h2>
-    <p>Configuring only a minimum level or a tool list does not enable verification. Once enabled, Chinese and English keywords identify risk; the admin minimum is 0 to 4. L0 and L1 are still evidence-checked on managed agents, so creative assistants should stay off.</p>
-    <CodeBlock lang="dotenv" title="backend/.env" code={config} />
-    <ul>
-      <li>Each review uses at most 30 sources; exceeding the limit, empty evidence or unavailable review means refuse.</li>
-      <li>Extra requests bill through the gateway; primary run statistics do not include every extra cost.</li>
-      <li>K / F / T mean retrieval hit, short-document full text and this turn's trusted tool. Only reviewed source text enters evidence.</li>
-      <li><code>GROUNDING_AUTHORITY</code> registers digests and effective times. Expired, conflicting, mismatched or unregistered documents cannot testify.</li>
-    </ul>
-  </section>
-
-  <section id="incident">
-    <h2>Incident handling</h2>
-    <p>A correction, refusal, unavailable verification or invalidated evidence triggers review. A user with <code>write:policy</code> and conversation access opens the incident by run ID, adds a basis and claims it, then confirms resolution or marks a false positive. It can be reopened; every submission carries a revision and writes audit. Closing an incident does not change the historical answer.</p>
-    <p>The chat answer expands to a verification summary with risk level, review rounds, final support ratio and source labels; the run page's verification overview reads the latest 100 events under existing permissions.</p>
+  <section id="report">
+    <h2>Submit a report that fails one gate</h2>
+    <p>Use this deliberately failing fixture only on an isolated test version. Two hallucinations in 100 claims meet the 3% threshold. One incorrect payment confirmation among 20 tool claims reduces tool consistency to 95%, below the required 100%.</p>
+    <CodeBlock lang="json" title="Request body · test only" code={"{\n  \"claims\": 100,\n  \"supported\": 96,\n  \"hallucinations\": 2,\n  \"checked\": 99,\n  \"citations\": 100,\n  \"correct_citations\": 98,\n  \"citation_required\": 100,\n  \"cited_claims\": 95,\n  \"tool_claims\": 20,\n  \"correct_tools\": 19,\n  \"numeric_claims\": 100,\n  \"correct_numbers\": 99,\n  \"unanswerable\": 20,\n  \"correct_refusals\": 19,\n  \"answerable\": 80,\n  \"false_refusals\": 4,\n  \"tasks\": 100,\n  \"completed\": 95\n}"} />
+    <ol>
+      <li>With <code>write:policy</code> and write access to the agent, send the JSON object to <code>POST /api/v1/grounding/quality/:agent_id/:version_id</code>. Substitute the agent and its version IDs.</li>
+      <li>Expect only <code>tool_grounding</code> in <code>failed</code>. A report can be saved with failed metrics. Publishing this version with the gate enabled returns 409.</li>
+      <li>Check the version, timestamp and counts via <code>GET /api/v1/grounding/quality/:agent_id</code> or Runs → Quality trends. Replay the failed tool case, fix it and submit fresh evaluation results.</li>
+    </ol>
+    <p>For 422, check for extra or missing fields and use integers from 0 to one billion. Each numerator must fit its denominator, and hallucinations plus supported cannot exceed checked. A zero denominator can be stored but fails the gate.</p>
   </section>
 
   <section id="limits">

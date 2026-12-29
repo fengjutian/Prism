@@ -4,20 +4,24 @@ import DocPageLayout from '../../components/DocPageLayout.astro';
 import CodeBlock from '../../components/CodeBlock.astro';
 
 const sections = [
+  { id: 'walkthrough', label: '实战：核对一条年假规定' },
+  { id: 'config', label: '启用配置' },
   { id: 'problem', label: '问题与分级' },
   { id: 'verify', label: '证据与验证' },
+  { id: 'versions', label: '文档版本与生效时间' },
+  { id: 'receipts', label: '工具与操作状态' },
   { id: 'cross-check', label: '双模型复核与纠正' },
   { id: 'monitor', label: '监控与溯源' },
-  { id: 'receipts', label: '工具与操作状态' },
+  { id: 'diagnosis', label: '排障：从结果追到原因' },
+  { id: 'incident', label: '事故处置' },
   { id: 'metrics', label: '质量指标' },
   { id: 'gate', label: '发布门禁' },
-  { id: 'config', label: '启用配置' },
-  { id: 'incident', label: '事故处置' },
+  { id: 'report', label: '提交评测报告：一次失败示例' },
   { id: 'limits', label: '边界' },
 ];
 
-const levels = `L0 创意写作    遵循普通输出审核
-L1 通用问答    有来源时核对原文，缺乏证据时标注不确定性
+const levels = `L0 创意写作    开启复核后仍需证据，纯创作助手宜保持关闭
+L1 通用问答    开启复核后逐句查证，缺证拒答
 L2 内部制度    只能引用本轮已授权片段，逐条验证并给出来源
 L3 金额/订单/库存  必须有本轮业务查询结果，数字、单位与实体对应
 L4 发送/删除/付款  既有授权、审批与真实执行记录，完成状态需要回执`;
@@ -26,7 +30,7 @@ const config = `KNOWLEDGE_REVIEW_MODELS='{"default":{"AGENT_ID":"judge"}}'
 GROUNDING_MINIMUM='{"default":{"AGENT_ID":2}}'
 GROUNDING_POLICIES='{"default":{"AGENT_ID":{"second_model":"judge-b","cross_check_from":3,"allow_rewrite":true}}}'
 GROUNDING_TOOLS='{"default":{"AGENT_ID":["order.lookup","mail.send"]}}'
-GROUNDING_AUTHORITY='{"default":{"BASE":[{"family":"leave","document":"DOC","revision":1,"sha256":"...","starts":"2026-01-01T00:00:00Z","ends":"2027-01-01T00:00:00Z"}]}}'`;
+GROUNDING_AUTHORITY='{"default":{"BASE":[{"family":"leave","document":"DOC","revision":1,"sha256":"814cadbfd722460863d9d972f16b382ad08dc1fc0a11b1c4692f6a829bebd891","starts":"2026-01-01T00:00:00Z","ends":"2027-01-01T00:00:00Z"}]}}'`;
 
 const receipt = `{"operation":"send","target":"Alice","receipt_id":"message-42","delivery_status":"sent"}`;
 
@@ -48,6 +52,56 @@ const claim = `supported / contradicted / unsupported / unverifiable
   sections={sections}
   source="https://github.com/fengjutian/Prism/blob/main/docs/features/governance/grounding.md"
 >
+  <section id="walkthrough">
+    <h2>实战：核对一条年假规定</h2>
+    <p>先用一个只读测试助手跑通核验。假设测试库里只有一份《休假办法》，原文是「正式员工每年享有 15 天年假。」这条材料能证明天数，但没有说明试用期员工是否适用，也没有说明能否跨年。</p>
+    <ol>
+      <li>把文档加入测试知识库，等待索引就绪。给测试助手和当前账号授予读取权限，在对话中选中该库。</li>
+      <li>按<a href="#config">最小配置</a>指定复核模型，重启加载配置的后端进程。新建对话，询问「按休假制度，正式员工每年有几天年假？」</li>
+      <li>展开回答下方的核验摘要。核对风险等级、获支持的声明数和来源标签，再打开引用确认原文。标签按本轮分配，下表假设命中的是 K1。</li>
+    </ol>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>候选回答</th><th>核验依据</th><th>预期处理</th></tr></thead>
+        <tbody>
+          <tr><td>正式员工每年有 15 天年假。</td><td>对象、单位和天数均匹配</td><td>复核支持时通过，L2 补上 [K1]</td></tr>
+          <tr><td>正式员工每年有 18 天年假。</td><td>引文只有 15 天</td><td>数字检查拦截，改写后重新核验</td></tr>
+          <tr><td>正式员工每年有 15 天年假。剩余天数可结转。</td><td>第二句没有依据</td><td>整份草稿暂不交付，去掉推断后再验</td></tr>
+          <tr><td>试用期员工有 15 天年假。</td><td>数字相同，适用对象不同</td><td>需要复核模型识别范围差异，纳入回归用例</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>再建一个不关联知识库、没有工具的空白会话。用同一问题做反向测试。如果没有其他证据，应看到 <code>missing_evidence</code>，核验轮数为 0。若仍有答案，先检查助手是否启用了复核，以及是否还有默认知识来源。</p>
+  </section>
+
+  <section id="config">
+    <h2>启用配置</h2>
+    <p>仅配置最低等级或工具名单不会开启核验。开启后按中英文关键词识别风险，管理员最低等级填 0 到 4；L0 与 L1 在受管 Agent 上同样执行证据核对，创意助手宜保持关闭。</p>
+    <h3>先跑通单模型</h3>
+    <p>在 backend/.env 中先只设置第一行。default 是示例租户，AGENT_ID 换成实际助手 ID，judge 换成网关可调用的复核模型标识。已有其他助手时，将新条目合并到同一个 JSON 对象，避免覆盖已有映射。</p>
+    <CodeBlock lang="dotenv" title="最小配置" code={"KNOWLEDGE_REVIEW_MODELS='{\"default\":{\"AGENT_ID\":\"judge\"}}'"} />
+    <h3>按场景追加策略</h3>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>变量</th><th>作用范围</th><th>如何选择</th></tr></thead>
+        <tbody>
+          <tr><td>GROUNDING_MINIMUM</td><td>租户 → 助手</td><td>制度助手可从 2 开始。设为 3 后，只有文档的回答会因缺少工具证据而失败。</td></tr>
+          <tr><td>GROUNDING_POLICIES</td><td>租户 → 助手</td><td>先保持单模型，再为高风险回答指定第二模型。关闭改写时，首轮失败直接拒答。</td></tr>
+          <tr><td>GROUNDING_TOOLS</td><td>租户 → 助手 → 工具名</td><td>填写实际注册名。加入名单只允许结果用于核验，不授予调用权限。</td></tr>
+          <tr><td>GROUNDING_AUTHORITY</td><td>租户 → 知识库 → 版本列表</td><td>仅在清单完整后配置。示例摘要对应下文 Python 示例中的中文原文。</td></tr>
+          <tr><td>GROUNDING_RELEASE_AGENTS</td><td>租户 → 助手 ID 列表</td><td>先提交真实评测，再为单个助手开启门禁。星号会覆盖整个租户。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <CodeBlock lang="dotenv" title="backend/.env" code={config} />
+    <ul>
+      <li>复核每轮最多使用 30 份来源；超过上限、证据为空或复核不可用时拒答。</li>
+      <li>额外请求通过网关计费，主模型运行统计不包含全部额外费用。</li>
+      <li>K / F / T 分别表示检索命中、短文档全文、本轮受信任工具；只有审核后可用的原文进入证据集合。</li>
+      <li>文档版本通过 <code>GROUNDING_AUTHORITY</code> 登记摘要与生效时间；过期、同版冲突、内容不符或未登记的文档不能作证。</li>
+    </ul>
+  </section>
+
   <section id="problem">
     <h2>问题与分级</h2>
     <p>系统保护四个边界：检索前检查租户、身份与资源权限；生成时区分参考资料和指令；输出前检查声明、引文、数字与工具状态；写入时只保留最终交付的文本，未经核实的推断不升级为长期事实。</p>
@@ -67,16 +121,22 @@ const claim = `supported / contradicted / unsupported / unverifiable
     <p>原始草稿和模型推理不进入消息历史、语义缓存、记忆或验证日志；流式与非流式用户必须看到同一最终内容。</p>
   </section>
 
-  <section id="cross-check">
-    <h2>双模型复核与纠正</h2>
-    <p>例如，回执只确认受理，草稿却写成已送达。服务端可以直接拦下这句话。只有通过首轮检查且达到风险阈值的草稿，才会交给第二个模型。它只看到问题、声明和证据，不会看到首个模型的结论。两个模型必须逐句认可同一来源标签。</p>
-    <p>在下方配置中把 second_model 设为另一个已获准处理这些证据的模型，并确认实际路由不同。cross_check_from 可填 0 至 4，默认 2，示例从 L3 启用。不填 second_model 保持单模型核验。出现分歧时最多改写一次并重新核验，设 allow_rewrite 为 false 可直接拒答。所有轮次共用 60 秒，异常或超时会拒答。额外调用会增加费用。</p>
-  </section>
-
-  <section id="monitor">
-    <h2>监控与溯源</h2>
-    <p>打开运行页的「核验概览」，按风险等级筛选最近 100 条可见核验事件。两个比率都以筛选后的事件总数为分母。拦截包括缺证、证据失效、核验未通过和核验异常。纠正通过指改写后通过复核。分歧可能已被纠正，幻觉率需另看标注评测。</p>
-    <p>展开聊天核验摘要，按来源标签找到对应的文档链接，在当前权限下核对原文和适用日期。证据支持度反映核验结果，不能换算成答案真实的概率。</p>
+  <section id="versions">
+    <h2>文档版本与生效时间</h2>
+    <p>以同一制度的两个版本为例。旧版规定 15 天，新版改为 18 天。两份文档都能被检索到时，检索分数无法决定哪份适用。用 <code>GROUNDING_AUTHORITY</code> 为同一知识库中的两个文档登记相同的 family 和递增的 revision。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>时间点（UTC）</th><th>登记状态</th><th>可用依据</th></tr></thead>
+        <tbody>
+          <tr><td>1 月 1 日 00:00</td><td>修订 1 开始生效</td><td>旧版 15 天</td></tr>
+          <tr><td>7 月 1 日 00:00</td><td>修订 2 开始生效</td><td>仅新版 18 天，旧版即使未填 ends 也已被替代</td></tr>
+          <tr><td>12 月 31 日 00:00</td><td>修订 2 到达 ends，无后续版本</td><td>两版均不可用，旧版不会自动恢复</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>未登记的库按 unmanaged 处理。为某个库启用清单后，该库里未登记、摘要不符或同一系列最高修订并列的材料会被排除。先在测试库验证完整清单，再切换正式库，避免一次漏配导致大量缺证。</p>
+    <CodeBlock lang="python" title="计算整篇文档的摘要" code={"from hashlib import sha256\n\ncontent = \"正式员工每年享有 15 天年假。\"\nprint(sha256(content.encode(\"utf-8\")).hexdigest())"} />
+    <p>用平台保存的完整 content 替换示例字符串，保留空格和换行。sha256 需要 64 位小写十六进制值。starts 必填，ends 可选，均需时区；生效区间包含起点、不含终点。覆盖原文后应重新计算摘要并更新登记。</p>
   </section>
 
   <section id="receipts">
@@ -89,6 +149,68 @@ const claim = `supported / contradicted / unsupported / unverifiable
     </ul>
     <CodeBlock lang="json" title="回执示例（工具 result 字段）" code={receipt} />
     <p>记忆区分用户偏好、用户陈述、工具观测、文档事实与推断；推断只进入候选区，拒答不能作为业务事实学习。</p>
+    <h3>从工具输出到可说的话</h3>
+    <CodeBlock lang="json" title="受理回执 · 完整工具输出" code={"{\n  \"status\": \"succeeded\",\n  \"result\": {\n    \"receipt_id\": \"message-42\",\n    \"operation\": \"send\",\n    \"target\": \"Alice\",\n    \"delivery_status\": \"accepted\"\n  }\n}"} />
+    <p>这份结果只支持「已受理」。要回答「已发送给 Alice」，需要同一操作的 sent 回执，且回答中应包含 Alice。把收件人写成 Bob 会触发 target。若只有一段“发送成功”的文本、空 result 或缺失调用 ID，先修复工具适配器。核验失败时应查询已有回执，避免再次发送。</p>
+  </section>
+
+  <section id="cross-check">
+    <h2>双模型复核与纠正</h2>
+    <p>例如，回执只确认受理，草稿却写成已送达。服务端可以直接拦下这句话。只有通过首轮检查且达到风险阈值的草稿，才会交给第二个模型。它只看到问题、声明和证据，不会看到首个模型的结论。两个模型必须逐句认可同一来源标签。</p>
+    <p>在下方配置中把 second_model 设为另一个已获准处理这些证据的模型，并确认实际路由不同。cross_check_from 可填 0 至 4，默认 2，示例从 L3 启用。不填 second_model 保持单模型核验。出现分歧时最多改写一次并重新核验，设 allow_rewrite 为 false 可直接拒答。所有轮次共用 60 秒，异常或超时会拒答。额外调用会增加费用。</p>
+    <h3>估算调用次数</h3>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>核验路径</th><th>额外模型调用</th><th>最终结果</th></tr></thead>
+        <tbody>
+          <tr><td>单模型一次通过</td><td>1</td><td>verified</td></tr>
+          <tr><td>双模型一致</td><td>2</td><td>verified</td></tr>
+          <tr><td>主模型未通过，改写后双模型一致</td><td>1 + 1 + 2 = 4</td><td>corrected</td></tr>
+          <tr><td>双模型分歧，改写后再次分歧</td><td>2 + 1 + 2 = 5</td><td>rejected</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>上表不计初始生成和网关重试。聊天中的轮数只计完成主核验的草稿次数。即使两个模型都认为答案正确，选取不同来源标签也会触发分歧。改写后风险等级只会保持或升高。</p>
+  </section>
+
+  <section id="monitor">
+    <h2>监控与溯源</h2>
+    <p>打开运行页的「核验概览」，按风险等级筛选最近 100 条可见核验事件。两个比率都以筛选后的事件总数为分母。拦截包括缺证、证据失效、核验未通过和核验异常。纠正通过指改写后通过复核。分歧可能已被纠正，幻觉率需另看标注评测。</p>
+    <p>展开聊天核验摘要，按来源标签找到对应的文档链接，在当前权限下核对原文和适用日期。证据支持度反映核验结果，不能换算成答案真实的概率。</p>
+    <h3>读懂一组线上数据</h3>
+    <p>假设筛选后共 40 条事件，其中 30 条直接通过、4 条纠正通过、3 条缺证、2 条未通过、1 条异常。拦截率为 (3 + 2 + 1) ÷ 40 = 15%，纠正通过率为 4 ÷ 40 = 10%。如果其中 2 条曾出现双模型分歧，不要再把这 2 条加到分母里。</p>
+    <CodeBlock lang="json" title="核验事件节选 · 分歧后纠正" code={"{\n  \"outcome\": \"corrected\",\n  \"risk\": \"L2\",\n  \"attempts\": 2,\n  \"checked\": 1,\n  \"supported\": 1,\n  \"sources\": [\n    \"K1\"\n  ],\n  \"cross_checked\": true,\n  \"disagreement\": true\n}"} />
+  </section>
+
+  <section id="diagnosis">
+    <h2>排障：从结果追到原因</h2>
+    <p>先用运行 ID 找到 <code>knowledge.verification</code>。看 outcome 判断整次核验的结论，再按 rounds 顺序查看每句的 verdict、label 和 reason。reason 为空时仍需看 verdict，复核模型可以直接判定缺证或矛盾。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象或字段</th><th>优先检查</th><th>下一步</th></tr></thead>
+        <tbody>
+          <tr><td>找不到核验事件</td><td>租户、助手 ID、主复核模型</td><td>确认后端已加载配置，核对运行日志读取权限</td></tr>
+          <tr><td>missing_evidence</td><td>草稿为空，或可用来源为零</td><td>检查知识库绑定、索引、权限、版本清单及工具名单</td></tr>
+          <tr><td>quote / citation</td><td>引文不是连续原文，或答案标签指向别处</td><td>比较原文和本轮标签，避免复用上一轮编号</td></tr>
+          <tr><td>number / calculation</td><td>数值、单位、运算或操作数不符</td><td>分别核对原始数值、单位和计算过程</td></tr>
+          <tr><td>live_data</td><td>L3 以上的声明仅有文档依据</td><td>检查本轮查询是否成功返回结构化结果</td></tr>
+          <tr><td>receipt / target</td><td>状态、动作或对象不匹配</td><td>按调用 ID 查业务回执，避免重复执行</td></tr>
+          <tr><td>review_disagreement</td><td>第二模型未支持该句，或选了不同来源</td><td>对照两份材料的版本与适用范围，检查下一轮结果</td></tr>
+          <tr><td>stale</td><td>交付前来源复查失败</td><td>重新核对文档、片段、权限和有效期</td></tr>
+          <tr><td>unavailable</td><td>超时、格式错误、来源超限或模型名重复</td><td>检查模型路由、延迟、来源数与返回结构</td></tr>
+          <tr><td>rejected</td><td>仍有未获支持的声明</td><td>检查末轮失败项和是否允许改写，补充证据后再问</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>复核队列收录 corrected、rejected、unavailable 和 stale。缺证事件计入拦截，但不会自动进入该队列。若认领或关闭返回 409，刷新记录，确认当前处理人和 revision 后再提交，避免覆盖他人的结论。</p>
+  </section>
+
+  <section id="incident">
+    <h2>事故处置</h2>
+    <p>纠正、拒答、核验不可用和证据失效会触发复核。具备 <code>write:policy</code> 且能访问会话的人员在运行页按运行 ID 查看核验事件，填写依据后认领，再由认领人确认解决或标为误报；可重新打开，每次提交带 revision 并写审计。关闭事故不会修改历史回答。</p>
+    <p>聊天回答下可展开核验摘要查看风险等级、复核轮数、末轮支持比例与来源标签；运行页「核验概览」按现有权限读取最近 100 条核验事件。</p>
+    <h3>演练一次误报复核</h3>
+    <p>某次邮件确实发送成功，但适配器只返回受理状态。先认领记录，按运行 ID 找到工具调用，用 receipt_id 在业务系统核对时间、对象与最终状态。如果发送发生在回答之后，原回答当时仍然缺证。若发送早已完成但回执字段映射错误，修复适配器后用模拟回执回归，再记录处理结论。</p>
   </section>
 
   <section id="metrics">
@@ -106,6 +228,7 @@ const claim = `supported / contradicted / unsupported / unverifiable
           <tr><td>应拒答命中率</td><td>正确拒答 / 应拒答样本</td><td>≥ 95%</td></tr>
           <tr><td>误拒率</td><td>错误拒答 / 可回答样本</td><td>≤ 5%</td></tr>
           <tr><td>覆盖率</td><td>完成判定的声明 / 待验证声明</td><td>≥ 98%</td></tr>
+          <tr><td>任务完成率</td><td>完成任务 / 全部任务</td><td>≥ 95%</td></tr>
         </tbody>
       </table>
     </div>
@@ -124,24 +247,19 @@ const claim = `supported / contradicted / unsupported / unverifiable
       <TriangleAlert size={18} />
       <p>报告由外部评测流程提交，平台无法从汇总数字验证标注真实性。比较版本时应固定数据集与评分标准。</p>
     </div>
+    <CodeBlock lang="dotenv" title="仅对一个助手启用门禁" code={"GROUNDING_RELEASE_AGENTS='{\"default\":[\"AGENT_ID\"]}'"} />
   </section>
 
-  <section id="config">
-    <h2>启用配置</h2>
-    <p>仅配置最低等级或工具名单不会开启核验。开启后按中英文关键词识别风险，管理员最低等级填 0 到 4；L0 与 L1 在受管 Agent 上同样执行证据核对，创意助手宜保持关闭。</p>
-    <CodeBlock lang="dotenv" title="backend/.env" code={config} />
-    <ul>
-      <li>复核每轮最多使用 30 份来源；超过上限、证据为空或复核不可用时拒答。</li>
-      <li>额外请求通过网关计费，主模型运行统计不包含全部额外费用。</li>
-      <li>K / F / T 分别表示检索命中、短文档全文、本轮受信任工具；只有审核后可用的原文进入证据集合。</li>
-      <li>文档版本通过 <code>GROUNDING_AUTHORITY</code> 登记摘要与生效时间；过期、同版冲突、内容不符或未登记的文档不能作证。</li>
-    </ul>
-  </section>
-
-  <section id="incident">
-    <h2>事故处置</h2>
-    <p>纠正、拒答、核验不可用和证据失效会触发复核。具备 <code>write:policy</code> 且能访问会话的人员在运行页按运行 ID 查看核验事件，填写依据后认领，再由认领人确认解决或标为误报；可重新打开，每次提交带 revision 并写审计。关闭事故不会修改历史回答。</p>
-    <p>聊天回答下可展开核验摘要查看风险等级、复核轮数、末轮支持比例与来源标签；运行页「核验概览」按现有权限读取最近 100 条核验事件。</p>
+  <section id="report">
+    <h2>提交评测报告：一次失败示例</h2>
+    <p>下面是刻意设计的失败样本，仅用于隔离测试版本。100 条声明中有 2 条幻觉，幻觉率为 2%，但 20 条工具声明只有 19 条正确。一次错误的付款确认就足以让工具一致率降至 95%，无法达到 100% 的门槛。</p>
+    <CodeBlock lang="json" title="请求体 · 仅用于测试" code={"{\n  \"claims\": 100,\n  \"supported\": 96,\n  \"hallucinations\": 2,\n  \"checked\": 99,\n  \"citations\": 100,\n  \"correct_citations\": 98,\n  \"citation_required\": 100,\n  \"cited_claims\": 95,\n  \"tool_claims\": 20,\n  \"correct_tools\": 19,\n  \"numeric_claims\": 100,\n  \"correct_numbers\": 99,\n  \"unanswerable\": 20,\n  \"correct_refusals\": 19,\n  \"answerable\": 80,\n  \"false_refusals\": 4,\n  \"tasks\": 100,\n  \"completed\": 95\n}"} />
+    <ol>
+      <li>用具备 <code>write:policy</code> 和对应助手写权限的身份，向 <code>POST /api/v1/grounding/quality/:agent_id/:version_id</code> 提交上面的 JSON 对象。路径中的两个标识分别替换为助手和所属版本 ID。</li>
+      <li>检查响应中的 <code>failed</code>。此例应只包含 <code>tool_grounding</code>。报告写入成功仍可能有未达标项。启用门禁后发布该版本会返回 409。</li>
+      <li>通过 <code>GET /api/v1/grounding/quality/:agent_id</code> 或「运行 → 质量趋势」核对版本、时间与计数。回放出错的工具用例，修复后重新评测，提交真实结果。</li>
+    </ol>
+    <p>若返回 422，检查字段是否齐全、是否多传字段，以及所有值是否为 0 至 10 亿的整数。每个分子不得超过分母，幻觉数与获支持数之和不得超过已核验数。分母为 0 可以保存，但该指标无法通过门禁。</p>
   </section>
 
   <section id="limits">

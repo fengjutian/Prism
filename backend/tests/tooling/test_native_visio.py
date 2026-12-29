@@ -194,6 +194,38 @@ def test_native_visio_route_theme_page_and_legend():
     assert "PrismLegendText" in names
 
 
+def test_native_visio_page_and_title_tools(monkeypatch):
+    flow = _flow("工具")
+    _, body = native_visio.create_flow(flow)
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: body)
+    _, configured = pro_local.process(
+        "visio",
+        "set_page",
+        {
+            "path": "a.vsdx",
+            "paper": "A4",
+            "orientation": "landscape",
+            "page_margin": 10,
+            "page_width": 0,
+            "page_height": 0,
+            "header": "页眉",
+            "footer": "页脚",
+            "background": "#FFFFFF",
+        },
+        "grant",
+    )
+    page = pro_graph.visio("inspect", {}, [configured])["pages"][0]
+    assert round(page["width"], 2) == 11.69
+    _, titled = pro_local.process(
+        "visio",
+        "add_title",
+        {"path": "a.vsdx", "page": 1, "text": "标题", "points": 16},
+        "grant",
+    )
+    page = pro_graph.visio("inspect", {}, [titled])["pages"][0]
+    assert any(shape["name"] == "PrismTitle" for shape in page["shapes"])
+
+
 def test_native_visio_supports_multiple_pages():
     _, body = native_visio.create_flow_pages([_flow("主流程"), _flow("异常流程")])
     with ZipFile(io.BytesIO(body)) as archive:
