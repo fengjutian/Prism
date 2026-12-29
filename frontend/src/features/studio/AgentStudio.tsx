@@ -11,7 +11,6 @@ import {
   AutoComplete,
   Button,
   Card,
-  Checkbox,
   Empty,
   FormItem,
   Input,
@@ -27,8 +26,8 @@ import {
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {BUILTIN_AVATAR_CATEGORIES, BUILTIN_AVATARS, BuiltinAvatar, builtinAvatarFile} from "@prism/ui";
 import {api} from "../../api";
-import {loadAll} from "../skills/loadAll";
-import type {AgentTool, QuickPrompt, Run, RunEvent, Secret, Skill} from "../../types";
+import {SkillPicker} from "../skills/SkillPicker";
+import type {AgentTool, QuickPrompt, Run, RunEvent, Secret} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
@@ -149,7 +148,6 @@ export function AgentStudio() {
   const avatarPresets = BUILTIN_AVATARS[avatarCategory];
   const avatarInput = useRef<HTMLInputElement | null>(null);
 
-  const [skills, setSkills] = useState<Skill[]>([]);
   const [secrets, setSecrets] = useState<Secret[]>([]);
   const [models, setModels] = useState<string[]>([]);
   const [cacheStats, setCacheStats] = useState<{entries: number; hits: number} | null>(null);
@@ -280,11 +278,6 @@ export function AgentStudio() {
 
   useEffect(() => {
     let stale = false;
-    loadAll(api.skills)
-      .then((items) => {
-        if (!stale) setSkills(items);
-      })
-      .catch(() => undefined);
     api
       .secrets()
       .then((items) => {
@@ -1049,33 +1042,12 @@ export function AgentStudio() {
                     </small>
                   }
                 >
-                  {skills.length ? (
-                    <div className="ui-checkbox-group studio-skill-options">
-                      {skills.map((skill) => (
-                        <div className="studio-skill-option" key={skill.name}>
-                          <Checkbox
-                            checked={draft.skill_names.includes(skill.name)}
-                            disabled={!canWrite || !skill.enabled}
-                            onChange={(event) => toggleSkill(skill.name, event.target.checked)}
-                          >
-                            {skill.name}
-                            {!skill.enabled && <Text type="secondary"> · {t("已停用")}</Text>}
-                          </Checkbox>
-                          <Tooltip title={skill.description.trim() || t("此技能暂无说明")}>
-                            <UnstyledButton
-                              type="button"
-                              className="studio-skill-help"
-                              aria-label={t("查看技能说明：{0}", skill.name)}
-                            >
-                              <CircleHelp size={13} aria-hidden="true" />
-                            </UnstyledButton>
-                          </Tooltip>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <Text type="secondary">{t("还没有技能，可先到「技能」页导入。")}</Text>
-                  )}
+                  <SkillPicker
+                    key={selected?.id}
+                    bound={draft.skill_names}
+                    onToggle={toggleSkill}
+                    writable={canWrite}
+                  />
                 </FormItem>
                 <FormItem
                   label={t("凭据绑定")}

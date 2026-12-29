@@ -6,7 +6,6 @@ import {
   AutoComplete,
   Button,
   Card,
-  Checkbox,
   Drawer,
   Empty,
   FormItem,
@@ -20,7 +19,7 @@ import {
   Text,
 } from "@prism/ui";
 import {api} from "../../api";
-import {loadAll} from "../skills/loadAll";
+import {SkillPicker} from "../skills/SkillPicker";
 import {AgentMcpSettings} from "./AgentMcpSettings";
 import type {
   Agent,
@@ -30,7 +29,6 @@ import type {
   KnowledgeBase,
   Secret,
   SensitivityLevel,
-  Skill,
 } from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {RefreshCw} from "lucide-react";
@@ -120,7 +118,6 @@ export function AgentEditor({
   const [models, setModels] = useState<string[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [modelDirectoryFailed, setModelDirectoryFailed] = useState(false);
-  const [skills, setSkills] = useState<Skill[]>([]);
   const [knowledgeBases, setKnowledgeBases] = useState<KnowledgeBase[]>([]);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [versions, setVersions] = useState<AgentVersion[]>([]);
@@ -192,13 +189,6 @@ export function AgentEditor({
       return;
     }
     let stale = false;
-    loadAll(api.skills)
-      .then((items) => {
-        if (!stale) setSkills(items);
-      })
-      .catch(() => {
-        /* 技能列表不可用时仍可保存基础配置 */
-      });
     // 凭据元数据是可选能力：拿不到也不阻塞保存（没写 SECRETS_KEY 时列表就是空的）
     api
       .secrets()
@@ -554,22 +544,7 @@ export function AgentEditor({
             <Text type="secondary">{t("每个 Agent 最多绑定 20 个技能，运行时会追加到系统提示词后面。")}</Text>
           }
         >
-          {skills.length ? (
-            <div className="ui-checkbox-group ui-agent-skill-options" role="group" aria-label={t("技能绑定")}>
-              {skills.map((skill) => (
-                <Checkbox
-                  key={skill.name}
-                  checked={draft.skill_names.includes(skill.name)}
-                  onChange={(event) => toggleSkill(skill.name, event.target.checked)}
-                >
-                  <span className="ui-agent-skill-name">{skill.name}</span>
-                  {!skill.enabled && <Tag>{t("已停用")}</Tag>}
-                </Checkbox>
-              ))}
-            </div>
-          ) : (
-            <Text type="secondary">{t("还没有技能，可先到「技能」页导入。")}</Text>
-          )}
+          {open && <SkillPicker key={agent?.id} bound={draft.skill_names} onToggle={toggleSkill} writable />}
         </FormItem>
         <FormItem label={t("默认知识库")} extra={t("会话手选的知识库优先，每轮最多检索 5 个可读库。")}>
           <Select

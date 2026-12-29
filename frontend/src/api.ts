@@ -262,8 +262,10 @@ export const api = {
       body: JSON.stringify({markdown}),
     }),
   /** SkillHub：技能包（SKILL.md + 资源文件）的本地目录市场。 */
-  skillHub: (query?: string) =>
-    request<Page<SkillHubEntry>>(`/skill-hub${query ? `?q=${encodeURIComponent(query)}` : ""}`),
+  skillHub: (query?: string, offset = 0, limit = 50) =>
+    request<Page<SkillHubEntry>>(
+      `/skill-hub?offset=${offset}&limit=${limit}${query ? `&q=${encodeURIComponent(query)}` : ""}`,
+    ),
   installSkillPackage: (entryId: string) =>
     request<SkillPackage>(`/skill-hub/${encodeURIComponent(entryId)}/install`, {method: "POST"}),
   deleteSkillHubEntry: (entryId: string) =>
