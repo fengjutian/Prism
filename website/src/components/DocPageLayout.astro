@@ -112,15 +112,6 @@ const labels = en
           </>
         ))}
 
-        {sections.length > 0 && (
-          <>
-            <strong>{labels.onThisPage}</strong>
-            {sections.map((section) => (
-              <a href={`#${section.id}`} data-section={section.id}>{section.label}</a>
-            ))}
-          </>
-        )}
-
         <strong>{en ? 'Practical guides' : '实战指南'}</strong>
         {guides.map(g => (
           <a href={`${docsHref}/${g.slug}`} class:list={[{ 'is-active-page': active === g.slug }]}
@@ -132,6 +123,15 @@ const labels = en
         <a href={`${docsHref}#sdk`}>{labels.sdk}</a>
         <a href={`${docsHref}#api`}>{labels.api}</a>
       </aside>
+
+      {sections.length > 0 && (
+        <nav class="docs-nav page-outline" aria-label={labels.onThisPage}>
+          <strong>{labels.onThisPage}</strong>
+          {sections.map((section) => (
+            <a href={`#${section.id}`} data-section={section.id}>{section.label}</a>
+          ))}
+        </nav>
+      )}
 
       <article class="docs-body" data-pagefind-body>
         <slot />
@@ -159,6 +159,46 @@ const labels = en
 </BaseLayout>
 
 <style>
+  .page-outline a.is-active {
+    background: transparent;
+    font-weight: 600;
+  }
+
+  @media (min-width: 981px) {
+    .docs-shell:has(.page-outline) {
+      grid-template-columns: 200px minmax(0, 1fr) 180px;
+      gap: clamp(24px, 3vw, 48px);
+    }
+
+    .page-outline {
+      grid-area: 1 / 3;
+    }
+
+    .page-outline a {
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  @media (max-width: 980px) {
+    .docs-shell {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .page-outline strong {
+      display: block;
+      flex: none;
+      align-self: center;
+      margin: 0 6px 0 0;
+    }
+
+    .page-outline a {
+      border: none;
+      padding-inline: 6px;
+    }
+  }
+
   .docs-back {
     display: flex;
     width: max-content;

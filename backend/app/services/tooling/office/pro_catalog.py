@@ -249,7 +249,7 @@ FIELDS = {
     "page_height": _number(0, 100),
     "page_margin": _number(0, 100),
     "background": _OPTIONAL_COLOR,
-    "route": {"type": "string", "enum": ["orthogonal", "straight", "curved", "center"]},
+    "route_style": {"type": "string", "enum": ["orthogonal", "straight", "curved", "center"]},
     "theme": {"type": "string", "enum": ["default", "blue", "green", "warm", "dark"]},
     "legend_mode": {"type": "string", "enum": ["lanes", "kinds", "all"]},
     "edge": {

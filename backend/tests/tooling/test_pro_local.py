@@ -142,7 +142,7 @@ def test_pro(name, samples, monkeypatch):
         "header": "页眉",
         "footer": "页脚",
         "background": "#FFFFFF",
-        "route": "curved",
+        "route_style": "curved",
         "theme": "blue",
         "legend_mode": "all",
         "labels": ["A", "B"],

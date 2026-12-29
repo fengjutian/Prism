@@ -131,7 +131,7 @@
 | `visio.master_use` | 用指定Master创建VSDX | stencil master | 产物 |
 | `visio.template_list` | 列出可用Visio模板 | query | 只读 |
 | `visio.template_use` | 用指定模板创建VSDX | template | 产物 |
-| `visio.connector_route` | 设置连接线路由（正交/直线/曲线） | path route | 产物 |
+| `visio.connector_route` | 设置连接线路由（正交/直线/曲线） | path route_style | 产物 |
 | `visio.connector_glue` | 确保连接线粘附到节点 | path | 产物 |
 | `visio.page_fit` | 按内容自动调整页面尺寸 | path | 产物 |
 | `visio.apply_theme` | 应用原生主题配色和字体 | path theme family points | 产物 |

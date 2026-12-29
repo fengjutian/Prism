@@ -202,7 +202,7 @@ def process(kind, op, a, grant):
     if kind == "visio" and op == "layer_delete":
         return _native_page("layer_delete", data[0], a["name"])
     if kind == "visio" and op == "connector_route":
-        return _native_page("connector_route", data[0], a["route"])
+        return _native_page("connector_route", data[0], a["route_style"])
     if kind == "visio" and op == "connector_glue":
         return _native_page("connector_glue", data[0], None)
     if kind == "visio" and op == "page_fit":
