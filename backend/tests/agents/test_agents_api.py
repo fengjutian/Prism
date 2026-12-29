@@ -233,3 +233,20 @@ def test_ensure_default_ignores_eval_agents(client):
         "我的助理-需求拆解员",
         "我的助理-风险审查员",
     }
+
+
+def test_eval_cleanup_checks_persisted_source_and_deletes_conversations(client):
+    url = "/api/v1/agents"
+    normal = client.post(url, json={"name": "eval:tools:manual"}).json()
+    assert normal["source"] == "standard"
+    assert client.delete(f"{url}/{normal['id']}?eval_only=true").status_code == 422
+    agent = client.post(url, json={"name": "eval:tools:auto", "source": "eval"}).json()
+    path = f"{url}/{agent['id']}"
+    assert client.patch(path, json={"name": "renamed"}).json()["is_eval"]
+    conversation = client.post(f"{path}/conversations", json={"title": "test"}).json()
+    page = client.get(url, params={"eval_only": True}).json()
+    assert [row["id"] for row in page["items"]] == [agent["id"]]
+    assert client.delete(path, params={"eval_only": True}).status_code == 204
+    assert client.get(path).status_code == 404
+    assert client.get(f"/api/v1/conversations/{conversation['id']}").status_code == 404
+    assert client.get(f"{url}/{normal['id']}").status_code == 200

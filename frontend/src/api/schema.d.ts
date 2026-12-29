@@ -9189,6 +9189,12 @@ export interface components {
         };
         /** AgentCreate */
         AgentCreate: {
+            /**
+             * Source
+             * @default standard
+             * @enum {string}
+             */
+            source: "standard" | "eval";
             /** Name */
             name: string;
             /** Description */
@@ -9246,6 +9252,12 @@ export interface components {
         };
         /** AgentRead */
         AgentRead: {
+            /**
+             * Source
+             * @default standard
+             * @enum {string}
+             */
+            source: "standard" | "eval";
             /** Id */
             id: string;
             /** Name */
@@ -9316,14 +9328,7 @@ export interface components {
             updated_at: string;
             /** Supports Image Input */
             readonly supports_image_input: boolean;
-            /**
-             * Is Eval
-             * @description 是否是评测自动创建的 Agent（名字以 `eval:` 开头）。
-             *
-             *     从名字派生而不是单开一列：这类 Agent 只由 runner 创建，名字是它唯一
-             *     能传给创建接口的输入（见 `app/evals/__init__.py`）。前端据此把它们
-             *     和真实 Agent 分开显示。
-             */
+            /** Is Eval */
             readonly is_eval: boolean;
         };
         /**
@@ -18787,7 +18792,8 @@ export interface operations {
             query?: {
                 /** @description 该租户还没有任何 Agent 时，按需建一个默认 Agent */
                 ensure_default?: boolean;
-                /** @description 是否包含评测自动创建的 Agent（名字以 `eval:` 开头）。默认不含：每跑一次评测就会多出几条这样的记录，混在真实 Agent 里会让工作区看着像被污染。要看它们（或清理）时显式传 true。 */
+                eval_only?: boolean;
+                /** @description 是否包含评测自动创建的 Agent（source=eval）。默认不含：每跑一次评测就会多出几条这样的记录，混在真实 Agent 里会让工作区看着像被污染。要看它们（或清理）时显式传 true。 */
                 include_eval?: boolean;
                 limit?: number;
                 offset?: number;
@@ -18929,7 +18935,9 @@ export interface operations {
     };
     delete_agent_api_v1_agents__agent_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                eval_only?: boolean;
+            };
             header?: {
                 authorization?: string | null;
                 "x-api-key"?: string | null;

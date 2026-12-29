@@ -23,7 +23,7 @@ it("切换评测页签保留草稿，后台队列仅对有权限的账号显示"
   };
   try {
     await act(async () => root.render(<EvaluationsPage />));
-    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(3);
+    expect(host.querySelectorAll('[role="tab"]')).toHaveLength(4);
     expect(host.textContent).not.toContain("后台队列");
     await click("使用示例新建");
     await click("历史报告");

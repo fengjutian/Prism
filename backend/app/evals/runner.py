@@ -228,7 +228,11 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
 
     agent = client.post(
         "/api/v1/agents",
-        json={"source": "eval", "name": eval_agent_name(suite_name, case.name), "system_prompt": case.system_prompt},
+        json={
+            "source": "eval",
+            "name": eval_agent_name(suite_name, case.name),
+            "system_prompt": case.system_prompt,
+        },
     ).json()
     for tool_name in case.allow_tools:
         client.post(

@@ -50,7 +50,7 @@ DEFAULT_AGENT_NAME = "我的助理"
 def _has_agents(db: Session) -> bool:
     """当前租户是否已经有**真实** Agent。
 
-    评测 Agent（`eval:` 开头）不算：它们在列表里默认不显示（见
+    评测 Agent（source=eval）不算：它们在列表里默认不显示（见
     `v1/agents/crud.py` 的 `include_eval`），只跑过评测的租户进工作区仍然
     是空列表，得给他一个默认 Agent。
     """

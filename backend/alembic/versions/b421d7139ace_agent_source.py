@@ -1,7 +1,8 @@
 """Persist evaluation provenance and classify legacy runner names once."""
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "b421d7139ace"
 down_revision = "5e6f7a8b9c0d"

@@ -45,7 +45,8 @@ def main(argv: list[str] | None = None) -> int:
                 if args.quiet:
                     continue
                 print(
-                    f"\n[{report.suite}] {report.passed}/{len(report.results)} 通过，耗时 {report.duration_ms:.0f}ms"
+                    f"\n[{report.suite}] {report.passed}/{len(report.results)} 通过，"
+                    f"耗时 {report.duration_ms:.0f}ms"
                 )
                 for result in report.results:
                     print(f"  {'PASS' if result.passed else 'FAIL'}  {result.name}  ({result.duration_ms:.0f}ms)")
@@ -75,6 +76,10 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     expected = Path(sys.argv.pop(1)) / "eval.db"
-    if engine.url.get_backend_name() != "sqlite" or engine.url.database != expected.as_posix() or expected.exists():
+    if (
+        engine.url.get_backend_name() != "sqlite"
+        or engine.url.database != expected.as_posix()
+        or expected.exists()
+    ):
         sys.exit("Expected a new isolated SQLite database")
     sys.exit(main())
