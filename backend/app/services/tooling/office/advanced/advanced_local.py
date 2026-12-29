@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from app.services.tooling.office.advanced import advanced_media, advanced_office, advanced_personal
+from prism_tools.engines.advanced import advanced_office, advanced_personal
+
+from app.services.tooling.office.advanced import advanced_media
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 _TYPES = {

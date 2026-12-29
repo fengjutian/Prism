@@ -9,18 +9,11 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
 from defusedxml.ElementTree import fromstring
+from prism_tools.engines.pro import pro_documents, pro_excel, pro_formats, pro_graph
 
 from app.core.errors import AppError, ErrorCode
 from app.services.tooling.office.local import local_zip
-from app.services.tooling.office.pro import (
-    native_visio,
-    pro_documents,
-    pro_excel,
-    pro_formats,
-    pro_graph,
-    pro_visual,
-    visio_imports,
-)
+from app.services.tooling.office.pro import native_visio, pro_visual, visio_imports
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 

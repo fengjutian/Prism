@@ -2,9 +2,10 @@ import io
 from zipfile import ZipFile
 
 import pytest
+from prism_tools.engines.pro import pro_graph
 from pypdf import PdfReader
 
-from app.services.tooling.office.pro import native_visio, pro_graph, pro_local
+from app.services.tooling.office.pro import native_visio, pro_local
 
 pytestmark = pytest.mark.skipif(not native_visio.available(), reason="Microsoft Visio is not available")
 

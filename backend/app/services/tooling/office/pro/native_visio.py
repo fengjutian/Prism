@@ -26,8 +26,7 @@ from typing import Any
 from xml.etree import ElementTree as ET
 
 from defusedxml.ElementTree import fromstring
-
-from app.services.tooling.office.pro import pro_graph
+from prism_tools.engines.pro import pro_graph
 
 
 class VisioUnavailable(RuntimeError):

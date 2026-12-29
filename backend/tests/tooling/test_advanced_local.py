@@ -12,14 +12,10 @@ from icalendar import Calendar
 from openpyxl import Workbook, load_workbook
 from PIL import Image
 from pptx import Presentation
+from prism_tools.engines.advanced import advanced_personal
 from pypdf import PdfReader
 
-from app.services.tooling.office.advanced import (
-    advanced_catalog,
-    advanced_local,
-    advanced_media,
-    advanced_personal,
-)
+from app.services.tooling.office.advanced import advanced_catalog, advanced_local, advanced_media
 from app.services.tooling.office.local import local_catalog, local_files
 
 

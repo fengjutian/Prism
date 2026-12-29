@@ -10,6 +10,7 @@ from pathlib import Path
 
 from prism_tools import execution as prism_execution
 from prism_tools import extensions as prism_extensions
+from prism_tools.engines.local import local_office, local_visual
 
 from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
@@ -24,7 +25,7 @@ from app.services.tooling import (
 )
 from app.services.tooling.office.advanced import advanced_catalog, advanced_local
 from app.services.tooling.office.deck import deck_advisor, deck_canvas, deck_direction, deck_pipeline, deck_studio
-from app.services.tooling.office.local import local_catalog, local_data, local_office, local_visual, local_zip
+from app.services.tooling.office.local import local_catalog, local_data, local_zip
 from app.services.tooling.office.pro import pro_catalog, pro_local
 from app.services.tooling.office.shared import document_inputs
 from app.services.tooling.workspace.local_directory import read_local_bytes

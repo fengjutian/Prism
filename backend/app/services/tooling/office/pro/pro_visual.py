@@ -5,11 +5,12 @@ import threading
 from functools import lru_cache
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+from prism_tools.engines.local import local_office, local_visual
+from prism_tools.engines.pro import pro_excel
 
 from app.services.knowledge_base import ocr
 from app.services.tooling.office.advanced import advanced_media
-from app.services.tooling.office.local import local_office, local_visual, local_zip
-from app.services.tooling.office.pro import pro_excel
+from app.services.tooling.office.local import local_zip
 
 
 def _save(pic, fmt="PNG", **opts):

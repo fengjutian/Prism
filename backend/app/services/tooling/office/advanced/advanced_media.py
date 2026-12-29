@@ -6,9 +6,9 @@ from pathlib import Path
 from types import ModuleType
 
 from PIL import Image, ImageEnhance, ImageOps
+from prism_tools.engines.local import local_visual
 
 from app.services.knowledge_base import ocr
-from app.services.tooling.office.local import local_visual
 
 try:
     import pymupdf

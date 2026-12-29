@@ -8,9 +8,9 @@ import json
 import math
 from pathlib import Path
 
+from prism_tools.engines.local import local_office
 from prism_tools.files import inspect_files as inspect_bytes
 
-from app.services.tooling.office.local import local_office
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 

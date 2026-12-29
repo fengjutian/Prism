@@ -9,18 +9,12 @@ from docx import Document
 from openpyxl import Workbook, load_workbook
 from PIL import Image, ImageDraw
 from pptx import Presentation
+from prism_tools.engines.pro import pro_formats, pro_graph
 from pypdf import PdfReader
 
 from app.services.tooling.office.advanced import advanced_media
 from app.services.tooling.office.local import local_catalog, local_files
-from app.services.tooling.office.pro import (
-    native_visio,
-    pro_catalog,
-    pro_formats,
-    pro_graph,
-    pro_local,
-    pro_visual,
-)
+from app.services.tooling.office.pro import native_visio, pro_catalog, pro_local, pro_visual
 
 
 @pytest.fixture(scope="module")

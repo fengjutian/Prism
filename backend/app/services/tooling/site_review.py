@@ -13,10 +13,11 @@ from pathlib import PurePosixPath
 from urllib.parse import quote, unquote, urlsplit
 
 from PIL import Image, ImageChops, ImageDraw, ImageOps
+from prism_tools.engines.local import local_visual
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.tooling.office.local import local_visual, local_zip
+from app.services.tooling.office.local import local_zip
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 _bundle = partial(import_module, "app.services.tooling.preview.bundle")
