@@ -4,7 +4,6 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validat
 
 from app.core.config import settings
 from app.core.prompt_defaults import DEFAULT_SYSTEM_PROMPT
-from app.evals import is_eval_agent_name
 from app.schemas.common import SensitivityLevel, UtcDatetime
 
 
@@ -27,6 +26,7 @@ def _check_system_prompt(value: str | None) -> str | None:
 
 
 class AgentCreate(BaseModel):
+    source: Literal["standard", "eval"] = "standard"
     name: str = Field(min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
     # 上限走运行时校验（见 _check_system_prompt），不在字段上写死。
@@ -128,6 +128,7 @@ class AgentUpdate(BaseModel):
 
 
 class AgentRead(BaseModel):
+    source: Literal["standard", "eval"] = "standard"
     model_config = ConfigDict(from_attributes=True)
     id: str
     name: str
@@ -170,13 +171,7 @@ class AgentRead(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def is_eval(self) -> bool:
-        """是否是评测自动创建的 Agent（名字以 `eval:` 开头）。
-
-        从名字派生而不是单开一列：这类 Agent 只由 runner 创建，名字是它唯一
-        能传给创建接口的输入（见 `app/evals/__init__.py`）。前端据此把它们
-        和真实 Agent 分开显示。
-        """
-        return is_eval_agent_name(self.name)
+        return self.source == "eval"
 
 
 class AgentCapabilityReadinessRead(BaseModel):

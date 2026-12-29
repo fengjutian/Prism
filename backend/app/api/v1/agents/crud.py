@@ -17,7 +17,6 @@ from app.api.pagination import PageParams
 from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
-from app.evals import EVAL_AGENT_PREFIX
 from app.models.entities import Agent, Conversation, KnowledgeBase
 from app.schemas.dto import AgentCapabilityReadinessRead, AgentCreate, AgentRead, AgentUpdate, Page, as_read
 from app.services.agents.catalog import agent_versions
@@ -92,10 +91,11 @@ def list_agents(
         False,
         description="该租户还没有任何 Agent 时，按需建一个默认 Agent",
     ),
+    eval_only: bool = False,
     include_eval: bool = Query(
         False,
         description=(
-            "是否包含评测自动创建的 Agent（名字以 `eval:` 开头）。"
+            "是否包含评测自动创建的 Agent（source=eval）。"
             "默认不含：每跑一次评测就会多出几条这样的记录，混在真实 Agent 里会让工作区看着像被污染。"
             "要看它们（或清理）时显式传 true。"
         ),
@@ -114,7 +114,9 @@ def list_agents(
         ensure_default_agent(db)
     # 评测 Agent 的过滤条件在两条取数路径（直接分页 / ABAC 先取全量再切页）上
     # 必须一致，否则总数和列表会对不上，所以只在这里构造一次。
-    conditions = [] if include_eval else [~Agent.name.startswith(EVAL_AGENT_PREFIX)]
+    conditions = [] if include_eval else [Agent.source != "eval"]
+    if eval_only:
+        conditions = [Agent.source == "eval"]
     total = db.scalar(select(func.count()).select_from(Agent).where(*conditions)) or 0
     items = db.scalars(
         # 用 id 兜底排序，保证分页边界稳定（created_at 可能相同）。
@@ -313,11 +315,14 @@ def update_agent(
 )
 def delete_agent(
     agent_id: str,
+    eval_only: bool = False,
     principal: Principal = Depends(require_permission(WRITE_AGENTS)),
     db: Session = Depends(get_db),
 ):
     item = get_or_404(db, Agent, agent_id, "Agent")
     abac.enforce(db, principal, action="write", resource_type="agent", resource=item)
+    if eval_only and item.source != "eval":
+        raise AppError(ErrorCode.VALIDATION_ERROR, "仅可清理评测 Agent", status_code=422)
     AuditService(db).record(
         action="agent.delete",
         actor=principal_actor(principal),

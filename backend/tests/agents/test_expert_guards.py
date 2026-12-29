@@ -85,7 +85,7 @@ def test_tree_counts_each_attempt_once(agent):
 def test_cold_expert_and_review_budget(agent):
     with SessionLocal() as db:
         child = Agent(name="数据专家", skill_names=["库存分析"])
-        db.add_all([child, Agent(name="eval:库存分析")])
+        db.add_all([child, Agent(source="eval", name="eval:库存分析")])
         db.flush()
         assert recommend(db, task="核验库存")[0].agent_id == child.id
         with pytest.raises(AppError, match="独立审查"):

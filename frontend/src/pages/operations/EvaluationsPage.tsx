@@ -31,6 +31,7 @@ import {
 } from "./evalLibrary";
 import "./evaluations.css";
 import {SharedEvaluations} from "./SharedEvaluations";
+import {EvaluationAgents} from "./EvaluationAgents";
 import {ReportComparison} from "./ReportComparison";
 
 export default function EvaluationsPage() {
@@ -385,6 +386,7 @@ function Library({owner, writable}: {owner: string; writable: boolean}) {
         items={[
           {key: "local", label: t("本机评测"), children: local},
           ...(writable ? [{key: "queue", label: t("后台队列"), children: queue}] : []),
+          {key: "agents", label: t("评测 Agent"), children: <EvaluationAgents writable={writable} />},
           {key: "comparison", label: t("CI 报告对比"), children: <ReportComparison />},
           {
             key: "history",

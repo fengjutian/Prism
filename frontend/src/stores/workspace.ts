@@ -139,9 +139,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     try {
       // ensureDefault：一个 Agent 都没有的租户按需建一个默认的。
       // 空列表对新用户是死路——聊天页没有可选对象，工作区看着像坏了。
-      //
-      // includeEval：一次把评测 Agent 也拿回来，在本地分成两组，两组都展示。
-      const page = await api.agents(0, 200, true, true);
+      const page = await api.agents(0, 200, true, false);
       const order = readIdList(AGENT_ORDER_STORAGE_KEY);
       const agents = applyAgentOrder(newestFirst(page.items.filter((item) => !item.is_eval)), order);
       const evalAgents = applyAgentOrder(newestFirst(page.items.filter((item) => item.is_eval)), order);

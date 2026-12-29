@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 class Agent(TenantScoped):
     __tablename__ = "agents"
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="standard", server_default="standard")
     mcp_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     memory_policy: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))

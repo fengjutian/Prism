@@ -782,6 +782,7 @@
   "用户名或密码不正确": "Incorrect username or password",
   "登录会话已失效，请重新登录": "The login session has expired, please log in again",
   "登录用户不存在或已停用": "The logged in user does not exist or has been disabled",
+  "仅可清理评测 Agent": "Only evaluation agents can be cleaned up",
   "目标 Agent 不存在": "Target Agent does not exist",
   "看不到 {rel} 的内容：它不是仓库里的普通文件": "Can't see the contents of {rel}: it's not an ordinary file in the repository",
   "租户 {payload.id} 已存在": "Tenant {payload.id} already exists",

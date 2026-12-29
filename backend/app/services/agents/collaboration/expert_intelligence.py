@@ -8,7 +8,6 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.evals import is_eval_agent_name
 from app.models.agents import Agent
 from app.models.base import now_utc
 from app.models.entities import ExpertPerformanceEvent, RunEvent
@@ -144,7 +143,7 @@ def recommend(
     query = select(Agent)
     if candidates is not None:
         query = query.where(Agent.id.in_(candidates))
-    agents = {a.id: a for a in db.scalars(query) if not is_eval_agent_name(a.name)}
+    agents = {a.id: a for a in db.scalars(query) if a.source != "eval"}
     cards = {c.agent_id: c for c in scorecards(db, days=days) if c.agent_id in agents}
     terms = _terms(task or "")
     if candidates is not None:

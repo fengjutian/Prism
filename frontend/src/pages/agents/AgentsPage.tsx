@@ -18,7 +18,7 @@ import {api} from "../../api";
 
 const DEFAULT_PAGE_SIZE = 10;
 
-type AgentSource = "all" | "default_expert" | "persona" | "custom" | "eval";
+type AgentSource = "all" | "default_expert" | "persona" | "custom";
 type AgentOrigin = Exclude<AgentSource, "all">;
 type DivisionLabelsByLocale = Record<"zh" | "en", Record<string, string>>;
 
@@ -27,7 +27,6 @@ function agentOrigin(
   defaultExpertDivisions: Map<string, string>,
   personaNames: Set<string>,
 ): AgentOrigin {
-  if (agent.is_eval) return "eval";
   if (agent.persona_code || personaNames.has(agent.name)) return "persona";
   if (defaultExpertDivisions.has(agent.name)) return "default_expert";
   return "custom";
@@ -39,8 +38,8 @@ async function fetchAllAgents(): Promise<Agent[]> {
   let offset = 0;
   let total = 0;
   do {
-    const page = await api.agents(offset, 200, offset === 0, true);
-    items.push(...page.items);
+    const page = await api.agents(offset, 200, offset === 0, false);
+    items.push(...page.items.filter((item) => !item.is_eval));
     total = page.total;
     if (page.items.length === 0) break;
     offset += page.items.length;
@@ -67,7 +66,7 @@ export function AgentsPage() {
   const [personaOpen, setPersonaOpen] = useState(false);
   const [installingDefaults, setInstallingDefaults] = useState(false);
 
-  // 分类需要看到全部 Agent（同时包含评测 Agent），所以这里拉全量；
+  // 评测 Agent 在评测中心单独管理。
   // 分页和来源筛选都在前端做，切换分类时不会漏掉后面几页的记录。
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
@@ -174,7 +173,6 @@ export function AgentsPage() {
       default_expert: 0,
       persona: 0,
       custom: 0,
-      eval: 0,
     };
     for (const item of categorized) counts[item.source] += 1;
     return counts;
@@ -349,7 +347,6 @@ export function AgentsPage() {
     {key: "default_expert", label: t("默认专家")},
     {key: "persona", label: t("人设")},
     {key: "custom", label: t("自定义")},
-    {key: "eval", label: t("评测")},
   ];
   const divisionOptions = [
     ...divisionOrder.filter((id) => (expertDivisionCounts[id] ?? 0) > 0),

@@ -35,7 +35,8 @@ export interface Agent {
   sensitivity_cap?: SensitivityLevel;
   avatar_sha256?: string | null;
   avatar_content_type?: string | null;
-  avatar_updated_at?: string | null /** 评测 runner 自动创建（名字以 `eval:` 开头）：工作区默认收起。 */;
+  avatar_updated_at?: string | null;
+  source?: "standard" | "eval";
   is_eval?: boolean;
   created_at: string;
   updated_at: string;

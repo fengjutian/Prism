@@ -208,7 +208,7 @@ def test_delete_missing_agent_returns_404(client):
 def test_eval_agents_are_hidden_from_the_list_by_default(client):
     """评测每跑一个用例就建一个 `eval:` 前缀的 Agent，默认不该出现在列表里。"""
     client.post("/api/v1/agents", json={"name": "真实 Agent"})
-    client.post("/api/v1/agents", json={"name": "eval:tools:未授权时工具被拒绝但运行继续"})
+    client.post("/api/v1/agents", json={"source": "eval", "name": "eval:tools:未授权时工具被拒绝但运行继续"})
 
     listed = client.get("/api/v1/agents").json()
     assert listed["total"] == 1
@@ -223,7 +223,7 @@ def test_eval_agents_are_hidden_from_the_list_by_default(client):
 
 def test_ensure_default_ignores_eval_agents(client):
     """只跑过评测的租户仍然算空工作区，按需补一个默认 Agent。"""
-    client.post("/api/v1/agents", json={"name": "eval:baseline:简单问答"})
+    client.post("/api/v1/agents", json={"source": "eval", "name": "eval:baseline:简单问答"})
 
     listed = client.get("/api/v1/agents", params={"ensure_default": "true"}).json()
     assert listed["total"] == 3
