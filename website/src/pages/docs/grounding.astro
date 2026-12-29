@@ -6,6 +6,8 @@ import CodeBlock from '../../components/CodeBlock.astro';
 const sections = [
   { id: 'problem', label: '问题与分级' },
   { id: 'verify', label: '证据与验证' },
+  { id: 'cross-check', label: '双模型复核与纠正' },
+  { id: 'monitor', label: '监控与溯源' },
   { id: 'receipts', label: '工具与操作状态' },
   { id: 'metrics', label: '质量指标' },
   { id: 'gate', label: '发布门禁' },
@@ -22,6 +24,7 @@ L4 发送/删除/付款  既有授权、审批与真实执行记录，完成状�
 
 const config = `KNOWLEDGE_REVIEW_MODELS='{"default":{"AGENT_ID":"judge"}}'
 GROUNDING_MINIMUM='{"default":{"AGENT_ID":2}}'
+GROUNDING_POLICIES='{"default":{"AGENT_ID":{"second_model":"judge-b","cross_check_from":3,"allow_rewrite":true}}}'
 GROUNDING_TOOLS='{"default":{"AGENT_ID":["order.lookup","mail.send"]}}'
 GROUNDING_AUTHORITY='{"default":{"BASE":[{"family":"leave","document":"DOC","revision":1,"sha256":"...","starts":"2026-01-01T00:00:00Z","ends":"2027-01-01T00:00:00Z"}]}}'`;
 
@@ -62,6 +65,18 @@ const claim = `supported / contradicted / unsupported / unverifiable
     </ol>
     <CodeBlock lang="text" title="逐句核验" code={claim} />
     <p>原始草稿和模型推理不进入消息历史、语义缓存、记忆或验证日志；流式与非流式用户必须看到同一最终内容。</p>
+  </section>
+
+  <section id="cross-check">
+    <h2>双模型复核与纠正</h2>
+    <p>例如，回执只确认受理，草稿却写成已送达。服务端可以直接拦下这句话。只有通过首轮检查且达到风险阈值的草稿，才会交给第二个模型。它只看到问题、声明和证据，不会看到首个模型的结论。两个模型必须逐句认可同一来源标签。</p>
+    <p>在下方配置中把 second_model 设为另一个已获准处理这些证据的模型，并确认实际路由不同。cross_check_from 可填 0 至 4，默认 2，示例从 L3 启用。不填 second_model 保持单模型核验。出现分歧时最多改写一次并重新核验，设 allow_rewrite 为 false 可直接拒答。所有轮次共用 60 秒，异常或超时会拒答。额外调用会增加费用。</p>
+  </section>
+
+  <section id="monitor">
+    <h2>监控与溯源</h2>
+    <p>打开运行页的「核验概览」，按风险等级筛选最近 100 条可见核验事件。两个比率都以筛选后的事件总数为分母。拦截包括缺证、证据失效、核验未通过和核验异常。纠正通过指改写后通过复核。分歧可能已被纠正，幻觉率需另看标注评测。</p>
+    <p>展开聊天核验摘要，按来源标签找到对应的文档链接，在当前权限下核对原文和适用日期。证据支持度反映核验结果，不能换算成答案真实的概率。</p>
   </section>
 
   <section id="receipts">

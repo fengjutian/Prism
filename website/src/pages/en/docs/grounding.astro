@@ -6,6 +6,8 @@ import CodeBlock from '../../../components/CodeBlock.astro';
 const sections = [
   { id: 'problem', label: 'Problem and levels' },
   { id: 'verify', label: 'Evidence and verification' },
+  { id: 'cross-check', label: 'Dual review and correction' },
+  { id: 'monitor', label: 'Monitoring and traceability' },
   { id: 'receipts', label: 'Tools and operation state' },
   { id: 'metrics', label: 'Quality metrics' },
   { id: 'gate', label: 'Release gate' },
@@ -22,6 +24,7 @@ L4 Send/delete/pay     existing authorization, approval and real execution recor
 
 const config = `KNOWLEDGE_REVIEW_MODELS='{"default":{"AGENT_ID":"judge"}}'
 GROUNDING_MINIMUM='{"default":{"AGENT_ID":2}}'
+GROUNDING_POLICIES='{"default":{"AGENT_ID":{"second_model":"judge-b","cross_check_from":3,"allow_rewrite":true}}}'
 GROUNDING_TOOLS='{"default":{"AGENT_ID":["order.lookup","mail.send"]}}'
 GROUNDING_AUTHORITY='{"default":{"BASE":[{"family":"leave","document":"DOC","revision":1,"sha256":"...","starts":"2026-01-01T00:00:00Z","ends":"2027-01-01T00:00:00Z"}]}}'`;
 
@@ -62,6 +65,18 @@ Timeout, malformed review or failed re-verification → refuse`;
     </ol>
     <CodeBlock lang="text" title="Per-claim verification" code={claim} />
     <p>Raw drafts and model reasoning do not enter history, semantic cache, memory or verification logs. Streaming and non-streaming users must see the same final content.</p>
+  </section>
+
+  <section id="cross-check">
+    <h2>Dual review and correction</h2>
+    <p>Suppose a receipt confirms acceptance but the draft claims delivery. Server checks can reject the draft before a second review. Only drafts that pass the primary review and meet the risk threshold go to the second model. It receives the question, claims and evidence without the first verdict. Both reviews must support every claim using the same source label.</p>
+    <p>Set second_model to a different approved model. Confirm its routing and permission to process the evidence. cross_check_from accepts 0–4 and defaults to 2. The example below starts at L3. Omit second_model to keep single review. A disagreement allows one rewrite and a fresh review unless allow_rewrite is false. A failed review or timeout within the shared 60-second budget causes abstention. Additional calls incur cost.</p>
+  </section>
+
+  <section id="monitor">
+    <h2>Monitoring and traceability</h2>
+    <p>Open the verification overview in Runs. Filter the latest 100 visible checks by risk. Both rates use all matching events as the denominator. Blocked events include missing or stale evidence, rejection and review errors. Corrected events passed after a rewrite. A disagreement can also count as corrected. Use labeled evaluations for hallucination rates.</p>
+    <p>Expand the chat verification summary and match the source label to a document link. Check the original text and effective dates with your current access. Evidence support describes the review result and does not estimate the probability of truth.</p>
   </section>
 
   <section id="receipts">

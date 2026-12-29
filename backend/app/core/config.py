@@ -3,7 +3,7 @@ from functools import partial
 from importlib import import_module
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.authority_manifest import AuthorityEntry
@@ -49,6 +49,13 @@ def system_prompt_limit_for(context_max_chars: int, agent_max: int) -> int:
     """
     room = max(context_max_chars - SYSTEM_PROMPT_CONTEXT_RESERVE, SYSTEM_PROMPT_MIN_CHARS)
     return min(agent_max, room)
+
+
+class GroundingPolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    second_model: str | None = Field(default=None, min_length=1)
+    cross_check_from: int = Field(default=2, ge=0, le=4)
+    allow_rewrite: bool = True
 
 
 class Settings(BaseSettings):
@@ -610,6 +617,7 @@ class Settings(BaseSettings):
     grounding_minimum: dict[str, dict[str, int]] = Field(default_factory=dict)
     grounding_tools: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
     knowledge_review_models: dict[str, dict[str, str]] = Field(default_factory=dict)
+    grounding_policies: dict[str, dict[str, GroundingPolicy]] = Field(default_factory=dict)
     knowledge_workspaces: dict[str, dict[str, str]] = Field(default_factory=dict)
     knowledge_ranking: str = "lexical"
     knowledge_keyword_candidate_limit: int = 100

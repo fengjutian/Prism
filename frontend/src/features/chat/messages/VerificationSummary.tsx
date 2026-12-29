@@ -11,6 +11,7 @@ export function VerificationSummary({value}: {value: NonNullable<Message["verifi
     unavailable: t("核验异常，已拒答"),
     rejected: t("核验未通过，已拒答"),
     redacted: t("内容已脱敏"),
+    stale: t("证据已失效，已拒答"),
   };
   return (
     <Collapsible className="reasoning-block">
@@ -19,6 +20,13 @@ export function VerificationSummary({value}: {value: NonNullable<Message["verifi
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="reasoning-body">
+          <div>
+            {value.outcome === "verified" || value.outcome === "corrected"
+              ? t("证据支持充分，仍需留意来源是否准确。")
+              : value.outcome === "redacted"
+                ? t("脱敏后无法评估证据支持度。")
+                : t("证据可信度不足，请核对原始资料。")}
+          </div>
           {t("核验轮数")} {value.attempts}
           {value.checked > 0 && (
             <>

@@ -161,13 +161,16 @@ it("loads verification events for the overview tab", async () => {
         run_id: "run",
         seq: 1,
         created_at: "2026-01-01T00:00:00Z",
-        payload: {outcome: "corrected"},
+        payload: {outcome: "corrected", cross_checked: true, disagreement: true},
       },
     ]),
   );
   const container = await renderPanel();
   expect(logs).toHaveBeenCalledWith(expect.objectContaining({eventType: "knowledge.verification"}));
   expect(container.textContent).toContain("纠正后通过 1");
+  expect(container.textContent).toContain("纠正通过率 100.0%");
+  expect(container.textContent).toContain("核验拦截率 0.0%");
+  expect(container.textContent).toContain("出现分歧 1");
 });
 
 describe("运行页的上下文占用分解", () => {
