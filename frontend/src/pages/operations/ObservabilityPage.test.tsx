@@ -1,7 +1,8 @@
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
-import type {Run, RunEvent} from "../../types";
+import type {Me, Run, RunEvent} from "../../types";
+import {useAuth} from "../../stores/auth";
 import {aggregateMcp, aggregateRuns} from "./observability";
 import ObservabilityPage from "./ObservabilityPage";
 
@@ -76,7 +77,9 @@ it("keeps run filtering available when MCP fails and refreshes both samples", as
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  api.runs.mockResolvedValue({items: [a, b]});
+  const previous = useAuth.getState().me;
+  useAuth.setState({me: {key_id: "test", permissions: ["write:agents"]} as Me});
+  api.runs.mockResolvedValue({items: [a, {...b, agent_id: "agent"}]});
   api.runLogs.mockRejectedValueOnce(new Error("private")).mockResolvedValue({items: []});
   async function click(label: string) {
     const button = Array.from(host.querySelectorAll("button")).find((el) => el.textContent === label);
@@ -103,6 +106,7 @@ it("keeps run filtering available when MCP fails and refreshes both samples", as
     await act(async () => run.click());
     const trace = Array.from(document.querySelectorAll<HTMLElement>(".ui-drawer-right")).at(-1)!;
     expect(trace).not.toBe(drawer);
+    expect(trace.querySelectorAll(".obs-effect-review")).toHaveLength(1);
     expect(trace.textContent).toContain("run_bad");
     await act(async () => trace.querySelector<HTMLElement>(".ui-drawer-close")!.click());
     expect(drawer.isConnected).toBe(true);
@@ -116,6 +120,7 @@ it("keeps run filtering available when MCP fails and refreshes both samples", as
     expect(api.runLogs).toHaveBeenCalledTimes(2);
   } finally {
     await act(async () => root.unmount());
+    useAuth.setState({me: previous});
     host.remove();
     vi.unstubAllGlobals();
   }

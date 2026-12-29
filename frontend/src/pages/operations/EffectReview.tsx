@@ -28,9 +28,10 @@ export function EffectReview({runId}: {runId: string}) {
   return (
     <Card
       size="small"
+      className="obs-effect-review"
       title={t("外部操作核验")}
       extra={
-        <Button disabled={busy} onClick={load}>
+        <Button size="small" loading={busy} disabled={busy} onClick={load}>
           {t("查看待核验调用")}
         </Button>
       }

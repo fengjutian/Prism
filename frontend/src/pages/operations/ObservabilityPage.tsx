@@ -23,6 +23,7 @@ import {RunDiagnostics} from "./DiagnosticPanel";
 import {DiagnosisJournal} from "./DiagnosisJournal";
 import {aggregateMcp, aggregateRuns, reportedTokens} from "./observability";
 import "./observability.css";
+import "./trace-drawer.css";
 
 const size = 10;
 type Health = ReturnType<typeof aggregateMcp>[number];
@@ -328,15 +329,17 @@ function Overview({
         <Drawer
           open
           placement="right"
-          width="min(720px, 100vw)"
+          key={selected.id}
+          className="obs-trace-drawer"
+          width="min(820px, 100vw)"
           title={t("执行轨迹 · {0}", selected.id)}
           onClose={() => open(undefined)}
         >
-          {selected.status === "failed" && <EvalDraft key={`eval-${selected.id}`} run={selected} />}
-          {selected.finished_at && selected.agent_id && (
-            <EffectReview key={selected.id} runId={selected.id} />
-          )}
-          <Timeline key={selected.id} run={selected} />
+          <div className="obs-trace-stack">
+            {selected.finished_at && selected.agent_id && <EffectReview runId={selected.id} />}
+            <Timeline run={selected} />
+            {selected.status === "failed" && <EvalDraft run={selected} />}
+          </div>
         </Drawer>
       )}
     </>

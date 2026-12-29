@@ -1,0 +1,84 @@
+.obs-trace-drawer .ui-drawer-head {
+  padding: 14px 18px;
+}
+.obs-trace-drawer .ui-drawer-title {
+  min-width: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.obs-trace-drawer .ui-drawer-body {
+  padding: 16px;
+  background: var(--subtle);
+}
+.obs-trace-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.obs-trace-stack > .chat-tools-nav {
+  justify-content: space-between;
+}
+.obs-trace-stack > .chat-tools-row,
+.obs-trace-stack > .obs-effect-review {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: none;
+}
+.obs-trace-stack .obs-effect-review > .ui-card-head {
+  padding: 10px 16px;
+  min-height: 0;
+}
+.obs-trace-stack .obs-effect-review:has(> .ui-card-body:empty) > .ui-card-head {
+  border-bottom: 0;
+}
+.obs-trace-stack .obs-effect-review > .ui-card-body:empty {
+  display: none;
+}
+.obs-trace-stack > .chat-tools-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+.obs-trace-stack .chat-tools-row > p {
+  margin: 0;
+}
+.obs-trace-stack > .run-trace-failure {
+  border-inline-start: 3px solid #d97706;
+}
+.obs-trace-stack .run-resources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: 8px;
+}
+.obs-trace-stack .run-resources small {
+  padding: 8px 10px;
+  background: var(--subtle);
+  border-radius: 6px;
+  color: var(--ink);
+}
+.obs-trace-stack .ui-disclosure-summary {
+  padding-block: 6px;
+}
+.obs-trace-stack .ui-disclosure[open] > .ui-disclosure-summary {
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.obs-trace-stack .ui-disclosure > .ui-disclosure {
+  margin-block: 4px;
+}
+.obs-trace-stack pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.obs-trace-stack .chat-tools-nav {
+  gap: 8px;
+}
+.obs-trace-stack .chat-tools-row button {
+  margin-inline-end: 0;
+}

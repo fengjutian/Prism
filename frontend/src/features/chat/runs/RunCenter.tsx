@@ -297,11 +297,13 @@ export function Timeline({run}: {run: Run}) {
             </section>
           )}
           {failed && (
-            <section className="chat-tools-row">
+            <section className="chat-tools-row run-trace-failure">
               <strong>{t("失败复盘")}</strong>
-              <p>
-                {run.error_code} {run.error_message}
-              </p>
+              {(run.error_code || run.error_message) && (
+                <p>
+                  {run.error_code} {run.error_message}
+                </p>
+              )}
               <p>
                 {t("工具成功")} {report.successes} · {t("失败")} {report.failures}
               </p>
