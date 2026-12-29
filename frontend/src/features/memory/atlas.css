@@ -1,18 +1,70 @@
+.memory-tabs .ui-tabs-pane:has(> .atlas-panel) {
+  height: 100%;
+  padding: 8px 16px 12px;
+  container-type: inline-size;
+}
+.atlas-panel {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(280px, 1fr);
+  gap: 8px;
+}
+.atlas-controls {
+  justify-content: flex-end;
+}
+.atlas-controls span {
+  min-width: 4ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-bar .atlas-help {
+  display: inline-flex;
+  color: var(--muted);
+  padding: 4px;
+  cursor: help;
+}
+.atlas-panel > p,
+.atlas-stage {
+  grid-column: 1 / -1;
+}
+@container (max-width: 800px) {
+  .atlas-panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(280px, 1fr);
+  }
+  .atlas-controls {
+    justify-content: flex-start;
+  }
+}
 .atlas-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   flex-wrap: wrap;
-  margin: 12px 0;
+  min-width: 0;
   color: var(--muted);
   font-size: 13px;
 }
 .atlas-bar > :first-child:has(input) {
-  max-width: 320px;
+  flex: 0 1 230px;
+  min-width: min(150px, 100%);
+  min-height: 32px;
+  height: 32px;
+}
+.atlas-bar > :first-child input {
+  font-size: 13px;
+  min-height: 0;
+  height: 100%;
+}
+.atlas-bar > button:not(.atlas-help) {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 12px;
 }
 .atlas-stage {
   position: relative;
-  height: clamp(340px, 58vh, 800px);
+  min-height: 280px;
   overflow: clip;
   touch-action: none;
   cursor: grab;
@@ -23,6 +75,9 @@
 .atlas-stage:active {
   cursor: grabbing;
 }
+.atlas-world {
+  inset: 0;
+}
 .atlas-world,
 .atlas-group {
   position: absolute;
@@ -31,7 +86,8 @@
 }
 .atlas-group svg {
   color: var(--accent);
-  opacity: 0.36;
+  opacity: 0.55;
+  stroke-width: 1.5;
 }
 .atlas-group .atlas-note,
 .atlas-group .atlas-hub {
@@ -39,7 +95,7 @@
   pointer-events: auto;
   cursor: pointer;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 10px;
   padding: 12px 15px;
   box-sizing: border-box;
   box-shadow: 0 4px 14px #17254812;
@@ -71,8 +127,9 @@
 }
 .atlas-group .atlas-hub {
   transform: translate(-50%, -50%);
-  background: var(--accent);
-  color: white;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent);
   text-align: center;
   font-weight: 600;
   white-space: nowrap;

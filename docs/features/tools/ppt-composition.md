@@ -8,6 +8,28 @@
 
 读取 validation.visual_plan 查看主题、色板、字体、比例和逐页布局。review_status 为 technical_only 表示只做了本地检查，disabled、page_limit、renderer_unavailable、render_failed 分别表示关闭、超页数、缺少渲染器、渲染失败。未完成检查不能视作通过。交付前确认 passed 和 pages，查看 redesigned_pages 识别实际换版页。
 
+## 设计方向、素材和跨页评审
+
+故事板和创建工具都接受 brand。可传 style（executive、editorial、technology、training、launch、research）、density（compact、balanced、spacious）、imagery（photo、illustration、native）、avoid_dark、avoid_cards。具体主题和手工指定布局优先。density 影响动态分栏文字大小，avoid_dark 约束自动选取的主题，封面和结束页仍可能使用反色。使用 ppt.extract_theme 可取得参考稿的 suggested_profile（色板和可识别的字体）。审核后通过 ppt.save_design 保存，use_memory=true 读取。
+
+```json
+{
+  "directions": 2,
+  "brand": {"density": "balanced", "imagery": "native"},
+  "slides": [
+    {"title": "经营分析", "text": "季度回顾"},
+    {"title": "销量趋势", "text": "Q1: 120\nQ2: 148"},
+    {"title": "产能变化", "text": "2倍\n示例产线在同一统计周期内的产能对比"}
+  ]
+}
+```
+
+- visual_plan.direction 描述设计方向，assets 逐页列出原生图示、图表、图文或配图建议。标题含销量、营收等数据语义且正文是同单位的分类数值时可自动生成可编辑图表。简短流程和架构清单可生成原生示意图。单一指标和长短差异较大的两段正文可生成非对称分栏。需要指定精确关系、系列或单位时请直接传 visual。
+- brand.assets 中 cover 和与标题完全相同的别名可自动绑定到没有固定布局的短文本页，按原有产物权限读取。imagery=native 禁用自动图片绑定。图片生成由 Agent 按授权使用 media.generate_image，创建工具本身不会调用图片服务。
+- directions 取 1 至 3，默认 1。启用渲染评审时，2 或 3 会先比较首页及一张可选正文页，用阻断数和技术分排序，同分保留首选。独立视觉评审可额外为各方案评分。variants 控制逐页换版次数，独立于整套方向数。未启用渲染或 preserve_layout=true 时不比较方向。
+- 配置独立视觉模型且明确传 independent=true 时，模型评审逐页预览和最终整套缩略图。validation.deck_review 包含一致性、节奏、叙事评分及 revise 页码。单项低于 85、存在待改页或逐页仍需修改时不通过视觉验收。模型只返回受限评分与动作。repairs 列出自动调整的字号层级、对齐和文字适配。需要改写或替换材料时保留原文，由 Agent 结合原材料复核。
+- 在 backend 目录运行 `python -m pytest tests/tooling/test_deck_art.py -s`。八类样例覆盖发布会、技术方案、年度总结、经营分析、培训、商业计划、项目进度和学术研究。安装 LibreOffice 后还会输出合并样稿的渲染耗时、技术分、连续重复布局次数、返工页及逐页问题，在 pytest 临时目录写入 deck-benchmark.json。
+
 ## 第五至九阶段的调用方式
 
 - `ppt.content_reduce` 接收 text、max_points，返回原文摘句和完整 notes。数字、风险和限制可能使结果超出目标条数，检查 exceeds_target。设置 independent=true 可请求独立模型摘句。

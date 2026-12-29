@@ -135,7 +135,9 @@ def test_director_and_repair(monkeypatch):
         return {"score": 100, "passed": True, "pages": [{"issues": [], "score": 100} for _ in range(2)]}
 
     monkeypatch.setattr(deck_advisor, "ask", ask)
-    _, body, report = asyncio.run(deck_advisor.choose(args, generate, inspect, lambda *_: buf.getvalue(), True))
+    _, body, report = asyncio.run(
+        deck_advisor.choose(args, generate, inspect, lambda *_: buf.getvalue(), (None, "mock-vision"))
+    )
     assert report["directions"][1]["selected"]
     assert report["visual_plan"]["theme"] == "editorial"
     assert report["repairs"] == {2: "emphasize_title"}

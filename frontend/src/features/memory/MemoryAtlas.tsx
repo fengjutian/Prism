@@ -1,4 +1,5 @@
-import {Button, Drawer, Input, Select, Spin, UnstyledButton} from "@prism/ui";
+import {CircleHelp} from "lucide-react";
+import {Tooltip, Button, Drawer, Input, Select, Spin, UnstyledButton} from "@prism/ui";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
@@ -11,26 +12,34 @@ export function MemoryAtlas(props: Props) {
   const {t} = usePreferences();
   const [layer, setLayer] = useState("saved");
   return (
-    <>
-      {props.canWrite && props.scope ? (
-        <Select
-          label={t("画布图层")}
-          value={layer}
-          onChange={setLayer}
-          options={[
-            {value: "saved", label: t("记忆")},
-            {value: "review", label: t("待审")},
-          ]}
-        />
-      ) : (
-        props.canWrite && <p className="muted">{t("选择一个 Agent 可查看待审图层。")}</p>
-      )}
-      <AtlasData key={layer} {...props} review={layer === "review" && props.canWrite && !!props.scope} />
-    </>
+    <div className="atlas-panel">
+      <AtlasData key={layer} {...props} review={layer === "review" && props.canWrite && !!props.scope}>
+        {props.canWrite && props.scope && (
+          <Select
+            label={t("画布图层")}
+            value={layer}
+            onChange={setLayer}
+            options={[
+              {value: "saved", label: t("记忆")},
+              {value: "review", label: t("待审")},
+            ]}
+          />
+        )}
+      </AtlasData>
+    </div>
   );
 }
 
-function AtlasData({agents, scope, review}: Props & {review: boolean}) {
+function AtlasData({
+  agents,
+  scope,
+  review,
+  children,
+  canWrite,
+}: Props & {
+  review: boolean;
+  children: React.ReactNode;
+}) {
   const {t} = usePreferences();
   const [items, setItems] = useState<(Memory | MemoryReviewItem)[]>([]);
   const [page, setPage] = useState({offset: 0});
@@ -118,6 +127,7 @@ function AtlasData({agents, scope, review}: Props & {review: boolean}) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {children}
         {review && (
           <Select
             label={t("筛选待审记忆")}
@@ -131,7 +141,22 @@ function AtlasData({agents, scope, review}: Props & {review: boolean}) {
             ]}
           />
         )}
-        <span>{t("显示 {0} 条，已加载 {1} 条", entries.length, items.length)}</span>
+        {!loading && !failed && <span>{t("显示 {0} 条，已加载 {1} 条", entries.length, items.length)}</span>}
+        <Tooltip
+          title={
+            <>
+              {t("拖动画布或卡片，滚轮缩放，点击卡片查看详情。")}
+              {canWrite && !scope && t("选择一个 Agent 可查看待审图层。")}
+            </>
+          }
+        >
+          <UnstyledButton
+            className="atlas-help"
+            aria-label={t("拖动画布或卡片，滚轮缩放，点击卡片查看详情。")}
+          >
+            <CircleHelp size={16} aria-hidden="true" />
+          </UnstyledButton>
+        </Tooltip>
         {loading ? (
           <Spin />
         ) : failed ? (
@@ -216,7 +241,7 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
   const atlas = useMemo(() => layoutAtlas(entries, size.w / size.h), [entries, size]);
   const [overview, ...groupViews] = useMemo(() => {
     return [{...atlas, x: 0, y: 0}, ...atlas.groups].map((box) => {
-      const k = Math.min(1, (size.w - 24) / box.w, (size.h - 24) / box.h);
+      const k = Math.min(1.25, (size.w - 24) / box.w, (size.h - 24) / box.h);
       return {k, x: size.w / 2 - (box.x + box.w / 2) * k, y: size.h / 2 - (box.y + box.h / 2) * k};
     });
   }, [atlas, size]);
@@ -228,7 +253,7 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
       })),
     [atlas, positions],
   );
-  const camera = view ?? openingAtlasCamera(atlas, size) ?? overview;
+  const camera = view ?? (overview.k >= 0.82 ? overview : (openingAtlasCamera(atlas, size) ?? overview));
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
@@ -270,7 +295,7 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
   }, [camera, overview.k]);
   return (
     <>
-      <div className="atlas-bar">
+      <div className="atlas-bar atlas-controls">
         <Button onClick={() => setView(overview)}>{t("回到全景")}</Button>
         <Button
           aria-label={t("缩小画布")}
@@ -295,7 +320,6 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
         >
           {t("重置布局")}
         </Button>
-        <span>{t("拖动画布或卡片，滚轮缩放，点击卡片查看详情。")}</span>
       </div>
       <div
         className={motion ? "atlas-stage atlas-motion" : "atlas-stage"}
@@ -341,7 +365,7 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
                     top: c.y,
                     width: CARD.w,
                     height: CARD.h,
-                    transform: `translate(-50%,-50%) rotate(${c.tilt}deg)`,
+                    transform: "translate(-50%, -50%)",
                   }}
                   onFocus={(e) => {
                     if (e.currentTarget.matches(":focus-visible"))
