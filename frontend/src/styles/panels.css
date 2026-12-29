@@ -2274,6 +2274,15 @@ button.artifact-thumb:hover {
   min-width: 0;
 }
 
+.run-audit-tabs > .ui-tabs-content {
+  margin-block-start: 12px;
+}
+
+.run-audit-tabs > .ui-tabs-content > .ui-tabs-pane > .run-filters > .ui-select {
+  width: 170px;
+  max-width: 100%;
+}
+
 .run-audit-tabs > .ui-tabs-content > .ui-tabs-pane > .run-filters {
   display: flex;
   flex-wrap: wrap;

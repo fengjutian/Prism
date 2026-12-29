@@ -223,10 +223,11 @@ export function RunsPanel({
 
   const columns: TableColumnsType<Run> = [
     {
-      title: t("状态"),
-      dataIndex: "status",
-      width: 104,
-      render: (value) => <Tag color={statusColor(String(value))}>{String(value)}</Tag>,
+      title: t("Agent"),
+      dataIndex: "agent_id",
+      width: 150,
+      ellipsis: true,
+      render: (value) => agentName(value as string | null) || "—",
     },
     {
       title: t("运行"),
@@ -244,13 +245,6 @@ export function RunsPanel({
         </Button>
       ),
     },
-    {
-      title: t("Agent"),
-      dataIndex: "agent_id",
-      width: 150,
-      ellipsis: true,
-      render: (value) => agentName(value as string | null) || "—",
-    },
     {title: t("轮次"), dataIndex: "iterations", width: 70, align: "right"},
     {title: t("工具调用"), dataIndex: "tool_calls", width: 90, align: "right"},
     {
@@ -258,6 +252,12 @@ export function RunsPanel({
       dataIndex: "started_at",
       width: 190,
       render: (value) => time(String(value), language),
+    },
+    {
+      title: t("状态"),
+      dataIndex: "status",
+      width: 104,
+      render: (value) => <Tag color={statusColor(String(value))}>{String(value)}</Tag>,
     },
     {
       title: t("耗时"),
