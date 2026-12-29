@@ -74,7 +74,10 @@ def create_flow(flow) -> tuple[str, bytes]:
     result = pro_graph._validate_flow(flow)
     if not result["valid"]:
         raise ValueError("；".join(result["errors"]))
-    return _create([flow])
+    result = _create([flow])
+    if any(edge.get("waypoints") for edge in flow.get("edges") or []):
+        return "vsdx", apply_waypoints(result[1], [flow])
+    return result
 
 
 def create_flow_pages(pages) -> tuple[str, bytes]:
@@ -84,7 +87,10 @@ def create_flow_pages(pages) -> tuple[str, bytes]:
         result = pro_graph._validate_flow(page)
         if not result["valid"]:
             raise ValueError("；".join(result["errors"]))
-    return _create(pages)
+    result = _create(pages)
+    if any(edge.get("waypoints") for page in pages for edge in (page.get("edges") or [])):
+        return "vsdx", apply_waypoints(result[1], pages)
+    return result
 
 
 def export_pdf(body: bytes, pages) -> tuple[str, bytes]:
@@ -411,18 +417,6 @@ def _create(pages) -> tuple[str, bytes]:
         path = folder / "native.vsdx"
         doc.SaveAs(str(path))
         doc.Saved = True
-        if any(
-            edge.get("waypoints")
-            for flow in pages
-            for edge in (flow.get("edges") or [])
-        ):
-            doc.Close()
-            doc = None
-            doc = visio.Documents.Open(str(path))
-            for index, flow in enumerate(pages, 1):
-                _apply_page_waypoints(doc.Pages.Item(index), flow)
-            doc.Save()
-            doc.Saved = True
         binary = path.read_bytes()
         payload: Any = pages[0] if len(pages) == 1 else {"pages": list(pages)}
         return "vsdx", _inject_flow(binary, payload)
@@ -1633,6 +1627,52 @@ def _copy_visual_shapes(source_body: bytes, target_body: bytes) -> bytes:
                     data = target.read(item.filename)
                 out.writestr(item, data)
     return output.getvalue()
+
+
+def apply_waypoints(body: bytes, pages) -> bytes:
+    if not available():
+        return body
+    win32com = _load_win32com()
+    folder = Path(tempfile.mkdtemp(prefix="prism-waypoints-"))
+    path = folder / "waypoints.vsdx"
+    path.write_bytes(body)
+    doc = None
+    visio = None
+    pid = None
+    try:
+        visio = win32com.DispatchEx("Visio.Application")
+        pid = _process_id(visio)
+        visio.Visible = False
+        visio.AlertResponse = 7
+        doc = visio.Documents.Open(str(path))
+        for index, flow in enumerate(pages, 1):
+            _apply_page_waypoints(doc.Pages.Item(index), flow)
+        doc.Save()
+        doc.Saved = True
+        doc.Close()
+        doc = None
+        result = path.read_bytes()
+    except VisioUnavailable:
+        raise
+    except Exception as exc:
+        raise VisioUnavailable(f"Visio 路径点应用失败：{exc}") from exc
+    finally:
+        if doc is not None:
+            try:
+                doc.Close()
+            except Exception:
+                pass
+            doc = None
+        if visio is not None:
+            try:
+                visio.Quit()
+            except Exception:
+                pass
+            visio = None
+        _wait_for_process(pid)
+        time.sleep(0.2)
+        shutil.rmtree(folder, ignore_errors=True)
+    return _inject_flow(result, _flow_payload(pages))
 
 
 def preserve_native_state(source_body: bytes, target_body: bytes) -> bytes:
