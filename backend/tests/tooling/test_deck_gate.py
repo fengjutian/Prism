@@ -1,6 +1,6 @@
 import hashlib
 
-from app.services.tooling.office import deck_review
+from app.services.tooling.office.deck import deck_review
 
 
 def test_final_requires_review_for_each_current_page():

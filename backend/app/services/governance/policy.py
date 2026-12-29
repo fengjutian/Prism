@@ -21,7 +21,7 @@ from app.services.tooling.builtin.cron import CRON_TOOL_NAMES
 from app.services.tooling.builtin.git import GIT_TOOL_NAMES
 from app.services.tooling.core.offload import DEFAULT_ALLOWED_TOOLS
 from app.services.tooling.isolated_plugin import isolated_plugin_entry, offline_executor_available
-from app.services.tooling.office import local_catalog
+from app.services.tooling.office.local import local_catalog
 from app.services.tooling.text_plugins import supports_text_plugin
 from app.services.tooling.workspace import desktop_shell, project_shell, shell, sqlite_tools
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES

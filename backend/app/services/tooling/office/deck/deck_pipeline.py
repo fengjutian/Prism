@@ -14,7 +14,9 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_AUTO_SIZE
 from pptx.util import Pt
-from prism_tools.engines import advanced_office, local_office, slide_design
+from prism_tools.engines.advanced import advanced_office
+from prism_tools.engines.deck import slide_design
+from prism_tools.engines.local import local_office
 
 from app.core.errors import AppError, ErrorCode
 from app.services.tooling.office.deck import (

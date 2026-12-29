@@ -10,7 +10,8 @@ from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.models.entities import ToolDefinition
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.office import deck_pipeline, local_catalog, local_files
+from app.services.tooling.office.deck import deck_pipeline
+from app.services.tooling.office.local import local_catalog, local_files
 
 SLIDES = [
     {"title": title, "text": "先整理素材，再请 AI 提炼重点。\n逐条核对事实和截止日期。", "notes": "逐页讲稿"}

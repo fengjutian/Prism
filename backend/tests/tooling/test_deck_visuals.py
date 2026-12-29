@@ -13,8 +13,10 @@ from app.db.session import SessionLocal
 from app.models.entities import ToolDefinition
 from app.services.artifacts.service import ArtifactStore
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.office import deck_pipeline, deck_review, document_inputs, local_catalog, local_files
-from app.services.tooling.office.deck_preview import preview_copy
+from app.services.tooling.office.deck import deck_pipeline, deck_review
+from app.services.tooling.office.deck.deck_preview import preview_copy
+from app.services.tooling.office.local import local_catalog, local_files
+from app.services.tooling.office.shared import document_inputs
 
 CHART = {"kind": "auto", "categories": ["Q1", "Q2", "Q3"], "series": [{"name": "Units", "values": [2, 5, 4]}]}
 FLOW = {"kind": "flow", "items": ["Start", "Review", "Finish"]}

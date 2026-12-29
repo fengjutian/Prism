@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from app.services.skills_catalog.skill_paths import render_skill_paths
-from app.services.tooling.office import evidence as office_evidence
+from app.services.tooling.office.shared import evidence as office_evidence
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "docker" / "executor-office" / "evidence" / "render_research_bundle.py"

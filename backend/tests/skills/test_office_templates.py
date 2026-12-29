@@ -20,7 +20,7 @@ from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.util import Inches
 
 from app.services.skills_catalog.skill_paths import render_skill_paths
-from app.services.tooling.office import templates as office_templates
+from app.services.tooling.office.shared import templates as office_templates
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BUILDER = REPO_ROOT / "docker" / "executor-office" / "templates" / "build_templates.py"

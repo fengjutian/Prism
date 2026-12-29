@@ -6,7 +6,7 @@ import io
 from pptx import Presentation
 from pptx.enum.text import MSO_AUTO_SIZE
 from pptx.util import Pt
-from prism_tools.engines import local_office
+from prism_tools.engines.local import local_office
 
 WEIGHTS = {
     "composition": 20,

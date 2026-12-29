@@ -9,9 +9,10 @@ from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.util import Inches, Pt
-from prism_tools.engines import pro_documents, slide_design
+from prism_tools.engines.deck import slide_design
+from prism_tools.engines.pro import pro_documents
 
-from app.services.tooling.office import local_files
+from app.services.tooling.office.local import local_files
 
 
 def saved(deck):

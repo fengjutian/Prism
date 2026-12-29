@@ -14,14 +14,13 @@ from PIL import Image
 from pptx import Presentation
 from pypdf import PdfReader
 
-from app.services.tooling.office import (
+from app.services.tooling.office.advanced import (
     advanced_catalog,
     advanced_local,
     advanced_media,
     advanced_personal,
-    local_catalog,
-    local_files,
 )
+from app.services.tooling.office.local import local_catalog, local_files
 
 
 @pytest.fixture(scope="module")

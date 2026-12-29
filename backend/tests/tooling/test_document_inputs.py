@@ -9,7 +9,7 @@ from app.db.session import SessionLocal
 from app.models.entities import ToolDefinition
 from app.services.artifacts.service import ArtifactStore
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.office import local_catalog, local_files
+from app.services.tooling.office.local import local_catalog, local_files
 
 
 def test_document_schema_upgrade(client):

@@ -16,7 +16,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.services.tooling.office import local_visual, local_zip
+from app.services.tooling.office.local import local_visual, local_zip
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 _bundle = partial(import_module, "app.services.tooling.preview.bundle")

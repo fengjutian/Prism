@@ -141,8 +141,9 @@ from app.services.tooling.core.offload import (
 )
 from app.services.tooling.core.receipts import finish_receipt, operation_field, reserve
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.office import deck_studio, local_catalog, local_files
-from app.services.tooling.office.dependencies import _dependencies
+from app.services.tooling.office.deck import deck_studio
+from app.services.tooling.office.local import local_catalog, local_files
+from app.services.tooling.office.shared.dependencies import _dependencies
 from app.services.tooling.workspace import desktop_shell, managed, project_shell, sqlite_tools
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (

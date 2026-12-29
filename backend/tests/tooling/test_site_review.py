@@ -6,7 +6,7 @@ from importlib.util import find_spec
 import pytest
 
 from app.core.config import settings
-from app.services.tooling.office import local_files
+from app.services.tooling.office.local import local_files
 from app.services.tooling.workspace.local_directory import local_directory_grant_key
 from app.workflows.quality_templates import QUALITY_TEMPLATES
 

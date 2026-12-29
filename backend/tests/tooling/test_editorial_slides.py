@@ -2,7 +2,7 @@ import io
 
 from pptx import Presentation
 
-from app.services.tooling.office import deck_pipeline
+from app.services.tooling.office.deck import deck_pipeline
 
 
 def test_legacy_outline_reflow_and_opt_out():

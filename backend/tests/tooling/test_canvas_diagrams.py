@@ -8,7 +8,7 @@ from prism_harness.types import ToolCall, ToolOutcome
 
 from app.core.errors import AppError
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.office import deck_pipeline, deck_studio, deck_visuals
+from app.services.tooling.office.deck import deck_pipeline, deck_studio, deck_visuals
 
 
 def fixture_args(kind, items):

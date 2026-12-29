@@ -3,7 +3,8 @@ from app.models.entities import PolicyRule
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling import metadata, quality_catalog
 from app.services.tooling.core import search
-from app.services.tooling.office import advanced_catalog, pro_catalog
+from app.services.tooling.office.advanced import advanced_catalog
+from app.services.tooling.office.pro import pro_catalog
 from app.services.tooling.workspace import project_shell
 
 

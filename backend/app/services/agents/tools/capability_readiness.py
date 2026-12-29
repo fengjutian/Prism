@@ -12,7 +12,7 @@ from app.core.tool_scope import permits, resolve_access, scope_of
 from app.models.entities import Agent, Secret, Skill, ToolDefinition
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.office.dependencies import _dependencies
+from app.services.tooling.office.shared.dependencies import _dependencies
 
 
 @dataclass(frozen=True)

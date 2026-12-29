@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.services.skills_catalog.skill_paths import render_skill_paths
-from app.services.tooling.office.templates import DECK_DESIGN_SCRIPT
+from app.services.tooling.office.shared.templates import DECK_DESIGN_SCRIPT
 
 ROOT = Path(__file__).resolve().parents[3]
 OFFICE = ROOT / "docker/executor-office"

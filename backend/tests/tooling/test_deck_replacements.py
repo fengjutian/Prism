@@ -3,7 +3,7 @@ import io
 import pytest
 from pptx import Presentation
 
-from app.services.tooling.office import deck_pipeline
+from app.services.tooling.office.deck import deck_pipeline
 
 
 def test_edit_one_native_block_and_keep_style():

@@ -11,10 +11,9 @@ from PIL import Image, ImageDraw
 from pptx import Presentation
 from pypdf import PdfReader
 
-from app.services.tooling.office import (
-    advanced_media,
-    local_catalog,
-    local_files,
+from app.services.tooling.office.advanced import advanced_media
+from app.services.tooling.office.local import local_catalog, local_files
+from app.services.tooling.office.pro import (
     native_visio,
     pro_catalog,
     pro_formats,

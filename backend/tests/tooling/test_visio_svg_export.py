@@ -3,7 +3,7 @@ from unittest.mock import Mock
 import pytest
 from defusedxml.ElementTree import fromstring
 
-from app.services.tooling.office import native_visio, pro_local
+from app.services.tooling.office.pro import native_visio, pro_local
 
 
 def test_svg_export_prefers_native_page_and_falls_back_when_unavailable(monkeypatch):

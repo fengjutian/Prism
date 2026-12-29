@@ -81,8 +81,8 @@ from app.services.tooling.core.offload import (
     with_artifact_tools,
 )
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.office import local_catalog
-from app.services.tooling.office.dependencies import _dependencies
+from app.services.tooling.office.local import local_catalog
+from app.services.tooling.office.shared.dependencies import _dependencies
 from app.services.tooling.workspace.default_directory import resolve_directory
 from app.services.tooling.workspace.managed import workspace_access, workspace_tools
 

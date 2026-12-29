@@ -11,7 +11,7 @@ from PIL import Image
 from pptx import Presentation
 
 from app.services.artifacts.service import ArtifactStore
-from app.services.tooling.office import (
+from app.services.tooling.office.deck import (
     deck_advisor,
     deck_direction,
     deck_pipeline,
@@ -19,8 +19,8 @@ from app.services.tooling.office import (
     deck_quality,
     deck_review,
     deck_studio,
-    local_files,
 )
+from app.services.tooling.office.local import local_files
 
 CASES = [
     ("产品发布会", "亮点", "3倍\n与上一代相比的样例性能提升幅度，测试口径保持一致", "metric"),

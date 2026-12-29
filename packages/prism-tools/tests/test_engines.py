@@ -10,7 +10,7 @@ from importlib.util import find_spec
 from pathlib import Path
 
 from prism_tools import ToolRegistry
-from prism_tools.engines import secure_archive
+from prism_tools.engines.local import secure_archive
 
 try:
     from PIL import Image

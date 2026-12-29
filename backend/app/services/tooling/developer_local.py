@@ -9,7 +9,7 @@ from collections import Counter
 from defusedxml.ElementTree import fromstring
 from PIL import Image, ImageChops
 
-from app.services.tooling.office import local_visual
+from app.services.tooling.office.local import local_visual
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 from . import contract_reports, source_reports

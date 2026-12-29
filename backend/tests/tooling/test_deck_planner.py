@@ -5,7 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.services.artifacts.service import ArtifactStore
-from app.services.tooling.office import deck_advisor, deck_pipeline, deck_planner, local_files
+from app.services.tooling.office.deck import deck_advisor, deck_pipeline, deck_planner
+from app.services.tooling.office.local import local_files
 
 
 def test_content_and_rhythm():

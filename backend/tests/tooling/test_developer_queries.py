@@ -29,7 +29,7 @@ from app.services.governance import secrets
 from app.services.model_providers.model_gateway import ModelProvider, ModelReply, StreamDone, ToolCall
 from app.services.tooling import window_scope
 from app.services.tooling.builtin.git import ensure_git_tools, run_git_tool
-from app.services.tooling.office import local_catalog, local_files, secure_archive
+from app.services.tooling.office.local import local_catalog, local_files, secure_archive
 from app.services.tooling.workspace import managed, project_shell, sqlite_tools
 from app.services.tooling.workspace.local_directory import local_directory_grant_key
 

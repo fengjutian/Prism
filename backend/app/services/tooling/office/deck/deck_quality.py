@@ -7,7 +7,7 @@ from copy import deepcopy
 import jsonschema
 from PIL import Image
 from pptx import Presentation
-from prism_tools.engines import local_office
+from prism_tools.engines.local import local_office
 
 from app.core.errors import AppError
 from app.services.tooling.office.deck import deck_catalog, deck_review

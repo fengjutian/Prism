@@ -13,7 +13,9 @@ from PIL import Image, ImageDraw
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
-from prism_tools.engines import advanced_office, local_office, slide_design
+from prism_tools.engines.advanced import advanced_office
+from prism_tools.engines.deck import slide_design
+from prism_tools.engines.local import local_office
 
 from app.services.tooling.office.deck import deck_catalog as catalog
 from app.services.tooling.office.deck import (

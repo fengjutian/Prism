@@ -1,7 +1,8 @@
 """Verify that the editor can upgrade an existing PPT agent through the public API."""
 
 from app.db.session import SessionLocal
-from app.services.tooling.office import deck_pipeline, local_catalog
+from app.services.tooling.office.deck import deck_pipeline
+from app.services.tooling.office.local import local_catalog
 
 
 def test_ppt_template_upgrade_preserves_existing_agent(client):

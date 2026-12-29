@@ -16,7 +16,7 @@ from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Pt
-from prism_tools.engines import slide_design
+from prism_tools.engines.deck import slide_design
 
 from app.services.tooling.office.deck.deck_catalog import GRIDS, THEMES, VARIANTS
 

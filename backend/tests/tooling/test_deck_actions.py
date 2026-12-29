@@ -10,7 +10,8 @@ from pptx import Presentation
 from pptx.oxml.ns import qn
 
 from app.services.artifacts.service import ArtifactStore
-from app.services.tooling.office import deck_pipeline, local_files
+from app.services.tooling.office.deck import deck_pipeline
+from app.services.tooling.office.local import local_files
 
 
 def call(name, files=None, **args):

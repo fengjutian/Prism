@@ -19,7 +19,7 @@ from PIL import Image
 from pptx import Presentation
 
 from app.services.skills_catalog.skill_paths import render_skill_paths
-from app.services.tooling.office import charts as office_charts
+from app.services.tooling.office.shared import charts as office_charts
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "docker" / "executor-office" / "charts" / "render_chart.py"

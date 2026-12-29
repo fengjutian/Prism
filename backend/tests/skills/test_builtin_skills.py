@@ -27,12 +27,12 @@ from app.services.skills_catalog.builtin_skills import (
 )
 from app.services.skills_catalog.skill_import import parse_skill_markdown
 from app.services.skills_catalog.skill_paths import render_skill_paths
-from app.services.tooling.office.execution import (
+from app.services.tooling.office.shared.execution import (
     OFFICE_EXEC_TOOL_NAME,
     OFFICE_RENDER_SCRIPT,
     ensure_office_exec_tool,
 )
-from app.services.tooling.office.templates import OFFICE_TEMPLATES_ROOT
+from app.services.tooling.office.shared.templates import OFFICE_TEMPLATES_ROOT
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SKILLS_ROOT = REPO_ROOT / "backend" / "app" / "builtin_skills"

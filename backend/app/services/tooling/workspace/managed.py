@@ -37,7 +37,7 @@ from app.services.tooling.builtin import scoped
 from app.services.tooling.builtin.delivery import run_deliver_tool
 from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.isolated_plugin import offline_executor_available
-from app.services.tooling.office import local_catalog
+from app.services.tooling.office.local import local_catalog
 from app.services.tooling.workspace.actions import run_snapshot
 from app.services.tooling.workspace.directory_tree import _root, _walk_files
 from app.services.tooling.workspace.local_directory import (

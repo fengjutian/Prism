@@ -55,7 +55,7 @@ from app.services.tooling.builtin.todos import ensure_todo_tool
 from app.services.tooling.builtin.video import ensure_video_tools
 from app.services.tooling.builtin.voice import ensure_voice_tools
 from app.services.tooling.builtin.web import ensure_web_tools
-from app.services.tooling.office.execution import ensure_office_exec_tool, office_exec_enabled
+from app.services.tooling.office.shared.execution import ensure_office_exec_tool, office_exec_enabled
 from app.services.tooling.workspace import actions as workspace_actions
 from app.services.tooling.workspace import project_shell
 from app.services.tooling.workspace.directory_tree import ensure_local_directory_tree_tools

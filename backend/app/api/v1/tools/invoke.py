@@ -40,8 +40,8 @@ from app.services.tooling.builtin import scoped
 from app.services.tooling.core.categories import tool_classification
 from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.core.offload import ARTIFACT_TOOL_NAMES
-from app.services.tooling.office import local_catalog
-from app.services.tooling.office.dependencies import _dependencies
+from app.services.tooling.office.local import local_catalog
+from app.services.tooling.office.shared.dependencies import _dependencies
 from app.services.tooling.workspace.shell import shell_config
 
 router = APIRouter()

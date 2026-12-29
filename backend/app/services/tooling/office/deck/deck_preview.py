@@ -5,7 +5,7 @@ import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from defusedxml import ElementTree
-from prism_tools.engines import local_office
+from prism_tools.engines.local import local_office
 
 
 def preview_copy(body):

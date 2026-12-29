@@ -20,7 +20,7 @@ from app.services.git import inspect_refs
 from app.services.git.target import GitTarget
 from app.services.tooling import developer_catalog as d
 from app.services.tooling import developer_local, window_scope
-from app.services.tooling.office import local_catalog, local_files
+from app.services.tooling.office.local import local_catalog, local_files
 from app.services.tooling.workspace import sqlite_tools
 
 

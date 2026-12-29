@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from app.services.tooling.office import native_visio
+from app.services.tooling.office.pro import native_visio
 
 
 def test_approval_return_has_its_own_row_below_the_merge():

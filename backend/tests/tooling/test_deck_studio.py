@@ -13,15 +13,8 @@ from app.db.session import SessionLocal
 from app.models.entities import ToolDefinition
 from app.services.artifacts.service import ArtifactStore
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.office import (
-    deck_advisor,
-    deck_canvas,
-    deck_pipeline,
-    deck_review,
-    deck_studio,
-    local_catalog,
-    local_files,
-)
+from app.services.tooling.office.deck import deck_advisor, deck_canvas, deck_pipeline, deck_review, deck_studio
+from app.services.tooling.office.local import local_catalog, local_files
 
 PAGE = {"title": "Plan", "text": "Review\nPublish"}
 ICON = {"kind": "icon", "icon": "shield", "box": [0.1, 0.3, 0.2, 0.2]}

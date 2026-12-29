@@ -15,7 +15,7 @@ from app.services.agents.tools.capability_plan import CapabilityPlan
 from app.services.agents.tools.run_tools import available_tool_specs
 from app.services.tooling.builtin.agents import explain_access
 from app.services.tooling.core.gateway import ToolGateway
-from app.services.tooling.office import dependencies
+from app.services.tooling.office.shared import dependencies
 
 
 @pytest.mark.parametrize(

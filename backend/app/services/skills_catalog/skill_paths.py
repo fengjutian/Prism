@@ -7,8 +7,8 @@
 
 from __future__ import annotations
 
-from app.services.tooling.office import charts, evidence, templates
-from app.services.tooling.office.execution import OFFICE_RENDER_SCRIPT
+from app.services.tooling.office.shared import charts, evidence, templates
+from app.services.tooling.office.shared.execution import OFFICE_RENDER_SCRIPT
 
 SKILL_PATH_TOKENS: dict[str, str] = {
     "{{CHART_RENDER_SCRIPT}}": charts.CHART_RENDER_SCRIPT,

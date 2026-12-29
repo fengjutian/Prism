@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from prism_tools.metadata import ACCESS_KITS
 
-from app.services.tooling.office import local_catalog
+from app.services.tooling.office.local import local_catalog
 
 
 def builtin_packages():

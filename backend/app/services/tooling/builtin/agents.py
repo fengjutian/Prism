@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.core.tool_scope import resolve_access
 from app.models.entities import Agent, ToolDefinition
 from app.services.governance.policy import PolicyEngine
-from app.services.tooling.office.dependencies import _dependencies
+from app.services.tooling.office.shared.dependencies import _dependencies
 
 logger = logging.getLogger(__name__)
 

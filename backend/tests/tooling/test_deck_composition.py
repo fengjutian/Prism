@@ -2,9 +2,9 @@ import io
 
 import pytest
 from pptx import Presentation
-from prism_tools.engines import slide_design
+from prism_tools.engines.deck import slide_design
 
-from app.services.tooling.office import deck_composition, deck_pipeline
+from app.services.tooling.office.deck import deck_composition, deck_pipeline
 
 
 def create_slides(slides, ratio="16:9"):
