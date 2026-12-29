@@ -323,7 +323,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
       ["客户成功经理", "Customer Success Manager", "制定低活跃客户回访计划"],
       ["数据整合智能体", "Data Consolidation Agent", "合并两份客户名单"],
       ["数据隐私官", "Data Privacy Officer", "制定个人信息删除流程"],
-      ["演示文稿专家", "Presentation Builder", "制作季度业务汇报"],
+      ["PPT 专家", "Presentation Builder", "制作季度业务汇报"],
       ["企业文档专家", "Enterprise Document Writer", "编写远程协作规范"],
       ["英语专家", "", "练习英文会议改期"],
       ["ESG与可持续性官员", "ESG & Sustainability Officer", "统计办公室用电变化"],

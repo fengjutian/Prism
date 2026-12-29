@@ -737,6 +737,7 @@ export const english = new Map<string, string>([
   ["PDF 文档", "PDF documents"],
   ["Word 文档", "Word documents"],
   ["Excel 表格", "Excel workbooks"],
+  ["PPT 专家", "Presentation Builder"],
   ["PPT 演示", "PowerPoint slides"],
   ["图片处理", "Images"],
   ["TAR 与 GZIP", "TAR and GZIP"],

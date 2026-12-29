@@ -302,6 +302,7 @@ ${context}
 ${goal}`,
             };
     catalog.set(name, task);
+    if (name === "PPT 专家") catalog.set("演示文稿专家", task);
     if (english) catalog.set(english, task);
   }
 }
