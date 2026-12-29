@@ -21,7 +21,7 @@ from app.api.pagination import PageParams
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import INVOKE_TOOLS, READ, Principal
-from app.core.tool_scope import blockers, permits
+from app.core.tool_scope import resolve_access
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Run, ToolArtifact, ToolDefinition
 from app.schemas.dto import (
@@ -51,6 +51,7 @@ class ToolCenterItem(AgentToolRead):
     bound: bool
     available: bool
     blocking_reasons: list[str]
+    error_code: str | None = None
     category: str
     access_kit: str | None = None
     access_kit_size: int = 0
@@ -98,16 +99,19 @@ def replication_preflight(
         tool = db.scalar(select(ToolDefinition).where(ToolDefinition.name == name))
         reason, stage = "工具未注册", "registration"
         if tool:
-            decision = engine.evaluate_tool(agent_id=agent.id, tool=tool)
+            access = resolve_access(engine, agent, tool, _dependencies([tool]).get(name))
+            decision = access.decision
             if not tool.enabled:
                 reason, stage = "工具已停用", "registration"
+            elif not access.bound:
+                reason, stage = "当前 Agent 未绑定该工具", "binding"
             elif not decision.allowed:
                 reason, stage = decision.reason, "policy"
-            elif not permits(agent, name):
-                reason, stage = "当前 Agent 未绑定该工具", "binding"
+            elif not access.available:
+                reason, stage = "工具缺少运行依赖。", "registration"
             elif mode in {"ask", "plan"} and not tool.read_only:
                 reason, stage = "当前模式仅允许只读工具", "mode"
-            elif tool.requires_approval or decision.approval_flow_id or tool.approval_flow_id:
+            elif access.requires_approval:
                 reason, stage = "调用时需要审批", "approval"
             else:
                 reason, stage = decision.reason, "ready"
@@ -159,9 +163,10 @@ def list_agent_tools(
             "requires_approval": bool(tool.requires_approval or tool.approval_flow_id),
             "missing_dependencies": missing.get(tool.name, []),
         }
-        decision = engine.evaluate_tool(agent_id=agent_id, tool=tool) if tool.enabled else None
-        reasons = blockers(agent, tool, decision, missing.get(tool.name, []))
-        metadata.update(bound=permits(agent, tool.name), available=not reasons, blocking_reasons=reasons)
+        access = resolve_access(engine, agent, tool, missing.get(tool.name))
+        decision = access.decision
+        metadata.update(bound=access.bound, available=access.available, blocking_reasons=list(access.reasons),
+                        requires_approval=access.requires_approval, error_code=access.error_code)
         if not tool.enabled:
             items.append(
                 ToolCenterItem(
@@ -175,8 +180,6 @@ def list_agent_tools(
                 )
             )
             continue
-        if decision.approval_flow_id:
-            metadata["requires_approval"] = True
         config = shell_config(db, agent_id) if tool.name == "shell.exec" else {}
         description = tool.description
         if tool.execution_type == "builtin" and tool.name in scoped.TOOLS:

@@ -198,6 +198,8 @@ class AgentCapabilityReadinessRead(BaseModel):
     available_tools: list[str] = Field(default_factory=list)
     denied_tools: list[str] = Field(default_factory=list)
     unavailable_tools: list[str] = Field(default_factory=list)
+    tool_issues: dict[str, str] = Field(default_factory=dict)
+    approval_tools: list[str] = Field(default_factory=list)
     missing_secrets: list[str] = Field(default_factory=list)
     tool_scope: Literal["bound", "all_enabled"]
 

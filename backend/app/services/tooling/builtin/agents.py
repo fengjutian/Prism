@@ -15,9 +15,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.tool_scope import permits
+from app.core.tool_scope import resolve_access
 from app.models.entities import Agent, ToolDefinition
 from app.services.governance.policy import PolicyEngine
+from app.services.tooling.office.dependencies import _dependencies
 
 logger = logging.getLogger(__name__)
 
@@ -133,18 +134,25 @@ def explain_access(db: Session, name: str, agent_id: str | None, offered: list[s
         "offered_this_turn": None if offered is None else name in offered,
     }
     if tool is None:
-        return result
+        return {**result,"available":False,"error_code":"tool_not_found"}
     agent = db.get(Agent, agent_id) if agent_id else None
     engine = PolicyEngine(db)
     rule = engine.evaluate(agent_id=agent_id, tool_name=name)
-    decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
+    missing = _dependencies([tool]).get(name, [])
+    access = resolve_access(engine,agent,tool,missing,agent_id=agent_id)
+    decision = access.decision
     return {
         **result,
         "enabled": tool.enabled,
-        "binding_allows": not agent or permits(agent, name),
+        "binding_allows": access.bound,
+        "available": access.available,
+        "blocking_reasons": list(access.reasons),
+        "error_code": access.error_code,
+        "missing_dependencies": missing,
+        "requires_approval": access.requires_approval,
         "directory_guard_enabled": engine.directory_guard_enabled(agent_id),
         "rule_id": rule.rule_id,
         "rule_effect": rule.effect,
-        "policy_allowed": decision.allowed,
-        "reason": decision.reason,
+        "policy_allowed": bool(decision and decision.allowed),
+        "reason": decision.reason if decision else "工具已停用",
     }

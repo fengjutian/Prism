@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.logging import log_event
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
-from app.core.tool_scope import blockers, permits
+from app.core.tool_scope import permits, resolve_access
 from app.models.entities import (
     Agent,
     ToolInvocation,
@@ -168,10 +168,12 @@ def conversation_has_offloaded(db: Session, *, conversation_id: str) -> bool:
 def read_only_tool_names(db: Session, *, agent_id: str) -> set[str]:
     """被显式标记为只读、且策略放行的工具名。"""
     engine = PolicyEngine(db)
+    agent = db.get(Agent, agent_id)
+    tools = [tool for tool in ToolRegistry(db).list_enabled() if tool.read_only]
+    missing = _dependencies(tools)
     return {
-        tool.name
-        for tool in ToolRegistry(db).list_enabled()
-        if tool.read_only and engine.evaluate_tool(agent_id=agent_id, tool=tool).allowed
+        tool.name for tool in tools
+        if resolve_access(engine, agent, tool, missing.get(tool.name), agent_id=agent_id).available
     }
 
 
@@ -195,9 +197,6 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
             # 平台能力，不跟着注册表一起暴露：
             # 只有真的存在旁路结果时才让模型看见它们（见 _expose_artifact_tools）
             continue
-        if not permits(agent, tool.name):
-            # 这个 Agent 没绑这个工具 → 模型连看都看不到它。
-            continue
         if not managed.workspace_tools(tool.name, session, run, agent):
             continue
         dispatch = bool(session and tool.name in managed.DISPATCH and tool.execution_type == "builtin")
@@ -211,8 +210,7 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
             # 目录隔离开了，但该工具的执行路径没有接入隔离（例如执行器未启用时的
             # shell.exec）：不提供给模型，避免它把整轮耗在「调用—被拒」上。
             continue
-        decision = engine.evaluate_tool(agent_id=agent.id, tool=tool, team_dispatch=dispatch)
-        if blockers(agent, tool, decision, missing.get(tool.name)):
+        if not resolve_access(engine, agent, tool, missing.get(tool.name), dispatch=dispatch).available:
             continue
         description = tool.description or tool.name
         parameters = tool.input_schema or {"type": "object", "additionalProperties": False}

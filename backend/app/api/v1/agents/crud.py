@@ -151,6 +151,7 @@ def get_agent(
 @router.get(
     "/agents/{agent_id}/capability-readiness",
     response_model=AgentCapabilityReadinessRead,
+    response_model_exclude_unset=True,
     responses=NOT_FOUND_ERRORS,
 )
 def get_agent_capability_readiness(
@@ -171,6 +172,8 @@ def get_agent_capability_readiness(
         unavailable_tools=list(report.unavailable_tools),
         missing_secrets=list(report.missing_secrets),
         tool_scope=report.tool_scope,
+        **({"tool_issues": report.tool_issues} if report.tool_issues else {}),
+        **({"approval_tools": list(report.approval_tools)} if report.approval_tools else {}),
     )
 
 

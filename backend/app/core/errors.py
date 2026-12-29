@@ -32,6 +32,9 @@ class ErrorCode:
     # ---- V0.2 工具层 ----
     TOOL_NOT_FOUND = "tool_not_found"
     TOOL_DISABLED = "tool_disabled"
+    TOOL_NOT_BOUND = "tool_not_bound"
+    DEPENDENCY_MISSING = "dependency_missing"
+    TOOL_NOT_OFFERED = "tool_not_offered"
     TOOL_ARGUMENTS_INVALID = "tool_arguments_invalid"
     POLICY_DENIED = "policy_denied"
     TOOL_EXECUTION_FAILED = "tool_execution_failed"

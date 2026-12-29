@@ -31,7 +31,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.request_context import headless_run_var, principal_key_id_var, principal_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
-from app.core.tool_scope import permits
+from app.core.tool_scope import permits, resolve_access
 from app.db.result import affected_rows
 from app.models.entities import (
     Agent,
@@ -539,19 +539,26 @@ class ToolGateway:
                     dispatch = tool_name in managed.DISPATCH
                     if dispatch and session.workspace_grants is not None:
                         managed.workspace_driver(self._db, run_id, agent_id)
-            decision = PolicyEngine(self._db).evaluate_tool(agent_id=agent_id, tool=tool, team_dispatch=dispatch)
             requester = self._db.get(Agent, agent_id, populate_existing=True) if agent_id else None
-            if requester is not None and not permits(requester, tool.name):
+            missing = _dependencies([tool]).get(tool.name)
+            access = resolve_access(
+                PolicyEngine(self._db), requester, tool, missing, dispatch=dispatch, agent_id=agent_id
+            )
+            decision = access.decision
+            if not access.bound:
                 tools = tool.name
                 raise AppError(
-                    ErrorCode.POLICY_DENIED,
+                    ErrorCode.TOOL_NOT_BOUND,
                     f"当前 Agent 未绑定 {tools}，请检查工具绑定。",
                     status_code=403,
                     details={"missing_tools": [tool.name]},
                 )
-            if decision.allowed and _dependencies([tool]).get(tool.name):
-                raise AppError(ErrorCode.TOOL_DISABLED, "工具缺少运行依赖。", status_code=409)
-            if not decision.allowed:
+            if access.error_code == ErrorCode.DEPENDENCY_MISSING:
+                raise AppError(
+                    ErrorCode.DEPENDENCY_MISSING, "工具缺少运行依赖。", status_code=409,
+                    details={"missing_dependencies": missing},
+                )
+            if not access.available:
                 raise AppError(
                     ErrorCode.POLICY_DENIED,
                     "策略拒绝该工具调用",
