@@ -1,4 +1,5 @@
 """One limit for persisted tool selections. Reading a template never truncates it."""
+
 from collections.abc import Sequence
 
 from app.core.config import settings
@@ -15,4 +16,3 @@ def check_binding_count(names: Sequence[str]) -> None:
             status_code=422,
             details={"count": count, "limit": limit},
         )
-

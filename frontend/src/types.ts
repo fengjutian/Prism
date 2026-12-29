@@ -67,6 +67,8 @@ export interface AgentCapabilityReadiness {
   available_tools: string[];
   denied_tools: string[];
   unavailable_tools: string[];
+  tool_issues?: Record<string, string>;
+  approval_tools?: string[];
   missing_secrets: string[];
   tool_scope: "bound" | "all_enabled";
 }
@@ -531,6 +533,7 @@ export interface AgentTool {
   bound?: boolean;
   available?: boolean;
   blocking_reasons?: string[];
+  error_code?: string | null;
   access_kit?: string | null;
   access_kit_size?: number;
   access_kits?: Record<string, number> | null;

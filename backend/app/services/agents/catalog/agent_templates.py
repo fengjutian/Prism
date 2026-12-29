@@ -41,8 +41,8 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core.tool_bindings import check_binding_count
 from app.core.tenancy import current_tenant
+from app.core.tool_bindings import check_binding_count
 from app.models.entities import Agent, Skill
 from app.services.agents.catalog.expert_meta import BundledSubagent, ExpertMeta, load_expert_catalog
 from app.services.agents.catalog.template_state import snapshot

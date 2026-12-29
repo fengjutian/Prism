@@ -20,6 +20,7 @@ class CapabilityPlan:
     reason: str = ""
     replan_turn: int = 0
     missing_tools: list[str] = field(default_factory=list)
+    recovery_code: str = ""
 
     def observe(self, turn: int, name: str, outcome: ToolOutcome) -> None:
         if outcome.error_code == "capability_exhausted":
@@ -32,6 +33,9 @@ class CapabilityPlan:
             outcome.status in {"denied", "rejected"}
             and not outcome.error_code
         )
+        self.recovery_code = outcome.error_code or ""
+        if name == ACCESS and result.get("available") is False:
+            self.recovery_code = str(result.get("error_code") or "")
         requested = str(result.get("tool_name") or "")
         unavailable = False
         if name == ACCESS:
@@ -120,6 +124,21 @@ class CapabilityPlan:
             "将每项标准对应到计划和验证动作。交付时按标准分别列出通过、未通过或未验证以及依据，"
             "不得把工具调用成功当作验收通过。日常问答无需清单。"
         )
+        recovery = {
+            "tool_arguments_invalid": "对照输入定义纠正参数，保留有效参数，不要把参数错误当作权限不足。",
+            "tool_not_found": "核对工具名称并检索已注册的替代工具，不要重复调用未注册名称。",
+            "tool_not_bound": "当前 Agent 未绑定该工具。使用已绑定工具，或说明需要补充绑定。",
+            "tool_disabled": "该工具已停用，改用其他可用工具。",
+            "tool_not_offered": "当前轮次没有提供该工具，检查任务范围和可用工具列表。",
+            "dependency_missing": "缺少运行依赖，检查依赖配置或使用不依赖该组件的替代工具。",
+            "policy_denied": "遵守策略拒绝，不要通过改名、换参数或委托绕过权限。",
+            "secret_forbidden": "凭据不可用，检查凭据配置和授权，不要索取明文凭据。",
+            "artifact_not_found": "核对输入产物 ID 和可用性，不要把 ID 当作本地路径。",
+            "tool_timeout": "先核对执行结果，避免重复提交有副作用的操作。",
+            "tool_execution_failed": "根据具体执行错误调整输入或改用其他可用工具，不要重复相同调用。",
+        }.get(self.recovery_code)
+        if recovery:
+            hint += recovery
         if SEARCH in names:
             hint += "缺少能力时先用 tool_search 按任务检索延迟加载的工具。"
         if "write_todos" in names:
@@ -147,7 +166,7 @@ class CapabilityPlan:
             hint += (
                 "以下工具不可用或未授权："
                 + "、".join(self.missing_tools[:8])
-                + "。回答中必须明确告诉用户缺少哪些工具权限，以及需要管理员补充什么配置。"
+                + "。只说明已确认的阻断原因，区分注册、绑定、依赖和策略，不要推测需要新增权限。"
             )
         if messages and messages[0]["role"] == "system" and isinstance(messages[0]["content"], str):
             return [{**messages[0], "content": messages[0]["content"] + "\n\n" + hint}, *messages[1:]]

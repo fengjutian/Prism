@@ -9179,6 +9179,12 @@ export interface components {
             denied_tools?: string[];
             /** Unavailable Tools */
             unavailable_tools?: string[];
+            /** Tool Issues */
+            tool_issues?: {
+                [key: string]: string;
+            };
+            /** Approval Tools */
+            approval_tools?: string[];
             /** Missing Secrets */
             missing_secrets?: string[];
             /**
@@ -17584,6 +17590,14 @@ export interface components {
             shell_mode?: ("disabled" | "isolated" | "workspace" | "local" | "native") | null;
             /** Shell Runtime */
             shell_runtime?: ("node" | "python") | null;
+            /** Bound */
+            bound: boolean;
+            /** Available */
+            available: boolean;
+            /** Blocking Reasons */
+            blocking_reasons: string[];
+            /** Error Code */
+            error_code?: string | null;
             /** Category */
             category: string;
             /** Access Kit */

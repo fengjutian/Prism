@@ -131,6 +131,8 @@ export function AgentEditor({
   const [loadingReleases, setLoadingReleases] = useState(false);
   const [busyRelease, setBusyRelease] = useState<string | null>(null);
   const [readiness, setReadiness] = useState<AgentCapabilityReadiness | null>(null);
+  const unavailable = (code?: string) =>
+    readiness?.unavailable_tools.filter((name) => readiness.tool_issues?.[name] === code).join("、") ?? "";
 
   useEffect(() => {
     if (!open) return;
@@ -483,8 +485,11 @@ export function AgentEditor({
                 ? t("未授权工具：{0}", readiness.denied_tools.slice(0, 8).join("、")) +
                   (readiness.denied_tools.length > 8 ? ` +${readiness.denied_tools.length - 8}` : "")
                 : "",
-              readiness.unavailable_tools.length
-                ? t("未安装或已停用工具：{0}", readiness.unavailable_tools.join("、"))
+              unavailable() ? t("未安装或已停用工具：{0}", unavailable()) : "",
+              unavailable("tool_not_found") ? t("未注册工具：{0}", unavailable("tool_not_found")) : "",
+              unavailable("tool_disabled") ? t("已停用工具：{0}", unavailable("tool_disabled")) : "",
+              unavailable("dependency_missing")
+                ? t("缺少运行依赖的工具：{0}", unavailable("dependency_missing"))
                 : "",
               readiness.missing_secrets.length
                 ? t("缺失凭据：{0}", readiness.missing_secrets.join("、"))

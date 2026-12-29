@@ -2,6 +2,7 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from prism_harness.types import ToolOutcome
 
 from app.core.config import settings
 from app.core.errors import AppError
@@ -10,10 +11,22 @@ from app.db.session import SessionLocal
 from app.models.entities import Agent, ToolDefinition
 from app.services.agents.catalog.agent_templates import instantiate_agent
 from app.services.agents.catalog.expert_meta import parse_expert_meta
+from app.services.agents.tools.capability_plan import CapabilityPlan
 from app.services.agents.tools.run_tools import available_tool_specs
 from app.services.tooling.builtin.agents import explain_access
 from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.office import dependencies
+
+
+@pytest.mark.parametrize(
+    ("code", "hint"),
+    [("tool_not_bound", "补充绑定"), ("tool_not_offered", "当前轮次"), ("dependency_missing", "缺少运行依赖")],
+)
+def test_recovery_does_not_request_permission_for_configuration_errors(code, hint):
+    plan = CapabilityPlan()
+    plan.observe(1, "ppt.create", ToolOutcome("denied", error_code=code))
+    assert hint in plan.guide([], [])[0]["content"]
+    assert not plan.user_notice()
 
 
 def test_template_limit_is_checked_only_at_binding(monkeypatch):

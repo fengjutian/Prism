@@ -40,8 +40,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
-from app.core.tool_bindings import check_binding_count
 from app.core.tenancy import reset_tenant, set_tenant
+from app.core.tool_bindings import check_binding_count
 from app.models.entities import Agent, ToolCatalog, ToolCatalogItem, ToolDefinition
 from app.services.audit.service import AuditService
 
