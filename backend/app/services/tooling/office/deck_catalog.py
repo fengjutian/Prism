@@ -122,6 +122,10 @@ def configure(name, schema):
     if name in {"ppt.regenerate_slide", "ppt.illustrate"}:
         props["page"] = PAGE
         required.append("page")
+    if name == "ppt.apply_theme":
+        props.update(
+            baseline=string(512), logo_sha256={"type": "string", "pattern": "^[0-9a-f]{64}$"}, footer=string(120)
+        )
     if name == "ppt.resize":
         props.update(aspect_ratio=RATIO)
         required.append("aspect_ratio")
@@ -155,6 +159,22 @@ def configure(name, schema):
             transition=choices("fade", "wipe", "push", "none"),
             build=choices("appear", "none"),
         )
+        required.remove("page")
+        props["edits"] = {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["page"],
+                "properties": {
+                    k: props[k]
+                    for k in ("page", "title", "text", "notes", "bilingual", "layout", "transition", "build")
+                },
+            },
+        }
+        schema["oneOf"] = [{"required": ["page"]}, {"required": ["edits"]}]
     if name == "ppt.finalize":
         props.update(expected_pages=PAGE, require_notes={"type": "boolean"}, aspect_ratio=RATIO)
     schema["required"] = list(dict.fromkeys(required))

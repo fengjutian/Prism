@@ -214,8 +214,28 @@ def run_design(name, args, read, lock, inspect):
             raise ValueError
         design.illustrate(deck, deck.slides[args["page"] - 1], read(key), args.get("fit", "cover"))
     elif name == "ppt.regenerate_slide":
-        design.regenerate(deck, deck.slides[args["page"] - 1], args)
+        if "edits" in args:
+            edits = args["edits"]
+            if len({e["page"] for e in edits}) != len(edits) or "move_to" in args:
+                raise ValueError
+            for edit in edits:
+                design.regenerate(deck, deck.slides[edit["page"] - 1], {**args, **edit})
+        else:
+            design.regenerate(deck, deck.slides[args["page"] - 1], args)
     elif name in {"ppt.apply_theme", "ppt.beautify"}:
+        logo = None
+        if "baseline" in args:
+            brand = _deck(_file(args["baseline"], read, "pptx"))
+            spec = design.extract(brand)
+            args = dict(args)
+            if "theme" not in args:
+                args.setdefault("palette", spec["palette"])
+            if spec["fonts"]:
+                args.setdefault("font", spec["fonts"][0])
+            if "logo_sha256" in args:
+                logo = design.logo_bytes(brand, args["logo_sha256"])
+        elif "logo_sha256" in args:
+            raise ValueError
         for n in pages:
             slide = deck.slides[n - 1]
             beautify = name == "ppt.beautify"
@@ -223,6 +243,7 @@ def run_design(name, args, read, lock, inspect):
                 design.position(deck, slide, args.get("layout", "cover-standard" if n == 1 else "report-standard"))
                 slide_design.arrange(deck, slide)
             design.style(slide, args, beautify)
+            design.brand_marks(deck, slide, args, logo)
     else:
         raise ValueError
     return local_office._save(deck, "pptx")

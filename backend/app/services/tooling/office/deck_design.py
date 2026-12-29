@@ -108,7 +108,7 @@ def extract(deck):
                     for f in [p.font, *(r.font for r in p.runs)]:
                         if f.name:
                             fonts.append(f.name)
-                        (accent if s == getattr(slide.shapes,"title",None) else ink).append(_rgb(f.color))
+                        (accent if s == getattr(slide.shapes, "title", None) else ink).append(_rgb(f.color))
 
     def common(values, fallback):
         counts = Counter(v for v in values if v and len(v) == 6 and all(c in "0123456789ABCDEFabcdef" for c in v))
@@ -121,11 +121,42 @@ def extract(deck):
             for a, b, c in zip((background, ink, accent), fallback, THEMES["business"].split(), strict=True)
         ],
         "fonts": [key for key, _ in Counter(fonts).most_common(12)],
-        "masters": [s._element.cSld.get("name","") for s in deck.slide_masters],
+        "masters": [s._element.cSld.get("name", "") for s in deck.slide_masters],
         "layouts": [s.name for s in deck.slide_layouts],
         "brand_image_candidates": images,
         "footers": footers,
     }
+
+
+def logo_bytes(deck, digest):
+    for slides in (deck.slide_masters, deck.slide_layouts, deck.slides):
+        for slide in slides:
+            for shape in slide.shapes:
+                if (
+                    slide_design.kind(shape) == "picture"
+                    and hashlib.sha256(shape.image.blob).hexdigest() == digest
+                ):
+                    return shape.image.blob
+    raise ValueError
+
+
+def brand_marks(deck, slide, args, logo):
+    if logo:
+        with Image.open(io.BytesIO(logo)) as im:
+            factor = min(0.11 * deck.slide_width / im.width, 0.045 * deck.slide_height / im.height)
+            w, h = round(factor * im.width), round(factor * im.height)
+        slide.shapes.add_picture(
+            io.BytesIO(logo), round(0.98 * deck.slide_width) - w, round(0.01 * deck.slide_height), w, h
+        )
+    if "footer" in args:
+        shape = slide.shapes.add_textbox(*rect(deck, (0.055, 0.945, 0.89, 0.045)))
+        frame = shape.text_frame
+        frame.margin_top = frame.margin_bottom = 0
+        frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+        shape.text = args["footer"]
+        p = frame.paragraphs[0]
+        p.font.size = Pt(11)
+        p.font.color.rgb = palette(args)[1]
 
 
 def resize(deck, ratio):

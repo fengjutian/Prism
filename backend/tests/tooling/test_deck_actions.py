@@ -44,7 +44,7 @@ def test_story_and_styles():
     assert brand["palette"] == presets["themes"]["gold"]
     for operation in ("apply_theme", "beautify"):
         _, changed = call(operation, files, path="d.pptx", theme="mint", pages=[2])
-        assert deck(changed).slides[1].background.fill.fore_color.rgb == bytes.fromhex("E7F8F3")
+        assert deck(changed).slides[1].background.fill.fore_color.rgb == (231, 248, 243)
     _, vertical = call("resize", files, path="d.pptx", aspect_ratio="9:16")
     assert deck(vertical).slide_width * 16 == deck(vertical).slide_height * 9
 
@@ -125,3 +125,32 @@ def test_vision_and_delivery(tmp_path, monkeypatch):
     assert files[final["artifact_id"]].read_bytes() == files["input"].read_bytes()
     diff = run("compare", artifact_ids=["input", final["artifact_id"]])
     assert Image.open(files[diff["artifact_id"]]).width == 1800
+
+
+def test_brand_reuse_and_batch_translation():
+    pic = io.BytesIO()
+    Image.new("RGB", (100, 100), "blue").save(pic, "PNG")
+    source = deck(make())
+    source.slides[0].shapes.add_picture(io.BytesIO(pic.getvalue()), 0, 0)
+    buffer = io.BytesIO()
+    source.save(buffer)
+    files = {"brand.pptx": buffer.getvalue(), "deck.pptx": make()}
+    candidate = call("extract_theme", files, path="brand.pptx")["brand_image_candidates"][0]
+    _, branded = call(
+        "apply_theme",
+        files,
+        path="deck.pptx",
+        baseline="brand.pptx",
+        logo_sha256=candidate["sha256"],
+        footer="Example",
+    )
+    for slide in deck(branded).slides:
+        assert slide.shapes[-1].text == "Example" and slide.shapes[-2].image.blob == pic.getvalue()
+    _, translated = call(
+        "regenerate_slide",
+        files,
+        path="deck.pptx",
+        bilingual=True,
+        edits=[{"page": 1, "text": "one"}, {"page": 2, "text": "two"}],
+    )
+    assert [s.placeholders[1].text for s in deck(translated).slides] == ["Alpha\none", "Beta\ntwo"]

@@ -1125,6 +1125,7 @@
         "media.generate_image",
         "ppt.create",
         "ppt.create_deck",
+        "web_search",
         "ppt.plan",
         "ppt.storyboard",
         "ppt.template_list",
