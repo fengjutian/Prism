@@ -14,23 +14,33 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_AUTO_SIZE
 from pptx.util import Pt
-from app.services.tooling.office.deck_preview import preview_copy
 from prism_tools.engines import advanced_office, local_office, slide_design
 
 from app.core.errors import AppError, ErrorCode
-from app.services.tooling.office import deck_visuals, deck_review
-from app.services.tooling.office import deck_actions, deck_catalog, deck_composition, deck_design
+from app.services.tooling.office import (
+    deck_actions,
+    deck_catalog,
+    deck_composition,
+    deck_design,
+    deck_review,
+    deck_visuals,
+)
+from app.services.tooling.office.deck_preview import preview_copy
 
 TOOLS = {
     **deck_catalog.TOOLS,
     "ppt.create_deck": (
-        "生成可编辑 PPT。每页提供 title、text、notes，用 design 和 blocks 排版，或 visual 插入可编辑图表、图形和授权图片。精简时原文保存在讲稿中。",
+        "生成可编辑 PPT。每页用 title、text、notes，选 blocks 排版或 visual 插入图表、图形或配图。",
         "slides",
         False,
     ),
     "ppt.batch_notes": ("按页码批量写入讲稿，保留未指定页面", "path", False),
     "ppt.auto_layout": ("对齐并等距分布页面元素，可用 pages 指定页码", "path", False),
-    "ppt.auto_fix": ("修复排版。render_check=true 开启渲染复检，可传 reviews 和 source_sha256，最多三轮", "path", False),
+    "ppt.auto_fix": (
+        "修复排版。render_check=true 开启渲染复检，可传 reviews 和 source_sha256，最多三轮",
+        "path",
+        False,
+    ),
     "ppt.render": ("逐页渲染 PNG，指定 page 返回单图，否则返回 ZIP", "path", False),
     "ppt.visual_review": ("逐页渲染检查空白、裁切、文字可读性与布局", "path", True),
     "ppt.validate": ("交付验收，核对页数、比例、讲稿及渲染质量", "path", True),
@@ -42,7 +52,14 @@ _RENDER_LOCK = Lock()
 
 def schema_for(name, schema):
     if name in deck_catalog.TOOLS:
-        return deck_catalog.configure(name, schema)
+        configured = deck_catalog.configure(name, schema)
+        if name == "ppt.finalize":
+            configured["properties"].update(
+                require_vision={"type": "boolean"},
+                reviews=deck_review.OPTIONS["reviews"],
+                source_sha256=deck_review.OPTIONS["source_sha256"],
+            )
+        return configured
     schema = deepcopy(schema)
     props = schema["properties"]
     if name in {"ppt.create_deck", "ppt.create"}:
@@ -74,7 +91,7 @@ def schema_for(name, schema):
         schema["required"].append("notes")
     elif name in {"ppt.auto_layout", "ppt.auto_fix"}:
         props["pages"] = {"type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": True, "items": _PAGE}
-        if name=="ppt.auto_fix":
+        if name == "ppt.auto_fix":
             props.update(deck_review.OPTIONS)
     elif name == "ppt.render":
         props["page"] = _PAGE
@@ -253,12 +270,12 @@ def run(name, args, read):
         if name == "ppt.create_deck":
             _style(deck, args.get("theme", "business"))
         for index, (slide, spec) in enumerate(zip(deck.slides, args["slides"], strict=True)):
-            if name=="ppt.create_deck" and "visual" in spec:
+            if name == "ppt.create_deck" and "visual" in spec:
                 if "blocks" in spec:
                     raise ValueError
-                notes=deck_visuals.visual_slide(deck,slide,spec,args.get("theme","business"),read)
+                notes = deck_visuals.visual_slide(deck, slide, spec, args.get("theme", "business"), read)
                 if notes:
-                    slide.notes_slide.notes_text_frame.text=notes
+                    slide.notes_slide.notes_text_frame.text = notes
                 continue
             if name == "ppt.create_deck" and ("layout" not in spec or "design" in spec or "blocks" in spec):
                 notes = deck_composition.compose(
@@ -293,7 +310,7 @@ def run(name, args, read):
             raise ValueError
         if name == "ppt.auto_fix":
             if args.get("render_check") or args.get("reviews"):
-                return deck_review.optimize(body,pages,args,_inspect,_repair)
+                return deck_review.optimize(body, pages, args, _inspect, _repair)
             return _fix(deck, pages)
         for n in pages:
             slide_design.arrange(deck, deck.slides[n - 1])

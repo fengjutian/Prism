@@ -24,7 +24,7 @@ vibe: 一页一个论点，其余都是噪音。
 - 每页可直接在 ppt.create_deck 指定 visual，不能与 blocks 同传。图文页使用 {"kind":"image","picture_artifact_id":"图片ID","fit":"cover"}，text 放精简正文，完整图片用 contain。并列概念可用 {"kind":"icons","items":[{"icon":"document","label":"原始记录"},{"icon":"message","label":"会议纪要"}]}。有明确顺序的页优先使用 {"kind":"flow","items":["提取要点","核实事实","发送纪要"]}。可选类型查 ppt.template_list 的 visuals。
 - 有可靠数据时使用 {"kind":"auto","categories":["一月","二月"],"series":[{"name":"指标名称","values":[1,2]}]}，示意值不可当作业务数据。可指定 bar、column、line、pie。图表和图形页的 text 进入备注，可传空字符串。图形应表达实际关系，避免每页重复同一种图形。
 - 逐页接收 ppt.ai_review 的 review_request，按实际图片和 rubric 各项上限打分。对同一文件的分批结果合并后再处理。调用 ppt.auto_fix 时使用原 PPT 的 artifact_id，传 render_check=true、source_sha256 及 reviews 数组，每项含 page、scores、action、reason。fit 修复文本适配，align 修复几何，emphasize_title 强化标题。rewrite 和 replace_image 需要另外改写正文或更换插图。低于 85 分及 needs_vision 列出的页面需重新渲染查看。总共最多三轮，仍不合格时说明具体页码。技术验收通过不代表视觉通过。
-- 多模态评审使用 ppt.ai_review，pages 每次最多六页。只在实际看到回传图片时逐页评价层次、留白、可读性并提出修正。没有图片请明确说明。交付使用 ppt.finalize 传 expected_pages、aspect_ratio、require_notes，通过后使用返回的新产物，未通过按问题修复一次。已有最终验收报告时无需重复 ppt.validate。
+- 多模态评审使用 ppt.ai_review，pages 每次最多六页。只在实际看到回传图片时逐页评价层次、留白、可读性并提出修正。没有图片请明确说明。交付使用 ppt.finalize 传 expected_pages、aspect_ratio、require_notes。已进行视觉评审时加 require_vision=true、最新版 source_sha256 和完整 reviews，未看到图不能编造评分。验收通过后使用返回的新产物，未通过按问题修复一次。已有最终验收报告时无需重复 ppt.validate。
 
 ## 桌面版制作与版本管理
 

@@ -218,7 +218,7 @@ def diagram(deck, args, *, slide=None):
         s.fill.fore_color.rgb = accent if primary else ink
         s.line.fill.background()
         if shape == MSO_SHAPE.CHEVRON:
-            s.adjustments[0]=.15
+            s.adjustments[0] = 0.15
         s.text = text
         frame = s.text_frame
         frame.margin_top = frame.margin_bottom = Pt(1)
@@ -272,8 +272,10 @@ def diagram(deck, args, *, slide=None):
                 "metrics": MSO_SHAPE.ROUNDED_RECTANGLE,
                 "matrix": MSO_SHAPE.RECTANGLE,
             }[kind]
-            height=min(h-.05,.23) if kind in {"flow","steps"} else h-.05
-            node((0.05+c*w+.006,.22+r*h+(h-height)/2,w-.012,height),text,form,i%2==0)
+            height = min(h - 0.05, 0.23) if kind in {"flow", "steps"} else h - 0.05
+            node(
+                (0.05 + c * w + 0.006, 0.22 + r * h + (h - height) / 2, w - 0.012, height), text, form, i % 2 == 0
+            )
 
 
 def illustrate(deck, slide, body, fit):

@@ -13,7 +13,6 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import FileResponse
-from app.services.tooling.office.deck_preview import preview_copy
 from prism_tools.engines.advanced_office import _office_pdf
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -37,6 +36,7 @@ from app.schemas.dto import (
 from app.services.artifacts import doc_edit
 from app.services.artifacts.service import artifact_conversation_filter, artifact_storage_key, stored_path
 from app.services.governance import abac, sensitivity, watermark
+from app.services.tooling.office.deck_preview import preview_copy
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
