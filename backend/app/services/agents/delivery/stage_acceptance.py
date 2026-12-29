@@ -122,7 +122,7 @@ def _proof(text: str, evidence: dict[str, Any]) -> dict[str, list[str]]:
         if text.endswith(" exists") and re.fullmatch(r"[\w.-]+\.\w+ exists", text):
             names = [text.removesuffix(" exists")]
         files = evidence.get("file_paths", {})
-        ids = []
+        ids: list[str] = []
         for name in names:
             matches = [key for key, path in files.items() if path == name or path.endswith("/" + name)]
             if not matches:

@@ -640,7 +640,7 @@ def _aggregate_batch_results(results: list[dict[str, Any]], strategy: str) -> di
         answer = max(counts, key=counts.get)  # type: ignore[arg-type]
         if counts[answer] * 2 <= len(answers):
             decision = _arbitrate(succeeded, strategy)
-            decision["votes"] = counts.get(decision.get("answer"), counts[answer])
+            decision["votes"] = counts.get(str(decision.get("answer") or ""), counts[answer])
             return decision
         return {"strategy": strategy, "answer": answer, "votes": counts[answer], "total": len(answers)}
     if strategy == "review" and len(set(answers)) > 1:
@@ -861,6 +861,8 @@ async def run_subagent(
         if not route:
             raise AppError(ErrorCode.NOT_FOUND, "目标 Agent 不存在", status_code=404)
         agent = db.get(Agent, route[0])
+        if agent is None:
+            raise AppError(ErrorCode.NOT_FOUND, "目标 Agent 不存在", status_code=404)
     initial_agent_id = agent.id
     parent = db.get(Run, parent_run_id)
     if reviewer and max_expert_runs < 2:
@@ -943,7 +945,7 @@ async def run_subagent(
     )
     structured_result = _structured_result(answer.content)
 
-    manifest = []
+    manifest: list[dict[str, Any]] = []
 
     async def assess_delivery(result, ids):
         manifest.clear()

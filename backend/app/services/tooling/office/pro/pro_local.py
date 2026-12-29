@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 import json
+import logging
 import re
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
@@ -15,6 +16,8 @@ from app.core.errors import AppError, ErrorCode
 from app.services.tooling.office.local import local_zip
 from app.services.tooling.office.pro import native_visio, pro_visual, visio_imports
 from app.services.tooling.workspace.local_directory import read_local_bytes
+
+logger = logging.getLogger(__name__)
 
 
 def _manifest(files):
@@ -436,18 +439,40 @@ def _generate_flow(flow, body):
     if native_visio.is_native(body) and native_visio.available():
         try:
             result = native_visio.create_flow(flow, with_waypoints=False)
-        except native_visio.VisioUnavailable:
-            pass
+        except native_visio.VisioUnavailable as exc:
+            # 原生 Visio 不可用：退回图形引擎渲染。这条降级要留痕，否则
+            # 「原生文件」与「渲染出来的图」在结果里长得一模一样，看不出区别。
+            logger.warning(
+                "visio native create unavailable, falling back to graph engine",
+                extra={"fields": {"phase": "create_flow", "reason": str(exc)}},
+            )
         else:
             try:
                 preserved = native_visio.preserve_native_state(body, result[1])
-            except Exception:
+            except Exception as exc:
+                # 原文件里除流程结构之外的东西（母版、图层、自定义单元格）保不住，
+                # 退回新建的结果——但要留痕，否则丢的是用户看不见的部分。
+                logger.warning(
+                    "visio native state not preserved",
+                    extra={"fields": {"phase": "preserve_native_state", "reason": str(exc)}},
+                    exc_info=True,
+                )
                 preserved = result[1]
             if any(edge.get("waypoints") for edge in flow.get("edges") or []):
                 try:
                     preserved = native_visio.apply_waypoints(preserved, [flow])
-                except Exception:
-                    pass
+                except Exception as exc:
+                    # 路径点是调用方显式指定的几何。应用失败时不能静默丢——
+                    # 那样产出的图看着是对的，连线形状却已经变了，用户无从察觉。
+                    logger.exception(
+                        "visio waypoints not applied",
+                        extra={"fields": {"phase": "apply_waypoints"}},
+                    )
+                    raise AppError(
+                        ErrorCode.TOOL_EXECUTION_FAILED,
+                        f"流程图路径点应用失败：{exc}",
+                        status_code=500,
+                    ) from exc
             return result[0], preserved
     return pro_graph.visio("create_flow", {"flow": flow}, [])
 

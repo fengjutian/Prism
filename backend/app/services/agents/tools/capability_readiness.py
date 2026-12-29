@@ -62,7 +62,7 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
             if access.requires_approval:
                 approval_tools.append(tool.name)
         else:
-            issues[tool.name] = access.error_code
+            issues[tool.name] = access.error_code or "tool_unavailable"
             if access.error_code == "policy_denied":
                 denied_tools.append(tool.name)
     unavailable_tools = tuple(

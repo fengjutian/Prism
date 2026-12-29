@@ -145,8 +145,6 @@ def analyze(name, a, reader, embed=None):
         return relational(op, [table(t) for t in docs.values()], a)
     if kind == "api":
         return openapi(op, json.loads(text))
-    if op == "chunk":
-        return [{"offset": i, "text": text[i : i + 1000]} for i in range(0, len(text), 1000)]
     if op == "normalize":
         return "txt", unicodedata.normalize("NFKC", text).encode()
     if op == "frequencies":

@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -163,19 +165,24 @@ def get_agent_capability_readiness(
     item = get_or_404(db, Agent, agent_id, "Agent")
     abac.enforce(db, principal, action="read", resource_type="agent", resource=item)
     report = inspect_capability_readiness(db, item)
-    return AgentCapabilityReadinessRead(
-        status=report.status,
-        active_skills=list(report.active_skills),
-        missing_skills=list(report.missing_skills),
-        disabled_skills=list(report.disabled_skills),
-        available_tools=list(report.available_tools),
-        denied_tools=list(report.denied_tools),
-        unavailable_tools=list(report.unavailable_tools),
-        missing_secrets=list(report.missing_secrets),
-        tool_scope=report.tool_scope,
-        **({"tool_issues": report.tool_issues} if report.tool_issues else {}),
-        **({"approval_tools": list(report.approval_tools)} if report.approval_tools else {}),
-    )
+    payload: dict[str, Any] = {
+        "status": report.status,
+        "active_skills": list(report.active_skills),
+        "missing_skills": list(report.missing_skills),
+        "disabled_skills": list(report.disabled_skills),
+        "available_tools": list(report.available_tools),
+        "denied_tools": list(report.denied_tools),
+        "unavailable_tools": list(report.unavailable_tools),
+        "missing_secrets": list(report.missing_secrets),
+        "tool_scope": report.tool_scope,
+    }
+    # 本接口开了 response_model_exclude_unset=True：空集合不传，响应里就不出现这个键。
+    # 所以这里不能无条件传值，只能按需塞进 payload。
+    if report.tool_issues:
+        payload["tool_issues"] = report.tool_issues
+    if report.approval_tools:
+        payload["approval_tools"] = list(report.approval_tools)
+    return AgentCapabilityReadinessRead(**payload)
 
 
 @router.post("/agents/{agent_id}/capability-plan", responses=NOT_FOUND_ERRORS)

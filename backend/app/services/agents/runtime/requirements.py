@@ -82,11 +82,11 @@ def check_task_requirements(
         return
     required = list(dict.fromkeys(missing))
     details = {"missing_tools": required}
-    tools = ", ".join(required)
+    tool_names = ", ".join(required)
     if mode != "craft" and required != ["web_search"]:
         raise AppError(
             ErrorCode.TOOL_DISABLED,
-            f"当前模式只读。请切换到 Craft 模式，并确认当前 Agent 可使用 {tools} 后再执行。",
+            f"当前模式只读。请切换到 Craft 模式，并确认当前 Agent 可使用 {tool_names} 后再执行。",
             status_code=409,
             details=details,
         )
@@ -101,12 +101,12 @@ def check_task_requirements(
         diagnose
         and len(required) == 1
         and any(required[0] in names for _, names in _DOCUMENTS)
-        and (blocker := diagnose(tools))
+        and (blocker := diagnose(tool_names))
     ):
         raise blocker
     raise AppError(
         ErrorCode.TOOL_DISABLED,
-        f"任务尚未开始。本轮无法使用 {tools}，请检查会话限制和当前 Agent 的工具权限。",
+        f"任务尚未开始。本轮无法使用 {tool_names}，请检查会话限制和当前 Agent 的工具权限。",
         status_code=409,
         details=details,
     )

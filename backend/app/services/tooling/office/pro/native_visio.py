@@ -374,7 +374,9 @@ def _process_id(visio):
 def _wait_for_process(pid, timeout_ms=5000) -> None:
     if not pid or sys.platform != "win32":
         return
-    kernel32 = ctypes.windll.kernel32
+    # windll 只在 Windows 上存在；CI 的 mypy 平台钉成 linux，typeshed 里没有这个符号，
+    # 所以就地收窄一次（同 local_directory.py 的 WinDLL 处理）。
+    kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
     handle = kernel32.OpenProcess(0x00100000 | 0x0001, False, pid)
     if not handle:
         return
@@ -838,7 +840,7 @@ def _add_connectors(page, flow, doc, shapes) -> None:
     corrections = {source for source, target in pairs if (target, source) in pairs and
                    shapes[source].CellsU("PinY").ResultIU < shapes[target].CellsU("PinY").ResultIU}
     lanes = {node["id"]: node["lane"] for node in flow["nodes"]}
-    sources = {}
+    sources: dict[str, set[Any]] = {}
     for item in edges:
         sources.setdefault(item["to"], set()).add(lanes.get(item["from"]))
     for edge in flow.get("edges", []):
@@ -1661,7 +1663,7 @@ def _copy_cells(source_shape, target_shape, cells, skip) -> None:
 
 
 def _node_style_skip(style) -> set:
-    skip = set()
+    skip: set[str] = set()
     if "fill" in style:
         skip.update(("FillForegnd", "FillPattern"))
     if "line" in style:

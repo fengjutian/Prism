@@ -124,7 +124,7 @@ def domain_profiles(db: Session, days: int = 90):
         .order_by(RunEvent.created_at.desc())
         .limit(5000)
     )
-    profiles = {}
+    profiles: dict[str, dict[str, dict[str, int]]] = {}
     seen = set()
     for agent_id, run_id, accepted, payload in rows:
         domain = payload.get("intent")
