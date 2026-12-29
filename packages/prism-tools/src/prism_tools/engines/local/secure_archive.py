@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from .support import AppError, ErrorCode
+from prism_tools.engines.shared.support import AppError, ErrorCode
 
 LIMIT = 16 * 1024**2
 FORMATS = {"archive7z": "7z", "rar": "rar", "zip_aes": "zip"}

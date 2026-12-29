@@ -6,7 +6,7 @@ from collections import deque
 from html.parser import HTMLParser
 from urllib.parse import unquote, urlsplit
 
-from .support import invalid
+from prism_tools.engines.shared.support import invalid
 
 
 def css_urls(text):

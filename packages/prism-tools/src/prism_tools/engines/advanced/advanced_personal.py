@@ -7,7 +7,7 @@ from xml.etree import ElementTree as ET
 
 from icalendar import Calendar, Event
 
-from . import local_zip
+from prism_tools.engines.local import local_zip
 
 
 def mail(op, a, inputs):

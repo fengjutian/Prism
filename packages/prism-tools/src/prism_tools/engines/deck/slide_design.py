@@ -24,7 +24,7 @@ from pptx.oxml.ns import qn
 from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Pt
 
-from . import local_office
+from prism_tools.engines.local import local_office
 
 try:
     import pymupdf

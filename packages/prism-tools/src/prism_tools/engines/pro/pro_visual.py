@@ -5,8 +5,10 @@ import threading
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
-from . import advanced_media, local_office, local_visual, local_zip, pro_excel
-from .recognition import engine
+from prism_tools.engines.advanced import advanced_media
+from prism_tools.engines.local import local_office, local_visual, local_zip
+from prism_tools.engines.pro import pro_excel
+from prism_tools.engines.shared.recognition import engine
 
 
 def _save(pic, fmt="PNG", **opts):

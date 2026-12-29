@@ -6,8 +6,8 @@ from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageOps
 
-from . import local_visual
-from .recognition import text_from_image
+from prism_tools.engines.local import local_visual
+from prism_tools.engines.shared.recognition import text_from_image
 
 try:
     import pymupdf

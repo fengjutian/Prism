@@ -36,7 +36,7 @@ from functools import partial
 from importlib import import_module
 from typing import Any
 
-from .support import AppError, ErrorCode
+from prism_tools.engines.shared.support import AppError, ErrorCode
 
 _load_yaml = partial(import_module, "yaml")
 

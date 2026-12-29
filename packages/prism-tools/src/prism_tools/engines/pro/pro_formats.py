@@ -13,7 +13,8 @@ from docx import Document
 from openpyxl import load_workbook
 from pptx import Presentation
 
-from . import local_office, local_zip, pro_excel
+from prism_tools.engines.local import local_office, local_zip
+from prism_tools.engines.pro import pro_excel
 
 
 class _Text(HTMLParser):

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from . import local_office, local_visual
+from prism_tools.engines.local import local_office, local_visual
 
 
 def process(name, args, grant):

@@ -11,7 +11,7 @@ import zipfile
 import zlib
 from pathlib import Path, PureWindowsPath
 
-from .support import safe_relative_path
+from prism_tools.engines.shared.support import safe_relative_path
 
 _LIMIT = 16 * 1024**2
 

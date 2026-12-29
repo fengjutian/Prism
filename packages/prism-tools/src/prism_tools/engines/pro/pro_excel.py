@@ -7,7 +7,7 @@ from openpyxl.formatting.rule import CellIsRule
 from openpyxl.styles import PatternFill
 from openpyxl.utils import get_column_letter
 
-from . import local_office, local_zip
+from prism_tools.engines.local import local_office, local_zip
 
 
 def append(ws, row):

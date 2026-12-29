@@ -14,9 +14,11 @@ from urllib.parse import quote, unquote, urlsplit
 
 from PIL import Image, ImageChops, ImageDraw, ImageOps
 
-from . import bundle, local_visual, local_zip
+from prism_tools.engines.local import local_visual, local_zip
+from prism_tools.engines.shared.support import AppError, ErrorCode
+
+from . import bundle
 from .browser_script import _SCRIPT
-from .support import AppError, ErrorCode
 
 _playwright = partial(import_module, "playwright.sync_api")
 _slots = threading.BoundedSemaphore(2)

@@ -23,7 +23,7 @@ from pptx import Presentation
 from pptx.util import Mm
 from pypdf import PdfReader
 
-from . import local_office, local_visual, local_zip
+from prism_tools.engines.local import local_office, local_visual, local_zip
 
 
 def _diff(left, right):

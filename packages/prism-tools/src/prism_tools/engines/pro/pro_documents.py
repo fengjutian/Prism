@@ -12,7 +12,9 @@ from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.util import Mm as SlideMm
 
-from . import advanced_office, local_office, local_zip, slide_design
+from prism_tools.engines.advanced import advanced_office
+from prism_tools.engines.deck import slide_design
+from prism_tools.engines.local import local_office, local_zip
 
 
 def _field(p, code):

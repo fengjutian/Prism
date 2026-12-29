@@ -6,7 +6,8 @@ import json
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
-from . import local_zip, pro_documents, pro_excel, pro_formats, pro_graph, pro_visual
+from prism_tools.engines.local import local_zip
+from prism_tools.engines.pro import pro_documents, pro_excel, pro_formats, pro_graph, pro_visual
 
 
 def _manifest(files):

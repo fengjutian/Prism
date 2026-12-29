@@ -4,23 +4,24 @@ from functools import partial
 from importlib import import_module
 
 from . import advanced_catalog, developer_catalog, extensions, local_catalog, pro_catalog, quality_catalog
-from .engines import bundle, git_ops, insights, local_zip, secure_archive, sqlite_tools, workflow_review
+from .engines import bundle, git_ops, insights, sqlite_tools, workflow_review
+from .engines.local import local_zip, secure_archive
 from .files import inspect_files
 from .metadata import KITS_BY_NAME
 
 # Optional engines are imported only if requested. Core catalog operations have no dependencies.
 _LOADERS = {
-    module: partial(import_module, f"prism_tools.engines.{module}")
-    for module in (
-        "base",
-        "inspection",
-        "advanced_local",
-        "pro_local",
-        "developer_local",
-        "site_review",
-        "local_data",
-        "code_navigation",
-    )
+    name: partial(import_module, path)
+    for name, path in {
+        "base": "prism_tools.engines.shared.base",
+        "inspection": "prism_tools.engines.inspection",
+        "advanced_local": "prism_tools.engines.advanced.advanced_local",
+        "pro_local": "prism_tools.engines.pro.pro_local",
+        "developer_local": "prism_tools.engines.developer_local",
+        "site_review": "prism_tools.engines.site_review",
+        "local_data": "prism_tools.engines.local.local_data",
+        "code_navigation": "prism_tools.engines.code_navigation",
+    }.items()
 }
 
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from . import advanced_media, advanced_office, advanced_personal
+from prism_tools.engines.advanced import advanced_media, advanced_office, advanced_personal
 
 _TYPES = {
     "word": "docx",

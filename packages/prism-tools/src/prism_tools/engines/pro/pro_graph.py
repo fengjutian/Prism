@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from defusedxml.ElementTree import fromstring
 
-from . import local_zip
+from prism_tools.engines.local import local_zip
 
 
 def _xml(node):

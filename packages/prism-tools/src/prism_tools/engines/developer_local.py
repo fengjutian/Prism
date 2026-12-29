@@ -9,7 +9,9 @@ from collections import Counter
 from defusedxml.ElementTree import fromstring
 from PIL import Image, ImageChops
 
-from . import contract_reports, local_visual, source_reports
+from prism_tools.engines.local import local_visual
+
+from . import contract_reports, source_reports
 
 
 def _json(data):

@@ -10,7 +10,7 @@ import tree_sitter_python
 import tree_sitter_typescript
 from tree_sitter import Language, Node, Parser
 
-from .support import AppError, ErrorCode
+from prism_tools.engines.shared.support import AppError, ErrorCode
 
 SYMBOLS = "code.symbols"
 DEFINITION = "code.definition"

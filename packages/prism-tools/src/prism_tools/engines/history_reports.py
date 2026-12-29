@@ -3,9 +3,10 @@
 import re
 from pathlib import PurePosixPath
 
+from prism_tools.engines.shared.support import AppError, ErrorCode
+
 from ..developer_catalog import GIT
 from .git_runner import _run_git
-from .support import AppError, ErrorCode
 
 _REF = r"^(HEAD|[0-9a-fA-F]{7,64})$"
 
