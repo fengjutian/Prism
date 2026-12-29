@@ -471,11 +471,16 @@ async def prepare_run(
     names = {spec["function"]["name"] for spec in tool_specs}
     planning_notice = ""
     try:
+        requirement_text = delegated_request(user_content) if parent_run_id else user_content
         check_task_requirements(
-            delegated_request(user_content) if parent_run_id else user_content,
+            requirement_text,
             names if scope is None else names.intersection(scope),
             mode=resolved_mode,
             diagnose=lambda name: _document_blocker(db, agent, run, name),
+            # 平台自带 Word 交付时，这一轮明确不让模型调文档工具（见上面的提示词），
+            # 所以不能因为没有 word.create 就把请求挡回去。只对顶层对话请求放行：
+            # 交付给用户的是这一轮；子 Agent 的产出还要回传给父 Agent，仍按能力检查。
+            native_word_export=parent_run_id is None and requests_word(requirement_text),
         )
     except AppError as exc:
         if resolved_mode != "plan":

@@ -9,6 +9,7 @@ from app.services.agents.delivery.completion_gate import TEST_TOOLS
 
 _DOCUMENTS = (
     (
+        "visio",
         r"visio|vsdx",
         (
             "visio.create",
@@ -23,9 +24,9 @@ _DOCUMENTS = (
             "visio.template_use",
         ),
     ),
-    (r"word|docx", ("word.create", "office.exec")),
-    (r"excel|xlsx", ("excel.create", "office.exec")),
-    (r"powerpoint|pptx?", ("ppt.create", "ppt.create_deck", "office.exec")),
+    ("word", r"word|docx", ("word.create", "office.exec")),
+    ("excel", r"excel|xlsx", ("excel.create", "office.exec")),
+    ("ppt", r"powerpoint|pptx?", ("ppt.create", "ppt.create_deck", "office.exec")),
 )
 _CREATE = re.compile(
     r"生成|制作|创建|交付|导出|保存为|绘制|输出|\b(?:create|generate|deliver|export|save as)\b", re.I
@@ -55,8 +56,19 @@ def delegated_request(text: str) -> str:
 
 
 def check_task_requirements(
-    text: str, names: set[str], *, mode: str = "craft", diagnose: Callable[[str], AppError | None] | None = None
+    text: str,
+    names: set[str],
+    *,
+    mode: str = "craft",
+    diagnose: Callable[[str], AppError | None] | None = None,
+    native_word_export: bool = False,
 ) -> None:
+    """检查任务描述里点名的能力当前是否真的可用。
+
+    ``native_word_export`` 表示这一轮由平台自己把最终回复转成可下载的 Word
+    文档（见 conversations/word_export.py）。那时提示词里已经明确让模型
+    不要调用任何文档工具，再要求 ``word.create`` 只会把这条流程拦死。
+    """
     missing = []
     for clause in re.split(r"[。；;\n！？!?]", text[:8000]):
         if _ADVICE.search(clause):
@@ -65,7 +77,9 @@ def check_task_requirements(
         if action and not re.search(
             r"教程|代码|脚本|提示词|操作步骤|大纲|\b(?:tutorial|script|code|instructions|outline)\b", clause, re.I
         ):
-            for pattern, doc_tools in _DOCUMENTS:
+            for kind, pattern, doc_tools in _DOCUMENTS:
+                if kind == "word" and native_word_export:
+                    continue
                 if not re.search(rf"(?<![a-z])(?:{pattern})(?![a-z])", clause[action.end() :], re.I):
                     continue
                 if not any(tool in names for tool in doc_tools) and not names.intersection(
@@ -100,7 +114,7 @@ def check_task_requirements(
     if (
         diagnose
         and len(required) == 1
-        and any(required[0] in names for _, names in _DOCUMENTS)
+        and any(required[0] in doc_tools for _, _, doc_tools in _DOCUMENTS)
         and (blocker := diagnose(tools))
     ):
         raise blocker
