@@ -59,6 +59,7 @@ function Overview({
   const [model, choose] = useState("");
   const [error, filter] = useState<string | null>();
   const [page, move] = useState(1);
+  const [errorPage, setErrorPage] = useState(1);
   const [selected, open] = useState<Run>();
   useEffect(() => {
     let active = true;
@@ -217,8 +218,7 @@ function Overview({
                           aria-pressed={error === code}
                           onClick={() => {
                             filter(code);
-                            setTab("recent");
-                            move(1);
+                            setErrorPage(1);
                           }}
                         >
                           {code ?? t("未记录错误码")}
@@ -237,35 +237,19 @@ function Overview({
             children: runStatus ?? (
               <>
                 {toolbar}
-                <Card
-                  size="small"
-                  title={error === undefined ? undefined : (error ?? t("未记录错误码"))}
-                  extra={
-                    error !== undefined && (
-                      <Button
-                        size="small"
-                        onClick={() => {
-                          filter(undefined);
-                          move(1);
-                        }}
-                      >
-                        {t("清除异常筛选")}
-                      </Button>
-                    )
-                  }
-                >
+                <Card size="small">
                   <RunDiff items={sample} />
                   <Table<Run>
                     rowKey="id"
                     columns={columns}
                     size="small"
                     scroll={{x: 780}}
-                    dataSource={visible.slice((page - 1) * size, page * size)}
+                    dataSource={sample.slice((page - 1) * size, page * size)}
                     aria-label={t("最近运行")}
                   />
-                  {visible.length > size && (
+                  {sample.length > size && (
                     <Pagination
-                      total={visible.length}
+                      total={sample.length}
                       current={page}
                       pageSize={size}
                       pageSizeOptions={[size]}
@@ -309,9 +293,41 @@ function Overview({
           },
         ]}
       />
+      {error !== undefined && (
+        <Drawer
+          open
+          placement="right"
+          width="min(960px, 100vw)"
+          title={
+            <>
+              {t("运行异常排行")} · {error ?? t("未记录错误码")}
+            </>
+          }
+          onClose={() => filter(undefined)}
+        >
+          <Table<Run>
+            rowKey="id"
+            columns={columns}
+            size="small"
+            scroll={{x: 780}}
+            dataSource={visible.slice((errorPage - 1) * size, errorPage * size)}
+            aria-label={t("运行异常排行")}
+          />
+          {visible.length > size && (
+            <Pagination
+              total={visible.length}
+              current={errorPage}
+              pageSize={size}
+              pageSizeOptions={[size]}
+              onChange={setErrorPage}
+            />
+          )}
+        </Drawer>
+      )}
       {selected && (
         <Drawer
           open
+          placement="right"
           width="min(720px, 100vw)"
           title={t("执行轨迹 · {0}", selected.id)}
           onClose={() => open(undefined)}
