@@ -18,7 +18,7 @@ from app.services.tooling.office.deck_catalog import choices, string
 CHARTS={"bar":XL_CHART_TYPE.BAR_CLUSTERED,"column":XL_CHART_TYPE.COLUMN_CLUSTERED,
         "line":XL_CHART_TYPE.LINE_MARKERS,"pie":XL_CHART_TYPE.PIE}
 DIAGRAMS=["flow","architecture","timeline","fishbone","pyramid","matrix","steps","metrics"]
-ICONS={"check":MSO_SHAPE.CHEVRON,"document":MSO_SHAPE.FLOWCHART_DOCUMENT,
+ICONS={"next":MSO_SHAPE.CHEVRON,"document":MSO_SHAPE.FLOWCHART_DOCUMENT,
        "decision":MSO_SHAPE.FLOWCHART_DECISION,"idea":MSO_SHAPE.LIGHTNING_BOLT,
        "time":MSO_SHAPE.FLOWCHART_DELAY,"data":MSO_SHAPE.CAN,"star":MSO_SHAPE.STAR_5_POINT,
        "message":MSO_SHAPE.ROUNDED_RECTANGULAR_CALLOUT}
@@ -121,7 +121,7 @@ def _picture(deck,slide,visual,read,spec,ink):
 def visual_slide(deck,slide,spec,theme,read):
     visual=spec["visual"]
     kind=visual["kind"]
-    bg,ink,accent=design.palette({"theme":theme})
+    _,ink,accent=design.palette({"theme":theme})
     placeholder=slide.placeholders[1]._element
     placeholder.getparent().remove(placeholder)
     design.locate(deck,slide.shapes.title,(.055,.04,.89,.15))

@@ -14,6 +14,7 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_AUTO_SIZE
 from pptx.util import Pt
+from app.services.tooling.office.deck_preview import preview_copy
 from prism_tools.engines import advanced_office, local_office, slide_design
 
 from app.core.errors import AppError, ErrorCode
@@ -201,7 +202,7 @@ def _inspect(name, deck, body, args):
     if target and target > count:
         raise ValueError
     try:
-        _, pdf = advanced_office._office_pdf(".pptx", body)
+        _, pdf = advanced_office._office_pdf(".pptx", preview_copy(body))
     except Exception as exc:
         raise AppError(
             ErrorCode.TOOL_EXECUTION_FAILED, "PPT 预览转换失败，请检查文件或 LibreOffice。", status_code=422

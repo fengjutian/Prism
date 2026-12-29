@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
+from app.services.tooling.office.deck_preview import preview_copy
 from prism_tools.engines import advanced_office, local_office, slide_design
 
 from app.services.tooling.office import deck_catalog as catalog
@@ -177,7 +178,7 @@ def _sheet(sources, lock):
     draw = ImageDraw.Draw(result)
     index = 0
     for body, nums in sources:
-        _, pdf = advanced_office._office_pdf(".pptx", body)
+        _, pdf = advanced_office._office_pdf(".pptx", preview_copy(body))
         with lock, pymupdf.open(stream=pdf, filetype="pdf") as doc:
             for num in nums:
                 page = doc[num - 1]

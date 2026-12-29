@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import FileResponse
+from app.services.tooling.office.deck_preview import preview_copy
 from prism_tools.engines.advanced_office import _office_pdf
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -206,7 +207,7 @@ def download_artifact(
         try:
             if Path(filename).suffix.lower() != ".pptx" or path.stat().st_size > 16 * 1024**2:
                 raise ValueError
-            _, pdf = _office_pdf(".pptx", path.read_bytes())
+            _, pdf = _office_pdf(".pptx", preview_copy(path.read_bytes()))
             if not pdf.startswith(b"%PDF-"):
                 raise ValueError
         except Exception as exc:
