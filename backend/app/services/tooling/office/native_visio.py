@@ -1700,6 +1700,8 @@ def preserve_native_state(source_body: bytes, target_body: bytes) -> bytes:
         _copy_native_state(source_doc, target_doc, source_pages, target_pages)
         target_doc.Save()
         target_doc.Saved = True
+        target_doc.Close()
+        target_doc = None
         bytes_out = target_path.read_bytes()
     finally:
         if target_doc is not None:

@@ -1,5 +1,5 @@
-import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
-import {useEffect, useRef, useState} from "react";
+import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Modal} from "@prism/ui";
+import {Fragment, lazy, Suspense, useEffect, useRef, useState} from "react";
 import {api, downloadArtifact} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {RunEvent, ToolResultEntry} from "../../../types";
@@ -72,8 +72,65 @@ export function TurnMetrics({runId, turn}: {runId: string; turn: number}) {
   );
 }
 
+const SourceEditor = lazy(() => import("../composer/WorkspaceFileEditor"));
+
+function SvgPreview({id, filename, close}: {id: string; filename: string; close: () => void}) {
+  const {t} = usePreferences();
+  const [data, setData] = useState<{source: string; url: string}>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    let url: string | undefined;
+    async function load() {
+      const blob = await api.artifactContent(id, controller.signal);
+      const source = await blob.text();
+      if (controller.signal.aborted) return;
+      url = URL.createObjectURL(blob.slice(0, blob.size, "image/svg+xml"));
+      setData({source, url});
+    }
+    void load().catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [id]);
+  return (
+    <Modal open title={filename} width="94vw" footer={null} onCancel={close}>
+      {data ? (
+        <div className="run-svg-preview">
+          <section>
+            <strong>{t("源码")}</strong>
+            <div>
+              <Suspense fallback={t("加载中…")}>
+                <SourceEditor value={data.source} language="xml" wordWrap />
+              </Suspense>
+            </div>
+          </section>
+          <section>
+            <strong>{t("预览")}</strong>
+            <div>
+              {failed ? (
+                <span role="alert">{t("预览失败")}</span>
+              ) : (
+                <img src={data.url} alt={filename} onError={() => setFailed(true)} />
+              )}
+            </div>
+          </section>
+        </div>
+      ) : failed ? (
+        <span role="alert">{t("预览失败")}</span>
+      ) : (
+        t("加载中…")
+      )}
+    </Modal>
+  );
+}
+
 export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
   const {t} = usePreferences();
+  const [preview, setPreview] = useState<string>();
   const [failed, setFailed] = useState(false);
   const files = new Map<string, string>();
   for (const {status, result} of results) {
@@ -85,16 +142,23 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
   return (
     <div className="run-files">
       {Array.from(files, ([id, filename]) => (
-        <Button
-          key={id}
-          size="small"
-          onClick={() => {
-            setFailed(false);
-            void downloadArtifact(id, filename).catch(() => setFailed(true));
-          }}
-        >
-          {t("下载 {0}", filename)}
-        </Button>
+        <Fragment key={id}>
+          {/\.svg$/i.test(filename) && (
+            <Button size="small" onClick={() => setPreview(id)}>
+              {t("预览")} {filename}
+            </Button>
+          )}
+          <Button
+            size="small"
+            onClick={() => {
+              setFailed(false);
+              void downloadArtifact(id, filename).catch(() => setFailed(true));
+            }}
+          >
+            {t("下载 {0}", filename)}
+          </Button>
+          {preview === id && <SvgPreview id={id} filename={filename} close={() => setPreview(undefined)} />}
+        </Fragment>
       ))}
       {failed && <span role="alert">{t("文件下载失败，请稍后重试。")}</span>}
     </div>

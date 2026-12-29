@@ -370,6 +370,35 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.run-svg-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 12px;
+  height: 72vh;
+}
+.run-svg-preview > section {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.run-svg-preview > section > div {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 6px;
+}
+.run-svg-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: white;
+}
+@media (max-width: 720px) {
+  .run-svg-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .chat-message-list .run-activity-status {
   min-width: 0;
   overflow-wrap: anywhere;
