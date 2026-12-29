@@ -240,3 +240,54 @@ it("画布重试后按实际页长加载，同标签合并并可按正文过滤"
     vi.unstubAllGlobals();
   }
 });
+
+it("卡片拖动同步连线，重置布局恢复位置，缩略图可返回全景", async () => {
+  const {root} = await render();
+  try {
+    await act(async () => tab("记忆画布").click());
+    await act(async () => button("暂停动效").click());
+    expect(document.querySelector(".atlas-motion")).toBeNull();
+    await act(async () => button("播放动效").click());
+    expect(document.querySelector(".atlas-motion")).not.toBeNull();
+    const card = document.querySelector<HTMLButtonElement>(".atlas-note")!;
+    card.setPointerCapture = vi.fn();
+    card.hasPointerCapture = () => true;
+    const initial = card.style.left;
+    const fire = (type: string, x: number) =>
+      card.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          button: 0,
+          pointerId: 1,
+          isPrimary: true,
+          clientX: x,
+          clientY: 60,
+        }),
+      );
+    await act(async () => {
+      fire("pointerdown", 150);
+      fire("pointermove", 100);
+      fire("pointerup", 100);
+      card.dispatchEvent(new MouseEvent("click", {bubbles: true, detail: 1}));
+    });
+    expect(card.style.left).not.toBe(initial);
+    expect(Number(document.querySelector(".atlas-group line")?.getAttribute("x2"))).toBeCloseTo(
+      Number.parseFloat(card.style.left),
+      2,
+    );
+    expect(document.body.textContent).not.toContain("记忆详情");
+    await act(async () => button("重置布局").click());
+    expect(card.style.left).toBe(initial);
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>('button[aria-label="放大画布"]')?.click(),
+    );
+    const mini = document.querySelector<HTMLButtonElement>(".atlas-mini")!;
+    await act(async () => mini.click());
+    expect(document.querySelector(".atlas-mini")).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    document.body.innerHTML = "";
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});

@@ -202,6 +202,16 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({w: 800, h: 500});
   const drag = useRef<{id: number; x: number; y: number} | null>(null);
+  const [motion, setMotion] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [positions, setPositions] = useState(new Map<string, {x: number; y: number}>());
+  const moving = useRef<{
+    pointer: number;
+    startX: number;
+    startY: number;
+    x: number;
+    y: number;
+    changed: boolean;
+  } | null>(null);
   const [view, setView] = useState<Camera | null>(null);
   const atlas = useMemo(() => layoutAtlas(entries, size.w / size.h), [entries, size]);
   const [overview, ...groupViews] = useMemo(() => {
@@ -210,6 +220,14 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
       return {k, x: size.w / 2 - (box.x + box.w / 2) * k, y: size.h / 2 - (box.y + box.h / 2) * k};
     });
   }, [atlas, size]);
+  const groups = useMemo(
+    () =>
+      atlas.groups.map((g) => ({
+        ...g,
+        cards: g.cards.map((card) => ({...card, ...positions.get(card.record.id)})),
+      })),
+    [atlas, positions],
+  );
   const camera = view ?? openingAtlasCamera(atlas, size) ?? overview;
   useEffect(() => {
     const node = ref.current;
@@ -225,7 +243,10 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (atlas.count) setView(null);
+    if (atlas.count) {
+      setView(null);
+      setPositions(new Map());
+    }
   }, [atlas]);
   useEffect(() => {
     const node = ref.current;
@@ -264,10 +285,20 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
         >
           +
         </Button>
-        <span>{t("拖动空白处平移，滚轮缩放，点击卡片查看详情。")}</span>
+        <Button onClick={() => setMotion(!motion)}>{motion ? t("暂停动效") : t("播放动效")}</Button>
+        <Button
+          disabled={!positions.size}
+          onClick={() => {
+            setPositions(new Map());
+            setView(overview);
+          }}
+        >
+          {t("重置布局")}
+        </Button>
+        <span>{t("拖动画布或卡片，滚轮缩放，点击卡片查看详情。")}</span>
       </div>
       <div
-        className="atlas-stage"
+        className={motion ? "atlas-stage atlas-motion" : "atlas-stage"}
         ref={ref}
         onPointerDown={(e) => {
           if (e.button !== 0 || e.target !== e.currentTarget) return;
@@ -286,7 +317,7 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
           className="atlas-world"
           style={{transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.k})`}}
         >
-          {atlas.groups.map((g, index) => (
+          {groups.map((g, index) => (
             <div className="atlas-group" key={g.id} style={{left: g.x, top: g.y, width: g.w, height: g.h}}>
               <svg aria-hidden="true" width={g.w} height={g.h}>
                 {g.cards.map((c) => (
@@ -316,7 +347,41 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
                     if (e.currentTarget.matches(":focus-visible"))
                       setView({k: 1, x: size.w / 2 - g.x - c.x, y: size.h / 2 - g.y - c.y});
                   }}
-                  onClick={() => select(c.record)}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0 || !e.isPrimary) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    moving.current = {
+                      pointer: e.pointerId,
+                      startX: e.clientX,
+                      startY: e.clientY,
+                      x: c.x,
+                      y: c.y,
+                      changed: false,
+                    };
+                  }}
+                  onPointerMove={(e) => {
+                    const start = moving.current;
+                    if (
+                      !start ||
+                      start.pointer !== e.pointerId ||
+                      !e.currentTarget.hasPointerCapture(e.pointerId)
+                    )
+                      return;
+                    const dx = e.clientX - start.startX,
+                      dy = e.clientY - start.startY;
+                    if (!start.changed && Math.hypot(dx, dy) < 5) return;
+                    start.changed = true;
+                    const x = Math.max(CARD.w / 2, Math.min(g.w - CARD.w / 2, start.x + dx / camera.k));
+                    const y = Math.max(CARD.h / 2, Math.min(g.h - CARD.h / 2, start.y + dy / camera.k));
+                    setPositions((old) => new Map(old).set(c.record.id, {x, y}));
+                  }}
+                  onPointerCancel={() => {
+                    moving.current = null;
+                  }}
+                  onClick={(e) => {
+                    if (!moving.current?.changed || e.detail === 0) select(c.record);
+                    moving.current = null;
+                  }}
                 >
                   <small>{c.record.source}</small>
                   <span>{c.record.item.content}</span>
@@ -325,6 +390,48 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
             </div>
           ))}
         </div>
+        {camera.k > overview.k * 1.05 && (
+          <UnstyledButton
+            className="atlas-mini"
+            aria-label={t("在缩略图中定位")}
+            onClick={(e) => {
+              if (e.detail === 0) {
+                setView(overview);
+                return;
+              }
+              const matrix = e.currentTarget.querySelector("svg")?.getScreenCTM();
+              if (!matrix) return;
+              const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+              setView({k: camera.k, x: size.w / 2 - point.x * camera.k, y: size.h / 2 - point.y * camera.k});
+            }}
+          >
+            <svg aria-hidden="true" viewBox={`0 0 ${atlas.w} ${atlas.h}`}>
+              {groups.map((g) => (
+                <rect
+                  key={g.id}
+                  x={g.x}
+                  y={g.y}
+                  width={g.w}
+                  height={g.h}
+                  rx={18}
+                  fill="currentColor"
+                  opacity=".25"
+                />
+              ))}
+              <rect
+                x={-camera.x / camera.k}
+                y={-camera.y / camera.k}
+                width={size.w / camera.k}
+                height={size.h / camera.k}
+                fill="currentColor"
+                fillOpacity=".12"
+                stroke="currentColor"
+                strokeWidth={2}
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          </UnstyledButton>
+        )}
       </div>
     </>
   );

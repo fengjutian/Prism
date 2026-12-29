@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 from app.services.artifacts.service import ArtifactStore
+from app.services.tooling.office import deck_pipeline
 
 _FAMILIES = frozenset(
     [
@@ -42,7 +43,9 @@ class InvalidArtifact(ValueError):
 def document_schema(name, schema):
     if name.partition(".")[0] not in _FAMILIES:
         return schema
-    if name == "ppt.create":
+    if (name in deck_pipeline.TOOLS or name == "ppt.create") and "artifact_id" not in schema.get("properties", {}):
+        schema = deck_pipeline.schema_for(name, schema)
+    if name in {"ppt.create", "ppt.create_deck"}:
         schema = deepcopy(schema)
         props = schema["properties"]
         props["aspect_ratio"] = {"type": "string", "enum": ["16:9", "4:3", "16:10"]}

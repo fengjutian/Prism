@@ -1,0 +1,264 @@
+"""Batch authoring and bounded, rendered checks for desktop presentations."""
+
+from __future__ import annotations
+
+import io
+import zipfile
+from copy import deepcopy
+from pathlib import Path
+from threading import Lock
+
+import pymupdf
+from PIL import Image
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.enum.text import MSO_AUTO_SIZE
+from pptx.util import Pt
+from prism_tools.engines import advanced_office, local_office, slide_design
+
+from app.core.errors import AppError, ErrorCode
+
+TOOLS = {
+    "ppt.create_deck": ("批量生成可编辑 PPT，每页提供 title、text 和可选 notes，默认 16:9", "slides", False),
+    "ppt.batch_notes": ("按页码批量写入讲稿，保留未指定页面", "path", False),
+    "ppt.auto_layout": ("对齐并等距分布页面元素，可用 pages 指定页码", "path", False),
+    "ppt.auto_fix": ("修复越界、简单文字重叠和文字适配，最多两轮", "path", False),
+    "ppt.render": ("逐页渲染 PNG，指定 page 返回单图，否则返回 ZIP", "path", False),
+    "ppt.visual_review": ("逐页渲染检查空白、裁切、文字可读性与布局", "path", True),
+    "ppt.validate": ("交付验收，核对页数、比例、讲稿及渲染质量", "path", True),
+}
+_PAGE = {"type": "integer", "minimum": 1, "maximum": 100}
+_THEMES = {
+    "business": ("F7FAFC", "142D4A", "00776D"),
+    "dark": ("102139", "F1F6FF", "71E4D3"),
+    "academic": ("FFFDF6", "272522", "843A26"),
+}
+_RENDER_LOCK = Lock()
+
+
+def schema_for(name, schema):
+    schema = deepcopy(schema)
+    props = schema["properties"]
+    if name in {"ppt.create_deck", "ppt.create"}:
+        props["slides"]["items"]["properties"]["notes"] = {"type": "string", "maxLength": 4000}
+        if name == "ppt.create_deck":
+            props["theme"] = {"type": "string", "enum": list(_THEMES)}
+    elif name == "ppt.batch_notes":
+        props["notes"] = {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["page", "text"],
+                "properties": {"page": _PAGE, "text": {"type": "string", "maxLength": 4000}},
+            },
+        }
+        schema["required"].append("notes")
+    elif name in {"ppt.auto_layout", "ppt.auto_fix"}:
+        props["pages"] = {"type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": True, "items": _PAGE}
+    elif name == "ppt.render":
+        props["page"] = _PAGE
+    elif name == "ppt.validate":
+        props.update(
+            expected_pages=_PAGE,
+            require_notes={"type": "boolean"},
+            aspect_ratio={"type": "string", "enum": ["16:9", "4:3", "16:10"]},
+        )
+    return schema
+
+
+def _style(deck, theme):
+    background, ink, accent = (RGBColor.from_string(code) for code in _THEMES[theme])
+    for number, slide in enumerate(deck.slides):
+        fill = slide.background.fill
+        fill.solid()
+        fill.fore_color.rgb = background
+        for title, shape in ((True, slide.shapes.title), (False, slide.placeholders[1])):
+            top, height = (
+                ((0.22, 0.23) if title else (0.5, 0.39))
+                if not number
+                else ((0.07, 0.18) if title else (0.29, 0.64))
+            )
+            shape.left, shape.width = round(deck.slide_width * 0.075), round(deck.slide_width * 0.85)
+            shape.top, shape.height = round(deck.slide_height * top), round(deck.slide_height * height)
+            frame = shape.text_frame
+            frame.word_wrap = True
+            frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+            for p in frame.paragraphs:
+                p.font.size = Pt((36 if not number else 30) if title else 21)
+                p.font.bold = title
+                p.font.color.rgb = accent if title else ink
+                p.space_after = Pt(8)
+
+
+def _repair(deck, slide):
+    slide_design.arrange(deck, slide)
+    boxes = [
+        s
+        for s in slide.shapes
+        if slide_design.kind(s) == "text" and not s.rotation and s.text.strip() and s.width and s.height
+    ]
+    placed = []
+    for box in sorted(boxes, key=lambda s: s.top):
+        box.width = min(box.width, deck.slide_width)
+        box.height = min(box.height, deck.slide_height)
+        box.left = max(0, min(box.left, deck.slide_width - box.width))
+        box.top = max(0, min(box.top, deck.slide_height - box.height))
+        box.text_frame.word_wrap = True
+        box.text_frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+        for other in placed:
+            if min(box.left + box.width, other.left + other.width) <= max(box.left, other.left):
+                continue
+            start = other.top + other.height + Pt(4)
+            if box.top < start and start + box.height <= deck.slide_height:
+                box.top = start
+        placed.append(box)
+
+
+def _fix(deck, pages):
+    best = local_office._save(deck, "pptx")
+    for _ in range(2):
+        improved = False
+        for n in pages:
+            slide = deck.slides[n - 1]
+            before = slide_design.analyze(deck, slide, n)["issues"]
+            _repair(deck, slide)
+            after = slide_design.analyze(deck, slide, n)["issues"]
+            if _cost(after) > _cost(before):
+                deck = Presentation(local_office._source(best[1]))
+            else:
+                best = local_office._save(deck, "pptx")
+                improved |= _cost(after) < _cost(before)
+        if not improved:
+            break
+    return best
+
+
+def _cost(issues):
+    weights = {
+        "outside": 25,
+        "overlap": 15,
+        "balance": 3,
+        "low_resolution": 5,
+        "blank": 100,
+        "clipped": 25,
+        "small_text": 8,
+        "missing_notes": 10,
+        "missing_text": 25,
+    }
+    return sum(weights.get(issue[0], 0) for issue in issues)
+
+
+def _rendered_issues(page, pix, slide):
+    issues = []
+    image = Image.frombytes("RGB", (pix.width, pix.height), pix.samples).convert("L")
+    low, high = image.getextrema()
+    if high - low < 8:
+        issues.append(["blank"])
+    spans = [
+        s
+        for b in page.get_text("dict", flags=0)["blocks"]
+        for line in b.get("lines", [])
+        for s in line["spans"]
+        if s["text"].strip()
+    ]
+    if any(s["size"] < 10 for s in spans):
+        issues.append(["small_text"])
+    if any(not page.rect.contains(pymupdf.Rect(s["bbox"])) for s in spans):
+        issues.append(["clipped"])
+    text = "".join("".join(s["text"].split()) for s in spans)
+    for shape in slide.shapes:
+        if shape.has_text_frame:
+            # LibreOffice inserts bullet glyphs between paragraphs.
+            lines = ("".join(line.split()) for line in shape.text.splitlines())
+            if any(line and line not in text for line in lines):
+                issues.append(["missing_text", shape.shape_id])
+    return issues
+
+
+def _inspect(name, deck, body, args):
+    count = len(deck.slides)
+    target = args.get("page")
+    if target and target > count:
+        raise ValueError
+    try:
+        _, pdf = advanced_office._office_pdf(".pptx", body)
+    except Exception as exc:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED, "PPT 预览转换失败，请检查文件或 LibreOffice。", status_code=422
+        ) from exc
+    pages, errors = [], []
+    output = io.BytesIO()
+    if args.get("expected_pages", count) != count:
+        errors.append("page_count")
+    if "aspect_ratio" in args:
+        x, y = map(int, args["aspect_ratio"].split(":"))
+        if abs(deck.slide_width / deck.slide_height - x / y) > 0.002:
+            errors.append("aspect_ratio")
+    with _RENDER_LOCK, pymupdf.open(stream=pdf, filetype="pdf") as doc, zipfile.ZipFile(output, "w") as archive:
+        if len(doc) != count:
+            raise ValueError
+        for n in [target] if target else range(1, count + 1):
+            page = doc[n - 1]
+            scale = 1600 / max(page.rect.width, page.rect.height)
+            pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
+            if name == "ppt.render":
+                png = pix.tobytes("png")
+                if target:
+                    return "png", png
+                archive.writestr(f"slide-{n:03}.png", png)
+                if output.tell() > 16 * 1024**2:
+                    raise ValueError
+                continue
+            slide = deck.slides[n - 1]
+            analysis = slide_design.analyze(deck, slide, n)
+            issues = analysis["issues"] + _rendered_issues(page, pix, slide)
+            if args.get("require_notes") and not analysis["notes_excerpt"].strip():
+                issues.append(["missing_notes"])
+            pages.append({"page": n, "score": max(0, 100 - _cost(issues)), "issues": issues})
+    if name == "ppt.render":
+        return "zip", output.getvalue()
+    critical = {"blank", "clipped", "outside", "missing_notes", "missing_text", "overlap"}
+    score = round(sum(p["score"] for p in pages) / count, 1)
+    passed = not errors and score >= 90 and not any(i[0] in critical for p in pages for i in p["issues"])
+    return {"passed": passed, "score": score, "errors": errors, "pages": pages, "rendered_pages": count}
+
+
+def run(name, args, read):
+    if name in {"ppt.create", "ppt.create_deck"}:
+        _, body = local_office.ppt("create", args, None)
+        deck = Presentation(local_office._source(body))
+        if name == "ppt.create_deck":
+            _style(deck, args.get("theme", "business"))
+        for slide, spec in zip(deck.slides, args["slides"], strict=True):
+            if "notes" in spec:
+                slide.notes_slide.notes_text_frame.text = spec["notes"]
+        return local_office._save(deck, "pptx")
+    if Path(args["path"]).suffix.lower() != ".pptx":
+        raise ValueError
+    body = read(args["path"])
+    deck = Presentation(local_office._source(body))
+    count = len(deck.slides)
+    if not 1 <= count <= 100:
+        raise ValueError
+    if name == "ppt.batch_notes":
+        seen = set()
+        for item in args["notes"]:
+            n = item["page"]
+            if n in seen or not 1 <= n <= count:
+                raise ValueError
+            seen.add(n)
+            deck.slides[n - 1].notes_slide.notes_text_frame.text = item["text"]
+    elif name in {"ppt.auto_layout", "ppt.auto_fix"}:
+        pages = args.get("pages", list(range(1, count + 1)))
+        if any(not 1 <= n <= count for n in pages):
+            raise ValueError
+        if name == "ppt.auto_fix":
+            return _fix(deck, pages)
+        for n in pages:
+            slide_design.arrange(deck, deck.slides[n - 1])
+    else:
+        return _inspect(name, deck, body, args)
+    return local_office._save(deck, "pptx")

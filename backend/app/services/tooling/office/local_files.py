@@ -24,6 +24,7 @@ from app.services.tooling import (
 from app.services.tooling.office import (
     advanced_catalog,
     advanced_local,
+    deck_pipeline,
     document_inputs,
     local_catalog,
     local_data,
@@ -42,6 +43,8 @@ def process(name, args, grant, *, sources=None):
             return sources[path].read_bytes()
         return read_local_bytes(path, grant_key=grant)
 
+    if name in deck_pipeline.TOOLS or (name == "ppt.create" and any("notes" in s for s in args["slides"])):
+        return deck_pipeline.run(name, args, read_input)
     if name in prism_extensions.TOOLS:
         result = prism_execution.execute(
             name,

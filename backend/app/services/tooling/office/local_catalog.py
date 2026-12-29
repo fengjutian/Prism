@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.models.entities import ToolDefinition
 from app.services.tooling import api_examples, developer_catalog, quality_catalog
-from app.services.tooling.office import advanced_catalog, pro_catalog
+from app.services.tooling.office import advanced_catalog, deck_pipeline, pro_catalog
 from app.services.tooling.office.document_inputs import document_schema
 
 PASSWORD_PATTERN = r"^\{\{secret:[A-Za-z][A-Za-z0-9_.-]{0,119}\}\}$"
@@ -57,6 +57,7 @@ TOOLS = {
     **quality_catalog.TOOLS,
     **BASE_TOOLS,
     **EXTENSIONS,
+    **deck_pipeline.TOOLS,
 }
 READ = {name for name, (_, _, read) in TOOLS.items() if read}
 
