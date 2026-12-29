@@ -15,10 +15,16 @@ from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
 from prism_tools.engines import advanced_office, local_office, slide_design
 
-from app.services.tooling.office import deck_catalog as catalog
-from app.services.tooling.office import deck_composition, deck_direction, deck_planner, deck_review, deck_visuals
-from app.services.tooling.office import deck_design as design
-from app.services.tooling.office.deck_preview import preview_copy
+from app.services.tooling.office.deck import deck_catalog as catalog
+from app.services.tooling.office.deck import (
+    deck_composition,
+    deck_direction,
+    deck_planner,
+    deck_review,
+    deck_visuals,
+)
+from app.services.tooling.office.deck import deck_design as design
+from app.services.tooling.office.deck.deck_preview import preview_copy
 
 
 def _plan(args):

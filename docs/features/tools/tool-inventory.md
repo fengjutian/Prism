@@ -134,7 +134,7 @@
 |---|---|---|---|
 | `office.exec` | 在 Office 镜像里执行命令，生成 / 修改 / 校验 docx、xlsx、pptx；成品写进 `/workspace/output/` 自动收集为产物 | ❌ | `EXECUTOR_OFFICE_IMAGE` 已配置 |
 
-实现：`services/tooling/office/execution.py`（Docker 执行器 + 输入产物只读挂载）。
+实现：`services/tooling/office/shared/execution.py`（Docker 执行器 + 输入产物只读挂载）。
 
 ### 1.10 协作
 

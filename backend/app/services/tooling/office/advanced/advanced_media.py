@@ -8,7 +8,7 @@ from types import ModuleType
 from PIL import Image, ImageEnhance, ImageOps
 
 from app.services.knowledge_base import ocr
-from app.services.tooling.office import local_visual
+from app.services.tooling.office.local import local_visual
 
 try:
     import pymupdf

@@ -306,7 +306,7 @@ agent 会变成一个会说「我来做 PPT」然后反复撞空工具的空壳�
 | 图表技能 | `backend/app/builtin_skills/chart-authoring/SKILL.md` + `docker/executor-office/charts/render_chart.py` | ✅（镜像需 `--build-arg CHARTS=on`；示意图未做） |
 | 证据表渲染 | `docker/executor-office/evidence/render_evidence.py`（固定列名/状态/超链接） | ✅ |
 | 版面核对信号 | `_attach_workspace_images` 把图片张数与「没送到」都告诉模型 | ✅（`visually_reviewed` 仍是模型声明，平台侧可查事实是事件与注入消息） |
-| 模板身份（单一事实来源） | `backend/app/services/tooling/office/templates.py` | ✅ |
+| 模板身份（单一事实来源） | `backend/app/services/tooling/office/shared/templates.py` | ✅ |
 | 模板生成器 | `docker/executor-office/templates/build_templates.py`（构建镜像时生成 4 套 docx + 1 套 pptx） | ✅ |
 | 镜像接线 | `docker/executor-office/Dockerfile`（COPY + RUN，模板不进 git） | ✅ |
 | 技能门控 | `BUILTIN_REQUIREMENTS`：四份任务技能都依赖 `EXECUTOR_OFFICE_IMAGE` | ✅ |

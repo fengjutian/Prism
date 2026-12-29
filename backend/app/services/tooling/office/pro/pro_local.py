@@ -11,10 +11,8 @@ from zipfile import ZipFile
 from defusedxml.ElementTree import fromstring
 
 from app.core.errors import AppError, ErrorCode
-from app.services.tooling.workspace.local_directory import read_local_bytes
-
-from . import (
-    local_zip,
+from app.services.tooling.office.local import local_zip
+from app.services.tooling.office.pro import (
     native_visio,
     pro_documents,
     pro_excel,
@@ -23,6 +21,7 @@ from . import (
     pro_visual,
     visio_imports,
 )
+from app.services.tooling.workspace.local_directory import read_local_bytes
 
 
 def _manifest(files):

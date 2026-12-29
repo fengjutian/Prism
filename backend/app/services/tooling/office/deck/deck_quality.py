@@ -10,7 +10,7 @@ from pptx import Presentation
 from prism_tools.engines import local_office
 
 from app.core.errors import AppError
-from app.services.tooling.office import deck_catalog, deck_review
+from app.services.tooling.office.deck import deck_catalog, deck_review
 
 
 def montage(images):

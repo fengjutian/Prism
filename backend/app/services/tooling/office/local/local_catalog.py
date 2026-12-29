@@ -14,8 +14,10 @@ from sqlalchemy.orm import Session
 
 from app.models.entities import ToolDefinition
 from app.services.tooling import api_examples, developer_catalog, quality_catalog
-from app.services.tooling.office import advanced_catalog, deck_pipeline, deck_studio, pro_catalog
-from app.services.tooling.office.document_inputs import document_schema
+from app.services.tooling.office.advanced import advanced_catalog
+from app.services.tooling.office.deck import deck_pipeline, deck_studio
+from app.services.tooling.office.pro import pro_catalog
+from app.services.tooling.office.shared.document_inputs import document_schema
 
 PASSWORD_PATTERN = r"^\{\{secret:[A-Za-z][A-Za-z0-9_.-]{0,119}\}\}$"
 

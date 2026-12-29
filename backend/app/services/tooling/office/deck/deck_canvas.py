@@ -12,8 +12,8 @@ from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_AUTO_SIZE
 from pptx.util import Pt
 
-from app.services.tooling.office import deck_design as design
-from app.services.tooling.office import deck_visuals
+from app.services.tooling.office.deck import deck_design as design
+from app.services.tooling.office.deck import deck_visuals
 
 ALIASES = {
     "文档": "file",

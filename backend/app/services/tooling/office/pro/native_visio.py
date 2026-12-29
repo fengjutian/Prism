@@ -27,7 +27,7 @@ from xml.etree import ElementTree as ET
 
 from defusedxml.ElementTree import fromstring
 
-from . import pro_graph
+from app.services.tooling.office.pro import pro_graph
 
 
 class VisioUnavailable(RuntimeError):

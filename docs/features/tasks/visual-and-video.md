@@ -274,7 +274,7 @@ POST 提交 → 立即返回 job_id（不占工具调用）
 |---|---|---|
 | 渲染脚本 | `docker/executor-office/charts/render_chart.py`（`--check` / 规格校验 / PNG·SVG） | ✅ |
 | 镜像接线 | `Dockerfile`：`ARG CHARTS=off`，`--build-arg CHARTS=on` 时装 matplotlib；脚本总是 COPY | ✅ |
-| 路径契约 | `backend/app/services/tooling/office/charts.py`（脚本 / spec / 输出三个常量） | ✅ |
+| 路径契约 | `backend/app/services/tooling/office/shared/charts.py`（脚本 / spec / 输出三个常量） | ✅ |
 | 输入挂载 | `office.exec` 增加 `png_id` → `/workspace/input/chart.png` | ✅ |
 | 技能 | `backend/app/builtin_skills/chart-authoring/SKILL.md` | ✅ |
 | 专家包 | `experts.json` 的 `visual-designer` + 中英模板 | ✅（图表 + 示意图） |

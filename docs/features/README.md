@@ -215,9 +215,9 @@
 | 用量 XLSX 导出 | 单表时间序列导出，口径与屏幕一致 | `services/usage_reporting/usage_xlsx.py` |
 | 工作区搜索 | 跨 Agent/会话/消息/记忆/知识库文档/产物元数据 | `services/artifacts/workspace_search.py`、`api/v1/knowledge/search.py` |
 | 文档解析 | txt/md/csv/log/html/pdf（pypdf）+ docx/xlsx（python-docx / openpyxl） | `services/knowledge_base/parsing.py`、`office_parsing.py` |
-| 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像；另有 `document-authoring` / `deck-authoring` / `market-research` / `chart-authoring` 四份任务技能，配套模板与图表脚本由构建生成 | `services/skills_catalog/builtin_skills.py`、`services/tooling/office/execution.py`、`services/tooling/office/templates.py`、`services/tooling/office/charts.py`、`docker/executor-office/` |
-| 数据图表 | JSON 规格 → matplotlib → PNG/SVG（镜像内 `render_chart.py`，`--build-arg CHARTS=on`）；出图后经 `png_id` 挂载进文档/幻灯片 | `docker/executor-office/charts/render_chart.py`、`services/tooling/office/charts.py`、`app/builtin_skills/chart-authoring/` |
-| 调研证据表 | `evidence.json` → xlsx（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色；缺来源直接拒绝） | `docker/executor-office/evidence/render_evidence.py`、`services/tooling/office/evidence.py`、`app/builtin_skills/market-research/` |
+| 内置 Office 技能 | 内置技能播种（幂等、默认停用）+ 内置执行器工具 + Office 能力镜像；另有 `document-authoring` / `deck-authoring` / `market-research` / `chart-authoring` 四份任务技能，配套模板与图表脚本由构建生成 | `services/skills_catalog/builtin_skills.py`、`services/tooling/office/shared/execution.py`、`services/tooling/office/shared/templates.py`、`services/tooling/office/shared/charts.py`、`docker/executor-office/` |
+| 数据图表 | JSON 规格 → matplotlib → PNG/SVG（镜像内 `render_chart.py`，`--build-arg CHARTS=on`）；出图后经 `png_id` 挂载进文档/幻灯片 | `docker/executor-office/charts/render_chart.py`、`services/tooling/office/shared/charts.py`、`app/builtin_skills/chart-authoring/` |
+| 调研证据表 | `evidence.json` → xlsx（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色；缺来源直接拒绝） | `docker/executor-office/evidence/render_evidence.py`、`services/tooling/office/shared/evidence.py`、`app/builtin_skills/market-research/` |
 | 版面核对信号 | 回灌图片时把**张数**告诉模型；模型不支持图像时明说"没送到"，并要求交付时标注未核版面 | `services/agents/runtime/agent_runtime.py`（`_attach_workspace_images`）、[binary-guard.md](execution/binary-guard.md) |
 | Agent 模板 | 内置角色库（297 个角色，含 4 个企业任务专家）+ 目录浏览 + 按模板一键创建 Agent + 专家包捆绑技能/子代理 | `services/agents/catalog/agent_templates.py`、`api/v1/agents/agent_template.py`、`app/agent_templates/`（`experts.json`）、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
 | 技能管理工具 | `skill.*` 五件套（查/看/装/列/删）+ 来源获取与安全解包（SSRF 与解包防护） | `services/tooling/builtin/skills.py`、`services/skills_catalog/skill_source.py`、`app/builtin_skills/skill-manager/` |

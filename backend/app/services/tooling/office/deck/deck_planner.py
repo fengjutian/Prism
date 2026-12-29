@@ -2,7 +2,7 @@
 
 import re
 
-from app.services.tooling.office import deck_catalog, deck_composition, deck_direction
+from app.services.tooling.office.deck import deck_catalog, deck_composition, deck_direction
 
 
 def theme_for(context):

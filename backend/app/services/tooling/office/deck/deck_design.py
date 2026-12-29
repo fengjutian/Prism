@@ -18,7 +18,7 @@ from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Pt
 from prism_tools.engines import slide_design
 
-from app.services.tooling.office.deck_catalog import GRIDS, THEMES, VARIANTS
+from app.services.tooling.office.deck.deck_catalog import GRIDS, THEMES, VARIANTS
 
 
 def palette(args):

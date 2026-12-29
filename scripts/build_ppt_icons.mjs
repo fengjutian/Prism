@@ -1,7 +1,7 @@
 // Refresh the offline set from the workspace dependency. Only primitive geometry is retained.
 import {readdir,writeFile,copyFile} from "node:fs/promises";
 const src=new URL("../frontend/node_modules/lucide-react/",import.meta.url);
-const out=new URL("../backend/app/services/tooling/office/",import.meta.url);
+const out=new URL("../backend/app/services/tooling/office/deck/",import.meta.url);
 const icons={};
 for(const file of (await readdir(new URL("dist/esm/icons/",src))).sort()){
  if(!/^[a-z0-9-]+\.mjs$/.test(file)||file==="index.mjs")continue;

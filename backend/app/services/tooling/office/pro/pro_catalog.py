@@ -2,8 +2,8 @@
 
 from prism_tools.pro_catalog import TOOLS as TOOLS
 
-from .advanced_catalog import FIELDS as COMMON
-from .advanced_catalog import _items, _number, _str
+from app.services.tooling.office.advanced.advanced_catalog import FIELDS as COMMON
+from app.services.tooling.office.advanced.advanced_catalog import _items, _number, _str
 
 
 def _int(lo=1, hi=100):

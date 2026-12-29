@@ -12,8 +12,8 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.util import Pt
 
-from app.services.tooling.office import deck_design as design
-from app.services.tooling.office.deck_catalog import choices, string
+from app.services.tooling.office.deck import deck_design as design
+from app.services.tooling.office.deck.deck_catalog import choices, string
 
 CHARTS = {
     "bar": XL_CHART_TYPE.BAR_CLUSTERED,

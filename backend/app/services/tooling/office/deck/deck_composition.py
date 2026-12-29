@@ -9,8 +9,8 @@ from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Pt
 
-from app.services.tooling.office import deck_canvas, deck_design
-from app.services.tooling.office.deck_catalog import THEMES
+from app.services.tooling.office.deck import deck_canvas, deck_design
+from app.services.tooling.office.deck.deck_catalog import THEMES
 
 DESIGNS = {
     "cover": "title and short introduction",

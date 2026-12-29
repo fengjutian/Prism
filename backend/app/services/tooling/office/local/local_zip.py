@@ -18,7 +18,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
 from app.services.storage.keys import safe_relative_path
-from app.services.tooling.office import secure_archive
+from app.services.tooling.office.local import secure_archive
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 _LIMIT = 16 * 1024**2

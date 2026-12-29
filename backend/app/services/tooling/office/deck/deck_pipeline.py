@@ -17,7 +17,7 @@ from pptx.util import Pt
 from prism_tools.engines import advanced_office, local_office, slide_design
 
 from app.core.errors import AppError, ErrorCode
-from app.services.tooling.office import (
+from app.services.tooling.office.deck import (
     deck_actions,
     deck_canvas,
     deck_catalog,
@@ -28,7 +28,7 @@ from app.services.tooling.office import (
     deck_studio,
     deck_visuals,
 )
-from app.services.tooling.office.deck_preview import preview_copy
+from app.services.tooling.office.deck.deck_preview import preview_copy
 
 TOOLS = {
     **deck_catalog.TOOLS,

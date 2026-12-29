@@ -7,8 +7,9 @@ from functools import lru_cache
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 from app.services.knowledge_base import ocr
-
-from . import advanced_media, local_office, local_visual, local_zip, pro_excel
+from app.services.tooling.office.advanced import advanced_media
+from app.services.tooling.office.local import local_office, local_visual, local_zip
+from app.services.tooling.office.pro import pro_excel
 
 
 def _save(pic, fmt="PNG", **opts):

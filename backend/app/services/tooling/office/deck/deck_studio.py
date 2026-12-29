@@ -3,7 +3,13 @@
 import re
 from copy import deepcopy
 
-from app.services.tooling.office import deck_catalog, deck_composition, deck_direction, deck_planner, deck_visuals
+from app.services.tooling.office.deck import (
+    deck_catalog,
+    deck_composition,
+    deck_direction,
+    deck_planner,
+    deck_visuals,
+)
 
 TOOLS = {
     "ppt.icon_library": ("按中文类别或英文图标名检索本地图标", "", True),

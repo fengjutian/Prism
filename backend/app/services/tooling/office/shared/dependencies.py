@@ -4,7 +4,7 @@ from importlib.util import find_spec
 from app.core.config import settings
 from app.core.errors import AppError
 from app.services.knowledge_base import ocr
-from app.services.tooling.office import local_catalog, secure_archive
+from app.services.tooling.office.local import local_catalog, secure_archive
 
 
 def _dependencies(tools):

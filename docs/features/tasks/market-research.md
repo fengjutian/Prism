@@ -240,7 +240,7 @@ P1 靠「结构隔离 + 审批 + 出口管控」把风险降下来，不声称�
 |---|---|---|
 | 技能正文 | `backend/app/builtin_skills/market-research/SKILL.md` | ✅ 拆问题 / 检索纪律 / 证据表 schema / 交叉验证规则 / 报告结构 / 不可信输入处置 |
 | 证据字段 | `web_fetch` 返回 `fetched_at` / `content_sha256` / `requested_url` / `final_url`（`services/tooling/builtin/web.py`） | ✅ 服务端生成，schema 只有 `url` / `max_chars`，模型无法伪造 |
-| 证据渲染 | `docker/executor-office/evidence/render_evidence.py`（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色）；路径常量 `services/tooling/office/evidence.py` | ✅ |
+| 证据渲染 | `docker/executor-office/evidence/render_evidence.py`（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色）；路径常量 `services/tooling/office/shared/evidence.py` | ✅ |
 | 专家包 | `experts.json` 的 `market-analyst`（含子代理「检索员」「事实核查员」）+ 中英模板 | ✅ |
 | 测试 | `tests/agents/test_expert_meta.py`：专家包只能绑真实存在的技能；`tests/tooling/test_web_tools.py`：证据字段可复算、指纹只跟正文；`tests/skills/test_office_evidence.py`：缺来源/重复 id/枚举非法一律拒绝，产物带超链接与着色 | ✅ |
 

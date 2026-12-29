@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 from app.services.artifacts.service import ArtifactStore
-from app.services.tooling.office import deck_pipeline, deck_studio
+from app.services.tooling.office.deck import deck_pipeline, deck_studio
 
 _FAMILIES = frozenset(
     [

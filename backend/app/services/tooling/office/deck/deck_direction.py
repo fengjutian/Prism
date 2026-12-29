@@ -2,7 +2,7 @@
 
 import re
 
-from app.services.tooling.office import deck_catalog, deck_composition, deck_visuals
+from app.services.tooling.office.deck import deck_catalog, deck_composition, deck_visuals
 
 STYLES = {
     "executive": ("navy", "documentary photography", 0.65, 23),

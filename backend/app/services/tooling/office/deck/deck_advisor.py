@@ -15,7 +15,7 @@ from app.core.tenancy import current_tenant
 from app.models.entities import Preference, Run
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_connection import require_vision_route
-from app.services.tooling.office import deck_composition, deck_quality, deck_review, deck_studio
+from app.services.tooling.office.deck import deck_composition, deck_quality, deck_review, deck_studio
 from app.services.usage_reporting.quota import QuotaScope
 
 PROFILE_KEY = "ppt.design.v1"
