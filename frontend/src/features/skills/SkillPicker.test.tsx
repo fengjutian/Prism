@@ -1,7 +1,9 @@
 import {act, useState} from "react";
 import {createRoot, type Root} from "react-dom/client";
 import {afterEach, beforeEach, expect, it, vi} from "vitest";
+import {UIApp} from "@prism/ui";
 import {api} from "../../api";
+import {ApiError} from "../../client/transport";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import {SkillPicker} from "./SkillPicker";
 
@@ -151,4 +153,23 @@ it("expands only clipped descriptions without changing bindings", async () => {
   expect(host.querySelectorAll("input:checked")).toHaveLength(0);
   await act(async () => toggle.click());
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
+});
+
+it("shows the rejected package reason in a message without binding the skill", async () => {
+  const reason = "技能包里不允许可执行文件：scripts/business_query.py";
+  vi.mocked(api.installOnlineSkill).mockRejectedValueOnce(new ApiError(reason, 422));
+  await act(async () =>
+    root.render(
+      <UIApp>
+        <Form initial={[]} />
+      </UIApp>,
+    ),
+  );
+  await act(async () => vi.advanceTimersByTimeAsync(300));
+  await act(async () => button("SkillHub 技能市场").click());
+  await act(async () => button("安装并绑定").click());
+  expect(document.querySelector(".ui-toast-error")?.textContent).toContain(reason);
+  expect(host.querySelector(".skill-picker [role=alert]")).toBeNull();
+  expect(button("安装并绑定").disabled).toBe(false);
+  expect(host.querySelectorAll("input:checked")).toHaveLength(0);
 });

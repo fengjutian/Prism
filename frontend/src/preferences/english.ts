@@ -2804,6 +2804,7 @@ export const english = new Map<string, string>([
     "Installation selects the skill. Save the agent to apply the binding.",
   ],
   ["安装技能需要技能管理权限", "Skill management permission is required to install skills"],
+  ["技能安装失败：{0}", "Could not install the skill: {0}"],
   ["技能安装失败，请重试。", "Could not install the skill. Try again."],
   ["无法加载已安装技能", "Could not load installed skills"],
   ["无法加载本地技能包", "Could not load local skill packages"],

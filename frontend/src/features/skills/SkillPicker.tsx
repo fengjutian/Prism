@@ -1,7 +1,8 @@
 import {useEffect, useRef, useState} from "react";
-import {Button, Checkbox, Input, Pagination, Tag} from "@prism/ui";
+import {App, Button, Checkbox, Input, Pagination, Tag} from "@prism/ui";
 import {ChevronDown, ChevronUp, Search} from "lucide-react";
 import {api} from "../../api";
+import {ApiError} from "../../client/transport";
 import {useAuth} from "../../stores/auth";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Skill, SkillHubEntry, SkillPackage} from "../../types";
@@ -62,7 +63,7 @@ export function SkillPicker({
   const [hubFailed, setHubFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [installing, setInstalling] = useState("");
-  const [error, setError] = useState(false);
+  const {message} = App.useApp();
   const mounted = useRef(false);
   const latest = useRef({bound, onToggle, writable});
   latest.current = {bound, onToggle, writable};
@@ -161,7 +162,6 @@ export function SkillPicker({
   async function install(key: string, action: () => Promise<SkillPackage>) {
     if (!manage || !writable || installing || full || offline) return;
     setInstalling(key);
-    setError(false);
     try {
       const skill = await action();
       if (!mounted.current) return;
@@ -171,8 +171,13 @@ export function SkillPicker({
       const current = latest.current;
       if (current.writable && current.bound.length < 20 && !current.bound.includes(skill.name))
         current.onToggle(skill.name, true);
-    } catch {
-      if (mounted.current) setError(true);
+    } catch (error) {
+      if (!mounted.current) return;
+      message.error(
+        error instanceof ApiError && error.message
+          ? t("技能安装失败：{0}", error.message)
+          : t("技能安装失败，请重试。"),
+      );
     } finally {
       if (mounted.current) setInstalling("");
     }
@@ -202,7 +207,7 @@ export function SkillPicker({
               <strong>{name}</strong>
             )}
             <span className="skill-source">{source}</span>
-            {skill && !skill.enabled && <Tag>{t("已停用")}</Tag>}
+            {skill && !skill.enabled && <Tag color="warning">{t("已停用")}</Tag>}
           </div>
           <SkillDescription key={description} name={name} text={description || t("此技能暂无说明")} />
         </div>
@@ -273,7 +278,6 @@ export function SkillPicker({
         ))}
       </div>
       {full && <small>{t("已达到 20 个技能的绑定上限")}</small>}
-      {error && <span role="alert">{t("技能安装失败，请重试。")}</span>}
       {(offline || hubFailed || (showMarket && marketFailed)) && (
         <div role="alert">
           {offline && <div>{t("无法加载已安装技能")}</div>}
