@@ -1,10 +1,29 @@
 """Shared document references. Only authorized paths cross into the worker."""
+
 from copy import deepcopy
 
 from app.services.artifacts.service import ArtifactStore
 
 _FAMILIES = frozenset(
-    "word excel ppt pdf visio ocr convert data text diagram image mail calendar file knowledge audio video".split()
+    [
+        "word",
+        "excel",
+        "ppt",
+        "pdf",
+        "visio",
+        "ocr",
+        "convert",
+        "data",
+        "text",
+        "diagram",
+        "image",
+        "mail",
+        "calendar",
+        "file",
+        "knowledge",
+        "audio",
+        "video",
+    ]
 )
 _FIELDS = {
     "path": "artifact_id",
@@ -44,7 +63,7 @@ def document_schema(name, schema):
     return schema
 
 
-def resolve_documents(db, name, args, fields=()):
+def resolve_documents(db, name, args, fields=("paths",)):
     if name.partition(".")[0] not in _FAMILIES:
         return args, {}
     normalized = dict(args)
@@ -67,13 +86,8 @@ def resolve_documents(db, name, args, fields=()):
 
     for key, alias in _FIELDS.items():
         plural = alias == "artifact_ids"
-        if plural and alias in normalized:
-            if "paths" in args or "files" in args:
-                raise ValueError
-            # Only one of files/paths is declared by each catalog entry.
-            from_files = "files" in fields
-            if (key == "files") != from_files:
-                continue
+        if plural and key not in fields:
+            continue
         explicit = alias in normalized
         if explicit and key in args:
             raise ValueError

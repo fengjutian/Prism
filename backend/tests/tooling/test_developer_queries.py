@@ -235,6 +235,9 @@ def test_local_file_policy(client, agent, root):
     with SessionLocal() as db:
         path = ArtifactStore(db).resolve_input(created["result"]["artifact_id"])
         (root / "demo.docx").write_bytes(path.read_bytes())
+    direct = invoke(client, agent, "word.read", artifact_id=created["result"]["artifact_id"])
+    assert direct["status"] == "succeeded", direct
+    assert direct["result"]["paragraphs"] == ["Demo", "body"]
     assert invoke(client, agent, "word.read", path="demo.docx")["result"]["paragraphs"] == ["Demo", "body"]
     assert not invoke(client, agent, "word.create", title="x", text="x", output="demo.docx")["allowed"]
     with SessionLocal() as db:

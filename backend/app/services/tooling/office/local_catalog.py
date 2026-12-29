@@ -118,7 +118,8 @@ FIELDS: dict[str, Any] = {
 
 def register(db: Session) -> None:
     catalog = {**TOOLS, **developer_catalog.WINDOWS}
-    existing = {row.name: row for row in db.scalars(select(ToolDefinition).where(ToolDefinition.name.in_(catalog)))}
+    query = select(ToolDefinition).where(ToolDefinition.name.in_(catalog))
+    existing = {row.name: row for row in db.scalars(query)}
     for name, (desc, keys, read) in catalog.items():
         if name in existing:
             row = existing[name]
