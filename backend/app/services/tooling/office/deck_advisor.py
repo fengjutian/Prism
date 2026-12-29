@@ -153,9 +153,11 @@ async def choose(args, generate, inspect, sheet, route):
         specs = args["slides"]
     options = [deck_studio.candidates(s) if i or len(specs) == 1 else [] for i, s in enumerate(specs)]
     automatic = args.get("automatic", False)
-    if args.get("brand",{}).get("avoid_cards"):
-        options=[[v for v in choices if v["design"] not in ("columns","comparison","example")] for choices in options]
-        options=[choices if len(choices)>1 else [] for choices in options]
+    if args.get("brand", {}).get("avoid_cards"):
+        options = [
+            [v for v in choices if v["design"] not in ("columns", "comparison", "example")] for choices in options
+        ]
+        options = [choices if len(choices) > 1 else [] for choices in options]
     if args.get("auto_redesign"):
         for index in args.get("locked_pages", []):
             options[index] = []
@@ -258,14 +260,20 @@ async def choose(args, generate, inspect, sheet, route):
         for i, winner in enumerate(selected):
             if winner:
                 sequence[i] = trials[winner][3][i]["design"]
-    if "visual_plan" in args:
         rows = [trials[w][3][i] for i, w in enumerate(selected)]
         body, report, repairs = await deck_quality.repair(
             body, report, rows, args.get("locked_pages", []), inspect
         )
         report.update(visual_plan=args["visual_plan"], directions=directions, repairs=repairs)
         if route:
-            report["deck_review"] = await deck_quality.overview(body, len(specs), sheet, ask, route)
+            overview = await deck_quality.overview(body, len(specs), sheet, ask, route)
+            report["deck_review"] = overview
+            report["visual_passed"] = (
+                not overview["revise"]
+                and all(overview[k] >= 85 for k in ("consistency", "rhythm", "narrative"))
+                and all(row["visual"] >= 85 and row["action"] == "none" for row in rows)
+            )
+            report["passed"] = report.get("passed", False) and report["visual_passed"]
     report.update(
         variants=[t[3] for t in trials],
         selected=selected,

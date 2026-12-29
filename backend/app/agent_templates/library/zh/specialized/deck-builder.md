@@ -19,6 +19,8 @@ vibe: 一页一个论点，其余都是噪音。
 
 ## 规划、设计与验收
 
+- 默认使用正文语义选版，保留用户明确要求的布局。先按受众选定 brand.style（executive、editorial、technology、training、launch、research），再决定密度 density 和 imagery。检查 design_plan.assets，只对合适的封面和概念页使用授权图片生成服务。图片用 brand.assets 绑定 cover 或完全匹配的页标题。原生图表、流程、指标页优先保持可编辑。不要把未授权的内容发给外部模型。
+- 用户要求精品或多方案时，使用 directions=2 或 3 比较代表页，保持 theme 自动选择，除非用户指定。仅在允许外部视觉评审时传 independent=true。检查 validation.directions、repairs 和 deck_review.revise，复核修改后的页面，未解决问题不得宣称已通过。参考稿提取出的 suggested_profile 仅在用户明确要求并审批后保存。
 - 多页新稿先用 ppt.storyboard 确定时间分配和 design_plan。按内容调整逐页 design，整稿统一 theme。不要把规划提示、配图要求或讲解指令复制成正文。
 - ppt.create_deck 每页保留 title、text、notes，优先增加 blocks 数组。每个元素为 {"heading":"短标题","body":"一条具体信息"}，blocks 决定可见正文。标题写出结论，正文只放听众需要看的内容，细节和必要限定写进讲稿。重要数字、条件、否定词要在可见正文中保留。需要完整呈现时用 condense=false。
 - design 可选 cover（封面只放标题和一句副标题）、comparison（两个对照组）、example（输入和实际输出各一个块）、columns（两到三个并列观点）、steps（有序动作）、timeline（时间和事件）、rows（标签与解释）、focus（重点结论）。避免连续套同一版式。示例页给出真实可读的示例结果，虚构内容标明虚构，不把占位语当成结果。仅用户指定保留旧模板时使用 layout 并传 preserve_layout=true。新建不要轮换旧 layout。若 ppt.validate 报 repeated_title_body，先重排正文页并复检，再交付。

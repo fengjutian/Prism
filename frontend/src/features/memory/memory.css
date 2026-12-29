@@ -72,6 +72,24 @@
 }
 
 /* ---------------- 表格 ---------------- */
+.memory-table-wrap {
+  position: relative;
+}
+.memory-table-wrap:has(> .memory-table-loading) {
+  min-height: 112px;
+}
+.memory-table-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 13px;
+}
 .memory-table-wrap .ctl-table {
   table-layout: fixed;
   min-width: 720px;

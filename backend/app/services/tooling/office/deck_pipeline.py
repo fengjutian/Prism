@@ -57,6 +57,8 @@ _RENDER_LOCK = Lock()
 def schema_for(name, schema):
     if name in deck_catalog.TOOLS:
         configured = deck_catalog.configure(name, schema)
+        if name in {"ppt.plan", "ppt.storyboard"}:
+            configured["properties"]["brand"] = deck_studio.PROFILE
         if name == "ppt.finalize":
             configured["properties"].update(
                 require_vision={"type": "boolean"},

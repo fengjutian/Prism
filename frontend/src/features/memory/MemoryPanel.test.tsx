@@ -6,6 +6,7 @@ import {api} from "../../api";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import type {Agent, Me, Memory} from "../../types";
 import {MemoryAtlas} from "./MemoryAtlas";
+import {MemoryList} from "./MemoryList";
 import {MemoryPanel} from "./MemoryPanel";
 
 const agents: Agent[] = [
@@ -110,6 +111,51 @@ it("把记忆、画布、待审和策略分成四个页签，列表不再和审�
   } finally {
     await act(async () => root.unmount());
     document.body.innerHTML = "";
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("记忆表格在首次加载和刷新时显示进度，旧请求不会提前结束加载", async () => {
+  const {container, root} = mount();
+  const page = {items: memories, total: 2, limit: 20, offset: 0};
+  const pending: ((value: typeof page) => void)[] = [];
+  vi.spyOn(api, "memories").mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
+  const onError = vi.fn();
+  const show = (reloadKey: number) =>
+    act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <MemoryList
+            agents={agents}
+            scope=""
+            canWrite
+            reloadKey={reloadKey}
+            initialFocus={null}
+            onError={onError}
+            onChanged={vi.fn()}
+            onScope={vi.fn()}
+            onCreate={vi.fn()}
+            onTransfer={vi.fn()}
+          />
+        </PreferencesProvider>,
+      ),
+    );
+  try {
+    await show(0);
+    expect(container.textContent).toContain("加载中…");
+    await act(async () => pending[0](page));
+    expect(container.textContent).not.toContain("加载中…");
+    await show(1);
+    await show(2);
+    await act(async () => pending[1]({...page, items: []}));
+    expect(container.textContent).toContain("加载中…");
+    expect(container.textContent).toContain(memories[0].content);
+    await act(async () => pending[2](page));
+    expect(container.textContent).not.toContain("加载中…");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }

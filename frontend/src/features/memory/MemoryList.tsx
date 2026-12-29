@@ -1,5 +1,5 @@
 import {UnstyledButton} from "@prism/ui";
-import {useCallback, useEffect, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {ArrowLeftRight, Plus, Search, Trash2} from "lucide-react";
 import {Button, Modal, Input, BasicTable} from "@prism/ui";
 import {Tooltip, Descriptions, Drawer, Pagination, Spin} from "@prism/ui";
@@ -54,6 +54,7 @@ export function MemoryList({
   const [query, setQuery] = useState("");
   const [applied, setApplied] = useState("");
   const [loading, setLoading] = useState(true);
+  const latestRequest = useRef(0);
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(initialFocus);
   const [detail, setDetail] = useState<MemoryDetail | null>(null);
@@ -63,16 +64,18 @@ export function MemoryList({
 
   const reload = useCallback(
     async (q: string, nextOffset = 0) => {
+      const request = ++latestRequest.current;
       setLoading(true);
       try {
         const page = await api.memories(q || undefined, PAGE_SIZE, nextOffset, scope || undefined);
+        if (request !== latestRequest.current) return;
         setItems(page.items);
         setTotal(page.total);
         setOffset(nextOffset);
       } catch (err) {
-        onError(err);
+        if (request === latestRequest.current) onError(err);
       } finally {
-        setLoading(false);
+        if (request === latestRequest.current) setLoading(false);
       }
     },
     [scope, onError],
@@ -173,7 +176,7 @@ export function MemoryList({
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody inert={loading}>
             {shown.map((item) => (
               <tr key={item.id} className={focused?.id === item.id ? "memory-match" : undefined}>
                 <td>
@@ -223,23 +226,22 @@ export function MemoryList({
                 </td>
               </tr>
             ))}
-            {!shown.length && (
+            {!shown.length && !loading && (
               <tr>
                 <td colSpan={4}>
-                  {loading ? (
-                    <>
-                      <Spin size="small" /> {t("加载中…")}
-                    </>
-                  ) : applied ? (
-                    t("没有匹配「{0}」的记忆。", applied)
-                  ) : (
-                    t("还没有记忆。点「记一条」把值得跨回合记住的事实写下来。")
-                  )}
+                  {applied
+                    ? t("没有匹配「{0}」的记忆。", applied)
+                    : t("还没有记忆。点「记一条」把值得跨回合记住的事实写下来。")}
                 </td>
               </tr>
             )}
           </tbody>
         </BasicTable>
+        {loading && (
+          <div className="memory-table-loading">
+            <Spin /> {t("加载中…")}
+          </div>
+        )}
       </div>
       <Pagination
         className="memory-pager"

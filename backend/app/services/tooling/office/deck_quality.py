@@ -68,7 +68,7 @@ async def compare(args, generate, inspect, sheet, route, ask):
         ]
         response = await ask(
             route,
-            'Rate the alternative decks left to right for hierarchy, relevance and coherence. '
+            "Rate the alternative decks left to right for hierarchy, relevance and coherence. "
             'Return {"scores":[0,0]} with one score 0-100 per deck.',
             {"count": count},
             montage(pictures),
@@ -99,6 +99,10 @@ async def compare(args, generate, inspect, sheet, route, ask):
     selected["selected"] = True
     plan = best["visual_plan"]
     plan["theme"] = best["theme"]
+    if best["theme"] != args["theme"]:
+        plan["direction"]["style"] = {"editorial": "editorial", "science": "technology", "navy": "executive"}[
+            best["theme"]
+        ]
     plan["palette"] = best.get("brand", {}).get("palette", deck_catalog.THEMES[best["theme"]].split())
     for i, slide in enumerate(best["slides"]):
         if i not in best["locked_pages"]:
@@ -112,9 +116,9 @@ async def overview(body, count, sheet, ask, route):
         pictures.append(await asyncio.to_thread(sheet, body, list(range(start, min(count + 1, start + 6)))))
     result = await ask(
         route,
-        'Evaluate the complete deck in page order. Score consistency, rhythm and narrative each 0-100. '
+        "Evaluate the complete deck in page order. Score consistency, rhythm and narrative each 0-100. "
         'Return only {"consistency":90,"rhythm":80,"narrative":80,"revise":[2]} '
-        'using valid page numbers.',
+        "using valid page numbers.",
         {"pages": count},
         montage(pictures),
     )
