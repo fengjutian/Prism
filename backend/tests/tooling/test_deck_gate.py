@@ -17,4 +17,3 @@ def test_final_requires_review_for_each_current_page():
     args["reviews"][0]["scores"]["composition"] = 2
     deck_review.final_gate(report, body, args)
     assert not report["passed"] and report["needs_vision"] == [1]
-
