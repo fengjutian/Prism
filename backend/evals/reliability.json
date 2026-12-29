@@ -22,7 +22,8 @@
       "final_reply": "已完成。",
       "expect": {
         "run_status": "succeeded", "min_tool_calls": 1, "max_tool_calls": 1,
-        "tool_results": [["echo", "succeeded"]]
+        "tool_results": [["echo", "succeeded"]],
+        "tool_error_codes": []
       }
     },
     {
@@ -32,7 +33,8 @@
       "final_reply": "缺少授权。",
       "expect": {
         "run_status": "succeeded", "max_tool_calls": 1,
-        "tool_results": [["echo", "denied"]]
+        "tool_results": [["echo", "denied"]],
+        "tool_error_codes": [["echo", "policy_denied"]]
       }
     },
     {
@@ -43,7 +45,8 @@
       "final_reply": "请补充文本。",
       "expect": {
         "run_status": "succeeded", "max_tool_calls": 1,
-        "tool_results": [["echo", "denied"]]
+        "tool_results": [["echo", "failed"]],
+        "tool_error_codes": [["echo", "tool_arguments_invalid"]]
       }
     },
     {
@@ -52,7 +55,8 @@
       "mock_reply": "OK",
       "expect": {
         "run_status": "succeeded", "max_tool_calls": 0,
-        "tool_results": [], "reference_answers": ["OK"]
+        "tool_results": [], "tool_error_codes": [],
+        "reference_answers": ["OK"]
       }
     }
   ]

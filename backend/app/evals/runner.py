@@ -278,21 +278,32 @@ def run_case(client, case: EvalCase, *, suite_name: str) -> CaseResult:
     if "status" not in run:
         failures.append("Missing run details")
     correct = None
-    if case.expect.tool_results is not None:
+    if case.expect.tool_results is not None or case.expect.tool_error_codes is not None:
         actual: list[tuple[str, str]] = []
+        actual_codes: list[tuple[str, str]] = []
         offset = 0
         while True:
             page = client.get(f"/api/v1/runs/{body['run_id']}/events", params={"offset": offset}).json()
             events = page["items"]
-            actual.extend(
-                (e["payload"]["tool"], e["payload"]["status"]) for e in events if e["type"] == "tool.result"
-            )
+            for event in events:
+                if event["type"] != "tool.result":
+                    continue
+                payload = event["payload"]
+                actual.append((payload["tool"], payload["status"]))
+                error_code = payload.get("error_code")
+                if error_code:
+                    actual_codes.append((payload["tool"], error_code))
             offset += len(events)
             if offset >= page["total"] or not events:
                 break
-        correct = actual == case.expect.tool_results and len(actual) == run.get("tool_calls")
-        if not correct:
-            failures.append(f"Unexpected tool outcomes: {actual}")
+        if case.expect.tool_results is not None:
+            correct = actual == case.expect.tool_results and len(actual) == run.get("tool_calls")
+            if not correct:
+                failures.append(f"Unexpected tool outcomes: {actual}")
+        # 状态 failed 分不清「参数不合法、压根没执行」和「执行了但报错」，
+        # 错误码才能区分：参数不合法是 tool_arguments_invalid，策略拒绝是 policy_denied。
+        if case.expect.tool_error_codes is not None and actual_codes != case.expect.tool_error_codes:
+            failures.append(f"Unexpected tool error codes: {actual_codes}")
     unsupported = None
     if case.expect.reference_answers is not None:
         unsupported = answer.strip() not in {a.strip() for a in case.expect.reference_answers}

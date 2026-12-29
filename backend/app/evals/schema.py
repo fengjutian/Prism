@@ -18,6 +18,10 @@ class Expect(BaseModel):
     model_config = ConfigDict(extra="forbid")
     evidence_review: EvidenceReview | None = None
     tool_results: list[tuple[str, str]] | None = None
+    # 只断言「产生了错误的工具调用」：(工具名, 错误码)。
+    # 与 tool_results 分开是因为二者语义不同：状态 failed 既可能是「参数不合法、根本没执行」，
+    # 也可能是「执行了但报错」。只有错误码能区分这两者。
+    tool_error_codes: list[tuple[str, str]] | None = None
     reference_answers: list[str] | None = Field(default=None, min_length=1)
     max_cost_usd: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     contains: list[str] = Field(default_factory=list)
